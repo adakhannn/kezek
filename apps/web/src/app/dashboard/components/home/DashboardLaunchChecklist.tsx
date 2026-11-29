@@ -65,10 +65,10 @@ export function DashboardLaunchChecklist({
 
             <ol className="mt-4 grid gap-3 md:grid-cols-2">
                 {items.map((item, index) => (
-                    <li key={item.key} data-testid={`launch-step-${item.key}`} data-done={item.done ? 'true' : 'false'}>
+                    <li key={item.key} className="flex flex-col gap-2" data-testid={`launch-step-${item.key}`} data-done={item.done ? 'true' : 'false'}>
                         <Link
                             href={item.href}
-                            className={`flex h-full gap-3 rounded-2xl border px-3 py-3 shadow-sm transition hover:-translate-y-0.5 hover:shadow-[var(--shadow-md)] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[var(--focus-ring)] ${item.done
+                            className={`flex flex-1 gap-3 rounded-2xl border px-3 py-3 shadow-sm transition hover:-translate-y-0.5 hover:shadow-[var(--shadow-md)] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[var(--focus-ring)] ${item.done
                                 ? 'border-emerald-200/70 bg-white/60 dark:border-emerald-900/50 dark:bg-emerald-950/30'
                                 : 'border-amber-200/70 bg-white/80 dark:border-amber-800/50 dark:bg-amber-950/40'}`}
                         >
@@ -94,7 +94,7 @@ export function DashboardLaunchChecklist({
                                 </span>
                             </span>
                         </Link>
-                        {item.key === 'staff' && selfStaffAction ? <div className="mt-2">{selfStaffAction}</div> : null}
+                        {item.key === 'staff' && selfStaffAction ? <div className="px-1">{selfStaffAction}</div> : null}
                     </li>
                 ))}
             </ol>
