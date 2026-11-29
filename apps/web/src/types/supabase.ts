@@ -6436,7 +6436,7 @@ export type Database = {
             };
             "public_bookable_business_ids": {
                 Args: Record<PropertyKey, never>;
-                Returns: string[];
+                Returns: (string)[];
             };
             "publish_staff_schedule": {
                 Args: {

@@ -3,6 +3,9 @@
 // (table-level SELECT for `authenticated`, staff/business rows readable by any signed-in account),
 // applies the real migrations and checks the staff member, a manager, another account, anon and
 // the service role, plus policies elsewhere that compare staff.user_id / businesses.owner_id.
+// Then 20261117150000_anon_column_privileges and 20261130090100_business_description_logo: the new
+// public columns businesses.description and logo_url are readable by anon and authenticated (both
+// have column-level SELECT only, so a new column needs its own grant) and private ones stay closed.
 const assert = require('node:assert/strict');
 const fs = require('node:fs');
 const path = require('node:path');
@@ -132,6 +135,22 @@ let created = false;
         await assert.rejects(asRole('authenticated', manager, privateRow(staffB)), /STAFF_FORBIDDEN/);
         await assert.rejects(asRole('anon', stranger, privateRow(staffA)), /permission denied for function/);
         assert.equal(await asRole('authenticated', owner, `select count(*) from public.staff_private_fields('${randomUUID()}')`), '0');
+
+        // Package 3: the salon description and photo are public columns for visitors and signed-in accounts.
+        for (const migration of ['20261117150000_anon_column_privileges.sql', '20261130090100_business_description_logo.sql']) {
+            await sql(fs.readFileSync(path.join(__dirname, '../supabase/migrations', migration), 'utf8'));
+        }
+        await sql(`update public.businesses set description = 'Salon description', logo_url = 'https://db.test/logo.png' where id = '${biz}'`);
+        for (const role of ['anon', 'authenticated']) {
+            assert.equal(await asRole(role, stranger, `select description || '|' || logo_url from public.businesses where id = '${biz}'`),
+                'Salon description|https://db.test/logo.png', `${role} reads description and logo_url`);
+            assert.equal(await asRole(role, stranger, `select name || '|' || contact_phone from public.businesses where id = '${biz}'`), 'Salon|+996555000000', `${role} keeps the public columns`);
+            await assert.rejects(asRole(role, stranger, 'select email_notify_to from public.businesses'), /permission denied/, `${role} businesses.email_notify_to`);
+        }
+        await assert.rejects(asRole('anon', stranger, 'select owner_id from public.businesses'), /permission denied/, 'anon businesses.owner_id');
+        // Re-running the migration changes nothing.
+        await sql(fs.readFileSync(path.join(__dirname, '../supabase/migrations', '20261130090100_business_description_logo.sql'), 'utf8'));
+        assert.equal(await asRole('anon', stranger, `select description from public.businesses where id = '${biz}'`), 'Salon description');
 
         await assertLiveFunctions(sql, { suite: 'test-staff-private-fields-isolated.cjs' });
         console.log('staff private fields and authenticated column privileges: ok');
