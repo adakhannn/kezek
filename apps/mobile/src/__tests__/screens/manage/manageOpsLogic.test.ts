@@ -14,7 +14,7 @@ import {
 import { csvCell, toCsv } from '../../../screens/manage/opsKit/csv';
 import { addDaysToDate, dayRangeInclusive, hourInTz, isValidDateString, todayInTz } from '../../../screens/manage/opsKit/dates';
 import { formatMoney, formatMoneyRounded, formatNumber, formatShare } from '../../../screens/manage/opsKit/money';
-import { homeFocus, launchStepHint, quickActions, type DashboardOverview } from '../../../screens/manage/overview/overviewData';
+import { fetchOverview, homeFocus, launchStepHint, quickActions, type DashboardOverview } from '../../../screens/manage/overview/overviewData';
 import { decisionBody, historyNotice } from '../../../screens/manage/roleApplications/roleApplicationsData';
 import { parseFormNumber } from '../../../screens/manage/visitPackages/ManageVisitPackagePlanScreen';
 import {
@@ -248,6 +248,14 @@ describe('dashboard home', () => {
         expect(hint('branch', partly)).toEqual({ key: 'ops.home.launch.stepDone' });
         const t = createTranslate('ru');
         expect(t('ops.home.launch.step.serviceStaff.todo', { count: 3 })).toBe('Услуг без мастера: 3. Откройте услугу и отметьте, кто её делает.');
+    });
+
+    test('an older server without the checklist: no steps, the setup focus keeps its general text', async () => {
+        const { launchChecklist: _omitted, ...old } = data;
+        (apiRequest as jest.Mock).mockResolvedValueOnce({ ok: true, data: { ...old, needOnboarding: true } });
+        const read = await fetchOverview();
+        expect(read.launchChecklist).toEqual({ steps: [], ready: false, next: null, scheduleModel: 'explicit' });
+        expect(homeFocus(read)).toMatchObject({ kind: 'setup', description: { key: 'ops.home.focus.setupDesc' }, step: undefined });
     });
 
     test('quick actions match the website: «Добавить филиал» only without a branch, create forms', () => {

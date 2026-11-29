@@ -70,8 +70,15 @@ export type DashboardSection =
 
 export async function fetchOverview(): Promise<DashboardOverview> {
     const response = await apiRequest<{ ok?: boolean; data?: DashboardOverview }>('/api/dashboard/overview');
-    if (!response?.ok || !response.data || typeof response.data.bookingsToday !== 'number' || !Array.isArray(response.data.launchChecklist?.steps)) {
+    if (!response?.ok || !response.data || typeof response.data.bookingsToday !== 'number') {
         throw new Error('Unexpected overview response');
+    }
+    // A server from before the launch checklist: no steps are shown, the focus keeps its general text.
+    if (!Array.isArray(response.data.launchChecklist?.steps)) {
+        return {
+            ...response.data,
+            launchChecklist: { steps: [], ready: !response.data.needOnboarding, next: null, scheduleModel: 'explicit' },
+        };
     }
     return response.data;
 }
