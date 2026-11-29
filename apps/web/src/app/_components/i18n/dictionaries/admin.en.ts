@@ -328,7 +328,7 @@ export const adminEn = {
     'admin.businessApplications.actions.approve.title': 'Approve and create',
     'admin.businessApplications.actions.approve.description': 'Creates an approved business. If the application has an account, it receives the owner role.',
     'admin.businessApplications.actions.reject.title': 'Reject',
-    'admin.businessApplications.actions.reject.description': 'Closes the application with a required reason, without limiting future applications.',
+    'admin.businessApplications.actions.reject.description': 'Closes the application with a required reason. The applicant receives the reason and can apply again after 24 hours.',
     'admin.businessApplications.actions.block.title': 'Reject and block',
     'admin.businessApplications.actions.block.description': 'Rejects the application and prevents this applicant from submitting another one for 30 days.',
     'admin.businessApplications.button.approved': 'Approved',

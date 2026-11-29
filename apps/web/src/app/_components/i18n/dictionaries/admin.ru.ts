@@ -328,7 +328,7 @@ export const adminRu = {
     'admin.businessApplications.actions.approve.title': 'Одобрить и создать',
     'admin.businessApplications.actions.approve.description': 'Создаёт одобренный бизнес. Если у заявки есть аккаунт, он получает роль владельца.',
     'admin.businessApplications.actions.reject.title': 'Отклонить',
-    'admin.businessApplications.actions.reject.description': 'Закрывает заявку с обязательной причиной, но не ограничивает будущие заявки.',
+    'admin.businessApplications.actions.reject.description': 'Закрывает заявку с обязательной причиной. Заявитель получит причину; новую заявку он сможет подать через 24 часа.',
     'admin.businessApplications.actions.block.title': 'Отклонить и заблокировать',
     'admin.businessApplications.actions.block.description': 'Отклоняет заявку и запрещает этому заявителю подавать новую в течение 30 дней.',
     'admin.businessApplications.button.approved': 'Одобрена',

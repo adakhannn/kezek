@@ -317,7 +317,7 @@ export const adminKy = {
     'admin.businessApplications.actions.approve.title': 'Бекитип, бизнес түзүү',
     'admin.businessApplications.actions.approve.description': 'Бекитилген бизнес түзөт. Өтүнмө аккаунтка таандык болсо, ага ээси ролу берилет.',
     'admin.businessApplications.actions.reject.title': 'Четке кагуу',
-    'admin.businessApplications.actions.reject.description': 'Өтүнмөнү милдеттүү себеп менен жабат, бирок кийинки өтүнмөлөргө чектөө койбойт.',
+    'admin.businessApplications.actions.reject.description': 'Өтүнмөнү милдеттүү себеп менен жабат. Арыз берүүчү себебин алат жана 24 сааттан кийин кайра арыз бере алат.',
     'admin.businessApplications.actions.block.title': 'Четке кагып, бөгөттөө',
     'admin.businessApplications.actions.block.description': 'Өтүнмөнү четке кагып, бул колдонуучуга 30 күн жаңы өтүнмө берүүгө тыюу салат.',
     'admin.businessApplications.button.approved': 'Бекитилди',
