@@ -1,5 +1,6 @@
 import type { SupabaseClient } from '@supabase/supabase-js';
 
+import { serverStaffRu } from '@/app/_components/i18n/dictionaries/serverStaff.ru';
 import { DATABASE_FAILURE_MESSAGES, reportDatabaseError } from '@/lib/apiErrorHandler';
 import { checkResourceBelongsToBiz } from '@/lib/dbHelpers';
 import { logDebug, logError, logWarn } from '@/lib/log';
@@ -18,6 +19,11 @@ type StaffCreateFromUserInput = {
         user_id: string;
         branch_id: string;
         is_active?: boolean;
+        /**
+         * An existing card of this business without an account (for example one added by name): the
+         * account is invited to it, and accepting links that card. branch_id is then the card's own.
+         */
+        staff_id?: string | null;
     };
 };
 
@@ -66,6 +72,10 @@ export async function runStaffCreateFromUser({
     invitedBy,
     body,
 }: StaffCreateFromUserInput): Promise<StaffCreateFromUserResult> {
+    if (body.user_id && body.staff_id) {
+        return inviteToExistingCard({ admin, bizId, invitedBy, userId: body.user_id, staffId: body.staff_id });
+    }
+
     if (!body.user_id || !body.branch_id) {
         return {
             ok: false,
@@ -227,6 +237,94 @@ export async function runStaffCreateFromUser({
             schedule_error: scheduleResult.error || null,
         },
     };
+}
+
+/**
+ * Links a card that has no account yet (a master added by name) through the usual invitation: the
+ * person accepts it in their cabinet and accept_staff_invitation links this card. Nothing is linked
+ * here and no card is created.
+ */
+async function inviteToExistingCard({
+    admin,
+    bizId,
+    invitedBy,
+    userId,
+    staffId,
+}: {
+    admin: SupabaseClient;
+    bizId: string;
+    invitedBy: string | null;
+    userId: string;
+    staffId: string;
+}): Promise<StaffCreateFromUserResult> {
+    const cardNotFound: StaffCreateFromUserFailure = {
+        ok: false, status: 404, error: 'not_found', message: serverStaffRu['server.staff.linkCardNotFound'],
+    };
+    const { data: card, error: cardError } = await admin
+        .from('staff')
+        .select('id, branch_id, user_id')
+        .eq('id', staffId)
+        .eq('biz_id', bizId)
+        .maybeSingle();
+    if (cardError) return internalError('Не удалось проверить сотрудников бизнеса');
+    const target = card as { id: string; branch_id: string; user_id: string | null } | null;
+    if (!target || target.user_id) return cardNotFound;
+
+    const { data: found, error: userError } = await admin.auth.admin.getUserById(userId);
+    if (userError || !found?.user) {
+        return { ok: false, status: 404, error: 'not_found', message: 'Пользователь не найден' };
+    }
+
+    const { data: ownCard, error: ownError } = await admin
+        .from('staff')
+        .select('id')
+        .eq('biz_id', bizId)
+        .eq('user_id', userId)
+        .limit(1)
+        .maybeSingle();
+    if (ownError) return internalError('Не удалось проверить сотрудников бизнеса');
+    const success = (id: string, invitationId: string | null): StaffCreateFromUserSuccess => ({
+        ok: true,
+        message: invitationId ? STAFF_INVITATION_SENT_MESSAGE : STAFF_ALREADY_IN_TEAM_MESSAGE,
+        data: {
+            id,
+            staff_id: id,
+            invitation_id: invitationId,
+            status: invitationId ? 'pending' : 'already_staff',
+            schedule_initialized: false,
+            schedule_days_created: 0,
+            schedule_error: null,
+        },
+    });
+    if (ownCard) return success((ownCard as { id: string }).id, null);
+
+    const pending = await findPendingStaffInvitation(admin, bizId, userId);
+    if (!pending.ok) return internalError('Не удалось проверить приглашения');
+    if (pending.invitation) {
+        if (pending.invitation.staff_id === staffId) return success(staffId, pending.invitation.id);
+        return { ok: false, status: 409, error: 'conflict', message: serverStaffRu['server.staff.linkPersonInvitedElsewhere'] };
+    }
+
+    const { data: cardInvitation, error: cardInvitationError } = await admin
+        .from('staff_invitations')
+        .select('id')
+        .eq('biz_id', bizId)
+        .eq('staff_id', staffId)
+        .eq('status', 'pending')
+        .limit(1)
+        .maybeSingle();
+    if (cardInvitationError) return internalError('Не удалось проверить приглашения');
+    if (cardInvitation) {
+        return { ok: false, status: 409, error: 'conflict', message: serverStaffRu['server.staff.linkCardHasInvitation'] };
+    }
+
+    const invitation = await createPendingStaffInvitation(admin, { bizId, staffId, userId, invitedBy });
+    if (!invitation.ok) return internalError('Не удалось создать приглашение');
+    if (invitation.invitation.staff_id !== staffId) {
+        return { ok: false, status: 409, error: 'conflict', message: serverStaffRu['server.staff.linkPersonInvitedElsewhere'] };
+    }
+    await notifyNewStaffInvitation(admin, { bizId, branchId: target.branch_id, invitedUserId: userId });
+    return success(staffId, invitation.invitation.id);
 }
 
 async function removeCard(admin: SupabaseClient, bizId: string, staffId: string): Promise<void> {

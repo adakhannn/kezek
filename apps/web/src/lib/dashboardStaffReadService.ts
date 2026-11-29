@@ -28,6 +28,8 @@ export type DashboardStaffRow = {
     /** Contacts the owner already sees on the card; the app uses them to tell apart namesakes. */
     email: string | null;
     phone: string | null;
+    /** The card is linked to a Kezek account; a card without one can be linked by invitation. */
+    has_account: boolean;
     // join объектом, а не массивом
     branches: { name: string } | null;
 };
@@ -45,10 +47,10 @@ export async function loadDashboardStaffList(ctx: DashboardStaffContext): Promis
 
     const { data: rows, error } = await supabase
         .from('staff')
-        .select('id,full_name,is_active,branch_id,avatar_url,email,phone,branches(name)')
+        .select('id,full_name,is_active,branch_id,avatar_url,email,phone,user_id,branches(name)')
         .eq('biz_id', bizId)
         .order('full_name')
-        .returns<DashboardStaffRow[]>();
+        .returns<(Omit<DashboardStaffRow, 'has_account'> & { user_id: string | null })[]>();
 
     if (error) {
         logError('DashboardStaffPage', 'Failed to load staff', { bizId, error });
@@ -66,7 +68,9 @@ export async function loadDashboardStaffList(ctx: DashboardStaffContext): Promis
         logWarn('StaffPage', 'Pending invitations unavailable', { bizId, error });
     }
 
-    return { ok: true, data: { rows: rows ?? [], pendingInvitationStaffIds, staffApplications } };
+    // The account id itself stays on the server.
+    const listed: DashboardStaffRow[] = (rows ?? []).map(({ user_id: userIdOfCard, ...row }) => ({ ...row, has_account: Boolean(userIdOfCard) }));
+    return { ok: true, data: { rows: listed, pendingInvitationStaffIds, staffApplications } };
 }
 
 export type DashboardStaffDetail = {

@@ -178,4 +178,12 @@ export const serverStaffKy = {
     'server.staff.invitationPendingNotFound': 'Бул кызматкердин күтүүдөгү чакыруусу жок',
     'server.staff.invitationCancelFailed': 'Чакырууну жокко чыгаруу мүмкүн болгон жок',
     'server.staff.invitationOtherBranch': 'Бул адам башка филиалга чакырылган. Кайра чакыруу үчүн мурунку чакырууну жокко чыгарыңыз.',
+    'server.staff.staffNameTooLong': 'Чебердин аты 100 белгиден ашпашы керек',
+    'server.staff.staffPhoneInvalid': 'Чебердин телефонун эл аралык форматта жазыңыз, мисалы +996 555 123 456',
+    'server.staff.selfStaffOwnerOnly': 'Өзүн чебер катары бизнестин ээси гана кошо алат',
+    'server.staff.selfStaffNoBranch': 'Адегенде филиал кошуңуз: чебер филиалда иштейт',
+    'server.staff.selfStaffFailed': 'Чебер карточкасын түзүү мүмкүн болбоду',
+    'server.staff.linkCardNotFound': 'Карточка табылган жок же аккаунтка байлаштырылган',
+    'server.staff.linkCardHasInvitation': 'Бул карточкага чакыруу бар. Башка адамды чакыруу үчүн аны жокко чыгарыңыз.',
+    'server.staff.linkPersonInvitedElsewhere': 'Бул адам башка карточкага чакырылган. Аны бул жерге чакыруу үчүн тиги чакырууну жокко чыгарыңыз.',
 } as const;

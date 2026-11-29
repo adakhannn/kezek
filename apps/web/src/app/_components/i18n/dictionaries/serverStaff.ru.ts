@@ -178,4 +178,12 @@ export const serverStaffRu = {
     'server.staff.invitationPendingNotFound': 'У этого сотрудника нет ожидающего приглашения',
     'server.staff.invitationCancelFailed': 'Не удалось отменить приглашение',
     'server.staff.invitationOtherBranch': 'Этого человека уже пригласили в другой филиал. Отмените приглашение, чтобы пригласить его заново.',
+    'server.staff.staffNameTooLong': 'Имя мастера должно быть не длиннее 100 символов',
+    'server.staff.staffPhoneInvalid': 'Укажите телефон мастера в международном формате, например +996 555 123 456',
+    'server.staff.selfStaffOwnerOnly': 'Добавить себя мастером может только владелец бизнеса',
+    'server.staff.selfStaffNoBranch': 'Сначала добавьте филиал: мастер работает в филиале',
+    'server.staff.selfStaffFailed': 'Не удалось создать карточку мастера',
+    'server.staff.linkCardNotFound': 'Карточка не найдена или уже связана с аккаунтом',
+    'server.staff.linkCardHasInvitation': 'Для этой карточки уже есть приглашение. Отмените его, чтобы пригласить другого человека.',
+    'server.staff.linkPersonInvitedElsewhere': 'Этого человека уже пригласили в другую карточку. Отмените то приглашение, чтобы пригласить его сюда.',
 } as const;

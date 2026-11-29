@@ -178,4 +178,12 @@ export const serverStaffEn = {
     'server.staff.invitationPendingNotFound': 'This staff member has no pending invitation',
     'server.staff.invitationCancelFailed': 'Could not cancel the invitation',
     'server.staff.invitationOtherBranch': 'This person has already been invited to another branch. Cancel that invitation to invite them again.',
+    'server.staff.staffNameTooLong': 'The staff member’s name must be at most 100 characters',
+    'server.staff.staffPhoneInvalid': 'Enter the staff member’s phone in international format, for example +996 555 123 456',
+    'server.staff.selfStaffOwnerOnly': 'Only the business owner can add themselves as staff',
+    'server.staff.selfStaffNoBranch': 'Add a branch first: staff work at a branch',
+    'server.staff.selfStaffFailed': 'Could not create the staff card',
+    'server.staff.linkCardNotFound': 'The card was not found or is already linked to an account',
+    'server.staff.linkCardHasInvitation': 'This card already has an invitation. Cancel it to invite someone else.',
+    'server.staff.linkPersonInvitedElsewhere': 'This person is already invited to another card. Cancel that invitation to invite them here.',
 } as const;
