@@ -34,7 +34,7 @@ export function BranchSelector({
             {branches.length === 0 ? (
                 <BookingEmptyState
                     type="empty"
-                    message={t('booking.empty.noBranches', 'У этого бизнеса пока нет активных филиалов. Пожалуйста, вернитесь позже.')}
+                    message={t('booking.empty.noBranches', 'Здесь пока нельзя записаться онлайн. Загляните позже.')}
                 />
             ) : (
                 <div className="grid grid-cols-1 gap-3 sm:grid-cols-2">

@@ -86,7 +86,7 @@ export function RoleApplicationForm({
             : 'business.roleApply.form.success.staff'),
     };
     // Messages set inside the load effects; as strings they keep the effects' dependencies stable.
-    const emptyResponseMessage = t('business.roleApply.form.errors.emptyResponse', 'Сервис заявок вернул пустой ответ.');
+    const emptyResponseMessage = t('business.roleApply.form.errors.emptyResponse', 'Не удалось получить ответ. Попробуйте ещё раз.');
     const loadActiveMessage = t('business.roleApply.form.errors.loadActive', 'Не удалось загрузить активные заявки.');
     const loadActiveRetryMessage = t('business.roleApply.form.errors.loadActiveRetry', 'Не удалось загрузить активные заявки. Попробуйте обновить страницу.');
     const loadBusinessesMessage = t('business.roleApply.form.errors.loadBusinesses', 'Не удалось загрузить бизнесы');

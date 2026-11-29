@@ -348,7 +348,7 @@ function MarketplaceBusinessCard({
                     <span className={`h-2 w-2 rounded-full ${business.has_active_branches ? 'bg-[var(--status-success)]' : 'bg-[var(--text-muted)]'}`} aria-hidden="true" />
                     {business.has_active_branches
                         ? t('home.card.onlineBooking', 'Онлайн-запись')
-                        : t('booking.step1.noBranches', 'Нет активных филиалов.')}
+                        : t('booking.step1.noBranches', 'Онлайн-запись пока недоступна.')}
                 </span>
                 {business.contact_phone ? (
                     <span className="min-w-0 truncate">{business.contact_phone}</span>

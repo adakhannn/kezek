@@ -55,7 +55,7 @@ export function GuestBookingModal({
                 {slotTimeLabel ? (
                     <div className="rounded-[20px] border border-[var(--border-subtle)] bg-[var(--surface-emphasis)] px-4 py-3">
                         <div className="type-caption text-[var(--text-secondary)]">
-                            {t('booking.guest.selectedSlot', 'Слот для подтверждения')}
+                            {t('booking.guest.selectedSlot', 'Выбранное время')}
                         </div>
                         <div className="type-label mt-1 text-[var(--text-primary)]">{slotTimeLabel}</div>
                     </div>

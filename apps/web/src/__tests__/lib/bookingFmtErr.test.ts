@@ -18,8 +18,8 @@ describe('fmtErr on the public booking page', () => {
     });
 
     it('keeps the friendly texts for known business errors', () => {
-        expect(fmtErr({ code: 'booking_slot_unavailable', message: 'x' }, russian)).toBe('Это время уже занято. Выберите другой свободный слот.');
-        expect(fmtErr({ message: 'staff is not assigned to branch' }, russian)).toContain('мастер не прикреплён');
+        expect(fmtErr({ code: 'booking_slot_unavailable', message: 'x' }, russian)).toBe('Это время уже занято. Выберите другое.');
+        expect(fmtErr({ message: 'staff is not assigned to branch' }, russian)).toContain('работает в другом филиале');
     });
 
     it('shows the known business errors in the UI language', () => {

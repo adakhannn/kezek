@@ -15,7 +15,7 @@ import { readRequiredEnv, skipIfMissingE2EEnv } from './testEnv';
 
 skipIfMissingE2EEnv('promotion-application.spec.ts', ['E2E_TEST_BUSINESS_SLUG', 'E2E_TEST_MANAGER_EMAIL', 'E2E_TEST_BRANCH_ID']);
 
-const PROMO_ALERT = 'При оплате будет применена акция:';
+const PROMO_ALERT = 'К записи применится акция:';
 
 test.describe('Применение промо при бронировании', () => {
     test('должен показать акцию в потоке записи и создать бронирование', async ({ page }) => {

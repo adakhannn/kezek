@@ -198,7 +198,7 @@ describe('Staff cabinet pages basic render', () => {
         );
 
         expect(html).toContain('Фильтры свободных слотов');
-        expect(html).toContain('Свободные слоты');
+        expect(html).toContain('Свободное время');
         // При отсутствии данных показываем подсказку "Нет свободных слотов"
         expect(html).toContain('Нет свободных слотов');
     });

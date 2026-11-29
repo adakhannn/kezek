@@ -70,7 +70,7 @@ export function ServiceSelector({
             <BookingEmptyState
                 type="error"
                 title={t('booking.error.servicesTitle', 'Не удалось загрузить услуги мастера')}
-                message={t('booking.error.servicesLoad', 'Это ошибка загрузки, а не отсутствие услуг. Повторите попытку.')}
+                message={t('booking.error.servicesLoad', 'Услуги не загрузились. Попробуйте ещё раз.')}
                 action={
                     onRetry ? (
                         <button

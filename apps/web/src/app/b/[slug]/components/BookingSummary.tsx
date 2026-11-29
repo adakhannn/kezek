@@ -75,7 +75,7 @@ export function BookingSummary({
         { label: t('booking.summary.day', 'День'), value: dayLabel, done: Boolean(dayLabel) },
         {
             label: t('booking.summary.time', 'Время'),
-            value: step >= 5 ? t('booking.summary.selectSlot', 'Выберите слот') : t('booking.summary.pending', 'Откроется позже'),
+            value: step >= 5 ? t('booking.summary.selectSlot', 'Выберите время') : t('booking.summary.pending', 'Откроется позже'),
             done: false,
         },
     ];
@@ -221,7 +221,7 @@ export function BookingSummary({
                     <div className="mt-5">
                         <AlertBanner
                             variant="success"
-                            title={t('booking.summary.promotionWillApply', 'На выбранный филиал уже есть акции')}
+                            title={t('booking.summary.promotionWillApply', 'К записи применится акция:')}
                             message={branchPromotions
                                 .map((promotion) => getPromotionDescription(promotion, t))
                                 .join(' · ')}

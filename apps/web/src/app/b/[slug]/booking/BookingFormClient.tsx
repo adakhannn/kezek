@@ -21,13 +21,13 @@ export function BookingFormClient(props: BookingFormProps): JSX.Element {
                 <div className="flex min-h-screen items-center justify-center px-4 [background:var(--surface-canvas)]">
                     <div className="w-full max-w-xl rounded-[28px] border border-[var(--border-subtle)] bg-[var(--surface-card)] p-8 text-center shadow-[var(--shadow-lg)]">
                         <p className="type-label text-[var(--status-danger)]">
-                            {t('booking.error.badge', 'Поток записи временно недоступен')}
+                            {t('booking.error.badge', 'Запись временно недоступна')}
                         </p>
                         <h1 className="type-page-title mt-3 [color:var(--text-primary)]">
-                            {t('booking.error.title', 'Ошибка при загрузке формы бронирования')}
+                            {t('booking.error.title', 'Форма записи не загрузилась')}
                         </h1>
                         <p className="type-body mt-3 [color:var(--text-secondary)]">
-                            {t('booking.error.message', 'Произошла ошибка при отображении формы бронирования. Попробуйте обновить страницу.')}
+                            {t('booking.error.message', 'Не удалось показать форму записи. Обновите страницу.')}
                         </p>
                         <button
                             type="button"

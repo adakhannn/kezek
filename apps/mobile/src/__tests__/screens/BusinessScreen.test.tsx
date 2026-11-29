@@ -142,7 +142,7 @@ describe('BusinessPageContent', () => {
         render(<BusinessPageContent data={{ ...data, branches: [] }} onBook={jest.fn()} onOpenMap={jest.fn()} />);
 
         expect(screen.queryByText('Записаться')).toBeNull();
-        expect(screen.getByText('У этого бизнеса нет активных филиалов. Пожалуйста, вернитесь позже.')).toBeTruthy();
+        expect(screen.getByText('Здесь пока нельзя записаться онлайн. Загляните позже.')).toBeTruthy();
     });
 
     test('a business nobody can book yet shows a calm state (package 3)', () => {

@@ -53,7 +53,7 @@ export default function BusinessInfo({ data }: { data: Data }) {
     const { t, locale } = useLanguage();
     const queryClient = useQueryClient();
     const hasActiveBranches = branches.length > 0;
-    const noBranchesMessage = t('booking.empty.noBranches', 'У этого бизнеса нет активных филиалов. Пожалуйста, вернитесь позже.');
+    const noBranchesMessage = t('booking.empty.noBranches', 'Здесь пока нельзя записаться онлайн. Загляните позже.');
 
     const handlePrefetchBookingData = () => {
         const branchIds = branches.map((branch) => branch.id);
@@ -136,7 +136,7 @@ export default function BusinessInfo({ data }: { data: Data }) {
                                         <Badge variant={hasActiveBranches ? 'info' : 'neutral'}>
                                             {hasActiveBranches
                                                 ? t('business.hero.bookable', 'Онлайн-запись доступна')
-                                                : t('booking.step1.noBranches', 'Нет активных филиалов.')}
+                                                : t('booking.step1.noBranches', 'Онлайн-запись пока недоступна.')}
                                         </Badge>
                                     </div>
                                 }
@@ -468,7 +468,7 @@ export default function BusinessInfo({ data }: { data: Data }) {
                             <SectionHeader
                                 title={hasActiveBranches
                                     ? t('business.cta.title', 'Записаться онлайн')
-                                    : t('booking.step1.noBranches', 'Нет активных филиалов.')}
+                                    : t('booking.step1.noBranches', 'Онлайн-запись пока недоступна.')}
                                 description={hasActiveBranches ? undefined : noBranchesMessage}
                             />
                             <div className="mt-5 flex flex-col gap-2">
