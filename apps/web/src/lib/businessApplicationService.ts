@@ -1,4 +1,4 @@
-import { databaseFailure, reportDatabaseError } from '@/lib/apiErrorHandler';
+import { DATABASE_FAILURE_MESSAGES, databaseFailure, reportDatabaseError } from '@/lib/apiErrorHandler';
 import { mapApplicationPolicyError } from '@/lib/applicationPolicy';
 import { normalizeBusinessNameForMatch } from '@/lib/businessName';
 import { slugifyBusinessName } from '@/lib/businessSlug';
@@ -52,12 +52,137 @@ function safeUrl(value: unknown): string | null {
     }
 }
 
-function directoryLinks(input: BusinessApplicationInput): DirectoryLinks {
+const INSTAGRAM_HANDLE = /^@?([A-Za-z0-9._]{1,30})$/;
+const INSTAGRAM_HOST = /^(?:https?:\/\/)?(?:www\.)?instagram\.com\//i;
+const TWO_GIS_HOST = /^(?:https?:\/\/)?(?:www\.)?2gis\.[a-z]{2,}\//i;
+
+/**
+ * A directory field the applicant typed: a link (with or without https://) or plain text. A link
+ * goes to directory_links (the first branch shows it to clients); text that is not a link is kept
+ * for the reviewer in the comment instead of being dropped.
+ */
+type DirectoryValue = { url: string | null; note: string | null };
+
+function directoryValue(raw: string, host: RegExp, handleBase?: string): DirectoryValue {
+    if (!raw) return { url: null, note: null };
+    const handle = handleBase ? raw.match(INSTAGRAM_HANDLE) : null;
+    if (handle && handleBase) return { url: `${handleBase}${handle[1]}`, note: null };
+    const url = safeUrl(raw) ?? (host.test(raw) ? safeUrl(`https://${raw.replace(/^https?:\/\//i, '')}`) : null);
+    return url ? { url, note: null } : { url: null, note: raw };
+}
+
+/** `@salon_osh`, `salon_osh` or `instagram.com/salon_osh` → `https://instagram.com/salon_osh`. */
+export function normalizeInstagram(value: unknown): DirectoryValue {
+    return directoryValue(text(value, 500), INSTAGRAM_HOST, 'https://instagram.com/');
+}
+
+/** A 2GIS link, with or without the scheme; other text is a note for the reviewer. */
+export function normalizeTwoGis(value: unknown): DirectoryValue {
+    return directoryValue(text(value, 500), TWO_GIS_HOST);
+}
+
+function directoryLinks(input: BusinessApplicationInput): { links: DirectoryLinks; notes: string[] } {
+    const instagram = normalizeInstagram(input.instagram);
+    const twoGis = normalizeTwoGis(input.two_gis);
+    const notes = [
+        instagram.note ? `Instagram: ${instagram.note}` : null,
+        twoGis.note ? `2GIS: ${twoGis.note}` : null,
+    ].filter((note): note is string => Boolean(note));
     return {
-        instagram: safeUrl(input.instagram),
-        two_gis: safeUrl(input.two_gis),
-        google_maps: safeUrl(input.google_maps),
-        yandex_maps: safeUrl(input.yandex_maps),
+        links: {
+            instagram: instagram.url,
+            two_gis: twoGis.url,
+            google_maps: safeUrl(input.google_maps),
+            yandex_maps: safeUrl(input.yandex_maps),
+        },
+        notes,
+    };
+}
+
+const EMAIL_PATTERN = /^[^\s@]+@[^\s@]+\.[^\s@]+$/;
+
+/**
+ * The contact rule of the application form (web and app): the phone is required (the team calls
+ * or writes to it, and the duplicate limits are keyed on it); e-mail is optional, checked when given.
+ */
+export function validateApplicationContacts(params: { phone: string | null; email: string }):
+    | { ok: true }
+    | { ok: false; code: 'required_fields' | 'invalid_email' } {
+    if (!params.phone) return { ok: false, code: 'required_fields' };
+    if (params.email && !EMAIL_PATTERN.test(params.email)) return { ok: false, code: 'invalid_email' };
+    return { ok: true };
+}
+
+export type MyBusinessApplicationStatus = 'pending' | 'approved' | 'rejected';
+
+export type MyBusinessApplication = {
+    id: string;
+    status: MyBusinessApplicationStatus;
+    created_at: string;
+    reviewed_at: string | null;
+    business_name: string;
+    category: string | null;
+    /** The reviewer's reason, only for a rejected application. */
+    rejection_reason: string | null;
+    /** The created business, once approved. */
+    business: { id: string; slug: string | null } | null;
+};
+
+type MyApplicationRow = {
+    id: string;
+    status: string | null;
+    created_at: string;
+    reviewed_at: string | null;
+    business_name: string | null;
+    category: string | null;
+    review_note: string | null;
+    created_business_id: string | null;
+};
+
+/**
+ * The signed-in applicant's latest business application (service client, always filtered by
+ * `userId`). `new` and `contacted` are both «pending» for the applicant.
+ */
+export async function readMyLatestBusinessApplication(params: {
+    admin: AdminLike;
+    userId: string;
+}): Promise<MyBusinessApplication | null> {
+    const { data, error } = await params.admin
+        .from('business_registration_applications')
+        .select('id,status,created_at,reviewed_at,business_name,category,review_note,created_business_id')
+        .eq('applicant_user_id', params.userId)
+        .order('created_at', { ascending: false })
+        .limit(1)
+        .maybeSingle();
+    if (error) throw databaseFailure(error, DATABASE_FAILURE_MESSAGES.load);
+    if (!data) return null;
+
+    const row = data as MyApplicationRow;
+    const status: MyBusinessApplicationStatus = row.status === 'approved'
+        ? 'approved'
+        : row.status === 'rejected' ? 'rejected' : 'pending';
+
+    let business: MyBusinessApplication['business'] = null;
+    if (status === 'approved' && row.created_business_id) {
+        const { data: created, error: businessError } = await params.admin
+            .from('businesses')
+            .select('id,slug')
+            .eq('id', row.created_business_id)
+            .maybeSingle();
+        if (businessError) throw databaseFailure(businessError, DATABASE_FAILURE_MESSAGES.load);
+        const found = created as { id: string; slug: string | null } | null;
+        business = { id: row.created_business_id, slug: found?.slug ?? null };
+    }
+
+    return {
+        id: row.id,
+        status,
+        created_at: row.created_at,
+        reviewed_at: row.reviewed_at,
+        business_name: row.business_name ?? '',
+        category: row.category,
+        rejection_reason: status === 'rejected' ? row.review_note?.trim() || null : null,
+        business,
     };
 }
 
@@ -250,10 +375,11 @@ export async function submitBusinessApplication(params: {
     const businessName = text(params.input.business_name, 180);
     const phone = normalizePhoneToE164(text(params.input.phone, 40));
     const email = text(params.input.email, 254).toLowerCase();
-    if (!contactName || !businessName || !phone || !email) {
-        return { ok: false as const, status: 400, code: 'required_fields', message: 'Укажите имя, название бизнеса, телефон и email.' };
+    const contacts = validateApplicationContacts({ phone, email });
+    if (!contactName || !businessName || !phone || (!contacts.ok && contacts.code === 'required_fields')) {
+        return { ok: false as const, status: 400, code: 'required_fields', message: 'Укажите имя, название бизнеса и телефон.' };
     }
-    if (!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email)) {
+    if (!contacts.ok) {
         return { ok: false as const, status: 400, code: 'invalid_email', message: 'Укажите корректный email.' };
     }
 
@@ -293,17 +419,19 @@ export async function submitBusinessApplication(params: {
         return { ok: false as const, status: 409, code: 'recent_duplicate', message: 'Заявка с этим номером уже отправлена. Мы скоро свяжемся с вами.' };
     }
 
+    const { links, notes } = directoryLinks(params.input);
+    const comment = [text(params.input.comment, 2000), ...notes].filter(Boolean).join('\n\n').slice(0, 3000);
     const { data, error } = await params.admin
         .from('business_registration_applications')
         .insert({
             applicant_user_id: params.userId ?? null,
             contact_name: contactName,
             phone,
-            email,
+            email: email || null,
             business_name: businessName,
             category: text(params.input.category, 120) || null,
-            comment: text(params.input.comment, 2000) || null,
-            directory_links: directoryLinks(params.input),
+            comment: comment || null,
+            directory_links: links,
             source: 'web',
         })
         .select('id')

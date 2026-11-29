@@ -1,13 +1,49 @@
 export const runtime = 'nodejs';
 export const dynamic = 'force-dynamic';
 
-import { publicErrorMessage } from '@/lib/apiErrorHandler';
-import { submitBusinessApplication, type BusinessApplicationInput } from '@/lib/businessApplicationService';
+import { NextResponse } from 'next/server';
+
+import { serverBusinessRu } from '@/app/_components/i18n/dictionaries/serverBusiness.ru';
+import { serverCommonRu } from '@/app/_components/i18n/dictionaries/serverCommon.ru';
+import { createErrorResponse, DATABASE_FAILURE_MESSAGES, publicErrorMessage, withErrorHandler } from '@/lib/apiErrorHandler';
+import {
+    readMyLatestBusinessApplication,
+    submitBusinessApplication,
+    type BusinessApplicationInput,
+} from '@/lib/businessApplicationService';
 import { notifyBusinessApplicationSubmitted } from '@/lib/businessRoleApplicationNotificationService';
 import { logError } from '@/lib/log';
 import { RateLimitConfigs, routeRateLimit, withRateLimit } from '@/lib/rateLimit';
 import { withLocalizedMessages } from '@/lib/serverMessages';
 import { createSupabaseAdminClient, createSupabaseServerClient } from '@/lib/supabaseHelpers';
+
+/**
+ * The signed-in user's latest business application and its status (web /business/apply and the
+ * app's BusinessApplyScreen). Read with the service client, filtered by the caller's own user id.
+ */
+export async function GET() {
+    return withErrorHandler('BusinessApplicationStatus', async () => {
+        const supabase = await createSupabaseServerClient();
+        const { data: { user } } = await supabase.auth.getUser();
+        if (!user) return createErrorResponse('auth', serverCommonRu['server.common.authRequired'], undefined, 401);
+
+        let admin: ReturnType<typeof createSupabaseAdminClient>;
+        try {
+            admin = createSupabaseAdminClient();
+        } catch (error) {
+            logError('BusinessApplicationStatus', 'Service client is not configured', error);
+            return createErrorResponse('service_unavailable', serverBusinessRu['server.business.applicationsServiceNotConfigured'], undefined, 503);
+        }
+
+        try {
+            const application = await readMyLatestBusinessApplication({ admin, userId: user.id });
+            return NextResponse.json({ ok: true as const, application });
+        } catch (error) {
+            logError('BusinessApplicationStatus', 'Could not read the applicant status', error);
+            return createErrorResponse('internal', DATABASE_FAILURE_MESSAGES.load, undefined, 500);
+        }
+    });
+}
 
 // The sign-in answer comes before withRateLimit, which translates the other messages (FE-10).
 export const POST = withLocalizedMessages(async function POST(request: Request) {

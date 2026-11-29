@@ -5,7 +5,7 @@ export const serverBusinessKy = {
     // Business registration applications (/api/business-applications)
     'server.business.applicationSignInRequired': 'Арыз жөнөтүүдөн мурун Kezek аккаунтуна кириңиз.',
     'server.business.applicationSubmitFailed': 'Арызды жөнөтүү мүмкүн болгон жок',
-    'server.business.applicationRequiredFields': 'Атыңызды, бизнестин аталышын, телефонду жана email дарегин көрсөтүңүз.',
+    'server.business.applicationRequiredFields': 'Атыңызды, бизнестин аталышын жана телефонду көрсөтүңүз.',
     'server.business.applicationInvalidEmail': 'Туура email дарегин көрсөтүңүз.',
     'server.business.businessNameCheckFailed': 'Бизнестин аталышын текшерүү мүмкүн болгон жок',
     'server.business.applicationCheckFailed': 'Арызды текшерүү мүмкүн болгон жок',

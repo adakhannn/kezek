@@ -7,6 +7,7 @@ import {
     type BusinessOption,
     type CategoryOption,
     type EvidenceLinks,
+    type MyBusinessApplication,
     type MyRoleApplication,
     type RoleApplicationMode,
 } from './applicationModel';
@@ -62,6 +63,13 @@ export async function fetchBusinessApplicationDefaults(): Promise<BusinessApplic
             notificationEmails: (emailsResult.data ?? []) as { email: string | null; verified?: boolean | null; enabled?: boolean | null }[],
         }),
     };
+}
+
+/** The signed-in user's latest business application (null when there is none), as on the website. */
+export async function fetchMyBusinessApplication(): Promise<MyBusinessApplication | null> {
+    const response = await apiRequest<{ ok?: boolean; application?: MyBusinessApplication | null }>('/business-applications');
+    if (!response?.ok) throw new Error('Business application status was not loaded');
+    return response.application ?? null;
 }
 
 export async function submitBusinessApplication(form: BusinessApplicationForm, category: string): Promise<void> {

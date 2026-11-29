@@ -101,8 +101,8 @@ describe('businessApplicationService', () => {
         expect(insertQuery.insert).not.toHaveBeenCalled();
     });
 
-    test('requires email without requiring a city', async () => {
-        const { admin } = createAdmin();
+    test('accepts a phone without an e-mail and stores no e-mail', async () => {
+        const { admin, insertQuery } = createAdmin();
         const result = await submitBusinessApplication({
             admin: admin as never,
             input: {
@@ -112,8 +112,57 @@ describe('businessApplicationService', () => {
             },
         });
 
-        expect(result).toMatchObject({ ok: false, status: 400, code: 'required_fields' });
+        expect(result).toEqual({ ok: true, id: 'application-id' });
+        expect(insertQuery.insert.mock.calls[0][0]).toMatchObject({ email: null });
+    });
+
+    test('requires a phone even when an e-mail is given', async () => {
+        const { admin } = createAdmin();
+        const result = await submitBusinessApplication({
+            admin: admin as never,
+            input: {
+                contact_name: 'Ada',
+                email: 'ada@example.com',
+                business_name: 'Salon',
+            },
+        });
+
+        expect(result).toMatchObject({ ok: false, status: 400, code: 'required_fields', message: 'Укажите имя, название бизнеса и телефон.' });
         expect(admin.from).not.toHaveBeenCalled();
+    });
+
+    test('checks an e-mail only when it is given', async () => {
+        const { admin } = createAdmin();
+        const result = await submitBusinessApplication({
+            admin: admin as never,
+            input: { contact_name: 'Ada', phone: '+996555123456', business_name: 'Salon', email: 'ada@' },
+        });
+
+        expect(result).toMatchObject({ ok: false, status: 400, code: 'invalid_email' });
+    });
+
+    test('turns an Instagram handle into a link and keeps 2GIS text for the reviewer', async () => {
+        const { admin, insertQuery } = createAdmin();
+        await submitBusinessApplication({
+            admin: admin as never,
+            input: {
+                contact_name: 'Ada',
+                phone: '+996555123456',
+                business_name: 'Salon',
+                comment: 'Работаем с 2020 года',
+                instagram: '@salon_osh',
+                two_gis: 'Ош, ул. Ленина 1',
+            },
+        });
+
+        const inserted = insertQuery.insert.mock.calls[0][0];
+        expect(inserted.directory_links).toEqual({
+            instagram: 'https://instagram.com/salon_osh',
+            two_gis: null,
+            google_maps: null,
+            yandex_maps: null,
+        });
+        expect(inserted.comment).toBe('Работаем с 2020 года\n\n2GIS: Ош, ул. Ленина 1');
     });
 
     test('does not store a legacy client-provided city', async () => {

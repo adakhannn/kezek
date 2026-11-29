@@ -9,6 +9,18 @@ export const PROPOSE_CATEGORY_VALUE = '__propose_category__';
 
 export type CategoryOption = { slug: string; name: string };
 
+/** GET /api/business-applications: the applicant's latest application, as on the website. */
+export type MyBusinessApplication = {
+    id: string;
+    status: 'pending' | 'approved' | 'rejected';
+    created_at: string;
+    reviewed_at: string | null;
+    business_name: string;
+    category: string | null;
+    rejection_reason: string | null;
+    business: { id: string; slug: string | null } | null;
+};
+
 export type BusinessApplicationForm = {
     contact_name: string;
     phone: string;
@@ -69,16 +81,20 @@ export function resolveCategory(choice: string, proposed: string): string {
     return choice === PROPOSE_CATEGORY_VALUE ? proposed.trim() : choice;
 }
 
-/** The first check of the form before sending, else null (the server checks the rest). */
+/**
+ * The first check of the form before sending, else null (the server checks the rest). The contact
+ * rule of the website: the phone is required, the e-mail is optional and checked when given.
+ */
 export function businessApplicationError(
     form: BusinessApplicationForm,
     choice: string,
     proposed: string,
 ): MobileI18nKey | null {
-    if (!form.contact_name.trim() || !form.phone.trim() || !form.email.trim() || !form.business_name.trim()) {
+    if (!form.contact_name.trim() || !form.phone.trim() || !form.business_name.trim()) {
         return 'parity.apply.error.requiredFields';
     }
-    if (!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(form.email.trim())) return 'parity.apply.error.invalidEmail';
+    const email = form.email.trim();
+    if (email && !/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email)) return 'parity.apply.error.invalidEmail';
     if (!resolveCategory(choice, proposed)) {
         return choice === PROPOSE_CATEGORY_VALUE ? 'parity.apply.error.proposedCategoryRequired' : 'parity.apply.error.categoryRequired';
     }

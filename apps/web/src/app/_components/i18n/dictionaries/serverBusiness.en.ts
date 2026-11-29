@@ -5,7 +5,7 @@ export const serverBusinessEn = {
     // Business registration applications (/api/business-applications)
     'server.business.applicationSignInRequired': 'Sign in to your Kezek account before submitting an application.',
     'server.business.applicationSubmitFailed': 'Could not submit the application',
-    'server.business.applicationRequiredFields': 'Enter your name, business name, phone, and email.',
+    'server.business.applicationRequiredFields': 'Enter your name, business name, and phone.',
     'server.business.applicationInvalidEmail': 'Enter a valid email address.',
     'server.business.businessNameCheckFailed': 'Could not check the business name',
     'server.business.applicationCheckFailed': 'Could not check the application',

@@ -59,9 +59,12 @@ function createInitialForm(initialValues?: BusinessApplicationInitialValues) {
 export function BusinessApplicationForm({
     categories,
     initialValues,
+    onSubmitted,
 }: {
     categories: BusinessCategoryOption[];
     initialValues?: BusinessApplicationInitialValues;
+    /** Called after a successful submission instead of showing the form's own confirmation. */
+    onSubmitted?: () => void;
 }) {
     const { t } = useLanguage();
     const [form, setForm] = useState(() => createInitialForm(initialValues));
@@ -109,6 +112,10 @@ export function BusinessApplicationForm({
                 );
                 return;
             }
+            if (onSubmitted) {
+                onSubmitted();
+                return;
+            }
             setSent(true);
             setForm(createInitialForm(initialValues));
             setCategoryChoice(categories.length ? '' : PROPOSE_CATEGORY_VALUE);
@@ -147,7 +154,13 @@ export function BusinessApplicationForm({
                             helperText={t('business.apply.field.phoneHint')}
                             {...field('phone')}
                         />
-                        <Input label="Email" type="email" required {...field('email')} />
+                        <Input
+                            label={t('business.apply.field.emailOptional')}
+                            type="email"
+                            autoComplete="email"
+                            helperText={t('business.apply.field.emailHint')}
+                            {...field('email')}
+                        />
                         <Input label={t('business.apply.field.businessName')} required {...field('business_name')} />
                         <Select
                             id="business-category"
@@ -197,8 +210,8 @@ export function BusinessApplicationForm({
                             </p>
                         </div>
                         <div className="grid gap-4 sm:grid-cols-2">
-                            <Input label="Instagram" type="url" placeholder="https://instagram.com/..." {...field('instagram')} />
-                            <Input label={t('business.apply.links.twoGis', '2ГИС')} type="url" placeholder="https://2gis.ru/..." {...field('two_gis')} />
+                            <Input label="Instagram" autoCapitalize="none" placeholder={t('business.apply.links.instagramPlaceholder')} {...field('instagram')} />
+                            <Input label={t('business.apply.links.twoGis', '2ГИС')} placeholder={t('business.apply.links.twoGisPlaceholder')} {...field('two_gis')} />
                             <Input label={t('business.apply.links.googleMaps')} type="url" placeholder="https://maps.google.com/..." {...field('google_maps')} />
                             <Input label={t('business.apply.links.yandexMaps')} type="url" placeholder="https://yandex.ru/maps/..." {...field('yandex_maps')} />
                         </div>
