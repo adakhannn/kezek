@@ -48,11 +48,15 @@ describe('Business application localization', () => {
     });
 
     it('switches authenticated form labels, actions, and server error codes', async () => {
-        global.fetch = jest.fn().mockResolvedValue({
-            ok: false,
-            json: async () => ({ ok: false, code: 'active_limit' }),
-        });
+        global.fetch = jest.fn()
+            // GET: no application yet, so the form is shown.
+            .mockResolvedValueOnce({ ok: true, json: async () => ({ ok: true, application: null }) })
+            .mockResolvedValue({
+                ok: false,
+                json: async () => ({ ok: false, code: 'active_limit' }),
+            });
         const { container } = renderPage(true);
+        await screen.findByLabelText('Ваше имя');
 
         fireEvent.click(screen.getByRole('button', { name: 'English' }));
 

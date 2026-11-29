@@ -2,11 +2,8 @@
 
 import Link from 'next/link';
 
-import {
-    BusinessApplicationForm,
-    type BusinessApplicationInitialValues,
-    type BusinessCategoryOption,
-} from './BusinessApplicationForm';
+import type { BusinessApplicationInitialValues, BusinessCategoryOption } from './BusinessApplicationForm';
+import { BusinessApplicationFlow } from './BusinessApplicationStatus';
 
 import { useLanguage } from '@/app/_components/i18n/LanguageProvider';
 import { Card } from '@/components/ui/Card';
@@ -37,18 +34,7 @@ export function BusinessApplicationPageContent({
             </div>
 
             {isAuthenticated ? (
-                <div className="space-y-4">
-                    <div className="rounded-2xl border border-[var(--border-subtle)] bg-[var(--surface-card)] px-4 py-3 text-sm text-[var(--text-secondary)]">
-                        <span>{t('business.apply.existing.prefix')}</span>{' '}
-                        <Link
-                            href="/business/owner-apply"
-                            className="font-semibold text-[var(--accent-primary)] hover:underline"
-                        >
-                            {t('business.apply.existing.link')}
-                        </Link>
-                    </div>
-                    <BusinessApplicationForm categories={categories} initialValues={initialValues} />
-                </div>
+                <BusinessApplicationFlow categories={categories} initialValues={initialValues} />
             ) : (
                 <AuthenticationGate />
             )}
