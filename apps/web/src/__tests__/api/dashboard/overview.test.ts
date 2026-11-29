@@ -70,7 +70,7 @@ describe('GET /api/dashboard/overview (the /dashboard numbers for the mobile app
             supabase: supabaseWith({ staff: 3, services: 5, branches: 1, bookings: 0 }, bookingCalls),
             bizId: 'biz-1',
             userId: 'u-1',
-            business: { name: 'Low Fade', tz: 'Asia/Bishkek', rating_score: 61.5, owner_id: 'u-1' },
+            business: { name: 'Low Fade', slug: 'low-fade', tz: 'Asia/Bishkek', rating_score: 61.5, owner_id: 'u-1' },
         });
 
         const response = await GET();
@@ -87,6 +87,8 @@ describe('GET /api/dashboard/overview (the /dashboard numbers for the mobile app
             canAddSelfAsStaff: true,
         });
         expect(body.data.launchChecklist.steps).toHaveLength(7);
+        // Package 3: the link the owner shares, from the site origin (never kezek.kg).
+        expect(body.data.bookingLink).toBe('https://kezek.vercel.app/b/low-fade/booking');
         expect(bookingCalls).toContainEqual(['eq', 'biz_id', 'biz-1']);
         const gte = bookingCalls.find((call) => call[0] === 'gte');
         expect(String(gte?.[2])).toMatch(/T18:00:00\.000Z$/);
@@ -103,7 +105,7 @@ describe('GET /api/dashboard/overview (the /dashboard numbers for the mobile app
 
         const body = await (await GET()).json();
 
-        expect(body.data).toMatchObject({ needOnboarding: true, launchChecklist: { ready: false, next: 'serviceStaff' }, canAddSelfAsStaff: false });
+        expect(body.data).toMatchObject({ needOnboarding: true, launchChecklist: { ready: false, next: 'serviceStaff' }, canAddSelfAsStaff: false, bookingLink: null });
     });
 
     test('a failed count is an error, not zeros (FE-08)', async () => {

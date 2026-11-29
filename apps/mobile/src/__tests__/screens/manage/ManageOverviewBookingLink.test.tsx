@@ -1,0 +1,124 @@
+import React from 'react';
+import { Share } from 'react-native';
+import { fireEvent, render, screen } from '@testing-library/react-native';
+import { QueryClientProvider } from '@tanstack/react-query';
+
+import { launchChecklistFixture, ALL_LAUNCH_STEPS } from '../../launchChecklistFixture';
+import { createTestQueryClient } from '../../testQueryClient';
+import { qrRows } from '../../../components/ui/QrCode';
+import { createTranslate } from '../../../i18n';
+import { apiRequest } from '../../../lib/api';
+import { resetCurrentBusiness } from '../../../screens/manage/currentBusiness';
+import ManageOverviewScreen from '../../../screens/manage/overview/ManageOverviewScreen';
+import type { DashboardOverview } from '../../../screens/manage/overview/overviewData';
+
+jest.mock('../../../lib/api', () => ({ apiRequest: jest.fn() }));
+jest.mock('../../../lib/webLinks', () => ({ openWebAsCurrentUser: jest.fn(async () => undefined) }));
+
+const mockNavigate = jest.fn();
+const mockParams = { bizId: 'biz-1', bizName: 'Low Fade', tz: 'Asia/Bishkek' };
+jest.mock('@react-navigation/native', () => ({
+    useNavigation: () => ({ navigate: mockNavigate, goBack: jest.fn() }),
+    useRoute: () => ({ params: mockParams }),
+}));
+const mockShowToast = jest.fn();
+jest.mock('../../../contexts/ToastContext', () => ({ useToast: () => ({ showToast: mockShowToast }) }));
+
+const api = apiRequest as jest.MockedFunction<typeof apiRequest>;
+const t = createTranslate('ru');
+const LINK = 'https://kezek.vercel.app/b/low-fade/booking';
+
+function overview(overrides: Partial<DashboardOverview> = {}): DashboardOverview {
+    return {
+        staffApplications: { pending: 0 }, bizName: 'Low Fade', bizCity: null, formattedDate: '2026-11-26T06:00:00Z',
+        timezone: 'Asia/Bishkek', bookingsToday: 0, staffActive: 0, servicesActive: 0, branchesCount: 0,
+        launchChecklist: launchChecklistFixture(), needOnboarding: true, canAddSelfAsStaff: false,
+        bookingLink: LINK, ratingScore: null, ratingConfigScope: null, ratingWeights: null,
+        ...overrides,
+    };
+}
+
+function serve(data: DashboardOverview) {
+    api.mockImplementation(async (endpoint: string) => {
+        if (endpoint === '/api/dashboard/overview') return { ok: true, data };
+        return { ok: true };
+    });
+}
+
+const renderScreen = () => render(
+    <QueryClientProvider client={createTestQueryClient()}>
+        <ManageOverviewScreen />
+    </QueryClientProvider>,
+);
+
+jest.setTimeout(20000);
+
+beforeEach(() => {
+    jest.clearAllMocks();
+    resetCurrentBusiness();
+});
+
+describe('owner home: «Ваша ссылка для клиентов» (the website card)', () => {
+    test('shows the server link and says it starts working after the launch steps', async () => {
+        serve(overview());
+        renderScreen();
+
+        expect(await screen.findByTestId('overview-booking-link', {}, { timeout: 5000 })).toBeTruthy();
+        expect(screen.getByText(t('ops.home.bookingLink.title'))).toBeTruthy();
+        expect(screen.getByTestId('overview-booking-link-url').props.children).toBe(LINK);
+        expect(screen.getByText(t('ops.home.bookingLink.notReady'))).toBeTruthy();
+    });
+
+    test('a ready business gets the sharing text instead', async () => {
+        serve(overview({ launchChecklist: launchChecklistFixture(ALL_LAUNCH_STEPS.slice(0, 5)), needOnboarding: false }));
+        renderScreen();
+
+        expect(await screen.findByText(t('ops.home.bookingLink.description'), {}, { timeout: 5000 })).toBeTruthy();
+        expect(screen.queryByText(t('ops.home.bookingLink.notReady'))).toBeNull();
+    });
+
+    test('«Поделиться» opens the share sheet with the link, «Скопировать» with the bare link', async () => {
+        const share = jest.spyOn(Share, 'share').mockResolvedValue({ action: 'sharedAction' });
+        serve(overview());
+        renderScreen();
+
+        fireEvent.press(await screen.findByTestId('overview-booking-link-share', {}, { timeout: 5000 }));
+        expect(share).toHaveBeenLastCalledWith({ message: t('ops.home.bookingLink.shareText', { name: 'Low Fade', url: LINK }), url: LINK });
+        fireEvent.press(screen.getByTestId('overview-booking-link-copy'));
+        expect(share).toHaveBeenLastCalledWith({ message: LINK, url: LINK });
+        share.mockRestore();
+    });
+
+    test('the QR code of the link is drawn in the app', async () => {
+        serve(overview());
+        renderScreen();
+
+        fireEvent.press(await screen.findByTestId('overview-booking-link-qr-toggle', {}, { timeout: 5000 }));
+        const qr = screen.getByTestId('overview-booking-link-qr');
+        expect(qr.props.accessibilityLabel).toBe(t('ops.home.bookingLink.qrAlt'));
+        expect(screen.getByText(t('ops.home.bookingLink.qrSaveHint'))).toBeTruthy();
+        fireEvent.press(screen.getByTestId('overview-booking-link-qr-toggle'));
+        expect(screen.queryByTestId('overview-booking-link-qr')).toBeNull();
+    });
+
+    test('an older server without the link: no card', async () => {
+        serve(overview({ bookingLink: undefined }));
+        renderScreen();
+
+        expect(await screen.findByTestId('overview-launch', {}, { timeout: 5000 })).toBeTruthy();
+        expect(screen.queryByTestId('overview-booking-link')).toBeNull();
+    });
+});
+
+describe('qrRows', () => {
+    test('encodes the link as a square matrix with the three finder patterns', () => {
+        const { size, rows } = qrRows(LINK);
+        expect(size).toBeGreaterThanOrEqual(21);
+        expect(rows).toHaveLength(size);
+        for (const runs of rows) expect(runs.reduce((sum, run) => sum + run.length, 0)).toBe(size);
+        // Every finder pattern starts its row with seven dark modules.
+        expect(rows[0][0]).toEqual({ dark: true, length: 7 });
+        expect(rows[0].at(-1)).toEqual({ dark: true, length: 7 });
+        expect(rows[size - 1][0]).toEqual({ dark: true, length: 7 });
+    });
+});
