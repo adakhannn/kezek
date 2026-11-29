@@ -24,14 +24,22 @@ import type { RootStackParamList } from '../../../navigation/types';
 import { MANAGE_MENU, type ManageRouteParams } from '../manageMenu';
 import { useCurrentBusinessReady } from '../opsKit/format';
 import { LoadError, ScreenSkeleton, ui } from '../opsKit/ui';
-import { fetchOverview, homeFocus, onboardingItems, SECTION_WEB_PATH, type DashboardOverview, type DashboardSection } from './overviewData';
+import { openLaunchTarget } from './launchNav';
+import { LaunchChecklistSection } from './LaunchChecklistSection';
+import { fetchOverview, homeFocus, quickActions, SECTION_WEB_PATH, type DashboardOverview, type DashboardSection } from './overviewData';
 
 type Nav = NativeStackNavigationProp<RootStackParamList>;
 
-/** Screens of this app for the sections the home links to; others come from the hub menu by key. */
+/**
+ * Screens of this app for the sections the home links to; others come from the hub menu by key.
+ * «Добавить …» open the create forms, as on the website.
+ */
 const OWN_SECTION_ROUTES: Partial<Record<DashboardSection, keyof RootStackParamList>> = {
     bookings: 'ManageBookings',
     roleApplications: 'ManageRoleApplications',
+    staffNew: 'ManageStaffNew',
+    servicesNew: 'ManageServiceEdit',
+    branchesNew: 'ManageBranchEdit',
 };
 /** The hub menu key (the website section) of each link. */
 const SECTION_MENU_KEY: Record<DashboardSection, string> = {
@@ -41,6 +49,7 @@ const SECTION_MENU_KEY: Record<DashboardSection, string> = {
     services: 'services',
     servicesNew: 'services',
     branches: 'branches',
+    branchesNew: 'branches',
     roleApplications: 'roleApplications',
 };
 
@@ -56,13 +65,6 @@ const METRICS: { key: keyof Pick<DashboardOverview, 'bookingsToday' | 'staffActi
     { key: 'staffActive', title: 'ops.home.kpi.activeStaff', hint: 'ops.home.stats.activeStaffHint', action: 'ops.home.kpi.manageStaff', section: 'staff', icon: 'people' },
     { key: 'servicesActive', title: 'ops.home.kpi.activeServices', hint: 'ops.home.kpi.activeServicesHint', action: 'ops.home.kpi.goToServices', section: 'services', icon: 'clipboard' },
     { key: 'branchesCount', title: 'ops.home.kpi.branches', hint: 'ops.home.kpi.branchesHint', action: 'ops.home.kpi.branchesList', section: 'branches', icon: 'business' },
-];
-
-const QUICK_ACTIONS: { key: string; title: MobileI18nKey; hint: MobileI18nKey; section: DashboardSection; icon: keyof typeof Ionicons.glyphMap }[] = [
-    { key: 'openCalendar', title: 'ops.home.quick.openCalendar', hint: 'ops.home.quick.openCalendarHint', section: 'bookings', icon: 'calendar-outline' },
-    { key: 'addStaff', title: 'ops.home.quick.addStaff', hint: 'ops.home.quick.addStaffHint', section: 'staffNew', icon: 'person-add-outline' },
-    { key: 'addService', title: 'ops.home.quick.addService', hint: 'ops.home.quick.addServiceHint', section: 'servicesNew', icon: 'add-circle-outline' },
-    { key: 'assignServices', title: 'ops.home.quick.assignServices', hint: 'ops.home.quick.assignServicesHint', section: 'staff', icon: 'git-network-outline' },
 ];
 
 const FOCUS_ICON = { warning: 'alert-circle', info: 'information-circle', success: 'checkmark-circle' } as const;
@@ -100,7 +102,7 @@ export default function ManageOverviewScreen() {
 
     const data = query.data;
     const focus = homeFocus(data);
-    const missing = onboardingItems(data);
+    const focusStep = focus.step;
     const tone = colors.tone[focus.tone];
     const weights = data.ratingWeights;
     const onRefresh = async () => {
@@ -141,16 +143,22 @@ export default function ManageOverviewScreen() {
                 <Text style={styles.focusTitle} accessibilityRole="header">
                     {t(focus.titleKey)}{focus.count != null ? ` · ${focus.count}` : ''}
                 </Text>
-                <Text style={ui.muted}>{t(focus.descriptionKey)}</Text>
-                <Button title={t(focus.ctaKey)} onPress={() => void openSection(focus.section)} fullWidth style={styles.focusButton} />
+                <Text style={ui.muted}>{t(focus.description.key, focus.description.params)}</Text>
+                <Button
+                    title={t(focus.ctaKey)}
+                    onPress={() => (focusStep ? openLaunchTarget(navigation, routeParams, focusStep) : void openSection(focus.section))}
+                    fullWidth
+                    style={styles.focusButton}
+                    testID="overview-focus-cta"
+                />
             </Card>
 
             <Section title={t('ops.home.quick.title')}>
                 <ListGroup inset>
-                    {QUICK_ACTIONS.map((action) => (
+                    {quickActions(data).map((action) => (
                         <ListRow
                             key={action.key}
-                            icon={action.icon}
+                            icon={action.icon as keyof typeof Ionicons.glyphMap}
                             title={t(action.title)}
                             subtitle={t(action.hint)}
                             onPress={() => void openSection(action.section)}
@@ -160,28 +168,13 @@ export default function ManageOverviewScreen() {
                 </ListGroup>
             </Section>
 
-            {data.needOnboarding ? (
-                <Section
-                    title={t('ops.home.onboarding.title')}
-                    caption={`${t('ops.home.onboarding.summary')} · ${t('ops.home.onboarding.remaining', { count: missing.length })}`}
-                    testID="overview-onboarding"
-                >
-                    <ListGroup inset>
-                        {missing.map((item, index) => (
-                            <ListRow
-                                key={item}
-                                leading={(
-                                    <View style={styles.stepNumber}>
-                                        <Text style={styles.stepNumberText}>{index + 1}</Text>
-                                    </View>
-                                )}
-                                title={t(item)}
-                                numberOfLines={2}
-                            />
-                        ))}
-                    </ListGroup>
-                </Section>
-            ) : null}
+            <LaunchChecklistSection
+                checklist={data.launchChecklist}
+                canAddSelfAsStaff={Boolean(data.canAddSelfAsStaff)}
+                bizId={params.bizId}
+                onOpen={(target) => openLaunchTarget(navigation, routeParams, target)}
+                onChanged={() => void query.refetch()}
+            />
 
             {weights ? (
                 <Section
@@ -234,15 +227,6 @@ const styles = StyleSheet.create({
     focusIcon: { width: 36, height: 36, borderRadius: radii.md, alignItems: 'center', justifyContent: 'center' },
     focusTitle: { ...typeScale.headline, color: colors.text.primary },
     focusButton: { marginTop: space.sm },
-    stepNumber: {
-        width: 36,
-        height: 36,
-        borderRadius: radii.md,
-        alignItems: 'center',
-        justifyContent: 'center',
-        backgroundColor: colors.tone.warning.bg,
-    },
-    stepNumberText: { ...typeScale.callout, fontWeight: '700', color: colors.tone.warning.fg },
     score: { gap: space.xxs, paddingBottom: space.md },
     scoreValue: { ...typeScale.display, color: colors.text.primary },
     scoreMax: { ...typeScale.headline, color: colors.text.tertiary },

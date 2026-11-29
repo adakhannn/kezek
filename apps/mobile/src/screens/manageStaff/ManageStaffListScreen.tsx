@@ -213,6 +213,14 @@ export default function ManageStaffListScreen() {
                         compact
                         title={t(filtering ? 'manageStaff.staff.empty.notFound' : 'manageStaff.staff.empty.noStaff')}
                         message={t(filtering ? 'manageStaff.staff.empty.notFoundDesc' : 'manageStaff.staff.empty.noStaffDesc')}
+                        action={filtering ? undefined : (
+                            <Button
+                                title={t('manageStaff.staff.addStaff')}
+                                onPress={() => navigation.navigate('ManageStaffNew', { bizId: params.bizId, bizName: params.bizName, tz: params.tz })}
+                                fullWidth
+                                testID="manage-staff-empty-add"
+                            />
+                        )}
                     />
                 ) : (
                     <View style={styles.list}>
@@ -236,6 +244,18 @@ export default function ManageStaffListScreen() {
                                     />
                                     <View style={styles.actions}>
                                         {invited ? <Badge label={t('manageStaff.staff.card.invitationPending')} tone="warning" style={styles.invited} /> : <View style={styles.spacer} />}
+                                        {!invited && row.has_account === false ? (
+                                            <Button
+                                                title={t('manageStaff.staff.linkAccount')}
+                                                onPress={() => navigation.navigate('ManageStaffNew', {
+                                                    bizId: params.bizId, bizName: params.bizName, tz: params.tz, staffId: row.id, staffName: row.full_name,
+                                                })}
+                                                variant="ghost"
+                                                size="sm"
+                                                disabled={!!busyId}
+                                                testID={`manage-staff-link-${row.id}`}
+                                            />
+                                        ) : null}
                                         {invited ? (
                                             <Button
                                                 title={t('manageStaff.staff.card.cancelInvitation')}

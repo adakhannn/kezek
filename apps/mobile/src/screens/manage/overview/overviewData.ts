@@ -3,9 +3,40 @@ import { apiRequest } from '../../../lib/api';
 
 /*
  * The business dashboard home of the website (/dashboard): GET /api/dashboard/overview gives the
- * same numbers the page renders (lib/dashboardHomeData.ts); the cards and the focus are chosen
- * here by the website's rules (dashboardHomeViewModel).
+ * same numbers and the same launch checklist the page renders (lib/dashboardHomeData.ts,
+ * lib/launchChecklist.ts); the cards and the focus are chosen here by the website's rules
+ * (dashboardHomeViewModel).
  */
+
+export type LaunchStepKey = 'branch' | 'services' | 'staff' | 'serviceStaff' | 'staffSchedule' | 'contacts' | 'notifications';
+
+/** The screen that fixes a step (the server's LaunchStepTarget). */
+export type LaunchStepTarget =
+    | { screen: 'branchNew' }
+    | { screen: 'branchHours'; id: string; name: string | null }
+    | { screen: 'serviceNew' }
+    | { screen: 'service'; id: string; name: string | null }
+    | { screen: 'staffNew' }
+    | { screen: 'staffSchedule'; id: string; name: string | null }
+    | { screen: 'settings' }
+    | { screen: 'profile' };
+
+export type LaunchStep = {
+    key: LaunchStepKey;
+    done: boolean;
+    required: boolean;
+    missing: number;
+    href: string;
+    target: LaunchStepTarget;
+};
+
+export type LaunchChecklist = {
+    steps: LaunchStep[];
+    /** Steps 1–5 are done: a client can really book. */
+    ready: boolean;
+    next: LaunchStepKey | null;
+    scheduleModel: 'explicit' | 'legacy';
+};
 
 export type DashboardOverview = {
     staffApplications: { pending: number | null } | null;
@@ -17,39 +48,83 @@ export type DashboardOverview = {
     staffActive: number;
     servicesActive: number;
     branchesCount: number;
+    launchChecklist: LaunchChecklist;
     needOnboarding: boolean;
+    /** The owner has no active staff card: «Я сам работаю мастером» is offered. */
+    canAddSelfAsStaff?: boolean;
     ratingScore: number | null;
     ratingConfigScope: 'biz' | 'global' | null;
     ratingWeights: { reviews: number; productivity: number; loyalty: number; discipline: number; windowDays: number } | null;
 };
 
 /** A website section the home links to; the app opens its screen, or the website without one. */
-export type DashboardSection = 'bookings' | 'staff' | 'staffNew' | 'services' | 'servicesNew' | 'branches' | 'roleApplications';
+export type DashboardSection =
+    | 'bookings'
+    | 'staff'
+    | 'staffNew'
+    | 'services'
+    | 'servicesNew'
+    | 'branches'
+    | 'branchesNew'
+    | 'roleApplications';
 
 export async function fetchOverview(): Promise<DashboardOverview> {
     const response = await apiRequest<{ ok?: boolean; data?: DashboardOverview }>('/api/dashboard/overview');
-    if (!response?.ok || !response.data || typeof response.data.bookingsToday !== 'number') {
+    if (!response?.ok || !response.data || typeof response.data.bookingsToday !== 'number' || !Array.isArray(response.data.launchChecklist?.steps)) {
         throw new Error('Unexpected overview response');
     }
     return response.data;
 }
 
-/** The setup steps still missing, in the website's order. */
-export function onboardingItems(data: Pick<DashboardOverview, 'branchesCount' | 'servicesActive' | 'staffActive' | 'bookingsToday'>): MobileI18nKey[] {
-    const items: MobileI18nKey[] = [];
-    if (data.branchesCount === 0) items.push('ops.home.onboarding.noBranches');
-    if (data.servicesActive === 0) items.push('ops.home.onboarding.noServices');
-    if (data.staffActive === 0) items.push('ops.home.onboarding.noStaff');
-    if (data.bookingsToday === 0) items.push('ops.home.onboarding.noBookings');
-    return items;
+export const LAUNCH_STEP_TITLE: Record<LaunchStepKey, MobileI18nKey> = {
+    branch: 'ops.home.launch.step.branch.title',
+    services: 'ops.home.launch.step.services.title',
+    staff: 'ops.home.launch.step.staff.title',
+    serviceStaff: 'ops.home.launch.step.serviceStaff.title',
+    staffSchedule: 'ops.home.launch.step.staffSchedule.title',
+    contacts: 'ops.home.launch.step.contacts.title',
+    notifications: 'ops.home.launch.step.notifications.title',
+};
+
+export type LaunchText = { key: MobileI18nKey; params?: Record<string, string | number> };
+
+/** What is left in a step (the website's launchStepHint); «Сделано» for a done one. */
+export function launchStepHint(step: LaunchStep, checklist: LaunchChecklist): LaunchText {
+    if (step.done) return { key: 'ops.home.launch.stepDone' };
+    const isDone = (key: LaunchStepKey) => checklist.steps.find((s) => s.key === key)?.done ?? false;
+    switch (step.key) {
+        case 'branch':
+            return step.target.screen === 'branchHours'
+                ? { key: 'ops.home.launch.step.branch.noHours', params: { name: step.target.name ?? '' } }
+                : { key: 'ops.home.launch.step.branch.noBranch' };
+        case 'services': return { key: 'ops.home.launch.step.services.todo' };
+        case 'staff': return { key: 'ops.home.launch.step.staff.todo' };
+        case 'serviceStaff':
+            return isDone('services') && isDone('staff')
+                ? { key: 'ops.home.launch.step.serviceStaff.todo', params: { count: step.missing } }
+                : { key: 'ops.home.launch.step.serviceStaff.blocked' };
+        case 'staffSchedule':
+            return isDone('staff')
+                ? { key: 'ops.home.launch.step.staffSchedule.todo', params: { count: step.missing } }
+                : { key: 'ops.home.launch.step.staffSchedule.blocked' };
+        case 'contacts': return { key: 'ops.home.launch.step.contacts.todo' };
+        case 'notifications': return { key: 'ops.home.launch.step.notifications.todo' };
+    }
+}
+
+/** The next unfinished step of the checklist, or null when everything is done. */
+export function nextLaunchStep(checklist: LaunchChecklist): LaunchStep | null {
+    return checklist.steps.find((step) => step.key === checklist.next) ?? null;
 }
 
 export type HomeFocus = {
     kind: 'applications' | 'setup' | 'today' | 'growth';
     titleKey: MobileI18nKey;
-    descriptionKey: MobileI18nKey;
+    description: LaunchText;
     ctaKey: MobileI18nKey;
     section: DashboardSection;
+    /** setup: the screen of the next checklist step (it wins over `section`). */
+    step?: LaunchStepTarget;
     tone: 'warning' | 'info' | 'success';
     /** Pending applications, shown with the title. */
     count?: number;
@@ -60,31 +135,47 @@ export function homeFocus(data: DashboardOverview): HomeFocus {
     const pending = data.staffApplications?.pending;
     if (pending != null && pending > 0) {
         return {
-            kind: 'applications', titleKey: 'ops.home.applications.title', descriptionKey: 'ops.home.applications.pending',
+            kind: 'applications', titleKey: 'ops.home.applications.title', description: { key: 'ops.home.applications.pending' },
             ctaKey: 'ops.home.applications.review', section: 'roleApplications', tone: 'info', count: pending,
         };
     }
     if (data.needOnboarding) {
-        const missing = onboardingItems(data);
+        const next = nextLaunchStep(data.launchChecklist);
         return {
             kind: 'setup',
             titleKey: 'ops.home.focus.setupTitle',
-            descriptionKey: missing[0] ?? 'ops.home.focus.setupDesc',
+            description: next ? launchStepHint(next, data.launchChecklist) : { key: 'ops.home.focus.setupDesc' },
             ctaKey: 'ops.home.focus.setupCta',
-            section: data.branchesCount === 0 ? 'branches' : data.servicesActive === 0 ? 'services' : data.staffActive === 0 ? 'staff' : 'bookings',
+            section: 'bookings',
+            step: next?.target,
             tone: 'warning',
         };
     }
     if (data.bookingsToday > 0) {
         return {
-            kind: 'today', titleKey: 'ops.home.focus.todayTitle', descriptionKey: 'ops.home.focus.todayDesc',
+            kind: 'today', titleKey: 'ops.home.focus.todayTitle', description: { key: 'ops.home.focus.todayDesc' },
             ctaKey: 'ops.home.focus.todayCta', section: 'bookings', tone: 'info',
         };
     }
     return {
-        kind: 'growth', titleKey: 'ops.home.focus.growthTitle', descriptionKey: 'ops.home.focus.growthDesc',
+        kind: 'growth', titleKey: 'ops.home.focus.growthTitle', description: { key: 'ops.home.focus.growthDesc' },
         ctaKey: 'ops.home.focus.growthCta', section: 'services', tone: 'success',
     };
+}
+
+export type QuickAction = { key: string; title: MobileI18nKey; hint: MobileI18nKey; section: DashboardSection; icon: string };
+
+/** The website's quick actions in its order: «Добавить филиал» first while there is no branch. */
+export function quickActions(data: Pick<DashboardOverview, 'branchesCount'>): QuickAction[] {
+    return [
+        ...(data.branchesCount === 0
+            ? [{ key: 'addBranch', title: 'ops.home.quick.addBranch', hint: 'ops.home.quick.addBranchHint', section: 'branchesNew', icon: 'storefront-outline' } as QuickAction]
+            : []),
+        { key: 'openCalendar', title: 'ops.home.quick.openCalendar', hint: 'ops.home.quick.openCalendarHint', section: 'bookings', icon: 'calendar-outline' },
+        { key: 'addStaff', title: 'ops.home.quick.addStaff', hint: 'ops.home.quick.addStaffHint', section: 'staffNew', icon: 'person-add-outline' },
+        { key: 'addService', title: 'ops.home.quick.addService', hint: 'ops.home.quick.addServiceHint', section: 'servicesNew', icon: 'add-circle-outline' },
+        { key: 'assignServices', title: 'ops.home.quick.assignServices', hint: 'ops.home.quick.assignServicesHint', section: 'staff', icon: 'git-network-outline' },
+    ];
 }
 
 /** The website path of a section, for the sections the app has no screen of yet. */
@@ -95,5 +186,6 @@ export const SECTION_WEB_PATH: Record<DashboardSection, string> = {
     services: '/dashboard/services',
     servicesNew: '/dashboard/services/new',
     branches: '/dashboard/branches',
+    branchesNew: '/dashboard/branches/new',
     roleApplications: '/dashboard/role-applications',
 };

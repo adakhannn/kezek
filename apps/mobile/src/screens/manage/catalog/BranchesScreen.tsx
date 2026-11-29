@@ -86,7 +86,7 @@ export default function BranchesScreen({ navigation, route }: Props) {
                                 compact
                                 title={t('catalog.branches.empty')}
                                 action={data.canCreateBranch
-                                    ? <Button title={t('catalog.branches.addBranch')} onPress={add} variant="outline" fullWidth />
+                                    ? <Button title={t('catalog.branches.addBranch')} onPress={add} fullWidth testID="branches-empty-add" />
                                     : undefined}
                             />
                         ) : (

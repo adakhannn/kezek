@@ -1,3 +1,4 @@
+import { ALL_LAUNCH_STEPS, launchChecklistFixture } from '../../launchChecklistFixture';
 import { createTranslate } from '../../../i18n';
 import { apiRequest } from '../../../lib/api';
 import { fetchAnalytics, loadByHour, presetStart, promoShare, rangeError } from '../../../screens/manage/analytics/analyticsData';
@@ -13,7 +14,7 @@ import {
 import { csvCell, toCsv } from '../../../screens/manage/opsKit/csv';
 import { addDaysToDate, dayRangeInclusive, hourInTz, isValidDateString, todayInTz } from '../../../screens/manage/opsKit/dates';
 import { formatMoney, formatMoneyRounded, formatNumber, formatShare } from '../../../screens/manage/opsKit/money';
-import { homeFocus, onboardingItems, type DashboardOverview } from '../../../screens/manage/overview/overviewData';
+import { homeFocus, launchStepHint, quickActions, type DashboardOverview } from '../../../screens/manage/overview/overviewData';
 import { decisionBody, historyNotice } from '../../../screens/manage/roleApplications/roleApplicationsData';
 import { parseFormNumber } from '../../../screens/manage/visitPackages/ManageVisitPackagePlanScreen';
 import {
@@ -217,24 +218,42 @@ describe('staff applications', () => {
 describe('dashboard home', () => {
     const data: DashboardOverview = {
         staffApplications: null, bizName: 'Low Fade', bizCity: null, formattedDate: '2026-11-26T06:00:00Z', timezone: 'Asia/Bishkek',
-        bookingsToday: 3, staffActive: 2, servicesActive: 4, branchesCount: 1, needOnboarding: false,
+        bookingsToday: 3, staffActive: 2, servicesActive: 4, branchesCount: 1,
+        launchChecklist: launchChecklistFixture(ALL_LAUNCH_STEPS), needOnboarding: false,
         ratingScore: 70, ratingConfigScope: 'global', ratingWeights: null,
     };
 
     test('pending applications come first, then setup, today and growth', () => {
         expect(homeFocus({ ...data, staffApplications: { pending: 2 } })).toMatchObject({ kind: 'applications', section: 'roleApplications', count: 2 });
-        expect(homeFocus({ ...data, branchesCount: 0, needOnboarding: true })).toMatchObject({
-            kind: 'setup', section: 'branches', descriptionKey: 'ops.home.onboarding.noBranches',
+        // Setup follows the server checklist: its first unfinished step is explained and opened.
+        expect(homeFocus({ ...data, branchesCount: 0, needOnboarding: true, launchChecklist: launchChecklistFixture() })).toMatchObject({
+            kind: 'setup', step: { screen: 'branchNew' }, description: { key: 'ops.home.launch.step.branch.noBranch' },
         });
-        expect(homeFocus({ ...data, staffActive: 0, needOnboarding: true })).toMatchObject({ kind: 'setup', section: 'staff' });
+        const noSchedules = launchChecklistFixture(['branch', 'services', 'staff', 'serviceStaff'], { staffSchedule: 2 });
+        expect(homeFocus({ ...data, needOnboarding: true, launchChecklist: noSchedules })).toMatchObject({
+            kind: 'setup', step: { screen: 'staffSchedule', id: 'st1' }, description: { key: 'ops.home.launch.step.staffSchedule.todo', params: { count: 2 } },
+        });
         expect(homeFocus(data)).toMatchObject({ kind: 'today', section: 'bookings' });
         expect(homeFocus({ ...data, bookingsToday: 0 })).toMatchObject({ kind: 'growth', section: 'services' });
         expect(homeFocus({ ...data, staffApplications: { pending: null } }).kind).toBe('today');
     });
 
-    test('the missing setup steps in the website order', () => {
-        expect(onboardingItems({ branchesCount: 0, servicesActive: 0, staffActive: 0, bookingsToday: 0 })).toEqual([
-            'ops.home.onboarding.noBranches', 'ops.home.onboarding.noServices', 'ops.home.onboarding.noStaff', 'ops.home.onboarding.noBookings',
+    test('step hints: counts, blocked steps and «Сделано»', () => {
+        const empty = launchChecklistFixture();
+        const hint = (key: string, checklist = empty) => launchStepHint(checklist.steps.find((s) => s.key === key)!, checklist);
+        expect(hint('serviceStaff')).toEqual({ key: 'ops.home.launch.step.serviceStaff.blocked' });
+        expect(hint('staffSchedule')).toEqual({ key: 'ops.home.launch.step.staffSchedule.blocked' });
+        const partly = launchChecklistFixture(['branch', 'services', 'staff'], { serviceStaff: 3 });
+        expect(hint('serviceStaff', partly)).toEqual({ key: 'ops.home.launch.step.serviceStaff.todo', params: { count: 3 } });
+        expect(hint('branch', partly)).toEqual({ key: 'ops.home.launch.stepDone' });
+        const t = createTranslate('ru');
+        expect(t('ops.home.launch.step.serviceStaff.todo', { count: 3 })).toBe('Услуг без мастера: 3. Откройте услугу и отметьте, кто её делает.');
+    });
+
+    test('quick actions match the website: «Добавить филиал» only without a branch, create forms', () => {
+        expect(quickActions({ branchesCount: 1 }).map((a) => [a.key, a.section])).toEqual([
+            ['openCalendar', 'bookings'], ['addStaff', 'staffNew'], ['addService', 'servicesNew'], ['assignServices', 'staff'],
         ]);
+        expect(quickActions({ branchesCount: 0 })[0]).toMatchObject({ key: 'addBranch', section: 'branchesNew' });
     });
 });

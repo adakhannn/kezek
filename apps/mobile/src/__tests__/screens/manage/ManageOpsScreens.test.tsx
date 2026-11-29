@@ -11,6 +11,7 @@ import ManageFinanceScreen from '../../../screens/manage/finance/ManageFinanceSc
 import ManageOverviewScreen from '../../../screens/manage/overview/ManageOverviewScreen';
 import ManageRoleApplicationsScreen from '../../../screens/manage/roleApplications/ManageRoleApplicationsScreen';
 import ManageVisitPackagesScreen from '../../../screens/manage/visitPackages/ManageVisitPackagesScreen';
+import { ALL_LAUNCH_STEPS, launchChecklistFixture } from '../../launchChecklistFixture';
 import { createTestQueryClient } from '../../testQueryClient';
 
 jest.mock('../../../lib/api', () => ({ apiRequest: jest.fn() }));
@@ -59,6 +60,7 @@ describe('business management screens', () => {
             data: {
                 staffApplications: { pending: 0 }, bizName: 'Low Fade', bizCity: 'Бишкек', formattedDate: '2026-11-26T06:00:00Z',
                 timezone: 'Asia/Bishkek', bookingsToday: 4, staffActive: 3, servicesActive: 6, branchesCount: 1, needOnboarding: false,
+                launchChecklist: launchChecklistFixture(ALL_LAUNCH_STEPS), canAddSelfAsStaff: false,
                 ratingScore: 72.5, ratingConfigScope: 'biz',
                 ratingWeights: { reviews: 40, productivity: 30, loyalty: 20, discipline: 10, windowDays: 30 },
             },

@@ -111,8 +111,8 @@ export default function ServicesScreen({ navigation, route }: Props) {
                                         <Button
                                             title={t('catalog.services.addService')}
                                             onPress={() => openEditor()}
-                                            variant="outline"
                                             fullWidth
+                                            testID="services-empty-add"
                                         />
                                     )}
                                 />

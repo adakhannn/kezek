@@ -62,6 +62,21 @@ export async function runStaffAction(bizId: string, staffId: string, action: 'di
     unwrap(await request<unknown>(bizId, `/api/staff/${id(staffId)}/${action}`, { method: 'POST' }), 'staff_action_failed');
 }
 
+/** «Я сам работаю мастером» (POST /api/staff/self): the owner's own card, the owner role is kept. */
+export async function createSelfStaffCard(bizId: string): Promise<{ staff_id: string; status: 'created' | 'reactivated' | 'already_active' }> {
+    return unwrap(await request(bizId, '/api/staff/self', json({})), 'self_staff_failed');
+}
+
+/** «Добавить мастера по имени» (POST /api/staff/create): a card without a Kezek account. */
+export async function createStaffByName(bizId: string, input: { fullName: string; phone: string | null; branchId: string }): Promise<{ id: string }> {
+    return unwrap(await request(bizId, '/api/staff/create', json({
+        full_name: input.fullName,
+        phone: input.phone,
+        branch_id: input.branchId,
+        is_active: true,
+    })), 'staff_create_failed');
+}
+
 export async function cancelStaffInvitation(bizId: string, staffId: string): Promise<void> {
     unwrap(await request<unknown>(bizId, `/api/staff/${id(staffId)}/invitation/cancel`, { method: 'POST' }), 'invitation_cancel_failed');
 }
@@ -103,6 +118,14 @@ export async function createStaffFromUser(bizId: string, input: { userId: string
         user_id: input.userId,
         branch_id: input.branchId,
         is_active: input.isActive,
+    })), 'staff_create_failed') ?? {};
+}
+
+/** «Связать с аккаунтом»: invites the account to an existing card without one (staff_id). */
+export async function inviteToStaffCard(bizId: string, input: { userId: string; staffId: string }): Promise<CreateFromUserResult> {
+    return unwrap(await request<CreateFromUserResult>(bizId, '/api/staff/create-from-user', json({
+        user_id: input.userId,
+        staff_id: input.staffId,
     })), 'staff_create_failed') ?? {};
 }
 
