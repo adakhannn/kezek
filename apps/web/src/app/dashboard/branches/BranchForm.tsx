@@ -82,7 +82,8 @@ export default function BranchForm({
                 setErr(payload.error ?? `HTTP_${res.status}`);
                 return;
             }
-            r.push('/dashboard/branches');
+            // A new branch: the list shows the next launch step (LaunchNextStepNotice).
+            r.push(form.id ? '/dashboard/branches' : '/dashboard/branches?saved=1');
         } catch (e: unknown) {
             setErr(e instanceof Error ? e.message : String(e));
         } finally {

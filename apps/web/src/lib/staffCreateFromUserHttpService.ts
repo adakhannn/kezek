@@ -10,6 +10,8 @@ type Body = {
   user_id: string;
   branch_id: string;
   is_active?: boolean;
+  /** Invite the account to this existing card without an account instead of a new card. */
+  staff_id?: string | null;
 };
 
 export async function runStaffCreateFromUserHttp(req: Request): Promise<NextResponse> {

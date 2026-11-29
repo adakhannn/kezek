@@ -1,8 +1,10 @@
 import { formatInTimeZone, fromZonedTime } from 'date-fns-tz';
 
 import type { getBizContextForManagers } from '@/lib/authBiz';
+import { loadLaunchChecklist, type LaunchChecklist } from '@/lib/launchChecklist';
 import { logError } from '@/lib/log';
 import { loadStaffApplicationSummary, type StaffApplicationSummary } from '@/lib/staffApplicationSummary';
+import type { DbTableClient } from '@/lib/supabaseTypes';
 import { getBusinessTimezone } from '@/lib/time';
 
 type BizContext = Awaited<ReturnType<typeof getBizContextForManagers>>;
@@ -30,7 +32,12 @@ export type DashboardHomeData = {
     staffActive: number;
     servicesActive: number;
     branchesCount: number;
+    /** The launch checklist (launchChecklist.ts); the website and the app show its steps. */
+    launchChecklist: LaunchChecklist;
+    /** Not launchChecklist.ready: steps 1–5 are unfinished, the home shows «Завершить настройку». */
     needOnboarding: boolean;
+    /** The caller owns the business and has no active staff card: «Я сам работаю мастером» is offered. */
+    canAddSelfAsStaff: boolean;
     ratingScore: number | null;
     ratingConfigScope: 'biz' | 'global' | null;
     ratingWeights: DashboardRatingWeights | null;
@@ -69,6 +76,7 @@ async function count(
  */
 export async function loadDashboardHomeData(
     ctx: Pick<BizContext, 'supabase' | 'bizId' | 'business' | 'userId'>,
+    admin: DbTableClient,
     now: Date = new Date(),
 ): Promise<DashboardHomeData | null> {
     const { supabase, bizId, business, userId } = ctx;
@@ -78,6 +86,8 @@ export async function loadDashboardHomeData(
         { data: ratingConfig },
         { data: bizRatingConfig },
         staffApplications,
+        launchChecklist,
+        ownCard,
     ] = await Promise.all([
         Promise.all([
             count(supabase, 'staff', [{ col: 'biz_id', eq: bizId }, { col: 'is_active', eq: true }]),
@@ -100,6 +110,8 @@ export async function loadDashboardHomeData(
             .limit(1)
             .maybeSingle<RatingConfigRow>(),
         loadStaffApplicationSummary(userId, bizId),
+        loadLaunchChecklist(admin, bizId, business, now),
+        readOwnStaffCard(admin, bizId, userId),
     ]);
 
     const biz = business as (typeof business & { city?: string | null }) | null;
@@ -119,7 +131,7 @@ export async function loadDashboardHomeData(
     if (bookingsTodayError) {
         logError('DashboardHome', 'Failed to count today bookings', { bizId, error: bookingsTodayError });
     }
-    if (bookingsTodayError || staffActive === null || servicesActive === null || branchesCount === null) {
+    if (bookingsTodayError || staffActive === null || servicesActive === null || branchesCount === null || !launchChecklist) {
         return null;
     }
     const bookingsToday = bookingsTodayCount ?? 0;
@@ -136,9 +148,11 @@ export async function loadDashboardHomeData(
         staffActive,
         servicesActive,
         branchesCount,
-        // Setup is missing data, not a quiet day: with branches, services and staff in place and no
-        // bookings today the home shows the "growth" focus instead of «Завершить настройку».
-        needOnboarding: staffActive === 0 || servicesActive === 0 || branchesCount === 0,
+        launchChecklist,
+        // Setup is missing data, not a quiet day: once a client can really book (steps 1–5) and there
+        // are no bookings today, the home shows the "growth" focus instead of «Завершить настройку».
+        needOnboarding: !launchChecklist.ready,
+        canAddSelfAsStaff: Boolean(biz?.owner_id && biz.owner_id === userId && ownCard !== 'active'),
         ratingScore: biz?.rating_score ?? null,
         ratingConfigScope: effectiveRatingConfig ? (bizRatingConfig ? 'biz' : 'global') : null,
         ratingWeights: effectiveRatingConfig
@@ -151,4 +165,20 @@ export async function loadDashboardHomeData(
               }
             : null,
     };
+}
+
+/** The caller's own staff card in this business: 'active', 'inactive' or 'none' (a failed read: 'active', so nothing is offered). */
+export async function readOwnStaffCard(admin: DbTableClient, bizId: string, userId: string): Promise<'active' | 'inactive' | 'none'> {
+    const { data, error } = await admin
+        .from('staff')
+        .select('id, is_active')
+        .eq('biz_id', bizId)
+        .eq('user_id', userId)
+        .maybeSingle();
+    if (error) {
+        logError('DashboardHome', 'Failed to read the caller staff card', { bizId, error });
+        return 'active';
+    }
+    if (!data) return 'none';
+    return (data as { is_active: boolean | null }).is_active ? 'active' : 'inactive';
 }

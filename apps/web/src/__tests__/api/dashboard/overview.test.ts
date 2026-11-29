@@ -1,14 +1,18 @@
 /**
  * @jest-environment node
  */
+import { createTableMock } from '../testHelpers';
+
 import { GET } from '@/app/api/dashboard/overview/route';
 import { loadDashboardHomeData } from '@/lib/dashboardHomeData';
 
 jest.mock('@/lib/log', () => ({ logError: jest.fn(), logWarn: jest.fn(), logDebug: jest.fn() }));
 jest.mock('@/lib/authBiz', () => ({ getBizContextForManagers: jest.fn() }));
 jest.mock('@/lib/staffApplicationSummary', () => ({ loadStaffApplicationSummary: jest.fn(async () => ({ pending: 2 })) }));
+jest.mock('@/lib/supabaseService', () => ({ getServiceClient: jest.fn() }));
 
 const { getBizContextForManagers } = jest.requireMock('@/lib/authBiz');
+const { getServiceClient } = jest.requireMock('@/lib/supabaseService');
 
 /** A PostgREST-like builder: filters return itself; awaiting or maybeSingle gives the result. */
 function query(result: { data?: unknown; count?: number | null; error?: unknown }, calls: unknown[][] = []) {
@@ -35,8 +39,30 @@ function supabaseWith(counts: Record<string, number | null>, bookingCalls: unkno
     };
 }
 
+/** The service-client reads of the launch checklist: a salon where a client can book. */
+function adminWith(overrides: Record<string, unknown> = {}) {
+    return createTableMock({
+        branches: { data: [{ id: 'b1', name: 'Центр', contact_phone: null }] },
+        services: { data: [{ id: 's1', name_ru: 'Стрижка' }] },
+        staff: (q) => (q.calls.some(([m, col]) => m === 'eq' && col === 'user_id')
+            ? { data: null }
+            : { data: [{ id: 'st1', full_name: 'Айгуль' }] }),
+        branch_working_hours: { data: [{ branch_id: 'b1' }] },
+        service_staff: { data: [{ service_id: 's1', staff_id: 'st1' }] },
+        staff_schedule_versions: { data: [{ staff_id: 'st1' }] },
+        staff_schedule_rules: { data: [{ staff_id: 'st1', kind: 'weekly', date_on: null, date_to: null }] },
+        working_hours: { data: [] },
+        profiles: { data: [] },
+        push_tokens: { data: [] },
+        ...overrides,
+    } as never);
+}
+
 describe('GET /api/dashboard/overview (the /dashboard numbers for the mobile app)', () => {
-    beforeEach(() => jest.clearAllMocks());
+    beforeEach(() => {
+        jest.clearAllMocks();
+        getServiceClient.mockReturnValue(adminWith());
+    });
 
     test('the numbers of the current business, today in the business time zone', async () => {
         const bookingCalls: unknown[][] = [];
@@ -44,7 +70,7 @@ describe('GET /api/dashboard/overview (the /dashboard numbers for the mobile app
             supabase: supabaseWith({ staff: 3, services: 5, branches: 1, bookings: 0 }, bookingCalls),
             bizId: 'biz-1',
             userId: 'u-1',
-            business: { name: 'Low Fade', tz: 'Asia/Bishkek', rating_score: 61.5 },
+            business: { name: 'Low Fade', tz: 'Asia/Bishkek', rating_score: 61.5, owner_id: 'u-1' },
         });
 
         const response = await GET();
@@ -56,10 +82,28 @@ describe('GET /api/dashboard/overview (the /dashboard numbers for the mobile app
             staffApplications: { pending: 2 }, bizName: 'Low Fade', timezone: 'Asia/Bishkek', bookingsToday: 0, staffActive: 3,
             servicesActive: 5, branchesCount: 1, needOnboarding: false, ratingScore: 61.5, ratingConfigScope: 'global',
             ratingWeights: { reviews: 40, productivity: 30, loyalty: 20, discipline: 10, windowDays: 30 },
+            launchChecklist: { ready: true, next: 'contacts' },
+            // The owner has no card of their own: «Я сам работаю мастером» is offered.
+            canAddSelfAsStaff: true,
         });
+        expect(body.data.launchChecklist.steps).toHaveLength(7);
         expect(bookingCalls).toContainEqual(['eq', 'biz_id', 'biz-1']);
         const gte = bookingCalls.find((call) => call[0] === 'gte');
         expect(String(gte?.[2])).toMatch(/T18:00:00\.000Z$/);
+    });
+
+    test('needOnboarding follows the checklist: a service nobody performs keeps the setup on', async () => {
+        getServiceClient.mockReturnValue(adminWith({ service_staff: { data: [] } }));
+        getBizContextForManagers.mockResolvedValue({
+            supabase: supabaseWith({ staff: 1, services: 1, branches: 1, bookings: 0 }),
+            bizId: 'biz-1',
+            userId: 'manager-1',
+            business: { name: 'Low Fade', tz: 'Asia/Bishkek', owner_id: 'owner-1' },
+        });
+
+        const body = await (await GET()).json();
+
+        expect(body.data).toMatchObject({ needOnboarding: true, launchChecklist: { ready: false, next: 'serviceStaff' }, canAddSelfAsStaff: false });
     });
 
     test('a failed count is an error, not zeros (FE-08)', async () => {
@@ -76,12 +120,24 @@ describe('GET /api/dashboard/overview (the /dashboard numbers for the mobile app
         expect((await response.json()).ok).toBe(false);
     });
 
+    test('a failed checklist read is an error too', async () => {
+        getServiceClient.mockReturnValue(adminWith({ branch_working_hours: { error: { message: 'timeout' } } }));
+        getBizContextForManagers.mockResolvedValue({
+            supabase: supabaseWith({ staff: 1, services: 1, branches: 1, bookings: 0 }),
+            bizId: 'biz-1',
+            userId: 'u-1',
+            business: { name: 'Low Fade', tz: 'Asia/Bishkek' },
+        });
+
+        expect((await GET()).status).toBe(500);
+    });
+
     test('the loader picks the business formula over the global one', async () => {
         const supabase = supabaseWith({ staff: 1, services: 1, branches: 1, bookings: 1 });
         supabase.from.mockImplementation((table: string) => table === 'rating_biz_config'
             ? query({ data: { staff_reviews_weight: 25, staff_productivity_weight: 25, staff_loyalty_weight: 25, staff_discipline_weight: 25, window_days: 14 } })
             : query(table === 'rating_global_config' ? { data: null } : { count: 1 }));
-        const data = await loadDashboardHomeData({ supabase: supabase as never, bizId: 'biz-1', userId: 'u-1', business: { tz: null } as never });
+        const data = await loadDashboardHomeData({ supabase: supabase as never, bizId: 'biz-1', userId: 'u-1', business: { tz: null } as never }, adminWith() as never);
         expect(data).toMatchObject({ ratingConfigScope: 'biz', needOnboarding: false, ratingWeights: { windowDays: 14 }, timezone: 'Asia/Bishkek' });
     });
 });

@@ -35,6 +35,7 @@ import {
     type ContactField,
 } from './branchForm';
 import { BranchRatingCard } from './BranchRatingCard';
+import { announceNextLaunchStep } from '../overview/launchNav';
 import { catalogApi, catalogKeys, type BranchForEdit, type ContactFields, type ServicesOverview } from './catalogApi';
 import { catalogErrorText, hasBookingsMessage } from './catalogErrors';
 import { QueryState, ui } from './catalogUi';
@@ -90,7 +91,11 @@ export default function BranchEditScreen({ navigation, route }: Props) {
                             bizId={bizId}
                             initial={NEW_BRANCH_FORM}
                             businessContacts={data.businessContacts}
-                            onDone={() => navigation.goBack()}
+                            onDone={() => {
+                                navigation.goBack();
+                                // A new branch: «Готово. Следующий шаг: …» (the website's list notice).
+                                void announceNextLaunchStep(navigation, route.params, t);
+                            }}
                         />
                     );
                 }}

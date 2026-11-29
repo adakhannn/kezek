@@ -1,14 +1,67 @@
 import type {
     DashboardHomeClientProps,
     DashboardHomeFocus,
+    DashboardLaunchItem,
     DashboardMetricCard,
     DashboardQuickAction,
     DashboardRatingFactor,
 } from './types';
 
 import { formatLocalizedDate } from '@/lib/kyDateFormat';
+import type { LaunchChecklist, LaunchStep } from '@/lib/launchChecklist';
 
 type Translate = (key: string, fallback: string) => string;
+
+const fill = (text: string, values: Record<string, string | number>) =>
+    Object.entries(values).reduce((acc, [name, value]) => acc.split(`{${name}}`).join(String(value)), text);
+
+/** The title of a checklist step (also the "next step" of the banner after a save). */
+export function launchStepTitle(key: LaunchStep['key'], t: Translate): string {
+    switch (key) {
+        case 'branch': return t('dashboard.launch.step.branch.title', 'Филиал и часы работы');
+        case 'services': return t('dashboard.launch.step.services.title', 'Услуги');
+        case 'staff': return t('dashboard.launch.step.staff.title', 'Мастера');
+        case 'serviceStaff': return t('dashboard.launch.step.serviceStaff.title', 'Кто какие услуги делает');
+        case 'staffSchedule': return t('dashboard.launch.step.staffSchedule.title', 'График мастеров');
+        case 'contacts': return t('dashboard.launch.step.contacts.title', 'Контакты бизнеса');
+        case 'notifications': return t('dashboard.launch.step.notifications.title', 'Где получать новые записи');
+    }
+}
+
+/** What is left to do in a step that is not done. */
+function launchStepHint(step: LaunchStep, checklist: LaunchChecklist, t: Translate): string {
+    const isDone = (key: LaunchStep['key']) => checklist.steps.find((s) => s.key === key)?.done ?? false;
+    switch (step.key) {
+        case 'branch':
+            return step.target.screen === 'branchHours'
+                ? fill(t('dashboard.launch.step.branch.noHours', 'Укажите часы работы филиала «{name}».'), { name: step.target.name ?? '' })
+                : t('dashboard.launch.step.branch.noBranch', 'Добавьте филиал и укажите часы работы.');
+        case 'services': return t('dashboard.launch.step.services.todo', 'Добавьте хотя бы одну услугу с ценой и длительностью.');
+        case 'staff': return t('dashboard.launch.step.staff.todo', 'Добавьте хотя бы одного мастера. Если принимаете клиентов сами, добавьте себя.');
+        case 'serviceStaff':
+            return isDone('services') && isDone('staff')
+                ? fill(t('dashboard.launch.step.serviceStaff.todo', 'Услуг без мастера: {count}. Откройте услугу и отметьте, кто её делает.'), { count: step.missing })
+                : t('dashboard.launch.step.serviceStaff.blocked', 'Сначала добавьте услуги и мастеров.');
+        case 'staffSchedule':
+            return isDone('staff')
+                ? fill(t('dashboard.launch.step.staffSchedule.todo', 'Мастеров без графика: {count}. Без графика к мастеру нельзя записаться.'), { count: step.missing })
+                : t('dashboard.launch.step.staffSchedule.blocked', 'Сначала добавьте мастеров.');
+        case 'contacts': return t('dashboard.launch.step.contacts.todo', 'Укажите телефон, чтобы клиенты могли вам позвонить.');
+        case 'notifications': return t('dashboard.launch.step.notifications.todo', 'Подключите Telegram или войдите в приложение Kezek, чтобы сразу узнавать о новых записях.');
+    }
+}
+
+/** The checklist steps with their texts and links, in order. */
+export function getLaunchItems(checklist: LaunchChecklist, t: Translate): DashboardLaunchItem[] {
+    return checklist.steps.map((step) => ({
+        key: step.key,
+        title: launchStepTitle(step.key, t),
+        hint: step.done ? t('dashboard.launch.stepDone', 'Сделано') : launchStepHint(step, checklist, t),
+        href: step.href,
+        done: step.done,
+        required: step.required,
+    }));
+}
 
 export function getDashboardHomeViewModel(
     props: DashboardHomeClientProps,
@@ -24,23 +77,8 @@ export function getDashboardHomeViewModel(
         month: 'long',
     });
 
-    const onboardingItems = [
-        props.branchesCount === 0
-            ? t('dashboard.onboarding.noBranches', 'Создайте хотя бы один филиал, чтобы клиенты могли записываться.')
-            : null,
-        props.servicesActive === 0
-            ? t('dashboard.onboarding.noServices', 'Добавьте услуги и укажите продолжительность и цену.')
-            : null,
-        props.staffActive === 0
-            ? t('dashboard.onboarding.noStaff', 'Добавьте сотрудников и укажите, кто оказывает какие услуги.')
-            : null,
-        props.bookingsToday === 0
-            ? t(
-                  'dashboard.onboarding.noBookings',
-                  'Проверьте «Календарь» — первые брони появятся здесь автоматически.',
-              )
-            : null,
-    ].filter((item): item is string => Boolean(item));
+    const launchItems = getLaunchItems(props.launchChecklist, t);
+    const nextItem = launchItems.find((item) => item.key === props.launchChecklist.next) ?? null;
 
     const pending = props.staffApplications?.pending;
     const applicationsTitle = t('dashboard.applications.title', 'Заявки сотрудников');
@@ -56,20 +94,13 @@ export function getDashboardHomeViewModel(
         ? {
               title: t('dashboard.commandCenter.focus.setupTitle', 'Сначала доведите кабинет до рабочего состояния'),
               description:
-                  onboardingItems[0] ??
+                  nextItem?.hint ??
                   t(
                       'dashboard.commandCenter.focus.setupDesc',
                       'Добавьте базовые сущности и проверьте настройки, чтобы команда и клиенты могли работать без блокеров.',
                   ),
               ctaLabel: t('dashboard.commandCenter.focus.setupCta', 'Завершить настройку'),
-              href:
-                  props.branchesCount === 0
-                      ? '/dashboard/branches'
-                      : props.servicesActive === 0
-                        ? '/dashboard/services'
-                        : props.staffActive === 0
-                          ? '/dashboard/staff'
-                          : '/dashboard/bookings',
+              href: nextItem?.href ?? '/dashboard/bookings',
               tone: 'warning',
           }
         : props.bookingsToday > 0
@@ -181,7 +212,20 @@ export function getDashboardHomeViewModel(
         },
     ];
 
+    const addBranch: DashboardQuickAction = {
+        key: 'addBranch',
+        href: '/dashboard/branches/new',
+        title: t('dashboard.quickActions.addBranch', 'Добавить филиал'),
+        hint: t('dashboard.quickActions.addBranchHint', 'адрес и часы работы'),
+        emphasis: t('dashboard.quickActions.addBranchEmphasis', 'Первый шаг'),
+        className:
+            'border-amber-500/25 bg-amber-500/[0.07] text-[var(--text-primary)] hover:border-amber-400/55 hover:bg-amber-500/[0.12]',
+        hintClassName: 'text-[var(--text-muted)]',
+    };
+
+    // The app shows the same actions in the same order (ManageOverviewScreen QUICK_ACTIONS).
     const quickActions: DashboardQuickAction[] = [
+        ...(props.branchesCount === 0 ? [addBranch] : []),
         {
             key: 'openCalendar',
             href: '/dashboard/bookings',
@@ -256,7 +300,7 @@ export function getDashboardHomeViewModel(
     return {
         displayBizName,
         formattedDateLocalized,
-        onboardingItems,
+        launchItems,
         primaryFocus,
         metricCards,
         quickActions,

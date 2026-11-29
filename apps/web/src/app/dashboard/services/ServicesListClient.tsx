@@ -6,6 +6,7 @@ import Link from 'next/link';
 import DeleteServiceButton from './DeleteServiceButton';
 
 import { useLanguage } from '@/app/_components/i18n/LanguageProvider';
+import { LaunchNextStepNotice } from '@/app/dashboard/components/LaunchNextStepNotice';
 import { buttonStyles } from '@/components/ui/Button';
 
 type Branch = { id: string; name: string };
@@ -45,6 +46,7 @@ export default function ServicesListClient({
 
     return (
         <div className="px-3 sm:px-4 lg:px-8 py-4 sm:py-6 lg:py-8 space-y-4 sm:space-y-6">
+            <LaunchNextStepNotice />
             <div className="bg-white dark:bg-gray-900 rounded-xl sm:rounded-2xl p-4 sm:p-6 shadow-lg border border-gray-200 dark:border-gray-800">
                 <div className="flex flex-col sm:flex-row sm:items-center sm:justify-between gap-3 sm:gap-4">
                     <div>
@@ -185,7 +187,14 @@ export default function ServicesListClient({
                 })}
                 {list.length === 0 && (
                     <div className="bg-white dark:bg-gray-900 rounded-xl border border-gray-200 dark:border-gray-800 p-8 text-center text-gray-500 dark:text-gray-400">
-                        {t('services.empty', 'Нет услуг')}
+                        <p>{t('services.empty', 'Нет услуг')}</p>
+                        <Link
+                            href="/dashboard/services/new"
+                            data-testid="services-empty-add"
+                            className="mt-4 inline-flex items-center justify-center rounded-lg bg-indigo-600 px-4 py-2 text-sm font-medium text-white shadow-sm hover:bg-indigo-700"
+                        >
+                            {t('services.addService', 'Добавить услугу')}
+                        </Link>
                     </div>
                 )}
             </div>
@@ -284,7 +293,14 @@ export default function ServicesListClient({
                                         className="p-8 text-center text-gray-500 dark:text-gray-400"
                                         colSpan={6}
                                     >
-                                        {t('services.empty', 'Нет услуг')}
+                                        <p>{t('services.empty', 'Нет услуг')}</p>
+                                        <Link
+                                            href="/dashboard/services/new"
+                                            data-testid="services-empty-add"
+                                            className="mt-4 inline-flex items-center justify-center rounded-lg bg-indigo-600 px-4 py-2 text-sm font-medium text-white shadow-sm hover:bg-indigo-700"
+                                        >
+                                            {t('services.addService', 'Добавить услугу')}
+                                        </Link>
                                     </td>
                                 </tr>
                             )}

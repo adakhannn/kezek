@@ -13,6 +13,8 @@ export type StaffRow = {
     /** Sent by newer servers; shown only to tell apart masters with the same name. */
     email?: string | null;
     phone?: string | null;
+    /** False: a card without a Kezek account (added by name); an older server does not send it. */
+    has_account?: boolean;
     branches: { name: string } | null;
 };
 

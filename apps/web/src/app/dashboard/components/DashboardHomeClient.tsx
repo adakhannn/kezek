@@ -1,14 +1,15 @@
 'use client';
 
 import { DashboardHomeHero } from './home/DashboardHomeHero';
+import { DashboardLaunchChecklist } from './home/DashboardLaunchChecklist';
 import { DashboardMetricsGrid } from './home/DashboardMetricsGrid';
-import { DashboardOnboardingNotice } from './home/DashboardOnboardingNotice';
 import { DashboardQuickActionsCard } from './home/DashboardQuickActionsCard';
 import { DashboardRatingCard } from './home/DashboardRatingCard';
 import { getDashboardHomeViewModel } from './home/dashboardHomeViewModel';
 import { type DashboardHomeClientProps } from './home/types';
 
 import { useLanguage } from '@/app/_components/i18n/LanguageProvider';
+import { SelfStaffButton } from '@/app/dashboard/staff/SelfStaffButton';
 
 export function DashboardHomeClient(props: DashboardHomeClientProps) {
     const { t, locale } = useLanguage();
@@ -50,14 +51,17 @@ export function DashboardHomeClient(props: DashboardHomeClientProps) {
                 ariaLabel={t('dashboard.metrics.ariaLabel', 'Ключевые показатели')}
             />
 
-            {props.needOnboarding ? (
-                <DashboardOnboardingNotice
-                    title={t('dashboard.onboarding.title', 'Доведите кабинет до рабочего состояния.')}
-                    items={viewModel.onboardingItems}
-                    summaryLabel={t('dashboard.onboarding.summary', 'Стартовая готовность')}
-                    remainingLabel={t('dashboard.onboarding.remaining', 'Осталось: {count}')}
-                />
-            ) : null}
+            <DashboardLaunchChecklist
+                items={viewModel.launchItems}
+                ready={props.launchChecklist.ready}
+                title={t('dashboard.launch.title', 'Запуск онлайн-записи')}
+                progressLabel={t('dashboard.launch.progress', 'Сделано {done} из {total}')}
+                introLabel={t('dashboard.launch.intro', 'Пройдите шаги 1–5, и клиенты смогут записаться онлайн.')}
+                readyLabel={t('dashboard.launch.ready', 'Готово')}
+                readyText={t('dashboard.launch.readyText', 'Клиенты уже могут записаться онлайн. Остались рекомендуемые шаги.')}
+                recommendedLabel={t('dashboard.launch.recommended', 'Рекомендуем')}
+                selfStaffAction={props.canAddSelfAsStaff ? <SelfStaffButton /> : undefined}
+            />
 
             <DashboardRatingCard
                 ratingWeights={props.ratingWeights}

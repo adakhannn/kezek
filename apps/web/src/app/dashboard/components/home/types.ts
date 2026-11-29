@@ -8,6 +8,9 @@ export type DashboardHomeClientProps = {
     servicesActive: number;
     branchesCount: number;
     needOnboarding: boolean;
+    launchChecklist: import('@/lib/launchChecklist').LaunchChecklist;
+    /** The owner has no active staff card: «Я сам работаю мастером» is offered. */
+    canAddSelfAsStaff?: boolean;
     ratingScore: number | null;
     ratingConfigScope: 'biz' | 'global' | null;
     ratingWeights: {
@@ -55,4 +58,14 @@ export type DashboardHomeFocus = {
     ctaLabel: string;
     href: string;
     tone: 'warning' | 'info' | 'success';
+};
+
+/** One step of the launch checklist, as the home shows it. */
+export type DashboardLaunchItem = {
+    key: import('@/lib/launchChecklist').LaunchStepKey;
+    title: string;
+    hint: string;
+    href: string;
+    done: boolean;
+    required: boolean;
 };

@@ -5,6 +5,7 @@ import { useNavigation, useRoute, type RouteProp } from '@react-navigation/nativ
 import type { NativeStackNavigationProp } from '@react-navigation/native-stack';
 import { useQuery, useQueryClient } from '@tanstack/react-query';
 
+import SegmentedTabs from '../../components/SegmentedTabs';
 import ActionBar from '../../components/ui/ActionBar';
 import Button from '../../components/ui/Button';
 import Card from '../../components/ui/Card';
@@ -22,17 +23,31 @@ import { useLanguage } from '../../i18n';
 import { supabase } from '../../lib/supabase';
 import type { RootStackParamList } from '../../navigation/types';
 import { ensureCurrentBusiness } from '../manage/currentBusiness';
-import { createStaffFromUser, searchUsers } from './api';
+import { announceNextLaunchStep } from '../manage/overview/launchNav';
+import { fetchOverview } from '../manage/overview/overviewData';
+import { createSelfStaffCard, createStaffByName, createStaffFromUser, inviteToStaffCard, searchUsers } from './api';
 import { staffErrorMessage } from './errors';
 import { staffQueryKeys } from './queryKeys';
 import type { FoundUser } from './types';
 import { OptionList, ToggleRow, ui } from './ui';
 
 type Navigation = NativeStackNavigationProp<RootStackParamList, 'ManageStaffNew'>;
+type Mode = 'byName' | 'byAccount';
+
+/** Spaces, brackets and dashes are fine; a local 0555 123 456 is +996; the server stores E.164. */
+export function staffPhoneLooksValid(value: string): boolean {
+    const text = value.trim();
+    if (!text) return true;
+    if (!/^\+?[\d\s()-]+$/.test(text)) return false;
+    let digits = text.replace(/\D/g, '');
+    if (digits.length === 10 && digits.startsWith('0')) digits = `996${digits.slice(1)}`;
+    return /^\+[1-9]\d{7,14}$/.test(`+${digits}`);
+}
 
 /**
- * /dashboard/staff/new: invite an existing account to the team (API-06). The card is linked only
- * after the person accepts the invitation in their cabinet.
+ * /dashboard/staff/new: «Я сам работаю мастером», a master by name (no Kezek account) or an
+ * invitation of an existing account (API-06). With `staffId` the invitation is for that card
+ * without an account («Связать с аккаунтом»); accepting it links the card.
  */
 export default function ManageStaffNewScreen() {
     const navigation = useNavigation<Navigation>();
@@ -40,7 +55,10 @@ export default function ManageStaffNewScreen() {
     const { t } = useLanguage();
     const { showToast } = useToast();
     const queryClient = useQueryClient();
+    const linkStaffId = params.staffId ?? null;
+    const routeParams = { bizId: params.bizId, bizName: params.bizName, tz: params.tz ?? null };
 
+    const [mode, setMode] = useState<Mode>('byName');
     const [q, setQ] = useState('');
     const [loading, setLoading] = useState(false);
     const [results, setResults] = useState<FoundUser[]>([]);
@@ -51,21 +69,42 @@ export default function ManageStaffNewScreen() {
     const [hasSearched, setHasSearched] = useState(false);
     const [creating, setCreating] = useState(false);
     const [invitation, setInvitation] = useState<'pending' | 'already_staff' | null>(null);
+    const [name, setName] = useState('');
+    const [phone, setPhone] = useState('');
+    const [nameError, setNameError] = useState<string | null>(null);
+    const [created, setCreated] = useState<string | null>(null);
+    const [selfBusy, setSelfBusy] = useState(false);
+    const [selfDone, setSelfDone] = useState(false);
 
     const branches = useQuery({
         queryKey: [...staffQueryKeys.business(params.bizId), 'branches'],
         queryFn: async () => {
             await ensureCurrentBusiness(params.bizId);
-            const { data, error } = await supabase.from('branches').select('id,name').eq('biz_id', params.bizId).order('name');
+            const { data, error } = await supabase.from('branches').select('id,name').eq('biz_id', params.bizId).eq('is_active', true).order('name');
             // FE-08: a failed read is an error, not "no branches".
             if (error) throw error;
             return (data ?? []) as { id: string; name: string }[];
         },
     });
+    // Whether «Я сам работаю мастером» is offered: the same answer as the owner home.
+    const overview = useQuery({
+        queryKey: ['manage-overview', params.bizId],
+        queryFn: async () => {
+            await ensureCurrentBusiness(params.bizId);
+            return fetchOverview();
+        },
+        enabled: !linkStaffId,
+    });
+    const canAddSelf = !linkStaffId && !selfDone && Boolean(overview.data?.canAddSelfAsStaff);
 
     useEffect(() => {
         if (!branchId && branches.data?.[0]) setBranchId(branches.data[0].id);
     }, [branches.data, branchId]);
+
+    const refreshLists = async () => {
+        await queryClient.invalidateQueries({ queryKey: staffQueryKeys.business(params.bizId) });
+        await queryClient.invalidateQueries({ queryKey: ['manage-overview', params.bizId] });
+    };
 
     const doSearch = async () => {
         const normalized = q.trim();
@@ -89,18 +128,56 @@ export default function ManageStaffNewScreen() {
         }
     };
 
-    const create = async () => {
+    const invite = async () => {
         if (!selectedUserId) { showToast(t('manageStaff.staff.new.errors.selectUser'), 'error'); return; }
-        if (!branchId) { showToast(t('manageStaff.staff.new.errors.selectBranch'), 'error'); return; }
+        if (!linkStaffId && !branchId) { showToast(t('manageStaff.staff.new.errors.selectBranch'), 'error'); return; }
         setCreating(true);
         try {
-            const result = await createStaffFromUser(params.bizId, { userId: selectedUserId, branchId, isActive });
+            const result = linkStaffId
+                ? await inviteToStaffCard(params.bizId, { userId: selectedUserId, staffId: linkStaffId })
+                : await createStaffFromUser(params.bizId, { userId: selectedUserId, branchId, isActive });
             setInvitation(result.status === 'already_staff' ? 'already_staff' : 'pending');
-            await queryClient.invalidateQueries({ queryKey: staffQueryKeys.business(params.bizId) });
+            await refreshLists();
         } catch (error) {
             showToast(staffErrorMessage(error, t('manageStaff.staff.new.errors.createFailed'), t), 'error');
         } finally {
             setCreating(false);
+        }
+    };
+
+    const addByName = async () => {
+        const fullName = name.trim();
+        if (!fullName) { setNameError(t('manageStaff.staff.new.byName.nameRequired')); return; }
+        if (!staffPhoneLooksValid(phone)) { setNameError(t('manageStaff.staff.new.byName.phoneInvalid')); return; }
+        if (!branchId) { setNameError(t('manageStaff.staff.new.byName.noBranch')); return; }
+        setNameError(null);
+        setCreating(true);
+        try {
+            await createStaffByName(params.bizId, { fullName, phone: phone.trim() || null, branchId });
+            setCreated(fullName);
+            setName('');
+            setPhone('');
+            await refreshLists();
+            await announceNextLaunchStep(navigation, routeParams, t);
+        } catch (error) {
+            setNameError(staffErrorMessage(error, t('manageStaff.staff.new.errors.createFailed'), t));
+        } finally {
+            setCreating(false);
+        }
+    };
+
+    const addSelf = async () => {
+        setSelfBusy(true);
+        try {
+            await createSelfStaffCard(params.bizId);
+            setSelfDone(true);
+            showToast(t('ops.home.launch.selfStaff.created'), 'success');
+            await refreshLists();
+            await announceNextLaunchStep(navigation, routeParams, t);
+        } catch (error) {
+            showToast(staffErrorMessage(error, t('ops.home.launch.selfStaff.failed'), t), 'error');
+        } finally {
+            setSelfBusy(false);
         }
     };
 
@@ -124,97 +201,175 @@ export default function ManageStaffNewScreen() {
         );
     }
 
+    const branchList = branches.data ?? [];
+    const showByName = !linkStaffId && mode === 'byName';
+    const footer = showByName
+        ? { title: t('manageStaff.staff.new.byName.submit'), onPress: () => void addByName(), testID: 'manage-staff-new-by-name-submit' }
+        : {
+            title: t(linkStaffId ? 'manageStaff.staff.new.link.submit' : 'manageStaff.staff.new.create.button'),
+            onPress: () => void invite(),
+            testID: 'manage-staff-new-create',
+        };
+
+    const branchSection = linkStaffId ? null : (
+        <Section title={t('manageStaff.staff.new.branch.label')}>
+            {branchList.length === 0 ? (
+                <Text style={ui.muted}>{t('manageStaff.staff.new.byName.noBranch')}</Text>
+            ) : (
+                <OptionList
+                    card
+                    options={branchList.map((branch) => ({ value: branch.id, label: branch.name }))}
+                    value={branchId}
+                    onChange={setBranchId}
+                    testID="manage-staff-new-branch"
+                />
+            )}
+        </Section>
+    );
+
     return (
         <Screen
             keyboard
             testID="manage-staff-new"
-            footer={(
-                <ActionBar
-                    primary={{
-                        title: t('manageStaff.staff.new.create.button'),
-                        onPress: () => void create(),
-                        loading: creating,
-                        testID: 'manage-staff-new-create',
-                    }}
-                />
-            )}
+            footer={<ActionBar primary={{ ...footer, loading: creating }} />}
         >
             {/* The header says "Добавить сотрудника": one muted line names the business. */}
             {params.bizName ? <ScreenIntro>{params.bizName}</ScreenIntro> : null}
-            <FeedbackBanner
-                variant="info"
-                title={t('manageStaff.staff.new.manualOverride.title')}
-                message={t('manageStaff.staff.new.manualOverride.message')}
-                compact
-            />
-            {invitation ? (
+
+            {linkStaffId ? (
                 <FeedbackBanner
-                    variant="success"
-                    message={t(invitation === 'pending' ? 'manageStaff.staff.new.invitation.sent' : 'manageStaff.staff.new.invitation.alreadyInTeam')}
-                    action={<Button title={t('manageStaff.staff.new.invitation.toList')} onPress={() => navigation.goBack()} size="sm" variant="outline" />}
+                    variant="info"
+                    title={t('manageStaff.staff.new.link.title', { name: params.staffName ?? '' })}
+                    message={t('manageStaff.staff.new.link.hint')}
+                    compact
                 />
             ) : null}
 
-            <Section title={t('manageStaff.staff.new.search.label')} caption={t('manageStaff.staff.new.search.hint')}>
-                <View style={styles.searchRow}>
-                    <Input
-                        value={q}
-                        onChangeText={setQ}
-                        placeholder={t('manageStaff.staff.new.search.placeholder')}
-                        accessibilityLabel={t('manageStaff.staff.new.search.label')}
-                        leadingIcon={<Ionicons name="search" size={18} color={colors.text.secondary} />}
-                        autoCapitalize="none"
-                        autoCorrect={false}
-                        returnKeyType="search"
-                        onSubmitEditing={() => void doSearch()}
-                        containerStyle={styles.searchInput}
-                        testID="manage-staff-new-query"
-                    />
+            {canAddSelf ? (
+                <Card variant="plain" padding="md" style={styles.selfCard} testID="manage-staff-new-self">
                     <Button
-                        title={t(loading ? 'manageStaff.staff.new.search.searching' : 'manageStaff.staff.new.search.button')}
-                        onPress={() => void doSearch()}
-                        loading={loading}
+                        title={t('ops.home.launch.selfStaff.button')}
+                        onPress={() => void addSelf()}
+                        loading={selfBusy}
                         variant="secondary"
-                        style={styles.searchButton}
+                        fullWidth
+                        accessibilityLabel={t('ops.home.launch.selfStaff.a11y')}
+                        testID="manage-staff-new-self-button"
                     />
-                </View>
-                {searchError ? <FeedbackBanner variant="danger" message={searchError} compact /> : null}
-                {results.length === 0 ? (
-                    <Text style={ui.muted}>
-                        {t(hasSearched ? 'manageStaff.staff.new.table.empty.noResults' : 'manageStaff.staff.new.table.empty.enterQuery')}
-                    </Text>
-                ) : (
-                    <OptionList
-                        card
-                        options={results.map((user) => ({
-                            value: user.id,
-                            label: user.full_name,
-                            hint: [user.email ?? '—', user.phone ?? '—'].join(' · '),
-                        }))}
-                        value={selectedUserId}
-                        onChange={setSelectedUserId}
-                        testID="manage-staff-new-results"
-                    />
-                )}
-            </Section>
+                    <Text style={ui.muted}>{t('ops.home.launch.selfStaff.hint')}</Text>
+                </Card>
+            ) : null}
 
-            <Section title={t('manageStaff.staff.new.branch.label')}>
-                {(branches.data ?? []).length === 0 ? (
-                    <Text style={ui.muted}>{t('manageStaff.noBranches')}</Text>
-                ) : (
-                    <OptionList
-                        card
-                        options={(branches.data ?? []).map((branch) => ({ value: branch.id, label: branch.name }))}
-                        value={branchId}
-                        onChange={setBranchId}
-                        testID="manage-staff-new-branch"
-                    />
-                )}
-            </Section>
+            {!linkStaffId ? (
+                <SegmentedTabs
+                    tabs={[
+                        { key: 'byName', label: t('manageStaff.staff.new.tab.byName') },
+                        { key: 'byAccount', label: t('manageStaff.staff.new.tab.byAccount') },
+                    ] as const}
+                    value={mode}
+                    onChange={setMode}
+                    testID="manage-staff-new-mode"
+                />
+            ) : null}
 
-            <Card variant="plain" padding="md" style={styles.switchCard}>
-                <ToggleRow label={t('manageStaff.staff.new.active.label')} value={isActive} onChange={setIsActive} />
-            </Card>
+            {showByName ? (
+                <>
+                    <Section title={t('manageStaff.staff.new.byName.title')} caption={t('manageStaff.staff.new.byName.hint')}>
+                        {created ? (
+                            <FeedbackBanner variant="success" message={t('manageStaff.staff.new.byName.created', { name: created })} compact />
+                        ) : null}
+                        {nameError ? <FeedbackBanner variant="danger" message={nameError} compact /> : null}
+                        <Input
+                            label={t('manageStaff.staff.new.byName.name')}
+                            value={name}
+                            onChangeText={setName}
+                            placeholder={t('manageStaff.staff.new.byName.namePlaceholder')}
+                            maxLength={100}
+                            required
+                            testID="manage-staff-new-name"
+                        />
+                        <Input
+                            label={t('manageStaff.staff.new.byName.phone')}
+                            value={phone}
+                            onChangeText={setPhone}
+                            placeholder="+996 555 123 456"
+                            keyboardType="phone-pad"
+                            autoCorrect={false}
+                            testID="manage-staff-new-phone"
+                        />
+                    </Section>
+                    {branchSection}
+                </>
+            ) : (
+                <>
+                    {!linkStaffId ? (
+                        <FeedbackBanner
+                            variant="info"
+                            title={t('manageStaff.staff.new.manualOverride.title')}
+                            message={t('manageStaff.staff.new.manualOverride.message')}
+                            compact
+                        />
+                    ) : null}
+                    {invitation ? (
+                        <FeedbackBanner
+                            variant="success"
+                            message={t(invitation === 'pending' ? 'manageStaff.staff.new.invitation.sent' : 'manageStaff.staff.new.invitation.alreadyInTeam')}
+                            action={<Button title={t('manageStaff.staff.new.invitation.toList')} onPress={() => navigation.goBack()} size="sm" variant="outline" />}
+                        />
+                    ) : null}
+
+                    <Section title={t('manageStaff.staff.new.search.label')} caption={t('manageStaff.staff.new.search.hint')}>
+                        <View style={styles.searchRow}>
+                            <Input
+                                value={q}
+                                onChangeText={setQ}
+                                placeholder={t('manageStaff.staff.new.search.placeholder')}
+                                accessibilityLabel={t('manageStaff.staff.new.search.label')}
+                                leadingIcon={<Ionicons name="search" size={18} color={colors.text.secondary} />}
+                                autoCapitalize="none"
+                                autoCorrect={false}
+                                returnKeyType="search"
+                                onSubmitEditing={() => void doSearch()}
+                                containerStyle={styles.searchInput}
+                                testID="manage-staff-new-query"
+                            />
+                            <Button
+                                title={t(loading ? 'manageStaff.staff.new.search.searching' : 'manageStaff.staff.new.search.button')}
+                                onPress={() => void doSearch()}
+                                loading={loading}
+                                variant="secondary"
+                                style={styles.searchButton}
+                            />
+                        </View>
+                        {searchError ? <FeedbackBanner variant="danger" message={searchError} compact /> : null}
+                        {results.length === 0 ? (
+                            <Text style={ui.muted}>
+                                {t(hasSearched ? 'manageStaff.staff.new.table.empty.noResults' : 'manageStaff.staff.new.table.empty.enterQuery')}
+                            </Text>
+                        ) : (
+                            <OptionList
+                                card
+                                options={results.map((user) => ({
+                                    value: user.id,
+                                    label: user.full_name,
+                                    hint: [user.email ?? '—', user.phone ?? '—'].join(' · '),
+                                }))}
+                                value={selectedUserId}
+                                onChange={setSelectedUserId}
+                                testID="manage-staff-new-results"
+                            />
+                        )}
+                    </Section>
+
+                    {branchSection}
+
+                    {!linkStaffId ? (
+                        <Card variant="plain" padding="md" style={styles.switchCard}>
+                            <ToggleRow label={t('manageStaff.staff.new.active.label')} value={isActive} onChange={setIsActive} />
+                        </Card>
+                    ) : null}
+                </>
+            )}
         </Screen>
     );
 }
@@ -224,4 +379,5 @@ const styles = StyleSheet.create({
     searchInput: { flex: 1, width: undefined, marginBottom: 0 },
     searchButton: { minWidth: 88 },
     switchCard: { paddingVertical: space.xs },
+    selfCard: { gap: space.sm },
 });

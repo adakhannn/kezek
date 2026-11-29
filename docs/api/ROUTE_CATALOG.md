@@ -2,11 +2,11 @@
 
 Статус: автоматически построенная карта исходников. Генератор читает TypeScript AST и локальные re-export; приложение и handlers не выполняются.
 
-В текущем дереве: **211 route-файлов, 263 явных METHOD/path**. Автоматические HEAD/OPTIONS framework не добавляются; middleware, rewrites и доступность deployment этой картой не проверяются.
+В текущем дереве: **212 route-файлов, 264 явных METHOD/path**. Автоматические HEAD/OPTIONS framework не добавляются; middleware, rewrites и доступность deployment этой картой не проверяются.
 
 Для каждой пары есть один api-contract marker в тематическом справочнике. Это контроль полноты навигации; факты контракта сверены чтением исходников, runtime NOT_RUN.
 
-Контрольная сумма 601 исходных файлов (routes и явно связанные из справочников TS/JS/SQL/config): `8236a77ee9d545cf8221fd8d3a44da6238dbb8d4bbacdcfe25ab2a30808d3d11`. Изменение этих файлов требует повторной сверки затронутого описания перед обновлением каталога. Транзитивные зависимости без прямой ссылки этим fingerprint не охвачены.
+Контрольная сумма 605 исходных файлов (routes и явно связанные из справочников TS/JS/SQL/config): `e0250c3ce944f492e25cf26fadc5a655cf320cef3893915abda6999cec470f5e`. Изменение этих файлов требует повторной сверки затронутого описания перед обновлением каталога. Транзитивные зависимости без прямой ссылки этим fingerprint не охвачены.
 
 [Руководство API](../../API_DOCUMENTATION.md) объясняет границы контрактов. Колонка «Делегирование» содержит вызванные из route функции с префиксом run и re-export; это указатель чтения, не полный граф вызовов или доказательство авторизации.
 
@@ -210,6 +210,7 @@
 | `/api/staff/finance` | GET | [route](../../apps/web/src/app/api/staff/finance/route.ts) | [runStaffFinanceHttp](../../apps/web/src/lib/staffFinanceHttpService.ts) | [справочник](STAFF_AND_FINANCE.md) |
 | `/api/staff/me/schedule` | GET | [route](../../apps/web/src/app/api/staff/me/schedule/route.ts) | Внутри route; читать исходник | [справочник](BUSINESS_WORKFLOWS.md) |
 | `/api/staff/me/time-off` | GET | [route](../../apps/web/src/app/api/staff/me/time-off/route.ts) | Внутри route; читать исходник | [справочник](BUSINESS_WORKFLOWS.md) |
+| `/api/staff/self` | POST | [route](../../apps/web/src/app/api/staff/self/route.ts) | [runSelfStaffCardHttp](../../apps/web/src/lib/staffSelfCardHttpService.ts) | [справочник](STAFF_AND_FINANCE.md) |
 | `/api/staff/shift/close` | POST | [route](../../apps/web/src/app/api/staff/shift/close/route.ts) | [runStaffShiftCloseHttp](../../apps/web/src/lib/staffShiftCloseHttpService.ts) | [справочник](STAFF_AND_FINANCE.md) |
 | `/api/staff/shift/items` | POST | [route](../../apps/web/src/app/api/staff/shift/items/route.ts) | [runStaffShiftItemsHttp](../../apps/web/src/lib/staffShiftItemsHttpService.ts) | [справочник](STAFF_AND_FINANCE.md) |
 | `/api/staff/shift/open` | POST | [route](../../apps/web/src/app/api/staff/shift/open/route.ts) | [runStaffShiftOpenHttp](../../apps/web/src/lib/staffShiftOpenHttpService.ts) | [справочник](STAFF_AND_FINANCE.md) |

@@ -36,7 +36,8 @@ export type RootStackParamList = {
     ManageSettings: ManageRouteParams;
     /** The manager's staff section (/dashboard/staff): list, invitation, card and its pages. */
     ManageStaff: ManageRouteParams;
-    ManageStaffNew: ManageRouteParams;
+    /** With staffId: invite an account to that card without one («Связать с аккаунтом»). */
+    ManageStaffNew: ManageRouteParams & { staffId?: string; staffName?: string };
     ManageStaffDetail: ManageStaffRouteParams;
     ManageStaffSchedule: ManageStaffRouteParams;
     ManageStaffSlots: ManageStaffRouteParams;

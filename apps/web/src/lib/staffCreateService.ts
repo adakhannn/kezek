@@ -1,6 +1,8 @@
+import { isE164 } from '@shared-client/validation';
 import type { SupabaseClient } from '@supabase/supabase-js';
 
-import { findAccountIdByConfirmedContact } from '@/lib/accountContactLookup';
+import { serverStaffRu } from '@/app/_components/i18n/dictionaries/serverStaff.ru';
+import { contactPhoneDigits, findAccountIdByConfirmedContact } from '@/lib/accountContactLookup';
 import { DATABASE_FAILURE_MESSAGES, reportDatabaseError } from '@/lib/apiErrorHandler';
 import { logDebug, logError, logWarn } from '@/lib/log';
 import { explicitSchedulingEnabled } from '@/lib/scheduling/config';
@@ -59,7 +61,8 @@ export async function runStaffCreate({
         };
     }
 
-    if (!body.full_name || !body.branch_id) {
+    const fullName = typeof body.full_name === 'string' ? body.full_name.trim() : '';
+    if (!fullName || !body.branch_id) {
         return {
             ok: false,
             status: 400,
@@ -67,6 +70,16 @@ export async function runStaffCreate({
             message: 'Имя и филиал обязательны',
         };
     }
+    if (fullName.length > 100) {
+        return { ok: false, status: 400, error: 'validation', message: serverStaffRu['server.staff.staffNameTooLong'] };
+    }
+    // A master without a Kezek account (salon onboarding): the phone is optional, typed with spaces or
+    // dashes, and stored as E.164 so a later invitation by phone finds the account.
+    const phone = normalizeStaffPhone(body.phone);
+    if (phone === false) {
+        return { ok: false, status: 400, error: 'validation', message: serverStaffRu['server.staff.staffPhoneInvalid'] };
+    }
+    const email = typeof body.email === 'string' && body.email.trim() ? body.email.trim() : null;
 
     // The card is never linked to an account here (API-06): a client session cannot set user_id
     // (staff_guard_client_write), and the account that confirmed this contact only gets an invitation.
@@ -75,9 +88,9 @@ export async function runStaffCreate({
         .insert({
             biz_id: bizId,
             branch_id: body.branch_id,
-            full_name: body.full_name,
-            email: body.email ?? null,
-            phone: body.phone ?? null,
+            full_name: fullName,
+            email,
+            phone,
             is_active: !!body.is_active,
             user_id: null,
         })
@@ -108,8 +121,8 @@ export async function runStaffCreate({
             staffId,
             branchId: body.branch_id,
             invitedBy: userId,
-            email: body.email,
-            phone: body.phone,
+            email,
+            phone,
         });
     }
 
@@ -138,6 +151,18 @@ export async function runStaffCreate({
             schedule_error: scheduleResult.error || null,
         },
     };
+}
+
+/**
+ * null: no phone; false: not a phone number; else the E.164 form. A local Kyrgyz number
+ * (0555 123 456) becomes +996555123456, as in the account lookup (contactPhoneDigits).
+ */
+export function normalizeStaffPhone(value: unknown): string | null | false {
+    if (typeof value !== 'string' || !value.trim()) return null;
+    if (!/^\+?[\d\s()-]+$/.test(value.trim())) return false;
+    const digits = contactPhoneDigits(value);
+    const e164 = digits ? `+${digits}` : '';
+    return e164 && isE164(e164) ? e164 : false;
 }
 
 async function checkManagerRoleAccess({

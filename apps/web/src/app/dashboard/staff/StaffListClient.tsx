@@ -13,6 +13,8 @@ type StaffRow = {
     full_name: string;
     is_active: boolean | null;
     branch_id: string;
+    /** False: a card without a Kezek account (added by name), which can be linked by invitation. */
+    has_account?: boolean;
     branches: { name: string } | null;
 };
 
@@ -283,6 +285,15 @@ export default function StaffListClient({ initialRows, pendingInvitationStaffIds
                                 <div className="mt-2">
                                     <CancelInvitationButton staffId={String(staff.id)} />
                                 </div>
+                            )}
+                            {staff.has_account === false && !pendingInvitations.has(staff.id) && (
+                                <Link
+                                    href={`/dashboard/staff/new?staff=${encodeURIComponent(String(staff.id))}`}
+                                    data-testid={`staff-link-account-${staff.id}`}
+                                    className="mt-2 block text-center text-xs font-medium text-indigo-600 hover:text-indigo-700 dark:text-indigo-400"
+                                >
+                                    {t('staff.detail.linkAccount', 'Связать с аккаунтом')}
+                                </Link>
                             )}
                         </div>
                         ))}

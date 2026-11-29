@@ -12,7 +12,7 @@ import { createTableMock, expectBusinessScoped, type RecordedQuery } from '../ap
 
 import { notifyStaffInvitationCreated } from '@/lib/businessRoleApplicationNotificationService';
 import { logWarn } from '@/lib/log';
-import { runStaffCreate } from '@/lib/staffCreateService';
+import { normalizeStaffPhone, runStaffCreate } from '@/lib/staffCreateService';
 import { initializeStaffSchedule } from '@/lib/staffSchedule';
 
 const has = (query: RecordedQuery, method: string) => query.calls.some(([name]) => name === method);
@@ -156,5 +156,50 @@ describe('staffCreateService (API-06: no linking, silent invitation)', () => {
         await run(sessionClient([{ roles: { key: 'owner' } }]), admin, { full_name: 'Test Staff', branch_id: 'branch-id', is_active: true } as typeof body);
 
         expect(admin.rpc).not.toHaveBeenCalled();
+    });
+
+    // «Добавить мастера по имени» (salon onboarding): a card without a Kezek account.
+    describe('a master without an account', () => {
+        const byName = { full_name: '  Айгуль  ', phone: '+996 555 12-34-56', branch_id: 'branch-id', is_active: true };
+
+        test('name and phone only: an unlinked card with the trimmed name and the phone as E.164', async () => {
+            const supabase = sessionClient([{ roles: { key: 'owner' } }]);
+            const admin = adminClient({ accounts: [] });
+
+            const result = await run(supabase, admin, byName as typeof body);
+
+            expect(result.ok).toBe(true);
+            const insert = supabase.queries.find((query) => query.table === 'staff' && has(query, 'insert'));
+            expect(insert?.calls.find(([name]) => name === 'insert')?.[1]).toMatchObject({
+                full_name: 'Айгуль', phone: '+996555123456', email: null, user_id: null, biz_id: bizId, branch_id: 'branch-id',
+            });
+            // The usual invitation path is tried with the normalized phone; nobody confirmed it here.
+            expect(admin.rpc).toHaveBeenCalledWith('find_accounts_by_contact', expect.objectContaining({ p_phone_digits: '996555123456' }));
+            expect(admin.queries.some((query) => query.table === 'staff_invitations' && has(query, 'insert'))).toBe(false);
+            expect(admin.queries.map((query) => query.table)).not.toContain('user_roles');
+        });
+
+        test('a blank name or a phone that is not a phone is refused before any write', async () => {
+            const supabase = sessionClient([{ roles: { key: 'owner' } }]);
+            const blank = await run(supabase, adminClient(), { ...byName, full_name: '   ' } as typeof body);
+            const badPhone = await run(supabase, adminClient(), { ...byName, phone: 'call me' } as typeof body);
+            const longName = await run(supabase, adminClient(), { ...byName, full_name: 'А'.repeat(101) } as typeof body);
+
+            expect(blank).toMatchObject({ ok: false, status: 400, message: 'Имя и филиал обязательны' });
+            expect(badPhone).toMatchObject({ ok: false, status: 400, error: 'validation' });
+            expect(longName).toMatchObject({ ok: false, status: 400, error: 'validation' });
+            expect(supabase.queries.some((query) => query.table === 'staff' && has(query, 'insert'))).toBe(false);
+        });
+
+        test('normalizeStaffPhone', () => {
+            expect(normalizeStaffPhone(undefined)).toBeNull();
+            expect(normalizeStaffPhone('  ')).toBeNull();
+            expect(normalizeStaffPhone('+996 (555) 12-34-56')).toBe('+996555123456');
+            expect(normalizeStaffPhone('996555123456')).toBe('+996555123456');
+            // A local Kyrgyz number, as the account lookup reads it.
+            expect(normalizeStaffPhone('0555 123 456')).toBe('+996555123456');
+            expect(normalizeStaffPhone('abc')).toBe(false);
+            expect(normalizeStaffPhone('+0555')).toBe(false);
+        });
     });
 });

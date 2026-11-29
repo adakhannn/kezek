@@ -15,6 +15,7 @@ import { space } from '../../../constants/theme';
 import { useToast } from '../../../contexts/ToastContext';
 import { useLanguage } from '../../../i18n';
 import type { RootStackParamList } from '../../../navigation/types';
+import { announceNextLaunchStep } from '../overview/launchNav';
 import { catalogApi, catalogKeys, type CatalogBranch } from './catalogApi';
 import { catalogErrorText } from './catalogErrors';
 import { QueryState, ui } from './catalogUi';
@@ -37,6 +38,7 @@ type Props = NativeStackScreenProps<RootStackParamList, 'ManageServiceEdit'>;
 /** The website's /dashboard/services/new and /dashboard/services/[id]. */
 export default function ServiceEditScreen({ navigation, route }: Props) {
     const { bizId, serviceId } = route.params;
+    const { t } = useLanguage();
     // A new service needs only the branches; the list's read has them.
     const query = useQuery({
         queryKey: serviceId ? catalogKeys.service(bizId, serviceId) : catalogKeys.services(bizId, ''),
@@ -58,7 +60,11 @@ export default function ServiceEditScreen({ navigation, route }: Props) {
                         serviceBranchId={isEdit ? data.service.branch_id : undefined}
                         branches={data.branches}
                         initial={isEdit ? serviceFormFrom(data) : NEW_SERVICE_FORM}
-                        onDone={() => navigation.goBack()}
+                        onDone={() => {
+                            navigation.goBack();
+                            // A new service: «Готово. Следующий шаг: …» (the website's list notice).
+                            if (!isEdit) void announceNextLaunchStep(navigation, route.params, t);
+                        }}
                     />
                 );
             }}

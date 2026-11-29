@@ -170,7 +170,8 @@ export default function ServiceForm({
                 setErr(j.message ?? j.error ?? `HTTP_${res.status}`);
                 return;
             }
-            r.push('/dashboard/services');
+            // A new service: the list shows the next launch step (LaunchNextStepNotice).
+            r.push(isEdit ? '/dashboard/services' : '/dashboard/services?saved=1');
         } catch (e: unknown) {
             setErr(e instanceof Error ? e.message : String(e));
         } finally {
