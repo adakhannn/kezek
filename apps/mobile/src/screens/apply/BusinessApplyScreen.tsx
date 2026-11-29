@@ -3,7 +3,7 @@ import { KeyboardAvoidingView, Platform, ScrollView, Text, TextInput, View } fro
 import { Ionicons } from '@expo/vector-icons';
 import { useNavigation } from '@react-navigation/native';
 import type { NativeStackNavigationProp } from '@react-navigation/native-stack';
-import { useMutation, useQuery } from '@tanstack/react-query';
+import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 
 import Button from '../../components/ui/Button';
 import Card from '../../components/ui/Card';
@@ -18,7 +18,8 @@ import { useLanguage, type MobileI18nKey } from '../../i18n';
 import { useNavigationSession } from '../../navigation/NavigationSessionContext';
 import type { RootStackParamList } from '../../navigation/types';
 import { ApplicationAuthGate } from './ApplicationAuthGate';
-import { fetchBusinessApplicationDefaults, submitBusinessApplication } from './applicationApi';
+import { fetchBusinessApplicationDefaults, fetchMyBusinessApplication, submitBusinessApplication } from './applicationApi';
+import { BusinessApplicationStatusCard } from './BusinessApplicationStatusCard';
 import {
     EMPTY_BUSINESS_APPLICATION,
     PROPOSE_CATEGORY_VALUE,
@@ -31,11 +32,15 @@ import { applyStyles as styles } from './applyStyles';
 
 type Field = keyof BusinessApplicationForm;
 
-const LINK_FIELDS: { field: Field; label: MobileI18nKey | 'Instagram'; placeholder: string }[] = [
-    { field: 'instagram', label: 'Instagram', placeholder: 'https://instagram.com/...' },
-    { field: 'two_gis', label: 'parity.apply.links.twoGis', placeholder: 'https://2gis.ru/...' },
-    { field: 'google_maps', label: 'parity.apply.links.googleMaps', placeholder: 'https://maps.google.com/...' },
-    { field: 'yandex_maps', label: 'parity.apply.links.yandexMaps', placeholder: 'https://yandex.ru/maps/...' },
+/**
+ * Instagram and 2GIS take a handle, a link or plain text (the server makes a link of a handle and
+ * keeps other text for the reviewer); the map fields take links.
+ */
+const LINK_FIELDS: { field: Field; label: MobileI18nKey | 'Instagram'; placeholder: MobileI18nKey | string; url: boolean }[] = [
+    { field: 'instagram', label: 'Instagram', placeholder: 'parity.apply.links.instagramPlaceholder', url: false },
+    { field: 'two_gis', label: 'parity.apply.links.twoGis', placeholder: 'parity.apply.links.twoGisPlaceholder', url: false },
+    { field: 'google_maps', label: 'parity.apply.links.googleMaps', placeholder: 'https://maps.google.com/...', url: true },
+    { field: 'yandex_maps', label: 'parity.apply.links.yandexMaps', placeholder: 'https://yandex.ru/maps/...', url: true },
 ];
 
 /** The website's /business/apply: connect a new business to Kezek (an application to the admins). */
@@ -48,15 +53,37 @@ export default function BusinessApplyScreen() {
     const [proposedCategory, setProposedCategory] = useState('');
     const [errorKey, setErrorKey] = useState<MobileI18nKey | null>(null);
     const [sent, setSent] = useState(false);
+    const [reapplying, setReapplying] = useState(false);
+    const [openingWorkspace, setOpeningWorkspace] = useState(false);
     const prefilled = useRef(false);
     const scrollRef = useRef<ScrollView>(null);
+    const queryClient = useQueryClient();
 
     const defaultsQuery = useQuery({
         queryKey: ['business-application-defaults'],
         queryFn: fetchBusinessApplicationDefaults,
         enabled: hasSession,
     });
+    const statusQuery = useQuery({
+        queryKey: ['my-business-application'],
+        queryFn: fetchMyBusinessApplication,
+        enabled: hasSession,
+    });
     const categories = defaultsQuery.data?.categories ?? [];
+    const application = statusQuery.data ?? null;
+    const showForm = !application || (application.status === 'rejected' && reapplying);
+
+    /** The owner role came with the approval: reload the roles, so the Business tab appears, then open it. */
+    const openWorkspace = async () => {
+        setOpeningWorkspace(true);
+        try {
+            await queryClient.invalidateQueries({ queryKey: ['user'] });
+            await queryClient.invalidateQueries({ queryKey: ['user-role'] });
+            navigation.navigate('Main', { screen: 'Dashboard' });
+        } finally {
+            setOpeningWorkspace(false);
+        }
+    };
 
     useEffect(() => {
         const defaults = defaultsQuery.data;
@@ -75,6 +102,9 @@ export default function BusinessApplyScreen() {
         mutationFn: () => submitBusinessApplication(trimmed(form), resolveCategory(categoryChoice, proposedCategory)),
         onSuccess: () => {
             setSent(true);
+            setReapplying(false);
+            // The new application is pending now: the screen shows its status instead of the form.
+            void statusQuery.refetch();
             setForm({ ...EMPTY_BUSINESS_APPLICATION });
             setProposedCategory('');
             setCategoryChoice(categories.length ? '' : PROPOSE_CATEGORY_VALUE);
@@ -123,7 +153,7 @@ export default function BusinessApplyScreen() {
         );
     }
 
-    if (defaultsQuery.isLoading) {
+    if (defaultsQuery.isLoading || statusQuery.isLoading) {
         return (
             <Screen>
                 <SkeletonCard lines={1} />
@@ -132,15 +162,49 @@ export default function BusinessApplyScreen() {
         );
     }
 
-    if (defaultsQuery.isError) {
+    if (defaultsQuery.isError || statusQuery.isError) {
         return (
             <Screen>
                 <ErrorState
-                    title={t('parity.apply.loadError')}
-                    retryLabel={t('cabinet.ui.retry')}
-                    onRetry={() => void defaultsQuery.refetch()}
+                    title={statusQuery.isError ? t('parity.apply.status.loadError') : t('parity.apply.loadError')}
+                    retryLabel={t('parity.apply.status.retry')}
+                    onRetry={() => {
+                        if (defaultsQuery.isError) void defaultsQuery.refetch();
+                        if (statusQuery.isError) void statusQuery.refetch();
+                    }}
                 />
             </Screen>
+        );
+    }
+
+    if (application && !showForm) {
+        return (
+            <ScrollView
+                ref={scrollRef}
+                style={styles.container}
+                contentContainerStyle={styles.content}
+                testID="business-apply-screen"
+            >
+                {sent ? (
+                    <FeedbackBanner
+                        variant="success"
+                        title={t('parity.apply.success.title')}
+                        message={t('parity.apply.success.message')}
+                        onClose={() => setSent(false)}
+                    />
+                ) : null}
+                <BusinessApplicationStatusCard
+                    application={application}
+                    categories={categories}
+                    onOpenWorkspace={() => void openWorkspace()}
+                    openingWorkspace={openingWorkspace}
+                    onReapply={() => {
+                        setSent(false);
+                        setErrorKey(null);
+                        setReapplying(true);
+                    }}
+                />
+            </ScrollView>
         );
     }
 
@@ -188,7 +252,14 @@ export default function BusinessApplyScreen() {
                             autoComplete="tel"
                             {...field('phone')}
                         />
-                        <Input label={t('cabinet.profile.email.label')} keyboardType="email-address" autoCapitalize="none" autoComplete="email" {...field('email')} />
+                        <Input
+                            label={t('parity.apply.field.emailOptional')}
+                            helperText={t('parity.apply.field.emailHint')}
+                            keyboardType="email-address"
+                            autoCapitalize="none"
+                            autoComplete="email"
+                            {...field('email')}
+                        />
                         <Input label={t('parity.apply.field.businessName')} {...field('business_name')} />
 
                         <View>
@@ -256,12 +327,12 @@ export default function BusinessApplyScreen() {
                     <Card variant="plain" padding="md" style={styles.cardGap}>
                         <Text style={styles.label}>{t('parity.apply.links.title')}</Text>
                         <Text style={styles.hint}>{t('parity.apply.links.description')}</Text>
-                        {LINK_FIELDS.map(({ field: name, label, placeholder }) => (
+                        {LINK_FIELDS.map(({ field: name, label, placeholder, url }) => (
                             <Input
                                 key={name}
                                 label={label === 'Instagram' ? label : t(label)}
-                                placeholder={placeholder}
-                                keyboardType="url"
+                                placeholder={url ? placeholder : t(placeholder as MobileI18nKey)}
+                                keyboardType={url ? 'url' : 'default'}
                                 autoCapitalize="none"
                                 autoCorrect={false}
                                 {...field(name)}
@@ -281,9 +352,7 @@ export default function BusinessApplyScreen() {
                             fullWidth
                         />
                     </>
-                ) : (
-                    <Button title={t('parity.apply.newApplication')} onPress={() => setSent(false)} variant="outline" fullWidth />
-                )}
+                ) : null}
             </ScrollView>
         </KeyboardAvoidingView>
     );
