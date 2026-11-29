@@ -4,6 +4,8 @@ import { dashboardRu } from '@/app/_components/i18n/dictionaries/dashboard.ru';
 
 import { getDashboardHomeViewModel } from '../home/dashboardHomeViewModel';
 
+import { launchChecklist } from './launchFixture';
+
 const props = {
     bizName: 'Kezek Studio',
     bizCity: 'Osh',
@@ -13,6 +15,7 @@ const props = {
     servicesActive: 0,
     branchesCount: 0,
     needOnboarding: true,
+    launchChecklist: launchChecklist('empty'),
     ratingScore: null,
     ratingConfigScope: null,
     ratingWeights: null,
@@ -29,7 +32,7 @@ describe('dashboard home localization', () => {
             viewModel.primaryFocus.title,
             viewModel.primaryFocus.description,
             viewModel.primaryFocus.ctaLabel,
-            ...viewModel.onboardingItems,
+            ...viewModel.launchItems.flatMap((item) => [item.title, item.hint]),
             ...viewModel.metricCards.flatMap((card) => [card.title, card.hint, card.actionLabel]),
             ...viewModel.quickActions.flatMap((action) => [action.title, action.hint, action.emphasis]),
         ];
@@ -44,12 +47,18 @@ describe('dashboard home localization', () => {
 
         expect(ky.primaryFocus.title).toBe('Алгач кабинетти иштөөгө даярдаңыз');
         expect(ky.quickActions.map((action) => action.emphasis)).toEqual([
+            'Биринчи кадам',
             'Күндү көзөмөлдөө',
             'Команданы өстүрүү',
             'Кызматтар каталогу',
             'Иш тактыгы',
         ]);
         expect(ru.primaryFocus.ctaLabel).toBe('Завершить настройку');
+        expect(ru.launchItems.map((item) => item.title)).toEqual([
+            'Филиал и часы работы', 'Услуги', 'Мастера', 'Кто какие услуги делает', 'График мастеров',
+            'Контакты бизнеса', 'Где получать новые записи',
+        ]);
+        expect(ky.launchItems.map((item) => item.hint).join(' ')).not.toMatch(/[ЁёЩщЭэЪъ]/);
     });
 
     test('Kyrgyz date is Kyrgyz without relying on browser ICU data', () => {

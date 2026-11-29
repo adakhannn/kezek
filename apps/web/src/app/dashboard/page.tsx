@@ -3,6 +3,7 @@ import { DashboardHomeClient } from './components/DashboardHomeClient';
 import { LoadFailedNotice } from '@/components/LoadFailedNotice';
 import { getBizContextForManagers } from '@/lib/authBiz';
 import { loadDashboardHomeData } from '@/lib/dashboardHomeData';
+import { getServiceClient } from '@/lib/supabaseService';
 
 export const dynamic = 'force-dynamic';
 export const runtime = 'nodejs';
@@ -10,7 +11,8 @@ export const runtime = 'nodejs';
 export default async function DashboardHome() {
     const context = await getBizContextForManagers();
     // The mobile app reads the same numbers from GET /api/dashboard/overview.
-    const data = await loadDashboardHomeData(context);
+    // The checklist reads hours, schedules and the owner's channels with the service client (after the manager check).
+    const data = await loadDashboardHomeData(context, getServiceClient());
     if (!data) {
         return <LoadFailedNotice page />;
     }
@@ -26,6 +28,8 @@ export default async function DashboardHome() {
             servicesActive={data.servicesActive}
             branchesCount={data.branchesCount}
             needOnboarding={data.needOnboarding}
+            launchChecklist={data.launchChecklist}
+            canAddSelfAsStaff={data.canAddSelfAsStaff}
             ratingScore={data.ratingScore}
             ratingConfigScope={data.ratingConfigScope}
             ratingWeights={data.ratingWeights}

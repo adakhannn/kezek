@@ -4,6 +4,7 @@ import Link from 'next/link';
 import { useState } from 'react';
 
 import { useLanguage } from '@/app/_components/i18n/LanguageProvider';
+import { LaunchNextStepNotice } from '@/app/dashboard/components/LaunchNextStepNotice';
 import QRCodeGenerator from '@/components/QRCodeGenerator';
 import { ToastContainer } from '@/components/ui/Toast';
 import { useToast } from '@/hooks/useToast';
@@ -78,6 +79,7 @@ export default function BranchesListClient({
                 />
             )}
         <div className="px-4 sm:px-6 lg:px-8 py-8 space-y-6">
+            <LaunchNextStepNotice />
             <div className="bg-white dark:bg-gray-900 rounded-2xl p-6 shadow-lg border border-gray-200 dark:border-gray-800">
                 <div className="flex flex-col sm:flex-row sm:items-center sm:justify-between gap-4">
                     <div>
@@ -207,7 +209,16 @@ export default function BranchesListClient({
                                         className="p-8 text-center text-gray-500 dark:text-gray-400"
                                         colSpan={4}
                                     >
-                                        {t('branches.empty', 'Пока нет филиалов')}
+                                        <p>{t('branches.empty', 'Пока нет филиалов')}</p>
+                                        {canCreateBranch ? (
+                                            <Link
+                                                href="/dashboard/branches/new"
+                                                data-testid="branches-empty-add"
+                                                className="mt-4 inline-flex items-center justify-center rounded-lg bg-indigo-600 px-4 py-2 text-sm font-medium text-white shadow-sm hover:bg-indigo-700"
+                                            >
+                                                {t('branches.addBranch', 'Добавить филиал')}
+                                            </Link>
+                                        ) : null}
                                     </td>
                                 </tr>
                             )}

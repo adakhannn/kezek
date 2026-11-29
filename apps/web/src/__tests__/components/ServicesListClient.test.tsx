@@ -97,4 +97,11 @@ describe('ServicesListClient', () => {
 
         expect(screen.getAllByText(expectedName)).toHaveLength(2);
     });
+
+    it('an empty list offers «Добавить услугу» as its primary action', () => {
+        render(<ServicesListClient list={[]} branches={[]} branchFilter="" />);
+        const links = screen.getAllByTestId('services-empty-add');
+        expect(links.length).toBeGreaterThan(0);
+        for (const link of links) expect(link.getAttribute('href')).toBe('/dashboard/services/new');
+    });
 });

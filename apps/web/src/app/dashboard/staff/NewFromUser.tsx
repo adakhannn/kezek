@@ -19,7 +19,11 @@ type FoundUser = {
 
 type SearchError = { kind: 'empty_query' } | { kind: 'request'; message: string };
 
-export default function NewFromUser({ branches }: { branches: Branch[] }) {
+/**
+ * Invites an account by its exact phone or e-mail (API-06). With `linkStaff` the invitation is for
+ * that existing card without an account (a master added by name): accepting links that card.
+ */
+export default function NewFromUser({ branches, linkStaff }: { branches: Branch[]; linkStaff?: { id: string; name: string } }) {
     const { t } = useLanguage();
     const r = useRouter();
     const toast = useToast();
@@ -72,7 +76,7 @@ export default function NewFromUser({ branches }: { branches: Branch[] }) {
             toast.showError(t('staff.new.errors.selectUser', 'Выберите пользователя'));
             return;
         }
-        if (!branchId) {
+        if (!branchId && !linkStaff) {
             toast.showError(t('staff.new.errors.selectBranch', 'Выберите филиал'));
             return;
         }
@@ -80,11 +84,9 @@ export default function NewFromUser({ branches }: { branches: Branch[] }) {
         const res = await fetch('/api/staff/create-from-user', {
             method: 'POST',
             headers: { 'content-type': 'application/json' },
-            body: JSON.stringify({
-                user_id: selectedUserId,
-                branch_id: branchId,
-                is_active: isActive,
-            }),
+            body: JSON.stringify(linkStaff
+                ? { user_id: selectedUserId, staff_id: linkStaff.id }
+                : { user_id: selectedUserId, branch_id: branchId, is_active: isActive }),
         });
         const j = await res.json();
         if (!j.ok) {
@@ -115,11 +117,19 @@ export default function NewFromUser({ branches }: { branches: Branch[] }) {
 
     return (
         <div className="space-y-6">
-            <AlertBanner
-                variant="warning"
-                title={t('staff.new.manualOverride.title', 'Ручное добавление сотрудника')}
-                message={t('staff.new.manualOverride.message', 'Основной безопасный сценарий — человек сам отправляет заявку на доступ к бизнесу. Здесь можно пригласить человека по его аккаунту: карточка свяжется с аккаунтом, только когда он примет приглашение в личном кабинете.')}
-            />
+            {linkStaff ? (
+                <AlertBanner
+                    variant="info"
+                    title={t('staff.new.link.title', 'Связать карточку «{name}» с аккаунтом').replace('{name}', linkStaff.name)}
+                    message={t('staff.new.link.hint', 'Найдите человека по точному телефону или e-mail и отправьте приглашение. Карточка свяжется с аккаунтом, когда он его примет.')}
+                />
+            ) : (
+                <AlertBanner
+                    variant="warning"
+                    title={t('staff.new.manualOverride.title', 'Ручное добавление сотрудника')}
+                    message={t('staff.new.manualOverride.message', 'Основной безопасный сценарий — человек сам отправляет заявку на доступ к бизнесу. Здесь можно пригласить человека по его аккаунту: карточка свяжется с аккаунтом, только когда он примет приглашение в личном кабинете.')}
+                />
+            )}
             {err ? <AlertBanner variant="danger" message={err.kind === 'empty_query'
                 ? t('staff.new.table.empty.enterQuery', 'Введите запрос и нажмите «Найти», чтобы увидеть пользователей.')
                 : err.message} /> : null}
@@ -146,7 +156,7 @@ export default function NewFromUser({ branches }: { branches: Branch[] }) {
                 <label className="block text-sm font-medium text-gray-700 dark:text-gray-300">
                     {t('staff.new.search.label', 'Поиск пользователя')}{' '}
                     <span className="text-xs text-gray-500">
-                        {t('staff.new.search.hint', '(email / телефон / ФИО)')}
+                        {t('staff.new.search.hint', 'Точный телефон или e-mail')}
                     </span>
                 </label>
                 <div className="flex flex-col gap-2 sm:flex-row">
@@ -156,7 +166,7 @@ export default function NewFromUser({ branches }: { branches: Branch[] }) {
                         onChange={(e) => setQ(e.target.value)}
                         placeholder={t(
                             'staff.new.search.placeholder',
-                            'Например: +996..., example@mail.com, Иван',
+                            'Например: +996 555 123 456 или name@mail.com',
                         )}
                     />
                     <button
@@ -243,6 +253,16 @@ export default function NewFromUser({ branches }: { branches: Branch[] }) {
                 </div>
             </div>
 
+            {linkStaff ? (
+                <div className="flex justify-end">
+                    <button
+                        onClick={createStaff}
+                        className="rounded-lg bg-indigo-600 px-4 py-2 text-sm font-semibold text-white shadow-sm transition hover:bg-indigo-700"
+                    >
+                        {t('staff.new.link.submit', 'Отправить приглашение')}
+                    </button>
+                </div>
+            ) : (
             <div className="grid gap-3 rounded-2xl border border-gray-200 bg-white p-4 sm:grid-cols-3 dark:border-gray-800 dark:bg-gray-900">
                 <div>
                     <label className="mb-1 block text-sm font-medium text-gray-700 dark:text-gray-300">
@@ -281,6 +301,7 @@ export default function NewFromUser({ branches }: { branches: Branch[] }) {
                     </button>
                 </div>
             </div>
+            )}
             <ToastContainer toasts={toast.toasts} onRemove={toast.removeToast} />
         </div>
     );
