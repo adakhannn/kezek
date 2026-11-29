@@ -19,6 +19,9 @@ export type BusinessPageBusiness = {
     website_url?: string | null;
     rating_score: number | null;
     tz?: string | null;
+    /** The salon description and photo (package 3). */
+    description?: string | null;
+    logo_url?: string | null;
 };
 
 export type BusinessPageBranch = {

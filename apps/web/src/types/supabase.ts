@@ -1447,10 +1447,12 @@ export type Database = {
                     "created_at": string | null;
                     "created_by_user_id": string | null;
                     "creation_source": string;
+                    "description": string | null;
                     "email_notify_to": (string)[] | null;
                     "id": string;
                     "is_approved": boolean | null;
                     "last_rating_recalculated_at": string | null;
+                    "logo_url": string | null;
                     "name": string;
                     "owner_id": string | null;
                     "phones": (string)[] | null;
@@ -1475,10 +1477,12 @@ export type Database = {
                     "created_at"?: string | null;
                     "created_by_user_id"?: string | null;
                     "creation_source"?: string;
+                    "description"?: string | null;
                     "email_notify_to"?: (string)[] | null;
                     "id"?: string;
                     "is_approved"?: boolean | null;
                     "last_rating_recalculated_at"?: string | null;
+                    "logo_url"?: string | null;
                     "name": string;
                     "owner_id"?: string | null;
                     "phones"?: (string)[] | null;
@@ -1502,10 +1506,12 @@ export type Database = {
                     "created_at"?: string | null;
                     "created_by_user_id"?: string | null;
                     "creation_source"?: string;
+                    "description"?: string | null;
                     "email_notify_to"?: (string)[] | null;
                     "id"?: string;
                     "is_approved"?: boolean | null;
                     "last_rating_recalculated_at"?: string | null;
+                    "logo_url"?: string | null;
                     "name"?: string;
                     "owner_id"?: string | null;
                     "phones"?: (string)[] | null;

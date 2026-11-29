@@ -253,7 +253,7 @@ Limiter: `public/shared` = 10 / 60 секунд, `normal/shared` = 30 / 60 се�
 | Аспект | Контракт |
 | --- | --- |
 | Auth / input | Публичный anon client. Query `search`, `category`, `page` default 1, `limit` default 20. Не-конечные числа заменяются default; page округляется вниз и ограничен снизу 1, limit — целое 1..50. Search обрезается до 100 и экранирует `%`, `_`, `\` для ilike |
-| Success | `S(PublicBusinessDto[])`: `{id,name,slug,address,phones,categories,rating_score}`; нет total/hasMore envelope |
+| Success | `S(PublicBusinessDto[])`: `{id,name,slug,address,phones,categories,rating_score,logo_url}` (`logo_url` — фото или логотип салона либо `null`, пакет 3); нет total/hasMore envelope |
 | Errors | 500 internal query error; общий mapper; 429 |
 | Limiter / effects | `public/shared`; читает approved businesses, в которые клиент действительно может записаться (RPC [`public_bookable_business_ids`](../../supabase/migrations/20261130090000_public_bookable_businesses.sql), то же правило, что в каталоге сайта: активный филиал с часами работы и активная услуга, которую выполняет активный мастер с графиком, или будущие записи; пакет 3 онбординга, 30 ноября 2026), фильтрует search по name/address и category, сортирует name и применяет range. Сбой чтения правила — 500, а не список пустых салонов. Записи не изменяет |
 

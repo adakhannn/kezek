@@ -95,4 +95,10 @@ export const serverBusinessEn = {
     'server.business.branchLoadFailed': 'Could not open the branch',
     'server.business.settingsLoadFailed': 'Could not load the business settings',
     'server.business.businessFromApplicationCreateFailed': 'Could not create the business from the application',
+    'server.business.descriptionTooLong': 'The description must be at most 500 characters',
+    'server.business.logoFileMissing': 'Choose a photo or a logo',
+    'server.business.logoFileType': 'Use a JPEG, PNG or WebP image',
+    'server.business.logoFileTooLarge': 'The image must be at most 5 MB',
+    'server.business.logoSaveFailed': 'Could not save the image. Please try again.',
+    'server.business.onlyOwnerEditsProfile': 'Only the business owner can change the description and photo',
 } as const;

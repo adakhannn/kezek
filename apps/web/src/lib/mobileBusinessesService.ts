@@ -14,6 +14,7 @@ type BusinessRow = {
     phones: string[] | null;
     categories: string[] | null;
     rating_score: number | null;
+    logo_url?: string | null;
 };
 
 export type MobileBusinessesResult =
@@ -63,7 +64,7 @@ export async function listMobileBusinesses({
 
     let query = supabase
         .from('businesses')
-        .select('id,name,slug,address,phones,categories,rating_score')
+        .select('id,name,slug,address,phones,categories,rating_score,logo_url')
         .eq('is_approved', true)
         .in('id', bookable.ids);
 
@@ -105,6 +106,7 @@ export async function listMobileBusinesses({
                 typeof business.rating_score === 'number'
                     ? business.rating_score
                     : business.rating_score ?? null,
+            logo_url: business.logo_url ?? null,
         })),
     };
 }

@@ -330,7 +330,7 @@ export const BusinessCard = React.memo(function BusinessCard({
     >
       <Card variant="plain" padding="md" style={styles.businessCard}>
         <View style={styles.businessTop}>
-          <Avatar name={business.name} size={48} />
+          <Avatar name={business.name} uri={business.logo_url} size={48} />
           <View style={styles.businessMain}>
             <Text style={styles.businessName} numberOfLines={2}>{business.name}</Text>
             <View style={styles.businessRating}>

@@ -95,4 +95,10 @@ export const serverBusinessKy = {
     'server.business.branchLoadFailed': 'Филиалды ачуу мүмкүн болгон жок',
     'server.business.settingsLoadFailed': 'Бизнестин жөндөөлөрүн жүктөө мүмкүн болгон жок',
     'server.business.businessFromApplicationCreateFailed': 'Арыздан бизнес түзүү мүмкүн болгон жок',
+    'server.business.descriptionTooLong': 'Сүрөттөмө 500 белгиден ашпашы керек',
+    'server.business.logoFileMissing': 'Сүрөт же логотип тандаңыз',
+    'server.business.logoFileType': 'JPEG, PNG же WebP форматындагы сүрөт туура келет',
+    'server.business.logoFileTooLarge': 'Сүрөт 5 МБдан ашпашы керек',
+    'server.business.logoSaveFailed': 'Сүрөт сакталган жок. Кайра аракет кылыңыз.',
+    'server.business.onlyOwnerEditsProfile': 'Сүрөттөмөнү жана сүрөттү бизнестин ээси гана өзгөртө алат',
 } as const;

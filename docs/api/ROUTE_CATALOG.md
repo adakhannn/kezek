@@ -2,11 +2,11 @@
 
 Статус: автоматически построенная карта исходников. Генератор читает TypeScript AST и локальные re-export; приложение и handlers не выполняются.
 
-В текущем дереве: **212 route-файлов, 264 явных METHOD/path**. Автоматические HEAD/OPTIONS framework не добавляются; middleware, rewrites и доступность deployment этой картой не проверяются.
+В текущем дереве: **213 route-файлов, 266 явных METHOD/path**. Автоматические HEAD/OPTIONS framework не добавляются; middleware, rewrites и доступность deployment этой картой не проверяются.
 
 Для каждой пары есть один api-contract marker в тематическом справочнике. Это контроль полноты навигации; факты контракта сверены чтением исходников, runtime NOT_RUN.
 
-Контрольная сумма 606 исходных файлов (routes и явно связанные из справочников TS/JS/SQL/config): `0323277f4e8127a52c1061ca36db547bde2e014acf949178b1c1f44b7f5a27f2`. Изменение этих файлов требует повторной сверки затронутого описания перед обновлением каталога. Транзитивные зависимости без прямой ссылки этим fingerprint не охвачены.
+Контрольная сумма 610 исходных файлов (routes и явно связанные из справочников TS/JS/SQL/config): `61e26a7e7719c07ed1c16f1f084fcf0abe71b656b6a15a0d2dfa2b9b7b68caf5`. Изменение этих файлов требует повторной сверки затронутого описания перед обновлением каталога. Транзитивные зависимости без прямой ссылки этим fingerprint не охвачены.
 
 [Руководство API](../../API_DOCUMENTATION.md) объясняет границы контрактов. Колонка «Делегирование» содержит вызванные из route функции с префиксом run и re-export; это указатель чтения, не полный граф вызовов или доказательство авторизации.
 
@@ -145,6 +145,7 @@
 | `/api/dashboard/branches/[branchId]` | GET | [route](../../apps/web/src/app/api/dashboard/branches/[branchId]/route.ts) | [runBranchForEditHttp](../../apps/web/src/lib/dashboardCatalogReadHttpService.ts) | [справочник](BUSINESS_WORKFLOWS.md) |
 | `/api/dashboard/branches/list` | GET | [route](../../apps/web/src/app/api/dashboard/branches/list/route.ts) | [runDashboardBranchesListHttp](../../apps/web/src/lib/dashboardBranchesListHttpService.ts) | [справочник](BUSINESS_WORKFLOWS.md) |
 | `/api/dashboard/branches` | GET | [route](../../apps/web/src/app/api/dashboard/branches/route.ts) | [runBranchesOverviewHttp](../../apps/web/src/lib/dashboardCatalogReadHttpService.ts) | [справочник](BUSINESS_WORKFLOWS.md) |
+| `/api/dashboard/business-logo` | POST, DELETE | [route](../../apps/web/src/app/api/dashboard/business-logo/route.ts) | Внутри route; читать исходник | [справочник](BUSINESS_WORKFLOWS.md) |
 | `/api/dashboard/clients/[clientId]/visit-packages` | POST | [route](../../apps/web/src/app/api/dashboard/clients/[clientId]/visit-packages/route.ts) | [runSellVisitPackageHttp](../../apps/web/src/lib/visitPackagesHttpService.ts) | [справочник](BUSINESS_WORKFLOWS.md) |
 | `/api/dashboard/contact-settings` | GET, POST | [route](../../apps/web/src/app/api/dashboard/contact-settings/route.ts) | [runBusinessSettingsReadHttp](../../apps/web/src/lib/dashboardCatalogReadHttpService.ts) | [справочник](BUSINESS_WORKFLOWS.md) |
 | `/api/dashboard/finance/[id]/stats` | GET | [route](../../apps/web/src/app/api/dashboard/finance/[id]/stats/route.ts) | [re-export](../../apps/web/src/app/api/dashboard/staff/[id]/finance/stats/route.ts) | [справочник](BUSINESS_WORKFLOWS.md) |

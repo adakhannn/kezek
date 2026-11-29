@@ -6,6 +6,8 @@ export type HomeBusiness = {
     phones: string[] | null;
     categories: string[] | null;
     rating_score: number | null;
+    /** The salon photo or logo (package 3). */
+    logo_url?: string | null;
     /** Active promotions of the business, as the web card badge; missing until counted. */
     promotions_count?: number;
 };

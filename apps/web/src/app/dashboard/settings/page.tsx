@@ -1,4 +1,5 @@
 import { BusinessContactSettingsForm } from './BusinessContactSettingsForm';
+import { BusinessProfileSettingsForm } from './BusinessProfileSettingsForm';
 import { BusinessTimeZoneSettingsForm } from './BusinessTimeZoneSettingsForm';
 
 import { getServerLocale, getT } from '@/app/_components/i18n/server';
@@ -37,7 +38,7 @@ export default async function BusinessSettingsPage() {
 
     const { data, error } = await admin
         .from('businesses')
-        .select('contact_phone,contact_whatsapp,contact_email,website_url,tz')
+        .select('contact_phone,contact_whatsapp,contact_email,website_url,tz,description,logo_url')
         .eq('id', bizId)
         .maybeSingle();
 
@@ -52,6 +53,9 @@ export default async function BusinessSettingsPage() {
             <PageHeader
                 title={t('business.contactSettings.title')}
                 description={`${t('business.contactSettings.publicContacts')} ${business?.name || t('business.contactSettings.selectedBusiness')}`}
+            />
+            <BusinessProfileSettingsForm
+                initial={{ description: data?.description ?? null, logo_url: data?.logo_url ?? null }}
             />
             <BusinessContactSettingsForm
                 initial={{

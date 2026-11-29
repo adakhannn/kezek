@@ -166,6 +166,14 @@ describe('BusinessPageContent', () => {
         expect(screen.queryByTestId('business-not-ready-contacts')).toBeNull();
     });
 
+    test('shows the salon description and photo (package 3)', () => {
+        const logo = 'https://db.test/storage/v1/object/public/avatars/business-logos/biz-1/1.png';
+        render(<BusinessPageContent data={{ ...data, business: { ...data.business, description: 'Уютный салон в центре', logo_url: logo } }} onBook={jest.fn()} onOpenMap={jest.fn()} />);
+
+        expect(screen.getByTestId('business-description').props.children).toBe('Уютный салон в центре');
+        expect(JSON.stringify(screen.toJSON())).toContain(logo);
+    });
+
     test('the verified badge stays on a bookable business', () => {
         render(<BusinessPageContent data={{ ...data, bookable: true }} onBook={jest.fn()} onOpenMap={jest.fn()} />);
 

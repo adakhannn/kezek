@@ -148,6 +148,8 @@ export type PublicBusinessDto = {
     phones: string[] | null;
     categories: string[] | null;
     rating_score: number | null;
+    /** The salon photo or logo (package 3); missing from an older server. */
+    logo_url?: string | null;
 };
 
 /** One service of a booking (booking_services, in booking order). */

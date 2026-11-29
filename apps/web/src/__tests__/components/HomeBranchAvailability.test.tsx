@@ -59,7 +59,7 @@ it('lists only businesses a client can book and narrows the query on the server'
     const rpc = jest.fn().mockResolvedValue({ data: ['ready'], error: null });
     (createSupabaseServerClient as jest.Mock).mockResolvedValue({ rpc, from: (table: string) => {
         const query = responseQuery(table === 'businesses'
-            ? [{ id: 'ready', slug: 'ready', name: 'Ready', address: null, phones: [], contact_phone: null, categories: [], rating_score: null }]
+            ? [{ id: 'ready', slug: 'ready', name: 'Ready', address: null, phones: [], contact_phone: null, categories: [], rating_score: null, logo_url: 'https://db.test/storage/v1/object/public/avatars/business-logos/ready/1.png' }]
             : [], 1) as unknown as Record<string, unknown>;
         if (table === 'businesses') query.in = (...args: unknown[]) => { inCalls.push(args); return query; };
         return query;
@@ -70,6 +70,8 @@ it('lists only businesses a client can book and narrows the query on the server'
     expect(rpc).toHaveBeenCalledWith('public_bookable_business_ids');
     expect(inCalls).toContainEqual(['id', ['ready']]);
     expect(screen.getAllByRole('article')).toHaveLength(1);
+    // Package 3: the salon photo replaces the initial on the card.
+    expect(screen.getByTestId('business-card-logo').getAttribute('src')).toContain('business-logos/ready/1.png');
 });
 
 it('shows the unavailable notice instead of empty salons when the rule cannot be read', async () => {

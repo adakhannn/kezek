@@ -2,6 +2,7 @@ import { DATABASE_FAILURE_MESSAGES, reportDatabaseError } from '@/lib/apiErrorHa
 import {
     validatePublicContactPatch,
 } from '@/lib/businessContacts';
+import { normalizeBusinessDescription } from '@/lib/businessProfile';
 import type { DbTableClient } from '@/lib/supabaseTypes';
 import { businessSettingsPatchSchema } from '@/lib/validation/businessUpdateSchemas';
 
@@ -16,7 +17,7 @@ export async function updateBusinessContactSettings(params: {
     if (!parsed.success) {
         return { ok: false as const, status: 400, error: 'validation', message: parsed.error.issues[0].message };
     }
-    const { tz, ...contacts } = parsed.data;
+    const { tz, description, ...contacts } = parsed.data;
     const validation = validatePublicContactPatch(contacts);
     if (!validation.ok) {
         return {
@@ -28,11 +29,17 @@ export async function updateBusinessContactSettings(params: {
         };
     }
 
+    const patch = {
+        ...validation.value,
+        ...(tz === undefined ? {} : { tz }),
+        // Package 3: the salon description, trimmed; empty clears it.
+        ...(description === undefined ? {} : { description: normalizeBusinessDescription(description) }),
+    };
     const { data, error } = await params.admin
         .from('businesses')
-        .update(tz === undefined ? validation.value : { ...validation.value, tz })
+        .update(patch)
         .eq('id', params.bizId)
-        .select('contact_phone,contact_whatsapp,contact_email,website_url,tz')
+        .select('contact_phone,contact_whatsapp,contact_email,website_url,tz,description,logo_url')
         .maybeSingle();
 
     if (error) {

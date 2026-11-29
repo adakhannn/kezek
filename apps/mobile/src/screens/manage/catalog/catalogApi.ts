@@ -93,7 +93,8 @@ export type BranchForEdit = {
     businessContacts: ContactFields;
 };
 
-export type BusinessSettings = ContactFields & { tz: string };
+/** `description` and `logo_url`: the salon description and photo (package 3); missing on an older server. */
+export type BusinessSettings = ContactFields & { tz: string; description?: string | null; logo_url?: string | null };
 
 type Envelope<T> = { ok?: boolean; data?: T; archived?: boolean };
 

@@ -33,7 +33,7 @@ async function getData(slug: string) {
     }
 
     const [biz] = await q(
-        `businesses?select=id,slug,name,address,phones,contact_phone,contact_whatsapp,contact_email,website_url,rating_score,tz&slug=eq.${encodeURIComponent(slug)}&is_approved=eq.true&limit=1`,
+        `businesses?select=id,slug,name,address,phones,contact_phone,contact_whatsapp,contact_email,website_url,rating_score,tz,description,logo_url&slug=eq.${encodeURIComponent(slug)}&is_approved=eq.true&limit=1`,
     );
 
     if (!biz) {

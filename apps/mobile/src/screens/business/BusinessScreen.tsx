@@ -174,7 +174,7 @@ export function BusinessPageContent({
             <Screen testID="business-page-not-ready" refreshing={refreshing} onRefresh={onRefresh}>
                 <Card variant="accent" padding="md" style={styles.hero}>
                     <View style={styles.heroTop}>
-                        <Avatar name={business.name} size={56} />
+                        <Avatar name={business.name} uri={business.logo_url} size={56} />
                         <View style={styles.heroText}>
                             <Text style={styles.title} accessibilityRole="header" numberOfLines={3}>
                                 {business.name}
@@ -216,7 +216,7 @@ export function BusinessPageContent({
         >
             <Card variant="accent" padding="md" style={styles.hero}>
                 <View style={styles.heroTop}>
-                    <Avatar name={business.name} size={56} />
+                    <Avatar name={business.name} uri={business.logo_url} size={56} />
                     <View style={styles.heroText}>
                         <Text style={styles.title} accessibilityRole="header" numberOfLines={3}>
                             {business.name}
@@ -245,6 +245,9 @@ export function BusinessPageContent({
                         tone={hasBranches ? 'info' : 'neutral'}
                     />
                 </View>
+                {business.description ? (
+                    <Text style={styles.metaText} testID="business-description">{business.description}</Text>
+                ) : null}
                 {business.address ? (
                     <View style={styles.metaRow}>
                         <Ionicons name="location-outline" size={16} color={colors.text.secondary} accessible={false} importantForAccessibility="no" />

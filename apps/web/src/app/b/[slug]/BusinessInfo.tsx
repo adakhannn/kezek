@@ -18,7 +18,7 @@ import { formatStaffName, getServiceName } from '@/lib/i18nHelpers';
 import { supabase } from '@/lib/supabaseClient';
 import { displayAvatarUrl } from '@/lib/supabaseProxyClient';
 
-type Biz = { id: string; slug: string; name: string; address: string; phones: string[]; contact_phone?: string | null; contact_whatsapp?: string | null; contact_email?: string | null; website_url?: string | null; rating_score: number | null };
+type Biz = { id: string; slug: string; name: string; address: string; phones: string[]; contact_phone?: string | null; contact_whatsapp?: string | null; contact_email?: string | null; website_url?: string | null; rating_score: number | null; description?: string | null; logo_url?: string | null };
 type Branch = { id: string; name: string; address?: string | null; rating_score: number | null; contact_phone?: string | null; contact_whatsapp?: string | null; contact_email?: string | null; website_url?: string | null; inherit_business_contacts?: boolean | null; directory_links?: Record<string, string | null> | null };
 type Service = {
     id: string;
@@ -111,6 +111,17 @@ export default function BusinessInfo({ data }: { data: Data }) {
                 <section className="overflow-hidden rounded-[32px] border border-[var(--border-subtle)] bg-[radial-gradient(circle_at_top_left,rgba(99,102,241,0.14),transparent_26%),linear-gradient(180deg,color-mix(in_srgb,var(--surface-card)_96%,transparent),color-mix(in_srgb,var(--surface-elevated)_98%,transparent))] p-6 shadow-[var(--shadow-lg)] sm:p-8">
                     <div className="grid gap-6">
                         <div className="space-y-5">
+                            {biz.logo_url ? (
+                                <Image
+                                    unoptimized
+                                    width={80}
+                                    height={80}
+                                    src={displayAvatarUrl(biz.logo_url)}
+                                    alt={biz.name}
+                                    className="h-20 w-20 rounded-[22px] border border-[var(--border-subtle)] object-cover shadow-[var(--shadow-sm)]"
+                                    data-testid="business-logo"
+                                />
+                            ) : null}
                             <PageHeader
                                 eyebrow={
                                     <div className="flex flex-wrap items-center gap-2">
@@ -130,6 +141,7 @@ export default function BusinessInfo({ data }: { data: Data }) {
                                     </div>
                                 }
                                 title={biz.name}
+                                description={biz.description ?? undefined}
                                 meta={
                                     <div className="flex flex-wrap items-center gap-3">
                                         <RatingDisplay score={biz.rating_score} t={t} variant="badge" hideWhenEmpty className="px-3 py-1" />

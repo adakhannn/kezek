@@ -19,6 +19,7 @@ import { loadBookableBusinessIds } from '@/lib/publicCatalog';
 import { loadPublicCategoryLabels, publicCategoryLabel } from '@/lib/publicCategoryLabels';
 import { generateAlternates } from '@/lib/seo';
 import { createSupabaseServerClient } from '@/lib/supabaseHelpers';
+import { displayAvatarUrl } from '@/lib/supabaseProxyClient';
 
 const PAGE_SIZE = 9;
 
@@ -51,6 +52,7 @@ type Business = {
     contact_phone: string | null;
     categories: string[] | null;
     rating_score: number | null;
+    logo_url?: string | null;
     promotions_count?: number;
     has_active_branches?: boolean;
 };
@@ -89,7 +91,7 @@ export default async function Home({
 
         let query = supabase
             .from('businesses')
-            .select('id,slug,name,address,phones,contact_phone,categories,rating_score', { count: 'exact' })
+            .select('id,slug,name,address,phones,contact_phone,categories,rating_score,logo_url', { count: 'exact' })
             .eq('is_approved', true)
             .in('id', bookable.ids);
 
@@ -268,9 +270,20 @@ function MarketplaceBusinessCard({
             style={{ animationDelay: `${index * 40}ms` }}
         >
             <div className="flex min-w-0 items-start gap-3">
-                <div className="flex h-12 w-12 shrink-0 items-center justify-center rounded-[16px] border border-[color:color-mix(in_srgb,var(--accent-primary)_18%,transparent)] bg-[radial-gradient(circle_at_top_left,rgba(99,102,241,0.24),transparent_58%),var(--surface-emphasis)] text-lg font-bold text-[var(--accent-primary)]">
-                    {initial}
-                </div>
+                {business.logo_url ? (
+                    // eslint-disable-next-line @next/next/no-img-element -- the salon photo from public storage (package 3)
+                    <img
+                        src={displayAvatarUrl(business.logo_url)}
+                        alt=""
+                        loading="lazy"
+                        className="h-12 w-12 shrink-0 rounded-[16px] border border-[var(--border-subtle)] object-cover"
+                        data-testid="business-card-logo"
+                    />
+                ) : (
+                    <div className="flex h-12 w-12 shrink-0 items-center justify-center rounded-[16px] border border-[color:color-mix(in_srgb,var(--accent-primary)_18%,transparent)] bg-[radial-gradient(circle_at_top_left,rgba(99,102,241,0.24),transparent_58%),var(--surface-emphasis)] text-lg font-bold text-[var(--accent-primary)]">
+                        {initial}
+                    </div>
+                )}
                 <div className="min-w-0 flex-1">
                     <div className="flex min-w-0 items-start justify-between gap-2">
                         <h2 className="min-w-0 break-words text-lg font-semibold leading-snug text-[var(--text-primary)]">
