@@ -4,7 +4,7 @@ export const dynamic = 'force-dynamic';
 import { DATABASE_FAILURE_MESSAGES, reportDatabaseError } from '@/lib/apiErrorHandler';
 import { rejectApplicationWithPolicy } from '@/lib/applicationPolicy';
 import { approveBusinessApplicationAndCreateBusiness } from '@/lib/businessApplicationService';
-import { notifyBusinessApplicationApproved } from '@/lib/businessRoleApplicationNotificationService';
+import { notifyBusinessApplicationApproved, notifyBusinessApplicationRejected } from '@/lib/businessRoleApplicationNotificationService';
 import { logError } from '@/lib/log';
 import { getRouteParamRequired } from '@/lib/routeParams';
 import { createSupabaseAdminClient, createSupabaseServerClient } from '@/lib/supabaseHelpers';
@@ -62,6 +62,12 @@ export async function POST(request: Request, context: unknown) {
             blockDays,
         });
         if (!result.ok) return Response.json({ ok: false, error: result.message }, { status: result.status });
+        try {
+            // The applicant learns the decision and the reason (the note) by e-mail and Telegram.
+            await notifyBusinessApplicationRejected(admin, { applicationId: id });
+        } catch (notificationError) {
+            logError('ApplicationNotification', 'Rejected business application notification failed', notificationError);
+        }
         return Response.json({ ok: true });
     }
 

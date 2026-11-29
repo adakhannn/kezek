@@ -2,11 +2,11 @@
 
 Статус: автоматически построенная карта исходников. Генератор читает TypeScript AST и локальные re-export; приложение и handlers не выполняются.
 
-В текущем дереве: **211 route-файлов, 262 явных METHOD/path**. Автоматические HEAD/OPTIONS framework не добавляются; middleware, rewrites и доступность deployment этой картой не проверяются.
+В текущем дереве: **211 route-файлов, 263 явных METHOD/path**. Автоматические HEAD/OPTIONS framework не добавляются; middleware, rewrites и доступность deployment этой картой не проверяются.
 
 Для каждой пары есть один api-contract marker в тематическом справочнике. Это контроль полноты навигации; факты контракта сверены чтением исходников, runtime NOT_RUN.
 
-Контрольная сумма 601 исходных файлов (routes и явно связанные из справочников TS/JS/SQL/config): `39f8b4bd0ff8871d258f99b1cef6de55644eb0a8a6eb78b6b196814e3ae68b79`. Изменение этих файлов требует повторной сверки затронутого описания перед обновлением каталога. Транзитивные зависимости без прямой ссылки этим fingerprint не охвачены.
+Контрольная сумма 601 исходных файлов (routes и явно связанные из справочников TS/JS/SQL/config): `8236a77ee9d545cf8221fd8d3a44da6238dbb8d4bbacdcfe25ab2a30808d3d11`. Изменение этих файлов требует повторной сверки затронутого описания перед обновлением каталога. Транзитивные зависимости без прямой ссылки этим fingerprint не охвачены.
 
 [Руководство API](../../API_DOCUMENTATION.md) объясняет границы контрактов. Колонка «Делегирование» содержит вызванные из route функции с префиксом run и re-export; это указатель чтения, не полный граф вызовов или доказательство авторизации.
 
@@ -126,7 +126,7 @@
 | `/api/branches/create` | POST | [route](../../apps/web/src/app/api/branches/create/route.ts) | [runBranchCreateHttp](../../apps/web/src/lib/branchCreateHttpService.ts) | [справочник](BOOKING_AND_CATALOG.md) |
 | `/api/branches/map` | GET | [route](../../apps/web/src/app/api/branches/map/route.ts) | [runBranchesMapHttp](../../apps/web/src/lib/branchesMapHttpService.ts) | [справочник](CLIENT_AND_AUTH_FLOWS.md) |
 | `/api/branches/nearby` | GET | [route](../../apps/web/src/app/api/branches/nearby/route.ts) | [runBranchesNearbyHttp](../../apps/web/src/lib/branchesNearbyHttpService.ts) | [справочник](CLIENT_AND_AUTH_FLOWS.md) |
-| `/api/business-applications` | POST | [route](../../apps/web/src/app/api/business-applications/route.ts) | Внутри route; читать исходник | [справочник](BUSINESS_WORKFLOWS.md) |
+| `/api/business-applications` | GET, POST | [route](../../apps/web/src/app/api/business-applications/route.ts) | Внутри route; читать исходник | [справочник](BUSINESS_WORKFLOWS.md) |
 | `/api/business-role-applications/[id]` | DELETE | [route](../../apps/web/src/app/api/business-role-applications/[id]/route.ts) | Внутри route; читать исходник | [справочник](BUSINESS_WORKFLOWS.md) |
 | `/api/business-role-applications` | GET, POST | [route](../../apps/web/src/app/api/business-role-applications/route.ts) | Внутри route; читать исходник | [справочник](BUSINESS_WORKFLOWS.md) |
 | `/api/businesses/search` | GET | [route](../../apps/web/src/app/api/businesses/search/route.ts) | Внутри route; читать исходник | [справочник](CLIENT_AND_AUTH_FLOWS.md) |

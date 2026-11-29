@@ -70,9 +70,9 @@ type Notification = {
 type LocalizedNotification = (locale: NotificationLocale) => Notification;
 
 type MessageKind = 'staffApplicant' | 'staffOwner' | 'staffApproved' | 'businessApplicant' | 'businessAdmin' | 'businessApproved'
-    | 'ownerApplicant' | 'ownerAdmin' | 'ownerApproved' | 'invitation';
+    | 'businessRejected' | 'ownerApplicant' | 'ownerAdmin' | 'ownerApproved' | 'invitation';
 
-type MessageValues = { business: string; origin: string; applicant?: string; branch?: string | null };
+type MessageValues = { business: string; origin: string; applicant?: string; branch?: string | null; reason?: string | null };
 
 /**
  * Subject, text and HTML of `kind` in `locale` (dictionary serverNotifications). The subject and text
@@ -86,6 +86,10 @@ function message(kind: MessageKind, locale: NotificationLocale, values: MessageV
     if (kind === 'invitation') {
         plain.branch = values.branch ? t('invitationBranch', { branch: values.branch }) : '';
         html.branch = values.branch ? t('invitationBranchHtml', { branch: escapeHtml(values.branch) }) : '';
+    }
+    if (kind === 'businessRejected') {
+        plain.reason = values.reason ? t('businessRejectedReason', { reason: values.reason }) : '';
+        html.reason = values.reason ? t('businessRejectedReasonHtml', { reason: escapeHtml(values.reason) }) : '';
     }
     return { subject: t(`${kind}Subject`, plain), text: t(`${kind}Text`, plain), html: t(`${kind}Html`, html) };
 }
@@ -333,6 +337,31 @@ export async function notifyBusinessApplicationApproved(admin: AdminClient, para
         templateKey: 'business_approved',
         businessName,
     }));
+}
+
+/**
+ * Tells the applicant that their business application was rejected, with the reviewer's reason
+ * when one was given, and where to send a new one. E-mail and Telegram only: no approved WhatsApp
+ * template exists for a rejection, and WhatsApp sends business-initiated messages only as templates.
+ */
+export async function notifyBusinessApplicationRejected(admin: AdminClient, params: { applicationId: string }) {
+    const { data: application, error } = await admin
+        .from('business_registration_applications')
+        .select('applicant_user_id,contact_name,email,business_name,review_note,status')
+        .eq('id', params.applicationId)
+        .maybeSingle();
+    if (error || !application?.applicant_user_id || application.status !== 'rejected') {
+        if (error) logError('ApplicationNotification', 'Rejected business application lookup failed', error);
+        return;
+    }
+    const businessName = application.business_name || 'Kezek';
+    const reason = typeof application.review_note === 'string' ? application.review_note.trim() || null : null;
+    const origin = getApplicationNotificationOrigin();
+    const applicant = await getRecipient(admin, application.applicant_user_id, {
+        name: application.contact_name,
+        email: application.email,
+    });
+    await notifyRecipient(applicant, (locale) => message('businessRejected', locale, { business: businessName, origin, reason }));
 }
 
 /** Notifies the claimant only after the owner role is granted and linked to the business. */

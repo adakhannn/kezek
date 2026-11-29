@@ -337,7 +337,7 @@ export const adminEn = {
     'admin.businessApplications.button.rejectBlock': 'Reject and block for 30 days',
     'admin.businessApplications.approvalBlockedByCategory': 'Create the proposed category before approving this application.',
     'admin.businessApplications.empty': 'No applications yet.',
-    'admin.businessApplications.rejectionReason': 'Reason for the moderation history',
+    'admin.businessApplications.rejectionReason': 'Reason for the rejection — the applicant will see it',
     'admin.businessApplications.confirm': 'Confirm',
     'admin.businessApplications.cancel': 'Cancel',
     'admin.businessApplications.error.update': 'Could not update the application',

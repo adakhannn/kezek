@@ -1,10 +1,120 @@
-import { POST } from '@/app/api/business-applications/route';
+import { GET, POST } from '@/app/api/business-applications/route';
 import { createSupabaseAdminClient, createSupabaseServerClient } from '@/lib/supabaseHelpers';
 
 jest.mock('@/lib/supabaseHelpers', () => ({
     createSupabaseAdminClient: jest.fn(),
     createSupabaseServerClient: jest.fn(),
 }));
+
+function signedIn(userId: string | null) {
+    (createSupabaseServerClient as jest.Mock).mockResolvedValue({
+        auth: {
+            getUser: jest.fn().mockResolvedValue({ data: { user: userId ? { id: userId } : null }, error: null }),
+        },
+    });
+}
+
+/** Service client over application rows; eq filters apply as in PostgREST. */
+function serviceClient(rows: Array<Record<string, unknown>>, error: unknown = null) {
+    const eqCalls: Array<[string, unknown]> = [];
+    const client = {
+        from: jest.fn(() => {
+            const own: Array<[string, unknown]> = [];
+            const query = {
+                select: () => query,
+                eq: (key: string, value: unknown) => { own.push([key, value]); eqCalls.push([key, value]); return query; },
+                order: () => query,
+                limit: () => query,
+                maybeSingle: async () => ({
+                    data: error ? null : rows.find((row) => own.every(([key, value]) => row[key] === value)) ?? null,
+                    error,
+                }),
+            };
+            return query;
+        }),
+    };
+    (createSupabaseAdminClient as jest.Mock).mockReturnValue(client);
+    return { eqCalls };
+}
+
+describe('GET /api/business-applications', () => {
+    beforeEach(() => {
+        jest.clearAllMocks();
+    });
+
+    it('answers 401 without a session', async () => {
+        signedIn(null);
+        const response = await GET();
+        expect(response.status).toBe(401);
+        expect(await response.json()).toMatchObject({ ok: false, error: 'auth' });
+        expect(createSupabaseAdminClient).not.toHaveBeenCalled();
+    });
+
+    it('returns only the caller\'s own application', async () => {
+        signedIn('user-1');
+        const { eqCalls } = serviceClient([
+            { id: 'foreign', applicant_user_id: 'user-2', status: 'new', created_at: '2026-11-28T00:00:00Z', business_name: 'Foreign' },
+        ]);
+
+        const response = await GET();
+        expect(response.status).toBe(200);
+        expect(await response.json()).toEqual({ ok: true, application: null });
+        expect(eqCalls).toContainEqual(['applicant_user_id', 'user-1']);
+    });
+
+    it('returns the status, reason and dates of the caller\'s application', async () => {
+        signedIn('user-1');
+        serviceClient([
+            {
+                id: 'mine',
+                applicant_user_id: 'user-1',
+                status: 'rejected',
+                created_at: '2026-11-20T00:00:00Z',
+                reviewed_at: '2026-11-21T00:00:00Z',
+                business_name: 'Salon',
+                category: 'barbershop',
+                review_note: 'Нет ссылки на салон',
+                created_business_id: null,
+            },
+        ]);
+
+        const payload = await (await GET()).json();
+        expect(payload).toEqual({
+            ok: true,
+            application: {
+                id: 'mine',
+                status: 'rejected',
+                created_at: '2026-11-20T00:00:00Z',
+                reviewed_at: '2026-11-21T00:00:00Z',
+                business_name: 'Salon',
+                category: 'barbershop',
+                rejection_reason: 'Нет ссылки на салон',
+                business: null,
+            },
+        });
+    });
+
+    it('never returns raw database error text', async () => {
+        signedIn('user-1');
+        serviceClient([], { code: '42P01', message: 'relation "business_registration_applications" does not exist', details: null, hint: null });
+
+        const response = await GET();
+        const payload = await response.json();
+        expect(response.status).toBe(500);
+        expect(JSON.stringify(payload)).not.toContain('relation');
+        expect(payload).toMatchObject({ ok: false, error: 'internal', message: 'Не удалось загрузить данные. Попробуйте ещё раз.' });
+    });
+
+    it('answers 503 when the service client is not configured', async () => {
+        signedIn('user-1');
+        (createSupabaseAdminClient as jest.Mock).mockImplementation(() => {
+            throw new Error('SUPABASE_SERVICE_ROLE_KEY is required for server-side operations');
+        });
+        const response = await GET();
+        expect(response.status).toBe(503);
+        expect(JSON.stringify(await response.json())).not.toContain('SUPABASE_SERVICE_ROLE_KEY');
+    });
+});
 
 describe('POST /api/business-applications', () => {
     beforeEach(() => {

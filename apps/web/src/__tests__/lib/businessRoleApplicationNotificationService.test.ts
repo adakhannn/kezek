@@ -1,4 +1,4 @@
-import { notifyStaffApplicationSubmitted, notifyStaffInvitationCreated } from '@/lib/businessRoleApplicationNotificationService';
+import { notifyBusinessApplicationRejected, notifyStaffApplicationSubmitted, notifyStaffInvitationCreated } from '@/lib/businessRoleApplicationNotificationService';
 import { sendTelegram } from '@/lib/senders/telegram';
 import { sendWhatsApp } from '@/lib/senders/whatsapp';
 import { sendEmail } from '@/lib/senders/email';
@@ -101,5 +101,68 @@ describe('staff invitation delivery (API-06)', () => {
         const [email] = (sendEmail as jest.Mock).mock.calls[0];
         expect(email.text.startsWith('«Salon» приглашает вас в команду.')).toBe(true);
         expect(email.text).not.toContain('филиал');
+    });
+});
+
+describe('business application rejection delivery', () => {
+    const original = process.env;
+    beforeEach(() => {
+        jest.clearAllMocks();
+        process.env = { ...original, NODE_ENV: 'development', NEXT_PUBLIC_SITE_ORIGIN: 'https://kezek.kg', LOCAL_AUTH_PUBLIC_ORIGIN: 'https://test.trycloudflare.com', WHATSAPP_BUSINESS_APPLICATION_APPROVED_TEMPLATE_NAME: 'kezek_business_approved' };
+    });
+    afterEach(() => { process.env = original; });
+
+    function adminWith(application: Record<string, unknown> | null, locale: string | null = null) {
+        return {
+            from(table: string) {
+                return {
+                    select() { return this; },
+                    eq() { return this; },
+                    async maybeSingle() {
+                        if (table === 'business_registration_applications') return { data: application, error: null };
+                        return { data: { notify_email: true, notify_telegram: true, telegram_verified: true, telegram_id: 9, notify_whatsapp: true, whatsapp_verified: true, whatsapp_phone: '+996555000000', preferred_locale: locale } };
+                    },
+                    then(resolve: (value: unknown) => unknown) { return Promise.resolve(resolve({ data: [] })); },
+                };
+            },
+            rpc: jest.fn().mockResolvedValue({ data: [], error: null }),
+            auth: { admin: { getUserById: jest.fn().mockResolvedValue({ data: { user: {} }, error: null }) } },
+        };
+    }
+    const rejected = { applicant_user_id: 'applicant', contact_name: 'Ada', email: 'Ada@Example.com', business_name: 'Salon <Osh>', review_note: 'Нет ссылки на салон', status: 'rejected' };
+
+    test('e-mail and Telegram carry the reason and the link to apply again; WhatsApp is skipped', async () => {
+        await notifyBusinessApplicationRejected(adminWith(rejected), { applicationId: 'app-1' });
+
+        expect(sendEmail).toHaveBeenCalledTimes(1);
+        const [email] = (sendEmail as jest.Mock).mock.calls[0];
+        expect(email.to).toBe('ada@example.com');
+        expect(email.subject).toBe('Kezek: заявка на подключение «Salon <Osh>» отклонена');
+        expect(email.text).toContain('Причина: Нет ссылки на салон');
+        expect(email.text).toContain('https://test.trycloudflare.com/business/apply');
+        expect(email.html).toContain('Salon &lt;Osh&gt;');
+        expect(email.html).toContain('<p>Причина: Нет ссылки на салон</p>');
+        expect(sendTelegram).toHaveBeenCalledWith({ chatId: 9, text: expect.stringContaining('Причина: Нет ссылки на салон') });
+        expect(sendWhatsApp).not.toHaveBeenCalled();
+    });
+
+    test('without a reason the message has no reason line', async () => {
+        await notifyBusinessApplicationRejected(adminWith({ ...rejected, review_note: null }), { applicationId: 'app-1' });
+        const [email] = (sendEmail as jest.Mock).mock.calls[0];
+        expect(email.text).not.toContain('Причина');
+        expect(email.html).not.toContain('Причина');
+    });
+
+    test('the applicant gets it in their language', async () => {
+        await notifyBusinessApplicationRejected(adminWith(rejected, 'en'), { applicationId: 'app-1' });
+        const [email] = (sendEmail as jest.Mock).mock.calls[0];
+        expect(email.subject).toBe('Kezek: the application to add “Salon <Osh>” was declined');
+        expect(email.text).toContain('Reason: Нет ссылки на салон');
+    });
+
+    test('nothing is sent for an application that is not rejected', async () => {
+        await notifyBusinessApplicationRejected(adminWith({ ...rejected, status: 'new' }), { applicationId: 'app-1' });
+        expect(sendEmail).not.toHaveBeenCalled();
+        expect(sendTelegram).not.toHaveBeenCalled();
     });
 });

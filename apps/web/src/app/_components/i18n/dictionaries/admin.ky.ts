@@ -326,7 +326,7 @@ export const adminKy = {
     'admin.businessApplications.button.rejectBlock': 'Четке кагып, 30 күнгө бөгөттөө',
     'admin.businessApplications.approvalBlockedByCategory': 'Бекитүүдөн мурун сунушталган категорияны түзүңүз.',
     'admin.businessApplications.empty': 'Азырынча өтүнмөлөр жок.',
-    'admin.businessApplications.rejectionReason': 'Модерация тарыхы үчүн себеп',
+    'admin.businessApplications.rejectionReason': 'Четке кагуунун себеби — аны өтүнмө ээси көрөт',
     'admin.businessApplications.confirm': 'Ырастоо',
     'admin.businessApplications.cancel': 'Жокко чыгаруу',
     'admin.businessApplications.error.update': 'Өтүнмөнү жаңыртуу мүмкүн болгон жок',

@@ -447,6 +447,19 @@ Manager-операции ниже используют manager wrapper. К ук�
 Источники: [route](../../apps/web/src/app/api/me/visit-packages/route.ts), [HTTP и текущая дата](../../apps/web/src/lib/meVisitPackagesHttpService.ts), [service и MeVisitPackagesResult](../../apps/web/src/lib/meVisitPackagesService.ts).
 ## Заявки на бизнес и роли
 
+### GET `/api/business-applications`
+
+<!-- api-contract: GET /api/business-applications -->
+
+| Часть | Контракт |
+| --- | --- |
+| Доступ/вход | Вошедший пользователь (cookie на сайте, Bearer в приложении); query не читается; limiter отсутствует |
+| Чтение | Service client, всегда фильтр `applicant_user_id = user.id`; последняя заявка по created_at. Чужие заявки не возвращаются |
+| Успех | `{ ok: true, application }`; application = null, если заявок нет, иначе id, status (`pending` для new/contacted, `approved`, `rejected`), created_at, reviewed_at, business_name, category (slug или предложенное название), rejection_reason (review_note модератора, только для rejected), business `{ id, slug }` после одобрения или null |
+| Ошибки | Обёртка withErrorHandler `{ ok:false, error, message }`: 401 auth; 503 service_unavailable без service key; 500 internal с общим текстом загрузки — сырой текст БД не возвращается |
+
+Используется страницей `/business/apply` и экраном приложения BusinessApplyScreen: на рассмотрении форма скрыта, после одобрения — кнопка в кабинет, после отклонения — причина и новая заявка. Источники: [route](../../apps/web/src/app/api/business-applications/route.ts), [readMyLatestBusinessApplication](../../apps/web/src/lib/businessApplicationService.ts).
+
 Эти маршруты используют собственные плоские Response.json, а не общую data-обёртку. `message`/`code` ниже — поля их ответа. Стандартный limiter формирует свой 429 отдельно. Явная проверка авторизации использует cookie user; создание сессии/первый auth.getUser находятся вне части локальных catch, поэтому единый JSON для всех неожиданных исключений не установлен.
 
 ### POST `/api/business-applications`
@@ -456,8 +469,8 @@ Manager-операции ниже используют manager wrapper. К ук�
 | Часть | Контракт |
 | --- | --- |
 | Доступ | Вошедший пользователь; без него 401, code auth_required |
-| Body | Обязательные contact_name, business_name, phone, email; optional category, comment, instagram, two_gis, google_maps, yandex_maps. Поле website используется как honeypot, не как публичный сайт |
-| Нормализация | Текст trim и обрезка: имя120, бизнес180, телефон40, email254, категория120, комментарий2000; телефон нормализуется в E.164, email lowercase и regex. Каталожные ссылки допускают HTTP/HTTPS, неверные игнорируются, длина до500 |
+| Body | Обязательные contact_name, business_name, phone; email необязателен (телефон — обязательный контакт: по нему связывается команда и считаются лимиты дублей), при наличии проверяется regex; optional category, comment, instagram, two_gis, google_maps, yandex_maps. Поле website используется как honeypot, не как публичный сайт |
+| Нормализация | Текст trim и обрезка: имя120, бизнес180, телефон40, email254, категория120, комментарий2000; телефон нормализуется в E.164, email lowercase, пустой email сохраняется как null. Instagram: `@handle`, `handle` или `instagram.com/handle` → `https://instagram.com/handle`; 2GIS: ссылка с протоколом или без. Прочий текст из Instagram/2GIS не попадает в directory_links, а дописывается в comment строкой `Instagram: …` / `2GIS: …` для модератора. Google/Яндекс Карты — только HTTP/HTTPS, неверные игнорируются; длина до500 |
 | Limiter | public base, keyPrefix business-applications, **3 запроса/час**, identifier `user:<id>` |
 | Успех | Плоский `{ ok: true, id }`; id может быть null, в частности при сработавшем honeypot, когда вставки нет |
 | Ошибки | 400 invalid_request/required_fields/invalid_email; 409 business_exists/recent_duplicate/pending_duplicate; policy-ошибки ниже; 503 service_unavailable при отсутствии service key; 500 unexpected_error для иных сбоев |

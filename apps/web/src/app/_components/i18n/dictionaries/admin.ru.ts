@@ -337,7 +337,7 @@ export const adminRu = {
     'admin.businessApplications.button.rejectBlock': 'Отклонить и блокировать 30 дней',
     'admin.businessApplications.approvalBlockedByCategory': 'Перед одобрением создайте предложенную категорию.',
     'admin.businessApplications.empty': 'Заявок пока нет.',
-    'admin.businessApplications.rejectionReason': 'Причина для истории модерации',
+    'admin.businessApplications.rejectionReason': 'Причина отклонения — её увидит заявитель',
     'admin.businessApplications.confirm': 'Подтвердить',
     'admin.businessApplications.cancel': 'Отмена',
     'admin.businessApplications.error.update': 'Не удалось обновить заявку',
