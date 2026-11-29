@@ -144,6 +144,33 @@ describe('BusinessPageContent', () => {
         expect(screen.queryByText('Записаться')).toBeNull();
         expect(screen.getByText('У этого бизнеса нет активных филиалов. Пожалуйста, вернитесь позже.')).toBeTruthy();
     });
+
+    test('a business nobody can book yet shows a calm state (package 3)', () => {
+        const t = createTranslate('ru');
+        render(<BusinessPageContent data={{ ...data, branches: [], services: [], staff: [], promotions: [], bookable: false }} onBook={jest.fn()} onOpenMap={jest.fn()} />);
+
+        expect(screen.getByTestId('business-page-not-ready')).toBeTruthy();
+        expect(screen.getByText(t('discovery.business.notReady.title'))).toBeTruthy();
+        expect(screen.queryByText(t('discovery.business.verified'))).toBeNull();
+        expect(screen.queryByText(t('discovery.business.book'))).toBeNull();
+        expect(screen.queryByText(t('discovery.business.noBranches'))).toBeNull();
+        expect(screen.queryByText('0')).toBeNull();
+        // The salon can still be reached directly.
+        expect(screen.getByText(t('discovery.business.notReady.contactsHint'))).toBeTruthy();
+    });
+
+    test('the calm state has no empty contact block when the salon left no contacts', () => {
+        const business = { ...data.business, phones: [], contact_phone: null, contact_whatsapp: null, website_url: null };
+        render(<BusinessPageContent data={{ ...data, business, bookable: false }} onBook={jest.fn()} onOpenMap={jest.fn()} />);
+
+        expect(screen.queryByTestId('business-not-ready-contacts')).toBeNull();
+    });
+
+    test('the verified badge stays on a bookable business', () => {
+        render(<BusinessPageContent data={{ ...data, bookable: true }} onBook={jest.fn()} onOpenMap={jest.fn()} />);
+
+        expect(screen.getByText('Проверенный бизнес')).toBeTruthy();
+    });
 });
 
 describe('BusinessScreen', () => {
@@ -162,6 +189,7 @@ describe('BusinessScreen', () => {
     beforeEach(() => {
         mockNavigate.mockClear();
         mockRouteParams = { slug: 'salon', previewName: 'Salon Aru' };
+        (supabase.rpc as jest.Mock).mockResolvedValue({ data: true, error: null });
         mockedFrom.mockImplementation((name: string) => {
             switch (name) {
                 case 'businesses':
@@ -184,6 +212,8 @@ describe('BusinessScreen', () => {
         const page = await fetchBusinessPage('salon');
         expect(page?.business.id).toBe('biz-1');
         expect(page?.promotions).toHaveLength(1);
+        expect(page?.bookable).toBe(true);
+        expect(supabase.rpc).toHaveBeenCalledWith('business_is_bookable', { p_biz_id: 'biz-1' });
         expect(mockedFrom.mock.calls.map(([name]) => name)).toEqual([
             'businesses',
             'branches',
@@ -198,8 +228,25 @@ describe('BusinessScreen', () => {
             </QueryClientProvider>,
         );
 
-        fireEvent.press((await screen.findAllByText('Записаться'))[0]);
+        fireEvent.press((await screen.findAllByText('Записаться', {}, { timeout: 5000 }))[0]);
         expect(mockNavigate).toHaveBeenCalledWith('Booking', { slug: 'salon', previewName: 'Salon Aru' });
+    });
+
+    test('a business nobody can book opens the calm state, a failed check keeps the page', async () => {
+        (supabase.rpc as jest.Mock).mockResolvedValueOnce({ data: false, error: null });
+        expect((await fetchBusinessPage('salon'))?.bookable).toBe(false);
+
+        (supabase.rpc as jest.Mock).mockResolvedValueOnce({ data: null, error: { message: 'down' } });
+        expect((await fetchBusinessPage('salon'))?.bookable).toBe(true);
+
+        (supabase.rpc as jest.Mock).mockResolvedValue({ data: false, error: null });
+        render(
+            <QueryClientProvider client={createTestQueryClient()}>
+                <BusinessScreen />
+            </QueryClientProvider>,
+        );
+        expect(await screen.findByText('Салон ещё готовится к онлайн-записи', {}, { timeout: 5000 })).toBeTruthy();
+        expect(screen.queryByText('Записаться')).toBeNull();
     });
 
     test('an unknown slug shows the not-found state', async () => {

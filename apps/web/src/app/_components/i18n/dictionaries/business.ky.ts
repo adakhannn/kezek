@@ -225,4 +225,11 @@ export const businessKy = {
     'promotions.validPeriod': 'Жарактуу: {from} — {to}',
     'promotions.validPeriod.from': 'башынан',
     'promotions.validPeriod.to': 'мөөнөтсүз',
+    'business.notReady.badge': 'Жазылууга даярдалууда',
+    'business.notReady.title': 'Салон онлайн жазылууга али даярданып жатат',
+    'business.notReady.description': 'Жакында бул жерден кызматты, чеберди жана убакытты тандай аласыз. Кийинчерээк кайрылыңыз.',
+    'business.notReady.contactsHint': 'Азырынча салон менен түз байланыша аласыз.',
+    'business.notReady.ownerTitle': 'Кардарлар баракчаңызды ушундай көрүшөт',
+    'business.notReady.ownerDescription': 'Ишке киргизүү кадамдарын бүтүргөндө салон каталогго чыгат жана биринчи жазылууну кабыл алат.',
+    'business.notReady.ownerAction': 'Ишке киргизүү кадамдарын ачуу',
 } as const;

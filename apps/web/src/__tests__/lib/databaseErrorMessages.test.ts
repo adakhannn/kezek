@@ -124,10 +124,12 @@ describe('services answer safe messages for database failures', () => {
     test('mobile business list: no raw text in message or details', async () => {
         const range = jest.fn().mockResolvedValue({ data: null, error: postgrestError() });
         const order = jest.fn().mockReturnValue({ range });
-        const eq = jest.fn().mockReturnValue({ order, or: jest.fn(), contains: jest.fn() });
+        const inIds = jest.fn().mockReturnValue({ order, or: jest.fn(), contains: jest.fn() });
+        const eq = jest.fn().mockReturnValue({ in: inIds });
         const from = jest.fn().mockReturnValue({ select: jest.fn().mockReturnValue({ eq }) });
+        const rpc = jest.fn().mockResolvedValue({ data: ['biz-1'], error: null });
 
-        const result = await listMobileBusinesses({ supabase: { from } as never });
+        const result = await listMobileBusinesses({ supabase: { from, rpc } as never });
 
         expect(result).toMatchObject({ ok: false, error: 'internal', status: 500 });
         expect(JSON.stringify(result)).not.toContain('secret');

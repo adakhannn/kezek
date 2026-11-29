@@ -225,4 +225,11 @@ export const businessEn = {
     'promotions.validPeriod': 'Valid: {from} — {to}',
     'promotions.validPeriod.from': 'from the start',
     'promotions.validPeriod.to': 'no end date',
+    'business.notReady.badge': 'Getting ready',
+    'business.notReady.title': 'This salon is still getting ready for online booking',
+    'business.notReady.description': 'Soon you will be able to choose a service, a master and a time here. Please check back later.',
+    'business.notReady.contactsHint': 'Meanwhile, you can contact the salon directly.',
+    'business.notReady.ownerTitle': 'This is how clients see your page',
+    'business.notReady.ownerDescription': 'The salon appears in the catalog and takes its first booking once you finish the launch steps.',
+    'business.notReady.ownerAction': 'Open the launch steps',
 } as const;

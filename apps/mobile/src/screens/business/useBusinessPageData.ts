@@ -28,7 +28,7 @@ export async function fetchBusinessPage(slug: string): Promise<BusinessPageData 
     if (!business) return null;
 
     const biz = business as BusinessPageBusiness;
-    const [branchesResult, servicesResult, staffResult] = await Promise.all([
+    const [branchesResult, servicesResult, staffResult, bookableResult] = await Promise.all([
         supabase
             .from('branches')
             .select('id,name,address,rating_score,directory_links,contact_phone,contact_whatsapp,contact_email,website_url,inherit_business_contacts')
@@ -49,6 +49,8 @@ export async function fetchBusinessPage(slug: string): Promise<BusinessPageData 
             .eq('is_active', true)
             .order('rating_score', { ascending: false, nullsFirst: false })
             .order('full_name', { ascending: true }),
+        // The website's rule (package 3): can a client book this business now?
+        supabase.rpc('business_is_bookable', { p_biz_id: biz.id }),
     ]);
 
     if (branchesResult.error) throw branchesResult.error;
@@ -78,6 +80,8 @@ export async function fetchBusinessPage(slug: string): Promise<BusinessPageData 
         services: (servicesResult.data ?? []) as BusinessPageService[],
         staff: (staffResult.data ?? []) as BusinessPageStaff[],
         promotions,
+        // A failed check keeps the page as read (the website does the same).
+        bookable: bookableResult.error ? true : bookableResult.data === true,
     };
 }
 

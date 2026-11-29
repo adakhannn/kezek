@@ -7,7 +7,8 @@
  */
 
 import { logWarn } from '@/lib/log';
-import type { DbTableClient } from '@/lib/supabaseTypes';
+import { loadBookableBusinessIds } from '@/lib/publicCatalog';
+import type { DbQueryClient } from '@/lib/supabaseTypes';
 
 // `businesses` alone is ambiguous from branches (business_hourly_load is a
 // second path), so the owning foreign key is named explicitly.
@@ -42,7 +43,7 @@ export type ApprovedBranchFilters = {
     bounds?: GeoBounds;
 };
 
-export type BranchDiscoveryClient = DbTableClient;
+export type BranchDiscoveryClient = DbQueryClient;
 
 export type ApprovedBranchesResult =
     | { ok: true; rows: ApprovedBranchRow[]; truncated: boolean }
@@ -83,6 +84,10 @@ export async function loadApprovedBranches(
     const cityId = filters.cityId?.trim();
     const categoryId = filters.categoryId?.trim();
     const rows: ApprovedBranchRow[] = [];
+    // The map and nearby show only businesses a client can really book (package 3).
+    const bookable = await loadBookableBusinessIds(supabase);
+    if (!bookable.ok) return { ok: false, message: 'Failed to read bookable businesses' };
+    if (!bookable.ids.length) return { ok: true, rows, truncated: false };
 
     while (rows.length < MAX_BRANCH_ROWS) {
         let query = supabase
@@ -90,6 +95,7 @@ export async function loadApprovedBranches(
             .select(SELECT)
             .eq('is_active', true)
             .eq('businesses.is_approved', true)
+            .in('biz_id', bookable.ids)
             .not('lat', 'is', null)
             .not('lon', 'is', null);
         if (cityId) query = query.eq('businesses.city_id', cityId);

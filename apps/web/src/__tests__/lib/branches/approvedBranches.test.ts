@@ -74,4 +74,26 @@ describe('loadApprovedBranches', () => {
         const fake = fakeBranchClient([{ data: null, error: { message: 'boom' } }]);
         expect(await loadApprovedBranches(fake.client, {})).toEqual({ ok: false, message: 'boom' });
     });
+
+    it('narrows the branches to businesses a client can book (package 3)', async () => {
+        const fake = fakeBranchClient([{ data: [branch('a', 1, 1)], error: null }], {}, { data: ['biz-a', 'biz-b'], error: null });
+
+        await loadApprovedBranches(fake.client, {});
+
+        expect(fake.rpcs).toEqual(['public_bookable_business_ids']);
+        expect(fake.calls).toContainEqual(['in', 'biz_id', ['biz-a', 'biz-b']]);
+    });
+
+    it('reads no branches when no business is bookable yet', async () => {
+        const fake = fakeBranchClient([{ data: [branch('a', 1, 1)], error: null }], {}, { data: [], error: null });
+
+        expect(await loadApprovedBranches(fake.client, {})).toEqual({ ok: true, rows: [], truncated: false });
+        expect(fake.ranges).toEqual([]);
+    });
+
+    it('fails instead of showing every business when the rule cannot be read', async () => {
+        const fake = fakeBranchClient([{ data: [branch('a', 1, 1)], error: null }], {}, { data: null, error: { message: 'rpc down' } });
+
+        expect(await loadApprovedBranches(fake.client, {})).toEqual({ ok: false, message: 'Failed to read bookable businesses' });
+    });
 });

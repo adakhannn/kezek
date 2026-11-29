@@ -5308,6 +5308,12 @@ export type Database = {
                     "user_id": string;
                 }[];
             };
+            "business_is_bookable": {
+                Args: {
+                    "p_biz_id": string;
+                };
+                Returns: boolean;
+            };
             "calculate_biz_day_metrics": {
                 Args: {
                     "p_biz_id": string;
@@ -6421,6 +6427,10 @@ export type Database = {
                     "p_limit"?: number;
                 };
                 Returns: number;
+            };
+            "public_bookable_business_ids": {
+                Args: Record<PropertyKey, never>;
+                Returns: string[];
             };
             "publish_staff_schedule": {
                 Args: {

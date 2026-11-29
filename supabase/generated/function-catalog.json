@@ -969,6 +969,26 @@
       "strict": false,
       "volatility": "v"
     },
+    "public.business_is_bookable(uuid)": {
+      "arguments": "p_biz_id uuid",
+      "body": "213e7039de7906bf98b6280577fd6849",
+      "config": [
+        "search_path=pg_catalog, public"
+      ],
+      "definer": true,
+      "execute": {
+        "anon": true,
+        "authenticated": true,
+        "public": false,
+        "service_role": true
+      },
+      "kind": "f",
+      "language": "sql",
+      "owner": "postgres",
+      "result": "boolean",
+      "strict": false,
+      "volatility": "s"
+    },
     "public.calculate_biz_day_metrics(uuid,date)": {
       "arguments": "p_biz_id uuid, p_metric_date date",
       "body": "bc7167f21d3011756ed865ede0d9e876",
@@ -3153,6 +3173,26 @@
       "result": "integer",
       "strict": false,
       "volatility": "v"
+    },
+    "public.public_bookable_business_ids()": {
+      "arguments": "",
+      "body": "d22e231c80d07315fb795d885259f299",
+      "config": [
+        "search_path=pg_catalog, public"
+      ],
+      "definer": true,
+      "execute": {
+        "anon": true,
+        "authenticated": true,
+        "public": false,
+        "service_role": true
+      },
+      "kind": "f",
+      "language": "sql",
+      "owner": "postgres",
+      "result": "uuid[]",
+      "strict": false,
+      "volatility": "s"
     },
     "public.publish_staff_schedule(uuid,uuid,uuid,bigint,text,date,uuid,jsonb)": {
       "arguments": "p_staff uuid, p_biz uuid, p_actor uuid, p_expected_revision bigint, p_kind text, p_from date, p_branch uuid, p_days jsonb",

@@ -1,7 +1,10 @@
 import type { PublicBusinessDto } from '@shared-client/types';
 
 import { reportDatabaseError } from '@/lib/apiErrorHandler';
-import type { DbTableClient } from '@/lib/supabaseTypes';
+import { loadBookableBusinessIds } from '@/lib/publicCatalog';
+import type { DbQueryClient } from '@/lib/supabaseTypes';
+
+const LOAD_FAILED = 'Не удалось загрузить список бизнесов';
 
 type BusinessRow = {
     id: string | number;
@@ -33,7 +36,7 @@ export async function listMobileBusinesses({
     page = 1,
     limit = 20,
 }: {
-    supabase: DbTableClient;
+    supabase: DbQueryClient;
     search?: string;
     category?: string;
     page?: number;
@@ -46,10 +49,23 @@ export async function listMobileBusinesses({
     const from = (safePage - 1) * safeLimit;
     const to = from + safeLimit - 1;
 
+    // Only businesses a client can really book (package 3), the same rule as the website catalog.
+    const bookable = await loadBookableBusinessIds(supabase);
+    if (!bookable.ok) {
+        return {
+            ok: false,
+            error: 'internal',
+            // loadBookableBusinessIds already logged the database error.
+            message: LOAD_FAILED,
+            status: 500,
+        };
+    }
+
     let query = supabase
         .from('businesses')
         .select('id,name,slug,address,phones,categories,rating_score')
-        .eq('is_approved', true);
+        .eq('is_approved', true)
+        .in('id', bookable.ids);
 
     if (rawSearch) {
         const safeQ = rawSearch.slice(0, 100).replace(/[%_\\]/g, (char) => `\\${char}`);
@@ -69,7 +85,7 @@ export async function listMobileBusinesses({
         return {
             ok: false,
             error: 'internal',
-            message: reportDatabaseError('MobileBusinesses', error, 'Не удалось загрузить список бизнесов'),
+            message: reportDatabaseError('MobileBusinesses', error, LOAD_FAILED),
             status: 500,
         };
     }

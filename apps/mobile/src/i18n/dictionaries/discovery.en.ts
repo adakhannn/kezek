@@ -56,4 +56,8 @@ export const discoveryEn: Record<keyof typeof discoveryRu, string> = {
     'discovery.promo.firstVisitDiscount': '{percent}% off your first visit',
     'discovery.promo.birthdayDiscount': '{percent}% off on your birthday',
     'discovery.promo.fallback': 'A special offer is available',
+    'discovery.business.notReady.badge': 'Getting ready',
+    'discovery.business.notReady.title': 'This salon is still getting ready for online booking',
+    'discovery.business.notReady.description': 'Soon you will be able to choose a service, a master and a time here. Please check back later.',
+    'discovery.business.notReady.contactsHint': 'Meanwhile, you can contact the salon directly.',
 };

@@ -225,4 +225,11 @@ export const businessRu = {
     'promotions.validPeriod': 'Действует: {from} — {to}',
     'promotions.validPeriod.from': 'с начала',
     'promotions.validPeriod.to': 'без ограничений',
+    'business.notReady.badge': 'Готовится к записи',
+    'business.notReady.title': 'Салон ещё готовится к онлайн-записи',
+    'business.notReady.description': 'Скоро здесь можно будет выбрать услугу, мастера и время. Загляните позже.',
+    'business.notReady.contactsHint': 'А пока вы можете связаться с салоном напрямую.',
+    'business.notReady.ownerTitle': 'Так клиенты видят вашу страницу',
+    'business.notReady.ownerDescription': 'Салон появится в каталоге и примет первую запись, когда вы закончите шаги запуска.',
+    'business.notReady.ownerAction': 'Открыть шаги запуска',
 } as const;

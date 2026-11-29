@@ -164,6 +164,40 @@ export function BusinessPageContent({
     };
     const businessContacts = resolvePublicContacts(business);
     const businessPhone = businessContacts.phone ?? business.phones?.[0] ?? null;
+    const contacts = { ...businessContacts, phone: businessPhone };
+
+    // Package 3, as the website: nobody can book this business yet. A calm «getting ready» state
+    // instead of empty sections, zero counters and the «Проверенный» badge.
+    if (data.bookable === false) {
+        const hasContacts = Boolean(contacts.phone || contacts.whatsapp || contacts.email || contacts.website);
+        return (
+            <Screen testID="business-page-not-ready" refreshing={refreshing} onRefresh={onRefresh}>
+                <Card variant="accent" padding="md" style={styles.hero}>
+                    <View style={styles.heroTop}>
+                        <Avatar name={business.name} size={56} />
+                        <View style={styles.heroText}>
+                            <Text style={styles.title} accessibilityRole="header" numberOfLines={3}>
+                                {business.name}
+                            </Text>
+                        </View>
+                    </View>
+                    <View style={styles.badges}>
+                        <Badge icon="time-outline" label={t('discovery.business.notReady.badge')} tone="neutral" />
+                    </View>
+                </Card>
+                <EmptyState
+                    icon="time-outline"
+                    title={t('discovery.business.notReady.title')}
+                    message={t('discovery.business.notReady.description')}
+                />
+                {hasContacts ? (
+                    <Section title={t('discovery.business.notReady.contactsHint')} testID="business-not-ready-contacts">
+                        <ContactActions contacts={contacts} />
+                    </Section>
+                ) : null}
+            </Screen>
+        );
+    }
 
     return (
         <Screen
@@ -217,7 +251,7 @@ export function BusinessPageContent({
                         <Text style={styles.metaText} numberOfLines={2}>{business.address}</Text>
                     </View>
                 ) : null}
-                <ContactActions contacts={{ ...businessContacts, phone: businessPhone }} />
+                <ContactActions contacts={contacts} />
                 {hasBranches ? null : (
                     <Text style={styles.notice} accessibilityRole="text">
                         {t('discovery.business.noBranches')}

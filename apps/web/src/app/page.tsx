@@ -15,6 +15,7 @@ import { Badge } from '@/components/ui/Badge';
 import { HomeViewTracker } from '@/lib/analyticsTrackEvent';
 import { logWarn } from '@/lib/log';
 import { publicBusinessSearchFilter } from '@/lib/publicBusinessSearchFilter';
+import { loadBookableBusinessIds } from '@/lib/publicCatalog';
 import { loadPublicCategoryLabels, publicCategoryLabel } from '@/lib/publicCategoryLabels';
 import { generateAlternates } from '@/lib/seo';
 import { createSupabaseServerClient } from '@/lib/supabaseHelpers';
@@ -80,11 +81,17 @@ export default async function Home({
 
     try {
         const supabase = await createSupabaseServerClient();
+        // Only businesses a client can really book (package 3): no empty salons in the catalog.
+        const bookable = await loadBookableBusinessIds(supabase);
+        if (!bookable.ok) {
+            throw bookable.error;
+        }
 
         let query = supabase
             .from('businesses')
             .select('id,slug,name,address,phones,contact_phone,categories,rating_score', { count: 'exact' })
-            .eq('is_approved', true);
+            .eq('is_approved', true)
+            .in('id', bookable.ids);
 
         if (q) {
             query = query.or(publicBusinessSearchFilter(q));

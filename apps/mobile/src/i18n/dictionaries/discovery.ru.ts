@@ -55,4 +55,8 @@ export const discoveryRu = {
     'discovery.promo.firstVisitDiscount': 'Скидка {percent}% на первый визит',
     'discovery.promo.birthdayDiscount': 'Скидка {percent}% в день рождения',
     'discovery.promo.fallback': 'Доступно специальное предложение',
+    'discovery.business.notReady.badge': 'Готовится к записи',
+    'discovery.business.notReady.title': 'Салон ещё готовится к онлайн-записи',
+    'discovery.business.notReady.description': 'Скоро здесь можно будет выбрать услугу, мастера и время. Загляните позже.',
+    'discovery.business.notReady.contactsHint': 'А пока вы можете связаться с салоном напрямую.',
 } as const;

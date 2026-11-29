@@ -56,4 +56,8 @@ export const discoveryKy: Record<keyof typeof discoveryRu, string> = {
     'discovery.promo.firstVisitDiscount': 'Биринчи келүүгө {percent}% арзандатуу',
     'discovery.promo.birthdayDiscount': 'Туулган күнүңүздө {percent}% арзандатуу',
     'discovery.promo.fallback': 'Атайын сунуш бар',
+    'discovery.business.notReady.badge': 'Жазылууга даярдалууда',
+    'discovery.business.notReady.title': 'Салон онлайн жазылууга али даярданып жатат',
+    'discovery.business.notReady.description': 'Жакында бул жерден кызматты, чеберди жана убакытты тандай аласыз. Кийинчерээк кайрылыңыз.',
+    'discovery.business.notReady.contactsHint': 'Азырынча салон менен түз байланыша аласыз.',
 };

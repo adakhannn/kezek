@@ -74,6 +74,11 @@ export type BusinessPageData = {
     services: BusinessPageService[];
     staff: BusinessPageStaff[];
     promotions: BusinessPagePromotion[];
+    /**
+     * public.business_is_bookable (package 3, the website's rule): false when nobody can book this
+     * business yet; the screen then shows a calm «getting ready» state. Missing means bookable.
+     */
+    bookable?: boolean;
 };
 
 // ---- Directory links (apps/web/src/lib/directoryLinks.ts) ----
