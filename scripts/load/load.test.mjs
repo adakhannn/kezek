@@ -96,7 +96,7 @@ describe('runner against a local stub server', () => {
         const config = resolveConfig({
             baseUrl: stub.url, supabaseUrl: stub.url, envFile: NO_ENV_FILE,
             stages: [2, 4], stageSeconds: 0.4, days: 2, runId: 'selftest-0001',
-        }, { NEXT_PUBLIC_SUPABASE_ANON_KEY: 'local-anon', E2E_TEST_BUSINESS_ID: BIZ });
+        }, { NEXT_PUBLIC_SUPABASE_ANON_KEY: 'local-anon', E2E_TEST_BUSINESS_ID: BIZ, E2E_TEST_STAFF_ID: 'e2e00000-0000-4000-8000-000000000031' });
         const calls = [];
         const run = await runLoad(config, {
             log: () => {},
@@ -126,7 +126,7 @@ describe('runner against a local stub server', () => {
         const config = resolveConfig({
             baseUrl: stub.url, supabaseUrl: stub.url, envFile: NO_ENV_FILE, scenarios: ['booking'],
             stages: [1], stageSeconds: 0.2, days: 1, runId: 'selftest-0002',
-        }, { NEXT_PUBLIC_SUPABASE_ANON_KEY: 'local-anon', E2E_TEST_BUSINESS_ID: BIZ });
+        }, { NEXT_PUBLIC_SUPABASE_ANON_KEY: 'local-anon', E2E_TEST_BUSINESS_ID: BIZ, E2E_TEST_STAFF_ID: 'e2e00000-0000-4000-8000-000000000031' });
         const run = await runLoad(config, { log: () => {}, db: { checkIntegrity: () => { throw new Error('docker: daemon not running'); }, cancelRunBookings: () => 0 } });
         const md = formatMarkdown(run);
         assert.match(md, /не проверено: локальная БД через docker недоступна/);

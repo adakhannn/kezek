@@ -120,6 +120,9 @@ export function resolveConfig(args, env = process.env) {
         slug: pick('E2E_TEST_BUSINESS_SLUG') || 'e2e-salon',
         bizId: pick('E2E_TEST_BUSINESS_ID'),
         serviceId: pick('LOAD_SERVICE_ID') || E2E_SERVICE_HAIRCUT,
+        // The site asks this RPC for one master (useSlotsLoader); «any master» goes through the paged
+        // RPC, and this one answers USE_PAGED_SLOTS to a null staff id.
+        staffId: pick('LOAD_STAFF_ID') || pick('E2E_TEST_STAFF_ID'),
         cleanup: args.cleanup !== false,
         workdir: args.workdir ?? null,
         runId: args.runId ?? `${new Date().toISOString().replace(/[-:]/g, '').slice(0, 15)}-${randomBytes(2).toString('hex')}`,
@@ -128,6 +131,7 @@ export function resolveConfig(args, env = process.env) {
         if (!config.anonKey) throw new Error('NEXT_PUBLIC_SUPABASE_ANON_KEY is missing (run e2e-seed into the env file).');
         if (!UUID.test(config.bizId)) throw new Error('E2E_TEST_BUSINESS_ID is missing or not a uuid.');
         if (!UUID.test(config.serviceId)) throw new Error('LOAD_SERVICE_ID is not a uuid.');
+        if (!UUID.test(config.staffId ?? '')) throw new Error('E2E_TEST_STAFF_ID (or LOAD_STAFF_ID) is missing or not a uuid.');
     }
     if (!RUN_ID.test(config.runId)) throw new Error('Invalid run id.');
     config.out = args.out ?? path.join(ROOT, 'scripts', 'load', 'results', `load-${config.runId}.md`);
@@ -161,7 +165,7 @@ function slotsRequest(config, day) {
             headers: { apikey: config.anonKey, Authorization: `Bearer ${config.anonKey}`, 'Content-Type': 'application/json' },
             body: JSON.stringify({
                 p_biz_id: config.bizId, p_service_id: config.serviceId, p_day: day,
-                p_per_staff: 400, p_step_min: 15, p_staff_id: null,
+                p_per_staff: 400, p_step_min: 15, p_staff_id: config.staffId,
             }),
         },
     };
