@@ -494,9 +494,22 @@ jobs:
           if [ "${{ matrix.runner }}" = "test-user-lifecycle-isolated.cjs" ]; then
             images="$images node:22-alpine public.ecr.aws/supabase/gotrue:v2.180.0 public.ecr.aws/supabase/postgrest:v13.0.7"
           fi
+          # public.ecr.aws answers "Data limit exceeded" to anonymous pulls when its bandwidth quota
+          # is spent, and retries do not help. The same versions are on Docker Hub: pull them from
+          # there and tag them with the ECR name the suites use.
+          mirror_of() {
+            case "$1" in
+              public.ecr.aws/supabase/gotrue:*) echo "supabase/gotrue:${1##*:}" ;;
+              public.ecr.aws/supabase/postgrest:*) echo "postgrest/postgrest:${1##*:}" ;;
+            esac
+          }
           for image in $images; do
+            mirror="$(mirror_of "$image")"
             for attempt in 1 2 3 4; do
               docker pull "$image" && continue 2
+              if [ -n "$mirror" ] && docker pull "$mirror"; then
+                docker tag "$mirror" "$image" && continue 2
+              fi
               echo "docker pull $image failed (attempt $attempt), retrying"
               sleep $((attempt * 15))
             done
