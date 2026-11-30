@@ -23,4 +23,14 @@ for(const filename of ['vercel.json','apps/web/vercel.json']){
         process.exitCode=1;
     }
 }
+// Both manifests also carry the rest of the Vercel settings (e.g. the function region next to the
+// database); whichever one Vercel reads, it must not differ from the other.
+const settings=['vercel.json','apps/web/vercel.json'].map(filename=>{
+    const {crons:_crons,...rest}=JSON.parse(fs.readFileSync(path.join(root,filename),'utf8'));
+    return JSON.stringify(rest);
+});
+if(settings[0]!==settings[1]){
+    console.error('vercel.json and apps/web/vercel.json differ outside "crons"; keep them identical');
+    process.exitCode=1;
+}
 if(!process.exitCode) console.log(`Cron manifests match ${definitions.length} declared GET jobs.`);

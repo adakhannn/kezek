@@ -8,15 +8,13 @@ import BookingPage from '@/app/b/[slug]/booking/page';
 import { BusinessNotReady } from '@/app/b/[slug]/BusinessNotReady';
 import BusinessPage from '@/app/b/[slug]/page';
 import { viewerManagesBusiness } from '@/lib/publicBusinessViewer';
-import { isBusinessBookable } from '@/lib/publicCatalog';
+import { loadPublicBusinessPage } from '@/lib/publicBusinessPageData';
 
 jest.mock('@/app/_components/i18n/LanguageProvider', () => ({ useLanguage: jest.fn() }));
 jest.mock('@/app/_components/i18n/server', () => ({ getServerLocale: jest.fn().mockResolvedValue('ru'), getT: jest.fn(() => (key: string) => key) }));
 jest.mock('@/lib/analyticsTrackEvent', () => ({ BusinessPageViewTracker: () => null }));
-jest.mock('@/lib/env', () => ({ getSupabaseUrl: () => 'https://db.test', getSupabaseAnonKey: () => 'anon' }));
-jest.mock('@/lib/supabaseHelpers', () => ({ createSupabaseAnonClient: jest.fn(() => ({})) }));
-jest.mock('@/lib/publicCatalog', () => ({ isBusinessBookable: jest.fn() }));
 jest.mock('@/lib/publicBusinessViewer', () => ({ viewerManagesBusiness: jest.fn() }));
+jest.mock('@/lib/publicBusinessPageData', () => ({ loadPublicBusinessPage: jest.fn() }));
 jest.mock('@/app/b/[slug]/BusinessInfo', () => ({ __esModule: true, default: () => <div data-testid="business-info" /> }));
 jest.mock('@/app/b/[slug]/booking/BookingFormClient', () => ({ BookingFormClient: () => <div data-testid="booking-form" /> }));
 
@@ -28,13 +26,7 @@ function setLanguage(locale: keyof typeof dictionaries) {
 }
 
 const biz = { id: 'biz-1', slug: 'salon', name: 'Salon One', address: '', phones: [], rating_score: null };
-
-function mockRest() {
-    global.fetch = jest.fn(async (url: string) => {
-        const body = String(url).includes('/businesses?') ? [biz] : [];
-        return { ok: true, json: async () => body, text: async () => '' };
-    }) as unknown as typeof fetch;
-}
+const pageData = (bookable: boolean) => ({ biz, branches: [], services: [], staff: [], promotions: [], bookable });
 
 describe('BusinessNotReady', () => {
     it.each(['ru', 'ky', 'en'] as const)('shows a calm state with no counters, no badge and no empty call button in %s', (locale) => {
@@ -73,11 +65,10 @@ describe('public business pages', () => {
     beforeEach(() => {
         jest.clearAllMocks();
         setLanguage('ru');
-        mockRest();
     });
 
     it('/b/{slug} of a business nobody can book renders the calm state, not the landing', async () => {
-        (isBusinessBookable as jest.Mock).mockResolvedValue(false);
+        (loadPublicBusinessPage as jest.Mock).mockResolvedValue(pageData(false));
         (viewerManagesBusiness as jest.Mock).mockResolvedValue(true);
 
         render(await BusinessPage({ params: Promise.resolve({ slug: 'salon' }) }));
@@ -85,11 +76,11 @@ describe('public business pages', () => {
         expect(screen.getByTestId('business-not-ready')).toBeTruthy();
         expect(screen.getByTestId('business-not-ready-owner')).toBeTruthy();
         expect(screen.queryByTestId('business-info')).toBeNull();
-        expect(isBusinessBookable).toHaveBeenCalledWith(expect.anything(), 'biz-1');
+        expect(loadPublicBusinessPage).toHaveBeenCalledWith('salon');
     });
 
     it('/b/{slug} of a bookable business renders the landing', async () => {
-        (isBusinessBookable as jest.Mock).mockResolvedValue(true);
+        (loadPublicBusinessPage as jest.Mock).mockResolvedValue(pageData(true));
 
         render(await BusinessPage({ params: Promise.resolve({ slug: 'salon' }) }));
 
@@ -98,7 +89,7 @@ describe('public business pages', () => {
     });
 
     it('/b/{slug}/booking of a business nobody can book renders the calm state, not an empty form', async () => {
-        (isBusinessBookable as jest.Mock).mockResolvedValue(false);
+        (loadPublicBusinessPage as jest.Mock).mockResolvedValue(pageData(false));
         (viewerManagesBusiness as jest.Mock).mockResolvedValue(false);
 
         render(await BookingPage({ params: Promise.resolve({ slug: 'salon' }) }));
@@ -108,7 +99,7 @@ describe('public business pages', () => {
     });
 
     it('/b/{slug}/booking of a bookable business renders the booking form', async () => {
-        (isBusinessBookable as jest.Mock).mockResolvedValue(true);
+        (loadPublicBusinessPage as jest.Mock).mockResolvedValue(pageData(true));
 
         render(await BookingPage({ params: Promise.resolve({ slug: 'salon' }) }));
 

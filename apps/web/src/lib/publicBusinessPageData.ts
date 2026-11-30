@@ -1,0 +1,167 @@
+import { cache } from 'react';
+
+import { sanitizeDirectoryLinks } from '@/lib/directoryLinks';
+import { isBusinessBookable } from '@/lib/publicCatalog';
+import { createSupabaseAnonClient } from '@/lib/supabaseHelpers';
+
+type AnonClient = ReturnType<typeof createSupabaseAnonClient>;
+
+const BUSINESS_COLUMNS =
+    'id,slug,name,address,phones,contact_phone,contact_whatsapp,contact_email,website_url,rating_score,tz,description,logo_url';
+const BRANCH_COLUMNS =
+    'id,name,address,rating_score,directory_links,contact_phone,contact_whatsapp,contact_email,website_url,inherit_business_contacts';
+const SERVICE_COLUMNS = 'id,name_ru,name_ky,name_en,duration_min,price_from,price_to,branch_id';
+const STAFF_COLUMNS = 'id,full_name,branch_id,avatar_url,rating_score';
+// At most this many active promotions per business are shown; a salon never runs that many at once.
+const PROMOTION_LIMIT = 50;
+// `!inner`: a promotion appears only with a branch the visitor can see. Row-level security shows anon
+// only the active branches of an approved business (20261119080000), so promotions of archived
+// branches drop out the same way the page hides those branches.
+const PROMOTION_COLUMNS = 'id,branch_id,promotion_type,title_ru,params,branches!inner(name)';
+
+export type PublicBusiness = {
+    id: string;
+    slug: string;
+    name: string;
+    address: string;
+    phones: string[];
+    contact_phone?: string | null;
+    contact_whatsapp?: string | null;
+    contact_email?: string | null;
+    website_url?: string | null;
+    rating_score: number | null;
+    tz?: string | null;
+    description?: string | null;
+    logo_url?: string | null;
+};
+
+export type PublicBranch = {
+    id: string;
+    name: string;
+    address?: string | null;
+    rating_score: number | null;
+    contact_phone?: string | null;
+    contact_whatsapp?: string | null;
+    contact_email?: string | null;
+    website_url?: string | null;
+    inherit_business_contacts?: boolean | null;
+    directory_links?: Record<string, string | null> | null;
+};
+
+export type PublicService = {
+    id: string;
+    name_ru: string;
+    name_ky?: string | null;
+    name_en?: string | null;
+    duration_min: number;
+    price_from?: number | null;
+    price_to?: number | null;
+    branch_id: string;
+};
+
+export type PublicStaff = { id: string; full_name: string; branch_id: string; avatar_url?: string | null; rating_score: number | null };
+
+export type PublicBusinessPromotion = {
+    id: string;
+    branch_id: string;
+    promotion_type: string;
+    title_ru: string | null;
+    params: Record<string, unknown>;
+    branches?: { name: string };
+};
+
+/** What the public business page shows. */
+export type PublicBusinessPageView = {
+    biz: PublicBusiness;
+    branches: PublicBranch[];
+    services: PublicService[];
+    staff: PublicStaff[];
+    promotions: PublicBusinessPromotion[];
+};
+
+export type PublicBusinessPageData = PublicBusinessPageView & {
+    /** Whether a client can book now (business_is_bookable); a failed check answers true. */
+    bookable: boolean;
+};
+
+class PublicBusinessReadError extends Error {
+    constructor(what: string, cause: unknown) {
+        super(`Failed to load the public business page (${what})`);
+        this.name = 'PublicBusinessReadError';
+        this.cause = cause;
+    }
+}
+
+function rows<T>(what: string, result: { data: T[] | null; error: unknown }): T[] {
+    if (result.error) throw new PublicBusinessReadError(what, result.error);
+    return result.data ?? [];
+}
+
+/**
+ * Everything the public business page (/b/{slug}) and its booking page (/b/{slug}/booking) show, in
+ * two database round trips: the business,
+ * then its branches, services, staff, promotions and the bookable check together.
+ */
+export async function readPublicBusinessPage(supabase: AnonClient, slug: string): Promise<PublicBusinessPageData | null> {
+    const business = await supabase
+        .from('businesses')
+        .select(BUSINESS_COLUMNS)
+        .eq('slug', slug)
+        .eq('is_approved', true)
+        .limit(1)
+        .maybeSingle();
+    if (business.error) throw new PublicBusinessReadError('business', business.error);
+    const biz = business.data as unknown as PublicBusiness | null;
+    if (!biz) return null;
+
+    const [branchResult, serviceResult, staffResult, promotionResult, bookable] = await Promise.all([
+        supabase
+            .from('branches')
+            .select(BRANCH_COLUMNS)
+            .eq('biz_id', biz.id)
+            .eq('is_active', true)
+            .order('rating_score', { ascending: false, nullsFirst: false })
+            .order('name', { ascending: true }),
+        supabase
+            .from('services')
+            .select(SERVICE_COLUMNS)
+            .eq('biz_id', biz.id)
+            .eq('active', true)
+            .order('name_ru', { ascending: true }),
+        supabase
+            .from('staff')
+            .select(STAFF_COLUMNS)
+            .eq('biz_id', biz.id)
+            .eq('is_active', true)
+            .order('rating_score', { ascending: false, nullsFirst: false })
+            .order('full_name', { ascending: true }),
+        supabase
+            .from('branch_promotions')
+            .select(PROMOTION_COLUMNS)
+            .eq('biz_id', biz.id)
+            .eq('is_active', true)
+            .order('created_at', { ascending: false })
+            .limit(PROMOTION_LIMIT),
+        isBusinessBookable(supabase, biz.id),
+    ]);
+
+    // Buttons for 2GIS, Instagram and maps appear only when the link leads to that service's domain.
+    const branches = rows('branches', branchResult as unknown as { data: PublicBranch[] | null; error: unknown }).map(
+        (branch) => ({ ...branch, directory_links: sanitizeDirectoryLinks(branch.directory_links) }),
+    );
+
+    return {
+        biz,
+        branches,
+        services: rows('services', serviceResult as unknown as { data: PublicService[] | null; error: unknown }),
+        staff: rows('staff', staffResult as unknown as { data: PublicStaff[] | null; error: unknown }),
+        promotions: rows('promotions', promotionResult as unknown as { data: PublicBusinessPromotion[] | null; error: unknown }),
+        bookable,
+    };
+}
+
+/**
+ * One load per request: generateMetadata and the page both call this, and React's request cache
+ * makes the second call reuse the first instead of reading the database again.
+ */
+export const loadPublicBusinessPage = cache((slug: string) => readPublicBusinessPage(createSupabaseAnonClient(), slug));

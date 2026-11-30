@@ -1,0 +1,118 @@
+import { readPublicBusinessPage } from '@/lib/publicBusinessPageData';
+
+jest.mock('@/lib/log', () => ({ logError: jest.fn(), logWarn: jest.fn(), logDebug: jest.fn() }));
+
+type Call = { method: string; args: unknown[] };
+type Result = { data: unknown; error: unknown };
+
+/** A Supabase stand-in that records each query chain and when it started, relative to the others. */
+function fakeSupabase(results: Record<string, Result>, bookable: Result = { data: true, error: null }) {
+    const queries: Array<{ table: string; calls: Call[]; round: number }> = [];
+    let round = 0;
+    let pending = 0;
+    const settle = (value: Result) =>
+        new Promise<Result>((resolve) => {
+            pending += 1;
+            setTimeout(() => {
+                pending -= 1;
+                if (pending === 0) round += 1;
+                resolve(value);
+            }, 0);
+        });
+    const from = jest.fn((table: string) => {
+        const entry = { table, calls: [] as Call[], round };
+        queries.push(entry);
+        const chain: Record<string, unknown> = {};
+        for (const method of ['select', 'eq', 'order', 'limit']) {
+            chain[method] = (...args: unknown[]) => {
+                entry.calls.push({ method, args });
+                return chain;
+            };
+        }
+        chain.maybeSingle = () => settle(results[table]);
+        chain.then = (resolve: (value: Result) => unknown, reject: (reason: unknown) => unknown) =>
+            settle(results[table]).then(resolve, reject);
+        return chain;
+    });
+    const rpc = jest.fn(() => settle(bookable));
+    return { client: { from, rpc } as never, queries, rpc };
+}
+
+const BIZ = { id: 'biz-1', slug: 'salon', name: 'Салон' };
+const full = (overrides: Partial<Record<string, Result>> = {}) => ({
+    businesses: { data: BIZ, error: null },
+    branches: { data: [{ id: 'br-1', name: 'Центр', rating_score: 5, directory_links: { instagram: 'https://evil.example/x' } }], error: null },
+    services: { data: [{ id: 's-1', name_ru: 'Стрижка' }], error: null },
+    staff: { data: [{ id: 'st-1', full_name: 'Мастер' }], error: null },
+    branch_promotions: { data: [{ id: 'p-1', branch_id: 'br-1', branches: { name: 'Центр' } }], error: null },
+    ...overrides,
+});
+
+describe('readPublicBusinessPage', () => {
+    it('reads the business first, then everything else in one parallel round', async () => {
+        const { client, queries, rpc } = fakeSupabase(full());
+
+        const data = await readPublicBusinessPage(client, 'salon');
+
+        expect(queries.map((q) => [q.table, q.round])).toEqual([
+            ['businesses', 0],
+            ['branches', 1],
+            ['services', 1],
+            ['staff', 1],
+            ['branch_promotions', 1],
+        ]);
+        expect(rpc).toHaveBeenCalledWith('business_is_bookable', { p_biz_id: 'biz-1' });
+        expect(data).toMatchObject({ biz: BIZ, bookable: true, services: [{ id: 's-1' }], staff: [{ id: 'st-1' }] });
+    });
+
+    it('asks only for approved businesses by slug', async () => {
+        const { client, queries } = fakeSupabase(full());
+        await readPublicBusinessPage(client, 'salon');
+
+        const business = queries.find((q) => q.table === 'businesses')!;
+        expect(business.calls).toContainEqual({ method: 'eq', args: ['slug', 'salon'] });
+        expect(business.calls).toContainEqual({ method: 'eq', args: ['is_approved', true] });
+    });
+
+    it('reads promotions of the business with a visible branch, newest first', async () => {
+        const { client, queries } = fakeSupabase(full());
+        await readPublicBusinessPage(client, 'salon');
+
+        const promotions = queries.find((q) => q.table === 'branch_promotions')!;
+        expect(promotions.calls[0]).toEqual({ method: 'select', args: [expect.stringContaining('branches!inner(name)')] });
+        expect(promotions.calls).toContainEqual({ method: 'eq', args: ['biz_id', 'biz-1'] });
+        expect(promotions.calls).toContainEqual({ method: 'eq', args: ['is_active', true] });
+        expect(promotions.calls).toContainEqual({ method: 'order', args: ['created_at', { ascending: false }] });
+        expect(promotions.calls).toContainEqual({ method: 'limit', args: [50] });
+    });
+
+    it('drops directory links that do not lead to the service they name', async () => {
+        const { client } = fakeSupabase(full());
+        const data = await readPublicBusinessPage(client, 'salon');
+
+        expect(data?.branches[0].directory_links?.instagram ?? null).toBeNull();
+    });
+
+    it('answers null for an unknown or unapproved business without reading more', async () => {
+        const { client, queries, rpc } = fakeSupabase(full({ businesses: { data: null, error: null } }));
+
+        expect(await readPublicBusinessPage(client, 'missing')).toBeNull();
+        expect(queries.map((q) => q.table)).toEqual(['businesses']);
+        expect(rpc).not.toHaveBeenCalled();
+    });
+
+    it.each(['businesses', 'branches', 'services', 'staff', 'branch_promotions'])(
+        'fails loudly when %s cannot be read instead of showing an empty salon',
+        async (table) => {
+            const { client } = fakeSupabase(full({ [table]: { data: null, error: { message: 'permission denied' } } }));
+
+            await expect(readPublicBusinessPage(client, 'salon')).rejects.toThrow('Failed to load the public business page');
+        },
+    );
+
+    it('passes the bookable answer through', async () => {
+        const { client } = fakeSupabase(full(), { data: false, error: null });
+
+        expect((await readPublicBusinessPage(client, 'salon'))?.bookable).toBe(false);
+    });
+});
