@@ -19,6 +19,7 @@ import { useLanguage } from '../../../i18n';
 import { getApiErrorStatus } from '../../../lib/errors';
 import type { RootStackParamList } from '../../../navigation/types';
 import { catalogApi, catalogKeys, type BusinessSettings, type ContactFields } from './catalogApi';
+import { BusinessProfileForm } from './BusinessProfileForm';
 import { apiErrorBody, catalogErrorText } from './catalogErrors';
 import { QueryState } from './catalogUi';
 import { timeZoneLabel, timeZoneOptions } from './settings';
@@ -51,6 +52,7 @@ export default function BusinessSettingsScreen({ route }: Props) {
                 <Screen keyboard testID="manage-settings-screen">
                     {/* The header says "Настройки": one muted line names the business. */}
                     <ScreenIntro>{bizName || t('catalog.business.contactSettings.selectedBusiness')}</ScreenIntro>
+                    <BusinessProfileForm bizId={bizId} bizName={bizName ?? null} initial={query.data!} />
                     <ContactsForm bizId={bizId} initial={query.data!} />
                     <TimeZoneForm bizId={bizId} initial={query.data!.tz} />
                 </Screen>

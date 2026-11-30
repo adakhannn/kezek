@@ -60,9 +60,9 @@ export default function PromotionsPageClient({ data }: { data: Data }) {
             if (promo.promotion_type === 'free_after_n_visits' && params.visit_count) {
                 text = t('promotions.types.freeAfterNVisits', 'Каждая {n}-я услуга бесплатно').replace('{n}', String(params.visit_count));
             } else if (promo.promotion_type === 'referral_free') {
-                text = t('promotions.types.referralFree', 'Приведи друга — получи услугу бесплатно');
+                text = t('promotions.types.referralFree', 'Приведите друга — получите услугу бесплатно');
             } else if (promo.promotion_type === 'referral_discount_50') {
-                text = t('promotions.types.referralDiscount50', 'Приведи друга — получи скидку 50%');
+                text = t('promotions.types.referralDiscount50', 'Приведите друга — получите скидку 50%');
             } else if (promo.promotion_type === 'first_visit_discount' && params.discount_percent) {
                 text = t('promotions.types.firstVisitDiscount', 'Скидка {percent}% на первый визит').replace('{percent}', String(params.discount_percent));
             } else if (promo.promotion_type === 'birthday_discount' && params.discount_percent) {

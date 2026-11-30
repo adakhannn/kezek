@@ -108,10 +108,10 @@ describe('public booking flow when the service-staff map fails', () => {
         rpc.mockResolvedValue({ data: [{ staff_id: 'staff-1', branch_id: 'branch-1', start_at: `${day}T06:00:00Z`, end_at: `${day}T07:00:00Z` }], error: null });
         openRestoredStep(5);
 
-        expect(screen.getByText('Не удалось получить свободные слоты')).toBeTruthy();
+        expect(screen.getByText('Не удалось загрузить свободное время')).toBeTruthy();
         expect(screen.getByText('Не удалось загрузить услуги мастера')).toBeTruthy();
         expect(screen.queryAllByTestId('time-slot')).toHaveLength(0);
-        expect(screen.queryByText('Свободных слотов пока нет')).toBeNull();
+        expect(screen.queryByText('Свободного времени пока нет')).toBeNull();
 
         fireEvent.click(screen.getByRole('button', { name: 'Повторить' }));
         expect(mockRefetchServiceStaff).toHaveBeenCalledTimes(1);

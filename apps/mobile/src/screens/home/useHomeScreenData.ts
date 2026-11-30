@@ -43,6 +43,7 @@ function mapBusinessDto(business: PublicBusinessDto): HomeBusiness {
         phones: business.phones,
         categories: business.categories,
         rating_score: business.rating_score,
+        logo_url: business.logo_url ?? null,
     };
 }
 

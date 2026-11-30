@@ -1902,6 +1902,70 @@ begin new.ledger_revision:=old.ledger_revision+1; return new; end;
 $function$
 ;
 
+-- signature: public.business_is_bookable(uuid)
+CREATE OR REPLACE FUNCTION public.business_is_bookable(p_biz_id uuid)
+ RETURNS boolean
+ LANGUAGE sql
+ STABLE SECURITY DEFINER
+ SET search_path TO 'pg_catalog', 'public'
+AS $function$
+    select exists (
+        select 1
+        from public.businesses b
+        where b.id = p_biz_id
+          and b.is_approved is true
+          and (
+              (
+                  exists (
+                      select 1
+                      from public.branches br
+                      where br.biz_id = b.id
+                        and br.is_active is true
+                        and exists (select 1 from public.branch_working_hours h where h.branch_id = br.id)
+                  )
+                  and exists (
+                      select 1
+                      from public.services s
+                      join public.service_staff ss on ss.service_id = s.id and ss.is_active is true
+                      join public.staff st on st.id = ss.staff_id and st.biz_id = b.id and st.is_active is true
+                      where s.biz_id = b.id
+                        and s.active is true
+                        and (
+                            exists (
+                                select 1 from public.staff_schedule_versions v
+                                where v.staff_id = st.id and v.biz_id = b.id and v.kind = 'week'
+                            )
+                            or exists (
+                                select 1 from public.staff_schedule_rules r
+                                where r.staff_id = st.id
+                                  and r.biz_id = b.id
+                                  and r.is_active is true
+                                  and case
+                                      when r.kind = 'date'
+                                          then r.date_on >= (now() at time zone coalesce(nullif(b.tz, ''), 'Asia/Bishkek'))::date
+                                      else r.date_to is null
+                                          or r.date_to >= (now() at time zone coalesce(nullif(b.tz, ''), 'Asia/Bishkek'))::date
+                                  end
+                            )
+                            or exists (
+                                select 1 from public.working_hours w
+                                where w.staff_id = st.id and w.biz_id = b.id
+                            )
+                        )
+                  )
+              )
+              or exists (
+                  select 1
+                  from public.bookings bk
+                  where bk.biz_id = b.id
+                    and bk.start_at > now()
+                    and bk.status not in ('cancelled', 'no_show')
+              )
+          )
+    );
+$function$
+;
+
 -- signature: public.calculate_biz_day_metrics(uuid,date)
 CREATE OR REPLACE FUNCTION public.calculate_biz_day_metrics(p_biz_id uuid, p_metric_date date)
  RETURNS void
@@ -6950,6 +7014,20 @@ begin
   get diagnostics affected=row_count;
   return affected;
 end;
+$function$
+;
+
+-- signature: public.public_bookable_business_ids()
+CREATE OR REPLACE FUNCTION public.public_bookable_business_ids()
+ RETURNS uuid[]
+ LANGUAGE sql
+ STABLE SECURITY DEFINER
+ SET search_path TO 'pg_catalog', 'public'
+AS $function$
+    select coalesce(array_agg(b.id order by b.id), '{}'::uuid[])
+    from public.businesses b
+    where b.is_approved is true
+      and public.business_is_bookable(b.id);
 $function$
 ;
 

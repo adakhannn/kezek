@@ -112,11 +112,11 @@ function parsePage(value: unknown): Page {
 }
 
 function describeError(error: RpcError, t: Params['t']) {
-    if (error.message.includes('not assigned') || error.message.includes('не прикреплён')) return t('booking.error.masterNotAssigned', 'На выбранную дату мастер не прикреплён к этому филиалу. Попробуйте выбрать другой день или мастера.');
-    if (error.message.includes('conflict') || error.message.includes('конфликт')) return t('booking.error.scheduleConflict', 'Есть конфликт в расписании мастера на выбранный день. Выберите другой день или мастера.');
+    if (error.message.includes('not assigned') || error.message.includes('не прикреплён')) return t('booking.error.masterNotAssigned', 'В этот день мастер работает в другом филиале. Выберите другой день или мастера.');
+    if (error.message.includes('conflict') || error.message.includes('конфликт')) return t('booking.error.scheduleConflict', 'В этот день к мастеру нельзя записаться. Выберите другой день или мастера.');
     if (error.message.includes('schedule') || error.message.includes('расписание')) return t('booking.error.noSchedule', 'У выбранного мастера нет расписания на выбранный день. Выберите другой день.');
     if (error.code === 'PGRST301' || error.code === 'PGRST116' || error.code === 'UNEXPECTED') return t('booking.error.technical', 'Произошла техническая ошибка. Пожалуйста, обновите страницу или попробуйте позже.');
-    return t('booking.error.loadSlots', 'Не удалось загрузить свободные слоты. Попробуйте выбрать другой день или мастера.');
+    return t('booking.error.loadSlots', 'Не удалось загрузить свободное время. Выберите другой день или мастера.');
 }
 
 export function useSlotsLoader({ serviceIds, staffId, dayStr, branchId, bizId, servicesFiltered, serviceStaff, temporaryTransfers, staff, t, slotsRefreshKey = 0 }: Params) {

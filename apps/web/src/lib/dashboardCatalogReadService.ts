@@ -319,14 +319,23 @@ export async function loadBranchForEdit(params: {
 export async function loadBusinessSettings(params: {
     admin: DbClient;
     bizId: string;
-}): Promise<Result<ContactFields & { tz: string }>> {
+}): Promise<Result<ContactFields & { tz: string; description: string | null; logo_url: string | null }>> {
     const { data, error } = await params.admin
         .from('businesses')
-        .select('contact_phone,contact_whatsapp,contact_email,website_url,tz')
+        .select('contact_phone,contact_whatsapp,contact_email,website_url,tz,description,logo_url')
         .eq('id', params.bizId)
         .maybeSingle();
     // FE-08: a blank form after a failed read would erase the real contacts on save.
     if (error) return dbFailure('Не удалось загрузить настройки бизнеса', error);
     if (!data) return { ok: false, error: 'not_found', message: 'Бизнес не найден', status: 404 };
-    return { ok: true, data: { ...contactsOf(data), tz: getBusinessTimezone(data.tz) } };
+    return {
+        ok: true,
+        data: {
+            ...contactsOf(data),
+            tz: getBusinessTimezone(data.tz),
+            // Package 3: the salon description and photo the owner edits on the same page.
+            description: data.description ?? null,
+            logo_url: data.logo_url ?? null,
+        },
+    };
 }

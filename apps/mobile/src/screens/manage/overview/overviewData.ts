@@ -52,6 +52,8 @@ export type DashboardOverview = {
     needOnboarding: boolean;
     /** The owner has no active staff card: «Я сам работаю мастером» is offered. */
     canAddSelfAsStaff?: boolean;
+    /** The public booking link to share (package 3); missing on an older server, null without a slug. */
+    bookingLink?: string | null;
     ratingScore: number | null;
     ratingConfigScope: 'biz' | 'global' | null;
     ratingWeights: { reviews: number; productivity: number; loyalty: number; discipline: number; windowDays: number } | null;

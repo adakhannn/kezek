@@ -139,7 +139,7 @@ describe('useSlotsLoader – фильтрация слотов и конфлик
         });
 
         expect(result.current.slots).toHaveLength(0);
-        expect(result.current.error).toContain('конфликт');
+        expect(result.current.error).toContain('нельзя записаться');
     });
 });
 

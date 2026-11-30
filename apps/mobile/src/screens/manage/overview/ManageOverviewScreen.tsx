@@ -25,6 +25,7 @@ import { MANAGE_MENU, type ManageRouteParams } from '../manageMenu';
 import { useCurrentBusinessReady } from '../opsKit/format';
 import { LoadError, ScreenSkeleton, ui } from '../opsKit/ui';
 import { openLaunchTarget } from './launchNav';
+import { BookingLinkSection } from './BookingLinkSection';
 import { LaunchChecklistSection } from './LaunchChecklistSection';
 import { fetchOverview, homeFocus, quickActions, SECTION_WEB_PATH, type DashboardOverview, type DashboardSection } from './overviewData';
 
@@ -175,6 +176,10 @@ export default function ManageOverviewScreen() {
                 onOpen={(target) => openLaunchTarget(navigation, routeParams, target)}
                 onChanged={() => void query.refetch()}
             />
+
+            {data.bookingLink ? (
+                <BookingLinkSection url={data.bookingLink} bizName={data.bizName} ready={data.launchChecklist.ready} />
+            ) : null}
 
             {weights ? (
                 <Section

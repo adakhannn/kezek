@@ -1,11 +1,16 @@
 import type { Metadata } from 'next';
 import { JSX } from 'react';
 
+import { BusinessNotReady } from '../BusinessNotReady';
+
 import { BookingFormClient } from './BookingFormClient';
 
 import { getT, getServerLocale } from '@/app/_components/i18n/server';
 import { getSupabaseUrl, getSupabaseAnonKey } from '@/lib/env';
+import { viewerManagesBusiness } from '@/lib/publicBusinessViewer';
+import { isBusinessBookable } from '@/lib/publicCatalog';
 import { generateAlternates } from '@/lib/seo';
+import { createSupabaseAnonClient } from '@/lib/supabaseHelpers';
 
 async function getData(slug: string) {
     const url = getSupabaseUrl();
@@ -23,7 +28,7 @@ async function getData(slug: string) {
 
     // Оптимизация: сначала получаем бизнес, затем параллельно загружаем все остальные данные
     const [biz] = await q(
-        `businesses?select=id,slug,name,address,phones,contact_phone,contact_whatsapp,contact_email,website_url,rating_score,tz&slug=eq.${encodeURIComponent(slug)}&is_approved=eq.true&limit=1`
+        `businesses?select=id,slug,name,address,phones,contact_phone,contact_whatsapp,contact_email,website_url,rating_score,tz,description,logo_url&slug=eq.${encodeURIComponent(slug)}&is_approved=eq.true&limit=1`
     );
     if (!biz) return null;
 
@@ -104,6 +109,11 @@ export default async function Page({
     if (!data) {
         const t = await getT();
         return <main className="p-6">{t('business.notFound.title', 'Бизнес не найден')}</main>;
+    }
+    // Package 3: the shared booking link of a business nobody can book yet opens a calm state, not
+    // an empty booking form.
+    if (!(await isBusinessBookable(createSupabaseAnonClient(), data.biz.id))) {
+        return <BusinessNotReady biz={data.biz} isManager={await viewerManagesBusiness(data.biz.id)} />;
     }
     return <BookingFormClient data={data} />;
 }

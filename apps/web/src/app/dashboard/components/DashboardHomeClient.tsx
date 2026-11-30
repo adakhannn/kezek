@@ -1,5 +1,6 @@
 'use client';
 
+import { BookingLinkCard } from './home/BookingLinkCard';
 import { DashboardHomeHero } from './home/DashboardHomeHero';
 import { DashboardLaunchChecklist } from './home/DashboardLaunchChecklist';
 import { DashboardMetricsGrid } from './home/DashboardMetricsGrid';
@@ -62,6 +63,10 @@ export function DashboardHomeClient(props: DashboardHomeClientProps) {
                 recommendedLabel={t('dashboard.launch.recommended', 'Рекомендуем')}
                 selfStaffAction={props.canAddSelfAsStaff ? <SelfStaffButton /> : undefined}
             />
+
+            {props.bookingLink ? (
+                <BookingLinkCard url={props.bookingLink} bizName={props.bizName} ready={props.launchChecklist.ready} />
+            ) : null}
 
             <DashboardRatingCard
                 ratingWeights={props.ratingWeights}

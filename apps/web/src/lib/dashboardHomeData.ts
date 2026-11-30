@@ -1,6 +1,7 @@
 import { formatInTimeZone, fromZonedTime } from 'date-fns-tz';
 
 import type { getBizContextForManagers } from '@/lib/authBiz';
+import { publicBookingUrl } from '@/lib/bookingLink';
 import { loadLaunchChecklist, type LaunchChecklist } from '@/lib/launchChecklist';
 import { logError } from '@/lib/log';
 import { loadStaffApplicationSummary, type StaffApplicationSummary } from '@/lib/staffApplicationSummary';
@@ -34,6 +35,8 @@ export type DashboardHomeData = {
     branchesCount: number;
     /** The launch checklist (launchChecklist.ts); the website and the app show its steps. */
     launchChecklist: LaunchChecklist;
+    /** The public booking link to share (package 3), built from the site origin; null without a slug. */
+    bookingLink: string | null;
     /** Not launchChecklist.ready: steps 1–5 are unfinished, the home shows «Завершить настройку». */
     needOnboarding: boolean;
     /** The caller owns the business and has no active staff card: «Я сам работаю мастером» is offered. */
@@ -149,6 +152,7 @@ export async function loadDashboardHomeData(
         servicesActive,
         branchesCount,
         launchChecklist,
+        bookingLink: biz?.slug ? publicBookingUrl(biz.slug) : null,
         // Setup is missing data, not a quiet day: once a client can really book (steps 1–5) and there
         // are no bookings today, the home shows the "growth" focus instead of «Завершить настройку».
         needOnboarding: !launchChecklist.ready,

@@ -31,7 +31,7 @@ it.each(['ru', 'en', 'ky'] as const)('offers booking only for a business with ac
     (getT as jest.Mock).mockReturnValue(t);
     (useLanguage as jest.Mock).mockReturnValue({ locale, t });
     const business = { address: null, phones: [], contact_phone: null, categories: [], rating_score: null };
-    (createSupabaseServerClient as jest.Mock).mockResolvedValue({ from: (table: string) => {
+    (createSupabaseServerClient as jest.Mock).mockResolvedValue({ rpc: () => Promise.resolve({ data: ['empty', 'ready'], error: null }), from: (table: string) => {
         if (table === 'businesses') return responseQuery([
             { ...business, id: 'empty', slug: 'empty', name: 'No branches' },
             { ...business, id: 'ready', slug: 'ready', name: 'Active branch' },
@@ -48,4 +48,42 @@ it.each(['ru', 'en', 'ky'] as const)('offers booking only for a business with ac
     expect(empty.querySelector('a[href="/b/empty"]')).toBeTruthy();
     expect(ready.querySelector('a[href="/b/ready/booking"]')).toBeTruthy();
     expect(within(ready).getByText(dictionary['home.card.onlineBooking'])).toBeTruthy();
+});
+
+it('lists only businesses a client can book and narrows the query on the server', async () => {
+    const t = (key: string, fallback?: string) => ru[key as keyof typeof ru] ?? fallback ?? key;
+    (getServerLocale as jest.Mock).mockResolvedValue('ru');
+    (getT as jest.Mock).mockReturnValue(t);
+    (useLanguage as jest.Mock).mockReturnValue({ locale: 'ru', t });
+    const inCalls: unknown[][] = [];
+    const rpc = jest.fn().mockResolvedValue({ data: ['ready'], error: null });
+    (createSupabaseServerClient as jest.Mock).mockResolvedValue({ rpc, from: (table: string) => {
+        const query = responseQuery(table === 'businesses'
+            ? [{ id: 'ready', slug: 'ready', name: 'Ready', address: null, phones: [], contact_phone: null, categories: [], rating_score: null, logo_url: 'https://db.test/storage/v1/object/public/avatars/business-logos/ready/1.png' }]
+            : [], 1) as unknown as Record<string, unknown>;
+        if (table === 'businesses') query.in = (...args: unknown[]) => { inCalls.push(args); return query; };
+        return query;
+    } });
+
+    render(await Home({ searchParams: Promise.resolve({}) }));
+
+    expect(rpc).toHaveBeenCalledWith('public_bookable_business_ids');
+    expect(inCalls).toContainEqual(['id', ['ready']]);
+    expect(screen.getAllByRole('article')).toHaveLength(1);
+    // Package 3: the salon photo replaces the initial on the card.
+    expect(screen.getByTestId('business-card-logo').getAttribute('src')).toContain('business-logos/ready/1.png');
+});
+
+it('shows the unavailable notice instead of empty salons when the rule cannot be read', async () => {
+    const t = (key: string, fallback?: string) => ru[key as keyof typeof ru] ?? fallback ?? key;
+    (getServerLocale as jest.Mock).mockResolvedValue('ru');
+    (getT as jest.Mock).mockReturnValue(t);
+    (useLanguage as jest.Mock).mockReturnValue({ locale: 'ru', t });
+    const from = jest.fn();
+    (createSupabaseServerClient as jest.Mock).mockResolvedValue({ rpc: () => Promise.resolve({ data: null, error: { message: 'down' } }), from });
+
+    render(await Home({ searchParams: Promise.resolve({}) }));
+
+    expect(screen.getByTestId('marketplace-service-unavailable')).toBeTruthy();
+    expect(from).not.toHaveBeenCalled();
 });

@@ -1,6 +1,9 @@
 import { isValidTimeZone } from '@shared-client/timezone';
 import { z } from 'zod';
 
+import { serverBusinessRu } from '@/app/_components/i18n/dictionaries/serverBusiness.ru';
+import { BUSINESS_DESCRIPTION_MAX, descriptionLength } from '@/lib/businessProfile';
+
 const contactShape = {
     contact_phone: z.string().max(100).nullable().optional(),
     contact_whatsapp: z.string().max(100).nullable().optional(),
@@ -14,8 +17,16 @@ export const publicContactPatchSchema = z.object(contactShape).strict()
 /** businesses.tz: an IANA zone the runtime knows (PostgreSQL checks it again, DB-16; ARCH-11). */
 export const businessTimeZoneSchema = z.string().max(64).refine(isValidTimeZone, 'Неизвестный часовой пояс');
 
-/** The owner's business settings form: public contacts and the time zone (PATCH semantics). */
-export const businessSettingsPatchSchema = z.object({ ...contactShape, tz: businessTimeZoneSchema.optional() }).strict()
+/** businesses.description (package 3): plain text, at most 500 characters after trimming; empty clears it. */
+export const businessDescriptionSchema = z.string().max(5000)
+    .refine((value) => descriptionLength(value) <= BUSINESS_DESCRIPTION_MAX, serverBusinessRu['server.business.descriptionTooLong']);
+
+/** The owner's business settings form: public contacts, the time zone and the description (PATCH semantics). */
+export const businessSettingsPatchSchema = z.object({
+    ...contactShape,
+    tz: businessTimeZoneSchema.optional(),
+    description: businessDescriptionSchema.nullable().optional(),
+}).strict()
     .refine((value) => Object.keys(value).length > 0, 'Укажите поля для изменения');
 
 // Every update endpoint uses PATCH semantics, including legacy POST/PUT aliases.

@@ -90,7 +90,7 @@ export function AuthChoiceModal({
 
                 <div className="rounded-[20px] border border-[var(--border-subtle)] bg-[var(--surface-emphasis)] px-4 py-3">
                     <p className="type-caption text-[var(--text-secondary)]">
-                        {t('booking.authChoice.footerHint', 'Оба сценария приведут к одной и той же записи. Разница только в способе подтверждения и дальнейшем управлении.')}
+                        {t('booking.authChoice.footerHint', 'Запись будет одна и та же. Через аккаунт её удобнее перенести или отменить.')}
                     </p>
                 </div>
             </div>

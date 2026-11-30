@@ -129,7 +129,7 @@ Limiter normal/critical означает вызванный preset. С 2026-11-1
 | Часть | Контракт |
 | --- | --- |
 | Доступ | Как у POST: `is_super_admin` либо owner_id/owner-роль текущего бизнеса, иначе 403 `forbidden` |
-| Успех | `data: { contact_phone, contact_whatsapp, contact_email, website_url, tz }`; `tz` уже разрешён (`getBusinessTimezone`: пустой/неизвестный → Asia/Bishkek) |
+| Успех | `data: { contact_phone, contact_whatsapp, contact_email, website_url, tz, description, logo_url }`; `tz` уже разрешён (`getBusinessTimezone`: пустой/неизвестный → Asia/Bishkek); `description` и `logo_url` — описание и фото салона (пакет 3, 30 ноября 2026), `null`, если их нет |
 | Ошибки | 401/403; 404, если бизнеса нет; 500 при сбое чтения |
 ### GET `/api/dashboard/overview`
 
@@ -138,7 +138,7 @@ Limiter normal/critical означает вызванный preset. С 2026-11-1
 | Часть | Контракт |
 | --- | --- |
 | Доступ/вход | `getBizContextForManagers` (cookie или Bearer мобильного приложения), текущий бизнес пользователя; query не читается; limiter отсутствует |
-| Успех | `data` — те же показатели, что рисует `/dashboard`: `bookingsToday` (бизнес-день в `businesses.tz`), `staffActive`, `servicesActive`, `branchesCount`, `launchChecklist`, `needOnboarding` (= `!launchChecklist.ready`), `canAddSelfAsStaff` (вызывающий — `owner_id` бизнеса и у него нет активной карточки мастера), `staffApplications` (`{ pending }` только владельцу, иначе `null`), `bizName`, `bizCity`, `formattedDate` (ISO момента чтения), `timezone`, `ratingScore`, `ratingConfigScope` (`biz`/`global`/`null`), `ratingWeights` |
+| Успех | `data` — те же показатели, что рисует `/dashboard`: `bookingsToday` (бизнес-день в `businesses.tz`), `staffActive`, `servicesActive`, `branchesCount`, `launchChecklist`, `needOnboarding` (= `!launchChecklist.ready`), `canAddSelfAsStaff` (вызывающий — `owner_id` бизнеса и у него нет активной карточки мастера), `staffApplications` (`{ pending }` только владельцу, иначе `null`), `bizName`, `bizCity`, `formattedDate` (ISO момента чтения), `timezone`, `ratingScore`, `ratingConfigScope` (`biz`/`global`/`null`), `ratingWeights`, `bookingLink` (пакет 3, 30 ноября 2026: публичная ссылка записи `{origin}/b/{slug}/booking`, origin из `NEXT_PUBLIC_SITE_ORIGIN`, по умолчанию `https://kezek.vercel.app`; `null`, если у бизнеса нет slug) |
 | `launchChecklist` | `{ steps, ready, next, scheduleModel }`. `steps` — семь шагов по порядку: `branch` (есть активный филиал, у каждого активного филиала есть строки `branch_working_hours`), `services` (активная услуга), `staff` (активный мастер), `serviceStaff` (у каждой активной услуги есть активный мастер в `service_staff`; `missing` — сколько услуг без мастера), `staffSchedule` (explicit: у каждого активного мастера есть `staff_schedule_versions` с `kind = 'week'`; legacy: действующее или будущее правило `staff_schedule_rules` либо `working_hours`; `missing` — сколько мастеров без графика), `contacts` (`businesses.contact_phone` или телефон активного филиала), `notifications` (у владельца подтверждённый Telegram с включёнными уведомлениями или push-токен). Шаг: `key`, `done`, `required` (шаги 1–5), `missing`, `href` (страница сайта, которая исправляет шаг) и `target` (`screen`: `branchNew`, `branchHours`, `serviceNew`, `service`, `staffNew`, `staffSchedule`, `settings`, `profile`; для конкретной записи ещё `id`, `name`) — по нему приложение открывает свой экран. `ready` — шаги 1–5 выполнены (клиент реально может записаться); `next` — первый невыполненный обязательный шаг, затем рекомендуемый, иначе `null` |
 | Ошибки/ограничения | 401/403 контекста; 500 `internal` без сообщения, если любой счётчик или чтение чек-листа не удалось (FE-08: неизвестное не отдаётся нулём). Только чтение. Чек-лист читается service client после проверки менеджера и ограничен `biz_id` (часы филиала, графики, профиль и push-токены владельца закрыты RLS для части менеджеров) |
 
@@ -181,12 +181,29 @@ Limiter normal/critical означает вызванный preset. С 2026-11-1
 | Часть | Контракт |
 | --- | --- |
 | Доступ | Manager direct, затем `is_super_admin` либо проверка owner_id/owner-роли текущего бизнеса |
-| Вход | Поля JSON `contact_phone`, `contact_whatsapp`, `contact_email`, `website_url` (строки либо null) и `tz` (часовой пояс бизнеса, строка IANA, ARCH-11). Непустой строгий PATCH: меняются только переданные поля |
-| Проверки | Телефоны нормализуются и проверяются E.164; email trim/lowercase, формат и длина <=254; website только HTTPS; пустые строки/null очищают переданное поле; `tz` — зона, которую знает Intl (иначе 400 «Неизвестный часовой пояс»; БД проверяет её ещё раз, DB-16); пропущенные поля сохраняются |
-| Limiter/успех | normal; `data` содержит четыре сохранённых контактных поля и `tz` |
+| Вход | Поля JSON `contact_phone`, `contact_whatsapp`, `contact_email`, `website_url` (строки либо null), `tz` (часовой пояс бизнеса, строка IANA, ARCH-11) и `description` (описание салона, строка либо null; пакет 3). Непустой строгий PATCH: меняются только переданные поля |
+| Проверки | Телефоны нормализуются и проверяются E.164; email trim/lowercase, формат и длина <=254; website только HTTPS; пустые строки/null очищают переданное поле; `tz` — зона, которую знает Intl (иначе 400 «Неизвестный часовой пояс»; БД проверяет её ещё раз, DB-16); `description` обрезается по краям, переводы строк Windows приводятся к `\n`, после этого не больше 500 символов (иначе 400 «Описание — не больше 500 символов»; CHECK `businesses_description_length` в БД), пустая строка или null очищают его; пропущенные поля сохраняются |
+| Limiter/успех | normal; `data` содержит четыре сохранённых контактных поля, `tz`, `description` и `logo_url` |
 | Ошибки | 403 forbidden без owner/super; 400 validation с details.field; 400 update_failed при ошибке БД; 404 not_found при отсутствии результата; общие исключения |
 
 **Проверено локально 9–10 ноября:** malformed JSON, пустой объект, неизвестные ключи и неверные типы отклоняются до записи по [schema](../../apps/web/src/lib/validation/businessUpdateSchemas.ts). One-field patch сохраняет остальные контакты; проверки [HTTP boundary](../../apps/web/src/__tests__/api/patchContracts.test.ts) и [service](../../apps/web/src/__tests__/lib/businessContactSettingsService.test.ts). Источники: [route](../../apps/web/src/app/api/dashboard/contact-settings/route.ts), [service](../../apps/web/src/lib/businessContactSettingsService.ts), [нормализация](../../apps/web/src/lib/businessContacts.ts), [isBusinessOwner](../../apps/web/src/lib/staffApplicationApprovalService.ts).
+
+### POST, DELETE `/api/dashboard/business-logo`
+
+<!-- api-contract: POST /api/dashboard/business-logo -->
+<!-- api-contract: DELETE /api/dashboard/business-logo -->
+
+Фото или логотип салона (пакет 3 онбординга, 30 ноября 2026), показывается на `/b/{slug}`, в карточках каталога и в приложении. Источники: [route](../../apps/web/src/app/api/dashboard/business-logo/route.ts), [service](../../apps/web/src/lib/businessLogoService.ts), [правила](../../apps/web/src/lib/businessProfile.ts), [миграция](../../supabase/migrations/20261130090100_business_description_logo.sql).
+
+| Часть | Контракт |
+| --- | --- |
+| Доступ | `getBizContextForManagers` (cookie сайта или Bearer приложения), текущий бизнес; затем `is_super_admin` либо владелец (`owner_id`/owner-роль), иначе 403 `forbidden` «Только владелец бизнеса может менять описание и фото» |
+| Вход POST | `multipart/form-data`, поле `file`: JPEG, PNG или WebP (`file.type` и первые байты файла должны совпасть), не больше 5 МБ. Расширение берётся из типа, а не из имени файла |
+| Вход DELETE | Без тела |
+| Эффекты | Service client пишет файл в публичный bucket `avatars` по пути `business-logos/{biz_id}/{время}.{jpg,png,webp}` (запись в storage из клиентов закрыта), сохраняет публичный URL в `businesses.logo_url`, затем удаляет прежний файл этого бизнеса. Если URL не сохранился, новый файл удаляется. DELETE очищает `logo_url` и удаляет файл. Удаляются только файлы под `business-logos/{biz_id}/` |
+| Успех | `data: { logo_url }` — новый публичный URL (POST) или `null` (DELETE и DELETE без фото) |
+| Ошибки | 400 `validation`: нет файла («Выберите фото или логотип»), не тот тип или содержимое («Подойдёт фото в формате JPEG, PNG или WebP»), больше 5 МБ («Фото должно быть не больше 5 МБ»); 403; 404, если бизнеса нет; 500 `internal` «Не удалось сохранить фото…» при сбое storage или записи (текст ошибки — только в серверном логе); 429 |
+| Limiter | normal |
 
 ### POST `/api/bookings/client-identities`
 

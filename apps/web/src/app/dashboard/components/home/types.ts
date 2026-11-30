@@ -9,6 +9,8 @@ export type DashboardHomeClientProps = {
     branchesCount: number;
     needOnboarding: boolean;
     launchChecklist: import('@/lib/launchChecklist').LaunchChecklist;
+    /** The public booking link to share («Ваша ссылка для клиентов»); null without a slug. */
+    bookingLink?: string | null;
     /** The owner has no active staff card: «Я сам работаю мастером» is offered. */
     canAddSelfAsStaff?: boolean;
     ratingScore: number | null;

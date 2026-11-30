@@ -29,6 +29,7 @@ export default async function DashboardHome() {
             branchesCount={data.branchesCount}
             needOnboarding={data.needOnboarding}
             launchChecklist={data.launchChecklist}
+            bookingLink={data.bookingLink}
             canAddSelfAsStaff={data.canAddSelfAsStaff}
             ratingScore={data.ratingScore}
             ratingConfigScope={data.ratingConfigScope}

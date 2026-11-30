@@ -140,7 +140,7 @@ export function SlotPicker({
 
             <div>
                 <h3 className="type-label text-[var(--text-primary)]">
-                    {t('booking.freeSlots', 'Свободные слоты')}
+                    {t('booking.freeSlots', 'Свободное время')}
                 </h3>
                 <p className="type-caption mt-1 text-[var(--text-secondary)]">
                     {t('booking.step5.slotHint', 'Клик по времени сразу продолжит запись с выбранным слотом.')}
@@ -150,8 +150,8 @@ export function SlotPicker({
             {loading ? (
                 <BookingEmptyState
                     type="loading"
-                    title={t('booking.loadingSlots', 'Загружаем свободные слоты')}
-                    message={t('booking.loadingSlots', 'Загружаем свободные слоты')}
+                    title={t('booking.loadingSlots', 'Загружаем свободное время…')}
+                    message={t('booking.loadingSlots', 'Загружаем свободное время…')}
                     hint={t('booking.loadingSlotsHint', 'Проверяем доступность выбранного дня, специалиста и услуг.')}
                 />
             ) : null}
@@ -159,7 +159,7 @@ export function SlotPicker({
             {!loading && error ? (
                 <BookingEmptyState
                     type="error"
-                    title={t('booking.error.slotsTitle', 'Не удалось получить свободные слоты')}
+                    title={t('booking.error.slotsTitle', 'Не удалось загрузить свободное время')}
                     message={error}
                     action={
                         onRetry ? (
@@ -178,8 +178,8 @@ export function SlotPicker({
             {!loading && !error && !hasMore && slots.length === 0 ? (
                 <BookingEmptyState
                     type="empty"
-                    title={t('booking.empty.noSlotsTitle', 'Свободных слотов пока нет')}
-                    message={t('booking.empty.noSlots', 'На выбранный день нет свободных слотов. Выберите другой день или мастера.')}
+                    title={t('booking.empty.noSlotsTitle', 'Свободного времени пока нет')}
+                    message={t('booking.empty.noSlots', 'На этот день нет свободного времени. Выберите другой день или мастера.')}
                     action={
                         onRetry ? (
                             <button
@@ -250,7 +250,7 @@ export function SlotPicker({
                     {moreError ? <p role="alert" className="type-caption text-[var(--text-primary)]">{moreError}</p> : null}
                     <button type="button" disabled={loadingMore || bookingLoading} onClick={onLoadMore}
                         className="inline-flex min-h-[44px] items-center justify-center rounded-[var(--radius-sm)] border border-[var(--border-default)] px-4 py-2 text-sm font-medium text-[var(--text-primary)] disabled:opacity-60">
-                        {loadingMore ? t('booking.loadingSlots', 'Загружаем свободные слоты') : t('booking.slots.loadMore', 'Показать ещё мастеров и время')}
+                        {loadingMore ? t('booking.loadingSlots', 'Загружаем свободное время…') : t('booking.slots.loadMore', 'Показать ещё мастеров и время')}
                     </button>
                 </div>
             ) : null}

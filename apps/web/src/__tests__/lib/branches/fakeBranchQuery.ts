@@ -4,7 +4,12 @@
  */
 export type Page = { data: unknown[] | null; error: { message: string } | null };
 
-export function fakeBranchClient(pages: Page[], labels: Record<string, string> = {}) {
+export function fakeBranchClient(
+    pages: Page[],
+    labels: Record<string, string> = {},
+    /** What public_bookable_business_ids answers (the bookable-business rule, package 3). */
+    bookable: { data: string[] | null; error: { message: string } | null } = { data: ['biz-bookable'], error: null },
+) {
     const calls: Array<[string, ...unknown[]]> = [];
     const ranges: Array<[number, number]> = [];
     const selects: string[] = [];
@@ -12,6 +17,7 @@ export function fakeBranchClient(pages: Page[], labels: Record<string, string> =
 
     const builder = {
         eq: (...args: unknown[]) => { calls.push(['eq', ...args]); return builder; },
+        in: (...args: unknown[]) => { calls.push(['in', ...args]); return builder; },
         not: (...args: unknown[]) => { calls.push(['not', ...args]); return builder; },
         gte: (...args: unknown[]) => { calls.push(['gte', ...args]); return builder; },
         lte: (...args: unknown[]) => { calls.push(['lte', ...args]); return builder; },
@@ -27,7 +33,9 @@ export function fakeBranchClient(pages: Page[], labels: Record<string, string> =
         },
     };
 
+    const rpcs: string[] = [];
     const client = {
+        rpc: (name: string) => { rpcs.push(name); return Promise.resolve(bookable); },
         from: (table: string) => {
             if (table === 'categories') {
                 return {
@@ -43,7 +51,7 @@ export function fakeBranchClient(pages: Page[], labels: Record<string, string> =
         },
     };
 
-    return { client, calls, ranges, selects };
+    return { client, calls, ranges, selects, rpcs };
 }
 
 export function branch(id: string, lat: number, lon: number, business: Record<string, unknown> = {}) {

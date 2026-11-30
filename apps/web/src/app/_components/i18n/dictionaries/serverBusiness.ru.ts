@@ -95,4 +95,10 @@ export const serverBusinessRu = {
     'server.business.branchLoadFailed': 'Не удалось открыть филиал',
     'server.business.settingsLoadFailed': 'Не удалось загрузить настройки бизнеса',
     'server.business.businessFromApplicationCreateFailed': 'Не удалось создать бизнес из заявки',
+    'server.business.descriptionTooLong': 'Описание — не больше 500 символов',
+    'server.business.logoFileMissing': 'Выберите фото или логотип',
+    'server.business.logoFileType': 'Подойдёт фото в формате JPEG, PNG или WebP',
+    'server.business.logoFileTooLarge': 'Фото должно быть не больше 5 МБ',
+    'server.business.logoSaveFailed': 'Не удалось сохранить фото. Попробуйте ещё раз.',
+    'server.business.onlyOwnerEditsProfile': 'Только владелец бизнеса может менять описание и фото',
 } as const;

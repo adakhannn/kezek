@@ -20,12 +20,12 @@ export function fmtErr(e: unknown, t: (key: string, fallback?: string) => string
         const rawMessage = errorObj.message || '';
 
         if (errorObj.code === 'booking_slot_unavailable') {
-            return t('booking.error.slotUnavailable', 'Это время уже занято. Выберите другой свободный слот.');
+            return t('booking.error.slotUnavailable', 'Это время уже занято. Выберите другое.');
         }
 
         // Пользовательский текст для частых бизнес-ошибок
         if (rawMessage.includes('is not assigned to branch')) {
-            return t('booking.error.masterNotAssigned', 'На выбранную дату мастер не прикреплён к этому филиалу. Попробуйте выбрать другой день или мастера.');
+            return t('booking.error.masterNotAssigned', 'В этот день мастер работает в другом филиале. Выберите другой день или мастера.');
         }
 
         if (errorObj.message) {

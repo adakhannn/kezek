@@ -1,32 +1,58 @@
 import { listMobileBusinesses } from '@/lib/mobileBusinessesService';
 
+jest.mock('@/lib/log', () => ({ logError: jest.fn(), logWarn: jest.fn(), logDebug: jest.fn() }));
+
+/** A PostgREST builder stand-in: select → eq(is_approved) → in(id) → [or] → [contains] → order → range. */
+function fakeClient(page: { data: unknown[] | null; error: unknown }, bookable: { data: string[] | null; error: unknown } = { data: ['1'], error: null }) {
+    const range = jest.fn().mockResolvedValue(page);
+    const order = jest.fn().mockReturnValue({ range });
+    const contains = jest.fn().mockReturnValue({ order });
+    const or = jest.fn().mockReturnValue({ contains, order });
+    const inIds = jest.fn().mockReturnValue({ or, contains, order });
+    const eq = jest.fn().mockReturnValue({ in: inIds });
+    const select = jest.fn().mockReturnValue({ eq });
+    const from = jest.fn().mockReturnValue({ select });
+    const rpc = jest.fn().mockResolvedValue(bookable);
+    return { client: { from, rpc } as never, from, rpc, eq, inIds, or, contains, range };
+}
+
 describe('mobileBusinessesService', () => {
     test('applies escaped search and category filters before loading data', async () => {
-        const range = jest.fn().mockResolvedValue({
-            data: [],
-            error: null,
-        });
-        const order = jest.fn().mockReturnValue({ range });
-        const contains = jest.fn().mockReturnValue({ order });
-        const or = jest.fn().mockReturnValue({ contains, order });
-        const eq = jest.fn().mockReturnValue({ or, contains, order });
-        const select = jest.fn().mockReturnValue({ eq });
-        const from = jest.fn().mockReturnValue({ select });
+        const fake = fakeClient({ data: [], error: null });
 
         const result = await listMobileBusinesses({
-            supabase: { from } as never,
+            supabase: fake.client,
             search: 'spa_%test',
             category: 'massage',
         });
 
-        expect(or).toHaveBeenCalledWith('name.ilike.%spa\\_\\%test%,address.ilike.%spa\\_\\%test%');
-        expect(contains).toHaveBeenCalledWith('categories', ['massage']);
-        expect(range).toHaveBeenCalledWith(0, 19);
+        expect(fake.or).toHaveBeenCalledWith('name.ilike.%spa\\_\\%test%,address.ilike.%spa\\_\\%test%');
+        expect(fake.contains).toHaveBeenCalledWith('categories', ['massage']);
+        expect(fake.range).toHaveBeenCalledWith(0, 19);
         expect(result).toEqual({ ok: true, data: [] });
     });
 
+    test('lists only businesses a client can book (the website catalog rule)', async () => {
+        const fake = fakeClient({ data: [], error: null }, { data: ['biz-a', 'biz-b'], error: null });
+
+        await listMobileBusinesses({ supabase: fake.client });
+
+        expect(fake.rpc).toHaveBeenCalledWith('public_bookable_business_ids');
+        expect(fake.eq).toHaveBeenCalledWith('is_approved', true);
+        expect(fake.inIds).toHaveBeenCalledWith('id', ['biz-a', 'biz-b']);
+    });
+
+    test('fails instead of listing empty businesses when the rule cannot be read', async () => {
+        const fake = fakeClient({ data: [], error: null }, { data: null, error: { message: 'rpc failed' } });
+
+        const result = await listMobileBusinesses({ supabase: fake.client });
+
+        expect(result).toMatchObject({ ok: false, error: 'internal', status: 500 });
+        expect(fake.from).not.toHaveBeenCalled();
+    });
+
     test('maps database rows to public dto payload', async () => {
-        const range = jest.fn().mockResolvedValue({
+        const fake = fakeClient({
             data: [
                 {
                     id: 1,
@@ -36,18 +62,13 @@ describe('mobileBusinessesService', () => {
                     phones: ['+996555123456'],
                     categories: ['massage'],
                     rating_score: 4.9,
+                    logo_url: 'https://storage.test/object/public/avatars/business-logos/1/logo.png',
                 },
             ],
             error: null,
         });
-        const order = jest.fn().mockReturnValue({ range });
-        const eq = jest.fn().mockReturnValue({ order, or: jest.fn(), contains: jest.fn() });
-        const select = jest.fn().mockReturnValue({ eq });
-        const from = jest.fn().mockReturnValue({ select });
 
-        const result = await listMobileBusinesses({
-            supabase: { from } as never,
-        });
+        const result = await listMobileBusinesses({ supabase: fake.client });
 
         expect(result).toEqual({
             ok: true,
@@ -60,43 +81,24 @@ describe('mobileBusinessesService', () => {
                     phones: ['+996555123456'],
                     categories: ['massage'],
                     rating_score: 4.9,
+                    logo_url: 'https://storage.test/object/public/avatars/business-logos/1/logo.png',
                 },
             ],
         });
     });
 
     test('loads the requested page and clamps page size', async () => {
-        const range = jest.fn().mockResolvedValue({
-            data: [],
-            error: null,
-        });
-        const order = jest.fn().mockReturnValue({ range });
-        const eq = jest.fn().mockReturnValue({ order, or: jest.fn(), contains: jest.fn() });
-        const select = jest.fn().mockReturnValue({ eq });
-        const from = jest.fn().mockReturnValue({ select });
+        const fake = fakeClient({ data: [], error: null });
 
-        await listMobileBusinesses({
-            supabase: { from } as never,
-            page: 3,
-            limit: 100,
-        });
+        await listMobileBusinesses({ supabase: fake.client, page: 3, limit: 100 });
 
-        expect(range).toHaveBeenCalledWith(100, 149);
+        expect(fake.range).toHaveBeenCalledWith(100, 149);
     });
 
     test('returns internal error payload when query fails', async () => {
-        const range = jest.fn().mockResolvedValue({
-            data: null,
-            error: { message: 'db failed' },
-        });
-        const order = jest.fn().mockReturnValue({ range });
-        const eq = jest.fn().mockReturnValue({ order, or: jest.fn(), contains: jest.fn() });
-        const select = jest.fn().mockReturnValue({ eq });
-        const from = jest.fn().mockReturnValue({ select });
+        const fake = fakeClient({ data: null, error: { message: 'db failed' } });
 
-        const result = await listMobileBusinesses({
-            supabase: { from } as never,
-        });
+        const result = await listMobileBusinesses({ supabase: fake.client });
 
         expect(result).toEqual({
             ok: false,

@@ -3,12 +3,16 @@ import { notFound } from 'next/navigation';
 import { JSX } from 'react';
 
 import BusinessInfo from './BusinessInfo';
+import { BusinessNotReady } from './BusinessNotReady';
 
 import { getT, getServerLocale } from '@/app/_components/i18n/server';
 import { BusinessPageViewTracker } from '@/lib/analyticsTrackEvent';
 import { sanitizeDirectoryLinks } from '@/lib/directoryLinks';
 import { getSupabaseAnonKey, getSupabaseUrl } from '@/lib/env';
+import { viewerManagesBusiness } from '@/lib/publicBusinessViewer';
+import { isBusinessBookable } from '@/lib/publicCatalog';
 import { generateAlternates } from '@/lib/seo';
+import { createSupabaseAnonClient } from '@/lib/supabaseHelpers';
 
 async function getData(slug: string) {
     const url = getSupabaseUrl();
@@ -29,7 +33,7 @@ async function getData(slug: string) {
     }
 
     const [biz] = await q(
-        `businesses?select=id,slug,name,address,phones,contact_phone,contact_whatsapp,contact_email,website_url,rating_score,tz&slug=eq.${encodeURIComponent(slug)}&is_approved=eq.true&limit=1`,
+        `businesses?select=id,slug,name,address,phones,contact_phone,contact_whatsapp,contact_email,website_url,rating_score,tz,description,logo_url&slug=eq.${encodeURIComponent(slug)}&is_approved=eq.true&limit=1`,
     );
 
     if (!biz) {
@@ -118,6 +122,17 @@ export default async function Page({
     if (!data) {
         // A real 404 for search engines and link previews; ./not-found.tsx renders the same state.
         notFound();
+    }
+
+    // Package 3: nobody can book this business yet. A calm «getting ready» state instead of empty
+    // sections; the owner previews it and gets the way to the launch steps.
+    if (!(await isBusinessBookable(createSupabaseAnonClient(), data.biz.id))) {
+        return (
+            <>
+                <BusinessPageViewTracker bizId={data.biz.id} />
+                <BusinessNotReady biz={data.biz} isManager={await viewerManagesBusiness(data.biz.id)} />
+            </>
+        );
     }
 
     return (

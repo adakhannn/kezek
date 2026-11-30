@@ -1447,10 +1447,12 @@ export type Database = {
                     "created_at": string | null;
                     "created_by_user_id": string | null;
                     "creation_source": string;
+                    "description": string | null;
                     "email_notify_to": (string)[] | null;
                     "id": string;
                     "is_approved": boolean | null;
                     "last_rating_recalculated_at": string | null;
+                    "logo_url": string | null;
                     "name": string;
                     "owner_id": string | null;
                     "phones": (string)[] | null;
@@ -1475,10 +1477,12 @@ export type Database = {
                     "created_at"?: string | null;
                     "created_by_user_id"?: string | null;
                     "creation_source"?: string;
+                    "description"?: string | null;
                     "email_notify_to"?: (string)[] | null;
                     "id"?: string;
                     "is_approved"?: boolean | null;
                     "last_rating_recalculated_at"?: string | null;
+                    "logo_url"?: string | null;
                     "name": string;
                     "owner_id"?: string | null;
                     "phones"?: (string)[] | null;
@@ -1502,10 +1506,12 @@ export type Database = {
                     "created_at"?: string | null;
                     "created_by_user_id"?: string | null;
                     "creation_source"?: string;
+                    "description"?: string | null;
                     "email_notify_to"?: (string)[] | null;
                     "id"?: string;
                     "is_approved"?: boolean | null;
                     "last_rating_recalculated_at"?: string | null;
+                    "logo_url"?: string | null;
                     "name"?: string;
                     "owner_id"?: string | null;
                     "phones"?: (string)[] | null;
@@ -5308,6 +5314,12 @@ export type Database = {
                     "user_id": string;
                 }[];
             };
+            "business_is_bookable": {
+                Args: {
+                    "p_biz_id": string;
+                };
+                Returns: boolean;
+            };
             "calculate_biz_day_metrics": {
                 Args: {
                     "p_biz_id": string;
@@ -6421,6 +6433,10 @@ export type Database = {
                     "p_limit"?: number;
                 };
                 Returns: number;
+            };
+            "public_bookable_business_ids": {
+                Args: Record<PropertyKey, never>;
+                Returns: (string)[];
             };
             "publish_staff_schedule": {
                 Args: {
