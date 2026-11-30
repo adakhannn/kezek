@@ -149,7 +149,7 @@ export const parityRu = {
     'parity.apply.status.category': 'Категория',
     'parity.apply.status.pending.title': 'Заявка на рассмотрении',
     'parity.apply.status.pending.sentAt': 'Отправлена {date}',
-    'parity.apply.status.pending.next': 'Команда Kezek проверит заявку и свяжется с вами по телефону или в мессенджере, который вы подключили. Решение появится на этой странице.',
+    'parity.apply.status.pending.next': 'Команда Kezek проверит заявку в течение 24 часов и свяжется с вами по телефону или в мессенджере, который вы подключили. Решение появится на этой странице.',
     'parity.apply.status.pending.formHidden': 'Пока заявка на рассмотрении, отправлять её ещё раз не нужно.',
     'parity.apply.status.approved.title': 'Бизнес подключён',
     'parity.apply.status.approved.description': '«{business}» привязан к вашему аккаунту. В кабинете можно настроить филиал, услуги, мастеров и расписание.',

@@ -86,7 +86,7 @@ export const businessKy = {
     'business.apply.status.category': 'Категория',
     'business.apply.status.pending.title': 'Арыз каралууда',
     'business.apply.status.pending.sentAt': 'Жөнөтүлгөн күнү: {date}',
-    'business.apply.status.pending.next': 'Kezek командасы арызды текшерип, сиз менен телефон же туташтырган мессенджериңиз аркылуу байланышат. Чечим ушул баракта көрүнөт.',
+    'business.apply.status.pending.next': 'Kezek командасы арызды 24 сааттын ичинде текшерип, сиз менен телефон же туташтырган мессенджериңиз аркылуу байланышат. Чечим ушул баракта көрүнөт.',
     'business.apply.status.pending.formHidden': 'Арыз каралып жатканда аны кайра жөнөтүүнүн кереги жок.',
     'business.apply.status.approved.title': 'Бизнес кошулду',
     'business.apply.status.approved.description': '«{business}» аккаунтуңузга байланды. Кабинетте филиалды, кызматтарды, адистерди жана графикти орното аласыз.',

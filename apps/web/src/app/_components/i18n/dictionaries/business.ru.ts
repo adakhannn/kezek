@@ -86,7 +86,7 @@ export const businessRu = {
     'business.apply.status.category': 'Категория',
     'business.apply.status.pending.title': 'Заявка на рассмотрении',
     'business.apply.status.pending.sentAt': 'Отправлена {date}',
-    'business.apply.status.pending.next': 'Команда Kezek проверит заявку и свяжется с вами по телефону или в мессенджере, который вы подключили. Решение появится на этой странице.',
+    'business.apply.status.pending.next': 'Команда Kezek проверит заявку в течение 24 часов и свяжется с вами по телефону или в мессенджере, который вы подключили. Решение появится на этой странице.',
     'business.apply.status.pending.formHidden': 'Пока заявка на рассмотрении, отправлять её ещё раз не нужно.',
     'business.apply.status.approved.title': 'Бизнес подключён',
     'business.apply.status.approved.description': '«{business}» привязан к вашему аккаунту. В кабинете можно настроить филиал, услуги, мастеров и расписание.',

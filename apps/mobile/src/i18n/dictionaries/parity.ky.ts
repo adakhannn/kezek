@@ -146,7 +146,7 @@ export const parityKy: Record<keyof typeof parityRu, string> = {
     'parity.apply.status.category': 'Категория',
     'parity.apply.status.pending.title': 'Арыз каралууда',
     'parity.apply.status.pending.sentAt': 'Жөнөтүлгөн күнү: {date}',
-    'parity.apply.status.pending.next': 'Kezek командасы арызды текшерип, сиз менен телефон же туташтырган мессенджериңиз аркылуу байланышат. Чечим ушул баракта көрүнөт.',
+    'parity.apply.status.pending.next': 'Kezek командасы арызды 24 сааттын ичинде текшерип, сиз менен телефон же туташтырган мессенджериңиз аркылуу байланышат. Чечим ушул баракта көрүнөт.',
     'parity.apply.status.pending.formHidden': 'Арыз каралып жатканда аны кайра жөнөтүүнүн кереги жок.',
     'parity.apply.status.approved.title': 'Бизнес кошулду',
     'parity.apply.status.approved.description': '«{business}» аккаунтуңузга байланды. Кабинетте филиалды, кызматтарды, адистерди жана графикти орното аласыз.',

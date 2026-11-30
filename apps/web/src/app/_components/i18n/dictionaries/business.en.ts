@@ -86,7 +86,7 @@ export const businessEn = {
     'business.apply.status.category': 'Category',
     'business.apply.status.pending.title': 'Application under review',
     'business.apply.status.pending.sentAt': 'Sent on {date}',
-    'business.apply.status.pending.next': 'The Kezek team will review the application and contact you by phone or in the messenger you connected. The decision will appear on this page.',
+    'business.apply.status.pending.next': 'The Kezek team will review the application within 24 hours and contact you by phone or in the messenger you connected. The decision will appear on this page.',
     'business.apply.status.pending.formHidden': 'While the application is under review, there is no need to send it again.',
     'business.apply.status.approved.title': 'Business connected',
     'business.apply.status.approved.description': '“{business}” is linked to your account. In the business dashboard you can set up the branch, services, staff, and schedule.',
