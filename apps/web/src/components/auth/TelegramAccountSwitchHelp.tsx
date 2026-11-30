@@ -72,25 +72,17 @@ export function TelegramAccountSwitchHelp({
                                   id={`${helpId}-title`}
                                   className="pr-8 text-base font-semibold text-[var(--text-primary)]"
                               >
-                                  {t('auth.telegramSwitch.title', 'Telegram запомнил аккаунт в браузере')}
+                                  {t('auth.telegramSwitch.title', 'Telegram помнит другой аккаунт')}
                               </p>
                               <ol className="mt-3 list-decimal space-y-1.5 pl-4 text-sm leading-relaxed text-[var(--text-secondary)]">
-                                  <li>{t('auth.telegramSwitch.step1', 'Откройте управление входом Telegram.')}</li>
-                                  <li>{t('auth.telegramSwitch.step2', 'Нажмите текущий профиль и выберите Log out.')}</li>
-                                  <li>{t('auth.telegramSwitch.step3', 'Вернитесь сюда и обновите кнопку — Telegram предложит другой номер.')}</li>
+                                  <li>{t('auth.telegramSwitch.step1', 'Проще всего: откройте Kezek в окне инкогнито (Ctrl+Shift+N), войдите и нажмите кнопку Telegram там — Telegram спросит номер.')}</li>
+                                  <li>{t('auth.telegramSwitch.step2', 'Или выйдите из сайтов в Telegram: Настройки → Конфиденциальность → Боты и сайты (или «Активные сайты») → отключите Kezek.')}</li>
+                                  <li>{t('auth.telegramSwitch.step3', 'Потом вернитесь сюда и нажмите «Обновить кнопку» — Telegram спросит номер.')}</li>
                               </ol>
                               <p className="mt-3 text-xs leading-relaxed text-[var(--text-secondary)]">
-                                  {t('auth.telegramSwitch.appHint', 'В приложении: Настройки → Конфиденциальность → Боты и сайты.')}
+                                  {t('auth.telegramSwitch.appHint', 'Один Telegram можно привязать только к одному аккаунту Kezek.')}
                               </p>
                               <div className="mt-4 flex flex-col gap-2 sm:flex-row">
-                                  <a
-                                      href="https://core.telegram.org/widgets/login-legacy"
-                                      target="_blank"
-                                      rel="noreferrer"
-                                      className="inline-flex min-h-10 flex-1 items-center justify-center rounded-[var(--radius-md)] bg-[#229ED9] px-3 text-sm font-semibold text-white transition hover:bg-[#168ac2]"
-                                  >
-                                      {t('auth.telegramSwitch.open', 'Открыть Telegram')}
-                                  </a>
                                   <button
                                       type="button"
                                       className="inline-flex min-h-10 flex-1 items-center justify-center rounded-[var(--radius-md)] border border-[var(--border-subtle)] px-3 text-sm font-semibold text-[var(--text-primary)] transition hover:bg-[var(--surface-emphasis)]"

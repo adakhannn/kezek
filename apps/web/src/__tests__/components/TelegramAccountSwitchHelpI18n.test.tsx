@@ -13,9 +13,9 @@ import { TelegramAccountSwitchHelp } from '@/components/auth/TelegramAccountSwit
 jest.mock('@/app/_components/i18n/LanguageProvider', () => ({ useLanguage: jest.fn() }));
 
 test.each([
-    ['ru', authRu, cabinetRu, 'Подключить другой Telegram-аккаунт', 'Telegram запомнил аккаунт в браузере', 'Обновить кнопку'],
-    ['ky', authKy, cabinetKy, 'Башка Telegram аккаунтун туташтыруу', 'Telegram браузердеги аккаунтту эстеп калды', 'Баскычты жаңылоо'],
-    ['en', authEn, cabinetEn, 'Connect another Telegram account', 'Telegram remembers the account in this browser', 'Refresh button'],
+    ['ru', authRu, cabinetRu, 'Подключить другой Telegram-аккаунт', 'Telegram помнит другой аккаунт', 'Обновить кнопку'],
+    ['ky', authKy, cabinetKy, 'Башка Telegram аккаунтун туташтыруу', 'Telegram башка аккаунтту эстеп калган', 'Баскычты жаңылоо'],
+    ['en', authEn, cabinetEn, 'Connect another Telegram account', 'Telegram remembers another account', 'Refresh button'],
 ] as const)('localizes profile account explanation and Telegram help in %s', (locale, auth, cabinet, label, title, refresh) => {
     const dictionary: Record<string, string> = { ...auth, ...cabinet };
     jest.mocked(useLanguage).mockReturnValue({ locale, t: (key: string, fallback?: string) => dictionary[key] ?? fallback ?? key } as ReturnType<typeof useLanguage>);
