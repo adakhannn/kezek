@@ -15,38 +15,11 @@ import { buttonStyles } from '@/components/ui/buttonStyles';
 import { bookingCountForm } from '@/lib/bookingCountForm';
 import { resolvePublicContacts } from '@/lib/businessContacts';
 import { formatStaffName, getServiceName } from '@/lib/i18nHelpers';
+import type { PublicBusinessPageView, PublicBusinessPromotion, PublicService } from '@/lib/publicBusinessPageData';
 import { supabase } from '@/lib/supabaseClient';
 import { displayAvatarUrl } from '@/lib/supabaseProxyClient';
 
-type Biz = { id: string; slug: string; name: string; address: string; phones: string[]; contact_phone?: string | null; contact_whatsapp?: string | null; contact_email?: string | null; website_url?: string | null; rating_score: number | null; description?: string | null; logo_url?: string | null };
-type Branch = { id: string; name: string; address?: string | null; rating_score: number | null; contact_phone?: string | null; contact_whatsapp?: string | null; contact_email?: string | null; website_url?: string | null; inherit_business_contacts?: boolean | null; directory_links?: Record<string, string | null> | null };
-type Service = {
-    id: string;
-    name_ru: string;
-    name_ky?: string | null;
-    name_en?: string | null;
-    duration_min: number;
-    price_from?: number | null;
-    price_to?: number | null;
-    branch_id: string;
-};
-type Staff = { id: string; full_name: string; branch_id: string; avatar_url?: string | null; rating_score: number | null };
-type Promotion = {
-    id: string;
-    branch_id: string;
-    promotion_type: string;
-    title_ru: string | null;
-    params: Record<string, unknown>;
-    branches?: { name: string };
-};
-
-type Data = {
-    biz: Biz;
-    branches: Branch[];
-    services: Service[];
-    staff: Staff[];
-    promotions?: Promotion[];
-};
+type Data = Omit<PublicBusinessPageView, 'promotions'> & { promotions?: PublicBusinessPageView['promotions'] };
 
 export default function BusinessInfo({ data }: { data: Data }) {
     const { biz, branches, services, staff, promotions = [] } = data;
@@ -513,7 +486,7 @@ function BusinessMetric({ value, label }: { value: number; label: string }) {
 }
 
 function getPromotionDescription(
-    promotion: Promotion,
+    promotion: PublicBusinessPromotion,
     t: (key: string, fallback?: string) => string,
 ) {
     const params = promotion.params || {};
@@ -535,7 +508,7 @@ function getPromotionDescription(
 }
 
 function formatServicePrice(
-    service: Service,
+    service: PublicService,
     locale: string,
     t: (key: string, fallback?: string) => string,
 ): string {

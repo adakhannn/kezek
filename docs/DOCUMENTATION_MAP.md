@@ -8,7 +8,7 @@
 
 ## Руководства и справочники
 
-Документов: 109.
+Документов: 108.
 
 | Документ | Путь |
 | --- | --- |
@@ -51,7 +51,6 @@
 | [Проверки мобильного приложения](../apps/mobile/TESTING.md) | `apps/mobile/TESTING.md` |
 | [Диагностика мобильного приложения](../apps/mobile/TROUBLESHOOTING.md) | `apps/mobile/TROUBLESHOOTING.md` |
 | [Переводы мобильного приложения](../apps/mobile/src/i18n/README.md) | `apps/mobile/src/i18n/README.md` |
-| [AGENTS](../apps/web/AGENTS.md) | `apps/web/AGENTS.md` |
 | [Отладка производительности web](../apps/web/PERFORMANCE_DEBUGGING.md) | `apps/web/PERFORMANCE_DEBUGGING.md` |
 | [Kezek Web](../apps/web/README.md) | `apps/web/README.md` |
 | [Playwright reference](../apps/web/e2e/README.md) | `apps/web/e2e/README.md` |
