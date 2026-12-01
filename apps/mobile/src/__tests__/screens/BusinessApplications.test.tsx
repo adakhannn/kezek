@@ -12,6 +12,7 @@ import {
     PROPOSE_CATEGORY_VALUE,
     applicationBusinessName,
     businessApplicationError,
+    applicationRetryMinutes,
     businessApplicationErrorKey,
     roleApplicationError,
     selectApplicationEmail,
@@ -88,6 +89,15 @@ describe('application rules (web business apply / role apply)', () => {
         expect(businessApplicationError(form, 'beauty', '')).toBeNull();
         expect(businessApplicationErrorKey({ details: { code: 'business_exists' } })).toBe('parity.apply.error.businessExists');
         expect(businessApplicationErrorKey(new Error('x'))).toBe('parity.apply.error.submit');
+        expect(businessApplicationErrorKey({ details: { code: 'rate_limited' } })).toBe('parity.apply.error.rateLimited');
+        expect(businessApplicationErrorKey({ details: { code: 'payload_too_large' } })).toBe('parity.apply.error.payloadTooLarge');
+    });
+
+    test('rate_limited waits are whole minutes from retryAfter, then Retry-After, then 1', () => {
+        expect(applicationRetryMinutes({ details: { code: 'rate_limited', retryAfter: 125 } })).toBe(3);
+        expect(applicationRetryMinutes({ details: { code: 'rate_limited' }, response: new Response(null, { status: 429, headers: { 'Retry-After': '3600' } }) })).toBe(60);
+        expect(applicationRetryMinutes({ details: { code: 'rate_limited', retryAfter: 'soon' } })).toBe(1);
+        expect(applicationRetryMinutes(new Error('x'))).toBe(1);
     });
 
     test('owner applications need a detailed note or a link', () => {
