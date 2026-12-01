@@ -125,4 +125,20 @@ describe('createManualBusiness', () => {
         expect(JSON.stringify(result)).not.toContain('audit unavailable');
         expect(admin.from).toHaveBeenLastCalledWith('businesses');
     });
+
+    test('a failed insert answers a generic message, not the database text (package 3B)', async () => {
+        const admin = createAdmin({
+            businesses: [
+                { data: null, error: null },
+                { data: [], error: null },
+                { data: null, error: { message: 'duplicate key value violates unique constraint "businesses_slug_key"', code: '23505' } },
+            ],
+            categories: [{ data: [{ slug: 'barbershop', is_active: true }], error: null }],
+        });
+
+        const result = await createManualBusiness({ admin, actorUserId: 'admin-1', input: validInput });
+
+        expect(result).toMatchObject({ ok: false, code: 'create_failed', status: 400 });
+        expect(JSON.stringify(result)).not.toMatch(/duplicate key|businesses_slug_key/);
+    });
 });

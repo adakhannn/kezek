@@ -59,6 +59,8 @@ export const serverAuthRu = {
     'server.auth.telegramDataMissing': 'Недостаточно данных от Telegram',
     'server.auth.userCreateFailed': 'Ошибка создания пользователя',
     'server.auth.sessionPrepareFailed': 'Не удалось подготовить сессию',
+    'server.auth.telegramAuthExpired': 'Данные Telegram устарели. Войдите через Telegram ещё раз.',
+    'server.auth.telegramAuthReplayed': 'Эти данные Telegram уже использованы. Войдите через Telegram ещё раз.',
 
     // Signing in through the bot: api/auth/telegram/web-login.
     'server.auth.botLoginDisabled': 'Вход через бота ещё не включён.',

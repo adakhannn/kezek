@@ -6,6 +6,7 @@ import {
     expectSuccessResponse,
     recordQueries,
 } from '../../testHelpers';
+import { jpegBytes } from '../../../fixtures/imageBytes';
 
 import { getStaffContextForRequest } from '@/lib/authBiz';
 import { getServiceClient } from '@/lib/supabaseService';
@@ -35,6 +36,7 @@ describe('/api/staff/avatar/upload', () => {
         (getStaffContextForRequest as jest.Mock).mockResolvedValue({
             staffId,
             bizId,
+            userId: 'user-1',
         });
 
         (getServiceClient as jest.Mock).mockReturnValue(db.client);
@@ -80,7 +82,7 @@ describe('/api/staff/avatar/upload', () => {
 
     test('uploads avatar successfully', async () => {
         const formData = new FormData();
-        formData.append('file', new File(['image content'], 'avatar.jpg', { type: 'image/jpeg' }));
+        formData.append('file', new File([jpegBytes()], 'avatar.jpg', { type: 'image/jpeg' }));
 
         mockAdmin.from
             .mockReturnValueOnce({
@@ -147,7 +149,7 @@ describe('/api/staff/avatar/upload', () => {
 
     test('removes old avatar before uploading a new one', async () => {
         const formData = new FormData();
-        formData.append('file', new File(['image content'], 'avatar.jpg', { type: 'image/jpeg' }));
+        formData.append('file', new File([jpegBytes()], 'avatar.jpg', { type: 'image/jpeg' }));
 
         mockAdmin.from
             .mockReturnValueOnce({

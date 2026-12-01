@@ -59,6 +59,8 @@ export const serverAuthEn = {
     'server.auth.telegramDataMissing': 'Not enough data from Telegram',
     'server.auth.userCreateFailed': 'Could not create the user',
     'server.auth.sessionPrepareFailed': 'Could not prepare the session',
+    'server.auth.telegramAuthExpired': 'The Telegram data has expired. Sign in with Telegram again.',
+    'server.auth.telegramAuthReplayed': 'This Telegram data has already been used. Sign in with Telegram again.',
 
     // Signing in through the bot: api/auth/telegram/web-login.
     'server.auth.botLoginDisabled': 'Sign-in via the bot is not enabled yet.',

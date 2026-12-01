@@ -6,7 +6,7 @@ jest.mock('@/lib/env', () => ({
 }));
 
 jest.mock('@/lib/telegram/verify', () => ({
-    verifyTelegramAuth: jest.fn(),
+    verifyTelegramAuthOnce: jest.fn(),
     normalizeTelegramData: jest.fn(),
 }));
 
@@ -19,7 +19,7 @@ jest.mock('@supabase/supabase-js', () => ({
 }));
 
 import { getSupabaseServiceRoleKey } from '@/lib/env';
-import { normalizeTelegramData, verifyTelegramAuth } from '@/lib/telegram/verify';
+import { normalizeTelegramData, verifyTelegramAuthOnce } from '@/lib/telegram/verify';
 import { handleTelegramLogin } from '@/lib/telegramLoginService';
 import { createClient } from '@supabase/supabase-js';
 
@@ -30,7 +30,7 @@ describe('telegramLoginRouteService', () => {
         jest.clearAllMocks();
         (getSupabaseServiceRoleKey as jest.Mock).mockReturnValue('service-role-key');
         (createClient as jest.Mock).mockReturnValue(admin);
-        (verifyTelegramAuth as jest.Mock).mockReturnValue(true);
+        (verifyTelegramAuthOnce as jest.Mock).mockResolvedValue({ ok: true });
         (normalizeTelegramData as jest.Mock).mockReturnValue({
             telegram_id: 123456789,
             full_name: 'Test User',
@@ -102,5 +102,19 @@ describe('telegramLoginRouteService', () => {
                 linkage: 'existing',
             },
         });
+    });
+
+    test.each([
+        ['auth_expired', 401, 'auth', 'Данные Telegram устарели. Войдите через Telegram ещё раз.'],
+        ['auth_replayed', 409, 'conflict', 'Эти данные Telegram уже использованы. Войдите через Telegram ещё раз.'],
+        ['unavailable', 503, 'service_unavailable', 'Вход через Telegram временно недоступен. Обратитесь к администратору сайта.'],
+    ])('a %s payload is refused before any session is created', async (code, status, error, message) => {
+        (verifyTelegramAuthOnce as jest.Mock).mockResolvedValue({ ok: false, code });
+
+        const result = await runTelegramLoginRoute({ id: 123456789, hash: 'a'.repeat(64), auth_date: 1 });
+
+        expect(result).toEqual({ ok: false, status, error, message, details: { code } });
+        expect(verifyTelegramAuthOnce).toHaveBeenCalledWith('login', expect.objectContaining({ id: 123456789 }));
+        expect(handleTelegramLogin).not.toHaveBeenCalled();
     });
 });

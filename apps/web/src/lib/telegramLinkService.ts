@@ -2,7 +2,8 @@ import { databaseErrorMessage } from '@/lib/apiErrorHandler';
 import { logError } from '@/lib/log';
 import type { DbClient } from '@/lib/supabaseTypes';
 import type { TelegramAuthData } from '@/lib/telegram/verify';
-import { normalizeTelegramData, verifyTelegramAuth } from '@/lib/telegram/verify';
+import { normalizeTelegramData, verifyTelegramAuthOnce } from '@/lib/telegram/verify';
+import { telegramAuthFailure } from '@/lib/telegram/verifyFailure';
 
 export type TelegramLinkSupabaseLike = Pick<DbClient, 'from' | 'auth'>;
 
@@ -15,7 +16,7 @@ export type TelegramLinkResult =
   | { ok: true; data: { message: string } }
   | {
       ok: false;
-      error: 'validation' | 'conflict' | 'internal';
+      error: 'validation' | 'auth' | 'conflict' | 'service_unavailable' | 'internal';
       message: string;
       status: number;
       details?: Record<string, unknown>;
@@ -28,14 +29,9 @@ export async function linkTelegramAccount(params: {
 }): Promise<TelegramLinkResult> {
   const { admin, user, body } = params;
 
-  if (!verifyTelegramAuth(body)) {
-    return {
-      ok: false,
-      error: 'validation',
-      message: 'Неверная подпись данных Telegram',
-      details: { code: 'invalid_signature' },
-      status: 400,
-    };
+  const check = await verifyTelegramAuthOnce('link', body);
+  if (!check.ok) {
+    return telegramAuthFailure(check.code, 'Не удалось привязать Telegram');
   }
 
   const normalized = normalizeTelegramData(body);

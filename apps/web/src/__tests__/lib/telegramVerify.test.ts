@@ -49,3 +49,94 @@ describe('verifyTelegramAuth logging (ARCH-04)', () => {
         expect(logWarn).not.toHaveBeenCalled();
     });
 });
+
+describe('verifyTelegramAuth freshness (security package 3B)', () => {
+    const now = () => Math.floor(Date.now() / 1000);
+
+    test('accepts a payload signed 10 minutes ago', () => {
+        const { checkTelegramAuth } = loadVerify();
+        expect(checkTelegramAuth(signed({ id: 42, auth_date: now() - 600 }))).toEqual({ ok: true });
+    });
+
+    test('rejects a payload older than 10 minutes plus the clock skew', () => {
+        const { checkTelegramAuth } = loadVerify();
+        expect(checkTelegramAuth(signed({ id: 42, auth_date: now() - 600 - 61 }))).toEqual({ ok: false, code: 'auth_expired' });
+        expect(checkTelegramAuth(signed({ id: 42, auth_date: now() - 86000 }))).toEqual({ ok: false, code: 'auth_expired' });
+    });
+
+    test('rejects a payload dated in the future beyond the clock skew', () => {
+        const { checkTelegramAuth } = loadVerify();
+        expect(checkTelegramAuth(signed({ id: 42, auth_date: now() + 30 }))).toEqual({ ok: true });
+        expect(checkTelegramAuth(signed({ id: 42, auth_date: now() + 120 }))).toEqual({ ok: false, code: 'auth_expired' });
+    });
+
+    test('rejects a malformed hash before comparing', () => {
+        const { checkTelegramAuth } = loadVerify();
+        const valid = signed({ id: 42, auth_date: now() });
+        expect(checkTelegramAuth({ ...valid, hash: valid.hash.slice(0, 63) })).toEqual({ ok: false, code: 'invalid_signature' });
+        expect(checkTelegramAuth({ ...valid, hash: 'zz' + valid.hash.slice(2) })).toEqual({ ok: false, code: 'invalid_signature' });
+        expect(checkTelegramAuth({ ...valid, hash: valid.hash.toUpperCase() })).toEqual({ ok: true });
+    });
+
+    test('a missing bot token is not_configured', () => {
+        const saved = process.env.TELEGRAM_BOT_TOKEN;
+        delete process.env.TELEGRAM_BOT_TOKEN;
+        try {
+            let module: typeof import('@/lib/telegram/verify') | undefined;
+            jest.isolateModules(() => { module = require('@/lib/telegram/verify'); });
+            expect(module!.checkTelegramAuth(signed({ id: 42, auth_date: now() }))).toEqual({ ok: false, code: 'not_configured' });
+        } finally {
+            if (saved !== undefined) process.env.TELEGRAM_BOT_TOKEN = saved;
+        }
+    });
+});
+
+describe('verifyTelegramAuthOnce replay protection (security package 3B)', () => {
+    test('one signed payload is accepted once per purpose', async () => {
+        const { verifyTelegramAuthOnce } = loadVerify();
+        const payload = signed({ id: 42, auth_date: Math.floor(Date.now() / 1000) });
+
+        await expect(verifyTelegramAuthOnce('login', payload)).resolves.toEqual({ ok: true });
+        await expect(verifyTelegramAuthOnce('login', payload)).resolves.toEqual({ ok: false, code: 'auth_replayed' });
+        await expect(verifyTelegramAuthOnce('login', { ...payload, hash: payload.hash.toUpperCase() }))
+            .resolves.toEqual({ ok: false, code: 'auth_replayed' });
+        // Linking is a separate purpose; its own replay is rejected too.
+        await expect(verifyTelegramAuthOnce('link', payload)).resolves.toEqual({ ok: true });
+        await expect(verifyTelegramAuthOnce('link', payload)).resolves.toEqual({ ok: false, code: 'auth_replayed' });
+    });
+
+    test('a rejected payload does not claim its hash', async () => {
+        const { verifyTelegramAuthOnce } = loadVerify();
+        const forged = { ...signed({ id: 42, auth_date: Math.floor(Date.now() / 1000) }), first_name: 'Changed' };
+        await expect(verifyTelegramAuthOnce('login', forged)).resolves.toEqual({ ok: false, code: 'invalid_signature' });
+    });
+
+    test('an unavailable shared store denies (fail closed)', async () => {
+        let module: typeof import('@/lib/telegram/verify') | undefined;
+        const saved = process.env.TELEGRAM_BOT_TOKEN;
+        process.env.TELEGRAM_BOT_TOKEN = BOT_TOKEN;
+        try {
+            jest.isolateModules(() => {
+                jest.doMock('@/lib/rateLimitShared', () => ({
+                    consumeSharedBudgets: jest.fn(async () => [{ success: false, unavailable: true, limit: 1, remaining: 0, reset: 0 }]),
+                }));
+                module = require('@/lib/telegram/verify');
+            });
+        } finally {
+            if (saved === undefined) delete process.env.TELEGRAM_BOT_TOKEN; else process.env.TELEGRAM_BOT_TOKEN = saved;
+            jest.dontMock('@/lib/rateLimitShared');
+        }
+        const payload = signed({ id: 42, auth_date: Math.floor(Date.now() / 1000) });
+        await expect(module!.verifyTelegramAuthOnce('login', payload)).resolves.toEqual({ ok: false, code: 'unavailable' });
+    });
+});
+
+describe('telegramAuthFailure', () => {
+    test('maps each code to a stable status, error and code', () => {
+        const { telegramAuthFailure } = require('@/lib/telegram/verifyFailure') as typeof import('@/lib/telegram/verifyFailure');
+        expect(telegramAuthFailure('auth_expired', 'x')).toMatchObject({ status: 401, error: 'auth', details: { code: 'auth_expired' } });
+        expect(telegramAuthFailure('auth_replayed', 'x')).toMatchObject({ status: 409, error: 'conflict', details: { code: 'auth_replayed' } });
+        expect(telegramAuthFailure('unavailable', 'x')).toMatchObject({ status: 503, message: 'x', details: { code: 'unavailable' } });
+        expect(telegramAuthFailure('invalid_signature', 'x')).toMatchObject({ status: 400, message: 'Неверная подпись данных Telegram' });
+    });
+});

@@ -59,6 +59,8 @@ export const serverAuthKy = {
     'server.auth.telegramDataMissing': 'Telegramдан келген маалымат жетишсиз',
     'server.auth.userCreateFailed': 'Колдонуучуну түзүүдө ката кетти',
     'server.auth.sessionPrepareFailed': 'Сессияны даярдоо мүмкүн болгон жок',
+    'server.auth.telegramAuthExpired': 'Telegram маалыматтарынын мөөнөтү бүттү. Telegram аркылуу кайра кириңиз.',
+    'server.auth.telegramAuthReplayed': 'Бул Telegram маалыматтары мурда колдонулган. Telegram аркылуу кайра кириңиз.',
 
     // Signing in through the bot: api/auth/telegram/web-login.
     'server.auth.botLoginDisabled': 'Бот аркылуу кирүү али иштетиле элек.',

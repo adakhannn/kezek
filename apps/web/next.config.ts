@@ -21,7 +21,9 @@ const localSupabaseConnectSources = (() => {
 })();
 
 /**
- * Security Headers для защиты от XSS, clickjacking, MIME sniffing и других атак
+ * Security Headers для защиты от XSS, clickjacking, MIME sniffing и других атак.
+ * Why each value (and why script-src has no nonce): docs/SECURITY_HEADERS.md. The middleware sets the
+ * same non-CSP headers on the responses it builds (src/middleware.ts applySecurityHeaders).
  */
 const securityHeaders = [
     {
@@ -33,16 +35,18 @@ const securityHeaders = [
         value: 'max-age=63072000; includeSubDomains; preload'
     },
     {
+        // Nothing frames the site (no own iframes; the app's WebViews load it top-level).
         key: 'X-Frame-Options',
-        value: 'SAMEORIGIN'
+        value: 'DENY'
     },
     {
         key: 'X-Content-Type-Options',
         value: 'nosniff'
     },
     {
+        // The legacy XSS auditor is removed from browsers and could be abused where it remains; CSP protects.
         key: 'X-XSS-Protection',
-        value: '1; mode=block'
+        value: '0'
     },
     {
         key: 'Referrer-Policy',
@@ -63,13 +67,15 @@ const securityHeaders = [
             "style-src 'self' 'unsafe-inline' https://fonts.googleapis.com",
             "img-src 'self' data: https: blob:",
             "font-src 'self' data: https://fonts.gstatic.com",
-            // www.cloudflare.com: only the /network-check control probe (no-cors, timed, R25-31)
-            "connect-src 'self' https://*.supabase.co https://www.cloudflare.com https://graph.facebook.com https://api.telegram.org https://log.api-maps.yandex.ru wss://*.supabase.co https://*.ingest.sentry.io https://*.sentry.io" + localSupabaseConnectSources,
-            "frame-src 'self' https://www.google.com https://yandex.ru https://oauth.telegram.org https://challenges.cloudflare.com",
+            // www.cloudflare.com: only the /network-check control probe (no-cors, timed, R25-31).
+            // WhatsApp (graph.facebook.com) and Telegram Bot API calls are server-side: not listed.
+            "connect-src 'self' https://*.supabase.co https://www.cloudflare.com https://log.api-maps.yandex.ru wss://*.supabase.co https://*.ingest.sentry.io https://*.sentry.io" + localSupabaseConnectSources,
+            // oauth.telegram.org: the Telegram Login Widget iframe; Google sign-in is a top-level redirect.
+            "frame-src 'self' https://yandex.ru https://oauth.telegram.org https://challenges.cloudflare.com",
             "object-src 'none'",
             "base-uri 'self'",
             "form-action 'self'",
-            "frame-ancestors 'self'",
+            "frame-ancestors 'none'",
             "upgrade-insecure-requests",
         ].join('; ')
     }

@@ -10,7 +10,7 @@ import { runTelegramLinkHttp } from '@/lib/telegramLinkHttpService';
  * Связывает Telegram аккаунт с текущим залогиненным пользователем
  */
 export async function POST(req: Request) {
-  return withRateLimit(req, routeRateLimit('api/auth/telegram/link', RateLimitConfigs.auth), async () =>
+  return withRateLimit(req, routeRateLimit('api/auth/telegram/link', RateLimitConfigs.auth, { perSession: true }), async () =>
     withErrorHandler('TelegramLink', () => runTelegramLinkHttp(req)),
       "/api/auth/telegram/link",
   );

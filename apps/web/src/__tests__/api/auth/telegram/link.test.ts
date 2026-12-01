@@ -7,14 +7,14 @@ import {
 } from '../../testHelpers';
 
 import { createSupabaseClients } from '@/lib/supabaseHelpers';
-import { normalizeTelegramData, verifyTelegramAuth } from '@/lib/telegram/verify';
+import { normalizeTelegramData, verifyTelegramAuthOnce } from '@/lib/telegram/verify';
 
 jest.mock('@/lib/supabaseHelpers', () => ({
     createSupabaseClients: jest.fn(),
 }));
 
 jest.mock('@/lib/telegram/verify', () => ({
-    verifyTelegramAuth: jest.fn(),
+    verifyTelegramAuthOnce: jest.fn(),
     normalizeTelegramData: jest.fn(),
 }));
 
@@ -45,7 +45,7 @@ describe('/api/auth/telegram/link', () => {
             supabase: mockSupabase,
             admin: mockAdmin,
         });
-        (verifyTelegramAuth as jest.Mock).mockReturnValue(true);
+        (verifyTelegramAuthOnce as jest.Mock).mockResolvedValue({ ok: true });
         (normalizeTelegramData as jest.Mock).mockReturnValue({
             telegram_id: telegramId,
             full_name: 'Test User',
@@ -89,7 +89,7 @@ describe('/api/auth/telegram/link', () => {
             data: { user: { id: userId, user_metadata: {} } },
             error: null,
         });
-        (verifyTelegramAuth as jest.Mock).mockReturnValue(false);
+        (verifyTelegramAuthOnce as jest.Mock).mockResolvedValue({ ok: false, code: 'invalid_signature' });
 
         const req = createMockRequest('http://localhost/api/auth/telegram/link', {
             method: 'POST',

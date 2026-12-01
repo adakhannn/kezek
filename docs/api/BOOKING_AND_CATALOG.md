@@ -10,8 +10,8 @@
 
 | Метод | Доступ в обработчике | Локальный limiter |
 | --- | --- | --- |
-| `POST /api/quick-hold` | Bearer или cookie-сессия пользователя | `public` |
-| `POST /api/quick-book-guest` | Без пользовательской сессии | `public` |
+| `POST /api/quick-hold` | Bearer или cookie-сессия пользователя | `public` на сессию, адресный backstop ×20 (`perSession`, пакет 3B) |
+| `POST /api/quick-book-guest` | Без пользовательской сессии | 30 / мин на адрес (пакет 3B; Turnstile и лимиты телефона/бизнеса в SQL) |
 | `POST /api/bookings/[id]/mark-attendance` | Контекст управления бизнесом | `normal` |
 | `POST /api/bookings/[id]/cancel` | Владелец брони или управление её бизнесом | Нет wrapper |
 | `POST /api/bookings/internal` | Verified user + SQL authority конкретного бизнеса/филиала/сотрудника | Ingress normal + verified-user budget |
@@ -42,7 +42,7 @@
 
 Обычная ошибка имеет shape `{ ok: false, error: string, message?: string, details?: unknown }`. Дополнительно к перечисленным ошибкам возможен `500 / internal` для необработанных исключений. Формат невалидного JSON зависит от адаптера: `validateRequest` возвращает `400 / validation`, `req.json().catch(() => ({}))` передаёт пустое тело в ручную проверку, прямой `req.json()` передаёт исключение общему обработчику и может дать `500`. Источники: [apiValidation.ts](../../apps/web/src/lib/validation/apiValidation.ts), [apiErrorHandler.ts](../../apps/web/src/lib/apiErrorHandler.ts).
 
-В [rateLimit.ts](../../apps/web/src/lib/rateLimit.ts) пресеты: public10/мин, normal30/мин, critical5/мин, auth5/15мин. С 2026-11-10 каждый wrapper получает обязательный стабильный routeId; HTTP methods имеют отдельные budgets, query и UUID не создают новый counter. Production требует Redis и подтверждённый trusted ingress для IP scope: missing/error дают503 до handler, превышение —429. Process fallback в production отсутствует. Детали — [RATE_LIMITING](../../RATE_LIMITING.md); эти значения не являются измерением ёмкости.
+В [rateLimit.ts](../../apps/web/src/lib/rateLimit.ts) пресеты: public10/мин, publicRead300/мин, normal30/мин, critical5/мин, auth5/15мин; normal и critical для запроса с сессией считаются на сессию с адресным backstop ×20 (пакет 3B). С 2026-11-10 каждый wrapper получает обязательный стабильный routeId; HTTP methods имеют отдельные budgets, query и UUID не создают новый counter. Production требует Redis и подтверждённый trusted ingress для IP scope: missing/error дают503 до handler, превышение —429. Process fallback в production отсутствует. Детали — [RATE_LIMITING](../../RATE_LIMITING.md); эти значения не являются измерением ёмкости.
 
 Limiter добавляет `X-RateLimit-Limit`, `X-RateLimit-Remaining`, `X-RateLimit-Reset`; при отказе — HTTP `429`, `Retry-After` и shape `{ ok: false, error: "rate_limit_exceeded", message: string, retryAfter: number }`. «Нет wrapper» означает отсутствие `withRateLimit` именно в route, а не доказанное отсутствие внешних ограничений.
 
@@ -55,7 +55,7 @@ JSON-примеры ниже показывают форму данных; UUID,
 
 Источники: [route](../../apps/web/src/app/api/quick-hold/route.ts) → [HTTP](../../apps/web/src/lib/quickHoldHttpService.ts) → [service](../../apps/web/src/lib/quickHoldService.ts) → [atomic command adapter](../../apps/web/src/lib/bookingRequestService.ts) → [service-only SQL boundary](../../supabase/migrations/20261110123000_service_only_booking_commands.sql). Схемы: `quickHoldSchema` в [bookingSchemas.ts](../../apps/web/src/lib/validation/bookingSchemas.ts), [общие схемы](../../apps/web/src/lib/validation/schemas.ts), [доменная валидация](../../packages/core-domain/src/booking/validation.ts).
 
-Контракт обновлён 2026-11-10; локальные unit/isolated SQL проверки выполнены, remote rollout не подтверждён этим справочником. Доступ: пользователь с проверенной Bearer или cookie-сессией; HTTP limiter `public`. Обязателен заголовок `Idempotency-Key` — UUID v4, созданный и сохранённый клиентом **до** отправки. Тело JSON:
+Контракт обновлён 2026-11-10; локальные unit/isolated SQL проверки выполнены, remote rollout не подтверждён этим справочником. Доступ: пользователь с проверенной Bearer или cookie-сессией; HTTP limiter `public` на сессию, адресный backstop ×20 (`perSession`, пакет 3B). Обязателен заголовок `Idempotency-Key` — UUID v4, созданный и сохранённый клиентом **до** отправки. Тело JSON:
 
 | Поле | Обязательность и проверка |
 | --- | --- |
@@ -102,7 +102,7 @@ HTTP RPC deadline — 10 секунд, SQL lock timeout — 5 секунд, rout
 
 Источники: [route](../../apps/web/src/app/api/quick-book-guest/route.ts) → [HTTP](../../apps/web/src/lib/quickBookGuestHttpService.ts) → [service](../../apps/web/src/lib/quickBookGuestService.ts); `quickBookGuestSchema` в [bookingSchemas.ts](../../apps/web/src/lib/validation/bookingSchemas.ts) и [доменный validator](../../packages/core-domain/src/booking/validation.ts).
 
-Контракт обновлён 2026-11-10. Доступ HTTP публичный; после валидации используется серверный service client, `p_actor_id = NULL`. Limiter `public`. Требуются `Idempotency-Key` UUID v4 и `X-Booking-Client-Token` — случайный секрет из 64 lowercase hex символов. Клиент сохраняет оба значения до POST; секрет не передаётся в логи. Формат `biz_id`, `staff_id`, `service_id` / `services`, `start_at` совпадает с `quick-hold`, но **`branch_id` обязателен**. Дополнительные поля:
+Контракт обновлён 2026-11-10. Доступ HTTP публичный; после валидации используется серверный service client, `p_actor_id = NULL`. Limiter: 30 / мин на адрес (пакет 3B, было `public` 10). Требуются `Idempotency-Key` UUID v4 и `X-Booking-Client-Token` — случайный секрет из 64 lowercase hex символов. Клиент сохраняет оба значения до POST; секрет не передаётся в логи. Формат `biz_id`, `staff_id`, `service_id` / `services`, `start_at` совпадает с `quick-hold`, но **`branch_id` обязателен**. Дополнительные поля:
 
 | Поле | Проверка |
 | --- | --- |
@@ -490,7 +490,7 @@ Browser сохраняет только request ID под хешем actor/actio
 
 Источники: [route](../../apps/web/src/app/api/user/update-phone/route.ts) → [HTTP](../../apps/web/src/lib/userUpdatePhoneHttpService.ts) → [service](../../apps/web/src/lib/userUpdatePhoneService.ts).
 
-Доступ: cookie-сессия; limiter **`auth`**, 5 / 15 минут с оговоркой об общем ключе выше. Тело JSON требует `phone: string`; строка обрезается и проверяется по `^\+[1-9]\d{7,14}$`.
+Доступ: cookie-сессия; limiter **`auth`**, 5 / 15 минут на сессию, адресный backstop ×20 (`perSession`, пакет 3B). Тело JSON требует `phone: string`; строка обрезается и проверяется по `^\+[1-9]\d{7,14}$`.
 
 ```json
 {"phone": "+996555123456"}

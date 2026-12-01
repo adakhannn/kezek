@@ -49,5 +49,5 @@ async function startSignIn(request: Request) {
 }
 
 export async function GET(request: Request) {
-    return withRateLimit(request, { ...RateLimitConfigs.auth, keyPrefix: 'yandex-sign-in-start' }, () => startSignIn(request), "/api/auth/yandex/start");
+    return withRateLimit(request, { ...RateLimitConfigs.auth, maxRequests: 20, keyPrefix: 'yandex-sign-in-start' }, () => startSignIn(request), "/api/auth/yandex/start");
 }

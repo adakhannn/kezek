@@ -1,8 +1,8 @@
 import { linkTelegramAccount, type TelegramLinkSupabaseLike } from '@/lib/telegramLinkService';
-import { normalizeTelegramData, verifyTelegramAuth } from '@/lib/telegram/verify';
+import { normalizeTelegramData, verifyTelegramAuthOnce } from '@/lib/telegram/verify';
 
 jest.mock('@/lib/telegram/verify', () => ({
-  verifyTelegramAuth: jest.fn(),
+  verifyTelegramAuthOnce: jest.fn(),
   normalizeTelegramData: jest.fn(),
 }));
 
@@ -23,7 +23,7 @@ describe('telegramLinkService', () => {
 
   beforeEach(() => {
     jest.clearAllMocks();
-    (verifyTelegramAuth as jest.Mock).mockReturnValue(true);
+    (verifyTelegramAuthOnce as jest.Mock).mockResolvedValue({ ok: true });
     (normalizeTelegramData as jest.Mock).mockReturnValue({
       telegram_id: telegramId,
       full_name: 'Test User',
@@ -34,7 +34,7 @@ describe('telegramLinkService', () => {
 
   test('rejects invalid signature', async () => {
     const admin = createAdmin();
-    (verifyTelegramAuth as jest.Mock).mockReturnValue(false);
+    (verifyTelegramAuthOnce as jest.Mock).mockResolvedValue({ ok: false, code: 'invalid_signature' });
 
     const result = await linkTelegramAccount({
       admin,

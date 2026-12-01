@@ -10,7 +10,7 @@ const telegramMobileStartRateLimit = routeRateLimit(
     'api/auth/telegram/mobile/start',
     RateLimitConfigs.auth,
     {
-        maxRequests: 8,
+        maxRequests: 20,
         windowMs: 15 * 60 * 1000,
     },
 );

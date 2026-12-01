@@ -6,6 +6,7 @@ import { NextResponse } from 'next/server';
 import { z } from 'zod';
 
 import { createErrorResponse } from '../apiErrorHandler';
+import { logError } from '../log';
 
 /**
  * Результат валидации
@@ -79,13 +80,14 @@ export async function validateRequest<T extends z.ZodTypeAny>(
             };
         }
         
-        // Неизвестная ошибка
+        // Неизвестная ошибка: текст остаётся в логе, не в ответе (package 3B)
+        logError('ApiValidation', 'Unexpected validation failure', error);
         return {
             success: false,
             response: createErrorResponse(
                 'validation',
                 'Failed to validate request',
-                error instanceof Error ? error.message : String(error),
+                undefined,
                 400
             ),
         };
@@ -178,12 +180,13 @@ export function validateQuery<T extends z.ZodTypeAny>(
             };
         }
         
+        logError('ApiValidation', 'Unexpected query validation failure', error);
         return {
             success: false,
             response: createErrorResponse(
                 'validation',
                 'Failed to validate query parameters',
-                error instanceof Error ? error.message : String(error),
+                undefined,
                 400
             ),
         };

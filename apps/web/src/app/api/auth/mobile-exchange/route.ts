@@ -8,7 +8,7 @@ import {
 import { RateLimitConfigs, routeRateLimit, withRateLimit } from '@/lib/rateLimit';
 
 export async function POST(request: NextRequest) {
-  return withRateLimit(request, routeRateLimit('api/auth/mobile-exchange', RateLimitConfigs.auth), () =>
+  return withRateLimit(request, routeRateLimit('api/auth/mobile-exchange', RateLimitConfigs.auth, { maxRequests: 20 }), () =>
     withErrorHandler('MobileExchange', () => runMobileExchangePostHttp(request)),
       "/api/auth/mobile-exchange",
   );

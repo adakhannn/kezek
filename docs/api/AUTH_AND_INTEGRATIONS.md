@@ -30,11 +30,11 @@
 
 Цепочка: [route](../../apps/web/src/app/api/auth/telegram/login/route.ts) → [HTTP](../../apps/web/src/lib/telegramLoginHttpService.ts) → [route service](../../apps/web/src/lib/telegramLoginRouteService.ts) → [login service](../../apps/web/src/lib/telegramLoginService.ts).
 
-- **Auth:** существующая session не требуется. Проверяется подпись Telegram Login Widget с `TELEGRAM_BOT_TOKEN`; [verifyTelegramAuth](../../apps/web/src/lib/telegram/verify.ts) отклоняет данные старше 24 часов. Это не вход через строку Mini App `initData`.
-- **Input:** JSON полей `TelegramAuthData`: обязательны `id`, `hash`, `auth_date`; опциональны `first_name`, `last_name`, `username`, `photo_url`. HTTP делает TypeScript cast; service проверяет truthiness трех обязательных полей и подпись, но не применяет `telegramAuthDataSchema`. В verifier нет отдельного запрета даты из будущего.
+- **Auth:** существующая session не требуется. Проверяется подпись Telegram Login Widget с `TELEGRAM_BOT_TOKEN`; [verifyTelegramAuthOnce](../../apps/web/src/lib/telegram/verify.ts) принимает `auth_date` не старше 10 минут (плюс 60 с расхождения часов) и не позже чем через 60 с в будущем, сравнивает HMAC за постоянное время и принимает один подписанный payload один раз (hash занимается в общем хранилище лимитера на 15 минут, отдельно для `login` и `link`; недоступное хранилище — отказ). Это не вход через строку Mini App `initData`.
+- **Input:** JSON полей `TelegramAuthData`: обязательны `id`, `hash`, `auth_date`; опциональны `first_name`, `last_name`, `username`, `photo_url`. HTTP делает TypeScript cast; service проверяет truthiness трех обязательных полей, формат hash (64 hex), свежесть и подпись, но не применяет `telegramAuthDataSchema`.
 - **Success:** `200 S(data)` с `userId`, `email`, `password`, `needsSignIn: true`, `redirect: "/"`; текущий lower service также возвращает `linkage` (`existing` или `created`), сохраняемый adapter. Точный источник — `TelegramLoginResult` и возврат `handleTelegramLogin`. Ответ содержит учетные данные для следующего client sign-in; session/cookie этот endpoint не создает.
-- **Errors:** 400 `validation`, `details.code` = `missing_data` / `invalid_signature`; 503 `service_unavailable` / `service_key_missing`; 500 `internal` с `auth_error` / `session_error` при создании auth user или подготовке password. Нет bot token — проверка подписи завершается false.
-- **Limiter:** `auth/route`, prefix `api/auth/telegram/login`.
+- **Errors:** 400 `validation`, `details.code` = `missing_data` / `invalid_signature`; 401 `auth` / `auth_expired` (устаревшие или будущие данные); 409 `conflict` / `auth_replayed` (payload уже использован); 503 `service_unavailable` / `service_key_missing`, `not_configured` (нет bot token) или `unavailable` (общее хранилище не ответило); 500 `internal` с `auth_error` / `session_error` при создании auth user или подготовке password.
+- **Limiter:** `auth/route` с override **20 / 15 минут** на адрес (CGNAT; подбор исключён подписью и однократностью, пакет 3B), prefix `api/auth/telegram/login`.
 - **Side effects / ограничения:** находит профиль по Telegram ID либо создает auth user и profile; обновляет Telegram-поля и сбрасывает password для входа. Некоторые ошибки записи profile/metadata только логируются, поэтому 200 не подтверждает успешность каждой сопутствующей записи. Ответ нельзя сохранять в логи или примеры с реальными credentials.
 
 <!-- api-contract: POST /api/auth/telegram/link -->
@@ -42,11 +42,11 @@
 
 Цепочка: [route](../../apps/web/src/app/api/auth/telegram/link/route.ts) → [HTTP](../../apps/web/src/lib/telegramLinkHttpService.ts) → [service](../../apps/web/src/lib/telegramLinkService.ts).
 
-- **Auth:** cookie session, затем та же проверка Telegram Widget signature.
+- **Auth:** cookie session, затем та же проверка Telegram Widget signature, свежести и однократности (purpose `link`).
 - **Input:** строгая [telegramAuthDataSchema](../../apps/web/src/lib/validation/schemas.ts): положительные целые `id` и `auth_date`, непустой `hash`, необязательные строки имени/username и URL `photo_url`; лишние поля отклоняются. В отличие от login, здесь действительно вызывается `validateRequest`.
 - **Success:** `200 S({message: "Telegram успешно привязан"})`.
-- **Errors:** 401 `auth`; 400 `validation` для JSON/schema/signature; занятый другим профилем Telegram ID дает **400 `conflict`**, `details.code: "already_linked"`; 500 `internal` / `update_error` при записи profile.
-- **Limiter:** `auth/route`, prefix `api/auth/telegram/link`.
+- **Errors:** 401 `auth`; 400 `validation` для JSON/schema/signature; 401 `auth_expired`, 409 `auth_replayed`, 503 `not_configured` / `unavailable` — как у login; занятый другим профилем Telegram ID дает **400 `conflict`**, `details.code: "already_linked"`; 500 `internal` / `update_error` при записи profile.
+- **Limiter:** `auth/route` 5 / 15 минут на сессию, адресный backstop ×20 (`perSession`, пакет 3B), prefix `api/auth/telegram/link`.
 - **Side effects / ограничения:** обновляет `profiles.telegram_*`, `telegram_verified`, затем auth user metadata. Ошибка последнего шага логируется и не отменяет 200; общей транзакции этих записей нет.
 
 <!-- api-contract: POST /api/auth/sign-out -->
@@ -72,7 +72,7 @@
 
 | Method / input | Проверка и limiter | Ответ |
 | --- | --- | --- |
-| POST JSON `code`, `codeVerifier` | Code: 43 base64url символа, verifier: 43–128 символов RFC7636; лишние поля и token ingress отклоняются. `auth/route`, отдельный prefix | `200 S({accessToken,refreshToken})`; 400 validation для формата, 400 invalid_grant для чужого verifier/неизвестного/просроченного/повторного grant; 503 service_unavailable при storage/Auth failure |
+| POST JSON `code`, `codeVerifier` | Code: 43 base64url символа, verifier: 43–128 символов RFC7636; лишние поля и token ingress отклоняются. `auth/route` с override 20 / 15 минут на адрес (одноразовый код с PKCE; CGNAT, пакет 3B), отдельный prefix | `200 S({accessToken,refreshToken})`; 400 validation для формата, 400 invalid_grant для чужого verifier/неизвестного/просроченного/повторного grant; 503 service_unavailable при storage/Auth failure |
 | GET, любые query | Discovery и обмен отключены; нет обращения к grant storage | 410 gone, без pending/code/session данных |
 
 После подтверждения identity только серверный caller создаёт случайный 32-byte grant. БД хранит SHA256 кода, SHA256 verifier инициатора, user ID и TTL **2 минуты**; access/refresh tokens в storage отсутствуют. Challenge берётся из сохранённой Telegram/WhatsApp attempt, а не из подтверждающего запроса. RPC атомарно отмечает grant consumed только при совпадении обоих hashes и непросроченном TTL; конкурентный повтор не получает user ID. Issuance удаляет до 500 истёкших grant за вызов. Публичные DB roles не имеют доступа к таблице/RPC.
@@ -281,7 +281,7 @@
 - **Auth / input:** Bearer мобильного приложения (B5, 26 ноября 2026) или cookie session. Optional JSON `phone` (строка); иначе берется `profiles.whatsapp_phone`. Malformed JSON в HTTP превращается в отсутствие `phone`, а не обязательный 400. Номер нормализуется через [normalizePhoneToE164](../../apps/web/src/lib/senders/sms.ts) (правдоподобный E.164, +996 — 9 цифр); уже подтвержденный тот же номер отклоняется. Коды уходят только на номера разрешённых стран ([whatsAppOtpLimits](../../apps/web/src/lib/whatsAppOtpLimits.ts): +996).
 - **Success:** `200 S({message: "Код отправлен на WhatsApp"})`.
 - **Errors:** 401 `auth`; 400 `validation` с `details.code`: `profile_error`, `no_phone`, `invalid_phone`, `country_not_supported`, `already_verified`; 429 `rate_limit` с `details.code` `account_rate_limit` (3 / 15 мин на аккаунт), `account_daily_limit` (10 / 24 ч на аккаунт), `phone_rate_limit`, `phone_daily_limit`, `phone_blocked`, `global_daily_cap` и `Retry-After`; 503 `service_unavailable` — limiter недоступен; 503 `internal` / `otp_template_not_configured`; 500 `internal` / `otp_save_failed` либо `send_failed`.
-- **Limiter:** `auth/route`, prefix `api/whatsapp/send-otp`; лимиты аккаунта, номера и сервиса в общем limiter списываются атомарно перед сохранением и отправкой кода (security package 1, [RATE_LIMITING](../../RATE_LIMITING.md)).
+- **Limiter:** `auth/route` 5 / 15 минут на сессию, адресный backstop ×20 (`perSession`, пакет 3B), prefix `api/whatsapp/send-otp`; лимиты аккаунта, номера и сервиса в общем limiter списываются атомарно перед сохранением и отправкой кода (security package 1, [RATE_LIMITING](../../RATE_LIMITING.md)).
 - **Side effects / ограничения:** генерирует 6-значный код через `Math.random`, записывает plaintext `whatsapp_otp_code`, expiry +10 минут и номер в auth **user_metadata**, затем отправляет WhatsApp template. Route требует настроенного auth template. Неуспешная отправка не откатывает уже сохраненный OTP. Наличие кода в пользовательских metadata — открытая граница доверия: этот механизм нельзя считать доказательством владения телефоном без отдельной security проверки.
 
 <!-- api-contract: POST /api/whatsapp/verify-otp -->
@@ -292,7 +292,7 @@
 - **Auth / input:** Bearer мобильного приложения (B5) или cookie session; JSON `code`, ожидается строка из 6 цифр. `phone` в body не используется: код, expiry и номер берутся из текущего `user.user_metadata`. TypeScript cast не является полной runtime схемой; service проверяет regex и строгое равенство сохраненному коду.
 - **Success:** `200 S({message: "WhatsApp номер подтвержден"})`. Нет `session`, access token или refresh token.
 - **Errors:** 400 `validation` для invalid JSON или `details.code`: `invalid_code`, `no_code`, `expired`, `wrong_code`, `invalid_phone`; 401 `auth`; 409 `conflict` / `whatsapp_identity_already_linked`; 500 `internal` / `auth_owner_lookup_failed`, `profile_lookup_failed`, `auth_phone_release_failed` либо `update_failed`.
-- **Limiter:** `auth/route`, prefix `api/whatsapp/verify-otp`; счетчик независим от send-otp, но основан на IP. Отдельного лимита попыток на конкретный OTP/user в service нет.
+- **Limiter:** `auth/route` 5 / 15 минут на сессию, адресный backstop ×20 (`perSession`, пакет 3B), prefix `api/whatsapp/verify-otp`; счетчик независим от send-otp. Отдельного лимита попыток на конкретный OTP/user в service нет.
 - **Side effects / ограничения:** owner lookup признаёт хозяином номера только профиль с привязкой, подтверждённой WhatsApp-кодом, и аккаунт с подтверждённым телефоном (`find_accounts_by_contact`); неподтверждённый `auth.users.phone`, `user_metadata.phone` и `profiles.phone` не учитываются (ENG-70). Если вместо ранее подтверждённого номера подтверждается другой, прежний сначала освобождается из Auth-записи (`release_auth_phone`, API-10). Затем service обновляет `profiles.whatsapp_phone` и `whatsapp_verified` и очищает OTP metadata. Ошибка очистки лишь логируется; операции не объединены транзакцией. Expiry проверяется только если поле присутствует; источник проверяемого секрета — пользовательские metadata. Success этой реализации не следует трактовать как закрытый security gate.
 
 ## Граница проверки

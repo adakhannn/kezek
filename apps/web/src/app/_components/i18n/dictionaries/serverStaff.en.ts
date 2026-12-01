@@ -69,6 +69,7 @@ export const serverStaffEn = {
     'server.staff.percentSumMustBe100': 'The percentages must add up to 100',
     'server.staff.avatarFileMissing': 'No file was provided',
     'server.staff.avatarFileNotImage': 'The file must be an image',
+    'server.staff.avatarFileType': 'Use a photo in JPEG, PNG or WebP format.',
     'server.staff.avatarFileTooLarge': 'File size must not exceed 5MB',
 
     // Staff transfer
