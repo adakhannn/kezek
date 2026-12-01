@@ -137,6 +137,13 @@ HTTP RPC deadline — 10 секунд, SQL lock timeout — 5 секунд, rout
 
 Считаются только записи публичного гостевого пути: команда помечает их `bookings.source = 'guest'`; записи без клиента, которые вносит сам бизнес (ресепшен, приложение мастера, кабинет — `/api/bookings/internal`), гостевых лимитов не расходуют. День считается в часовом поясе бизнеса (`businesses.tz`, NULL = Asia/Bishkek). Сообщения на русском, `serverMessages` переводит их на ky/en; сайт и приложение показывают тексты своих словарей по коду. Клиентские записи (`quick-hold`) гостевыми лимитами не считаются; записи, созданные бизнесом (`/api/bookings/internal`), горизонтом не ограничены.
 
+Капча Turnstile (пакет безопасности 2, [guestBookingCaptcha.ts](../../apps/web/src/lib/guestBookingCaptcha.ts), [turnstile.ts](../../apps/web/src/lib/turnstile.ts)) действует, только когда на сервере задан `TURNSTILE_SECRET_KEY`. Тогда после валидации тела новый запрос должен нести заголовок `X-Turnstile-Token` (токен виджета, action `guest_booking`); сервер проверяет его в Cloudflare siteverify (тайм-аут 3 с, hostname сайта или запроса, action). Если для этого `Idempotency-Key` и секрета гостя уже есть сохранённый ответ, токен не нужен: повтор получает тот же receipt. Недоступность Cloudflare — fail-open с предупреждением; лимиты выше продолжают действовать. Подробности и выключение — [OPERATIONS](../OPERATIONS.md#капча-turnstile-на-гостевой-записи).
+
+| Ошибка | Условие |
+| --- | --- |
+| `400 / captcha_required` | Капча включена, запрос новый, заголовка `X-Turnstile-Token` нет |
+| `400 / captcha_failed` | Cloudflare отклонил токен (неверный, истёкший, уже использованный) или hostname/action не совпали |
+
 Ошибки: `400 / validation` для headers/JSON/схемы/доменных и известных SQL validation errors; `409 / booking_slot_unavailable` или `booking_request_conflict`; `503 / service_unavailable` при неопределённом результате или внутреннем отказе; `429` от limiter. Секрет гостевого запроса хешируется в receipt и привязывает replay к инициатору; тот же request ID с другим секретом или payload отклоняется. Поля `client_id`/`p_actor_id` в теле не переводят гостя в authenticated flow. После сетевого сбоя повторяют тот же ключ, секрет и payload. Команда либо фиксирует всю бронь с подтверждением и outbox, либо откатывается; отсутствие ответа всё равно требует replay, поскольку commit мог уже завершиться.
 
 <!-- api-contract: POST /api/bookings/[id]/mark-attendance -->

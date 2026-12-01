@@ -26,6 +26,8 @@ export const serverBookingKy = {
     'server.booking.guestBusinessDailyLimit': 'Салон бүгүн аккаунтсуз жазылууларды мындан ары кабыл албайт. Аккаунтка кириңиз же эртең кайталаңыз.',
     'server.booking.tooFarAhead': '60 күндөн ашык алдын ала жазылууга болбойт. Жакыныраак күндү тандаңыз.',
     'server.booking.guestPhoneInvalid': 'Телефон номерин текшериңиз: эл аралык форматта жазыңыз, мисалы +996 555 123 456.',
+    'server.booking.captchaRequired': 'Робот эмес экениңизди ырастап, жазылууну кайра жөнөтүңүз.',
+    'server.booking.captchaFailed': '«Робот эмесмин» текшерүүсү өтпөй калды же эскирди. Аны кайра өтүп, жазылууну кайталаңыз.',
     'server.booking.attendanceBookingNotFound': 'Бронь табылган жок',
     'server.booking.attendancePastOnly': 'Келүүнү өткөн брондоолор үчүн гана белгилөөгө болот',
     'server.booking.attendanceBookingChanged': 'Брондоонун статусу же финансылык маалыматтары өзгөрдү. Текшерүү талап кылынат; автоматтык оңдоо аткарылган жок.',

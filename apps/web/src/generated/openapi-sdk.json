@@ -11,7 +11,7 @@
       "description": "Same origin. SDK consumers must configure their own approved base URL."
     }
   ],
-  "x-reviewed-source-sha256": "5d2da5c2551272a741603f08c17149c671ae5eadfbb821077f91573067ebbd68",
+  "x-reviewed-source-sha256": "e8b7528aaed6562df8f202058e080f0097c978c9766128d23683ac2819850092",
   "x-reviewed-sources": [
     "apps/web/src/app/api/quick-book-guest/route.ts",
     "apps/web/src/app/api/quick-hold/route.ts",
@@ -21,6 +21,7 @@
     "apps/web/src/lib/authBiz.ts",
     "apps/web/src/lib/bookingRequestHttp.ts",
     "apps/web/src/lib/bookingRequestService.ts",
+    "apps/web/src/lib/guestBookingCaptcha.ts",
     "apps/web/src/lib/quickBookGuestHttpService.ts",
     "apps/web/src/lib/quickBookGuestService.ts",
     "apps/web/src/lib/quickHoldHttpService.ts",
@@ -33,6 +34,7 @@
     "apps/web/src/lib/staffShiftItemsHttpService.ts",
     "apps/web/src/lib/staffShiftItemsRouteService.ts",
     "apps/web/src/lib/staffShiftItemsService.ts",
+    "apps/web/src/lib/turnstile.ts",
     "apps/web/src/lib/validation/apiValidation.ts",
     "apps/web/src/lib/validation/bookingSchemas.ts",
     "apps/web/src/lib/validation/schemas.ts",
@@ -673,6 +675,16 @@
               "pattern": "^[a-f0-9]{64}$"
             },
             "description": "32 cryptographically random bytes encoded as lowercase hex, retained with this attempt. Never log it."
+          },
+          {
+            "name": "X-Turnstile-Token",
+            "in": "header",
+            "required": false,
+            "schema": {
+              "type": "string",
+              "maxLength": 2048
+            },
+            "description": "Cloudflare Turnstile widget token (action guest_booking). Required for a new request only while the server has TURNSTILE_SECRET_KEY: missing gives 400 captcha_required, rejected gives 400 captcha_failed. A retry of an already answered request id needs no token."
           }
         ],
         "x-next-route": "/api/quick-book-guest",

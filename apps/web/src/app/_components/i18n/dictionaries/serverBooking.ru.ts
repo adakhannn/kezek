@@ -26,6 +26,8 @@ export const serverBookingRu = {
     'server.booking.guestBusinessDailyLimit': 'Салон сегодня больше не принимает записи без входа. Войдите в аккаунт или попробуйте завтра.',
     'server.booking.tooFarAhead': 'Записаться можно не более чем на 60 дней вперёд. Выберите более близкую дату.',
     'server.booking.guestPhoneInvalid': 'Проверьте номер телефона: укажите его в международном формате, например +996 555 123 456.',
+    'server.booking.captchaRequired': 'Подтвердите, что вы не робот, и отправьте запись ещё раз.',
+    'server.booking.captchaFailed': 'Проверка «я не робот» не пройдена или устарела. Пройдите её ещё раз и повторите запись.',
     'server.booking.attendanceBookingNotFound': 'Бронь не найдена',
     'server.booking.attendancePastOnly': 'Можно отмечать посещение только для прошедших броней',
     'server.booking.attendanceBookingChanged': 'Статус или финансовые данные брони изменились. Требуется проверка; автоматическое исправление не выполнено.',

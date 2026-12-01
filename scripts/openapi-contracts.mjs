@@ -74,7 +74,7 @@ export const reviewedOperations = {
     },
     'POST /api/quick-book-guest': {
         ...operation('quickBookGuest', 'Bookings', 'Confirm a guest booking', 'QuickBookGuestInput', 'BookingSuccess', 'No login required. The caller must retain both request identity and guest proof for exact retries. Confirmation commits a durable notification event; success does not mean a message has been delivered.', [400, 401, 409, 429, 500, 503]),
-        security: [], parameters: [requestIdentity, { name: 'X-Booking-Client-Token', in: 'header', required: true, schema: { type: 'string', pattern: '^[a-f0-9]{64}$' }, description: '32 cryptographically random bytes encoded as lowercase hex, retained with this attempt. Never log it.' }],
+        security: [], parameters: [requestIdentity, { name: 'X-Booking-Client-Token', in: 'header', required: true, schema: { type: 'string', pattern: '^[a-f0-9]{64}$' }, description: '32 cryptographically random bytes encoded as lowercase hex, retained with this attempt. Never log it.' }, { name: 'X-Turnstile-Token', in: 'header', required: false, schema: { type: 'string', maxLength: 2048 }, description: 'Cloudflare Turnstile widget token (action guest_booking). Required for a new request only while the server has TURNSTILE_SECRET_KEY: missing gives 400 captcha_required, rejected gives 400 captcha_failed. A retry of an already answered request id needs no token.' }],
     },
     'POST /api/staff/shift/items': {
         ...operation('saveShiftItems', 'Shifts', 'Replace a shift ledger using the original revision', 'SaveShiftItemsInput', 'SaveShiftItemsSuccess', 'Authenticated staff may save their existing shift; staffId selects manager cookie-session authorization for a tenant-owned staff member. Saves are atomic and return canonical rows/revision. A 409 requires explicit review of the preserved draft against a fresh snapshot. Serialize Save and Close; an uncertain response is not permission to overwrite using a new revision.', [400, 401, 403, 409, 429, 500, 503]),
@@ -93,6 +93,7 @@ export const reviewedSources = [
     'packages/core-domain/src/booking/validation.ts', 'apps/web/src/lib/bookingRequestHttp.ts',
     'apps/web/src/lib/bookingRequestService.ts', 'apps/web/src/lib/quickHoldHttpService.ts',
     'apps/web/src/lib/quickBookGuestHttpService.ts', 'apps/web/src/lib/quickHoldService.ts', 'apps/web/src/lib/quickBookGuestService.ts',
+    'apps/web/src/lib/guestBookingCaptcha.ts', 'apps/web/src/lib/turnstile.ts',
     'apps/web/src/lib/requestAuthContext.ts', 'apps/web/src/lib/authBiz.ts', 'apps/web/src/lib/rateLimit.ts',
     'apps/web/src/lib/staffShiftItemsHttpService.ts', 'apps/web/src/lib/staffShiftItemsRouteService.ts',
     'apps/web/src/lib/staffShiftItemsService.ts', 'apps/web/src/lib/staffShiftCloseHttpService.ts',

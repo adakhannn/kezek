@@ -26,6 +26,8 @@ export const serverBookingEn = {
     'server.booking.guestBusinessDailyLimit': 'This salon is not taking more bookings without an account today. Sign in or try again tomorrow.',
     'server.booking.tooFarAhead': 'You can book at most 60 days ahead. Choose an earlier date.',
     'server.booking.guestPhoneInvalid': 'Check the phone number: enter it in international format, for example +996 555 123 456.',
+    'server.booking.captchaRequired': 'Confirm that you are not a robot and send the booking again.',
+    'server.booking.captchaFailed': 'The "not a robot" check failed or expired. Complete it again and retry the booking.',
     'server.booking.attendanceBookingNotFound': 'Booking not found',
     'server.booking.attendancePastOnly': 'Attendance can only be marked for past bookings',
     'server.booking.attendanceBookingChanged': 'The booking status or financial data has changed. A review is needed; nothing was corrected automatically.',
