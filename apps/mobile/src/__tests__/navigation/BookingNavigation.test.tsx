@@ -1,5 +1,5 @@
 import React from 'react';
-import { render, screen } from '@testing-library/react-native';
+import { act, fireEvent, render, screen } from '@testing-library/react-native';
 import { QueryClientProvider } from '@tanstack/react-query';
 
 import { createTestQueryClient } from '../testQueryClient';
@@ -12,9 +12,12 @@ import BookingStep6Confirm from '../../screens/booking/BookingStep6Confirm';
 import { BookingProvider } from '../../contexts/BookingContext';
 import { supabase } from '../../lib/supabase';
 
+const mockNavigate = jest.fn();
+const mockDispatch = jest.fn();
 jest.mock('@react-navigation/native', () => ({
     useNavigation: () => ({
-        navigate: jest.fn(),
+        navigate: mockNavigate,
+        dispatch: mockDispatch,
         goBack: jest.fn(),
         setOptions: jest.fn(),
     }),
@@ -51,11 +54,12 @@ jest.mock('../../lib/api', () => ({
     apiRequest: jest.fn(async () => ({ ok: true, data: [] })),
 }));
 
+let mockBookingSuccess: ((bookingId: string) => void) | undefined;
 jest.mock('../../hooks/useConfirmBooking', () => ({
-    useConfirmBooking: () => ({
-        createBooking: jest.fn(),
-        isPending: false,
-    }),
+    useConfirmBooking: (options: { onSuccess?: (bookingId: string) => void }) => {
+        mockBookingSuccess = options.onSuccess;
+        return { createBooking: jest.fn(), isPending: false };
+    },
 }));
 
 describe('Booking Navigation', () => {
@@ -111,12 +115,30 @@ describe('Booking Navigation', () => {
         expect(await screen.findByText('Записаться')).toBeTruthy();
     });
 
-    test('step 6 offers a guest booking and signing in without a session (C1)', async () => {
+    test('step 6 signed out asks to sign in instead of a guest form that the captcha would refuse (C1)', async () => {
         jest.mocked(supabase.auth.getSession).mockResolvedValueOnce({ data: { session: null }, error: null } as never);
         renderWithProviders(<BookingStep6Confirm />);
 
-        expect(await screen.findByText('Записаться как гость')).toBeTruthy();
-        expect(screen.getByText('Войти и записаться')).toBeTruthy();
+        expect(await screen.findByText('Войдите, чтобы записаться')).toBeTruthy();
+        expect(screen.queryByText('Записаться как гость')).toBeNull();
+        expect(screen.queryByText('Ваше имя')).toBeNull();
         expect(screen.queryByText('Записаться')).toBeNull();
+        fireEvent.press(screen.getByText('Войти и записаться'));
+        expect(mockNavigate).toHaveBeenCalledWith('Auth');
+    });
+
+    test('a created booking replaces the wizard with its details', async () => {
+        jest.mocked(supabase.auth.getSession).mockResolvedValueOnce({
+            data: { session: { user: { id: 'user-1' } } },
+            error: null,
+        } as never);
+        renderWithProviders(<BookingStep6Confirm />);
+        expect(await screen.findByText('Записаться')).toBeTruthy();
+
+        act(() => mockBookingSuccess?.('booking-77'));
+        expect(mockDispatch).toHaveBeenCalledTimes(1);
+        expect(typeof mockDispatch.mock.calls[0][0]).toBe('function');
+        // No push of the details over an emptied step 6.
+        expect(mockNavigate).not.toHaveBeenCalledWith('BookingDetails', expect.anything());
     });
 });

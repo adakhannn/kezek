@@ -8,17 +8,13 @@ import { formatTimeSlot } from '@shared-client/formatters';
 import { resolveBusinessTimeZone } from '@shared-client/timezone';
 import { colors } from '../../constants/colors';
 import { radii, space, typeScale } from '../../constants/theme';
-import Button from '../../components/ui/Button';
-import EmptyState from '../../components/ui/EmptyState';
 import FeedbackBanner from '../../components/ui/FeedbackBanner';
 import { ListGroup } from '../../components/ui/ListRow';
 import OfflineBanner from '../../components/ui/OfflineBanner';
 import RatingBadge from '../../components/ui/RatingBadge';
-import Screen from '../../components/ui/Screen';
 import { translatePlural, useLanguage } from '../../i18n';
 import { RootStackParamList } from '../../navigation/types';
 import { getServiceName } from '../../utils/i18n';
-import BookingGuestForm from './BookingGuestForm';
 import { BookingStepScreen, bookingStepStyles } from './BookingStepLayout';
 import { useBookingStep6Confirm } from './useBookingStep6Confirm';
 
@@ -40,14 +36,8 @@ export default function BookingStep6Confirm() {
         handleCreateBooking,
         isOffline,
         isPending,
-        isGuest,
-        guestContacts,
-        updateGuestContacts,
-        guestError,
-        handleCreateGuestBooking,
-        guestBookingId,
-        finishGuestBooking,
-        signInInstead,
+        isSignedOut,
+        signIn,
     } = useBookingStep6Confirm(navigation);
     const selectedBranch = bookingData.branches.find((branch) => branch.id === bookingData.branchId);
     const { t } = useLanguage();
@@ -55,35 +45,17 @@ export default function BookingStep6Confirm() {
     const isMultiple = selectedServices.length > 1;
     const blocked = isPending || !bookingData.selectedSlot || isOffline;
 
-    if (guestBookingId) {
-        return (
-            <Screen>
-                <EmptyState
-                    icon="checkmark-circle-outline"
-                    title={t('booking.guest.successTitle')}
-                    message={t('booking.guest.successMessage')}
-                    action={
-                        <Button
-                            title={t('booking.guest.done')}
-                            onPress={finishGuestBooking}
-                            variant="primary"
-                            fullWidth
-                        />
-                    }
-                />
-            </Screen>
-        );
-    }
-
-    // The account state decides the action: book (signed in) or book as a guest (C1).
-    const next = isGuest === true
-        ? { title: t('booking.guest.book'), onPress: handleCreateGuestBooking, loading: isPending, disabled: blocked }
-        : isGuest === false
+    // The account state decides the action: book (signed in) or sign in first (C1). A guest booking
+    // needs the website's captcha, which the app cannot show.
+    const next = isSignedOut === true
+        ? { title: t('booking.signIn.cta'), onPress: signIn, testID: 'booking-sign-in' }
+        : isSignedOut === false
             ? { title: t('booking.book'), onPress: handleCreateBooking, loading: isPending, disabled: blocked }
             : undefined;
 
     return (
-        <BookingStepScreen step={6} keyboard back={() => navigation.goBack()} next={next}>
+        // A new account state starts the step at the top (the sign-in note above the button goes away).
+        <BookingStepScreen key={isSignedOut ? 'signed-out' : 'signed-in'} step={6} back={() => navigation.goBack()} next={next}>
             {isOffline ? (
                 <OfflineBanner message={t('booking.step6.offline')} style={bookingStepStyles.banner} />
             ) : null}
@@ -144,15 +116,12 @@ export default function BookingStep6Confirm() {
                 />
             ) : null}
 
-            {isGuest ? (
-                <BookingGuestForm
-                    contacts={guestContacts}
-                    onChange={updateGuestContacts}
-                    error={guestError}
-                    onSubmit={handleCreateGuestBooking}
-                    onSignIn={signInInstead}
-                    submitting={isPending}
-                    disabled={blocked}
+            {isSignedOut ? (
+                <FeedbackBanner
+                    variant="info"
+                    title={t('booking.signIn.title')}
+                    message={t('booking.signIn.message')}
+                    style={bookingStepStyles.banner}
                 />
             ) : null}
         </BookingStepScreen>
