@@ -575,6 +575,11 @@ const expectFailure = (statement, pattern) => {
     // 20261201090000 adds the guest limits and the 60-day horizon (the far-future dates above predate
     // it); test-guest-booking-limits-isolated covers that migration.
     sql(source('20261201090000_guest_booking_limits.sql'));
+    // 20261202090000 drops the three-argument overload (no guest limits, unused); the four-argument
+    // command keeps its service_role-only grant.
+    sql(source('20261202090000_drop_legacy_create_confirmed_booking.sql'));
+    assert.equal(sql("select to_regprocedure('public.create_confirmed_booking(uuid,jsonb,text)') is null;"), 't', 'legacy overload dropped');
+    assert.equal(sql("select has_function_privilege('service_role','create_confirmed_booking(uuid,jsonb,text,uuid)','execute');"), 't');
     await assertLiveFunctions(sql, { suite: 'test-booking-requests-isolated.cjs', stubs: {
       'public.schedule_contains_booking(uuid,uuid,timestamp with time zone,timestamp with time zone)': {
         reason: 'synthetic schedule: every requested time is inside working hours; the explicit schedule tables are outside this suite',
