@@ -38,7 +38,7 @@ function mockParticipants(client: ParticipantData, staff: ParticipantData, owner
 
 test('one common recipient policy deduplicates roles/channels and persists full personalized messages', async () => {
     mockParticipants(
-        participant({ email: 'CLIENT@example.invalid', telegramId: 123, telegramVerified: true, whatsappPhone: '+996555000111', whatsappVerified: true }),
+        participant({ email: 'CLIENT@example.invalid', notificationEmails: ['client@example.invalid'], telegramId: 123, telegramVerified: true, whatsappPhone: '+996555000111', whatsappVerified: true }),
         participant({ email: 'client@example.invalid', telegramId: 123, whatsappPhone: '+996555000111' }),
         participant({ email: 'owner@example.invalid', telegramId: 456, whatsappPhone: '+996555000222' }),
     );
@@ -57,7 +57,7 @@ test('one common recipient policy deduplicates roles/channels and persists full 
 
 test('client verification and explicit opt-outs are honored without skipping messages merely because provider config is absent', async () => {
     mockParticipants(
-        participant({ email: 'client@example.invalid', notifyEmail: false, telegramId: 123, whatsappPhone: '+996555000111' }),
+        participant({ email: 'client@example.invalid', notificationEmails: ['client@example.invalid'], notifyEmail: false, telegramId: 123, whatsappPhone: '+996555000111' }),
         participant({ notifyEmail: false, telegramId: 456, notifyTelegram: false, whatsappPhone: '+996555000222', notifyWhatsApp: false }),
         participant({ notifyEmail: false, notifyTelegram: false, notifyWhatsApp: false }),
     );
@@ -68,7 +68,7 @@ test('client verification and explicit opt-outs are honored without skipping mes
 test.each(['', '   '])('EMAIL_FROM %j turns e-mail off: no e-mail deliveries are planned, other channels are (R25-13)', async from => {
     jest.mocked(getEmailFrom).mockReturnValueOnce(from);
     mockParticipants(
-        participant({ email: 'client@example.invalid', telegramId: 123, telegramVerified: true }),
+        participant({ email: 'client@example.invalid', notificationEmails: ['client@example.invalid'], telegramId: 123, telegramVerified: true }),
         participant({ email: 'staff@example.invalid' }), participant({ email: 'owner@example.invalid' }),
     );
     const plan = await planBookingNotifications({} as never, booking, 'confirm');
@@ -87,7 +87,7 @@ test.each([
     ['Asia/Bishkek', '12:30', '13:30'],
     [null, '12:30', '13:30'],
 ])('business timezone %s controls payload local times across the DST boundary', async (tz, start, end) => {
-    mockParticipants(participant({ email: 'client@example.invalid' }), participant(), participant());
+    mockParticipants(participant({ email: 'client@example.invalid', notificationEmails: ['client@example.invalid'] }), participant(), participant());
     const plan = await planBookingNotifications({} as never, { ...booking,
         start_at: '2026-03-08T06:30:00Z', end_at: '2026-03-08T07:30:00Z',
         biz: { ...booking.biz as object, tz } as BookingRow['biz'],
@@ -104,7 +104,7 @@ test.each(['', 'Invalid/Zone', undefined])('missing/invalid business timezone %j
 });
 
 describe('WhatsApp booking messages are approved templates (R25-07)', () => {
-    const whatsappClient = () => participant({ email: 'client@example.invalid', telegramId: 123, telegramVerified: true, whatsappPhone: '+996 555 000 111', whatsappVerified: true });
+    const whatsappClient = () => participant({ email: 'client@example.invalid', notificationEmails: ['client@example.invalid'], telegramId: 123, telegramVerified: true, whatsappPhone: '+996 555 000 111', whatsappVerified: true });
 
     test('confirm becomes a template message with five body parameters in the documented order', async () => {
         mockParticipants(whatsappClient(), participant(), participant());
@@ -159,7 +159,7 @@ describe('reminders before the visit', () => {
     test.each(['reminder_24h', 'reminder_2h'] as const)('%s goes to the client only, on every client channel, without calendar file', async type => {
         const staffData = jest.fn(); const ownerData = jest.fn();
         jest.mocked(ParticipantDataService).mockImplementation(() => ({
-            getClientData: jest.fn().mockResolvedValue(participant({ email: 'client@example.invalid', telegramId: 123, telegramVerified: true, whatsappPhone: '+996555000111', whatsappVerified: true, locale: 'en' })),
+            getClientData: jest.fn().mockResolvedValue(participant({ email: 'client@example.invalid', notificationEmails: ['client@example.invalid'], telegramId: 123, telegramVerified: true, whatsappPhone: '+996555000111', whatsappVerified: true, locale: 'en' })),
             getStaffData: staffData, getOwnerData: ownerData,
         }) as unknown as ParticipantDataService);
         const plan = await planBookingNotifications({} as never, booking, type);
@@ -173,7 +173,7 @@ describe('reminders before the visit', () => {
     });
 
     test('client opt-outs (notify_email / notify_whatsapp / notify_telegram) leave a reminder with no deliveries', async () => {
-        mockParticipants(participant({ email: 'client@example.invalid', notifyEmail: false, telegramId: 123, telegramVerified: true, notifyTelegram: false,
+        mockParticipants(participant({ email: 'client@example.invalid', notificationEmails: ['client@example.invalid'], notifyEmail: false, telegramId: 123, telegramVerified: true, notifyTelegram: false,
             whatsappPhone: '+996555000111', whatsappVerified: true, notifyWhatsApp: false }), participant(), participant());
         expect(await planBookingNotifications({} as never, booking, 'reminder_2h')).toEqual([]);
     });
@@ -276,5 +276,33 @@ describe('push notifications to the app', () => {
             jest.mocked(listManagerPushRecipients).mockRejectedValue(new Error('BUSINESS_ACCESS_READ_FAILED: user_roles'));
             await expect(planBookingNotifications({} as never, managed, 'cancel')).rejects.toThrow('BUSINESS_ACCESS_READ_FAILED');
         });
+    });
+});
+
+describe('client e-mail goes only to verified addresses (security package 3A)', () => {
+    const office = { ...booking, biz: { ...booking.biz as object, email_notify_to: [] } as BookingRow['biz'] };
+
+    test('a guest booking mails nobody at the typed client_email; the salon still sees it in its letter', async () => {
+        const guest: BookingRow = { ...office, client_id: null, client_email: 'stranger@example.invalid' };
+        // ParticipantDataService puts the typed address into email for the salon's text only.
+        mockParticipants(participant({ email: 'stranger@example.invalid' }), participant({ email: 'staff@example.invalid' }), participant());
+        const plan = await planBookingNotifications({} as never, guest, 'confirm');
+        const emails = plan.filter(value => value.channel === 'email');
+        expect(emails.map(value => value.payload.to)).toEqual([['staff@example.invalid']]);
+        expect(String(emails[0].payload.text)).toContain('stranger@example.invalid');
+    });
+
+    test('an account e-mail that is not a verified notification address gets no booking letter or reminder', async () => {
+        mockParticipants(participant({ email: 'unconfirmed@example.invalid', notificationEmails: [] }), participant(), participant());
+        for (const type of ['confirm', 'reminder_24h'] as const) {
+            const plan = await planBookingNotifications({} as never, office, type);
+            expect(plan.filter(value => value.channel === 'email')).toEqual([]);
+        }
+    });
+
+    test('every verified, enabled address of the client is mailed', async () => {
+        mockParticipants(participant({ email: 'a@example.invalid', notificationEmails: ['a@example.invalid', 'b@example.invalid'] }), participant(), participant());
+        const plan = await planBookingNotifications({} as never, office, 'confirm');
+        expect(plan.filter(value => value.channel === 'email').map(value => value.payload.to)).toEqual([['a@example.invalid'], ['b@example.invalid']]);
     });
 });
