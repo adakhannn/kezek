@@ -1,5 +1,5 @@
 import { createTranslate, translate } from '../../i18n/translate';
-import { getApiErrorCode, getBookingLimitMessage, getWhatsAppOtpLimitMessage, getErrorMessage, isAccountSuspendedError, isAuthError, isNetworkError } from '../../lib/errors';
+import { getApiErrorCode, getBookingLimitMessage, getGuestCaptchaMessage, getWhatsAppOtpLimitMessage, getErrorMessage, isAccountSuspendedError, isAuthError, isNetworkError } from '../../lib/errors';
 
 describe('user-facing error mapping', () => {
     test.each([
@@ -119,6 +119,22 @@ describe('booking limit refusals (20261201090000)', () => {
         expect(message).toBe('This phone number has already made 3 bookings today. Try again tomorrow or sign in.');
         expect(getBookingLimitMessage(apiError(409, 'booking_slot_unavailable'))).toBeNull();
         expect(getBookingLimitMessage(new Error('x'))).toBeNull();
+    });
+});
+
+describe('guest booking captcha (security package 2)', () => {
+    const apiError = (status: number, error: string) => Object.assign(new Error('raw server text'), { status, details: { ok: false, error, message: 'raw server text' } });
+    test.each(['captcha_required', 'captcha_failed'])('%s asks the guest to sign in, in the app language', (code) => {
+        expect(getGuestCaptchaMessage(apiError(400, code))).toBe(
+            'Запись без входа сейчас доступна только на сайте. Войдите в приложение, чтобы записаться здесь.',
+        );
+        expect(getGuestCaptchaMessage(apiError(400, code), createTranslate('en'))).toBe(
+            'Booking without an account is currently available on the website only. Sign in to the app to book here.',
+        );
+    });
+    test('other errors are not captcha errors', () => {
+        expect(getGuestCaptchaMessage(apiError(400, 'validation'))).toBeNull();
+        expect(getGuestCaptchaMessage(new Error('x'))).toBeNull();
     });
 });
 
