@@ -90,8 +90,10 @@ export async function verifyTurnstileToken(options: VerifyTurnstileOptions): Pro
         if (!response.ok) return { outcome: 'unavailable', reason: `http-${response.status}` };
         answer = (await response.json()) as SiteverifyAnswer;
     } catch (error) {
-        const name = error instanceof Error ? error.name : 'unknown';
-        return { outcome: 'unavailable', reason: name === 'TimeoutError' || name === 'AbortError' ? 'timeout' : 'network' };
+        // By name, not instanceof: DOMException / SyntaxError may come from another realm.
+        const name = error && typeof error === 'object' && 'name' in error ? String(error.name) : 'unknown';
+        const reason = name === 'TimeoutError' || name === 'AbortError' ? 'timeout' : name === 'SyntaxError' ? 'malformed-answer' : 'network';
+        return { outcome: 'unavailable', reason };
     }
 
     if (!answer || typeof answer !== 'object') return { outcome: 'unavailable', reason: 'malformed-answer' };

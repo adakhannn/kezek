@@ -71,3 +71,63 @@ test.each([
     await expectErrorResponse(await POST(request()), status as number, code as string);
     expect(supabase.rpc).toHaveBeenCalledTimes(1);
 });
+
+describe('Turnstile captcha (security package 2)', () => {
+    const identityHeaders = { 'Idempotency-Key': requestId, 'X-Booking-Client-Token': guestSecret };
+    const siteverify = (body: unknown, status = 200) => jest.fn(async () => new Response(JSON.stringify(body), { status }));
+
+    beforeEach(() => {
+        process.env.TURNSTILE_SECRET_KEY = '0x4AAAAAAA-synthetic-secret';
+        supabase.maybeSingle.mockResolvedValue({ data: null, error: null });
+    });
+    afterEach(() => {
+        delete process.env.TURNSTILE_SECRET_KEY;
+        supabase.maybeSingle.mockReset();
+    });
+
+    test('ON: a guest without a token gets 400 captcha_required and no booking command runs', async () => {
+        await expectErrorResponse(await POST(request()), 400, 'captcha_required');
+        expect(supabase.rpc).not.toHaveBeenCalled();
+        expect(global.fetch).not.toHaveBeenCalled();
+    });
+
+    test('ON: a token Cloudflare rejects gets 400 captcha_failed', async () => {
+        global.fetch = siteverify({ success: false, 'error-codes': ['invalid-input-response'] }) as unknown as typeof fetch;
+        await expectErrorResponse(await POST(request(payload, { ...identityHeaders, 'X-Turnstile-Token': 'bad' })), 400, 'captcha_failed');
+        expect(supabase.rpc).not.toHaveBeenCalled();
+    });
+
+    test('ON: a verified token creates the booking', async () => {
+        global.fetch = siteverify({ success: true, hostname: 'localhost', action: 'guest_booking' }) as unknown as typeof fetch;
+        const response = await expectSuccessResponse(await POST(request(payload, { ...identityHeaders, 'X-Turnstile-Token': 'good' })));
+        expect(response.data).toEqual({ booking_id: 'receipt-id', confirmed: true });
+        expect(global.fetch).toHaveBeenCalledWith('https://challenges.cloudflare.com/turnstile/v0/siteverify', expect.objectContaining({ method: 'POST' }));
+        expect(supabase.rpc).toHaveBeenCalledTimes(1);
+    });
+
+    test('ON: Cloudflare down fails open; the booking command (and its DB limits) still decides', async () => {
+        global.fetch = siteverify({}, 503) as unknown as typeof fetch;
+        await expectSuccessResponse(await POST(request(payload, { ...identityHeaders, 'X-Turnstile-Token': 'good' })));
+        expect(supabase.rpc).toHaveBeenCalledTimes(1);
+    });
+
+    test('ON: an idempotent retry of an answered request returns the stored result without re-verifying the spent token', async () => {
+        const callerHash = require('node:crypto').createHash('sha256').update(`guest:${guestSecret}`).digest('hex');
+        supabase.maybeSingle.mockResolvedValue({ data: { caller_hash: callerHash, response: { booking_id: 'receipt-id', confirmed: true } }, error: null });
+        for (const headers of [identityHeaders, { ...identityHeaders, 'X-Turnstile-Token': 'already-spent' }]) {
+            const response = await expectSuccessResponse(await POST(request(payload, headers)));
+            expect(response.data).toEqual({ booking_id: 'receipt-id', confirmed: true });
+        }
+        expect(global.fetch).not.toHaveBeenCalled();
+        expect(supabase.from).toHaveBeenCalledWith('booking_creation_requests');
+        expect(supabase.eq).toHaveBeenCalledWith('request_id', requestId);
+        expect(supabase.rpc).toHaveBeenCalledTimes(2);
+    });
+
+    test('OFF: without the secret a guest books without a token, as before', async () => {
+        delete process.env.TURNSTILE_SECRET_KEY;
+        await expectSuccessResponse(await POST(request()));
+        expect(supabase.from).not.toHaveBeenCalled();
+        expect(global.fetch).not.toHaveBeenCalled();
+    });
+});
