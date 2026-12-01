@@ -40,6 +40,9 @@ description: Check the Kezek mobile app on the Android 15 emulator and get a new
   project `adakhann/kezek-mobile` → Builds → «Build from GitHub» → base directory `/apps/mobile` (select the
   field's whole text first — it remembers the last value), platform Android, git ref `main` (pick it from the
   dropdown), profile `preview`, environment Preview → Confirm. ~8–9 min.
+  The dialog scrolls and its defaults are platform **All** and an EMPTY profile (the grey `production` is a
+  placeholder that is used): pressing Confirm without scrolling starts production Play Store + iOS builds
+  (1 Dec 2026 — had to cancel them). Scroll through every field and fill the profile before Confirm.
 - The free plan has a monthly Android build quota (ran out 27 Nov 2026, resets 1 Dec). Never upgrade the
   plan or enter payment details — tell the owner.
 - Download: build page → artifact «⋮» → «Download build» → `~/Downloads/application-<id>.apk`
