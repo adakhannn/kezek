@@ -1,15 +1,16 @@
 import { getServiceClient } from '@/lib/supabaseService';
 import {
     normalizeTelegramData,
-    verifyTelegramAuth,
+    verifyTelegramAuthOnce,
     type TelegramAuthData,
 } from '@/lib/telegram/verify';
+import { telegramAuthFailure } from '@/lib/telegram/verifyFailure';
 import { handleTelegramLogin } from '@/lib/telegramLoginService';
 
 type Failure = {
     ok: false;
-    status: 400 | 503 | 500;
-    error: 'validation' | 'service_unavailable' | 'internal';
+    status: 400 | 401 | 409 | 503 | 500;
+    error: 'validation' | 'auth' | 'conflict' | 'service_unavailable' | 'internal';
     message: string;
     details?: Record<string, unknown>;
 };
@@ -54,14 +55,9 @@ export async function runTelegramLoginRoute(
         };
     }
 
-    if (!verifyTelegramAuth(body)) {
-        return {
-            ok: false,
-            status: 400,
-            error: 'validation',
-            message: 'Неверная подпись данных Telegram',
-            details: { code: 'invalid_signature' },
-        };
+    const check = await verifyTelegramAuthOnce('login', body);
+    if (!check.ok) {
+        return telegramAuthFailure(check.code, 'Вход через Telegram временно недоступен. Обратитесь к администратору сайта.');
     }
 
     const normalized = normalizeTelegramData(body);

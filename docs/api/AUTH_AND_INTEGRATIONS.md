@@ -30,10 +30,10 @@
 
 Цепочка: [route](../../apps/web/src/app/api/auth/telegram/login/route.ts) → [HTTP](../../apps/web/src/lib/telegramLoginHttpService.ts) → [route service](../../apps/web/src/lib/telegramLoginRouteService.ts) → [login service](../../apps/web/src/lib/telegramLoginService.ts).
 
-- **Auth:** существующая session не требуется. Проверяется подпись Telegram Login Widget с `TELEGRAM_BOT_TOKEN`; [verifyTelegramAuth](../../apps/web/src/lib/telegram/verify.ts) отклоняет данные старше 24 часов. Это не вход через строку Mini App `initData`.
-- **Input:** JSON полей `TelegramAuthData`: обязательны `id`, `hash`, `auth_date`; опциональны `first_name`, `last_name`, `username`, `photo_url`. HTTP делает TypeScript cast; service проверяет truthiness трех обязательных полей и подпись, но не применяет `telegramAuthDataSchema`. В verifier нет отдельного запрета даты из будущего.
+- **Auth:** существующая session не требуется. Проверяется подпись Telegram Login Widget с `TELEGRAM_BOT_TOKEN`; [verifyTelegramAuthOnce](../../apps/web/src/lib/telegram/verify.ts) принимает `auth_date` не старше 10 минут (плюс 60 с расхождения часов) и не позже чем через 60 с в будущем, сравнивает HMAC за постоянное время и принимает один подписанный payload один раз (hash занимается в общем хранилище лимитера на 15 минут, отдельно для `login` и `link`; недоступное хранилище — отказ). Это не вход через строку Mini App `initData`.
+- **Input:** JSON полей `TelegramAuthData`: обязательны `id`, `hash`, `auth_date`; опциональны `first_name`, `last_name`, `username`, `photo_url`. HTTP делает TypeScript cast; service проверяет truthiness трех обязательных полей, формат hash (64 hex), свежесть и подпись, но не применяет `telegramAuthDataSchema`.
 - **Success:** `200 S(data)` с `userId`, `email`, `password`, `needsSignIn: true`, `redirect: "/"`; текущий lower service также возвращает `linkage` (`existing` или `created`), сохраняемый adapter. Точный источник — `TelegramLoginResult` и возврат `handleTelegramLogin`. Ответ содержит учетные данные для следующего client sign-in; session/cookie этот endpoint не создает.
-- **Errors:** 400 `validation`, `details.code` = `missing_data` / `invalid_signature`; 503 `service_unavailable` / `service_key_missing`; 500 `internal` с `auth_error` / `session_error` при создании auth user или подготовке password. Нет bot token — проверка подписи завершается false.
+- **Errors:** 400 `validation`, `details.code` = `missing_data` / `invalid_signature`; 401 `auth` / `auth_expired` (устаревшие или будущие данные); 409 `conflict` / `auth_replayed` (payload уже использован); 503 `service_unavailable` / `service_key_missing`, `not_configured` (нет bot token) или `unavailable` (общее хранилище не ответило); 500 `internal` с `auth_error` / `session_error` при создании auth user или подготовке password.
 - **Limiter:** `auth/route`, prefix `api/auth/telegram/login`.
 - **Side effects / ограничения:** находит профиль по Telegram ID либо создает auth user и profile; обновляет Telegram-поля и сбрасывает password для входа. Некоторые ошибки записи profile/metadata только логируются, поэтому 200 не подтверждает успешность каждой сопутствующей записи. Ответ нельзя сохранять в логи или примеры с реальными credentials.
 
@@ -42,10 +42,10 @@
 
 Цепочка: [route](../../apps/web/src/app/api/auth/telegram/link/route.ts) → [HTTP](../../apps/web/src/lib/telegramLinkHttpService.ts) → [service](../../apps/web/src/lib/telegramLinkService.ts).
 
-- **Auth:** cookie session, затем та же проверка Telegram Widget signature.
+- **Auth:** cookie session, затем та же проверка Telegram Widget signature, свежести и однократности (purpose `link`).
 - **Input:** строгая [telegramAuthDataSchema](../../apps/web/src/lib/validation/schemas.ts): положительные целые `id` и `auth_date`, непустой `hash`, необязательные строки имени/username и URL `photo_url`; лишние поля отклоняются. В отличие от login, здесь действительно вызывается `validateRequest`.
 - **Success:** `200 S({message: "Telegram успешно привязан"})`.
-- **Errors:** 401 `auth`; 400 `validation` для JSON/schema/signature; занятый другим профилем Telegram ID дает **400 `conflict`**, `details.code: "already_linked"`; 500 `internal` / `update_error` при записи profile.
+- **Errors:** 401 `auth`; 400 `validation` для JSON/schema/signature; 401 `auth_expired`, 409 `auth_replayed`, 503 `not_configured` / `unavailable` — как у login; занятый другим профилем Telegram ID дает **400 `conflict`**, `details.code: "already_linked"`; 500 `internal` / `update_error` при записи profile.
 - **Limiter:** `auth/route`, prefix `api/auth/telegram/link`.
 - **Side effects / ограничения:** обновляет `profiles.telegram_*`, `telegram_verified`, затем auth user metadata. Ошибка последнего шага логируется и не отменяет 200; общей транзакции этих записей нет.
 
