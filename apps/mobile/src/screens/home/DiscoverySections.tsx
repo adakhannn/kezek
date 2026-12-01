@@ -20,7 +20,7 @@ import { translatePlural, useLanguage, type MobileI18nKey, type Translate } from
 import { formatRatingDisplayValue } from '@shared-client/rating';
 import { formatNumber, formatPhone } from '../../utils/format';
 
-import { categoryLabel } from './homeDiscovery';
+import { namedCategories } from './homeDiscovery';
 import { styles } from './homeScreenStyles';
 import type { HomeBusiness, NearbyBranch, NearbyStatus } from './types';
 
@@ -82,7 +82,7 @@ export function CategoriesSection({
 
   const options = [
     { key: ALL_CATEGORIES, label: t('booking.home.categoryAll') },
-    ...categories.map((category) => ({ key: category, label: categoryLabel(categoryLabels, category) })),
+    ...namedCategories(categoryLabels, categories).map(({ slug, label }) => ({ key: slug, label })),
   ];
 
   return (
@@ -375,10 +375,10 @@ export const BusinessCard = React.memo(function BusinessCard({
           </View>
         ) : null}
 
-        {business.categories?.length ? (
+        {namedCategories(categoryLabels, business.categories ?? []).length > 0 ? (
           <View style={styles.businessTags}>
-            {business.categories.map((category) => (
-              <Badge key={category} label={categoryLabel(categoryLabels, category)} />
+            {namedCategories(categoryLabels, business.categories ?? []).map(({ slug, label }) => (
+              <Badge key={slug} label={label} />
             ))}
           </View>
         ) : null}
@@ -407,9 +407,10 @@ function buildBusinessAccessibilityLabel(
 ): string {
   const parts = [business.name];
 
-  if (business.categories?.length) {
+  const categories = namedCategories(categoryLabels, business.categories ?? []);
+  if (categories.length > 0) {
     parts.push(t('booking.home.a11y.categories', {
-      list: business.categories.map((category) => categoryLabel(categoryLabels, category)).join(', '),
+      list: categories.map(({ label }) => label).join(', '),
     }));
   }
 
