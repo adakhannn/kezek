@@ -6,6 +6,7 @@ import { NextResponse } from 'next/server';
 import { serverBusinessRu } from '@/app/_components/i18n/dictionaries/serverBusiness.ru';
 import { serverCommonRu } from '@/app/_components/i18n/dictionaries/serverCommon.ru';
 import { createErrorResponse, DATABASE_FAILURE_MESSAGES, publicErrorMessage, withErrorHandler } from '@/lib/apiErrorHandler';
+import { applicationSubmissionLimitResponse, readApplicationBody } from '@/lib/applicationSubmissionLimits';
 import {
     readMyLatestBusinessApplication,
     submitBusinessApplication,
@@ -13,7 +14,6 @@ import {
 } from '@/lib/businessApplicationService';
 import { notifyBusinessApplicationSubmitted } from '@/lib/businessRoleApplicationNotificationService';
 import { logError } from '@/lib/log';
-import { RateLimitConfigs, routeRateLimit, withRateLimit } from '@/lib/rateLimit';
 import { withLocalizedMessages } from '@/lib/serverMessages';
 import { createSupabaseAdminClient, createSupabaseServerClient } from '@/lib/supabaseHelpers';
 
@@ -45,7 +45,8 @@ export async function GET() {
     });
 }
 
-// The sign-in answer comes before withRateLimit, which translates the other messages (FE-10).
+// Sign-in first, then the account and address limits (applicationSubmissionLimits.ts); every answer
+// is translated by withLocalizedMessages (FE-10).
 export const POST = withLocalizedMessages(async function POST(request: Request) {
     const supabase = await createSupabaseServerClient();
     const { data: { user } } = await supabase.auth.getUser();
@@ -55,61 +56,54 @@ export const POST = withLocalizedMessages(async function POST(request: Request) 
             { status: 401 },
         );
     }
-    return withRateLimit(request, routeRateLimit('business-applications', RateLimitConfigs.public, {
-        maxRequests: 3,
-        windowMs: 60 * 60 * 1000,
-        identifier: `user:${user.id}`,
-    }), async () => {
-        let input: BusinessApplicationInput;
+    const limited = await applicationSubmissionLimitResponse(request, 'business', user.id);
+    if (limited) return limited;
+    const body = await readApplicationBody<BusinessApplicationInput>(request, () => Response.json(
+        { ok: false, message: 'Неверный формат запроса', code: 'invalid_request' },
+        { status: 400 },
+    ));
+    if (!body.ok) return body.response;
+    const input = body.input;
+    try {
+        const admin = createSupabaseAdminClient();
+        const result = await submitBusinessApplication({ admin, userId: user.id, input });
+        if (!result.ok) return Response.json({ ok: false, message: result.message, code: result.code }, { status: result.status });
         try {
-            input = (await request.json()) as BusinessApplicationInput;
-        } catch {
-            return Response.json(
-                { ok: false, message: 'Неверный формат запроса', code: 'invalid_request' },
-                { status: 400 },
-            );
+            const displayName = typeof input.contact_name === 'string' && input.contact_name.trim()
+                ? input.contact_name.trim()
+                : typeof user.user_metadata?.full_name === 'string' && user.user_metadata.full_name.trim()
+                    ? user.user_metadata.full_name.trim()
+                    : user.email ?? user.phone ?? 'Пользователь Kezek';
+            await notifyBusinessApplicationSubmitted(admin, {
+                id: result.id,
+                businessName: typeof input.business_name === 'string' ? input.business_name.trim() : 'Kezek',
+                origin: new URL(request.url).origin,
+                applicant: {
+                    id: user.id,
+                    name: displayName,
+                    email: typeof input.email === 'string' ? input.email.trim() : user.email,
+                },
+            });
+        } catch (notificationError) {
+            logError('ApplicationNotification', 'Business application notification workflow failed', notificationError);
         }
-        try {
-            const admin = createSupabaseAdminClient();
-            const result = await submitBusinessApplication({ admin, userId: user.id, input });
-            if (!result.ok) return Response.json({ ok: false, message: result.message, code: result.code }, { status: result.status });
-            try {
-                const displayName = typeof input.contact_name === 'string' && input.contact_name.trim()
-                    ? input.contact_name.trim()
-                    : typeof user.user_metadata?.full_name === 'string' && user.user_metadata.full_name.trim()
-                        ? user.user_metadata.full_name.trim()
-                        : user.email ?? user.phone ?? 'Пользователь Kezek';
-                await notifyBusinessApplicationSubmitted(admin, {
-                    id: result.id,
-                    businessName: typeof input.business_name === 'string' ? input.business_name.trim() : 'Kezek',
-                    origin: new URL(request.url).origin,
-                    applicant: {
-                        id: user.id,
-                        name: displayName,
-                        email: typeof input.email === 'string' ? input.email.trim() : user.email,
-                    },
-                });
-            } catch (notificationError) {
-                logError('ApplicationNotification', 'Business application notification workflow failed', notificationError);
-            }
-            return Response.json({ ok: true, id: result.id });
-        } catch (error) {
-            logError('BusinessApplications', 'Business application submission failed', error);
-            if (
-                error instanceof Error
-                && error.message.includes('SUPABASE_SERVICE_ROLE_KEY')
-            ) {
-                return Response.json({
-                    ok: false,
-                    message: 'Business application submission is temporarily unavailable',
-                    code: 'service_unavailable',
-                }, { status: 503 });
-            }
+        return Response.json({ ok: true, id: result.id });
+    } catch (error) {
+        logError('BusinessApplications', 'Business application submission failed', error);
+        if (
+            error instanceof Error
+            && error.message.includes('SUPABASE_SERVICE_ROLE_KEY')
+        ) {
             return Response.json({
                 ok: false,
-                message: publicErrorMessage(error, 'Не удалось отправить заявку'),
-                code: 'unexpected_error',
-            }, { status: 500 });
+                message: 'Business application submission is temporarily unavailable',
+                code: 'service_unavailable',
+            }, { status: 503 });
         }
-    }, "/api/business-applications");
+        return Response.json({
+            ok: false,
+            message: publicErrorMessage(error, 'Не удалось отправить заявку'),
+            code: 'unexpected_error',
+        }, { status: 500 });
+    }
 });

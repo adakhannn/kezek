@@ -116,10 +116,14 @@ async function getRecipient(admin: AdminClient, userId: string, fallback: { name
     ]);
 
     const storedEmails = uniqueEmails((notificationEmails ?? []).map((item: { email?: string | null }) => item.email));
-    let fallbackEmail = fallback.email ?? null;
-    if (!storedEmails.length && !fallbackEmail) {
+    // Without a verified notification address, only the account's confirmed sign-in e-mail. Never
+    // the address typed into an application form (fallback.email): anyone signed in could make Kezek
+    // mail any inbox with their own business name in the text (security package 3A).
+    let fallbackEmail: string | null = null;
+    if (!storedEmails.length) {
         const { data } = await admin.auth.admin.getUserById(userId);
-        fallbackEmail = data.user?.email ?? null;
+        const user = data.user as { email?: string | null; email_confirmed_at?: string | null } | null;
+        fallbackEmail = user?.email_confirmed_at ? user.email ?? null : null;
     }
 
     return {

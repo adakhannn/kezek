@@ -1719,26 +1719,6 @@
       "strict": false,
       "volatility": "v"
     },
-    "public.create_confirmed_booking(uuid,jsonb,text)": {
-      "arguments": "p_request_id uuid, p_payload jsonb, p_guest_secret text DEFAULT NULL::text",
-      "body": "21598b197c4a14b09f18caf67da66530",
-      "config": [
-        "search_path=public, pg_temp"
-      ],
-      "definer": true,
-      "execute": {
-        "anon": false,
-        "authenticated": false,
-        "public": false,
-        "service_role": false
-      },
-      "kind": "f",
-      "language": "plpgsql",
-      "owner": "postgres",
-      "result": "jsonb",
-      "strict": false,
-      "volatility": "v"
-    },
     "public.create_confirmed_booking(uuid,jsonb,text,uuid)": {
       "arguments": "p_request_id uuid, p_payload jsonb, p_guest_secret text, p_actor_id uuid",
       "body": "3f828d4aebf2a144da1cb38826a54e8a",

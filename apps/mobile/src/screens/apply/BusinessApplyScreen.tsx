@@ -24,6 +24,7 @@ import {
     EMPTY_BUSINESS_APPLICATION,
     PROPOSE_CATEGORY_VALUE,
     businessApplicationError,
+    applicationRetryMinutes,
     businessApplicationErrorKey,
     resolveCategory,
     type BusinessApplicationForm,
@@ -52,6 +53,7 @@ export default function BusinessApplyScreen() {
     const [categoryChoice, setCategoryChoice] = useState('');
     const [proposedCategory, setProposedCategory] = useState('');
     const [errorKey, setErrorKey] = useState<MobileI18nKey | null>(null);
+    const [retryMinutes, setRetryMinutes] = useState(1);
     const [sent, setSent] = useState(false);
     const [reapplying, setReapplying] = useState(false);
     const [openingWorkspace, setOpeningWorkspace] = useState(false);
@@ -111,6 +113,7 @@ export default function BusinessApplyScreen() {
             scrollRef.current?.scrollTo({ y: 0, animated: true });
         },
         onError: (error: unknown) => {
+            setRetryMinutes(applicationRetryMinutes(error));
             setErrorKey(businessApplicationErrorKey(error));
             scrollRef.current?.scrollTo({ y: 0, animated: true });
         },
@@ -239,7 +242,7 @@ export default function BusinessApplyScreen() {
                         onClose={() => setSent(false)}
                     />
                 ) : null}
-                {errorKey ? <FeedbackBanner variant="danger" message={t(errorKey)} onClose={() => setErrorKey(null)} /> : null}
+                {errorKey ? <FeedbackBanner variant="danger" message={t(errorKey).replace('{minutes}', String(retryMinutes))} onClose={() => setErrorKey(null)} /> : null}
 
                 {!sent ? (
                     <Card variant="plain" padding="md" style={styles.cardGap}>

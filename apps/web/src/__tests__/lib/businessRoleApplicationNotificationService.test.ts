@@ -112,7 +112,8 @@ describe('business application rejection delivery', () => {
     });
     afterEach(() => { process.env = original; });
 
-    function adminWith(application: Record<string, unknown> | null, locale: string | null = null) {
+    const confirmedAccount = { email: 'Ada@Example.com', email_confirmed_at: '2026-11-01T00:00:00Z' };
+    function adminWith(application: Record<string, unknown> | null, locale: string | null = null, authUser: Record<string, unknown> = confirmedAccount) {
         return {
             from(table: string) {
                 return {
@@ -126,10 +127,11 @@ describe('business application rejection delivery', () => {
                 };
             },
             rpc: jest.fn().mockResolvedValue({ data: [], error: null }),
-            auth: { admin: { getUserById: jest.fn().mockResolvedValue({ data: { user: {} }, error: null }) } },
+            auth: { admin: { getUserById: jest.fn().mockResolvedValue({ data: { user: authUser }, error: null }) } },
         };
     }
-    const rejected = { applicant_user_id: 'applicant', contact_name: 'Ada', email: 'Ada@Example.com', business_name: 'Salon <Osh>', review_note: 'Нет ссылки на салон', status: 'rejected' };
+    // email is the address typed into the application form: never a recipient (security package 3A).
+    const rejected = { applicant_user_id: 'applicant', contact_name: 'Ada', email: 'stranger@example.invalid', business_name: 'Salon <Osh>', review_note: 'Нет ссылки на салон', status: 'rejected' };
 
     test('e-mail and Telegram carry the reason and the link to apply again; WhatsApp is skipped', async () => {
         await notifyBusinessApplicationRejected(adminWith(rejected), { applicationId: 'app-1' });
@@ -158,6 +160,12 @@ describe('business application rejection delivery', () => {
         const [email] = (sendEmail as jest.Mock).mock.calls[0];
         expect(email.subject).toBe('Kezek: the application to add “Salon <Osh>” was declined');
         expect(email.text).toContain('Reason: Нет ссылки на салон');
+    });
+
+    test('the address typed into the form is never mailed; an unconfirmed account e-mail neither', async () => {
+        await notifyBusinessApplicationRejected(adminWith(rejected, null, { email: 'ada@example.com', email_confirmed_at: null }), { applicationId: 'app-1' });
+        expect(sendEmail).not.toHaveBeenCalled();
+        expect(sendTelegram).toHaveBeenCalledWith({ chatId: 9, text: expect.stringContaining('Salon') });
     });
 
     test('nothing is sent for an application that is not rejected', async () => {

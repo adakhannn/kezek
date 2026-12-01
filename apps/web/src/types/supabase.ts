@@ -5557,13 +5557,6 @@ export type Database = {
             };
             "create_confirmed_booking": {
                 Args: {
-                    "p_guest_secret"?: string;
-                    "p_payload": Json;
-                    "p_request_id": string;
-                };
-                Returns: Json;
-            } | {
-                Args: {
                     "p_actor_id": string;
                     "p_guest_secret": string;
                     "p_payload": Json;

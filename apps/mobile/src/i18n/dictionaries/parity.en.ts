@@ -269,6 +269,8 @@ export const parityEn: Record<keyof typeof parityRu, string> = {
     'parity.staffBooking.loadError': 'Could not load the branches and services',
 
     // Staff: own services (web staff cabinet "Мои услуги")
+'parity.apply.error.rateLimited': 'Too many applications. Try again in {minutes} min.',
+'parity.apply.error.payloadTooLarge': 'The application is too large. Shorten the comment and send it again.',
     'parity.staffServices.title': 'My services ({count})',
     'parity.staffServices.empty': 'No assigned services',
     'parity.staffServices.duration': '{minutes} min',

@@ -11,6 +11,8 @@ export const serverBusinessRu = {
     'server.business.applicationCheckFailed': 'Не удалось проверить заявку',
     'server.business.applicationRecentDuplicate': 'Заявка с этим номером уже отправлена. Мы скоро свяжемся с вами.',
     'server.business.applicationSaveFailed': 'Не удалось сохранить заявку',
+    'server.business.applicationRateLimited': 'Слишком много заявок за короткое время. Повторите через {minutes} мин.',
+    'server.business.applicationTooLarge': 'Заявка слишком большая. Сократите текст и отправьте снова.',
 
     // Application policy (applicationPolicy.ts)
     'server.business.policyBusinessExists': 'Бизнес с таким названием уже есть в Kezek. Запросите доступ владельца вместо создания повторной карточки.',

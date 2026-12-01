@@ -32,7 +32,7 @@ function mockParticipants(client: ParticipantData, staff: ParticipantData, owner
 
 test('client, staff and owner each get their own language on every channel; null and the office address stay Russian', async () => {
     mockParticipants(
-        participant({ locale: 'ky', email: 'client@example.invalid', telegramId: 1, telegramVerified: true, whatsappPhone: '+996555000111', whatsappVerified: true }),
+        participant({ locale: 'ky', email: 'client@example.invalid', notificationEmails: ['client@example.invalid'], telegramId: 1, telegramVerified: true, whatsappPhone: '+996555000111', whatsappVerified: true }),
         participant({ locale: 'en', email: 'staff@example.invalid', telegramId: 2, whatsappPhone: '+996555000222' }),
         participant({ locale: null, email: 'owner@example.invalid', telegramId: 3, whatsappPhone: '+996555000333' }),
     );
