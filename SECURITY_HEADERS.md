@@ -17,7 +17,7 @@
 | Permissions-Policy | camera=(), microphone=(), geolocation=(self) |
 | Content-Security-Policy | Состав директив в исходнике; ключевые ограничения ниже |
 
-CSP явно содержит unsafe-inline и unsafe-eval для scripts, unsafe-inline для styles, разрешённые домены карт, Telegram, Google, Supabase и Sentry. Поэтому описание «строгая политика без inline/eval» было бы неверно. Наличие HSTS preload в строке не является подтверждением регистрации домена в preload list.
+CSP явно содержит unsafe-inline и unsafe-eval для scripts, unsafe-inline для styles, разрешённые домены карт, Telegram, Google, Supabase и Sentry, а также `https://challenges.cloudflare.com` в `script-src` и `frame-src` для капчи Turnstile гостевой записи. Поэтому описание «строгая политика без inline/eval» было бы неверно. Наличие HSTS preload в строке не является подтверждением регистрации домена в preload list.
 
 ## Изменение и подтверждение
 

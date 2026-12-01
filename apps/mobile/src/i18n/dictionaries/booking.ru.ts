@@ -23,6 +23,7 @@ export const bookingRu = {
     'booking.error.guestBusinessDailyLimit': 'Салон сегодня больше не принимает записи без входа. Войдите в аккаунт или попробуйте завтра.',
     'booking.error.tooFarAhead': 'Записаться можно не более чем на 60 дней вперёд. Выберите более близкую дату.',
     'booking.error.guestPhoneInvalid': 'Проверьте номер телефона: укажите его в международном формате, например +996 555 123 456.',
+    'booking.error.guestCaptchaSignIn': 'Запись без входа сейчас доступна только на сайте. Войдите в приложение, чтобы записаться здесь.',
 
     // BookingProgressIndicator
     'booking.progress.stepOf': 'Шаг {current} из {total}',

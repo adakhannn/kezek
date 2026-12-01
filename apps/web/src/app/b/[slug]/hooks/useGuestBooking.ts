@@ -2,8 +2,9 @@ import { formatInTimeZone } from 'date-fns-tz';
 import { useRef, useState } from 'react';
 
 import type { Service } from '../types';
-import { fmtErr, isBookingLimitError, isNetworkError, withNetworkRetry } from '../utils';
+import { fmtErr, isBookingLimitError, isCaptchaError, isNetworkError, withNetworkRetry } from '../utils';
 
+import { getTurnstileSiteKey } from '@/components/TurnstileWidget';
 import { getSessionId, trackFunnelEvent } from '@/lib/funnelEvents';
 import { logDebug, logError } from '@/lib/log';
 import { createGuestBookingRequest } from '@/lib/quickBookGuestClient';
@@ -44,6 +45,10 @@ export function useGuestBooking(params: UseGuestBookingParams) {
     });
     const [loading, setLoading] = useState(false);
     const inFlight = useRef(false);
+    // Security package 2: with a Turnstile site key the guest form needs a widget token to submit.
+    const captchaRequired = Boolean(getTurnstileSiteKey());
+    const [captchaToken, setCaptchaToken] = useState<string | null>(null);
+    const [captchaResetKey, setCaptchaResetKey] = useState(0);
 
     function openModal(nextSlotTime: Date, nextSlotStaffId?: string) {
         logDebug('GuestBooking', 'Opening modal', {
@@ -61,6 +66,7 @@ export function useGuestBooking(params: UseGuestBookingParams) {
         setForm({ client_name: '', client_phone: '', client_email: '' });
         setSlotTime(null);
         setSlotStaffId(null);
+        setCaptchaToken(null);
     }
 
     async function createGuestBooking() {
@@ -161,6 +167,11 @@ export function useGuestBooking(params: UseGuestBookingParams) {
             }
         }
 
+        if (captchaRequired && !captchaToken) {
+            feedback.showError(t('booking.guest.captchaHint'));
+            return;
+        }
+
         inFlight.current = true;
         setLoading(true);
         try {
@@ -232,7 +243,7 @@ export function useGuestBooking(params: UseGuestBookingParams) {
             logDebug('GuestBooking', 'Sending booking request');
 
             const { bookingId } = await withNetworkRetry(
-                () => createGuestBookingRequest(requestBody),
+                () => createGuestBookingRequest(requestBody, { captchaToken }),
                 { retries: 1, delayMs: 700, scope: 'GuestBooking' },
             );
 
@@ -268,7 +279,12 @@ export function useGuestBooking(params: UseGuestBookingParams) {
                 location.href = `/booking/${bookingId}`;
             }, 200);
         } catch (e) {
-            if (!isBookingLimitError(e)) {
+            if (captchaRequired) {
+                // A Turnstile token is single-use: the next attempt needs a fresh one.
+                setCaptchaToken(null);
+                setCaptchaResetKey((key) => key + 1);
+            }
+            if (!isBookingLimitError(e) && !isCaptchaError(e)) {
                 logError('GuestBooking', '[createGuestBooking] unexpected error', e);
             }
             let message =
@@ -301,5 +317,9 @@ export function useGuestBooking(params: UseGuestBookingParams) {
         closeModal,
         setForm,
         createGuestBooking,
+        captchaRequired,
+        captchaToken,
+        setCaptchaToken,
+        captchaResetKey,
     };
 }

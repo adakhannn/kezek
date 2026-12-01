@@ -208,3 +208,25 @@ describe('quickBookGuestClient error code', () => {
         expect(failure).toMatchObject({ status: 429, code: 'guest_phone_daily_limit', message: 'text' });
     });
 });
+
+describe('quickBookGuestClient Turnstile token', () => {
+    const input = {
+        biz_id: 'b', branch_id: 'br', service_id: 's', staff_id: 'st', start_at: '2035-01-01T10:00:00Z',
+        client_name: 'Guest', client_phone: '+996555000111',
+    };
+    const ok = () => jest.fn().mockResolvedValue({ ok: true, status: 200, json: async () => ({ ok: true, data: { booking_id: 'id', confirmed: true } }) });
+
+    it('sends the widget token as X-Turnstile-Token, outside the payload', async () => {
+        const fetchImpl = ok();
+        await createGuestBookingRequest(input, { fetchImpl, captchaToken: 'tok' });
+        const init = fetchImpl.mock.calls[0][1] as RequestInit;
+        expect((init.headers as Record<string, string>)['X-Turnstile-Token']).toBe('tok');
+        expect(JSON.parse(init.body as string)).toEqual(input);
+    });
+
+    it('sends no captcha header without a token', async () => {
+        const fetchImpl = ok();
+        await createGuestBookingRequest(input, { fetchImpl, captchaToken: null });
+        expect(fetchImpl.mock.calls[0][1].headers).not.toHaveProperty('X-Turnstile-Token');
+    });
+});

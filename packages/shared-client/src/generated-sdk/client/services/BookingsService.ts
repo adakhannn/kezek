@@ -19,6 +19,7 @@ export class BookingsService {
         idempotencyKey,
         xBookingClientToken,
         requestBody,
+        xTurnstileToken,
     }: {
         /**
          * UUID v4 generated before sending. Reuse with identical payload for an uncertain response; a new attempt needs a new key.
@@ -29,6 +30,10 @@ export class BookingsService {
          */
         xBookingClientToken: string,
         requestBody: QuickBookGuestInput,
+        /**
+         * Cloudflare Turnstile widget token (action guest_booking). Required for a new request only while the server has TURNSTILE_SECRET_KEY: missing gives 400 captcha_required, rejected gives 400 captcha_failed. A retry of an already answered request id needs no token.
+         */
+        xTurnstileToken?: string,
     }): CancelablePromise<BookingSuccess> {
         return __request(OpenAPI, {
             method: 'POST',
@@ -36,6 +41,7 @@ export class BookingsService {
             headers: {
                 'Idempotency-Key': idempotencyKey,
                 'X-Booking-Client-Token': xBookingClientToken,
+                'X-Turnstile-Token': xTurnstileToken,
             },
             body: requestBody,
             mediaType: 'application/json',

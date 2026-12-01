@@ -58,13 +58,14 @@ const securityHeaders = [
         value: [
             "default-src 'self'",
             // Yandex Maps грузит доп. бандл с yastatic.net, поэтому добавляем его в script-src
-            "script-src 'self' 'unsafe-eval' 'unsafe-inline' https://api-maps.yandex.ru https://yandex.ru https://yastatic.net https://telegram.org",
+            // challenges.cloudflare.com: the Turnstile widget of the guest booking (api.js + its iframe)
+            "script-src 'self' 'unsafe-eval' 'unsafe-inline' https://api-maps.yandex.ru https://yandex.ru https://yastatic.net https://telegram.org https://challenges.cloudflare.com",
             "style-src 'self' 'unsafe-inline' https://fonts.googleapis.com",
             "img-src 'self' data: https: blob:",
             "font-src 'self' data: https://fonts.gstatic.com",
             // www.cloudflare.com: only the /network-check control probe (no-cors, timed, R25-31)
             "connect-src 'self' https://*.supabase.co https://www.cloudflare.com https://graph.facebook.com https://api.telegram.org https://log.api-maps.yandex.ru wss://*.supabase.co https://*.ingest.sentry.io https://*.sentry.io" + localSupabaseConnectSources,
-            "frame-src 'self' https://www.google.com https://yandex.ru https://oauth.telegram.org",
+            "frame-src 'self' https://www.google.com https://yandex.ru https://oauth.telegram.org https://challenges.cloudflare.com",
             "object-src 'none'",
             "base-uri 'self'",
             "form-action 'self'",

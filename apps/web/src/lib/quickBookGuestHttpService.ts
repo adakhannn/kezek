@@ -5,6 +5,7 @@ import { NextResponse } from 'next/server';
 import { createErrorResponse, createSuccessResponse } from '@/lib/apiErrorHandler';
 import { readBookingRequestIdentity } from '@/lib/bookingRequestHttp';
 import { BOOKING_LIMIT_FAILURES } from '@/lib/bookingRequestService';
+import { checkGuestBookingCaptcha, type BookingReceiptReader } from '@/lib/guestBookingCaptcha';
 import {
     type QuickBookGuestInput,
     runQuickBookGuest,
@@ -73,6 +74,19 @@ export async function runQuickBookGuestHttp(req: Request): Promise<NextResponse>
     }
 
     const admin = createSupabaseAdminClient();
+    // Security package 2: Turnstile when TURNSTILE_SECRET_KEY is set (a replay of an answered request
+    // id needs no new token). After validation, so a malformed body never spends a verification.
+    const readReceipt: BookingReceiptReader = async (requestId) => {
+        const { data, error } = await admin
+            .from('booking_creation_requests')
+            .select('caller_hash, response')
+            .eq('request_id', requestId)
+            .maybeSingle();
+        return error || !data ? null : { caller_hash: data.caller_hash, response: data.response };
+    };
+    const captcha = await checkGuestBookingCaptcha(req, identity, { readReceipt });
+    if (captcha) return captcha;
+
     const result = await runQuickBookGuest(
         {
             admin,

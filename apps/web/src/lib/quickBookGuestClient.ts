@@ -68,13 +68,19 @@ export async function createGuestBookingRequest(
         fetchImpl?: typeof fetch;
         requestHeaders?: (input: object, guest: boolean) => Promise<Record<string, string>>;
         acknowledgeRequest?: typeof acknowledgeBookingRequest;
+        /** The Turnstile widget token (security package 2); sent only when the form has one. */
+        captchaToken?: string | null;
     } = {},
 ): Promise<{ bookingId: string }> {
     const fetchImpl = deps.fetchImpl ?? fetch;
     const requestHeaders = await (deps.requestHeaders ?? getBookingRequestHeaders)(input, true);
     const response = await fetchImpl('/api/quick-book-guest', {
         method: 'POST',
-        headers: { 'content-type': 'application/json', ...requestHeaders },
+        headers: {
+            'content-type': 'application/json',
+            ...requestHeaders,
+            ...(deps.captchaToken ? { 'X-Turnstile-Token': deps.captchaToken } : {}),
+        },
         body: JSON.stringify(input),
     });
 

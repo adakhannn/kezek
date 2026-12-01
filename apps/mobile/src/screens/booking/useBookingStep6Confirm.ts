@@ -7,7 +7,7 @@ import { useConfirmBooking } from '../../hooks/useConfirmBooking';
 import { useGuestBooking } from '../../hooks/useGuestBooking';
 import { useNetworkStatus } from '../../hooks/useNetworkStatus';
 import { useLanguage } from '../../i18n';
-import { getBookingLimitMessage, getErrorMessage, isNetworkError } from '../../lib/errors';
+import { getBookingLimitMessage, getErrorMessage, getGuestCaptchaMessage, isNetworkError } from '../../lib/errors';
 import { logError } from '../../lib/log';
 import { RootStackParamList } from '../../navigation/types';
 import { formatBookingDateLabel, formatBookingPrice } from './bookingFormat';
@@ -57,6 +57,12 @@ export function useBookingStep6Confirm(navigation: NavigationProp) {
         const limitMessage = getBookingLimitMessage(error, t);
         if (limitMessage) {
             showToast(limitMessage, 'error');
+            return;
+        }
+        // Guest booking with the web captcha ON: the app cannot show the widget, so sign-in it is.
+        const captchaMessage = getGuestCaptchaMessage(error, t);
+        if (captchaMessage) {
+            showToast(captchaMessage, 'error');
             return;
         }
         const hasNetworkError = isOffline || isNetworkError(error);

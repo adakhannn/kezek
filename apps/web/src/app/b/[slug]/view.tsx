@@ -517,6 +517,13 @@ export default function BookingForm({ data }: { data: Data }) {
                 onSubmit={guestBooking.createGuestBooking}
                 t={t}
                 slotTimeLabel={guestBooking.slotTime ? toLabel(guestBooking.slotTime) : null}
+                captcha={{
+                    required: guestBooking.captchaRequired,
+                    token: guestBooking.captchaToken,
+                    resetKey: guestBooking.captchaResetKey,
+                    locale,
+                    onToken: guestBooking.setCaptchaToken,
+                }}
             />
             <ToastContainer toasts={toast.toasts} onRemove={toast.removeToast} />
         </main>

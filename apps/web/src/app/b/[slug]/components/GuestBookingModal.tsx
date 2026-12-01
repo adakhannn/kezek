@@ -1,5 +1,6 @@
 'use client';
 
+import { TurnstileWidget } from '@/components/TurnstileWidget';
 import { Button } from '@/components/ui/Button';
 import { Dialog } from '@/components/ui/Dialog';
 import { Input } from '@/components/ui/Input';
@@ -19,6 +20,17 @@ type GuestBookingModalProps = {
     onSubmit: () => void;
     t: (key: string, fallback?: string) => string;
     slotTimeLabel?: string | null;
+    /**
+     * Security package 2: the Turnstile check, only when a site key is configured. This modal is the
+     * guest path only (signed-in visitors book without it), so the widget never reaches them.
+     */
+    captcha?: {
+        required: boolean;
+        token: string | null;
+        resetKey: number;
+        locale: string;
+        onToken: (token: string | null) => void;
+    };
 };
 
 export function GuestBookingModal({
@@ -30,7 +42,9 @@ export function GuestBookingModal({
     onSubmit,
     t,
     slotTimeLabel,
+    captcha,
 }: GuestBookingModalProps) {
+    const waitingForCaptcha = Boolean(captcha?.required && !captcha.token);
     return (
         <Dialog
             open={isOpen}
@@ -45,7 +59,7 @@ export function GuestBookingModal({
                     <Button type="button" variant="ghost" size="sm" onClick={onClose} disabled={loading}>
                         {t('booking.guest.cancel', 'Отмена')}
                     </Button>
-                    <Button type="button" size="sm" onClick={onSubmit} isLoading={loading}>
+                    <Button type="button" size="sm" onClick={onSubmit} isLoading={loading} disabled={waitingForCaptcha}>
                         {loading ? t('booking.guest.booking', 'Бронируем...') : t('booking.guest.book', 'Подтвердить запись')}
                     </Button>
                 </div>
@@ -94,6 +108,22 @@ export function GuestBookingModal({
                     placeholder={t('booking.guest.emailPlaceholder', 'you@example.com')}
                     disabled={loading}
                 />
+
+                {captcha?.required ? (
+                    <div className="space-y-2">
+                        <TurnstileWidget
+                            action="guest_booking"
+                            locale={captcha.locale}
+                            onToken={captcha.onToken}
+                            resetKey={captcha.resetKey}
+                        />
+                        {waitingForCaptcha ? (
+                            <p className="type-caption text-[var(--text-secondary)]" role="status">
+                                {t('booking.guest.captchaHint')}
+                            </p>
+                        ) : null}
+                    </div>
+                ) : null}
             </div>
         </Dialog>
     );

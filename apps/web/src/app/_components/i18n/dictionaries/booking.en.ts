@@ -57,6 +57,8 @@ export const bookingEn = {
     'booking.guest.book': 'Book',
     'booking.guest.booking': 'Booking...',
     'booking.guest.cancel': 'Cancel',
+    'booking.guest.captchaHint': 'Confirm that you are not a robot: complete the check below and the booking button becomes active.',
+    'booking.guest.captchaFailed': 'The "not a robot" check failed or expired. Complete it again and retry the booking.',
     'booking.guest.email': 'Email',
     'booking.guest.emailPlaceholder': 'you@example.com',
     'booking.guest.name': 'Your Name',

@@ -70,4 +70,4 @@ Role submissions carry `policy_version`. Version `0` keeps the pre-deployment pr
 
 ## Remaining operational enhancement
 
-The existing honeypot and IP/user rate limits are active. Adaptive CAPTCHA can be added later after a provider and production keys are selected; it is intentionally not a hard dependency that could block legitimate submissions when the external provider is unavailable.
+The existing honeypot and IP/user rate limits are active. Adaptive CAPTCHA can be added later after a provider and production keys are selected; it is intentionally not a hard dependency that could block legitimate submissions when the external provider is unavailable. Since December 2026 the public guest booking has a Cloudflare Turnstile gate with that fail-open property (`apps/web/src/lib/turnstile.ts`, see [OPERATIONS](OPERATIONS.md#капча-turnstile-на-гостевой-записи)); role applications do not use it yet, and the same verifier could be reused for them.

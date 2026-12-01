@@ -56,6 +56,8 @@ export const bookingKy = {
     'booking.guest.book': 'Брондоо',
     'booking.guest.booking': 'Брондоо жатабыз...',
     'booking.guest.cancel': 'Жокко чыгаруу',
+    'booking.guest.captchaHint': 'Робот эмес экениңизди ырастаңыз: төмөнкү текшерүүнү белгилесеңиз, жазылуу баскычы активдүү болот.',
+    'booking.guest.captchaFailed': '«Робот эмесмин» текшерүүсү өтпөй калды же эскирди. Аны кайра өтүп, жазылууну кайталаңыз.',
     'booking.guest.email': 'Email',
     'booking.guest.emailPlaceholder': 'you@example.com',
     'booking.guest.name': 'Атыңыз',

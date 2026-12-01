@@ -52,6 +52,16 @@ export function getBookingLimitMessage(error: unknown, t: Translate = translateR
     return key ? t(key) : null;
 }
 
+/**
+ * Security package 2: with Turnstile ON the server asks a new guest booking for a widget token
+ * (captcha_required / captcha_failed). The app has no widget, so it asks the guest to sign in
+ * (a signed-in booking needs no captcha). null for anything else.
+ */
+export function getGuestCaptchaMessage(error: unknown, t: Translate = translateRu): string | null {
+    const code = getApiErrorCode(error);
+    return code === 'captcha_required' || code === 'captcha_failed' ? t('booking.error.guestCaptchaSignIn') : null;
+}
+
 const WHATSAPP_OTP_LIMIT_KEYS = {
     phone_rate_limit: 'auth.whatsapp.limit.phoneRate',
     phone_daily_limit: 'auth.whatsapp.limit.phoneDaily',
