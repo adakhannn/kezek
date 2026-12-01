@@ -119,9 +119,9 @@ describe('apiValidation', () => {
         });
     });
 
-    test('validateRequest handles unknown parsing errors', async () => {
+    test('validateRequest handles unknown parsing errors without echoing their text', async () => {
         const req = {
-            json: jest.fn().mockRejectedValue('unexpected failure'),
+            json: jest.fn().mockRejectedValue(new Error('relation "secret_table" does not exist')),
         } as unknown as Request;
 
         const result = await validateRequest(req, z.object({}));
@@ -130,12 +130,14 @@ describe('apiValidation', () => {
         if (result.success) {
             throw new Error('expected validation failure');
         }
-        await expect(result.response.json()).resolves.toMatchObject({
+        const body = await result.response.json();
+        expect(body).toMatchObject({
             ok: false,
             error: 'validation',
             message: 'Failed to validate request',
-            details: 'unexpected failure',
         });
+        expect(body.details).toBeUndefined();
+        expect(JSON.stringify(body)).not.toContain('secret_table');
     });
 
     test('withValidation returns validation response instead of calling handler', async () => {

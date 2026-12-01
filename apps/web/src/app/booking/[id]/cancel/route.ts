@@ -1,5 +1,6 @@
 import {NextResponse} from 'next/server';
 
+import { DATABASE_FAILURE_MESSAGES, publicErrorMessage } from '@/lib/apiErrorHandler';
 import { bookingCancellationError } from '@/lib/bookingCancellationError';
 import {logError} from '@/lib/log';
 import { runServerCancelBooking } from '@/lib/serverCancelBookingService';
@@ -42,7 +43,8 @@ export const POST = withLocalizedMessages(async function POST(
         const failure = bookingCancellationError(error);
         if (failure) return NextResponse.json(failure, { status: failure.status });
         logError('BookingCancel', 'Failed to cancel booking', error);
-        return NextResponse.json({ok: false, error: error instanceof Error ? error.message : String(error)}, {status: 400});
+        // The raw database / library text stays in the log; the client gets a stable code (package 3B).
+        return NextResponse.json({ok: false, error: 'internal', message: publicErrorMessage(error, DATABASE_FAILURE_MESSAGES.internal)}, {status: 500});
     }
 
     // вернём редирект обратно на карточку брони

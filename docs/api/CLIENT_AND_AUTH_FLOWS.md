@@ -362,7 +362,7 @@ Limiter: `public/shared` = 10 / 60 секунд, `normal/shared` = 30 / 60 се�
 | --- | --- |
 | Auth / input | Cookie client; `[id]` берётся как строка без UUID-схемы. Тело не используется. Для обычной отмены нужен пользователь-владелец брони. Already-cancelled возвращается после auth/ownership; первоначальное чтение зависит от cookie-client/RLS |
 | Success | Redirect обратно на `/booking/[id]`; это не JSON API cancellation response |
-| Errors | 403 `{ok:false,error:"FORBIDDEN"}` для отсутствующего пользователя/брони/ownership; стабильные RPC-отказы — 403/404/409 с message, включая financial_reversal_required; прочие пойманные errors — 400; ошибки до try не унифицированы |
+| Errors | 403 `{ok:false,error:"FORBIDDEN"}` для отсутствующего пользователя/брони/ownership; стабильные RPC-отказы — 403/404/409 с message, включая financial_reversal_required и booking_already_started; прочие пойманные errors — 500 `{ok:false,error:"internal",message}` с общим сообщением (текст БД/библиотеки только в логе, пакет безопасности 3B); ошибки до try не унифицированы |
 | Limiter / effects | Нет limiter. Checked Cancel RPC без прямого UPDATE fallback. После изменения статуса DB trigger транзакционно записывает notification outbox; отдельный anonymous fetch `/api/notify` удалён 10 ноября. Redirect не означает доставку провайдером |
 
 ## Аккаунт и уведомления

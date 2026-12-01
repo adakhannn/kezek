@@ -184,7 +184,9 @@ export async function createManualBusiness(params: {
         .single();
 
     if (createError || !createdBusiness?.id) {
-        return fail(400, 'create_failed', createError?.message ?? 'Failed to create business');
+        return fail(400, 'create_failed', createError
+            ? reportDatabaseError('ManualBusinessCreation', createError, DATABASE_FAILURE_MESSAGES.save)
+            : DATABASE_FAILURE_MESSAGES.save);
     }
 
     const { error: contextAuditError } = await params.admin
