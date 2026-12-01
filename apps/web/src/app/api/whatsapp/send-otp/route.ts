@@ -11,7 +11,7 @@ import { runWhatsAppSendOtpHttp } from '@/lib/whatsAppSendOtpHttpService';
  * Отправляет OTP код на WhatsApp номер пользователя для подтверждения
  */
 export async function POST(req: Request) {
-  return withRateLimit(req, routeRateLimit('api/whatsapp/send-otp', RateLimitConfigs.auth), async () =>
+  return withRateLimit(req, routeRateLimit('api/whatsapp/send-otp', RateLimitConfigs.auth, { perSession: true }), async () =>
     withErrorHandler('WhatsAppSendOtp', () => runWhatsAppSendOtpHttp(req)),
       "/api/whatsapp/send-otp",
   );

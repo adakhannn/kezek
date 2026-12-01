@@ -1,6 +1,6 @@
 # Ограничение частоты API-запросов
 
-Статус: reference. Сверено 2026-11-10. Владелец: Engineering / эксплуатация. Источник реализации — [rateLimit.ts](apps/web/src/lib/rateLimit.ts); вход — [OPERATIONS](docs/OPERATIONS.md). Фактические Redis и ingress deployment здесь не подтверждены.
+Статус: reference. Сверено 2026-11-10; ключи за CGNAT — 2026-12-01 (пакет безопасности 3B). Владелец: Engineering / эксплуатация. Источник реализации — [rateLimit.ts](apps/web/src/lib/rateLimit.ts); вход — [OPERATIONS](docs/OPERATIONS.md). Фактические Redis и ingress deployment здесь не подтверждены.
 
 Этот limiter применяется к выбранным handlers. Он не задаёт предел нагрузки приложения и не доказывает защиту от DDoS.
 
@@ -17,8 +17,9 @@ withRateLimit(req, RateLimitConfigs.normal, handler, '/api/example/[id]');
 | Пресет | Запросов | Окно | Применение |
 | --- | ---: | ---: | --- |
 | `public` | 10 | 60 секунд | Некоторые публичные endpoints |
-| `critical` | 5 | 60 секунд | Критичные действия; scope определяется callsite |
-| `normal` | 30 | 60 секунд | Обычные действия и отдельные telemetry routes |
+| `publicRead` | 300 | 60 секунд | Анонимное чтение каталога: `/api/branches/map`, `/api/branches/nearby`, `/api/mobile/businesses`, `/api/mobile/categories` |
+| `critical` | 5 | 60 секунд | Критичные действия; scope определяется callsite. `perSession` |
+| `normal` | 30 | 60 секунд | Обычные действия и отдельные telemetry routes. `perSession` |
 | `auth` | 5 | 15 минут | Выбранные auth actions |
 | `authenticatedIngress` | 600 | 60 секунд | Предварительный IP budget четырёх финансовых mutations ниже |
 | `telemetry` | 30 | 60 секунд | Публичные analytics beacons: `/api/funnel-events`, `/admin/api/analytics/track` (API-09; было 120, снижено 1 декабря 2026). Дополнительно одинаковое событие сессии (session_id, event_type, biz_id) пишется раз в 10 минут ([telemetryIngest](apps/web/src/lib/telemetryIngest.ts), общий Redis), metadata до 1 КБ, user_agent/referrer хранятся укороченными, события неодобренных бизнесов отбрасываются |
@@ -28,6 +29,30 @@ withRateLimit(req, RateLimitConfigs.normal, handler, '/api/example/[id]');
 После verified staff/manager context четыре mutations — staff Open, Save, Close и manager Close — проверяют отдельные principal и tenant budgets. Principal key содержит verified user + business, tenant key — verified business. User quota: 5/min для Open/Close, 30/min для Save; tenant quota — user quota × 60. Обе квоты проверяются одной атомарной операцией. Отказ по одной не расходует другую: исчерпавший свою квоту пользователь не может повторными отказами потратить остаток коллег.
 
 Предварительный ingress budget 600/min выше пользовательского: допускает до 120 полных critical user budgets либо 20 Save budgets за общим NAT на одном маршруте. Это начальная настройка защиты от частоты запросов, а не измеренная ёмкость или гарантия для любого офиса. Для большего NAT/бизнеса требуется согласованная настройка с наблюдением 429 и latency. Остальные authenticated endpoints могут пока иметь только ingress или существующий per-user limiter; не переносить указанные четыре post-auth guarantees на весь API.
+
+## Пользователи за одним адресом (CGNAT), пакет 3B
+
+Мобильные операторы Кыргызстана выводят многих абонентов через один внешний адрес. Чистый лимит на адрес тогда делит одну квоту между незнакомыми людьми. Правило с 1 декабря 2026:
+
+- **Запрос с сессией** на маршруте с `perSession` (пресеты `normal`, `critical` и явно помеченные маршруты) списывает два бюджета атомарно: на сессию — `maxRequests`, и адресный backstop — `maxRequests × 20` (`SESSION_INGRESS_MULTIPLIER`). Ключ сессии — SHA-256 Bearer-токена приложения или cookie `sb-…-auth-token` сайта ([getSessionRateLimitKey](apps/web/src/lib/rateLimit.ts)). Это не проверенная личность: обработчик проверяет сессию сам. Выдуманный токен получает отдельную корзину, но остаётся внутри адресного backstop; чужой бюджет потратить нельзя, потому что для этого нужен точный токен владельца (поэтому ключ — не `sub` из непроверенного JWT).
+- **Запрос без сессии** на тех же маршрутах — прежний бюджет на адрес (отдельный счётчик от backstop сессий).
+- Пресет `auth` по умолчанию остаётся на адрес; маршруты, где обработчик требует вход, помечены `perSession` явно.
+- Проверенный principal (user + business) после контекста — у финансовых mutations смены и у загрузок фото ([staff avatar](apps/web/src/lib/staffAvatarUploadHttpService.ts), [логотип салона](apps/web/src/app/api/dashboard/business-logo/route.ts): 10 за 10 минут).
+- Чувствительные анонимные действия (коды, вход) дополнительно ограничены по телефону/аккаунту в общем хранилище (раздел ниже) или криптографически (подпись Telegram + однократность, PKCE), поэтому их адресный лимит поднят до 20 / 15 минут.
+
+| Маршрут | Ключ | Лимит |
+| --- | --- | --- |
+| `/api/branches/map`, `/api/branches/nearby`, `/api/mobile/businesses`, `/api/mobile/categories` | адрес | 300 / мин (было 10) |
+| `/api/quick-book-guest` | адрес | 30 / мин (было 10); плюс Turnstile и SQL-лимиты телефона и бизнеса |
+| `/api/quick-hold`, `/api/bookings/[id]/reschedule` | сессия + адрес | 10 / мин на сессию, 200 / мин на адрес |
+| все `normal` (≈50 маршрутов кабинетов и клиента) | сессия + адрес | 30 / мин на сессию, 600 / мин на адрес; без сессии 30 / мин на адрес |
+| все `critical` | сессия + адрес | 5 / мин на сессию, 100 / мин на адрес |
+| `/api/auth/telegram/link`, `/api/user/update-phone`, `/api/auth/yandex/link/start`, `/api/whatsapp/send-otp`, `/api/whatsapp/verify-otp` | сессия + адрес | 5 / 15 мин на сессию, 100 / 15 мин на адрес; WhatsApp — плюс лимиты аккаунта/номера |
+| `/api/auth/telegram/login`, `/api/auth/yandex/start`, `/api/auth/mobile-exchange`, `/api/auth/telegram/mobile/start`, `/api/auth/whatsapp/mobile/start` | адрес | 20 / 15 мин (было 5, 5, 5, 8, 10) |
+| `/api/auth/whatsapp/mobile/verify`, `/api/auth/telegram/mobile/confirm`, `/callback` | адрес | 20 / 15 мин (без изменений) |
+| `/api/staff/avatar/upload`, `/api/dashboard/business-logo` | адрес, затем principal | 600 / мин на адрес; 10 / 10 мин на пользователя в бизнесе |
+
+Числа — начальная настройка, не измеренная ёмкость. При жалобах на 429 из мобильной сети смотреть, какой бюджет исчерпан (`X-RateLimit-Limit` ответа — бюджет сессии или адреса).
 
 ## Доверенный ingress обязателен для IP limits в production
 

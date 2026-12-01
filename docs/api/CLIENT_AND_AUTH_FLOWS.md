@@ -12,7 +12,7 @@
 
 Cookie session означает серверный Supabase client из [supabaseHelpers.ts](../../apps/web/src/lib/supabaseHelpers.ts). Bearer поддерживается явно в mobile booking handlers через [mobileBookingAuthService.ts](../../apps/web/src/lib/mobileBookingAuthService.ts). Management context и его неоднородные auth-ошибки описаны в [общих правилах booking/catalog](BOOKING_AND_CATALOG.md).
 
-Limiter: `public/shared` = 10 / 60 секунд, `normal/shared` = 30 / 60 секунд, `auth/route` = 5 / 15 минут с отдельным prefix пути. Shared использует общий IP-key с другими непредфиксированными routes; это не независимая квота endpoint. Остальные квоты приведены явно. [Rate limiter](../../apps/web/src/lib/rateLimit.ts) возвращает 429 `rate_limit_exceeded`, `retryAfter`, `Retry-After` и `X-RateLimit-*`, поддерживает Redis и память процесса. Нет wrapper означает только отсутствие этой обёртки в рассмотренной цепочке; внешние ограничения неизвестны.
+Limiter: `public/shared` = 10 / 60 секунд, `publicRead` = 300 / 60 секунд (анонимное чтение каталога), `normal/shared` = 30 / 60 секунд, `auth/route` = 5 / 15 минут с отдельным prefix пути. `normal` и `critical` для запроса с сессией (Bearer или cookie Supabase) считаются на сессию, адресный backstop ×20 (пакет 3B, [RATE_LIMITING](../../RATE_LIMITING.md)). Shared использует общий IP-key с другими непредфиксированными routes; это не независимая квота endpoint. Остальные квоты приведены явно. [Rate limiter](../../apps/web/src/lib/rateLimit.ts) возвращает 429 `rate_limit_exceeded`, `retryAfter`, `Retry-After` и `X-RateLimit-*`, поддерживает Redis и память процесса. Нет wrapper означает только отсутствие этой обёртки в рассмотренной цепочке; внешние ограничения неизвестны.
 
 `OPEN static risk` означает конкретное наблюдение в исходниках, не воспроизведённый runtime-инцидент. Оно не устранено этой документационной работой. Особенно нельзя считать передачу credentials или exchange-code доказательством безопасной привязки к инициатору.
 
@@ -54,7 +54,7 @@ Limiter: `public/shared` = 10 / 60 секунд, `normal/shared` = 30 / 60 се�
 | Auth / input | Пользовательская session не нужна; query `redirect`, нормализуемый в локальный путь, default `/` |
 | Success | Redirect на Yandex authorize с `response_type=code`, `client_id`, `redirect_uri`, случайным `state` |
 | Errors | Нет OAuth credentials или недоступно state storage → redirect `/auth/sign-in?error=yandex_unavailable`; другие исключения без общего JSON-handler |
-| Limiter | 5/15 минут, отдельный prefix `yandex-sign-in-start` |
+| Limiter | 20/15 минут на адрес (CGNAT, пакет 3B), отдельный prefix `yandex-sign-in-start` |
 | Effects | Создаёт в БД hash случайного state, flow и сохраненный return path с server TTL 10 минут; raw state хранится в HttpOnly cookie. Cookies `kezek_yandex_sign_in_state` и `kezek_yandex_return_path`: SameSite=Lax, `secure` в production, maxAge 10 минут |
 
 <!-- api-contract: POST /api/auth/yandex/link/start -->
@@ -67,7 +67,7 @@ Limiter: `public/shared` = 10 / 60 секунд, `normal/shared` = 30 / 60 се�
 | Auth / input | Cookie session; тело не используется |
 | Success | HTTP 200, корневые `{ ok: true, authUrl: string }`, без `data` |
 | Errors | 401 `auth`; отсутствие credentials — 503 `config`; ошибка сохранения state — 503 `service_unavailable`; другие исключения не унифицированы |
-| Limiter | 5/15 минут, отдельный prefix `yandex-link-start` |
+| Limiter | 5/15 минут на сессию, адресный backstop ×20 (`perSession`, пакет 3B), отдельный prefix `yandex-link-start` |
 | Effects | Создаёт state record с flow `link` и текущим user_id; cookie `kezek_yandex_link_state` на 10 минут, HttpOnly/SameSite=Lax, `secure` в production. Непосредственной привязки identity на этом шаге нет |
 
 <!-- api-contract: GET /api/auth/yandex/callback -->
@@ -131,7 +131,7 @@ Limiter: `public/shared` = 10 / 60 секунд, `normal/shared` = 30 / 60 се�
 | Auth / input | Session не требуется. Обязателен JSON `codeChallenge`: SHA256 локального verifier, 64 lowercase hex. Необязательные строки `appName`, `device`, `region`, `platform` обрезаются до 120 символов; неверные типы игнорируются, default appName `Kezek Mobile`. User-Agent берётся из header |
 | Success | `S({nonce,botDeepLink,expiresAt})`; expiresAt — число epoch milliseconds; attempt TTL по умолчанию 5 минут |
 | Errors | 400 validation для JSON/отсутствующего или неверного challenge; 503 gate; прочие ошибки через общий mapper |
-| Limiter | Отдельный IP-prefix, 8 / 15 минут |
+| Limiter | Отдельный IP-prefix, 20 / 15 минут (было 8; CGNAT, пакет 3B) |
 | Effects | Создаёт DB attempt pending с challenge/source metadata, пишет audit event. Verifier остаётся в SecureStore инициирующего приложения |
 
 <!-- api-contract: GET /api/auth/telegram/mobile/status -->
@@ -227,7 +227,7 @@ Limiter: `public/shared` = 10 / 60 секунд, `normal/shared` = 30 / 60 се�
 | Auth / input | Session не требуется; flag + rollout. JSON `phone`, непустой, правдоподобный E.164 ([normalizePhoneE164](../../packages/shared-client/src/validation.ts)) и из разрешённой страны (`WHATSAPP_OTP_ALLOWED_COUNTRY_CODES`: только +996 и 9 цифр, иначе 400 `validation` / `details.code=country_not_supported`), и обязательный `codeChallenge` (SHA256 verifier, 64 lowercase hex); optional headers выше |
 | Success | `S({attemptId,maskedDestination,expiresAt})`, expiresAt ISO string, OTP TTL 5 минут |
 | Errors | 400 validation JSON/challenge/phone/country/timestamp; 429 `rate_limit` с `details.code` `phone_rate_limit` (3 / 15 мин), `phone_daily_limit` (10 / 24 ч), `phone_blocked` (15 неверных кодов, блок 24 ч), `global_daily_cap` (300 кодов на весь Kezek за 24 ч, ошибка в Sentry) и `Retry-After`, либо provider; 503 `service_unavailable` — limiter недоступен (fail-closed); 503 service_unavailable gate/service-role/template config; 500 internal attempt storage; provider codes: 400 template_mismatch/recipient_unavailable, 502 provider_error, 503 provider_unavailable |
-| Limiter | Отдельный IP-prefix, 10 / 15 минут; лимиты телефона и сервиса в общем limiter ([whatsAppOtpLimits](../../apps/web/src/lib/whatsAppOtpLimits.ts)), атомарно: отказанный запрос ничего не тратит |
+| Limiter | Отдельный IP-prefix, 20 / 15 минут (было 10; CGNAT, пакет 3B); лимиты телефона и сервиса в общем limiter ([whatsAppOtpLimits](../../apps/web/src/lib/whatsAppOtpLimits.ts)), атомарно: отказанный запрос ничего не тратит |
 | Effects | Генерирует OTP через crypto, сохраняет attempt и только HMAC кода (`otp_hash`; `code` больше не пишется, [20261201090100](../../supabase/migrations/20261201090100_whatsapp_otp_no_plain_code.sql)), отправляет template, пишет metrics. При provider error пытается пометить attempt failed/consumed; успех означает завершение send-call, не доказанную доставку. Idempotency key строится из flow/входного phone/challenge/header; retry клиента сохраняет тот же challenge и verifier |
 
 <!-- api-contract: POST /api/auth/whatsapp/mobile/verify -->
@@ -255,7 +255,7 @@ Limiter: `public/shared` = 10 / 60 секунд, `normal/shared` = 30 / 60 се�
 | Auth / input | Публичный anon client. Query `search`, `category`, `page` default 1, `limit` default 20. Не-конечные числа заменяются default; page округляется вниз и ограничен снизу 1, limit — целое 1..50. Search обрезается до 100 и экранирует `%`, `_`, `\` для ilike |
 | Success | `S(PublicBusinessDto[])`: `{id,name,slug,address,phones,categories,rating_score,logo_url}` (`logo_url` — фото или логотип салона либо `null`, пакет 3); нет total/hasMore envelope |
 | Errors | 500 internal query error; общий mapper; 429 |
-| Limiter / effects | `public/shared`; читает approved businesses, в которые клиент действительно может записаться (RPC [`public_bookable_business_ids`](../../supabase/migrations/20261130090000_public_bookable_businesses.sql), то же правило, что в каталоге сайта: активный филиал с часами работы и активная услуга, которую выполняет активный мастер с графиком, или будущие записи; пакет 3 онбординга, 30 ноября 2026), фильтрует search по name/address и category, сортирует name и применяет range. Сбой чтения правила — 500, а не список пустых салонов. Записи не изменяет |
+| Limiter / effects | `publicRead`, 300 / мин на адрес (CGNAT, пакет 3B); читает approved businesses, в которые клиент действительно может записаться (RPC [`public_bookable_business_ids`](../../supabase/migrations/20261130090000_public_bookable_businesses.sql), то же правило, что в каталоге сайта: активный филиал с часами работы и активная услуга, которую выполняет активный мастер с графиком, или будущие записи; пакет 3 онбординга, 30 ноября 2026), фильтрует search по name/address и category, сортирует name и применяет range. Сбой чтения правила — 500, а не список пустых салонов. Записи не изменяет |
 
 <!-- api-contract: GET /api/mobile/categories -->
 ### GET `/api/mobile/categories`
@@ -267,7 +267,7 @@ Limiter: `public/shared` = 10 / 60 секунд, `normal/shared` = 30 / 60 се�
 | Auth / input | Публичный anon client, без параметров |
 | Success | `S({slug,name_ru}[])`: активные категории, сортировка по name_ru; пустое имя — `null` |
 | Errors | 500 internal (без деталей БД); 429 |
-| Limiter / effects | `public/shared`; читает `categories` с `is_active = true`. Нужен приложению, чтобы подписи категорий не зависели от прямого доступа к Supabase (сети, где `*.supabase.co` заблокирован). Записи не изменяет |
+| Limiter / effects | `publicRead`, 300 / мин на адрес (CGNAT, пакет 3B); читает `categories` с `is_active = true`. Нужен приложению, чтобы подписи категорий не зависели от прямого доступа к Supabase (сети, где `*.supabase.co` заблокирован). Записи не изменяет |
 
 Для всех трёх mobile booking methods auth — Bearer (при наличии непустого префикса `Bearer `) либо cookie fallback. Неверный переданный Bearer не переключается на действующую cookie. Список и отмена ограничены `client_id = user.id`; детали — правилом читателя ниже (B1, 26 ноября 2026). Источники общие: [HTTP](../../apps/web/src/lib/mobileBookingsHttpService.ts), [auth resolver](../../apps/web/src/lib/mobileBookingAuthService.ts), [service](../../apps/web/src/lib/mobileBookingsService.ts), DTO в [shared types](../../packages/shared-client/src/types.ts).
 
@@ -445,7 +445,7 @@ Limiter: `public/shared` = 10 / 60 секунд, `normal/shared` = 30 / 60 се�
 | Auth / input | Публичный anon client; необязательные query `cityId`, `categoryId` (trim, без UUID-схемы). Только активные филиалы: параметра `onlyActive` больше нет (до 17 ноября 2026 `onlyActive=false` отдавал скрытые бизнесом филиалы) |
 | Success | `S(BranchMapItem[])`: id/businessId/businessName/businessSlug/branchName/address/lat/lon/categoryId/categoryName; nullable значения определены в source type |
 | Errors | 500 internal при ошибке запроса (текст ошибки БД только в серверном логе); общий mapper, 429 |
-| Limiter / effects | `public/shared`; один запрос филиалов с встроенным approved business (`businesses!branches_biz_id_fkey!inner`), только бизнесы, в которые можно записаться (`biz_id` из RPC `public_bookable_business_ids`, пакет 3; сбой чтения правила — 500), city/category и координаты фильтруются в SQL, страницы читаются до пустой (не полагаясь на max_rows), предохранитель 10 000 строк пишет warning в лог. Записей нет |
+| Limiter / effects | `publicRead`, 300 / мин на адрес (CGNAT, пакет 3B); один запрос филиалов с встроенным approved business (`businesses!branches_biz_id_fkey!inner`), только бизнесы, в которые можно записаться (`biz_id` из RPC `public_bookable_business_ids`, пакет 3; сбой чтения правила — 500), city/category и координаты фильтруются в SQL, страницы читаются до пустой (не полагаясь на max_rows), предохранитель 10 000 строк пишет warning в лог. Записей нет |
 
 <!-- api-contract: GET /api/branches/nearby -->
 ### GET `/api/branches/nearby`
@@ -457,7 +457,7 @@ Limiter: `public/shared` = 10 / 60 секунд, `normal/shared` = 30 / 60 се�
 | Auth / input | Публичный anon client. Query lat [-90,90], lon [-180,180] обязательны; `limit` default 20, положительное конечное число округляется вниз/max50; `radiusKm` default20, диапазон1..200; cityId/categoryId необязательны |
 | Success | `S(BranchNearbyItem[])`: поля map + distanceKm, округлённое до 2 знаков; categoryName из публичного справочника категорий |
 | Errors | 400 validation координат/limit/radius; 500 internal (текст ошибки БД только в серверном логе); 429 |
-| Limiter / effects | `public/shared`; bounding box вокруг точки (консервативный по долготе, без него у полюсов/антимеридиана) применяется в SQL к активным филиалам approved businesses, в которые можно записаться (`public_bookable_business_ids`, пакет 3), вместе с city/category, затем точное расстояние, радиус, сортировка и limit в JS. Предварительного лимита до геофильтра нет (исправлено 17 ноября 2026, ENG-10). Записей нет |
+| Limiter / effects | `publicRead`, 300 / мин на адрес (CGNAT, пакет 3B); bounding box вокруг точки (консервативный по долготе, без него у полюсов/антимеридиана) применяется в SQL к активным филиалам approved businesses, в которые можно записаться (`public_bookable_business_ids`, пакет 3), вместе с city/category, затем точное расстояние, радиус, сортировка и limit в JS. Предварительного лимита до геофильтра нет (исправлено 17 ноября 2026, ENG-10). Записей нет |
 
 <!-- api-contract: GET /api/businesses/search -->
 ### GET `/api/businesses/search`

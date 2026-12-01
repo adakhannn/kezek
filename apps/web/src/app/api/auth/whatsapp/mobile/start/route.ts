@@ -10,7 +10,7 @@ const whatsAppMobileStartRateLimit = routeRateLimit(
     'api/auth/whatsapp/mobile/start',
     RateLimitConfigs.auth,
     {
-        maxRequests: 10,
+        maxRequests: 20,
         windowMs: 15 * 60 * 1000,
     },
 );

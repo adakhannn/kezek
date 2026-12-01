@@ -29,15 +29,18 @@ let caseNumber = 0;
 const previousProxyHeader = process.env.RATE_LIMIT_TRUSTED_IP_HEADER;
 afterAll(() => { if(previousProxyHeader === undefined) delete process.env.RATE_LIMIT_TRUSTED_IP_HEADER; else process.env.RATE_LIMIT_TRUSTED_IP_HEADER = previousProxyHeader; });
 
+// Per-address budgets of anonymous requests (no session). Telegram widget sign-in and the app's code
+// exchange allow 20 per 15 min: a mobile-operator CGNAT address carries many people, and both are
+// protected cryptographically (HMAC + one-time use, PKCE) rather than by the address (package 3B).
 const actions = [
-    { path: '/api/whatsapp/send-otp', post: action0 },
-    { path: '/api/whatsapp/verify-otp', post: action1 },
-    { path: '/api/auth/telegram/link', post: action2 },
-    { path: '/api/auth/telegram/login', post: action3 },
-    { path: '/api/auth/whatsapp/send-otp', post: action4 },
-    { path: '/api/auth/whatsapp/verify-otp', post: action5 },
-    { path: '/api/auth/whatsapp/create-session', post: action6 },
-    { path: '/api/auth/mobile-exchange', post: action7 },
+    { path: '/api/whatsapp/send-otp', post: action0, limit: 5 },
+    { path: '/api/whatsapp/verify-otp', post: action1, limit: 5 },
+    { path: '/api/auth/telegram/link', post: action2, limit: 5 },
+    { path: '/api/auth/telegram/login', post: action3, limit: 20 },
+    { path: '/api/auth/whatsapp/send-otp', post: action4, limit: 5 },
+    { path: '/api/auth/whatsapp/verify-otp', post: action5, limit: 5 },
+    { path: '/api/auth/whatsapp/create-session', post: action6, limit: 5 },
+    { path: '/api/auth/mobile-exchange', post: action7, limit: 20 },
 ];
 
 describe.each(['memory', 'redis'])('auth rate-limit isolation (%s)', (backend) => {
@@ -66,10 +69,10 @@ describe.each(['memory', 'redis'])('auth rate-limit isolation (%s)', (backend) =
         for (let i = 0; i < 10; i++) {
             await checkRateLimit(request('/api/metrics/frontend'), RateLimitConfigs.normal, '/api/metrics/frontend');
         }
-        for (let i = 0; i < 5; i++) {
+        for (let i = 0; i < target.limit; i++) {
             const response = await target.post(request(target.path));
             expect(response.status).toBe(200);
-            expect(response.headers.get('X-RateLimit-Remaining')).toBe(String(4 - i));
+            expect(response.headers.get('X-RateLimit-Remaining')).toBe(String(target.limit - 1 - i));
         }
         // Query strings must not let clients create a fresh counter.
         const blocked = await target.post(request(target.path + '?retry=1'));
@@ -80,7 +83,7 @@ describe.each(['memory', 'redis'])('auth rate-limit isolation (%s)', (backend) =
         for (const other of actions.filter((action) => action !== target)) {
             const response = await other.post(request(other.path));
             expect(response.status).toBe(200);
-            expect(response.headers.get('X-RateLimit-Remaining')).toBe('4');
+            expect(response.headers.get('X-RateLimit-Remaining')).toBe(String(other.limit - 1));
         }
         // A different client still has its own allowance.
         const independent = await target.post(new NextRequest('https://example.com' + target.path, {

@@ -8,7 +8,8 @@ import { RateLimitConfigs, withRateLimit } from '@/lib/rateLimit';
 export async function POST(req: Request, context: unknown) {
     return withRateLimit(
         req,
-        RateLimitConfigs.public,
+        // Signed-in client: per session, address backstop ×20 (package 3B).
+        { ...RateLimitConfigs.public, perSession: true },
         () => withErrorHandler('BookingReschedule', async () => runBookingRescheduleHttp(req, context)),
         '/api/bookings/[id]/reschedule',
     );

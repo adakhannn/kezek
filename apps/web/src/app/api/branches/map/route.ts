@@ -8,7 +8,8 @@ import { RateLimitConfigs, withRateLimit } from '@/lib/rateLimit';
 export async function GET(req: Request) {
     return withRateLimit(
         req,
-        RateLimitConfigs.public,
+        // Anonymous catalogue read: one CGNAT address carries many people (package 3B).
+        RateLimitConfigs.publicRead,
         () =>
             withErrorHandler('BranchesMap', async () => runBranchesMapHttp(req)),
         "/api/branches/map",

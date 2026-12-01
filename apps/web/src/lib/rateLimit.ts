@@ -14,6 +14,13 @@ export type RateLimitConfig = {
     identifier?: string;
     /** Optional bounded sub-action, in addition to the mandatory route template. */
     keyPrefix?: string;
+    /**
+     * A request that carries a session (Bearer token or Supabase auth cookie) is counted per session
+     * with `maxRequests`, plus a looser per-address backstop of `maxRequests × SESSION_INGRESS_MULTIPLIER`;
+     * a request without one keeps the plain per-address budget. For routes whose handler requires a
+     * signed-in user: many people behind one mobile-operator address (CGNAT) no longer share one budget.
+     */
+    perSession?: boolean;
 };
 export type RateLimitResult = {
     success: boolean;
@@ -25,6 +32,29 @@ export type RateLimitResult = {
 };
 export const RATE_LIMIT_TIMEOUT_MS = 1000;
 export const RATE_LIMIT_MEMORY_CAP = 10000;
+/** The per-address backstop of a perSession route, as a multiple of its per-session budget. */
+export const SESSION_INGRESS_MULTIPLIER = 20;
+
+const SESSION_COOKIE = /^sb-.+-auth-token(?:\.\d+)?$/;
+
+/**
+ * A hash of the credential the request presents (the app's Bearer access token, else the website's
+ * Supabase auth cookies), or undefined without one. Not a verified identity: the handler still checks
+ * it, and a made-up credential only gets its own bucket inside the per-address backstop. It cannot be
+ * used to spend another person's budget, because that needs their exact token.
+ */
+export function getSessionRateLimitKey(req: Request): string | undefined {
+    const authorization = req.headers.get('authorization')?.trim();
+    const bearer = authorization?.match(/^Bearer\s+(\S{20,4096})$/i)?.[1];
+    if (bearer) return createHash('sha256').update(`bearer:${bearer}`).digest('hex');
+    const cookies = (req.headers.get('cookie') ?? '').split(';')
+        .map((part) => part.trim())
+        .map((part) => [part.slice(0, part.indexOf('=')), part.slice(part.indexOf('=') + 1)] as const)
+        .filter(([name, value]) => SESSION_COOKIE.test(name) && value.length >= 20)
+        .sort(([a], [b]) => (a < b ? -1 : a > b ? 1 : 0));
+    if (cookies.length === 0) return undefined;
+    return createHash('sha256').update(`cookie:${cookies.map(([name, value]) => `${name}=${value}`).join(';')}`).digest('hex');
+}
 
 // One atomic operation repairs orphan counters and never refreshes a live window.
 // Multiple verified principal/tenant budgets are charged in the same EVAL request.
@@ -199,6 +229,15 @@ export async function checkRateLimit(req: Request, config: RateLimitConfig, rout
             logWarn('RateLimit', 'Trusted client address unavailable; request denied');
             return unavailable(config);
         }
+        const session = config.perSession && !config.identifier ? getSessionRateLimitKey(req) : undefined;
+        if (session) {
+            // Per session first (its numbers go to the headers), then the shared-address backstop.
+            return combine(await consumeRateLimitBudgets([
+                budgetFor(req, routeId, config, session, 'session'),
+                budgetFor(req, routeId, { ...config, maxRequests: config.maxRequests * SESSION_INGRESS_MULTIPLIER },
+                    identifier, 'session-ingress'),
+            ]));
+        }
         return combine(await consumeRateLimitBudgets([budgetFor(req, routeId, config, identifier,
             config.identifier ? 'verified-identifier' : 'ingress')]));
     } catch (error) {
@@ -256,10 +295,17 @@ export async function withRateLimit(req: Request, config: RateLimitConfig,
     return new Response(response.body, { status: response.status, statusText: response.statusText, headers });
 }
 
+/**
+ * Numbers and the reasoning per route: RATE_LIMITING.md and docs/OPERATIONS.md (security package 3B).
+ * `critical` and `normal` are per session for signed-in requests (address backstop ×20); anonymous
+ * requests on them, and every `public`/`auth` route, are per address.
+ */
 export const RateLimitConfigs = {
     public: { maxRequests: 10, windowMs: 60000 },
-    critical: { maxRequests: 5, windowMs: 60000 },
-    normal: { maxRequests: 30, windowMs: 60000 },
+    // Anonymous catalogue reads (map, nearby, the app's business list): a whole CGNAT pool shares one address.
+    publicRead: { maxRequests: 300, windowMs: 60000 },
+    critical: { maxRequests: 5, windowMs: 60000, perSession: true },
+    normal: { maxRequests: 30, windowMs: 60000, perSession: true },
     auth: { maxRequests: 5, windowMs: 15 * 60000 },
     // Shared NAT admission for authenticated mutations; principal budgets remain 5/30.
     authenticatedIngress: { maxRequests: 600, windowMs: 60000 },

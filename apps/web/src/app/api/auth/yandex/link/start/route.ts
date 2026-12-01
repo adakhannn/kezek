@@ -47,5 +47,5 @@ async function startLink(request: Request) {
 }
 
 export async function POST(request: Request) {
-    return withRateLimit(request, { ...RateLimitConfigs.auth, keyPrefix: 'yandex-link-start' }, () => startLink(request), "/api/auth/yandex/link/start");
+    return withRateLimit(request, { ...RateLimitConfigs.auth, keyPrefix: 'yandex-link-start', perSession: true }, () => startLink(request), "/api/auth/yandex/link/start");
 }
