@@ -11,6 +11,8 @@ export const serverBusinessKy = {
     'server.business.applicationCheckFailed': 'Арызды текшерүү мүмкүн болгон жок',
     'server.business.applicationRecentDuplicate': 'Бул номер менен арыз жөнөтүлгөн. Жакында сиз менен байланышабыз.',
     'server.business.applicationSaveFailed': 'Арызды сактоо мүмкүн болгон жок',
+    'server.business.applicationRateLimited': 'Кыска убакытта өтө көп арыз жөнөтүлдү. {minutes} мүнөттөн кийин кайталаңыз.',
+    'server.business.applicationTooLarge': 'Арыз өтө чоң. Текстти кыскартып, кайра жөнөтүңүз.',
 
     // Application policy (applicationPolicy.ts)
     'server.business.policyBusinessExists': 'Мындай аталыштагы бизнес Kezek системасында бар. Кайталанган карточка түзбөстөн, ээсинин мүмкүнчүлүгүн сураңыз.',

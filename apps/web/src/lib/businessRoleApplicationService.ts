@@ -1,3 +1,4 @@
+import { isUuid } from '@shared-client/validation';
 import type { SupabaseClient } from '@supabase/supabase-js';
 export type BusinessRoleKey = 'owner' | 'admin' | 'manager' | 'staff';
 export type BusinessRoleApplicationStatus = 'pending' | 'approved' | 'rejected' | 'cancelled';
@@ -96,7 +97,7 @@ export async function submitBusinessRoleApplication(params: {
         : null;
     const evidenceLinks = safeEvidenceLinks(params.input.evidence_links);
 
-    if (!bizId || !requestedRole) {
+    if (!bizId || !isUuid(bizId) || !requestedRole) {
         return {
             ok: false as const,
             status: 400,

@@ -2,13 +2,13 @@ export const runtime = 'nodejs';
 export const dynamic = 'force-dynamic';
 
 import { DATABASE_FAILURE_MESSAGES, publicErrorMessage, reportDatabaseError } from '@/lib/apiErrorHandler';
+import { applicationSubmissionLimitResponse, readApplicationBody } from '@/lib/applicationSubmissionLimits';
 import {
     notifyOwnerApplicationSubmitted,
     notifyStaffApplicationSubmitted,
 } from '@/lib/businessRoleApplicationNotificationService';
 import { submitBusinessRoleApplication } from '@/lib/businessRoleApplicationService';
 import { logError } from '@/lib/log';
-import { RateLimitConfigs, routeRateLimit, withRateLimit } from '@/lib/rateLimit';
 import { withLocalizedMessages } from '@/lib/serverMessages';
 import { createSupabaseAdminClient, createSupabaseServerClient } from '@/lib/supabaseHelpers';
 
@@ -46,7 +46,8 @@ export const GET = withLocalizedMessages(async function GET(request: Request) {
     }
 });
 
-// The sign-in answer comes before withRateLimit, which translates the other messages (FE-10).
+// Sign-in first, then the account and address limits (applicationSubmissionLimits.ts); every answer
+// is translated by withLocalizedMessages (FE-10).
 export const POST = withLocalizedMessages(async function POST(request: Request) {
     const supabase = await createSupabaseServerClient();
     const { data: { user } } = await supabase.auth.getUser();
@@ -58,68 +59,59 @@ export const POST = withLocalizedMessages(async function POST(request: Request) 
         }, { status: 401 });
     }
 
-    return withRateLimit(
+    const limited = await applicationSubmissionLimitResponse(request, 'role', user.id);
+    if (limited) return limited;
+    const body = await readApplicationBody<{ biz_id?: unknown; requested_role?: unknown; message?: unknown; evidence_links?: unknown }>(
         request,
-        routeRateLimit('business-role-applications', RateLimitConfigs.normal, {
-            maxRequests: 10,
-            windowMs: 60 * 60 * 1000,
-            identifier: `user:${user.id}`,
-        }),
-        async () => {
-            let input: { biz_id?: unknown; requested_role?: unknown; message?: unknown; evidence_links?: unknown };
-            try {
-                input = await request.json();
-            } catch {
-                return Response.json({ ok: false, message: 'Неверный формат запроса.' }, { status: 400 });
-            }
-
-            let result;
-            try {
-                result = await submitBusinessRoleApplication({
-                    admin: createSupabaseAdminClient(),
-                    user,
-                    input,
-                });
-            } catch (error) {
-                logError('BusinessRoleApplications', 'Role application submission failed', error);
-                return Response.json({
-                    ok: false,
-                    code: 'service_unavailable',
-                    message: publicErrorMessage(error, 'Сервис заявок временно недоступен.'),
-                }, { status: 503 });
-            }
-
-            if (!result.ok) {
-                return Response.json(
-                    { ok: false, code: result.code, message: result.message },
-                    { status: result.status },
-                );
-            }
-
-            if (input.requested_role === 'staff' || input.requested_role === 'owner') {
-                try {
-                    const notificationInput = {
-                        id: result.id,
-                        businessId: typeof input.biz_id === 'string' ? input.biz_id : '',
-                        origin: new URL(request.url).origin,
-                        applicant: {
-                            id: user.id,
-                            name: result.applicant.name,
-                            email: result.applicant.email,
-                        },
-                    };
-                    if (input.requested_role === 'staff') {
-                        await notifyStaffApplicationSubmitted(createSupabaseAdminClient(), notificationInput);
-                    } else {
-                        await notifyOwnerApplicationSubmitted(createSupabaseAdminClient(), notificationInput);
-                    }
-                } catch (error) {
-                    logError('BusinessRoleApplicationNotification', 'Notification workflow failed', error);
-                }
-            }
-
-            return Response.json({ ok: true, id: result.id });
-        },
-        "/api/business-role-applications",
+        () => Response.json({ ok: false, message: 'Неверный формат запроса.' }, { status: 400 }),
     );
+    if (!body.ok) return body.response;
+    const input = body.input;
+
+    let result;
+    try {
+        result = await submitBusinessRoleApplication({
+            admin: createSupabaseAdminClient(),
+            user,
+            input,
+        });
+    } catch (error) {
+        logError('BusinessRoleApplications', 'Role application submission failed', error);
+        return Response.json({
+            ok: false,
+            code: 'service_unavailable',
+            message: publicErrorMessage(error, 'Сервис заявок временно недоступен.'),
+        }, { status: 503 });
+    }
+
+    if (!result.ok) {
+        return Response.json(
+            { ok: false, code: result.code, message: result.message },
+            { status: result.status },
+        );
+    }
+
+    if (input.requested_role === 'staff' || input.requested_role === 'owner') {
+        try {
+            const notificationInput = {
+                id: result.id,
+                businessId: typeof input.biz_id === 'string' ? input.biz_id : '',
+                origin: new URL(request.url).origin,
+                applicant: {
+                    id: user.id,
+                    name: result.applicant.name,
+                    email: result.applicant.email,
+                },
+            };
+            if (input.requested_role === 'staff') {
+                await notifyStaffApplicationSubmitted(createSupabaseAdminClient(), notificationInput);
+            } else {
+                await notifyOwnerApplicationSubmitted(createSupabaseAdminClient(), notificationInput);
+            }
+        } catch (error) {
+            logError('BusinessRoleApplicationNotification', 'Notification workflow failed', error);
+        }
+    }
+
+    return Response.json({ ok: true, id: result.id });
 });
