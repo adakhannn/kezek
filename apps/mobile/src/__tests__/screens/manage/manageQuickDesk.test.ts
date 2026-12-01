@@ -41,10 +41,10 @@ describe('QuickDesk client', () => {
         expect(quickDeskClientPayload({ ...none, mode: 'existing', foundUsers: [user], selectedClientId: user.id, searchLoading: true }, t))
             .toEqual({ ok: false, error: 'Выберите клиента' });
         expect(quickDeskClientPayload({ ...none, mode: 'new', newClientName: '', newClientPhone: '+996555123456' }, t))
-            .toEqual({ ok: false, error: 'Введите имя клиента' });
+            .toEqual({ ok: false, error: 'Введите имя клиента', field: 'name' });
         expect(quickDeskClientPayload({ ...none, mode: 'new', newClientName: 'А', newClientPhone: '+996555123456' }, t).ok).toBe(false);
         expect(quickDeskClientPayload({ ...none, mode: 'new', newClientName: 'Айбек', newClientPhone: '0555123456' }, t))
-            .toEqual({ ok: false, error: 'Введите корректный номер телефона' });
+            .toEqual({ ok: false, error: 'Введите корректный номер телефона', field: 'phone' });
         expect(canSubmitClient({ ...none, mode: 'new', newClientName: 'Айбек', newClientPhone: '' })).toBe(false);
         expect(canSubmitClient({ ...none, mode: 'existing', foundUsers: [user], selectedClientId: 'other' })).toBe(false);
     });

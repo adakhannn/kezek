@@ -80,4 +80,24 @@ describe('StaffCreateBookingScreen (web /staff/bookings "Создать запи
         await waitFor(() => expect(mockShowToast).toHaveBeenCalledWith('Создана запись #bk-12345', 'success'));
         expect(mockGoBack).toHaveBeenCalled();
     });
+
+    test('a wrong phone is shown under the phone field, not below the form', async () => {
+        (apiRequest as jest.Mock).mockClear();
+        render(<QueryClientProvider client={createTestQueryClient()}><StaffCreateBookingScreen /></QueryClientProvider>);
+
+        fireEvent.press(await screen.findByTestId('staff-booking-service-s1'));
+        await waitFor(() => expect(mockedSupabase.rpc).toHaveBeenCalled());
+        fireEvent.changeText(screen.getByTestId('staff-booking-client-name'), 'Бакыт');
+        fireEvent.changeText(screen.getByTestId('staff-booking-client-phone'), '12');
+        await waitFor(() => expect(screen.getByText('Создать запись')).toBeTruthy());
+        fireEvent.press(screen.getAllByText('Создать запись').at(-1)!);
+
+        // The field's own error (announced as an alert), and nothing is sent.
+        const alert = await screen.findByRole('alert');
+        expect(alert.props.children).toBeTruthy();
+        expect(apiRequest).not.toHaveBeenCalledWith('/api/bookings/internal', expect.anything());
+
+        fireEvent.changeText(screen.getByTestId('staff-booking-client-phone'), '+996555123456');
+        expect(screen.queryByRole('alert')).toBeNull();
+    });
 });

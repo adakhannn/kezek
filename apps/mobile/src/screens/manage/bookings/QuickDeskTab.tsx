@@ -1,5 +1,5 @@
-import { useEffect, useMemo, useState } from 'react';
-import { StyleSheet, Text, View } from 'react-native';
+import { useEffect, useMemo, useRef, useState } from 'react';
+import { StyleSheet, Text, View, type TextInput } from 'react-native';
 import { Ionicons } from '@expo/vector-icons';
 import { useQuery, useQueryClient } from '@tanstack/react-query';
 import { addMinutes } from 'date-fns';
@@ -83,6 +83,10 @@ export default function QuickDeskTab({
     const [newClientName, setNewClientName] = useState('');
     const [newClientPhone, setNewClientPhone] = useState('');
     const [sellOpen, setSellOpen] = useState(false);
+    // A new client's name / phone problem sits under its own field, which gets the focus.
+    const [fieldError, setFieldError] = useState<{ field: 'name' | 'phone'; message: string } | null>(null);
+    const nameRef = useRef<TextInput>(null);
+    const phoneRef = useRef<TextInput>(null);
 
     // The form resets as on the website: a branch starts the day over, a day the master, a master the service.
     const setBranchId = (value: string) => { setBranchIdState(value); setDateState(todayInTz(timezone)); setStaffIdState(''); setServiceId(''); setSlot(''); };
@@ -90,6 +94,7 @@ export default function QuickDeskTab({
     const setStaffId = (value: string) => { setStaffIdState(value); setServiceId(''); setSlot(''); };
     const setClientMode = (mode: ClientMode) => {
         setClientModeState(mode);
+        setFieldError(null);
         if (mode !== 'new') { setNewClientName(''); setNewClientPhone(''); }
         if (mode !== 'existing') { setSearchQ(''); setDebouncedQ(''); setSelectedClientId(''); }
     };
@@ -171,7 +176,16 @@ export default function QuickDeskTab({
         if (!slot) { showToast(t('ops.desk.errors.noSlots'), 'error'); return; }
         if (!staffId) { showToast(t('ops.desk.errors.selectMaster'), 'error'); return; }
         const client = quickDeskClientPayload(clientState, t);
-        if (!client.ok) { showToast(client.error, 'error'); return; }
+        if (!client.ok) {
+            if (client.field) {
+                setFieldError({ field: client.field, message: client.error });
+                (client.field === 'name' ? nameRef : phoneRef).current?.focus();
+            } else {
+                showToast(client.error, 'error');
+            }
+            return;
+        }
+        setFieldError(null);
         setCreating(true);
         try {
             const bookingId = await createInternalBooking(internalBookingInput({
@@ -357,18 +371,24 @@ export default function QuickDeskTab({
                 {clientMode === 'new' ? (
                     <View>
                         <FormField
+                            ref={nameRef}
                             label={t('ops.desk.clientName')}
                             required
                             value={newClientName}
-                            onChangeText={setNewClientName}
+                            onChangeText={(value) => { setNewClientName(value); if (fieldError?.field === 'name') setFieldError(null); }}
+                            error={fieldError?.field === 'name' ? fieldError.message : undefined}
                             autoCapitalize="words"
+                            returnKeyType="next"
+                            onSubmitEditing={() => phoneRef.current?.focus()}
                             testID="desk-client-name"
                         />
                         <FormField
+                            ref={phoneRef}
                             label={t('ops.desk.clientPhone')}
                             required
                             value={newClientPhone}
-                            onChangeText={setNewClientPhone}
+                            onChangeText={(value) => { setNewClientPhone(value); if (fieldError?.field === 'phone') setFieldError(null); }}
+                            error={fieldError?.field === 'phone' ? fieldError.message : undefined}
                             placeholder="+996"
                             keyboardType="phone-pad"
                             testID="desk-client-phone"

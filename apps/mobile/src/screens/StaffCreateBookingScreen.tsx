@@ -58,6 +58,8 @@ export default function StaffCreateBookingScreen() {
     const [clientName, setClientName] = useState('');
     const [clientPhone, setClientPhone] = useState('');
     const [formError, setFormError] = useState<string | null>(null);
+    const [fieldErrors, setFieldErrors] = useState<{ name?: string; phone?: string }>({});
+    const nameRef = useRef<TextInput>(null);
     const phoneRef = useRef<TextInput>(null);
 
     useEffect(() => {
@@ -114,10 +116,14 @@ export default function StaffCreateBookingScreen() {
         setFormError(null);
         if (!selectedServices.length) return setFormError(t('parity.staffBooking.errors.selectService'));
         if (!slotStart) return setFormError(t('parity.staffBooking.errors.noSlots'));
-        const nameError = getValidationError('name', clientName, t);
-        if (nameError) return setFormError(nameError);
-        const phoneError = getValidationError('phone', clientPhone, t);
-        if (phoneError) return setFormError(phoneError);
+        const nameError = getValidationError('name', clientName, t) ?? undefined;
+        const phoneError = getValidationError('phone', clientPhone, t) ?? undefined;
+        setFieldErrors({ name: nameError, phone: phoneError });
+        if (nameError || phoneError) {
+            // The field scrolls into view with the keyboard: the error is read where it is fixed.
+            (nameError ? nameRef : phoneRef).current?.focus();
+            return;
+        }
         create.mutate();
     };
 
@@ -250,11 +256,13 @@ export default function StaffCreateBookingScreen() {
 
             <FieldGroup title={t('parity.staffBooking.client')} caption={t('parity.staffBooking.clientDescription')}>
                 <FormField
+                    ref={nameRef}
                     label={t('parity.staffBooking.clientName')}
                     required
                     placeholder={t('parity.staffBooking.clientNamePlaceholder')}
                     value={clientName}
-                    onChangeText={setClientName}
+                    onChangeText={(value) => { setClientName(value); setFieldErrors((current) => ({ ...current, name: undefined })); }}
+                    error={fieldErrors.name}
                     returnKeyType="next"
                     blurOnSubmit={false}
                     onSubmitEditing={() => phoneRef.current?.focus()}
@@ -267,7 +275,8 @@ export default function StaffCreateBookingScreen() {
                     placeholder="+996555123456"
                     hint={t('parity.staffBooking.phoneFormat')}
                     value={clientPhone}
-                    onChangeText={setClientPhone}
+                    onChangeText={(value) => { setClientPhone(value); setFieldErrors((current) => ({ ...current, phone: undefined })); }}
+                    error={fieldErrors.phone}
                     keyboardType="phone-pad"
                     returnKeyType="done"
                     testID="staff-booking-client-phone"
