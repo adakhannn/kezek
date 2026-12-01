@@ -477,6 +477,7 @@ jobs:
           - test-staff-invitations-isolated.cjs
           - test-public-bookable-businesses-isolated.cjs
           - test-guest-booking-limits-isolated.cjs
+          - test-billing-isolated.cjs
     steps:
       - name: Checkout
         uses: actions/checkout@v4

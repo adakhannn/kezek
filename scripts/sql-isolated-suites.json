@@ -57,5 +57,6 @@
   "test-one-super-admin-rule-isolated.cjs",
   "test-staff-invitations-isolated.cjs",
   "test-public-bookable-businesses-isolated.cjs",
-  "test-guest-booking-limits-isolated.cjs"
+  "test-guest-booking-limits-isolated.cjs",
+  "test-billing-isolated.cjs"
 ]
