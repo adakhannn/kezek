@@ -24,7 +24,7 @@ import { toCsv } from '../opsKit/csv';
 import { todayInTz } from '../opsKit/dates';
 import { LoadError } from '../opsKit/ui';
 import { fetchCalendarDay, type BookingOptions, type CalendarBooking, type StaffOption } from './bookingsData';
-import { servicesSummary } from './bookingsQuery';
+import { bookingClientLabel, bookingServiceNames } from './bookingsQuery';
 
 /** The day's bookings of each shown master, in time order; bookings of other masters are not shown. */
 export function groupByStaff(staff: StaffOption[], items: CalendarBooking[]): { member: StaffOption; bookings: CalendarBooking[] }[] {
@@ -40,7 +40,7 @@ export function calendarCsv(items: CalendarBooking[], timezone: string): string 
         ['id', 'staff_id', 'start_at', 'end_at', 'status'],
         ...items.map((item) => [
             item.id,
-            item.staff_id,
+            item.staff_id ?? '',
             formatInTimeZone(new Date(item.start_at), timezone, 'yyyy-MM-dd HH:mm'),
             formatInTimeZone(new Date(item.end_at), timezone, 'yyyy-MM-dd HH:mm'),
             item.status,
@@ -57,8 +57,10 @@ export function TimeBox({ start }: { start: string }) {
     );
 }
 
-export default function BookingsCalendarTab({ bizId, timezone, options }: { bizId: string; timezone: string; options: BookingOptions }) {
-    const { t } = useLanguage();
+export default function BookingsCalendarTab({
+    bizId, timezone, options, staffNotes,
+}: { bizId: string; timezone: string; options: BookingOptions; staffNotes: ReadonlyMap<string, string> }) {
+    const { t, locale } = useLanguage();
     const { showToast } = useToast();
     const navigation = useNavigation<NativeStackNavigationProp<RootStackParamList>>();
     const [date, setDate] = useState(() => todayInTz(timezone));
@@ -121,10 +123,11 @@ export default function BookingsCalendarTab({ bizId, timezone, options }: { bizI
                             <ListRow
                                 leading={<Avatar name={member.full_name} size={40} />}
                                 title={member.full_name}
-                                // With all branches shown, the branch tells apart a master who works in several.
-                                subtitle={branchId === 'all' && options.branches.length > 1
+                                // Namesakes always get their branch (or contact); with all branches shown, every
+                                // master's branch tells apart who works where.
+                                subtitle={staffNotes.get(member.id) ?? (branchId === 'all' && options.branches.length > 1
                                     ? options.branches.find((branch) => branch.id === member.branch_id)?.name
-                                    : undefined}
+                                    : undefined)}
                                 trailing={bookings.length > 0
                                     ? <Badge label={String(bookings.length)} tone="accent" size="md" />
                                     : <Badge label={t('ops.bookings.calendar.free')} tone="neutral" />}
@@ -132,17 +135,19 @@ export default function BookingsCalendarTab({ bizId, timezone, options }: { bizI
                             {bookings.map((booking) => {
                                 const start = formatInTimeZone(new Date(booking.start_at), timezone, 'HH:mm');
                                 const end = formatInTimeZone(new Date(booking.end_at), timezone, 'HH:mm');
-                                const summary = servicesSummary(booking.booking_services, t);
+                                const client = bookingClientLabel(booking, t);
                                 return (
                                     <ListRow
                                         key={booking.id}
                                         leading={<TimeBox start={start} />}
-                                        subtitle={`${start}–${end}`}
-                                        title={summary ?? `#${booking.id.slice(0, 8)}`}
+                                        // The visit (service) and who it is for, never the bare id.
+                                        title={bookingServiceNames(booking, locale) || client}
+                                        subtitle={`${start}–${end} · ${client}`}
                                         numberOfLines={2}
                                         trailing={<BookingStatusPill status={booking.status} />}
-                                        onPress={() => navigation.navigate('BookingDetails', { id: booking.id })}
+                                        onPress={() => navigation.navigate('ManageBookingDetails', { bizId, tz: timezone, bookingId: booking.id })}
                                         accessibilityHint={t('ops.bookings.calendar.openBooking')}
+                                        testID={`calendar-booking-${booking.id}`}
                                     />
                                 );
                             })}

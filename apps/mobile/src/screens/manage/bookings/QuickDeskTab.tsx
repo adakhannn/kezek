@@ -45,6 +45,7 @@ import {
     temporaryTransfersFor,
     type ClientMode,
 } from './quickDesk';
+import { staffPickerLabel } from './staffNames';
 
 const SEARCH_DELAY_MS = 500;
 
@@ -56,10 +57,13 @@ export default function QuickDeskTab({
     bizId,
     timezone,
     options,
+    staffNotes,
 }: {
     bizId: string;
     timezone: string;
     options: BookingOptions;
+    /** Branch or contact of masters who share a name. */
+    staffNotes: ReadonlyMap<string, string>;
 }) {
     const { t, locale } = useLanguage();
     const { showToast } = useToast();
@@ -240,7 +244,7 @@ export default function QuickDeskTab({
                             <LoadError compact title={t('ops.desk.errors.staffLoad')} onRetry={() => void locations.refetch()} />
                         ) : staffHere.length === 0 ? <Text style={ui.muted}>{t('ops.desk.noStaff')}</Text> : (
                             <ChipGroup
-                                options={staffHere.map((member) => ({ key: member.id, label: member.full_name }))}
+                                options={staffHere.map((member) => ({ key: member.id, label: staffPickerLabel(member, staffNotes) }))}
                                 value={staffId || null}
                                 onChange={setStaffId}
                                 disabled={creating}

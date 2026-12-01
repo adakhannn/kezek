@@ -14,6 +14,7 @@ import { createTestQueryClient } from '../testQueryClient';
 
 let mockRouteId = 'test-booking-id';
 const mockNavigationReset = jest.fn();
+const mockNavigationReplace = jest.fn();
 
 jest.mock('@react-navigation/native', () => ({
     NavigationContainer: ({ children }: { children: React.ReactNode }) => children,
@@ -21,6 +22,7 @@ jest.mock('@react-navigation/native', () => ({
         navigate: jest.fn(),
         goBack: jest.fn(),
         reset: mockNavigationReset,
+        replace: mockNavigationReplace,
     }),
     useRoute: () => ({
         params: {
@@ -261,6 +263,30 @@ describe('BookingDetailsScreen', () => {
         expect(screen.queryByText('Перенести запись')).toBeNull();
         expect(screen.queryByText('Оставить отзыв')).toBeNull();
         expect(screen.queryByText('Повторить запись')).toBeNull();
+        // A master has no business cabinet link.
+        expect(screen.queryByTestId('booking-manage-in-business')).toBeNull();
+    });
+
+    test('a manager opening the booking from a push is sent to the business card', async () => {
+        mockedApiRequest.mockResolvedValue({
+            ok: true,
+            data: {
+                id: 'test-booking-id', start_at: '2099-01-01T10:00:00Z', end_at: '2099-01-01T11:00:00Z', status: 'hold',
+                viewer_role: 'manager', client_name: null, can_review: false,
+                biz_id: 'biz-1', branch_id: 'branch-1', staff_id: 'staff-1', benefit_applied: false,
+                service: { name_ru: 'Тестовая услуга', duration_min: 60, price_from: null, price_to: null },
+                staff: { full_name: 'Тестовый мастер' },
+                business: { name: 'Тестовый бизнес', slug: 'test-business', phones: [], tz: 'Asia/Bishkek' },
+                branch: { name: 'Главный филиал', address: null },
+            },
+        } as never);
+
+        renderWithProviders(<BookingDetailsScreen />);
+
+        fireEvent.press(await screen.findByTestId('booking-manage-in-business'));
+        expect(mockNavigationReplace).toHaveBeenCalledWith('ManageBookingDetails', {
+            bizId: 'biz-1', tz: 'Asia/Bishkek', bookingId: 'test-booking-id',
+        });
     });
 
     // C11: complex booking, benefit, map.
