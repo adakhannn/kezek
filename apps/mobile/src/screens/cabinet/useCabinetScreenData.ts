@@ -2,6 +2,8 @@ import { useMemo, useState } from 'react';
 import { useInfiniteQuery, useQuery } from '@tanstack/react-query';
 
 import { useNow } from '../../hooks/useNow';
+import { useSessionUser } from '../../hooks/useSessionUser';
+import { accountDisplayName } from '../../lib/currentUser';
 import { apiRequest } from '../../lib/api';
 import { logDebug } from '../../lib/log';
 import { loadOfflineBookings, saveOfflineBookings, type OfflineBooking } from '../../lib/offlineBookingsStorage';
@@ -124,19 +126,21 @@ export function useCabinetScreenData() {
     const [refreshing, setRefreshing] = useState(false);
     const [activeTab, setActiveTab] = useState<'upcoming' | 'history'>('upcoming');
 
-    const userQuery = useQuery({
-        queryKey: ['user'],
-        queryFn: async () => {
-            const {
-                data: { user },
-                error,
-            } = await supabase.auth.getUser();
-            if (error) throw error;
-            return user;
-        },
-    });
+    // The account of the session the app shows; waits for the read to catch up with a fresh sign-in.
+    const account = useSessionUser();
+    const userId = account.user?.id ?? null;
 
-    const userId = userQuery.data?.id ?? null;
+    // The header greets the person by the profile name (as the website cabinet), not by e-mail.
+    const profileNameQuery = useQuery({
+        queryKey: ['profile-name', userId],
+        queryFn: async () => {
+            const { data, error } = await supabase.from('profiles').select('full_name').eq('id', userId as string).maybeSingle();
+            if (error) throw error;
+            return ((data as { full_name?: string | null } | null)?.full_name ?? null);
+        },
+        enabled: !!userId,
+        staleTime: 5 * 60_000,
+    });
 
     const bookingsQuery = useInfiniteQuery({
         queryKey: ['bookings', userId],
@@ -200,7 +204,12 @@ export function useCabinetScreenData() {
     const loadMoreFailed = bookingsQuery.isFetchNextPageError;
 
     return {
-        user: userQuery.data,
+        user: account.user,
+        /** The profile name, else the sign-in name (Google), else the e-mail or phone. */
+        userLabel: account.user ? accountDisplayName(profileNameQuery.data, account.user) : null,
+        accountLoading: account.isLoading,
+        accountError: account.error,
+        retryAccount: () => void account.refetch(),
         bookings,
         hasBookingsError: bookingsQuery.isError && !bookings,
         isLoading: bookingsQuery.isLoading,

@@ -10,6 +10,7 @@ import { getErrorMessage } from '../../lib/errors';
 import { TimeoutError } from '../../lib/fetchWithTimeout';
 import { countPendingShiftOperations, signOutConfirmationText, signOutSafely } from '../../lib/signOut';
 import { supabase } from '../../lib/supabase';
+import { useSessionUser } from '../../hooks/useSessionUser';
 import { PROFILE_WEB_PATH, TELEGRAM_LINK_WEB_PATH, openWebAsCurrentUser, webPageUrl } from '../../lib/webLinks';
 import { fetchNotificationEmails, linkGoogleIdentity, unlinkLoginMethod } from './profileApi';
 import {
@@ -55,20 +56,9 @@ export function useProfileScreenData() {
     const [unlinking, setUnlinking] = useState<SocialProvider | null>(null);
     const [telegramSheetOpen, setTelegramSheetOpen] = useState(false);
 
-    const userQuery = useQuery({
-        queryKey: ['user'],
-        queryFn: async () => {
-            const {
-                data: { user },
-                error,
-            } = await withProfileTimeout(
-                supabase.auth.getUser(),
-                'Profile user request timed out',
-            );
-            if (error) throw error;
-            return user;
-        },
-    });
+    // The account of the session the app shows; waits for the read to catch up with a fresh sign-in.
+    const account = useSessionUser();
+    const userQuery = { data: account.user ?? undefined, refetch: account.refetch };
     const userId = userQuery.data?.id;
 
     const profileQuery = useQuery({
@@ -177,6 +167,7 @@ export function useProfileScreenData() {
         },
         onSuccess: () => {
             queryClient.invalidateQueries({ queryKey: ['profile', userId] });
+            queryClient.invalidateQueries({ queryKey: ['profile-name', userId] });
             queryClient.invalidateQueries({ queryKey: ['notification-emails', userId] });
             showToast(t('cabinet.profile.saved'), 'success');
         },
@@ -309,8 +300,8 @@ export function useProfileScreenData() {
     return {
         user: userQuery.data,
         profile: profileQuery.data,
-        isLoading: userQuery.isLoading || (!!userId && profileQuery.isLoading),
-        loadError: (userQuery.error as Error | null) ?? (profileQuery.error as Error | null),
+        isLoading: account.isLoading || (!!userId && profileQuery.isLoading),
+        loadError: account.error ?? (profileQuery.error as Error | null),
         retryLoad: refreshAccount,
         fullName,
         setFullName,
@@ -351,7 +342,7 @@ export function useProfileScreenData() {
         },
         telegramLinked,
         telegramUsername,
-        isRefreshing: userQuery.isRefetching || profileQuery.isRefetching,
+        isRefreshing: account.isRefetching || profileQuery.isRefetching,
         saveProfile,
         confirmSignOut,
         openPrivacy: () => void openWebPage('/privacy'),
