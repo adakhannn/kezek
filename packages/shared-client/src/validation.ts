@@ -33,6 +33,36 @@ export function isE164(s: string): boolean {
 }
 
 /**
+ * National number lengths (digits after the country code) that are checked exactly. Kyrgyzstan:
+ * +996 and 9 digits. Other countries only need a plausible E.164 length.
+ */
+export const E164_NATIONAL_DIGITS: Readonly<Record<string, number>> = { '996': 9 };
+
+/**
+ * A phone in E.164 (`+996555123456`), or null when it is not a plausible number: 8..15 digits, no
+ * leading zero, exact national length for the codes in E164_NATIONAL_DIGITS. Spaces, dashes and
+ * brackets are ignored; without `+`, `00…` is an international prefix and the Kyrgyz local forms
+ * `0XXXXXXXXX` / `XXXXXXXXX` get +996. The SQL function normalize_booking_phone
+ * (supabase/migrations/20261201090000_guest_booking_limits.sql) applies the same rules.
+ */
+export function normalizePhoneE164(input: string | null | undefined): string | null {
+    const raw = (input ?? '').trim();
+    if (!raw || /[A-Za-z]/.test(raw)) return null;
+    let digits = raw.replace(/\D/g, '');
+    if (!digits) return null;
+    if (!raw.startsWith('+')) {
+        if (digits.startsWith('00')) digits = digits.slice(2);
+        else if (digits.length === 10 && digits.startsWith('0')) digits = `996${digits.slice(1)}`;
+        else if (digits.length === 9) digits = `996${digits}`;
+    }
+    if (digits.length < 8 || digits.length > 15 || digits.startsWith('0')) return null;
+    for (const [code, national] of Object.entries(E164_NATIONAL_DIGITS)) {
+        if (digits.startsWith(code) && digits.length !== code.length + national) return null;
+    }
+    return `+${digits}`;
+}
+
+/**
  * Валидирует координаты широты/долготы и приводит их к числам.
  * @returns `{ ok: true, lat, lon }` для валидных координат или `{ ok: false }`.
  */

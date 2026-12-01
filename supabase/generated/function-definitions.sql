@@ -1642,6 +1642,25 @@ end;
 $function$
 ;
 
+-- signature: public.assert_booking_within_horizon(uuid,timestamp with time zone)
+CREATE OR REPLACE FUNCTION public.assert_booking_within_horizon(p_biz_id uuid, p_start timestamp with time zone)
+ RETURNS void
+ LANGUAGE plpgsql
+ STABLE SECURITY DEFINER
+ SET search_path TO 'public', 'pg_temp'
+AS $function$
+declare
+  v_tz text;
+begin
+  select coalesce(nullif(tz, ''), 'Asia/Bishkek') into v_tz from public.businesses where id = p_biz_id;
+  v_tz := coalesce(v_tz, 'Asia/Bishkek');
+  if (p_start at time zone v_tz)::date > (now() at time zone v_tz)::date + public.booking_horizon_days() then
+    raise exception using errcode = '22023', message = 'BOOKING_TOO_FAR_AHEAD';
+  end if;
+end;
+$function$
+;
+
 -- signature: public.assert_finance_access(uuid,uuid,uuid)
 CREATE OR REPLACE FUNCTION public.assert_finance_access(p_biz_id uuid, p_staff_id uuid DEFAULT NULL::uuid, p_actor_id uuid DEFAULT NULL::uuid)
  RETURNS void
@@ -1664,6 +1683,49 @@ begin
     if p_staff_id is not null and exists(select 1 from public.staff
         where id=p_staff_id and biz_id=p_biz_id and user_id=v_actor and is_active=true) then return; end if;
     raise exception using errcode='42501', message='FINANCE_FORBIDDEN';
+end;
+$function$
+;
+
+-- signature: public.assert_guest_booking_limits(uuid,text)
+CREATE OR REPLACE FUNCTION public.assert_guest_booking_limits(p_biz_id uuid, p_phone text)
+ RETURNS void
+ LANGUAGE plpgsql
+ SECURITY DEFINER
+ SET search_path TO 'public', 'pg_temp'
+AS $function$
+declare
+  v_tz text;
+  v_day_start timestamptz;
+begin
+  if p_phone is null or p_phone <> public.normalize_booking_phone(p_phone) then
+    raise exception using errcode = '22023', message = 'INVALID_GUEST_PHONE';
+  end if;
+  -- Phone before business: the one lock order of every guest booking (see the header).
+  perform pg_advisory_xact_lock(hashtextextended('kezek:guest-booking:phone:' || p_phone, 0));
+  perform pg_advisory_xact_lock(hashtextextended('kezek:guest-booking:biz:' || p_biz_id::text, 0));
+
+  select coalesce(nullif(tz, ''), 'Asia/Bishkek') into v_tz from public.businesses where id = p_biz_id;
+  v_tz := coalesce(v_tz, 'Asia/Bishkek');
+  v_day_start := date_trunc('day', now() at time zone v_tz) at time zone v_tz;
+
+  if (select count(*) from public.bookings b
+      where b.biz_id = p_biz_id and b.client_id is null
+        and public.normalize_booking_phone(b.client_phone) = p_phone
+        and b.start_at > now()
+        and (b.status in ('confirmed', 'paid') or (b.status = 'hold' and b.expires_at > now()))) >= 2 then
+    raise exception using errcode = 'P0001', message = 'GUEST_PHONE_BUSINESS_LIMIT';
+  end if;
+  if (select count(*) from public.bookings b
+      where b.client_id is null
+        and public.normalize_booking_phone(b.client_phone) = p_phone
+        and b.created_at >= v_day_start) >= 3 then
+    raise exception using errcode = 'P0001', message = 'GUEST_PHONE_DAILY_LIMIT';
+  end if;
+  if (select count(*) from public.bookings b
+      where b.biz_id = p_biz_id and b.client_id is null and b.created_at >= v_day_start) >= 50 then
+    raise exception using errcode = 'P0001', message = 'GUEST_BUSINESS_DAILY_LIMIT';
+  end if;
 end;
 $function$
 ;
@@ -1752,6 +1814,15 @@ begin
   update public.whatsapp_inbox set reply_started_at=clock_timestamp() where id=p_id;
 end;
 $function$
+;
+
+-- signature: public.booking_horizon_days()
+CREATE OR REPLACE FUNCTION public.booking_horizon_days()
+ RETURNS integer
+ LANGUAGE sql
+ IMMUTABLE PARALLEL SAFE
+ SET search_path TO 'pg_catalog', 'pg_temp'
+AS $function$ select 60 $function$
 ;
 
 -- signature: public.booking_notification_backlog_health()
@@ -3421,6 +3492,7 @@ declare
   v_staff_id uuid;
   v_start timestamptz;
   v_services jsonb;
+  v_phone text;
   v_booking_id uuid;
   v_response jsonb;
 begin
@@ -3483,6 +3555,16 @@ begin
   if not exists(select 1 from public.businesses where id = v_biz_id and coalesce(is_approved, false)) then
     raise exception using errcode = '22023', message = 'BUSINESS_NOT_BOOKABLE';
   end if;
+  -- 20261201090000: no client or guest booking beyond the horizon; guests within their limits,
+  -- counted under the phone and business locks before the staff lock.
+  perform public.assert_booking_within_horizon(v_biz_id, v_start);
+  if v_guest then
+    v_phone := public.normalize_booking_phone(p_payload->>'client_phone');
+    if v_phone is null then
+      raise exception using errcode = '22023', message = 'INVALID_GUEST_PHONE';
+    end if;
+    perform public.assert_guest_booking_limits(v_biz_id, v_phone);
+  end if;
 
   if v_branch_id is null then
     select id into v_branch_id from public.branches
@@ -3500,10 +3582,10 @@ begin
   if v_guest then
     if coalesce(jsonb_array_length(v_services), 0) > 1 then
       v_booking_id := public.hold_complex_slot_guest(v_biz_id, v_branch_id, v_staff_id, v_start,
-        v_services, p_payload->>'client_name', p_payload->>'client_phone', p_payload->>'client_email');
+        v_services, p_payload->>'client_name', v_phone, p_payload->>'client_email');
     else
       v_booking_id := public.hold_slot_guest(v_biz_id, v_branch_id, v_service_id, v_staff_id, v_start,
-        p_payload->>'client_name', p_payload->>'client_phone', p_payload->>'client_email');
+        p_payload->>'client_name', v_phone, p_payload->>'client_email');
     end if;
   else
     if coalesce(jsonb_array_length(v_services), 0) > 0 then
@@ -6653,6 +6735,34 @@ AS $function$
 $function$
 ;
 
+-- signature: public.normalize_booking_phone(text)
+CREATE OR REPLACE FUNCTION public.normalize_booking_phone(p_phone text)
+ RETURNS text
+ LANGUAGE plpgsql
+ IMMUTABLE PARALLEL SAFE
+ SET search_path TO 'pg_catalog', 'pg_temp'
+AS $function$
+declare
+  v_raw text := btrim(coalesce(p_phone, ''));
+  v_digits text := regexp_replace(v_raw, '[^0-9]', '', 'g');
+begin
+  if v_digits = '' or v_raw ~ '[A-Za-z]' then return null; end if;
+  if left(v_raw, 1) <> '+' then
+    if left(v_digits, 2) = '00' then
+      v_digits := substr(v_digits, 3);
+    elsif length(v_digits) = 10 and left(v_digits, 1) = '0' then
+      v_digits := '996' || substr(v_digits, 2);
+    elsif length(v_digits) = 9 then
+      v_digits := '996' || v_digits;
+    end if;
+  end if;
+  if length(v_digits) not between 8 and 15 or left(v_digits, 1) = '0' then return null; end if;
+  if left(v_digits, 3) = '996' and length(v_digits) <> 12 then return null; end if;
+  return '+' || v_digits;
+end;
+$function$
+;
+
 -- signature: public.open_staff_shift_safe(uuid,uuid,uuid,date,timestamp with time zone,timestamp with time zone,integer)
 CREATE OR REPLACE FUNCTION public.open_staff_shift_safe(p_staff_id uuid, p_biz_id uuid, p_branch_id uuid, p_shift_date date, p_opened_at timestamp with time zone, p_expected_start timestamp with time zone DEFAULT NULL::timestamp with time zone, p_late_minutes integer DEFAULT 0)
  RETURNS jsonb
@@ -8262,6 +8372,8 @@ begin
   if p_new_start <= now() then
     raise exception using errcode = '22023', message = 'SLOT_IN_PAST';
   end if;
+  -- 20261201090000: a client cannot move a visit beyond the horizon of a new booking.
+  perform public.assert_booking_within_horizon(v_locked.biz_id, p_new_start);
   if p_new_start = v_locked.start_at then
     raise exception using errcode = '22023', message = 'RESCHEDULE_SAME_TIME';
   end if;

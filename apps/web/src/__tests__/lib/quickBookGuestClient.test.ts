@@ -192,3 +192,19 @@ describe('quickBookGuestClient', () => {
         ).rejects.toThrow('Booking confirmation is unavailable; retry the same request');
     });
 });
+
+describe('quickBookGuestClient error code', () => {
+    it('keeps the API error code for the booking flow', async () => {
+        const fetchImpl = jest.fn().mockResolvedValue({
+            ok: false,
+            status: 429,
+            json: async () => ({ ok: false, error: 'guest_phone_daily_limit', message: 'text' }),
+        });
+        const failure = await createGuestBookingRequest({
+            biz_id: 'b', branch_id: 'br', service_id: 's', staff_id: 'st', start_at: '2035-01-01T10:00:00Z',
+            client_name: 'Guest', client_phone: '+996555000111',
+        }, { fetchImpl }).catch((error: unknown) => error);
+        expect(failure).toBeInstanceOf(QuickBookGuestClientError);
+        expect(failure).toMatchObject({ status: 429, code: 'guest_phone_daily_limit', message: 'text' });
+    });
+});

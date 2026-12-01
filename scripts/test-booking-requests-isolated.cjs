@@ -572,6 +572,9 @@ const expectFailure = (statement, pattern) => {
     for(const signature of ['booking_view_public(uuid)','claim_booking_notifications(integer,integer)']) {
       assert.equal(sql(`select to_regprocedure('public.${signature}') is null;`),'t',signature);
     }
+    // 20261201090000 adds the guest limits and the 60-day horizon (the far-future dates above predate
+    // it); test-guest-booking-limits-isolated covers that migration.
+    sql(source('20261201090000_guest_booking_limits.sql'));
     await assertLiveFunctions(sql, { suite: 'test-booking-requests-isolated.cjs', stubs: {
       'public.schedule_contains_booking(uuid,uuid,timestamp with time zone,timestamp with time zone)': {
         reason: 'synthetic schedule: every requested time is inside working hours; the explicit schedule tables are outside this suite',

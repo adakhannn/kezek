@@ -18,6 +18,11 @@ export const bookingEn: Record<keyof typeof bookingRu, string> = {
     'booking.price.rangeCompact': '{from}–{to} KGS',
     'booking.error.businessNotFound': 'Business not found',
     'booking.error.noBookingNumber': 'Could not get the number of the created booking',
+    'booking.error.guestPhoneBusinessLimit': 'This phone number already has 2 bookings at this salon. Wait for your visit or cancel one of them.',
+    'booking.error.guestPhoneDailyLimit': 'This phone number has already made 3 bookings today. Try again tomorrow or sign in.',
+    'booking.error.guestBusinessDailyLimit': 'This salon is not taking more bookings without an account today. Sign in or try again tomorrow.',
+    'booking.error.tooFarAhead': 'You can book at most 60 days ahead. Choose an earlier date.',
+    'booking.error.guestPhoneInvalid': 'Check the phone number: enter it in international format, for example +996 555 123 456.',
 
     // BookingProgressIndicator
     'booking.progress.stepOf': 'Step {current} of {total}',

@@ -4468,7 +4468,7 @@ export type Database = {
             };
             "whatsapp_otp_codes": {
                 Row: {
-                    "code": string;
+                    "code": string | null;
                     "code_challenge": string | null;
                     "consumed_at": string | null;
                     "created_at": string;
@@ -4485,7 +4485,7 @@ export type Database = {
                 };
                 ComputedFields: never;
                 Insert: {
-                    "code": string;
+                    "code"?: string | null;
                     "code_challenge"?: string | null;
                     "consumed_at"?: string | null;
                     "created_at"?: string;
@@ -4501,7 +4501,7 @@ export type Database = {
                     "used_at"?: string | null;
                 };
                 Update: {
-                    "code"?: string;
+                    "code"?: string | null;
                     "code_challenge"?: string | null;
                     "consumed_at"?: string | null;
                     "created_at"?: string;
@@ -5264,11 +5264,25 @@ export type Database = {
                 };
                 Returns: undefined;
             };
+            "assert_booking_within_horizon": {
+                Args: {
+                    "p_biz_id": string;
+                    "p_start": string;
+                };
+                Returns: undefined;
+            };
             "assert_finance_access": {
                 Args: {
                     "p_actor_id"?: string;
                     "p_biz_id": string;
                     "p_staff_id"?: string;
+                };
+                Returns: undefined;
+            };
+            "assert_guest_booking_limits": {
+                Args: {
+                    "p_biz_id": string;
+                    "p_phone": string;
                 };
                 Returns: undefined;
             };
@@ -5286,6 +5300,10 @@ export type Database = {
                     "p_token": string;
                 };
                 Returns: undefined;
+            };
+            "booking_horizon_days": {
+                Args: Record<PropertyKey, never>;
+                Returns: number;
             };
             "booking_notification_backlog_health": {
                 Args: Record<PropertyKey, never>;
@@ -6272,6 +6290,12 @@ export type Database = {
             "my_role_keys": {
                 Args: Record<PropertyKey, never>;
                 Returns: (string)[];
+            };
+            "normalize_booking_phone": {
+                Args: {
+                    "p_phone": string;
+                };
+                Returns: string;
             };
             "open_staff_shift_safe": {
                 Args: {

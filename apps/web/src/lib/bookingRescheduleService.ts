@@ -2,7 +2,7 @@ import type { NextResponse } from 'next/server';
 
 import { createErrorResponse } from '@/lib/apiErrorHandler';
 import type { BookingRequestIdentity } from '@/lib/bookingRequestHttp';
-import { callBookingCommand, type BookingRequestSupabasePort } from '@/lib/bookingRequestService';
+import { BOOKING_LIMIT_FAILURES, callBookingCommand, type BookingRequestSupabasePort } from '@/lib/bookingRequestService';
 import { bookingCommandError, BookingSlotConflictError } from '@/lib/bookingSlotConflict';
 import { logError } from '@/lib/log';
 
@@ -29,6 +29,8 @@ const FAILURES: Readonly<Record<string, Failure>> = {
     BOOKING_CHANGED: ['booking_changed', 'Запись изменилась. Обновите страницу и повторите.', 409],
     BUSINESS_NOT_BOOKABLE: ['business_not_bookable', 'Организация сейчас не принимает записи', 403],
     RESCHEDULE_SAME_TIME: ['validation', 'Запись уже назначена на это время', 400],
+    // 20261201090000: the new start obeys the horizon of a new booking.
+    BOOKING_TOO_FAR_AHEAD: BOOKING_LIMIT_FAILURES.BOOKING_TOO_FAR_AHEAD,
     // The explicit-schedule trigger's own overlap check.
     SCHEDULE_SLOT_TAKEN: SLOT_TAKEN,
 };

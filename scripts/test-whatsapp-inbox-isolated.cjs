@@ -258,6 +258,8 @@ const expectFailure = (statement, pattern) => {
         expectFailure(`set role ${role}; ${statement};`,/permission denied/);
     }
     expectFailure("set role service_role; update whatsapp_inbox set status='sent';",/permission denied/);
+    // 20261201090000 adds the guest limits and the horizon to create_confirmed_booking; test-guest-booking-limits-isolated covers them.
+    sql(source('20261201090000_guest_booking_limits.sql'));
     await assertLiveFunctions(sql, { suite: 'test-whatsapp-inbox-isolated.cjs' });
     console.log('PASS isolated WhatsApp inbox: concurrent receive/claim, receiver/phone ownership, real protected confirm/cancel + transactional outbox and receipt rollback, immutable replay, invalid choice, paid review, lease fencing, ambiguous replies, bounded retries, tombstone retention, legacy quarantine and ACL. No provider calls.');
   } finally {

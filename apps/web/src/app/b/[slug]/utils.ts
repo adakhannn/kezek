@@ -2,6 +2,8 @@
  * Утилиты для формы бронирования
  */
 
+import { bookingLimitErrorKey } from '@core-domain/booking';
+
 import { logWarn } from '@/lib/log';
 
 /**
@@ -18,6 +20,12 @@ export function fmtErr(e: unknown, t: (key: string, fallback?: string) => string
     if (e && typeof e === 'object') {
         const errorObj = e as ErrorWithDetails;
         const rawMessage = errorObj.message || '';
+
+        // The booking limits (20261201090000): a friendly text in the page language, never the raw answer.
+        const limitKey = bookingLimitErrorKey(errorObj.code);
+        if (limitKey) {
+            return t(limitKey);
+        }
 
         if (errorObj.code === 'booking_slot_unavailable') {
             return t('booking.error.slotUnavailable', 'Это время уже занято. Выберите другое.');
@@ -45,6 +53,11 @@ export function fmtErr(e: unknown, t: (key: string, fallback?: string) => string
     } catch {
         return String(e);
     }
+}
+
+/** A refusal by a booking limit (guest limits, horizon): expected, shown to the visitor, not a fault. */
+export function isBookingLimitError(e: unknown): boolean {
+    return Boolean(e && typeof e === 'object' && bookingLimitErrorKey((e as { code?: unknown }).code));
 }
 
 /**

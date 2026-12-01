@@ -1,5 +1,6 @@
 'use client';
 
+import { BOOKING_HORIZON_DAYS } from '@core-domain/booking';
 import { addDays } from 'date-fns';
 
 import { BookingDateCalendar } from '../components/BookingDateCalendar';
@@ -168,7 +169,7 @@ export function BookingFormSections({
                             <BookingDateCalendar
                                 value={day}
                                 min={todayTz(businessTz)}
-                                max={addDays(todayTz(businessTz), 60)}
+                                max={addDays(todayTz(businessTz), BOOKING_HORIZON_DAYS)}
                                 timezone={businessTz}
                                 onChange={onDayChange}
                             />

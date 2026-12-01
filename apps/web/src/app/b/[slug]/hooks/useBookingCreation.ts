@@ -2,7 +2,7 @@ import { formatInTimeZone } from 'date-fns-tz';
 import { useRef, useState } from 'react';
 
 import type { Service } from '../types';
-import { fmtErr, withNetworkRetry } from '../utils';
+import { fmtErr, isBookingLimitError, withNetworkRetry } from '../utils';
 
 import { trackFunnelEvent, getSessionId } from '@/lib/funnelEvents';
 import { logDebug, logError } from '@/lib/log';
@@ -171,7 +171,9 @@ export function useBookingCreation(params: UseBookingCreationParams) {
                 onSlotUnavailable?.();
                 return;
             }
-            logError('BookingFlow', '[createBooking] unexpected error', e);
+            if (!isBookingLimitError(e)) {
+                logError('BookingFlow', '[createBooking] unexpected error', e);
+            }
             const message =
                 fmtErr(e, t) ||
                 t(
