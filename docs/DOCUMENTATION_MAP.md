@@ -8,7 +8,7 @@
 
 ## Руководства и справочники
 
-Документов: 108.
+Документов: 109.
 
 | Документ | Путь |
 | --- | --- |
@@ -91,6 +91,7 @@
 | [Текущее состояние Kezek](PROJECT_STATUS.md) | `docs/PROJECT_STATUS.md` |
 | [Как считается рейтинг в Kezek](RATINGS_HOW_IT_WORKS.md) | `docs/RATINGS_HOW_IT_WORKS.md` |
 | [Документация Kezek](README.md) | `docs/README.md` |
+| [Заголовки безопасности веб-приложения](SECURITY_HEADERS.md) | `docs/SECURITY_HEADERS.md` |
 | [Service client и граница бизнеса](SERVICE_CLIENT_USAGE_GUIDE.md) | `docs/SERVICE_CLIENT_USAGE_GUIDE.md` |
 | [Доступ к Supabase из сетей, где он заблокирован (R25-31)](SUPABASE_ACCESS_OPTIONS.md) | `docs/SUPABASE_ACCESS_OPTIONS.md` |
 | [Подключение другого Telegram к текущему профилю](TELEGRAM_PROFILE_LINK.md) | `docs/TELEGRAM_PROFILE_LINK.md` |
