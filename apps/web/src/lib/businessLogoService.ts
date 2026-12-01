@@ -1,11 +1,13 @@
+import { randomUUID } from 'node:crypto';
+
 import { serverBusinessRu } from '@/app/_components/i18n/dictionaries/serverBusiness.ru';
+import { serverCommonRu } from '@/app/_components/i18n/dictionaries/serverCommon.ru';
 import {
     BUSINESS_LOGO_MAX_BYTES,
-    BUSINESS_LOGO_TYPES,
     businessLogoPath,
     isBusinessLogoType,
-    logoBytesMatchType,
 } from '@/lib/businessProfile';
+import { checkImageUpload } from '@/lib/imageUpload';
 import { logError, logWarn } from '@/lib/log';
 import type { DbClient } from '@/lib/supabaseTypes';
 
@@ -48,15 +50,18 @@ export async function uploadBusinessLogo({ admin, bizId, file }: { admin: Admin;
     if (file.size > BUSINESS_LOGO_MAX_BYTES) return validation(serverBusinessRu['server.business.logoFileTooLarge']);
 
     const bytes = new Uint8Array(await file.arrayBuffer());
-    if (!logoBytesMatchType(bytes, file.type)) return validation(serverBusinessRu['server.business.logoFileType']);
+    // The real type from the bytes must be the declared one; the pixel size is bounded (package 3B).
+    const image = checkImageUpload(bytes);
+    if (!image.ok && image.reason === 'dimensions') return validation(serverCommonRu['server.common.imageTooManyPixels']);
+    if (!image.ok || image.type !== file.type) return validation(serverBusinessRu['server.business.logoFileType']);
 
     const previous = await currentLogo(admin, bizId);
     if (!previous.ok) return previous;
 
-    const path = `business-logos/${bizId}/${Date.now()}.${BUSINESS_LOGO_TYPES[file.type]}`;
+    const path = `business-logos/${bizId}/${Date.now()}-${randomUUID().slice(0, 8)}.${image.extension}`;
     const { error: uploadError } = await admin.storage.from(BUCKET).upload(path, bytes, {
         cacheControl: '3600',
-        contentType: file.type,
+        contentType: image.type,
         upsert: false,
     });
     if (uploadError) {

@@ -69,6 +69,7 @@ export const serverStaffKy = {
     'server.staff.percentSumMustBe100': 'Пайыздардын суммасы 100гө барабар болушу керек',
     'server.staff.avatarFileMissing': 'Файл жүктөлгөн жок',
     'server.staff.avatarFileNotImage': 'Файл сүрөт болушу керек',
+    'server.staff.avatarFileType': 'JPEG, PNG же WebP форматындагы сүрөт гана жарайт.',
     'server.staff.avatarFileTooLarge': 'Файлдын өлчөмү 5MBдан ашпашы керек',
 
     // Staff transfer

@@ -6,7 +6,8 @@ import { supabase } from './supabase';
 
 /*
  * The master's own photo: the website's /staff avatar block (StaffAvatarUpload) and its API.
- * POST /api/staff/avatar/upload takes multipart `file` (image/*, at most 5 MB) and answers
+ * POST /api/staff/avatar/upload takes multipart `file` (JPEG, PNG or WebP by its bytes, at most 5 MB and
+ * 10 000 px a side; the picker's edited photo is a JPEG) and answers
  * `{ ok: true, data: { url } }`; POST /api/staff/avatar/remove clears it. Both act as the staff
  * card named by X-Kezek-Staff-Id (a master of several businesses has one card per business).
  */

@@ -9,12 +9,14 @@ import {
 } from '@/lib/businessProfile';
 import { businessSettingsPatchSchema } from '@/lib/validation/businessUpdateSchemas';
 
+import { jpegBytes, pngBytes, SVG_BYTES, webpBytes } from '../fixtures/imageBytes';
+
 jest.mock('@/lib/log', () => ({ logError: jest.fn(), logWarn: jest.fn(), logDebug: jest.fn() }));
 
 const BIZ = 'biz-1';
-const PNG = Uint8Array.from([0x89, 0x50, 0x4e, 0x47, 0x0d, 0x0a, 0x1a, 0x0a, 0, 0, 0, 0]);
-const JPEG = Uint8Array.from([0xff, 0xd8, 0xff, 0xe0, 0, 0, 0, 0]);
-const WEBP = Uint8Array.from([...'RIFF'].map((c) => c.charCodeAt(0)).concat([0, 0, 0, 0], [...'WEBP'].map((c) => c.charCodeAt(0))));
+const PNG = pngBytes();
+const JPEG = jpegBytes();
+const WEBP = webpBytes();
 const PUBLIC = (path: string) => `https://db.test/storage/v1/object/public/avatars/${path}`;
 
 describe('description rules', () => {
@@ -96,6 +98,9 @@ describe('uploadBusinessLogo', () => {
         ['a GIF', file(PNG, 'image/gif'), 'Подойдёт фото в формате JPEG, PNG или WebP'],
         ['a renamed file', file(JPEG, 'image/png'), 'Подойдёт фото в формате JPEG, PNG или WebP'],
         ['more than 5 MB', file(PNG, 'image/png', BUSINESS_LOGO_MAX_BYTES + 1), 'Фото должно быть не больше 5 МБ'],
+        ['an SVG declared as PNG', file(SVG_BYTES, 'image/png'), 'Подойдёт фото в формате JPEG, PNG или WebP'],
+        ['a PNG with an unreadable header', file(PNG.slice(0, 12), 'image/png'), 'Подойдёт фото в формате JPEG, PNG или WebP'],
+        ['a 20000 px wide PNG', file(pngBytes(20000, 100), 'image/png'), 'Фото слишком большое: не больше 10 000 пикселей по каждой стороне.'],
     ])('refuses %s before writing anything', async (_name, input, message) => {
         const fake = fakeAdmin();
 
@@ -111,7 +116,7 @@ describe('uploadBusinessLogo', () => {
 
         expect(result.ok).toBe(true);
         const [path, , options] = fake.bucket.upload.mock.calls[0];
-        expect(path).toMatch(new RegExp(`^business-logos/${BIZ}/\\d+\\.png$`));
+        expect(path).toMatch(new RegExp(`^business-logos/${BIZ}/\\d+-[0-9a-f]{8}\\.png$`));
         expect(options).toMatchObject({ contentType: 'image/png', upsert: false });
         expect(result.ok && result.data.logo_url).toBe(PUBLIC(path));
         expect(fake.update).toHaveBeenCalledWith({ logo_url: PUBLIC(path) });

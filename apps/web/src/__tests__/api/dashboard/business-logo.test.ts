@@ -10,7 +10,9 @@ jest.mock('@/lib/supabaseService', () => ({ getServiceClient: jest.fn(() => ({ a
 jest.mock('@/lib/staffApplicationApprovalService', () => ({ isBusinessOwner: jest.fn() }));
 jest.mock('@/lib/businessLogoService', () => ({ uploadBusinessLogo: jest.fn(), removeBusinessLogo: jest.fn() }));
 jest.mock('@/lib/rateLimit', () => ({
-    RateLimitConfigs: { normal: {} },
+    RateLimitConfigs: { normal: {}, authenticatedIngress: {} },
+    checkVerifiedPrincipalRateLimit: jest.fn(async () => ({ success: true, limit: 10, remaining: 9, reset: 0 })),
+    rateLimitDeniedResponse: jest.fn(() => new Response(JSON.stringify({ ok: false, error: 'rate_limit_exceeded' }), { status: 429 })),
     withRateLimit: (_req: Request, _config: unknown, handler: () => Promise<Response>) => handler(),
 }));
 
