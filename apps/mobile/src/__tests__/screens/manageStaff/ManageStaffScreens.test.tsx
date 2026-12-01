@@ -84,6 +84,18 @@ describe('business tab menu', () => {
 });
 
 describe('ManageStaffListScreen (/dashboard/staff)', () => {
+    test('a failed list read names the list, not one employee', async () => {
+        api.mockImplementation(async (endpoint: string) => {
+            if (endpoint === '/api/dashboard/staff') {
+                throw Object.assign(new Error('Не удалось загрузить данные сотрудника'), { status: 500 });
+            }
+            return { ok: true };
+        });
+        renderWithClient(<ManageStaffListScreen />);
+        expect(await screen.findByText('Не удалось загрузить список сотрудников')).toBeTruthy();
+        expect(screen.queryByText('Не удалось загрузить данные сотрудника')).toBeNull();
+    });
+
     test('lists the cards with status, branch and the pending invitation', async () => {
         renderWithClient(<ManageStaffListScreen />);
         expect(await screen.findByText('Азамат Касымов')).toBeTruthy();

@@ -1,5 +1,5 @@
 import React from 'react';
-import { act, fireEvent, render, screen } from '@testing-library/react-native';
+import { act, fireEvent, render, screen, waitFor } from '@testing-library/react-native';
 import { QueryClientProvider } from '@tanstack/react-query';
 
 import { createTestQueryClient } from '../testQueryClient';
@@ -9,7 +9,7 @@ import BookingStep3Staff from '../../screens/booking/BookingStep3Staff';
 import BookingStep4Date from '../../screens/booking/BookingStep4Date';
 import BookingStep5Time from '../../screens/booking/BookingStep5Time';
 import BookingStep6Confirm from '../../screens/booking/BookingStep6Confirm';
-import { BookingProvider } from '../../contexts/BookingContext';
+import { BookingProvider, useBooking } from '../../contexts/BookingContext';
 import { supabase } from '../../lib/supabase';
 
 const mockNavigate = jest.fn();
@@ -62,6 +62,17 @@ jest.mock('../../hooks/useConfirmBooking', () => ({
     },
 }));
 
+/** Step 4 after the earlier steps chose business, branch and master. */
+function Step4WithSelection() {
+    const { setBusiness, setBranchId, setStaffId, bookingData } = useBooking();
+    React.useEffect(() => {
+        setBusiness({ id: 'test-business-id', name: 'Test Salon', slug: 'test-business-slug', tz: 'Asia/Bishkek' } as never);
+        setBranchId('branch-1');
+        setStaffId('staff-1');
+    }, [setBusiness, setBranchId, setStaffId]);
+    return bookingData.staffId === 'staff-1' ? <BookingStep4Date /> : null;
+}
+
 describe('Booking Navigation', () => {
     const renderWithProviders = (component: React.ReactElement) => {
         const queryClient = createTestQueryClient();
@@ -96,6 +107,33 @@ describe('Booking Navigation', () => {
         renderWithProviders(<BookingStep4Date />);
 
         expect(await screen.findByText(/Сегодня/i)).toBeTruthy();
+    });
+
+    test('step 4 marks the days off of a complete schedule and does not let them be picked', async () => {
+        const { apiRequest } = jest.requireMock('../../lib/api') as { apiRequest: jest.Mock };
+        const today = new Date();
+        const ymd = (offset: number) => {
+            const day = new Date(today.getTime() + offset * 86_400_000);
+            return new Intl.DateTimeFormat('en-CA', { timeZone: 'Asia/Bishkek' }).format(day);
+        };
+        apiRequest.mockImplementation(async (endpoint: string) => (endpoint.startsWith('/api/public/work-locations')
+            ? { ok: true, availabilityComplete: true, data: [{ staff_id: 'staff-1', branch_id: 'branch-1', date_on: ymd(1) }] }
+            : { ok: true, data: [] }));
+        try {
+            render(
+                <QueryClientProvider client={createTestQueryClient()}>
+                    <BookingProvider>
+                        <Step4WithSelection />
+                    </BookingProvider>
+                </QueryClientProvider>,
+            );
+            await waitFor(() => expect(screen.getByTestId(`booking-day-${ymd(2)}`).props.accessibilityState)
+                .toEqual(expect.objectContaining({ disabled: true })));
+            expect(screen.getByTestId(`booking-day-${ymd(1)}`).props.accessibilityState).toEqual(expect.objectContaining({ disabled: false }));
+            expect(screen.getAllByText('Выходной').length).toBeGreaterThan(0);
+        } finally {
+            apiRequest.mockImplementation(async () => ({ ok: true, data: [] }));
+        }
     });
 
     test('renders booking step 5 time screen', async () => {

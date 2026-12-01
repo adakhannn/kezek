@@ -59,6 +59,7 @@ export const bookingRu = {
 
     // Step 4: date
     'booking.step4.today': 'Сегодня',
+    'booking.step4.dayOff': 'Выходной',
 
     // Step 5: time
     'booking.step5.loading': 'Загрузка доступного времени...',

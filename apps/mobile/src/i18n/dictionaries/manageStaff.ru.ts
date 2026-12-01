@@ -144,6 +144,7 @@ export const manageStaffRu = {
     'manageStaff.invitationCancelConfirm': 'Отменить приглашение для «{name}»? Карточка останется без аккаунта.',
     'manageStaff.invitationCancelled': 'Приглашение отменено',
     'manageStaff.loadError': 'Не удалось загрузить данные',
+    'manageStaff.staff.listLoadError': 'Не удалось загрузить список сотрудников',
     'manageStaff.menu.staff': 'Сотрудники',
     'manageStaff.nav.detail': 'Сотрудник',
     'manageStaff.nav.eyebrow': 'Кабинет бизнеса',

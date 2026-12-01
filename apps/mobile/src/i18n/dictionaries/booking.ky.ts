@@ -59,6 +59,7 @@ export const bookingKy: Record<keyof typeof bookingRu, string> = {
 
     // Step 4: date
     'booking.step4.today': 'Бүгүн',
+    'booking.step4.dayOff': 'Дем алыш',
 
     // Step 5: time
     'booking.step5.loading': 'Бош убакыт жүктөлүүдө...',

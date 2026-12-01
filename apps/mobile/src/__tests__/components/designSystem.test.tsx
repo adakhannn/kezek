@@ -1,6 +1,7 @@
 import React, { useState } from 'react';
 import { fireEvent, render, screen } from '@testing-library/react-native';
 import * as ImagePicker from 'expo-image-picker';
+import { StyleSheet } from 'react-native';
 
 import Avatar, { initialsOf } from '../../components/ui/Avatar';
 import ChipGroup from '../../components/ui/ChipGroup';
@@ -106,9 +107,31 @@ describe('date and time fields', () => {
         pickInSheet(new Date(2026, 11, 3, 12));
         expect(onChange).toHaveBeenLastCalledWith('2026-12-03');
     });
+
+    test('DateNavigator keeps the «Сегодня» slot on today, so the arrows never move', () => {
+        jest.useFakeTimers().setSystemTime(new Date('2026-11-26T06:00:00Z'));
+        try {
+            const view = render(<DateNavigator value="2026-11-26" onChange={jest.fn()} timeZone="Asia/Bishkek" testID="n" />);
+            // On today: the slot is laid out but hidden and not a button.
+            expect(screen.queryByTestId('n-today')).toBeNull();
+            expect(screen.getByText('Сегодня', { includeHiddenElements: true })).toBeTruthy();
+            view.rerender(<DateNavigator value="2026-11-27" onChange={jest.fn()} timeZone="Asia/Bishkek" testID="n" />);
+            expect(screen.getByTestId('n-today')).toBeTruthy();
+        } finally {
+            jest.useRealTimers();
+        }
+    });
 });
 
 describe('layout and selection components', () => {
+    test('ChipGroup: a long label wraps inside a chip no wider than the row', () => {
+        const long = 'Окрашивание волос в технике шатуш с тонированием · 180 мин';
+        render(<ChipGroup options={[{ key: 'x', label: long }]} value={null} onChange={jest.fn()} testID="c" />);
+        const style = StyleSheet.flatten(screen.getByTestId('c-x').props.style);
+        expect(typeof style.maxWidth).toBe('number');
+        expect(screen.getByText(long).props.numberOfLines).toBe(2);
+    });
+
     test('ChipGroup: single choice reports one key, multi choice toggles', () => {
         const onSingle = jest.fn();
         const onMulti = jest.fn();
