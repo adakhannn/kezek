@@ -1,9 +1,7 @@
 import { NextResponse } from 'next/server';
 
 import { createErrorResponse, createSuccessResponse } from '@/lib/apiErrorHandler';
-import { getRateLimitIdentifier } from '@/lib/rateLimit';
 import { createSupabaseAdminClient } from '@/lib/supabaseHelpers';
-import { checkWhatsAppMobileVerifyAbuse } from '@/lib/whatsAppMobileAbuseProtection';
 import {
     buildWhatsAppMobileIdempotencyKey,
     readWhatsAppMobileIdempotency,
@@ -42,21 +40,8 @@ export async function runWhatsAppMobileVerifyHttp(req: Request): Promise<NextRes
         return createErrorResponse('validation', 'Неверный формат JSON', undefined, 400);
     }
 
-    if (body.attemptId?.trim()) {
-        const abuse = checkWhatsAppMobileVerifyAbuse({
-            identifier: getRateLimitIdentifier(req),
-            attemptId: body.attemptId.trim(),
-        });
-        if (!abuse.ok) {
-            return createErrorResponse(
-                'rate_limit',
-                `Слишком много попыток. Повторите через ${abuse.retryAfterSec} сек.`,
-                { reason: abuse.reason, retryAfter: abuse.retryAfterSec },
-                429,
-            );
-        }
-    }
-
+    // Wrong codes are counted per attempt in the database (5) and per phone in the shared limiter
+    // (whatsAppOtpLimits: 15 a day, then a 24-hour block); the route's limiter covers the client address.
     const idempotencyHeader = req.headers.get('x-idempotency-key')?.trim();
     const replay = validateReplayWindow(req.headers);
     if (!replay.ok) {
@@ -86,7 +71,10 @@ export async function runWhatsAppMobileVerifyHttp(req: Request): Promise<NextRes
     });
 
     if (!result.ok) {
-        return createErrorResponse(result.error, result.message, result.details, result.status);
+        const response = createErrorResponse(result.error, result.message, result.details, result.status);
+        const retryAfter = result.details?.retryAfter;
+        if (typeof retryAfter === 'number') response.headers.set('Retry-After', String(retryAfter));
+        return response;
     }
 
     if (idempotencyKey) {

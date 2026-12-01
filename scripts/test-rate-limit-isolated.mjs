@@ -6,6 +6,10 @@ import { spawn } from 'node:child_process';
 const source = readFileSync(new URL('../apps/web/src/lib/rateLimit.ts', import.meta.url), 'utf8');
 const script = source.match(/export const RATE_LIMIT_SCRIPT = `([\s\S]*?)`;/)?.[1];
 assert.ok(script, 'production Lua script must be present');
+const shared = readFileSync(new URL('../apps/web/src/lib/rateLimitShared.ts', import.meta.url), 'utf8');
+const failureScript = shared.match(/export const SHARED_FAILURE_SCRIPT = `([\s\S]*?)`;/)?.[1];
+const peekScript = shared.match(/export const SHARED_PEEK_SCRIPT = `([\s\S]*?)`;/)?.[1];
+assert.ok(failureScript && peekScript, 'shared counter Lua scripts must be present');
 const container = `kezek-rate-limit-${randomUUID()}`;
 const docker = (args, allowFailure = false) => new Promise((resolve, reject) => {
     const child = spawn('docker', args, { windowsHide: true });
@@ -57,6 +61,25 @@ try {
     await evaluate(['user-a', 'tenant-a'], [60000, 60000], [1, 60]);
     assert.equal(await command('GET', 'tenant-a'), '2', 'denied user retry must not exhaust a shared tenant budget');
     console.log('PASS expiry restart and separate principal/shared tenant counters');
+
+    // Shared failure counter (WhatsApp wrong codes): the window restarts once when the limit is reached.
+    const fail = async (key, windowMs, max) => (await command('EVAL', failureScript, '1', key, String(windowMs), String(max))).split('\n').map(Number);
+    const peek = async (key) => (await command('EVAL', peekScript, '1', key)).split('\n').map(Number);
+    assert.deepEqual(await peek('wrong'), [0, 0], 'an unknown counter reads as zero');
+    const parallel = await Promise.all(Array.from({ length: 14 }, () => fail('wrong', 60000, 15)));
+    assert.deepEqual(parallel.map(([count]) => count).sort((a, b) => a - b), Array.from({ length: 14 }, (_, i) => i + 1));
+    await command('PEXPIRE', 'wrong', '5000');
+    const [count15, ttl15] = await fail('wrong', 60000, 15);
+    assert.equal(count15, 15);
+    assert.ok(ttl15 > 5000 && ttl15 <= 60000, 'the 15th failure starts a full block window');
+    const [count16, ttl16] = await fail('wrong', 60000, 15);
+    assert.equal(count16, 16);
+    assert.ok(ttl16 <= ttl15, 'later failures do not extend the block');
+    const [peeked, peekTtl] = await peek('wrong');
+    assert.equal(peeked, 16);
+    assert.ok(peekTtl > 0 && peekTtl <= 60000);
+    assert.equal(await command('GET', 'wrong'), '16', 'peek does not change the counter');
+    console.log('PASS shared failure counter: atomic, block window restarts at the limit, peek is read-only');
 } finally {
     if (created) await docker(['rm', '--force', container]);
 }

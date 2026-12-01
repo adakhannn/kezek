@@ -49,6 +49,28 @@ SDK retries и auto-pipelining отключены, telemetry SDK отключе�
 
 Контракт SDK сверялся по установленным types и первичным источникам: [EVAL](https://upstash.com/docs/redis/sdks/ts/commands/scripts/eval), [timeout](https://upstash.com/docs/redis/sdks/ts/advanced), [retries](https://upstash.com/docs/redis/sdks/ts/retries). Это проверка API SDK, а не запрос к живому Upstash.
 
+## Лимиты по проверенной идентичности (security package 1, 1 декабря 2026)
+
+[rateLimitShared](apps/web/src/lib/rateLimitShared.ts) ведёт счётчики не по IP, а по идентичности, которую проверил сервер (нормализованный телефон, user id, весь сервис): тот же Upstash, тот же deadline и то же правило fail-closed (production без Redis — отказ). Идентичность хешируется в ключ `ratelimit:v2:shared:<scope>:<sha256>`. Окна фиксированные: начинаются с первого события и длятся целиком (не календарные сутки). Бюджеты одного запроса списываются атомарно: отказанный запрос ничего не тратит. Счётчик неверных кодов — отдельный Lua (`SHARED_FAILURE_SCRIPT`): при достижении лимита окно перезапускается, номер заблокирован на полные 24 часа; чтение без изменения — `SHARED_PEEK_SCRIPT`.
+
+### WhatsApp-коды ([whatsAppOtpLimits](apps/web/src/lib/whatsAppOtpLimits.ts))
+
+Раньше лимит на номер жил в `Map` процесса и на Vercel не работал. Теперь для `/api/auth/whatsapp/mobile/start`, `/verify` и `/api/whatsapp/send-otp` (поверх IP-лимитов маршрутов):
+
+| Лимит | Значение | Ответ (`details.code`) |
+| --- | --- | --- |
+| Отправки на номер | 3 / 15 минут и 10 / 24 часа | 429 `phone_rate_limit`, `phone_daily_limit` |
+| Неверные коды на номер | 15 / 24 часа, затем блок номера на 24 часа (ни отправки, ни проверки) | 429 `phone_blocked` |
+| Все отправки Kezek | 300 / 24 часа, затем отправка остановлена и ошибка в Sentry (`logError`) | 429 `global_daily_cap` |
+| Привязка номера в профиле, на аккаунт | 3 / 15 минут и 10 / 24 часа | 429 `account_rate_limit`, `account_daily_limit` |
+| Страны | только `WHATSAPP_OTP_ALLOWED_COUNTRY_CODES` = `['996']`, ровно 9 национальных цифр | 400 `country_not_supported` |
+
+Limiter недоступен — 503 `service_unavailable`. Владелец добавляет страну одной константой `WHATSAPP_OTP_ALLOWED_COUNTRY_CODES` (и её длину номера в `E164_NATIONAL_DIGITS`, [shared-client](packages/shared-client/src/validation.ts)).
+
+### Гостевые записи (SQL, не Redis)
+
+Лимиты гостевых записей и горизонт 60 дней проверяет сама команда `create_confirmed_booking` ([20261201090000](supabase/migrations/20261201090000_guest_booking_limits.sql)) под advisory-блокировками: 2 будущие активные гостевые записи на телефон в бизнесе, 3 созданные на телефон в день, 50 созданных на бизнес в день (день — в часовом поясе бизнеса). Коды ответов — в [контракте quick-book-guest](docs/api/BOOKING_AND_CATALOG.md). IP-лимит `public` (10/мин) остаётся первым барьером.
+
 ## Ответы и проверка
 
 Превышение budget — 429, `error: rate_limit_exceeded`; недоступность проверки — 503, `error: service_unavailable`. Ответ содержит `retryAfter`, `Retry-After`, `X-RateLimit-Limit`, `X-RateLimit-Remaining`, `X-RateLimit-Reset`. Более узкие headers внутреннего authenticated guard сохраняются внешней обёрткой. Наличие headers само по себе не доказывает использование Redis.

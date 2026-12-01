@@ -215,7 +215,7 @@ Limiter: `public/shared` = 10 / 60 секунд, `normal/shared` = 30 / 60 се�
 | Эффекты | Нет обращений к Auth, БД и провайдеру, смены пароля, выдачи credentials или сессии |
 | Совместимость | Старые внешние клиенты должны перейти на актуальный start/verify/exchange с verifier; наличие таких клиентов вне checkout не проверено |
 
-Для mobile start/verify действуют [feature flags](../../apps/web/src/lib/featureFlags.ts), [abuse protection](../../apps/web/src/lib/whatsAppMobileAbuseProtection.ts) и опциональная [идемпотентность](../../apps/web/src/lib/whatsAppMobileAuthIdempotency.ts): `x-client-timestamp`, если присутствует, — epoch milliseconds с окном ±5 минут; `x-idempotency-key` позволяет повторно получить успешный результат из памяти процесса на 5 минут. Это не распределённый durable idempotency store. Abuse checks выполняются до чтения cache.
+Для mobile start/verify действуют [feature flags](../../apps/web/src/lib/featureFlags.ts), [лимиты кодов](../../apps/web/src/lib/whatsAppOtpLimits.ts) в общем Upstash limiter (с 1 декабря 2026, security package 1; см. [RATE_LIMITING](../../RATE_LIMITING.md)) и опциональная [идемпотентность](../../apps/web/src/lib/whatsAppMobileAuthIdempotency.ts): `x-client-timestamp`, если присутствует, — epoch milliseconds с окном ±5 минут; `x-idempotency-key` позволяет повторно получить успешный результат из памяти процесса на 5 минут. Это не распределённый durable idempotency store. Повтор из cache не тратит лимиты: они списываются сервисом start перед записью attempt и отправкой.
 
 <!-- api-contract: POST /api/auth/whatsapp/mobile/start -->
 ### POST `/api/auth/whatsapp/mobile/start`
@@ -224,11 +224,11 @@ Limiter: `public/shared` = 10 / 60 секунд, `normal/shared` = 30 / 60 се�
 
 | Аспект | Контракт |
 | --- | --- |
-| Auth / input | Session не требуется; flag + rollout. JSON `phone`, непустой и нормализуемый в E.164, и обязательный `codeChallenge` (SHA256 verifier, 64 lowercase hex); optional headers выше |
+| Auth / input | Session не требуется; flag + rollout. JSON `phone`, непустой, правдоподобный E.164 ([normalizePhoneE164](../../packages/shared-client/src/validation.ts)) и из разрешённой страны (`WHATSAPP_OTP_ALLOWED_COUNTRY_CODES`: только +996 и 9 цифр, иначе 400 `validation` / `details.code=country_not_supported`), и обязательный `codeChallenge` (SHA256 verifier, 64 lowercase hex); optional headers выше |
 | Success | `S({attemptId,maskedDestination,expiresAt})`, expiresAt ISO string, OTP TTL 5 минут |
-| Errors | 400 validation JSON/challenge/phone/timestamp; 429 rate_limit abuse/provider; 503 service_unavailable gate/service-role/template config; 500 internal attempt storage; provider codes: 400 template_mismatch/recipient_unavailable, 502 provider_error, 503 provider_unavailable |
-| Limiter | Отдельный IP-prefix, 10 / 15 минут + abuse checks по IP/phone |
-| Effects | Генерирует OTP через crypto, сохраняет attempt, OTP hash и совместимое поле code, отправляет template, пишет metrics. При provider error пытается пометить attempt failed/consumed; успех означает завершение send-call, не доказанную доставку. Idempotency key строится из flow/входного phone/challenge/header; retry клиента сохраняет тот же challenge и verifier |
+| Errors | 400 validation JSON/challenge/phone/country/timestamp; 429 `rate_limit` с `details.code` `phone_rate_limit` (3 / 15 мин), `phone_daily_limit` (10 / 24 ч), `phone_blocked` (15 неверных кодов, блок 24 ч), `global_daily_cap` (300 кодов на весь Kezek за 24 ч, ошибка в Sentry) и `Retry-After`, либо provider; 503 `service_unavailable` — limiter недоступен (fail-closed); 503 service_unavailable gate/service-role/template config; 500 internal attempt storage; provider codes: 400 template_mismatch/recipient_unavailable, 502 provider_error, 503 provider_unavailable |
+| Limiter | Отдельный IP-prefix, 10 / 15 минут; лимиты телефона и сервиса в общем limiter ([whatsAppOtpLimits](../../apps/web/src/lib/whatsAppOtpLimits.ts)), атомарно: отказанный запрос ничего не тратит |
+| Effects | Генерирует OTP через crypto, сохраняет attempt и только HMAC кода (`otp_hash`; `code` больше не пишется, [20261201090100](../../supabase/migrations/20261201090100_whatsapp_otp_no_plain_code.sql)), отправляет template, пишет metrics. При provider error пытается пометить attempt failed/consumed; успех означает завершение send-call, не доказанную доставку. Idempotency key строится из flow/входного phone/challenge/header; retry клиента сохраняет тот же challenge и verifier |
 
 <!-- api-contract: POST /api/auth/whatsapp/mobile/verify -->
 ### POST `/api/auth/whatsapp/mobile/verify`
@@ -239,9 +239,9 @@ Limiter: `public/shared` = 10 / 60 секунд, `normal/shared` = 30 / 60 се�
 | --- | --- |
 | Auth / input | Session не требуется; flag. JSON `attemptId` непустая строка, `code` — 6 цифр после trim, необязательный `phone` должен соответствовать attempt; UUID-схемы attemptId нет. Optional headers выше |
 | Success | `S({status:"approved",attemptId,exchangeCode,expiresAt,userId,linkage})`; linkage existing/created, expiresAt ISO string |
-| Errors | 400 validation input/phone/invalid_code/timestamp; 404 not_found; 409 conflict already used/identity link/нет challenge/atomic consume отказал; 410 validation expired; 429 rate_limit locked/abuse; 503 gate; ошибки user/session/exchange могут дать 400/404/409/500 по нижнему service, общий mapper |
-| Limiter | Отдельный IP-prefix, 20 / 15 минут + abuse checks по IP/attempt |
-| Effects | Проверяет OTP hash и phone. RPC атомарно потребляет OTP с сохранённым challenge до user/profile/grant effects; второй concurrent verify не создаёт grant. Неверные попытки также считаются атомарно, максимум 5, затем lock 10 минут. Находит/создаёт user, сохраняет verified profile и выдаёт bound grant без смены password и без Auth session на этом шаге. Идентификация, profile и grant не составляют общую транзакцию; после позднего отказа нужен новый OTP. Idempotency cache key включает attemptId/code/header, но авторитет однократного consume — DB |
+| Errors | 400 validation input/phone/invalid_code/timestamp; 404 not_found; 409 conflict already used/identity link/нет challenge/atomic consume отказал; 410 validation expired; 429 rate_limit locked (5 неверных на attempt) или `details.code=phone_blocked` (15 неверных кодов на номер за 24 ч, затем блок на 24 ч; код в это время не проверяется); 503 limiter недоступен; 503 gate; ошибки user/session/exchange могут дать 400/404/409/500 по нижнему service, общий mapper |
+| Limiter | Отдельный IP-prefix, 20 / 15 минут; неверные коды — в БД на attempt и в общем limiter на номер |
+| Effects | Проверяет только HMAC кода (`otp_hash`) и phone. RPC атомарно потребляет OTP с сохранённым challenge до user/profile/grant effects; второй concurrent verify не создаёт grant. Неверные попытки также считаются атомарно, максимум 5, затем lock 10 минут. Находит/создаёт user, сохраняет verified profile и выдаёт bound grant без смены password и без Auth session на этом шаге. Идентификация, profile и grant не составляют общую транзакцию; после позднего отказа нужен новый OTP. Idempotency cache key включает attemptId/code/header, но авторитет однократного consume — DB |
 
 ## Мобильный каталог и брони
 

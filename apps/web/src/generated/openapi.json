@@ -11,7 +11,7 @@
       "description": "Same origin. SDK consumers must configure their own approved base URL."
     }
   ],
-  "x-reviewed-source-sha256": "bd04d37fba561a88f4264ec78a44aa02bef76416d776dc5dfee5965a3ff26965",
+  "x-reviewed-source-sha256": "6447f822852076e7c70ebbec26cfa535ece81f03a7d2c7cd92e4324c53be513f",
   "x-reviewed-sources": [
     "apps/web/src/app/api/quick-book-guest/route.ts",
     "apps/web/src/app/api/quick-hold/route.ts",
