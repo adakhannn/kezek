@@ -23,6 +23,7 @@ export const bookingKy: Record<keyof typeof bookingRu, string> = {
     'booking.error.guestBusinessDailyLimit': 'Салон бүгүн аккаунтсуз жазылууларды мындан ары кабыл албайт. Аккаунтка кириңиз же эртең кайталаңыз.',
     'booking.error.tooFarAhead': '60 күндөн ашык алдын ала жазылууга болбойт. Жакыныраак күндү тандаңыз.',
     'booking.error.guestPhoneInvalid': 'Телефон номерин текшериңиз: эл аралык форматта жазыңыз, мисалы +996 555 123 456.',
+    'booking.error.guestCaptchaSignIn': 'Аккаунтсуз жазылуу азыр сайтта гана жеткиликтүү. Бул жерден жазылуу үчүн тиркемеге кириңиз.',
 
     // BookingProgressIndicator
     'booking.progress.stepOf': 'Кадам {current} / {total}',

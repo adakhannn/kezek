@@ -23,6 +23,7 @@ export const bookingEn: Record<keyof typeof bookingRu, string> = {
     'booking.error.guestBusinessDailyLimit': 'This salon is not taking more bookings without an account today. Sign in or try again tomorrow.',
     'booking.error.tooFarAhead': 'You can book at most 60 days ahead. Choose an earlier date.',
     'booking.error.guestPhoneInvalid': 'Check the phone number: enter it in international format, for example +996 555 123 456.',
+    'booking.error.guestCaptchaSignIn': 'Booking without an account is currently available on the website only. Sign in to the app to book here.',
 
     // BookingProgressIndicator
     'booking.progress.stepOf': 'Step {current} of {total}',
