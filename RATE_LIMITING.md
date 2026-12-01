@@ -21,7 +21,7 @@ withRateLimit(req, RateLimitConfigs.normal, handler, '/api/example/[id]');
 | `normal` | 30 | 60 секунд | Обычные действия и отдельные telemetry routes |
 | `auth` | 5 | 15 минут | Выбранные auth actions |
 | `authenticatedIngress` | 600 | 60 секунд | Предварительный IP budget четырёх финансовых mutations ниже |
-| `telemetry` | 120 | 60 секунд | Публичные analytics beacons: `/api/funnel-events`, `/admin/api/analytics/track` (API-09) |
+| `telemetry` | 30 | 60 секунд | Публичные analytics beacons: `/api/funnel-events`, `/admin/api/analytics/track` (API-09; было 120, снижено 1 декабря 2026). Дополнительно одинаковое событие сессии (session_id, event_type, biz_id) пишется раз в 10 минут ([telemetryIngest](apps/web/src/lib/telemetryIngest.ts), общий Redis), metadata до 1 КБ, user_agent/referrer хранятся укороченными, события неодобренных бизнесов отбрасываются |
 
 Методы и маршруты изолированы: telemetry не расходует budget auth или finance. Это не означает, что каждый endpoint проекта уже имеет limiter.
 

@@ -4,7 +4,8 @@ import path from 'node:path';
 import { POST } from '@/app/admin/api/analytics/track/route';
 import { resolveOptionalRequestUser } from '@/lib/requestAuthContext';
 import { getServiceClient } from '@/lib/supabaseService';
-import { readTelemetryJson, telemetryMetadata } from '@/lib/telemetryIngest';
+import { __resetSharedCountersForTests } from '@/lib/rateLimitShared';
+import { __resetTelemetryApprovalCacheForTests, readTelemetryJson, telemetryMetadata, telemetryReferrer, telemetryUserAgent } from '@/lib/telemetryIngest';
 
 import { createMockRequest, expectErrorResponse, expectSuccessResponse } from './testHelpers';
 
@@ -16,11 +17,16 @@ const post = (body: unknown) => POST(createMockRequest('http://localhost/admin/a
 
 describe('/admin/api/analytics/track (API-09)', () => {
     const insert = jest.fn();
+    const approved = jest.fn();
 
     beforeEach(() => {
         jest.clearAllMocks();
+        __resetSharedCountersForTests();
+        __resetTelemetryApprovalCacheForTests();
         insert.mockResolvedValue({ error: null });
-        (getServiceClient as jest.Mock).mockReturnValue({ from: jest.fn(() => ({ insert })) });
+        approved.mockResolvedValue({ data: [{ id: BIZ }], error: null });
+        const businesses = { select: () => businesses, eq: () => businesses, limit: approved };
+        (getServiceClient as jest.Mock).mockReturnValue({ from: jest.fn((table: string) => (table === 'businesses' ? businesses : { insert })) });
         (resolveOptionalRequestUser as jest.Mock).mockResolvedValue(null);
     });
 
@@ -79,5 +85,52 @@ describe('telemetry ingest helpers', () => {
         expect(telemetryMetadata.safeParse({ nested: { a: 1 } }).success).toBe(false);
         expect(telemetryMetadata.safeParse({ long: 'x'.repeat(201) }).success).toBe(false);
         expect(telemetryMetadata.safeParse(Object.fromEntries(Array.from({ length: 21 }, (_, i) => [`k${i}`, i]))).success).toBe(false);
+    });
+});
+
+describe('/admin/api/analytics/track flood guards (security package 1)', () => {
+    const insert = jest.fn();
+    const approved = jest.fn();
+    beforeEach(() => {
+        jest.clearAllMocks();
+        __resetSharedCountersForTests();
+        __resetTelemetryApprovalCacheForTests();
+        insert.mockResolvedValue({ error: null });
+        approved.mockResolvedValue({ data: [{ id: BIZ }], error: null });
+        const businesses = { select: () => businesses, eq: () => businesses, limit: approved };
+        (getServiceClient as jest.Mock).mockReturnValue({ from: jest.fn((table: string) => (table === 'businesses' ? businesses : { insert })) });
+        (resolveOptionalRequestUser as jest.Mock).mockResolvedValue(null);
+    });
+
+    test('an identical event of a session is stored once per 10 minutes; another step or session is new', async () => {
+        const view = { event_type: 'business_page_view', source: 'web', biz_id: BIZ, session_id: 's_1' };
+        for (let i = 0; i < 5; i += 1) await expectSuccessResponse(await post(view), 200);
+        expect(insert).toHaveBeenCalledTimes(1);
+        await post({ ...view, session_id: 's_2' });
+        await post({ event_type: 'booking_flow_step', source: 'web', biz_id: BIZ, session_id: 's_1', metadata: { step: 'branch' } });
+        await post({ event_type: 'booking_flow_step', source: 'web', biz_id: BIZ, session_id: 's_1', metadata: { step: 'slot' } });
+        await post({ event_type: 'booking_flow_step', source: 'web', biz_id: BIZ, session_id: 's_1', metadata: { step: 'slot' } });
+        expect(insert).toHaveBeenCalledTimes(4);
+    });
+
+    test('events of a business that is not approved are dropped silently, checked once a minute', async () => {
+        approved.mockResolvedValue({ data: [], error: null });
+        for (let i = 0; i < 3; i += 1) await expectSuccessResponse(await post({ event_type: 'business_page_view', source: 'web', biz_id: BIZ, session_id: `s_${i}` }), 200);
+        expect(insert).not.toHaveBeenCalled();
+        expect(approved).toHaveBeenCalledTimes(1);
+    });
+
+    test('metadata above 1 KB is refused', async () => {
+        const metadata = Object.fromEntries(Array.from({ length: 8 }, (_, i) => [`k${i}`, 'x'.repeat(150)]));
+        await expectErrorResponse(await post({ event_type: 'home_view', source: 'web', metadata }), 400, 'validation');
+        expect(telemetryMetadata.safeParse(Object.fromEntries(Array.from({ length: 5 }, (_, i) => [`k${i}`, 'x'.repeat(150)]))).success).toBe(true);
+        expect(insert).not.toHaveBeenCalled();
+    });
+
+    test('user agent and referrer are stored shortened', () => {
+        expect(telemetryUserAgent.parse('a'.repeat(500))).toHaveLength(256);
+        expect(telemetryReferrer.parse('https://example.com/b/salon?utm=x&token=secret#top')).toBe('https://example.com/b/salon');
+        expect(telemetryReferrer.parse('not a url?x=1')).toBe('not a url');
+        expect(telemetryReferrer.parse(`https://example.com/${'p'.repeat(400)}`)).toHaveLength(256);
     });
 });

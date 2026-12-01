@@ -4,6 +4,8 @@ import { z } from 'zod';
 
 import { createErrorResponse } from '@/lib/apiErrorHandler';
 import { logError } from '@/lib/log';
+import { consumeSharedBudgets } from '@/lib/rateLimitShared';
+import type { DbQueryClient } from '@/lib/supabaseTypes';
 
 /**
  * Shared rules for the public analytics beacons (/api/funnel-events, /admin/api/analytics/track;
@@ -64,10 +66,80 @@ export function telemetryReadFailure(status: 400 | 413 | 415) {
 /** Web session_<ms>_<rand>, crypto.randomUUID() and mobile m_<ms>_<rand>. */
 export const telemetrySessionId = z.string().regex(/^[A-Za-z0-9_-]{1,64}$/);
 
-/** Flat metadata: at most 20 short keys with short scalar values. */
+/** Stored metadata is at most 1 KB of JSON (security package 1): a row stays small on the Free plan. */
+export const TELEMETRY_METADATA_MAX_BYTES = 1024;
+
+/** Flat metadata: at most 20 short keys with short scalar values, 1 KB of JSON in all. */
 export const telemetryMetadata = z
     .record(z.string().regex(/^[A-Za-z0-9_.-]{1,40}$/), z.union([z.string().max(200), z.number().finite(), z.boolean(), z.null()]))
-    .refine((value) => Object.keys(value).length <= 20, { message: 'At most 20 metadata keys' });
+    .refine((value) => Object.keys(value).length <= 20, { message: 'At most 20 metadata keys' })
+    .refine((value) => Buffer.byteLength(JSON.stringify(value), 'utf8') <= TELEMETRY_METADATA_MAX_BYTES, {
+        message: 'Metadata is larger than 1 KB',
+    });
+
+/** User agents are stored shortened: 256 characters identify a browser. */
+export const TELEMETRY_USER_AGENT_MAX = 256;
+/** Referrers are stored as origin and path only (no query or fragment), at most 256 characters. */
+export const TELEMETRY_REFERRER_MAX = 256;
+
+export const telemetryUserAgent = z.string().max(500).transform((value) => value.slice(0, TELEMETRY_USER_AGENT_MAX));
+
+export const telemetryReferrer = z.string().max(500).transform((value) => {
+    try {
+        const url = new URL(value);
+        return (url.origin + url.pathname).slice(0, TELEMETRY_REFERRER_MAX);
+    } catch {
+        return value.split(/[?#]/)[0].slice(0, TELEMETRY_REFERRER_MAX);
+    }
+});
+
+/** The same event of one session for one business is stored once per 10 minutes. */
+export const TELEMETRY_DEDUPE_WINDOW_MS = 10 * 60_000;
+
+/**
+ * 'first' for the first identical event (route, session_id, event_type, biz_id and a discriminator such
+ * as the booking or the step) in TELEMETRY_DEDUPE_WINDOW_MS, 'duplicate' after it; 'unavailable' when
+ * the shared limiter cannot answer (production fails closed). No session: never a duplicate.
+ */
+export async function telemetryDedupe(route: string, parts: {
+    sessionId?: string | null; eventType: string; bizId?: string | null; discriminator?: string | number | null;
+}): Promise<'first' | 'duplicate' | 'unavailable'> {
+    if (!parts.sessionId) return 'first';
+    const [result] = await consumeSharedBudgets([{
+        scope: 'telemetry:dedupe',
+        identity: JSON.stringify([route, parts.sessionId, parts.eventType, parts.bizId ?? null, parts.discriminator ?? null]),
+        maxRequests: 1,
+        windowMs: TELEMETRY_DEDUPE_WINDOW_MS,
+    }]);
+    if (result.unavailable) return 'unavailable';
+    return result.success ? 'first' : 'duplicate';
+}
+
+const APPROVAL_TTL_MS = 60_000;
+const APPROVAL_CACHE_MAX = 1000;
+const approvals = new Map<string, { approved: boolean; until: number }>();
+
+/**
+ * Whether events may be stored for this business: it exists and is approved (businesses.is_approved).
+ * Cached per instance for a minute, so a flood costs one query per business a minute; null when the
+ * database cannot answer.
+ */
+export async function telemetryBusinessApproved(admin: DbQueryClient, bizId: string): Promise<boolean | null> {
+    const now = Date.now();
+    const cached = approvals.get(bizId);
+    if (cached && cached.until > now) return cached.approved;
+    const { data, error } = await admin.from('businesses').select('id').eq('id', bizId).eq('is_approved', true).limit(1);
+    if (error) return null;
+    const approved = Array.isArray(data) && data.length > 0;
+    if (approvals.size >= APPROVAL_CACHE_MAX) approvals.clear();
+    approvals.set(bizId, { approved, until: now + APPROVAL_TTL_MS });
+    return approved;
+}
+
+/** Tests only. */
+export function __resetTelemetryApprovalCacheForTests() {
+    approvals.clear();
+}
 
 const REJECTED_CODES = new Set(['23503', '23514', '23502', '22P02', '22007', '22008', '22001']);
 

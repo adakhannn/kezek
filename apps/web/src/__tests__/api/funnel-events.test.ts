@@ -3,7 +3,9 @@ import path from 'node:path';
 
 import { POST } from '@/app/api/funnel-events/route';
 import { resolveOptionalRequestUser } from '@/lib/requestAuthContext';
+import { __resetSharedCountersForTests } from '@/lib/rateLimitShared';
 import { getServiceClient } from '@/lib/supabaseService';
+import { __resetTelemetryApprovalCacheForTests } from '@/lib/telemetryIngest';
 
 import { createMockRequest, expectErrorResponse, expectSuccessResponse } from './testHelpers';
 
@@ -28,15 +30,20 @@ describe('/api/funnel-events (API-09)', () => {
     const insert = jest.fn();
     const rpc = jest.fn();
     const staffLimit = jest.fn();
+    const approved = jest.fn();
 
     beforeEach(() => {
         jest.clearAllMocks();
+        __resetSharedCountersForTests();
+        __resetTelemetryApprovalCacheForTests();
+        approved.mockResolvedValue({ data: [{ id: BIZ }], error: null });
+        const businesses = { select: () => businesses, eq: () => businesses, limit: approved };
         insert.mockResolvedValue({ error: null });
         rpc.mockResolvedValue({ data: false, error: null });
         staffLimit.mockResolvedValue({ data: [], error: null });
         const staffChain = { eq: () => staffChain, limit: staffLimit };
         (getServiceClient as jest.Mock).mockReturnValue({
-            from: jest.fn((table: string) => (table === 'staff' ? { select: () => staffChain } : { insert })),
+            from: jest.fn((table: string) => (table === 'staff' ? { select: () => staffChain } : table === 'businesses' ? businesses : { insert })),
             rpc,
         });
         (resolveOptionalRequestUser as jest.Mock).mockResolvedValue(null);
@@ -88,15 +95,50 @@ describe('/api/funnel-events (API-09)', () => {
         await expectErrorResponse(await post(event({ source: 'quickdesk' })), 403, 'forbidden');
 
         rpc.mockResolvedValue({ data: true, error: null });
-        await expectSuccessResponse(await post(event({ source: 'quickdesk' })), 200);
+        await expectSuccessResponse(await post(event({ source: 'quickdesk', session_id: 'session_manager' })), 200);
         expect(rpc).toHaveBeenCalledWith('finance_can_manage_business', { p_actor_id: 'stranger', p_biz_id: BIZ });
 
         rpc.mockResolvedValue({ data: false, error: null });
         staffLimit.mockResolvedValue({ data: [{ id: 'staff-1' }], error: null });
-        await expectSuccessResponse(await post(event({ source: 'quickdesk' })), 200);
+        await expectSuccessResponse(await post(event({ source: 'quickdesk', session_id: 'session_master' })), 200);
 
         rpc.mockResolvedValue({ data: null, error: { message: 'timeout' } });
         expect((await post(event({ source: 'quickdesk' }))).status).toBe(503);
         expect(insert).toHaveBeenCalledTimes(2);
+    });
+});
+
+describe('/api/funnel-events flood guards (security package 1)', () => {
+    const insert = jest.fn();
+    const approved = jest.fn();
+    beforeEach(() => {
+        jest.clearAllMocks();
+        __resetSharedCountersForTests();
+        __resetTelemetryApprovalCacheForTests();
+        insert.mockResolvedValue({ error: null });
+        approved.mockResolvedValue({ data: [{ id: BIZ }], error: null });
+        const businesses = { select: () => businesses, eq: () => businesses, limit: approved };
+        (getServiceClient as jest.Mock).mockReturnValue({ from: jest.fn((table: string) => (table === 'businesses' ? businesses : { insert })), rpc: jest.fn() });
+        (resolveOptionalRequestUser as jest.Mock).mockResolvedValue(null);
+    });
+
+    test('an identical event of a session is stored once per 10 minutes; each booking success is its own', async () => {
+        for (let i = 0; i < 4; i += 1) expect(await (await post(event())).json()).toEqual(i === 0 ? { ok: true } : { ok: true, data: { skipped: true } });
+        expect(insert).toHaveBeenCalledTimes(1);
+        await post(event({ event_type: 'booking_success', booking_id: '123e4567-e89b-42d3-a456-426614174010' }));
+        await post(event({ event_type: 'booking_success', booking_id: '123e4567-e89b-42d3-a456-426614174011' }));
+        await post(event({ session_id: 'session_other' }));
+        expect(insert).toHaveBeenCalledTimes(4);
+    });
+
+    test('public events of a business that is not approved are dropped silently', async () => {
+        approved.mockResolvedValue({ data: [], error: null });
+        expect(await (await post(event())).json()).toEqual({ ok: true, data: { skipped: true } });
+        expect(insert).not.toHaveBeenCalled();
+    });
+
+    test('a long user agent and referrer are stored shortened, the referrer without its query', async () => {
+        await post(event({ user_agent: 'u'.repeat(500), referrer: 'https://kezek.vercel.app/b/salon?phone=+996555&x=1' }));
+        expect(insert).toHaveBeenCalledWith(expect.objectContaining({ user_agent: 'u'.repeat(256), referrer: 'https://kezek.vercel.app/b/salon' }));
     });
 });

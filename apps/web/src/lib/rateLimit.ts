@@ -264,7 +264,8 @@ export const RateLimitConfigs = {
     // Shared NAT admission for authenticated mutations; principal budgets remain 5/30.
     authenticatedIngress: { maxRequests: 600, windowMs: 60000 },
     // Analytics beacons: several per booking step, often behind shared mobile NAT (API-09).
-    telemetry: { maxRequests: 120, windowMs: 60000 },
+    // Lowered from 120 (security package 1): identical events are also deduplicated (telemetryIngest).
+    telemetry: { maxRequests: 30, windowMs: 60000 },
 } as const;
 
 /** Tests only: forgets the in-process counters that stand in for Redis in local development. */

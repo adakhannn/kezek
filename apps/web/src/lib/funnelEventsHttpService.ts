@@ -6,7 +6,13 @@ import { canRecordQuickdeskEvent, funnelEventSchema, saveFunnelEvent } from '@/l
 import { logWarn } from '@/lib/log';
 import { resolveOptionalRequestUser } from '@/lib/requestAuthContext';
 import { getServiceClient } from '@/lib/supabaseService';
-import { readTelemetryJson, telemetryReadFailure, telemetryWriteFailure } from '@/lib/telemetryIngest';
+import {
+    readTelemetryJson,
+    telemetryBusinessApproved,
+    telemetryDedupe,
+    telemetryReadFailure,
+    telemetryWriteFailure,
+} from '@/lib/telemetryIngest';
 
 export async function runFunnelEventsHttp(req: Request): Promise<NextResponse> {
     const body = await readTelemetryJson(req);
@@ -27,6 +33,12 @@ export async function runFunnelEventsHttp(req: Request): Promise<NextResponse> {
     }
 
     const admin = getServiceClient();
+    // Security package 1: public events only for approved businesses, dropped silently otherwise.
+    if (event.source === 'public') {
+        const approved = await telemetryBusinessApproved(admin, event.biz_id);
+        if (approved === null) return createErrorResponse('service_unavailable', 'Event not recorded', undefined, 503);
+        if (!approved) return createSuccessResponse({ skipped: true });
+    }
     if (event.source === 'quickdesk') {
         // Staff-desk events must come from a member of that business (API-09).
         const actor = await resolveOptionalRequestUser(req);
@@ -34,6 +46,14 @@ export async function runFunnelEventsHttp(req: Request): Promise<NextResponse> {
         if (access === 'unavailable') return createErrorResponse('service_unavailable', 'Event not recorded', undefined, 503);
         if (access === 'forbidden') return createErrorResponse('forbidden', 'Quickdesk events require a member of the business', undefined, 403);
     }
+
+    // Security package 1: an identical event of the session is stored once per 10 minutes. Counted only
+    // after the checks above, so a refused event cannot hide a later real one.
+    const dedupe = await telemetryDedupe('/api/funnel-events', {
+        sessionId: event.session_id, eventType: event.event_type, bizId: event.biz_id, discriminator: event.booking_id ?? null,
+    });
+    if (dedupe === 'unavailable') return createErrorResponse('service_unavailable', 'Event not recorded', undefined, 503);
+    if (dedupe === 'duplicate') return createSuccessResponse({ skipped: true });
 
     const result = await saveFunnelEvent(admin, event);
     if (!result.ok) return telemetryWriteFailure('FunnelEventsAPI', result.error);
