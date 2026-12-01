@@ -52,6 +52,35 @@ describe('GET /api/dashboard/staff (the app\'s /dashboard/staff)', () => {
         expect(supabase.from).toHaveBeenCalledWith('staff');
     });
 
+    test('contacts closed to `authenticated` come from the service role, limited to this business', async () => {
+        const supabase = client({ staff: { data: [{ id: staffId, full_name: 'A', is_active: true, branch_id: 'b', user_id: null, branches: null }], error: null } });
+        const admin = client({
+            staff: { data: [{ id: staffId, email: 'a@example.kg', phone: '+996555000111' }], error: null },
+            staff_invitations: { data: [], error: null },
+        });
+        (getBizContextForManagers as jest.Mock).mockResolvedValue({ supabase, bizId, userId: 'u', business: null });
+        (createSupabaseAdminClient as jest.Mock).mockReturnValue(admin);
+
+        const data = await expectSuccessResponse(await getList(), 200);
+
+        // The user's own read must not ask for email/phone: PostgREST refuses the whole query (42501).
+        const userSelect = (supabase.from.mock.results[0].value as { select: jest.Mock }).select.mock.calls[0][0] as string;
+        expect(userSelect.split(',')).not.toEqual(expect.arrayContaining(['email']));
+        expect(userSelect.split(',')).not.toEqual(expect.arrayContaining(['phone']));
+        const adminStaff = admin.from.mock.results.find((_, i) => admin.from.mock.calls[i][0] === 'staff')!.value as Record<string, jest.Mock>;
+        expect(adminStaff.eq).toHaveBeenCalledWith('biz_id', bizId);
+        expect(adminStaff.in).toHaveBeenCalledWith('id', [staffId]);
+        expect(data).toMatchObject({ rows: [{ id: staffId, email: 'a@example.kg', phone: '+996555000111', has_account: false }] });
+    });
+
+    test('a failed contacts read is a 500 as well', async () => {
+        const supabase = client({ staff: { data: [{ id: staffId, full_name: 'A', is_active: true, branch_id: 'b', user_id: null, branches: null }], error: null } });
+        (getBizContextForManagers as jest.Mock).mockResolvedValue({ supabase, bizId, userId: 'u', business: null });
+        (createSupabaseAdminClient as jest.Mock).mockReturnValue(client({ staff: { data: null, error: { message: 'boom' } } }));
+
+        await expectErrorResponse(await getList(), 500, 'internal');
+    });
+
     test('a failed staff read is a 500, not an empty team', async () => {
         const supabase = client({ staff: { data: null, error: { message: 'boom' } } });
         (getBizContextForManagers as jest.Mock).mockResolvedValue({ supabase, bizId, userId: 'u', business: null });

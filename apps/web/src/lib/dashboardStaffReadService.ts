@@ -47,14 +47,33 @@ export async function loadDashboardStaffList(ctx: DashboardStaffContext): Promis
 
     const { data: rows, error } = await supabase
         .from('staff')
-        .select('id,full_name,is_active,branch_id,avatar_url,email,phone,user_id,branches(name)')
+        .select('id,full_name,is_active,branch_id,avatar_url,user_id,branches(name)')
         .eq('biz_id', bizId)
         .order('full_name')
-        .returns<(Omit<DashboardStaffRow, 'has_account'> & { user_id: string | null })[]>();
+        .returns<(Omit<DashboardStaffRow, 'has_account' | 'email' | 'phone'> & { user_id: string | null })[]>();
 
     if (error) {
         logError('DashboardStaffPage', 'Failed to load staff', { bizId, error });
         return { ok: false };
+    }
+
+    // E-mail and phone are closed to `authenticated` (20261117170000), so the user's client cannot
+    // select them. The manager's business context was resolved above; read the contacts of exactly
+    // the cards RLS let this manager see, with the service role, limited to this business.
+    const contacts = new Map<string, { email: string | null; phone: string | null }>();
+    const visibleIds = (rows ?? []).map((row) => row.id);
+    if (visibleIds.length > 0) {
+        const { data: contactRows, error: contactsError } = await createSupabaseAdminClient()
+            .from('staff')
+            .select('id,email,phone')
+            .eq('biz_id', bizId)
+            .in('id', visibleIds)
+            .returns<{ id: string; email: string | null; phone: string | null }[]>();
+        if (contactsError) {
+            logError('DashboardStaffPage', 'Failed to load staff contacts', { bizId, error: contactsError });
+            return { ok: false };
+        }
+        for (const row of contactRows ?? []) contacts.set(row.id, { email: row.email, phone: row.phone });
     }
 
     // Cards waiting for the invited person (API-06). The table is service role only; the manager's
@@ -69,7 +88,12 @@ export async function loadDashboardStaffList(ctx: DashboardStaffContext): Promis
     }
 
     // The account id itself stays on the server.
-    const listed: DashboardStaffRow[] = (rows ?? []).map(({ user_id: userIdOfCard, ...row }) => ({ ...row, has_account: Boolean(userIdOfCard) }));
+    const listed: DashboardStaffRow[] = (rows ?? []).map(({ user_id: userIdOfCard, ...row }) => ({
+        ...row,
+        email: contacts.get(row.id)?.email ?? null,
+        phone: contacts.get(row.id)?.phone ?? null,
+        has_account: Boolean(userIdOfCard),
+    }));
     return { ok: true, data: { rows: listed, pendingInvitationStaffIds, staffApplications } };
 }
 
