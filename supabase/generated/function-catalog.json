@@ -810,7 +810,7 @@
     },
     "public.assert_guest_booking_limits(uuid,text)": {
       "arguments": "p_biz_id uuid, p_phone text",
-      "body": "35a7d645dcbab5ede34f1f1e97e6d7a9",
+      "body": "2ec06674df4e2272ee0659c266c3eefe",
       "config": [
         "search_path=public, pg_temp"
       ],
@@ -1741,7 +1741,7 @@
     },
     "public.create_confirmed_booking(uuid,jsonb,text,uuid)": {
       "arguments": "p_request_id uuid, p_payload jsonb, p_guest_secret text, p_actor_id uuid",
-      "body": "4e030fb2e59e601b8027f24db4e08938",
+      "body": "3f828d4aebf2a144da1cb38826a54e8a",
       "config": [
         "lock_timeout=5s",
         "search_path=public, pg_temp"

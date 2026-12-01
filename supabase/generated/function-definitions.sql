@@ -1710,20 +1710,21 @@ begin
   v_day_start := date_trunc('day', now() at time zone v_tz) at time zone v_tz;
 
   if (select count(*) from public.bookings b
-      where b.biz_id = p_biz_id and b.client_id is null
+      where b.biz_id = p_biz_id and b.client_id is null and b.source = 'guest'
         and public.normalize_booking_phone(b.client_phone) = p_phone
         and b.start_at > now()
         and (b.status in ('confirmed', 'paid') or (b.status = 'hold' and b.expires_at > now()))) >= 2 then
     raise exception using errcode = 'P0001', message = 'GUEST_PHONE_BUSINESS_LIMIT';
   end if;
   if (select count(*) from public.bookings b
-      where b.client_id is null
+      where b.client_id is null and b.source = 'guest'
         and public.normalize_booking_phone(b.client_phone) = p_phone
         and b.created_at >= v_day_start) >= 3 then
     raise exception using errcode = 'P0001', message = 'GUEST_PHONE_DAILY_LIMIT';
   end if;
   if (select count(*) from public.bookings b
-      where b.biz_id = p_biz_id and b.client_id is null and b.created_at >= v_day_start) >= 50 then
+      where b.biz_id = p_biz_id and b.client_id is null and b.source = 'guest'
+        and b.created_at >= v_day_start) >= 50 then
     raise exception using errcode = 'P0001', message = 'GUEST_BUSINESS_DAILY_LIMIT';
   end if;
 end;
@@ -3587,6 +3588,9 @@ begin
       v_booking_id := public.hold_slot_guest(v_biz_id, v_branch_id, v_service_id, v_staff_id, v_start,
         p_payload->>'client_name', v_phone, p_payload->>'client_email');
     end if;
+    -- The public guest path is the only writer of source 'guest': what the guest limits count
+    -- (business-created bookings without a client keep the default and are never counted).
+    update public.bookings set source = 'guest' where id = v_booking_id;
   else
     if coalesce(jsonb_array_length(v_services), 0) > 0 then
       v_booking_id := public._hold_complex_slot_for_actor(v_biz_id, v_branch_id, v_staff_id, v_start, v_services, v_user_id);

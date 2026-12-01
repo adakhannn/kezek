@@ -8,7 +8,8 @@
 //     business time zone (BOOKING_TOO_FAR_AHEAD, guests and clients), as does a client reschedule;
 // that phones are compared in E.164 whatever their spelling and stored normalised; that parallel
 // requests cannot exceed a limit (phone and business advisory locks); that a committed request still
-// replays after a limit is reached; that clients are not counted as guests and bookings created by the
+// replays after a limit is reached; that clients and walk-ins entered by the business (source stays
+// non-guest) are not counted as guests, and that bookings created by the
 // business (create_internal_booking_request) are exempt from the horizon; and that client roles cannot
 // call the new functions. Synthetic records only, no network, no project data.
 const { spawnSync, spawn } = require('node:child_process');
@@ -128,7 +129,7 @@ const book = (input, guest = true, actor = user) => JSON.parse(sql(command(rando
       grant execute on function schedule_contains_booking(uuid,uuid,timestamptz,timestamptz) to service_role;
       insert into auth.users(id,email) values('${user}','one@example.invalid'),('${other}','two@example.invalid');
       insert into profiles(id,full_name) values('${user}','Synthetic One'),('${other}','Synthetic Two');
-      ${[1, 2, 3, 4, 5, 6].map(n => `
+      ${[1, 2, 3, 4, 5, 6, 7].map(n => `
       insert into businesses(id,owner_id) values('${biz(n)}','${owner}');
       insert into branches(id,biz_id) values('${branch(n)}','${biz(n)}');
       insert into services(id,biz_id,branch_id,duration_min) values('${service(n)}','${biz(n)}','${branch(n)}',30);
@@ -214,12 +215,12 @@ const book = (input, guest = true, actor = user) => JSON.parse(sql(command(rando
     // Past visits, cancelled ones and expired holds do not count against the business limit;
     // bookings created yesterday do not count against the day.
     const phoneB = '+996555100002';
-    sql(`insert into bookings(biz_id,branch_id,staff_id,service_id,client_phone,start_at,end_at,status,expires_at,created_at) values
-      ('${biz(1)}','${branch(1)}','${staff(1, 3)}','${service(1)}','${phoneB}',now()-interval '2 hours',now()-interval '90 minutes','confirmed',null,now()-interval '2 days'),
-      ('${biz(1)}','${branch(1)}','${staff(1, 3)}','${service(1)}','${phoneB}',now()+interval '3 days',now()+interval '3 days 30 minutes','cancelled',null,now()-interval '2 days'),
-      ('${biz(1)}','${branch(1)}','${staff(1, 3)}','${service(1)}','${phoneB}',now()+interval '4 days',now()+interval '4 days 30 minutes','hold',now()-interval '1 minute',now()-interval '2 days'),
+    sql(`insert into bookings(biz_id,branch_id,staff_id,service_id,client_phone,start_at,end_at,status,expires_at,created_at,source) values
+      ('${biz(1)}','${branch(1)}','${staff(1, 3)}','${service(1)}','${phoneB}',now()-interval '2 hours',now()-interval '90 minutes','confirmed',null,now()-interval '2 days','guest'),
+      ('${biz(1)}','${branch(1)}','${staff(1, 3)}','${service(1)}','${phoneB}',now()+interval '3 days',now()+interval '3 days 30 minutes','cancelled',null,now()-interval '2 days','guest'),
+      ('${biz(1)}','${branch(1)}','${staff(1, 3)}','${service(1)}','${phoneB}',now()+interval '4 days',now()+interval '4 days 30 minutes','hold',now()-interval '1 minute',now()-interval '2 days','guest'),
       ('${biz(2)}','${branch(2)}','${staff(2, 3)}','${service(2)}','${phoneB}',now()+interval '5 days',now()+interval '5 days 30 minutes','confirmed',null,
-        (date_trunc('day', now() at time zone 'Asia/Bishkek') at time zone 'Asia/Bishkek') - interval '1 minute');`);
+        (date_trunc('day', now() at time zone 'Asia/Bishkek') at time zone 'Asia/Bishkek') - interval '1 minute','guest');`);
     book(guestPayload(1, phoneB, at(6, 10, 30), 3));
     book(guestPayload(1, phoneB, at(7, 10, 30), 3));
     book(guestPayload(3, phoneB, at(6, 10, 30), 3));
@@ -233,24 +234,51 @@ const book = (input, guest = true, actor = user) => JSON.parse(sql(command(rando
     assert.equal(sameBusiness.filter(result => result.status === 'rejected' && /GUEST_PHONE_BUSINESS_LIMIT/.test(result.reason.message)).length, 4);
 
     // Per business per day: 50 guest bookings; parallel requests near the limit cannot exceed it.
-    sql(`insert into bookings(biz_id,branch_id,staff_id,service_id,client_phone,start_at,end_at,status)
+    sql(`insert into bookings(biz_id,branch_id,staff_id,service_id,client_phone,start_at,end_at,status,source)
       select '${biz(5)}','${branch(5)}','${staff(5, 5)}','${service(5)}','+99677' || lpad(g::text, 7, '0'),
-        now() + interval '20 days' + g * interval '1 hour', now() + interval '20 days' + g * interval '1 hour' + interval '30 minutes', 'confirmed'
+        now() + interval '20 days' + g * interval '1 hour', now() + interval '20 days' + g * interval '1 hour' + interval '30 minutes', 'confirmed', 'guest'
       from generate_series(1, 47) g;`);
     // Yesterday's guest bookings of the business are not today's.
-    sql(`insert into bookings(biz_id,branch_id,staff_id,service_id,client_phone,start_at,end_at,status,created_at)
+    sql(`insert into bookings(biz_id,branch_id,staff_id,service_id,client_phone,start_at,end_at,status,created_at,source)
       select '${biz(5)}','${branch(5)}','${staff(5, 5)}','${service(5)}','+99678' || lpad(g::text, 7, '0'),
         now() + interval '30 days' + g * interval '1 hour', now() + interval '30 days' + g * interval '1 hour' + interval '30 minutes', 'confirmed',
-        (date_trunc('day', now() at time zone 'Asia/Bishkek') at time zone 'Asia/Bishkek') - interval '1 minute'
+        (date_trunc('day', now() at time zone 'Asia/Bishkek') at time zone 'Asia/Bishkek') - interval '1 minute', 'guest'
       from generate_series(1, 20) g;`);
     book(guestPayload(5, '+996555200000', at(9, 10), 0));
     const busyDay = await Promise.allSettled([0, 1, 2, 3, 4, 5].map(k =>
       asyncSql(command(randomUUID(), guestPayload(5, `+99655520000${k + 1}`, at(10, 10), k)))));
     assert.equal(busyDay.filter(result => result.status === 'fulfilled').length, 2, '50 guest bookings per business per day');
     assert.equal(busyDay.filter(result => result.status === 'rejected' && /GUEST_BUSINESS_DAILY_LIMIT/.test(result.reason.message)).length, 4);
-    assert.equal(sql(`select count(*) from bookings where biz_id='${biz(5)}' and client_id is null and created_at >= date_trunc('day', now() at time zone 'Asia/Bishkek') at time zone 'Asia/Bishkek';`), '50');
+    assert.equal(sql(`select count(*) from bookings where biz_id='${biz(5)}' and client_id is null and source='guest' and created_at >= date_trunc('day', now() at time zone 'Asia/Bishkek') at time zone 'Asia/Bishkek';`), '50');
     // Clients with an account are not guests: the business still takes their bookings.
     assert.ok(book(guestPayload(5, null, at(11, 10), 1), false));
+
+    // Only the public guest path is limited (source 'guest'). Bookings the business enters for walk-ins
+    // and clients without an account (create_internal_booking_request) have no client either, but
+    // consume no guest allowance: 55 walk-ins today, three of them a regular client's phone with future
+    // visits, leave the salon and that phone their whole online guest allowance.
+    const phoneW = '+996555300000';
+    const internalInput = (k, start, phone) => ({ mode: 'simple', biz_id: biz(7), branch_id: branch(7), staff_id: staff(7, k),
+      service_id: service(7), start_at: start, duration_min: 30, client_id: null, client_name: 'Walk-in', client_phone: phone });
+    sql(Array.from({ length: 55 }, (_, i) => {
+      const phone = i < 3 ? phoneW : `+99670${String(i).padStart(7, '0')}`;
+      const input = internalInput(i % 5, at(2 + Math.floor(i / 5), 9), phone);
+      return `set role service_role; select create_internal_booking_request('${randomUUID()}',${quote(JSON.stringify(input))}::jsonb,'${owner}');`;
+    }).join('\n'));
+    const todayStart = "date_trunc('day', now() at time zone 'Asia/Bishkek') at time zone 'Asia/Bishkek'";
+    assert.equal(sql(`select count(*)||':'||count(*) filter (where source = 'guest') from bookings
+      where biz_id='${biz(7)}' and client_id is null and created_at >= ${todayStart};`), '55:0', 'walk-ins are not guest bookings');
+    assert.equal(sql(`select count(*) from bookings where client_phone='${phoneW}' and start_at > now();`), '3');
+    // The phone with three business-entered future visits books online twice there and once elsewhere.
+    const onlineFirst = book(guestPayload(7, phoneW, at(20, 10), 5));
+    book(guestPayload(7, phoneW, at(21, 10), 5));
+    book(guestPayload(6, phoneW, at(20, 12), 3));
+    assert.equal(sql(`select source from bookings where id='${onlineFirst}';`), 'guest', 'the public guest path marks its bookings');
+    // Only now do the guest limits bite, counting the guest bookings alone.
+    expectFailure(command(randomUUID(), guestPayload(7, phoneW, at(22, 10), 5)), /GUEST_PHONE_BUSINESS_LIMIT/);
+    expectFailure(command(randomUUID(), guestPayload(6, phoneW, at(22, 12), 3)), /GUEST_PHONE_DAILY_LIMIT/);
+    // The salon with 55 walk-ins today still takes other guests online.
+    assert.ok(book(guestPayload(7, '+996555300001', at(23, 10), 5)));
 
     // Only the booking commands use the helpers; client roles reach none of the new functions.
     for (const role of ['anon', 'authenticated']) {
@@ -273,7 +301,7 @@ const book = (input, guest = true, actor = user) => JSON.parse(sql(command(rando
         skip: ['body'],
       },
     } });
-    console.log('PASS guest booking limits: E.164 phone normalisation; invalid phone; 60-day horizon in the business time zone for guests, clients and reschedule, business-created bookings exempt; 2 future active per phone per business, 3 per phone per day, 50 per business per day; cancelled/past/expired/yesterday rows; parallel requests serialised; replay after the limit; clients not counted; client roles denied.');
+    console.log('PASS guest booking limits: E.164 phone normalisation; invalid phone; 60-day horizon in the business time zone for guests, clients and reschedule, business-created bookings exempt; 2 future active per phone per business, 3 per phone per day, 50 per business per day; cancelled/past/expired/yesterday rows; parallel requests serialised; replay after the limit; clients and business-entered walk-ins (55 a day, a phone with 3 future visits) not counted; client roles denied.');
   } finally {
     if (/^kezek-guest-limits-[0-9a-f-]{36}$/.test(name)) run(['rm', '-f', '-v', name], undefined, true);
   }

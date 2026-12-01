@@ -26,6 +26,16 @@
 -- does not return the allowance. Phones are compared in their normalised E.164 form
 -- (normalize_booking_phone), so «0555 12-34-56», «996555123456» and «+996555123456» are one phone.
 --
+-- Which rows are «guest bookings»: only those made by the public guest path, create_confirmed_booking
+-- with a guest proof (website quick-book-guest and app guest booking, single or complex). That command
+-- now marks its booking with bookings.source = 'guest' in the same transaction, and the counters and
+-- their indexes read source = 'guest' only. client_id IS NULL alone is not enough: bookings the
+-- business enters for walk-ins and clients without an account (create_internal_booking_request:
+-- reception desk, staff app, dashboard) have no client either, and must neither be limited nor eat a
+-- client's or a salon's online allowance. bookings.source existed with default 'web', has no check
+-- constraint and no reader in SQL, web or app, so the marker needs no new column; every existing row
+-- is 'web', so counting starts clean after this migration.
+--
 -- Concurrency: the counters are read under transaction advisory locks on the phone and on the
 -- business, taken after the idempotency receipt and before the staff row lock that already prevents
 -- double booking. Every guest booking takes them in the same order (phone, business, staff), so
@@ -95,13 +105,14 @@ grant execute on function public.normalize_booking_phone(text) to service_role;
 comment on function public.normalize_booking_phone(text) is
  'Normalised E.164 form of a booking phone (+996 numbers: exactly 9 national digits), or NULL when implausible.';
 
--- The counters read guest rows only (client_id is null): by phone and day, by business and day.
+-- The counters read public guest rows only (source 'guest', no client): by phone and day, by
+-- business and day.
 create index bookings_guest_phone_created_at_idx
   on public.bookings (public.normalize_booking_phone(client_phone), created_at)
-  where client_id is null;
+  where client_id is null and source = 'guest';
 create index bookings_guest_biz_created_at_idx
   on public.bookings (biz_id, created_at)
-  where client_id is null;
+  where client_id is null and source = 'guest';
 
 create function public.assert_guest_booking_limits(p_biz_id uuid, p_phone text) returns void
 language plpgsql security definer set search_path = public, pg_temp
@@ -122,27 +133,28 @@ begin
   v_day_start := date_trunc('day', now() at time zone v_tz) at time zone v_tz;
 
   if (select count(*) from public.bookings b
-      where b.biz_id = p_biz_id and b.client_id is null
+      where b.biz_id = p_biz_id and b.client_id is null and b.source = 'guest'
         and public.normalize_booking_phone(b.client_phone) = p_phone
         and b.start_at > now()
         and (b.status in ('confirmed', 'paid') or (b.status = 'hold' and b.expires_at > now()))) >= 2 then
     raise exception using errcode = 'P0001', message = 'GUEST_PHONE_BUSINESS_LIMIT';
   end if;
   if (select count(*) from public.bookings b
-      where b.client_id is null
+      where b.client_id is null and b.source = 'guest'
         and public.normalize_booking_phone(b.client_phone) = p_phone
         and b.created_at >= v_day_start) >= 3 then
     raise exception using errcode = 'P0001', message = 'GUEST_PHONE_DAILY_LIMIT';
   end if;
   if (select count(*) from public.bookings b
-      where b.biz_id = p_biz_id and b.client_id is null and b.created_at >= v_day_start) >= 50 then
+      where b.biz_id = p_biz_id and b.client_id is null and b.source = 'guest'
+        and b.created_at >= v_day_start) >= 50 then
     raise exception using errcode = 'P0001', message = 'GUEST_BUSINESS_DAILY_LIMIT';
   end if;
 end;
 $$;
 revoke all on function public.assert_guest_booking_limits(uuid, text) from public, anon, authenticated, service_role;
 comment on function public.assert_guest_booking_limits(uuid, text) is
- 'Guest booking limits under phone and business advisory locks: 2 future active bookings per phone per business, 3 created per phone per day, 50 created per business per day (business time zone). Called by create_confirmed_booking only.';
+ 'Public guest booking limits (rows with source guest) under phone and business advisory locks: 2 future active bookings per phone per business, 3 created per phone per day, 50 created per business per day (business time zone). Called by create_confirmed_booking only.';
 
 create or replace function public.create_confirmed_booking(
   p_request_id uuid,
@@ -260,6 +272,9 @@ begin
       v_booking_id := public.hold_slot_guest(v_biz_id, v_branch_id, v_service_id, v_staff_id, v_start,
         p_payload->>'client_name', v_phone, p_payload->>'client_email');
     end if;
+    -- The public guest path is the only writer of source 'guest': what the guest limits count
+    -- (business-created bookings without a client keep the default and are never counted).
+    update public.bookings set source = 'guest' where id = v_booking_id;
   else
     if coalesce(jsonb_array_length(v_services), 0) > 0 then
       v_booking_id := public._hold_complex_slot_for_actor(v_biz_id, v_branch_id, v_staff_id, v_start, v_services, v_user_id);
