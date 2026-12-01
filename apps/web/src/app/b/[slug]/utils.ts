@@ -31,6 +31,11 @@ export function fmtErr(e: unknown, t: (key: string, fallback?: string) => string
             return t('booking.error.slotUnavailable', 'Это время уже занято. Выберите другое.');
         }
 
+        // Security package 2: the Turnstile check of the guest booking.
+        if (errorObj.code === 'captcha_required' || errorObj.code === 'captcha_failed') {
+            return t('booking.guest.captchaFailed');
+        }
+
         // Пользовательский текст для частых бизнес-ошибок
         if (rawMessage.includes('is not assigned to branch')) {
             return t('booking.error.masterNotAssigned', 'В этот день мастер работает в другом филиале. Выберите другой день или мастера.');
@@ -58,6 +63,12 @@ export function fmtErr(e: unknown, t: (key: string, fallback?: string) => string
 /** A refusal by a booking limit (guest limits, horizon): expected, shown to the visitor, not a fault. */
 export function isBookingLimitError(e: unknown): boolean {
     return Boolean(e && typeof e === 'object' && bookingLimitErrorKey((e as { code?: unknown }).code));
+}
+
+/** A refusal by the guest booking captcha (captcha_required / captcha_failed): expected, not a fault. */
+export function isCaptchaError(e: unknown): boolean {
+    const code = e && typeof e === 'object' ? (e as { code?: unknown }).code : undefined;
+    return code === 'captcha_required' || code === 'captcha_failed';
 }
 
 /**

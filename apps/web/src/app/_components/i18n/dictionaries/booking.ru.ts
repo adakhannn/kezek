@@ -57,6 +57,8 @@ export const bookingRu = {
     'booking.guest.book': 'Забронировать',
     'booking.guest.booking': 'Бронируем...',
     'booking.guest.cancel': 'Отмена',
+    'booking.guest.captchaHint': 'Подтвердите, что вы не робот: отметьте проверку ниже, и кнопка записи станет активной.',
+    'booking.guest.captchaFailed': 'Проверка «я не робот» не пройдена или устарела. Пройдите её ещё раз и повторите запись.',
     'booking.guest.email': 'Email',
     'booking.guest.emailPlaceholder': 'you@example.com',
     'booking.guest.name': 'Ваше имя',
