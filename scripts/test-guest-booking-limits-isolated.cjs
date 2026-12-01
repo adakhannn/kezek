@@ -295,6 +295,14 @@ const book = (input, guest = true, actor = user) => JSON.parse(sql(command(rando
     // A re-run of the migration is refused by the existing helpers (create function): nothing is half-applied.
     expectFailure(migration, /already exists/);
 
+    // 20261202090000 drops the three-argument overload (no guest limits, unused); the four-argument
+    // command keeps its service_role-only grant.
+    sql(source('20261202090000_drop_legacy_create_confirmed_booking.sql'));
+    assert.equal(sql("select to_regprocedure('public.create_confirmed_booking(uuid,jsonb,text)') is null;"), 't', 'legacy overload dropped');
+    assert.equal(sql("select has_function_privilege('service_role','create_confirmed_booking(uuid,jsonb,text,uuid)','execute');"), 't');
+    // The limits still hold once only the four-argument command remains.
+    expectFailure(command(randomUUID(), guestPayload(1, phoneA, at(4, 10))), /GUEST_PHONE_DAILY_LIMIT/);
+
     await assertLiveFunctions(sql, { suite: 'test-guest-booking-limits-isolated.cjs', stubs: {
       'public.schedule_contains_booking(uuid,uuid,timestamp with time zone,timestamp with time zone)': {
         reason: 'synthetic schedule: every requested time is inside working hours; the explicit schedule tables are outside this suite',

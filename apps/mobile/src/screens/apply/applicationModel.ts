@@ -59,6 +59,8 @@ export const BUSINESS_APPLICATION_ERROR_KEYS: Partial<Record<string, MobileI18nK
     active_limit: 'parity.apply.error.activeLimit',
     monthly_limit: 'parity.apply.error.monthlyLimit',
     cooldown_24h: 'parity.apply.error.cooldown24h',
+    rate_limited: 'parity.apply.error.rateLimited',
+    payload_too_large: 'parity.apply.error.payloadTooLarge',
 };
 
 /** The code of an API error body ({ ok: false, code }), as ApiError carries it in `details`. */
@@ -69,6 +71,17 @@ export function applicationErrorCode(error: unknown): string | null {
         if (typeof code === 'string') return code;
     }
     return null;
+}
+
+/**
+ * Whole minutes (at least 1) to wait after rate_limited: the body's retryAfter in seconds, else the
+ * Retry-After header of the response ApiError keeps, else 1. Fills {minutes} of parity.apply.error.rateLimited.
+ */
+export function applicationRetryMinutes(error: unknown): number {
+    const source = error as { details?: { retryAfter?: unknown } | null; response?: { headers?: { get?: (name: string) => string | null } } } | null;
+    const header = source?.response?.headers?.get?.('Retry-After');
+    const seconds = [source?.details?.retryAfter, header].map(Number).find((value) => Number.isFinite(value) && value > 0);
+    return seconds ? Math.max(1, Math.ceil(seconds / 60)) : 1;
 }
 
 export function businessApplicationErrorKey(error: unknown): MobileI18nKey {

@@ -16,6 +16,12 @@ export type BusinessCategoryOption = {
 
 const PROPOSE_CATEGORY_VALUE = '__propose_category__';
 
+/** Whole minutes (at least 1) from the body's retryAfter or the Retry-After header, in seconds. */
+function applicationRetryMinutes(retryAfter: unknown, header?: string | null): number {
+    const seconds = [retryAfter, header].map(Number).find((value) => Number.isFinite(value) && value > 0);
+    return seconds ? Math.max(1, Math.ceil(seconds / 60)) : 1;
+}
+
 const APPLICATION_ERROR_KEYS: Partial<Record<string, I18nKey>> = {
     auth_required: 'business.apply.error.authRequired',
     invalid_request: 'business.apply.error.invalidRequest',
@@ -29,6 +35,8 @@ const APPLICATION_ERROR_KEYS: Partial<Record<string, I18nKey>> = {
     active_limit: 'business.apply.error.activeLimit',
     monthly_limit: 'business.apply.error.monthlyLimit',
     cooldown_24h: 'business.apply.error.cooldown24h',
+    rate_limited: 'business.apply.error.rateLimited',
+    payload_too_large: 'business.apply.error.payloadTooLarge',
 };
 
 const emptyForm = {
@@ -72,6 +80,8 @@ export function BusinessApplicationForm({
     const [proposedCategory, setProposedCategory] = useState('');
     const [sending, setSending] = useState(false);
     const [errorKey, setErrorKey] = useState<I18nKey | null>(null);
+    // Minutes to wait after rate_limited (the {minutes} of business.apply.error.rateLimited).
+    const [retryMinutes, setRetryMinutes] = useState(1);
     const [sent, setSent] = useState(false);
 
     function field(name: keyof typeof emptyForm) {
@@ -104,8 +114,9 @@ export function BusinessApplicationForm({
                 headers: { 'content-type': 'application/json' },
                 body: JSON.stringify({ ...form, category }),
             });
-            const payload = (await response.json()) as { ok?: boolean; code?: string };
+            const payload = (await response.json()) as { ok?: boolean; code?: string; retryAfter?: unknown };
             if (!response.ok || !payload.ok) {
+                setRetryMinutes(applicationRetryMinutes(payload.retryAfter, response.headers?.get?.('Retry-After')));
                 setErrorKey(
                     (payload.code ? APPLICATION_ERROR_KEYS[payload.code] : undefined)
                     ?? 'business.apply.error.submit',
@@ -140,7 +151,7 @@ export function BusinessApplicationForm({
                     {errorKey ? (
                         <AlertBanner
                             variant="danger"
-                            message={t(errorKey)}
+                            message={t(errorKey).replace('{minutes}', String(retryMinutes))}
                             onClose={() => setErrorKey(null)}
                         />
                     ) : null}

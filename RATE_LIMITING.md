@@ -96,6 +96,9 @@ Limiter недоступен — 503 `service_unavailable`. Владелец д�
 
 Лимиты гостевых записей и горизонт 60 дней проверяет сама команда `create_confirmed_booking` ([20261201090000](supabase/migrations/20261201090000_guest_booking_limits.sql)) под advisory-блокировками: 2 будущие активные гостевые записи на телефон в бизнесе, 3 созданные на телефон в день, 50 созданных на бизнес в день (день — в часовом поясе бизнеса). Считаются только записи публичного гостевого пути (`bookings.source = 'guest'`); записи без клиента, внесённые самим бизнесом (ресепшен, мастер, кабинет), лимитов не расходуют и горизонтом не ограничены. Коды ответов — в [контракте quick-book-guest](docs/api/BOOKING_AND_CATALOG.md). IP-лимит `public` (10/мин) остаётся первым барьером.
 
+### Заявки на роль и на новый бизнес
+
+`POST /api/business-applications` и `POST /api/business-role-applications` после проверки входа списывают одним атомарным шагом общего limiter четыре счётчика ([applicationSubmissionLimits.ts](apps/web/src/lib/applicationSubmissionLimits.ts)): аккаунт — 3/час и 5/24 ч для нового бизнеса, 10/час и 20/24 ч для заявок владельца и сотрудника; адрес клиента — 30/час и 100/24 ч на оба маршрута вместе. Ответ 429 `code: rate_limited` с минутами ожидания на языке запроса; без доверенного адреса или Redis в production — 503. Правила БД (не больше открытых заявок, cooldown, блокировки) — [APPLICATION_ANTI_ABUSE_POLICY](docs/APPLICATION_ANTI_ABUSE_POLICY.md).
 ## Ответы и проверка
 
 Превышение budget — 429, `error: rate_limit_exceeded`; недоступность проверки — 503, `error: service_unavailable`. Ответ содержит `retryAfter`, `Retry-After`, `X-RateLimit-Limit`, `X-RateLimit-Remaining`, `X-RateLimit-Reset`. Более узкие headers внутреннего authenticated guard сохраняются внешней обёрткой. Наличие headers само по себе не доказывает использование Redis.

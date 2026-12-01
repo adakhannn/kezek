@@ -136,6 +136,8 @@ export const parityKy: Record<keyof typeof parityRu, string> = {
     'parity.apply.error.activeLimit': 'Активдүү арыздардын максималдуу санына жеттиңиз. Чечимди күтүңүз же керексиз арызды жокко чыгарыңыз.',
     'parity.apply.error.monthlyLimit': '30 күндүк арыз чегине жеттиңиз. Кийинчерээк аракет кылыңыз же колдоо кызматына кайрылыңыз.',
     'parity.apply.error.cooldown24h': 'Арыз четке кагылгандан кийин жаңысын 24 сааттан соң жөнөтүүгө болот.',
+    'parity.apply.error.rateLimited': 'Өтө көп арыз жөнөтүлдү. {minutes} мүнөттөн кийин кайталаңыз.',
+    'parity.apply.error.payloadTooLarge': 'Арыз өтө чоң. Комментарийди кыскартып, кайра жөнөтүңүз.',
     'parity.apply.error.submit': 'Арызды жөнөтүү мүмкүн болгон жок',
     'parity.apply.loadError': 'Арыз формасы ачылган жок',
     'parity.apply.newApplication': 'Дагы бир арыз жөнөтүү',

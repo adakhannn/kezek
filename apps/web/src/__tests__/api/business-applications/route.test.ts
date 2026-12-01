@@ -1,5 +1,13 @@
 import { GET, POST } from '@/app/api/business-applications/route';
+import { __resetSharedCountersForTests } from '@/lib/rateLimitShared';
 import { createSupabaseAdminClient, createSupabaseServerClient } from '@/lib/supabaseHelpers';
+
+// The language of the request (serverMessages.requestLocale reads the X-Kezek-Locale header).
+let mockLocale: string | undefined;
+jest.mock('next/headers', () => ({
+    headers: jest.fn(async () => new Headers(mockLocale ? { 'x-kezek-locale': mockLocale } : {})),
+    cookies: jest.fn(async () => ({ get: () => undefined })),
+}));
 
 jest.mock('@/lib/supabaseHelpers', () => ({
     createSupabaseAdminClient: jest.fn(),
@@ -119,6 +127,35 @@ describe('GET /api/business-applications', () => {
 describe('POST /api/business-applications', () => {
     beforeEach(() => {
         jest.clearAllMocks();
+        __resetSharedCountersForTests();
+        mockLocale = undefined;
+    });
+
+    const post = (body: string) => POST(new Request('http://localhost/api/business-applications', {
+        method: 'POST',
+        headers: { 'content-type': 'application/json' },
+        body,
+    }));
+
+    it('limits an account to 3 submissions an hour, in the language of the request', async () => {
+        signedIn('user-limits');
+        (createSupabaseAdminClient as jest.Mock).mockReturnValue({ from: jest.fn() });
+        // Missing fields: answered before any database query, but every attempt counts.
+        for (let i = 0; i < 3; i += 1) expect((await post('{}')).status).toBe(400);
+        mockLocale = 'en';
+        const denied = await post('{}');
+        expect(denied.status).toBe(429);
+        expect(await denied.json()).toMatchObject({ ok: false, code: 'rate_limited', message: 'Too many applications in a short time. Try again in 60 min.' });
+    });
+
+    it('refuses an oversized body with 413 before reading the fields', async () => {
+        signedIn('user-big');
+        (createSupabaseAdminClient as jest.Mock).mockReturnValue({ from: jest.fn() });
+        mockLocale = 'ky';
+        const response = await post(JSON.stringify({ comment: 'x'.repeat(20 * 1024) }));
+        expect(response.status).toBe(413);
+        expect(await response.json()).toMatchObject({ ok: false, code: 'payload_too_large', message: 'Арыз өтө чоң. Текстти кыскартып, кайра жөнөтүңүз.' });
+        expect(createSupabaseAdminClient).not.toHaveBeenCalled();
     });
 
     it('requires authentication before accepting an application', async () => {

@@ -11,6 +11,8 @@ export const serverBusinessEn = {
     'server.business.applicationCheckFailed': 'Could not check the application',
     'server.business.applicationRecentDuplicate': 'An application with this phone number has already been submitted. We will contact you soon.',
     'server.business.applicationSaveFailed': 'Could not save the application',
+    'server.business.applicationRateLimited': 'Too many applications in a short time. Try again in {minutes} min.',
+    'server.business.applicationTooLarge': 'The application is too large. Shorten the text and send it again.',
 
     // Application policy (applicationPolicy.ts)
     'server.business.policyBusinessExists': 'A business with this name already exists in Kezek. Request owner access instead of creating a duplicate listing.',

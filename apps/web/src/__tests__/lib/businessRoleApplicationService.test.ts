@@ -12,7 +12,7 @@ describe('businessRoleApplicationService role policy', () => {
             admin,
             user: { id: 'user-1' },
             input: {
-                biz_id: 'biz-1',
+                biz_id: '00000000-0000-4000-8000-000000000001',
                 requested_role: requestedRole,
                 message: 'test',
             },
@@ -24,6 +24,13 @@ describe('businessRoleApplicationService role policy', () => {
             code: 'unsupported_role',
             message: 'Сейчас можно отправить заявку только на роль владельца или сотрудника.',
         });
+        expect(admin.from).not.toHaveBeenCalled();
+    });
+
+    test.each(['biz-1', 'x'.repeat(5000)])('rejects a business id that is not a UUID before querying the database', async (bizId) => {
+        const admin = { from: jest.fn() };
+        const result = await submitBusinessRoleApplication({ admin, user: { id: 'user-1' }, input: { biz_id: bizId, requested_role: 'staff' } });
+        expect(result).toMatchObject({ ok: false, status: 400, code: 'invalid_input' });
         expect(admin.from).not.toHaveBeenCalled();
     });
 
@@ -41,7 +48,7 @@ describe('businessRoleApplicationService role policy', () => {
             admin,
             user: { id: 'user-1' },
             input: {
-                biz_id: 'biz-1',
+                biz_id: '00000000-0000-4000-8000-000000000001',
                 requested_role: 'owner',
                 message: 'коротко',
             },
@@ -63,7 +70,7 @@ describe('businessRoleApplicationService role policy', () => {
             chain.single = jest.fn().mockResolvedValue({ data: { id: 'application-1' }, error: null });
             return chain;
         };
-        const businessQuery = query({ id: 'biz-1', name: 'Test business' });
+        const businessQuery = query({ id: '00000000-0000-4000-8000-000000000001', name: 'Test business' });
         const roleQuery = query({ id: 'role-owner' });
         const existingRoleQuery = query(null);
         const duplicateQuery = query(null);
@@ -85,7 +92,7 @@ describe('businessRoleApplicationService role policy', () => {
             admin,
             user: { id: 'user-1', email: 'owner@example.com' },
             input: {
-                biz_id: 'biz-1',
+                biz_id: '00000000-0000-4000-8000-000000000001',
                 requested_role: requestedRole,
                 message: requestedRole === 'owner' ? 'Я владелец и могу подтвердить бизнес.' : '',
                 evidence_links: { instagram: 'https://instagram.com/test-business' },

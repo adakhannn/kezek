@@ -139,6 +139,8 @@ export const parityRu = {
     'parity.apply.error.activeLimit': 'У вас уже есть максимальное количество активных заявок. Дождитесь решения или отмените ненужную заявку.',
     'parity.apply.error.monthlyLimit': 'Достигнут лимит заявок за 30 дней. Попробуйте позже или обратитесь в поддержку.',
     'parity.apply.error.cooldown24h': 'После отклонения новую заявку можно отправить через 24 часа.',
+    'parity.apply.error.rateLimited': 'Слишком много заявок. Повторите через {minutes} мин.',
+    'parity.apply.error.payloadTooLarge': 'Заявка слишком большая. Сократите комментарий и отправьте снова.',
     'parity.apply.error.submit': 'Не удалось отправить заявку',
     'parity.apply.loadError': 'Не удалось открыть форму заявки',
     'parity.apply.newApplication': 'Отправить ещё одну заявку',
