@@ -7,6 +7,7 @@ import { branchBookingHref } from './branchBookingHref';
 
 import { useLanguage } from '@/app/_components/i18n/LanguageProvider';
 import { bookingCountForm } from '@/lib/bookingCountForm';
+import { escapeHtml } from '@/lib/htmlEscape';
 import { logError } from '@/lib/log';
 import { loadYandexMaps } from '@/lib/yamaps';
 
@@ -528,11 +529,3 @@ function MapIcon() {
     );
 }
 
-function escapeHtml(s: string): string {
-    return s
-        .replace(/&/g, '&amp;')
-        .replace(/</g, '&lt;')
-        .replace(/>/g, '&gt;')
-        .replace(/"/g, '&quot;')
-        .replace(/'/g, '&#39;');
-}
