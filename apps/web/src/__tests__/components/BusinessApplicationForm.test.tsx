@@ -100,3 +100,41 @@ describe('BusinessApplicationForm categories', () => {
         });
     });
 });
+
+describe('BusinessApplicationForm limit errors (security package 3A)', () => {
+    beforeEach(() => {
+        fetchMock.mockReset();
+        global.fetch = fetchMock;
+        window.localStorage.clear();
+    });
+
+    async function submitWith(locale: 'ru' | 'ky' | 'en', response: { json: () => Promise<unknown>; headers?: Headers }) {
+        window.localStorage.setItem('kezek_lang', locale);
+        document.cookie = `kezek_lang=${locale}; path=/`;
+        fetchMock.mockResolvedValueOnce({ ok: false, ...response });
+        const { container } = renderForm({ categories: [{ slug: 'barbershop', name: 'Barbershop' }] });
+        fireEvent.change(container.querySelector('select')!, { target: { value: 'barbershop' } });
+        fireEvent.submit(container.querySelector('form')!);
+        await waitFor(() => expect(fetchMock).toHaveBeenCalledTimes(1));
+    }
+
+    it('rate_limited shows the wait in whole minutes from retryAfter', async () => {
+        await submitWith('en', { json: async () => ({ ok: false, code: 'rate_limited', retryAfter: 125 }) });
+        expect(await screen.findByText('Too many applications. Try again in 3 min.')).toBeTruthy();
+    });
+
+    it('rate_limited falls back to the Retry-After header, then to 1 minute', async () => {
+        await submitWith('ru', { json: async () => ({ ok: false, code: 'rate_limited' }), headers: new Headers({ 'Retry-After': '3600' }) });
+        expect(await screen.findByText('Слишком много заявок. Повторите через 60 мин.')).toBeTruthy();
+    });
+
+    it('rate_limited without any wait says 1 minute', async () => {
+        await submitWith('ky', { json: async () => ({ ok: false, code: 'rate_limited' }) });
+        expect(await screen.findByText('Өтө көп арыз жөнөтүлдү. 1 мүнөттөн кийин кайталаңыз.')).toBeTruthy();
+    });
+
+    it('payload_too_large asks to shorten the comment', async () => {
+        await submitWith('en', { json: async () => ({ ok: false, code: 'payload_too_large' }) });
+        expect(await screen.findByText('The application is too large. Shorten the comment and send it again.')).toBeTruthy();
+    });
+});

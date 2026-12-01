@@ -78,6 +78,8 @@ export const businessKy = {
     'business.apply.error.activeLimit': 'Активдүү арыздардын максималдуу санына жеттиңиз. Чечимди күтүңүз же керексиз арызды жокко чыгарыңыз.',
     'business.apply.error.monthlyLimit': '30 күндүк арыз чегине жеттиңиз. Кийинчерээк аракет кылыңыз же колдоо кызматына кайрылыңыз.',
     'business.apply.error.cooldown24h': 'Арыз четке кагылгандан кийин жаңысын 24 сааттан соң жөнөтүүгө болот.',
+    'business.apply.error.rateLimited': 'Өтө көп арыз жөнөтүлдү. {minutes} мүнөттөн кийин кайталаңыз.',
+    'business.apply.error.payloadTooLarge': 'Арыз өтө чоң. Комментарийди кыскартып, кайра жөнөтүңүз.',
     'business.apply.error.submit': 'Арызды жөнөтүү мүмкүн болгон жок',
     'business.apply.status.loading': 'Арыздын абалы жүктөлүүдө…',
     'business.apply.status.loadError': 'Арыздын абалын жүктөө мүмкүн болгон жок',

@@ -78,6 +78,8 @@ export const businessEn = {
     'business.apply.error.activeLimit': 'You already have the maximum number of active applications. Wait for a decision or cancel an unnecessary application.',
     'business.apply.error.monthlyLimit': 'You have reached the 30-day application limit. Try again later or contact support.',
     'business.apply.error.cooldown24h': 'You can submit a new application 24 hours after a rejection.',
+    'business.apply.error.rateLimited': 'Too many applications. Try again in {minutes} min.',
+    'business.apply.error.payloadTooLarge': 'The application is too large. Shorten the comment and send it again.',
     'business.apply.error.submit': 'Could not submit the application',
     'business.apply.status.loading': 'Loading the application status…',
     'business.apply.status.loadError': 'Could not load the application status',

@@ -78,6 +78,8 @@ export const businessRu = {
     'business.apply.error.activeLimit': 'У вас уже есть максимальное количество активных заявок. Дождитесь решения или отмените ненужную заявку.',
     'business.apply.error.monthlyLimit': 'Достигнут лимит заявок за 30 дней. Попробуйте позже или обратитесь в поддержку.',
     'business.apply.error.cooldown24h': 'После отклонения новую заявку можно отправить через 24 часа.',
+    'business.apply.error.rateLimited': 'Слишком много заявок. Повторите через {minutes} мин.',
+    'business.apply.error.payloadTooLarge': 'Заявка слишком большая. Сократите комментарий и отправьте снова.',
     'business.apply.error.submit': 'Не удалось отправить заявку',
     'business.apply.status.loading': 'Загружаем статус заявки…',
     'business.apply.status.loadError': 'Не удалось загрузить статус заявки',
