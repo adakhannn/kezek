@@ -23,7 +23,7 @@ import { getMobileApiUrl } from '../../lib/apiUrl';
 import { createMobileAuthProof } from '../../lib/authCrypto';
 import { WHATSAPP_ACTIVE_ATTEMPT_KEY } from '../../lib/authStorageKeys';
 import { fetchWithTimeout, isTimeoutError } from '../../lib/fetchWithTimeout';
-import { getErrorMessage } from '../../lib/errors';
+import { getErrorMessage, getWhatsAppOtpLimitMessage } from '../../lib/errors';
 import {
     getStableIdempotencyKey,
     type StableIdempotencyEntry,
@@ -55,6 +55,10 @@ function mapWhatsAppAuthError(error: unknown, t: Translate): string {
         return t('auth.whatsapp.signInFailed');
     }
 
+    // A code limit has its own text (the API's details.code), before the text matching below.
+    const limit = getWhatsAppOtpLimitMessage(error, t);
+    if (limit) return limit;
+
     const message = error.message.toLowerCase();
 
     // Matching the Russian API text, not UI text.
@@ -78,6 +82,12 @@ function parseApiError(payload: unknown, fallback: string) {
 
     const obj = payload as { message?: string; error?: string; details?: { providerMessage?: string } };
     return obj.message || obj.error || obj.details?.providerMessage || fallback;
+}
+
+/** An API refusal with its details.code (e.g. phone_rate_limit), for mapWhatsAppAuthError. */
+function apiError(payload: unknown, fallback: string): Error {
+    const code = (payload as { details?: { code?: unknown } } | null)?.details?.code;
+    return Object.assign(new Error(parseApiError(payload, fallback)), typeof code === 'string' ? { code } : {});
 }
 
 function secondsUntil(timestampMs: number) {
@@ -221,7 +231,7 @@ export default function WhatsAppScreen() {
             const payload = await response.json();
 
             if (!response.ok || !payload?.ok) {
-                throw new Error(parseApiError(payload, t('auth.whatsapp.sendCodeFailed')));
+                throw apiError(payload, t('auth.whatsapp.sendCodeFailed'));
             }
 
             const data = payload.data as {
@@ -298,7 +308,7 @@ export default function WhatsAppScreen() {
             const payload = await response.json();
 
             if (!response.ok || !payload?.ok) {
-                throw new Error(parseApiError(payload, t('auth.whatsapp.wrongCode')));
+                throw apiError(payload, t('auth.whatsapp.wrongCode'));
             }
 
             const data = payload.data as { exchangeCode?: string; status?: string };

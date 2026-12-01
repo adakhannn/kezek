@@ -39,6 +39,7 @@ test.each([
     [{ message: 'SCHEDULE_OUTSIDE_WORKING_HOURS', code: '22023' }, 400, 'validation', 'Это время недоступно для записи. Выберите другое.'],
     [{ message: 'SLOT_IN_PAST', code: '22023' }, 400, 'validation', expect.any(String)],
     [{ message: 'RESCHEDULE_SAME_TIME', code: '22023' }, 400, 'validation', 'Запись уже назначена на это время'],
+    [{ message: 'BOOKING_TOO_FAR_AHEAD', code: '22023' }, 400, 'booking_too_far_ahead', expect.stringContaining('60')],
     [{ message: 'BUSINESS_NOT_BOOKABLE', code: '22023' }, 403, 'business_not_bookable', expect.any(String)],
     [{ message: 'BOOKING_AUTH_REQUIRED', code: '42501' }, 401, 'auth', expect.any(String)],
     [{ message: 'canceling statement due to lock timeout', code: '55P03' }, 503, 'service_unavailable', expect.any(String)],

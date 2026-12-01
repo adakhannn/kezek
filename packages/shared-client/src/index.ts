@@ -34,6 +34,8 @@ export {
     isUuid,
     isEmail,
     isE164,
+    E164_NATIONAL_DIGITS,
+    normalizePhoneE164,
     validateLatLon,
     coordsToEWKT,
     validateEmail,

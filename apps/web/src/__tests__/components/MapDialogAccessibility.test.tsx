@@ -65,3 +65,21 @@ describe.each(['ru', 'en', 'ky'] as const)('MapDialog accessibility in %s', loca
         expect(document.activeElement).toBe(trigger);
     });
 });
+
+describe('MapDialog balloon (security package 1)', () => {
+    it('puts the branch address into the Yandex balloon as escaped text, never as markup', async () => {
+        (useLanguage as jest.Mock).mockReturnValue({ locale: 'ru', t: (_key: string, fallback?: string) => fallback ?? _key });
+        const Placemark = jest.fn();
+        const map = { controls: { add: jest.fn() }, geoObjects: { add: jest.fn() } };
+        const ymaps = { Map: jest.fn(() => map), Placemark, control: { ZoomControl: jest.fn() } };
+        (loadYandexMaps as jest.Mock).mockResolvedValueOnce(ymaps);
+        const address = '<img src=x onerror="alert(1)">Main & 1st';
+        render(<MapDialog open onClose={() => {}} lat={40.5} lon={72.8} title="Fixture" address={address} />);
+        await screen.findByRole('dialog');
+        await new Promise((resolve) => setTimeout(resolve, 0));
+        expect(Placemark).toHaveBeenCalledTimes(1);
+        const balloon = Placemark.mock.calls[0][1].balloonContent as string;
+        expect(balloon).toBe('&lt;img src=x onerror=&quot;alert(1)&quot;&gt;Main &amp; 1st');
+        expect(balloon).not.toContain('<img');
+    });
+});

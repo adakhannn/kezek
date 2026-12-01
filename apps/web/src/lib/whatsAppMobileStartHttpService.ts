@@ -4,10 +4,7 @@ import { createErrorResponse, createSuccessResponse } from '@/lib/apiErrorHandle
 import { isSupabaseServiceRoleConfigured } from '@/lib/env';
 import { logWarn } from '@/lib/log';
 import { MOBILE_CODE_CHALLENGE_RE } from '@/lib/mobileExchangeService';
-import { getRateLimitIdentifier } from '@/lib/rateLimit';
-import { normalizePhoneToE164 } from '@/lib/senders/sms';
 import { createSupabaseAdminClient } from '@/lib/supabaseHelpers';
-import { checkWhatsAppMobileStartAbuse } from '@/lib/whatsAppMobileAbuseProtection';
 import {
     buildWhatsAppMobileIdempotencyKey,
     readWhatsAppMobileIdempotency,
@@ -48,22 +45,8 @@ export async function runWhatsAppMobileStartHttp(req: Request): Promise<NextResp
     if (!body || typeof body !== 'object' || Array.isArray(body) || typeof body.codeChallenge !== 'string' || !MOBILE_CODE_CHALLENGE_RE.test(body.codeChallenge)) {
         return createErrorResponse('validation', 'Обновите приложение и начните вход заново.', undefined, 400);
     }
-    const normalizedPhone = typeof body.phone === 'string' ? normalizePhoneToE164(body.phone) : null;
-    if (normalizedPhone) {
-        const abuse = checkWhatsAppMobileStartAbuse({
-            identifier: getRateLimitIdentifier(req),
-            phone: normalizedPhone,
-        });
-        if (!abuse.ok) {
-            return createErrorResponse(
-                'rate_limit',
-                `Слишком много попыток. Повторите через ${abuse.retryAfterSec} сек.`,
-                { reason: abuse.reason, retryAfter: abuse.retryAfterSec },
-                429,
-            );
-        }
-    }
-
+    // Per-phone limits are charged by the start service in the shared limiter (whatsAppOtpLimits),
+    // after the phone is validated; the route's limiter covers the client address.
     const idempotencyHeader = req.headers.get('x-idempotency-key')?.trim();
     const replay = validateReplayWindow(req.headers);
     if (!replay.ok) {
@@ -97,7 +80,10 @@ export async function runWhatsAppMobileStartHttp(req: Request): Promise<NextResp
     });
 
     if (!result.ok) {
-        return createErrorResponse(result.error, result.message, result.details, result.status);
+        const response = createErrorResponse(result.error, result.message, result.details, result.status);
+        const retryAfter = result.details?.retryAfter;
+        if (typeof retryAfter === 'number') response.headers.set('Retry-After', String(retryAfter));
+        return response;
     }
 
     if (idempotencyKey) {

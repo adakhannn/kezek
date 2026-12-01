@@ -2,7 +2,7 @@ import { z } from 'zod';
 
 import { logDebug, logError } from '@/lib/log';
 import type { DbQueryClient } from '@/lib/supabaseTypes';
-import { telemetryMetadata, telemetrySessionId } from '@/lib/telemetryIngest';
+import { telemetryMetadata, telemetryReferrer, telemetrySessionId, telemetryUserAgent } from '@/lib/telemetryIngest';
 
 /** Closed, bounded schema (API-09); the server sets created_at. */
 export const funnelEventSchema = z.object({
@@ -25,8 +25,9 @@ export const funnelEventSchema = z.object({
     slot_start_at: z.string().datetime({ offset: true }).nullable().optional(),
     booking_id: z.string().uuid().nullable().optional(),
     session_id: telemetrySessionId,
-    user_agent: z.string().max(500).nullable().optional(),
-    referrer: z.string().max(500).nullable().optional(),
+    // Accepted up to 500 characters, stored shortened (security package 1).
+    user_agent: telemetryUserAgent.nullable().optional(),
+    referrer: telemetryReferrer.nullable().optional(),
     // Sent by current bundles; ignored: the database time is the event time.
     timestamp: z.string().max(40).optional(),
     metadata: telemetryMetadata.nullable().optional(),

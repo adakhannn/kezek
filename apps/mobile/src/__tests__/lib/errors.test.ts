@@ -1,5 +1,5 @@
 import { createTranslate, translate } from '../../i18n/translate';
-import { getErrorMessage, isAccountSuspendedError, isAuthError, isNetworkError } from '../../lib/errors';
+import { getApiErrorCode, getBookingLimitMessage, getWhatsAppOtpLimitMessage, getErrorMessage, isAccountSuspendedError, isAuthError, isNetworkError } from '../../lib/errors';
 
 describe('user-facing error mapping', () => {
     test.each([
@@ -99,5 +99,47 @@ describe('a readable message is in the script of the screen language', () => {
         expect(getErrorMessage(banned, undefined, createTranslate('en'))).toBe(
             'Your account has been blocked. Contact support if you think this is a mistake.',
         );
+    });
+});
+
+describe('booking limit refusals (20261201090000)', () => {
+    const apiError = (status: number, error: string) => Object.assign(new Error('raw server text'), { status, details: { ok: false, error, message: 'raw server text' } });
+    test.each([
+        ['guest_phone_business_limit', 429, 'С этого номера уже есть 2 записи в этом салоне. Дождитесь визита или отмените одну из записей.'],
+        ['guest_phone_daily_limit', 429, 'С этого номера сегодня уже сделано 3 записи. Попробуйте завтра или войдите в аккаунт.'],
+        ['guest_business_daily_limit', 429, 'Салон сегодня больше не принимает записи без входа. Войдите в аккаунт или попробуйте завтра.'],
+        ['booking_too_far_ahead', 400, 'Записаться можно не более чем на 60 дней вперёд. Выберите более близкую дату.'],
+        ['invalid_guest_phone', 400, 'Проверьте номер телефона: укажите его в международном формате, например +996 555 123 456.'],
+    ] as const)('%s gets its own text, not the generic rate-limit one', (code, status, text) => {
+        expect(getApiErrorCode(apiError(status, code))).toBe(code);
+        expect(getBookingLimitMessage(apiError(status, code))).toBe(text);
+    });
+    test('in the app language', () => {
+        const message = getBookingLimitMessage(apiError(429, 'guest_phone_daily_limit'), createTranslate('en'));
+        expect(message).toBe('This phone number has already made 3 bookings today. Try again tomorrow or sign in.');
+        expect(getBookingLimitMessage(apiError(409, 'booking_slot_unavailable'))).toBeNull();
+        expect(getBookingLimitMessage(new Error('x'))).toBeNull();
+    });
+});
+
+describe('WhatsApp code limits (security package 1)', () => {
+    test.each([
+        ['phone_rate_limit', 'Слишком много запросов кода на этот номер. Подождите 15 минут и попробуйте снова.'],
+        ['phone_daily_limit', 'На этот номер сегодня отправлено слишком много кодов. Попробуйте завтра.'],
+        ['phone_blocked', 'Слишком много неверных кодов. Вход по этому номеру заблокирован на 24 часа.'],
+        ['global_daily_cap', 'Отправка кодов WhatsApp временно приостановлена. Попробуйте позже или войдите другим способом.'],
+        ['country_not_supported', 'Коды WhatsApp отправляются только на номера Кыргызстана (+996 и 9 цифр).'],
+        ['account_rate_limit', 'Слишком много запросов кода. Подождите 15 минут и попробуйте снова.'],
+        ['account_daily_limit', 'Сегодня запрошено слишком много кодов. Попробуйте завтра.'],
+    ])('%s from an ApiError (profile linking) and from an Error with code (sign-in)', (code, text) => {
+        const api = Object.assign(new Error('raw'), { status: 429, details: { ok: false, error: 'rate_limit', details: { code } } });
+        expect(getWhatsAppOtpLimitMessage(api)).toBe(text);
+        expect(getWhatsAppOtpLimitMessage(Object.assign(new Error('raw'), { code }))).toBe(text);
+    });
+    test('in the app language; other codes are not limits', () => {
+        expect(getWhatsAppOtpLimitMessage(Object.assign(new Error('x'), { code: 'phone_blocked' }), createTranslate('en')))
+            .toBe('Too many wrong codes. Sign-in with this number is blocked for 24 hours.');
+        expect(getWhatsAppOtpLimitMessage(Object.assign(new Error('x'), { code: 'invalid_code' }))).toBeNull();
+        expect(getWhatsAppOtpLimitMessage(new Error('x'))).toBeNull();
     });
 });

@@ -1,8 +1,10 @@
 import { validateCreateGuestBookingParams } from '@core-domain/booking';
+import { normalizePhoneE164 } from '@shared-client/validation';
 import { NextResponse } from 'next/server';
 
 import { createErrorResponse, createSuccessResponse } from '@/lib/apiErrorHandler';
 import { readBookingRequestIdentity } from '@/lib/bookingRequestHttp';
+import { BOOKING_LIMIT_FAILURES } from '@/lib/bookingRequestService';
 import {
     type QuickBookGuestInput,
     runQuickBookGuest,
@@ -43,7 +45,15 @@ function normalizeQuickBookGuestInput(
         );
     }
 
-    return domainValidation.data;
+    // The guest limits count phones in E.164 (+996: exactly 9 national digits); the booking command
+    // normalises again with the same rules (normalize_booking_phone) and is the authority.
+    const clientPhone = normalizePhoneE164(domainValidation.data.client_phone);
+    if (!clientPhone) {
+        const [error, message, status] = BOOKING_LIMIT_FAILURES.INVALID_GUEST_PHONE;
+        return createErrorResponse(error, message, undefined, status);
+    }
+
+    return { ...domainValidation.data, client_phone: clientPhone };
 }
 
 export async function runQuickBookGuestHttp(req: Request): Promise<NextResponse> {

@@ -18,6 +18,11 @@ export const bookingKy: Record<keyof typeof bookingRu, string> = {
     'booking.price.rangeCompact': '{from}–{to} сом',
     'booking.error.businessNotFound': 'Бизнес табылган жок',
     'booking.error.noBookingNumber': 'Түзүлгөн жазылуунун номерин алуу мүмкүн болгон жок',
+    'booking.error.guestPhoneBusinessLimit': 'Бул номерден бул салондо 2 жазылуу бар. Барууңузду күтүңүз же жазылуулардын бирин жокко чыгарыңыз.',
+    'booking.error.guestPhoneDailyLimit': 'Бул номерден бүгүн 3 жазылуу жасалды. Эртең кайталаңыз же аккаунтка кириңиз.',
+    'booking.error.guestBusinessDailyLimit': 'Салон бүгүн аккаунтсуз жазылууларды мындан ары кабыл албайт. Аккаунтка кириңиз же эртең кайталаңыз.',
+    'booking.error.tooFarAhead': '60 күндөн ашык алдын ала жазылууга болбойт. Жакыныраак күндү тандаңыз.',
+    'booking.error.guestPhoneInvalid': 'Телефон номерин текшериңиз: эл аралык форматта жазыңыз, мисалы +996 555 123 456.',
 
     // BookingProgressIndicator
     'booking.progress.stepOf': 'Кадам {current} / {total}',

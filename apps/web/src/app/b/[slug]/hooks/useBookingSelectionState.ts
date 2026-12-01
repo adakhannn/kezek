@@ -1,5 +1,6 @@
 'use client';
 
+import { BOOKING_HORIZON_DAYS } from '@core-domain/booking';
 import { addDays } from 'date-fns';
 import type { ReadonlyURLSearchParams } from 'next/navigation';
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
@@ -43,7 +44,7 @@ export function useBookingSelectionState({
     const serviceId = serviceIds[0] ?? '';
     const dayStr = formatDateInTz(day, businessTz);
     const todayStr = todayStringInTz(businessTz);
-    const maxStr = formatDateInTz(addDays(todayTz(businessTz), 60), businessTz);
+    const maxStr = formatDateInTz(addDays(todayTz(businessTz), BOOKING_HORIZON_DAYS), businessTz);
 
     const servicesByBranch = useMemo(
         () => services.filter((service) => service.branch_id === branchId),

@@ -2,7 +2,7 @@ import { formatInTimeZone } from 'date-fns-tz';
 import { useRef, useState } from 'react';
 
 import type { Service } from '../types';
-import { fmtErr, isNetworkError, withNetworkRetry } from '../utils';
+import { fmtErr, isBookingLimitError, isNetworkError, withNetworkRetry } from '../utils';
 
 import { getSessionId, trackFunnelEvent } from '@/lib/funnelEvents';
 import { logDebug, logError } from '@/lib/log';
@@ -268,7 +268,9 @@ export function useGuestBooking(params: UseGuestBookingParams) {
                 location.href = `/booking/${bookingId}`;
             }, 200);
         } catch (e) {
-            logError('GuestBooking', '[createGuestBooking] unexpected error', e);
+            if (!isBookingLimitError(e)) {
+                logError('GuestBooking', '[createGuestBooking] unexpected error', e);
+            }
             let message =
                 fmtErr(e, t) ||
                 t(

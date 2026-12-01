@@ -29,12 +29,15 @@ type QuickBookGuestResponseBody =
 export class QuickBookGuestClientError extends Error {
     status: number;
     details?: unknown;
+    /** The API error code (e.g. guest_phone_business_limit). */
+    code?: string;
 
-    constructor(message: string, options?: { status?: number; details?: unknown }) {
+    constructor(message: string, options?: { status?: number; details?: unknown; code?: string }) {
         super(message);
         this.name = 'QuickBookGuestClientError';
         this.status = options?.status ?? 500;
         this.details = options?.details;
+        this.code = options?.code;
     }
 }
 
@@ -90,6 +93,7 @@ export async function createGuestBookingRequest(
             status: response.status,
             details:
                 body && typeof body === 'object' && 'details' in body ? body.details : undefined,
+            code: body && typeof body === 'object' && 'error' in body && typeof body.error === 'string' ? body.error : undefined,
         });
     }
 

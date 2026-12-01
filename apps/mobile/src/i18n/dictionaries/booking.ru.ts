@@ -18,6 +18,11 @@ export const bookingRu = {
     'booking.price.rangeCompact': '{from}–{to} сом',
     'booking.error.businessNotFound': 'Бизнес не найден',
     'booking.error.noBookingNumber': 'Не удалось получить номер созданной записи',
+    'booking.error.guestPhoneBusinessLimit': 'С этого номера уже есть 2 записи в этом салоне. Дождитесь визита или отмените одну из записей.',
+    'booking.error.guestPhoneDailyLimit': 'С этого номера сегодня уже сделано 3 записи. Попробуйте завтра или войдите в аккаунт.',
+    'booking.error.guestBusinessDailyLimit': 'Салон сегодня больше не принимает записи без входа. Войдите в аккаунт или попробуйте завтра.',
+    'booking.error.tooFarAhead': 'Записаться можно не более чем на 60 дней вперёд. Выберите более близкую дату.',
+    'booking.error.guestPhoneInvalid': 'Проверьте номер телефона: укажите его в международном формате, например +996 555 123 456.',
 
     // BookingProgressIndicator
     'booking.progress.stepOf': 'Шаг {current} из {total}',

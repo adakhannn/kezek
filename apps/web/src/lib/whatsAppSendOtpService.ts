@@ -14,7 +14,7 @@ export type WhatsAppSendOtpResult =
   | { ok: true; data: { message: string } }
   | {
       ok: false;
-      error: 'auth' | 'validation' | 'internal';
+      error: 'auth' | 'validation' | 'internal' | 'rate_limit' | 'service_unavailable';
       message: string;
       status: number;
       details?: Record<string, unknown>;
@@ -39,6 +39,11 @@ export async function sendProfileWhatsAppOtp(params: {
   /** Server-only OTP storage; the code is never written to user-editable metadata. */
   otpStore: ProfileWhatsAppOtpStore;
   hashOtp: (code: string) => string;
+  /**
+   * Charges the send limits (whatsAppOtpLimits: country, phone, account, the service's daily cap)
+   * right before the code is stored and sent; a refusal is returned as the answer.
+   */
+  reserveSend?: (args: { phone: string; userId: string }) => Promise<Extract<WhatsAppSendOtpResult, { ok: false }> | null>;
   generateCode?: () => string;
   now?: Date;
 }): Promise<WhatsAppSendOtpResult> {
@@ -111,6 +116,11 @@ export async function sendProfileWhatsAppOtp(params: {
       details: { code: 'otp_template_not_configured' },
       status: 503,
     };
+  }
+
+  if (params.reserveSend) {
+    const refusal = await params.reserveSend({ phone: phoneE164, userId: user.id });
+    if (refusal) return refusal;
   }
 
   const now = params.now ?? new Date();

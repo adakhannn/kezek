@@ -31,6 +31,8 @@ jest.mock('@/lib/supabaseHelpers', () => ({
 }));
 
 jest.mock('@/lib/rateLimit', () => ({
+    // The real shared limiter (in-process outside production) charges the OTP send limits.
+    ...jest.requireActual('@/lib/rateLimit'),
     routeRateLimit: jest.requireActual('@/lib/rateLimit').routeRateLimit,
     withRateLimit: jest.fn((req, config, handler) => handler()),
     RateLimitConfigs: {

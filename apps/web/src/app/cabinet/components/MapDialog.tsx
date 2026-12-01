@@ -5,6 +5,7 @@ import { useEffect, useRef } from 'react';
 
 import { useLanguage } from '@/app/_components/i18n/LanguageProvider';
 import { Dialog } from '@/components/ui/Dialog';
+import { escapeHtml } from '@/lib/htmlEscape';
 import { loadYandexMaps } from '@/lib/yamaps';
 
 export default function MapDialog({
@@ -31,7 +32,8 @@ export default function MapDialog({
             map.controls.add(zoom);
 
             if (lat && lon) {
-                const pm = new ymaps.Placemark([lat, lon], { balloonContent: address || title || '' });
+                // The balloon renders HTML: a branch address or name is text, never markup (as app/map).
+                const pm = new ymaps.Placemark([lat, lon], { balloonContent: escapeHtml(address || title || '') });
                 map.geoObjects.add(pm);
             }
         })();

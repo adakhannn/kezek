@@ -7,7 +7,7 @@ import { useConfirmBooking } from '../../hooks/useConfirmBooking';
 import { useGuestBooking } from '../../hooks/useGuestBooking';
 import { useNetworkStatus } from '../../hooks/useNetworkStatus';
 import { useLanguage } from '../../i18n';
-import { getErrorMessage, isNetworkError } from '../../lib/errors';
+import { getBookingLimitMessage, getErrorMessage, isNetworkError } from '../../lib/errors';
 import { logError } from '../../lib/log';
 import { RootStackParamList } from '../../navigation/types';
 import { formatBookingDateLabel, formatBookingPrice } from './bookingFormat';
@@ -53,6 +53,12 @@ export function useBookingStep6Confirm(navigation: NavigationProp) {
         .map((promotion) => describePromotion(promotion, t));
 
     const handleFailure = (error: Error) => {
+        // A booking limit (guest limits, 60-day horizon): the site's text in the app language.
+        const limitMessage = getBookingLimitMessage(error, t);
+        if (limitMessage) {
+            showToast(limitMessage, 'error');
+            return;
+        }
         const hasNetworkError = isOffline || isNetworkError(error);
 
         logError('BookingStep6Confirm', 'Create booking failed', {

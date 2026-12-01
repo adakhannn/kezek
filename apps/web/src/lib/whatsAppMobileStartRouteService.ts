@@ -10,12 +10,17 @@ import {
 } from '@/lib/env';
 import { logDebug, logError, logWarn } from '@/lib/log';
 import { MOBILE_CODE_CHALLENGE_RE } from '@/lib/mobileExchangeService';
-import { normalizePhoneToE164 } from '@/lib/senders/sms';
 import { sendWhatsApp } from '@/lib/senders/whatsapp';
 import type { DbTableClient } from '@/lib/supabaseTypes';
 import { trackWhatsAppMobileMetric } from '@/lib/whatsAppMobileMetricsService';
 import { mapWhatsAppProviderError } from '@/lib/whatsAppMobileProviderErrorMapping';
 import { hashWhatsappOtp, hashWhatsappPhone } from '@/lib/whatsAppOtpHash';
+import {
+    normalizeWhatsAppOtpPhone,
+    reserveWhatsAppOtpSend,
+    whatsAppOtpDenialFields,
+    whatsAppOtpPhoneRefusal,
+} from '@/lib/whatsAppOtpLimits';
 
 type AdminLike = DbTableClient;
 
@@ -120,7 +125,6 @@ async function insertOtpAttempt({
     phone,
     phoneMasked,
     phoneHash,
-    code,
     otpHash,
     expiresAtIso,
     codeChallenge,
@@ -129,7 +133,6 @@ async function insertOtpAttempt({
     phone: string;
     phoneMasked: string;
     phoneHash: string;
-    code: string;
     otpHash: string;
     expiresAtIso: string;
     codeChallenge: string;
@@ -141,7 +144,7 @@ async function insertOtpAttempt({
             code_challenge: codeChallenge,
             phone_masked: phoneMasked,
             phone_hash: phoneHash,
-            code,
+            // Only the HMAC is stored (20261201090100); the code itself goes to WhatsApp and nowhere else.
             otp_hash: otpHash,
             status: 'pending',
             expires_at: expiresAtIso,
@@ -190,15 +193,12 @@ export async function runWhatsAppMobileStartRoute({
         };
     }
 
-    const phoneE164 = normalizePhoneToE164(phone);
-    if (!phoneE164) {
-        return {
-            ok: false,
-            status: 400,
-            error: 'validation',
-            message: 'Неверный формат номера телефона. Ожидается E.164',
-        };
+    // Plausible E.164 and a country that may receive codes (WHATSAPP_OTP_ALLOWED_COUNTRY_CODES).
+    const normalizedPhone = normalizeWhatsAppOtpPhone(phone);
+    if (!normalizedPhone.ok) {
+        return { ok: false, ...whatsAppOtpPhoneRefusal(normalizedPhone.reason) };
     }
+    const phoneE164 = normalizedPhone.phone;
 
     const authTemplateName = getWhatsAppAuthTemplateName();
     const authTemplateLanguage = getWhatsAppAuthTemplateLanguage();
@@ -210,6 +210,13 @@ export async function runWhatsAppMobileStartRoute({
             error: 'service_unavailable',
             message: 'WhatsApp OTP шаблон не настроен',
         };
+    }
+
+    // The shared limits (phone, wrong codes, the service's daily cap) right before any write or send.
+    const denial = await reserveWhatsAppOtpSend({ phone: phoneE164 });
+    if (denial) {
+        logDebug('WhatsAppMobileStart', 'OTP send refused by a limit', { reason: denial.reason });
+        return { ok: false, ...whatsAppOtpDenialFields(denial) };
     }
 
     const otpCode = generateOtpCode();
@@ -226,7 +233,6 @@ export async function runWhatsAppMobileStartRoute({
             phone: phoneE164,
             phoneMasked,
             phoneHash,
-            code: otpCode,
             otpHash,
             expiresAtIso: expiresAt,
             codeChallenge,

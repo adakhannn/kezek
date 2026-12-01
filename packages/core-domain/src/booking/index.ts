@@ -43,6 +43,10 @@ export {
     extractBookingId,
 } from './validation';
 
+// Booking limits (horizon, guest limits) for the UI
+export type { BookingLimitErrorCode } from './limits';
+export { BOOKING_HORIZON_DAYS, BOOKING_LIMIT_ERROR_KEYS, bookingLimitErrorKey } from './limits';
+
 // Правила переходов статусов
 export type { CanMarkAttendanceContext, CanChangeStatusOptions, ClientBookingActionsInput } from './statusTransitions';
 export {

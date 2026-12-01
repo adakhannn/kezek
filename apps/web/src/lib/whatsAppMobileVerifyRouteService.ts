@@ -7,6 +7,7 @@ import type { DbClient } from '@/lib/supabaseTypes';
 import { findWhatsAppOwnerByPhone } from '@/lib/whatsAppIdentityOwnershipService';
 import { trackWhatsAppMobileMetric } from '@/lib/whatsAppMobileMetricsService';
 import { hashWhatsappOtp, hashWhatsappPhone, secureEqualHex } from '@/lib/whatsAppOtpHash';
+import { checkWhatsAppOtpPhoneBlocked, recordWhatsAppOtpWrongCode, whatsAppOtpDenialFields } from '@/lib/whatsAppOtpLimits';
 
 type AdminLike = Pick<DbClient, 'from' | 'rpc' | 'auth'>;
 
@@ -38,7 +39,6 @@ type OtpAttemptRow = {
     phone: string;
     phone_hash: string | null;
     otp_hash: string | null;
-    code: string | null;
     status: string | null;
     expires_at: string;
     used_at: string | null;
@@ -52,7 +52,7 @@ const MAX_FAILED_ATTEMPTS = 5;
 async function getOtpAttemptById(admin: AdminLike, attemptId: string): Promise<OtpAttemptRow | null> {
     const result = (await admin
         .from('whatsapp_otp_codes')
-        .select('id, code_challenge, phone, phone_hash, otp_hash, code, status, expires_at, used_at, consumed_at, failed_attempts, locked_until')
+        .select('id, code_challenge, phone, phone_hash, otp_hash, status, expires_at, used_at, consumed_at, failed_attempts, locked_until')
         .eq('id', attemptId)
         .maybeSingle()) as { data: unknown; error: { message?: string } | null };
     const { data, error } = result;
@@ -226,11 +226,19 @@ export async function runWhatsAppMobileVerifyRoute({
         };
     }
 
+    // 15 wrong codes for this phone today: no more checks until the 24-hour block ends.
+    const blocked = await checkWhatsAppOtpPhoneBlocked(normalizedPhone);
+    if (blocked) {
+        return { ok: false, ...whatsAppOtpDenialFields(blocked) };
+    }
+
+    // The HMAC only (20261201090100): plain codes are no longer stored or read.
     const inputOtpHash = hashWhatsappOtp(code.trim());
-    const expectedHash = attempt.otp_hash ?? (attempt.code ? hashWhatsappOtp(attempt.code) : null);
+    const expectedHash = attempt.otp_hash;
 
     if (!expectedHash || !secureEqualHex(inputOtpHash, expectedHash)) {
         const failedState = await markAttemptFailed(admin, attempt);
+        const phoneBlock = await recordWhatsAppOtpWrongCode(normalizedPhone);
         await trackWhatsAppMobileMetric('mobile_whatsapp_login_failed', {
             attemptId: attempt.id,
             phoneHash: attempt.phone_hash,
@@ -240,6 +248,10 @@ export async function runWhatsAppMobileVerifyRoute({
                 failedAttempts: failedState.nextFailedAttempts,
             },
         });
+        if (phoneBlock) {
+            logWarn('WhatsAppMobileVerify', 'Phone blocked after wrong OTP codes', { attemptId: attempt.id, reason: phoneBlock.reason });
+            return { ok: false, ...whatsAppOtpDenialFields(phoneBlock) };
+        }
         if (failedState.nextFailedAttempts >= MAX_FAILED_ATTEMPTS) {
             logWarn('WhatsAppMobileVerify', 'Attempt locked by failed OTP checks', {
                 attemptId: attempt.id,

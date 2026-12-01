@@ -1,3 +1,5 @@
+import { bookingLimitErrorKey } from '@core-domain/booking';
+
 import type { Locale } from '../i18n/locale';
 import { createTranslate, type Translate } from '../i18n/translate';
 
@@ -31,6 +33,46 @@ function getStatus(error: unknown): number | undefined {
 
     const match = getRawErrorMessage(error).match(/\b(?:HTTP\s*)?([45]\d{2})\b/i);
     return match ? Number(match[1]) : undefined;
+}
+
+/** The `error` code of an API answer ({ ok: false, error, message }), kept in ApiError.details. */
+export function getApiErrorCode(error: unknown): string | undefined {
+    const details = (asErrorLike(error) as { details?: unknown } | null)?.details;
+    if (!details || typeof details !== 'object') return undefined;
+    const code = (details as { error?: unknown }).error;
+    return typeof code === 'string' ? code : undefined;
+}
+
+/**
+ * The text of a booking limit refusal (guest limits, 60-day horizon; the website shows the same
+ * dictionary texts), or null when the error is something else.
+ */
+export function getBookingLimitMessage(error: unknown, t: Translate = translateRu): string | null {
+    const key = bookingLimitErrorKey(getApiErrorCode(error));
+    return key ? t(key) : null;
+}
+
+const WHATSAPP_OTP_LIMIT_KEYS = {
+    phone_rate_limit: 'auth.whatsapp.limit.phoneRate',
+    phone_daily_limit: 'auth.whatsapp.limit.phoneDaily',
+    phone_blocked: 'auth.whatsapp.limit.phoneBlocked',
+    global_daily_cap: 'auth.whatsapp.limit.serviceCap',
+    country_not_supported: 'auth.whatsapp.limit.country',
+    account_rate_limit: 'auth.whatsapp.limit.accountRate',
+    account_daily_limit: 'auth.whatsapp.limit.accountDaily',
+} as const;
+
+/**
+ * The text of a WhatsApp code limit (security package 1: per phone, per account, wrong codes, the
+ * service's daily cap, allowed countries) from the answer's details.code, or null for anything else.
+ * The error is an ApiError (details = the answer) or an Error carrying `code` = details.code.
+ */
+export function getWhatsAppOtpLimitMessage(error: unknown, t: Translate = translateRu): string | null {
+    const own = (asErrorLike(error) as { code?: unknown } | null)?.code;
+    const details = (asErrorLike(error) as { details?: { details?: { code?: unknown } } } | null)?.details?.details;
+    const code = typeof own === 'string' ? own : details?.code;
+    if (typeof code !== 'string' || !Object.prototype.hasOwnProperty.call(WHATSAPP_OTP_LIMIT_KEYS, code)) return null;
+    return t(WHATSAPP_OTP_LIMIT_KEYS[code as keyof typeof WHATSAPP_OTP_LIMIT_KEYS]);
 }
 
 /** The HTTP status of an API error (ApiError.status) only; undefined for a lost connection or a timeout. */

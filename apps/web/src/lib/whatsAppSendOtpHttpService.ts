@@ -24,7 +24,10 @@ export async function runWhatsAppSendOtpHttp(req: Request): Promise<NextResponse
     if (result.error === 'validation' || result.error === 'internal') {
       logError('WhatsAppSendOtp', 'Send OTP request failed', { status: result.status, message: result.message, details: result.details });
     }
-    return createErrorResponse(result.error, result.message, result.details, result.status);
+    const response = createErrorResponse(result.error, result.message, result.details, result.status);
+    const retryAfter = result.details?.retryAfter;
+    if (typeof retryAfter === 'number') response.headers.set('Retry-After', String(retryAfter));
+    return response;
   }
 
   return createSuccessResponse(result.data);

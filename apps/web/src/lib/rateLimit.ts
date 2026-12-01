@@ -1,6 +1,7 @@
 import { createHash } from 'node:crypto';
 import { isIP } from 'node:net';
 
+import type { Redis } from '@upstash/redis';
 import { NextResponse } from 'next/server';
 
 import { logError, logWarn } from './log';
@@ -58,7 +59,7 @@ return result
 `;
 
 const memory = new Map<string, { count: number; resetAt: number }>();
-type Budget = { key: string; maxRequests: number; windowMs: number };
+export type Budget = { key: string; maxRequests: number; windowMs: number };
 
 /** Compatibility for mobile auth attempt fingerprints only, not a trusted rate-limit identity. */
 export function getRateLimitIdentifier(req: Request): string {
@@ -126,30 +127,51 @@ function memoryBudgets(budgets: Budget[]): RateLimitResult[] {
         return resultFor(entry.count, entry.resetAt - now, budget, now);
     });
 }
-async function consumeBudgets(budgets: Budget[]): Promise<RateLimitResult[]> {
+export type SharedLimiterOutcome<T> = { kind: 'ok'; value: T } | { kind: 'memory' } | { kind: 'unavailable' };
+
+/**
+ * Runs one operation on the shared Upstash limiter under RATE_LIMIT_TIMEOUT_MS. `memory` only outside
+ * production with no Redis configured at all (local development and tests); `unavailable` (already
+ * logged) when production or a half-configured Redis has no limiter, or the operation fails or throws:
+ * the caller must then deny (fail closed).
+ */
+export async function runOnSharedLimiter<T>(
+    operation: (redis: { eval: Redis['eval'] }) => Promise<T>,
+): Promise<SharedLimiterOutcome<T>> {
     const { getUpstashRedisUrl, getUpstashRedisToken } = await import('./env');
     const url = getUpstashRedisUrl();
     const token = getUpstashRedisToken();
     if (!url || !token) {
-        if (process.env.NODE_ENV !== 'production' && !url && !token) return memoryBudgets(budgets);
+        if (process.env.NODE_ENV !== 'production' && !url && !token) return { kind: 'memory' };
         // Production (or a half-configured Redis) without the shared limiter denies every request.
         logError('RateLimit', 'Shared limiter not configured; request denied');
-        return budgets.map(unavailable);
+        return { kind: 'unavailable' };
     }
     const controller = new AbortController();
     let timer: ReturnType<typeof setTimeout> | undefined;
     try {
-        const operation = (async () => {
-            const { Redis } = await import('@upstash/redis');
-            const redis = new Redis({ url, token, retry: false, enableAutoPipelining: false,
+        const pending = (async () => {
+            const { Redis: RedisClient } = await import('@upstash/redis');
+            const redis = new RedisClient({ url, token, retry: false, enableAutoPipelining: false,
                 enableTelemetry: false, signal: controller.signal });
-            return redis.eval<number[], unknown>(RATE_LIMIT_SCRIPT, budgets.map(budget => budget.key),
-                [...budgets.map(budget => budget.windowMs), ...budgets.map(budget => budget.maxRequests)]);
+            return operation(redis);
         })();
         const deadline = new Promise<never>((_resolve, reject) => {
             timer = setTimeout(() => { controller.abort(); reject(new Error('Rate-limit deadline exceeded')); }, RATE_LIMIT_TIMEOUT_MS);
         });
-        const raw = await Promise.race([operation, deadline]);
+        return { kind: 'ok', value: await Promise.race([pending, deadline]) };
+    } catch {
+        // Do not log credentials, raw client identifiers or provider response bodies.
+        logError('RateLimit', 'Shared limiter unavailable; request denied');
+        return { kind: 'unavailable' };
+    } finally { if (timer) clearTimeout(timer); }
+}
+
+/** Charges every budget atomically (none when one is exhausted); one result per budget, in order. */
+export async function consumeRateLimitBudgets(budgets: Budget[]): Promise<RateLimitResult[]> {
+    const outcome = await runOnSharedLimiter(async (redis) => {
+        const raw = await redis.eval<number[], unknown>(RATE_LIMIT_SCRIPT, budgets.map(budget => budget.key),
+            [...budgets.map(budget => budget.windowMs), ...budgets.map(budget => budget.maxRequests)]);
         if (!Array.isArray(raw) || raw.length !== budgets.length * 2) throw new Error('Invalid limiter response');
         const now = Date.now();
         return budgets.map((budget, index) => {
@@ -161,11 +183,10 @@ async function consumeBudgets(budgets: Budget[]): Promise<RateLimitResult[]> {
             }
             return resultFor(count, ttl, budget, now);
         });
-    } catch {
-        // Do not log credentials, raw client identifiers or provider response bodies.
-        logError('RateLimit', 'Shared limiter unavailable; request denied');
-        return budgets.map(unavailable);
-    } finally { if (timer) clearTimeout(timer); }
+    });
+    if (outcome.kind === 'memory') return memoryBudgets(budgets);
+    if (outcome.kind === 'unavailable') return budgets.map(unavailable);
+    return outcome.value;
 }
 function combine(results: RateLimitResult[]): RateLimitResult {
     return results.find(result => result.unavailable) ?? results.find(result => !result.success) ?? results[0];
@@ -178,7 +199,7 @@ export async function checkRateLimit(req: Request, config: RateLimitConfig, rout
             logWarn('RateLimit', 'Trusted client address unavailable; request denied');
             return unavailable(config);
         }
-        return combine(await consumeBudgets([budgetFor(req, routeId, config, identifier,
+        return combine(await consumeRateLimitBudgets([budgetFor(req, routeId, config, identifier,
             config.identifier ? 'verified-identifier' : 'ingress')]));
     } catch (error) {
         try { logError('RateLimit', 'Limiter check failed', error); } catch { /* stay closed */ }
@@ -191,7 +212,7 @@ export async function checkVerifiedPrincipalRateLimit(req: Request, routeId: str
     principal: { userId: string; bizId: string }, config: RateLimitConfig): Promise<RateLimitResult> {
     if (!principal.userId || !principal.bizId) return unavailable(config);
     try {
-        return combine(await consumeBudgets([
+        return combine(await consumeRateLimitBudgets([
             budgetFor(req, routeId, config, `${principal.bizId}:${principal.userId}`, 'principal'),
             budgetFor(req, routeId, { ...config, maxRequests: config.maxRequests * 60 }, principal.bizId, 'tenant'),
         ]));
@@ -243,8 +264,14 @@ export const RateLimitConfigs = {
     // Shared NAT admission for authenticated mutations; principal budgets remain 5/30.
     authenticatedIngress: { maxRequests: 600, windowMs: 60000 },
     // Analytics beacons: several per booking step, often behind shared mobile NAT (API-09).
-    telemetry: { maxRequests: 120, windowMs: 60000 },
+    // Lowered from 120 (security package 1): identical events are also deduplicated (telemetryIngest).
+    telemetry: { maxRequests: 30, windowMs: 60000 },
 } as const;
+
+/** Tests only: forgets the in-process counters that stand in for Redis in local development. */
+export function __resetRateLimitMemoryForTests() {
+    memory.clear();
+}
 
 export function routeRateLimit(routeId: string, baseConfig: RateLimitConfig, overrides?: Partial<RateLimitConfig>): RateLimitConfig {
     return { ...baseConfig, ...overrides, keyPrefix: routeId };

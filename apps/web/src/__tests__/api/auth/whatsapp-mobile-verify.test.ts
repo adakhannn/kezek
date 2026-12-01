@@ -1,6 +1,5 @@
 import { runWhatsAppMobileVerifyHttp } from '@/lib/whatsAppMobileVerifyHttpService';
 import { __resetWhatsAppMobileIdempotencyForTests } from '@/lib/whatsAppMobileAuthIdempotency';
-import { __resetWhatsAppMobileAbuseProtectionForTests } from '@/lib/whatsAppMobileAbuseProtection';
 import {
     createMockRequest,
     expectErrorResponse,
@@ -9,10 +8,6 @@ import {
 
 jest.mock('@/lib/supabaseHelpers', () => ({
     createSupabaseAdminClient: jest.fn(() => ({})),
-}));
-
-jest.mock('@/lib/rateLimit', () => ({
-    getRateLimitIdentifier: jest.fn(() => 'ip:test'),
 }));
 
 jest.mock('@/lib/whatsAppMobileVerifyRouteService', () => ({
@@ -25,7 +20,6 @@ describe('runWhatsAppMobileVerifyHttp', () => {
     beforeEach(() => {
         jest.clearAllMocks();
         __resetWhatsAppMobileIdempotencyForTests();
-        __resetWhatsAppMobileAbuseProtectionForTests();
     });
 
     test('returns verify payload on success', async () => {

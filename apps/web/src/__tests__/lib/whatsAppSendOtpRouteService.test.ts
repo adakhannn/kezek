@@ -1,4 +1,4 @@
-import { runWhatsAppSendOtpRoute } from '@/lib/whatsAppSendOtpRouteService';
+import { reserveProfileOtpSend, runWhatsAppSendOtpRoute } from '@/lib/whatsAppSendOtpRouteService';
 
 const mockHasSecret = jest.fn(() => true);
 jest.mock('@/lib/env', () => ({
@@ -67,6 +67,7 @@ describe('whatsAppSendOtpRouteService', () => {
             requireTemplate: true,
             otpStore,
             hashOtp: hashWhatsappOtp,
+            reserveSend: reserveProfileOtpSend,
         });
         expect(result).toEqual({
             ok: true,

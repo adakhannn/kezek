@@ -1,7 +1,8 @@
+import { serverBookingRu } from '@/app/_components/i18n/dictionaries/serverBooking.ru';
 import { createErrorResponse } from '@/lib/apiErrorHandler';
 import type { BookingRequestIdentity } from '@/lib/bookingRequestHttp';
 import { bookingCommandError, BookingSlotConflictError } from '@/lib/bookingSlotConflict';
-import { logError } from '@/lib/log';
+import { logError, logWarn } from '@/lib/log';
 
 export type BookingRpcResult ={ data: unknown; error: { message: string; code?: string } | null };
 export type BookingRequestSupabasePort = {
@@ -10,6 +11,33 @@ export type BookingRequestSupabasePort = {
     };
 };
 const BOOKING_COMMAND_DEADLINE_MS = 10_000;
+
+type Failure = readonly [error: string, message: string, status: number];
+
+/**
+ * The limits of 20261201090000_guest_booking_limits as public answers: the SQL code, never its text.
+ * Messages in Russian: src/lib/serverMessages.ts answers them in the request language.
+ */
+export const BOOKING_LIMIT_FAILURES: Readonly<Record<string, Failure>> = {
+    GUEST_PHONE_BUSINESS_LIMIT: ['guest_phone_business_limit', serverBookingRu['server.booking.guestPhoneBusinessLimit'], 429],
+    GUEST_PHONE_DAILY_LIMIT: ['guest_phone_daily_limit', serverBookingRu['server.booking.guestPhoneDailyLimit'], 429],
+    GUEST_BUSINESS_DAILY_LIMIT: ['guest_business_daily_limit', serverBookingRu['server.booking.guestBusinessDailyLimit'], 429],
+    BOOKING_TOO_FAR_AHEAD: ['booking_too_far_ahead', serverBookingRu['server.booking.tooFarAhead'], 400],
+    INVALID_GUEST_PHONE: ['invalid_guest_phone', serverBookingRu['server.booking.guestPhoneInvalid'], 400],
+};
+
+function bookingLimitResponse(code: string, args: Record<string, unknown>) {
+    const failure = BOOKING_LIMIT_FAILURES[code];
+    if (!failure) return null;
+    if (code === 'GUEST_BUSINESS_DAILY_LIMIT') {
+        // 50 guest bookings in one day is far above a real salon's day: most likely an attack.
+        const payload = args.p_payload;
+        const bizId = payload && typeof payload === 'object' && 'biz_id' in payload ? String(payload.biz_id) : null;
+        logWarn('BookingRequest', 'Guest booking daily limit reached for a business', { bizId });
+    }
+    const [error, message, status] = failure;
+    return createErrorResponse(error, message, undefined, status);
+}
 
 export async function createConfirmedBooking(
     supabase: BookingRequestSupabasePort,
@@ -69,6 +97,8 @@ async function executeBookingCommand(supabase: BookingRequestSupabasePort, name:
     }
     const { data, error } = result;
     if (error) {
+        const limit = bookingLimitResponse(error.message, args);
+        if (limit) return limit;
         if (error.message === 'BOOKING_REQUEST_CONFLICT') {
             return createErrorResponse('booking_request_conflict', 'This request belongs to another booking attempt', undefined, 409);
         }

@@ -89,7 +89,7 @@ JSON-примеры ниже показывают форму данных; UUID,
 }
 ```
 
-Ошибки: `401 / auth`; `400 / validation` для identity headers, JSON/схемы/доменного входа и известных SQL validation errors; `409 / booking_slot_unavailable`; `409 / booking_request_conflict` для повторного request ID с другим caller или эффективным payload; `503 / service_unavailable` для неопределённого результата/неизвестной SQL ошибки; `429` от limiter. После потери ответа/503 повторяются **тот же** ключ и payload: [durable receipt](../../supabase/migrations/20261110101000_atomic_booking_requests.sql) возвращает первоначальный результат. Новый ключ означает новую попытку бронирования. HTTP успех подтверждает транзакцию и enqueue, а не внешнюю доставку уведомления.
+Ошибки: `401 / auth`; `400 / validation` для identity headers, JSON/схемы/доменного входа и известных SQL validation errors; `400 / booking_too_far_ahead` — день визита (часовой пояс бизнеса) позже сегодняшнего + 60 дней ([20261201090000](../../supabase/migrations/20261201090000_guest_booking_limits.sql), `booking_horizon_days()`); `409 / booking_slot_unavailable`; `409 / booking_request_conflict` для повторного request ID с другим caller или эффективным payload; `503 / service_unavailable` для неопределённого результата/неизвестной SQL ошибки; `429` от limiter. После потери ответа/503 повторяются **тот же** ключ и payload: [durable receipt](../../supabase/migrations/20261110101000_atomic_booking_requests.sql) возвращает первоначальный результат. Новый ключ означает новую попытку бронирования. HTTP успех подтверждает транзакцию и enqueue, а не внешнюю доставку уведомления.
 
 Прямой `create_confirmed_booking` с anon/authenticated ключом запрещён: старая three-argument функция отозвана, four-argument доступна только service role. Таким образом создание проходит через HTTP boundary с limiter; ключ service role остаётся только на сервере.
 
@@ -107,7 +107,7 @@ HTTP RPC deadline — 10 секунд, SQL lock timeout — 5 секунд, rout
 | Поле | Проверка |
 | --- | --- |
 | `client_name` | Обязательная строка 2–100 символов; домен затем обрезает пробелы и требует непустое имя |
-| `client_phone` | Обязательная строка E.164 по `^\+[1-9]\d{7,14}$`; произвольный локальный формат до нормализации не принимается |
+| `client_phone` | Обязательная строка E.164 по `^\+[1-9]\d{7,14}$`; затем сервер нормализует номер ([normalizePhoneE164](../../packages/shared-client/src/validation.ts)): номера +996 — ровно 9 цифр после кода, иначе `400 / invalid_guest_phone`; другие страны принимаются |
 | `client_email` | Необязательный email, максимум 255 символов, допускается `null` |
 
 ```json
@@ -124,6 +124,18 @@ HTTP RPC deadline — 10 секунд, SQL lock timeout — 5 секунд, rout
 ```
 
 Ответ имеет тот же envelope: `{ ok: true, data: { booking_id: string, confirmed: true } }`. Филиал проверяется на принадлежность бизнесу и `is_active`. В отличие от `quick-hold`, `hold_complex_slot_guest` выбирается только при `services.length > 1`; иначе вызывается `hold_slot_guest`. Выбор ветки, confirm, receipt и enqueue выполняются внутри одной атомарной SQL-команды.
+
+Лимиты гостевых записей ([20261201090000](../../supabase/migrations/20261201090000_guest_booking_limits.sql)) проверяет сама SQL-команда под advisory-блокировками телефона и бизнеса (до блокировки мастера); телефоны сравниваются в E.164; повтор уже подтверждённого запроса отвечает из receipt до проверки лимитов:
+
+| Ошибка | Условие |
+| --- | --- |
+| `429 / guest_phone_business_limit` | У телефона уже 2 будущие активные (живой hold, confirmed, paid) гостевые записи в этом бизнесе |
+| `429 / guest_phone_daily_limit` | С телефона за календарный день уже создано 3 гостевые записи во всех бизнесах (отмена лимит не возвращает) |
+| `429 / guest_business_daily_limit` | Бизнес за день уже получил 50 гостевых записей; сервер пишет предупреждение в Sentry (`logWarn`, только biz_id) |
+| `400 / booking_too_far_ahead` | День визита позже сегодняшнего + 60 дней |
+| `400 / invalid_guest_phone` | Номер не похож на E.164 (8–15 цифр, +996 — ровно 9 национальных) |
+
+Считаются только записи публичного гостевого пути: команда помечает их `bookings.source = 'guest'`; записи без клиента, которые вносит сам бизнес (ресепшен, приложение мастера, кабинет — `/api/bookings/internal`), гостевых лимитов не расходуют. День считается в часовом поясе бизнеса (`businesses.tz`, NULL = Asia/Bishkek). Сообщения на русском, `serverMessages` переводит их на ky/en; сайт и приложение показывают тексты своих словарей по коду. Клиентские записи (`quick-hold`) гостевыми лимитами не считаются; записи, созданные бизнесом (`/api/bookings/internal`), горизонтом не ограничены.
 
 Ошибки: `400 / validation` для headers/JSON/схемы/доменных и известных SQL validation errors; `409 / booking_slot_unavailable` или `booking_request_conflict`; `503 / service_unavailable` при неопределённом результате или внутреннем отказе; `429` от limiter. Секрет гостевого запроса хешируется в receipt и привязывает replay к инициатору; тот же request ID с другим секретом или payload отклоняется. Поля `client_id`/`p_actor_id` в теле не переводят гостя в authenticated flow. После сетевого сбоя повторяют тот же ключ, секрет и payload. Команда либо фиксирует всю бронь с подтверждением и outbox, либо откатывается; отсутствие ответа всё равно требует replay, поскольку commit мог уже завершиться.
 
@@ -196,7 +208,7 @@ Browser сохраняет только request ID под хешем actor/actio
 
 Успех: `{"ok":true,"data":{"booking_id","start_at","end_at","rescheduled":true}}`. Повтор того же ключа с тем же телом возвращает тот же ответ из квитанции (`booking_creation_requests`, пространство `reschedule:`+actor), без второго переноса; тот же ключ с другим временем, бронью или пользователем — `409 / booking_request_conflict`.
 
-Ошибки: нет сессии — `401 / auth`; нет/невалидный ключ или тело — `400 / validation`; бронь не найдена — `404 / not_found`; не клиент брони (в том числе менеджер) — `403 / forbidden`; запись уже началась — `409 / booking_already_started`; не confirmed — `409 / not_reschedulable`; paid, позиция смены, акция или абонемент — `409 / financial_reversal_required` (переносит организация); время занято — `409 / booking_slot_unavailable`; вне расписания, в прошлом, то же время, неактивные мастер/филиал/услуга, мастер больше не делает услугу — `400 / validation`; бизнес не принимает записи — `403 / business_not_bookable`; таймаут, lock timeout, неизвестный исход — `503 / service_unavailable` (повторить с тем же ключом). Сообщения на русском, `serverMessages` переводит их на ky/en.
+Ошибки: нет сессии — `401 / auth`; нет/невалидный ключ или тело — `400 / validation`; бронь не найдена — `404 / not_found`; не клиент брони (в том числе менеджер) — `403 / forbidden`; запись уже началась — `409 / booking_already_started`; не confirmed — `409 / not_reschedulable`; paid, позиция смены, акция или абонемент — `409 / financial_reversal_required` (переносит организация); время занято — `409 / booking_slot_unavailable`; вне расписания, в прошлом, то же время, неактивные мастер/филиал/услуга, мастер больше не делает услугу — `400 / validation`; бизнес не принимает записи — `403 / business_not_bookable`; новое время позже сегодняшнего + 60 дней — `400 / booking_too_far_ahead` ([20261201090000](../../supabase/migrations/20261201090000_guest_booking_limits.sql)); таймаут, lock timeout, неизвестный исход — `503 / service_unavailable` (повторить с тем же ключом). Сообщения на русском, `serverMessages` переводит их на ky/en.
 
 Эффекты: в одной транзакции блокируются staff, затем бронь; мастер, филиал, услуги и длительность (`end_at - start_at`) сохраняются, меняются `start_at`/`end_at`. Проверки как у клиентских hold: одобренный бизнес, активные филиал/мастер/услуги филиала, `_staff_performs_service`, начало в будущем, `schedule_contains_booking`, нет пересечения с confirmed/paid/живым hold мастера (своя бронь не мешает); затем trigger `check_explicit_schedule_booking` и constraint `no_overlap`. Trigger ревизии увеличивает `notification_revision`: ожидающие события старого времени устаревают, outbox получает `confirm` новой ревизии (команда вызывает `enqueue_booking_notification` и явно, идемпотентно). Слоты для выбора нового времени клиенты берут из `get_free_slots_complex_day_v1` по мастеру брони и забронированной длительности; интервалы, пересекающие текущее время брони, там показаны занятыми. Проверено jest-тестами сервиса/HTTP и изолированным SQL-набором `scripts/test-booking-requests-isolated.cjs`; на развёрнутом окружении не проверялось.
 

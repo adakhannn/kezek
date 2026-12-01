@@ -4,7 +4,15 @@ import { z } from 'zod';
 import { createErrorResponse, createSuccessResponse } from '@/lib/apiErrorHandler';
 import { resolveOptionalRequestUser } from '@/lib/requestAuthContext';
 import { getServiceClient } from '@/lib/supabaseService';
-import { readTelemetryJson, telemetryMetadata, telemetryReadFailure, telemetrySessionId, telemetryWriteFailure } from '@/lib/telemetryIngest';
+import {
+    readTelemetryJson,
+    telemetryBusinessApproved,
+    telemetryDedupe,
+    telemetryMetadata,
+    telemetryReadFailure,
+    telemetrySessionId,
+    telemetryWriteFailure,
+} from '@/lib/telemetryIngest';
 import type { Json } from '@/types/supabase';
 
 /**
@@ -38,9 +46,26 @@ export async function runAnalyticsTrackHttp(req: Request): Promise<NextResponse>
         return createErrorResponse('validation', 'Invalid analytics event', { fields: parsed.error.issues.map((issue) => issue.path.join('.')) }, 400);
     }
     const event = parsed.data;
+
+    // Security package 1: only for approved businesses, and an identical event of the session (a booking
+    // step counts by its step) once per 10 minutes; dropped events answer success.
+    const admin = getServiceClient();
+    if (event.biz_id) {
+        const approved = await telemetryBusinessApproved(admin, event.biz_id);
+        if (approved === null) return createErrorResponse('service_unavailable', 'Event not recorded', undefined, 503);
+        if (!approved) return createSuccessResponse({ ok: true, skipped: true });
+    }
+    const step = event.metadata?.step;
+    const dedupe = await telemetryDedupe('/admin/api/analytics/track', {
+        sessionId: event.session_id, eventType: event.event_type, bizId: event.biz_id ?? null,
+        discriminator: typeof step === 'string' || typeof step === 'number' ? step : null,
+    });
+    if (dedupe === 'unavailable') return createErrorResponse('service_unavailable', 'Event not recorded', undefined, 503);
+    if (dedupe === 'duplicate') return createSuccessResponse({ ok: true, skipped: true });
+
     const user = await resolveOptionalRequestUser(req);
 
-    const { error } = await getServiceClient().from('analytics_events').insert({
+    const { error } = await admin.from('analytics_events').insert({
         event_type: event.event_type,
         biz_id: event.biz_id ?? null,
         branch_id: event.branch_id ?? null,

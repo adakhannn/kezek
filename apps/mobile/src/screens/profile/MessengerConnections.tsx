@@ -13,7 +13,7 @@ import { radii, space, typeScale } from '../../constants/theme';
 import { useToast } from '../../contexts/ToastContext';
 import { useLanguage } from '../../i18n';
 import { apiRequest } from '../../lib/api';
-import { getErrorMessage } from '../../lib/errors';
+import { getErrorMessage, getWhatsAppOtpLimitMessage } from '../../lib/errors';
 import type { LoginConnections, SocialProvider } from './profileConnections';
 
 const WHATSAPP_PHONE_PATTERN = /^\+?[0-9\s()-]{7,20}$/;
@@ -55,7 +55,7 @@ export function WhatsAppConnection({ verified, whatsappPhone, fallbackPhone, onV
             setCodeSent(true);
             showToast(t('cabinet.profile.whatsapp.codeSent'), 'success');
         },
-        onError: (mutationError: unknown) => setError(getErrorMessage(mutationError, t('cabinet.profile.whatsapp.sendError'), t)),
+        onError: (mutationError: unknown) => setError(getWhatsAppOtpLimitMessage(mutationError, t) ?? getErrorMessage(mutationError, t('cabinet.profile.whatsapp.sendError'), t)),
     });
 
     const verifyCode = useMutation({

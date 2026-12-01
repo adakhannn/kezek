@@ -57,3 +57,18 @@ test('preserves unavailable atomic result rather than returning a partial bookin
     jest.mocked(runQuickBookGuest).mockResolvedValue(unavailable);
     expect(await runQuickBookGuestHttp(request())).toBe(unavailable);
 });
+
+// 20261201090000: the guest phone is normalised to E.164 on the server; +996 needs exactly 9 digits.
+test.each(['+99655500011', '+9965550001112'])('refuses an implausible Kyrgyz phone %s before the command', async (client_phone) => {
+    jest.mocked(validateRequest).mockResolvedValue({ success: true, data: { ...payload, client_phone } });
+    const response = await runQuickBookGuestHttp(request());
+    expect(response.status).toBe(400);
+    expect((await response.json()).error).toBe('invalid_guest_phone');
+    expect(runQuickBookGuest).not.toHaveBeenCalled();
+});
+
+test('forwards the phone in E.164 and accepts other countries', async () => {
+    jest.mocked(validateRequest).mockResolvedValue({ success: true, data: { ...payload, client_phone: '+12025550143' } });
+    expect((await runQuickBookGuestHttp(request())).status).toBe(200);
+    expect(runQuickBookGuest).toHaveBeenCalledWith(expect.anything(), expect.objectContaining({ client_phone: '+12025550143' }));
+});

@@ -1,4 +1,5 @@
 // apps/web/src/lib/senders/sms.ts
+import { normalizePhoneE164 } from '@shared-client/validation';
 
 type SendSMSOpts = {
     to: string;     // E.164, напр. +996XXXXXXXXX
@@ -77,15 +78,12 @@ async function sendViaWebhook({to, text}: SendSMSOpts) {
     return true;
 }
 
-// Нормализация телефонов (простая): убираем пробелы/скобки/дефисы, добавляем '+' если начинается с 996
+/**
+ * E.164 or null for an implausible number (the shared rule of normalizePhoneE164: 8..15 digits,
+ * +996 with exactly 9 national digits, Kyrgyz local forms get +996). It used to prefix '+' to anything.
+ */
 export function normalizePhoneToE164(input?: string | null): string | null {
-    if (!input) return null;
-    const raw = input.replace(/[^\d+]/g, '');
-    if (raw.startsWith('+')) return raw;
-    // пример для Кыргызстана (KZ/UZ адаптируй при необходимости)
-    if (raw.startsWith('996')) return '+' + raw;
-    // если локальные форматы — тут можно добавить свои правила
-    return raw.startsWith('+') ? raw : '+' + raw; // fallback
+    return normalizePhoneE164(input);
 }
 
 export async function sendSMS(opts: SendSMSOpts) {

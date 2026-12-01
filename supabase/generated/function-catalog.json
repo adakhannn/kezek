@@ -768,6 +768,26 @@
       "strict": false,
       "volatility": "s"
     },
+    "public.assert_booking_within_horizon(uuid,timestamp with time zone)": {
+      "arguments": "p_biz_id uuid, p_start timestamp with time zone",
+      "body": "3febd47fc288498a77ee39057834124b",
+      "config": [
+        "search_path=public, pg_temp"
+      ],
+      "definer": true,
+      "execute": {
+        "anon": false,
+        "authenticated": false,
+        "public": false,
+        "service_role": false
+      },
+      "kind": "f",
+      "language": "plpgsql",
+      "owner": "postgres",
+      "result": "void",
+      "strict": false,
+      "volatility": "s"
+    },
     "public.assert_finance_access(uuid,uuid,uuid)": {
       "arguments": "p_biz_id uuid, p_staff_id uuid DEFAULT NULL::uuid, p_actor_id uuid DEFAULT NULL::uuid",
       "body": "3887a1e88e1d00f9e3ab5a0a18d810cd",
@@ -787,6 +807,26 @@
       "result": "void",
       "strict": false,
       "volatility": "s"
+    },
+    "public.assert_guest_booking_limits(uuid,text)": {
+      "arguments": "p_biz_id uuid, p_phone text",
+      "body": "2ec06674df4e2272ee0659c266c3eefe",
+      "config": [
+        "search_path=public, pg_temp"
+      ],
+      "definer": true,
+      "execute": {
+        "anon": false,
+        "authenticated": false,
+        "public": false,
+        "service_role": false
+      },
+      "kind": "f",
+      "language": "plpgsql",
+      "owner": "postgres",
+      "result": "void",
+      "strict": false,
+      "volatility": "v"
     },
     "public.audit_business_creation()": {
       "arguments": "",
@@ -848,6 +888,26 @@
       "result": "void",
       "strict": false,
       "volatility": "v"
+    },
+    "public.booking_horizon_days()": {
+      "arguments": "",
+      "body": "085a2c3984333dad9281d7d746d34791",
+      "config": [
+        "search_path=pg_catalog, pg_temp"
+      ],
+      "definer": false,
+      "execute": {
+        "anon": false,
+        "authenticated": false,
+        "public": false,
+        "service_role": true
+      },
+      "kind": "f",
+      "language": "sql",
+      "owner": "postgres",
+      "result": "integer",
+      "strict": false,
+      "volatility": "i"
     },
     "public.booking_notification_backlog_health()": {
       "arguments": "",
@@ -1681,7 +1741,7 @@
     },
     "public.create_confirmed_booking(uuid,jsonb,text,uuid)": {
       "arguments": "p_request_id uuid, p_payload jsonb, p_guest_secret text, p_actor_id uuid",
-      "body": "58aa9445843166bca78d718075910982",
+      "body": "3f828d4aebf2a144da1cb38826a54e8a",
       "config": [
         "lock_timeout=5s",
         "search_path=public, pg_temp"
@@ -2974,6 +3034,26 @@
       "strict": false,
       "volatility": "v"
     },
+    "public.normalize_booking_phone(text)": {
+      "arguments": "p_phone text",
+      "body": "0091fb18d58498763a3eb64d59518c04",
+      "config": [
+        "search_path=pg_catalog, pg_temp"
+      ],
+      "definer": false,
+      "execute": {
+        "anon": false,
+        "authenticated": false,
+        "public": false,
+        "service_role": true
+      },
+      "kind": "f",
+      "language": "plpgsql",
+      "owner": "postgres",
+      "result": "text",
+      "strict": false,
+      "volatility": "i"
+    },
     "public.open_staff_shift_safe(uuid,uuid,uuid,date,timestamp with time zone,timestamp with time zone,integer)": {
       "arguments": "p_staff_id uuid, p_biz_id uuid, p_branch_id uuid, p_shift_date date, p_opened_at timestamp with time zone, p_expected_start timestamp with time zone DEFAULT NULL::timestamp with time zone, p_late_minutes integer DEFAULT 0",
       "body": "7aec2ddb51d28b5d898fc95123cdee00",
@@ -3899,7 +3979,7 @@
     },
     "public.reschedule_booking_request(uuid,uuid,timestamp with time zone,uuid)": {
       "arguments": "p_request_id uuid, p_booking_id uuid, p_new_start timestamp with time zone, p_actor_id uuid",
-      "body": "2774594e7a465f6dad8215b3705455b6",
+      "body": "be05067536f983fedae12479407ecb52",
       "config": [
         "lock_timeout=5s",
         "search_path=public, pg_temp"

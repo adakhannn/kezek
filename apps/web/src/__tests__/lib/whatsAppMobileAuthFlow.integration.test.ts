@@ -7,6 +7,10 @@ import { issueMobileSessionGrant } from '@/lib/mobileExchangeService';
 import { runWhatsAppMobileStartRoute } from '@/lib/whatsAppMobileStartRouteService';
 import { runWhatsAppMobileVerifyRoute } from '@/lib/whatsAppMobileVerifyRouteService';
 import { sendWhatsApp } from '@/lib/senders/whatsapp';
+import { __resetSharedCountersForTests } from '@/lib/rateLimitShared';
+
+// The code as WhatsApp received it: the database keeps only its HMAC (20261201090100).
+const sentCode = (): string => String((sendWhatsApp as jest.Mock).mock.calls.at(-1)?.[0]?.template?.components?.[0]?.parameters?.[0]?.text ?? '');
 
 type AttemptRow = {
     code_challenge?: string;
@@ -14,7 +18,7 @@ type AttemptRow = {
     phone: string;
     phone_hash: string | null;
     otp_hash: string | null;
-    code: string | null;
+    code?: string | null;
     status: string | null;
     expires_at: string;
     used_at: string | null;
@@ -212,6 +216,7 @@ describe('whatsApp mobile auth integration', () => {
 
     beforeEach(() => {
         jest.clearAllMocks();
+        __resetSharedCountersForTests();
 
         process.env.WHATSAPP_OTP_TEMPLATE_NAME = 'kezek_test';
         process.env.WHATSAPP_OTP_TEMPLATE_LANG = 'ru';
@@ -235,10 +240,13 @@ describe('whatsApp mobile auth integration', () => {
         }
 
         const attempt = admin.__getAttempts()[0];
+        // Only the HMAC is stored: the plain code is never written (20261201090100).
+        expect(attempt).not.toHaveProperty('code');
+        expect(attempt.otp_hash).toMatch(/^[a-f0-9]{64}$/);
         const verify = await runWhatsAppMobileVerifyRoute({
             admin: admin as never,
             attemptId: start.payload.attemptId,
-            code: attempt.code ?? '',
+            code: sentCode(),
             phone: '+996500574029',
         });
         expect(verify.ok).toBe(true);
@@ -270,7 +278,7 @@ describe('whatsApp mobile auth integration', () => {
         const verify = await runWhatsAppMobileVerifyRoute({
             admin: admin as never,
             attemptId: start.payload.attemptId,
-            code: attempt.code ?? '',
+            code: sentCode(),
             phone: '+996500574029',
         });
 
@@ -300,7 +308,7 @@ describe('whatsApp mobile auth integration', () => {
         const verify = await runWhatsAppMobileVerifyRoute({
             admin: admin as never,
             attemptId: start.payload.attemptId,
-            code: admin.__getAttempts()[0].code ?? '',
+            code: sentCode(),
             phone: '+996500574029',
         });
 
@@ -328,7 +336,7 @@ describe('whatsApp mobile auth integration', () => {
         const verify = await runWhatsAppMobileVerifyRoute({
             admin: admin as never,
             attemptId: start.payload.attemptId,
-            code: admin.__getAttempts()[0].code ?? '',
+            code: sentCode(),
             phone: '+996500574029',
         });
 
@@ -364,7 +372,7 @@ describe('whatsApp mobile auth integration', () => {
         }
         expect(badVerify.status).toBe(400);
 
-        const goodCode = admin.__getAttempts()[0].code ?? '';
+        const goodCode = sentCode();
         const okVerify = await runWhatsAppMobileVerifyRoute({
             admin: admin as never,
             attemptId: start.payload.attemptId,
@@ -457,7 +465,7 @@ describe('whatsApp mobile auth integration', () => {
         const admin = createInMemoryAdmin();
         const start = await runWhatsAppMobileStartRoute({ admin: admin as never, phone: '+996500574029', codeChallenge: 'a'.repeat(64) });
         if (!start.ok) throw new Error('start failed');
-        const input = { admin: admin as never, attemptId: start.payload.attemptId, code: admin.__getAttempts()[0].code ?? '', phone: '+996500574029' };
+        const input = { admin: admin as never, attemptId: start.payload.attemptId, code: sentCode(), phone: '+996500574029' };
         const results = await Promise.all([runWhatsAppMobileVerifyRoute(input), runWhatsAppMobileVerifyRoute(input)]);
         expect(results.filter(result => result.ok)).toHaveLength(1);
         expect(issueMobileSessionGrant).toHaveBeenCalledTimes(1);
@@ -468,9 +476,53 @@ describe('whatsApp mobile auth integration', () => {
         const start = await runWhatsAppMobileStartRoute({ admin: admin as never, phone: '+996500574029', codeChallenge: 'a'.repeat(64) });
         if (!start.ok) throw new Error('start failed');
         admin.rpc.mockResolvedValueOnce({ data: false, error: null });
-        const result = await runWhatsAppMobileVerifyRoute({ admin: admin as never, attemptId: start.payload.attemptId, code: admin.__getAttempts()[0].code ?? '' });
+        const result = await runWhatsAppMobileVerifyRoute({ admin: admin as never, attemptId: start.payload.attemptId, code: sentCode() });
         expect(result).toMatchObject({ ok: false, status: 409 });
         expect(issueMobileSessionGrant).not.toHaveBeenCalled();
         expect(admin.auth.admin.createUser).not.toHaveBeenCalled();
+    });
+
+    // Security package 1: country allowlist, shared send limits and the wrong-code block.
+    test('refuses numbers outside the allowed countries before any write or send', async () => {
+        const admin = createInMemoryAdmin();
+        const start = await runWhatsAppMobileStartRoute({ admin: admin as never, codeChallenge: 'a'.repeat(64), phone: '+77011234567' });
+        expect(start).toMatchObject({ ok: false, status: 400, details: { code: 'country_not_supported' } });
+        expect(admin.__getAttempts()).toHaveLength(0);
+        expect(sendWhatsApp).not.toHaveBeenCalled();
+    });
+
+    test('a fourth start for one phone in 15 minutes is refused with no attempt and no send', async () => {
+        const admin = createInMemoryAdmin();
+        for (let i = 0; i < 3; i += 1) {
+            expect((await runWhatsAppMobileStartRoute({ admin: admin as never, codeChallenge: 'a'.repeat(64), phone: '+996500574029' })).ok).toBe(true);
+        }
+        const fourth = await runWhatsAppMobileStartRoute({ admin: admin as never, codeChallenge: 'a'.repeat(64), phone: '0500 574 029' });
+        expect(fourth).toMatchObject({ ok: false, status: 429, error: 'rate_limit', details: { code: 'phone_rate_limit' } });
+        expect(admin.__getAttempts()).toHaveLength(3);
+        expect(sendWhatsApp).toHaveBeenCalledTimes(3);
+    });
+
+    test('15 wrong codes for a phone block both verify and start for 24 hours', async () => {
+        const admin = createInMemoryAdmin();
+        const phone = '+996500574029';
+        let attemptId = '';
+        for (let wrong = 1; wrong <= 15; wrong += 1) {
+            if (wrong % 5 === 1) {
+                const start = await runWhatsAppMobileStartRoute({ admin: admin as never, codeChallenge: 'a'.repeat(64), phone });
+                if (!start.ok) throw new Error('start ' + JSON.stringify(start));
+                attemptId = start.payload.attemptId;
+            }
+            const code = sentCode() === '000000' ? '111111' : '000000';
+            const result = await runWhatsAppMobileVerifyRoute({ admin: admin as never, attemptId, code, phone });
+            expect(result.ok).toBe(false);
+            if (wrong === 15) expect(result).toMatchObject({ status: 429, details: { code: 'phone_blocked' } });
+        }
+        // The right code is refused too (this attempt is also locked after its 5 failures).
+        const blocked = await runWhatsAppMobileVerifyRoute({ admin: admin as never, attemptId, code: sentCode(), phone });
+        expect(blocked).toMatchObject({ ok: false, status: 429 });
+        expect(issueMobileSessionGrant).not.toHaveBeenCalled();
+        const sends = (sendWhatsApp as jest.Mock).mock.calls.length;
+        expect(await runWhatsAppMobileStartRoute({ admin: admin as never, codeChallenge: 'a'.repeat(64), phone })).toMatchObject({ ok: false, details: { code: 'phone_blocked' } });
+        expect(sendWhatsApp).toHaveBeenCalledTimes(sends);
     });
 });

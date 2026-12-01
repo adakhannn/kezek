@@ -1,6 +1,5 @@
 import { runWhatsAppMobileStartHttp } from '@/lib/whatsAppMobileStartHttpService';
 import { __resetWhatsAppMobileIdempotencyForTests } from '@/lib/whatsAppMobileAuthIdempotency';
-import { __resetWhatsAppMobileAbuseProtectionForTests } from '@/lib/whatsAppMobileAbuseProtection';
 import {
     createMockRequest,
     expectErrorResponse,
@@ -9,14 +8,6 @@ import {
 
 jest.mock('@/lib/supabaseHelpers', () => ({
     createSupabaseAdminClient: jest.fn(() => ({})),
-}));
-
-jest.mock('@/lib/senders/sms', () => ({
-    normalizePhoneToE164: jest.fn((v: string) => v),
-}));
-
-jest.mock('@/lib/rateLimit', () => ({
-    getRateLimitIdentifier: jest.fn(() => 'ip:test'),
 }));
 
 jest.mock('@/lib/whatsAppMobileStartRouteService', () => ({
@@ -32,7 +23,6 @@ describe('runWhatsAppMobileStartHttp', () => {
         jest.clearAllMocks();
         process.env.SUPABASE_SERVICE_ROLE_KEY = 'test-service-role-key';
         __resetWhatsAppMobileIdempotencyForTests();
-        __resetWhatsAppMobileAbuseProtectionForTests();
     });
 
     afterAll(() => {
