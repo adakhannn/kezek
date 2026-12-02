@@ -143,6 +143,7 @@ export const billingKy: Record<keyof typeof billingRu, string> = {
     'billing.terms.rulesTitle': 'Төлөө жана кайтаруу',
     'billing.terms.start': 'Мезгил төлөм тастыкталгандан баштап, узартууда — учурдагы төлөнгөн мезгилдин аягынан башталат.',
     'billing.terms.upgrade': 'Учурдагы тарифтин колдонулбаган күндөрү наркы боюнча жаңы тарифтин күндөрүнө которулат.',
+    'billing.terms.trialCarry': 'Сыноо мөөнөтүнүн калган {days} төлөнгөн мөөнөткө кошулат.',
     'billing.terms.grace': 'Узартуу убагында төлөнбөсө, дагы {days} баары иштейт, андан кийин бизнес «Старт» тарифине өтөт. Маалыматтар өчүрүлбөйт.',
     'billing.terms.refund': 'Кайтаруу — биринчи төлөмдөн кийин {days} ичинде ээсинин арызы боюнча толук, кийин — кайтарылбайт.',
 
@@ -199,6 +200,7 @@ export const billingKy: Record<keyof typeof billingRu, string> = {
 
     'billing.payment.reference': 'операция {value}',
     'billing.payment.receipt': 'чек тиркелген',
+    'billing.payment.refunded': '{amount} кайтарылды',
 
     'billing.report.intro': '{number} эсеби · {amount}',
     'billing.report.method': 'Төлөө ыкмасы',

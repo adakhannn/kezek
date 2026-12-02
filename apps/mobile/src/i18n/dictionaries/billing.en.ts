@@ -143,6 +143,7 @@ export const billingEn: Record<keyof typeof billingRu, string> = {
     'billing.terms.rulesTitle': 'Payment and refund',
     'billing.terms.start': 'The period starts when the payment is confirmed; a renewal starts at the end of the current paid period.',
     'billing.terms.upgrade': 'Unused days of the current plan are converted into days of the new plan by value.',
+    'billing.terms.trialCarry': 'The {days} left of your trial are added to the paid period.',
     'billing.terms.grace': 'If the renewal is not paid on time, everything keeps working for {days}, then the business moves to Start. No data is deleted.',
     'billing.terms.refund': 'Refund: in full within {days} after the first payment at the owner’s request; no refund later.',
 
@@ -199,6 +200,7 @@ export const billingEn: Record<keyof typeof billingRu, string> = {
 
     'billing.payment.reference': 'operation {value}',
     'billing.payment.receipt': 'receipt attached',
+    'billing.payment.refunded': 'refunded {amount}',
 
     'billing.report.intro': 'Invoice {number} · {amount}',
     'billing.report.method': 'Payment method',

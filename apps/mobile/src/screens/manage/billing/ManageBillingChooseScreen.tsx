@@ -84,6 +84,9 @@ function ChooseFlow({ data, plan, onRefetch }: { data: BillingOverview; plan: Bi
     const status = data.entitlements?.status;
     const paid = status === 'active' || status === 'past_due';
     const current = data.plans.find((item) => item.code === data.entitlements?.plan?.code);
+    // Whole days left of the trial, as the server carries them into the paid period.
+    const trialEndsAt = status === 'trialing' ? Date.parse(data.entitlements?.subscription?.trial_ends_at ?? '') : NaN;
+    const trialDaysCarried = Number.isFinite(trialEndsAt) ? Math.max(0, Math.floor((trialEndsAt - Date.now()) / 86_400_000)) : 0;
     const upgrade = paid && current !== undefined && current.code !== plan.code && plan.price_month_som > current.price_month_som;
     const routeParams = { bizId: params.bizId, bizName: params.bizName, tz: params.tz ?? null };
 
@@ -254,6 +257,11 @@ function ChooseFlow({ data, plan, onRefetch }: { data: BillingOverview; plan: Bi
                 <Card variant="plain" padding="md" style={styles.card}>
                     <Text style={styles.text}>{t('billing.terms.start')}</Text>
                     {upgrade ? <Text style={styles.text}>{t('billing.terms.upgrade')}</Text> : null}
+                    {trialDaysCarried > 0 ? (
+                        <Text style={styles.text} testID="billing-terms-trial-carry">
+                            {t('billing.terms.trialCarry', { days: translatePlural(t, 'common.days', trialDaysCarried) })}
+                        </Text>
+                    ) : null}
                     <Text style={styles.text}>{t('billing.terms.grace', { days: translatePlural(t, 'common.days', graceDays) })}</Text>
                     <Text style={styles.text}>{t('billing.terms.refund', { days: translatePlural(t, 'common.days', refundDays) })}</Text>
                 </Card>

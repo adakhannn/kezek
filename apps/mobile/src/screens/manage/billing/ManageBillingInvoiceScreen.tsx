@@ -275,6 +275,7 @@ function InvoiceBody({ detail, tz }: { detail: InvoiceDetail; tz?: string | null
                                 payment.bank_reference ? t('billing.payment.reference', { value: payment.bank_reference }) : null,
                                 payment.has_receipt ? t('billing.payment.receipt') : null,
                                 payment.status === 'rejected' && payment.reject_reason ? payment.reject_reason : null,
+                                payment.refunded_tyiyn ? t('billing.payment.refunded', { amount: formatTyiyn(payment.refunded_tyiyn, t) }) : null,
                             ].filter(Boolean).join(' · ');
                             return (
                                 <ListRow

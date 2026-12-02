@@ -145,6 +145,7 @@ export const billingRu = {
     'billing.terms.rulesTitle': 'Оплата и возврат',
     'billing.terms.start': 'Период начинается с подтверждения оплаты, при продлении — с конца текущего оплаченного периода.',
     'billing.terms.upgrade': 'Неиспользованные дни текущего тарифа перейдут в дни нового тарифа по стоимости.',
+    'billing.terms.trialCarry': 'Оставшиеся {days} пробного периода добавятся к оплаченному периоду.',
     'billing.terms.grace': 'Если не оплатить продление вовремя, ещё {days} всё работает, затем бизнес переходит на «Старт». Данные не удаляются.',
     'billing.terms.refund': 'Возврат — полностью в течение {days} после первой оплаты по заявлению владельца, позже — без возврата.',
 
@@ -201,6 +202,7 @@ export const billingRu = {
 
     'billing.payment.reference': 'операция {value}',
     'billing.payment.receipt': 'чек приложен',
+    'billing.payment.refunded': 'возвращено {amount}',
 
     'billing.report.intro': 'Счёт {number} · {amount}',
     'billing.report.method': 'Способ оплаты',
