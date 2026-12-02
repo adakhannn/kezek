@@ -41,6 +41,7 @@ export const dashboardEn = {
     'dashboard.nav.home': 'Home',
     'dashboard.nav.services': 'Services',
     'dashboard.nav.settings': 'Settings',
+    'dashboard.nav.billing': 'Plan and billing',
     'dashboard.nav.staff': 'Staff',
     'dashboard.nav.visitPackages': 'Visit packages',
     'dashboard.quickActions.addService': 'Add service',

@@ -12,6 +12,7 @@ import { analyticsRu } from './analytics';
 import { apiDocsRu } from './apiDocs.ru';
 import { applicationHistoryRu } from './applicationHistory';
 import { authRu } from './auth.ru';
+import { billingRu } from './billing.ru';
 import { bookingRu } from './booking.ru';
 import { bookingFlowRu } from './bookingFlow';
 import { bookingsRu } from './bookings.ru';
@@ -70,4 +71,5 @@ export const ru: Translations = Object.assign(
     devRu,
     selectBusinessRu,
     networkCheckRu,
+    billingRu,
 );

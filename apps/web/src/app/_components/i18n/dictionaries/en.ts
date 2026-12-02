@@ -12,6 +12,7 @@ import { analyticsEn } from './analytics';
 import { apiDocsEn } from './apiDocs.en';
 import { applicationHistoryEn } from './applicationHistory';
 import { authEn } from './auth.en';
+import { billingEn } from './billing.en';
 import { bookingEn } from './booking.en';
 import { bookingFlowEn } from './bookingFlow';
 import { bookingsEn } from './bookings.en';
@@ -70,4 +71,5 @@ export const en: Translations = Object.assign(
     devEn,
     selectBusinessEn,
     networkCheckEn,
+    billingEn,
 );

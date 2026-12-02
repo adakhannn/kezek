@@ -12,6 +12,7 @@ import { analyticsKy } from './analytics';
 import { apiDocsKy } from './apiDocs.ky';
 import { applicationHistoryKy } from './applicationHistory';
 import { authKy } from './auth.ky';
+import { billingKy } from './billing.ky';
 import { bookingKy } from './booking.ky';
 import { bookingFlowKy } from './bookingFlow';
 import { bookingsKy } from './bookings.ky';
@@ -70,4 +71,5 @@ export const ky: Translations = Object.assign(
     devKy,
     selectBusinessKy,
     networkCheckKy,
+    billingKy,
 );

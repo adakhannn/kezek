@@ -56,12 +56,25 @@ async function resolveContext(): Promise<Context | NextResponse> {
         throw error;
     }
     const admin = getServiceClient();
-    const [{ data: isSuper }, owner] = await Promise.all([
-        ctx.supabase.rpc('is_super_admin'),
-        isBusinessOwner({ admin, userId: ctx.userId, bizId: ctx.bizId }),
-    ]);
-    const role: BillingRole = owner ? 'owner' : isSuper ? 'super_admin' : 'manager';
+    const role = await resolveBillingRole({ supabase: ctx.supabase, admin, userId: ctx.userId, bizId: ctx.bizId });
     return { admin, bizId: ctx.bizId, userId: ctx.userId, role };
+}
+
+/**
+ * The billing role of a manager context: owner (owner_id or owner role), else a super admin who
+ * opened the business, else manager. The dashboard page resolves it the same way as the API.
+ */
+export async function resolveBillingRole(params: {
+    supabase: Pick<Awaited<ReturnType<typeof getBizContextForManagers>>['supabase'], 'rpc'>;
+    admin: ReturnType<typeof getServiceClient>;
+    userId: string;
+    bizId: string;
+}): Promise<BillingRole> {
+    const [{ data: isSuper }, owner] = await Promise.all([
+        params.supabase.rpc('is_super_admin'),
+        isBusinessOwner({ admin: params.admin, userId: params.userId, bizId: params.bizId }),
+    ]);
+    return owner ? 'owner' : isSuper ? 'super_admin' : 'manager';
 }
 
 const isResponse = (value: unknown): value is NextResponse => value instanceof Response;

@@ -4,6 +4,7 @@ import { z } from 'zod';
 
 import { serverBillingRu } from '@/app/_components/i18n/dictionaries/serverBilling.ru';
 import { billingFailure, type BillingFailure } from '@/lib/billing/billingErrors';
+import { offerUrlOrDefault, tariffRulesUrlOrDefault } from '@/lib/billing/billingLinks';
 import { checkImageUpload } from '@/lib/imageUpload';
 import { logError, logWarn } from '@/lib/log';
 import { nullableArg, type DbClient } from '@/lib/supabaseTypes';
@@ -96,8 +97,9 @@ export async function loadBillingOverview(admin: Admin, bizId: string, userId: s
             plans: plans.data ?? [],
             offer: {
                 version: offerVersion,
-                url: settings.data?.offer_url ?? null,
-                tariff_rules_url: settings.data?.tariff_rules_url ?? null,
+                // Empty settings point to the site's offer and rules pages (/legal/*).
+                url: offerUrlOrDefault(settings.data?.offer_url),
+                tariff_rules_url: tariffRulesUrlOrDefault(settings.data?.tariff_rules_url),
                 accepted: Boolean(accepted),
                 accepted_at: accepted?.accepted_at ?? null,
                 accepted_by_me: Boolean(accepted && accepted.user_id === userId),

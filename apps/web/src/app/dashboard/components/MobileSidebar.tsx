@@ -118,6 +118,16 @@ export function MobileSidebar({ bizId }: { bizId: string }) {
                     </svg>
                 ),
             },
+            {
+                // Owners and managers only: masters never reach the business dashboard.
+                href: '/dashboard/billing',
+                label: t('dashboard.nav.billing', 'Тариф и оплата'),
+                icon: (
+                    <svg className="h-5 w-5" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                        <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M3 10h18M7 15h2m4 0h4M5 6h14a2 2 0 012 2v8a2 2 0 01-2 2H5a2 2 0 01-2-2V8a2 2 0 012-2z" />
+                    </svg>
+                ),
+            },
         ],
         [t],
     );
