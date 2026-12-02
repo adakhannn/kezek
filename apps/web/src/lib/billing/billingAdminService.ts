@@ -3,7 +3,7 @@ import { z } from 'zod';
 import { serverBillingRu } from '@/app/_components/i18n/dictionaries/serverBilling.ru';
 import { billingFailure, type BillingFailure } from '@/lib/billing/billingErrors';
 import { sendBillingNotice } from '@/lib/billing/billingNotifications';
-import { csvCell, type CsvValue } from '@/lib/csv';
+import { toCsv, type CsvValue } from '@/lib/csv';
 import { logWarn } from '@/lib/log';
 import { nullableArg, type DbClient } from '@/lib/supabaseTypes';
 
@@ -335,8 +335,12 @@ const bishkek = (value: unknown) => {
 };
 const text = (value: unknown, key: string) => (value && typeof value === 'object' ? String((value as Record<string, unknown>)[key] ?? '') : '');
 
+/** The Content-Type of the accountant export. */
+export const BILLING_CSV_CONTENT_TYPE = 'text/csv; charset=utf-8';
+
+/** UTF-8 with BOM (Excel detects the encoding), ';' columns, CRLF rows. */
 function csv(rows: CsvValue[][]): string {
-    return '﻿' + rows.map(row => row.map(csvCell).join(';')).join('\r\n') + '\r\n';
+    return '\uFEFF' + toCsv(rows, ';').replace(/\n/g, '\r\n') + '\r\n';
 }
 
 /** Bishkek day bounds of [from, to] as UTC instants. */

@@ -7,6 +7,7 @@ import { createErrorResponse, createSuccessResponse } from '@/lib/apiErrorHandle
 import {
     adminInvoiceSchema,
     adminIssueBillingInvoice,
+    BILLING_CSV_CONTENT_TYPE,
     confirmBillingPayment,
     confirmSchema,
     createBillingPromoCode,
@@ -233,7 +234,7 @@ export async function runAdminBillingExportHttp(req: Request) {
         return new NextResponse(result.data.body, {
             status: 200,
             headers: {
-                'Content-Type': 'text/csv; charset=utf-8',
+                'Content-Type': BILLING_CSV_CONTENT_TYPE,
                 'Content-Disposition': `attachment; filename="${result.data.filename}"`,
                 'Cache-Control': 'no-store',
             },

@@ -26,7 +26,10 @@ export function csvCell(value: CsvValue): string {
     return `"${spreadsheetSafeText(text).replaceAll('"', '""')}"`;
 }
 
-/** Rows joined with LF; every cell quoted and made formula-safe. */
-export function toCsv(rows: ReadonlyArray<ReadonlyArray<CsvValue>>): string {
-    return rows.map((row) => row.map(csvCell).join(',')).join('\n');
+/**
+ * Rows joined with LF; every cell quoted and made formula-safe. `separator` ';' suits Excel with
+ * ru/ky regional settings (the accountant export of tariffs).
+ */
+export function toCsv(rows: ReadonlyArray<ReadonlyArray<CsvValue>>, separator: ',' | ';' = ','): string {
+    return rows.map((row) => row.map(csvCell).join(separator)).join('\n');
 }
