@@ -5,7 +5,7 @@ import { determineErrorType, getIpAddress, logApiMetric } from '@/lib/apiMetrics
 import { getStaffContextForRequest } from '@/lib/authBiz';
 import { logError } from '@/lib/log';
 import { checkVerifiedPrincipalRateLimit, rateLimitDeniedResponse, RateLimitConfigs } from '@/lib/rateLimit';
-import { runOpenStaffShift } from '@/lib/staffShiftOpenService';
+import { runOpenStaffShift, shiftOpenPositionFromBody } from '@/lib/staffShiftOpenService';
 
 export async function runStaffShiftOpenHttp(req: Request): Promise<NextResponse> {
     const startTime = Date.now();
@@ -27,11 +27,15 @@ export async function runStaffShiftOpenHttp(req: Request): Promise<NextResponse>
         const limit = await checkVerifiedPrincipalRateLimit(req, endpoint, { userId: context.userId, bizId: contextBizId }, RateLimitConfigs.critical);
         if (!limit.success) return rateLimitDeniedResponse(limit);
 
+        // The phone's position ({ lat, lon, accuracy }); a body without one opens without it, and the
+        // database refuses when the business wants the shift opened near the branch.
+        const body = req.headers.get('content-type')?.includes('application/json') ? await req.json().catch(() => null) : null;
         const result = await runOpenStaffShift({
             supabase,
             staffId,
             bizId,
             branchId,
+            position: shiftOpenPositionFromBody(body),
             requestedDate: new URL(req.url).searchParams.get('date') ?? undefined,
         });
 
@@ -53,7 +57,7 @@ export async function runStaffShiftOpenHttp(req: Request): Promise<NextResponse>
         }).catch(() => {});
 
         if (!result.ok) {
-            return createErrorResponse(result.error, result.message, undefined, result.status);
+            return createErrorResponse(result.error, result.message, result.details, result.status);
         }
 
         return createSuccessResponse({ shift: result.shift });

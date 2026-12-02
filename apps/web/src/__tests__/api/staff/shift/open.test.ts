@@ -103,6 +103,29 @@ describe('/api/staff/shift/open', () => {
         expect(data.data.shift).toHaveProperty('id', 'new-shift-id');
     });
 
+    test('sends the phone position to the command and answers a refusal far from the branch (20261208090000)', async () => {
+        const schedule = () => mockSupabase.from
+            .mockReturnValueOnce(createAwaitableQuery({ data: [], error: null }, 'gte'))
+            .mockReturnValueOnce(createAwaitableQuery({ data: { intervals: [{ start: '09:00', end: '18:00' }], is_active: true }, error: null }, 'maybeSingle'));
+        const located = () => new Request('http://localhost/api/staff/shift/open', {
+            method: 'POST', headers: { 'content-type': 'application/json' }, body: JSON.stringify({ lat: 40.5283, lon: 72.7985, accuracy: 25 }),
+        });
+
+        schedule();
+        mockSupabase.rpc.mockResolvedValueOnce({ data: null, error: { code: 'P0001', message: 'SHIFT_TOO_FAR:1530:300' } });
+        const far = await POST(located());
+        expect(mockSupabase.rpc).toHaveBeenCalledWith('open_staff_shift_safe', expect.objectContaining({ p_lat: 40.5283, p_lon: 72.7985, p_accuracy_m: 25 }));
+        expect(far.status).toBe(403);
+        expect(await far.json()).toMatchObject({ ok: false, error: 'shift_too_far', details: { distance_m: 1530, radius_m: 300 } });
+
+        schedule();
+        mockSupabase.rpc.mockResolvedValueOnce({ data: null, error: { code: 'P0001', message: 'SHIFT_LOCATION_REQUIRED' } });
+        const missing = await POST(new Request('http://localhost/api/staff/shift/open', { method: 'POST' }));
+        expect(mockSupabase.rpc).toHaveBeenLastCalledWith('open_staff_shift_safe', expect.objectContaining({ p_lat: null, p_lon: null, p_accuracy_m: null }));
+        expect(missing.status).toBe(400);
+        expect(await missing.json()).toMatchObject({ error: 'location_required' });
+    });
+
     test('falls back to weekly schedule when no date rule exists', async () => {
         mockSupabase.from
             .mockReturnValueOnce(createAwaitableQuery({ data: [], error: null }, 'gte'))

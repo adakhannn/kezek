@@ -21,6 +21,13 @@ jest.mock('../../lib/api', () => ({
     apiRequest: jest.fn(),
 }));
 
+// The phone's position for opening a shift near the branch (20261208090000).
+const POSITION = { lat: 40.5283, lon: 72.7985, accuracy: 20 };
+jest.mock('../../lib/shiftPosition', () => ({
+    ...jest.requireActual('../../lib/shiftPosition'),
+    readShiftPosition: jest.fn(async () => POSITION),
+}));
+
 const mockNavigate = jest.fn();
 jest.mock('@react-navigation/native', () => ({
     useNavigation: () => ({ navigate: mockNavigate }),
@@ -133,7 +140,7 @@ describe('ShiftQuickScreen', () => {
         fireEvent.press(await screen.findByText(TEXT.openShift));
 
         await waitFor(() => {
-            expect(mockedApiRequest).toHaveBeenCalledWith('/api/staff/shift/open', { method: 'POST', headers: staffHeader });
+            expect(mockedApiRequest).toHaveBeenCalledWith('/api/staff/shift/open', { method: 'POST', headers: staffHeader, body: JSON.stringify(POSITION) });
         });
     });
 
@@ -433,6 +440,7 @@ describe('ShiftQuickScreen', () => {
             expect(mockedApiRequest).toHaveBeenCalledWith('/api/staff/shift/open', {
                 method: 'POST',
                 headers: { 'x-kezek-staff-id': 'staff-2' },
+                body: JSON.stringify(POSITION),
             });
         });
         expect(mockedApiRequest).toHaveBeenCalledWith('/api/staff/finance', { headers: { 'x-kezek-staff-id': 'staff-2' } });

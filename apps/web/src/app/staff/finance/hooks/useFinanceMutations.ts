@@ -25,6 +25,19 @@ async function command<T>(t: Translate, url: string, body?: unknown, headers: Re
     if (!response.ok || !json.ok) throw new FinanceWriteError(json.message || t('staff.finance.write.unconfirmed', 'Не удалось подтвердить финансовую операцию.'), response.status);
     return json.data as T;
 }
+/**
+ * The browser's position for opening one's own shift: a business can allow it only near the branch
+ * (20261208090000). Undefined without geolocation, permission or a fix; the server then answers whether
+ * the business needs one.
+ */
+function browserPosition(): Promise<{ lat: number; lon: number; accuracy: number } | undefined> {
+    if (typeof navigator === 'undefined' || !navigator.geolocation) return Promise.resolve(undefined);
+    return new Promise(resolve => navigator.geolocation.getCurrentPosition(
+        position => resolve({ lat: position.coords.latitude, lon: position.coords.longitude, accuracy: position.coords.accuracy }),
+        () => resolve(undefined),
+        { enableHighAccuracy: true, timeout: 15_000, maximumAge: 0 },
+    ));
+}
 function wireItems(items: ShiftItem[]) {
     return items.map(item => ({
         id: item.id, clientId: item.clientId, clientName: item.clientName,
@@ -60,7 +73,8 @@ export function useFinanceMutations({ staffId, date }: { staffId?: string; date:
                 queryClient.setQueryData(queryKey, payload);
                 return { shift: payload.today.shift, items: payload.today.items, calendarDate: payload.calendar?.date ?? payload.today.shift?.shift_date };
             },
-            open: (selectedDate) => command(tRef.current, endpoint('open', selectedDate ?? dateStr), undefined, headers),
+            // A manager opening a master's shift is not located; a master's own shift sends the position.
+            open: async (selectedDate) => command(tRef.current, endpoint('open', selectedDate ?? dateStr), staffId ? undefined : await browserPosition(), headers),
             save: async (items, version) => {
                 const receipt = await command<FinanceSaveReceipt>(tRef.current, '/api/staff/shift/items', {
                     items: wireItems(items), staffId, shiftDate: version.calendarDate ?? dateStr,

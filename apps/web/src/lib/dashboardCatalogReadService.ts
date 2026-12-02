@@ -321,10 +321,10 @@ export async function loadBranchForEdit(params: {
 export async function loadBusinessSettings(params: {
     admin: DbClient;
     bizId: string;
-}): Promise<Result<ContactFields & { tz: string; description: string | null; logo_url: string | null }>> {
+}): Promise<Result<ContactFields & { tz: string; description: string | null; logo_url: string | null; shift_open_radius_m: number | null }>> {
     const { data, error } = await params.admin
         .from('businesses')
-        .select('contact_phone,contact_whatsapp,contact_email,website_url,tz,description,logo_url')
+        .select('contact_phone,contact_whatsapp,contact_email,website_url,tz,description,logo_url,shift_open_radius_m')
         .eq('id', params.bizId)
         .maybeSingle();
     // FE-08: a blank form after a failed read would erase the real contacts on save.
@@ -338,6 +338,7 @@ export async function loadBusinessSettings(params: {
             // Package 3: the salon description and photo the owner edits on the same page.
             description: data.description ?? null,
             logo_url: data.logo_url ?? null,
+            shift_open_radius_m: data.shift_open_radius_m ?? null,
         },
     };
 }

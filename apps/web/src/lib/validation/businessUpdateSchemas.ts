@@ -26,6 +26,8 @@ export const businessSettingsPatchSchema = z.object({
     ...contactShape,
     tz: businessTimeZoneSchema.optional(),
     description: businessDescriptionSchema.nullable().optional(),
+    /** Masters open the day's shift within this many metres of the branch; null switches it off. */
+    shift_open_radius_m: z.number().int().min(50).max(5000).nullable().optional(),
 }).strict()
     .refine((value) => Object.keys(value).length > 0, 'Укажите поля для изменения');
 

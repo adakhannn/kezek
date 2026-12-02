@@ -55,6 +55,7 @@ export default function BusinessSettingsScreen({ route }: Props) {
                     <BusinessProfileForm bizId={bizId} bizName={bizName ?? null} initial={query.data!} />
                     <ContactsForm bizId={bizId} initial={query.data!} />
                     <TimeZoneForm bizId={bizId} initial={query.data!.tz} />
+                    <ShiftLocationForm bizId={bizId} initial={query.data!.shift_open_radius_m === undefined ? 300 : query.data!.shift_open_radius_m} />
                 </Screen>
             )}
         </QueryState>
@@ -128,6 +129,76 @@ function ContactsForm({ bizId, initial }: { bizId: string; initial: BusinessSett
             {message ? <FeedbackBanner variant={message.variant} message={message.text} compact /> : null}
             <Button title={t('catalog.business.contactSettings.save')} onPress={() => void save()} loading={saving} fullWidth />
         </View>
+    );
+}
+
+/** Radii the owner picks from; the database accepts 50..5000 metres. */
+const SHIFT_OPEN_RADII = [100, 200, 300, 500, 1000];
+
+/**
+ * Masters open the day's shift only near their branch (20261208090000): the radius, or off. The
+ * website's /dashboard/settings has the same setting.
+ */
+function ShiftLocationForm({ bizId, initial }: { bizId: string; initial: number | null }) {
+    const { t } = useLanguage();
+    const queryClient = useQueryClient();
+    const [radius, setRadius] = useState<number | null>(initial);
+    const [saved, setSaved] = useState<number | null>(initial);
+    const [saving, setSaving] = useState(false);
+    const [message, setMessage] = useState<Message>(null);
+    const options = initial === null || SHIFT_OPEN_RADII.includes(initial) ? SHIFT_OPEN_RADII : [...SHIFT_OPEN_RADII, initial].sort((a, b) => a - b);
+
+    const save = async () => {
+        setSaving(true);
+        setMessage(null);
+        try {
+            await catalogApi.saveSettings(bizId, { shift_open_radius_m: radius });
+            setSaved(radius);
+            queryClient.setQueryData<BusinessSettings>(catalogKeys.settings(bizId), (current) => current && { ...current, shift_open_radius_m: radius });
+            setMessage({ variant: 'success', text: t('catalog.business.shiftLocation.saved') });
+        } catch (error) {
+            setMessage({
+                variant: 'danger',
+                text: getApiErrorStatus(error) === undefined
+                    ? t('catalog.business.contactSettings.networkError')
+                    : catalogErrorText(error, t('catalog.business.shiftLocation.saveError'), t),
+            });
+        } finally {
+            setSaving(false);
+        }
+    };
+
+    return (
+        <Section title={t('catalog.business.shiftLocation.heading')} caption={t('catalog.business.shiftLocation.description')}>
+            <ListGroup>
+                {options.map((value) => (
+                    <RadioRow
+                        key={value}
+                        label={t('catalog.business.shiftLocation.radius', { value: String(value) })}
+                        selected={radius === value}
+                        onSelect={() => setRadius(value)}
+                        testID={`shift-radius-${value}`}
+                    />
+                ))}
+                <RadioRow
+                    label={t('catalog.business.shiftLocation.off')}
+                    selected={radius === null}
+                    onSelect={() => setRadius(null)}
+                    testID="shift-radius-off"
+                />
+            </ListGroup>
+            <Text style={styles.hint}>{t('catalog.business.shiftLocation.hint')}</Text>
+            {message ? <FeedbackBanner variant={message.variant} message={message.text} compact /> : null}
+            <Button
+                title={t('catalog.business.shiftLocation.save')}
+                onPress={() => void save()}
+                loading={saving}
+                disabled={radius === saved}
+                variant="outline"
+                fullWidth
+                testID="shift-location-save"
+            />
+        </Section>
     );
 }
 

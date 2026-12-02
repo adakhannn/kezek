@@ -97,7 +97,13 @@ export type BranchForEdit = {
 };
 
 /** `description` and `logo_url`: the salon description and photo (package 3); missing on an older server. */
-export type BusinessSettings = ContactFields & { tz: string; description?: string | null; logo_url?: string | null };
+export type BusinessSettings = ContactFields & {
+    tz: string;
+    description?: string | null;
+    logo_url?: string | null;
+    /** Masters open the day's shift within this many metres of the branch; null: not checked. */
+    shift_open_radius_m?: number | null;
+};
 
 type Envelope<T> = { ok?: boolean; data?: T; archived?: boolean };
 

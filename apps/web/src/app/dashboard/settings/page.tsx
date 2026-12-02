@@ -1,6 +1,7 @@
 import { BusinessContactSettingsForm } from './BusinessContactSettingsForm';
 import { BusinessProfileSettingsForm } from './BusinessProfileSettingsForm';
 import { BusinessTimeZoneSettingsForm } from './BusinessTimeZoneSettingsForm';
+import { ShiftLocationSettingsForm } from './ShiftLocationSettingsForm';
 
 import { getServerLocale, getT } from '@/app/_components/i18n/server';
 import { LoadFailedNotice } from '@/components/LoadFailedNotice';
@@ -38,7 +39,7 @@ export default async function BusinessSettingsPage() {
 
     const { data, error } = await admin
         .from('businesses')
-        .select('contact_phone,contact_whatsapp,contact_email,website_url,tz,description,logo_url')
+        .select('contact_phone,contact_whatsapp,contact_email,website_url,tz,description,logo_url,shift_open_radius_m')
         .eq('id', bizId)
         .maybeSingle();
 
@@ -66,6 +67,7 @@ export default async function BusinessSettingsPage() {
                 }}
             />
             <BusinessTimeZoneSettingsForm initial={getBusinessTimezone(data?.tz)} />
+            <ShiftLocationSettingsForm initial={data ? data.shift_open_radius_m ?? null : 300} />
         </main>
     );
 }

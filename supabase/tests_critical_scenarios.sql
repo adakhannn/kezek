@@ -611,3 +611,54 @@ begin
     end if;
     raise notice '[TEST 8] Готово';
 end $$;
+
+-----------------------------
+-- 9. Мастер открывает смену только рядом с филиалом (20261208090000)
+-----------------------------
+
+do $$
+declare
+    v_owner uuid := gen_random_uuid();
+    v_master uuid := gen_random_uuid();
+    v_biz_id uuid;
+    v_branch_id uuid;
+    v_staff_id uuid;
+    v_result jsonb;
+begin
+    raise notice '[TEST 9] Старт: смена открывается только рядом с филиалом';
+    insert into auth.users (id, email) values (v_owner, 'owner-' || v_owner || '@kezek.test'), (v_master, 'master-' || v_master || '@kezek.test');
+    insert into public.businesses (name, slug, is_approved, owner_id, tz)
+    values ('TEST_BIZ_SHIFT_NEAR', 'test-biz-shift-near', true, v_owner, 'Asia/Bishkek') returning id into v_biz_id;
+    insert into public.branches (biz_id, name, is_active, coords)
+    values (v_biz_id, 'Филиал', true, st_setsrid(st_makepoint(72.7985, 40.5283), 4326)::geography) returning id into v_branch_id;
+    insert into public.staff (biz_id, branch_id, full_name, is_active, user_id)
+    values (v_biz_id, v_branch_id, 'Мастер', true, v_master) returning id into v_staff_id;
+
+    perform set_config('request.jwt.claims', json_build_object('sub', v_master, 'role', 'authenticated')::text, true);
+    set local role authenticated;
+    begin
+        perform public.open_staff_shift_safe(v_staff_id, v_biz_id, v_branch_id, null, now(), null, 0, 40.60, 72.80, 20);
+        raise exception '[TEST 9] За 8 км смену открыть нельзя';
+    exception when others then
+        if sqlerrm not like 'SHIFT_TOO_FAR:%:300' then raise; end if;
+    end;
+    begin
+        perform public.open_staff_shift_safe(v_staff_id, v_biz_id, v_branch_id, null, now());
+        raise exception '[TEST 9] Без геопозиции смену открыть нельзя';
+    exception when others then
+        if sqlerrm <> 'SHIFT_LOCATION_REQUIRED' then raise; end if;
+    end;
+    begin
+        insert into public.staff_shifts (staff_id, biz_id, branch_id, shift_date, status, opened_at)
+        values (v_staff_id, v_biz_id, v_branch_id, current_date, 'open', now());
+        raise exception '[TEST 9] Прямая запись смены мастером запрещена';
+    exception when others then
+        if sqlerrm <> 'SHIFT_COMMAND_REQUIRED' then raise; end if;
+    end;
+    v_result := public.open_staff_shift_safe(v_staff_id, v_biz_id, v_branch_id, null, now(), null, 0, 40.5290, 72.7990, 30);
+    if v_result ->> 'action' <> 'created' then
+        raise exception '[TEST 9] Рядом с филиалом смена открывается, получили %', v_result;
+    end if;
+    reset role;
+    raise notice '[TEST 9] Готово';
+end $$;

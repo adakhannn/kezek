@@ -27,6 +27,26 @@
     "public.rule_branch_is_not_home"
   ],
   "functions": {
+    "private.assert_shift_open_nearby(uuid,uuid,double precision,double precision,double precision)": {
+      "arguments": "p_biz uuid, p_branch uuid, p_lat double precision, p_lon double precision, p_accuracy_m double precision",
+      "body": "fa76b91f2832621a70696ac96855ba83",
+      "config": [
+        "search_path=pg_catalog, public"
+      ],
+      "definer": true,
+      "execute": {
+        "anon": false,
+        "authenticated": false,
+        "public": false,
+        "service_role": false
+      },
+      "kind": "f",
+      "language": "plpgsql",
+      "owner": "postgres",
+      "result": "void",
+      "strict": false,
+      "volatility": "s"
+    },
     "private.billing_add_cycle(timestamp with time zone,text,text)": {
       "arguments": "p_start timestamp with time zone, p_cycle text, p_tz text",
       "body": "b6c14bdd0648bc88a6058eab294e85e3",
@@ -3634,9 +3654,9 @@
       "strict": false,
       "volatility": "s"
     },
-    "public.open_staff_shift_safe(uuid,uuid,uuid,date,timestamp with time zone,timestamp with time zone,integer)": {
-      "arguments": "p_staff_id uuid, p_biz_id uuid, p_branch_id uuid, p_shift_date date, p_opened_at timestamp with time zone, p_expected_start timestamp with time zone DEFAULT NULL::timestamp with time zone, p_late_minutes integer DEFAULT 0",
-      "body": "7aec2ddb51d28b5d898fc95123cdee00",
+    "public.open_staff_shift_safe(uuid,uuid,uuid,date,timestamp with time zone,timestamp with time zone,integer,double precision,double precision,double precision)": {
+      "arguments": "p_staff_id uuid, p_biz_id uuid, p_branch_id uuid, p_shift_date date, p_opened_at timestamp with time zone, p_expected_start timestamp with time zone DEFAULT NULL::timestamp with time zone, p_late_minutes integer DEFAULT 0, p_lat double precision DEFAULT NULL::double precision, p_lon double precision DEFAULT NULL::double precision, p_accuracy_m double precision DEFAULT NULL::double precision",
+      "body": "73bc2e92a5509c116ed1fbf469fb7518",
       "config": [
         "search_path=pg_catalog, public"
       ],

@@ -6,6 +6,7 @@ import { useCurrentStaff } from '../../hooks/useCurrentStaff';
 import { useLanguage } from '../../i18n';
 import { apiRequest } from '../../lib/api';
 import { getErrorMessage } from '../../lib/errors';
+import { readShiftPosition, shiftLocationMessage } from '../../lib/shiftPosition';
 import { STAFF_ID_HEADER } from '../../lib/staffSelectionStorage';
 import { getOfflineQueue, getShiftCache, ownsOperation, saveOfflineQueue, saveShiftCache } from './offlineStorage';
 import type { ShiftOfflineOperation, ShiftOwner } from './offlineStorage';
@@ -207,16 +208,19 @@ export function useShiftQuickScreenData() {
             if ((await readQueue()).length) throw new Error(t('staff.shiftQuick.checkQueueFirst'));
             await queryClient.cancelQueries({ queryKey });
             // Opening has no revision precondition; never automatically replay an unknown outcome.
+            // The phone's position goes along: a business can allow opening only near the branch.
+            const position = await readShiftPosition();
             const response = await apiRequest<{ ok: boolean }>('/api/staff/shift/open', {
                 method: 'POST',
                 headers: { [STAFF_ID_HEADER]: currentOwner.staffId },
+                ...(position ? { body: JSON.stringify(position) } : {}),
             });
             if (!response.ok) throw new Error(t('staff.shiftQuick.openError'));
             const data = await loadFinance(false);
             queryClient.setQueryData(queryKey, data);
         }),
         onSuccess: () => showToast(t('staff.shiftQuick.opened'), 'success'),
-        onError: (error) => showToast(getErrorMessage(error, t('staff.shiftQuick.openError'), t), 'error'),
+        onError: (error) => showToast(shiftLocationMessage(error, t) ?? getErrorMessage(error, t('staff.shiftQuick.openError'), t), 'error'),
     });
     const closeShiftMutation = useMutation({
         mutationFn: (base: ShiftLedgerSnapshot) => executeCommand('close', closeShiftLedger(base, t)),

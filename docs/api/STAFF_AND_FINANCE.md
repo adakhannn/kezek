@@ -46,7 +46,7 @@ Resolver управления учитывает owner/admin/manager, super_admi
 
 Первичная сверка 30 октября; RPC Open и локальные SQL-регрессии обновлены 10 ноября 2026.
 
-Открывает смену для сотрудника из `getStaffContextForRequest`. Тело не читается; `staffId`, `bizId` и филиал берутся из контекста. Необязательный query `date=YYYY-MM-DD` проверяет день загруженного черновика: он должен совпасть с текущим днём бизнеса, иначе 409. Без date день определяет scoped SQL calendar по businesses.tz. Перед RPC проверяется наличие рабочих часов/выходного дня.
+Открывает смену для сотрудника из `getStaffContextForRequest`. Необязательное JSON-тело `{ lat, lon, accuracy }` — геопозиция телефона: бизнес может разрешать открытие только рядом с филиалом дня (`businesses.shift_open_radius_m`, по умолчанию 300 м, `null` — без проверки; [миграция](../../supabase/migrations/20261208090000_shift_open_near_branch.sql)). Отказы: 403 `shift_too_far` с `details: { distance_m, radius_m }`, 400 `location_required` (нет геопозиции), 400 `location_imprecise` (точность хуже 1 км); погрешность засчитывается до 150 м. Не проверяются: филиал без координат, открытие руководителем за мастера (`/api/dashboard/staff/[id]/shift/open`), повторное открытие. `staffId`, `bizId` и филиал берутся из контекста. Необязательный query `date=YYYY-MM-DD` проверяет день загруженного черновика: он должен совпасть с текущим днём бизнеса, иначе 409. Без date день определяет scoped SQL calendar по businesses.tz. Перед RPC проверяется наличие рабочих часов/выходного дня.
 
 **Rate Limiting:** ingress600/min; после verified staff context — user5/min и business300/min, отдельно от других method/route budgets. [Контракт и503](../../RATE_LIMITING.md).
 

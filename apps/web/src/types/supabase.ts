@@ -2055,6 +2055,7 @@ export type Database = {
                     "plan": string | null;
                     "rating_score": number | null;
                     "rating_updated_at": string | null;
+                    "shift_open_radius_m": number | null;
                     "slug": string;
                     "source_application_id": string | null;
                     "tz": string | null;
@@ -2085,6 +2086,7 @@ export type Database = {
                     "plan"?: string | null;
                     "rating_score"?: number | null;
                     "rating_updated_at"?: string | null;
+                    "shift_open_radius_m"?: number | null;
                     "slug": string;
                     "source_application_id"?: string | null;
                     "tz"?: string | null;
@@ -2114,6 +2116,7 @@ export type Database = {
                     "plan"?: string | null;
                     "rating_score"?: number | null;
                     "rating_updated_at"?: string | null;
+                    "shift_open_radius_m"?: number | null;
                     "slug"?: string;
                     "source_application_id"?: string | null;
                     "tz"?: string | null;
@@ -6988,10 +6991,13 @@ export type Database = {
             };
             "open_staff_shift_safe": {
                 Args: {
+                    "p_accuracy_m"?: number;
                     "p_biz_id": string;
                     "p_branch_id": string;
                     "p_expected_start"?: string;
+                    "p_lat"?: number;
                     "p_late_minutes"?: number;
+                    "p_lon"?: number;
                     "p_opened_at": string;
                     "p_shift_date": string;
                     "p_staff_id": string;
