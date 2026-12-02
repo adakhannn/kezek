@@ -189,11 +189,16 @@ export async function unregisterPushTokenOnSignOut(): Promise<void> {
 
 const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
 
-/** The booking link of a tapped booking notification ({ bookingId, type } from the server). */
+/**
+ * The link of a tapped notification: a booking push ({ bookingId, type }) opens the booking, a tariff
+ * reminder ({ type: 'billing', bizId }) the «Тариф» screen of that business; anything else, nothing.
+ */
 export function bookingUrlFromNotification(response: Notifications.NotificationResponse | null | undefined): string | null {
-    const data = response?.notification?.request?.content?.data as { bookingId?: unknown } | undefined;
+    const data = response?.notification?.request?.content?.data as { bookingId?: unknown; type?: unknown; bizId?: unknown } | undefined;
     const bookingId = typeof data?.bookingId === 'string' ? data.bookingId : '';
-    return UUID.test(bookingId) ? `kezek://booking/${bookingId}` : null;
+    if (UUID.test(bookingId)) return `kezek://booking/${bookingId}`;
+    const bizId = typeof data?.bizId === 'string' ? data.bizId : '';
+    return data?.type === 'billing' && UUID.test(bizId) ? `kezek://billing/${bizId}` : null;
 }
 
 /** The notification that opened the app from a cold start, as a booking link. */

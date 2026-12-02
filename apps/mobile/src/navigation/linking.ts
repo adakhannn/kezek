@@ -70,6 +70,14 @@ export const linking: LinkingOptions<RootStackParamList> = {
                     id: (id: string) => id,
                 },
             },
+            // A tapped tariff reminder ({ type: 'billing', bizId }) opens the plan of that business; the
+            // screen and its API check that the viewer manages it.
+            ManageBilling: {
+                path: 'billing/:bizId',
+                parse: {
+                    bizId: (bizId: string) => bizId,
+                },
+            },
             Promotions: {
                 path: 'b/:slug/promotions',
                 parse: {

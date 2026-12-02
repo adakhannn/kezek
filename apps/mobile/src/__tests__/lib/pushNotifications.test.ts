@@ -135,6 +135,12 @@ describe('a tapped notification opens the booking', () => {
         expect(bookingUrlFromNotification(null)).toBeNull();
     });
 
+    test('a tariff reminder opens the plan of its business', () => {
+        expect(bookingUrlFromNotification(response({ type: 'billing', bizId: BOOKING_ID, kind: 'renewal_due' }))).toBe(`kezek://billing/${BOOKING_ID}`);
+        expect(bookingUrlFromNotification(response({ type: 'billing', bizId: 'x/../y' }))).toBeNull();
+        expect(bookingUrlFromNotification(response({ type: 'other', bizId: BOOKING_ID }))).toBeNull();
+    });
+
     test('cold start and running app', async () => {
         jest.mocked(Notifications.getLastNotificationResponseAsync).mockResolvedValueOnce(response({ bookingId: BOOKING_ID }));
         await expect(initialNotificationUrl()).resolves.toBe(`kezek://booking/${BOOKING_ID}`);

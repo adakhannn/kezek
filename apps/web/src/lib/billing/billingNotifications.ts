@@ -5,6 +5,8 @@ import { getSiteOrigin } from '@/lib/env';
 import { escapeHtml } from '@/lib/htmlEscape';
 import { logError, logWarn } from '@/lib/log';
 import { notificationText, type NotificationLocale, type NotificationTextKey } from '@/lib/notifications/notificationText';
+import { sendOutboxDelivery } from '@/lib/notifications/outboxTransport';
+import { listPushTokens, removeInvalidPushToken } from '@/lib/pushTokens';
 import { sendEmail } from '@/lib/senders/email';
 import { sendTelegram } from '@/lib/senders/telegram';
 import type { DbClient } from '@/lib/supabaseTypes';
@@ -14,7 +16,8 @@ import type { DbClient } from '@/lib/supabaseTypes';
  * billing_notifications, and the super admin's payment decisions. E-mail goes only to verified
  * notification addresses or the confirmed sign-in address, Telegram only to a verified, enabled chat
  * (the same recipient rule as role applications, security package 3A); the text is in the owner's
- * language. Push is not sent yet (no shared helper for non-booking pushes).
+ * language. Push goes to the owner's app installs (push_tokens); a tap opens the «Тариф» screen of the
+ * business (data { type: 'billing', bizId, kind }).
  */
 
 export type BillingNoticeKind = 'trial_ending' | 'trial_ended' | 'renewal_due' | 'past_due' | 'grace_ending' | 'moved_to_free'
@@ -45,6 +48,30 @@ export function isBillingNoticeKind(value: unknown): value is BillingNoticeKind 
 }
 
 type Admin = Pick<DbClient, 'from' | 'auth'>;
+
+/** Longest push text on a lock screen; the full text is in the app, Telegram and e-mail. */
+const PUSH_BODY_MAX = 240;
+
+/** One push per app install of the owner; a gone install loses its token. Never throws. */
+async function billingPushes(admin: Admin, ownerId: string, notice: { bizId: string; kind: BillingNoticeKind }, title: string, text: string) {
+    let tokens: Array<{ token: string }> = [];
+    try {
+        tokens = await listPushTokens(admin as DbClient, [ownerId]);
+    } catch (error) {
+        logWarn('BillingNotice', 'Push tokens unavailable', { bizId: notice.bizId, error });
+        return [];
+    }
+    const body = text.length > PUSH_BODY_MAX ? `${text.slice(0, PUSH_BODY_MAX - 1).trimEnd()}…` : text;
+    return tokens.map(({ token }) => sendOutboxDelivery(`billing-${notice.bizId}`, {
+        delivery_key: `push:${token}`,
+        channel: 'push',
+        payload: {
+            to: token, title, body, data: { type: 'billing', bizId: notice.bizId, kind: notice.kind },
+            sound: 'default', priority: 'high', channelId: 'default',
+        },
+        status: 'pending', sent_at: null, first_attempt_at: null, last_error_code: null,
+    }, fetch, { removePushToken: gone => removeInvalidPushToken(admin as DbClient, gone) }));
+}
 type PlanNames = Record<string, { name_ru: string; name_ky: string; name_en: string }>;
 
 export type BillingNoticeResult = { sent: boolean; channels: string[]; skipped?: 'no_owner' | 'no_channel' };
@@ -103,6 +130,9 @@ export async function sendBillingNotice(admin: Admin, notice: { bizId: string; k
         }
         if (recipient.canReceiveTelegram && recipient.telegramId) {
             deliveries.push({ channel: 'telegram', promise: sendTelegram({ chatId: recipient.telegramId, text: escapeHtml(text) }) });
+        }
+        for (const promise of await billingPushes(admin, business.owner_id, notice, subject, text)) {
+            deliveries.push({ channel: 'push', promise });
         }
         if (deliveries.length === 0) return { sent: true, channels: [], skipped: 'no_channel' };
         const results = await Promise.allSettled(deliveries.map(delivery => delivery.promise));
