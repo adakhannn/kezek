@@ -1,6 +1,7 @@
-import { firstPlanFlowStep, hasBuyerDetails, instructionsFromSeller, planChangeKind, validateBuyer, yearSavingMonths } from './planChoice';
+import { firstPlanFlowStep, hasBuyerDetails, instructionsFromSeller, planChangeKind, validateBuyer } from './planChoice';
 import { RECEIPT_MAX_BYTES, reportPaymentFormData, validateReportPayment, type ReportPaymentValues } from './reportPaymentValidation';
 
+import { yearGiftMonths } from '@/components/billing/PlanCards';
 import type { BillingCatalogPlan, BillingEntitlements } from '@/lib/billing/billingTypes';
 
 const plan = (code: string, month: number, year: number): BillingCatalogPlan => ({
@@ -53,8 +54,8 @@ describe('plan choice rules', () => {
     });
 
     test('year saving and instructions from a seller snapshot', () => {
-        expect(yearSavingMonths(plan('studio', 990, 9900))).toBe(2);
-        expect(yearSavingMonths(plan('start', 0, 0))).toBe(0);
+        expect(yearGiftMonths(plan('studio', 990, 9900))).toBe(2);
+        expect(yearGiftMonths(plan('start', 0, 0))).toBe(0);
         expect(instructionsFromSeller({ name: ' Kezek ', bank_name: '', account: '123' })).toMatchObject({ name: 'Kezek', bank_name: null, account: '123', qr_payload: null });
     });
 });

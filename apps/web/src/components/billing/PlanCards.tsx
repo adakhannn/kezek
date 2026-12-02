@@ -23,6 +23,12 @@ export function baseFeatures(t: T): string[] {
     ];
 }
 
+/** Whole months the year price gives for free compared with 12 monthly payments. */
+export function yearGiftMonths(plan: Pick<BillingCatalogPlan, 'price_month_som' | 'price_year_som'>): number {
+    if (!plan.price_month_som || !plan.price_year_som) return 0;
+    return Math.max(0, Math.round(12 - plan.price_year_som / plan.price_month_som));
+}
+
 /** «до 5» / «без лимита» */
 export function limitText(value: number | null | undefined, t: T): string {
     return value === null || value === undefined ? t('billing.limit.unlimited', 'без лимита') : t('billing.limit.upTo', 'до {count}').replace('{count}', String(value));
@@ -45,7 +51,7 @@ export function CycleToggle({ cycle, onChange }: { cycle: BillingCycle; onChange
                         cycle === value ? 'bg-[var(--surface-card)] text-[var(--accent-primary)] shadow-[var(--shadow-sm)]' : 'text-[var(--text-secondary)]',
                     )}
                 >
-                    {value === 'month' ? t('billing.plans.monthly', 'Помесячно') : t('billing.plans.yearly', 'На год — 2 месяца в подарок')}
+                    {value === 'month' ? t('billing.plans.monthly', 'Помесячно') : t('billing.plans.yearly', 'На год')}
                 </button>
             ))}
         </div>
@@ -95,6 +101,11 @@ export function PlanCards({
                             {price === 0 ? t('billing.plans.forever', 'навсегда')
                                 : cycle === 'year' ? t('billing.plans.perYear', 'за год') : t('billing.plans.perMonth', 'в месяц')}
                         </p>
+                        {cycle === 'year' && yearGiftMonths(plan) > 0 ? (
+                            <p className="type-caption font-medium text-[var(--status-success)]">
+                                {t('billing.plans.yearGift', 'Месяцев в подарок: {months}').replace('{months}', String(yearGiftMonths(plan)))}
+                            </p>
+                        ) : null}
                         <ul className="type-body mt-4 space-y-1.5 text-[var(--text-secondary)]">
                             <li>{t('billing.plans.staff', 'Активные мастера: {value}').replace('{value}', limitText(plan.max_active_staff, t))}</li>
                             <li>{t('billing.plans.branches', 'Филиалы: {value}').replace('{value}', limitText(plan.max_branches, t))}</li>

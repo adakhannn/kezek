@@ -28,12 +28,6 @@ export function planPrice(plan: Pick<BillingCatalogPlan, 'price_month_som' | 'pr
     return cycle === 'year' ? plan.price_year_som : plan.price_month_som;
 }
 
-/** Whole months the year price gives for free («2 месяца в подарок»), 0 when none. */
-export function yearSavingMonths(plan: Pick<BillingCatalogPlan, 'price_month_som' | 'price_year_som'>): number {
-    if (!plan.price_month_som || !plan.price_year_som) return 0;
-    return Math.max(0, Math.round(12 - plan.price_year_som / plan.price_month_som));
-}
-
 /** What choosing `code` means for the current subscription. */
 export function planChangeKind(plans: readonly BillingCatalogPlan[], entitlements: BillingEntitlements | null | undefined, code: string): PlanChangeKind {
     const target = plans.find(plan => plan.code === code);
