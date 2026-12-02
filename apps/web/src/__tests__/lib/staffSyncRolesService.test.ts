@@ -50,6 +50,8 @@ describe('staffSyncRolesService', () => {
             message: 'Доступ запрещен',
             status: 403,
         });
+        // user_roles has two foreign keys to roles (prod baseline); an unnamed embed fails with PGRST201.
+        expect(select).toHaveBeenCalledWith('roles!user_roles_role_id_fkey!inner(key)');
     });
 
     test('syncs missing staff roles and reports totals', async () => {

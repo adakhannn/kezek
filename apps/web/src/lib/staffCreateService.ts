@@ -181,7 +181,7 @@ async function checkManagerRoleAccess({
 }) {
     const { data: roles } = await supabase
         .from('user_roles')
-        .select('roles!inner(key)')
+        .select('roles!user_roles_role_id_fkey!inner(key)') // two FKs user_roles->roles exist (baseline); unhinted embeds fail with PGRST201
         .eq('user_id', userId)
         .eq('biz_id', bizId);
 
