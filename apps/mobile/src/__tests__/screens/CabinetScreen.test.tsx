@@ -10,6 +10,9 @@ import { NavigationSessionProvider } from '../../navigation/NavigationSessionCon
 import { shouldStackCabinetHeader } from '../../screens/cabinet/CabinetScreenSections';
 import { createTestQueryClient } from '../testQueryClient';
 
+/** An upcoming day (a fixed date became the past on 3 Dec 2026 and the booking moved to the history). */
+const UPCOMING_DAY = new Date(Date.now() + 3 * 86_400_000).toISOString().slice(0, 10);
+
 jest.mock('../../lib/api', () => ({
     apiRequest: jest.fn(),
 }));
@@ -153,8 +156,8 @@ describe('CabinetScreen', () => {
             data: [
                 {
                     id: 'booking-1',
-                    start_at: '2026-12-02T14:00:00Z',
-                    end_at: '2026-12-02T14:30:00Z',
+                    start_at: `${UPCOMING_DAY}T14:00:00Z`,
+                    end_at: `${UPCOMING_DAY}T14:30:00Z`,
                     status: 'confirmed',
                     service: {
                         name_ru: 'Adult Cut',
@@ -185,8 +188,8 @@ describe('CabinetScreen', () => {
             data: [
                 {
                     id: 'booking-almaty',
-                    start_at: '2026-12-02T14:00:00Z',
-                    end_at: '2026-12-02T14:30:00Z',
+                    start_at: `${UPCOMING_DAY}T14:00:00Z`,
+                    end_at: `${UPCOMING_DAY}T14:30:00Z`,
                     status: 'confirmed',
                     service: { name_ru: 'Almaty Cut' },
                     staff: { full_name: 'Master' },

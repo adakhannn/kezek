@@ -7,6 +7,7 @@ jest.mock('@/lib/authBiz', () => ({
 
 jest.mock('@/lib/staffShiftOpenService', () => ({
     runOpenStaffShift: jest.fn(),
+    shiftOpenPositionFromBody: jest.requireActual('@/lib/staffShiftOpenService').shiftOpenPositionFromBody,
 }));
 
 jest.mock('@/lib/apiMetrics', () => ({

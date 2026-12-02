@@ -175,6 +175,9 @@ insert into public.businesses (id, name, slug, tz, is_approved, owner_id, branch
 values ('${IDS.business}', 'E2E Салон', '${BUSINESS_SLUG}', 'Asia/Bishkek', true, '${u.owner}', 10,
         'Бишкек, ул. Тестовая, 1', '{+996700000100}', '+996700000100')
 on conflict (id) do update set owner_id = excluded.owner_id, is_approved = true, branch_limit = 10;
+-- The headless browser of the e2e specs has no position, so the near-branch rule for opening shifts
+-- (20261208090000) is off here; SQL scenario 9 and the unit tests cover it.
+update public.businesses set shift_open_radius_m = null where id = '${IDS.business}';
 
 insert into public.branches (id, biz_id, name, address, is_active, coords)
 values ('${IDS.branch}', '${IDS.business}', 'E2E Филиал Центр', 'Бишкек, ул. Тестовая, 1', true, 'SRID=4326;POINT(74.5698 42.8746)')
