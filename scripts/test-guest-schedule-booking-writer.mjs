@@ -3,7 +3,7 @@
 import assert from 'node:assert/strict';
 import {assertLiveFunctions} from './lib/live-schema.cjs';
 import {rowsClient,withSchedulePostgres} from './lib/explicit-schedule-postgres.mjs';
-import {setupScheduleFixture,id,biz,branch,branch2,staff,owner} from './lib/explicit-schedule-fixture.mjs';
+import {setupScheduleFixture,id,biz,branch,branch2,staff,owner, BILLING_NOT_LAUNCHED_STUB } from './lib/explicit-schedule-fixture.mjs';
 await withSchedulePostgres('kezek-guest-booking-writer',async sql=>{
 const db=rowsClient(sql);await setupScheduleFixture(sql,{bookingWriters:true});
 const day={intervals:[{start:'09:00',end:'18:00'}],breaks:[{start:'13:00',end:'14:00'}]};
@@ -50,6 +50,6 @@ await assert.rejects(direct('16:00','17:00','confirmed','null'),/SCHEDULE_SLOT_T
 await db.query('update staff set is_active=false where id=$1',[staff]);
 await assert.rejects(reserve('2099-01-07','14:00'),/staff not found/);
 assert.equal((await db.query('select branch_id from staff where id=$1',[staff])).rows[0].branch_id,branch);
-await assertLiveFunctions(sql, { suite: 'test-guest-schedule-booking-writer.mjs' });
+await assertLiveFunctions(sql, { suite: 'test-guest-schedule-booking-writer.mjs', stubs: BILLING_NOT_LAUNCHED_STUB });
 });
 console.log('PASS: live guest writer: temporary branch guest/break boundary/contacts/hold expiry preserved; livehold overlap, breaks, wrongbranch/tenant, service of another branch, emptycontacts, inactive staff rejected; expiredhold released by any writer or move, holds without expiry and live holds still block; homebranch unchanged');

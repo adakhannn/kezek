@@ -3,7 +3,7 @@
 import assert from 'node:assert/strict';
 import { assertLiveFunctions } from './lib/live-schema.cjs';
 import { rowsClient, withSchedulePostgres } from './lib/explicit-schedule-postgres.mjs';
-import { setupScheduleFixture, id, biz, branch, branch2, staff, owner } from './lib/explicit-schedule-fixture.mjs';
+import { setupScheduleFixture, id, biz, branch, branch2, staff, owner , BILLING_NOT_LAUNCHED_STUB } from './lib/explicit-schedule-fixture.mjs';
 await withSchedulePostgres('kezek-simple-booking-writer', async (sql) => {
 const db = rowsClient(sql);
 await setupScheduleFixture(sql, { bookingWriters: true });
@@ -42,6 +42,6 @@ await db.query('update staff set is_active=false where id=$1', [staff]);
 await assert.rejects(reserve('2099-01-07', '15:00'), /staff not found or inactive/);
 await assert.rejects(reserve('2099-01-07', '15:00', branch2, biz, id(9), null), /User must be authenticated/);
 assert.equal((await db.query('select count(*)::int n from bookings')).rows[0].n, 3);
-await assertLiveFunctions(sql, { suite: 'test-simple-schedule-booking-writer.mjs' });
+await assertLiveFunctions(sql, { suite: 'test-simple-schedule-booking-writer.mjs', stubs: BILLING_NOT_LAUNCHED_STUB });
 });
 console.log('PASS: live writer supports effective branch, exact break boundary, regular day, identity/contact contract and rejects overlap, break, wrong branch, service of another branch, absence, foreign business, inactive staff and anonymous caller');

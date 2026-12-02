@@ -3,7 +3,7 @@
 import assert from 'node:assert/strict';
 import { assertLiveFunctions } from './lib/live-schema.cjs';
 import { rowsClient, withSchedulePostgres } from './lib/explicit-schedule-postgres.mjs';
-import { setupScheduleFixture, id, biz, branch, staff, owner } from './lib/explicit-schedule-fixture.mjs';
+import { setupScheduleFixture, id, biz, branch, staff, owner , BILLING_NOT_LAUNCHED_STUB } from './lib/explicit-schedule-fixture.mjs';
 await withSchedulePostgres('kezek-complex-booking-identity', async (sql) => {
 const db = rowsClient(sql);
 await setupScheduleFixture(sql, { bookingWriters: true });
@@ -34,6 +34,6 @@ await assert.rejects(reserve('15:00', [{service_id:id(99),duration_min:30}]), /s
 await assert.rejects(reserve('15:00', []), /INVALID_BOOKING_REQUEST/);
 await assert.rejects(reserve('15:00', services, null), /User must be authenticated/);
 assert.equal((await db.query('select count(*)::int n from bookings')).rows[0].n, 1);
-await assertLiveFunctions(sql, { suite: 'test-complex-booking-identity.mjs' });
+await assertLiveFunctions(sql, { suite: 'test-complex-booking-identity.mjs', stubs: BILLING_NOT_LAUNCHED_STUB });
 });
 console.log('PASS: authenticated identity email, profile contacts, 61-minute composition/ordered services/hold expiry preserved; overlap, break, foreign service, empty composition and anonymous caller rejected');

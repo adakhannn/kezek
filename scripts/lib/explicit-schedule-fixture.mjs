@@ -83,7 +83,20 @@ async function installBookingWriters(sql, baseline) {
     if (!wrappers.includes(lifecycle)) throw new Error(`${commands}: the revoke of the JWT wrappers changed`);
     await sql(wrappers.replace(lifecycle, ''));
     await sql(await migration('20261118100000_booking_service_staff_checks.sql'));
+    // 20261205090000: the slots leave out masters over the plan's active-master limit. There are no billing
+    // tables here, so billing_launched() stands for "tariffs not launched", in which nobody is hidden
+    // (BILLING_NOT_LAUNCHED_STUB in the suites); the helpers and the slot reader are the migration's own.
+    await sql("create function private.billing_launched() returns boolean language sql stable security definer set search_path = pg_catalog, public as 'select false'; revoke all on function private.billing_launched() from public;");
+    const overLimit = '20261205090000_billing_over_limit_staff_offline.sql';
+    const overLimitText = await migration(overLimit);
+    await sql(`${part(overLimitText, overLimit, 'create function private.online_hidden_staff', 'to anon, authenticated, service_role;')}to anon, authenticated, service_role;`);
+    await sql(part(overLimitText, overLimit, 'CREATE OR REPLACE FUNCTION public.get_free_slots_service_day_v2(', '-- The same grants as before'));
 }
+
+/** The assertLiveFunctions stub of the "tariffs not launched" billing_launched() of installBookingWriters. */
+export const BILLING_NOT_LAUNCHED_STUB = {
+    'private.billing_launched()': { reason: 'tariffs not launched: the fixture has no billing tables (billing_settings)', skip: ['body'] },
+};
 
 /**
  * Builds the fixture with `sql` (text run as postgres). `bookingWriters` adds hold_slot, hold_slot_guest,

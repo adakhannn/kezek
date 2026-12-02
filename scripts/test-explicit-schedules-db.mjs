@@ -3,7 +3,7 @@
 import assert from 'node:assert/strict';
 import { assertLiveFunctions } from './lib/live-schema.cjs';
 import { rowsClient, withSchedulePostgres } from './lib/explicit-schedule-postgres.mjs';
-import { setupScheduleFixture, id, biz, branch, staff, owner, other, branch2 } from './lib/explicit-schedule-fixture.mjs';
+import { setupScheduleFixture, id, biz, branch, staff, owner, other, branch2 , BILLING_NOT_LAUNCHED_STUB } from './lib/explicit-schedule-fixture.mjs';
 await withSchedulePostgres('kezek-explicit-schedules', async (sql) => {
 const db = rowsClient(sql);
 await setupScheduleFixture(sql, { bookingWriters: true });
@@ -117,6 +117,6 @@ for(const role of ['anon','authenticated']) {
     assert.equal((await db.query(`select has_function_privilege($1,'public.publish_staff_schedule(uuid,uuid,uuid,bigint,text,date,uuid,jsonb)','execute') as allowed`,[role])).rows[0].allowed,false);
     assert.equal((await db.query(`select has_function_privilege($1,'public.schedule_effective_day(uuid,date)','execute') as allowed`,[role])).rows[0].allowed,false);
 }
-await assertLiveFunctions(sql, { suite: 'test-explicit-schedules-db.mjs' });
+await assertLiveFunctions(sql, { suite: 'test-explicit-schedules-db.mjs', stubs: BILLING_NOT_LAUNCHED_STUB });
 });
 console.log('PASS: read-only snapshots, ownership, validation, revision conflicts, rollback, breaks, split intervals, legacy preservation, absence, transfers, boundaries, version history and permissions');
