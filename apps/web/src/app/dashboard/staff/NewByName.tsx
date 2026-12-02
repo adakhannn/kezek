@@ -4,7 +4,9 @@ import { useState } from 'react';
 
 import { useLanguage } from '@/app/_components/i18n/LanguageProvider';
 import { LaunchNextStepNotice } from '@/app/dashboard/components/LaunchNextStepNotice';
+import { PlanUpgradeNotice } from '@/components/billing/PlanUpgradeNotice';
 import { AlertBanner } from '@/components/ui/AlertBanner';
+import { planUpgradeFromPayload, type PlanUpgradeInfo } from '@/lib/billing/planUpgrade';
 
 type Branch = { id: string; name: string };
 
@@ -33,10 +35,12 @@ export default function NewByName({ branches }: { branches: Branch[] }) {
     const [error, setError] = useState<string | null>(null);
     const [created, setCreated] = useState<string | null>(null);
     const [saves, setSaves] = useState(0);
+    const [upgrade, setUpgrade] = useState<PlanUpgradeInfo | null>(null);
 
     async function submit(event: React.FormEvent) {
         event.preventDefault();
         setError(null);
+        setUpgrade(null);
         const fullName = name.trim();
         if (!fullName) {
             setError(t('staff.new.byName.nameRequired', 'Укажите имя мастера.'));
@@ -58,6 +62,11 @@ export default function NewByName({ branches }: { branches: Branch[] }) {
                 body: JSON.stringify({ full_name: fullName, phone: phone.trim() || null, branch_id: branchId, is_active: true }),
             });
             const json = (await response.json().catch(() => null)) as { ok?: boolean; message?: string } | null;
+            const upgradeNeeded = planUpgradeFromPayload(json);
+            if (upgradeNeeded) {
+                setUpgrade(upgradeNeeded);
+                return;
+            }
             if (!json?.ok) {
                 setError(json?.message || t('staff.new.errors.createFailed', 'Не удалось создать сотрудника'));
                 return;
@@ -94,6 +103,7 @@ export default function NewByName({ branches }: { branches: Branch[] }) {
                 </div>
             ) : null}
             {error ? <AlertBanner variant="danger" message={error} /> : null}
+            {upgrade ? <PlanUpgradeNotice info={upgrade} onClose={() => setUpgrade(null)} /> : null}
             <div className="grid gap-3 sm:grid-cols-3">
                 <label className="block text-sm font-medium text-gray-700 dark:text-gray-300">
                     {t('staff.new.byName.name', 'Имя')}

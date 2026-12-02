@@ -5,11 +5,13 @@ import { useCallback, useEffect, useId, useState } from 'react';
 
 import { useLanguage } from '@/app/_components/i18n/LanguageProvider';
 import { LoadFailedNotice } from '@/components/LoadFailedNotice';
+import { PlanUpgradeDialog } from '@/components/billing/PlanUpgradeNotice';
 import { Button } from '@/components/ui/Button';
 import { ConfirmDialog } from '@/components/ui/ConfirmDialog';
 import { Input } from '@/components/ui/Input';
 import { ToastContainer } from '@/components/ui/Toast';
 import { useToast } from '@/hooks/useToast';
+import { planUpgradeFromPayload, type PlanUpgradeInfo } from '@/lib/billing/planUpgrade';
 import {logError} from '@/lib/log';
 import { promotionSaveErrorMessage } from '@/lib/promotionSaveErrorMessage';
 
@@ -51,6 +53,7 @@ export default function BranchPromotionsPanel({ branchId, bizSlug }: { branchId:
     const [showForm, setShowForm] = useState(false);
     const [editingId, setEditingId] = useState<string | null>(null);
     const [confirmDeleteId, setConfirmDeleteId] = useState<string | null>(null);
+    const [upgrade, setUpgrade] = useState<PlanUpgradeInfo | null>(null);
 
     const [formData, setFormData] = useState<{
         promotion_type: PromotionType;
@@ -162,7 +165,9 @@ export default function BranchPromotionsPanel({ branchId, bizSlug }: { branchId:
                 loadPromotions();
                 cancelForm();
             } else {
-                toast.showError(promotionSaveErrorMessage(data, t));
+                const upgradeNeeded = planUpgradeFromPayload(data);
+                if (upgradeNeeded) setUpgrade(upgradeNeeded);
+                else toast.showError(promotionSaveErrorMessage(data, t));
             }
         } catch (error) {
             logError('BranchPromotions', 'Failed to save promotion', error);
@@ -522,6 +527,7 @@ export default function BranchPromotionsPanel({ branchId, bizSlug }: { branchId:
                 confirmVariant="danger"
             />
             <ToastContainer toasts={toast.toasts} onRemove={toast.removeToast} />
+            <PlanUpgradeDialog info={upgrade} onClose={() => setUpgrade(null)} />
         </section>
     );
 }

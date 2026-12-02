@@ -5,6 +5,7 @@ import { getT } from '@/app/_components/i18n/server';
 import { LoadFailedNotice } from '@/components/LoadFailedNotice';
 import { DeleteBranchButton } from '@/components/admin/branches/DeleteBranchButton';
 import { readAdminBusinessBranches } from '@/lib/adminPanelReadService';
+import { readPlanAccess } from '@/lib/billing/planAccess';
 import { logError } from '@/lib/log';
 import { createSupabaseAdminClient, createSupabaseServerClient } from '@/lib/supabaseHelpers';
 
@@ -22,7 +23,8 @@ export default async function BranchesPage({ params }: { params: Promise<RoutePa
     if (eSuper) return <div className="p-4">{t('admin.catalog.common.error', 'Ошибка: {message}').replace('{message}', eSuper.message)}</div>;
     if (!isSuper) return <div className="p-4">{t('admin.catalog.common.noAccess', 'Нет доступа')}</div>;
 
-    const result = await readAdminBusinessBranches(createSupabaseAdminClient(), id);
+    const admin = createSupabaseAdminClient();
+    const [result, access] = await Promise.all([readAdminBusinessBranches(admin, id), readPlanAccess(admin, id)]);
 
     // FE-08: a failed read is an error, not "not found" or "no branches yet".
     if (!result.ok && result.error === 'load') {
@@ -31,6 +33,8 @@ export default async function BranchesPage({ params }: { params: Promise<RoutePa
     }
     if (!result.ok) return <div className="p-4">{t('admin.catalog.common.businessNotFound', 'Бизнес не найден')}</div>;
     const { business: biz, branches } = result;
+    // The effective limit: the plan's after launch, at least the manual one (private.business_branch_limit).
+    const branchLimit = access?.limits.branches ?? biz.branch_limit;
 
     return (
         <div className="space-y-6">
@@ -45,7 +49,7 @@ export default async function BranchesPage({ params }: { params: Promise<RoutePa
                             {t('admin.catalog.common.businessLabel', 'Бизнес:')}{' '}<span className="font-medium text-gray-900 dark:text-gray-100">{biz.name}</span>
                         </p>
                         <p className="mt-1 text-sm text-gray-500 dark:text-gray-400">
-                            {t('admin.branchesPage.used', 'Использовано филиалов: {count} из {limit}').replace('{count}', String(branches?.length ?? 0)).replace('{limit}', String(biz.branch_limit))}
+                            {t('admin.branchesPage.used', 'Использовано филиалов: {count} из {limit}').replace('{count}', String(branches?.length ?? 0)).replace('{limit}', String(branchLimit))}
                         </p>
                     </div>
                     <div className="flex flex-wrap gap-2">
@@ -58,7 +62,7 @@ export default async function BranchesPage({ params }: { params: Promise<RoutePa
                             </svg>
                             {t('admin.catalog.common.toBusiness', 'К бизнесу')}
                         </Link>
-                        {(branches?.length ?? 0) < biz.branch_limit ? <Link
+                        {(branches?.length ?? 0) < branchLimit ? <Link
                             href={`/admin/businesses/${biz.id}/branches/new`}
                             className="inline-flex items-center gap-2 px-4 py-2 text-sm font-medium bg-gradient-to-r from-indigo-600 to-pink-600 text-white rounded-lg hover:shadow-lg transition-all duration-200"
                         >
@@ -146,7 +150,7 @@ export default async function BranchesPage({ params }: { params: Promise<RoutePa
                     <p className="text-sm text-gray-600 dark:text-gray-400 mb-6">
                         {t('admin.branchesPage.emptyDescription', 'Создайте первый филиал для бизнеса «{name}»').replace('{name}', biz.name)}
                     </p>
-                    {(branches?.length ?? 0) < biz.branch_limit ? <Link
+                    {(branches?.length ?? 0) < branchLimit ? <Link
                         href={`/admin/businesses/${biz.id}/branches/new`}
                         className="inline-flex items-center gap-2 px-4 py-2 bg-gradient-to-r from-indigo-600 to-pink-600 text-white rounded-lg hover:shadow-lg transition-all duration-200 text-sm font-medium"
                     >

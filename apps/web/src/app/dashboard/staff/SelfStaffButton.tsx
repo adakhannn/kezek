@@ -4,6 +4,8 @@ import { useRouter } from 'next/navigation';
 import { useState } from 'react';
 
 import { useLanguage } from '@/app/_components/i18n/LanguageProvider';
+import { PlanUpgradeNotice } from '@/components/billing/PlanUpgradeNotice';
+import { planUpgradeFromPayload, type PlanUpgradeInfo } from '@/lib/billing/planUpgrade';
 
 /**
  * «Я сам работаю мастером»: POST /api/staff/self creates or reactivates the owner's own staff card;
@@ -15,10 +17,12 @@ export function SelfStaffButton({ onCreated }: { onCreated?: (staffId: string) =
     const [busy, setBusy] = useState(false);
     const [error, setError] = useState<string | null>(null);
     const [created, setCreated] = useState(false);
+    const [upgrade, setUpgrade] = useState<PlanUpgradeInfo | null>(null);
 
     async function run() {
         setBusy(true);
         setError(null);
+        setUpgrade(null);
         try {
             const response = await fetch('/api/staff/self', {
                 method: 'POST',
@@ -26,6 +30,11 @@ export function SelfStaffButton({ onCreated }: { onCreated?: (staffId: string) =
                 body: '{}',
             });
             const json = (await response.json().catch(() => null)) as { ok?: boolean; message?: string; data?: { staff_id?: string } } | null;
+            const upgradeNeeded = planUpgradeFromPayload(json);
+            if (upgradeNeeded) {
+                setUpgrade(upgradeNeeded);
+                return;
+            }
             if (!json?.ok) {
                 setError(json?.message || t('dashboard.launch.selfStaff.failed', 'Не удалось создать карточку мастера. Попробуйте ещё раз.'));
                 return;
@@ -63,6 +72,7 @@ export function SelfStaffButton({ onCreated }: { onCreated?: (staffId: string) =
                 {t('dashboard.launch.selfStaff.hint', 'Создаст вашу карточку мастера. Вы останетесь владельцем.')}
             </p>
             {error ? <p role="alert" className="type-caption text-red-600 dark:text-red-400">{error}</p> : null}
+            {upgrade ? <PlanUpgradeNotice info={upgrade} onClose={() => setUpgrade(null)} /> : null}
         </div>
     );
 }

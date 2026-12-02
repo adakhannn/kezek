@@ -270,4 +270,5 @@ export const billingRu = {
     'billing.upgrade.thisFeature': 'Этот раздел',
     'billing.upgrade.feature': '«{feature}» доступно на тарифе «{plan}» и выше.',
     'billing.upgrade.featureGeneric': '«{feature}» недоступно на вашем тарифе.',
+    'billing.upgrade.branchLimit': 'На вашем тарифе можно до {limit} филиалов. Больше филиалов — на тарифах «Салон» и «Сеть».',
 } as const;
