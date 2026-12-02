@@ -6,6 +6,7 @@ import type { Translations } from '../LanguageProvider';
 import { adminKy } from './admin.ky';
 import { adminAccessKy } from './adminAccess.ky';
 import { adminAnalyticsKy } from './adminAnalytics.ky';
+import { adminBillingKy } from './adminBilling.ky';
 import { adminCatalogKy } from './adminCatalog.ky';
 import { adminOpsKy } from './adminOps.ky';
 import { analyticsKy } from './analytics';
@@ -71,5 +72,6 @@ export const ky: Translations = Object.assign(
     devKy,
     selectBusinessKy,
     networkCheckKy,
+    adminBillingKy,
     billingKy,
 );

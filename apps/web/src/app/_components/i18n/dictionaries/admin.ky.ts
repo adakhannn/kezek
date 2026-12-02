@@ -209,6 +209,7 @@ export const adminKy = {
     'admin.nav.categories': 'Категориялар',
     'admin.nav.healthCheck': 'Health Check',
     'admin.nav.home': 'Башкы',
+    'admin.nav.billing': 'Тарифтер жана төлөмдөр',
     'admin.nav.monitoring': 'Мониторинг',
     'admin.nav.systemHealth': 'Системанын саламаттыгы',
     'admin.nav.performance': 'Өндүрүмдүүлүк',

@@ -6,6 +6,7 @@ import type { Translations } from '../LanguageProvider';
 import { adminRu } from './admin.ru';
 import { adminAccessRu } from './adminAccess.ru';
 import { adminAnalyticsRu } from './adminAnalytics.ru';
+import { adminBillingRu } from './adminBilling.ru';
 import { adminCatalogRu } from './adminCatalog.ru';
 import { adminOpsRu } from './adminOps.ru';
 import { analyticsRu } from './analytics';
@@ -71,5 +72,6 @@ export const ru: Translations = Object.assign(
     devRu,
     selectBusinessRu,
     networkCheckRu,
+    adminBillingRu,
     billingRu,
 );

@@ -6,6 +6,7 @@ import type { Translations } from '../LanguageProvider';
 import { adminEn } from './admin.en';
 import { adminAccessEn } from './adminAccess.en';
 import { adminAnalyticsEn } from './adminAnalytics.en';
+import { adminBillingEn } from './adminBilling.en';
 import { adminCatalogEn } from './adminCatalog.en';
 import { adminOpsEn } from './adminOps.en';
 import { analyticsEn } from './analytics';
@@ -71,5 +72,6 @@ export const en: Translations = Object.assign(
     devEn,
     selectBusinessEn,
     networkCheckEn,
+    adminBillingEn,
     billingEn,
 );

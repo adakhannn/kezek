@@ -209,6 +209,7 @@ export const adminEn = {
     'admin.nav.categories': 'Categories',
     'admin.nav.healthCheck': 'Health Check',
     'admin.nav.home': 'Home',
+    'admin.nav.billing': 'Plans and payments',
     'admin.nav.monitoring': 'Monitoring',
     'admin.nav.systemHealth': 'System Health',
     'admin.nav.performance': 'Performance',
