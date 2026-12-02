@@ -9,7 +9,7 @@ import { sendEmail } from '@/lib/senders/email';
 import { sendTelegram } from '@/lib/senders/telegram';
 import { sendWhatsApp } from '@/lib/senders/whatsapp';
 
-type Recipient = {
+export type Recipient = {
     userId: string;
     name: string | null;
     emails: string[];
@@ -22,7 +22,7 @@ type Recipient = {
     locale: NotificationLocale;
 };
 
-type AdminClient = {
+export type AdminClient = {
     // Supabase generated types are not stable in this repository yet.
 
     from: SupabaseClient['from'];
@@ -100,7 +100,12 @@ function uniqueEmails(values: Array<string | null | undefined>) {
         .filter(Boolean))];
 }
 
-async function getRecipient(admin: AdminClient, userId: string, fallback: { name?: string | null; email?: string | null }): Promise<Recipient> {
+/**
+ * The channels of one account: verified notification e-mails (else the confirmed sign-in e-mail, never a
+ * typed address), Telegram and WhatsApp when verified and switched on, and the preferred language.
+ * Also used for the tariff reminders to owners (lib/billing/billingNotifications.ts).
+ */
+export async function getRecipient(admin: AdminClient, userId: string, fallback: { name?: string | null; email?: string | null }): Promise<Recipient> {
     const [{ data: profile }, { data: notificationEmails }] = await Promise.all([
         admin
             .from('profiles')

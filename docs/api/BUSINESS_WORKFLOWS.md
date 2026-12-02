@@ -1,6 +1,6 @@
 # API бизнес-процессов, расписаний и пакетов
 
-Статус: справочник реализации; статическая сверка **1 ноября 2026**. Ответственная роль: разработчик API бизнес-кабинета. Здесь описаны 39 METHOD/path, дополняющие [STAFF_AND_FINANCE](STAFF_AND_FINANCE.md), [BOOKING_AND_CATALOG](BOOKING_AND_CATALOG.md) и [AUTH_AND_INTEGRATIONS](AUTH_AND_INTEGRATIONS.md). Полный список явных route exports — [ROUTE_CATALOG](ROUTE_CATALOG.md); вход в документацию — [API-карта](../../API_DOCUMENTATION.md).
+Статус: справочник реализации; статическая сверка **1 ноября 2026**. Ответственная роль: разработчик API бизнес-кабинета. Здесь описаны 48 METHOD/path, дополняющие [STAFF_AND_FINANCE](STAFF_AND_FINANCE.md), [BOOKING_AND_CATALOG](BOOKING_AND_CATALOG.md) и [AUTH_AND_INTEGRATIONS](AUTH_AND_INTEGRATIONS.md). Полный список явных route exports — [ROUTE_CATALOG](ROUTE_CATALOG.md); вход в документацию — [API-карта](../../API_DOCUMENTATION.md).
 
 Сверены файлы route, вызываемые HTTP/helpers/services и схемы. SQL приведён как определение в репозитории; его применение на сервере не проверено. Первичная сверка 1 ноября не запускала приложение/DB/тесты. Для обновлённого ниже Close 10 ноября выполнены локальные API-тесты и изолированные SQL-регрессии на синтетических данных; live/deployment не проверялись. Это не runtime-верификация окружения и не закрытие [инженерных рисков](../ENGINEERING_FINDINGS.md). WEB-кампания остаётся закрытой, автоматизация PAUSED; границы работы — [handoff](../WEB_AGENT_HANDOFF.md).
 
@@ -8,6 +8,7 @@
 
 - [Общие соглашения](#общие-соглашения)
 - [Контекст бизнеса и данные кабинета](#контекст-бизнеса-и-данные-кабинета)
+- [Тариф и оплата](#тариф-и-оплата)
 - [Дополнительные финансы и роли сотрудников](#дополнительные-финансы-и-роли-сотрудников)
 - [Расписания и отсутствия](#расписания-и-отсутствия)
 - [Планы и клиентские пакеты визитов](#планы-и-клиентские-пакеты-визитов)
@@ -218,6 +219,69 @@ Limiter normal/critical означает вызванный preset. С 2026-11-1
 | Ограничения | Сначала читает bookings пользовательским клиентом с biz_id; затем service client читает профили только для найденных bookings без заполненного client_name. Возвращает только непустые восстановленные имена: пропущенный ID не обязательно ошибка или отсутствие клиента |
 
 Список броней кабинета этот маршрут больше не вызывает: имена приходят из `dashboard_bookings_page` (FE-03); маршрут оставлен на один выпуск для уже открытых вкладок. Записи не меняются. Источники: [route](../../apps/web/src/app/api/bookings/client-identities/route.ts), [HTTP/schema](../../apps/web/src/lib/dashboardBookingClientIdentityHttpService.ts), [service](../../apps/web/src/lib/dashboardBookingClientIdentityService.ts).
+
+## Тариф и оплата
+
+Подписка бизнеса на Kezek (тарифы v1, [правила](../billing/TARIFFS.md)), реализация 3 декабря 2026 на ветке `feature/tariffs`: [миграция](../../supabase/migrations/20261203090000_billing_tariffs.sql), [bucket чеков](../../supabase/migrations/20261203090100_billing_receipts_bucket.sql), [HTTP](../../apps/web/src/lib/billing/billingDashboardHttpService.ts), [service](../../apps/web/src/lib/billing/billingDashboardService.ts), [коды ошибок](../../apps/web/src/lib/billing/billingErrors.ts). Проверено [route-тестами](../../apps/web/src/__tests__/api/dashboard/billing.test.ts) и [изолированным SQL-набором](../../scripts/test-billing-isolated.cjs) на синтетических данных; на сервере не запускалось.
+
+| Часть | Контракт |
+| --- | --- |
+| Доступ | `getBizContextForManagers` (cookie сайта или Bearer приложения), текущий бизнес; роль: `owner` (`owner_id` или owner-роль), иначе `super_admin` (открыл бизнес), иначе `manager` (owner/admin/manager бизнеса). Мастер без роли менеджера получает 403. Без сессии — 401 |
+| Права (TARIFFS §7) | Смотреть и сообщать об оплате — все три роли. Реквизиты покупателя, акцепт оферты, счёт, понижение — только `owner`. Отмена/возобновление продления — `owner` и `super_admin`. Иначе 403 `forbidden` «Тарифом и оплатой управляет только владелец бизнеса.», `details.role` |
+| Limiter | Команды: `authenticatedIngress` по адресу, затем на пользователя и бизнес 20 за 10 минут (`checkVerifiedPrincipalRateLimit`); чтения без limiter |
+| Деньги | Суммы — целые тыйыны (`*_tyiyn`, 1 сом = 100), цены тарифов — целые сомы (`price_*_som`) |
+| Ошибки команд | `error` + `details.code` из SQL: 409 `billing_not_launched`, `billing_unavailable` (нет реквизитов Kezek или оферты), `offer_outdated`/`offer_not_accepted` (`details.offer_version` — текущая версия), `buyer_missing`, `downgrade_next_period`, `payment_pending`, `invoice_not_open`, `too_many_reports`, `no_paid_period`; 400 `validation` (`details.field`), `promo_invalid`; 404 `not_found`; 500 без текста БД. Сообщения — на языке запроса (FE-10) |
+
+Ограничения тарифа в других командах: активация мастера сверх лимита (создание, приглашение существующего пользователя, «Я сам мастер», восстановление, правка, принятие заявки) — 409 `plan_limit`, `details: { code: "STAFF_LIMIT_REACHED", active, limit, plan, upgrade_to }`; создание акции (`POST /api/dashboard/branches/[branchId]/promotions`), плана пакета (`POST /api/dashboard/visit-package-plans`), продажа пакета (`POST /api/dashboard/clients/[clientId]/visit-packages`) и правка часов смены (`POST /api/dashboard/staff-shifts/[id]/update-hours`) на тарифе без раздела — 403 `plan_feature_required`, `details: { feature, required_plan, plan }`. Чтения не меняются. `GET /api/dashboard/staff` и `GET /api/dashboard/branches` добавляют `planLimits: { launched, plan_code, status, active_staff, branches, whatsapp_monthly } | null` (null = лимит не удалось прочитать); `branchLimit` и `canCreateBranch` филиалов учитывают лимит тарифа. До запуска тарифов ничего не ограничено.
+
+### GET `/api/dashboard/billing`
+
+<!-- api-contract: GET /api/dashboard/billing -->
+
+`data`: `launched`; `role`; `can_manage` (owner); `can_cancel_renewal`; `can_report_payment`; `entitlements` — результат `business_entitlements`: `{ launched, plan: {code,name_ru,name_ky,name_en}|null, status: trialing|active|past_due|free|null, subscription: {plan_code,status,billing_cycle,trial_ends_at,current_period_start,current_period_end,grace_ends_at,pending_plan_code,cancel_at_period_end,price_locked_until,promo_code,buyer}|null, limits: {active_staff,branches,whatsapp_monthly} (null = без лимита), usage: {active_staff,branches,whatsapp_this_month}, over_limit: {active_staff,branches}, features[] }` (`plan`/`status` — действующие сейчас, с учётом часов); `plans[]` — публичный каталог `{code,name_*,price_month_som,price_year_som,max_active_staff,max_branches,whatsapp_monthly_quota,features,sort}`; `offer: {version,url,tariff_rules_url,accepted,accepted_at,accepted_by_me}`; `tax_profile: {mode: none|vat_included, vat_percent, sales_tax_percent}`; `terms: {grace_days,trial_days,renewal_notice_days,refund_days}`; `open_invoices[]` и `invoices[]` (последние 24: `id,number,plan_code,billing_cycle,period_kind,period_start,period_end,price_tyiyn,discount_tyiyn,total_tyiyn,tax_line,promo_code,status,issued_at,due_at,paid_at,void_reason,has_pending_payment`); `payments[]` (последние 24, `has_receipt` вместо пути); `payment_instructions` — реквизиты продавца `{name,inn,address,bank_name,bik,account,qr_payload,qr_image_url,phone,email}` при открытом счёте, иначе null. Ошибки: 401, 403, 500.
+
+### POST `/api/dashboard/billing/buyer`
+
+<!-- api-contract: POST /api/dashboard/billing/buyer -->
+
+Только owner. Строгий JSON `{ legal_name: 2..300, inn: 14 цифр, address: 5..500 }`. `data: { buyer }`. Нужен до первого счёта (оферта — только для ИП и организаций). 409 `billing_not_launched` до запуска.
+
+### POST `/api/dashboard/billing/accept-offer`
+
+<!-- api-contract: POST /api/dashboard/billing/accept-offer -->
+
+Только owner. `{ offer_version }` — версия, которую показали пользователю (`offer.version`). В журнал `billing_offer_acceptances` пишутся пользователь, бизнес, версия, IP (доверенный заголовок ingress, иначе первый `x-forwarded-for`) и user agent; повтор той же версии ничего не добавляет. `data: { offer_version, accepted_at }`. 409 `offer_outdated`, если версия уже другая; `billing_unavailable`, если оферта не опубликована.
+
+### POST `/api/dashboard/billing/invoices`
+
+<!-- api-contract: POST /api/dashboard/billing/invoices -->
+
+Только owner. `{ plan_code, billing_cycle: month|year }`. Вид счёта решает БД: тот же (или отложенный) тариф оплаченной подписки — `renewal`, дороже — `upgrade`, дешевле — 409 `downgrade_next_period`, иначе `new`. Нужны запуск, реквизиты Kezek, оферта, покупатель и акцепт текущей версии. Тот же открытый счёт возвращается повторно (`reused: true`); другие открытые счета без сообщения об оплате отменяются (`void`, «superseded»), при сообщении на проверке — 409 `payment_pending`. Номер `KZ-ГГГГ-NNNNNN` без пропусков. Скидка — промокод, привязанный супер-админом. `data: { invoice }` — строка `billing_invoices` (снимки `seller`, `buyer`, `tax_line`, `offer_version`, суммы) и `reused`.
+
+### GET `/api/dashboard/billing/invoices/[id]`
+
+<!-- api-contract: GET /api/dashboard/billing/invoices/[id] -->
+
+Счёт текущего бизнеса для печати: `data: { invoice (все поля, без issued_by), plan: {code,name_*}, payments[], payment_instructions (из снимка продавца, только для issued) }`. 400 при не-UUID, 404 для чужого или несуществующего счёта.
+
+### POST `/api/dashboard/billing/invoices/[id]/report-payment`
+
+<!-- api-contract: POST /api/dashboard/billing/invoices/[id]/report-payment -->
+
+Owner, менеджер или super_admin. JSON или `multipart/form-data`: `method: qr|bank_transfer`, `paid_on: YYYY-MM-DD` (не позже сегодня и не раньше дня выпуска − 1 в календаре бизнеса), `bank_reference ≤100`, `payer_name ≤200`, `payer_inn` (14 цифр), необязательный файл `receipt` (JPEG/PNG/WebP/PDF по первым байтам, ≤5 МБ). Нужен референс или чек. Сумма = сумма счёта (частичных оплат нет). Чек сохраняется в приватный bucket `billing-receipts` как `{biz_id}/{invoice_id}/{время}-{8 hex}.{ext}`; при отказе команды файл удаляется. Не больше 3 сообщений на проверке на счёт (409 `too_many_reports`). `data: { payment }` (`has_receipt` вместо пути).
+
+### POST `/api/dashboard/billing/cancel-renewal`, `/api/dashboard/billing/resume-renewal`
+
+<!-- api-contract: POST /api/dashboard/billing/cancel-renewal -->
+<!-- api-contract: POST /api/dashboard/billing/resume-renewal -->
+
+Owner или super_admin, без тела. Отмена: оплаченный период дорабатывает, затем `free` без грейс-периода; открытый счёт на продление без сообщения об оплате отменяется. 409 `no_paid_period` без оплаченной подписки. `data: { entitlements }`.
+
+### POST `/api/dashboard/billing/downgrade`
+
+<!-- api-contract: POST /api/dashboard/billing/downgrade -->
+
+Только owner. `{ plan_code }` — платный тариф дешевле текущего (иначе 400), `null` снимает. Применяется в конце оплаченного периода; счёт на продление выставляется уже на новый тариф. `data: { entitlements }`.
 
 ## Дополнительные финансы и роли сотрудников
 

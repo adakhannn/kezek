@@ -2,7 +2,7 @@
 
 Статус: справочник исходников, общая статическая сверка **2026-11-01**, ENG-31 обновлён и проверен изолированно **2026-11-11**; runtime с remote-сервисами **NOT_RUN**. Владелец: maintainers API. Аудитория: разработчики и эксплуатация. Цель — выбрать правильный метод, разобрать реальный ответ и видеть границы контроля до интеграции. Для исполнения нужен отдельно разрешенный доступ к среде и конкретной операции; destructive/admin actions в рамках этой сверки не выполнялись.
 
-Покрытие: **67 путей / 82 явно экспортированных метода**. Это все `/admin/api/*` и остаток `/api/admin/*`; пять ранее описанных admin endpoints находятся в [AUTH_AND_INTEGRATIONS.md](AUTH_AND_INTEGRATIONS.md). Общий каталог — [API_DOCUMENTATION.md](../../API_DOCUMENTATION.md); правила изменений — [CONTRIBUTING.md](../../CONTRIBUTING.md), открытые проблемы — [ENGINEERING_FINDINGS.md](../ENGINEERING_FINDINGS.md).
+Покрытие: **82 пути / 100 явно экспортированных методов**. Это все `/admin/api/*` и остаток `/api/admin/*`; пять ранее описанных admin endpoints находятся в [AUTH_AND_INTEGRATIONS.md](AUTH_AND_INTEGRATIONS.md). Общий каталог — [API_DOCUMENTATION.md](../../API_DOCUMENTATION.md); правила изменений — [CONTRIBUTING.md](../../CONTRIBUTING.md), открытые проблемы — [ENGINEERING_FINDINGS.md](../ENGINEERING_FINDINGS.md).
 
 
 Обновление 9–10 ноября 2026: прежние unbound VIEW-проверки переведены на общий caller-bound helper; 15 отрицательных [route cases](../../apps/web/src/__tests__/api/admin/caller-bound-role-gates.test.ts) отвергают обычного caller даже при наличии чужого global super_admin. Metrics, metrics/stats, metrics/auth-flow и finance-logs используют [adminHttpAccess](../../apps/web/src/lib/adminHttpAccess.ts) до service client: 401 без identity, 403 без global роли, 503 при ошибке проверки. [Изолированные access tests](../../apps/web/src/__tests__/api/admin/privileged-diagnostics-access.test.ts) прошли; реальный deployment/RLS этим не подтвержден.
@@ -253,3 +253,44 @@ Public contacts — `contact_phone`, `contact_whatsapp`, `contact_email`, `websi
 - Удаление сохраняет бизнесы, строки сотрудников и бронирований, включая исторические контактные поля. Прочие зависимости следуют действующим FK CASCADE/SET NULL; это не полное стирание персональных данных и не универсальная политика хранения всех пользовательских записей. Отдельный service-only due self-deletion сохраняет собственный контракт обезличивания и receipt; его blockers повторно проверяются в момент Auth DELETE.
 
 Операционная последовательность и восстановление неизвестного исхода: [эксплуатация](../OPERATIONS.md#user-lifecycle-eng-31).
+
+## Тарифы (биллинг)
+
+<!-- api-contract: GET /admin/api/billing/subscriptions -->
+<!-- api-contract: GET /admin/api/billing/businesses/[bizId] -->
+<!-- api-contract: POST /admin/api/billing/payments/[id]/confirm -->
+<!-- api-contract: POST /admin/api/billing/payments/[id]/reject -->
+<!-- api-contract: POST /admin/api/billing/refunds -->
+<!-- api-contract: POST /admin/api/billing/subscriptions/[bizId]/set -->
+<!-- api-contract: POST /admin/api/billing/subscriptions/[bizId]/promo -->
+<!-- api-contract: POST /admin/api/billing/invoices -->
+<!-- api-contract: POST /admin/api/billing/invoices/[id]/void -->
+<!-- api-contract: POST /admin/api/billing/invoices/[id]/esf -->
+<!-- api-contract: GET /admin/api/billing/settings -->
+<!-- api-contract: PUT /admin/api/billing/settings -->
+<!-- api-contract: GET /admin/api/billing/plans -->
+<!-- api-contract: PUT /admin/api/billing/plans -->
+<!-- api-contract: GET /admin/api/billing/promo-codes -->
+<!-- api-contract: POST /admin/api/billing/promo-codes -->
+<!-- api-contract: POST /admin/api/billing/launch -->
+<!-- api-contract: GET /admin/api/billing/export -->
+
+Тарифы v1 ([правила](../billing/TARIFFS.md), реализация 3 декабря 2026). Все маршруты: [requireCurrentSuperAdmin](../../apps/web/src/lib/adminHttpAccess.ts) (`CURRENT`: 401/403/503) до service client, затем service-role команда SQL, которая пишет `billing_events` с автором. Ответ `D(data)`; ошибки — `{ok:false,error,message,details:{code}}` по [billingErrors](../../apps/web/src/lib/billing/billingErrors.ts), 400 `validation` с `details.field`. Источники: [HTTP](../../apps/web/src/lib/billing/billingAdminHttpService.ts), [service](../../apps/web/src/lib/billing/billingAdminService.ts), [миграция](../../supabase/migrations/20261203090000_billing_tariffs.sql); [route-тесты](../../apps/web/src/__tests__/api/admin/billing.test.ts).
+
+| METHOD / path | Вход | Успех и ошибки | Эффекты |
+| --- | --- | --- | --- |
+| GET [`/admin/api/billing/subscriptions`](../../apps/web/src/app/admin/api/billing/subscriptions/route.ts) | query `status` (trialing/active/past_due/free), `pending=1` (только с оплатами на проверке), `q` (имя бизнеса), `limit` 1..200 (50), `offset` | `D({items[], total, pending_payments[]})`: строка подписки + `businesses{name,slug,owner_id,is_approved}` + `pending_payments` (число); `pending_payments[]` — до 200 оплат `pending` (старые первыми) с `billing_invoices{number,plan_code,billing_cycle,period_kind,total_tyiyn}`, `business_name`, `has_receipt` | Только чтение |
+| GET [`/admin/api/billing/businesses/[bizId]`](../../apps/web/src/app/admin/api/billing/businesses/[bizId]/route.ts) | UUID | `D({business, entitlements, invoices[], payments[] (+receipt_url, подписанная ссылка на 10 минут), refunds[], events[] (100), acceptances[]})`; 404 | Только чтение |
+| POST [`/admin/api/billing/payments/[id]/confirm`](../../apps/web/src/app/admin/api/billing/payments/[id]/confirm/route.ts) | `{kkm_receipt_no?}` | `D({payment_id, invoice_id, biz_id, number, period_start, period_end, bonus_days, plan_code})`; 404, 409 `payment_not_pending`/`invoice_not_open`/`amount_mismatch` | Одна транзакция: счёт `paid` с периодом, оплата `confirmed`, подписка `active` (новый период — с подтверждения; продление — с конца оплаченного; повышение — с подтверждения + дни остатка × цена_старого / цена_нового). Владельцу — сообщение (Telegram/e-mail, без повтора при сбое) |
+| POST [`/admin/api/billing/payments/[id]/reject`](../../apps/web/src/app/admin/api/billing/payments/[id]/reject/route.ts) | `{reason: 3..500}` | `D(payment)`; 400, 404, 409 | Оплата `rejected`; счёт остаётся открытым; владельцу — сообщение с причиной |
+| POST [`/admin/api/billing/refunds`](../../apps/web/src/app/admin/api/billing/refunds/route.ts) | `{payment_id, amount_tyiyn > 0, reason, reference?}` | `D(refund + moved_to_free, within_14_days)`; 409 `refund_exceeds` (`details.refundable_tyiyn`), `payment_not_confirmed` | Запись возврата (неизменяемая). Полный возврат оплаты действующего периода переводит бизнес на «Старт». Правило 14 дней решает супер-админ: ответ только сообщает `within_14_days` |
+| POST [`/admin/api/billing/subscriptions/[bizId]/set`](../../apps/web/src/app/admin/api/billing/subscriptions/[bizId]/set/route.ts) | `{status: free\|trialing\|active, plan_code?, billing_cycle?, period_end? (ISO с зоной), reason: 5..500}` | `D({entitlements})`; 400 | Ручная смена: `free` → «Старт»; `trialing` до `period_end`; `active` с тарифом и циклом до `period_end` (компенсация днями, договорённости) |
+| POST [`/admin/api/billing/subscriptions/[bizId]/promo`](../../apps/web/src/app/admin/api/billing/subscriptions/[bizId]/promo/route.ts) | `{code \| null}` | `D({entitlements})`; 400 `promo_invalid`, 409 `promo_exhausted` | Промокод применяется к следующим счетам, пока действует; использование считается один раз на бизнес |
+| POST [`/admin/api/billing/invoices`](../../apps/web/src/app/admin/api/billing/invoices/route.ts) | `{biz_id, plan_code, billing_cycle, promo_code?}` | `D({invoice})`; ошибки как у счёта владельца | Счёт от имени супер-админа, с промокодом (привязывается к подписке) |
+| POST [`/admin/api/billing/invoices/[id]/void`](../../apps/web/src/app/admin/api/billing/invoices/[id]/void/route.ts) | `{reason}` | `D({invoice})`; 409 `invoice_not_open`, `payment_pending` | Счёт `void`, номер остаётся занятым |
+| POST [`/admin/api/billing/invoices/[id]/esf`](../../apps/web/src/app/admin/api/billing/invoices/[id]/esf/route.ts) | `{esf_number: 1..64}` | `D({invoice})`; 409, если счёт не оплачен или номер уже есть | Номер ЭСФ один раз |
+| GET, PUT [`/admin/api/billing/settings`](../../apps/web/src/app/admin/api/billing/settings/route.ts) | PUT — частичный строгий объект: `seller{name,inn,address,bank_name,bik,account,qr_payload,qr_image_url,phone,email}`, `tax_profile{mode: none\|vat_included, vat_percent, sales_tax_percent, effective_from: YYYY-MM-DD}`, `offer_version`, `offer_url`, `tariff_rules_url`, `grace_days`, `trial_days`, `launch_trial_days`, `renewal_notice_days` | `D({settings})`; 409 «версия оферты уже использовалась» | `seller` и `tax_profile` заменяются целиком. Выпущенные счета не меняются (снимки) |
+| GET, PUT [`/admin/api/billing/plans`](../../apps/web/src/app/admin/api/billing/plans/route.ts) | PUT `{code, patch: {name_*, price_month_som, price_year_som, max_active_staff (null = без лимита), max_branches, whatsapp_monthly_quota, features[], is_public, sort}}` | GET `D({plans})`, PUT `D({plan + price_locked_subscriptions})` | Повышение цены фиксирует прежнюю цену продления на 30 дней для подписок этого тарифа (`price_locked_until`); уведомление владельцам об изменении цены в v1 не отправляется |
+| GET, POST [`/admin/api/billing/promo-codes`](../../apps/web/src/app/admin/api/billing/promo-codes/route.ts) | POST `{code: A-Z0-9_-, percent 1..99 \| fixed_tyiyn, valid_until?, max_uses?, description?}` — ровно одна скидка | GET `D({promo_codes})`, POST `D({promo_code})`; 409 `conflict` | Создание кода |
+| POST [`/admin/api/billing/launch`](../../apps/web/src/app/admin/api/billing/launch/route.ts) | `{confirm: "LAUNCH"}` | `D({already_launched, launched_at, trials_started})` | Идемпотентно: ставит `launched_at` и даёт каждому бизнесу без подписки 90 дней «Салона» (`trialing`); повтор ничего не меняет |
+| GET [`/admin/api/billing/export`](../../apps/web/src/app/admin/api/billing/export/route.ts) | `kind=invoices\|payments&from=YYYY-MM-DD&to=YYYY-MM-DD` (не больше 366 дней, дни Бишкека) | `text/csv; charset=utf-8`, вложение; 400 | UTF-8 с BOM, разделитель `;`, суммы в сомах с запятой, время по Бишкеку, ячейки защищены от формул ([csv](../../apps/web/src/lib/csv.ts)); счета по дате выпуска, оплаты по дате выписки, до 10 000 строк |
