@@ -31,6 +31,7 @@ describe('plural forms', () => {
             Object.keys(ru).filter((key) => /\.(one|few|many)$/.test(key)).map((key) => key.replace(/\.(one|few|many)$/, '')),
         )].sort();
         expect(bases).toEqual([
+            'billing.current.trialDaysLeft',
             'booking.duration.minutesLong',
             'cabinet.signOut.pending.message',
             'catalog.branches.new.limit.description',
