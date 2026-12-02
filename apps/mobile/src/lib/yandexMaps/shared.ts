@@ -1,0 +1,104 @@
+/*
+ * What every Yandex map page of the app shares (the branch picker in the business cabinet and the
+ * client map of salons): coordinates, the API key and language, the inert page config and the
+ * page shell with the darkened tiles. Pure functions only, so they are unit-tested.
+ */
+
+/** Bishkek centre: the start of a map with nothing better to show. */
+export const DEFAULT_MAP_CENTER = { lat: 42.8746, lon: 74.5698 } as const;
+
+export type LatLon = { lat: number; lon: number };
+
+export type MapLoadErrorReason = 'script' | 'timeout' | 'init';
+
+export const MAP_LOAD_ERROR_REASONS: readonly MapLoadErrorReason[] = ['script', 'timeout', 'init'];
+
+export function isValidLatLon(lat: unknown, lon: unknown): boolean {
+    return (
+        typeof lat === 'number' && typeof lon === 'number' &&
+        Number.isFinite(lat) && Number.isFinite(lon) &&
+        Math.abs(lat) <= 90 && Math.abs(lon) <= 180
+    );
+}
+
+/** The Yandex Maps JS API language: Kyrgyz is not offered, the Russian map is the closest. */
+export function yandexMapsLang(locale: string): 'ru_RU' | 'en_US' {
+    return locale === 'en' ? 'en_US' : 'ru_RU';
+}
+
+/**
+ * The Yandex Maps JS API key: the website's NEXT_PUBLIC_YANDEX_MAPS_API_KEY, given to the app build
+ * as EXPO_PUBLIC_YANDEX_MAPS_API_KEY (or expo.extra.yandexMapsApiKey). Null when not configured.
+ */
+export function resolveYandexMapsApiKey(fromEnv: string | undefined, fromExtra: unknown): string | null {
+    const value = (fromEnv && fromEnv.trim()) || (typeof fromExtra === 'string' ? fromExtra.trim() : '');
+    return value || null;
+}
+
+/** JSON safe to place inside an inline <script>: no "</script>", no HTML comment openers. */
+export function scriptSafeJson(value: unknown): string {
+    return JSON.stringify(value)
+        .replace(/</g, '\\u003c')
+        .replace(/>/g, '\\u003e')
+        .replace(/&/g, '\\u0026')
+        .split(String.fromCharCode(0x2028)).join('\\u2028')
+        .split(String.fromCharCode(0x2029)).join('\\u2029');
+}
+
+/** The app's map pin (accent fill, light ring) as an image URL for a Yandex placemark (44x56). */
+export function markerSvgDataUrl(fill: string, ring: string): string {
+    const svg =
+        '<svg xmlns="http://www.w3.org/2000/svg" width="44" height="56" viewBox="0 0 44 56">' +
+        `<path d="M22 54s18-17.4 18-31A18 18 0 0 0 4 23c0 13.6 18 31 18 31z" fill="${fill}" stroke="${ring}" stroke-width="3"/>` +
+        `<circle cx="22" cy="23" r="7" fill="${ring}"/></svg>`;
+    return `data:image/svg+xml;charset=utf-8,${encodeURIComponent(svg)}`;
+}
+
+/**
+ * The page shell: a full-bleed #map, the config as an inert global, then the page script.
+ * Yandex has no dark scheme in API 2.1: in the dark theme the tile layer is inverted and re-hued,
+ * markers are not.
+ */
+export function buildYandexMapPage({ configGlobal, config, background, dark, script }: {
+    configGlobal: string;
+    config: unknown;
+    background: string;
+    dark: boolean;
+    script: string;
+}): string {
+    const darkCss = dark
+        ? '[class*="ground-pane"]{filter:invert(1) hue-rotate(180deg) brightness(0.92) contrast(0.88) saturate(0.55);}'
+        : '';
+    return `<!DOCTYPE html>
+<html>
+<head>
+<meta charset="utf-8" />
+<meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1, user-scalable=no" />
+<style>
+html,body,#map{margin:0;padding:0;width:100%;height:100%;overflow:hidden;background:${background};}
+body{-webkit-tap-highlight-color:transparent;-webkit-user-select:none;user-select:none;}
+${darkCss}
+</style>
+</head>
+<body>
+<div id="map"></div>
+<script>window.${configGlobal} = ${scriptSafeJson(config)};</script>
+<script>${script}</script>
+</body>
+</html>`;
+}
+
+/**
+ * WebView navigation of a map page: the page itself and the API's frames load; a tapped link
+ * (Yandex terms, the logo) leaves the app. Returns whether the WebView may load the request.
+ */
+export function mapPageMayLoad(
+    request: { url: string; isTopFrame?: boolean },
+    baseUrl: string | undefined,
+    openExternal: (url: string) => void,
+): boolean {
+    if (request.isTopFrame === false || !/^https?:/i.test(request.url)) return true;
+    if (baseUrl && request.url.startsWith(baseUrl)) return true;
+    openExternal(request.url);
+    return false;
+}

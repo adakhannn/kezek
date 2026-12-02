@@ -1,5 +1,8 @@
 import { colors } from '../../../../constants/colors';
+import { buildYandexMapPage, markerSvgDataUrl } from '../../../../lib/yandexMaps/shared';
 import { MAP_PICKER_SOURCE, type MapPickerStart } from './mapPickerBridge';
+
+export { scriptSafeJson } from '../../../../lib/yandexMaps/shared';
 
 export type MapPickerPageConfig = {
     apiKey: string;
@@ -14,24 +17,6 @@ export type MapPickerPageConfig = {
     /** Milliseconds before a map that never became ready is reported as failed. */
     timeoutMs?: number;
 };
-
-/** JSON safe to place inside an inline <script>: no "</script>", no HTML comment openers. */
-export function scriptSafeJson(value: unknown): string {
-    return JSON.stringify(value)
-        .replace(/</g, '\\u003c')
-        .replace(/>/g, '\\u003e')
-        .replace(/&/g, '\\u0026')
-        .split(String.fromCharCode(0x2028)).join('\\u2028')
-        .split(String.fromCharCode(0x2029)).join('\\u2029');
-}
-
-function markerSvg(accent: string): string {
-    const svg =
-        '<svg xmlns="http://www.w3.org/2000/svg" width="44" height="56" viewBox="0 0 44 56">' +
-        `<path d="M22 54s18-17.4 18-31A18 18 0 0 0 4 23c0 13.6 18 31 18 31z" fill="${accent}" stroke="${colors.text.light}" stroke-width="3"/>` +
-        `<circle cx="22" cy="23" r="7" fill="${colors.text.light}"/></svg>`;
-    return `data:image/svg+xml;charset=utf-8,${encodeURIComponent(svg)}`;
-}
 
 /* The page script. ES5 on purpose: it runs in whatever system WebView the phone has. */
 const PAGE_SCRIPT = `
@@ -188,33 +173,18 @@ const PAGE_SCRIPT = `
  * app's own marker, darkened tiles. Search, address and buttons are native, above the WebView.
  */
 export function buildMapPickerHtml(config: MapPickerPageConfig): string {
-    const pageConfig = {
-        tag: MAP_PICKER_SOURCE,
-        apiKey: config.apiKey,
-        lang: config.lang,
-        start: config.start,
-        marker: markerSvg(config.accent),
-        timeoutMs: config.timeoutMs ?? 20000,
-    };
-    // Yandex has no dark scheme in API 2.1: the tile layer is inverted and re-hued, the marker is not.
-    const darkCss = config.dark
-        ? '[class*="ground-pane"]{filter:invert(1) hue-rotate(180deg) brightness(0.92) contrast(0.88) saturate(0.55);}'
-        : '';
-    return `<!DOCTYPE html>
-<html>
-<head>
-<meta charset="utf-8" />
-<meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1, user-scalable=no" />
-<style>
-html,body,#map{margin:0;padding:0;width:100%;height:100%;overflow:hidden;background:${config.background};}
-body{-webkit-tap-highlight-color:transparent;-webkit-user-select:none;user-select:none;}
-${darkCss}
-</style>
-</head>
-<body>
-<div id="map"></div>
-<script>window.__KEZEK_MAP_PICKER_CONFIG__ = ${scriptSafeJson(pageConfig)};</script>
-<script>${PAGE_SCRIPT}</script>
-</body>
-</html>`;
+    return buildYandexMapPage({
+        configGlobal: '__KEZEK_MAP_PICKER_CONFIG__',
+        config: {
+            tag: MAP_PICKER_SOURCE,
+            apiKey: config.apiKey,
+            lang: config.lang,
+            start: config.start,
+            marker: markerSvgDataUrl(config.accent, colors.text.light),
+            timeoutMs: config.timeoutMs ?? 20000,
+        },
+        background: config.background,
+        dark: config.dark,
+        script: PAGE_SCRIPT,
+    });
 }

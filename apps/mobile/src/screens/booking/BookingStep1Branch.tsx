@@ -1,3 +1,4 @@
+import { useEffect, useRef } from 'react';
 import { StyleSheet, View } from 'react-native';
 import { useNavigation, useRoute, type RouteProp as NavigationRouteProp } from '@react-navigation/native';
 import type { NativeStackNavigationProp } from '@react-navigation/native-stack';
@@ -20,6 +21,8 @@ import type { BookingInitialData } from '../bookingFlow/useBookingScreenData';
 
 type RouteParams = {
     slug: string;
+    /** A branch chosen before the flow (the map card, a ?branch= link): selected once it is loaded. */
+    branch?: string;
 };
 
 type NavigationProp = NativeStackNavigationProp<RootStackParamList>;
@@ -32,8 +35,9 @@ type BookingStep1BranchProps = {
 export default function BookingStep1Branch({ initialData }: BookingStep1BranchProps) {
     const navigation = useNavigation<NavigationProp>();
     const route = useRoute<BookingStep1RouteProp>();
-    const { slug } = route.params || {};
+    const { slug, branch: presetBranch } = route.params || {};
     const { bookingData, hydrateInitialData, setBranchId } = useBooking();
+    const presetApplied = useRef<string | null>(null);
     const { t } = useLanguage();
     const preparedData = initialData?.business.slug === slug ? initialData : undefined;
     const {
@@ -47,6 +51,15 @@ export default function BookingStep1Branch({ initialData }: BookingStep1BranchPr
         hydrateInitialData,
     });
     const businessData = preparedData ?? fallbackData;
+
+    // Once per preset: a later tap on another branch is the client's choice and stays.
+    useEffect(() => {
+        if (!presetBranch || presetApplied.current === presetBranch) return;
+        if (bookingData.business?.slug !== slug) return;
+        if (!bookingData.branches.some((branch) => branch.id === presetBranch)) return;
+        presetApplied.current = presetBranch;
+        if (bookingData.branchId !== presetBranch) setBranchId(presetBranch);
+    }, [presetBranch, slug, bookingData.business?.slug, bookingData.branches, bookingData.branchId, setBranchId]);
 
     const handleSelectBranch = (branchId: string) => {
         setBranchId(branchId);

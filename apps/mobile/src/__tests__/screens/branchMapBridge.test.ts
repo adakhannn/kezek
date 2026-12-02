@@ -1,0 +1,277 @@
+import vm from 'node:vm';
+
+import {
+    ALL_CATEGORIES,
+    BRANCH_MAP_SOURCE,
+    branchCardActions,
+    branchMapCategories,
+    buildBranchMapCommand,
+    filterBranchesByCategory,
+    markersCommand,
+    normalizeBranchMapRows,
+    parseBranchMapMessage,
+    type BranchMapCommand,
+    type BranchMapItem,
+} from '../../screens/map/branchMapBridge';
+import { buildBranchMapHtml } from '../../screens/map/branchMapHtml';
+import { mapPageMayLoad } from '../../lib/yandexMaps/shared';
+
+const row = (over: Partial<BranchMapItem> = {}): BranchMapItem => ({
+    id: 'br-1',
+    businessId: 'biz-1',
+    businessName: 'Low Fade',
+    businessSlug: 'low-fade',
+    branchName: 'Центр',
+    address: 'Ош, Ленина 1',
+    lat: 40.513,
+    lon: 72.816,
+    categoryId: 'cat-hair',
+    categoryName: 'Парикмахерские',
+    ...over,
+});
+
+describe('branches of the map (GET /api/branches/map)', () => {
+    test('takes the { ok, data } answer and skips rows without coordinates or id', () => {
+        const rows = normalizeBranchMapRows({
+            ok: true,
+            data: [
+                row(),
+                row({ id: 'br-2', lat: Number.NaN }),
+                { ...row({ id: 'br-3' }), lat: null },
+                row({ id: 'br-4', lat: 0, lon: 0 }),
+                row({ id: '' }),
+                row({ id: 'br-1' }), // a duplicate
+                { ...row({ id: 'br-5' }), lat: '40.52', lon: '72.8', businessSlug: '  ', address: '' },
+                null,
+                'junk',
+            ],
+        });
+        expect(rows.map((r) => r.id)).toEqual(['br-1', 'br-5']);
+        expect(rows[1]).toMatchObject({ lat: 40.52, lon: 72.8, businessSlug: null, address: null });
+        expect(normalizeBranchMapRows([row()])).toHaveLength(1);
+        expect(normalizeBranchMapRows({ ok: false })).toEqual([]);
+        expect(normalizeBranchMapRows(null)).toEqual([]);
+    });
+
+    test('categories come from the data, labelled by name else id, sorted (Russian order), with counts', () => {
+        const branches = [
+            row(),
+            row({ id: 'br-2', categoryId: 'cat-nails', categoryName: 'Ногти' }),
+            row({ id: 'br-3' }),
+            row({ id: 'br-4', categoryId: 'cat-x', categoryName: null }),
+            row({ id: 'br-5', categoryId: null, categoryName: null }),
+        ];
+        expect(branchMapCategories(branches)).toEqual([
+            { id: 'cat-nails', label: 'Ногти', count: 1 },
+            { id: 'cat-hair', label: 'Парикмахерские', count: 2 },
+            { id: 'cat-x', label: 'cat-x', count: 1 },
+        ]);
+        expect(filterBranchesByCategory(branches, ALL_CATEGORIES)).toHaveLength(5);
+        expect(filterBranchesByCategory(branches, 'cat-hair').map((b) => b.id)).toEqual(['br-1', 'br-3']);
+        expect(filterBranchesByCategory(branches, 'gone')).toEqual([]);
+    });
+});
+
+describe('branch map bridge: WebView -> React Native', () => {
+    const msg = (body: Record<string, unknown>) => JSON.stringify({ source: BRANCH_MAP_SOURCE, ...body });
+
+    test('parses the page events and ignores everything else', () => {
+        expect(parseBranchMapMessage(msg({ type: 'ready' }))).toEqual({ type: 'ready' });
+        expect(parseBranchMapMessage(msg({ type: 'select', id: 'br-1' }))).toEqual({ type: 'select', id: 'br-1' });
+        expect(parseBranchMapMessage(msg({ type: 'select', id: 42 }))).toBeNull();
+        expect(parseBranchMapMessage(msg({ type: 'mapTap' }))).toEqual({ type: 'mapTap' });
+        expect(parseBranchMapMessage(msg({ type: 'error', reason: 'timeout' }))).toEqual({ type: 'error', reason: 'timeout' });
+        expect(parseBranchMapMessage(msg({ type: 'error', reason: 'weird' }))).toEqual({ type: 'error', reason: 'init' });
+        expect(parseBranchMapMessage(msg({ type: 'unknown' }))).toBeNull();
+        expect(parseBranchMapMessage(JSON.stringify({ source: 'kezek-map-picker', type: 'ready' }))).toBeNull();
+        expect(parseBranchMapMessage('not json')).toBeNull();
+    });
+});
+
+describe('branch map bridge: React Native -> WebView', () => {
+    test('the injected script hands the page the command as a JSON string, never as code', () => {
+        const run = jest.fn();
+        const window: Record<string, unknown> = { __kezekBranchMap: { run } };
+        const command: BranchMapCommand = { type: 'select', id: `"); window.hacked = true; ("</script>` };
+        expect(vm.runInContext(buildBranchMapCommand(command), vm.createContext({ window }))).toBe(true);
+        expect(window.hacked).toBeUndefined();
+        expect(JSON.parse(run.mock.calls[0][0])).toEqual(command);
+        expect(vm.runInContext(buildBranchMapCommand(command), vm.createContext({ window: {} }))).toBe(true);
+    });
+
+    test('markers carry only the id and coordinates', () => {
+        expect(markersCommand([row()], true)).toEqual({ type: 'setBranches', branches: [{ id: 'br-1', lat: 40.513, lon: 72.816 }], fit: true });
+    });
+});
+
+describe('the card of a chosen branch', () => {
+    test('booking with the branch chosen, the business page and directions', () => {
+        expect(branchCardActions(row(), 'android')).toEqual({
+            booking: { slug: 'low-fade', branch: 'br-1', previewName: 'Low Fade' },
+            business: { slug: 'low-fade', previewName: 'Low Fade' },
+            directionsUrl: 'https://www.google.com/maps/dir/?api=1&destination=40.513%2C72.816',
+        });
+        expect(branchCardActions(row(), 'ios').directionsUrl).toBe('https://maps.apple.com/?daddr=40.513%2C72.816');
+    });
+
+    test('a business without a public page offers no booking, only directions', () => {
+        const actions = branchCardActions(row({ businessSlug: null }), 'android');
+        expect(actions.booking).toBeNull();
+        expect(actions.business).toBeNull();
+        expect(actions.directionsUrl).toContain('destination=40.513');
+    });
+});
+
+describe('map page navigation', () => {
+    test('the page and frames stay, a tapped outside link opens outside', () => {
+        const open = jest.fn();
+        const base = 'https://kezek.vercel.app/';
+        expect(mapPageMayLoad({ url: 'https://kezek.vercel.app/' }, base, open)).toBe(true);
+        expect(mapPageMayLoad({ url: 'https://api-maps.yandex.ru/frame', isTopFrame: false }, base, open)).toBe(true);
+        expect(mapPageMayLoad({ url: 'about:blank' }, base, open)).toBe(true);
+        expect(mapPageMayLoad({ url: 'https://yandex.ru/legal/maps_termsofuse' }, base, open)).toBe(false);
+        expect(open).toHaveBeenCalledWith('https://yandex.ru/legal/maps_termsofuse');
+    });
+});
+
+/* ===== the page script itself, against a fake Yandex Maps API ===== */
+
+type Placemark = { coords: number[]; options: Record<string, unknown>; handlers: Record<string, () => void> };
+
+function fakeYmaps() {
+    const mapHandlers: Record<string, () => void> = {};
+    const placemarks: Placemark[] = [];
+    const clusterers: { options: Record<string, unknown>; objects: Placemark[] }[] = [];
+    const state = { center: [0, 0], zoom: 0, bounds: null as unknown, added: [] as unknown[] };
+    const api = {
+        ready: (ok: () => void) => ok(),
+        Map: function Map(this: Record<string, unknown>, _id: string, opts: { center: number[]; zoom: number }) {
+            state.center = opts.center;
+            state.zoom = opts.zoom;
+            this.events = { add: (type: string, cb: () => void) => { mapHandlers[type] = cb; } };
+            this.geoObjects = { add: (o: unknown) => state.added.push(o) };
+            this.getZoom = () => state.zoom;
+            this.setCenter = (c: number[], z: number) => { state.center = c; state.zoom = z; };
+            this.panTo = (c: number[]) => { state.center = c; };
+            this.setBounds = (b: unknown) => { state.bounds = b; };
+        },
+        Clusterer: function Clusterer(this: Record<string, unknown>, options: Record<string, unknown>) {
+            const cluster = { options, objects: [] as Placemark[] };
+            clusterers.push(cluster);
+            this.add = (objects: { __mark: Placemark }[]) => { cluster.objects.push(...objects.map((o) => o.__mark)); };
+            this.removeAll = () => { cluster.objects = []; };
+            this.getBounds = () => [[40, 72], [41, 73]];
+        },
+        Placemark: function Placemark(this: Record<string, unknown>, coords: number[], _props: unknown, options: Record<string, unknown>) {
+            const mark: Placemark = { coords, options: { ...options }, handlers: {} };
+            placemarks.push(mark);
+            this.__mark = mark;
+            this.options = { set: (key: string, value: unknown) => { mark.options[key] = value; } };
+            this.geometry = { setCoordinates: (c: number[]) => { mark.coords = c; } };
+            this.events = { add: (type: string, cb: () => void) => { mark.handlers[type] = cb; } };
+        },
+    };
+    return { api, mapHandlers, placemarks, clusterers, state };
+}
+
+function runPage(html: string, ymaps: ReturnType<typeof fakeYmaps>) {
+    const posted: Record<string, unknown>[] = [];
+    let script: Record<string, (() => void) | string | boolean> = {};
+    const window: Record<string, unknown> = {
+        ReactNativeWebView: { postMessage: (data: string) => posted.push(JSON.parse(data)) },
+    };
+    const context = vm.createContext({
+        window,
+        document: { createElement: () => (script = {}), head: { appendChild: () => undefined } },
+        setTimeout: () => 0,
+        clearTimeout: () => undefined,
+        encodeURIComponent,
+        JSON,
+        Math,
+        Object,
+    });
+    for (const [, code] of html.matchAll(/<script>([\s\S]*?)<\/script>/g)) vm.runInContext(code, context);
+    const load = () => {
+        window.ymaps = ymaps.api;
+        (context as Record<string, unknown>).ymaps = ymaps.api;
+        (script.onload as () => void)();
+    };
+    const run = (command: BranchMapCommand) => vm.runInContext(buildBranchMapCommand(command), vm.createContext({ window }));
+    return { posted, script: () => script, load, run };
+}
+
+describe('branch map page (branchMapHtml)', () => {
+    const config = {
+        apiKey: 'key',
+        lang: 'ru_RU' as const,
+        background: '#0b1220',
+        accent: '#6366f1',
+        selectedAccent: '#ec4899',
+        ring: '#ffffff',
+        userDot: '#60a5fa',
+        dark: true,
+    };
+
+    test('loads API 2.1 with the key, darkens tiles, clusters markers and fits them', () => {
+        const html = buildBranchMapHtml(config);
+        expect(html).toContain('ground-pane');
+        expect(buildBranchMapHtml({ ...config, dark: false })).not.toContain('ground-pane');
+        const ymaps = fakeYmaps();
+        const page = runPage(html, ymaps);
+        expect(page.script().src).toBe('https://api-maps.yandex.ru/2.1/?apikey=key&lang=ru_RU');
+        page.load();
+        expect(page.posted).toEqual([{ type: 'ready', source: BRANCH_MAP_SOURCE }]);
+        expect(ymaps.clusterers[0].options).toMatchObject({ clusterIconColor: '#6366f1', clusterHasBalloon: false });
+
+        page.run(markersCommand([row(), row({ id: 'br-2', lat: 40.52, lon: 72.8 })], true));
+        expect(ymaps.clusterers[0].objects.map((m) => m.coords)).toEqual([[40.513, 72.816], [40.52, 72.8]]);
+        expect(ymaps.state.bounds).toEqual([[40, 72], [41, 73]]);
+
+        // One branch: the map centres on it instead of fitting a zero-size box.
+        page.run(markersCommand([row()], true));
+        expect(ymaps.clusterers[0].objects).toHaveLength(1);
+        expect(ymaps.state.center).toEqual([40.513, 72.816]);
+        expect(ymaps.state.zoom).toBe(15);
+    });
+
+    test('a marker tap selects it; a map tap and the select command clear it', () => {
+        const ymaps = fakeYmaps();
+        const page = runPage(buildBranchMapHtml(config), ymaps);
+        page.load();
+        page.run(markersCommand([row(), row({ id: 'br-2' })], false));
+        const [first, second] = ymaps.clusterers[0].objects;
+
+        first.handlers.click();
+        expect(page.posted[page.posted.length - 1]).toEqual({ type: 'select', id: 'br-1', source: BRANCH_MAP_SOURCE });
+        expect(first.options.iconImageSize).toEqual([52, 66]);
+
+        second.handlers.click();
+        expect(first.options.iconImageSize).toEqual([44, 56]);
+        expect(second.options.iconImageSize).toEqual([52, 66]);
+
+        page.run({ type: 'select', id: null });
+        expect(second.options.iconImageSize).toEqual([44, 56]);
+
+        ymaps.mapHandlers.click();
+        expect(page.posted[page.posted.length - 1]).toEqual({ type: 'mapTap', source: BRANCH_MAP_SOURCE });
+    });
+
+    test('showUser places one dot and centres on it', () => {
+        const ymaps = fakeYmaps();
+        const page = runPage(buildBranchMapHtml(config), ymaps);
+        page.load();
+        page.run({ type: 'showUser', lat: 40.5, lon: 72.8 });
+        page.run({ type: 'showUser', lat: 40.6, lon: 72.9 });
+        const dots = ymaps.placemarks.filter((m) => (m.options.iconImageSize as number[])[0] === 24);
+        expect(dots).toHaveLength(1);
+        expect(dots[0].coords).toEqual([40.6, 72.9]);
+        expect(ymaps.state.center).toEqual([40.6, 72.9]);
+        expect(ymaps.state.zoom).toBe(14);
+    });
+
+    test('a script that fails to load is reported', () => {
+        const page = runPage(buildBranchMapHtml(config), fakeYmaps());
+        (page.script().onerror as () => void)();
+        expect(page.posted).toEqual([{ type: 'error', reason: 'script', source: BRANCH_MAP_SOURCE }]);
+    });
+});

@@ -8,6 +8,7 @@ import { useBookingScreenData } from './bookingFlow/useBookingScreenData';
 type BookingRouteParams = {
     slug: string;
     previewName?: string;
+    branch?: string;
 };
 
 type BookingScreenRouteProp = RouteProp<{ params: BookingRouteParams }, 'params'>;

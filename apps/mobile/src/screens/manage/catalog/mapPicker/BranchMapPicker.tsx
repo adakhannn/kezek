@@ -3,7 +3,6 @@ import { ActivityIndicator, Keyboard, Linking, Modal, ScrollView, StyleSheet, Te
 import { WebView } from 'react-native-webview';
 import type { WebViewMessageEvent } from 'react-native-webview';
 import { SafeAreaInsetsContext } from 'react-native-safe-area-context';
-import Constants from 'expo-constants';
 import * as Location from 'expo-location';
 import { Ionicons } from '@expo/vector-icons';
 
@@ -18,9 +17,8 @@ import { colors } from '../../../../constants/colors';
 import { elevation, layout, radii, space, typeScale } from '../../../../constants/theme';
 import { useNetworkStatus } from '../../../../hooks/useNetworkStatus';
 import { useLanguage } from '../../../../i18n';
-import { getMobileApiUrl } from '../../../../lib/apiUrl';
-import { useQuery } from '@tanstack/react-query';
-import { apiRequest } from '../../../../lib/api';
+import { mapPageMayLoad } from '../../../../lib/yandexMaps/shared';
+import { useYandexMapsSetup } from '../../../../lib/yandexMaps/useYandexMapsSetup';
 import {
     buildMapPickerCommand,
     initialMapPickerState,
@@ -28,7 +26,6 @@ import {
     mapPickerResult,
     parseMapPickerMessage,
     resolveMapPickerStart,
-    resolveYandexMapsApiKey,
     yandexMapsLang,
     type LatLon,
     type MapPickerCommand,
@@ -53,20 +50,6 @@ type Props = {
 
 /** How long the picker waits for the phone's last known position before opening on the city. */
 const LAST_POSITION_WAIT_MS = 1500;
-
-function yandexKey(): string | null {
-    // EXPO_PUBLIC_* is inlined at build time only when read literally.
-    return resolveYandexMapsApiKey(process.env.EXPO_PUBLIC_YANDEX_MAPS_API_KEY, Constants.expoConfig?.extra?.yandexMapsApiKey);
-}
-
-/** The website's origin: the page runs "on" it, so the key's allowed-referrer rule matches. */
-function pageBaseUrl(): string | undefined {
-    try {
-        return `${getMobileApiUrl()}/`;
-    } catch {
-        return undefined;
-    }
-}
 
 async function lastKnownPosition(): Promise<LatLon | null> {
     try {
@@ -127,18 +110,7 @@ function MapPickerBody({ initialPoint, initialAddress, city, onClose, onConfirm 
     const insets = useContext(SafeAreaInsetsContext);
     const network = useNetworkStatus();
     const webViewRef = useRef<React.ElementRef<typeof WebView>>(null);
-    const buildKey = useMemo(yandexKey, []);
-    // Without a key in the app build, the website's public map key is used (GET /api/public/maps-config),
-    // so the picker needs no extra build setting.
-    const remoteKey = useQuery({
-        queryKey: ['maps-config'],
-        queryFn: () => apiRequest<{ ok?: boolean; data?: { yandexMapsApiKey?: string | null } }>('/public/maps-config'),
-        enabled: !buildKey,
-        staleTime: 60 * 60 * 1000,
-    });
-    const apiKey = buildKey ?? resolveYandexMapsApiKey(remoteKey.data?.data?.yandexMapsApiKey ?? undefined, undefined);
-    const keyLoading = !buildKey && remoteKey.isLoading;
-    const baseUrl = useMemo(pageBaseUrl, []);
+    const { apiKey, keyLoading, baseUrl } = useYandexMapsSetup();
     const [state, dispatch] = useReducer(mapPickerReducer, { point: initialPoint, address: initialAddress }, initialMapPickerState);
     const [start, setStart] = useState<MapPickerStart | null>(() => (initialPoint ? resolveMapPickerStart({ point: initialPoint }) : null));
     const [reloadKey, setReloadKey] = useState(0);
@@ -286,13 +258,7 @@ function MapPickerBody({ initialPoint, initialAddress, city, onClose, onConfirm 
                                 originWhitelist={['*']}
                                 onMessage={handleMessage}
                                 onError={() => dispatch({ type: 'error', reason: 'script' })}
-                                onShouldStartLoadWithRequest={(request) => {
-                                    // The page itself and the API's frames load; a tapped link (terms, logo) opens outside.
-                                    if (request.isTopFrame === false || !/^https?:/i.test(request.url)) return true;
-                                    if (baseUrl && request.url.startsWith(baseUrl)) return true;
-                                    void Linking.openURL(request.url);
-                                    return false;
-                                }}
+                                onShouldStartLoadWithRequest={(request) => mapPageMayLoad(request, baseUrl, (url) => { void Linking.openURL(url); })}
                                 javaScriptEnabled
                                 domStorageEnabled
                                 setSupportMultipleWindows={false}

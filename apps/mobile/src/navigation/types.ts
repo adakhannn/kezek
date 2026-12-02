@@ -13,7 +13,8 @@ export type RootStackParamList = {
     BookingDetails: { id: string };
     /** The public business page (/b/<slug>), before the booking steps. */
     Business: { slug: string; previewName?: string };
-    Booking: { slug: string; previewName?: string };
+    /** branch: the branch to start with (the website's /b/<slug>/booking?branch=<id>, the map card). */
+    Booking: { slug: string; previewName?: string; branch?: string };
     BookingStep1Branch: { slug: string };
     BookingStep2Service: undefined;
     BookingStep3Staff: undefined;

@@ -426,7 +426,7 @@ Limiter: `public/shared` = 10 / 60 секунд, `publicRead` = 300 / 60 сек�
 <!-- api-contract: GET /api/public/maps-config -->
 ### GET `/api/public/maps-config`
 
-Источники: [route](../../apps/web/src/app/api/public/maps-config/route.ts), [env](../../apps/web/src/lib/env.ts) (`getYandexMapsApiKey`); потребитель — выбор точки филиала на карте в приложении ([BranchMapPicker](../../apps/mobile/src/screens/manage/catalog/mapPicker/BranchMapPicker.tsx)).
+Источники: [route](../../apps/web/src/app/api/public/maps-config/route.ts), [env](../../apps/web/src/lib/env.ts) (`getYandexMapsApiKey`); потребители в приложении (общий [useYandexMapsSetup](../../apps/mobile/src/lib/yandexMaps/useYandexMapsSetup.ts)) — выбор точки филиала на карте ([BranchMapPicker](../../apps/mobile/src/screens/manage/catalog/mapPicker/BranchMapPicker.tsx)) и клиентская карта салонов ([MapScreen](../../apps/mobile/src/screens/MapScreen.tsx)).
 
 | Аспект | Контракт |
 | --- | --- |
@@ -438,7 +438,7 @@ Limiter: `public/shared` = 10 / 60 секунд, `publicRead` = 300 / 60 сек�
 <!-- api-contract: GET /api/branches/map -->
 ### GET `/api/branches/map`
 
-Источники: [route](../../apps/web/src/app/api/branches/map/route.ts) → [HTTP](../../apps/web/src/lib/branchesMapHttpService.ts) → [service и BranchMapItem](../../apps/web/src/lib/branchesMapService.ts), [общий загрузчик филиалов](../../apps/web/src/lib/branches/approvedBranches.ts).
+Источники: [route](../../apps/web/src/app/api/branches/map/route.ts) → [HTTP](../../apps/web/src/lib/branchesMapHttpService.ts) → [service и BranchMapItem](../../apps/web/src/lib/branchesMapService.ts), [общий загрузчик филиалов](../../apps/web/src/lib/branches/approvedBranches.ts). Потребители: страница сайта /map и карта салонов в приложении ([MapScreen](../../apps/mobile/src/screens/MapScreen.tsx), без query-параметров; категории фильтруются на устройстве).
 
 | Аспект | Контракт |
 | --- | --- |

@@ -1,137 +1,263 @@
 import React from 'react';
-import { fireEvent, render, screen } from '@testing-library/react-native';
-import { Linking } from 'react-native';
-import * as SecureStore from 'expo-secure-store';
+import { act, fireEvent, render, screen, waitFor } from '@testing-library/react-native';
+import { QueryClientProvider } from '@tanstack/react-query';
+import { BackHandler, Linking } from 'react-native';
+import * as Location from 'expo-location';
+import { useNetworkState } from 'expo-network';
 
-import { LanguageProvider } from '../../i18n';
-import { LOCALE_STORAGE_KEY } from '../../i18n/localeStorage';
+import { apiRequest } from '../../lib/api';
 import MapScreen from '../../screens/MapScreen';
-import {
-    buildMobileMapUrl,
-    getBookingSlugFromMapUrl,
-    isSameOriginMapUrl,
-} from '../../screens/map/mapNavigation';
+import { BRANCH_MAP_SOURCE, type BranchMapCommand } from '../../screens/map/branchMapBridge';
+import { createTestQueryClient } from '../testQueryClient';
 
 const mockNavigate = jest.fn();
+jest.mock('@react-navigation/native', () => {
+    const React = require('react');
+    return {
+        useNavigation: () => ({ navigate: mockNavigate, goBack: jest.fn() }),
+        // The screen is focused for the whole test.
+        useFocusEffect: (effect: () => void | (() => void)) => React.useEffect(effect, [effect]),
+    };
+});
 
-jest.mock('@react-navigation/native', () => ({
-    useNavigation: () => ({
-        navigate: mockNavigate,
-    }),
-}));
+const mockShowToast = jest.fn();
+jest.mock('../../contexts/ToastContext', () => ({ useToast: () => ({ showToast: mockShowToast }) }));
+jest.mock('../../lib/api', () => ({ apiRequest: jest.fn() }));
 
-jest.mock('../../lib/apiUrl', () => ({
-    getMobileApiUrl: () => 'https://kezek.kg',
-}));
-
-describe('mapNavigation helpers', () => {
-    test('builds mobile map URL from API origin', () => {
-        expect(buildMobileMapUrl('https://kezek.kg/')).toBe('https://kezek.kg/map?mobile=1&lang=ru');
-        expect(buildMobileMapUrl('https://kezek.kg', 'ky')).toBe('https://kezek.kg/map?mobile=1&lang=ky');
-        expect(buildMobileMapUrl('https://kezek.kg', 'en')).toBe('https://kezek.kg/map?mobile=1&lang=en');
+const mockInject = jest.fn();
+jest.mock('react-native-webview', () => {
+    const React = require('react');
+    const { View } = require('react-native');
+    const WebView = React.forwardRef((props: Record<string, unknown>, ref: unknown) => {
+        React.useImperativeHandle(ref, () => ({ injectJavaScript: mockInject, reload: jest.fn(), stopLoading: jest.fn() }));
+        return React.createElement(View, props);
     });
+    return { WebView };
+});
 
-    test('extracts booking slug from web map booking links', () => {
-        expect(getBookingSlugFromMapUrl('https://kezek.kg/b/low-fade/booking')).toBe('low-fade');
-        expect(getBookingSlugFromMapUrl('https://kezek.kg/ru/b/low-fade/booking?branch=1')).toBe('low-fade');
-        expect(getBookingSlugFromMapUrl('https://kezek.kg/map')).toBeNull();
-    });
+const api = apiRequest as jest.MockedFunction<typeof apiRequest>;
 
-    test('allows only same-origin map navigation as in-app map navigation', () => {
-        expect(isSameOriginMapUrl('https://kezek.kg/map?mobile=1', 'https://kezek.kg/map?mobile=1')).toBe(true);
-        expect(isSameOriginMapUrl('https://kezek.kg/map?mobile=1&lang=ky', 'https://kezek.kg/map?mobile=1&lang=ru')).toBe(true);
-        expect(isSameOriginMapUrl('https://example.com/map', 'https://kezek.kg/map?mobile=1')).toBe(false);
+const BRANCHES = [
+    {
+        id: 'br-1', businessId: 'biz-1', businessName: 'Low Fade', businessSlug: 'low-fade', branchName: 'Центр',
+        address: 'Ош, Ленина 1', lat: 40.513, lon: 72.816, categoryId: 'cat-hair', categoryName: 'Парикмахерские',
+    },
+    {
+        id: 'br-2', businessId: 'biz-2', businessName: 'Nail Room', businessSlug: 'nail-room', branchName: 'Юг',
+        address: null, lat: 40.5, lon: 72.8, categoryId: 'cat-nails', categoryName: 'Ногти',
+    },
+    {
+        id: 'br-3', businessId: 'biz-3', businessName: 'Без страницы', businessSlug: null, branchName: 'Север',
+        address: 'Ош, Масалиева 5', lat: 40.53, lon: 72.79, categoryId: 'cat-hair', categoryName: 'Парикмахерские',
+    },
+    // No coordinates: never on the map.
+    {
+        id: 'br-4', businessId: 'biz-4', businessName: 'Нигде', businessSlug: 'nowhere', branchName: 'X',
+        address: null, lat: null, lon: null, categoryId: 'cat-spa', categoryName: 'Спа',
+    },
+];
+
+const post = (body: Record<string, unknown>) => ({ nativeEvent: { data: JSON.stringify({ source: BRANCH_MAP_SOURCE, ...body }) } });
+
+/** The commands the screen injected into the page, parsed back. */
+function sentCommands(): BranchMapCommand[] {
+    return mockInject.mock.calls.map(([script]: [string]) => {
+        const literal = script.match(/run\(("(?:[^"\\]|\\.)*")\)/)?.[1] ?? '""';
+        return JSON.parse(JSON.parse(literal));
     });
+}
+const lastMarkers = () => {
+    const sets = sentCommands().filter((c) => c.type === 'setBranches');
+    const last = sets[sets.length - 1];
+    return last && last.type === 'setBranches' ? last.branches.map((b) => b.id) : null;
+};
+
+function renderScreen() {
+    return render(<QueryClientProvider client={createTestQueryClient()}><MapScreen /></QueryClientProvider>);
+}
+
+async function readyMap() {
+    renderScreen();
+    const webView = await screen.findByTestId('mobile-map-webview', {}, { timeout: 5000 });
+    act(() => { webView.props.onMessage(post({ type: 'ready' })); });
+    await waitFor(() => expect(lastMarkers()).not.toBeNull());
+    return webView;
+}
+
+const ORIGINAL_KEY = process.env.EXPO_PUBLIC_YANDEX_MAPS_API_KEY;
+
+beforeEach(() => {
+    jest.clearAllMocks();
+    process.env.EXPO_PUBLIC_YANDEX_MAPS_API_KEY = 'test-key';
+    api.mockImplementation(async (endpoint: string) => (endpoint === '/branches/map' ? { ok: true, data: BRANCHES } : { ok: true }));
+    jest.spyOn(Linking, 'openURL').mockResolvedValue(undefined as never);
+});
+
+afterEach(() => {
+    (useNetworkState as jest.Mock).mockReturnValue({ isConnected: true, isInternetReachable: true, type: 'WIFI' });
+    jest.restoreAllMocks();
+});
+
+afterAll(() => {
+    process.env.EXPO_PUBLIC_YANDEX_MAPS_API_KEY = ORIGINAL_KEY;
 });
 
 describe('MapScreen', () => {
-    beforeEach(() => {
-        mockNavigate.mockClear();
-        jest.spyOn(Linking, 'openURL').mockResolvedValue(undefined as never);
-    });
-
-    afterEach(() => {
-        jest.restoreAllMocks();
-    });
-
-    test('renders the web map inside the mobile app', () => {
-        render(<MapScreen />);
-
-        const webView = screen.getByTestId('mobile-map-webview');
-        // Without a language choice the app is Russian, and so is the map.
-        expect(webView.props.source).toEqual({ uri: 'https://kezek.kg/map?mobile=1&lang=ru' });
-        expect(webView.props.geolocationEnabled).toBe(true);
-    });
-
-    test('intercepts web booking links and opens native booking flow', () => {
-        render(<MapScreen />);
-
-        const webView = screen.getByTestId('mobile-map-webview');
-        const shouldLoad = webView.props.onShouldStartLoadWithRequest({
-            url: 'https://kezek.kg/b/test-salon/booking',
-        });
-
-        expect(shouldLoad).toBe(false);
-        expect(mockNavigate).toHaveBeenCalledWith('Booking', { slug: 'test-salon' });
-    });
-
-    test('intercepts SPA booking messages from the embedded web map', () => {
-        render(<MapScreen />);
-
-        const webView = screen.getByTestId('mobile-map-webview');
-        webView.props.onMessage({
-            nativeEvent: {
-                data: JSON.stringify({
-                    type: 'bookingLink',
-                    url: 'https://kezek.kg/ru/b/obraz/booking?branch=branch-1',
-                }),
-            },
-        });
-
-        expect(mockNavigate).toHaveBeenCalledWith('Booking', { slug: 'obraz' });
-    });
-
-    test('keeps map navigation inside the WebView and opens external links outside', () => {
-        render(<MapScreen />);
-
-        const webView = screen.getByTestId('mobile-map-webview');
-
-        expect(webView.props.onShouldStartLoadWithRequest({
-            url: 'https://kezek.kg/map?categoryId=hair',
-        })).toBe(true);
-        expect(webView.props.onShouldStartLoadWithRequest({
-            url: 'https://example.com',
-        })).toBe(false);
-        expect(Linking.openURL).toHaveBeenCalledWith('https://example.com');
-    });
-
-    test('shows retry state when the WebView fails', () => {
-        render(<MapScreen />);
-
-        const webView = screen.getByTestId('mobile-map-webview');
-        fireEvent(webView, 'error');
-
-        expect(screen.getByText('Не удалось загрузить карту')).toBeTruthy();
-        expect(screen.getByText('Повторить')).toBeTruthy();
-    });
-});
-
-describe('MapScreen in the app language', () => {
-    afterEach(() => {
-        (SecureStore.getItemAsync as jest.Mock).mockReset();
-    });
-
-    test('a Kyrgyz app opens the map in Kyrgyz', async () => {
-        (SecureStore.getItemAsync as jest.Mock).mockImplementation(async (key: string) =>
-            key === LOCALE_STORAGE_KEY ? 'ky' : null,
-        );
-        render(
-            <LanguageProvider>
-                <MapScreen />
-            </LanguageProvider>,
-        );
-
+    test('a local Yandex page, not the website: markers of branches with coordinates once it is ready', async () => {
+        renderScreen();
         const webView = await screen.findByTestId('mobile-map-webview', {}, { timeout: 5000 });
-        expect(webView.props.source).toEqual({ uri: 'https://kezek.kg/map?mobile=1&lang=ky' });
+        expect(webView.props.source.html).toContain('"apiKey":"test-key"');
+        expect(webView.props.source.html).toContain('api-maps.yandex.ru/2.1');
+        expect(webView.props.source.baseUrl).toBe('https://kezek.vercel.app/');
+        expect(webView.props.source.uri).toBeUndefined();
+        expect(screen.getByText('Загружаем карту…')).toBeTruthy();
+        expect(mockInject).not.toHaveBeenCalled();
+
+        act(() => { webView.props.onMessage(post({ type: 'ready' })); });
+        await waitFor(() => expect(lastMarkers()).toEqual(['br-1', 'br-2', 'br-3']));
+        expect(screen.queryByText('Загружаем карту…')).toBeNull();
+        expect(api).toHaveBeenCalledWith('/branches/map');
+    });
+
+    test('category chips from the data filter the markers', async () => {
+        await readyMap();
+        expect(screen.getByTestId('map-category-__all__')).toBeTruthy();
+        expect(screen.getByText('Все')).toBeTruthy();
+        expect(screen.queryByTestId('map-category-cat-spa')).toBeNull();
+
+        fireEvent.press(screen.getByTestId('map-category-cat-hair'));
+        await waitFor(() => expect(lastMarkers()).toEqual(['br-1', 'br-3']));
+        fireEvent.press(screen.getByTestId('map-category-__all__'));
+        await waitFor(() => expect(lastMarkers()).toEqual(['br-1', 'br-2', 'br-3']));
+    });
+
+    test('a marker tap opens the native card; its buttons book the branch, open the salon and the route', async () => {
+        const webView = await readyMap();
+        act(() => { webView.props.onMessage(post({ type: 'select', id: 'br-1' })); });
+
+        expect(screen.getByTestId('map-branch-card')).toBeTruthy();
+        expect(screen.getByText('Low Fade')).toBeTruthy();
+        expect(screen.getByText('Центр')).toBeTruthy();
+        expect(screen.getByText('Ош, Ленина 1')).toBeTruthy();
+        expect(screen.getByTestId('map-card-category')).toBeTruthy();
+
+        fireEvent.press(screen.getByTestId('map-card-book'));
+        expect(mockNavigate).toHaveBeenCalledWith('Booking', { slug: 'low-fade', branch: 'br-1', previewName: 'Low Fade' });
+        fireEvent.press(screen.getByTestId('map-card-business'));
+        expect(mockNavigate).toHaveBeenCalledWith('Business', { slug: 'low-fade', previewName: 'Low Fade' });
+        fireEvent.press(screen.getByTestId('map-card-route'));
+        expect(Linking.openURL).toHaveBeenCalledWith(expect.stringContaining('40.513%2C72.816'));
+    });
+
+    test('a salon without a public page shows no booking buttons', async () => {
+        const webView = await readyMap();
+        act(() => { webView.props.onMessage(post({ type: 'select', id: 'br-3' })); });
+        expect(screen.getByText('Онлайн-запись в этот салон пока недоступна')).toBeTruthy();
+        expect(screen.queryByTestId('map-card-book')).toBeNull();
+        expect(screen.queryByTestId('map-card-business')).toBeNull();
+        expect(screen.getByTestId('map-card-route')).toBeTruthy();
+    });
+
+    test('Android back, the close button and a map tap close the card first', async () => {
+        const listeners: (() => boolean | null | undefined)[] = [];
+        jest.spyOn(BackHandler, 'addEventListener').mockImplementation((_event, handler) => {
+            listeners.push(handler);
+            return { remove: () => undefined };
+        });
+        const webView = await readyMap();
+        const back = () => listeners[listeners.length - 1]();
+
+        act(() => { webView.props.onMessage(post({ type: 'select', id: 'br-1' })); });
+        let handled: boolean | null | undefined;
+        act(() => { handled = back(); });
+        expect(handled).toBe(true);
+        expect(screen.queryByTestId('map-branch-card')).toBeNull();
+        expect(sentCommands()).toContainEqual({ type: 'select', id: null });
+        // With no card, back leaves the screen.
+        expect(back()).toBe(false);
+
+        act(() => { webView.props.onMessage(post({ type: 'select', id: 'br-2' })); });
+        fireEvent.press(screen.getByTestId('map-card-close'));
+        expect(screen.queryByTestId('map-branch-card')).toBeNull();
+
+        act(() => { webView.props.onMessage(post({ type: 'select', id: 'br-2' })); });
+        act(() => { webView.props.onMessage(post({ type: 'mapTap' })); });
+        expect(screen.queryByTestId('map-branch-card')).toBeNull();
+    });
+
+    test('a filter that hides the chosen salon closes its card', async () => {
+        const webView = await readyMap();
+        act(() => { webView.props.onMessage(post({ type: 'select', id: 'br-2' })); });
+        fireEvent.press(screen.getByTestId('map-category-cat-hair'));
+        await waitFor(() => expect(screen.queryByTestId('map-branch-card')).toBeNull());
+    });
+
+    test('my location: granted centres the map on the phone, refused shows a toast and keeps the map', async () => {
+        await readyMap();
+        fireEvent.press(screen.getByTestId('map-locate'));
+        await waitFor(() => expect(sentCommands()).toContainEqual({ type: 'showUser', lat: 42.8746, lon: 74.5698 }));
+
+        (Location.requestForegroundPermissionsAsync as jest.Mock).mockResolvedValueOnce({ status: 'denied', granted: false, canAskAgain: true });
+        fireEvent.press(screen.getByTestId('map-locate'));
+        await waitFor(() => expect(mockShowToast).toHaveBeenCalledWith('Нет доступа к геолокации — карта работает и без неё', 'info'));
+        expect(screen.getByTestId('mobile-map-webview')).toBeTruthy();
+    });
+
+    test('no salons with coordinates: an empty state that leads to the list', async () => {
+        api.mockImplementation(async () => ({ ok: true, data: [BRANCHES[3]] }));
+        renderScreen();
+        expect(await screen.findByText('На карте пока нет салонов', {}, { timeout: 5000 })).toBeTruthy();
+        expect(screen.queryByTestId('mobile-map-webview')).toBeNull();
+        fireEvent.press(screen.getByTestId('map-to-list'));
+        expect(mockNavigate).toHaveBeenCalledWith('Main', { screen: 'Home' });
+    });
+
+    test('a failed list is an error with retry, never an empty map', async () => {
+        api.mockRejectedValueOnce(new Error('500'));
+        renderScreen();
+        expect(await screen.findByTestId('map-list-error-retry', {}, { timeout: 5000 })).toBeTruthy();
+        expect(screen.getByText('Не удалось загрузить салоны')).toBeTruthy();
+        fireEvent.press(screen.getByText('Повторить'));
+        expect(await screen.findByTestId('mobile-map-webview', {}, { timeout: 5000 })).toBeTruthy();
+        expect(api.mock.calls.filter(([endpoint]) => endpoint === '/branches/map')).toHaveLength(2);
+    });
+
+    test('a map script that failed is an error; retry loads a fresh page', async () => {
+        renderScreen();
+        const webView = await screen.findByTestId('mobile-map-webview', {}, { timeout: 5000 });
+        act(() => { webView.props.onMessage(post({ type: 'error', reason: 'script' })); });
+        expect(screen.getByTestId('map-page-error-retry')).toBeTruthy();
+        expect(screen.getByText('Не удалось загрузить карту')).toBeTruthy();
+        fireEvent.press(screen.getByText('Повторить'));
+        expect(screen.getByTestId('mobile-map-webview')).toBeTruthy();
+        expect(screen.getByText('Загружаем карту…')).toBeTruthy();
+    });
+
+    test('offline: an error state instead of a blank map', async () => {
+        (useNetworkState as jest.Mock).mockReturnValue({ isConnected: false, isInternetReachable: false, type: 'NONE' });
+        renderScreen();
+        expect(await screen.findByTestId('map-offline-retry', {}, { timeout: 5000 })).toBeTruthy();
+        expect(screen.getByText('Нет подключения к интернету')).toBeTruthy();
+        expect(screen.queryByTestId('mobile-map-webview')).toBeNull();
+    });
+
+    test('without a map key anywhere the map says it is unavailable', async () => {
+        process.env.EXPO_PUBLIC_YANDEX_MAPS_API_KEY = '';
+        api.mockImplementation(async (endpoint: string) => (endpoint === '/public/maps-config'
+            ? { ok: true, data: { yandexMapsApiKey: null } }
+            : { ok: true, data: BRANCHES }));
+        renderScreen();
+        expect(await screen.findByText('Карта недоступна', {}, { timeout: 5000 })).toBeTruthy();
+        expect(screen.queryByTestId('mobile-map-webview')).toBeNull();
+    });
+
+    test('the website key is used when the build has none', async () => {
+        process.env.EXPO_PUBLIC_YANDEX_MAPS_API_KEY = '';
+        api.mockImplementation(async (endpoint: string) => (endpoint === '/public/maps-config'
+            ? { ok: true, data: { yandexMapsApiKey: 'site-key' } }
+            : { ok: true, data: BRANCHES }));
+        renderScreen();
+        const webView = await screen.findByTestId('mobile-map-webview', {}, { timeout: 5000 });
+        expect(webView.props.source.html).toContain('"apiKey":"site-key"');
     });
 });

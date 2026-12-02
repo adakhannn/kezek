@@ -4,17 +4,22 @@
  * events, React Native sends commands. Pure functions only, so the contract is unit-tested.
  */
 
+import {
+    DEFAULT_MAP_CENTER,
+    isValidLatLon,
+    MAP_LOAD_ERROR_REASONS,
+    type LatLon,
+    type MapLoadErrorReason,
+} from '../../../../lib/yandexMaps/shared';
+
+// Shared with the client map of salons; re-exported for the picker's callers.
+export { DEFAULT_MAP_CENTER, isValidLatLon, resolveYandexMapsApiKey, yandexMapsLang } from '../../../../lib/yandexMaps/shared';
+export type { LatLon, MapLoadErrorReason } from '../../../../lib/yandexMaps/shared';
+
 /** Every event the page posts carries this tag; other messages are ignored. */
 export const MAP_PICKER_SOURCE = 'kezek-map-picker';
 
-/** Bishkek centre: the start of a map with no coordinates, no location and no city. */
-export const DEFAULT_MAP_CENTER = { lat: 42.8746, lon: 74.5698 } as const;
-
-export type LatLon = { lat: number; lon: number };
-
 export type PickSource = 'initial' | 'tap' | 'drag' | 'search' | 'locate';
-
-export type MapLoadErrorReason = 'script' | 'timeout' | 'init';
 
 export type SearchResult = LatLon & { title: string; subtitle: string | null; address: string | null };
 
@@ -33,16 +38,7 @@ export type MapPickerCommand =
     | { type: 'search'; query: string };
 
 const PICK_SOURCES: readonly PickSource[] = ['initial', 'tap', 'drag', 'search', 'locate'];
-const ERROR_REASONS: readonly MapLoadErrorReason[] = ['script', 'timeout', 'init'];
 const MAX_SEARCH_RESULTS = 8;
-
-export function isValidLatLon(lat: unknown, lon: unknown): boolean {
-    return (
-        typeof lat === 'number' && typeof lon === 'number' &&
-        Number.isFinite(lat) && Number.isFinite(lon) &&
-        Math.abs(lat) <= 90 && Math.abs(lon) <= 180
-    );
-}
 
 function text(value: unknown): string | null {
     if (typeof value !== 'string') return null;
@@ -103,7 +99,7 @@ export function parseMapPickerMessage(data: string): MapPickerEvent | null {
         case 'error':
             return {
                 type: 'error',
-                reason: ERROR_REASONS.includes(message.reason as MapLoadErrorReason) ? (message.reason as MapLoadErrorReason) : 'init',
+                reason: MAP_LOAD_ERROR_REASONS.includes(message.reason as MapLoadErrorReason) ? (message.reason as MapLoadErrorReason) : 'init',
             };
         default:
             return null;
@@ -226,18 +222,4 @@ export function resolveMapPickerStart({ point, userLocation, city }: {
     }
     const cityName = city?.trim() || null;
     return { center: { ...DEFAULT_MAP_CENTER }, zoom: cityName ? 12 : 11, marker: false, city: cityName };
-}
-
-/** The Yandex Maps JS API language: Kyrgyz is not offered, the Russian map is the closest. */
-export function yandexMapsLang(locale: string): 'ru_RU' | 'en_US' {
-    return locale === 'en' ? 'en_US' : 'ru_RU';
-}
-
-/**
- * The Yandex Maps JS API key: the website's NEXT_PUBLIC_YANDEX_MAPS_API_KEY, given to the app build
- * as EXPO_PUBLIC_YANDEX_MAPS_API_KEY (or expo.extra.yandexMapsApiKey). Null when not configured.
- */
-export function resolveYandexMapsApiKey(fromEnv: string | undefined, fromExtra: unknown): string | null {
-    const value = (fromEnv && fromEnv.trim()) || (typeof fromExtra === 'string' ? fromExtra.trim() : '');
-    return value || null;
 }

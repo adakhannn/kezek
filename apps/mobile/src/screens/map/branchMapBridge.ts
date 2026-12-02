@@ -1,0 +1,176 @@
+/*
+ * The client map of salons (MapScreen.tsx): data from GET /api/branches/map, the category filter,
+ * the message bridge with the Yandex map page in the WebView (branchMapHtml.ts) and what the
+ * native card of a chosen branch offers. Pure functions only, so the contract is unit-tested.
+ */
+import { branchDirectionsUrl } from '../../lib/branchMap';
+import {
+    isValidLatLon,
+    MAP_LOAD_ERROR_REASONS,
+    type MapLoadErrorReason,
+} from '../../lib/yandexMaps/shared';
+
+/** Every event the page posts carries this tag; other messages are ignored. */
+export const BRANCH_MAP_SOURCE = 'kezek-branch-map';
+
+/** A row of GET /api/branches/map (apps/web/src/lib/branchesMapService.ts, BranchMapItem). */
+export type BranchMapItem = {
+    id: string;
+    businessId: string;
+    businessName: string;
+    businessSlug: string | null;
+    branchName: string;
+    address: string | null;
+    lat: number;
+    lon: number;
+    categoryId: string | null;
+    categoryName: string | null;
+};
+
+function text(value: unknown): string | null {
+    if (typeof value !== 'string') return null;
+    const trimmed = value.trim();
+    return trimmed || null;
+}
+
+/** The answer of /branches/map as rows; a branch without an id or valid coordinates is skipped. */
+export function normalizeBranchMapRows(payload: unknown): BranchMapItem[] {
+    const rows = Array.isArray(payload)
+        ? payload
+        : payload && typeof payload === 'object' && Array.isArray((payload as { data?: unknown }).data)
+          ? (payload as { data: unknown[] }).data
+          : [];
+    const seen = new Set<string>();
+    const items: BranchMapItem[] = [];
+    for (const raw of rows) {
+        if (!raw || typeof raw !== 'object') continue;
+        const row = raw as Record<string, unknown>;
+        const id = text(row.id);
+        const lat = typeof row.lat === 'string' ? Number(row.lat) : row.lat;
+        const lon = typeof row.lon === 'string' ? Number(row.lon) : row.lon;
+        if (!id || seen.has(id) || !isValidLatLon(lat, lon)) continue;
+        // 0,0 is what an unset coordinate turns into on the server, not a salon in the ocean.
+        if (lat === 0 && lon === 0) continue;
+        seen.add(id);
+        items.push({
+            id,
+            businessId: text(row.businessId) ?? '',
+            businessName: text(row.businessName) ?? '',
+            businessSlug: text(row.businessSlug),
+            branchName: text(row.branchName) ?? '',
+            address: text(row.address),
+            lat: lat as number,
+            lon: lon as number,
+            categoryId: text(row.categoryId),
+            categoryName: text(row.categoryName),
+        });
+    }
+    return items;
+}
+
+/** The chip key of "Все". Category ids are UUIDs or slugs, never this. */
+export const ALL_CATEGORIES = '__all__';
+
+export type BranchMapCategory = { id: string; label: string; count: number };
+
+/** The categories present in the data, as on the website (label = name, else the id), by label. */
+export function branchMapCategories(branches: readonly BranchMapItem[], locale = 'ru'): BranchMapCategory[] {
+    const byId = new Map<string, BranchMapCategory>();
+    for (const branch of branches) {
+        if (!branch.categoryId) continue;
+        const existing = byId.get(branch.categoryId);
+        if (existing) existing.count += 1;
+        else byId.set(branch.categoryId, { id: branch.categoryId, label: branch.categoryName || branch.categoryId, count: 1 });
+    }
+    return [...byId.values()].sort((a, b) => a.label.localeCompare(b.label, locale));
+}
+
+export function filterBranchesByCategory(branches: readonly BranchMapItem[], categoryId: string): BranchMapItem[] {
+    if (!categoryId || categoryId === ALL_CATEGORIES) return [...branches];
+    return branches.filter((branch) => branch.categoryId === categoryId);
+}
+
+/* ===================== WebView <-> React Native ===================== */
+
+/** WebView -> React Native. */
+export type BranchMapEvent =
+    | { type: 'ready' }
+    | { type: 'select'; id: string }
+    | { type: 'mapTap' }
+    | { type: 'error'; reason: MapLoadErrorReason };
+
+/** A marker as the page gets it: only what it draws. */
+export type BranchMarker = { id: string; lat: number; lon: number };
+
+/** React Native -> WebView. */
+export type BranchMapCommand =
+    | { type: 'setBranches'; branches: BranchMarker[]; fit: boolean }
+    | { type: 'select'; id: string | null }
+    | { type: 'showUser'; lat: number; lon: number };
+
+/** A posted message as a typed event; null for anything the map page did not produce. */
+export function parseBranchMapMessage(data: string): BranchMapEvent | null {
+    let raw: unknown;
+    try {
+        raw = JSON.parse(data);
+    } catch {
+        return null;
+    }
+    if (!raw || typeof raw !== 'object') return null;
+    const message = raw as Record<string, unknown>;
+    if (message.source !== BRANCH_MAP_SOURCE) return null;
+
+    switch (message.type) {
+        case 'ready':
+            return { type: 'ready' };
+        case 'select': {
+            const id = text(message.id);
+            return id ? { type: 'select', id } : null;
+        }
+        case 'mapTap':
+            return { type: 'mapTap' };
+        case 'error':
+            return {
+                type: 'error',
+                reason: MAP_LOAD_ERROR_REASONS.includes(message.reason as MapLoadErrorReason) ? (message.reason as MapLoadErrorReason) : 'init',
+            };
+        default:
+            return null;
+    }
+}
+
+/**
+ * The script for WebView.injectJavaScript: the command travels as a JSON string literal and the
+ * page parses it, so no value is ever evaluated as code.
+ */
+export function buildBranchMapCommand(command: BranchMapCommand): string {
+    const payload = JSON.stringify(JSON.stringify(command));
+    return `window.__kezekBranchMap && window.__kezekBranchMap.run(${payload}); true;`;
+}
+
+/** The markers of the visible branches; `fit` zooms the map to show all of them. */
+export function markersCommand(branches: readonly BranchMapItem[], fit: boolean): BranchMapCommand {
+    return { type: 'setBranches', branches: branches.map(({ id, lat, lon }) => ({ id, lat, lon })), fit };
+}
+
+/* ===================== the card of a chosen branch ===================== */
+
+export type BranchCardActions = {
+    /** «Записаться»: the booking flow of the business with this branch chosen (the website's ?branch=). */
+    booking: { slug: string; branch: string; previewName?: string } | null;
+    /** «Страница салона». */
+    business: { slug: string; previewName?: string } | null;
+    /** «Маршрут»: directions in the phone's maps app, as on the booking card. */
+    directionsUrl: string | null;
+};
+
+/** What the card offers; a branch whose business has no public page offers no booking. */
+export function branchCardActions(branch: BranchMapItem, os?: string): BranchCardActions {
+    const slug = branch.businessSlug;
+    const previewName = branch.businessName || undefined;
+    return {
+        booking: slug ? { slug, branch: branch.id, previewName } : null,
+        business: slug ? { slug, previewName } : null,
+        directionsUrl: branchDirectionsUrl({ lat: branch.lat, lon: branch.lon, name: branch.businessName }, os),
+    };
+}
