@@ -66,25 +66,48 @@ export function planErrorMessage(error: unknown, t: Translate): string | null {
     return refusal ? planRefusalMessage(refusal, t) : null;
 }
 
+type Navigation = NativeStackNavigationProp<RootStackParamList>;
+
+/*
+ * The helper lives in sections that are also rendered on their own (a modal, a card section): outside
+ * a navigator or a ConfirmProvider the hooks throw. Both are called on every render, in the same order,
+ * so catching keeps the hook order stable; without them the caller shows its usual message.
+ */
+function useOptionalNavigation(): Navigation | null {
+    try {
+        return useNavigation<Navigation>();
+    } catch {
+        return null;
+    }
+}
+
+function useOptionalConfirm(): ReturnType<typeof useConfirm>['confirm'] | null {
+    try {
+        return useConfirm().confirm;
+    } catch {
+        return null;
+    }
+}
+
 /**
  * For a management screen: `handle(error)` shows a plan refusal in a dialog whose button opens the
  * «Тариф» screen, and answers true; any other error answers false (the caller shows it as before).
  */
 export function usePlanErrorPrompt(params: ManageRouteParams) {
-    const navigation = useNavigation<NativeStackNavigationProp<RootStackParamList>>();
-    const { confirm } = useConfirm();
+    const navigation = useOptionalNavigation();
+    const confirm = useOptionalConfirm();
     const { t } = useLanguage();
     const { bizId, bizName, tz } = params;
     return useCallback((error: unknown): boolean => {
         const refusal = planRefusal(error);
-        if (!refusal) return false;
-        void confirm({
+        if (!refusal || !confirm) return false;
+        void Promise.resolve(confirm({
             title: t(refusal.kind === 'staff_limit' ? 'billing.limit.staffTitle' : 'billing.limit.featureTitle'),
             message: planRefusalMessage(refusal, t),
             confirmLabel: t('billing.limit.openPlan'),
             cancelLabel: t('billing.limit.close'),
-        }).then((open) => {
-            if (open) navigation.navigate('ManageBilling', { bizId, bizName, tz: tz ?? null });
+        })).then((open) => {
+            if (open && navigation) navigation.navigate('ManageBilling', { bizId, bizName, tz: tz ?? null });
         });
         return true;
     }, [bizId, bizName, confirm, navigation, t, tz]);

@@ -4,6 +4,7 @@ import { createTranslate } from '../../../i18n';
 import { apiRequest } from '../../../lib/api';
 import {
     billingErrorMessage,
+    branchPlanLimitText,
     buyerFormErrors,
     daysUntil,
     fetchBillingOverview,
@@ -20,6 +21,7 @@ import {
     qrSource,
     reportFormErrors,
     reportPayload,
+    staffLimitLine,
     usageRows,
     type BillingPlan,
     type Entitlements,
@@ -193,6 +195,22 @@ describe('invoice and payment report', () => {
         expect(billingErrorMessage(apiError(409, { error: 'payment_pending', message: 'x' }), 'fallback', tRu)).toBe('Оплата по открытому счёту ещё на проверке.');
         expect(billingErrorMessage(apiError(409, { error: 'offer_outdated' }), 'fallback', tEn)).toBe('The offer has been updated. Read the new version and accept it.');
         expect(billingErrorMessage(apiError(400, { error: 'validation', message: 'Проверьте поле: inn' }), 'fallback', tRu)).toBe('Проверьте поле: inn');
+    });
+});
+
+describe('limits shown by the staff list and branches', () => {
+    const limits = { launched: true, plan_code: 'salon', status: 'active' as const, active_staff: 12, branches: 3, whatsapp_monthly: 500 };
+    test('«N из M» masters after launch only, warning over the limit', () => {
+        expect(staffLimitLine(limits, 4, tRu)).toEqual({ text: 'Активных мастеров: 4 из 12', over: false });
+        expect(staffLimitLine({ ...limits, active_staff: 2 }, 3, tEn)).toEqual({ text: 'More active masters than the plan allows: 3 of 2', over: true });
+        expect(staffLimitLine({ ...limits, launched: false }, 4, tRu)).toBeNull();
+        expect(staffLimitLine({ ...limits, active_staff: null }, 4, tRu)).toBeNull();
+        expect(staffLimitLine(null, 4, tRu)).toBeNull();
+    });
+
+    test('the branch notice names the plan after launch', () => {
+        expect(branchPlanLimitText(limits, 3, tKy)).toBe('«Салон» тарифинде филиалдардын чеги: 3. Филиал кошуу үчүн тарифти алмаштырыңыз.');
+        expect(branchPlanLimitText({ ...limits, launched: false }, 3, tRu)).toBeNull();
     });
 });
 

@@ -389,6 +389,35 @@ export function daysUntil(iso: string | null | undefined, now: Date = new Date()
     return Math.max(0, Math.ceil((end - now.getTime()) / 86_400_000));
 }
 
+/**
+ * `planLimits` of GET /api/dashboard/staff and /api/dashboard/branches: the plan in force and its
+ * limits (null = unlimited); the block itself is null when the server could not read it.
+ */
+export type PlanLimits = {
+    launched: boolean;
+    plan_code: string | null;
+    status: BillingStatus | null;
+    active_staff: number | null;
+    branches: number | null;
+    whatsapp_monthly: number | null;
+};
+
+/** «Активных мастеров: 3 из 5» of the staff list, or null before launch and without a master limit. */
+export function staffLimitLine(planLimits: PlanLimits | null | undefined, active: number, t: Translate): { text: string; over: boolean } | null {
+    if (!planLimits?.launched || planLimits.active_staff === null || planLimits.active_staff === undefined) return null;
+    const over = active > planLimits.active_staff;
+    return {
+        text: t(over ? 'billing.limits.staffOver' : 'billing.limits.staffUsage', { used: active, limit: planLimits.active_staff }),
+        over,
+    };
+}
+
+/** The branch limit notice after launch (the plan decides), or null before launch (the manual limit). */
+export function branchPlanLimitText(planLimits: PlanLimits | null | undefined, branchLimit: number, t: Translate): string | null {
+    if (!planLimits?.launched) return null;
+    return t('billing.limits.branchPlan', { plan: planLabel(planLimits.plan_code, t), limit: branchLimit });
+}
+
 /** What the plan block shows: before launch, or the current subscription state. */
 export type PlanState = 'prelaunch' | BillingStatus;
 

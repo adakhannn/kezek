@@ -23,6 +23,7 @@ import { getMobileApiUrl } from '../../../lib/apiUrl';
 import type { RootStackParamList } from '../../../navigation/types';
 import { formatYmd } from '../../../utils/format';
 import { catalogApi, catalogKeys, type Promotion } from './catalogApi';
+import { usePlanErrorPrompt } from '../billing/planErrors';
 import { catalogErrorText } from './catalogErrors';
 import { ItemCard, QueryState, StatusPill, ui } from './catalogUi';
 import {
@@ -232,6 +233,8 @@ function PromotionForm({ bizId, branchId, promotionId, initial, onCancel, onSave
     const [form, setForm] = useState(initial);
     const [saving, setSaving] = useState(false);
     const [dateError, setDateError] = useState(false);
+    // Promotions need the Studio plan or higher (403 plan_feature_required).
+    const showPlanError = usePlanErrorPrompt({ bizId });
     const update = (patch: Partial<PromotionFormState>) => setForm((current) => ({ ...current, ...patch }));
 
     const save = async () => {
@@ -246,6 +249,7 @@ function PromotionForm({ bizId, branchId, promotionId, initial, onCancel, onSave
             showToast(t(promotionId ? 'catalog.branches.promotions.save.success' : 'catalog.branches.promotions.create.success'), 'success');
             await onSaved();
         } catch (error) {
+            if (showPlanError(error)) return;
             showToast(t(promotionSaveErrorKey(error)), 'error');
         } finally {
             setSaving(false);

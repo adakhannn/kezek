@@ -27,6 +27,7 @@ import { translatePlural } from '../../i18n/plural';
 import type { RootStackParamList } from '../../navigation/types';
 import { monthLabel, shortDateTime } from '../manage/opsKit/format';
 import { fetchFinanceAuditLog, fetchFinanceStats, updateShiftHours } from './api';
+import { usePlanErrorPrompt } from '../manage/billing/planErrors';
 import { staffErrorMessage } from './errors';
 import {
     formatAmount,
@@ -253,6 +254,7 @@ function ShiftCard({ bizId, shift, onHoursUpdated }: { bizId: string; shift: Sta
     const [requiresReview, setRequiresReview] = useState(false);
     const [saving, setSaving] = useState(false);
     const [error, setError] = useState<string | null>(null);
+    const showPlanError = usePlanErrorPrompt({ bizId });
     const money = (value: number) => t('manageStaff.finance.money', { amount: formatAmount(value, locale) });
     const time = (iso: string | null) => (iso ? formatInTimeZone(new Date(iso), shift.timezone, 'HH:mm') : null);
     const opened = time(shift.opened_at);
@@ -278,6 +280,8 @@ function ShiftCard({ bizId, shift, onHoursUpdated }: { bizId: string; shift: Sta
             setEditing(false);
             await onHoursUpdated();
         } catch (cause) {
+            // Closed shift hours need the finance section of the plan (403 plan_feature_required).
+            if (showPlanError(cause)) { setEditing(false); return; }
             // Any failure (stale revision, unknown outcome) needs a reload before another try.
             setRequiresReview(true);
             setError(staffErrorMessage(cause, t('manageStaff.finance.staffStats.editHoursError'), t));

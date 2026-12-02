@@ -3,6 +3,8 @@
  * Shapes follow apps/web/src/lib/dashboardStaffReadService.ts and the finance/schedule services.
  */
 
+import type { PlanLimits } from '../manage/billing/billingData';
+
 export type StaffRow = {
     id: string;
     full_name: string;
@@ -26,6 +28,8 @@ export type StaffListPayload = {
     pendingInvitationStaffIds: string[];
     staffApplications: StaffApplicationSummary;
     business: { name: string | null; city: string | null };
+    /** The plan's limits (tariffs); null when unread, absent on an older server. */
+    planLimits?: PlanLimits | null;
 };
 
 export type Branch = { id: string; name: string; is_active: boolean };

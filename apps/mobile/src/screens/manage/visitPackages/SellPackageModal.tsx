@@ -13,6 +13,7 @@ import { layout, radii, space, typeScale } from '../../../constants/theme';
 import { useToast } from '../../../contexts/ToastContext';
 import { useLanguage } from '../../../i18n';
 import { getErrorMessage } from '../../../lib/errors';
+import { planErrorMessage } from '../billing/planErrors';
 import { ui } from '../opsKit/ui';
 import { fetchPlans, newSaleKey, planName, planTerms, sellPackage } from './visitPackagesData';
 
@@ -69,7 +70,8 @@ export default function SellPackageModal({
             showToast(t('ops.packages.sell.success'), 'success');
             onClose();
         } catch (sellError) {
-            setError(getErrorMessage(sellError, t('ops.packages.sell.error'), t));
+            // Selling packages needs the Salon plan or higher (403 plan_feature_required).
+            setError(planErrorMessage(sellError, t) ?? getErrorMessage(sellError, t('ops.packages.sell.error'), t));
         } finally {
             setSelling(false);
         }
