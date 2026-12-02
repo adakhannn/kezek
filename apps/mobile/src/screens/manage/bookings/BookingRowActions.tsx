@@ -9,7 +9,8 @@ import { useLanguage, type MobileI18nKey } from '../../../i18n';
 import type { ManagerBookingAction } from '../../dashboard/types';
 import type { BookingStatus } from './bookingsQuery';
 
-const CONFIRM_TEXT: Record<ManagerBookingAction, { title: MobileI18nKey; message: MobileI18nKey }> = {
+/** The question asked before each action (the website's QuickActions confirmations). */
+export const MANAGER_ACTION_CONFIRM: Record<ManagerBookingAction, { title: MobileI18nKey; message: MobileI18nKey }> = {
     confirm: { title: 'ops.bookings.actions.confirmTitle', message: 'ops.bookings.actions.confirmMessage' },
     cancel: { title: 'ops.bookings.actions.cancelTitle', message: 'ops.bookings.actions.cancelMessage' },
     attended: { title: 'ops.bookings.actions.attendedTitle', message: 'ops.bookings.actions.attendedMessage' },
@@ -17,6 +18,22 @@ const CONFIRM_TEXT: Record<ManagerBookingAction, { title: MobileI18nKey; message
 };
 
 /** The actions the website's QuickActions offers for a booking (the domain rules), each confirmed first. */
+/** The button word of each action. */
+export const MANAGER_ACTION_LABEL: Record<ManagerBookingAction, MobileI18nKey> = {
+    confirm: 'ops.bookings.actions.confirm',
+    cancel: 'ops.bookings.actions.cancel',
+    attended: 'ops.bookings.actions.attended',
+    no_show: 'ops.bookings.actions.noShow',
+};
+
+/** The toast after each action. */
+export const MANAGER_ACTION_DONE: Record<ManagerBookingAction, MobileI18nKey> = {
+    confirm: 'ops.bookings.actions.confirmed',
+    cancel: 'ops.bookings.actions.cancelled',
+    attended: 'ops.bookings.actions.attendedDone',
+    no_show: 'ops.bookings.actions.noShowDone',
+};
+
 export function bookingRowActions(status: BookingStatus, startAt: string, now: Date): ManagerBookingAction[] {
     const actions: ManagerBookingAction[] = [];
     if (canConfirm(status)) actions.push('confirm');
@@ -45,17 +62,12 @@ export default function BookingRowActions({
     const actions = bookingRowActions(status, startAt, now);
     if (actions.length === 0) return null;
 
-    const label: Record<ManagerBookingAction, MobileI18nKey> = {
-        confirm: 'ops.bookings.actions.confirm',
-        cancel: 'ops.bookings.actions.cancel',
-        attended: 'ops.bookings.actions.attended',
-        no_show: 'ops.bookings.actions.noShow',
-    };
+    const label = MANAGER_ACTION_LABEL;
 
     const run = async (action: ManagerBookingAction) => {
         const accepted = await confirm({
-            title: t(CONFIRM_TEXT[action].title),
-            message: t(CONFIRM_TEXT[action].message),
+            title: t(MANAGER_ACTION_CONFIRM[action].title),
+            message: t(MANAGER_ACTION_CONFIRM[action].message),
             confirmLabel: t(label[action]),
             cancelLabel: t('ops.bookings.actions.back'),
             variant: action === 'cancel' || action === 'no_show' ? 'danger' : undefined,

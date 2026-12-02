@@ -226,6 +226,7 @@ export const cabinetRu = {
     'cabinet.details.client': 'Клиент',
     'cabinet.details.clientFallback': 'Клиент не указан',
     'cabinet.details.staffViewNotice': 'Вы видите запись как сотрудник. Изменить её можно в кабинете сотрудника или бизнеса.',
+    'cabinet.details.manageInBusiness': 'Управлять в кабинете бизнеса',
     // Reviews (C9)
     'cabinet.review.create': 'Оставить отзыв',
     'cabinet.review.edit': 'Редактировать отзыв',

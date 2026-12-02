@@ -36,6 +36,7 @@ import RoleApplicationScreen from '../screens/apply/RoleApplicationScreen';
 import RoleApplyScreen from '../screens/apply/RoleApplyScreen';
 import PromotionsScreen from '../screens/business/PromotionsScreen';
 import ManageAnalyticsScreen from '../screens/manage/analytics/ManageAnalyticsScreen';
+import ManageBookingDetailsScreen from '../screens/manage/bookings/ManageBookingDetailsScreen';
 import ManageBookingsScreen from '../screens/manage/bookings/ManageBookingsScreen';
 import ManageFinanceScreen from '../screens/manage/finance/ManageFinanceScreen';
 import ManageFinanceStaffScreen from '../screens/manage/finance/ManageFinanceStaffScreen';
@@ -130,6 +131,7 @@ function ParityStackScreens(Stack: RootStack, t: Translate) {
 const MANAGE_OPS_SCREENS = [
     { name: 'ManageOverview', component: withSessionGate(ManageOverviewScreen, 'workspace'), title: 'ops.menu.overview' },
     { name: 'ManageBookings', component: withSessionGate(ManageBookingsScreen, 'workspace'), title: 'ops.menu.bookings' },
+    { name: 'ManageBookingDetails', component: withSessionGate(ManageBookingDetailsScreen, 'workspace'), title: 'ops.bookings.details.title' },
     { name: 'ManageAnalytics', component: withSessionGate(ManageAnalyticsScreen, 'workspace'), title: 'ops.menu.analytics' },
     { name: 'ManageFinance', component: withSessionGate(ManageFinanceScreen, 'workspace'), title: 'ops.menu.finance' },
     { name: 'ManageFinanceStaff', component: withSessionGate(ManageFinanceStaffScreen, 'workspace'), title: 'ops.menu.financeStaff' },

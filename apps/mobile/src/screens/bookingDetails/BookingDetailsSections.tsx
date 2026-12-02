@@ -41,6 +41,8 @@ type Props = {
     canShowMap?: boolean;
     onShowMap?: () => void;
     onDirections?: () => void;
+    /** An owner or manager read the booking: open it in the business cabinet with their actions. */
+    onManage?: () => void;
 };
 
 /**
@@ -70,6 +72,7 @@ export function BookingDetailsSections({
     canShowMap = false,
     onShowMap,
     onDirections,
+    onManage,
 }: Props) {
     const { t, locale } = useLanguage();
     const tz = booking.business?.tz;
@@ -254,6 +257,11 @@ export function BookingDetailsSections({
 
             {isStaffView ? (
                 <Notice text={t('cabinet.details.staffViewNotice')} testID="booking-staff-view-notice" />
+            ) : null}
+            {isStaffView && onManage ? (
+                <ListGroup inset>
+                    <ListRow icon="briefcase-outline" title={t('cabinet.details.manageInBusiness')} onPress={onManage} testID="booking-manage-in-business" />
+                </ListGroup>
             ) : null}
             {startedNotice ? (
                 <Notice text={t('cabinet.details.startedNotice')} testID="booking-started-notice" />

@@ -222,6 +222,7 @@ export const cabinetEn: Record<keyof typeof cabinetRu, string> = {
     'cabinet.details.client': 'Client',
     'cabinet.details.clientFallback': 'Client not specified',
     'cabinet.details.staffViewNotice': 'You are viewing this booking as staff. Change it in the staff workspace or business dashboard.',
+    'cabinet.details.manageInBusiness': 'Manage in the business dashboard',
     // Reviews (C9)
     'cabinet.review.create': 'Leave review',
     'cabinet.review.edit': 'Edit review',

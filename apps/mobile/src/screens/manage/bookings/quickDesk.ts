@@ -29,7 +29,7 @@ export type ClientPayload = { clientId: string | null; clientName: string | null
 /** The client part of the booking, checked as the website checks it (useQuickDeskClient). */
 export function quickDeskClientPayload(state: ClientState, t: Translate):
     | { ok: true; payload: ClientPayload }
-    | { ok: false; error: string } {
+    | { ok: false; error: string; field?: 'name' | 'phone' } {
     if (state.mode === 'none') return { ok: true, payload: { clientId: null, clientName: null, clientPhone: null } };
     if (state.mode === 'existing') {
         if (state.searchLoading || !state.foundUsers.some((user) => user.id === state.selectedClientId)) {
@@ -40,10 +40,10 @@ export function quickDeskClientPayload(state: ClientState, t: Translate):
     const name = state.newClientName.trim();
     const phone = state.newClientPhone.trim();
     if (!validateName(name, true).valid) {
-        return { ok: false, error: t(name ? 'ops.desk.errors.nameLength' : 'ops.desk.errors.nameRequired') };
+        return { ok: false, error: t(name ? 'ops.desk.errors.nameLength' : 'ops.desk.errors.nameRequired'), field: 'name' };
     }
     if (!validatePhone(phone, true).valid) {
-        return { ok: false, error: t('ops.desk.errors.phoneRequired') };
+        return { ok: false, error: t('ops.desk.errors.phoneRequired'), field: 'phone' };
     }
     return { ok: true, payload: { clientId: null, clientName: name, clientPhone: phone } };
 }

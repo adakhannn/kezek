@@ -141,6 +141,7 @@ export const manageStaffKy: Record<keyof typeof manageStaffRu, string> = {
     'manageStaff.invitationCancelConfirm': '«{name}» үчүн чакырууну жокко чыгарасызбы? Карточка аккаунтсыз калат.',
     'manageStaff.invitationCancelled': 'Чакыруу жокко чыгарылды',
     'manageStaff.loadError': 'Маалыматтарды жүктөө мүмкүн болгон жок',
+    'manageStaff.staff.listLoadError': 'Кызматкерлердин тизмесин жүктөө мүмкүн болгон жок',
     'manageStaff.menu.staff': 'Кызматкерлер',
     'manageStaff.nav.detail': 'Кызматкер',
     'manageStaff.nav.eyebrow': 'Бизнес кабинети',

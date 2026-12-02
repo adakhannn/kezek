@@ -70,3 +70,14 @@ export async function rescheduleBookingRequest(userId: string, bookingId: string
     try { await acknowledgeBookingRequest(userId, input, requestId); } catch { /* Keep the replay identity. */ }
     return { startAt: response.data.start_at ?? startAt, endAt: response.data.end_at ?? null };
 }
+
+/**
+ * The day the reschedule picker opens on: the booking's own day when it is offered and worked,
+ * else the next working day after it, else the first working day; without working-day data the
+ * booking's day when offered, else the first day.
+ */
+export function rescheduleInitialDay(days: readonly string[], bookingDay: string, workingDays: ReadonlySet<string> | null): string {
+    const works = (day: string) => !workingDays || workingDays.has(day);
+    if (days.includes(bookingDay) && works(bookingDay)) return bookingDay;
+    return days.find((day) => day >= bookingDay && works(day)) ?? days.find(works) ?? days[0];
+}

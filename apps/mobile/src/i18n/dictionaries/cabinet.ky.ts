@@ -222,6 +222,7 @@ export const cabinetKy: Record<keyof typeof cabinetRu, string> = {
     'cabinet.details.client': 'Кардар',
     'cabinet.details.clientFallback': 'Кардар көрсөтүлгөн эмес',
     'cabinet.details.staffViewNotice': 'Сиз жазылууну кызматкер катары көрүп жатасыз. Аны кызматкердин же бизнестин кабинетинен өзгөртүүгө болот.',
+    'cabinet.details.manageInBusiness': 'Бизнестин кабинетинде башкаруу',
     // Reviews (C9)
     'cabinet.review.create': 'Пикир калтыруу',
     'cabinet.review.edit': 'Пикирди түзөтүү',

@@ -141,6 +141,7 @@ export const manageStaffEn: Record<keyof typeof manageStaffRu, string> = {
     'manageStaff.invitationCancelConfirm': 'Cancel the invitation for “{name}”? The card stays without an account.',
     'manageStaff.invitationCancelled': 'Invitation cancelled',
     'manageStaff.loadError': 'Could not load the data',
+    'manageStaff.staff.listLoadError': 'Could not load the staff list',
     'manageStaff.menu.staff': 'Staff',
     'manageStaff.nav.detail': 'Staff member',
     'manageStaff.nav.eyebrow': 'Business dashboard',

@@ -1,37 +1,45 @@
-import React, { createContext, useContext, useState, useCallback } from 'react';
-import Toast from '../components/ui/Toast';
-
-type ToastType = 'success' | 'error' | 'warning' | 'info';
+import React, { createContext, useContext, useState, useCallback, useMemo, useRef } from 'react';
+import Toast, { type ToastType } from '../components/ui/Toast';
 
 type ToastContextType = {
-    showToast: (message: string, type?: ToastType) => void;
+    /** Shows a notice; it stays for a reading-time duration (longer for errors) unless `duration` is given. */
+    showToast: (message: string, type?: ToastType, options?: { duration?: number }) => void;
 };
 
 const ToastContext = createContext<ToastContextType | undefined>(undefined);
 
+type ToastState = { message: string; type: ToastType; visible: boolean; id: number; duration?: number };
+
 export function ToastProvider({ children }: { children: React.ReactNode }) {
-    const [toast, setToast] = useState<{ message: string; type: ToastType; visible: boolean }>({
+    const nextId = useRef(0);
+    const [toast, setToast] = useState<ToastState>({
         message: '',
         type: 'info',
         visible: false,
+        id: 0,
     });
 
-    const showToast = useCallback((message: string, type: ToastType = 'info') => {
-        setToast({ message, type, visible: true });
+    const showToast = useCallback<ToastContextType['showToast']>((message, type = 'info', options) => {
+        nextId.current += 1;
+        setToast({ message, type, visible: true, id: nextId.current, duration: options?.duration });
     }, []);
 
     const hideToast = useCallback(() => {
         setToast((prev) => ({ ...prev, visible: false }));
     }, []);
 
+    const value = useMemo(() => ({ showToast }), [showToast]);
+
     return (
-        <ToastContext.Provider value={{ showToast }}>
+        <ToastContext.Provider value={value}>
             {children}
             <Toast
                 message={toast.message}
                 type={toast.type}
                 visible={toast.visible}
                 onHide={hideToast}
+                duration={toast.duration}
+                showId={toast.id}
             />
         </ToastContext.Provider>
     );
@@ -44,4 +52,3 @@ export function useToast() {
     }
     return context;
 }
-

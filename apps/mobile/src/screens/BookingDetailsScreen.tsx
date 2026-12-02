@@ -169,6 +169,13 @@ export default function BookingDetailsScreen() {
                 canShowMap={canShowMap}
                 onShowMap={openMap}
                 onDirections={openDirections}
+                onManage={booking.viewer_role === 'manager' && booking.biz_id
+                    ? () => navigation.replace('ManageBookingDetails', {
+                          bizId: booking.biz_id as string,
+                          tz: booking.business?.tz ?? null,
+                          bookingId: booking.id,
+                      })
+                    : undefined}
             />
             {rescheduleOpen && rescheduleTarget ? (
                 <RescheduleSheet

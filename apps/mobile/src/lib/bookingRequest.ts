@@ -20,10 +20,6 @@ function canonical(value: object): string {
     });
 }
 
-function randomHex(size: number): string {
-    return Array.from(Crypto.getRandomValues(new Uint8Array(size)), (byte) => byte.toString(16).padStart(2, '0')).join('');
-}
-
 function newRequestId(): string {
     const bytes = Crypto.getRandomValues(new Uint8Array(16));
     bytes[6] = (bytes[6] & 0x0f) | 0x40;
@@ -58,53 +54,6 @@ export function acknowledgeBookingRequest(userId: string, input: object, request
     return enqueue(async () => {
         const storageKey = await storageKeyFor(userId, input);
         if (await SecureStore.getItemAsync(storageKey) === requestId) {
-            await SecureStore.deleteItemAsync(storageKey);
-        }
-    });
-}
-
-/** A guest booking request: the Idempotency-Key and the guest secret (X-Booking-Client-Token). */
-export type GuestBookingRequestIdentity = { requestId: string; guestSecret: string };
-
-// The guest payload holds the name and phone, so the key is its hash, never the payload.
-async function guestStorageKeyFor(input: object) {
-    const fingerprint = await Crypto.digestStringAsync(Crypto.CryptoDigestAlgorithm.SHA256, `guest:${canonical(input)}`);
-    return `booking.guest.v1.${fingerprint}`;
-}
-
-/**
- * The identity of a guest booking attempt (web bookingRequestClient, guest = true), persisted
- * before the request: a retry after a lost answer replays the same request and proves it with the
- * same secret. A storage failure fails closed instead of minting a new identity.
- */
-export function getGuestBookingRequestIdentity(input: object): Promise<GuestBookingRequestIdentity> {
-    return enqueue(async () => {
-        const storageKey = await guestStorageKeyFor(input);
-        const existing = await SecureStore.getItemAsync(storageKey);
-        if (existing) {
-            const parsed = JSON.parse(existing) as Partial<GuestBookingRequestIdentity>;
-            if (
-                typeof parsed.requestId !== 'string' ||
-                !/^[0-9a-f-]{36}$/i.test(parsed.requestId) ||
-                typeof parsed.guestSecret !== 'string' ||
-                !/^[0-9a-f]{64}$/.test(parsed.guestSecret)
-            ) {
-                throw new Error('Stored booking request is invalid');
-            }
-            return { requestId: parsed.requestId, guestSecret: parsed.guestSecret };
-        }
-        const identity = { requestId: newRequestId(), guestSecret: randomHex(32) };
-        await SecureStore.setItemAsync(storageKey, JSON.stringify(identity));
-        return identity;
-    });
-}
-
-/** A confirmed answer ends the guest attempt; a later deliberate booking gets a new identity. */
-export function acknowledgeGuestBookingRequest(input: object, requestId: string): Promise<void> {
-    return enqueue(async () => {
-        const storageKey = await guestStorageKeyFor(input);
-        const existing = await SecureStore.getItemAsync(storageKey);
-        if (existing && (JSON.parse(existing) as Partial<GuestBookingRequestIdentity>).requestId === requestId) {
             await SecureStore.deleteItemAsync(storageKey);
         }
     });

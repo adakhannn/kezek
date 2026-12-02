@@ -146,8 +146,14 @@ export default function DashboardScreen() {
             onRetryBookings={data.retryBookings}
             pendingBookingId={data.pendingBookingId}
             onAction={(booking, action) => void handleAction(booking, action)}
-            // B1: a manager reads any booking of their business (viewer_role 'manager').
-            onOpenBooking={(id) => navigation.navigate('BookingDetails', { id })}
+            // The business card of the booking, with the owner's / manager's actions.
+            onOpenBooking={(id) => {
+                const business = data.business;
+                if (!business) return;
+                navigation.navigate('ManageBookingDetails', {
+                    bizId: business.id, bizName: business.name, tz: data.timezone ?? business.tz ?? null, bookingId: id,
+                });
+            }}
             refreshing={data.refreshing}
             onRefresh={data.onRefresh}
             onOpenWeb={() => void openWebDashboard()}

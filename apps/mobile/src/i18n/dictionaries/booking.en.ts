@@ -59,6 +59,7 @@ export const bookingEn: Record<keyof typeof bookingRu, string> = {
 
     // Step 4: date
     'booking.step4.today': 'Today',
+    'booking.step4.dayOff': 'Day off',
 
     // Step 5: time
     'booking.step5.loading': 'Loading available times...',
@@ -108,26 +109,9 @@ export const bookingEn: Record<keyof typeof bookingRu, string> = {
     'booking.promotion.freeAfterN': 'Every {n}th service is free',
     'booking.promotion.discountPercent': '{percent}% discount',
     'booking.promotion.fallback': 'A special offer is available',
-    'booking.guest.title': 'Book without registration',
-    'booking.guest.info': 'Your name and phone number are required to create and confirm the booking. Email is optional.',
-    'booking.guest.name': 'Your name',
-    'booking.guest.namePlaceholder': 'Enter your name',
-    'booking.guest.phone': 'Phone',
-    'booking.guest.phonePlaceholder': '+996555123456',
-    'booking.guest.phoneHelper': 'The confirmation goes to this number, and the business can contact you if needed.',
-    'booking.guest.emailOptional': 'Email (optional)',
-    'booking.guest.emailPlaceholder': 'you@example.com',
-    'booking.guest.book': 'Book as a guest',
-    'booking.guest.signInHint': 'With an account, the booking and your visit history are in your account.',
-    'booking.guest.signIn': 'Sign in and book',
-    'booking.guest.nameRequired': 'Enter your name.',
-    'booking.guest.nameInvalid': 'Enter a name between 2 and 100 characters long.',
-    'booking.guest.phoneRequired': 'Enter your phone number.',
-    'booking.guest.phoneInvalid': 'Enter an international phone number, for example +996555123456.',
-    'booking.guest.emailInvalid': 'Enter a valid email address, no longer than 255 characters.',
-    'booking.guest.successTitle': 'Booking created',
-    'booking.guest.successMessage': 'The confirmation goes to the phone you entered. Sign in to see your bookings in the app.',
-    'booking.guest.done': 'Done',
+    'booking.signIn.title': 'Sign in to book',
+    'booking.signIn.message': 'The booking will be in your account with your visit history. The chosen service, master and time are kept.',
+    'booking.signIn.cta': 'Sign in and book',
 
     // Home: header, search and list
     'booking.home.heroTitle': 'Find your service',

@@ -1,5 +1,5 @@
 import { Ionicons } from '@expo/vector-icons';
-import { Pressable, ScrollView, StyleSheet, Text, View, type StyleProp, type ViewStyle } from 'react-native';
+import { Pressable, ScrollView, StyleSheet, Text, View, useWindowDimensions, type StyleProp, type ViewStyle } from 'react-native';
 
 import { MIN_TOUCH_TARGET } from '../../constants/accessibility';
 import { colors } from '../../constants/colors';
@@ -36,6 +36,10 @@ type MultiProps<T extends string> = CommonProps<T> & {
  */
 export default function ChipGroup<T extends string>(props: SingleProps<T> | MultiProps<T>) {
     const { options, accessibilityLabel, disabled, style, testID } = props;
+    const { width } = useWindowDimensions();
+    // A chip is never wider than the visible row: a long label (a service with its duration)
+    // wraps to a second line instead of being cut at the screen edge.
+    const chipMaxWidth = props.layout === 'wrap' ? '100%' : Math.max(120, width - 2 * layout.gutter);
     const isSelected = (key: T) => props.multiple ? props.value.includes(key) : props.value === key;
     const toggle = (key: T) => {
         if (props.multiple) {
@@ -58,6 +62,7 @@ export default function ChipGroup<T extends string>(props: SingleProps<T> | Mult
                 accessibilityLabel={option.count != null ? `${option.label}, ${option.count}` : option.label}
                 style={({ pressed }) => [
                     styles.chip,
+                    { maxWidth: chipMaxWidth },
                     selected ? styles.chipSelected : null,
                     pressed ? styles.pressed : null,
                     disabled ? styles.disabled : null,
@@ -65,7 +70,7 @@ export default function ChipGroup<T extends string>(props: SingleProps<T> | Mult
                 testID={testID ? `${testID}-${option.key}` : undefined}
             >
                 {selected ? <Ionicons name="checkmark" size={16} color={colors.text.light} /> : null}
-                <Text style={[styles.text, selected ? styles.textSelected : null]} numberOfLines={1}>{option.label}</Text>
+                <Text style={[styles.text, selected ? styles.textSelected : null]} numberOfLines={2}>{option.label}</Text>
                 {option.count != null ? (
                     <View style={[styles.count, selected ? styles.countSelected : null]}>
                         <Text style={[styles.countText, selected ? styles.textSelected : null]}>{option.count}</Text>
@@ -107,6 +112,7 @@ const styles = StyleSheet.create({
         alignItems: 'center',
         gap: space.xs,
         paddingHorizontal: space.lg,
+        paddingVertical: space.xs,
         borderRadius: radii.pill,
         borderWidth: 1,
         borderColor: colors.border.subtle,
@@ -115,7 +121,7 @@ const styles = StyleSheet.create({
     chipSelected: { backgroundColor: colors.accent.primary, borderColor: colors.accent.primary },
     pressed: { opacity: colors.interactive.pressedOpacity },
     disabled: { opacity: colors.interactive.disabledOpacity },
-    text: { fontSize: 14, fontWeight: '500', color: colors.text.secondary },
+    text: { fontSize: 14, fontWeight: '500', color: colors.text.secondary, flexShrink: 1 },
     textSelected: { color: colors.text.light, fontWeight: '600' },
     count: { minWidth: 20, paddingHorizontal: 6, borderRadius: radii.pill, backgroundColor: colors.fill.track, alignItems: 'center' },
     countSelected: { backgroundColor: colors.fill.onAccent },

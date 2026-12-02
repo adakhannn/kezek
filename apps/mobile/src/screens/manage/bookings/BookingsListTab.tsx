@@ -29,10 +29,11 @@ import type { ManagerBookingAction } from '../../dashboard/types';
 import { dayBoundsInTz, todayInTz } from '../opsKit/dates';
 import { shortDate } from '../opsKit/format';
 import { Field, LoadError, ui } from '../opsKit/ui';
-import BookingRowActions from './BookingRowActions';
+import BookingRowActions, { MANAGER_ACTION_DONE } from './BookingRowActions';
 import { TimeBox } from './BookingsCalendarTab';
 import { fetchBookingsPage, fetchCurrentStaffId, type BranchOption } from './bookingsData';
 import {
+    bookingClientLabel,
     bookingStatusLabelKey,
     dashboardBookingsRpcArgs,
     lastPage,
@@ -62,15 +63,10 @@ const STATUS_TONE: Record<BookingStatus, Tone> = {
     no_show: 'neutral',
 };
 
-const ACTION_DONE: Record<ManagerBookingAction, MobileI18nKey> = {
-    confirm: 'ops.bookings.actions.confirmed',
-    cancel: 'ops.bookings.actions.cancelled',
-    attended: 'ops.bookings.actions.attendedDone',
-    no_show: 'ops.bookings.actions.noShowDone',
-};
-
 /** The website's bookings list: search over the whole history, status / branch filters, presets, pages and actions. */
-export default function BookingsListTab({ bizId, timezone, branches }: { bizId: string; timezone: string; branches: BranchOption[] }) {
+export default function BookingsListTab({
+    bizId, timezone, branches, staffNotes,
+}: { bizId: string; timezone: string; branches: BranchOption[]; staffNotes: ReadonlyMap<string, string> }) {
     const { t } = useLanguage();
     const { showToast } = useToast();
     const { now } = useNow();
@@ -130,12 +126,13 @@ export default function BookingsListTab({ bizId, timezone, branches }: { bizId: 
 
     const action = useMutation({
         mutationFn: ({ bookingId, kind }: { bookingId: string; kind: ManagerBookingAction }) => runManagerBookingAction(bookingId, kind),
-        onSuccess: (_result, variables) => showToast(t(ACTION_DONE[variables.kind]), 'success'),
+        onSuccess: (_result, variables) => showToast(t(MANAGER_ACTION_DONE[variables.kind]), 'success'),
         onError: (error) => showToast(getErrorMessage(error, t('ops.bookings.actions.error'), t), 'error'),
         onSettled: () => {
             void queryClient.invalidateQueries({ queryKey: ['manage-bookings-list'] });
             void queryClient.invalidateQueries({ queryKey: ['manage-calendar-day'] });
             void queryClient.invalidateQueries({ queryKey: ['manager-bookings'] });
+            void queryClient.invalidateQueries({ queryKey: ['manage-booking-details'] });
         },
     });
 
@@ -233,7 +230,8 @@ export default function BookingsListTab({ bizId, timezone, branches }: { bizId: 
                         {rows.map((row) => {
                             const branchName = branches.find((branch) => branch.id === row.branch_id)?.name ?? null;
                             const serviceLabel = servicesSummary(row.booking_services, t) || (row.service ? getServiceName(row.service, t.locale) : '');
-                            const clientLabel = row.client_name || (row.client_id ? t('ops.bookings.client') : t('ops.bookings.walkIn'));
+                            const clientLabel = bookingClientLabel(row, t);
+                            const staffNote = row.staff_id ? staffNotes.get(row.staff_id) : undefined;
                             const start = formatInTimeZone(new Date(row.start_at), timezone, 'HH:mm');
                             const end = formatInTimeZone(new Date(row.end_at), timezone, 'HH:mm');
                             const day = shortDate(row.start_at, timezone);
@@ -245,7 +243,7 @@ export default function BookingsListTab({ bizId, timezone, branches }: { bizId: 
                                         subtitle={`${day} · ${start}–${end}`}
                                         numberOfLines={2}
                                         // The status sits under the card's text: as a trailing pill it squeezed the service name.
-                                        onPress={() => navigation.navigate('BookingDetails', { id: row.id })}
+                                        onPress={() => navigation.navigate('ManageBookingDetails', { bizId, tz: timezone, bookingId: row.id })}
                                         accessibilityHint={`${t('ops.bookings.calendar.openBooking')} #${row.id.slice(0, 8)}`}
                                     />
                                     <View style={styles.people}>
@@ -260,7 +258,7 @@ export default function BookingsListTab({ bizId, timezone, branches }: { bizId: 
                                         ) : null}
                                         <View style={styles.person}>
                                             <Ionicons name="cut-outline" size={14} color={colors.text.tertiary} />
-                                            <Text style={[ui.muted, styles.personText]} numberOfLines={1}>{t('ops.bookings.list.master')}: {row.staff_name || '—'}</Text>
+                                            <Text style={[ui.muted, styles.personText]} numberOfLines={1}>{t('ops.bookings.list.master')}: {row.staff_name || '—'}{staffNote ? ` · ${staffNote}` : ''}</Text>
                                         </View>
                                         <View style={styles.person}>
                                             <Ionicons name="person-outline" size={14} color={colors.text.tertiary} />

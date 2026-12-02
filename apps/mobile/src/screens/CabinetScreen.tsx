@@ -4,6 +4,7 @@ import type { NativeStackNavigationProp } from '@react-navigation/native-stack';
 
 import Button from '../components/ui/Button';
 import EmptyState from '../components/ui/EmptyState';
+import ErrorState from '../components/ui/ErrorState';
 import Screen from '../components/ui/Screen';
 import { SkeletonBlock, SkeletonCard, SkeletonList } from '../components/ui/Skeleton';
 import { useConfirm } from '../contexts/ConfirmContext';
@@ -28,6 +29,10 @@ export default function CabinetScreen() {
 
     const {
         user,
+        userLabel,
+        accountLoading,
+        accountError,
+        retryAccount,
         bookings,
         hasBookingsError,
         isLoading,
@@ -66,12 +71,21 @@ export default function CabinetScreen() {
         }
     };
 
-    if (isLoading && !bookings) {
+    // Right after a sign-in the account read may still be catching up: wait, never "no user".
+    if (accountLoading || (isLoading && !bookings)) {
         return (
             <Screen tabBar testID="cabinet-loading">
                 <SkeletonBlock width="60%" height={20} />
                 <SkeletonCard lines={2} />
                 <SkeletonList rows={3} avatar={false} />
+            </Screen>
+        );
+    }
+
+    if (accountError) {
+        return (
+            <Screen tabBar>
+                <ErrorState onRetry={retryAccount} />
             </Screen>
         );
     }
@@ -101,7 +115,7 @@ export default function CabinetScreen() {
         <>
             <CabinetScreenSections
                 userId={user.id}
-                userLabel={user.email || user.phone || t('cabinet.userFallback')}
+                userLabel={userLabel || t('cabinet.userFallback')}
                 activeTab={activeTab}
                 isOfflineData={isOfflineData}
                 hasBookingsError={hasBookingsError}
