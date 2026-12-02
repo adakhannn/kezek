@@ -488,6 +488,7 @@ export type Database = {
                     "attempts": number;
                     "biz_id": string;
                     "channels": (string)[];
+                    "claimed_until": string | null;
                     "created_at": string;
                     "id": string;
                     "kind": string;
@@ -500,6 +501,7 @@ export type Database = {
                     "attempts"?: number;
                     "biz_id": string;
                     "channels"?: (string)[];
+                    "claimed_until"?: string | null;
                     "created_at"?: string;
                     "id"?: string;
                     "kind": string;
@@ -511,6 +513,7 @@ export type Database = {
                     "attempts"?: number;
                     "biz_id"?: string;
                     "channels"?: (string)[];
+                    "claimed_until"?: string | null;
                     "created_at"?: string;
                     "id"?: string;
                     "kind"?: string;

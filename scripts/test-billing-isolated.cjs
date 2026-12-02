@@ -130,6 +130,7 @@ const sub = n => json(svc(`select to_jsonb(s) from business_subscriptions s wher
 
     sql(source('20261203090000_billing_tariffs.sql'));
     sql(source('20261204090000_billing_trial_days_carry_over.sql'));
+    sql(source('20261207090000_billing_review_fixes.sql'));
 
     // ---- Client roles reach nothing.
     const tables = ['billing_plans', 'billing_settings', 'business_subscriptions', 'billing_invoice_counters', 'billing_promo_codes',

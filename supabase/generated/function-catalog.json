@@ -67,6 +67,26 @@
       "strict": false,
       "volatility": "v"
     },
+    "private.billing_claim_notifications()": {
+      "arguments": "",
+      "body": "5acea945079a38c39af6ca6060a03be7",
+      "config": [
+        "search_path=pg_catalog, public"
+      ],
+      "definer": true,
+      "execute": {
+        "anon": false,
+        "authenticated": false,
+        "public": false,
+        "service_role": false
+      },
+      "kind": "f",
+      "language": "sql",
+      "owner": "postgres",
+      "result": "jsonb",
+      "strict": false,
+      "volatility": "v"
+    },
     "private.billing_ensure_subscription(uuid)": {
       "arguments": "p_biz uuid",
       "body": "bc8c1281ec753c87b9d57bb2532ed13a",
@@ -347,6 +367,26 @@
       "strict": false,
       "volatility": "v"
     },
+    "private.enforce_plan_feature()": {
+      "arguments": "",
+      "body": "a1c5c0ee35c1451c0f4ea387b6c07add",
+      "config": [
+        "search_path=pg_catalog, public"
+      ],
+      "definer": true,
+      "execute": {
+        "anon": false,
+        "authenticated": false,
+        "public": false,
+        "service_role": false
+      },
+      "kind": "f",
+      "language": "plpgsql",
+      "owner": "postgres",
+      "result": "trigger",
+      "strict": false,
+      "volatility": "v"
+    },
     "private.enforce_staff_plan_limit()": {
       "arguments": "",
       "body": "b16e044e4d70a9178890921fef5220e6",
@@ -449,7 +489,7 @@
     },
     "private.online_hidden_staff(uuid,uuid)": {
       "arguments": "p_biz uuid, p_viewer uuid",
-      "body": "0e3ee0afbc781b901e21872f31765049",
+      "body": "61aa2a53f00cfc50f5153261560d115d",
       "config": [
         "search_path=pg_catalog, public"
       ],
@@ -514,6 +554,26 @@
         "search_path=pg_catalog, public"
       ],
       "definer": true,
+      "execute": {
+        "anon": false,
+        "authenticated": false,
+        "public": false,
+        "service_role": false
+      },
+      "kind": "f",
+      "language": "plpgsql",
+      "owner": "postgres",
+      "result": "trigger",
+      "strict": false,
+      "volatility": "v"
+    },
+    "private.staff_guard_online_pinned()": {
+      "arguments": "",
+      "body": "6bb6e3a55a72f5424359d1c9ace60a37",
+      "config": [
+        "search_path=pg_catalog, public"
+      ],
+      "definer": false,
       "execute": {
         "anon": false,
         "authenticated": false,
@@ -1231,7 +1291,7 @@
     },
     "public.billing_daily_tick(timestamp with time zone)": {
       "arguments": "p_now timestamp with time zone",
-      "body": "76e58c057faac1cd2a92da0d9d422b9e",
+      "body": "5c64ed9e86842588824d83652aeada54",
       "config": [
         "search_path=pg_catalog, public"
       ],
@@ -3281,7 +3341,7 @@
     },
     "public.issue_billing_invoice(uuid,text,text,text,uuid,text)": {
       "arguments": "p_biz uuid, p_plan text, p_cycle text, p_kind text, p_actor uuid, p_promo text",
-      "body": "a3c489068c82d7c54df025338f14655d",
+      "body": "0e46aa5e55fe4ff877b76e0f40ebb92b",
       "config": [
         "search_path=pg_catalog, public"
       ],
@@ -3301,7 +3361,7 @@
     },
     "public.launch_billing(uuid)": {
       "arguments": "p_actor uuid",
-      "body": "614084c5ad4101ff46c6e8c398eb5d52",
+      "body": "016156c568328ba46bf66b2c4776889d",
       "config": [
         "search_path=pg_catalog, public"
       ],
@@ -3455,7 +3515,7 @@
     },
     "public.mark_billing_notification(uuid,boolean,text[])": {
       "arguments": "p_id uuid, p_sent boolean, p_channels text[]",
-      "body": "4efae0c8f1f0cfdf3388f80ecfc9c0f9",
+      "body": "f2c2b777807aaf1ae545e2b3135daca3",
       "config": [
         "search_path=pg_catalog, public"
       ],
@@ -4255,7 +4315,7 @@
     },
     "public.record_billing_refund(uuid,bigint,text,text,uuid)": {
       "arguments": "p_payment uuid, p_amount_tyiyn bigint, p_reason text, p_reference text, p_actor uuid",
-      "body": "fd167f6db8a51317fcd8108dc809b4c7",
+      "body": "88ffd9e65693488e7d525e0376faec21",
       "config": [
         "search_path=pg_catalog, public"
       ],

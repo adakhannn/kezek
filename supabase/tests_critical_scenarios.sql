@@ -576,3 +576,38 @@ begin
     end if;
     raise notice '[TEST 7] Готово';
 end $$;
+
+-----------------------------
+-- 8. Возврат оплаченного вперёд продления не обрывает текущий период (20261207090000)
+-----------------------------
+
+do $$
+declare
+    v_owner uuid := gen_random_uuid();
+    v_biz_id uuid;
+    v_end timestamptz;
+    v_inv jsonb;
+    v_pay jsonb;
+    v_sub record;
+begin
+    raise notice '[TEST 8] Старт: возврат продления, оплаченного вперёд';
+    insert into auth.users (id, email) values (v_owner, 'owner-' || v_owner || '@kezek.test');
+    insert into public.businesses (name, slug, is_approved, owner_id, tz)
+    values ('TEST_BIZ_REFUND_AHEAD', 'test-biz-refund-ahead', true, v_owner, 'Asia/Bishkek') returning id into v_biz_id;
+    update public.billing_settings set launched_at = now() - interval '1 minute',
+        seller = '{"name":"TEST","inn":"00000000000000","account":"1","bank_name":"B","bik":"1","address":"A"}'::jsonb,
+        offer_version = coalesce(offer_version, 'test-1');
+    v_end := now() + interval '5 days';
+    perform public.admin_set_subscription(v_biz_id, 'studio', 'active', 'month', v_end, 'test setup', v_owner);
+    perform public.set_billing_buyer(v_biz_id, 'ИП Тест', '00000000000000', 'Ош, улица 1', v_owner);
+    perform public.accept_billing_offer(v_biz_id, v_owner, (select offer_version from public.billing_settings where id), null, null);
+    v_inv := public.issue_billing_invoice(v_biz_id, 'studio', 'month', 'renewal', v_owner, null);
+    v_pay := public.report_billing_payment((v_inv->>'id')::uuid, v_biz_id, 'bank_transfer', current_date, 'R-8', null, null, null, v_owner);
+    perform public.confirm_billing_payment((v_pay->>'id')::uuid, v_owner, null);
+    perform public.record_billing_refund((v_pay->>'id')::uuid, (v_inv->>'total_tyiyn')::bigint, 'test refund', null, v_owner);
+    select * into v_sub from public.business_subscriptions where biz_id = v_biz_id;
+    if v_sub.status <> 'active' or v_sub.plan_code <> 'studio' or abs(extract(epoch from v_sub.current_period_end - v_end)) > 1 then
+        raise exception '[TEST 8] Текущий оплаченный период должен остаться до %, получили % % %', v_end, v_sub.status, v_sub.plan_code, v_sub.current_period_end;
+    end if;
+    raise notice '[TEST 8] Готово';
+end $$;

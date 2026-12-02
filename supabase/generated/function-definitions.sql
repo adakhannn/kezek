@@ -25,6 +25,31 @@ end;
 $function$
 ;
 
+-- signature: private.billing_claim_notifications()
+CREATE OR REPLACE FUNCTION private.billing_claim_notifications()
+ RETURNS jsonb
+ LANGUAGE sql
+ SECURITY DEFINER
+ SET search_path TO 'pg_catalog', 'public'
+AS $function$
+    with claimed as (
+        update public.billing_notifications n set claimed_until = now() + interval '15 minutes'
+         where n.id in (
+            select c.id from public.billing_notifications c
+             where c.sent_at is null and c.attempts < 5 and c.created_at > now() - interval '14 days'
+               and (c.claimed_until is null or c.claimed_until < now())
+             order by c.created_at
+             limit 200
+             for update skip locked)
+        returning n.id, n.biz_id, n.kind, n.period_key, n.payload, n.attempts, n.created_at
+    )
+    select coalesce(jsonb_agg(jsonb_build_object(
+        'id', c.id, 'biz_id', c.biz_id, 'kind', c.kind, 'period_key', c.period_key, 'payload', c.payload,
+        'attempts', c.attempts) order by c.created_at), '[]'::jsonb)
+      from claimed c;
+$function$
+;
+
 -- signature: private.billing_ensure_subscription(uuid)
 CREATE OR REPLACE FUNCTION private.billing_ensure_subscription(p_biz uuid)
  RETURNS void
@@ -341,6 +366,34 @@ end;
 $function$
 ;
 
+-- signature: private.enforce_plan_feature()
+CREATE OR REPLACE FUNCTION private.enforce_plan_feature()
+ RETURNS trigger
+ LANGUAGE plpgsql
+ SECURITY DEFINER
+ SET search_path TO 'pg_catalog', 'public'
+AS $function$
+declare
+    v_feature text := tg_argv[0];
+    v_launched boolean;
+    v_features text[];
+begin
+    -- Client sessions only: the server paths check the plan before writing.
+    if coalesce(nullif(current_setting('request.jwt.claims', true), '')::jsonb ->> 'role', '') not in ('anon', 'authenticated') then
+        return new;
+    end if;
+    if new.is_active is not true or (tg_op = 'UPDATE' and old.is_active is true) then
+        return new;
+    end if;
+    select e.launched, e.features into v_launched, v_features from private.business_effective_plan(new.biz_id) e;
+    if v_launched and not (v_feature = any(coalesce(v_features, '{}'::text[]))) then
+        raise exception using errcode = '42501', message = format('PLAN_FEATURE_REQUIRED:%s', v_feature);
+    end if;
+    return new;
+end;
+$function$
+;
+
 -- signature: private.enforce_staff_plan_limit()
 CREATE OR REPLACE FUNCTION private.enforce_staff_plan_limit()
  RETURNS trigger
@@ -513,7 +566,8 @@ begin
     if p_biz is null or not private.billing_launched() then
         return '{}'::uuid[];
     end if;
-    if p_viewer is not null and public.schedule_actor_can_manage(p_viewer, p_biz) then
+    if p_viewer is not null and (public.schedule_actor_can_manage(p_viewer, p_biz)
+        or exists (select 1 from public.staff own where own.biz_id = p_biz and own.user_id = p_viewer and own.is_active is true)) then
         return '{}'::uuid[];
     end if;
     select e.max_active_staff into v_limit from private.business_effective_plan(p_biz) e;
@@ -612,6 +666,23 @@ begin
                     where s.id = new.service_id and st.id = new.staff_id) then
         raise exception using errcode = '23503', message = 'TENANT_REFERENCE_MISMATCH',
             detail = 'service_staff must link a service and a master of the same business';
+    end if;
+    return new;
+end;
+$function$
+;
+
+-- signature: private.staff_guard_online_pinned()
+CREATE OR REPLACE FUNCTION private.staff_guard_online_pinned()
+ RETURNS trigger
+ LANGUAGE plpgsql
+ SET search_path TO 'pg_catalog', 'public'
+AS $function$
+begin
+    if current_user in ('anon', 'authenticated')
+       and ((tg_op = 'INSERT' and new.online_pinned is true)
+         or (tg_op = 'UPDATE' and new.online_pinned is distinct from old.online_pinned)) then
+        raise exception 'STAFF_FIELD_READ_ONLY' using errcode = '42501';
     end if;
     return new;
 end;
@@ -2357,7 +2428,9 @@ begin
                 perform private.billing_event(v_row.biz_id, null, 'invoice.renewal_failed', jsonb_build_object('error', sqlerrm));
             end;
         end if;
-        if v_invoice is not null and v_invoice ->> 'status' = 'issued' then
+        if v_invoice is not null and v_invoice ->> 'status' = 'issued'
+           and not exists (select 1 from public.billing_payments pay
+                            where pay.invoice_id = (v_invoice ->> 'id')::uuid and pay.status = 'pending') then
             v_tz := private.billing_tz(v_row.biz_id);
             v_days := ceil(extract(epoch from (v_row.current_period_end - v_now)) / 86400)::integer;
             v_stage := case when v_days <= 1 then 'd1' when v_days <= 3 then 'd3' else 'd7' end;
@@ -2378,11 +2451,7 @@ begin
         'downgrades_applied', v_downgrades,
         'renewal_invoices', v_invoices,
         'renewal_failures', v_failures,
-        'notifications', coalesce((select jsonb_agg(jsonb_build_object(
-                'id', n.id, 'biz_id', n.biz_id, 'kind', n.kind, 'period_key', n.period_key, 'payload', n.payload,
-                'attempts', n.attempts) order by n.created_at)
-            from public.billing_notifications n
-           where n.sent_at is null and n.attempts < 5 and n.created_at > now() - interval '3 days'), '[]'::jsonb));
+        'notifications', private.billing_claim_notifications());
 end;
 $function$
 ;
@@ -6981,7 +7050,8 @@ begin
     end if;
 
     update public.billing_invoices i set status = 'void', void_reason = 'superseded'
-     where i.biz_id = p_biz and i.status = 'issued';
+     where i.biz_id = p_biz and i.status = 'issued'
+       and not exists (select 1 from public.billing_payments pay where pay.invoice_id = i.id and pay.status = 'pending');
 
     -- Promo: an explicit code (super admin) is attached to the subscription and counted once per business.
     v_promo_code := coalesce(p_promo, v_sub.promo_code);
@@ -7074,7 +7144,8 @@ begin
     insert into public.business_subscriptions (biz_id, plan_code, status, trial_ends_at)
     select b.id, 'salon', 'trialing', now() + make_interval(days => v_set.launch_trial_days)
       from public.businesses b
-     where not exists (select 1 from public.business_subscriptions s where s.biz_id = b.id);
+     where b.is_approved is true
+       and not exists (select 1 from public.business_subscriptions s where s.biz_id = b.id);
     get diagnostics v_count = row_count;
     perform private.billing_event(null, p_actor, 'billing.launched', jsonb_build_object(
         'launched_at', v_set.launched_at, 'trials_started', v_count, 'trial_days', v_set.launch_trial_days));
@@ -7525,7 +7596,8 @@ AS $function$
     update public.billing_notifications n set
         sent_at = case when p_sent then now() else n.sent_at end,
         channels = case when p_sent then coalesce(p_channels, '{}') else n.channels end,
-        attempts = n.attempts + 1
+        attempts = n.attempts + 1,
+        claimed_until = null
      where n.id = p_id and n.sent_at is null;
 $function$
 ;
@@ -8886,11 +8958,18 @@ begin
     returning * into v_refund;
 
     if v_full and v_invoice.period_end > now() then
-        update public.business_subscriptions s set status = 'free', plan_code = 'start', grace_ends_at = null,
-            pending_plan_code = null, cancel_at_period_end = false, updated_at = now()
-         where s.biz_id = v_payment.biz_id and s.status in ('active', 'past_due')
-           and s.current_period_end <= v_invoice.period_end;
-        v_to_free := found;
+        if v_invoice.period_start is not null and v_invoice.period_start > now() then
+            -- 20261207090000: a renewal paid ahead; the running period stays, the refunded one is removed.
+            update public.business_subscriptions s set current_period_end = v_invoice.period_start, updated_at = now()
+             where s.biz_id = v_payment.biz_id and s.status in ('active', 'past_due')
+               and s.current_period_end = v_invoice.period_end;
+        else
+            update public.business_subscriptions s set status = 'free', plan_code = 'start', grace_ends_at = null,
+                pending_plan_code = null, cancel_at_period_end = false, updated_at = now()
+             where s.biz_id = v_payment.biz_id and s.status in ('active', 'past_due')
+               and s.current_period_end <= v_invoice.period_end;
+            v_to_free := found;
+        end if;
     end if;
     perform private.billing_event(v_payment.biz_id, p_actor, 'refund.recorded', jsonb_build_object(
         'refund_id', v_refund.id, 'payment_id', p_payment, 'invoice_id', v_payment.invoice_id,
