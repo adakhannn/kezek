@@ -343,6 +343,510 @@ export type Database = {
                     }
                 ];
             };
+            "billing_events": {
+                Row: {
+                    "actor": string | null;
+                    "at": string;
+                    "biz_id": string | null;
+                    "id": string;
+                    "kind": string;
+                    "payload": NonNullable<Json>;
+                };
+                ComputedFields: never;
+                Insert: {
+                    "actor"?: string | null;
+                    "at"?: string;
+                    "biz_id"?: string | null;
+                    "id"?: string;
+                    "kind": string;
+                    "payload"?: NonNullable<Json>;
+                };
+                Update: {
+                    "actor"?: string | null;
+                    "at"?: string;
+                    "biz_id"?: string | null;
+                    "id"?: string;
+                    "kind"?: string;
+                    "payload"?: NonNullable<Json>;
+                };
+                Relationships: [
+                ];
+            };
+            "billing_invoice_counters": {
+                Row: {
+                    "last_no": number;
+                    "year": number;
+                };
+                ComputedFields: never;
+                Insert: {
+                    "last_no": number;
+                    "year": number;
+                };
+                Update: {
+                    "last_no"?: number;
+                    "year"?: number;
+                };
+                Relationships: [
+                ];
+            };
+            "billing_invoices": {
+                Row: {
+                    "billing_cycle": string;
+                    "biz_id": string;
+                    "buyer": NonNullable<Json>;
+                    "discount_tyiyn": number;
+                    "due_at": string;
+                    "esf_number": string | null;
+                    "id": string;
+                    "issued_at": string;
+                    "issued_by": string | null;
+                    "number": string;
+                    "offer_version": string;
+                    "paid_at": string | null;
+                    "period_end": string | null;
+                    "period_kind": string;
+                    "period_start": string | null;
+                    "plan_code": string;
+                    "price_tyiyn": number;
+                    "promo_code": string | null;
+                    "renewal_of_period_end": string | null;
+                    "seller": NonNullable<Json>;
+                    "status": string;
+                    "tax_line": NonNullable<Json>;
+                    "total_tyiyn": number;
+                    "void_reason": string | null;
+                };
+                ComputedFields: never;
+                Insert: {
+                    "billing_cycle": string;
+                    "biz_id": string;
+                    "buyer": NonNullable<Json>;
+                    "discount_tyiyn"?: number;
+                    "due_at": string;
+                    "esf_number"?: string | null;
+                    "id"?: string;
+                    "issued_at"?: string;
+                    "issued_by"?: string | null;
+                    "number": string;
+                    "offer_version": string;
+                    "paid_at"?: string | null;
+                    "period_end"?: string | null;
+                    "period_kind": string;
+                    "period_start"?: string | null;
+                    "plan_code": string;
+                    "price_tyiyn": number;
+                    "promo_code"?: string | null;
+                    "renewal_of_period_end"?: string | null;
+                    "seller": NonNullable<Json>;
+                    "status"?: string;
+                    "tax_line": NonNullable<Json>;
+                    "total_tyiyn": number;
+                    "void_reason"?: string | null;
+                };
+                Update: {
+                    "billing_cycle"?: string;
+                    "biz_id"?: string;
+                    "buyer"?: NonNullable<Json>;
+                    "discount_tyiyn"?: number;
+                    "due_at"?: string;
+                    "esf_number"?: string | null;
+                    "id"?: string;
+                    "issued_at"?: string;
+                    "issued_by"?: string | null;
+                    "number"?: string;
+                    "offer_version"?: string;
+                    "paid_at"?: string | null;
+                    "period_end"?: string | null;
+                    "period_kind"?: string;
+                    "period_start"?: string | null;
+                    "plan_code"?: string;
+                    "price_tyiyn"?: number;
+                    "promo_code"?: string | null;
+                    "renewal_of_period_end"?: string | null;
+                    "seller"?: NonNullable<Json>;
+                    "status"?: string;
+                    "tax_line"?: NonNullable<Json>;
+                    "total_tyiyn"?: number;
+                    "void_reason"?: string | null;
+                };
+                Relationships: [
+                    {
+                        foreignKeyName: "billing_invoices_plan_code_fkey";
+                        columns: [
+                            "plan_code"
+                        ];
+                        isOneToOne: false;
+                        referencedRelation: "billing_plans";
+                        referencedColumns: [
+                            "code"
+                        ];
+                    }
+                ];
+            };
+            "billing_notifications": {
+                Row: {
+                    "attempts": number;
+                    "biz_id": string;
+                    "channels": (string)[];
+                    "created_at": string;
+                    "id": string;
+                    "kind": string;
+                    "payload": NonNullable<Json>;
+                    "period_key": string;
+                    "sent_at": string | null;
+                };
+                ComputedFields: never;
+                Insert: {
+                    "attempts"?: number;
+                    "biz_id": string;
+                    "channels"?: (string)[];
+                    "created_at"?: string;
+                    "id"?: string;
+                    "kind": string;
+                    "payload"?: NonNullable<Json>;
+                    "period_key": string;
+                    "sent_at"?: string | null;
+                };
+                Update: {
+                    "attempts"?: number;
+                    "biz_id"?: string;
+                    "channels"?: (string)[];
+                    "created_at"?: string;
+                    "id"?: string;
+                    "kind"?: string;
+                    "payload"?: NonNullable<Json>;
+                    "period_key"?: string;
+                    "sent_at"?: string | null;
+                };
+                Relationships: [
+                    {
+                        foreignKeyName: "billing_notifications_biz_id_fkey";
+                        columns: [
+                            "biz_id"
+                        ];
+                        isOneToOne: false;
+                        referencedRelation: "businesses";
+                        referencedColumns: [
+                            "id"
+                        ];
+                    }
+                ];
+            };
+            "billing_offer_acceptances": {
+                Row: {
+                    "accepted_at": string;
+                    "biz_id": string;
+                    "id": string;
+                    "ip": string | null;
+                    "offer_version": string;
+                    "user_agent": string | null;
+                    "user_id": string;
+                };
+                ComputedFields: never;
+                Insert: {
+                    "accepted_at"?: string;
+                    "biz_id": string;
+                    "id"?: string;
+                    "ip"?: string | null;
+                    "offer_version": string;
+                    "user_agent"?: string | null;
+                    "user_id": string;
+                };
+                Update: {
+                    "accepted_at"?: string;
+                    "biz_id"?: string;
+                    "id"?: string;
+                    "ip"?: string | null;
+                    "offer_version"?: string;
+                    "user_agent"?: string | null;
+                    "user_id"?: string;
+                };
+                Relationships: [
+                ];
+            };
+            "billing_payments": {
+                Row: {
+                    "amount_tyiyn": number;
+                    "bank_reference": string | null;
+                    "biz_id": string;
+                    "confirmed_at": string | null;
+                    "confirmed_by": string | null;
+                    "id": string;
+                    "invoice_id": string;
+                    "kkm_receipt_no": string | null;
+                    "method": string;
+                    "paid_on": string;
+                    "payer_inn": string | null;
+                    "payer_name": string | null;
+                    "receipt_path": string | null;
+                    "reject_reason": string | null;
+                    "rejected_at": string | null;
+                    "rejected_by": string | null;
+                    "reported_at": string;
+                    "reported_by": string | null;
+                    "status": string;
+                };
+                ComputedFields: never;
+                Insert: {
+                    "amount_tyiyn": number;
+                    "bank_reference"?: string | null;
+                    "biz_id": string;
+                    "confirmed_at"?: string | null;
+                    "confirmed_by"?: string | null;
+                    "id"?: string;
+                    "invoice_id": string;
+                    "kkm_receipt_no"?: string | null;
+                    "method": string;
+                    "paid_on": string;
+                    "payer_inn"?: string | null;
+                    "payer_name"?: string | null;
+                    "receipt_path"?: string | null;
+                    "reject_reason"?: string | null;
+                    "rejected_at"?: string | null;
+                    "rejected_by"?: string | null;
+                    "reported_at"?: string;
+                    "reported_by"?: string | null;
+                    "status"?: string;
+                };
+                Update: {
+                    "amount_tyiyn"?: number;
+                    "bank_reference"?: string | null;
+                    "biz_id"?: string;
+                    "confirmed_at"?: string | null;
+                    "confirmed_by"?: string | null;
+                    "id"?: string;
+                    "invoice_id"?: string;
+                    "kkm_receipt_no"?: string | null;
+                    "method"?: string;
+                    "paid_on"?: string;
+                    "payer_inn"?: string | null;
+                    "payer_name"?: string | null;
+                    "receipt_path"?: string | null;
+                    "reject_reason"?: string | null;
+                    "rejected_at"?: string | null;
+                    "rejected_by"?: string | null;
+                    "reported_at"?: string;
+                    "reported_by"?: string | null;
+                    "status"?: string;
+                };
+                Relationships: [
+                    {
+                        foreignKeyName: "billing_payments_invoice_id_fkey";
+                        columns: [
+                            "invoice_id"
+                        ];
+                        isOneToOne: false;
+                        referencedRelation: "billing_invoices";
+                        referencedColumns: [
+                            "id"
+                        ];
+                    }
+                ];
+            };
+            "billing_plans": {
+                Row: {
+                    "code": string;
+                    "features": (string)[];
+                    "is_public": boolean;
+                    "max_active_staff": number | null;
+                    "max_branches": number;
+                    "name_en": string;
+                    "name_ky": string;
+                    "name_ru": string;
+                    "price_month_som": number;
+                    "price_year_som": number;
+                    "sort": number;
+                    "updated_at": string;
+                    "whatsapp_monthly_quota": number;
+                };
+                ComputedFields: never;
+                Insert: {
+                    "code": string;
+                    "features"?: (string)[];
+                    "is_public"?: boolean;
+                    "max_active_staff"?: number | null;
+                    "max_branches": number;
+                    "name_en": string;
+                    "name_ky": string;
+                    "name_ru": string;
+                    "price_month_som": number;
+                    "price_year_som": number;
+                    "sort"?: number;
+                    "updated_at"?: string;
+                    "whatsapp_monthly_quota": number;
+                };
+                Update: {
+                    "code"?: string;
+                    "features"?: (string)[];
+                    "is_public"?: boolean;
+                    "max_active_staff"?: number | null;
+                    "max_branches"?: number;
+                    "name_en"?: string;
+                    "name_ky"?: string;
+                    "name_ru"?: string;
+                    "price_month_som"?: number;
+                    "price_year_som"?: number;
+                    "sort"?: number;
+                    "updated_at"?: string;
+                    "whatsapp_monthly_quota"?: number;
+                };
+                Relationships: [
+                ];
+            };
+            "billing_promo_codes": {
+                Row: {
+                    "code": string;
+                    "created_at": string;
+                    "created_by": string | null;
+                    "description": string | null;
+                    "fixed_tyiyn": number | null;
+                    "is_active": boolean;
+                    "max_uses": number | null;
+                    "percent": number | null;
+                    "uses": number;
+                    "valid_until": string | null;
+                };
+                ComputedFields: never;
+                Insert: {
+                    "code": string;
+                    "created_at"?: string;
+                    "created_by"?: string | null;
+                    "description"?: string | null;
+                    "fixed_tyiyn"?: number | null;
+                    "is_active"?: boolean;
+                    "max_uses"?: number | null;
+                    "percent"?: number | null;
+                    "uses"?: number;
+                    "valid_until"?: string | null;
+                };
+                Update: {
+                    "code"?: string;
+                    "created_at"?: string;
+                    "created_by"?: string | null;
+                    "description"?: string | null;
+                    "fixed_tyiyn"?: number | null;
+                    "is_active"?: boolean;
+                    "max_uses"?: number | null;
+                    "percent"?: number | null;
+                    "uses"?: number;
+                    "valid_until"?: string | null;
+                };
+                Relationships: [
+                ];
+            };
+            "billing_refunds": {
+                Row: {
+                    "amount_tyiyn": number;
+                    "biz_id": string;
+                    "created_at": string;
+                    "created_by": string | null;
+                    "full_refund": boolean;
+                    "id": string;
+                    "invoice_id": string;
+                    "payment_id": string;
+                    "reason": string;
+                    "reference": string | null;
+                };
+                ComputedFields: never;
+                Insert: {
+                    "amount_tyiyn": number;
+                    "biz_id": string;
+                    "created_at"?: string;
+                    "created_by"?: string | null;
+                    "full_refund": boolean;
+                    "id"?: string;
+                    "invoice_id": string;
+                    "payment_id": string;
+                    "reason": string;
+                    "reference"?: string | null;
+                };
+                Update: {
+                    "amount_tyiyn"?: number;
+                    "biz_id"?: string;
+                    "created_at"?: string;
+                    "created_by"?: string | null;
+                    "full_refund"?: boolean;
+                    "id"?: string;
+                    "invoice_id"?: string;
+                    "payment_id"?: string;
+                    "reason"?: string;
+                    "reference"?: string | null;
+                };
+                Relationships: [
+                    {
+                        foreignKeyName: "billing_refunds_invoice_id_fkey";
+                        columns: [
+                            "invoice_id"
+                        ];
+                        isOneToOne: false;
+                        referencedRelation: "billing_invoices";
+                        referencedColumns: [
+                            "id"
+                        ];
+                    },
+                    {
+                        foreignKeyName: "billing_refunds_payment_id_fkey";
+                        columns: [
+                            "payment_id"
+                        ];
+                        isOneToOne: false;
+                        referencedRelation: "billing_payments";
+                        referencedColumns: [
+                            "id"
+                        ];
+                    }
+                ];
+            };
+            "billing_settings": {
+                Row: {
+                    "grace_days": number;
+                    "id": boolean;
+                    "launch_trial_days": number;
+                    "launched_at": string | null;
+                    "offer_url": string | null;
+                    "offer_version": string | null;
+                    "renewal_notice_days": number;
+                    "seller": NonNullable<Json>;
+                    "tariff_rules_url": string | null;
+                    "tax_profile": NonNullable<Json>;
+                    "trial_days": number;
+                    "updated_at": string;
+                    "updated_by": string | null;
+                };
+                ComputedFields: never;
+                Insert: {
+                    "grace_days"?: number;
+                    "id"?: boolean;
+                    "launch_trial_days"?: number;
+                    "launched_at"?: string | null;
+                    "offer_url"?: string | null;
+                    "offer_version"?: string | null;
+                    "renewal_notice_days"?: number;
+                    "seller"?: NonNullable<Json>;
+                    "tariff_rules_url"?: string | null;
+                    "tax_profile"?: NonNullable<Json>;
+                    "trial_days"?: number;
+                    "updated_at"?: string;
+                    "updated_by"?: string | null;
+                };
+                Update: {
+                    "grace_days"?: number;
+                    "id"?: boolean;
+                    "launch_trial_days"?: number;
+                    "launched_at"?: string | null;
+                    "offer_url"?: string | null;
+                    "offer_version"?: string | null;
+                    "renewal_notice_days"?: number;
+                    "seller"?: NonNullable<Json>;
+                    "tariff_rules_url"?: string | null;
+                    "tax_profile"?: NonNullable<Json>;
+                    "trial_days"?: number;
+                    "updated_at"?: string;
+                    "updated_by"?: string | null;
+                };
+                Relationships: [
+                ];
+            };
             "biz_day_metrics": {
                 Row: {
                     "avg_branch_score": number | null;
@@ -1430,6 +1934,95 @@ export type Database = {
                         referencedRelation: "auth_users_view";
                         referencedColumns: [
                             "id"
+                        ];
+                    }
+                ];
+            };
+            "business_subscriptions": {
+                Row: {
+                    "billing_cycle": string | null;
+                    "biz_id": string;
+                    "buyer": NonNullable<Json>;
+                    "cancel_at_period_end": boolean;
+                    "created_at": string;
+                    "current_period_end": string | null;
+                    "current_period_start": string | null;
+                    "grace_ends_at": string | null;
+                    "pending_plan_code": string | null;
+                    "plan_code": string;
+                    "price_locked_until": string | null;
+                    "promo_code": string | null;
+                    "status": string;
+                    "trial_ends_at": string | null;
+                    "updated_at": string;
+                };
+                ComputedFields: never;
+                Insert: {
+                    "billing_cycle"?: string | null;
+                    "biz_id": string;
+                    "buyer"?: NonNullable<Json>;
+                    "cancel_at_period_end"?: boolean;
+                    "created_at"?: string;
+                    "current_period_end"?: string | null;
+                    "current_period_start"?: string | null;
+                    "grace_ends_at"?: string | null;
+                    "pending_plan_code"?: string | null;
+                    "plan_code": string;
+                    "price_locked_until"?: string | null;
+                    "promo_code"?: string | null;
+                    "status": string;
+                    "trial_ends_at"?: string | null;
+                    "updated_at"?: string;
+                };
+                Update: {
+                    "billing_cycle"?: string | null;
+                    "biz_id"?: string;
+                    "buyer"?: NonNullable<Json>;
+                    "cancel_at_period_end"?: boolean;
+                    "created_at"?: string;
+                    "current_period_end"?: string | null;
+                    "current_period_start"?: string | null;
+                    "grace_ends_at"?: string | null;
+                    "pending_plan_code"?: string | null;
+                    "plan_code"?: string;
+                    "price_locked_until"?: string | null;
+                    "promo_code"?: string | null;
+                    "status"?: string;
+                    "trial_ends_at"?: string | null;
+                    "updated_at"?: string;
+                };
+                Relationships: [
+                    {
+                        foreignKeyName: "business_subscriptions_biz_id_fkey";
+                        columns: [
+                            "biz_id"
+                        ];
+                        isOneToOne: true;
+                        referencedRelation: "businesses";
+                        referencedColumns: [
+                            "id"
+                        ];
+                    },
+                    {
+                        foreignKeyName: "business_subscriptions_pending_plan_code_fkey";
+                        columns: [
+                            "pending_plan_code"
+                        ];
+                        isOneToOne: false;
+                        referencedRelation: "billing_plans";
+                        referencedColumns: [
+                            "code"
+                        ];
+                    },
+                    {
+                        foreignKeyName: "business_subscriptions_plan_code_fkey";
+                        columns: [
+                            "plan_code"
+                        ];
+                        isOneToOne: false;
+                        referencedRelation: "billing_plans";
+                        referencedColumns: [
+                            "code"
                         ];
                     }
                 ];
@@ -5141,6 +5734,16 @@ export type Database = {
                 };
                 Returns: boolean;
             };
+            "accept_billing_offer": {
+                Args: {
+                    "p_biz": string;
+                    "p_ip": string;
+                    "p_offer_version": string;
+                    "p_user": string;
+                    "p_user_agent": string;
+                };
+                Returns: Json;
+            };
             "accept_staff_invitation": {
                 Args: {
                     "p_invitation_id": string;
@@ -5206,6 +5809,18 @@ export type Database = {
                     "p_offset"?: number;
                     "p_q"?: string;
                     "p_status"?: string;
+                };
+                Returns: Json;
+            };
+            "admin_set_subscription": {
+                Args: {
+                    "p_actor": string;
+                    "p_biz": string;
+                    "p_cycle": string;
+                    "p_period_end": string;
+                    "p_plan": string;
+                    "p_reason": string;
+                    "p_status": string;
                 };
                 Returns: Json;
             };
@@ -5301,6 +5916,12 @@ export type Database = {
                 };
                 Returns: undefined;
             };
+            "billing_daily_tick": {
+                Args: {
+                    "p_now": string;
+                };
+                Returns: Json;
+            };
             "booking_horizon_days": {
                 Args: Record<PropertyKey, never>;
                 Returns: number;
@@ -5332,11 +5953,29 @@ export type Database = {
                     "user_id": string;
                 }[];
             };
+            "business_entitlements": {
+                Args: {
+                    "p_biz": string;
+                };
+                Returns: Json;
+            };
             "business_is_bookable": {
                 Args: {
                     "p_biz_id": string;
                 };
                 Returns: boolean;
+            };
+            "business_plan_access": {
+                Args: {
+                    "p_biz": string;
+                };
+                Returns: Json;
+            };
+            "business_whatsapp_allowance": {
+                Args: {
+                    "p_biz": string;
+                };
+                Returns: number;
             };
             "calculate_biz_day_metrics": {
                 Args: {
@@ -5526,6 +6165,14 @@ export type Database = {
                 };
                 Returns: Json;
             };
+            "confirm_billing_payment": {
+                Args: {
+                    "p_actor": string;
+                    "p_kkm_receipt_no": string;
+                    "p_payment": string;
+                };
+                Returns: Json;
+            };
             "confirm_booking": {
                 Args: {
                     "p_booking_id": string;
@@ -5552,6 +6199,18 @@ export type Database = {
                     "p_flow": string;
                     "p_state_hash": string;
                     "p_user_id": string;
+                };
+                Returns: Json;
+            };
+            "create_billing_promo_code": {
+                Args: {
+                    "p_actor": string;
+                    "p_code": string;
+                    "p_description": string;
+                    "p_fixed_tyiyn": number;
+                    "p_max_uses": number;
+                    "p_percent": number;
+                    "p_valid_until": string;
                 };
                 Returns: Json;
             };
@@ -6217,6 +6876,23 @@ export type Database = {
                 Args: Record<PropertyKey, never>;
                 Returns: boolean;
             };
+            "issue_billing_invoice": {
+                Args: {
+                    "p_actor": string;
+                    "p_biz": string;
+                    "p_cycle": string;
+                    "p_kind": string;
+                    "p_plan": string;
+                    "p_promo": string;
+                };
+                Returns: Json;
+            };
+            "launch_billing": {
+                Args: {
+                    "p_actor": string;
+                };
+                Returns: Json;
+            };
             "log_api_metric": {
                 Args: {
                     "p_biz_id"?: string;
@@ -6258,6 +6934,14 @@ export type Database = {
             "longtransactionsenabled": {
                 Args: Record<PropertyKey, never>;
                 Returns: boolean;
+            };
+            "mark_billing_notification": {
+                Args: {
+                    "p_channels": (string)[];
+                    "p_id": string;
+                    "p_sent": boolean;
+                };
+                Returns: undefined;
             };
             "mark_booking_attendance_command": {
                 Args: {
@@ -6640,6 +7324,16 @@ export type Database = {
                 };
                 Returns: number;
             };
+            "record_billing_refund": {
+                Args: {
+                    "p_actor": string;
+                    "p_amount_tyiyn": number;
+                    "p_payment": string;
+                    "p_reason": string;
+                    "p_reference": string;
+                };
+                Returns: Json;
+            };
             "record_booking_notification_delivery": {
                 Args: {
                     "p_delivery_key": string;
@@ -6678,6 +7372,14 @@ export type Database = {
                     "p_reviewer_user_id": string;
                 };
                 Returns: boolean;
+            };
+            "reject_billing_payment": {
+                Args: {
+                    "p_actor": string;
+                    "p_payment": string;
+                    "p_reason": string;
+                };
+                Returns: Json;
             };
             "release_application_submission_block": {
                 Args: {
@@ -6729,6 +7431,20 @@ export type Database = {
                     "p_days": Json;
                 };
                 Returns: undefined;
+            };
+            "report_billing_payment": {
+                Args: {
+                    "p_actor": string;
+                    "p_bank_reference": string;
+                    "p_biz": string;
+                    "p_invoice": string;
+                    "p_method": string;
+                    "p_paid_on": string;
+                    "p_payer_inn": string;
+                    "p_payer_name": string;
+                    "p_receipt_path": string;
+                };
+                Returns: Json;
             };
             "reschedule_booking_request": {
                 Args: {
@@ -6854,6 +7570,48 @@ export type Database = {
                     "p_day": Json;
                 };
                 Returns: undefined;
+            };
+            "set_billing_buyer": {
+                Args: {
+                    "p_actor": string;
+                    "p_address": string;
+                    "p_biz": string;
+                    "p_inn": string;
+                    "p_legal_name": string;
+                };
+                Returns: Json;
+            };
+            "set_billing_cancel_at_period_end": {
+                Args: {
+                    "p_actor": string;
+                    "p_biz": string;
+                    "p_cancel": boolean;
+                };
+                Returns: Json;
+            };
+            "set_billing_invoice_esf": {
+                Args: {
+                    "p_actor": string;
+                    "p_esf_number": string;
+                    "p_invoice": string;
+                };
+                Returns: Json;
+            };
+            "set_billing_pending_downgrade": {
+                Args: {
+                    "p_actor": string;
+                    "p_biz": string;
+                    "p_plan": string;
+                };
+                Returns: Json;
+            };
+            "set_billing_promo": {
+                Args: {
+                    "p_actor": string;
+                    "p_biz": string;
+                    "p_code": string;
+                };
+                Returns: Json;
             };
             "set_my_notification_email_preferences": {
                 Args: {
@@ -8171,6 +8929,21 @@ export type Database = {
                 Args: Record<PropertyKey, never>;
                 Returns: undefined;
             };
+            "update_billing_plan": {
+                Args: {
+                    "p_actor": string;
+                    "p_code": string;
+                    "p_patch": Json;
+                };
+                Returns: Json;
+            };
+            "update_billing_settings": {
+                Args: {
+                    "p_actor": string;
+                    "p_patch": Json;
+                };
+                Returns: Json;
+            };
             "update_booking_status_no_check": {
                 Args: {
                     "p_booking_id": string;
@@ -8227,6 +9000,14 @@ export type Database = {
             "user_lifecycle_access_allowed": {
                 Args: Record<PropertyKey, never>;
                 Returns: boolean;
+            };
+            "void_billing_invoice": {
+                Args: {
+                    "p_actor": string;
+                    "p_invoice": string;
+                    "p_reason": string;
+                };
+                Returns: Json;
             };
             "whatsapp_inbox_backlog_health": {
                 Args: Record<PropertyKey, never>;

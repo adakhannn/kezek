@@ -1,6 +1,7 @@
 import { NextResponse } from 'next/server';
 
 import { createErrorResponse, createSuccessResponse } from '@/lib/apiErrorHandler';
+import { planFeatureDenial } from '@/lib/billing/planAccess';
 import { validateRequest } from '@/lib/validation/apiValidation';
 import { visitPackagePlanSchema } from '@/lib/validation/schemas';
 import {
@@ -31,6 +32,8 @@ export async function runCreateVisitPackagePlanHttp(req: Request): Promise<NextR
   }
 
   return withManagerContext(req, 'VisitPackagePlansCreate', async ({ admin, bizId }) => {
+    const denied = await planFeatureDenial(admin, bizId, 'visit_packages');
+    if (denied) return denied;
     const result = await createVisitPackagePlan({
       admin,
       bizId,

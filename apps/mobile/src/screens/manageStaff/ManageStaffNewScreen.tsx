@@ -26,6 +26,7 @@ import { ensureCurrentBusiness } from '../manage/currentBusiness';
 import { announceNextLaunchStep } from '../manage/overview/launchNav';
 import { fetchOverview } from '../manage/overview/overviewData';
 import { createSelfStaffCard, createStaffByName, createStaffFromUser, inviteToStaffCard, searchUsers } from './api';
+import { usePlanErrorPrompt } from '../manage/billing/planErrors';
 import { staffErrorMessage } from './errors';
 import { staffQueryKeys } from './queryKeys';
 import type { FoundUser } from './types';
@@ -57,6 +58,8 @@ export default function ManageStaffNewScreen() {
     const queryClient = useQueryClient();
     const linkStaffId = params.staffId ?? null;
     const routeParams = { bizId: params.bizId, bizName: params.bizName, tz: params.tz ?? null };
+    // A master over the plan's limit (409 plan_limit): the dialog leads to «Тариф».
+    const showPlanError = usePlanErrorPrompt(routeParams);
 
     const [mode, setMode] = useState<Mode>('byName');
     const [q, setQ] = useState('');
@@ -139,6 +142,7 @@ export default function ManageStaffNewScreen() {
             setInvitation(result.status === 'already_staff' ? 'already_staff' : 'pending');
             await refreshLists();
         } catch (error) {
+            if (showPlanError(error)) return;
             showToast(staffErrorMessage(error, t('manageStaff.staff.new.errors.createFailed'), t), 'error');
         } finally {
             setCreating(false);
@@ -160,6 +164,7 @@ export default function ManageStaffNewScreen() {
             await refreshLists();
             await announceNextLaunchStep(navigation, routeParams, t);
         } catch (error) {
+            if (showPlanError(error)) return;
             setNameError(staffErrorMessage(error, t('manageStaff.staff.new.errors.createFailed'), t));
         } finally {
             setCreating(false);
@@ -175,6 +180,7 @@ export default function ManageStaffNewScreen() {
             await refreshLists();
             await announceNextLaunchStep(navigation, routeParams, t);
         } catch (error) {
+            if (showPlanError(error)) return;
             showToast(staffErrorMessage(error, t('ops.home.launch.selfStaff.failed'), t), 'error');
         } finally {
             setSelfBusy(false);

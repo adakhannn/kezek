@@ -11,6 +11,7 @@ import { useToast } from '../../../contexts/ToastContext';
 import { useLanguage } from '../../../i18n';
 import { createSelfStaffCard } from '../../manageStaff/api';
 import { staffErrorMessage } from '../../manageStaff/errors';
+import { usePlanErrorPrompt } from '../billing/planErrors';
 import { LAUNCH_STEP_TITLE, launchStepHint, type LaunchChecklist, type LaunchStepTarget } from './overviewData';
 
 /**
@@ -34,6 +35,7 @@ export function LaunchChecklistSection({
     const { t } = useLanguage();
     const { showToast } = useToast();
     const [busy, setBusy] = useState(false);
+    const showPlanError = usePlanErrorPrompt({ bizId });
 
     if (checklist.steps.length === 0 || checklist.steps.every((step) => step.done)) return null;
     const done = checklist.steps.filter((step) => step.done).length;
@@ -45,6 +47,7 @@ export function LaunchChecklistSection({
             showToast(t('ops.home.launch.selfStaff.created'), 'success');
             onChanged();
         } catch (error) {
+            if (showPlanError(error)) return;
             showToast(staffErrorMessage(error, t('ops.home.launch.selfStaff.failed'), t), 'error');
         } finally {
             setBusy(false);

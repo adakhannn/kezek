@@ -19,6 +19,7 @@ import { colors } from '../../../constants/colors';
 import { radii, space, type Tone } from '../../../constants/theme';
 import { translatePlural, useLanguage, type MobileI18nKey } from '../../../i18n';
 import { getErrorMessage } from '../../../lib/errors';
+import { planErrorMessage, usePlanErrorPrompt } from '../billing/planErrors';
 import type { RootStackParamList } from '../../../navigation/types';
 import { shortDateTime, useCurrentBusinessReady } from '../opsKit/format';
 import { Field, LoadError, ui } from '../opsKit/ui';
@@ -68,6 +69,8 @@ export default function ManageRoleApplicationsScreen() {
     const { t } = useLanguage();
     const queryClient = useQueryClient();
     const business = useCurrentBusinessReady(params.bizId);
+    // Approving a master over the plan's limit (409 plan_limit).
+    const showPlanError = usePlanErrorPrompt({ bizId: params.bizId, bizName: params.bizName, tz: params.tz ?? null });
     const [refreshing, setRefreshing] = useState(false);
     const [editingId, setEditingId] = useState<string | null>(null);
     const [rejectingId, setRejectingId] = useState<string | null>(null);
@@ -128,7 +131,8 @@ export default function ManageRoleApplicationsScreen() {
             await query.refetch();
             void queryClient.invalidateQueries({ queryKey: ['manage-overview'] });
         } catch (decisionError) {
-            setError(getErrorMessage(decisionError, t('ops.applications.actionError'), t));
+            showPlanError(decisionError);
+            setError(planErrorMessage(decisionError, t) ?? getErrorMessage(decisionError, t('ops.applications.actionError'), t));
         } finally {
             setActionId(null);
         }

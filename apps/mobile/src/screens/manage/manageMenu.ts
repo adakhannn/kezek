@@ -41,6 +41,8 @@ export const MANAGE_MENU: ManageMenuItem[] = [
     { key: 'analytics', icon: 'stats-chart', label: 'ops.menu.analytics', route: 'ManageAnalytics' },
     { key: 'visitPackages', icon: 'pricetags', label: 'ops.menu.visitPackages', route: 'ManageVisitPackages' },
     { key: 'roleApplications', icon: 'person-add', label: 'ops.menu.roleApplications', route: 'ManageRoleApplications' },
+    // /dashboard/billing: owner, admin and manager see the plan; only the owner changes it (the server decides).
+    { key: 'billing', icon: 'card', label: 'billing.menu', route: 'ManageBilling' },
     // /dashboard/settings: the owner (or a super admin) only.
     { key: 'settings', icon: 'settings', label: 'catalog.dashboard.nav.settings', route: 'ManageSettings', roles: ['owner'] },
 ];

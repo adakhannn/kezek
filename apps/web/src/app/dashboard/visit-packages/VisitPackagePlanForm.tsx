@@ -5,9 +5,11 @@ import { useRouter } from 'next/navigation';
 import { useMemo, useState } from 'react';
 
 import { useLanguage } from '@/app/_components/i18n/LanguageProvider';
+import { PlanUpgradeNotice } from '@/components/billing/PlanUpgradeNotice';
 import { AlertBanner } from '@/components/ui/AlertBanner';
 import { Button } from '@/components/ui/Button';
 import { Input } from '@/components/ui/Input';
+import { planUpgradeFromPayload, type PlanUpgradeInfo } from '@/lib/billing/planUpgrade';
 
 export type BranchOption = { id: string; name: string };
 export type ServiceOption = { id: string; name_ru: string; branch_id: string };
@@ -43,6 +45,7 @@ export default function VisitPackagePlanForm({ initial, branches, services }: Pr
     });
     const [saving, setSaving] = useState(false);
     const [err, setErr] = useState<string | null>(null);
+    const [upgrade, setUpgrade] = useState<PlanUpgradeInfo | null>(null);
 
     const allBranchesSelected = useMemo(
         () =>
@@ -128,6 +131,12 @@ export default function VisitPackagePlanForm({ initial, branches, services }: Pr
                 body: JSON.stringify(payload),
             });
             const json = await res.json().catch(() => ({ ok: false }));
+            const upgradeNeeded = planUpgradeFromPayload(json);
+            if (upgradeNeeded) {
+                setUpgrade(upgradeNeeded);
+                setSaving(false);
+                return;
+            }
             if (!res.ok || !json?.ok) {
                 setErr((json?.message ?? json?.error ?? `HTTP ${res.status}`) as string);
                 setSaving(false);
@@ -145,6 +154,7 @@ export default function VisitPackagePlanForm({ initial, branches, services }: Pr
             {err && (
                 <AlertBanner variant="danger" message={err} compact />
             )}
+            {upgrade ? <PlanUpgradeNotice info={upgrade} onClose={() => setUpgrade(null)} /> : null}
 
             <div className="space-y-4">
                 <Input

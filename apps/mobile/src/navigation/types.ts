@@ -66,6 +66,14 @@ export type RootStackParamList = {
     /** A visit package type: new without planId, else edited. */
     ManageVisitPackagePlan: ManageRouteParams & { planId?: string };
     ManageRoleApplications: ManageRouteParams;
+    /** «Тариф» (the website's /dashboard/billing): plan, usage, plans; owner and managers. */
+    ManageBilling: ManageRouteParams;
+    /** The owner's choice of a plan: buyer details, terms and offer, then the invoice. */
+    ManageBillingChoose: ManageRouteParams & { planCode: string; cycle: 'month' | 'year' };
+    ManageBillingInvoice: ManageRouteParams & { invoiceId: string };
+    ManageBillingInvoices: ManageRouteParams;
+    /** «Я оплатил» for an open invoice. */
+    ManageBillingReport: ManageRouteParams & { invoiceId: string };
 };
 
 export type MainTabParamList = {

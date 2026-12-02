@@ -27,6 +27,206 @@
     "public.rule_branch_is_not_home"
   ],
   "functions": {
+    "private.billing_add_cycle(timestamp with time zone,text,text)": {
+      "arguments": "p_start timestamp with time zone, p_cycle text, p_tz text",
+      "body": "b6c14bdd0648bc88a6058eab294e85e3",
+      "config": [
+        "search_path=pg_catalog, public"
+      ],
+      "definer": false,
+      "execute": {
+        "anon": false,
+        "authenticated": false,
+        "public": false,
+        "service_role": false
+      },
+      "kind": "f",
+      "language": "sql",
+      "owner": "postgres",
+      "result": "timestamp with time zone",
+      "strict": false,
+      "volatility": "s"
+    },
+    "private.billing_append_only()": {
+      "arguments": "",
+      "body": "00eb7ed69524889379c1531e9a1d2f86",
+      "config": [
+        "search_path=pg_catalog, public"
+      ],
+      "definer": false,
+      "execute": {
+        "anon": false,
+        "authenticated": false,
+        "public": false,
+        "service_role": false
+      },
+      "kind": "f",
+      "language": "plpgsql",
+      "owner": "postgres",
+      "result": "trigger",
+      "strict": false,
+      "volatility": "v"
+    },
+    "private.billing_ensure_subscription(uuid)": {
+      "arguments": "p_biz uuid",
+      "body": "bc8c1281ec753c87b9d57bb2532ed13a",
+      "config": [
+        "search_path=pg_catalog, public"
+      ],
+      "definer": true,
+      "execute": {
+        "anon": false,
+        "authenticated": false,
+        "public": false,
+        "service_role": false
+      },
+      "kind": "f",
+      "language": "plpgsql",
+      "owner": "postgres",
+      "result": "void",
+      "strict": false,
+      "volatility": "v"
+    },
+    "private.billing_event(uuid,uuid,text,jsonb)": {
+      "arguments": "p_biz uuid, p_actor uuid, p_kind text, p_payload jsonb",
+      "body": "4dfdee5b9d4be8671cda89c163c4c699",
+      "config": [
+        "search_path=pg_catalog, public"
+      ],
+      "definer": true,
+      "execute": {
+        "anon": false,
+        "authenticated": false,
+        "public": false,
+        "service_role": false
+      },
+      "kind": "f",
+      "language": "sql",
+      "owner": "postgres",
+      "result": "void",
+      "strict": false,
+      "volatility": "v"
+    },
+    "private.billing_invoice_guard()": {
+      "arguments": "",
+      "body": "8b4eb8cc358dfe7cb8cdf06f12925934",
+      "config": [
+        "search_path=pg_catalog, public"
+      ],
+      "definer": false,
+      "execute": {
+        "anon": false,
+        "authenticated": false,
+        "public": false,
+        "service_role": false
+      },
+      "kind": "f",
+      "language": "plpgsql",
+      "owner": "postgres",
+      "result": "trigger",
+      "strict": false,
+      "volatility": "v"
+    },
+    "private.billing_launched()": {
+      "arguments": "",
+      "body": "aaec3943c962fefe712a1050858b67e0",
+      "config": [
+        "search_path=pg_catalog, public"
+      ],
+      "definer": true,
+      "execute": {
+        "anon": false,
+        "authenticated": false,
+        "public": false,
+        "service_role": false
+      },
+      "kind": "f",
+      "language": "sql",
+      "owner": "postgres",
+      "result": "boolean",
+      "strict": false,
+      "volatility": "s"
+    },
+    "private.billing_payment_guard()": {
+      "arguments": "",
+      "body": "6978f072cd6b803dc17f6e1ecbef0a82",
+      "config": [
+        "search_path=pg_catalog, public"
+      ],
+      "definer": false,
+      "execute": {
+        "anon": false,
+        "authenticated": false,
+        "public": false,
+        "service_role": false
+      },
+      "kind": "f",
+      "language": "plpgsql",
+      "owner": "postgres",
+      "result": "trigger",
+      "strict": false,
+      "volatility": "v"
+    },
+    "private.billing_queue_notification(uuid,text,text,jsonb)": {
+      "arguments": "p_biz uuid, p_kind text, p_key text, p_payload jsonb",
+      "body": "995196139d34e203f4040a712febf91d",
+      "config": [
+        "search_path=pg_catalog, public"
+      ],
+      "definer": true,
+      "execute": {
+        "anon": false,
+        "authenticated": false,
+        "public": false,
+        "service_role": false
+      },
+      "kind": "f",
+      "language": "sql",
+      "owner": "postgres",
+      "result": "void",
+      "strict": false,
+      "volatility": "v"
+    },
+    "private.billing_start_trial()": {
+      "arguments": "",
+      "body": "a859c39e75ffc213612147de1780a674",
+      "config": [
+        "search_path=pg_catalog, public"
+      ],
+      "definer": true,
+      "execute": {
+        "anon": false,
+        "authenticated": false,
+        "public": false,
+        "service_role": false
+      },
+      "kind": "f",
+      "language": "plpgsql",
+      "owner": "postgres",
+      "result": "trigger",
+      "strict": false,
+      "volatility": "v"
+    },
+    "private.billing_tz(uuid)": {
+      "arguments": "p_biz uuid",
+      "body": "f01790f023b54546ec42c9963a403991",
+      "config": [
+        "search_path=pg_catalog, public"
+      ],
+      "definer": true,
+      "execute": {
+        "anon": false,
+        "authenticated": false,
+        "public": false,
+        "service_role": false
+      },
+      "kind": "f",
+      "language": "sql",
+      "owner": "postgres",
+      "result": "text",
+      "strict": false,
+      "volatility": "s"
+    },
     "private.booking_catalog_amount(uuid)": {
       "arguments": "p_booking_id uuid",
       "body": "9b947cc174f2401e6a7efd4ad4e5a6d7",
@@ -44,6 +244,66 @@
       "language": "sql",
       "owner": "postgres",
       "result": "numeric",
+      "strict": false,
+      "volatility": "s"
+    },
+    "private.business_branch_limit(uuid)": {
+      "arguments": "p_biz uuid",
+      "body": "755b30e2241687f5acae493335b48b45",
+      "config": [
+        "search_path=pg_catalog, public"
+      ],
+      "definer": true,
+      "execute": {
+        "anon": false,
+        "authenticated": false,
+        "public": false,
+        "service_role": false
+      },
+      "kind": "f",
+      "language": "sql",
+      "owner": "postgres",
+      "result": "integer",
+      "strict": false,
+      "volatility": "s"
+    },
+    "private.business_effective_plan(uuid)": {
+      "arguments": "p_biz uuid",
+      "body": "d0373741395d6d567bf6cea40a397943",
+      "config": [
+        "search_path=pg_catalog, public"
+      ],
+      "definer": true,
+      "execute": {
+        "anon": false,
+        "authenticated": false,
+        "public": false,
+        "service_role": false
+      },
+      "kind": "f",
+      "language": "plpgsql",
+      "owner": "postgres",
+      "result": "TABLE(launched boolean, plan_code text, status text, max_active_staff integer, max_branches integer, whatsapp_monthly_quota integer, features text[])",
+      "strict": false,
+      "volatility": "s"
+    },
+    "private.business_whatsapp_used(uuid,timestamp with time zone)": {
+      "arguments": "p_biz uuid, p_now timestamp with time zone",
+      "body": "e28dcef9cfa29cd27240a6fa4ec4fbcc",
+      "config": [
+        "search_path=pg_catalog, public"
+      ],
+      "definer": true,
+      "execute": {
+        "anon": false,
+        "authenticated": false,
+        "public": false,
+        "service_role": false
+      },
+      "kind": "f",
+      "language": "sql",
+      "owner": "postgres",
+      "result": "integer",
       "strict": false,
       "volatility": "s"
     },
@@ -72,6 +332,26 @@
       "body": "837b62aa14d48dacc6e6a4ad85bbe8eb",
       "config": [
         "search_path=pg_catalog, public, pg_temp"
+      ],
+      "definer": true,
+      "execute": {
+        "anon": false,
+        "authenticated": false,
+        "public": false,
+        "service_role": false
+      },
+      "kind": "f",
+      "language": "plpgsql",
+      "owner": "postgres",
+      "result": "trigger",
+      "strict": false,
+      "volatility": "v"
+    },
+    "private.enforce_staff_plan_limit()": {
+      "arguments": "",
+      "body": "b16e044e4d70a9178890921fef5220e6",
+      "config": [
+        "search_path=pg_catalog, public"
       ],
       "definer": true,
       "execute": {
@@ -527,6 +807,26 @@
       "strict": false,
       "volatility": "s"
     },
+    "public.accept_billing_offer(uuid,uuid,text,text,text)": {
+      "arguments": "p_biz uuid, p_user uuid, p_offer_version text, p_ip text, p_user_agent text",
+      "body": "561c8aa6f1c7c7f0defe5917991f4706",
+      "config": [
+        "search_path=pg_catalog, public"
+      ],
+      "definer": true,
+      "execute": {
+        "anon": false,
+        "authenticated": false,
+        "public": false,
+        "service_role": true
+      },
+      "kind": "f",
+      "language": "plpgsql",
+      "owner": "postgres",
+      "result": "jsonb",
+      "strict": false,
+      "volatility": "v"
+    },
     "public.accept_staff_invitation(uuid,uuid)": {
       "arguments": "p_invitation_id uuid, p_user_id uuid",
       "body": "fc469aa333e76804891adcb7742ec5d5",
@@ -587,6 +887,26 @@
       "result": "jsonb",
       "strict": false,
       "volatility": "s"
+    },
+    "public.admin_set_subscription(uuid,text,text,text,timestamp with time zone,text,uuid)": {
+      "arguments": "p_biz uuid, p_plan text, p_status text, p_cycle text, p_period_end timestamp with time zone, p_reason text, p_actor uuid",
+      "body": "b2d50f7f6ff41ebc26b076be1518919c",
+      "config": [
+        "search_path=pg_catalog, public"
+      ],
+      "definer": true,
+      "execute": {
+        "anon": false,
+        "authenticated": false,
+        "public": false,
+        "service_role": true
+      },
+      "kind": "f",
+      "language": "plpgsql",
+      "owner": "postgres",
+      "result": "jsonb",
+      "strict": false,
+      "volatility": "v"
     },
     "public.admin_user_stats(uuid)": {
       "arguments": "p_actor_id uuid",
@@ -889,6 +1209,26 @@
       "strict": false,
       "volatility": "v"
     },
+    "public.billing_daily_tick(timestamp with time zone)": {
+      "arguments": "p_now timestamp with time zone",
+      "body": "76e58c057faac1cd2a92da0d9d422b9e",
+      "config": [
+        "search_path=pg_catalog, public"
+      ],
+      "definer": true,
+      "execute": {
+        "anon": false,
+        "authenticated": false,
+        "public": false,
+        "service_role": true
+      },
+      "kind": "f",
+      "language": "plpgsql",
+      "owner": "postgres",
+      "result": "jsonb",
+      "strict": false,
+      "volatility": "v"
+    },
     "public.booking_horizon_days()": {
       "arguments": "",
       "body": "085a2c3984333dad9281d7d746d34791",
@@ -1029,6 +1369,26 @@
       "strict": false,
       "volatility": "v"
     },
+    "public.business_entitlements(uuid)": {
+      "arguments": "p_biz uuid",
+      "body": "8a954b4e9b31ba2c2f443898b24d371d",
+      "config": [
+        "search_path=pg_catalog, public"
+      ],
+      "definer": true,
+      "execute": {
+        "anon": false,
+        "authenticated": false,
+        "public": false,
+        "service_role": true
+      },
+      "kind": "f",
+      "language": "plpgsql",
+      "owner": "postgres",
+      "result": "jsonb",
+      "strict": false,
+      "volatility": "s"
+    },
     "public.business_is_bookable(uuid)": {
       "arguments": "p_biz_id uuid",
       "body": "213e7039de7906bf98b6280577fd6849",
@@ -1046,6 +1406,46 @@
       "language": "sql",
       "owner": "postgres",
       "result": "boolean",
+      "strict": false,
+      "volatility": "s"
+    },
+    "public.business_plan_access(uuid)": {
+      "arguments": "p_biz uuid",
+      "body": "9b04c50a07e30333a532ccc9c7672459",
+      "config": [
+        "search_path=pg_catalog, public"
+      ],
+      "definer": true,
+      "execute": {
+        "anon": false,
+        "authenticated": false,
+        "public": false,
+        "service_role": true
+      },
+      "kind": "f",
+      "language": "sql",
+      "owner": "postgres",
+      "result": "jsonb",
+      "strict": false,
+      "volatility": "s"
+    },
+    "public.business_whatsapp_allowance(uuid)": {
+      "arguments": "p_biz uuid",
+      "body": "224b748b9b1d2c8b51cf1db06e999be5",
+      "config": [
+        "search_path=pg_catalog, public"
+      ],
+      "definer": true,
+      "execute": {
+        "anon": false,
+        "authenticated": false,
+        "public": false,
+        "service_role": true
+      },
+      "kind": "f",
+      "language": "sql",
+      "owner": "postgres",
+      "result": "integer",
       "strict": false,
       "volatility": "s"
     },
@@ -1638,6 +2038,26 @@
       "strict": false,
       "volatility": "v"
     },
+    "public.confirm_billing_payment(uuid,uuid,text)": {
+      "arguments": "p_payment uuid, p_actor uuid, p_kkm_receipt_no text",
+      "body": "df2a0af3d7d7d964651b6fd772743620",
+      "config": [
+        "search_path=pg_catalog, public"
+      ],
+      "definer": true,
+      "execute": {
+        "anon": false,
+        "authenticated": false,
+        "public": false,
+        "service_role": true
+      },
+      "kind": "f",
+      "language": "plpgsql",
+      "owner": "postgres",
+      "result": "jsonb",
+      "strict": false,
+      "volatility": "v"
+    },
     "public.confirm_booking(uuid)": {
       "arguments": "p_booking_id uuid",
       "body": "c7da51bb0ec615789a1b2428c9361f3b",
@@ -1714,6 +2134,26 @@
       },
       "kind": "f",
       "language": "sql",
+      "owner": "postgres",
+      "result": "jsonb",
+      "strict": false,
+      "volatility": "v"
+    },
+    "public.create_billing_promo_code(text,integer,bigint,timestamp with time zone,integer,text,uuid)": {
+      "arguments": "p_code text, p_percent integer, p_fixed_tyiyn bigint, p_valid_until timestamp with time zone, p_max_uses integer, p_description text, p_actor uuid",
+      "body": "bc8ab0ceef85fb4d78b41a35611a2143",
+      "config": [
+        "search_path=pg_catalog, public"
+      ],
+      "definer": true,
+      "execute": {
+        "anon": false,
+        "authenticated": false,
+        "public": false,
+        "service_role": true
+      },
+      "kind": "f",
+      "language": "plpgsql",
       "owner": "postgres",
       "result": "jsonb",
       "strict": false,
@@ -1945,9 +2385,9 @@
     },
     "public.enforce_business_branch_limit()": {
       "arguments": "",
-      "body": "2f16d8459fa6a73c3f05330c3f1db3be",
+      "body": "936a5eb2e565ffb3c2576a3d3230b715",
       "config": [
-        "search_path=public"
+        "search_path=pg_catalog, public"
       ],
       "definer": true,
       "execute": {
@@ -2819,6 +3259,46 @@
       "strict": false,
       "volatility": "s"
     },
+    "public.issue_billing_invoice(uuid,text,text,text,uuid,text)": {
+      "arguments": "p_biz uuid, p_plan text, p_cycle text, p_kind text, p_actor uuid, p_promo text",
+      "body": "a3c489068c82d7c54df025338f14655d",
+      "config": [
+        "search_path=pg_catalog, public"
+      ],
+      "definer": true,
+      "execute": {
+        "anon": false,
+        "authenticated": false,
+        "public": false,
+        "service_role": true
+      },
+      "kind": "f",
+      "language": "plpgsql",
+      "owner": "postgres",
+      "result": "jsonb",
+      "strict": false,
+      "volatility": "v"
+    },
+    "public.launch_billing(uuid)": {
+      "arguments": "p_actor uuid",
+      "body": "614084c5ad4101ff46c6e8c398eb5d52",
+      "config": [
+        "search_path=pg_catalog, public"
+      ],
+      "definer": true,
+      "execute": {
+        "anon": false,
+        "authenticated": false,
+        "public": false,
+        "service_role": true
+      },
+      "kind": "f",
+      "language": "plpgsql",
+      "owner": "postgres",
+      "result": "jsonb",
+      "strict": false,
+      "volatility": "v"
+    },
     "public.lock_shift_for_item_write()": {
       "arguments": "",
       "body": "bcefa22ec5383d13730a662e1d7c92b6",
@@ -2950,6 +3430,26 @@
       "language": "plpgsql",
       "owner": "postgres",
       "result": "trigger",
+      "strict": false,
+      "volatility": "v"
+    },
+    "public.mark_billing_notification(uuid,boolean,text[])": {
+      "arguments": "p_id uuid, p_sent boolean, p_channels text[]",
+      "body": "4efae0c8f1f0cfdf3388f80ecfc9c0f9",
+      "config": [
+        "search_path=pg_catalog, public"
+      ],
+      "definer": true,
+      "execute": {
+        "anon": false,
+        "authenticated": false,
+        "public": false,
+        "service_role": true
+      },
+      "kind": "f",
+      "language": "sql",
+      "owner": "postgres",
+      "result": "void",
       "strict": false,
       "volatility": "v"
     },
@@ -3713,6 +4213,26 @@
       "strict": false,
       "volatility": "v"
     },
+    "public.record_billing_refund(uuid,bigint,text,text,uuid)": {
+      "arguments": "p_payment uuid, p_amount_tyiyn bigint, p_reason text, p_reference text, p_actor uuid",
+      "body": "fd167f6db8a51317fcd8108dc809b4c7",
+      "config": [
+        "search_path=pg_catalog, public"
+      ],
+      "definer": true,
+      "execute": {
+        "anon": false,
+        "authenticated": false,
+        "public": false,
+        "service_role": true
+      },
+      "kind": "f",
+      "language": "plpgsql",
+      "owner": "postgres",
+      "result": "jsonb",
+      "strict": false,
+      "volatility": "v"
+    },
     "public.record_booking_notification_delivery(uuid,uuid,text,text)": {
       "arguments": "p_event_id uuid, p_lease_token uuid, p_delivery_key text, p_provider_id text DEFAULT NULL::text",
       "body": "3c60a736ca8d7ec9152b9e3cc0293b7f",
@@ -3811,6 +4331,26 @@
       "language": "plpgsql",
       "owner": "postgres",
       "result": "boolean",
+      "strict": false,
+      "volatility": "v"
+    },
+    "public.reject_billing_payment(uuid,uuid,text)": {
+      "arguments": "p_payment uuid, p_actor uuid, p_reason text",
+      "body": "cf8af7d0cc0221f4eea04badea4cb6b3",
+      "config": [
+        "search_path=pg_catalog, public"
+      ],
+      "definer": true,
+      "execute": {
+        "anon": false,
+        "authenticated": false,
+        "public": false,
+        "service_role": true
+      },
+      "kind": "f",
+      "language": "plpgsql",
+      "owner": "postgres",
+      "result": "jsonb",
       "strict": false,
       "volatility": "v"
     },
@@ -3954,6 +4494,26 @@
       "language": "plpgsql",
       "owner": "postgres",
       "result": "void",
+      "strict": false,
+      "volatility": "v"
+    },
+    "public.report_billing_payment(uuid,uuid,text,date,text,text,text,text,uuid)": {
+      "arguments": "p_invoice uuid, p_biz uuid, p_method text, p_paid_on date, p_bank_reference text, p_payer_name text, p_payer_inn text, p_receipt_path text, p_actor uuid",
+      "body": "0a3091e7b17dea68d59158b6d52d7a09",
+      "config": [
+        "search_path=pg_catalog, public"
+      ],
+      "definer": true,
+      "execute": {
+        "anon": false,
+        "authenticated": false,
+        "public": false,
+        "service_role": true
+      },
+      "kind": "f",
+      "language": "plpgsql",
+      "owner": "postgres",
+      "result": "jsonb",
       "strict": false,
       "volatility": "v"
     },
@@ -4256,6 +4816,106 @@
       "strict": false,
       "volatility": "i"
     },
+    "public.set_billing_buyer(uuid,text,text,text,uuid)": {
+      "arguments": "p_biz uuid, p_legal_name text, p_inn text, p_address text, p_actor uuid",
+      "body": "e693dd12170f7807d56f3ee64a1b6887",
+      "config": [
+        "search_path=pg_catalog, public"
+      ],
+      "definer": true,
+      "execute": {
+        "anon": false,
+        "authenticated": false,
+        "public": false,
+        "service_role": true
+      },
+      "kind": "f",
+      "language": "plpgsql",
+      "owner": "postgres",
+      "result": "jsonb",
+      "strict": false,
+      "volatility": "v"
+    },
+    "public.set_billing_cancel_at_period_end(uuid,boolean,uuid)": {
+      "arguments": "p_biz uuid, p_cancel boolean, p_actor uuid",
+      "body": "f082289030053017aecca7c5ca00d28d",
+      "config": [
+        "search_path=pg_catalog, public"
+      ],
+      "definer": true,
+      "execute": {
+        "anon": false,
+        "authenticated": false,
+        "public": false,
+        "service_role": true
+      },
+      "kind": "f",
+      "language": "plpgsql",
+      "owner": "postgres",
+      "result": "jsonb",
+      "strict": false,
+      "volatility": "v"
+    },
+    "public.set_billing_invoice_esf(uuid,text,uuid)": {
+      "arguments": "p_invoice uuid, p_esf_number text, p_actor uuid",
+      "body": "1db0a969c4fcdd10c4ac434e93cf6dd1",
+      "config": [
+        "search_path=pg_catalog, public"
+      ],
+      "definer": true,
+      "execute": {
+        "anon": false,
+        "authenticated": false,
+        "public": false,
+        "service_role": true
+      },
+      "kind": "f",
+      "language": "plpgsql",
+      "owner": "postgres",
+      "result": "jsonb",
+      "strict": false,
+      "volatility": "v"
+    },
+    "public.set_billing_pending_downgrade(uuid,text,uuid)": {
+      "arguments": "p_biz uuid, p_plan text, p_actor uuid",
+      "body": "009a3ccd752b1285752a5d13788291dc",
+      "config": [
+        "search_path=pg_catalog, public"
+      ],
+      "definer": true,
+      "execute": {
+        "anon": false,
+        "authenticated": false,
+        "public": false,
+        "service_role": true
+      },
+      "kind": "f",
+      "language": "plpgsql",
+      "owner": "postgres",
+      "result": "jsonb",
+      "strict": false,
+      "volatility": "v"
+    },
+    "public.set_billing_promo(uuid,text,uuid)": {
+      "arguments": "p_biz uuid, p_code text, p_actor uuid",
+      "body": "d051395c14385576ff6e7c835905da05",
+      "config": [
+        "search_path=pg_catalog, public"
+      ],
+      "definer": true,
+      "execute": {
+        "anon": false,
+        "authenticated": false,
+        "public": false,
+        "service_role": true
+      },
+      "kind": "f",
+      "language": "plpgsql",
+      "owner": "postgres",
+      "result": "jsonb",
+      "strict": false,
+      "volatility": "v"
+    },
     "public.set_my_notification_email_preferences(boolean,text[])": {
       "arguments": "target_enabled boolean, target_emails text[]",
       "body": "b517abd5138b105b31764cdb76bdc5e6",
@@ -4553,6 +5213,46 @@
       "strict": false,
       "volatility": "v"
     },
+    "public.update_billing_plan(text,jsonb,uuid)": {
+      "arguments": "p_code text, p_patch jsonb, p_actor uuid",
+      "body": "48e589fe952f0573d91d044aeb7904b6",
+      "config": [
+        "search_path=pg_catalog, public"
+      ],
+      "definer": true,
+      "execute": {
+        "anon": false,
+        "authenticated": false,
+        "public": false,
+        "service_role": true
+      },
+      "kind": "f",
+      "language": "plpgsql",
+      "owner": "postgres",
+      "result": "jsonb",
+      "strict": false,
+      "volatility": "v"
+    },
+    "public.update_billing_settings(jsonb,uuid)": {
+      "arguments": "p_patch jsonb, p_actor uuid",
+      "body": "bd9e0d3fce2247dc9d1bd547ef2bbd55",
+      "config": [
+        "search_path=pg_catalog, public"
+      ],
+      "definer": true,
+      "execute": {
+        "anon": false,
+        "authenticated": false,
+        "public": false,
+        "service_role": true
+      },
+      "kind": "f",
+      "language": "plpgsql",
+      "owner": "postgres",
+      "result": "jsonb",
+      "strict": false,
+      "volatility": "v"
+    },
     "public.update_booking_status_no_check(uuid,public.booking_status)": {
       "arguments": "p_booking_id uuid, p_new_status public.booking_status",
       "body": "33569326223e384202016de34eaf2e1c",
@@ -4671,6 +5371,26 @@
       "result": "boolean",
       "strict": false,
       "volatility": "s"
+    },
+    "public.void_billing_invoice(uuid,text,uuid)": {
+      "arguments": "p_invoice uuid, p_reason text, p_actor uuid",
+      "body": "f89b51bc4988c8a56cad00f223bbb601",
+      "config": [
+        "search_path=pg_catalog, public"
+      ],
+      "definer": true,
+      "execute": {
+        "anon": false,
+        "authenticated": false,
+        "public": false,
+        "service_role": true
+      },
+      "kind": "f",
+      "language": "plpgsql",
+      "owner": "postgres",
+      "result": "jsonb",
+      "strict": false,
+      "volatility": "v"
     },
     "public.whatsapp_inbox_backlog_health()": {
       "arguments": "",

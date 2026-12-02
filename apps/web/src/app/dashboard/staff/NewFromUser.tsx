@@ -4,9 +4,11 @@ import { useRouter } from 'next/navigation';
 import { useState } from 'react';
 
 import { useLanguage } from '@/app/_components/i18n/LanguageProvider';
+import { PlanUpgradeNotice } from '@/components/billing/PlanUpgradeNotice';
 import { AlertBanner } from '@/components/ui/AlertBanner';
 import { ToastContainer } from '@/components/ui/Toast';
 import { useToast } from '@/hooks/useToast';
+import { planUpgradeFromPayload, type PlanUpgradeInfo } from '@/lib/billing/planUpgrade';
 import { logDebug, logWarn } from '@/lib/log';
 
 type Branch = { id: string; name: string };
@@ -38,6 +40,7 @@ export default function NewFromUser({ branches, linkStaff }: { branches: Branch[
     const [hasSearched, setHasSearched] = useState(false);
     // API-06: the account is invited; the card is linked only after the person accepts.
     const [invitation, setInvitation] = useState<'pending' | 'already_staff' | null>(null);
+    const [upgrade, setUpgrade] = useState<PlanUpgradeInfo | null>(null);
 
     async function doSearch(query: string) {
         const normalizedQuery = query.trim();
@@ -89,6 +92,11 @@ export default function NewFromUser({ branches, linkStaff }: { branches: Branch[
                 : { user_id: selectedUserId, branch_id: branchId, is_active: isActive }),
         });
         const j = await res.json();
+        const upgradeNeeded = planUpgradeFromPayload(j);
+        if (upgradeNeeded) {
+            setUpgrade(upgradeNeeded);
+            return;
+        }
         if (!j.ok) {
             toast.showError(
                 j.error ?? t('staff.new.errors.createFailed', 'Не удалось создать сотрудника'),
@@ -133,6 +141,7 @@ export default function NewFromUser({ branches, linkStaff }: { branches: Branch[
             {err ? <AlertBanner variant="danger" message={err.kind === 'empty_query'
                 ? t('staff.new.table.empty.enterQuery', 'Введите запрос и нажмите «Найти», чтобы увидеть пользователей.')
                 : err.message} /> : null}
+            {upgrade ? <PlanUpgradeNotice info={upgrade} onClose={() => setUpgrade(null)} /> : null}
 
             {invitation ? (
                 <AlertBanner

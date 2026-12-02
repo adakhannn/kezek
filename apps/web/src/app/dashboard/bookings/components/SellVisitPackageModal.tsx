@@ -3,11 +3,13 @@
 import { useCallback, useEffect, useRef, useState } from 'react';
 
 import { useLanguage } from '@/app/_components/i18n/LanguageProvider';
+import { PlanUpgradeNotice } from '@/components/billing/PlanUpgradeNotice';
 import { AlertBanner } from '@/components/ui/AlertBanner';
 import { Button } from '@/components/ui/Button';
 import { Dialog } from '@/components/ui/Dialog';
 import { EmptyState } from '@/components/ui/EmptyState';
 import { useToast } from '@/hooks/useToast';
+import { planUpgradeFromPayload, type PlanUpgradeInfo } from '@/lib/billing/planUpgrade';
 
 type Plan = {
     id: string;
@@ -41,6 +43,7 @@ export function SellVisitPackageModal({
     const [selling, setSelling] = useState(false);
     const [error, setError] = useState<string | null>(null);
     const [selectedPlanId, setSelectedPlanId] = useState<string>('');
+    const [upgrade, setUpgrade] = useState<PlanUpgradeInfo | null>(null);
     // One key per sale attempt (API-11): a retry after a lost answer cannot sell a second package.
     const saleKey = useRef<{ planId: string; key: string | null } | null>(null);
 
@@ -81,6 +84,7 @@ export function SellVisitPackageModal({
         }
         setSelling(true);
         setError(null);
+        setUpgrade(null);
         if (saleKey.current?.planId !== selectedPlanId) {
             // Without crypto.randomUUID (very old browsers) the sale is sent without a key, as before.
             const key = typeof crypto !== 'undefined' && typeof crypto.randomUUID === 'function' ? crypto.randomUUID() : null;
@@ -94,6 +98,12 @@ export function SellVisitPackageModal({
                 body: JSON.stringify({ plan_id: selectedPlanId }),
             });
             const json = await res.json();
+            const upgradeNeeded = planUpgradeFromPayload(json);
+            if (upgradeNeeded) {
+                setUpgrade(upgradeNeeded);
+                setSelling(false);
+                return;
+            }
             if (!res.ok || !json?.ok) {
                 const message = (json?.message ?? json?.error ?? `HTTP ${res.status}`) as string;
                 setError(message);
@@ -159,6 +169,7 @@ export function SellVisitPackageModal({
                 ) : null}
 
                 {error && !loading ? <AlertBanner variant="danger" message={error} /> : null}
+                {upgrade ? <PlanUpgradeNotice info={upgrade} onClose={() => setUpgrade(null)} /> : null}
 
                 {!loading && plans.length === 0 && !error ? (
                     <EmptyState

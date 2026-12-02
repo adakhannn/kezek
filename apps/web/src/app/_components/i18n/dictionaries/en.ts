@@ -6,12 +6,14 @@ import type { Translations } from '../LanguageProvider';
 import { adminEn } from './admin.en';
 import { adminAccessEn } from './adminAccess.en';
 import { adminAnalyticsEn } from './adminAnalytics.en';
+import { adminBillingEn } from './adminBilling.en';
 import { adminCatalogEn } from './adminCatalog.en';
 import { adminOpsEn } from './adminOps.en';
 import { analyticsEn } from './analytics';
 import { apiDocsEn } from './apiDocs.en';
 import { applicationHistoryEn } from './applicationHistory';
 import { authEn } from './auth.en';
+import { billingEn } from './billing.en';
 import { bookingEn } from './booking.en';
 import { bookingFlowEn } from './bookingFlow';
 import { bookingsEn } from './bookings.en';
@@ -29,6 +31,7 @@ import { homeEn } from './home.en';
 import { monthPickerEn } from './monthPicker.en';
 import { networkCheckEn } from './networkCheck.en';
 import { notificationsEn } from './notifications.en';
+import { pricingEn } from './pricing.en';
 import { scheduleFormEn } from './scheduleForm';
 import { schedulingEn } from './scheduling';
 import { selectBusinessEn } from './selectBusiness.en';
@@ -70,4 +73,7 @@ export const en: Translations = Object.assign(
     devEn,
     selectBusinessEn,
     networkCheckEn,
+    pricingEn,
+    adminBillingEn,
+    billingEn,
 );

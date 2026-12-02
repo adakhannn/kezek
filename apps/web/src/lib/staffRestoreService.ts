@@ -1,4 +1,5 @@
 import { DATABASE_FAILURE_MESSAGES, reportDatabaseError } from '@/lib/apiErrorHandler';
+import { staffLimitFailure, type StaffLimitFailure } from '@/lib/billing/billingErrors';
 import type { DbClient, DbTableClient } from '@/lib/supabaseTypes';
 
 type StaffRecord = {
@@ -30,7 +31,8 @@ export async function runStaffRestore({
     checkResourceBelongsToBiz: CheckResourceLike;
 }): Promise<
     | { ok: true }
-    | { ok: false; error: 'not_found' | 'validation' | 'internal'; message: string; status: 404 | 400 | 500 }
+    | { ok: false; error: 'not_found' | 'validation' | 'internal'; message: string; status: 404 | 400 | 500; details?: undefined }
+    | StaffLimitFailure
 > {
     const staffCheck = await checkResourceBelongsToBiz(
         admin,
@@ -56,6 +58,8 @@ export async function runStaffRestore({
         .eq('biz_id', bizId);
 
     if (updateError) {
+        const limit = staffLimitFailure(updateError);
+        if (limit) return limit;
         return {
             ok: false,
             error: 'validation',

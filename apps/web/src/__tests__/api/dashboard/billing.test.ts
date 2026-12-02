@@ -1,0 +1,266 @@
+/**
+ * @jest-environment node
+ */
+import { POST as acceptOffer } from '@/app/api/dashboard/billing/accept-offer/route';
+import { POST as setBuyer } from '@/app/api/dashboard/billing/buyer/route';
+import { POST as cancelRenewal } from '@/app/api/dashboard/billing/cancel-renewal/route';
+import { POST as downgrade } from '@/app/api/dashboard/billing/downgrade/route';
+import { GET as getInvoice } from '@/app/api/dashboard/billing/invoices/[id]/route';
+import { POST as reportPayment } from '@/app/api/dashboard/billing/invoices/[id]/report-payment/route';
+import { POST as issueInvoice } from '@/app/api/dashboard/billing/invoices/route';
+import { POST as resumeRenewal } from '@/app/api/dashboard/billing/resume-renewal/route';
+import { GET as overview } from '@/app/api/dashboard/billing/route';
+import { BizAccessError } from '@/lib/authDiagnostics';
+
+jest.mock('@/lib/log', () => ({ logError: jest.fn(), logWarn: jest.fn(), logDebug: jest.fn() }));
+jest.mock('@/lib/authBiz', () => ({ getBizContextForManagers: jest.fn() }));
+jest.mock('@/lib/supabaseService', () => ({ getServiceClient: jest.fn() }));
+jest.mock('@/lib/staffApplicationApprovalService', () => ({ isBusinessOwner: jest.fn() }));
+jest.mock('@/lib/rateLimit', () => ({
+    RateLimitConfigs: { normal: {}, authenticatedIngress: {} },
+    checkVerifiedPrincipalRateLimit: jest.fn(async () => ({ success: true, limit: 20, remaining: 19, reset: 0 })),
+    rateLimitDeniedResponse: jest.fn(() => new Response(JSON.stringify({ ok: false, error: 'rate_limit_exceeded' }), { status: 429 })),
+    withRateLimit: (_req: Request, _config: unknown, handler: () => Promise<Response>) => handler(),
+    getRateLimitIdentifier: (req: Request) => req.headers.get('x-forwarded-for')?.split(',')[0]?.trim() || 'unknown',
+    getTrustedRateLimitIdentifier: () => undefined,
+}));
+
+const { getBizContextForManagers } = jest.requireMock('@/lib/authBiz');
+const { getServiceClient } = jest.requireMock('@/lib/supabaseService');
+const { isBusinessOwner } = jest.requireMock('@/lib/staffApplicationApprovalService');
+const { checkVerifiedPrincipalRateLimit } = jest.requireMock('@/lib/rateLimit');
+
+const INVOICE_ID = '11111111-1111-4111-8111-111111111111';
+
+/** A table query that resolves to `result` whatever builder calls come first. */
+function table(result: { data: unknown; error: unknown }) {
+    const chain: Record<string, unknown> = {};
+    for (const method of ['select', 'eq', 'order', 'limit', 'in', 'gte', 'lt', 'lte']) chain[method] = jest.fn(() => chain);
+    chain.maybeSingle = jest.fn(async () => result);
+    chain.then = (resolve: (value: unknown) => unknown, reject: (reason: unknown) => unknown) => Promise.resolve(result).then(resolve, reject);
+    return chain;
+}
+
+let admin: { rpc: jest.Mock; from: jest.Mock; storage: { from: jest.Mock } };
+let storage: { upload: jest.Mock; remove: jest.Mock };
+
+function as(role: 'owner' | 'manager' | 'super_admin') {
+    getBizContextForManagers.mockResolvedValue({
+        supabase: { rpc: jest.fn().mockResolvedValue({ data: role === 'super_admin', error: null }) },
+        userId: 'user-1',
+        bizId: 'biz-1',
+    });
+    isBusinessOwner.mockResolvedValue(role === 'owner');
+}
+
+const json = (url: string, body: unknown, headers: Record<string, string> = {}) =>
+    new Request(`http://localhost${url}`, { method: 'POST', headers: { 'content-type': 'application/json', ...headers }, body: JSON.stringify(body) });
+const params = { params: Promise.resolve({ id: INVOICE_ID }) };
+
+beforeEach(() => {
+    jest.clearAllMocks();
+    storage = { upload: jest.fn().mockResolvedValue({ error: null }), remove: jest.fn().mockResolvedValue({ error: null }) };
+    admin = { rpc: jest.fn().mockResolvedValue({ data: {}, error: null }), from: jest.fn(), storage: { from: jest.fn(() => storage) } };
+    getServiceClient.mockReturnValue(admin);
+});
+
+describe('GET /api/dashboard/billing', () => {
+    it('gives a manager the plan, invoices and payment instructions without owner rights', async () => {
+        as('manager');
+        const rows: Record<string, unknown> = {
+            billing_settings: { launched_at: '2026-12-10T00:00:00Z', seller: { name: 'ИП Kezek', inn: '1', account: '2', secret: 'x' }, tax_profile: { mode: 'none' },
+                offer_version: 'v1', offer_url: '/legal/business-offer', tariff_rules_url: null, grace_days: 7, trial_days: 14, renewal_notice_days: 7 },
+            billing_plans: [{ code: 'studio' }],
+            billing_invoices: [{ id: INVOICE_ID, status: 'issued', number: 'KZ-2026-000001' }, { id: 'paid', status: 'paid' }],
+            billing_payments: [{ id: 'p1', invoice_id: INVOICE_ID, status: 'pending', receipt_path: 'biz-1/x.pdf' }],
+            billing_offer_acceptances: [{ offer_version: 'v1', accepted_at: '2026-12-11T00:00:00Z', user_id: 'owner' }],
+        };
+        admin.from.mockImplementation((name: string) => table({ data: rows[name], error: null }));
+        admin.rpc.mockResolvedValue({ data: { launched: true, plan: { code: 'salon' } }, error: null });
+
+        const response = await overview();
+        const body = await response.json();
+
+        expect(response.status).toBe(200);
+        expect(admin.rpc).toHaveBeenCalledWith('business_entitlements', { p_biz: 'biz-1' });
+        expect(body.data).toMatchObject({
+            launched: true, role: 'manager', can_manage: false, can_cancel_renewal: false,
+            offer: { version: 'v1', accepted: true, accepted_by_me: false },
+            open_invoices: [{ id: INVOICE_ID, has_pending_payment: true }],
+            payments: [{ id: 'p1', has_receipt: true }],
+            payment_instructions: { name: 'ИП Kezek', inn: '1', account: '2' },
+        });
+        expect(body.data.payments[0].receipt_path).toBeUndefined();
+        expect(body.data.payment_instructions.secret).toBeUndefined();
+    });
+
+    it('answers 401 without a session and 403 to a master', async () => {
+        getBizContextForManagers.mockRejectedValueOnce(new BizAccessError('NOT_AUTHENTICATED'));
+        expect((await overview()).status).toBe(401);
+        getBizContextForManagers.mockRejectedValueOnce(new BizAccessError('NO_BIZ_ACCESS' as never));
+        expect((await overview()).status).toBe(403);
+    });
+});
+
+describe('owner commands', () => {
+    it('only the owner enters buyer details; managers and super admins get 403', async () => {
+        for (const role of ['manager', 'super_admin'] as const) {
+            as(role);
+            const response = await setBuyer(json('/api/dashboard/billing/buyer', { legal_name: 'ИП Тест', inn: '01234567890123', address: 'Ош, ул. Ленина 1' }));
+            expect(response.status).toBe(403);
+            expect((await response.json()).error).toBe('forbidden');
+        }
+        expect(admin.rpc).not.toHaveBeenCalled();
+    });
+
+    it('validates the INN before the command', async () => {
+        as('owner');
+        const response = await setBuyer(json('/api/dashboard/billing/buyer', { legal_name: 'ИП Тест', inn: '123', address: 'Ош, ул. Ленина 1' }));
+        expect(response.status).toBe(400);
+        expect(await response.json()).toMatchObject({ error: 'validation', details: { field: 'inn' } });
+        expect(admin.rpc).not.toHaveBeenCalled();
+    });
+
+    it('saves the buyer through the service command', async () => {
+        as('owner');
+        admin.rpc.mockResolvedValue({ data: { legal_name: 'ИП Тест' }, error: null });
+        const response = await setBuyer(json('/api/dashboard/billing/buyer', { legal_name: ' ИП Тест ', inn: '01234567890123', address: 'Ош, ул. Ленина 1' }));
+        expect(response.status).toBe(200);
+        expect(admin.rpc).toHaveBeenCalledWith('set_billing_buyer', {
+            p_biz: 'biz-1', p_legal_name: 'ИП Тест', p_inn: '01234567890123', p_address: 'Ош, ул. Ленина 1', p_actor: 'user-1',
+        });
+        expect(checkVerifiedPrincipalRateLimit).toHaveBeenCalledWith(expect.any(Request), '/api/dashboard/billing/buyer', { userId: 'user-1', bizId: 'biz-1' }, expect.any(Object));
+    });
+
+    it('records the offer acceptance with the address and user agent', async () => {
+        as('owner');
+        admin.rpc.mockResolvedValue({ data: { offer_version: 'v1' }, error: null });
+        await acceptOffer(json('/api/dashboard/billing/accept-offer', { offer_version: 'v1' }, { 'x-forwarded-for': '203.0.113.5, 10.0.0.1', 'user-agent': 'KezekApp/1.0' }));
+        expect(admin.rpc).toHaveBeenCalledWith('accept_billing_offer', {
+            p_biz: 'biz-1', p_user: 'user-1', p_offer_version: 'v1', p_ip: '203.0.113.5', p_user_agent: 'KezekApp/1.0',
+        });
+    });
+
+    it('maps an outdated offer to 409 offer_outdated with the current version', async () => {
+        as('owner');
+        admin.rpc.mockResolvedValue({ data: null, error: { code: 'P0001', message: 'BILLING_OFFER_VERSION_MISMATCH:v2' } });
+        const response = await acceptOffer(json('/api/dashboard/billing/accept-offer', { offer_version: 'v1' }));
+        expect(response.status).toBe(409);
+        expect(await response.json()).toMatchObject({ error: 'offer_outdated', details: { offer_version: 'v2' } });
+    });
+
+    it('issues an invoice and maps missing buyer details to 409', async () => {
+        as('owner');
+        admin.rpc.mockResolvedValueOnce({ data: { id: INVOICE_ID, number: 'KZ-2026-000001' }, error: null });
+        const ok = await issueInvoice(json('/api/dashboard/billing/invoices', { plan_code: 'salon', billing_cycle: 'year' }));
+        expect(ok.status).toBe(200);
+        expect(await ok.json()).toMatchObject({ data: { invoice: { number: 'KZ-2026-000001' } } });
+        expect(admin.rpc).toHaveBeenCalledWith('issue_billing_invoice', {
+            p_biz: 'biz-1', p_plan: 'salon', p_cycle: 'year', p_kind: null, p_actor: 'user-1', p_promo: null,
+        });
+
+        admin.rpc.mockResolvedValueOnce({ data: null, error: { code: 'P0001', message: 'BILLING_BUYER_MISSING' } });
+        const missing = await issueInvoice(json('/api/dashboard/billing/invoices', { plan_code: 'salon', billing_cycle: 'month' }));
+        expect(missing.status).toBe(409);
+        expect((await missing.json()).error).toBe('buyer_missing');
+    });
+
+    it('refuses an unknown cycle and extra fields', async () => {
+        as('owner');
+        expect((await issueInvoice(json('/api/dashboard/billing/invoices', { plan_code: 'salon', billing_cycle: 'week' }))).status).toBe(400);
+        expect((await issueInvoice(json('/api/dashboard/billing/invoices', { plan_code: 'salon', billing_cycle: 'month', promo_code: 'X' }))).status).toBe(400);
+        expect(admin.rpc).not.toHaveBeenCalled();
+    });
+
+    it('downgrade is owner-only and passes null to clear', async () => {
+        as('manager');
+        expect((await downgrade(json('/api/dashboard/billing/downgrade', { plan_code: 'studio' }))).status).toBe(403);
+        as('owner');
+        await downgrade(json('/api/dashboard/billing/downgrade', { plan_code: null }));
+        expect(admin.rpc).toHaveBeenCalledWith('set_billing_pending_downgrade', { p_biz: 'biz-1', p_plan: null, p_actor: 'user-1' });
+    });
+
+    it('the owner and a super admin cancel and resume the renewal; a manager cannot', async () => {
+        as('manager');
+        expect((await cancelRenewal(json('/api/dashboard/billing/cancel-renewal', {}))).status).toBe(403);
+        as('super_admin');
+        expect((await cancelRenewal(json('/api/dashboard/billing/cancel-renewal', {}))).status).toBe(200);
+        as('owner');
+        expect((await resumeRenewal(json('/api/dashboard/billing/resume-renewal', {}))).status).toBe(200);
+        expect(admin.rpc.mock.calls.map(call => call[1].p_cancel)).toEqual([true, false]);
+    });
+
+    it('answers 429 when the principal budget is spent', async () => {
+        as('owner');
+        checkVerifiedPrincipalRateLimit.mockResolvedValueOnce({ success: false });
+        expect((await downgrade(json('/api/dashboard/billing/downgrade', { plan_code: null }))).status).toBe(429);
+    });
+});
+
+describe('POST /api/dashboard/billing/invoices/[id]/report-payment', () => {
+    it('a manager reports a bank transfer with JSON', async () => {
+        as('manager');
+        admin.rpc.mockResolvedValue({ data: { id: 'pay-1', invoice_id: INVOICE_ID, status: 'pending', receipt_path: null }, error: null });
+        const response = await reportPayment(json(`/api/dashboard/billing/invoices/${INVOICE_ID}/report-payment`, {
+            method: 'bank_transfer', paid_on: '2026-12-12', bank_reference: 'REF-1',
+        }), params);
+        expect(response.status).toBe(200);
+        expect(await response.json()).toMatchObject({ data: { payment: { id: 'pay-1', has_receipt: false } } });
+        expect(admin.rpc).toHaveBeenCalledWith('report_billing_payment', expect.objectContaining({
+            p_invoice: INVOICE_ID, p_biz: 'biz-1', p_method: 'bank_transfer', p_paid_on: '2026-12-12', p_bank_reference: 'REF-1', p_receipt_path: null,
+        }));
+    });
+
+    it('uploads a PDF receipt to the private bucket and removes it when the command is refused', async () => {
+        as('owner');
+        admin.rpc.mockResolvedValue({ data: null, error: { code: 'P0001', message: 'BILLING_INVOICE_NOT_OPEN' } });
+        const form = new FormData();
+        form.append('method', 'qr');
+        form.append('paid_on', '2026-12-12');
+        form.append('receipt', new File([new TextEncoder().encode('%PDF-1.7 synthetic')], 'r.pdf', { type: 'application/pdf' }));
+        const response = await reportPayment(new Request(`http://localhost/api/dashboard/billing/invoices/${INVOICE_ID}/report-payment`, { method: 'POST', body: form }), params);
+        expect(response.status).toBe(409);
+        expect(admin.storage.from).toHaveBeenCalledWith('billing-receipts');
+        const path = storage.upload.mock.calls[0][0] as string;
+        expect(path).toMatch(new RegExp(`^biz-1/${INVOICE_ID}/\\d+-[0-9a-f]{8}\\.pdf$`));
+        expect(storage.upload.mock.calls[0][2]).toMatchObject({ contentType: 'application/pdf', upsert: false });
+        expect(storage.remove).toHaveBeenCalledWith([path]);
+    });
+
+    it('refuses a receipt that is not an image or PDF', async () => {
+        as('owner');
+        const form = new FormData();
+        form.append('method', 'qr');
+        form.append('paid_on', '2026-12-12');
+        form.append('receipt', new File([new TextEncoder().encode('<svg/>')], 'r.png', { type: 'image/png' }));
+        const response = await reportPayment(new Request(`http://localhost/api/dashboard/billing/invoices/${INVOICE_ID}/report-payment`, { method: 'POST', body: form }), params);
+        expect(response.status).toBe(400);
+        expect(storage.upload).not.toHaveBeenCalled();
+        expect(admin.rpc).not.toHaveBeenCalled();
+    });
+
+    it('refuses a card payment report and a malformed invoice id', async () => {
+        as('owner');
+        expect((await reportPayment(json(`/api/dashboard/billing/invoices/${INVOICE_ID}/report-payment`, { method: 'card', paid_on: '2026-12-12' }), params)).status).toBe(400);
+        const bad = await reportPayment(json('/api/dashboard/billing/invoices/x/report-payment', { method: 'qr', paid_on: '2026-12-12' }), { params: Promise.resolve({ id: 'x' }) });
+        expect(bad.status).toBe(400);
+        expect(admin.rpc).not.toHaveBeenCalled();
+    });
+});
+
+describe('GET /api/dashboard/billing/invoices/[id]', () => {
+    it('returns the invoice of the current business only', async () => {
+        as('manager');
+        admin.from.mockImplementation((name: string) => table(name === 'billing_invoices'
+            ? { data: { id: INVOICE_ID, plan_code: 'salon', status: 'issued', seller: { name: 'ИП Kezek' }, issued_by: 'admin' }, error: null }
+            : name === 'billing_plans' ? { data: { code: 'salon', name_ru: 'Салон' }, error: null } : { data: [], error: null }));
+        const response = await getInvoice(new Request('http://localhost'), params);
+        const body = await response.json();
+        expect(response.status).toBe(200);
+        expect(body.data).toMatchObject({ invoice: { id: INVOICE_ID }, plan: { name_ru: 'Салон' }, payment_instructions: { name: 'ИП Kezek' } });
+        expect(body.data.invoice.issued_by).toBeUndefined();
+
+        admin.from.mockImplementation(() => table({ data: null, error: null }));
+        expect((await getInvoice(new Request('http://localhost'), params)).status).toBe(404);
+    });
+});

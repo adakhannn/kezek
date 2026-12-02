@@ -24,6 +24,12 @@ export function Footer() {
                                 {t('footer.connectBusiness')}
                             </Link>
                             <Link
+                                href="/pricing"
+                                className="text-xs text-[var(--text-muted)] transition-colors hover:text-[var(--accent-primary)] sm:text-sm"
+                            >
+                                {t('footer.pricing', 'Тарифы для бизнеса')}
+                            </Link>
+                            <Link
                                 href="/business/role-apply"
                                 className="text-xs text-[var(--text-muted)] transition-colors hover:text-[var(--accent-primary)] sm:text-sm"
                             >

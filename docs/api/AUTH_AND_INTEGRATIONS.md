@@ -189,6 +189,16 @@
 - **Errors:** 500 `internal` при ошибке чтения источника либо неуспехе отправки. Для неуспешной отправки `details` содержит `healthCheck` и `emailError`; частичные чтения не выдаются за здоровую картину. Auth — 401, tracking — 503, как выше.
 - **Side effects / ограничения:** DB reads и возможное alert email. Telegram/Google сравнивают текущие и предыдущие 24 часа: рост failures минимум на 5 и в 1,5 раза; падение rate ниже 0,6 с ухудшением минимум на 0,15. Нулевые события не доказывают здоровье auth. Счётчики используют точный HEAD count; свежесть рейтингов требует всех трёх уровней. Проверка cron различает failed/stuck/overdue/unobserved и disabled. Queue health отдельно проверяет due/age, failed и ambiguous; успешный запуск worker не означает отсутствие очереди. Повторный вызов может повторно отправить alert: durable deduplication этих писем нет; внешний монитор полного отказа deployment требуется отдельно.
 
+<!-- api-contract: GET /api/cron/billing-daily -->
+### GET `/api/cron/billing-daily`
+
+Цепочка: [route](../../apps/web/src/app/api/cron/billing-daily/route.ts) → [cron service](../../apps/web/src/lib/billing/billingCronService.ts) → SQL `billing_daily_tick` ([миграция](../../supabase/migrations/20261203090000_billing_tariffs.sql)) и [сообщения владельцу](../../apps/web/src/lib/billing/billingNotifications.ts). Раз в день (02:00 UTC), тарифы v1 ([правила](../billing/TARIFFS.md)).
+
+- **Input/auth/limiter:** общие cron правила (Bearer `CRON_SECRET`, учёт запуска `billing-daily`).
+- **Success:** `200 S(data)`: `launched`; при запуске — `now`, `trials_ended`, `past_due`, `moved_to_free`, `downgrades_applied`, `renewal_invoices`, `renewal_failures`, `notifications: {queued, sent, failed}`.
+- **Errors:** 401; 500 `internal`, если сам проход не выполнился (подробность — только в логе); 503 при недоступном учёте запусков.
+- **Side effects / ограничения:** до запуска тарифов ничего не делает. Иначе: закончившиеся пробные периоды → `free`; закончившиеся оплаченные периоды → `past_due` с грейс-периодом (отменённое продление — сразу `free`, отложенное понижение становится тарифом); закончившийся грейс → `free`; за `renewal_notice_days` (7) до конца периода — счёт на продление (если у бизнеса нет другого открытого счёта; сбой, например без реквизитов Kezek, пишется в `billing_events` и повторяется завтра). Напоминания (`trial_ending` за 3 дня, `trial_ended`, `renewal_due` на 7/3/1 день, `past_due`, `grace_ending` за день, `moved_to_free`) ставятся в `billing_notifications` один раз на (бизнес, вид, период) и отправляются владельцу в Telegram и на подтверждённые e-mail; неотправленные повторяются следующими запусками до 5 попыток в течение 3 дней. Не больше 200 сообщений за запуск.
+
 <!-- api-contract: GET /api/cron/booking-notifications -->
 ### GET `/api/cron/booking-notifications`
 

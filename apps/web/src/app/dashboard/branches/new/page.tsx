@@ -1,8 +1,14 @@
+import Link from 'next/link';
+
 import BranchForm from '../BranchForm';
 
 import { getT } from '@/app/_components/i18n/server';
 import { AlertBanner } from '@/components/ui/AlertBanner';
+import { buttonStyles } from '@/components/ui/buttonStyles';
 import { getBizContextForManagers } from '@/lib/authBiz';
+import { readPlanAccess } from '@/lib/billing/planAccess';
+import { BILLING_PAGE_HREF } from '@/lib/billing/planUpgrade';
+import { getServiceClient } from '@/lib/supabaseService';
 
 export const dynamic = 'force-dynamic';
 export const runtime = 'nodejs';
@@ -35,14 +41,23 @@ export default async function NewBranchPage() {
         .from('branches')
         .select('id', { count: 'exact', head: true })
         .eq('biz_id', bizId);
-    const branchLimit = business?.branch_limit ?? 1;
+    // The effective limit: the plan's after launch, at least the manual one (private.business_branch_limit).
+    const access = await readPlanAccess(getServiceClient(), bizId);
+    const branchLimit = access?.limits.branches ?? business?.branch_limit ?? 1;
     if ((branchCount ?? 0) >= branchLimit) {
         return (
             <main className="mx-auto max-w-3xl p-6">
                 <AlertBanner
                     variant="warning"
                     title={t('branches.new.limit.title', 'Лимит филиалов достигнут')}
-                    message={t('branches.new.limit.description', 'Для бизнеса разрешено до {limit} филиалов. Обратитесь к суперадминистратору для увеличения лимита.').replace('{limit}', String(branchLimit))}
+                    message={access?.launched
+                        ? t('billing.upgrade.branchLimit', 'На вашем тарифе можно до {limit} филиалов. Больше филиалов — на тарифах «Салон» и «Сеть».').replace('{limit}', String(branchLimit))
+                        : t('branches.new.limit.description', 'Для бизнеса разрешено до {limit} филиалов. Обратитесь к суперадминистратору для увеличения лимита.').replace('{limit}', String(branchLimit))}
+                    action={access?.launched ? (
+                        <Link href={BILLING_PAGE_HREF} className={buttonStyles({ variant: 'primary', size: 'sm' })}>
+                            {t('billing.upgrade.link', 'Тариф и оплата')}
+                        </Link>
+                    ) : undefined}
                 />
             </main>
         );

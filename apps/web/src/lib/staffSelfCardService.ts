@@ -1,5 +1,6 @@
 import { serverStaffRu } from '@/app/_components/i18n/dictionaries/serverStaff.ru';
 import { DATABASE_FAILURE_MESSAGES, reportDatabaseError } from '@/lib/apiErrorHandler';
+import { staffLimitFailure, type StaffLimitFailure } from '@/lib/billing/billingErrors';
 import { logError, logWarn } from '@/lib/log';
 import { explicitSchedulingEnabled } from '@/lib/scheduling/config';
 import { initializeStaffSchedule } from '@/lib/staffSchedule';
@@ -23,7 +24,8 @@ import { todayDateString } from '@/lib/time';
 
 export type SelfStaffCardResult =
     | { ok: true; data: { staff_id: string; status: 'created' | 'reactivated' | 'already_active' } }
-    | { ok: false; status: 400 | 403 | 500; error: 'validation' | 'forbidden' | 'internal'; message: string };
+    | { ok: false; status: 400 | 403 | 500; error: 'validation' | 'forbidden' | 'internal'; message: string; details?: undefined }
+    | StaffLimitFailure;
 
 type Business = { id: string; owner_id: string | null } | null;
 
@@ -55,7 +57,8 @@ export async function runSelfStaffCard({
     if (existing) {
         const { error } = await admin.from('staff').update({ is_active: true }).eq('id', existing.id).eq('biz_id', bizId);
         if (error) {
-            return { ok: false, status: 400, error: 'validation', message: reportDatabaseError('SelfStaffCard', error, DATABASE_FAILURE_MESSAGES.save) };
+            return staffLimitFailure(error)
+                ?? { ok: false, status: 400, error: 'validation', message: reportDatabaseError('SelfStaffCard', error, DATABASE_FAILURE_MESSAGES.save) };
         }
         return { ok: true, data: { staff_id: existing.id, status: 'reactivated' } };
     }
@@ -88,7 +91,8 @@ export async function runSelfStaffCard({
             if (again && again !== 'error') return { ok: true, data: { staff_id: again.id, status: 'already_active' } };
         }
         return insertError
-            ? { ok: false, status: 400, error: 'validation', message: reportDatabaseError('SelfStaffCard', insertError, DATABASE_FAILURE_MESSAGES.save) }
+            ? staffLimitFailure(insertError)
+                ?? { ok: false, status: 400, error: 'validation', message: reportDatabaseError('SelfStaffCard', insertError, DATABASE_FAILURE_MESSAGES.save) }
             : failed();
     }
     const staffId = (inserted as { id: string }).id;

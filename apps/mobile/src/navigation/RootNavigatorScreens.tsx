@@ -36,6 +36,11 @@ import RoleApplicationScreen from '../screens/apply/RoleApplicationScreen';
 import RoleApplyScreen from '../screens/apply/RoleApplyScreen';
 import PromotionsScreen from '../screens/business/PromotionsScreen';
 import ManageAnalyticsScreen from '../screens/manage/analytics/ManageAnalyticsScreen';
+import ManageBillingChooseScreen from '../screens/manage/billing/ManageBillingChooseScreen';
+import ManageBillingInvoiceScreen from '../screens/manage/billing/ManageBillingInvoiceScreen';
+import ManageBillingInvoicesScreen from '../screens/manage/billing/ManageBillingInvoicesScreen';
+import ManageBillingReportScreen from '../screens/manage/billing/ManageBillingReportScreen';
+import ManageBillingScreen from '../screens/manage/billing/ManageBillingScreen';
 import ManageBookingDetailsScreen from '../screens/manage/bookings/ManageBookingDetailsScreen';
 import ManageBookingsScreen from '../screens/manage/bookings/ManageBookingsScreen';
 import ManageFinanceScreen from '../screens/manage/finance/ManageFinanceScreen';
@@ -138,6 +143,12 @@ const MANAGE_OPS_SCREENS = [
     { name: 'ManageVisitPackages', component: withSessionGate(ManageVisitPackagesScreen, 'workspace'), title: 'ops.menu.visitPackages' },
     { name: 'ManageVisitPackagePlan', component: withSessionGate(ManageVisitPackagePlanScreen, 'workspace'), title: 'ops.menu.visitPackagePlan' },
     { name: 'ManageRoleApplications', component: withSessionGate(ManageRoleApplicationsScreen, 'workspace'), title: 'ops.menu.roleApplications' },
+    // «Тариф»: the server checks the role (owner commands are refused to managers); never super-admin screens.
+    { name: 'ManageBilling', component: withSessionGate(ManageBillingScreen, 'workspace'), title: 'billing.menu' },
+    { name: 'ManageBillingChoose', component: withSessionGate(ManageBillingChooseScreen, 'workspace'), title: 'billing.nav.choose' },
+    { name: 'ManageBillingInvoice', component: withSessionGate(ManageBillingInvoiceScreen, 'workspace'), title: 'billing.nav.invoice' },
+    { name: 'ManageBillingInvoices', component: withSessionGate(ManageBillingInvoicesScreen, 'workspace'), title: 'billing.nav.invoices' },
+    { name: 'ManageBillingReport', component: withSessionGate(ManageBillingReportScreen, 'workspace'), title: 'billing.nav.report' },
 ] as const;
 
 export const rootStackScreenOptions: NativeStackNavigationOptions =

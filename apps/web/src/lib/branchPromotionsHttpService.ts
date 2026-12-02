@@ -1,6 +1,7 @@
 import { NextResponse } from 'next/server';
 
 import { createErrorResponse, createSuccessResponse } from '@/lib/apiErrorHandler';
+import { planFeatureDenial } from '@/lib/billing/planAccess';
 import { createBranchPromotion, listBranchPromotions } from '@/lib/branchPromotionsService';
 import { getRouteParamUuid } from '@/lib/routeParams';
 import { withManagerContext } from '@/lib/withManagerContext';
@@ -34,6 +35,9 @@ export async function runCreateBranchPromotionHttp(
     const body = await req.json();
 
     return withManagerContext(req, 'BranchPromotions', async ({ admin, bizId }) => {
+        // New promotions are a paid feature after tariffs launch; existing ones keep working.
+        const denied = await planFeatureDenial(admin, bizId, 'promotions');
+        if (denied) return denied;
         const result = await createBranchPromotion({
             admin,
             branchId,

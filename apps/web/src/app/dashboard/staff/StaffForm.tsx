@@ -4,7 +4,9 @@ import { useRouter } from 'next/navigation';
 import { useState } from 'react';
 
 import { useLanguage } from '@/app/_components/i18n/LanguageProvider';
+import { PlanUpgradeNotice } from '@/components/billing/PlanUpgradeNotice';
 import { AlertBanner } from '@/components/ui/AlertBanner';
+import { planUpgradeFromPayload, type PlanUpgradeInfo } from '@/lib/billing/planUpgrade';
 import {logDebug} from '@/lib/log';
 import { validateEmail, validateName, validatePercent, validatePercentSum, validatePhone, validatePositiveNumber } from '@/lib/validation';
 
@@ -32,6 +34,7 @@ export default function StaffForm({
     const [form, setForm] = useState<Staff>(initial);
     const [saving, setSaving] = useState(false);
     const [err, setErr] = useState<string | null>(null);
+    const [upgrade, setUpgrade] = useState<PlanUpgradeInfo | null>(null);
 
     function set<K extends keyof Staff>(k: K, v: Staff[K]) {
         setForm((f) => ({ ...f, [k]: v }));
@@ -127,6 +130,11 @@ export default function StaffForm({
             let payload;
             try { payload = JSON.parse(text); } catch { payload = { ok: false, error: text || 'NON_JSON_RESPONSE' }; }
 
+            const upgradeNeeded = planUpgradeFromPayload(payload);
+            if (upgradeNeeded) {
+                setUpgrade(upgradeNeeded);
+                return;
+            }
             if (!res.ok || !payload.ok) {
                 setErr(payload.error ?? `HTTP_${res.status}`);
                 return;
@@ -144,6 +152,7 @@ export default function StaffForm({
     return (
         <form onSubmit={onSubmit} className="space-y-6">
             {err ? <AlertBanner variant="danger" message={err} /> : null}
+            {upgrade ? <PlanUpgradeNotice info={upgrade} onClose={() => setUpgrade(null)} /> : null}
 
             <div className="grid sm:grid-cols-2 gap-4">
                 <div>

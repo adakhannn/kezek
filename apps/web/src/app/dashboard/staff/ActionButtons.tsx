@@ -4,8 +4,10 @@ import { useRouter } from 'next/navigation';
 import { useState } from 'react';
 
 import { useLanguage } from '@/app/_components/i18n/LanguageProvider';
+import { PlanUpgradeDialog } from '@/components/billing/PlanUpgradeNotice';
 import { ToastContainer } from '@/components/ui/Toast';
 import { useToast } from '@/hooks/useToast';
+import { planUpgradeFromPayload, type PlanUpgradeInfo } from '@/lib/billing/planUpgrade';
 
 export default function ActionButtons({
     id,
@@ -18,12 +20,18 @@ export default function ActionButtons({
     const r = useRouter();
     const toast = useToast();
     const [busy, setBusy] = useState(false);
+    const [upgrade, setUpgrade] = useState<PlanUpgradeInfo | null>(null);
 
     async function call(path: string) {
         setBusy(true);
         try {
             const res = await fetch(path, { method: 'POST' });
             const json = await res.json().catch(() => ({}));
+            const upgradeNeeded = planUpgradeFromPayload(json);
+            if (upgradeNeeded) {
+                setUpgrade(upgradeNeeded);
+                return;
+            }
             if (!res.ok || !json.ok) {
                 toast.showError(json.error || `HTTP_${res.status}`);
                 return;
@@ -58,6 +66,7 @@ export default function ActionButtons({
                 </button>
             )}
             <ToastContainer toasts={toast.toasts} onRemove={toast.removeToast} />
+            <PlanUpgradeDialog info={upgrade} onClose={() => setUpgrade(null)} />
         </>
     );
 }

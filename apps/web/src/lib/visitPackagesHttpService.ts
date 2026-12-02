@@ -2,6 +2,7 @@ import { isUuid } from '@shared-client/validation';
 import { NextResponse } from 'next/server';
 
 import { createErrorResponse, createSuccessResponse } from '@/lib/apiErrorHandler';
+import { planFeatureDenial } from '@/lib/billing/planAccess';
 import { getRouteParamUuid } from '@/lib/routeParams';
 import { validateQuery, validateRequest } from '@/lib/validation/apiValidation';
 import { sellVisitPackageSchema, visitPackagesListQuerySchema } from '@/lib/validation/schemas';
@@ -49,6 +50,9 @@ export async function runSellVisitPackageHttp(
   }
 
   return withManagerContext(req, 'SellVisitPackage', async ({ admin, bizId }) => {
+    // Selling packages is a paid feature after tariffs launch; packages already sold are honoured.
+    const denied = await planFeatureDenial(admin, bizId, 'visit_packages');
+    if (denied) return denied;
     const result = await sellVisitPackage({
       admin,
       bizId,

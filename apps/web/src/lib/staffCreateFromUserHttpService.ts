@@ -33,7 +33,7 @@ export async function runStaffCreateFromUserHttp(req: Request): Promise<NextResp
   });
 
   if (!result.ok) {
-    return createErrorResponse(result.error, result.message, undefined, result.status);
+    return createErrorResponse(result.error, result.message, result.details, result.status);
   }
 
   // The card is linked only when the person accepts the invitation (API-06).
