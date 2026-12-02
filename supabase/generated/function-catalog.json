@@ -2040,7 +2040,7 @@
     },
     "public.confirm_billing_payment(uuid,uuid,text)": {
       "arguments": "p_payment uuid, p_actor uuid, p_kkm_receipt_no text",
-      "body": "df2a0af3d7d7d964651b6fd772743620",
+      "body": "8e570ecb10d1555bbab7f6924023f62a",
       "config": [
         "search_path=pg_catalog, public"
       ],

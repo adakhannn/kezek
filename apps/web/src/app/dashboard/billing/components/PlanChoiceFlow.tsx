@@ -22,7 +22,7 @@ import { Dialog } from '@/components/ui/Dialog';
 import { Input } from '@/components/ui/Input';
 import { buttonStyles } from '@/components/ui/buttonStyles';
 import { billingErrorMessage, billingSend, type BillingApiFailure } from '@/lib/billing/billingClient';
-import { formatBillingDate, formatSom, planDisplayName, taxWording } from '@/lib/billing/billingFormat';
+import { daysUntil, formatBillingDate, formatSom, planDisplayName, taxWording } from '@/lib/billing/billingFormat';
 import type { BillingCycle, BillingInvoiceFull, BillingOverview } from '@/lib/billing/billingTypes';
 
 /** Splits a text at {slot} markers and puts nodes in their place. */
@@ -69,6 +69,8 @@ export function PlanChoiceFlow({
     const planName = planDisplayName(plan, locale);
     const kind = planChangeKind(overview.plans, overview.entitlements, planCode);
     const sub = overview.entitlements?.subscription ?? null;
+    // Whole days, as confirm_billing_payment counts them (a started day is not carried).
+    const trialDaysCarried = sub?.status === 'trialing' ? Math.max(0, daysUntil(sub.trial_ends_at) - 1) : 0;
     const offerAccepted = overview.offer.accepted;
     const offerUrl = overview.offer.url;
     const rulesUrl = overview.offer.tariff_rules_url;
@@ -224,6 +226,10 @@ export function PlanChoiceFlow({
                             ) : null}
                             {kind === 'new' ? (
                                 <li>{t('billing.offer.newNote', 'Период начнётся с дня подтверждения оплаты.')}</li>
+                            ) : null}
+                            {kind !== 'renewal' && sub?.status === 'trialing' && trialDaysCarried > 0 ? (
+                                <li>{t('billing.offer.trialCarryNote', 'Оставшиеся {days} дн. пробного периода добавятся к оплаченному периоду. «{plan}» начнёт действовать после подтверждения оплаты.')
+                                    .replace('{days}', String(trialDaysCarried)).replace('{plan}', planName)}</li>
                             ) : null}
                             <li>{t('billing.offer.manualPayment', 'Оплата вручную по счёту: переводом или по QR. Деньги автоматически не списываются.')}</li>
                             <li>{t('billing.offer.graceTerms', 'Если не продлить вовремя, {days} дней сохраняется полный доступ, затем бизнес переходит на «Старт». Данные не удаляются.').replace('{days}', String(grace))}</li>

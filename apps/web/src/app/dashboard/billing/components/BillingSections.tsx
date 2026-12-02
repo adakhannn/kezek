@@ -73,7 +73,7 @@ export function CurrentPlanCard({
             </div>
 
             <dl className="mt-4 grid gap-3 border-t border-[var(--border-subtle)] pt-4 sm:grid-cols-2">
-                {sub?.billing_cycle ? (
+                {paid && sub?.billing_cycle ? (
                     <div>
                         <dt className="type-caption text-[var(--text-muted)]">{t('billing.current.cycle', 'Период оплаты')}</dt>
                         <dd className="type-body text-[var(--text-primary)]">{cycleLabel(sub.billing_cycle, t)}</dd>
@@ -326,6 +326,10 @@ export function BillingHistory({ overview }: { overview: BillingOverview }) {
                                     {payment.status === 'rejected' && payment.reject_reason ? ' · ' : ''}
                                     {payment.status === 'rejected' && payment.reject_reason
                                         ? t('billing.payment.rejectedReason', 'Отклонена: {reason}').replace('{reason}', payment.reject_reason)
+                                        : null}
+                                    {payment.refunded_tyiyn ? ' · ' : ''}
+                                    {payment.refunded_tyiyn
+                                        ? t('billing.payment.refunded', 'Возвращено: {amount}').replace('{amount}', formatTyiyn(payment.refunded_tyiyn, locale, t))
                                         : null}
                                 </p>
                             </div>

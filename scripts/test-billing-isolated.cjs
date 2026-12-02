@@ -129,6 +129,7 @@ const sub = n => json(svc(`select to_jsonb(s) from business_subscriptions s wher
     sql(`insert into staff(biz_id, branch_id, full_name) select '${biz(1)}','${branch(1)}','Before' from generate_series(1,5);`);
 
     sql(source('20261203090000_billing_tariffs.sql'));
+    sql(source('20261204090000_billing_trial_days_carry_over.sql'));
 
     // ---- Client roles reach nothing.
     const tables = ['billing_plans', 'billing_settings', 'business_subscriptions', 'billing_invoice_counters', 'billing_promo_codes',
@@ -279,7 +280,10 @@ const sub = n => json(svc(`select to_jsonb(s) from business_subscriptions s wher
     expectFailure(`truncate billing_events;`, /BILLING_IMMUTABLE:billing_events/);
     expectFailure(`delete from billing_offer_acceptances;`, /BILLING_IMMUTABLE/);
 
-    // ---- New period: starts at confirmation (trial days are not kept).
+    // ---- New period: starts at confirmation; the whole days left of the trial are added (not lost).
+    assert.equal(sub(8).status, 'trialing');
+    const trialLeft8 = Number(sql(`select floor(extract(epoch from (trial_ends_at - now())) / 86400) from business_subscriptions where biz_id='${biz(8)}';`));
+    assert.ok(trialLeft8 > 0, 'business 8 pays during its trial');
     const payNew = report(yearly.id, 8);
     expectFailure(svc(`select report_billing_payment('${yearly.id}','${biz(9)}','qr',current_date,'R',null,null,null,'${owner}');`), /BILLING_INVOICE_NOT_FOUND/);
     expectFailure(svc(`select report_billing_payment('${yearly.id}','${biz(8)}','qr',current_date + 3,'R',null,null,null,'${owner}');`), /BILLING_INVALID_INPUT:paid_on/);
@@ -287,12 +291,13 @@ const sub = n => json(svc(`select to_jsonb(s) from business_subscriptions s wher
     // While a payment is reported, no other invoice replaces this one.
     expectFailure(svc(`select issue_billing_invoice('${biz(8)}','salon','month',null,'${owner}',null);`), /BILLING_PAYMENT_PENDING/);
     const confirmedNew = confirm(payNew.id);
-    assert.equal(confirmedNew.bonus_days, 0);
+    assert.equal(confirmedNew.trial_days_carried, trialLeft8);
+    assert.equal(confirmedNew.bonus_days, trialLeft8);
     let s8 = sub(8);
     assert.equal(s8.status, 'active');
     assert.equal(s8.plan_code, 'studio');
     assert.equal(s8.billing_cycle, 'year');
-    assert.equal(sql(`select (current_period_end = ((current_period_start at time zone 'Asia/Bishkek') + interval '1 year') at time zone 'Asia/Bishkek')
+    assert.equal(sql(`select (current_period_end = ((current_period_start at time zone 'Asia/Bishkek') + interval '1 year') at time zone 'Asia/Bishkek' + make_interval(days => ${trialLeft8}))
       and current_period_start > now() - interval '1 minute' from business_subscriptions where biz_id='${biz(8)}';`), 't');
     assert.equal(sql(`select status || ':' || (period_start is not null) from billing_invoices where id='${yearly.id}';`), 'paid:true');
     expectFailure(svc(`select confirm_billing_payment('${payNew.id}','${admin}',null);`), /BILLING_PAYMENT_NOT_PENDING/);

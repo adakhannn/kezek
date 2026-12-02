@@ -120,6 +120,8 @@ export type BillingPayment = {
     confirmed_at: string | null;
     rejected_at: string | null;
     has_receipt?: boolean;
+    /** Sum of refunds recorded against this payment (0 when none). */
+    refunded_tyiyn?: number;
 };
 
 export type PaymentInstructions = {

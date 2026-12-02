@@ -48,12 +48,20 @@ export function paymentInstructions(seller: unknown) {
     };
 }
 
-type PaymentRow = { invoice_id: string; status: string; receipt_path: string | null } & Record<string, unknown>;
+type PaymentRow = { id: string; invoice_id: string; status: string; receipt_path: string | null } & Record<string, unknown>;
+type RefundRow = { payment_id: string; amount_tyiyn: number };
 
-/** A payment as clients see it: the storage path is replaced by has_receipt. */
-function publicPayment(row: PaymentRow) {
+/** Refunded amount per payment, so a refunded payment does not read as simply "confirmed". */
+function refundedByPayment(rows: RefundRow[] | null): Map<string, number> {
+    const sums = new Map<string, number>();
+    for (const row of rows ?? []) sums.set(row.payment_id, (sums.get(row.payment_id) ?? 0) + Number(row.amount_tyiyn));
+    return sums;
+}
+
+/** A payment as clients see it: the storage path is replaced by has_receipt; refunds are summed. */
+function publicPayment(row: PaymentRow, refunded: Map<string, number> = new Map()) {
     const { receipt_path: receiptPath, ...rest } = row;
-    return { ...rest, has_receipt: Boolean(receiptPath) };
+    return { ...rest, has_receipt: Boolean(receiptPath), refunded_tyiyn: refunded.get(row.id) ?? 0 };
 }
 
 /**
@@ -61,7 +69,7 @@ function publicPayment(row: PaymentRow) {
  * and, while an invoice is open, the payment instructions.
  */
 export async function loadBillingOverview(admin: Admin, bizId: string, userId: string, role: BillingRole): Promise<BillingResult<Record<string, unknown>>> {
-    const [entitlements, settings, plans, invoices, payments, acceptance] = await Promise.all([
+    const [entitlements, settings, plans, invoices, payments, acceptance, refunds] = await Promise.all([
         admin.rpc('business_entitlements', { p_biz: bizId }),
         admin.from('billing_settings')
             .select('launched_at,seller,tax_profile,offer_version,offer_url,tariff_rules_url,grace_days,trial_days,renewal_notice_days')
@@ -73,8 +81,9 @@ export async function loadBillingOverview(admin: Admin, bizId: string, userId: s
         admin.from('billing_payments').select(PAYMENT_SUMMARY).eq('biz_id', bizId).order('reported_at', { ascending: false }).limit(24),
         admin.from('billing_offer_acceptances').select('offer_version,accepted_at,user_id').eq('biz_id', bizId)
             .order('accepted_at', { ascending: false }).limit(20),
+        admin.from('billing_refunds').select('payment_id,amount_tyiyn').eq('biz_id', bizId),
     ]);
-    const failed = [entitlements, settings, plans, invoices, payments, acceptance].find(result => result.error);
+    const failed = [entitlements, settings, plans, invoices, payments, acceptance, refunds].find(result => result.error);
     if (failed?.error) return loadFailed('BillingOverview', failed.error);
 
     const offerVersion = settings.data?.offer_version ?? null;
@@ -113,7 +122,7 @@ export async function loadBillingOverview(admin: Admin, bizId: string, userId: s
             },
             open_invoices: openInvoices,
             invoices: invoiceRows.map(row => ({ ...row, has_pending_payment: pendingByInvoice.has(row.id) })),
-            payments: paymentRows.map(publicPayment),
+            payments: paymentRows.map(row => publicPayment(row, refundedByPayment(refunds.data as RefundRow[] | null))),
             payment_instructions: openInvoices.length > 0 ? paymentInstructions(settings.data?.seller) : null,
         },
     };
@@ -247,11 +256,12 @@ export async function setBillingDowngrade(admin: Admin, bizId: string, userId: s
 
 /** GET /api/dashboard/billing/invoices/[id]: the printable invoice (snapshots as issued) and its payments. */
 export async function loadBillingInvoice(admin: Admin, bizId: string, invoiceId: string): Promise<BillingResult<unknown>> {
-    const [invoice, payments] = await Promise.all([
+    const [invoice, payments, refunds] = await Promise.all([
         admin.from('billing_invoices').select('*').eq('id', invoiceId).eq('biz_id', bizId).maybeSingle(),
         admin.from('billing_payments').select(PAYMENT_SUMMARY).eq('invoice_id', invoiceId).eq('biz_id', bizId).order('reported_at'),
+        admin.from('billing_refunds').select('payment_id,amount_tyiyn').eq('invoice_id', invoiceId).eq('biz_id', bizId),
     ]);
-    const failed = [invoice, payments].find(result => result.error);
+    const failed = [invoice, payments, refunds].find(result => result.error);
     if (failed?.error) return loadFailed('BillingInvoice', failed.error);
     if (!invoice.data) return { ok: false, status: 404, error: 'not_found', message: M['server.billing.invoiceNotFound'] };
     const plan = await admin.from('billing_plans').select('code,name_ru,name_ky,name_en').eq('code', invoice.data.plan_code).maybeSingle();
@@ -261,7 +271,7 @@ export async function loadBillingInvoice(admin: Admin, bizId: string, invoiceId:
         data: {
             invoice: { ...invoice.data, issued_by: undefined },
             plan: plan.data,
-            payments: ((payments.data ?? []) as PaymentRow[]).map(publicPayment),
+            payments: ((payments.data ?? []) as PaymentRow[]).map(row => publicPayment(row, refundedByPayment(refunds.data as RefundRow[] | null))),
             payment_instructions: invoice.data.status === 'issued' ? paymentInstructions(invoice.data.seller) : null,
         },
     };

@@ -118,7 +118,8 @@ export function AdminBusinessBillingClient({ bizId }: { bizId: string }) {
                     <Field label={t('adminBilling.card.graceEnds', 'Грейс до')}>{formatBillingDate(sub?.grace_ends_at, locale)}</Field>
                     <Field label={t('adminBilling.card.nextPlan', 'Со следующего периода')}>{planNameByCode(plans, sub?.pending_plan_code, locale)}</Field>
                     <Field label={t('billing.current.renewal', 'Продление')}>
-                        {sub?.cancel_at_period_end ? t('adminBilling.table.noRenewal', 'без продления') : t('adminBilling.card.renewalOn', 'включено')}
+                        {sub?.status !== 'active' && sub?.status !== 'past_due' ? '—'
+                            : sub.cancel_at_period_end ? t('adminBilling.table.noRenewal', 'без продления') : t('adminBilling.card.renewalOn', 'включено')}
                     </Field>
                     <Field label={t('billing.usage.staff', 'Активные мастера')}>
                         {ent ? `${ent.usage.active_staff} / ${ent.limits.active_staff ?? '∞'}` : ''}

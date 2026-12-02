@@ -4051,6 +4051,7 @@ declare
     v_period_start timestamptz;
     v_left integer := 0;
     v_bonus integer := 0;
+    v_trial_left integer := 0;
 begin
     select * into v_payment from public.billing_payments pay where pay.id = p_payment for update;
     if not found then
@@ -4083,6 +4084,12 @@ begin
             v_bonus := floor(v_left::numeric * coalesce(v_old_price, 0) / v_new_price)::integer;
         end if;
     end if;
+    -- Paying during the trial does not burn it: the paid plan starts now and the whole days left of the
+    -- trial are added to the paid period, day for day.
+    if v_invoice.period_kind <> 'renewal' and v_sub.status = 'trialing' and v_sub.trial_ends_at > v_now then
+        v_trial_left := floor(extract(epoch from (v_sub.trial_ends_at - v_now)) / 86400)::integer;
+        v_bonus := v_bonus + v_trial_left;
+    end if;
     v_end := private.billing_add_cycle(v_start, v_invoice.billing_cycle, v_tz) + make_interval(days => v_bonus);
     -- A renewal paid ahead keeps the running period's start in the subscription.
     v_period_start := case when v_invoice.period_kind = 'renewal' and v_start > v_now and v_sub.current_period_start is not null
@@ -4109,10 +4116,11 @@ begin
     perform private.billing_event(v_invoice.biz_id, p_actor, 'payment.confirmed', jsonb_build_object(
         'payment_id', p_payment, 'invoice_id', v_invoice.id, 'number', v_invoice.number, 'kind', v_invoice.period_kind,
         'plan_code', v_invoice.plan_code, 'from_plan', v_sub.plan_code, 'from_status', v_sub.status,
-        'period_start', v_start, 'period_end', v_end, 'bonus_days', v_bonus, 'days_left', v_left));
+        'period_start', v_start, 'period_end', v_end, 'bonus_days', v_bonus, 'days_left', v_left, 'trial_days_carried', v_trial_left));
     return jsonb_build_object(
         'payment_id', p_payment, 'invoice_id', v_invoice.id, 'biz_id', v_invoice.biz_id, 'number', v_invoice.number,
-        'period_start', v_start, 'period_end', v_end, 'bonus_days', v_bonus, 'plan_code', v_invoice.plan_code);
+        'period_start', v_start, 'period_end', v_end, 'bonus_days', v_bonus, 'trial_days_carried', v_trial_left,
+        'plan_code', v_invoice.plan_code);
 end;
 $function$
 ;

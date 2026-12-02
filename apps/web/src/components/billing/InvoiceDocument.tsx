@@ -47,7 +47,7 @@ export function paymentPurpose(number: string, planName: string, t: T): string {
 function Row({ label, children }: { label: string; children: ReactNode }) {
     if (children === null || children === undefined || children === '') return null;
     return (
-        <div className="grid grid-cols-1 gap-0.5 py-1.5 sm:grid-cols-[minmax(0,14rem)_1fr] sm:gap-3">
+        <div className="grid grid-cols-1 gap-0.5 py-1.5 sm:grid-cols-[minmax(0,9rem)_1fr] sm:gap-3">
             <dt className="type-caption text-[var(--text-muted)]">{label}</dt>
             <dd className="type-body min-w-0 break-words text-[var(--text-primary)]">{children}</dd>
         </div>
