@@ -209,7 +209,7 @@ export type MapPickerStart = { center: LatLon; zoom: number; marker: boolean; ci
 
 /**
  * Where the map opens: on the branch's coordinates (with the marker), else on the phone's known
- * position, else on the business city (the page geocodes it), else on Bishkek.
+ * position, else on the business city (the page geocodes it), else on Osh.
  */
 export function resolveMapPickerStart({ point, userLocation, city }: {
     point: LatLon | null;

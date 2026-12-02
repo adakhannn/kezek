@@ -300,7 +300,7 @@ function BranchEditor({ bizId, detail, initial, businessContacts, onDone, onOpen
                         value={form.lat}
                         onChangeText={(lat) => { update({ lat }); setCoordsError(null); }}
                         keyboardType="numbers-and-punctuation"
-                        placeholder="42.874600"
+                        placeholder="40.528300"
                         testID="branch-lat"
                     />
                     <FormField
@@ -308,7 +308,7 @@ function BranchEditor({ bizId, detail, initial, businessContacts, onDone, onOpen
                         value={form.lon}
                         onChangeText={(lon) => { update({ lon }); setCoordsError(null); }}
                         keyboardType="numbers-and-punctuation"
-                        placeholder="74.569800"
+                        placeholder="72.798500"
                         testID="branch-lon"
                     />
                 </FieldRow>

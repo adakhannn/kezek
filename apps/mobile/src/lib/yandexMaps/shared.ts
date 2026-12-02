@@ -4,8 +4,8 @@
  * page shell with the darkened tiles. Pure functions only, so they are unit-tested.
  */
 
-/** Bishkek centre: the start of a map with nothing better to show. */
-export const DEFAULT_MAP_CENTER = { lat: 42.8746, lon: 74.5698 } as const;
+/** Osh centre (Kezek serves Osh first): the start of a map with nothing better to show. */
+export const DEFAULT_MAP_CENTER = { lat: 40.5283, lon: 72.7985 } as const;
 
 export type LatLon = { lat: number; lon: number };
 
