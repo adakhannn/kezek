@@ -31,6 +31,7 @@ import { homeKy } from './home.ky';
 import { monthPickerKy } from './monthPicker.ky';
 import { networkCheckKy } from './networkCheck.ky';
 import { notificationsKy } from './notifications.ky';
+import { pricingKy } from './pricing.ky';
 import { scheduleFormKy } from './scheduleForm';
 import { schedulingKy } from './scheduling';
 import { selectBusinessKy } from './selectBusiness.ky';
@@ -72,6 +73,7 @@ export const ky: Translations = Object.assign(
     devKy,
     selectBusinessKy,
     networkCheckKy,
+    pricingKy,
     adminBillingKy,
     billingKy,
 );

@@ -31,6 +31,7 @@ import { homeEn } from './home.en';
 import { monthPickerEn } from './monthPicker.en';
 import { networkCheckEn } from './networkCheck.en';
 import { notificationsEn } from './notifications.en';
+import { pricingEn } from './pricing.en';
 import { scheduleFormEn } from './scheduleForm';
 import { schedulingEn } from './scheduling';
 import { selectBusinessEn } from './selectBusiness.en';
@@ -72,6 +73,7 @@ export const en: Translations = Object.assign(
     devEn,
     selectBusinessEn,
     networkCheckEn,
+    pricingEn,
     adminBillingEn,
     billingEn,
 );
