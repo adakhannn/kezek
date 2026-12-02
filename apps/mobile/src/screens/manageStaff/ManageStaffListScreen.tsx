@@ -25,6 +25,8 @@ import { useLanguage } from '../../i18n';
 import { openWebAsCurrentUser } from '../../lib/webLinks';
 import type { RootStackParamList } from '../../navigation/types';
 import { cancelStaffInvitation, fetchStaffList, runStaffAction } from './api';
+import { staffLimitLine } from '../manage/billing/billingData';
+import { usePlanErrorPrompt } from '../manage/billing/planErrors';
 import { staffErrorMessage } from './errors';
 import { staffQueryKeys } from './queryKeys';
 import { filterStaffRows, pageOf, staffCounts, type StaffStatusFilter } from './staffForm';
@@ -45,6 +47,7 @@ export default function ManageStaffListScreen() {
     const [page, setPage] = useState(1);
     const [busyId, setBusyId] = useState<string | null>(null);
     const [refreshing, setRefreshing] = useState(false);
+    const showPlanError = usePlanErrorPrompt({ bizId: params.bizId, bizName: params.bizName, tz: params.tz ?? null });
 
     const list = useQuery({
         queryKey: staffQueryKeys.list(params.bizId),
@@ -92,6 +95,8 @@ export default function ManageStaffListScreen() {
             showToast(t(action === 'dismiss' ? 'manageStaff.staff.dismissed' : 'manageStaff.restored'), 'success');
             await queryClient.invalidateQueries({ queryKey: staffQueryKeys.business(params.bizId) });
         } catch (error) {
+            // Restoring a master over the plan's limit (409 plan_limit).
+            if (showPlanError(error)) return;
             showToast(staffErrorMessage(error, t('manageStaff.actionFailed'), t), 'error');
         } finally {
             setBusyId(null);
@@ -151,6 +156,8 @@ export default function ManageStaffListScreen() {
     const filtering = query.trim() !== '' || status !== 'all';
     const applications = list.data?.staffApplications ?? null;
     const intro = [business?.name || params.bizName, business?.city].filter(Boolean).join(' · ');
+    // «Активных мастеров: N из M» after the tariffs launch; the row opens «Тариф».
+    const staffLimit = staffLimitLine(list.data?.planLimits, counts.active, t);
 
     return (
         <Screen refreshing={refreshing} onRefresh={refresh} testID="manage-staff-list">
@@ -163,6 +170,21 @@ export default function ManageStaffListScreen() {
                 leadingIcon={<Ionicons name="add" size={18} color={colors.text.light} />}
                 fullWidth
             />
+
+            {staffLimit ? (
+                <ListGroup>
+                    <ListRow
+                        icon={staffLimit.over ? 'warning-outline' : 'people-outline'}
+                        iconTone={staffLimit.over ? 'warning' : 'accent'}
+                        title={staffLimit.text}
+                        value={t('billing.menu')}
+                        onPress={() => navigation.navigate('ManageBilling', { bizId: params.bizId, bizName: params.bizName, tz: params.tz ?? null })}
+                        chevron
+                        numberOfLines={2}
+                        testID="manage-staff-plan-limit"
+                    />
+                </ListGroup>
+            ) : null}
 
             {applications ? (
                 <ListGroup>

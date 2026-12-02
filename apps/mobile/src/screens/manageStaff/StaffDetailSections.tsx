@@ -21,6 +21,7 @@ import { useLanguage, type MobileI18nKey } from '../../i18n';
 import { supabase } from '../../lib/supabase';
 import { ensureCurrentBusiness } from '../manage/currentBusiness';
 import { runStaffAction, transferStaff, updateStaff } from './api';
+import { usePlanErrorPrompt } from '../manage/billing/planErrors';
 import { staffErrorMessage } from './errors';
 import { staffQueryKeys } from './queryKeys';
 import { validateStaffForm, withMasterPercent, withSalonPercent, type StaffFormState } from './staffForm';
@@ -36,6 +37,7 @@ export function StaffProfileForm({ bizId, initial, onSaved }: { bizId: string; i
     const [saving, setSaving] = useState(false);
     const [error, setError] = useState<string | null>(null);
     useEffect(() => setForm(initial), [initial]);
+    const showPlanError = usePlanErrorPrompt({ bizId });
 
     const set = <K extends keyof StaffFormState>(key: K, value: StaffFormState[K]) => setForm((current) => ({ ...current, [key]: value }));
 
@@ -50,6 +52,8 @@ export function StaffProfileForm({ bizId, initial, onSaved }: { bizId: string; i
             showToast(t('manageStaff.saved'), 'success');
             onSaved();
         } catch (cause) {
+            // Switching a master on over the plan's limit (409 plan_limit).
+            if (showPlanError(cause)) return;
             setError(staffErrorMessage(cause, t('manageStaff.saveFailed'), t));
         } finally {
             setSaving(false);

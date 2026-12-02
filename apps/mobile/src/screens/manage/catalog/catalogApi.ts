@@ -1,4 +1,5 @@
 import { apiRequest } from '../../../lib/api';
+import type { PlanLimits } from '../billing/billingData';
 import { ensureCurrentBusiness } from '../currentBusiness';
 
 /**
@@ -61,6 +62,8 @@ export type BranchesOverview = {
     businessSlug: string | null;
     businessName: string | null;
     businessContacts: ContactFields;
+    /** The plan's limits (tariffs): after launch branchLimit is the plan's limit; null when unread. */
+    planLimits?: PlanLimits | null;
 };
 
 export type TimeRange = { start: string; end: string };

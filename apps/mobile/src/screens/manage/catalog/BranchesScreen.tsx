@@ -15,6 +15,7 @@ import { useToast } from '../../../contexts/ToastContext';
 import { translatePlural, useLanguage } from '../../../i18n';
 import { getMobileApiUrl } from '../../../lib/apiUrl';
 import type { RootStackParamList } from '../../../navigation/types';
+import { branchPlanLimitText } from '../billing/billingData';
 import { branchBookingUrl } from './branchForm';
 import { catalogApi, catalogKeys } from './catalogApi';
 import { ItemCard, QueryState, StatusPill, ui } from './catalogUi';
@@ -55,6 +56,8 @@ export default function BranchesScreen({ navigation, route }: Props) {
             {() => {
                 const data = query.data!;
                 const limitReached = !data.canCreateBranch && data.branches.length >= data.branchLimit;
+                // After the tariffs launch the plan sets the limit: the notice leads to «Тариф», as in the staff list.
+                const planLimitText = branchPlanLimitText(data.planLimits, data.branchLimit, t);
                 return (
                     <Screen
                         refreshing={query.isRefetching}
@@ -75,7 +78,16 @@ export default function BranchesScreen({ navigation, route }: Props) {
                             <FeedbackBanner
                                 variant="warning"
                                 title={t('catalog.branches.new.limit.title')}
-                                message={translatePlural(t, 'catalog.branches.new.limit.description', data.branchLimit)}
+                                message={planLimitText ?? translatePlural(t, 'catalog.branches.new.limit.description', data.branchLimit)}
+                                action={planLimitText ? (
+                                    <Button
+                                        title={t('billing.limit.openPlan')}
+                                        onPress={() => navigation.navigate('ManageBilling', { bizId, bizName, tz: tz ?? null })}
+                                        variant="outline"
+                                        size="sm"
+                                        testID="branches-plan-limit-open"
+                                    />
+                                ) : undefined}
                                 compact
                             />
                         ) : null}

@@ -21,6 +21,7 @@ import { useToast } from '../../../contexts/ToastContext';
 import { useLanguage } from '../../../i18n';
 import { getErrorMessage } from '../../../lib/errors';
 import type { RootStackParamList } from '../../../navigation/types';
+import { planErrorMessage, usePlanErrorPrompt } from '../billing/planErrors';
 import { useCurrentBusinessReady } from '../opsKit/format';
 import { Field, LoadError, ui } from '../opsKit/ui';
 import { fetchPlanFormOptions, NEW_PLAN_FORM, planFormError, savePlan, toggleBranch, type PlanForm } from './visitPackagesData';
@@ -46,6 +47,8 @@ export default function ManageVisitPackagePlanScreen() {
     const navigation = useNavigation<NativeStackNavigationProp<RootStackParamList>>();
     const { params } = useRoute<RouteProp<RootStackParamList, 'ManageVisitPackagePlan'>>();
     const { t } = useLanguage();
+    // Visit packages need the Salon plan or higher (403 plan_feature_required).
+    const showPlanError = usePlanErrorPrompt({ bizId: params.bizId, bizName: params.bizName, tz: params.tz ?? null });
     const { showToast } = useToast();
     const queryClient = useQueryClient();
     const business = useCurrentBusinessReady(params.bizId);
@@ -114,7 +117,8 @@ export default function ManageVisitPackagePlanScreen() {
             showToast(t('ops.packages.form.saved'), 'success');
             navigation.goBack();
         } catch (saveError) {
-            setError(getErrorMessage(saveError, t('ops.packages.form.error.save'), t));
+            showPlanError(saveError);
+            setError(planErrorMessage(saveError, t) ?? getErrorMessage(saveError, t('ops.packages.form.error.save'), t));
         } finally {
             setSaving(false);
         }
