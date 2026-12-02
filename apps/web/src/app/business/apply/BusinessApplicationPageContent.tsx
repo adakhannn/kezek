@@ -31,6 +31,11 @@ export function BusinessApplicationPageContent({
                         ? t('business.apply.page.authenticatedDescription')
                         : t('business.apply.page.guestDescription')}
                 </p>
+                <p className="mt-2 text-sm">
+                    <Link href="/pricing" className="text-[var(--accent-primary)] underline">
+                        {t('pricing.applyLink', 'Тарифы и цены: онлайн-запись бесплатна на любом тарифе')}
+                    </Link>
+                </p>
             </div>
 
             {isAuthenticated ? (

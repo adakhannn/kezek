@@ -2,7 +2,9 @@
 import BranchesListClient from '@/app/dashboard/branches/BranchesListClient';
 import { LoadFailedNotice } from '@/components/LoadFailedNotice';
 import { getBizContextForManagers } from '@/lib/authBiz';
+import { readPlanAccess } from '@/lib/billing/planAccess';
 import { logError } from '@/lib/log';
+import { getServiceClient } from '@/lib/supabaseService';
 
 export const dynamic = 'force-dynamic';
 export const runtime = 'nodejs';
@@ -27,7 +29,9 @@ export default async function BranchesListPage() {
         .eq('biz_id', bizId)
         .order('name');
 
-    const branchLimit = business?.branch_limit ?? 1;
+    // The effective limit: the plan's after launch, at least the manual one (private.business_branch_limit).
+    const access = await readPlanAccess(getServiceClient(), bizId);
+    const branchLimit = access?.limits.branches ?? business?.branch_limit ?? 1;
     const canManageBranches = isSuperAdmin || business?.owner_id === userId;
     const canCreateBranch = canManageBranches && (branches?.length ?? 0) < branchLimit;
 

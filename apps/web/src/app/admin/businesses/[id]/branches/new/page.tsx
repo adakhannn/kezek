@@ -4,6 +4,7 @@ import Link from 'next/link';
 import { getT } from '@/app/_components/i18n/server';
 import { BranchForm } from '@/components/admin/branches/BranchForm';
 import { Card } from '@/components/ui/Card';
+import { readPlanAccess } from '@/lib/billing/planAccess';
 import { createSupabaseAdminClient, createSupabaseServerClient } from '@/lib/supabaseHelpers';
 
 export const dynamic = 'force-dynamic';
@@ -19,14 +20,17 @@ export default async function BranchNewPage({ params }: { params: Promise<RouteP
     if (!isSuper) return <div className="p-4">{t('admin.catalog.common.noAccess', 'Нет доступа')}</div>;
 
     const admin = createSupabaseAdminClient();
-    const [{ data: biz }, { count: branchCount }] = await Promise.all([
+    const [{ data: biz }, { count: branchCount }, access] = await Promise.all([
         admin.from('businesses').select('id,name,branch_limit').eq('id', id).maybeSingle(),
         admin.from('branches').select('id', { count: 'exact', head: true }).eq('biz_id', id),
+        readPlanAccess(admin, id),
     ]);
 
     if (!biz) return <div className="p-4">{t('admin.catalog.common.businessNotFound', 'Бизнес не найден')}</div>;
-    if ((branchCount ?? 0) >= biz.branch_limit) {
-        return <div className="p-4 text-amber-700">{t('admin.branchesPage.limitReached', 'Лимит филиалов достигнут: {count} из {limit}').replace('{count}', String(branchCount ?? 0)).replace('{limit}', String(biz.branch_limit))}</div>;
+    // The effective limit: the plan's after launch, at least the manual one (private.business_branch_limit).
+    const branchLimit = access?.limits.branches ?? biz.branch_limit;
+    if ((branchCount ?? 0) >= branchLimit) {
+        return <div className="p-4 text-amber-700">{t('admin.branchesPage.limitReached', 'Лимит филиалов достигнут: {count} из {limit}').replace('{count}', String(branchCount ?? 0)).replace('{limit}', String(branchLimit))}</div>;
     }
 
     return (

@@ -1,0 +1,86 @@
+import type { Metadata } from 'next';
+import Link from 'next/link';
+
+import { PricingPlans } from './PricingPlans';
+
+import { getT } from '@/app/_components/i18n/server';
+import { buttonStyles } from '@/components/ui/buttonStyles';
+import { taxWording } from '@/lib/billing/billingFormat';
+import { BUSINESS_OFFER_PATH, PRICING_PATH, TARIFF_RULES_PATH } from '@/lib/billing/billingLinks';
+import { BILLING_PAGE_HREF } from '@/lib/billing/planUpgrade';
+import { readPublicPlanCatalog } from '@/lib/billing/publicCatalog';
+import { getPublicSiteOrigin } from '@/lib/siteOrigin';
+
+export const dynamic = 'force-dynamic';
+
+export async function generateMetadata(): Promise<Metadata> {
+    const t = await getT();
+    const title = t('pricing.meta.title', 'Тарифы Kezek для салонов и мастеров');
+    const description = t('pricing.meta.description', 'Онлайн-запись бесплатно на любом тарифе. Студия, Салон и Сеть — финансы, акции, пакеты визитов и WhatsApp-уведомления. Цены в сомах, оплата по счёту.');
+    const url = `${getPublicSiteOrigin()}${PRICING_PATH}`;
+    return {
+        title,
+        description,
+        alternates: { canonical: url },
+        openGraph: { title, description, url, type: 'website', siteName: 'Kezek' },
+    };
+}
+
+/** Public plan catalog (billing_plans, is_public) with the terms and the way to start. */
+export default async function PricingPage() {
+    const t = await getT();
+    const catalog = await readPublicPlanCatalog();
+    const facts = catalog ? [
+        t('pricing.facts.trial', 'Новый бизнес получает {days} дней тарифа «Салон» бесплатно, без привязки карты.').replace('{days}', String(catalog.trialDays)),
+        t('pricing.facts.payment', 'Оплата вручную по счёту: банковским переводом или по QR. Автоматических списаний нет.'),
+        t('pricing.facts.grace', 'Не успели продлить — ещё {days} дней всё работает, затем бизнес переходит на бесплатный «Старт».').replace('{days}', String(catalog.graceDays)),
+        t('pricing.facts.data', 'Данные бизнеса не удаляются из-за неоплаты, а клиенты всегда могут записаться.'),
+        taxWording(catalog.tax, t),
+    ] : [];
+
+    return (
+        <main className="min-h-screen bg-gradient-to-br from-gray-50 via-white to-indigo-50/30 px-4 py-10 dark:from-gray-950 dark:via-gray-900 dark:to-indigo-950/30 sm:px-6 lg:px-8">
+            <div className="mx-auto max-w-6xl space-y-10">
+                <header className="mx-auto max-w-3xl text-center">
+                    <h1 className="type-page-title text-[var(--text-primary)]">{t('pricing.title', 'Тарифы для салонов и мастеров')}</h1>
+                    <p className="type-body mt-3 text-[var(--text-secondary)]">
+                        {t('pricing.subtitle', 'Онлайн-запись, календарь и уведомления клиентам — бесплатно на любом тарифе. Платные тарифы добавляют мастеров, филиалы, финансы, акции и WhatsApp.')}
+                    </p>
+                </header>
+
+                {catalog && !catalog.launched ? (
+                    <p role="status" className="mx-auto max-w-3xl rounded-[var(--radius-lg)] border border-[color:color-mix(in_srgb,var(--status-info)_30%,transparent)] bg-[var(--status-info-soft)] p-4 text-center text-sm text-[var(--status-info)]">
+                        {t('pricing.prelaunch', 'Сейчас Kezek полностью бесплатен. Когда тарифы заработают, каждый уже подключённый бизнес получит {days} дней тарифа «Салон» бесплатно, и мы заранее предупредим.').replace('{days}', String(catalog.launchTrialDays))}
+                    </p>
+                ) : null}
+
+                {catalog && catalog.plans.length ? (
+                    <PricingPlans plans={catalog.plans} />
+                ) : (
+                    <p role="alert" className="text-center text-[var(--text-secondary)]">{t('pricing.unavailable', 'Не удалось загрузить тарифы. Обновите страницу чуть позже.')}</p>
+                )}
+
+                {facts.length ? (
+                    <section className="mx-auto max-w-3xl rounded-[var(--radius-lg)] border border-[var(--border-subtle)] bg-[var(--surface-card)] p-6 shadow-[var(--shadow-sm)]">
+                        <h2 className="type-section-title text-[var(--text-primary)]">{t('pricing.facts.title', 'Как это работает')}</h2>
+                        <ul className="type-body mt-3 list-disc space-y-2 pl-5 text-[var(--text-secondary)]">
+                            {facts.map(fact => <li key={fact}>{fact}</li>)}
+                        </ul>
+                    </section>
+                ) : null}
+
+                <section className="flex flex-col items-center gap-3 text-center">
+                    <div className="flex flex-col gap-3 sm:flex-row">
+                        <Link href="/business/apply" className={buttonStyles({ variant: 'primary', size: 'lg' })}>{t('pricing.cta.apply', 'Подключить бизнес')}</Link>
+                        <Link href={BILLING_PAGE_HREF} className={buttonStyles({ variant: 'secondary', size: 'lg' })}>{t('pricing.cta.dashboard', 'Уже с Kezek: тариф и оплата')}</Link>
+                    </div>
+                    <p className="type-caption text-[var(--text-muted)]">
+                        <Link href={BUSINESS_OFFER_PATH} className="underline hover:text-[var(--accent-primary)]">{t('pricing.links.offer', 'Публичная оферта для бизнесов')}</Link>
+                        {' · '}
+                        <Link href={TARIFF_RULES_PATH} className="underline hover:text-[var(--accent-primary)]">{t('pricing.links.rules', 'Правила тарифов и оплаты')}</Link>
+                    </p>
+                </section>
+            </div>
+        </main>
+    );
+}

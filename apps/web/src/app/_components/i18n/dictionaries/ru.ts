@@ -6,12 +6,14 @@ import type { Translations } from '../LanguageProvider';
 import { adminRu } from './admin.ru';
 import { adminAccessRu } from './adminAccess.ru';
 import { adminAnalyticsRu } from './adminAnalytics.ru';
+import { adminBillingRu } from './adminBilling.ru';
 import { adminCatalogRu } from './adminCatalog.ru';
 import { adminOpsRu } from './adminOps.ru';
 import { analyticsRu } from './analytics';
 import { apiDocsRu } from './apiDocs.ru';
 import { applicationHistoryRu } from './applicationHistory';
 import { authRu } from './auth.ru';
+import { billingRu } from './billing.ru';
 import { bookingRu } from './booking.ru';
 import { bookingFlowRu } from './bookingFlow';
 import { bookingsRu } from './bookings.ru';
@@ -29,6 +31,7 @@ import { homeRu } from './home.ru';
 import { monthPickerRu } from './monthPicker.ru';
 import { networkCheckRu } from './networkCheck.ru';
 import { notificationsRu } from './notifications.ru';
+import { pricingRu } from './pricing.ru';
 import { scheduleFormRu } from './scheduleForm';
 import { schedulingRu } from './scheduling';
 import { selectBusinessRu } from './selectBusiness.ru';
@@ -70,4 +73,7 @@ export const ru: Translations = Object.assign(
     devRu,
     selectBusinessRu,
     networkCheckRu,
+    pricingRu,
+    adminBillingRu,
+    billingRu,
 );

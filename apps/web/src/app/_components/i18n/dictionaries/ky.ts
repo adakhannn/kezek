@@ -6,12 +6,14 @@ import type { Translations } from '../LanguageProvider';
 import { adminKy } from './admin.ky';
 import { adminAccessKy } from './adminAccess.ky';
 import { adminAnalyticsKy } from './adminAnalytics.ky';
+import { adminBillingKy } from './adminBilling.ky';
 import { adminCatalogKy } from './adminCatalog.ky';
 import { adminOpsKy } from './adminOps.ky';
 import { analyticsKy } from './analytics';
 import { apiDocsKy } from './apiDocs.ky';
 import { applicationHistoryKy } from './applicationHistory';
 import { authKy } from './auth.ky';
+import { billingKy } from './billing.ky';
 import { bookingKy } from './booking.ky';
 import { bookingFlowKy } from './bookingFlow';
 import { bookingsKy } from './bookings.ky';
@@ -29,6 +31,7 @@ import { homeKy } from './home.ky';
 import { monthPickerKy } from './monthPicker.ky';
 import { networkCheckKy } from './networkCheck.ky';
 import { notificationsKy } from './notifications.ky';
+import { pricingKy } from './pricing.ky';
 import { scheduleFormKy } from './scheduleForm';
 import { schedulingKy } from './scheduling';
 import { selectBusinessKy } from './selectBusiness.ky';
@@ -70,4 +73,7 @@ export const ky: Translations = Object.assign(
     devKy,
     selectBusinessKy,
     networkCheckKy,
+    pricingKy,
+    adminBillingKy,
+    billingKy,
 );

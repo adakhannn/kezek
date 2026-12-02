@@ -8,6 +8,7 @@ import { LaunchNextStepNotice } from '@/app/dashboard/components/LaunchNextStepN
 import QRCodeGenerator from '@/components/QRCodeGenerator';
 import { ToastContainer } from '@/components/ui/Toast';
 import { useToast } from '@/hooks/useToast';
+import { BILLING_PAGE_HREF } from '@/lib/billing/planUpgrade';
 import { transliterate } from '@/lib/transliterate';
 
 type Branch = {
@@ -117,9 +118,13 @@ export default function BranchesListClient({
                         </Link>
                     )}
                     {!canCreateBranch && branches.length >= branchLimit ? (
-                        <span className="rounded-lg border border-amber-300 bg-amber-50 px-4 py-2 text-sm text-amber-800 dark:border-amber-800 dark:bg-amber-950/30 dark:text-amber-200">
+                        <Link
+                            href={BILLING_PAGE_HREF}
+                            className="rounded-lg border border-amber-300 bg-amber-50 px-4 py-2 text-sm text-amber-800 hover:bg-amber-100 dark:border-amber-800 dark:bg-amber-950/30 dark:text-amber-200"
+                        >
                             {t('branches.new.limit.title', 'Лимит филиалов достигнут')}
-                        </span>
+                            <span className="block text-xs underline">{t('billing.upgrade.link', 'Тариф и оплата')}</span>
+                        </Link>
                     ) : null}
                 </div>
             </div>

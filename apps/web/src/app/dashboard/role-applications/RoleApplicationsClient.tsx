@@ -7,10 +7,12 @@ import { ApplicationBranchSelect } from './ApplicationBranchSelect';
 import { ApplicationHistoryNotice } from './ApplicationHistoryNotice';
 
 import { useLanguage } from '@/app/_components/i18n/LanguageProvider';
+import { PlanUpgradeNotice } from '@/components/billing/PlanUpgradeNotice';
 import { AlertBanner } from '@/components/ui/AlertBanner';
 import { Button } from '@/components/ui/Button';
 import { Card } from '@/components/ui/Card';
 import { EmptyState } from '@/components/ui/EmptyState';
+import { planUpgradeFromPayload, type PlanUpgradeInfo } from '@/lib/billing/planUpgrade';
 import { bookingCountForm } from '@/lib/bookingCountForm';
 import { formatLocalizedDate } from '@/lib/kyDateFormat';
 
@@ -72,6 +74,7 @@ export function RoleApplicationsClient() {
     const [notice, setNotice] = useState<string | null>(null);
     const [rejectingId, setRejectingId] = useState<string | null>(null);
     const [rejectNote, setRejectNote] = useState('');
+    const [upgrade, setUpgrade] = useState<PlanUpgradeInfo | null>(null);
 
     async function load() {
         setLoadStatus('loading');
@@ -114,6 +117,7 @@ export function RoleApplicationsClient() {
         setActionId(`${id}:${action}`);
         setError(null);
         setNotice(null);
+        setUpgrade(null);
         try {
             const response = await fetch(`/dashboard/api/role-applications/${id}/status`, {
                 method: 'POST',
@@ -127,6 +131,11 @@ export function RoleApplicationsClient() {
                 }),
             });
             const payload = (await response.json()) as MutationResponse;
+            const upgradeNeeded = planUpgradeFromPayload(payload);
+            if (upgradeNeeded) {
+                setUpgrade(upgradeNeeded);
+                return;
+            }
             if (!response.ok || !payload.ok) {
                 throw new Error(payload.message || t('dashboard.roleApplications.actionError', 'Не удалось выполнить действие'));
             }
@@ -182,6 +191,7 @@ export function RoleApplicationsClient() {
         <div className="space-y-4">
             {error ? <AlertBanner variant="danger" message={error} onClose={() => setError(null)} /> : null}
             {notice ? <AlertBanner variant="success" message={notice} onClose={() => setNotice(null)} /> : null}
+            {upgrade ? <PlanUpgradeNotice info={upgrade} onClose={() => setUpgrade(null)} /> : null}
 
             {!branches.length ? (
                 <AlertBanner

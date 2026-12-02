@@ -209,6 +209,7 @@ export const adminRu = {
     'admin.nav.categories': 'Категории',
     'admin.nav.healthCheck': 'Health Check',
     'admin.nav.home': 'Главная',
+    'admin.nav.billing': 'Тарифы и оплаты',
     'admin.nav.monitoring': 'Мониторинг',
     'admin.nav.systemHealth': 'Здоровье системы',
     'admin.nav.performance': 'Производительность',

@@ -3,6 +3,8 @@
 import { formatInTimeZone } from 'date-fns-tz';
 import { useRef, useState } from 'react';
 
+import { PlanUpgradeNotice } from '@/components/billing/PlanUpgradeNotice';
+import { planUpgradeFromPayload, type PlanUpgradeInfo } from '@/lib/billing/planUpgrade';
 import { bookingCountForm } from '@/lib/bookingCountForm';
 import type { StaffFinanceStatsShift } from '@/lib/finance/types';
 import { logError } from '@/lib/log';
@@ -35,6 +37,7 @@ export function StaffFinanceShiftCard({
     const saveLock = useRef(false);
     const [isSavingHours, setIsSavingHours] = useState(false);
     const [inlineError, setInlineError] = useState<string | null>(null);
+    const [upgrade, setUpgrade] = useState<PlanUpgradeInfo | null>(null);
 
     const shiftDate = shift.shift_date.split('-').reverse().join('.');
     const openedTime = shift.opened_at ? formatInTimeZone(new Date(shift.opened_at), shift.timezone, 'HH:mm') : null;
@@ -51,6 +54,7 @@ export function StaffFinanceShiftCard({
         }
 
         setInlineError(null);
+        setUpgrade(null);
         try {
             saveLock.current = true;
             setIsSavingHours(true);
@@ -65,6 +69,12 @@ export function StaffFinanceShiftCard({
                 }),
             });
             const json = await response.json().catch(() => ({}));
+            // A plan without finance edits: nothing to review, the owner needs another plan.
+            const upgradeNeeded = planUpgradeFromPayload(json);
+            if (upgradeNeeded) {
+                setUpgrade(upgradeNeeded);
+                return;
+            }
             if (!response.ok || !json.ok) {
                 if (response.status === 409 || response.status >= 500) setRequiresReview(true);
                 throw new Error(json.message || `HTTP_${response.status}`);
@@ -211,6 +221,7 @@ export function StaffFinanceShiftCard({
                                 await onHoursUpdated(); setIsEditingHours(false); setRequiresReview(false); setInlineError(null);
                             }}>{t('finance.staffStats.discardHoursReload', 'Discard input and reload shift')}</button> : null}
                             {inlineError ? <p className="type-caption mt-2 text-[var(--status-danger)]">{inlineError}</p> : null}
+                            {upgrade ? <PlanUpgradeNotice className="mt-2" info={upgrade} onClose={() => setUpgrade(null)} /> : null}
                         </div>
                     ) : null}
 
