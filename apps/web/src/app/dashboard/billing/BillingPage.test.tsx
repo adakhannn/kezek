@@ -1,0 +1,156 @@
+/** @jest-environment jsdom */
+import { act, fireEvent, render, screen, waitFor } from '@testing-library/react';
+
+import { BillingPageClient } from './BillingPageClient';
+import { PlanChoiceFlow } from './components/PlanChoiceFlow';
+import { ReportPaymentForm } from './components/ReportPaymentForm';
+
+import { billingOverviewFixture } from '@/__tests__/fixtures/billingFixture';
+import { ru } from '@/app/_components/i18n/dictionaries/ru';
+
+jest.mock('@/app/_components/i18n/LanguageProvider', () => {
+    const { ru: dictionary } = jest.requireActual('@/app/_components/i18n/dictionaries/ru');
+    return { useLanguage: () => ({ locale: 'ru', t: (key: string, fallback?: string) => dictionary[key] ?? fallback ?? key }) };
+});
+
+type Call = { url: string; init?: RequestInit };
+let calls: Call[];
+
+function mockFetch(responses: Record<string, { status?: number; body: unknown }>) {
+    calls = [];
+    global.fetch = jest.fn(async (url: string, init?: RequestInit) => {
+        calls.push({ url, init });
+        const response = responses[url] ?? { status: 404, body: { ok: false, error: 'not_found' } };
+        const status = response.status ?? 200;
+        return { ok: status < 400, status, json: async () => response.body } as Response;
+    }) as unknown as typeof fetch;
+}
+
+const ISSUED_INVOICE = {
+    id: '11111111-1111-4111-8111-111111111111', number: 'KZ-2026-000001', plan_code: 'studio', billing_cycle: 'month', period_kind: 'new',
+    period_start: null, period_end: null, price_tyiyn: 99000, discount_tyiyn: 0, total_tyiyn: 99000, tax_line: { mode: 'none' },
+    promo_code: null, status: 'issued', issued_at: '2026-12-02T05:00:00Z', due_at: '2026-12-09T05:00:00Z', paid_at: null, void_reason: null,
+    seller: { name: 'ОсОО Kezek', inn: '01234567890123', bank_name: 'Банк', account: '1234567890', qr_payload: 'https://pay.example/qr/1' },
+    buyer: { legal_name: 'ИП Асанова', inn: '12345678901234', address: 'Ош' }, offer_version: 'v1',
+};
+
+describe('BillingPageClient', () => {
+    test('before launch: «Тарифы скоро» with the read-only catalog', () => {
+        render(<BillingPageClient initial={billingOverviewFixture({ launched: false })} />);
+        expect(screen.getByText(ru['billing.prelaunch.title'])).toBeTruthy();
+        expect(screen.getByTestId('plan-card-salon')).toBeTruthy();
+        expect(screen.queryByTestId('choose-plan-studio')).toBeNull();
+    });
+
+    test('after launch: status, usage over the limit, and the choose buttons for the owner', () => {
+        render(<BillingPageClient initial={billingOverviewFixture()} />);
+        expect(screen.getByTestId('billing-status-line').textContent).toBe(ru['billing.current.free']);
+        expect(screen.getByText(ru['billing.overLimit.title'])).toBeTruthy();
+        expect(screen.getByTestId('usage-staff').textContent).toContain('3 из 2');
+        expect(screen.getByTestId('choose-plan-studio')).toBeTruthy();
+        expect(screen.queryByTestId('choose-plan-start')).toBeNull();
+    });
+
+    test('a manager sees the plan but cannot choose one', () => {
+        render(<BillingPageClient initial={billingOverviewFixture({ role: 'manager', can_manage: false, can_cancel_renewal: false })} />);
+        expect(screen.getByText(ru['billing.managerNote'])).toBeTruthy();
+        expect(screen.queryByTestId('choose-plan-studio')).toBeNull();
+    });
+});
+
+describe('PlanChoiceFlow', () => {
+    afterEach(() => { (global as { fetch?: unknown }).fetch = undefined; });
+
+    test('without buyer details the flow starts with the buyer form and validates the INN', async () => {
+        mockFetch({});
+        render(<PlanChoiceFlow overview={billingOverviewFixture()} planCode="studio" cycle="month" onClose={jest.fn()} onChanged={jest.fn()} onDowngraded={jest.fn()} />);
+        expect(screen.getByTestId('plan-flow-buyer')).toBeTruthy();
+        fireEvent.change(screen.getByLabelText(ru['billing.field.legalName']), { target: { value: 'ИП Асанова' } });
+        fireEvent.change(screen.getByLabelText(ru['billing.field.inn']), { target: { value: '123' } });
+        fireEvent.change(screen.getByLabelText(ru['billing.field.address']), { target: { value: 'Ош, Ленина 1' } });
+        fireEvent.click(screen.getByText(ru['billing.buyer.save']));
+        expect(await screen.findByText(ru['billing.buyer.error.inn'])).toBeTruthy();
+        expect(calls).toHaveLength(0);
+    });
+
+    test('offer step: the box is unchecked, then acceptance and the invoice are requested in order', async () => {
+        const overview = billingOverviewFixture();
+        overview.entitlements!.subscription!.buyer = { legal_name: 'ИП Асанова', inn: '12345678901234', address: 'Ош' };
+        mockFetch({
+            '/api/dashboard/billing/accept-offer': { body: { ok: true, data: { offer_version: 'v1' } } },
+            '/api/dashboard/billing/invoices': { body: { ok: true, data: { invoice: ISSUED_INVOICE, reused: false } } },
+        });
+        const onChanged = jest.fn();
+        render(<PlanChoiceFlow overview={overview} planCode="studio" cycle="month" onClose={jest.fn()} onChanged={onChanged} onDowngraded={jest.fn()} />);
+        expect(screen.getByTestId('plan-flow-offer')).toBeTruthy();
+        expect(screen.getByTestId('plan-flow-price').textContent).toContain('990');
+        expect(screen.getByText(ru['billing.tax.none'])).toBeTruthy();
+        const checkbox = screen.getByTestId('accept-offer') as HTMLInputElement;
+        expect(checkbox.checked).toBe(false);
+        expect((screen.getByTestId('plan-flow-issue') as HTMLButtonElement).disabled).toBe(true);
+        fireEvent.click(checkbox);
+        await act(async () => { fireEvent.click(screen.getByTestId('plan-flow-issue')); });
+        await waitFor(() => expect(screen.getByTestId('plan-flow-invoice')).toBeTruthy());
+        expect(calls.map(call => call.url)).toEqual(['/api/dashboard/billing/accept-offer', '/api/dashboard/billing/invoices']);
+        expect(JSON.parse(String(calls[0].init?.body))).toEqual({ offer_version: 'v1' });
+        expect(JSON.parse(String(calls[1].init?.body))).toEqual({ plan_code: 'studio', billing_cycle: 'month' });
+        expect(screen.getByTestId('invoice-document').textContent).toContain('KZ-2026-000001');
+        expect(screen.getByTestId('payment-instructions').textContent).toContain('KZ-2026-000001');
+        expect(onChanged).toHaveBeenCalled();
+    });
+
+    test('409 downgrade_next_period switches to the downgrade step', async () => {
+        const overview = billingOverviewFixture({ offer: { ...billingOverviewFixture().offer, accepted: true, accepted_at: '2026-12-01T00:00:00Z' } });
+        overview.entitlements!.subscription!.buyer = { legal_name: 'ИП Асанова', inn: '12345678901234', address: 'Ош' };
+        mockFetch({
+            '/api/dashboard/billing/invoices': { status: 409, body: { ok: false, error: 'downgrade_next_period', details: { code: 'BILLING_DOWNGRADE_NEXT_PERIOD' } } },
+            '/api/dashboard/billing/downgrade': { body: { ok: true, data: { entitlements: {} } } },
+        });
+        const onDowngraded = jest.fn();
+        render(<PlanChoiceFlow overview={overview} planCode="studio" cycle="month" onClose={jest.fn()} onChanged={jest.fn()} onDowngraded={onDowngraded} />);
+        await act(async () => { fireEvent.click(screen.getByTestId('plan-flow-issue')); });
+        await waitFor(() => expect(screen.getByTestId('plan-flow-downgrade')).toBeTruthy());
+        await act(async () => { fireEvent.click(screen.getByTestId('plan-flow-downgrade-confirm')); });
+        await waitFor(() => expect(onDowngraded).toHaveBeenCalled());
+        expect(JSON.parse(String(calls[1].init?.body))).toEqual({ plan_code: 'studio' });
+    });
+
+    test('an API error is shown as its localized message', async () => {
+        const overview = billingOverviewFixture({ offer: { ...billingOverviewFixture().offer, accepted: true, accepted_at: '2026-12-01T00:00:00Z' } });
+        overview.entitlements!.subscription!.buyer = { legal_name: 'ИП Асанова', inn: '12345678901234', address: 'Ош' };
+        mockFetch({ '/api/dashboard/billing/invoices': { status: 409, body: { ok: false, error: 'billing_unavailable', message: 'raw', details: { code: 'BILLING_SELLER_MISSING' } } } });
+        render(<PlanChoiceFlow overview={overview} planCode="studio" cycle="year" onClose={jest.fn()} onChanged={jest.fn()} onDowngraded={jest.fn()} />);
+        await act(async () => { fireEvent.click(screen.getByTestId('plan-flow-issue')); });
+        expect(await screen.findByText(ru['billing.error.sellerMissing'])).toBeTruthy();
+    });
+});
+
+describe('ReportPaymentForm', () => {
+    afterEach(() => { (global as { fetch?: unknown }).fetch = undefined; });
+
+    test('asks for a reference or a receipt before sending', async () => {
+        mockFetch({});
+        render(<ReportPaymentForm invoiceId={ISSUED_INVOICE.id} issuedAt={ISSUED_INVOICE.issued_at} onReported={jest.fn()} />);
+        await act(async () => { fireEvent.click(screen.getByText(ru['billing.report.submit'])); });
+        expect(screen.getByText(ru['billing.report.error.evidence'])).toBeTruthy();
+        expect(calls).toHaveLength(0);
+    });
+
+    test('rejects a wrong file type and sends multipart with the reference', async () => {
+        mockFetch({ [`/api/dashboard/billing/invoices/${ISSUED_INVOICE.id}/report-payment`]: { body: { ok: true, data: { payment: { id: 'p1', status: 'pending' } } } } });
+        const onReported = jest.fn();
+        const { container } = render(<ReportPaymentForm invoiceId={ISSUED_INVOICE.id} issuedAt={ISSUED_INVOICE.issued_at} onReported={onReported} />);
+        const file = container.querySelector('input[type="file"]') as HTMLInputElement;
+        fireEvent.change(file, { target: { files: [new File(['x'], 'r.gif', { type: 'image/gif' })] } });
+        await act(async () => { fireEvent.click(screen.getByText(ru['billing.report.submit'])); });
+        expect(screen.getByText(ru['billing.report.error.receiptType'])).toBeTruthy();
+
+        fireEvent.change(file, { target: { files: [] } });
+        fireEvent.change(screen.getByLabelText(ru['billing.field.bankReference']), { target: { value: 'OP-42' } });
+        await act(async () => { fireEvent.click(screen.getByText(ru['billing.report.submit'])); });
+        await waitFor(() => expect(onReported).toHaveBeenCalledWith({ id: 'p1', status: 'pending' }));
+        const body = calls[0].init?.body as FormData;
+        expect(body.get('bank_reference')).toBe('OP-42');
+        expect(body.get('method')).toBe('bank_transfer');
+    });
+});

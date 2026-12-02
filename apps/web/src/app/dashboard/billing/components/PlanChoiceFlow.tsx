@@ -279,7 +279,7 @@ export function PlanChoiceFlow({
                         </p>
                         <div className="flex flex-col-reverse gap-2 sm:flex-row sm:justify-end">
                             <Button type="button" variant="secondary" onClick={onClose} disabled={busy}>{t('common.cancel', 'Отмена')}</Button>
-                            <Button type="button" onClick={() => void downgrade()} isLoading={busy} data-testid="plan-flow-downgrade">
+                            <Button type="button" onClick={() => void downgrade()} isLoading={busy} data-testid="plan-flow-downgrade-confirm">
                                 {t('billing.downgrade.confirm', 'Перейти со следующего периода')}
                             </Button>
                         </div>
