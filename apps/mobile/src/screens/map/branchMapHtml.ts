@@ -136,7 +136,14 @@ const PAGE_SCRIPT = `
             var cmd;
             try { cmd = JSON.parse(json); } catch (e) { return; }
             if (cmd.type === 'setBranches' && cmd.branches) setBranches(cmd.branches, !!cmd.fit);
-            else if (cmd.type === 'select') select(cmd.id || null);
+            else if (cmd.type === 'select') {
+                select(cmd.id || null);
+                // From the list: bring the chosen salon into view at street level.
+                if (cmd.focus && selected) {
+                    var at = marks[selected].geometry.getCoordinates();
+                    map.setCenter(at, Math.max(map.getZoom(), 16), { duration: 300 });
+                }
+            }
             else if (cmd.type === 'showUser') showUser(cmd.lat, cmd.lon);
         }
     };

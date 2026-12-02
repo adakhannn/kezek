@@ -178,7 +178,7 @@ export const bookingRu = {
 
     // MapScreen
     'booking.map.unavailableTitle': 'Карта недоступна',
-    'booking.map.noKeyMessage': 'Карта пока не настроена. Салоны можно найти в списке на главной.',
+    'booking.map.noKeyMessage': 'Карта пока не настроена. Салоны можно посмотреть списком.',
     'booking.map.loading': 'Загружаем карту…',
     'booking.map.loadError': 'Не удалось загрузить карту',
     'booking.map.listError': 'Не удалось загрузить салоны',
@@ -197,4 +197,16 @@ export const bookingRu = {
     'booking.map.businessPage': 'Страница салона',
     'booking.map.route': 'Маршрут',
     'booking.map.noBooking': 'Онлайн-запись в этот салон пока недоступна',
+    'booking.map.showList': 'Показать список',
+    'booking.map.view.map': 'Карта',
+    'booking.map.view.list': 'Список',
+    'booking.map.nearby': 'Рядом со мной',
+    'booking.map.nearbySorted': 'Сначала ближайшие к вам',
+    'booking.map.nearbyDenied': 'Разрешите доступ к геолокации в настройках телефона — тогда сверху будут ближайшие салоны.',
+    'booking.map.openSettings': 'Открыть настройки',
+    'booking.map.nearbyError': 'Не удалось найти ближайшие салоны. Попробуйте позже.',
+    'booking.map.nearbyEmpty': 'В радиусе {radius} км салонов не найдено.',
+    'booking.map.distance.m': '{value} м',
+    'booking.map.distance.km': '{value} км',
+    'booking.map.showOnMap': 'Показать на карте',
 } as const;

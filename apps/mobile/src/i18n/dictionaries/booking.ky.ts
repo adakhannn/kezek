@@ -178,7 +178,7 @@ export const bookingKy: Record<keyof typeof bookingRu, string> = {
 
     // MapScreen
     'booking.map.unavailableTitle': 'Карта жеткиликсиз',
-    'booking.map.noKeyMessage': 'Карта азырынча жөндөлгөн эмес. Салондорду башкы беттеги тизмеден тапсаңыз болот.',
+    'booking.map.noKeyMessage': 'Карта азырынча жөндөлгөн эмес. Салондорду тизме менен көрсөңүз болот.',
     'booking.map.loading': 'Картаны жүктөп жатабыз…',
     'booking.map.loadError': 'Картаны жүктөө мүмкүн болгон жок',
     'booking.map.listError': 'Салондорду жүктөө мүмкүн болгон жок',
@@ -197,4 +197,16 @@ export const bookingKy: Record<keyof typeof bookingRu, string> = {
     'booking.map.businessPage': 'Салондун барагы',
     'booking.map.route': 'Маршрут',
     'booking.map.noBooking': 'Бул салонго онлайн жазылуу азырынча жеткиликсиз',
+    'booking.map.showList': 'Тизмени көрсөтүү',
+    'booking.map.view.map': 'Карта',
+    'booking.map.view.list': 'Тизме',
+    'booking.map.nearby': 'Жакын жерде',
+    'booking.map.nearbySorted': 'Адегенде сизге эң жакындары',
+    'booking.map.nearbyDenied': 'Телефондун жөндөөлөрүндө геолокацияга уруксат бериңиз — ошондо жогоруда эң жакын салондор чыгат.',
+    'booking.map.openSettings': 'Жөндөөлөрдү ачуу',
+    'booking.map.nearbyError': 'Жакын салондорду табуу мүмкүн болгон жок. Кийинчерээк аракет кылыңыз.',
+    'booking.map.nearbyEmpty': '{radius} км радиуста салон табылган жок.',
+    'booking.map.distance.m': '{value} м',
+    'booking.map.distance.km': '{value} км',
+    'booking.map.showOnMap': 'Картада көрсөтүү',
 };

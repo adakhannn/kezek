@@ -37,6 +37,9 @@ jest.mock('react-native-webview', () => {
 
 const api = apiRequest as jest.MockedFunction<typeof apiRequest>;
 
+// The first test loads the whole screen module graph; CI runs in band on Linux.
+jest.setTimeout(20000);
+
 const BRANCHES = [
     {
         id: 'br-1', businessId: 'biz-1', businessName: 'Low Fade', businessSlug: 'low-fade', branchName: 'Центр',
@@ -208,7 +211,7 @@ describe('MapScreen', () => {
         renderScreen();
         expect(await screen.findByText('На карте пока нет салонов', {}, { timeout: 5000 })).toBeTruthy();
         expect(screen.queryByTestId('mobile-map-webview')).toBeNull();
-        fireEvent.press(screen.getByTestId('map-to-list'));
+        fireEvent.press(screen.getByTestId('map-to-home'));
         expect(mockNavigate).toHaveBeenCalledWith('Main', { screen: 'Home' });
     });
 
@@ -249,6 +252,12 @@ describe('MapScreen', () => {
         renderScreen();
         expect(await screen.findByText('Карта недоступна', {}, { timeout: 5000 })).toBeTruthy();
         expect(screen.queryByTestId('mobile-map-webview')).toBeNull();
+        // The list still works without a map.
+        fireEvent.press(screen.getByTestId('map-show-list'));
+        expect(await screen.findByTestId('map-list-row-br-1', {}, { timeout: 5000 })).toBeTruthy();
+        fireEvent.press(screen.getByTestId('map-list-row-br-1'));
+        expect(screen.getByTestId('map-card-book')).toBeTruthy();
+        expect(screen.queryByTestId('map-card-show-on-map')).toBeNull();
     });
 
     test('the website key is used when the build has none', async () => {
@@ -259,5 +268,96 @@ describe('MapScreen', () => {
         renderScreen();
         const webView = await screen.findByTestId('mobile-map-webview', {}, { timeout: 5000 });
         expect(webView.props.source.html).toContain('"apiKey":"site-key"');
+    });
+
+    /* ===== the list and «Рядом со мной» ===== */
+
+    const NEARBY = [
+        { ...BRANCHES[1], distanceKm: 0.347 },
+        { ...BRANCHES[0], distanceKm: 1.234 },
+    ];
+    const rowOrder = () => screen.getAllByTestId(/^map-list-row-/).map((node) => node.props.testID.replace('map-list-row-', ''));
+
+    async function openList() {
+        await readyMap();
+        fireEvent.press(screen.getByTestId('map-view-list'));
+        await screen.findByTestId('map-list-rows');
+    }
+
+    test('«Список» shows a row per salon; the chips filter it too', async () => {
+        await openList();
+        expect(rowOrder()).toEqual(['br-1', 'br-2', 'br-3']);
+        expect(screen.getByText('Парикмахерские · Центр · Ош, Ленина 1')).toBeTruthy();
+        fireEvent.press(screen.getByTestId('map-category-cat-nails'));
+        expect(rowOrder()).toEqual(['br-2']);
+        // The map behind the list got the same filter.
+        await waitFor(() => expect(lastMarkers()).toEqual(['br-2']));
+    });
+
+    test('a row opens the card actions; «Показать на карте» returns to the map on that salon', async () => {
+        await openList();
+        fireEvent.press(screen.getByTestId('map-list-row-br-1'));
+        expect(screen.getByTestId('map-branch-card')).toBeTruthy();
+        fireEvent.press(screen.getByTestId('map-card-book'));
+        expect(mockNavigate).toHaveBeenCalledWith('Booking', { slug: 'low-fade', branch: 'br-1', previewName: 'Low Fade' });
+
+        fireEvent.press(screen.getByTestId('map-card-show-on-map'));
+        expect(screen.queryByTestId('map-list')).toBeNull();
+        expect(sentCommands()).toContainEqual({ type: 'select', id: 'br-1', focus: true });
+        expect(screen.getByTestId('map-branch-card')).toBeTruthy();
+        expect(screen.queryByTestId('map-card-show-on-map')).toBeNull();
+    });
+
+    test('«Рядом со мной» sorts the list by distance, shows it and centres the map on the phone', async () => {
+        api.mockImplementation(async (endpoint: string) => (endpoint.startsWith('/branches/nearby')
+            ? { ok: true, data: NEARBY }
+            : { ok: true, data: BRANCHES }));
+        await openList();
+        fireEvent.press(screen.getByTestId('map-nearby'));
+
+        await waitFor(() => expect(rowOrder()).toEqual(['br-2', 'br-1', 'br-3']));
+        expect(api).toHaveBeenCalledWith('/branches/nearby?lat=42.8746&lon=74.5698&limit=50');
+        expect(screen.getByText('350 м')).toBeTruthy();
+        expect(screen.getByText('1,2 км')).toBeTruthy();
+        expect(screen.getByText('Сначала ближайшие к вам')).toBeTruthy();
+        expect(sentCommands()).toContainEqual({ type: 'showUser', lat: 42.8746, lon: 74.5698 });
+    });
+
+    test('without permission the list keeps its order and says how to enable it', async () => {
+        jest.spyOn(Linking, 'openSettings').mockResolvedValue(undefined as never);
+        (Location.requestForegroundPermissionsAsync as jest.Mock).mockResolvedValueOnce({ status: 'denied', granted: false, canAskAgain: false });
+        await openList();
+        fireEvent.press(screen.getByTestId('map-nearby'));
+        expect(await screen.findByText(/Разрешите доступ к геолокации/)).toBeTruthy();
+        expect(rowOrder()).toEqual(['br-1', 'br-2', 'br-3']);
+        expect(mockShowToast).not.toHaveBeenCalled();
+        expect(api.mock.calls.some(([endpoint]) => endpoint.startsWith('/branches/nearby'))).toBe(false);
+        fireEvent.press(screen.getByTestId('map-open-settings'));
+        expect(Linking.openSettings).toHaveBeenCalled();
+    });
+
+    test('a failed or empty nearby search keeps the list and says so', async () => {
+        let answer: () => Promise<unknown> = async () => { throw new Error('500'); };
+        api.mockImplementation(async (endpoint: string) => (endpoint.startsWith('/branches/nearby') ? answer() : { ok: true, data: BRANCHES }));
+        await openList();
+        fireEvent.press(screen.getByTestId('map-nearby'));
+        expect(await screen.findByText('Не удалось найти ближайшие салоны. Попробуйте позже.')).toBeTruthy();
+        expect(rowOrder()).toEqual(['br-1', 'br-2', 'br-3']);
+
+        answer = async () => ({ ok: true, data: [] });
+        fireEvent.press(screen.getByTestId('map-nearby'));
+        expect(await screen.findByText('В радиусе 20 км салонов не найдено.')).toBeTruthy();
+        expect(rowOrder()).toEqual(['br-1', 'br-2', 'br-3']);
+    });
+
+    test('the map locate button also finds the nearest salons for the list', async () => {
+        api.mockImplementation(async (endpoint: string) => (endpoint.startsWith('/branches/nearby')
+            ? { ok: true, data: NEARBY }
+            : { ok: true, data: BRANCHES }));
+        await readyMap();
+        fireEvent.press(screen.getByTestId('map-locate'));
+        await waitFor(() => expect(api).toHaveBeenCalledWith('/branches/nearby?lat=42.8746&lon=74.5698&limit=50'));
+        fireEvent.press(screen.getByTestId('map-view-list'));
+        await waitFor(() => expect(rowOrder()).toEqual(['br-2', 'br-1', 'br-3']));
     });
 });

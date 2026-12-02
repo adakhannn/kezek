@@ -105,7 +105,8 @@ export type BranchMarker = { id: string; lat: number; lon: number };
 /** React Native -> WebView. */
 export type BranchMapCommand =
     | { type: 'setBranches'; branches: BranchMarker[]; fit: boolean }
-    | { type: 'select'; id: string | null }
+    /** focus: also centre the map on the salon (chosen in the list). */
+    | { type: 'select'; id: string | null; focus?: boolean }
     | { type: 'showUser'; lat: number; lon: number };
 
 /** A posted message as a typed event; null for anything the map page did not produce. */
@@ -172,5 +173,76 @@ export function branchCardActions(branch: BranchMapItem, os?: string): BranchCar
         booking: slug ? { slug, branch: branch.id, previewName } : null,
         business: slug ? { slug, previewName } : null,
         directionsUrl: branchDirectionsUrl({ lat: branch.lat, lon: branch.lon, name: branch.businessName }, os),
+    };
+}
+
+/* ===================== the list and «Рядом со мной» ===================== */
+
+/** How many salons GET /api/branches/nearby returns at most (its MAX_LIMIT); radius is its default 20 km. */
+export const NEARBY_LIMIT = 50;
+export const NEARBY_RADIUS_KM = 20;
+
+/** GET /api/branches/nearby for the phone's position; categories are filtered on the phone, as on the map. */
+export function nearbyEndpoint(lat: number, lon: number): string {
+    const params = new URLSearchParams({ lat: String(lat), lon: String(lon), limit: String(NEARBY_LIMIT) });
+    return `/branches/nearby?${params.toString()}`;
+}
+
+export type NearbyDistance = { id: string; distanceKm: number };
+
+/** The answer of /branches/nearby as id + distance, nearest first (the server sorts; kept stable here). */
+export function normalizeNearbyRows(payload: unknown): NearbyDistance[] {
+    const rows = Array.isArray(payload)
+        ? payload
+        : payload && typeof payload === 'object' && Array.isArray((payload as { data?: unknown }).data)
+          ? (payload as { data: unknown[] }).data
+          : [];
+    const valid = new Set(normalizeBranchMapRows(rows).map((row) => row.id));
+    const result: NearbyDistance[] = [];
+    for (const raw of rows) {
+        const row = raw as Record<string, unknown>;
+        const id = typeof row?.id === 'string' ? row.id.trim() : '';
+        const distanceKm = typeof row?.distanceKm === 'number' ? row.distanceKm : Number(row?.distanceKm);
+        if (!valid.has(id) || !Number.isFinite(distanceKm) || distanceKm < 0) continue;
+        if (result.some((item) => item.id === id)) continue;
+        result.push({ id, distanceKm });
+    }
+    return result.sort((a, b) => a.distanceKm - b.distanceKm);
+}
+
+export type BranchListEntry = { branch: BranchMapItem; distanceKm: number | null };
+
+/**
+ * The rows of the list: without a position the order of the map data; with one, the salons
+ * around the phone nearest first (with their distance), then the rest in the usual order.
+ */
+export function branchListEntries(branches: readonly BranchMapItem[], nearby: readonly NearbyDistance[] | null): BranchListEntry[] {
+    if (!nearby || nearby.length === 0) return branches.map((branch) => ({ branch, distanceKm: null }));
+    const byId = new Map(branches.map((branch) => [branch.id, branch]));
+    const near: BranchListEntry[] = [];
+    const seen = new Set<string>();
+    for (const item of nearby) {
+        const branch = byId.get(item.id);
+        if (!branch || seen.has(item.id)) continue;
+        seen.add(item.id);
+        near.push({ branch, distanceKm: item.distanceKm });
+    }
+    return [...near, ...branches.filter((branch) => !seen.has(branch.id)).map((branch) => ({ branch, distanceKm: null }))];
+}
+
+/**
+ * A distance for people: «350 м» under a kilometre (to 10 m), «1,2 км» under ten, «14 км» beyond.
+ * Returns the dictionary key and the number already in the language's format.
+ */
+export function formatDistance(distanceKm: number, locale: string): { key: 'booking.map.distance.m' | 'booking.map.distance.km'; value: string } {
+    const numberLocale = locale === 'en' ? 'en-US' : 'ru-RU';
+    if (distanceKm < 1) {
+        const meters = Math.max(10, Math.round((distanceKm * 1000) / 10) * 10);
+        return { key: 'booking.map.distance.m', value: new Intl.NumberFormat(numberLocale, { maximumFractionDigits: 0 }).format(Math.min(meters, 990)) };
+    }
+    const digits = distanceKm < 10 ? 1 : 0;
+    return {
+        key: 'booking.map.distance.km',
+        value: new Intl.NumberFormat(numberLocale, { maximumFractionDigits: digits, minimumFractionDigits: 0 }).format(distanceKm),
     };
 }

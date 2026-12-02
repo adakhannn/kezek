@@ -4,11 +4,15 @@ import {
     ALL_CATEGORIES,
     BRANCH_MAP_SOURCE,
     branchCardActions,
+    branchListEntries,
     branchMapCategories,
     buildBranchMapCommand,
     filterBranchesByCategory,
+    formatDistance,
     markersCommand,
+    nearbyEndpoint,
     normalizeBranchMapRows,
+    normalizeNearbyRows,
     parseBranchMapMessage,
     type BranchMapCommand,
     type BranchMapItem,
@@ -122,6 +126,46 @@ describe('the card of a chosen branch', () => {
     });
 });
 
+describe('the list and «Рядом со мной»', () => {
+    test('asks /branches/nearby for the phone position with the largest page', () => {
+        expect(nearbyEndpoint(40.51, 72.8)).toBe('/branches/nearby?lat=40.51&lon=72.8&limit=50');
+    });
+
+    test('nearby rows become id + distance, nearest first; invalid rows are skipped', () => {
+        expect(normalizeNearbyRows({
+            ok: true,
+            data: [
+                { ...row({ id: 'far' }), distanceKm: 5.5 },
+                { ...row({ id: 'near' }), distanceKm: 0.3 },
+                { ...row({ id: 'nodist' }) },
+                { ...row({ id: 'nocoords', lat: Number.NaN }), distanceKm: 1 },
+                { ...row({ id: 'near' }), distanceKm: 0.3 },
+            ],
+        })).toEqual([{ id: 'near', distanceKm: 0.3 }, { id: 'far', distanceKm: 5.5 }]);
+        expect(normalizeNearbyRows(null)).toEqual([]);
+    });
+
+    test('the list keeps the data order without a position and puts the nearest first with one', () => {
+        const branches = [row({ id: 'a' }), row({ id: 'b' }), row({ id: 'c' })];
+        expect(branchListEntries(branches, null).map((e) => [e.branch.id, e.distanceKm])).toEqual([['a', null], ['b', null], ['c', null]]);
+        expect(branchListEntries(branches, []).map((e) => e.branch.id)).toEqual(['a', 'b', 'c']);
+        // A nearby salon hidden by the category filter stays hidden.
+        expect(branchListEntries(branches, [{ id: 'c', distanceKm: 0.2 }, { id: 'x', distanceKm: 0.5 }, { id: 'a', distanceKm: 3 }])
+            .map((e) => [e.branch.id, e.distanceKm])).toEqual([['c', 0.2], ['a', 3], ['b', null]]);
+    });
+
+    test('distances read like people say them, in the app language', () => {
+        expect(formatDistance(0.004, 'ru')).toEqual({ key: 'booking.map.distance.m', value: '10' });
+        expect(formatDistance(0.347, 'ru')).toEqual({ key: 'booking.map.distance.m', value: '350' });
+        expect(formatDistance(0.999, 'ru')).toEqual({ key: 'booking.map.distance.m', value: '990' });
+        expect(formatDistance(1.234, 'ru')).toEqual({ key: 'booking.map.distance.km', value: '1,2' });
+        expect(formatDistance(1.234, 'ky')).toEqual({ key: 'booking.map.distance.km', value: '1,2' });
+        expect(formatDistance(1.234, 'en')).toEqual({ key: 'booking.map.distance.km', value: '1.2' });
+        expect(formatDistance(3, 'ru').value).toBe('3');
+        expect(formatDistance(14.6, 'ru').value).toBe('15');
+    });
+});
+
 describe('map page navigation', () => {
     test('the page and frames stay, a tapped outside link opens outside', () => {
         const open = jest.fn();
@@ -167,7 +211,7 @@ function fakeYmaps() {
             placemarks.push(mark);
             this.__mark = mark;
             this.options = { set: (key: string, value: unknown) => { mark.options[key] = value; } };
-            this.geometry = { setCoordinates: (c: number[]) => { mark.coords = c; } };
+            this.geometry = { getCoordinates: () => mark.coords, setCoordinates: (c: number[]) => { mark.coords = c; } };
             this.events = { add: (type: string, cb: () => void) => { mark.handlers[type] = cb; } };
         },
     };
@@ -251,6 +295,12 @@ describe('branch map page (branchMapHtml)', () => {
 
         page.run({ type: 'select', id: null });
         expect(second.options.iconImageSize).toEqual([44, 56]);
+
+        // Chosen in the list: highlighted and brought into view at street level.
+        page.run({ type: 'select', id: 'br-1', focus: true });
+        expect(first.options.iconImageSize).toEqual([52, 66]);
+        expect(ymaps.state.center).toEqual([40.513, 72.816]);
+        expect(ymaps.state.zoom).toBe(16);
 
         ymaps.mapHandlers.click();
         expect(page.posted[page.posted.length - 1]).toEqual({ type: 'mapTap', source: BRANCH_MAP_SOURCE });

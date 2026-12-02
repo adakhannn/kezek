@@ -178,7 +178,7 @@ export const bookingEn: Record<keyof typeof bookingRu, string> = {
 
     // MapScreen
     'booking.map.unavailableTitle': 'The map is unavailable',
-    'booking.map.noKeyMessage': 'The map is not set up yet. You can find salons in the list on the home screen.',
+    'booking.map.noKeyMessage': 'The map is not set up yet. You can browse the salons as a list.',
     'booking.map.loading': 'Loading the map…',
     'booking.map.loadError': 'Could not load the map',
     'booking.map.listError': 'Could not load the salons',
@@ -197,4 +197,16 @@ export const bookingEn: Record<keyof typeof bookingRu, string> = {
     'booking.map.businessPage': 'Salon page',
     'booking.map.route': 'Directions',
     'booking.map.noBooking': 'Online booking is not available for this salon yet',
+    'booking.map.showList': 'Show the list',
+    'booking.map.view.map': 'Map',
+    'booking.map.view.list': 'List',
+    'booking.map.nearby': 'Near me',
+    'booking.map.nearbySorted': 'Nearest to you first',
+    'booking.map.nearbyDenied': 'Allow location access in your phone settings to see the nearest salons first.',
+    'booking.map.openSettings': 'Open settings',
+    'booking.map.nearbyError': 'Could not find the nearest salons. Please try again later.',
+    'booking.map.nearbyEmpty': 'No salons within {radius} km.',
+    'booking.map.distance.m': '{value} m',
+    'booking.map.distance.km': '{value} km',
+    'booking.map.showOnMap': 'Show on the map',
 };

@@ -450,7 +450,7 @@ Limiter: `public/shared` = 10 / 60 секунд, `publicRead` = 300 / 60 сек�
 <!-- api-contract: GET /api/branches/nearby -->
 ### GET `/api/branches/nearby`
 
-Источники: [route](../../apps/web/src/app/api/branches/nearby/route.ts) → [HTTP](../../apps/web/src/lib/branchesNearbyHttpService.ts) → [service и BranchNearbyItem](../../apps/web/src/lib/branchesNearbyService.ts).
+Источники: [route](../../apps/web/src/app/api/branches/nearby/route.ts) → [HTTP](../../apps/web/src/lib/branchesNearbyHttpService.ts) → [service и BranchNearbyItem](../../apps/web/src/lib/branchesNearbyService.ts). Потребители: «Найти ближайшие» на сайте /map и «Рядом со мной» в карте салонов приложения ([MapScreen](../../apps/mobile/src/screens/MapScreen.tsx): lat, lon, limit=50, без categoryId — категории фильтруются на устройстве).
 
 | Аспект | Контракт |
 | --- | --- |
