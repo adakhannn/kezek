@@ -134,7 +134,8 @@ async function updateRoleApplicationStatus(request: Request, context: unknown): 
         isActive: body.is_active !== false,
     });
     if (!result.ok) {
-        return NextResponse.json({ ok: false, message: result.message }, { status: result.status });
+        // A plan's master limit answers 409 with error 'plan_limit' and details (tariffs).
+        return NextResponse.json({ ok: false, message: result.message, error: result.error, details: result.details }, { status: result.status });
     }
 
     if (application.applicant_user_id) {

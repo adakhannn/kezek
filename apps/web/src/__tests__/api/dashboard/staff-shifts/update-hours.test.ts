@@ -4,6 +4,9 @@ import { getBizContextForManagers } from '@/lib/authBiz';
 import { createSupabaseAdminClient } from '@/lib/supabaseHelpers';
 jest.mock('@/lib/authBiz', () => ({ getBizContextForManagers: jest.fn() }));
 jest.mock('@/lib/supabaseHelpers', () => ({ createSupabaseAdminClient: jest.fn() }));
+jest.mock('@/lib/billing/planAccess', () => ({ planFeatureDenial: jest.fn() }));
+import { NextResponse } from 'next/server';
+import { planFeatureDenial } from '@/lib/billing/planAccess';
 const shiftId='f0000000-0000-4000-8000-000000000001';
 const shift={id:shiftId,biz_id:'biz',status:'closed',ledger_revision:7,total_amount:10000,consumables_amount:1000,percent_master:60,percent_salon:40,hourly_rate:500};
 describe('POST update-hours version protocol', () => {
@@ -13,6 +16,7 @@ describe('POST update-hours version protocol', () => {
         jest.clearAllMocks();admin.rpc.mockReset();
         (getBizContextForManagers as jest.Mock).mockResolvedValue({supabase:admin,userId:'actor',bizId:'biz'});
         (createSupabaseAdminClient as jest.Mock).mockReturnValue(admin);
+        (planFeatureDenial as jest.Mock).mockResolvedValue(null);
         admin.rpc.mockResolvedValueOnce({data:{shift,dayHours:24},error:null}).mockResolvedValue({data:{ok:true,shift:{...shift,ledger_revision:8,hours_worked:8}},error:null});
     });
     test.each(['invalid-json',{}, {hours_worked:-1,expectedRevision:7},{hours_worked:26,expectedRevision:7},{hours_worked:8},{hours_worked:'8',expectedRevision:7}])('rejects invalid input %j without RPC',async body=>{
@@ -39,6 +43,11 @@ describe('POST update-hours version protocol', () => {
     test('rounds to two decimals before canonical calculation',async()=>{
         await expectSuccessResponse(await request({hours_worked:8.333333,expectedRevision:7}),200);
         expect(admin.rpc.mock.calls[1][1]).toMatchObject({p_hours_worked:8.33,p_calculation:{guaranteedAmount:4165}});
+    });
+    test('a plan without finance refuses the edit before any write (tariffs)',async()=>{
+        (planFeatureDenial as jest.Mock).mockResolvedValue(NextResponse.json({ok:false,error:'plan_feature_required'},{status:403}));
+        const res=await request({hours_worked:8,expectedRevision:7});
+        expect(res.status).toBe(403);expect(planFeatureDenial).toHaveBeenCalledWith(admin,'biz','finance');expect(admin.rpc).not.toHaveBeenCalled();
     });
     test('commit conflict does not retry or fall back to direct UPDATE',async()=>{
         admin.rpc.mockResolvedValue({data:null,error:{code:'40001'}});

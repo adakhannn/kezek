@@ -15,6 +15,7 @@ import { first } from './utils';
 import { whatsappRecipientPhone } from './whatsappRecipients';
 import { bookingWhatsAppTemplateName, buildBookingWhatsAppTemplatePayload } from './whatsappTemplates';
 
+import { readWhatsAppAllowance } from '@/lib/billing/planAccess';
 import { getEmailFrom, getSiteOrigin, getTimezone } from '@/lib/env';
 import { listPushTokens } from '@/lib/pushTokens';
 
@@ -81,11 +82,16 @@ export async function planBookingNotifications(admin: SupabaseClient, booking: B
     }
     // WhatsApp only as an approved template (R25-07); without one for this type, no WhatsApp delivery.
     const templateName = bookingWhatsAppTemplateName(type);
+    // Tariffs: the monthly WhatsApp allowance of the business (null = no limit, e.g. before launch).
+    // When it is used up only the WhatsApp deliveries are left out; every other channel is planned.
+    let whatsappLeft = templateName && biz?.id ? await readWhatsAppAllowance(admin, biz.id) : null;
     const phones = new Set<string>();
     for (const [role, data] of [['client', clientData], ['staff', staffData], ['owner', ownerData]] as const) {
         if (!templateName) break;
         const phone = whatsappRecipientPhone(role, data)?.replace(/\D/g, '');
         if (!phone || phones.has(phone)) continue;
+        if (whatsappLeft !== null && whatsappLeft <= 0) break;
+        if (whatsappLeft !== null) whatsappLeft -= 1;
         phones.add(phone);
         deliveries.push({ key: keyFor('whatsapp', phone), channel: 'whatsapp',
             payload: buildBookingWhatsAppTemplatePayload(phone, details, type, templateName, notificationLocale(data.locale)) });

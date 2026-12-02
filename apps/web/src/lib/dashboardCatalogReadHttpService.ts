@@ -2,6 +2,7 @@ import { NextResponse } from 'next/server';
 
 import { createErrorResponse, createSuccessResponse } from '@/lib/apiErrorHandler';
 import { getBizContextForManagers } from '@/lib/authBiz';
+import { planLimitsPayload, readPlanAccess } from '@/lib/billing/planAccess';
 import {
     loadBranchesOverview,
     loadBranchForEdit,
@@ -39,10 +40,12 @@ export async function runServiceForEditHttp(context: unknown): Promise<NextRespo
     return respond(await loadServiceForEdit({ admin: getServiceClient(), bizId, serviceId }));
 }
 
-/** GET /api/dashboard/branches */
+/** GET /api/dashboard/branches (with planLimits: the tariff limits, null when they cannot be read) */
 export async function runBranchesOverviewHttp(): Promise<NextResponse> {
     const { supabase, userId, bizId, business } = await getBizContextForManagers();
-    return respond(await loadBranchesOverview({ supabase, userId, bizId, business }));
+    const access = await readPlanAccess(getServiceClient(), bizId);
+    const result = await loadBranchesOverview({ supabase, userId, bizId, business, branchLimit: access?.limits.branches ?? null });
+    return respond(result.ok ? { ok: true, data: { ...result.data, planLimits: planLimitsPayload(access) } } : result);
 }
 
 /** GET /api/dashboard/branches/[branchId] */

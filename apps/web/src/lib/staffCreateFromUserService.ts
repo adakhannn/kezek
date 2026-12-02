@@ -2,6 +2,7 @@ import type { SupabaseClient } from '@supabase/supabase-js';
 
 import { serverStaffRu } from '@/app/_components/i18n/dictionaries/serverStaff.ru';
 import { DATABASE_FAILURE_MESSAGES, reportDatabaseError } from '@/lib/apiErrorHandler';
+import { staffLimitFailure, type StaffLimitFailure } from '@/lib/billing/billingErrors';
 import { checkResourceBelongsToBiz } from '@/lib/dbHelpers';
 import { logDebug, logError, logWarn } from '@/lib/log';
 import { explicitSchedulingEnabled } from '@/lib/scheduling/config';
@@ -32,7 +33,8 @@ type StaffCreateFromUserFailure = {
     status: 400 | 403 | 404 | 409 | 500;
     error: 'validation' | 'forbidden' | 'not_found' | 'conflict' | 'internal';
     message: string;
-};
+    details?: undefined;
+} | StaffLimitFailure;
 
 export const STAFF_INVITATION_SENT_MESSAGE = 'Приглашение отправлено. Сотрудник появится в команде после подтверждения.';
 export const STAFF_ALREADY_IN_TEAM_MESSAGE = 'Этот пользователь уже в команде бизнеса.';
@@ -174,6 +176,8 @@ export async function runStaffCreateFromUser({
             .single();
 
         if (insertError) {
+            const limit = staffLimitFailure(insertError);
+            if (limit) return limit;
             return {
                 ok: false,
                 status: 400,

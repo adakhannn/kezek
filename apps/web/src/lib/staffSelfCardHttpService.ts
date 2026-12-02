@@ -26,7 +26,7 @@ export async function runSelfStaffCardHttp(req: Request): Promise<NextResponse> 
         branchId,
     });
     if (!result.ok) {
-        return createErrorResponse(result.error, result.message, undefined, result.status);
+        return createErrorResponse(result.error, result.message, result.details, result.status);
     }
     return createSuccessResponse(result.data);
 }

@@ -4,6 +4,7 @@ import type { SupabaseClient } from '@supabase/supabase-js';
 import { serverStaffRu } from '@/app/_components/i18n/dictionaries/serverStaff.ru';
 import { contactPhoneDigits, findAccountIdByConfirmedContact } from '@/lib/accountContactLookup';
 import { DATABASE_FAILURE_MESSAGES, reportDatabaseError } from '@/lib/apiErrorHandler';
+import { staffLimitFailure, type StaffLimitFailure } from '@/lib/billing/billingErrors';
 import { logDebug, logError, logWarn } from '@/lib/log';
 import { explicitSchedulingEnabled } from '@/lib/scheduling/config';
 import { notifyNewStaffInvitation } from '@/lib/staffInvitationNotification';
@@ -30,7 +31,8 @@ type StaffCreateFailure = {
     status: 400 | 403 | 500;
     error: 'validation' | 'forbidden' | 'internal';
     message: string;
-};
+    details?: undefined;
+} | StaffLimitFailure;
 
 type StaffCreateSuccess = {
     ok: true;
@@ -98,6 +100,9 @@ export async function runStaffCreate({
         .single();
 
     if (error) {
+        // An active card over the plan's master limit (staff trigger, tariffs).
+        const limit = staffLimitFailure(error);
+        if (limit) return limit;
         return {
             ok: false,
             status: 400,

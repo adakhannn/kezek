@@ -1,4 +1,5 @@
 import { reportDatabaseError } from '@/lib/apiErrorHandler';
+import { staffLimitFailure } from '@/lib/billing/billingErrors';
 import { explicitSchedulingEnabled } from '@/lib/scheduling/config';
 import { initializeStaffSchedule } from '@/lib/staffSchedule';
 import type { DbClient, DbTableClient } from '@/lib/supabaseTypes';
@@ -7,6 +8,8 @@ type ApprovalFailure = {
     ok: false;
     status: 400 | 403 | 404 | 409 | 500;
     message: string;
+    error?: string;
+    details?: Record<string, unknown>;
 };
 
 type ApprovalSuccess = {
@@ -55,6 +58,8 @@ export async function isBusinessOwner(params: {
 }
 
 function mapApprovalError(error: { code?: string; message?: string }): ApprovalFailure {
+    const limit = staffLimitFailure(error);
+    if (limit) return limit;
     const message = error.message || 'Не удалось принять сотрудника.';
     if (message.includes('application_not_found')) {
         return { ok: false, status: 404, message: 'Заявка не найдена.' };

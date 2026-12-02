@@ -2,12 +2,14 @@ import { NextResponse } from 'next/server';
 
 import { createErrorResponse, createSuccessResponse } from '@/lib/apiErrorHandler';
 import { getBizContextForManagers } from '@/lib/authBiz';
+import { planLimitsPayload, readPlanAccess } from '@/lib/billing/planAccess';
 import {
     loadDashboardStaffDetail,
     loadDashboardStaffList,
     loadDashboardStaffScheduleContext,
 } from '@/lib/dashboardStaffReadService';
 import { getRouteParamUuid } from '@/lib/routeParams';
+import { getServiceClient } from '@/lib/supabaseService';
 
 // Texts of the server dictionaries (serverStaff.*.ts): the app gets them in its language (FE-10).
 const LOAD_FAILED = 'Не удалось загрузить данные сотрудника';
@@ -16,11 +18,16 @@ const NOT_FOUND = 'Сотрудник не найден или доступ за
 /** GET /api/dashboard/staff: what /dashboard/staff shows, for the mobile app. */
 export async function runDashboardStaffListHttp(): Promise<NextResponse> {
     const { supabase, bizId, userId, business } = await getBizContextForManagers();
-    const result = await loadDashboardStaffList({ supabase, bizId, userId });
+    const [result, access] = await Promise.all([
+        loadDashboardStaffList({ supabase, bizId, userId }),
+        readPlanAccess(getServiceClient(), bizId),
+    ]);
     if (!result.ok) return createErrorResponse('internal', LOAD_FAILED, undefined, 500);
     return createSuccessResponse({
         ...result.data,
         business: { name: business?.name ?? null, city: business?.city ?? null },
+        // Tariff limits for «лимит N» in the app (null when they cannot be read).
+        planLimits: planLimitsPayload(access),
     });
 }
 

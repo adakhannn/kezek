@@ -1,6 +1,7 @@
 import type { SupabaseClient } from '@supabase/supabase-js';
 
 import { DATABASE_FAILURE_MESSAGES, databaseErrorMessage, reportDatabaseError } from '@/lib/apiErrorHandler';
+import { staffLimitFailure, type StaffLimitFailure } from '@/lib/billing/billingErrors';
 import { checkResourceBelongsToBiz } from '@/lib/dbHelpers';
 import { logError } from '@/lib/log';
 import { todayDateString } from '@/lib/time';
@@ -27,7 +28,8 @@ type StaffUpdateByIdFailure = {
     status: 400 | 403;
     error: 'validation' | 'forbidden' | 'internal';
     message: string;
-};
+    details?: undefined;
+} | StaffLimitFailure;
 
 type StaffUpdateByIdSuccess = {
     ok: true;
@@ -140,6 +142,8 @@ export async function runStaffUpdateById({
         .eq('biz_id', bizId);
 
     if (updateError) {
+        const limit = staffLimitFailure(updateError);
+        if (limit) return limit;
         logError('StaffUpdateByIdService', 'Error updating staff', {
             error: updateError,
             updateData: updateData.data,

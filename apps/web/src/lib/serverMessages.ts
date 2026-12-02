@@ -19,6 +19,9 @@ import { serverAdminRu } from '@/app/_components/i18n/dictionaries/serverAdmin.r
 import { serverAuthEn } from '@/app/_components/i18n/dictionaries/serverAuth.en';
 import { serverAuthKy } from '@/app/_components/i18n/dictionaries/serverAuth.ky';
 import { serverAuthRu } from '@/app/_components/i18n/dictionaries/serverAuth.ru';
+import { serverBillingEn } from '@/app/_components/i18n/dictionaries/serverBilling.en';
+import { serverBillingKy } from '@/app/_components/i18n/dictionaries/serverBilling.ky';
+import { serverBillingRu } from '@/app/_components/i18n/dictionaries/serverBilling.ru';
 import { serverBookingEn } from '@/app/_components/i18n/dictionaries/serverBooking.en';
 import { serverBookingKy } from '@/app/_components/i18n/dictionaries/serverBooking.ky';
 import { serverBookingRu } from '@/app/_components/i18n/dictionaries/serverBooking.ru';
@@ -36,10 +39,10 @@ export type ServerLocale = 'ru' | 'ky' | 'en';
 
 type Dictionary = Readonly<Record<string, string>>;
 
-const RU: Dictionary = { ...serverCommonRu, ...serverAuthRu, ...serverBookingRu, ...serverStaffRu, ...serverBusinessRu, ...serverAdminRu };
+const RU: Dictionary = { ...serverCommonRu, ...serverAuthRu, ...serverBookingRu, ...serverStaffRu, ...serverBusinessRu, ...serverAdminRu, ...serverBillingRu };
 const TRANSLATIONS: Record<'ky' | 'en', Dictionary> = {
-    ky: { ...serverCommonKy, ...serverAuthKy, ...serverBookingKy, ...serverStaffKy, ...serverBusinessKy, ...serverAdminKy },
-    en: { ...serverCommonEn, ...serverAuthEn, ...serverBookingEn, ...serverStaffEn, ...serverBusinessEn, ...serverAdminEn },
+    ky: { ...serverCommonKy, ...serverAuthKy, ...serverBookingKy, ...serverStaffKy, ...serverBusinessKy, ...serverAdminKy, ...serverBillingKy },
+    en: { ...serverCommonEn, ...serverAuthEn, ...serverBookingEn, ...serverStaffEn, ...serverBusinessEn, ...serverAdminEn, ...serverBillingEn },
 };
 
 /** All server messages by locale, for the dictionary test. */

@@ -2,6 +2,7 @@ import { NextResponse } from 'next/server';
 import { z } from 'zod';
 
 import { createErrorResponse, createSuccessResponse } from '@/lib/apiErrorHandler';
+import { planFeatureDenial } from '@/lib/billing/planAccess';
 import { updateDashboardShiftHours } from '@/lib/dashboardStaffShiftUpdateHoursService';
 import { getRouteParamUuid } from '@/lib/routeParams';
 import { withManagerContext } from '@/lib/withManagerContext';
@@ -13,6 +14,9 @@ export async function runDashboardStaffShiftUpdateHoursHttp(req: Request, contex
         try { body = await req.json(); } catch { return createErrorResponse('validation', 'Неверный формат JSON', undefined, 400); }
         const parsed = bodySchema.safeParse(body);
         if (!parsed.success) return createErrorResponse('validation', 'Нужны часы (0–25) и версия исходной смены. Максимум часов зависит от локального дня.', undefined, 400);
+        // Payroll edits are a paid feature after tariffs launch (finance).
+        const denied = await planFeatureDenial(admin, bizId, 'finance');
+        if (denied) return denied;
         const result = await updateDashboardShiftHours({ admin, bizId, shiftId, actorId: userId,
             hoursWorked: Math.round(parsed.data.hours_worked * 100) / 100, expectedRevision: parsed.data.expectedRevision });
         if (!result.ok) return createErrorResponse(result.error, result.message, undefined, result.status);

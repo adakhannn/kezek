@@ -55,6 +55,20 @@ test('one common recipient policy deduplicates roles/channels and persists full 
     expect(JSON.stringify(plan)).not.toContain('Authorization');
 });
 
+test.each([[0, 0], [1, 1], [null, 3]])('tariffs: a WhatsApp allowance of %j plans %i WhatsApp deliveries and every other channel', async (allowance, expected) => {
+    mockParticipants(
+        participant({ email: 'client@example.invalid', notificationEmails: ['client@example.invalid'], telegramId: 123, telegramVerified: true, whatsappPhone: '+996555000111', whatsappVerified: true }),
+        participant({ email: 'staff@example.invalid', whatsappPhone: '+996555000333' }),
+        participant({ email: 'owner@example.invalid', telegramId: 456, whatsappPhone: '+996555000222' }),
+    );
+    const admin = { rpc: jest.fn().mockResolvedValue({ data: allowance, error: null }) };
+    const plan = await planBookingNotifications(admin as never, { ...booking, biz: { ...booking.biz as object, id: 'biz-1' } as BookingRow['biz'] }, 'confirm');
+    expect(admin.rpc).toHaveBeenCalledWith('business_whatsapp_allowance', { p_biz: 'biz-1' });
+    expect(plan.filter(value => value.channel === 'whatsapp')).toHaveLength(expected);
+    expect(plan.filter(value => value.channel === 'telegram')).toHaveLength(2);
+    expect(plan.filter(value => value.channel === 'email').length).toBeGreaterThan(0);
+});
+
 test('client verification and explicit opt-outs are honored without skipping messages merely because provider config is absent', async () => {
     mockParticipants(
         participant({ email: 'client@example.invalid', notificationEmails: ['client@example.invalid'], notifyEmail: false, telegramId: 123, whatsappPhone: '+996555000111' }),

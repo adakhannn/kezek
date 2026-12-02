@@ -174,6 +174,8 @@ export async function loadBranchesOverview(params: {
     userId: string;
     bizId: string;
     business: Pick<ManagerBusinessContext, 'name' | 'slug' | 'owner_id' | 'branch_limit'> & Partial<ContactFields> | null;
+    /** The effective limit (manual limit or the plan's, private.business_branch_limit); falls back to the manual one. */
+    branchLimit?: number | null;
 }): Promise<Result<{
     branches: Array<{ id: string; name: string; address: string | null; is_active: boolean | null }>;
     branchLimit: number;
@@ -190,7 +192,7 @@ export async function loadBranchesOverview(params: {
         supabase.from('branches').select('id,name,address,is_active').eq('biz_id', bizId).order('name'),
     ]);
     if (error) return dbFailure('Не удалось загрузить филиалы', error);
-    const branchLimit = business?.branch_limit ?? 1;
+    const branchLimit = params.branchLimit ?? business?.branch_limit ?? 1;
     // Creating a branch: the business's primary owner or a super admin (as /dashboard/branches/new).
     const canManageBranches = !!isSuper || business?.owner_id === userId;
     return {
