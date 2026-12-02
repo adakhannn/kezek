@@ -1,9 +1,9 @@
 /**
  * Pure rules of the mobile booking selection, kept equal to the website's booking on /b/[slug]:
  * several services (C3), "any master" (C4), masters working at another branch that day (C5),
- * the promotion note (BookingSummary) and the create payload (useBookingCreation, useGuestBooking).
+ * the promotion note (BookingSummary) and the create payload (useBookingCreation).
  */
-import type { MobileI18nKey, Translate } from '../../i18n';
+import type { Translate } from '../../i18n';
 import { getPromotionTitle } from '../../utils/i18n';
 
 /** The "any master" choice (web StaffSelector): the chosen slot's staff_id becomes the master (C4). */
@@ -167,23 +167,4 @@ export function buildBookingPayload(params: {
             order_index: index,
         })),
     };
-}
-
-export type GuestContacts = { name: string; phone: string; email: string };
-
-/** E.164, as the web guest form and the server check it. */
-const PHONE_RE = /^\+[1-9]\d{7,14}$/;
-const EMAIL_RE = /^[^\s@]+@[^\s@]+\.[^\s@]+$/;
-
-/** The first problem of the guest form (web useGuestBooking), or null when it can be sent. */
-export function validateGuestContacts(contacts: GuestContacts): MobileI18nKey | null {
-    const name = contacts.name.trim();
-    const phone = contacts.phone.trim();
-    const email = contacts.email.trim();
-    if (!name) return 'booking.guest.nameRequired';
-    if (name.length < 2 || name.length > 100) return 'booking.guest.nameInvalid';
-    if (!phone) return 'booking.guest.phoneRequired';
-    if (!PHONE_RE.test(phone)) return 'booking.guest.phoneInvalid';
-    if (email && (!EMAIL_RE.test(email) || email.length > 255)) return 'booking.guest.emailInvalid';
-    return null;
 }

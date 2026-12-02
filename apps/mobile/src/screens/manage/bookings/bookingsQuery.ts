@@ -145,6 +145,29 @@ export function servicesSummary(
     return `${parts.join('; ')}${total}`;
 }
 
+/**
+ * Who the booking is for, the same words on every business screen (list, calendar, details): the
+ * name (stored or the account's profile name), "Клиент" for an account without a name, and
+ * "Клиент у стойки" for a booking made at the desk without a client.
+ */
+export function bookingClientLabel(row: { client_name: string | null; client_id: string | null }, t: Translate): string {
+    const name = row.client_name?.trim();
+    if (name) return name;
+    return row.client_id ? t('ops.bookings.client') : t('ops.bookings.walkIn');
+}
+
+/** The service names of a booking: its booking_services in order, else its main service. */
+export function bookingServiceNames(
+    row: Pick<DashboardBookingRow, 'booking_services' | 'service'>,
+    locale: Translate['locale'],
+): string {
+    const names = row.booking_services
+        .map((item) => (item.service?.name_ru ? getServiceName(item.service, locale) : ''))
+        .filter(Boolean);
+    if (names.length > 0) return names.join(' + ');
+    return row.service ? getServiceName(row.service, locale) : '';
+}
+
 /** The status word of a list row: a paid booking in the past reads "attended", as on the website. */
 export function bookingStatusLabelKey(status: BookingStatus, startAt: string, now: Date):
     'ops.bookings.status.noShowShort' | 'ops.bookings.status.attended' | `ops.bookings.status.${BookingStatus}` {

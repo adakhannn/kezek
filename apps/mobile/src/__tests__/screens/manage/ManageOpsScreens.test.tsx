@@ -5,6 +5,7 @@ import { QueryClientProvider } from '@tanstack/react-query';
 import { apiRequest } from '../../../lib/api';
 import { supabase } from '../../../lib/supabase';
 import ManageAnalyticsScreen from '../../../screens/manage/analytics/ManageAnalyticsScreen';
+import ManageBookingDetailsScreen from '../../../screens/manage/bookings/ManageBookingDetailsScreen';
 import ManageBookingsScreen from '../../../screens/manage/bookings/ManageBookingsScreen';
 import { resetCurrentBusiness } from '../../../screens/manage/currentBusiness';
 import ManageFinanceScreen from '../../../screens/manage/finance/ManageFinanceScreen';
@@ -18,7 +19,7 @@ jest.mock('../../../lib/api', () => ({ apiRequest: jest.fn() }));
 jest.mock('../../../lib/webLinks', () => ({ openWebAsCurrentUser: jest.fn(async () => undefined) }));
 
 const mockNavigate = jest.fn();
-const mockParams = { bizId: 'biz-1', bizName: 'Low Fade', tz: 'Asia/Bishkek' };
+const mockParams = { bizId: 'biz-1', bizName: 'Low Fade', tz: 'Asia/Bishkek', bookingId: 'b-12345678' };
 jest.mock('@react-navigation/native', () => ({
     useNavigation: () => ({ navigate: mockNavigate, goBack: jest.fn() }),
     useRoute: () => ({ params: mockParams }),
@@ -46,6 +47,12 @@ const renderScreen = (Screen: React.ComponentType) => render(
 );
 
 jest.setTimeout(20000);
+
+let afterTest: (() => void) | null = null;
+afterEach(() => {
+    afterTest?.();
+    afterTest = null;
+});
 
 beforeEach(() => {
     jest.clearAllMocks();
@@ -194,5 +201,77 @@ describe('business management screens', () => {
         fireEvent.press(screen.getByText('Подтвердить'));
         await waitFor(() => expect(api).toHaveBeenCalledWith('/api/bookings/b-12345678/confirm', { method: 'POST' }));
         expect(mockShowToast).toHaveBeenCalledWith('Бронь подтверждена', 'success');
+
+        // A row opens the business card of the booking, not the client's details.
+        fireEvent.press(screen.getByText('Стрижка'));
+        expect(mockNavigate).toHaveBeenCalledWith('ManageBookingDetails', { bizId: 'biz-1', tz: 'Asia/Bishkek', bookingId: 'b-12345678' });
+    });
+
+    test('business booking card: the visit, the client as in the list, and the manager actions', async () => {
+        mockApi(() => ({ ok: true }));
+        rpc.mockResolvedValue({
+            data: { total: 1, rows: [{
+                id: 'b-12345678', status: 'hold', start_at: '2030-01-01T05:00:00Z', end_at: '2030-01-01T05:30:00Z', branch_id: null,
+                staff_id: 's-1', client_id: null, client_name: null, client_phone: null, service: { name_ru: 'Стрижка', name_ky: null, name_en: null },
+                staff_name: 'Азамат', booking_services: [],
+            }] },
+            error: null,
+        });
+        renderScreen(ManageBookingDetailsScreen);
+
+        expect(await screen.findByText('Стрижка')).toBeTruthy();
+        expect(rpc).toHaveBeenCalledWith('dashboard_bookings_page', expect.objectContaining({ p_search: 'b-12345678', p_status: 'any' }));
+        // The same words as the list for a booking made at the desk.
+        expect(screen.getByText('Клиент у стойки')).toBeTruthy();
+        expect(screen.queryByText(/Вы видите запись как сотрудник/)).toBeNull();
+        expect(screen.getByTestId('manage-booking-action-confirm')).toBeTruthy();
+        expect(screen.getByTestId('manage-booking-action-cancel')).toBeTruthy();
+        expect(screen.queryByTestId('manage-booking-action-attended')).toBeNull();
+
+        fireEvent.press(screen.getByTestId('manage-booking-action-cancel'));
+        await waitFor(() => expect(api).toHaveBeenCalledWith('/api/bookings/b-12345678/cancel', { method: 'POST' }));
+        expect(mockConfirm).toHaveBeenCalledWith(expect.objectContaining({ title: 'Отменить бронь', variant: 'danger' }));
+        await waitFor(() => expect(mockShowToast).toHaveBeenCalledWith('Бронь отменена', 'success'));
+    });
+
+    test('business booking card: a final booking has no actions; an account client without a name reads as in the list', async () => {
+        mockApi(() => ({ ok: true }));
+        rpc.mockResolvedValue({
+            data: { total: 1, rows: [{
+                id: 'b-12345678', status: 'paid', start_at: '2020-01-01T05:00:00Z', end_at: '2020-01-01T05:30:00Z', branch_id: null,
+                staff_id: 's-1', client_id: 'u-1', client_name: null, client_phone: null, service: { name_ru: 'Стрижка', name_ky: null, name_en: null },
+                staff_name: 'Азамат', booking_services: [],
+            }] },
+            error: null,
+        });
+        renderScreen(ManageBookingDetailsScreen);
+        expect(await screen.findByTestId('manage-booking-final')).toBeTruthy();
+        expect(screen.getByLabelText('Клиент: Клиент')).toBeTruthy();
+    });
+
+    test('day calendar rows name the service and the client, never the id', async () => {
+        mockApi(() => ({ ok: true }));
+        const from = supabase.from as jest.Mock;
+        const defaultFrom = from.getMockImplementation();
+        afterTest = () => from.mockImplementation(defaultFrom);
+        from.mockImplementation(() => {
+            const chain: Record<string, unknown> = {};
+            const rows = { data: [{ id: 's-1', full_name: 'Азамат', branch_id: 'br-1', is_active: true }], error: null };
+            for (const name of ['select', 'eq', 'order', 'in', 'neq']) chain[name] = jest.fn(() => chain);
+            chain.then = (resolve: (value: unknown) => unknown) => Promise.resolve(rows).then(resolve);
+            return chain;
+        });
+        rpc.mockResolvedValue({
+            data: { total: 1, rows: [{
+                id: 'dcda5923-0000-4000-8000-000000000001', status: 'confirmed', start_at: '2030-01-01T05:00:00Z', end_at: '2030-01-01T05:30:00Z',
+                branch_id: 'br-1', staff_id: 's-1', client_id: null, client_name: null, client_phone: null,
+                service: { name_ru: 'Стрижка', name_ky: null, name_en: null }, staff_name: 'Азамат', booking_services: [],
+            }] },
+            error: null,
+        });
+        renderScreen(ManageBookingsScreen);
+        expect(await screen.findByText('Стрижка')).toBeTruthy();
+        expect(screen.getByText(/Клиент у стойки/)).toBeTruthy();
+        expect(screen.queryByText('#dcda5923')).toBeNull();
     });
 });

@@ -1,4 +1,5 @@
 import { useMemo, useState } from 'react';
+import { formatInTimeZone } from 'date-fns-tz';
 import { Modal, ScrollView, StyleSheet, Text, View } from 'react-native';
 import { useQuery } from '@tanstack/react-query';
 
@@ -11,7 +12,8 @@ import { MIN_TOUCH_TARGET } from '../../constants/accessibility';
 import { colors } from '../../constants/colors';
 import { elevation, layout, radii, space, typeScale } from '../../constants/theme';
 import { useLanguage } from '../../i18n';
-import { loadRescheduleSlots, rescheduleDays, type RescheduleTarget } from '../../lib/bookingReschedule';
+import { loadRescheduleSlots, rescheduleDays, rescheduleInitialDay, type RescheduleTarget } from '../../lib/bookingReschedule';
+import { usePublicWorkLocations, workingDaysOf } from '../../lib/workingDays';
 import { formatBookingDateLabel } from '../booking/bookingFormat';
 
 type Props = {
@@ -28,7 +30,18 @@ export function RescheduleSheet({ visible, target, timeZone, isSubmitting, onClo
     const { t, locale } = useLanguage();
     const tz = resolveBusinessTimeZone(timeZone);
     const days = useMemo(() => rescheduleDays(tz), [tz]);
-    const [day, setDay] = useState(days[0]);
+    // The master's working days at the booking's branch (when the server knows them all).
+    const workLocations = usePublicWorkLocations(visible ? target.bizId : null, days[0], days[days.length - 1]);
+    const workingDays = useMemo(
+        () => workingDaysOf(workLocations.data, { branchId: target.branchId, staffIds: [target.staffId] }),
+        [workLocations.data, target.branchId, target.staffId],
+    );
+    const bookingDay = formatInTimeZone(new Date(target.startAt), tz, 'yyyy-MM-dd');
+    // Until a day is tapped the picker follows the booking's day / the next working day, also
+    // once the working days arrive.
+    const [chosenDay, setChosenDay] = useState<string | null>(null);
+    const day = chosenDay ?? rescheduleInitialDay(days, bookingDay, workingDays);
+    const setDay = setChosenDay;
     const [selected, setSelected] = useState<string | null>(null);
 
     const slotsQuery = useQuery({
@@ -52,19 +65,22 @@ export function RescheduleSheet({ visible, target, timeZone, isSubmitting, onClo
                         {days.map((value) => {
                             const label = formatBookingDateLabel(value, locale);
                             const active = value === day;
+                            const dayOff = !!workingDays && !workingDays.has(value);
                             return (
                                 <MotionPressable
                                     key={value}
-                                    style={[styles.dayChip, active && styles.chipSelected]}
+                                    style={[styles.dayChip, active && styles.chipSelected, dayOff && styles.dayOff]}
                                     onPress={() => { setDay(value); setSelected(null); }}
-                                    accessibilityState={{ selected: active }}
-                                    accessibilityLabel={`${label.weekday}, ${label.dayMonth}`}
+                                    disabled={dayOff}
+                                    accessibilityState={{ selected: active, disabled: dayOff }}
+                                    accessibilityLabel={[label.weekday, label.dayMonth, dayOff ? t('booking.step4.dayOff') : null].filter(Boolean).join(', ')}
+                                    testID={`reschedule-day-${value}`}
                                 >
                                     <Text style={[styles.dayWeekday, active && styles.chipTextSelected]}>{label.weekday}</Text>
                                     <Text style={[styles.dayNumber, active && styles.chipTextSelected]}>{label.day}</Text>
                                     {/* The two weeks can cross a month: the chip names it. */}
                                     <Text style={[styles.dayMonth, active && styles.chipTextSelected]} numberOfLines={1}>
-                                        {label.month}
+                                        {dayOff ? t('booking.step4.dayOff') : label.month}
                                     </Text>
                                 </MotionPressable>
                             );
@@ -177,6 +193,7 @@ const styles = StyleSheet.create({
     },
     slotText: { ...typeScale.bodyStrong, color: colors.text.primary },
     chipSelected: { backgroundColor: colors.accent.primary, borderColor: colors.accent.primary },
+    dayOff: { opacity: 0.45 },
     chipTextSelected: { color: colors.text.light },
     muted: { ...typeScale.callout, fontWeight: '400', color: colors.text.secondary },
     errorRow: { gap: space.sm },

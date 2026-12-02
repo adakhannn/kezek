@@ -7,7 +7,6 @@ import {
     staffForBranch,
     summarizeServices,
     temporaryTransfersOf,
-    validateGuestContacts,
     servicesWithStaff,
 } from '../../screens/booking/bookingSelection';
 import { businessDayBounds } from '../../screens/booking/useClientDayBookings';
@@ -81,7 +80,7 @@ describe('masters working at another branch (C5)', () => {
     });
 });
 
-describe('promotion note and guest form', () => {
+describe('promotion note', () => {
     test('describes promotions as the website summary does', () => {
         expect(describePromotion({ promotion_type: 'free_after_n_visits', title_ru: null, params: { visit_count: 5 } }, ru))
             .toBe('Каждая 5-я услуга бесплатно');
@@ -90,17 +89,6 @@ describe('promotion note and guest form', () => {
         expect(describePromotion({ promotion_type: 'custom', title_ru: 'Осенняя акция', params: null }, ru)).toBe('Осенняя акция');
         expect(describePromotion({ promotion_type: 'custom', title_ru: null, params: null }, ru))
             .toBe('Доступно специальное предложение');
-    });
-
-    test('the guest needs a name and an E.164 phone; email is optional', () => {
-        const ok = { name: 'Айбек', phone: '+996555123456', email: '' };
-        expect(validateGuestContacts(ok)).toBeNull();
-        expect(validateGuestContacts({ ...ok, name: ' ' })).toBe('booking.guest.nameRequired');
-        expect(validateGuestContacts({ ...ok, name: 'A' })).toBe('booking.guest.nameInvalid');
-        expect(validateGuestContacts({ ...ok, phone: '' })).toBe('booking.guest.phoneRequired');
-        expect(validateGuestContacts({ ...ok, phone: '0555123456' })).toBe('booking.guest.phoneInvalid');
-        expect(validateGuestContacts({ ...ok, email: 'nope' })).toBe('booking.guest.emailInvalid');
-        expect(validateGuestContacts({ ...ok, email: 'a@b.kg' })).toBeNull();
     });
 });
 

@@ -182,7 +182,7 @@ export function useHomeScreenData() {
 
     // Every public category, not only those of the filtered results (B3): a chip stays after it
     // is picked. Labels come from the categories table, like the web home page.
-    const { data: publicCategories } = useQuery({
+    const { data: publicCategories, refetch: refetchCategories } = useQuery({
         queryKey: ['public-categories'],
         queryFn: fetchPublicCategories,
         staleTime: 30 * 60 * 1000,
@@ -284,16 +284,19 @@ export function useHomeScreenData() {
 
     const categoryLabels = publicCategories?.labels ?? EMPTY_LABELS;
 
+    // Only named categories become chips (namedCategories in the section): until the names load
+    // there are no chips rather than slugs.
     const availableCategories = useMemo(
         () =>
             mergeCategorySlugs(publicCategories?.slugs ?? [], seenCategorySlugs, selectedCategory ? [selectedCategory] : [])
-                .sort((a, b) => (categoryLabels[a] ?? a).localeCompare(categoryLabels[b] ?? b)),
+                .filter((slug) => !!categoryLabels[slug])
+                .sort((a, b) => categoryLabels[a].localeCompare(categoryLabels[b])),
         [categoryLabels, publicCategories?.slugs, seenCategorySlugs, selectedCategory],
     );
 
     const onRefresh = async () => {
         setRefreshing(true);
-        await Promise.all([refetchBusinesses()]);
+        await Promise.all([refetchBusinesses(), refetchCategories()]);
         setRefreshing(false);
     };
 

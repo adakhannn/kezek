@@ -56,6 +56,8 @@ export type RootStackParamList = {
     /** Business management: the website's /dashboard home, bookings, analytics, finance, packages, applications. */
     ManageOverview: ManageRouteParams;
     ManageBookings: ManageRouteParams;
+    /** One booking in the business cabinet: details and the owner's / manager's actions. */
+    ManageBookingDetails: ManageRouteParams & { bookingId: string };
     ManageAnalytics: ManageRouteParams;
     ManageFinance: ManageRouteParams;
     /** One master's finance stats of the period (the website's /api/dashboard/finance/[id]/stats). */

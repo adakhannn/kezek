@@ -12,11 +12,15 @@ import type { RootStackParamList } from '../../../navigation/types';
 import { useCurrentBusinessReady } from '../opsKit/format';
 import { LoadError, ScreenSkeleton } from '../opsKit/ui';
 import BookingsCalendarTab from './BookingsCalendarTab';
-import { fetchBookingOptions } from './bookingsData';
+import { fetchBookingOptions, type BranchOption, type StaffOption } from './bookingsData';
 import BookingsListTab from './BookingsListTab';
 import QuickDeskTab from './QuickDeskTab';
+import { useStaffNamesakeNotes } from './staffNames';
 
 export type BookingsTab = 'calendar' | 'list' | 'desk';
+
+const NO_STAFF: StaffOption[] = [];
+const NO_BRANCHES: BranchOption[] = [];
 
 /**
  * The website's /dashboard/bookings: the day calendar by master, the list with search, filters,
@@ -33,6 +37,8 @@ export default function ManageBookingsScreen() {
         queryFn: () => fetchBookingOptions(params.bizId),
         enabled: business.ready,
     });
+    // Two masters with one name get a second line (branch, or contact) in every picker of the tabs.
+    const staffNotes = useStaffNamesakeNotes(params.bizId, options.data?.staff ?? NO_STAFF, options.data?.branches ?? NO_BRANCHES);
 
     if (business.error) return <LoadError screen title={t('manager.manage.selectError')} onRetry={business.retry} />;
     if (!business.ready || options.isLoading) return <ScreenSkeleton testID="manage-bookings-loading" />;
@@ -54,11 +60,11 @@ export default function ManageBookingsScreen() {
                 />
             </View>
             {tab === 'calendar' ? (
-                <BookingsCalendarTab bizId={params.bizId} timezone={timezone} options={options.data} />
+                <BookingsCalendarTab bizId={params.bizId} timezone={timezone} options={options.data} staffNotes={staffNotes} />
             ) : tab === 'list' ? (
-                <BookingsListTab bizId={params.bizId} timezone={timezone} branches={options.data.branches} />
+                <BookingsListTab bizId={params.bizId} timezone={timezone} branches={options.data.branches} staffNotes={staffNotes} />
             ) : (
-                <QuickDeskTab bizId={params.bizId} timezone={timezone} options={options.data} />
+                <QuickDeskTab bizId={params.bizId} timezone={timezone} options={options.data} staffNotes={staffNotes} />
             )}
         </View>
     );

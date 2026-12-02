@@ -1,7 +1,12 @@
 import { createTranslate } from '../../../i18n';
+import { supabase } from '../../../lib/supabase';
+import { fetchCalendarDay, fetchDashboardBooking } from '../../../screens/manage/bookings/bookingsData';
+import { staffNamesakeNotes, staffPickerLabel } from '../../../screens/manage/bookings/staffNames';
 import { bookingRowActions } from '../../../screens/manage/bookings/BookingRowActions';
 import { calendarCsv, groupByStaff } from '../../../screens/manage/bookings/BookingsCalendarTab';
 import {
+    bookingClientLabel,
+    bookingServiceNames,
     bookingStatusLabelKey,
     DASHBOARD_BOOKINGS_PAGE_SIZE,
     dashboardBookingsRpcArgs,
@@ -9,8 +14,18 @@ import {
     parseDashboardBookingsPage,
     servicesSummary,
     type BookingsSelection,
+    type DashboardBookingRow,
 } from '../../../screens/manage/bookings/bookingsQuery';
 import { dayBoundsInTz } from '../../../screens/manage/opsKit/dates';
+
+function bookingRow(overrides: Partial<DashboardBookingRow> = {}): DashboardBookingRow {
+    return {
+        id: 'b-1', status: 'confirmed', start_at: '2026-11-26T04:00:00Z', end_at: '2026-11-26T04:30:00Z',
+        branch_id: null, staff_id: 's-1', client_id: null, client_name: null, client_phone: null,
+        service: null, staff_name: null, booking_services: [],
+        ...overrides,
+    };
+}
 
 const base: BookingsSelection = {
     bizId: 'biz-1',
@@ -103,9 +118,9 @@ describe('row texts and actions', () => {
 describe('day calendar', () => {
     const staff = [{ id: 's-1', full_name: 'Азамат', branch_id: 'br-1' }, { id: 's-2', full_name: 'Бек', branch_id: 'br-2' }];
     const items = [
-        { id: 'b-2', staff_id: 's-1', start_at: '2026-11-26T09:00:00Z', end_at: '2026-11-26T09:30:00Z', status: 'hold' as const, booking_services: [] },
-        { id: 'b-1', staff_id: 's-1', start_at: '2026-11-26T04:00:00Z', end_at: '2026-11-26T04:30:00Z', status: 'confirmed' as const, booking_services: [] },
-        { id: 'b-3', staff_id: 's-9', start_at: '2026-11-26T04:00:00Z', end_at: '2026-11-26T04:30:00Z', status: 'confirmed' as const, booking_services: [] },
+        bookingRow({ id: 'b-2', staff_id: 's-1', start_at: '2026-11-26T09:00:00Z', end_at: '2026-11-26T09:30:00Z', status: 'hold' }),
+        bookingRow({ id: 'b-1', staff_id: 's-1', start_at: '2026-11-26T04:00:00Z', end_at: '2026-11-26T04:30:00Z' }),
+        bookingRow({ id: 'b-3', staff_id: 's-9', start_at: '2026-11-26T04:00:00Z', end_at: '2026-11-26T04:30:00Z' }),
     ];
 
     test('groups the shown masters\' bookings in time order', () => {
@@ -117,5 +132,91 @@ describe('day calendar', () => {
         expect(calendarCsv(items.slice(0, 1), 'Asia/Bishkek')).toBe(
             '"id","staff_id","start_at","end_at","status"\n"b-2","s-1","2026-11-26 15:00","2026-11-26 15:30","hold"',
         );
+    });
+});
+
+describe('business booking labels', () => {
+    const t = createTranslate('ru');
+
+    test('the client reads the same everywhere: name, account, or a walk-in at the desk', () => {
+        expect(bookingClientLabel({ client_name: ' Айбек ', client_id: null }, t)).toBe('Айбек');
+        expect(bookingClientLabel({ client_name: null, client_id: 'u-1' }, t)).toBe('Клиент');
+        expect(bookingClientLabel({ client_name: '', client_id: null }, t)).toBe('Клиент у стойки');
+    });
+
+    test('the services of a booking come from booking_services, else from its main service', () => {
+        const haircut = { name_ru: 'Стрижка', name_ky: 'Чач кыркуу', name_en: 'Haircut' };
+        expect(bookingServiceNames(bookingRow({ service: haircut }), 'ru')).toBe('Стрижка');
+        expect(bookingServiceNames(bookingRow({ service: haircut }), 'en')).toBe('Haircut');
+        expect(bookingServiceNames(bookingRow({
+            service: haircut,
+            booking_services: [
+                { duration_min: 30, service: haircut },
+                { duration_min: 15, service: { name_ru: 'Борода', name_ky: null, name_en: null } },
+            ],
+        }), 'ru')).toBe('Стрижка + Борода');
+        expect(bookingServiceNames(bookingRow(), 'ru')).toBe('');
+    });
+});
+
+describe('namesake masters', () => {
+    const branches = [{ id: 'br-1', name: 'Центр' }, { id: 'br-2', name: 'Восток' }];
+
+    test('namesakes get their branch; a unique name gets nothing', () => {
+        const notes = staffNamesakeNotes([
+            { id: 's-1', full_name: 'Адахан Осоров', branch_id: 'br-1' },
+            { id: 's-2', full_name: 'адахан осоров ', branch_id: 'br-2' },
+            { id: 's-3', full_name: 'Бек', branch_id: 'br-1' },
+        ], branches);
+        expect([...notes]).toEqual([['s-1', 'Центр'], ['s-2', 'Восток']]);
+        expect(staffPickerLabel({ id: 's-1', full_name: 'Адахан Осоров', branch_id: 'br-1' }, notes)).toBe('Адахан Осоров · Центр');
+        expect(staffPickerLabel({ id: 's-3', full_name: 'Бек', branch_id: 'br-1' }, notes)).toBe('Бек');
+    });
+
+    test('namesakes in one branch are told apart by their contact', () => {
+        const staff = [
+            { id: 's-1', full_name: 'Адахан Осоров', branch_id: 'br-1' },
+            { id: 's-2', full_name: 'Адахан Осоров', branch_id: 'br-1' },
+        ];
+        const contacts = new Map([['s-1', 'owner@example.com'], ['s-2', '+996555000111']]);
+        expect(staffNamesakeNotes(staff, branches, contacts).get('s-2')).toBe('Центр · +996555000111');
+        expect(staffNamesakeNotes(staff, branches).get('s-2')).toBe('Центр');
+    });
+});
+
+describe('business booking reads', () => {
+    const rpc = supabase.rpc as jest.Mock;
+    afterEach(() => rpc.mockReset());
+
+    test('the day calendar reads the list RPC for the business day, page by page, in time order', async () => {
+        const first = Array.from({ length: 100 }, (_, index) => bookingRow({
+            id: `b-${String(index).padStart(3, '0')}`,
+            start_at: `2026-11-26T${String(4 + (index % 10)).padStart(2, '0')}:00:00Z`,
+        }));
+        rpc
+            .mockResolvedValueOnce({ data: { total: 101, rows: first }, error: null })
+            .mockResolvedValueOnce({ data: { total: 101, rows: [bookingRow({ id: 'b-early', start_at: '2026-11-26T03:00:00Z' })] }, error: null });
+        const rows = await fetchCalendarDay('biz-1', '2026-11-26', 'Asia/Bishkek');
+        expect(rpc).toHaveBeenNthCalledWith(1, 'dashboard_bookings_page', {
+            p_biz_id: 'biz-1',
+            p_status: 'notCancelled',
+            p_start_from: '2026-11-25T18:00:00.000Z',
+            p_start_before: '2026-11-26T18:00:00.000Z',
+            p_limit: 100,
+            p_offset: 0,
+        });
+        expect(rpc).toHaveBeenNthCalledWith(2, 'dashboard_bookings_page', expect.objectContaining({ p_offset: 100 }));
+        expect(rows).toHaveLength(101);
+        expect(rows[0].id).toBe('b-early');
+    });
+
+    test('one booking of the business is the list row searched by its full id', async () => {
+        const id = '3f2b1c4d-0000-4000-8000-000000000001';
+        rpc.mockResolvedValueOnce({ data: { total: 1, rows: [bookingRow({ id, client_name: 'Айбек' })] }, error: null });
+        await expect(fetchDashboardBooking('biz-1', id)).resolves.toEqual(expect.objectContaining({ id, client_name: 'Айбек' }));
+        expect(rpc).toHaveBeenCalledWith('dashboard_bookings_page', { p_biz_id: 'biz-1', p_status: 'any', p_search: id, p_limit: 5, p_offset: 0 });
+
+        rpc.mockResolvedValueOnce({ data: { total: 0, rows: [] }, error: null });
+        await expect(fetchDashboardBooking('biz-1', id)).resolves.toBeNull();
     });
 });

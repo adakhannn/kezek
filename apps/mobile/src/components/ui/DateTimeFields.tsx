@@ -406,16 +406,24 @@ export function DateNavigator({
                 >
                     <Ionicons name="chevron-forward" size={20} color={colors.text.primary} />
                 </Pressable>
-                {value !== today && (!minDate || today >= minDate) && (!maxDate || today <= maxDate) ? (
-                    <Pressable
-                        onPress={() => onChange(today)}
-                        disabled={disabled}
-                        accessibilityRole="button"
-                        style={styles.todayChip}
-                        testID={testID ? `${testID}-today` : undefined}
-                    >
-                        <Text style={styles.todayText}>{t('ui.date.today')}</Text>
-                    </Pressable>
+                {(!minDate || today >= minDate) && (!maxDate || today <= maxDate) ? (
+                    // Always laid out when today is reachable, invisible on today itself: the
+                    // arrows keep their place when the chip appears.
+                    value !== today ? (
+                        <Pressable
+                            onPress={() => onChange(today)}
+                            disabled={disabled}
+                            accessibilityRole="button"
+                            style={styles.todayChip}
+                            testID={testID ? `${testID}-today` : undefined}
+                        >
+                            <Text style={styles.todayText}>{t('ui.date.today')}</Text>
+                        </Pressable>
+                    ) : (
+                        <View style={[styles.todayChip, styles.todayHidden]} accessibilityElementsHidden importantForAccessibility="no-hide-descendants" pointerEvents="none">
+                            <Text style={styles.todayText}>{t('ui.date.today')}</Text>
+                        </View>
+                    )
                 ) : null}
             </View>
             {picker.sheet}
@@ -488,6 +496,7 @@ const styles = StyleSheet.create({
         borderRadius: radii.pill,
         backgroundColor: colors.tone.accent.bg,
     },
+    todayHidden: { opacity: 0 },
     todayText: { ...typeScale.callout, fontWeight: '600', color: colors.tone.accent.fg },
     sheet: {
         backgroundColor: colors.surface.card,

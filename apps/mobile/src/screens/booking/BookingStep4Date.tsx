@@ -10,7 +10,10 @@ import { useLanguage } from '../../i18n';
 import { RootStackParamList } from '../../navigation/types';
 import { trackMobileEvent } from '../../lib/analytics';
 import { BookingContextLine, BookingStepScreen } from './BookingStepLayout';
+import { workingDaysOf } from '../../lib/workingDays';
+import { ANY_STAFF } from './bookingSelection';
 import { useBookingStep4Dates } from './useBookingStep4Dates';
+import { useBookingWorkLocationsAnswer } from './useBookingWorkLocations';
 
 type NavigationProp = NativeStackNavigationProp<RootStackParamList>;
 
@@ -20,6 +23,14 @@ export default function BookingStep4Date() {
     const { bookingData, setSelectedDate } = useBooking();
     const { dates, todayInTz, formatDateLabel } = useBookingStep4Dates(bookingData.business?.tz);
     const { t } = useLanguage();
+    // With the explicit schedules the server lists every working day: the others are days off of
+    // the chosen master (any master of the branch for "Любой мастер") and have no free time.
+    const workLocations = useBookingWorkLocationsAnswer(bookingData.business?.id, bookingData.business?.tz);
+    const workingDays = workingDaysOf(workLocations.data, {
+        branchId: bookingData.branchId,
+        staffIds: bookingData.staffId && bookingData.staffId !== ANY_STAFF ? [bookingData.staffId] : null,
+    });
+    const isDayOff = (date: string) => !!workingDays && !workingDays.has(date);
 
     const handleSelectDate = (date: string) => {
         setSelectedDate(date);
@@ -43,7 +54,7 @@ export default function BookingStep4Date() {
         <BookingStepScreen
             step={4}
             back={() => navigation.goBack()}
-            next={{ title: t('booking.nav.next'), onPress: handleNext, disabled: !bookingData.selectedDate }}
+            next={{ title: t('booking.nav.next'), onPress: handleNext, disabled: !bookingData.selectedDate || isDayOff(bookingData.selectedDate) }}
         >
             <BookingContextLine name={bookingData.business?.name} />
             <Section title={t('booking.progress.date')}>
@@ -57,6 +68,7 @@ export default function BookingStep4Date() {
                         const dateLabel = formatDateLabel(date);
                         const isToday = date === todayInTz;
                         const selected = bookingData.selectedDate === date;
+                        const dayOff = isDayOff(date);
 
                         return (
                             <Pressable
@@ -65,16 +77,20 @@ export default function BookingStep4Date() {
                                     styles.day,
                                     isToday ? styles.dayToday : null,
                                     selected ? styles.daySelected : null,
+                                    dayOff ? styles.dayOff : null,
                                     pressed ? styles.pressed : null,
                                 ]}
                                 onPress={() => handleSelectDate(date)}
+                                disabled={dayOff}
                                 accessibilityRole="radio"
-                                accessibilityState={{ selected, checked: selected }}
+                                accessibilityState={{ selected, checked: selected, disabled: dayOff }}
                                 accessibilityLabel={[
                                     isToday ? t('booking.step4.today') : null,
                                     dateLabel.weekday,
                                     dateLabel.dayMonth,
+                                    dayOff ? t('booking.step4.dayOff') : null,
                                 ].filter(Boolean).join(', ')}
+                                testID={`booking-day-${date}`}
                             >
                                 <Text style={[styles.weekday, selected ? styles.textSelected : null]}>
                                     {isToday ? t('booking.step4.today') : dateLabel.weekday}
@@ -82,8 +98,8 @@ export default function BookingStep4Date() {
                                 <Text style={[styles.dayNumber, selected ? styles.textSelected : null]}>
                                     {dateLabel.day}
                                 </Text>
-                                <Text style={[styles.month, selected ? styles.textSelected : null]}>
-                                    {dateLabel.month}
+                                <Text style={[styles.month, selected ? styles.textSelected : null]} numberOfLines={1}>
+                                    {dayOff ? t('booking.step4.dayOff') : dateLabel.month}
                                 </Text>
                             </Pressable>
                         );
@@ -112,6 +128,7 @@ const styles = StyleSheet.create({
     },
     dayToday: { borderColor: colors.tone.accent.border },
     daySelected: { backgroundColor: colors.accent.primary, borderColor: colors.accent.primary },
+    dayOff: { opacity: 0.45 },
     pressed: { opacity: colors.interactive.pressedOpacity },
     weekday: { ...typeScale.caption, color: colors.text.secondary, textAlign: 'center' },
     dayNumber: { ...typeScale.metric, color: colors.text.primary },

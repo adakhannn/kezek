@@ -131,12 +131,12 @@ describe('DashboardScreen (O1)', () => {
         await waitFor(() => expect(mockShowToast).toHaveBeenCalledWith('У вас недостаточно прав для этого действия.', 'error'));
     });
 
-    test('tapping a booking opens its details; several businesses can be switched', async () => {
+    test('tapping a booking opens its business card; several businesses can be switched', async () => {
         mockApi({ businesses: [BIZ, OTHER], bookings: { 'biz-1:today': [booking('b-1')], 'biz-2:today': [booking('b-2', { service: { name_ru: 'Укладка' } })] } });
         renderScreen();
 
         fireEvent.press(await screen.findByTestId('manager-booking-b-1'));
-        expect(mockNavigate).toHaveBeenCalledWith('BookingDetails', { id: 'b-1' });
+        expect(mockNavigate).toHaveBeenCalledWith('ManageBookingDetails', { bizId: 'biz-1', bizName: 'Low Fade', tz: 'Asia/Bishkek', bookingId: 'b-1' });
 
         fireEvent.press(screen.getByText('Barber One'));
         expect(await screen.findByText('Укладка')).toBeTruthy();

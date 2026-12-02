@@ -27,6 +27,7 @@ import type { RootStackParamList } from '../../navigation/types';
 import { cancelStaffInvitation, fetchStaffList, runStaffAction } from './api';
 import { staffLimitLine } from '../manage/billing/billingData';
 import { usePlanErrorPrompt } from '../manage/billing/planErrors';
+import { getErrorMessage } from '../../lib/errors';
 import { staffErrorMessage } from './errors';
 import { staffQueryKeys } from './queryKeys';
 import { filterStaffRows, pageOf, staffCounts, type StaffStatusFilter } from './staffForm';
@@ -144,8 +145,9 @@ export default function ManageStaffListScreen() {
         return (
             <Screen>
                 <ErrorState
-                    title={t('manageStaff.loadError')}
-                    message={staffErrorMessage(list.error, t('staff.checkConnection'), t)}
+                    title={t('manageStaff.staff.listLoadError')}
+                    // A failed read gets the app's message: the server's text names one employee.
+                    message={getErrorMessage(list.error, t('staff.checkConnection'), t)}
                     onRetry={() => void list.refetch()}
                 />
             </Screen>

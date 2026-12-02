@@ -1,11 +1,12 @@
 import React from 'react';
-import { render, screen } from '@testing-library/react-native';
+import { fireEvent, render, screen } from '@testing-library/react-native';
 import { QueryClientProvider } from '@tanstack/react-query';
 
 import CabinetScreen from '../../screens/CabinetScreen';
 import { apiRequest } from '../../lib/api';
 import { loadOfflineBookings } from '../../lib/offlineBookingsStorage';
 import { supabase } from '../../lib/supabase';
+import { NavigationSessionProvider } from '../../navigation/NavigationSessionContext';
 import { shouldStackCabinetHeader } from '../../screens/cabinet/CabinetScreenSections';
 import { createTestQueryClient } from '../testQueryClient';
 
@@ -64,6 +65,46 @@ describe('CabinetScreen', () => {
         expect(await screen.findByText('test@example.com')).toBeTruthy();
     });
 
+    test('the header names the person by the profile name, not the e-mail', async () => {
+        const from = supabase.from as jest.Mock;
+        const defaultFrom = from.getMockImplementation();
+        from.mockImplementation((table: string) => {
+            const chain: Record<string, jest.Mock> = {
+                select: jest.fn(() => chain),
+                eq: jest.fn(() => chain),
+                maybeSingle: jest.fn(async () => ({ data: table === 'profiles' ? { full_name: 'Айбек Асанов' } : null, error: null })),
+            };
+            return chain;
+        });
+        try {
+            renderWithProviders(<CabinetScreen />);
+            expect(await screen.findByText('Айбек Асанов')).toBeTruthy();
+            expect(screen.queryByText('test@example.com')).toBeNull();
+        } finally {
+            from.mockImplementation(defaultFrom);
+        }
+    });
+
+    test('right after a sign-in a read that raced the session is asked again, never "user not found"', async () => {
+        const sessionMissing = Object.assign(new Error('Auth session missing!'), { name: 'AuthSessionMissingError' });
+        mockedSupabase.auth.getUser.mockResolvedValueOnce({ data: { user: null }, error: sessionMissing });
+        const session = { user: { id: 'test-user-id' } } as never;
+
+        render(
+            <QueryClientProvider client={createTestQueryClient()}>
+                <NavigationSessionProvider value={{ session, hasSession: true }}>
+                    <CabinetScreen />
+                </NavigationSessionProvider>
+            </QueryClientProvider>,
+        );
+
+        expect(await screen.findByText('test@example.com')).toBeTruthy();
+        expect(screen.queryByText('Пользователь не найден')).toBeNull();
+        // Asked again for the new session, once: no retry loop.
+        await new Promise((resolve) => setTimeout(resolve, 50));
+        expect(mockedSupabase.auth.getUser.mock.calls.length).toBeLessThanOrEqual(3);
+    });
+
     test('stacks the hero through the 412dp mobile profile', () => {
         expect(shouldStackCabinetHeader(360)).toBe(true);
         expect(shouldStackCabinetHeader(412)).toBe(true);
@@ -77,7 +118,16 @@ describe('CabinetScreen', () => {
         expect(await screen.findByRole('tab', { name: 'История записей' })).toBeTruthy();
     });
 
-    test('offers sign-out recovery when the session user is unavailable', async () => {
+    test('offers sign-out recovery when the session has no user', async () => {
+        mockedSupabase.auth.getUser.mockResolvedValueOnce({ data: { user: null }, error: null });
+
+        renderWithProviders(<CabinetScreen />);
+
+        expect(await screen.findByText('Пользователь не найден')).toBeTruthy();
+        expect(await screen.findByText('Выйти и войти снова')).toBeTruthy();
+    });
+
+    test('a failed account read is an error with retry, not "user not found" (FE-08)', async () => {
         mockedSupabase.auth.getUser.mockResolvedValueOnce({
             data: { user: null },
             error: new Error('network unavailable'),
@@ -85,8 +135,9 @@ describe('CabinetScreen', () => {
 
         renderWithProviders(<CabinetScreen />);
 
-        expect(await screen.findByText('Пользователь не найден')).toBeTruthy();
-        expect(await screen.findByText('Выйти и войти снова')).toBeTruthy();
+        fireEvent.press(await screen.findByText('Повторить'));
+        expect(await screen.findByText('Пока нет предстоящих записей')).toBeTruthy();
+        expect(screen.queryByText('Пользователь не найден')).toBeNull();
     });
 
     test('renders empty upcoming bookings state', async () => {

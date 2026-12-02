@@ -32,6 +32,11 @@ export const layout = {
     fieldGap: space.lg,
     /** Space a floating tab bar covers at the bottom of a tab screen (bar 74-84 + 12 offset + air). */
     tabBarClearance: Platform.select({ ios: 120, default: 108 }) as number,
+    /**
+     * Height of a native-stack navigation header below the status bar (iOS 44, Android 64 for
+     * Material 3). Overlays outside the navigator (the toast) start below it.
+     */
+    headerHeight: Platform.select({ ios: 44, default: 64 }) as number,
     /** Height of the sticky action bar of a form (button 52 + padding). */
     actionBarHeight: 84,
     maxContentWidth: 640,

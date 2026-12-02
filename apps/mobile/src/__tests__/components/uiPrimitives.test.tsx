@@ -10,7 +10,8 @@ import FeedbackBanner from '../../components/ui/FeedbackBanner';
 import Input from '../../components/ui/Input';
 import LoadingSpinner from '../../components/ui/LoadingSpinner';
 import OfflineBanner from '../../components/ui/OfflineBanner';
-import Toast from '../../components/ui/Toast';
+import Toast, { toastDuration } from '../../components/ui/Toast';
+import { layout } from '../../constants/theme';
 
 describe('UI primitive behavior contracts', () => {
     afterEach(() => {
@@ -81,7 +82,46 @@ describe('UI primitive behavior contracts', () => {
         );
 
         const style = StyleSheet.flatten(screen.UNSAFE_getByProps({ accessibilityRole: 'alert' }).props.style);
-        expect(style).toEqual(expect.objectContaining({ top: 55, left: 26, right: 28 }));
+        // Below the notch AND the navigation header, so the header title is never covered.
+        expect(style).toEqual(expect.objectContaining({ top: 47 + layout.headerHeight + 8, left: 26, right: 28 }));
+    });
+
+    test('Toast is opaque and dismissible by a tap', () => {
+        jest.useFakeTimers();
+        const onHide = jest.fn();
+        render(<Toast message="Запись перенесена" type="success" visible onHide={onHide} />);
+
+        const toast = screen.getByTestId('toast');
+        const bg = StyleSheet.flatten(toast.props.style).backgroundColor as string;
+        expect(bg).toMatch(/^#[0-9a-f]{6}$/i);
+
+        fireEvent.press(toast);
+        act(() => {
+            jest.advanceTimersByTime(500);
+        });
+        expect(onHide).toHaveBeenCalledTimes(1);
+    });
+
+    test('toastDuration follows the text length, errors stay longer', () => {
+        expect(toastDuration('Ок')).toBe(3000);
+        expect(toastDuration('Ок', 'error')).toBe(5000);
+        const long = 'Запись без входа сейчас доступна только на сайте. Войдите, чтобы записаться в приложении.';
+        expect(toastDuration(long)).toBeGreaterThan(5000);
+        expect(toastDuration(long.repeat(10), 'error')).toBe(10000);
+    });
+
+    test('Toast without an explicit duration stays for its reading time', () => {
+        jest.useFakeTimers();
+        const onHide = jest.fn();
+        render(<Toast message="Создана запись #1234" type="success" visible onHide={onHide} />);
+        act(() => {
+            jest.advanceTimersByTime(2900);
+        });
+        expect(onHide).not.toHaveBeenCalled();
+        act(() => {
+            jest.advanceTimersByTime(1000);
+        });
+        expect(onHide).toHaveBeenCalledTimes(1);
     });
 
     test('FeedbackBanner provides an accessible close action', () => {

@@ -1,7 +1,7 @@
 import { apiRequest } from '../../../lib/api';
 import { supabase } from '../../../lib/supabase';
-import { dayRangeInclusive } from '../opsKit/dates';
-import { parseDashboardBookingsPage, type BookingStatus, type BookingsRpcArgs } from './bookingsQuery';
+import { dayBoundsInTz } from '../opsKit/dates';
+import { parseDashboardBookingsPage, type BookingsRpcArgs, type DashboardBookingRow } from './bookingsQuery';
 
 /*
  * The reads of the website's /dashboard/bookings, from the same sources: the option lists of the
@@ -55,37 +55,47 @@ export async function fetchBookingOptions(bizId: string): Promise<BookingOptions
     };
 }
 
-export type CalendarBooking = {
-    id: string;
-    staff_id: string;
-    start_at: string;
-    end_at: string;
-    status: BookingStatus;
-    booking_services: { duration_min: number | null; service: { name_ru?: string; name_ky?: string | null; name_en?: string | null } | null }[];
-};
+/**
+ * A booking of the day calendar: the list row of the website (service, client with the profile
+ * name, master), so the calendar names the visit instead of showing its id.
+ */
+export type CalendarBooking = DashboardBookingRow;
 
-/** The day's bookings of the business, cancelled ones left out (the website's day calendar). */
+const CALENDAR_PAGE_SIZE = 100;
+/** A business day is far below this; the cap only stops a runaway loop. */
+const CALENDAR_MAX_PAGES = 10;
+
+/**
+ * The day's bookings of the business, cancelled ones left out, in time order: the rows of
+ * public.dashboard_bookings_page for the business day (the list's read and access check). The
+ * former direct read had no main service (single-service bookings showed their id) and no client.
+ */
 export async function fetchCalendarDay(bizId: string, date: string, timeZone: string | null | undefined): Promise<CalendarBooking[]> {
-    const { start, end } = dayRangeInclusive(date, timeZone);
-    const { data, error } = await supabase
-        .from('bookings')
-        .select('id, staff_id, start_at, end_at, status, booking_services ( duration_min, service:services (name_ru, name_ky, name_en) )')
-        .eq('biz_id', bizId)
-        .neq('status', 'cancelled')
-        .gte('start_at', start)
-        .lte('start_at', end)
-        .order('start_at', { ascending: true });
-    if (error) throw error;
-    return ((data ?? []) as Record<string, unknown>[]).map((row) => ({
-        id: String(row.id),
-        staff_id: String(row.staff_id),
-        start_at: String(row.start_at),
-        end_at: String(row.end_at),
-        status: row.status as BookingStatus,
-        booking_services: Array.isArray(row.booking_services)
-            ? (row.booking_services as CalendarBooking['booking_services'])
-            : [],
-    }));
+    const { start, end } = dayBoundsInTz(date, timeZone);
+    const rows: CalendarBooking[] = [];
+    for (let page = 0; page < CALENDAR_MAX_PAGES; page += 1) {
+        const result = await fetchBookingsPage({
+            p_biz_id: bizId,
+            p_status: 'notCancelled',
+            p_start_from: start.toISOString(),
+            p_start_before: end.toISOString(),
+            p_limit: CALENDAR_PAGE_SIZE,
+            p_offset: page * CALENDAR_PAGE_SIZE,
+        });
+        rows.push(...result.rows);
+        if (result.rows.length < CALENDAR_PAGE_SIZE || rows.length >= result.total) break;
+    }
+    return rows.sort((a, b) => a.start_at.localeCompare(b.start_at) || a.id.localeCompare(b.id));
+}
+
+/**
+ * One booking of the business as the list shows it (client, phone, master, services) for its
+ * business details screen: the list read searched by the full id, which matches that booking only.
+ * Null when the business has no such booking.
+ */
+export async function fetchDashboardBooking(bizId: string, bookingId: string): Promise<DashboardBookingRow | null> {
+    const result = await fetchBookingsPage({ p_biz_id: bizId, p_status: 'any', p_search: bookingId, p_limit: 5, p_offset: 0 });
+    return result.rows.find((row) => row.id === bookingId) ?? null;
 }
 
 /** One page of the bookings list (public.dashboard_bookings_page). */

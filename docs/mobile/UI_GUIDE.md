@@ -1,6 +1,6 @@
 # Mobile UI guide
 
-**Status:** current engineering guidance, reviewed 2026-11-26.
+**Status:** current engineering guidance, reviewed 2026-12-02.
 **Audience:** anyone (people or agents) building or polishing a screen of `apps/mobile`.
 **Prerequisites:** [CONTRIBUTING.md](../../CONTRIBUTING.md); the product-wide visual direction is in [UI_SYSTEM_FOUNDATION.md](../UI_SYSTEM_FOUNDATION.md), and this guide is its concrete mobile implementation.
 **Source of claims:** the code in `apps/mobile/src/constants/theme.ts`, `apps/mobile/src/constants/colors.ts` and `apps/mobile/src/components/ui/*`, checked by `apps/mobile/src/__tests__/components/designSystem.test.tsx` and `themeContrast.test.ts`.
@@ -61,7 +61,7 @@ All live in `src/components/ui/` and are re-exported from `src/components/ui/ind
 | `KeyValueRow` | Label – value lines (booking details, payouts) | `emphasis` for a total, `tone` for a colored value. |
 | `StatTile` + `StatGrid` | KPIs | `StatGrid columns={2|3}`. Value colored by `tone`. Optional `onPress` to drill down. |
 | `Badge` / `StatusPill` | A short label / a record state with a dot | Tones from `colors.tone`. Do not invent new pill styles. |
-| `ChipGroup` | Filters and small single/multi choices | One line that scrolls sideways (bleeds to the screen edges) — chips never wrap into ragged rows. `layout="wrap"` only for a short fixed set inside a form. Selected chip = filled accent + check. `count` shows a number. |
+| `ChipGroup` | Filters and small single/multi choices | One line that scrolls sideways (bleeds to the screen edges) — chips never wrap into ragged rows. A chip is never wider than the row: a long label wraps to two lines inside it. `layout="wrap"` only for a short fixed set inside a form. Selected chip = filled accent + check. `count` shows a number. |
 | `SegmentedTabs` | 2–4 views of one screen | Labels never wrap (one line, scales down slightly). More than three tabs scroll. Keep labels to one word ("Календарь", "Ресепшен", "Список"). |
 | `FormField` | A text field | `label`, `required`, `hint`, `error`, `prefix`/`suffix` units, `multiline`. Built on `Input` (which also gained these props). |
 | `FieldRow` | Two or three short fields side by side | Price from/to, percent master/salon, lat/lon. |
@@ -70,12 +70,13 @@ All live in `src/components/ui/` and are re-exported from `src/components/ui/ind
 | `DateField` | One date | Shows "Чт, 26 ноября 2026" in the app language, opens the native calendar (Android dialog, iOS sheet with inline calendar), `minDate`/`maxDate`, `clearable`, `timeZone` (business tz decides "today"). Values are `YYYY-MM-DD` business dates. |
 | `TimeField` | A time of day | 24-hour native clock, `minuteInterval`, `compact` for schedule rows ("09:00 – 18:00"). Values are `HH:MM`. |
 | `DateRangeField` | A period | Two DateFields side by side; the end follows the start. |
-| `DateNavigator` | Day-by-day stepping **where the website also steps** | ‹ date › + "Сегодня"; the date label opens the calendar. `step={7}` for weeks, `format` for a custom label. The opsKit `Stepper` (`pickDate` prop) and manageStaff `DateStepper` now open the calendar the same way. |
+| `DateNavigator` | Day-by-day stepping **where the website also steps** | ‹ date › + "Сегодня" (its slot stays laid out on today, so the arrows never move); the date label opens the calendar. `step={7}` for weeks, `format` for a custom label. The opsKit `Stepper` (`pickDate` prop) and manageStaff `DateStepper` now open the calendar the same way. |
 | `useNativePicker` | A custom control that needs the picker | `const picker = useNativePicker(); picker.open({ mode, value, onPick })` and render `{picker.sheet}`. |
 | `Avatar` | A person | Photo (`uri`) or initials on a stable AA-contrast color; falls back to initials if the photo fails. Sizes: 32 dense, 40 list, 44 cards, 56–64 headers, 88 profile. `ring` for selected / "you". |
 | `SkeletonList` / `SkeletonCard` / `SkeletonBlock` | Loading | Respect "reduce motion". |
 | `EmptyState` | Nothing here yet | Tinted icon, short title, one line of message, optional action. `compact` inside sections. |
 | `ErrorState` | A failed read | Defaults to "Не удалось загрузить / Проверьте соединение / Повторить" in the app language; pass `onRetry`. |
+| Toast (`useToast().showToast`) | A short result of an action ("Запись перенесена") | Opaque raised surface with a tone edge, below the navigation header (`layout.headerHeight`), stays for the time its text needs (min 3 s, errors and warnings min 5 s, max 10 s), closes on tap. A form error belongs under its field (`FormField error`), not in a toast. |
 | `ActionBar` | Sticky bottom actions of a stack form or a flow step | One primary + optional secondary (left). Pass as `footer` of `Screen`. **Not on tab screens** (the floating tab bar covers it) — put the save button at the end of the content there. |
 
 ## 4. Layout recipes

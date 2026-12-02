@@ -9,33 +9,46 @@ export type PublicCategories = {
     labels: Record<string, string>;
 };
 
+type CategoryRow = { slug: string | null; name_ru: string | null };
+
 /**
  * Every active category with its name, from GET /api/mobile/categories (the same rows the web home page
  * labels with). Through the web API, like the business list: on networks that block *.supabase.co a
- * direct read failed and the chips showed raw slugs. Missing names must not break the catalog: on an
- * error the chips fall back to the slugs seen in the results.
+ * direct read failed. A failure is thrown (FE-08), not cached as "no categories": the empty answer
+ * used to be kept for 30 minutes after a cold start without network, and the chips then showed only
+ * the slugs of the loaded businesses. React Query retries it and asks again on the next focus.
  */
 export async function fetchPublicCategories(): Promise<PublicCategories> {
-    try {
-        const payload = await apiRequest<{ slug: string | null; name_ru: string | null }[] | { data?: { slug: string | null; name_ru: string | null }[] }>('/mobile/categories');
-        const rows = Array.isArray(payload) ? payload : Array.isArray(payload?.data) ? payload.data : [];
-        const slugs: string[] = [];
-        const labels: Record<string, string> = {};
-        for (const row of rows) {
-            if (!row.slug) continue;
-            slugs.push(row.slug);
-            if (row.name_ru?.trim()) labels[row.slug] = row.name_ru.trim();
-        }
-        return { slugs, labels };
-    } catch (error) {
-        logWarn('HomeScreen', 'Category labels are unavailable', error);
-        return { slugs: [], labels: {} };
+    const payload = await apiRequest<CategoryRow[] | { data?: CategoryRow[] }>('/mobile/categories');
+    const rows = Array.isArray(payload) ? payload : Array.isArray(payload?.data) ? payload.data : null;
+    if (!rows) {
+        logWarn('HomeScreen', 'Unexpected categories answer');
+        throw new Error('Invalid categories response');
     }
+    const slugs: string[] = [];
+    const labels: Record<string, string> = {};
+    for (const row of rows) {
+        if (!row.slug) continue;
+        slugs.push(row.slug);
+        if (row.name_ru?.trim()) labels[row.slug] = row.name_ru.trim();
+    }
+    return { slugs, labels };
 }
 
-/** The category's name, or its slug when the table has none. */
-export function categoryLabel(labels: Record<string, string>, slug: string): string {
-    return Object.prototype.hasOwnProperty.call(labels, slug) ? labels[slug] : slug;
+/**
+ * The category's name, or null when it has none (yet): a slug (`zhenskaya-parikmaherskaya`) is an
+ * identity, never a label, so an unnamed category is simply not shown.
+ */
+export function categoryLabel(labels: Record<string, string>, slug: string): string | null {
+    return Object.prototype.hasOwnProperty.call(labels, slug) ? labels[slug] : null;
+}
+
+/** The named categories of `slugs`, as { slug, label } in the given order. */
+export function namedCategories(labels: Record<string, string>, slugs: readonly string[]): { slug: string; label: string }[] {
+    return slugs.flatMap((slug) => {
+        const label = categoryLabel(labels, slug);
+        return label ? [{ slug, label }] : [];
+    });
 }
 
 /** The union of the lists, first occurrence order, without empty values. */

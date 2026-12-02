@@ -41,6 +41,11 @@ jest.mock('../../lib/api', () => ({
     apiRequest: jest.fn(),
 }));
 
+const CATEGORY_ROWS = [
+    { slug: 'hair', name_ru: 'Парикмахерская' },
+    { slug: 'nails', name_ru: 'Маникюр' },
+];
+
 describe('HomeScreen', () => {
     const mockedApiRequest = apiRequest as jest.MockedFunction<typeof apiRequest>;
     const mockedLocation = Location as jest.Mocked<typeof Location>;
@@ -106,6 +111,10 @@ describe('HomeScreen', () => {
 
             if (endpoint === '/mobile/bookings') {
                 return [];
+            }
+
+            if (endpoint === '/mobile/categories') {
+                return CATEGORY_ROWS;
             }
 
             if (endpoint.startsWith('/api/branches/nearby')) {
@@ -308,6 +317,31 @@ describe('HomeScreen', () => {
         expect(mockedApiRequest).not.toHaveBeenCalledWith('/mobile/businesses?search=Sa');
     });
 
+    test('category chips and card tags show names, never slugs, also while the names fail to load', async () => {
+        let categoriesAnswer: 'fail' | 'names' = 'fail';
+        mockedApiRequest.mockImplementation(async (endpoint: string) => {
+            if (endpoint.startsWith('/mobile/businesses')) {
+                return [{ id: 'biz-1', name: 'Test Salon', slug: 'test-salon', address: null, phones: [], categories: ['zhenskaya-parikmaherskaya'], rating_score: null }];
+            }
+            if (endpoint === '/mobile/categories') {
+                if (categoriesAnswer === 'fail') throw new Error('Network request failed');
+                return [{ slug: 'zhenskaya-parikmaherskaya', name_ru: 'Женская парикмахерская' }];
+            }
+            return [];
+        });
+
+        const view = renderWithProviders(<HomeScreen />);
+        expect(await screen.findByText('Test Salon')).toBeTruthy();
+        // Without names: no chip and no tag with the raw slug.
+        expect(screen.queryByText('zhenskaya-parikmaherskaya')).toBeNull();
+
+        categoriesAnswer = 'names';
+        view.unmount();
+        renderWithProviders(<HomeScreen />);
+        expect((await screen.findAllByText('Женская парикмахерская')).length).toBeGreaterThan(0);
+        expect(screen.queryByText('zhenskaya-parikmaherskaya')).toBeNull();
+    });
+
     test('applies a category filter', async () => {
         renderWithProviders(<HomeScreen />);
 
@@ -337,6 +371,10 @@ describe('HomeScreen', () => {
 
             if (endpoint.startsWith('/mobile/businesses?')) {
                 return [];
+            }
+
+            if (endpoint === '/mobile/categories') {
+                return CATEGORY_ROWS;
             }
 
             return [];
