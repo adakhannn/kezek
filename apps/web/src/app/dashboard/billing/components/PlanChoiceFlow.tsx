@@ -292,9 +292,23 @@ export function PlanChoiceFlow({
                                     .replace('{date}', formatBillingDate(sub.current_period_end, locale))
                                 : t('billing.downgrade.textNoDate', '«{plan}» начнёт действовать со следующего периода.').replace('{plan}', planName)}
                         </p>
-                        <p className="type-caption text-[var(--text-muted)]">
-                            {t('billing.downgrade.limitsNote', 'Если мастеров или филиалов больше лимита нового тарифа, ничего не удалится: добавлять новых будет нельзя, пока не отключите лишних.')}
-                        </p>
+                        {staffOver || branchesOver ? (
+                            <div data-testid="plan-flow-downgrade-over"><AlertBanner
+                                variant="warning"
+                                compact
+                                title={t('billing.downgrade.over', 'Обратите внимание:')}
+                                message={[
+                                    staffOver ? t('billing.offer.staffOver', 'В этом тарифе до {limit} активных мастеров, а у вас {count}. Ничего не удалится, но добавить или включить мастера не получится, пока не отключите лишних.')
+                                        .replace('{limit}', String(plan.max_active_staff)).replace('{count}', String(staffOver)) : '',
+                                    branchesOver ? t('billing.offer.branchesOver', 'В этом тарифе до {limit} филиалов, а у вас {count}. Ничего не удалится, но новый филиал добавить не получится.')
+                                        .replace('{limit}', String(plan.max_branches)).replace('{count}', String(branchesOver)) : '',
+                                ].filter(Boolean).join(' ')}
+                            /></div>
+                        ) : (
+                            <p className="type-caption text-[var(--text-muted)]">
+                                {t('billing.downgrade.limitsNote', 'Если мастеров или филиалов больше лимита нового тарифа, ничего не удалится: добавлять новых будет нельзя, пока не отключите лишних.')}
+                            </p>
+                        )}
                         <div className="flex flex-col-reverse gap-2 sm:flex-row sm:justify-end">
                             <Button type="button" variant="secondary" onClick={onClose} disabled={busy}>{t('common.cancel', 'Отмена')}</Button>
                             <Button type="button" onClick={() => void downgrade()} isLoading={busy} data-testid="plan-flow-downgrade-confirm">

@@ -112,7 +112,13 @@ export default function ManageBillingScreen() {
     const downgrade = async (plan: BillingPlan) => {
         const accepted = await confirm({
             title: t('billing.downgrade.title', { plan: planName(plan, t.locale) }),
-            message: t('billing.downgrade.confirm', { date: periodEnd }),
+            message: [
+                t('billing.downgrade.confirm', { date: periodEnd }),
+                ent?.usage && plan.max_active_staff !== null && ent.usage.active_staff > plan.max_active_staff
+                    ? t('billing.terms.staffOver', { limit: String(plan.max_active_staff), count: String(ent.usage.active_staff) }) : '',
+                ent?.usage && ent.usage.branches > plan.max_branches
+                    ? t('billing.terms.branchesOver', { limit: String(plan.max_branches), count: String(ent.usage.branches) }) : '',
+            ].filter(Boolean).join('\n\n'),
             confirmLabel: t('billing.downgrade.apply'),
             cancelLabel: t('billing.common.back'),
         });

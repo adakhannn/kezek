@@ -102,6 +102,7 @@ describe('PlanChoiceFlow', () => {
     test('409 downgrade_next_period switches to the downgrade step', async () => {
         const overview = billingOverviewFixture({ offer: { ...billingOverviewFixture().offer, accepted: true, accepted_at: '2026-12-01T00:00:00Z' } });
         overview.entitlements!.subscription!.buyer = { legal_name: 'ИП Асанова', inn: '12345678901234', address: 'Ош' };
+        overview.entitlements!.usage = { active_staff: 6, branches: 1, whatsapp_this_month: 0 };
         mockFetch({
             '/api/dashboard/billing/invoices': { status: 409, body: { ok: false, error: 'downgrade_next_period', details: { code: 'BILLING_DOWNGRADE_NEXT_PERIOD' } } },
             '/api/dashboard/billing/downgrade': { body: { ok: true, data: { entitlements: {} } } },
@@ -110,6 +111,7 @@ describe('PlanChoiceFlow', () => {
         render(<PlanChoiceFlow overview={overview} planCode="studio" cycle="month" onClose={jest.fn()} onChanged={jest.fn()} onDowngraded={onDowngraded} />);
         await act(async () => { fireEvent.click(screen.getByTestId('plan-flow-issue')); });
         await waitFor(() => expect(screen.getByTestId('plan-flow-downgrade')).toBeTruthy());
+        expect(screen.getByTestId('plan-flow-downgrade-over').textContent).toContain('до 5 активных мастеров, а у вас 6');
         await act(async () => { fireEvent.click(screen.getByTestId('plan-flow-downgrade-confirm')); });
         await waitFor(() => expect(onDowngraded).toHaveBeenCalled());
         expect(JSON.parse(String(calls[1].init?.body))).toEqual({ plan_code: 'studio' });
