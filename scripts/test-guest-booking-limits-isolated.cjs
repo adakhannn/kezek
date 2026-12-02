@@ -303,7 +303,13 @@ const book = (input, guest = true, actor = user) => JSON.parse(sql(command(rando
     // The limits still hold once only the four-argument command remains.
     expectFailure(command(randomUUID(), guestPayload(1, phoneA, at(4, 10))), /GUEST_PHONE_DAILY_LIMIT/);
 
+    // 20261205090000 makes the booking and slot commands leave out masters over the plan limit. This
+    // suite has no billing tables: billing_launched() is a stub that says "not launched", the state in
+    // which nothing is hidden (test-billing-isolated and tests_critical_scenarios.sql cover the rule).
+    sql(`create schema if not exists private; create function private.billing_launched() returns boolean language sql stable security definer set search_path = pg_catalog, public as 'select false'; revoke all on function private.billing_launched() from public;`);
+    sql(source('20261205090000_billing_over_limit_staff_offline.sql')); sql(source('20261205090100_billing_over_limit_booking_refusal.sql'));
     await assertLiveFunctions(sql, { suite: 'test-guest-booking-limits-isolated.cjs', stubs: {
+      'private.billing_launched()': { reason: 'tariffs not launched: the suite has no billing tables (billing_settings)', skip: ['body'] },
       'public.schedule_contains_booking(uuid,uuid,timestamp with time zone,timestamp with time zone)': {
         reason: 'synthetic schedule: every requested time is inside working hours; the explicit schedule tables are outside this suite',
         skip: ['body'],

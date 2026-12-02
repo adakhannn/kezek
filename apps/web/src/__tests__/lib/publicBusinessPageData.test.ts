@@ -6,7 +6,7 @@ type Call = { method: string; args: unknown[] };
 type Result = { data: unknown; error: unknown };
 
 /** A Supabase stand-in that records each query chain and when it started, relative to the others. */
-function fakeSupabase(results: Record<string, Result>, bookable: Result = { data: true, error: null }) {
+function fakeSupabase(results: Record<string, Result>, bookable: Result = { data: true, error: null }, hidden: Result = { data: [], error: null }) {
     const queries: Array<{ table: string; calls: Call[]; round: number }> = [];
     let round = 0;
     let pending = 0;
@@ -34,7 +34,7 @@ function fakeSupabase(results: Record<string, Result>, bookable: Result = { data
             settle(results[table]).then(resolve, reject);
         return chain;
     });
-    const rpc = jest.fn(() => settle(bookable));
+    const rpc = jest.fn((name: string) => settle(name === 'online_hidden_staff_ids' ? hidden : bookable));
     return { client: { from, rpc } as never, queries, rpc };
 }
 
@@ -49,6 +49,17 @@ const full = (overrides: Partial<Record<string, Result>> = {}) => ({
 });
 
 describe('readPublicBusinessPage', () => {
+    it('leaves out masters over the plan limit; a failed read of them shows everyone', async () => {
+        const staff = { data: [{ id: 'st-1', full_name: 'Первый' }, { id: 'st-2', full_name: 'Последний' }], error: null };
+        const hiddenRead = fakeSupabase(full({ staff }), undefined, { data: ['st-2'], error: null });
+        const data = await readPublicBusinessPage(hiddenRead.client, 'salon');
+        expect(hiddenRead.rpc).toHaveBeenCalledWith('online_hidden_staff_ids', { p_biz: 'biz-1' });
+        expect(data?.staff.map((member) => member.id)).toEqual(['st-1']);
+
+        const failed = fakeSupabase(full({ staff }), undefined, { data: null, error: { message: 'boom' } });
+        expect((await readPublicBusinessPage(failed.client, 'salon'))?.staff.map((member) => member.id)).toEqual(['st-1', 'st-2']);
+    });
+
     it('reads the business first, then everything else in one parallel round', async () => {
         const { client, queries, rpc } = fakeSupabase(full());
 

@@ -500,6 +500,36 @@ end;
 $function$
 ;
 
+-- signature: private.online_hidden_staff(uuid,uuid)
+CREATE OR REPLACE FUNCTION private.online_hidden_staff(p_biz uuid, p_viewer uuid)
+ RETURNS uuid[]
+ LANGUAGE plpgsql
+ STABLE SECURITY DEFINER
+ SET search_path TO 'pg_catalog', 'public'
+AS $function$
+declare
+    v_limit integer;
+begin
+    if p_biz is null or not private.billing_launched() then
+        return '{}'::uuid[];
+    end if;
+    if p_viewer is not null and public.schedule_actor_can_manage(p_viewer, p_biz) then
+        return '{}'::uuid[];
+    end if;
+    select e.max_active_staff into v_limit from private.business_effective_plan(p_biz) e;
+    if v_limit is null then
+        return '{}'::uuid[];
+    end if;
+    return coalesce((
+        select array_agg(ranked.id)
+          from (select st.id, row_number() over (order by st.created_at, st.id) as rank
+                  from public.staff st
+                 where st.biz_id = p_biz and st.is_active is true) ranked
+         where ranked.rank > v_limit), '{}'::uuid[]);
+end;
+$function$
+;
+
 -- signature: private.reject_spatial_ref_sys_change()
 CREATE OR REPLACE FUNCTION private.reject_spatial_ref_sys_change()
  RETURNS trigger
@@ -4340,6 +4370,11 @@ begin
   if not found then
     raise exception using errcode = '22023', message = 'staff not found or inactive';
   end if;
+  -- 20261205090000: a master over the plan's active-master limit takes no online bookings (the
+  -- business's own managers still can book them, here and at the desk).
+  if v_staff_id = any(private.online_hidden_staff(v_biz_id, v_user_id)) then
+    raise exception using errcode = 'P0001', message = 'STAFF_NOT_BOOKABLE_ONLINE';
+  end if;
   if v_guest then
     if coalesce(jsonb_array_length(v_services), 0) > 1 then
       v_booking_id := public.hold_complex_slot_guest(v_biz_id, v_branch_id, v_staff_id, v_start,
@@ -5719,6 +5754,8 @@ begin
         where st.biz_id = p_biz_id
           and st.is_active
           and (p_staff_id is null or st.id = p_staff_id)
+          -- 20261205090000: masters over the plan's active-master limit take no online bookings.
+          and not (st.id = any(private.online_hidden_staff(p_biz_id, auth.uid())))
     loop
         select * into v_sched from public.resolve_staff_day(v_staff.staff_id, p_day);
         if not found then continue; end if;
@@ -5856,6 +5893,8 @@ BEGIN
   FOR v_staff IN
     SELECT st.id FROM public.staff st
     WHERE st.biz_id=p_biz_id AND st.is_active AND (p_staff_id IS NULL OR st.id=p_staff_id)
+      -- 20261205090000: masters over the plan's active-master limit take no online bookings.
+      AND NOT (st.id = ANY(private.online_hidden_staff(p_biz_id, auth.uid())))
       -- R25-11: a multi-service "any master" page lists only masters who perform every service,
       -- the same rule the hold applies (_staff_performs_service).
       AND (p_service_ids IS NULL OR NOT EXISTS(
@@ -5938,12 +5977,15 @@ BEGIN
     FROM public.staff st
     WHERE p_staff_id IS NULL AND st.biz_id = p_biz_id AND st.is_active
       AND public._staff_performs_service(st.id, p_service_id, v_service.branch_id)
+      AND NOT (st.id = ANY(private.online_hidden_staff(p_biz_id, auth.uid())))
     UNION ALL
     SELECT st.id AS staff_id, st.branch_id AS home_branch_id
     FROM public.staff st
     WHERE p_staff_id IS NOT NULL AND st.id = p_staff_id
       AND st.biz_id = p_biz_id AND st.is_active
       AND public._staff_performs_service(st.id, p_service_id, v_service.branch_id)
+      -- 20261205090000: masters over the plan's active-master limit take no online bookings.
+      AND NOT (st.id = ANY(private.online_hidden_staff(p_biz_id, auth.uid())))
   LOOP
     -- Получаем расписание на дату (resolve_staff_day уже учитывает временные переводы)
     SELECT * INTO v_sched FROM public.resolve_staff_day(v_staff.staff_id, p_day);
@@ -7627,6 +7669,17 @@ begin
   if left(v_digits, 3) = '996' and length(v_digits) <> 12 then return null; end if;
   return '+' || v_digits;
 end;
+$function$
+;
+
+-- signature: public.online_hidden_staff_ids(uuid)
+CREATE OR REPLACE FUNCTION public.online_hidden_staff_ids(p_biz uuid)
+ RETURNS uuid[]
+ LANGUAGE sql
+ STABLE SECURITY DEFINER
+ SET search_path TO 'pg_catalog', 'public'
+AS $function$
+    select private.online_hidden_staff(p_biz, auth.uid());
 $function$
 ;
 

@@ -229,7 +229,19 @@ const minutes = (result) => sql(`select (extract(epoch from end_at - start_at) /
         // The baseline grants of the extracted functions replay under the platform defaults; production
         // has the narrower set (20261119050000).
         await applyMigrationWhereObjectsExist(sql, '20261119050000_privilege_parity_with_prod.sql');
-        await assertLiveFunctions(sql, { suite: 'test-booking-service-staff-isolated.cjs', stubs });
+        // 20261205090000 makes the booking and slot commands leave out masters over the plan limit. This
+        // suite has no billing tables: billing_launched() is a stub that says "not launched", the state in
+        // which nothing is hidden (test-billing-isolated and tests_critical_scenarios.sql cover the rule).
+        await sql(`create schema if not exists auth; create or replace function auth.uid() returns uuid language sql stable as 'select null::uuid';`); // no GoTrue in this suite
+        await sql(`create schema if not exists private; create function private.billing_launched() returns boolean language sql stable security definer set search_path = pg_catalog, public as 'select false'; revoke all on function private.billing_launched() from public;`);
+        // The helpers of 20261205090000, then the live slot reader this suite holds (its booking commands are
+        // the hold functions, which the migration does not change).
+        await sql(extract('20261205090000_billing_over_limit_staff_offline.sql', 'create function private.online_hidden_staff', 'to anon, authenticated, service_role;'));
+        await sql(liveFunctionSql('public.get_free_slots_service_day_v2(uuid,uuid,date,integer,integer,uuid)'));
+        await assertLiveFunctions(sql, { suite: 'test-booking-service-staff-isolated.cjs', stubs: {
+            ...stubs,
+            'private.billing_launched()': { reason: 'tariffs not launched: the suite has no billing tables (billing_settings)', skip: ['body'] },
+        } });
         console.log('booking service staff checks: ok');
     } finally {
         if (created) await docker(['rm', '--force', container]).catch(() => undefined);

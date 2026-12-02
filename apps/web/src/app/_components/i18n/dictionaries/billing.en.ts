@@ -46,7 +46,7 @@ export const billingEn = {
     'billing.overLimit.branches': 'there are more branches than the plan allows',
     'billing.overLimit.title': 'Plan limit exceeded',
     'billing.overLimit.prefix': 'Right now',
-    'billing.overLimit.text': 'Nothing has been deleted, but you cannot add or turn on a master or a branch. Move to a suitable plan or turn off extra masters.',
+    'billing.overLimit.text': 'Nothing has been deleted, but you cannot add or turn on a master or a branch. Move to a suitable plan or turn off extra masters. Masters over the limit (the last added) are hidden from online booking; you can still book them at the desk.',
     'billing.overLimit.upgrade': 'Choose a plan',
     'billing.overLimit.staffList': 'Go to staff',
     'billing.invoice.title': 'Invoice No. {number}',

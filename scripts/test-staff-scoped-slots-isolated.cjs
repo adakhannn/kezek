@@ -210,7 +210,14 @@ const failure = (statement, regex) => {
     sql(`update synthetic_schedule set intervals=(select jsonb_agg(jsonb_build_object('start','08:00','end','18:00')) from generate_series(1,20)) where staff_id='00000000-0000-4000-9000-000000000009';`);
     const dedup=collect({staffId:'00000000-0000-4000-9000-000000000009',limit:10});
     assert.equal(dedup.length,39);assert.equal(new Set(dedup.map(row=>row.start_at)).size,39);
+    // 20261205090000 makes the booking and slot commands leave out masters over the plan limit. This
+    // suite has no billing tables: billing_launched() is a stub that says "not launched", the state in
+    // which nothing is hidden (test-billing-isolated and tests_critical_scenarios.sql cover the rule).
+    sql(`create schema if not exists auth; create or replace function auth.uid() returns uuid language sql stable as 'select null::uuid';`); // no GoTrue here: the slot pages are read anonymously
+    sql(`create schema if not exists private; create function private.billing_launched() returns boolean language sql stable security definer set search_path = pg_catalog, public as 'select false'; revoke all on function private.billing_launched() from public;`);
+    sql(source('20261205090000_billing_over_limit_staff_offline.sql'));
     await assertLiveFunctions(sql, { suite: 'test-staff-scoped-slots-isolated.cjs', stubs: {
+      'private.billing_launched()': { reason: 'tariffs not launched: the suite has no billing tables (billing_settings)', skip: ['body'] },
       'public.schedule_effective_day(uuid,date)': {
         reason: 'synthetic schedule for the live resolver; the explicit schedule tables it reads are outside this suite',
         skip: ['body'],

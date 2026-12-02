@@ -114,7 +114,7 @@ export async function readPublicBusinessPage(supabase: AnonClient, slug: string)
     const biz = business.data as unknown as PublicBusiness | null;
     if (!biz) return null;
 
-    const [branchResult, serviceResult, staffResult, promotionResult, bookable] = await Promise.all([
+    const [branchResult, serviceResult, staffResult, promotionResult, bookable, hiddenResult] = await Promise.all([
         supabase
             .from('branches')
             .select(BRANCH_COLUMNS)
@@ -143,7 +143,11 @@ export async function readPublicBusinessPage(supabase: AnonClient, slug: string)
             .order('created_at', { ascending: false })
             .limit(PROMOTION_LIMIT),
         isBusinessBookable(supabase, biz.id),
+        // Masters over the plan's active-master limit take no online bookings (20261205090000).
+        supabase.rpc('online_hidden_staff_ids', { p_biz: biz.id }),
     ]);
+    // A failed read only shows every master: their slots and the booking command still leave them out.
+    const hidden = new Set(!hiddenResult.error && Array.isArray(hiddenResult.data) ? (hiddenResult.data as string[]) : []);
 
     // Buttons for 2GIS, Instagram and maps appear only when the link leads to that service's domain.
     const branches = rows('branches', branchResult as unknown as { data: PublicBranch[] | null; error: unknown }).map(
@@ -154,7 +158,7 @@ export async function readPublicBusinessPage(supabase: AnonClient, slug: string)
         biz,
         branches,
         services: rows('services', serviceResult as unknown as { data: PublicService[] | null; error: unknown }),
-        staff: rows('staff', staffResult as unknown as { data: PublicStaff[] | null; error: unknown }),
+        staff: rows('staff', staffResult as unknown as { data: PublicStaff[] | null; error: unknown }).filter(member => !hidden.has(member.id)),
         promotions: rows('promotions', promotionResult as unknown as { data: PublicBusinessPromotion[] | null; error: unknown }),
         bookable,
     };

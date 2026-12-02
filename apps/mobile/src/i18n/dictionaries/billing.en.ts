@@ -41,7 +41,7 @@ export const billingEn: Record<keyof typeof billingRu, string> = {
     'billing.current.toPay': 'To pay: {amount}',
 
     'billing.over.title': 'Plan limit exceeded',
-    'billing.over.message': 'Masters and branches over the limit cannot be added or activated. Choose a suitable plan or deactivate extra masters.',
+    'billing.over.message': 'Masters and branches over the limit cannot be added or activated. Choose a suitable plan or deactivate extra masters. Masters over the limit (the last added) are hidden from online booking; you can still book them at the desk.',
 
     'billing.renewal.title': 'Renewal',
     'billing.renewal.on': 'Renewal is on: the invoice for the next period will come in advance.',

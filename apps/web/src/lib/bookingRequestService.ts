@@ -105,6 +105,11 @@ async function executeBookingCommand(supabase: BookingRequestSupabasePort, name:
         if (bookingCommandError(error) instanceof BookingSlotConflictError) {
             return createErrorResponse('booking_slot_unavailable', 'The selected time is no longer available', undefined, 409);
         }
+        // A master over the plan's active-master limit takes no online bookings (20261205090000): to the
+        // client this is a slot that is gone, so the same answer lets the page offer other times or masters.
+        if (error.message === 'STAFF_NOT_BOOKABLE_ONLINE') {
+            return createErrorResponse('booking_slot_unavailable', 'The selected master does not take online bookings now', undefined, 409);
+        }
         if (error.message === 'BOOKING_AUTH_REQUIRED') {
             return createErrorResponse('auth', 'Not signed in', undefined, 401);
         }

@@ -513,3 +513,54 @@ begin
     raise notice '[TEST 6] OK — метрики, назначения, акции и чек считают день в часовом поясе бизнеса';
 end;
 $$;
+
+-----------------------------
+-- 7. Мастера сверх лимита тарифа не принимают онлайн-запись (20261205090000)
+-----------------------------
+
+do $$
+declare
+    v_owner uuid := gen_random_uuid();
+    v_biz_id uuid;
+    v_branch_id uuid;
+    v_first uuid;
+    v_second uuid;
+    v_third uuid;
+    v_hidden uuid[];
+begin
+    raise notice '[TEST 7] Старт: мастера сверх лимита тарифа скрыты из онлайн-записи';
+    insert into auth.users (id, email) values (v_owner, 'owner-' || v_owner || '@kezek.test');
+    insert into public.businesses (name, slug, is_approved, owner_id, tz)
+    values ('TEST_BIZ_OVER_LIMIT', 'test-biz-over-limit', true, v_owner, 'Asia/Bishkek') returning id into v_biz_id;
+    insert into public.branches (biz_id, name, is_active) values (v_biz_id, 'Филиал', true) returning id into v_branch_id;
+
+    -- Before launch nothing is hidden, whatever the count.
+    update public.billing_settings set launched_at = null;
+    insert into public.staff (biz_id, branch_id, full_name, is_active, created_at) values (v_biz_id, v_branch_id, 'Первый', true, now() - interval '3 days') returning id into v_first;
+    insert into public.staff (biz_id, branch_id, full_name, is_active, created_at) values (v_biz_id, v_branch_id, 'Второй', true, now() - interval '2 days') returning id into v_second;
+    insert into public.staff (biz_id, branch_id, full_name, is_active, created_at) values (v_biz_id, v_branch_id, 'Третий', true, now() - interval '1 day') returning id into v_third;
+    if cardinality(private.online_hidden_staff(v_biz_id, null)) <> 0 then
+        raise exception '[TEST 7] До запуска тарифов никто не скрыт';
+    end if;
+
+    -- After launch on Start (2 active masters) the last added is hidden from clients and guests.
+    update public.billing_settings set launched_at = now() - interval '1 minute';
+    insert into public.business_subscriptions (biz_id, plan_code, status) values (v_biz_id, 'start', 'free')
+        on conflict (biz_id) do update set plan_code = 'start', status = 'free', trial_ends_at = null,
+            current_period_start = null, current_period_end = null, grace_ends_at = null;
+    v_hidden := private.online_hidden_staff(v_biz_id, null);
+    if v_hidden is distinct from array[v_third] then
+        raise exception '[TEST 7] На «Старте» скрыт должен быть только последний добавленный мастер, получили %', v_hidden;
+    end if;
+    -- The owner still sees and books every master.
+    if cardinality(private.online_hidden_staff(v_biz_id, v_owner)) <> 0 then
+        raise exception '[TEST 7] Владелец должен видеть всех мастеров';
+    end if;
+    -- A plan with room hides nobody.
+    update public.business_subscriptions set plan_code = 'studio', status = 'active', billing_cycle = 'month',
+        current_period_start = now(), current_period_end = now() + interval '1 month' where biz_id = v_biz_id;
+    if cardinality(private.online_hidden_staff(v_biz_id, null)) <> 0 then
+        raise exception '[TEST 7] На «Студии» (5 мастеров) никто не скрыт';
+    end if;
+    raise notice '[TEST 7] Готово';
+end $$;

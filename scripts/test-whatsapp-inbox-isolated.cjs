@@ -261,7 +261,14 @@ const expectFailure = (statement, pattern) => {
     // 20261201090000 adds the guest limits and the horizon to create_confirmed_booking; test-guest-booking-limits-isolated covers them.
     sql(source('20261201090000_guest_booking_limits.sql'));
     sql(source('20261202090000_drop_legacy_create_confirmed_booking.sql'));
-    await assertLiveFunctions(sql, { suite: 'test-whatsapp-inbox-isolated.cjs' });
+    // 20261205090000 makes the booking and slot commands leave out masters over the plan limit. This
+    // suite has no billing tables: billing_launched() is a stub that says "not launched", the state in
+    // which nothing is hidden (test-billing-isolated and tests_critical_scenarios.sql cover the rule).
+    sql(`create schema if not exists private; create function private.billing_launched() returns boolean language sql stable security definer set search_path = pg_catalog, public as 'select false'; revoke all on function private.billing_launched() from public;`);
+    sql(source('20261205090000_billing_over_limit_staff_offline.sql')); sql(source('20261205090100_billing_over_limit_booking_refusal.sql'));
+    await assertLiveFunctions(sql, { suite: 'test-whatsapp-inbox-isolated.cjs', stubs: {
+      'private.billing_launched()': { reason: 'tariffs not launched: the suite has no billing tables (billing_settings)', skip: ['body'] },
+    } });
     console.log('PASS isolated WhatsApp inbox: concurrent receive/claim, receiver/phone ownership, real protected confirm/cancel + transactional outbox and receipt rollback, immutable replay, invalid choice, paid review, lease fencing, ambiguous replies, bounded retries, tombstone retention, legacy quarantine and ACL. No provider calls.');
   } finally {
     // Only this run's UUID-named disposable container is removed.

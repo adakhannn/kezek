@@ -6974,6 +6974,12 @@ export type Database = {
                 };
                 Returns: string;
             };
+            "online_hidden_staff_ids": {
+                Args: {
+                    "p_biz": string;
+                };
+                Returns: (string)[];
+            };
             "open_staff_shift_safe": {
                 Args: {
                     "p_biz_id": string;

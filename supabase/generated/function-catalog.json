@@ -447,6 +447,26 @@
       "strict": true,
       "volatility": "i"
     },
+    "private.online_hidden_staff(uuid,uuid)": {
+      "arguments": "p_biz uuid, p_viewer uuid",
+      "body": "d2444760958ae85c50f39a5d5e49af89",
+      "config": [
+        "search_path=pg_catalog, public"
+      ],
+      "definer": true,
+      "execute": {
+        "anon": false,
+        "authenticated": false,
+        "public": false,
+        "service_role": false
+      },
+      "kind": "f",
+      "language": "plpgsql",
+      "owner": "postgres",
+      "result": "uuid[]",
+      "strict": false,
+      "volatility": "s"
+    },
     "private.reject_spatial_ref_sys_change()": {
       "arguments": "",
       "body": "6937971e0ba9080882a6d0fc86c94f31",
@@ -2161,7 +2181,7 @@
     },
     "public.create_confirmed_booking(uuid,jsonb,text,uuid)": {
       "arguments": "p_request_id uuid, p_payload jsonb, p_guest_secret text, p_actor_id uuid",
-      "body": "3f828d4aebf2a144da1cb38826a54e8a",
+      "body": "6b6faaa1a6d4ec4fcb8452ee5a4b349c",
       "config": [
         "lock_timeout=5s",
         "search_path=public, pg_temp"
@@ -2766,7 +2786,7 @@
     },
     "public.get_free_slots_complex_day_v1(uuid,uuid,uuid,date,integer,integer,integer)": {
       "arguments": "p_biz_id uuid, p_branch_id uuid, p_staff_id uuid, p_day date, p_duration_min integer, p_step_min integer DEFAULT 15, p_per_staff integer DEFAULT 200",
-      "body": "9c40dc193c409bcf4a2c9a259de51464",
+      "body": "4175fd16d1c099f53d035d83cc3cf9a5",
       "config": [
         "search_path=public, pg_temp"
       ],
@@ -2786,7 +2806,7 @@
     },
     "public.get_free_slots_page_v1(uuid,uuid,date,uuid,integer,uuid,jsonb,integer,uuid[])": {
       "arguments": "p_biz_id uuid, p_branch_id uuid, p_day date, p_service_id uuid, p_duration_min integer, p_staff_id uuid, p_cursor jsonb, p_limit integer DEFAULT 100, p_service_ids uuid[] DEFAULT NULL::uuid[]",
-      "body": "47e8cec915a4cbc08f3bb3e1bc3ca341",
+      "body": "fef8459bb88948c8a23fab19eedb6d75",
       "config": [
         "search_path=public, pg_temp"
       ],
@@ -2846,7 +2866,7 @@
     },
     "public.get_free_slots_service_day_v2(uuid,uuid,date,integer,integer,uuid)": {
       "arguments": "p_biz_id uuid, p_service_id uuid, p_day date, p_per_staff integer, p_step_min integer, p_staff_id uuid",
-      "body": "bbbdc2b95c07bac911dcf77bf79c5ff8",
+      "body": "6111825f59c8c87242b50a2bc978f614",
       "config": [
         "search_path=public, pg_temp"
       ],
@@ -3533,6 +3553,26 @@
       "result": "text",
       "strict": false,
       "volatility": "i"
+    },
+    "public.online_hidden_staff_ids(uuid)": {
+      "arguments": "p_biz uuid",
+      "body": "13aeb28d73d09a312549de38c298f568",
+      "config": [
+        "search_path=pg_catalog, public"
+      ],
+      "definer": true,
+      "execute": {
+        "anon": true,
+        "authenticated": true,
+        "public": false,
+        "service_role": true
+      },
+      "kind": "f",
+      "language": "sql",
+      "owner": "postgres",
+      "result": "uuid[]",
+      "strict": false,
+      "volatility": "s"
     },
     "public.open_staff_shift_safe(uuid,uuid,uuid,date,timestamp with time zone,timestamp with time zone,integer)": {
       "arguments": "p_staff_id uuid, p_biz_id uuid, p_branch_id uuid, p_shift_date date, p_opened_at timestamp with time zone, p_expected_start timestamp with time zone DEFAULT NULL::timestamp with time zone, p_late_minutes integer DEFAULT 0",

@@ -50,7 +50,7 @@ export function useStaffCatalogue(bizId: string | null | undefined, enabled = tr
         queryFn: async () => {
             // Every active master of the business: one working at this branch today may have
             // another home branch (C5, web useTemporaryTransfers).
-            const [staffResult, linksResult] = await Promise.all([
+            const [staffResult, linksResult, hiddenResult] = await Promise.all([
                 supabase
                     .from('staff')
                     .select('id, full_name, branch_id, rating_score, avatar_url')
@@ -63,6 +63,8 @@ export function useStaffCatalogue(bizId: string | null | undefined, enabled = tr
                     .select('service_id, staff_id, services!inner(biz_id)')
                     .eq('services.biz_id', bizId!)
                     .eq('is_active', true),
+                // Masters over the plan's active-master limit take no online bookings (20261205090000).
+                supabase.rpc('online_hidden_staff_ids', { p_biz: bizId! }),
             ]);
 
             if (staffResult.error) {
@@ -72,8 +74,10 @@ export function useStaffCatalogue(bizId: string | null | undefined, enabled = tr
                 throw linksResult.error;
             }
 
+            // A failed read only shows every master: their slots and the booking still leave them out.
+            const hidden = new Set(!hiddenResult.error && Array.isArray(hiddenResult.data) ? (hiddenResult.data as string[]) : []);
             return {
-                staff: (staffResult.data || []) as StaffItem[],
+                staff: ((staffResult.data || []) as StaffItem[]).filter((member) => !hidden.has(member.id)),
                 links: (linksResult.data || []) as ServiceStaffLink[],
             };
         },
