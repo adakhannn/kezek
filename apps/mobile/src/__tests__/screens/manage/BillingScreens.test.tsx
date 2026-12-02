@@ -135,6 +135,30 @@ describe('the plan screen', () => {
         expect(mockNavigate).toHaveBeenCalledWith('ManageBillingChoose', { ...BASE, planCode: 'salon', cycle: 'year' });
     });
 
+    test('over the limit the owner ticks who keeps online booking, at most the limit', async () => {
+        const online = overview({ online_staff: { limit: 2, staff: [
+            { id: 's1', full_name: 'Айбек', pinned: false, online: true },
+            { id: 's2', full_name: 'Бакыт', pinned: false, online: true },
+            { id: 's3', full_name: 'Чолпон', pinned: false, online: false },
+        ] } });
+        mockApi((endpoint) => {
+            if (endpoint === '/api/dashboard/billing') return { ok: true, data: online };
+            if (endpoint === '/api/dashboard/billing/online-staff') return { ok: true, data: { hidden: ['s1'] } };
+            return { ok: true, data: {} };
+        });
+        renderScreen(ManageBillingScreen);
+
+        expect(await screen.findByTestId('billing-online-staff', undefined, { timeout: 5000 })).toBeTruthy();
+        expect(screen.getByText('Выбрано 2 из 2')).toBeTruthy();
+        fireEvent.press(screen.getByTestId('online-staff-s1'));
+        expect(screen.getByText('Выбрано 1 из 2')).toBeTruthy();
+        fireEvent.press(screen.getByTestId('online-staff-s3'));
+        fireEvent.press(screen.getByTestId('online-staff-save'));
+        await waitFor(() => expect(api).toHaveBeenCalledWith('/api/dashboard/billing/online-staff', expect.objectContaining({
+            body: JSON.stringify({ staff_ids: ['s2', 's3'] }),
+        })));
+    });
+
     test('the owner cancels the renewal after confirming', async () => {
         mockApi((endpoint) => (endpoint === '/api/dashboard/billing' ? { ok: true, data: overview() } : { ok: true, data: { entitlements: {} } }));
         renderScreen(ManageBillingScreen);

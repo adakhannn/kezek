@@ -216,6 +216,8 @@ const failure = (statement, regex) => {
     sql(`create schema if not exists auth; create or replace function auth.uid() returns uuid language sql stable as 'select null::uuid';`); // no GoTrue here: the slot pages are read anonymously
     sql(`create schema if not exists private; create function private.billing_launched() returns boolean language sql stable security definer set search_path = pg_catalog, public as 'select false'; revoke all on function private.billing_launched() from public;`);
     sql(source('20261205090000_billing_over_limit_staff_offline.sql'));
+    // The ranking of masters kept online follows the latest migration (20261206090000: the owner's choice first).
+    installLiveFunction(sql, 'private.online_hidden_staff(uuid,uuid)');
     await assertLiveFunctions(sql, { suite: 'test-staff-scoped-slots-isolated.cjs', stubs: {
       'private.billing_launched()': { reason: 'tariffs not launched: the suite has no billing tables (billing_settings)', skip: ['body'] },
       'public.schedule_effective_day(uuid,date)': {

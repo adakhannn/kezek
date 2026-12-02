@@ -12,6 +12,7 @@ import FeedbackBanner from '../../../components/ui/FeedbackBanner';
 import ListRow, { ListGroup } from '../../../components/ui/ListRow';
 import Screen from '../../../components/ui/Screen';
 import Section from '../../../components/ui/Section';
+import { CheckboxRow } from '../../../components/ui/SelectionRow';
 import { colors } from '../../../constants/colors';
 import { space, typeScale } from '../../../constants/theme';
 import { useConfirm } from '../../../contexts/ConfirmContext';
@@ -33,6 +34,8 @@ import {
     planNameByCode,
     planState,
     setDowngrade,
+    setOnlineStaff,
+    type OnlineStaff,
     setRenewal,
     usageRows,
     type BillingCycle,
@@ -159,6 +162,15 @@ export default function ManageBillingScreen() {
                 <FeedbackBanner variant="warning" title={t('billing.over.title')} message={t('billing.over.message')} />
             ) : null}
 
+            {launched && data.online_staff ? (
+                <OnlineStaffSection
+                    online={data.online_staff}
+                    canManage={data.can_manage}
+                    busy={busy !== null}
+                    onSave={(ids) => void run('online-staff', () => setOnlineStaff(params.bizId, ids), t('billing.onlineStaff.saved'))}
+                />
+            ) : null}
+
             {launched && sub && (ent.status === 'active' || ent.status === 'past_due') ? (
                 <Section title={t('billing.renewal.title')} gap={space.sm}>
                     <Card variant="plain" padding="md" style={styles.block}>
@@ -260,6 +272,55 @@ export default function ManageBillingScreen() {
 }
 
 /** The plan in force: name, status and what the status means now. */
+/**
+ * More active masters than the plan allows: the owner ticks who keeps online booking (at most the limit);
+ * the others stay active for the desk. Without a choice the first added stay online.
+ */
+function OnlineStaffSection({ online, canManage, busy, onSave }: {
+    online: OnlineStaff;
+    canManage: boolean;
+    busy: boolean;
+    onSave: (ids: string[]) => void;
+}) {
+    const { t } = useLanguage();
+    const [picked, setPicked] = useState<string[] | null>(null);
+    const current = picked ?? online.staff.filter((row) => row.online).map((row) => row.id);
+    const toggle = (id: string) => setPicked(current.includes(id) ? current.filter((x) => x !== id) : [...current, id]);
+    return (
+        <Section
+            title={t('billing.onlineStaff.title')}
+            caption={t('billing.onlineStaff.description', { limit: String(online.limit) })}
+            gap={space.sm}
+        >
+            <Card variant="plain" padding="md" testID="billing-online-staff">
+                {online.staff.map((row) => {
+                    const checked = current.includes(row.id);
+                    return (
+                        <CheckboxRow
+                            key={row.id}
+                            label={row.full_name}
+                            hint={row.online ? t('billing.onlineStaff.online') : t('billing.onlineStaff.deskOnly')}
+                            checked={checked}
+                            onChange={() => toggle(row.id)}
+                            disabled={!canManage || busy || (!checked && current.length >= online.limit)}
+                            testID={`online-staff-${row.id}`}
+                        />
+                    );
+                })}
+                <Text style={styles.muted}>{t('billing.onlineStaff.count', { count: String(current.length), limit: String(online.limit) })}</Text>
+            </Card>
+            {canManage ? (
+                <Button
+                    title={t('billing.onlineStaff.save')}
+                    onPress={() => { onSave(current); setPicked(null); }}
+                    disabled={busy || picked === null}
+                    testID="online-staff-save"
+                />
+            ) : null}
+        </Section>
+    );
+}
+
 function CurrentPlan({ data, tz }: { data: BillingOverview; tz?: string | null }) {
     const { t } = useLanguage();
     const ent = data.entitlements;

@@ -161,6 +161,8 @@ export type BillingOverview = {
     invoices: BillingInvoiceSummary[];
     payments: BillingPayment[];
     payment_instructions: PaymentInstructions | null;
+    /** Who takes online bookings when there are more active masters than the plan allows; null otherwise. */
+    online_staff?: { limit: number; staff: Array<{ id: string; full_name: string; pinned: boolean; online: boolean }> } | null;
 };
 
 export type BillingInvoiceDetail = {

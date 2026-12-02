@@ -3283,6 +3283,7 @@ export type Database = {
                     "id": string;
                     "is_active": boolean | null;
                     "last_rating_recalculated_at": string | null;
+                    "online_pinned": boolean;
                     "percent_master": number;
                     "percent_salon": number;
                     "phone": string | null;
@@ -3303,6 +3304,7 @@ export type Database = {
                     "id"?: string;
                     "is_active"?: boolean | null;
                     "last_rating_recalculated_at"?: string | null;
+                    "online_pinned"?: boolean;
                     "percent_master"?: number;
                     "percent_salon"?: number;
                     "phone"?: string | null;
@@ -3322,6 +3324,7 @@ export type Database = {
                     "id"?: string;
                     "is_active"?: boolean | null;
                     "last_rating_recalculated_at"?: string | null;
+                    "online_pinned"?: boolean;
                     "percent_master"?: number;
                     "percent_salon"?: number;
                     "phone"?: string | null;
@@ -7625,6 +7628,14 @@ export type Database = {
                     "target_enabled": boolean;
                 };
                 Returns: undefined;
+            };
+            "set_online_staff": {
+                Args: {
+                    "p_actor": string;
+                    "p_biz": string;
+                    "p_staff_ids": (string)[];
+                };
+                Returns: Json;
             };
             "set_platform_admin_role": {
                 Args: {

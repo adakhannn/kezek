@@ -25,6 +25,7 @@ export const serverBillingRu = {
     'server.billing.freePlan': 'Тариф «Старт» бесплатный: счёт не нужен.',
     'server.billing.downgradeNextPeriod': 'Переход на более дешёвый тариф действует со следующего периода.',
     'server.billing.notADowngrade': 'Выберите тариф дешевле текущего.',
+    'server.billing.onlineStaffOverLimit': 'Онлайн-запись можно оставить не больше чем у стольких мастеров, сколько разрешает тариф.',
     'server.billing.paymentPending': 'Оплата по открытому счёту ещё проверяется.',
     'server.billing.invoiceNotFound': 'Счёт не найден.',
     'server.billing.invoiceNotOpen': 'Счёт уже оплачен или отменён.',

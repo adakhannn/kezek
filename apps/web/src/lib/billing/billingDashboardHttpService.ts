@@ -11,6 +11,8 @@ import {
     acceptOfferSchema,
     buyerSchema,
     downgradeSchema,
+    onlineStaffSchema,
+    setOnlineStaff,
     issueBillingInvoice,
     issueInvoiceSchema,
     loadBillingInvoice,
@@ -203,6 +205,15 @@ export async function runBillingDowngradeHttp(req: Request): Promise<NextRespons
         const parsed = downgradeSchema.safeParse(await readJson(req));
         if (!parsed.success) return invalid(parsed.error);
         return respond(await setBillingDowngrade(admin, bizId, userId, parsed.data.plan_code));
+    });
+}
+
+/** POST /api/dashboard/billing/online-staff: the owner picks who keeps online booking ({ staff_ids }). */
+export async function runBillingOnlineStaffHttp(req: Request): Promise<NextResponse> {
+    return command(req, '/api/dashboard/billing/online-staff', ['owner'], async ({ admin, bizId, userId }) => {
+        const parsed = onlineStaffSchema.safeParse(await readJson(req));
+        if (!parsed.success) return invalid(parsed.error);
+        return respond(await setOnlineStaff(admin, bizId, userId, parsed.data.staff_ids));
     });
 }
 

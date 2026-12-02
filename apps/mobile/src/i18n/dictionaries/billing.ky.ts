@@ -42,6 +42,13 @@ export const billingKy: Record<keyof typeof billingRu, string> = {
 
     'billing.over.title': 'Тарифтин чеги ашты',
     'billing.over.message': 'Чектен ашык устаттарды жана филиалдарды кошууга жана иштетүүгө болбойт. Ылайыктуу тарифти тандаңыз же ашыкча устаттарды өчүрүңүз. Лимиттен ашкан чеберлер (акыркы кошулгандар) онлайн жазылууда көрүнбөйт, аларга ресепшн аркылуу гана жазса болот.',
+    'billing.onlineStaff.title': 'Онлайн жазылууну ким кабыл алат',
+    'billing.onlineStaff.description': 'Тарифте онлайн жазылуу {limit} чеберге жеткиликтүү. Кимге калтырууну белгилеңиз; калгандары ресепшн аркылуу иштейт.',
+    'billing.onlineStaff.online': 'онлайн',
+    'billing.onlineStaff.deskOnly': 'ресепшн гана',
+    'billing.onlineStaff.count': '{limit} ичинен {count} тандалды',
+    'billing.onlineStaff.save': 'Сактоо',
+    'billing.onlineStaff.saved': 'Сакталды: онлайн жазылуу тандалган чеберлерде.',
 
     'billing.renewal.title': 'Узартуу',
     'billing.renewal.on': 'Узартуу күйүк: кийинки мезгилдин эсеби алдын ала келет.',

@@ -143,7 +143,11 @@ export type BillingOverview = {
     invoices: InvoiceSummary[];
     payments: Payment[];
     payment_instructions: PaymentInstructions | null;
+    /** Who takes online bookings when there are more active masters than the plan allows; null otherwise. */
+    online_staff?: OnlineStaff | null;
 };
+
+export type OnlineStaff = { limit: number; staff: { id: string; full_name: string; pinned: boolean; online: boolean }[] };
 
 export type InvoiceDetail = {
     invoice: InvoiceSummary & { seller?: Record<string, unknown>; buyer?: Buyer; offer_version?: string; esf_number?: string | null };
@@ -205,6 +209,11 @@ export function setRenewal(bizId: string, cancel: boolean): Promise<{ entitlemen
 }
 
 /** A cheaper paid plan from the next period; null removes the pending change. */
+/** The owner keeps online booking for these masters (at most the plan's limit). */
+export function setOnlineStaff(bizId: string, staffIds: string[]): Promise<{ hidden: string[] }> {
+    return call(bizId, '/api/dashboard/billing/online-staff', post({ staff_ids: staffIds }));
+}
+
 export function setDowngrade(bizId: string, planCode: string | null): Promise<{ entitlements: Entitlements }> {
     return call(bizId, '/api/dashboard/billing/downgrade', post({ plan_code: planCode }));
 }

@@ -44,6 +44,7 @@ const CODES: Record<string, { status: BillingFailure['status']; error: string; m
     BILLING_OFFER_VERSION_USED: { status: 409, error: 'conflict', message: M['server.billing.offerVersionUsed'] },
     BILLING_BUSINESS_NOT_FOUND: { status: 404, error: 'not_found', message: M['server.billing.businessNotFound'] },
     BILLING_IMMUTABLE: { status: 409, error: 'conflict', message: M['server.billing.immutable'] },
+    BILLING_ONLINE_STAFF_OVER_LIMIT: { status: 409, error: 'online_staff_over_limit', message: M['server.billing.onlineStaffOverLimit'] },
 };
 
 const CODE_PATTERN = /\b(BILLING_[A-Z_]+)((?::[^\s:]+)*)/;
@@ -107,6 +108,7 @@ export function billingFailure(scope: string, error: unknown, fallback: string =
             if (code === 'BILLING_OFFER_VERSION_MISMATCH' || code === 'BILLING_OFFER_NOT_ACCEPTED') details.offer_version = detail[0] ?? null;
             if (code === 'BILLING_REFUND_EXCEEDS') details.refundable_tyiyn = Number(detail[0] ?? 0);
             if (code === 'BILLING_AMOUNT_MISMATCH') details.expected_tyiyn = Number(detail[1] ?? 0);
+            if (code === 'BILLING_ONLINE_STAFF_OVER_LIMIT') details.limit = Number(detail[0] ?? 0);
             return { ok: false, ...known, details };
         }
     }

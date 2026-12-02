@@ -51,6 +51,25 @@ export function paymentInstructions(seller: unknown) {
 type PaymentRow = { id: string; invoice_id: string; status: string; receipt_path: string | null } & Record<string, unknown>;
 type RefundRow = { payment_id: string; amount_tyiyn: number };
 
+type OnlineStaffRow = { id: string; full_name: string | null; online_pinned: boolean | null };
+
+/**
+ * The active masters and who of them takes online bookings, or null when every active master does
+ * (before launch, an unlimited plan, or within the limit). online_hidden_staff_ids answers for the
+ * public (service role has no auth.uid()), so it is the clients' view.
+ */
+function onlineStaff(entitlements: unknown, rows: unknown, hidden: unknown) {
+    const ent = (entitlements ?? {}) as { launched?: boolean; limits?: { active_staff?: number | null } };
+    const limit = ent.limits?.active_staff ?? null;
+    const staff = (Array.isArray(rows) ? rows : []) as OnlineStaffRow[];
+    if (!ent.launched || limit === null || staff.length <= limit) return null;
+    const hiddenIds = new Set(Array.isArray(hidden) ? (hidden as string[]) : []);
+    return {
+        limit,
+        staff: staff.map(row => ({ id: row.id, full_name: row.full_name ?? '', pinned: Boolean(row.online_pinned), online: !hiddenIds.has(row.id) })),
+    };
+}
+
 /** Refunded amount per payment, so a refunded payment does not read as simply "confirmed". */
 function refundedByPayment(rows: RefundRow[] | null): Map<string, number> {
     const sums = new Map<string, number>();
@@ -69,7 +88,7 @@ function publicPayment(row: PaymentRow, refunded: Map<string, number> = new Map(
  * and, while an invoice is open, the payment instructions.
  */
 export async function loadBillingOverview(admin: Admin, bizId: string, userId: string, role: BillingRole): Promise<BillingResult<Record<string, unknown>>> {
-    const [entitlements, settings, plans, invoices, payments, acceptance, refunds] = await Promise.all([
+    const [entitlements, settings, plans, invoices, payments, acceptance, refunds, activeStaff, hiddenStaff] = await Promise.all([
         admin.rpc('business_entitlements', { p_biz: bizId }),
         admin.from('billing_settings')
             .select('launched_at,seller,tax_profile,offer_version,offer_url,tariff_rules_url,grace_days,trial_days,renewal_notice_days')
@@ -82,8 +101,12 @@ export async function loadBillingOverview(admin: Admin, bizId: string, userId: s
         admin.from('billing_offer_acceptances').select('offer_version,accepted_at,user_id').eq('biz_id', bizId)
             .order('accepted_at', { ascending: false }).limit(20),
         admin.from('billing_refunds').select('payment_id,amount_tyiyn').eq('biz_id', bizId),
+        // Who takes online bookings when there are more active masters than the plan allows (20261206090000).
+        admin.from('staff').select('id,full_name,online_pinned,created_at').eq('biz_id', bizId).eq('is_active', true)
+            .order('online_pinned', { ascending: false }).order('created_at').order('id'),
+        admin.rpc('online_hidden_staff_ids', { p_biz: bizId }),
     ]);
-    const failed = [entitlements, settings, plans, invoices, payments, acceptance, refunds].find(result => result.error);
+    const failed = [entitlements, settings, plans, invoices, payments, acceptance, refunds, activeStaff].find(result => result.error);
     if (failed?.error) return loadFailed('BillingOverview', failed.error);
 
     const offerVersion = settings.data?.offer_version ?? null;
@@ -124,6 +147,7 @@ export async function loadBillingOverview(admin: Admin, bizId: string, userId: s
             invoices: invoiceRows.map(row => ({ ...row, has_pending_payment: pendingByInvoice.has(row.id) })),
             payments: paymentRows.map(row => publicPayment(row, refundedByPayment(refunds.data as RefundRow[] | null))),
             payment_instructions: openInvoices.length > 0 ? paymentInstructions(settings.data?.seller) : null,
+            online_staff: onlineStaff(entitlements.data, activeStaff.data, hiddenStaff.error ? null : hiddenStaff.data),
         },
     };
 }
@@ -244,6 +268,15 @@ export async function setBillingRenewal(admin: Admin, bizId: string, userId: str
     const { data, error } = await admin.rpc('set_billing_cancel_at_period_end', { p_biz: bizId, p_cancel: cancel, p_actor: userId });
     if (error) return billingFailure('BillingRenewal', error);
     return { ok: true, data: { entitlements: data } };
+}
+
+export const onlineStaffSchema = z.object({ staff_ids: z.array(z.string().uuid()).max(1000) }).strict();
+
+/** The masters the owner keeps bookable online when the business has more than the plan allows. */
+export async function setOnlineStaff(admin: Admin, bizId: string, userId: string, staffIds: string[]): Promise<BillingResult<unknown>> {
+    const { data, error } = await admin.rpc('set_online_staff', { p_biz: bizId, p_staff_ids: staffIds, p_actor: userId });
+    if (error) return billingFailure('BillingOnlineStaff', error);
+    return { ok: true, data };
 }
 
 export const downgradeSchema = z.object({ plan_code: z.string().trim().regex(/^[a-z][a-z0-9_]{1,30}$/).nullable() }).strict();

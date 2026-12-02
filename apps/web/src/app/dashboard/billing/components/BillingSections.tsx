@@ -223,6 +223,61 @@ export function OverLimitBanner({ overview, onUpgrade }: { overview: BillingOver
     );
 }
 
+/**
+ * More active masters than the plan allows: the owner picks who keeps online booking (at most the
+ * limit). The rest stay active for the desk. Without a choice the first added stay online.
+ */
+export function OnlineStaffCard({ overview, busy, onSave }: { overview: BillingOverview; busy: boolean; onSave: (ids: string[]) => void }) {
+    const { t } = useLanguage();
+    const data = overview.online_staff ?? null;
+    const [picked, setPicked] = useState<string[] | null>(null);
+    if (!data) return null;
+    const current = picked ?? data.staff.filter(row => row.online).map(row => row.id);
+    const toggle = (id: string) => setPicked(current.includes(id) ? current.filter(x => x !== id) : [...current, id]);
+    return (
+        <Card variant="elevated" padding="lg" data-testid="billing-online-staff">
+            <SectionHeader
+                title={t('billing.onlineStaff.title', 'Кто принимает онлайн-запись')}
+                description={t('billing.onlineStaff.description', 'На тарифе онлайн-запись доступна {limit} мастерам. Отметьте, кому её оставить; остальные работают через ресепшен.').replace('{limit}', String(data.limit))}
+            />
+            <ul className="mt-3 divide-y divide-[var(--border-subtle)]">
+                {data.staff.map(row => {
+                    const checked = current.includes(row.id);
+                    const blocked = !checked && current.length >= data.limit;
+                    return (
+                        <li key={row.id} className="flex items-center justify-between gap-3 py-2.5">
+                            <label className={clsx('flex items-center gap-3', blocked && 'opacity-60')}>
+                                <input
+                                    type="checkbox"
+                                    className="h-5 w-5"
+                                    checked={checked}
+                                    disabled={!overview.can_manage || busy || blocked}
+                                    onChange={() => toggle(row.id)}
+                                    data-testid={`online-staff-${row.id}`}
+                                />
+                                <span className="type-body text-[var(--text-primary)]">{row.full_name}</span>
+                            </label>
+                            <span className="type-caption text-[var(--text-muted)]">
+                                {row.online ? t('billing.onlineStaff.online', 'онлайн') : t('billing.onlineStaff.deskOnly', 'только ресепшен')}
+                            </span>
+                        </li>
+                    );
+                })}
+            </ul>
+            {overview.can_manage ? (
+                <div className="mt-4 flex items-center justify-between gap-3">
+                    <p className="type-caption text-[var(--text-muted)]">
+                        {t('billing.onlineStaff.count', 'Выбрано {count} из {limit}').replace('{count}', String(current.length)).replace('{limit}', String(data.limit))}
+                    </p>
+                    <Button type="button" size="sm" disabled={busy || picked === null} onClick={() => { onSave(current); setPicked(null); }} data-testid="online-staff-save">
+                        {t('billing.onlineStaff.save', 'Сохранить')}
+                    </Button>
+                </div>
+            ) : null}
+        </Card>
+    );
+}
+
 /** An open invoice on the dashboard: amounts, how to pay, payments and the «Я оплатил» form. */
 export function OpenInvoiceCard({
     overview,

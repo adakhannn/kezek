@@ -2,7 +2,7 @@
 
 import { useCallback, useRef, useState } from 'react';
 
-import { BillingHistory, CurrentPlanCard, OpenInvoiceCard, OverLimitBanner, UsageCard } from './components/BillingSections';
+import { BillingHistory, CurrentPlanCard, OnlineStaffCard, OpenInvoiceCard, OverLimitBanner, UsageCard } from './components/BillingSections';
 import { PlanChoiceFlow } from './components/PlanChoiceFlow';
 import { planChangeKind } from './components/planChoice';
 
@@ -115,6 +115,11 @@ export function BillingPageClient({ initial }: { initial: BillingOverview }) {
                 <AlertBanner variant="info" compact message={t('billing.managerNote', 'Тариф выбирает и меняет владелец бизнеса. Вы можете смотреть счета и сообщать об оплате.')} />
             ) : null}
             <OverLimitBanner overview={overview} onUpgrade={() => plansRef.current?.scrollIntoView({ behavior: 'smooth', block: 'start' })} />
+            <OnlineStaffCard
+                overview={overview}
+                busy={busy}
+                onSave={ids => void command('/api/dashboard/billing/online-staff', { staff_ids: ids }, t('billing.onlineStaff.saved', 'Сохранено: онлайн-запись у выбранных мастеров.'))}
+            />
 
             <div className="grid gap-6 lg:grid-cols-2">
                 <CurrentPlanCard

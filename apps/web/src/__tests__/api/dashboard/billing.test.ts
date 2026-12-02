@@ -5,6 +5,7 @@ import { POST as acceptOffer } from '@/app/api/dashboard/billing/accept-offer/ro
 import { POST as setBuyer } from '@/app/api/dashboard/billing/buyer/route';
 import { POST as cancelRenewal } from '@/app/api/dashboard/billing/cancel-renewal/route';
 import { POST as downgrade } from '@/app/api/dashboard/billing/downgrade/route';
+import { POST as setOnlineStaff } from '@/app/api/dashboard/billing/online-staff/route';
 import { GET as getInvoice } from '@/app/api/dashboard/billing/invoices/[id]/route';
 import { POST as reportPayment } from '@/app/api/dashboard/billing/invoices/[id]/report-payment/route';
 import { POST as issueInvoice } from '@/app/api/dashboard/billing/invoices/route';
@@ -94,6 +95,35 @@ describe('GET /api/dashboard/billing', () => {
         expect(body.data.payment_instructions.secret).toBeUndefined();
     });
 
+    it('lists who takes online bookings only when there are more active masters than the plan allows', async () => {
+        as('owner');
+        const staff = [
+            { id: 'a', full_name: 'Айбек', online_pinned: true, created_at: '2026-01-03' },
+            { id: 'b', full_name: 'Бакыт', online_pinned: false, created_at: '2026-01-01' },
+            { id: 'c', full_name: 'Чолпон', online_pinned: false, created_at: '2026-01-02' },
+        ];
+        admin.from.mockImplementation((name: string) => table({ data: name === 'staff' ? staff : name === 'billing_settings' ? { launched_at: 'x' } : [], error: null }));
+        admin.rpc.mockImplementation(async (name: string) => (name === 'online_hidden_staff_ids'
+            ? { data: ['c'], error: null }
+            : { data: { launched: true, limits: { active_staff: 2 } }, error: null }));
+
+        const body = await (await overview()).json();
+        expect(admin.rpc).toHaveBeenCalledWith('online_hidden_staff_ids', { p_biz: 'biz-1' });
+        expect(body.data.online_staff).toEqual({
+            limit: 2,
+            staff: [
+                { id: 'a', full_name: 'Айбек', pinned: true, online: true },
+                { id: 'b', full_name: 'Бакыт', pinned: false, online: true },
+                { id: 'c', full_name: 'Чолпон', pinned: false, online: false },
+            ],
+        });
+
+        admin.rpc.mockImplementation(async (name: string) => (name === 'online_hidden_staff_ids'
+            ? { data: [], error: null }
+            : { data: { launched: true, limits: { active_staff: 5 } }, error: null }));
+        expect((await (await overview()).json()).data.online_staff).toBeNull();
+    });
+
     it('answers 401 without a session and 403 to a master', async () => {
         getBizContextForManagers.mockRejectedValueOnce(new BizAccessError('NOT_AUTHENTICATED'));
         expect((await overview()).status).toBe(401);
@@ -170,6 +200,21 @@ describe('owner commands', () => {
         expect((await issueInvoice(json('/api/dashboard/billing/invoices', { plan_code: 'salon', billing_cycle: 'week' }))).status).toBe(400);
         expect((await issueInvoice(json('/api/dashboard/billing/invoices', { plan_code: 'salon', billing_cycle: 'month', promo_code: 'X' }))).status).toBe(400);
         expect(admin.rpc).not.toHaveBeenCalled();
+    });
+
+    it('only the owner picks who keeps online booking; over the limit is 409', async () => {
+        const ids = ['22222222-2222-4222-8222-222222222222'];
+        as('manager');
+        expect((await setOnlineStaff(json('/api/dashboard/billing/online-staff', { staff_ids: ids }))).status).toBe(403);
+        as('owner');
+        expect((await setOnlineStaff(json('/api/dashboard/billing/online-staff', { staff_ids: ['x'] }))).status).toBe(400);
+        admin.rpc.mockResolvedValueOnce({ data: { hidden: [] }, error: null });
+        expect((await setOnlineStaff(json('/api/dashboard/billing/online-staff', { staff_ids: ids }))).status).toBe(200);
+        expect(admin.rpc).toHaveBeenCalledWith('set_online_staff', { p_biz: 'biz-1', p_staff_ids: ids, p_actor: 'user-1' });
+        admin.rpc.mockResolvedValueOnce({ data: null, error: { code: 'P0001', message: 'BILLING_ONLINE_STAFF_OVER_LIMIT:2' } });
+        const refused = await setOnlineStaff(json('/api/dashboard/billing/online-staff', { staff_ids: ids }));
+        expect(refused.status).toBe(409);
+        expect(await refused.json()).toMatchObject({ error: 'online_staff_over_limit', details: { limit: 2 } });
     });
 
     it('downgrade is owner-only and passes null to clear', async () => {

@@ -44,6 +44,13 @@ export const billingRu = {
 
     'billing.over.title': 'Превышен лимит тарифа',
     'billing.over.message': 'Сверх лимита нельзя добавлять и включать мастеров и филиалы. Выберите подходящий тариф или отключите лишних мастеров. Мастера сверх лимита (добавленные последними) не видны в онлайн-записи, записать к ним можно только через ресепшен.',
+    'billing.onlineStaff.title': 'Кто принимает онлайн-запись',
+    'billing.onlineStaff.description': 'На тарифе онлайн-запись доступна {limit} мастерам. Отметьте, кому её оставить; остальные работают через ресепшен.',
+    'billing.onlineStaff.online': 'онлайн',
+    'billing.onlineStaff.deskOnly': 'только ресепшен',
+    'billing.onlineStaff.count': 'Выбрано {count} из {limit}',
+    'billing.onlineStaff.save': 'Сохранить',
+    'billing.onlineStaff.saved': 'Сохранено: онлайн-запись у выбранных мастеров.',
 
     'billing.renewal.title': 'Продление',
     'billing.renewal.on': 'Продление включено: счёт на следующий период придёт заранее.',

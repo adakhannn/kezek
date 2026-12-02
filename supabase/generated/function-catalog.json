@@ -449,7 +449,7 @@
     },
     "private.online_hidden_staff(uuid,uuid)": {
       "arguments": "p_biz uuid, p_viewer uuid",
-      "body": "d2444760958ae85c50f39a5d5e49af89",
+      "body": "0e3ee0afbc781b901e21872f31765049",
       "config": [
         "search_path=pg_catalog, public"
       ],
@@ -4973,6 +4973,26 @@
       "language": "plpgsql",
       "owner": "postgres",
       "result": "void",
+      "strict": false,
+      "volatility": "v"
+    },
+    "public.set_online_staff(uuid,uuid[],uuid)": {
+      "arguments": "p_biz uuid, p_staff_ids uuid[], p_actor uuid",
+      "body": "0419620914c70a8d1e5e40ec06171b02",
+      "config": [
+        "search_path=pg_catalog, public"
+      ],
+      "definer": true,
+      "execute": {
+        "anon": false,
+        "authenticated": false,
+        "public": false,
+        "service_role": true
+      },
+      "kind": "f",
+      "language": "plpgsql",
+      "owner": "postgres",
+      "result": "jsonb",
       "strict": false,
       "volatility": "v"
     },

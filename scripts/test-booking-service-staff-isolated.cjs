@@ -237,6 +237,8 @@ const minutes = (result) => sql(`select (extract(epoch from end_at - start_at) /
         // The helpers of 20261205090000, then the live slot reader this suite holds (its booking commands are
         // the hold functions, which the migration does not change).
         await sql(extract('20261205090000_billing_over_limit_staff_offline.sql', 'create function private.online_hidden_staff', 'to anon, authenticated, service_role;'));
+        // The ranking of masters kept online follows the latest migration (20261206090000: the owner's choice first).
+        await sql(liveFunctionSql('private.online_hidden_staff(uuid,uuid)'));
         await sql(liveFunctionSql('public.get_free_slots_service_day_v2(uuid,uuid,date,integer,integer,uuid)'));
         await assertLiveFunctions(sql, { suite: 'test-booking-service-staff-isolated.cjs', stubs: {
             ...stubs,

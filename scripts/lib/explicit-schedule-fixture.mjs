@@ -11,7 +11,7 @@ import { readFile } from 'node:fs/promises';
 import { createRequire } from 'node:module';
 
 const require = createRequire(import.meta.url);
-const { SUPABASE_DEFAULT_PRIVILEGES, applyMigrationWhereObjectsExist } = require('./live-schema.cjs');
+const { SUPABASE_DEFAULT_PRIVILEGES, applyMigrationWhereObjectsExist, liveFunctionSql } = require('./live-schema.cjs');
 
 export const id = (n) => `00000000-0000-0000-0000-${String(n).padStart(12, '0')}`;
 export const biz = id(1), branch = id(2), staff = id(3), owner = id(4), other = id(5), branch2 = id(6);
@@ -91,6 +91,8 @@ async function installBookingWriters(sql, baseline) {
     const overLimitText = await migration(overLimit);
     await sql(`${part(overLimitText, overLimit, 'create function private.online_hidden_staff', 'to anon, authenticated, service_role;')}to anon, authenticated, service_role;`);
     await sql(part(overLimitText, overLimit, 'CREATE OR REPLACE FUNCTION public.get_free_slots_service_day_v2(', '-- The same grants as before'));
+    // The ranking of masters kept online follows the latest migration (20261206090000: the owner's choice first).
+    await sql(liveFunctionSql('private.online_hidden_staff(uuid,uuid)'));
 }
 
 /** The assertLiveFunctions stub of the "tariffs not launched" billing_launched() of installBookingWriters. */

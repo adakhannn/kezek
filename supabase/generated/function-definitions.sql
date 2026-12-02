@@ -522,7 +522,7 @@ begin
     end if;
     return coalesce((
         select array_agg(ranked.id)
-          from (select st.id, row_number() over (order by st.created_at, st.id) as rank
+          from (select st.id, row_number() over (order by st.online_pinned desc, st.created_at, st.id) as rank
                   from public.staff st
                  where st.biz_id = p_biz and st.is_active is true) ranked
          where ranked.rank > v_limit), '{}'::uuid[]);
@@ -10171,6 +10171,43 @@ begin
     update public.profiles
     set notify_email = target_enabled
     where id = auth.uid();
+end;
+$function$
+;
+
+-- signature: public.set_online_staff(uuid,uuid[],uuid)
+CREATE OR REPLACE FUNCTION public.set_online_staff(p_biz uuid, p_staff_ids uuid[], p_actor uuid)
+ RETURNS jsonb
+ LANGUAGE plpgsql
+ SECURITY DEFINER
+ SET search_path TO 'pg_catalog', 'public'
+AS $function$
+declare
+    v_ids uuid[] := coalesce(p_staff_ids, '{}'::uuid[]);
+    v_limit integer;
+    v_found integer;
+begin
+    if p_biz is null or cardinality(v_ids) > 1000 then
+        raise exception using errcode = 'P0001', message = 'BILLING_INVALID_INPUT:staff_ids';
+    end if;
+    perform 1 from public.businesses b where b.id = p_biz for no key update;
+    if not found then
+        raise exception using errcode = 'P0001', message = 'BILLING_INVALID_INPUT:biz';
+    end if;
+    select count(distinct st.id)::integer into v_found
+      from public.staff st
+     where st.biz_id = p_biz and st.is_active is true and st.id = any(v_ids);
+    if v_found <> cardinality(array(select distinct unnest(v_ids))) then
+        raise exception using errcode = 'P0001', message = 'BILLING_INVALID_INPUT:staff_ids';
+    end if;
+    select e.max_active_staff into v_limit from private.business_effective_plan(p_biz) e;
+    if v_limit is not null and v_found > v_limit then
+        raise exception using errcode = 'P0001', message = format('BILLING_ONLINE_STAFF_OVER_LIMIT:%s', v_limit);
+    end if;
+    update public.staff st set online_pinned = (st.id = any(v_ids))
+     where st.biz_id = p_biz and st.online_pinned is distinct from (st.id = any(v_ids));
+    perform private.billing_event(p_biz, p_actor, 'staff.online_chosen', jsonb_build_object('staff_ids', to_jsonb(v_ids)));
+    return jsonb_build_object('hidden', to_jsonb(private.online_hidden_staff(p_biz, null)));
 end;
 $function$
 ;

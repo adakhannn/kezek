@@ -21,6 +21,7 @@ export const serverBillingEn = {
     'server.billing.freePlan': 'The Start plan is free: no invoice is needed.',
     'server.billing.downgradeNextPeriod': 'A cheaper plan takes effect from the next period.',
     'server.billing.notADowngrade': 'Choose a plan cheaper than the current one.',
+    'server.billing.onlineStaffOverLimit': 'Online booking can stay on for no more masters than the plan allows.',
     'server.billing.paymentPending': 'A payment for the open invoice is still being checked.',
     'server.billing.invoiceNotFound': 'Invoice not found.',
     'server.billing.invoiceNotOpen': 'The invoice is already paid or cancelled.',

@@ -552,6 +552,18 @@ begin
     if v_hidden is distinct from array[v_third] then
         raise exception '[TEST 7] На «Старте» скрыт должен быть только последний добавленный мастер, получили %', v_hidden;
     end if;
+    -- The owner's choice (20261206090000) goes first: keep the second and the third, the first is hidden.
+    perform public.set_online_staff(v_biz_id, array[v_third, v_second], v_owner);
+    v_hidden := private.online_hidden_staff(v_biz_id, null);
+    if v_hidden is distinct from array[v_first] then
+        raise exception '[TEST 7] Выбор владельца должен оставить онлайн второго и третьего, скрыт первый, получили %', v_hidden;
+    end if;
+    begin
+        perform public.set_online_staff(v_biz_id, array[v_first, v_second, v_third], v_owner);
+        raise exception '[TEST 7] Больше лимита оставить онлайн нельзя';
+    exception when others then
+        if sqlerrm not like 'BILLING_ONLINE_STAFF_OVER_LIMIT:2%' then raise; end if;
+    end;
     -- The owner still sees and books every master.
     if cardinality(private.online_hidden_staff(v_biz_id, v_owner)) <> 0 then
         raise exception '[TEST 7] Владелец должен видеть всех мастеров';

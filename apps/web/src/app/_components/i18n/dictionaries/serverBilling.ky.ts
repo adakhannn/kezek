@@ -21,6 +21,7 @@ export const serverBillingKy = {
     'server.billing.freePlan': '«Старт» тарифи акысыз: эсеп керек эмес.',
     'server.billing.downgradeNextPeriod': 'Арзаныраак тарифке өтүү кийинки мезгилден баштап күчүнө кирет.',
     'server.billing.notADowngrade': 'Азыркыдан арзан тарифти тандаңыз.',
+    'server.billing.onlineStaffOverLimit': 'Онлайн жазылууну тариф уруксат бергенден көп эмес чеберге калтырса болот.',
     'server.billing.paymentPending': 'Ачык эсеп боюнча төлөм дагы эле текшерилүүдө.',
     'server.billing.invoiceNotFound': 'Эсеп табылган жок.',
     'server.billing.invoiceNotOpen': 'Эсеп мурунтан эле төлөнгөн же жокко чыгарылган.',

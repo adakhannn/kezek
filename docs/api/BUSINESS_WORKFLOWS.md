@@ -283,6 +283,12 @@ Owner или super_admin, без тела. Отмена: оплаченный п
 
 Только owner. `{ plan_code }` — платный тариф дешевле текущего (иначе 400), `null` снимает. Применяется в конце оплаченного периода; счёт на продление выставляется уже на новый тариф. `data: { entitlements }`.
 
+### POST `/api/dashboard/billing/online-staff`
+
+<!-- api-contract: POST /api/dashboard/billing/online-staff -->
+
+Только owner. `{ staff_ids: uuid[] }` — активные мастера бизнеса, которые остаются в онлайн-записи, когда активных больше лимита тарифа (не больше лимита: иначе 409 `online_staff_over_limit` с `details.limit`; чужой или неактивный мастер — 400 `validation`). Отмеченные идут первыми, остальные места — по дате добавления; остальные мастера работают через ресепшен. `data: { hidden }` — id скрытых из онлайн-записи. Список с отметками приходит в `GET /api/dashboard/billing` как `online_staff` (`null`, когда все активные мастера в онлайн-записи). Источники: [route](../../apps/web/src/app/api/dashboard/billing/online-staff/route.ts), [миграция](../../supabase/migrations/20261206090000_billing_online_staff_choice.sql).
+
 ## Дополнительные финансы и роли сотрудников
 
 ### GET `/api/dashboard/finance/[id]/stats`
