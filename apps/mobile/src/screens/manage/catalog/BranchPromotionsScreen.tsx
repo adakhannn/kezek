@@ -23,7 +23,7 @@ import { getMobileApiUrl } from '../../../lib/apiUrl';
 import type { RootStackParamList } from '../../../navigation/types';
 import { formatYmd } from '../../../utils/format';
 import { catalogApi, catalogKeys, type Promotion } from './catalogApi';
-import { usePlanErrorPrompt } from '../billing/planErrors';
+import { usePlanErrorPrompt, usePlanFeatureGate } from '../billing/planErrors';
 import { catalogErrorText } from './catalogErrors';
 import { ItemCard, QueryState, StatusPill, ui } from './catalogUi';
 import {
@@ -53,6 +53,8 @@ export default function BranchPromotionsScreen({ route }: Props) {
     const [busyId, setBusyId] = useState<string | null>(null);
     const key = catalogKeys.promotions(bizId, branchId);
     const query = useQuery({ queryKey: key, queryFn: () => catalogApi.promotions(bizId, branchId) });
+    // Promotions need the «Студия» plan: say so before the form, not after it.
+    const planGate = usePlanFeatureGate({ bizId });
     const refresh = () => queryClient.invalidateQueries({ queryKey: key });
 
     const toggleActive = async (promotion: Promotion) => {
@@ -104,7 +106,9 @@ export default function BranchPromotionsScreen({ route }: Props) {
         );
     }
 
-    const startCreate = () => setEditing({ id: null, form: newPromotionForm() });
+    const startCreate = () => {
+        if (!planGate('promotions')) setEditing({ id: null, form: newPromotionForm() });
+    };
 
     return (
         <QueryState isLoading={query.isLoading} error={query.error} onRetry={() => void query.refetch()}>

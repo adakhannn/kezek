@@ -87,6 +87,10 @@ function ChooseFlow({ data, plan, onRefetch }: { data: BillingOverview; plan: Bi
     // Whole days left of the trial, as the server carries them into the paid period.
     const trialEndsAt = status === 'trialing' ? Date.parse(data.entitlements?.subscription?.trial_ends_at ?? '') : NaN;
     const trialDaysCarried = Number.isFinite(trialEndsAt) ? Math.max(0, Math.floor((trialEndsAt - Date.now()) / 86_400_000)) : 0;
+    // The plan would not fit what the business already has: nothing is removed, adding is blocked.
+    const usage = data.entitlements?.usage;
+    const staffOver = usage && plan.max_active_staff !== null && usage.active_staff > plan.max_active_staff ? usage.active_staff : 0;
+    const branchesOver = usage && usage.branches > plan.max_branches ? usage.branches : 0;
     const upgrade = paid && current !== undefined && current.code !== plan.code && plan.price_month_som > current.price_month_som;
     const routeParams = { bizId: params.bizId, bizName: params.bizName, tz: params.tz ?? null };
 
@@ -257,6 +261,16 @@ function ChooseFlow({ data, plan, onRefetch }: { data: BillingOverview; plan: Bi
                 <Card variant="plain" padding="md" style={styles.card}>
                     <Text style={styles.text}>{t('billing.terms.start')}</Text>
                     {upgrade ? <Text style={styles.text}>{t('billing.terms.upgrade')}</Text> : null}
+                    {staffOver ? (
+                        <Text style={styles.text} testID="billing-terms-staff-over">
+                            {t('billing.terms.staffOver', { limit: String(plan.max_active_staff), count: String(staffOver) })}
+                        </Text>
+                    ) : null}
+                    {branchesOver ? (
+                        <Text style={styles.text} testID="billing-terms-branches-over">
+                            {t('billing.terms.branchesOver', { limit: String(plan.max_branches), count: String(branchesOver) })}
+                        </Text>
+                    ) : null}
                     {trialDaysCarried > 0 ? (
                         <Text style={styles.text} testID="billing-terms-trial-carry">
                             {t('billing.terms.trialCarry', { days: translatePlural(t, 'common.days', trialDaysCarried) })}

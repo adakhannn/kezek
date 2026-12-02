@@ -23,6 +23,7 @@ import { translatePlural, useLanguage, type MobileI18nKey } from '../../../i18n'
 import type { RootStackParamList } from '../../../navigation/types';
 import { shortDate, useCurrentBusinessReady } from '../opsKit/format';
 import { LoadError, ScreenSkeleton, ui } from '../opsKit/ui';
+import { usePlanFeatureGate } from '../billing/planErrors';
 import {
     deactivatePlan,
     fetchDashboardBranches,
@@ -47,6 +48,8 @@ export default function ManageVisitPackagesScreen() {
     const navigation = useNavigation<NativeStackNavigationProp<RootStackParamList>>();
     const { params } = useRoute<RouteProp<RootStackParamList, 'ManageVisitPackages'>>();
     const { t, locale } = useLanguage();
+    // Visit packages need the «Салон» plan: say so before the form, not after it.
+    const planGate = usePlanFeatureGate({ bizId: params.bizId, bizName: params.bizName, tz: params.tz ?? null });
     const { confirm } = useConfirm();
     const { showToast } = useToast();
     const queryClient = useQueryClient();
@@ -93,7 +96,7 @@ export default function ManageVisitPackagesScreen() {
     const createButton = (
         <Button
             title={t('ops.packages.create')}
-            onPress={() => navigation.navigate('ManageVisitPackagePlan', routeParams)}
+            onPress={() => { if (!planGate('visit_packages')) navigation.navigate('ManageVisitPackagePlan', routeParams); }}
             leadingIcon={<Ionicons name="add" size={18} color={colors.text.light} />}
             fullWidth
         />

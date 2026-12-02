@@ -1,12 +1,13 @@
 import { useCallback } from 'react';
 import { useNavigation } from '@react-navigation/native';
+import { useQuery } from '@tanstack/react-query';
 import type { NativeStackNavigationProp } from '@react-navigation/native-stack';
 
 import { useConfirm } from '../../../contexts/ConfirmContext';
 import { useLanguage, type Translate } from '../../../i18n';
 import type { RootStackParamList } from '../../../navigation/types';
 import type { ManageRouteParams } from '../manageMenu';
-import { featureLabel, planLabel } from './billingData';
+import { billingKeys, featureLabel, fetchBillingOverview, planLabel, type PlanFeature } from './billingData';
 
 /*
  * Refusals of the plan in other commands (docs/api/BUSINESS_WORKFLOWS.md «Тариф и оплата»):
@@ -111,4 +112,27 @@ export function usePlanErrorPrompt(params: ManageRouteParams) {
         });
         return true;
     }, [bizId, bizName, confirm, navigation, t, tz]);
+}
+
+/**
+ * For a button that opens a paid-only form (create a promotion, a visit package, sell a package):
+ * `guard(feature)` shows the plan dialog at once and answers true when tariffs are launched and the
+ * current plan lacks the section, so the owner does not fill a form the server will refuse. While the
+ * plan is unknown (loading, an error) it answers false and the server's refusal still covers the save.
+ */
+export function usePlanFeatureGate(params: ManageRouteParams) {
+    const prompt = usePlanErrorPrompt(params);
+    const overview = useQuery({
+        queryKey: billingKeys.overview(params.bizId),
+        queryFn: () => fetchBillingOverview(params.bizId),
+        staleTime: 60_000,
+        retry: false,
+    });
+    const data = overview.data;
+    return useCallback((feature: PlanFeature): boolean => {
+        const entitlements = data?.entitlements;
+        if (!entitlements?.launched || entitlements.features.includes(feature)) return false;
+        const requiredPlan = data?.plans.find((plan) => plan.features.includes(feature))?.code ?? null;
+        return prompt({ details: { error: 'plan_feature_required', details: { feature, required_plan: requiredPlan, plan: entitlements.plan?.code ?? null } } });
+    }, [data, prompt]);
 }

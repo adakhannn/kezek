@@ -144,6 +144,8 @@ export const billingEn: Record<keyof typeof billingRu, string> = {
     'billing.terms.start': 'The period starts when the payment is confirmed; a renewal starts at the end of the current paid period.',
     'billing.terms.upgrade': 'Unused days of the current plan are converted into days of the new plan by value.',
     'billing.terms.trialCarry': 'The {days} left of your trial are added to the paid period.',
+    'billing.terms.staffOver': 'This plan allows up to {limit} active masters and you have {count}. Nothing is removed, but you cannot add or turn on a master until you turn some off.',
+    'billing.terms.branchesOver': 'This plan allows up to {limit} branches and you have {count}. Nothing is removed, but you cannot add a branch.',
     'billing.terms.grace': 'If the renewal is not paid on time, everything keeps working for {days}, then the business moves to Start. No data is deleted.',
     'billing.terms.refund': 'Refund: in full within {days} after the first payment at the owner’s request; no refund later.',
 

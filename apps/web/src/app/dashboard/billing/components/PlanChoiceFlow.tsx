@@ -70,6 +70,10 @@ export function PlanChoiceFlow({
     const kind = planChangeKind(overview.plans, overview.entitlements, planCode);
     const sub = overview.entitlements?.subscription ?? null;
     // Whole days, as confirm_billing_payment counts them (a started day is not carried).
+    // The plan would not fit what the business already has: nothing is removed, adding is blocked.
+    const usage = overview.entitlements?.usage;
+    const staffOver = usage && plan.max_active_staff !== null && usage.active_staff > plan.max_active_staff ? usage.active_staff : 0;
+    const branchesOver = usage && usage.branches > plan.max_branches ? usage.branches : 0;
     const trialDaysCarried = sub?.status === 'trialing' ? Math.max(0, daysUntil(sub.trial_ends_at) - 1) : 0;
     const offerAccepted = overview.offer.accepted;
     const offerUrl = overview.offer.url;
@@ -226,6 +230,14 @@ export function PlanChoiceFlow({
                             ) : null}
                             {kind === 'new' ? (
                                 <li>{t('billing.offer.newNote', 'Период начнётся с дня подтверждения оплаты.')}</li>
+                            ) : null}
+                            {staffOver ? (
+                                <li data-testid="plan-flow-staff-over">{t('billing.offer.staffOver', 'В этом тарифе до {limit} активных мастеров, а у вас {count}. Ничего не удалится, но добавить или включить мастера не получится, пока не отключите лишних.')
+                                    .replace('{limit}', String(plan.max_active_staff)).replace('{count}', String(staffOver))}</li>
+                            ) : null}
+                            {branchesOver ? (
+                                <li data-testid="plan-flow-branches-over">{t('billing.offer.branchesOver', 'В этом тарифе до {limit} филиалов, а у вас {count}. Ничего не удалится, но новый филиал добавить не получится.')
+                                    .replace('{limit}', String(plan.max_branches)).replace('{count}', String(branchesOver))}</li>
                             ) : null}
                             {kind !== 'renewal' && sub?.status === 'trialing' && trialDaysCarried > 0 ? (
                                 <li>{t('billing.offer.trialCarryNote', 'Оставшиеся {days} дн. пробного периода добавятся к оплаченному периоду. «{plan}» начнёт действовать после подтверждения оплаты.')

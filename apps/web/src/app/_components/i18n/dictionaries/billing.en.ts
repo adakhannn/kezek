@@ -84,6 +84,8 @@ export const billingEn = {
     'billing.offer.renewalNote': 'The new period starts after {date} — no days are lost.',
     'billing.offer.newNote': 'The period starts on the day the payment is confirmed.',
     'billing.offer.trialCarryNote': 'The {days} days left of your trial are added to the paid period. «{plan}» starts once the payment is confirmed.',
+    'billing.offer.staffOver': 'This plan allows up to {limit} active masters and you have {count}. Nothing is removed, but you cannot add or turn on a master until you turn some off.',
+    'billing.offer.branchesOver': 'This plan allows up to {limit} branches and you have {count}. Nothing is removed, but you cannot add a branch.',
     'billing.offer.manualPayment': 'Manual payment by invoice: bank transfer or QR. Nothing is charged automatically.',
     'billing.offer.graceTerms': 'If you do not renew in time, full access is kept for {days} days, then the business moves to Start. No data is deleted.',
     'billing.offer.refundTerms': 'Full refund within {days} days after the first payment at the owner\'s request.',

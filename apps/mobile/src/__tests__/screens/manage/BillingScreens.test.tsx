@@ -222,6 +222,24 @@ describe('choosing a plan', () => {
         expect(api).toHaveBeenCalledWith('/api/dashboard/billing/accept-offer', expect.objectContaining({ body: JSON.stringify({ offer_version: 'v1' }) }));
         expect(api).toHaveBeenCalledWith('/api/dashboard/billing/invoices', expect.objectContaining({ body: JSON.stringify({ plan_code: 'salon', billing_cycle: 'month' }) }));
     });
+
+    test('during the trial: the carried days, and a plan smaller than the business is named before the invoice', async () => {
+        mockParams = { ...BASE, planCode: 'studio', cycle: 'month' };
+        const trialEnd = new Date(Date.now() + 40.5 * 86_400_000).toISOString();
+        const trial = overview({}, {
+            status: 'trialing',
+            plan: { code: 'salon', name_ru: 'Салон', name_ky: 'Салон', name_en: 'Salon' },
+            subscription: { ...overview().entitlements.subscription, status: 'trialing', plan_code: 'salon', trial_ends_at: trialEnd, current_period_end: null },
+            usage: { active_staff: 6, branches: 2, whatsapp_this_month: 0 },
+            over_limit: { active_staff: false, branches: false },
+        });
+        mockApi((endpoint) => (endpoint === '/api/dashboard/billing' ? { ok: true, data: trial } : { ok: true, data: {} }));
+        renderScreen(ManageBillingChooseScreen);
+
+        expect(textOf(await screen.findByTestId('billing-terms-trial-carry', undefined, { timeout: 5000 }))).toMatch(/40 дней пробного периода/);
+        expect(textOf(screen.getByTestId('billing-terms-staff-over'))).toMatch(/до 5 активных мастеров, а у вас 6/);
+        expect(textOf(screen.getByTestId('billing-terms-branches-over'))).toMatch(/до 1 филиалов, а у вас 2/);
+    });
 });
 
 const INVOICE = {

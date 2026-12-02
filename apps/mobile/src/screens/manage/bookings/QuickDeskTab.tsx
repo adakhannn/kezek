@@ -46,6 +46,7 @@ import {
     type ClientMode,
 } from './quickDesk';
 import { staffPickerLabel } from './staffNames';
+import { usePlanFeatureGate } from '../billing/planErrors';
 
 const SEARCH_DELAY_MS = 500;
 
@@ -66,6 +67,7 @@ export default function QuickDeskTab({
     staffNotes: ReadonlyMap<string, string>;
 }) {
     const { t, locale } = useLanguage();
+    const planGate = usePlanFeatureGate({ bizId });
     const { showToast } = useToast();
     const queryClient = useQueryClient();
     const today = todayInTz(timezone);
@@ -362,7 +364,7 @@ export default function QuickDeskTab({
                                     iconTone="success"
                                     title={t('ops.packages.sell.button')}
                                     subtitle={t('ops.desk.clientMode.found')}
-                                    onPress={() => setSellOpen(true)}
+                                    onPress={() => { if (!planGate('visit_packages')) setSellOpen(true); }}
                                 />
                             </ListGroup>
                         ) : null}
