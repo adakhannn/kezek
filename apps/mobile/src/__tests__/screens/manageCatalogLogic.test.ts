@@ -101,7 +101,7 @@ describe('service form (ServiceForm.tsx)', () => {
         });
         expect(form).toEqual({
             name_ru: 'Борода', name_ky: '', name_en: 'Beard', duration_min: '30', price_from: '', price_to: '400',
-            active: false, branch_ids: ['b1', 'b2'],
+            active: false, branch_ids: ['b1', 'b2'], audience: 'all',
         });
     });
 

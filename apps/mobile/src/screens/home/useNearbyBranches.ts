@@ -1,6 +1,7 @@
 import { useMemo, useState } from 'react';
 import * as Location from 'expo-location';
 import { useQuery } from '@tanstack/react-query';
+import type { ClientAudience } from '@shared-client/audience';
 
 import { apiRequest } from '../../lib/api';
 
@@ -88,12 +89,13 @@ async function getBestAvailablePosition() {
     }
 }
 
-export function useNearbyBranches() {
+/** `audience`: the client's side (docs/AUDIENCE_SPLIT.md); null lists every salon. */
+export function useNearbyBranches(audience: ClientAudience | null = null) {
     const [coords, setCoords] = useState<Coordinates | null>(null);
     const [locationState, setLocationState] = useState<NearbyStatus>('idle');
 
     const query = useQuery<NearbyBranch[]>({
-        queryKey: ['nearby-branches', coords?.lat, coords?.lon],
+        queryKey: ['nearby-branches', coords?.lat, coords?.lon, audience],
         enabled: Boolean(coords),
         queryFn: async () => {
             if (!coords) {
@@ -106,6 +108,9 @@ export function useNearbyBranches() {
                 limit: String(NEARBY_LIMIT),
                 radiusKm: String(NEARBY_RADIUS_KM),
             });
+            if (audience) {
+                params.set('audience', audience);
+            }
 
             const payload = await apiRequest<NearbyBranchDto[] | ApiEnvelope<NearbyBranchDto[]>>(
                 `/api/branches/nearby?${params.toString()}`,

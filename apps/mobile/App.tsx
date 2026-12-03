@@ -2,6 +2,7 @@ import { StatusBar } from 'expo-status-bar';
 import { QueryClientProvider } from '@tanstack/react-query';
 import { SafeAreaProvider, initialWindowMetrics } from 'react-native-safe-area-context';
 import { ErrorBoundary } from './src/components/ErrorBoundary';
+import { AudienceProvider } from './src/contexts/AudienceContext';
 import { ConfirmProvider } from './src/contexts/ConfirmContext';
 import { ToastProvider } from './src/contexts/ToastContext';
 import { colors } from './src/constants/colors';
@@ -30,12 +31,14 @@ export default function App() {
             <LanguageProvider>
                 <ErrorBoundary>
                     <QueryClientProvider client={queryClient}>
-                        <ConfirmProvider>
-                            <ToastProvider>
-                                <RootNavigator />
-                                <StatusBar style="light" backgroundColor={colors.surface.page} />
-                            </ToastProvider>
-                        </ConfirmProvider>
+                        <AudienceProvider>
+                            <ConfirmProvider>
+                                <ToastProvider>
+                                    <RootNavigator />
+                                    <StatusBar style="light" backgroundColor={colors.surface.page} />
+                                </ToastProvider>
+                            </ConfirmProvider>
+                        </AudienceProvider>
                     </QueryClientProvider>
                 </ErrorBoundary>
             </LanguageProvider>

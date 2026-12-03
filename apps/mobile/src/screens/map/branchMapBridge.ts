@@ -183,8 +183,10 @@ export const NEARBY_LIMIT = 50;
 export const NEARBY_RADIUS_KM = 20;
 
 /** GET /api/branches/nearby for the phone's position; categories are filtered on the phone, as on the map. */
-export function nearbyEndpoint(lat: number, lon: number): string {
+/** `audience`: the client's side (docs/AUDIENCE_SPLIT.md); null or omitted lists every salon. */
+export function nearbyEndpoint(lat: number, lon: number, audience?: string | null): string {
     const params = new URLSearchParams({ lat: String(lat), lon: String(lon), limit: String(NEARBY_LIMIT) });
+    if (audience) params.set('audience', audience);
     return `/branches/nearby?${params.toString()}`;
 }
 

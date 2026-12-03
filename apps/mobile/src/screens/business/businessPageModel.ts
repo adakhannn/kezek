@@ -3,6 +3,8 @@
  * apps/web/src/app/b/[slug] (page.tsx, BusinessInfo.tsx, promotions/PromotionsPageClient.tsx).
  * Pure helpers, so the screen and its tests share them.
  */
+import { audienceVisibleTo, salonSideFor, type BusinessAudience, type ClientAudience } from '@shared-client/audience';
+
 import type { Locale, Translate } from '../../i18n';
 import { formatNumber } from '../../utils/format';
 import { getLocalizedText, getPromotionTitle } from '../../utils/i18n';
@@ -22,6 +24,8 @@ export type BusinessPageBusiness = {
     /** The salon description and photo (package 3). */
     description?: string | null;
     logo_url?: string | null;
+    /** Who the salon is for (docs/AUDIENCE_SPLIT.md); missing on an older server: everyone. */
+    audience?: BusinessAudience;
 };
 
 export type BusinessPageBranch = {
@@ -46,6 +50,8 @@ export type BusinessPageService = {
     price_from?: number | null;
     price_to?: number | null;
     branch_id: string;
+    /** The effective audience: the salon's side when it is not `all`, else the service's own. */
+    audience?: BusinessAudience;
 };
 
 export type BusinessPageStaff = {
@@ -220,4 +226,22 @@ export function formatServicePrice(service: Pick<BusinessPageService, 'price_fro
 export function formatPromotionDate(date: string | null | undefined): string | null {
     const match = /^(\d{4})-(\d{2})-(\d{2})/.exec(date ?? '');
     return match ? `${match[3]}.${match[2]}.${match[1]}` : null;
+}
+
+/**
+ * «Для кого» on the business page (docs/AUDIENCE_SPLIT.md), as the website's view.tsx: the services
+ * for the client's side or for everyone; the side the salon is for when nothing is left (the hint
+ * «Этот салон — для мужчин»); the switch only when some service is for one side.
+ */
+export function businessAudienceView<T extends { audience?: BusinessAudience | null }>(
+    business: { audience?: BusinessAudience | null },
+    services: readonly T[],
+    choice: ClientAudience | null,
+): { services: T[]; salonSide: ClientAudience | null; showSwitch: boolean } {
+    const audiences = services.map((service) => service.audience);
+    return {
+        services: services.filter((service) => audienceVisibleTo(service.audience, choice)),
+        salonSide: salonSideFor(business.audience, audiences, choice),
+        showSwitch: audiences.some((value) => !!value && value !== 'all'),
+    };
 }

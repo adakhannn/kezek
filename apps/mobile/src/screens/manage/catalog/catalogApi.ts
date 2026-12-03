@@ -1,3 +1,5 @@
+import type { BusinessAudience } from '@shared-client/audience';
+
 import { apiRequest } from '../../../lib/api';
 import type { PlanLimits } from '../billing/billingData';
 import { ensureCurrentBusiness } from '../currentBusiness';
@@ -21,6 +23,8 @@ export type ManagedService = {
     active: boolean;
     branch_ids: string[];
     first_id: string;
+    /** Who the service is for (docs/AUDIENCE_SPLIT.md); missing on an older server. */
+    audience?: BusinessAudience;
 };
 
 export type ServicesOverview = {
@@ -28,6 +32,8 @@ export type ServicesOverview = {
     branches: CatalogBranch[];
     bizName: string | null;
     bizCity: string | null;
+    /** Who the salon is for; the service form asks «Для кого услуга» only when it is `all`. */
+    businessAudience?: BusinessAudience;
 };
 
 export type ServiceForEdit = {
@@ -41,9 +47,12 @@ export type ServiceForEdit = {
         price_to: number;
         active: boolean;
         branch_id: string;
+        /** The service's own audience (the salon's side wins when it is not `all`). */
+        audience?: BusinessAudience;
     };
     branches: CatalogBranch[];
     serviceBranchIds: string[];
+    businessAudience?: BusinessAudience;
 };
 
 export type ContactFields = {
@@ -103,6 +112,8 @@ export type BusinessSettings = ContactFields & {
     logo_url?: string | null;
     /** Masters open the day's shift within this many metres of the branch; null: not checked. */
     shift_open_radius_m?: number | null;
+    /** Who the salon is for (docs/AUDIENCE_SPLIT.md); missing on an older server. */
+    audience?: BusinessAudience;
 };
 
 type Envelope<T> = { ok?: boolean; data?: T; archived?: boolean };

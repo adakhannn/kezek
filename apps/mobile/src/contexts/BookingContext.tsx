@@ -1,4 +1,5 @@
 import React, { createContext, useContext, useState, useCallback, ReactNode } from 'react';
+import type { BusinessAudience } from '@shared-client/audience';
 
 type Branch = {
     id: string;
@@ -17,6 +18,8 @@ export type Service = {
     price_from: number | null;
     price_to: number | null;
     branch_id: string;
+    /** The effective audience (docs/AUDIENCE_SPLIT.md): the salon's side when it is not `all`, else the service's own. */
+    audience?: BusinessAudience;
 };
 
 type Staff = {
@@ -141,8 +144,13 @@ export function BookingProvider({ children, ownerId = null }: { children: ReactN
         setBookingData((prev) => ({ ...prev, branches }));
     }, []);
 
+    // A selected service that is no longer offered (the client switched «Для кого») leaves the selection.
     const setServices = useCallback((services: Service[]) => {
-        setBookingData((prev) => ({ ...prev, services }));
+        setBookingData((prev) => {
+            const serviceIds = prev.serviceIds.filter((id) => services.some((service) => service.id === id));
+            if (serviceIds.length === prev.serviceIds.length) return { ...prev, services };
+            return { ...prev, services, serviceIds, serviceId: serviceIds[0] ?? '', selectedSlot: null };
+        });
     }, []);
 
     const setStaff = useCallback((staff: Staff[]) => {

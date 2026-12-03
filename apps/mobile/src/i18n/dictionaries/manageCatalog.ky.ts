@@ -350,4 +350,13 @@ export const manageCatalogKy: Record<keyof typeof manageCatalogRu, string> = {
     'catalog.business.profile.descriptionSave': 'Сүрөттөмөнү сактоо',
     'catalog.business.profile.descriptionSaved': 'Сүрөттөмө сакталды',
     'catalog.business.profile.saveError': 'Сакталган жок. Кайра аракет кылыңыз.',
+    'catalog.business.audience.heading': 'Салон кимге арналган',
+    'catalog.business.audience.hint': 'Кардарлар салонду, ал алардын тандоосуна туура келсе көрүшөт.',
+    'catalog.business.audience.save': 'Сактоо',
+    'catalog.business.audience.saved': 'Сакталды.',
+    'catalog.business.audience.saveError': 'Жөндөө сакталган жок.',
+    'catalog.services.form.audience': 'Кызмат кимге арналган',
+    'catalog.services.form.audienceHint': 'Кардарлар кызматты, ал алардын тандоосуна туура келсе көрүшөт.',
+    'catalog.services.form.audienceInherited.women': 'Аялдар үчүн, бүт салон сыяктуу',
+    'catalog.services.form.audienceInherited.men': 'Эркектер үчүн, бүт салон сыяктуу',
 };

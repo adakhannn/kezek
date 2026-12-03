@@ -4,6 +4,7 @@ import { useInfiniteQuery, useQuery } from '@tanstack/react-query';
 import { apiRequest } from '../../lib/api';
 import { fetchCurrentUser } from '../../lib/currentUser';
 import { logDebug } from '../../lib/log';
+import { useAudience } from '../../contexts/AudienceContext';
 import { useNetworkStatus } from '../../hooks/useNetworkStatus';
 import { trackMobileEvent } from '../../lib/analytics';
 import type { ClientBookingListItemDto, PublicBusinessDto } from '@shared-client/types';
@@ -83,7 +84,9 @@ export function useHomeScreenData() {
     const [hasNetworkError, setHasNetworkError] = useState(false);
     const { isOffline } = useNetworkStatus();
     const wasOfflineRef = useRef(isOffline);
-    const nearby = useNearbyBranches();
+    // «Для кого» (docs/AUDIENCE_SPLIT.md): the side filters the catalog and «Рядом»; null shows all.
+    const { audience, ready: audienceReady } = useAudience();
+    const nearby = useNearbyBranches(audience);
 
     useEffect(() => {
         trackMobileEvent({ eventType: 'home_view' });
@@ -112,7 +115,9 @@ export function useHomeScreenData() {
         hasNextPage,
         isFetchingNextPage,
     } = useInfiniteQuery<HomeBusiness[]>({
-        queryKey: ['businesses', debouncedSearch, selectedCategory],
+        queryKey: ['businesses', debouncedSearch, selectedCategory, audience],
+        // The stored side first: no unfiltered list that is replaced a moment later.
+        enabled: audienceReady,
         initialPageParam: 1,
         queryFn: async ({ pageParam }) => {
             const params = new URLSearchParams();
@@ -124,6 +129,10 @@ export function useHomeScreenData() {
 
             if (selectedCategory) {
                 params.set('category', selectedCategory);
+            }
+
+            if (audience) {
+                params.set('audience', audience);
             }
 
             params.set('page', String(page));
@@ -317,7 +326,7 @@ export function useHomeScreenData() {
         recentPlaces,
         availableCategories,
         categoryLabels,
-        isBusinessesLoading,
+        isBusinessesLoading: isBusinessesLoading || !audienceReady,
         businessesError,
         showOfflineBanner: isOffline || hasNetworkError,
         onRefresh,

@@ -2,6 +2,7 @@ import React from 'react';
 import { Text, View } from 'react-native';
 import { Ionicons } from '@expo/vector-icons';
 
+import { AudienceEmptyState } from '../../components/AudienceControls';
 import Avatar from '../../components/ui/Avatar';
 import Badge from '../../components/ui/Badge';
 import Button from '../../components/ui/Button';
@@ -16,6 +17,7 @@ import Section from '../../components/ui/Section';
 import { SkeletonCard } from '../../components/ui/Skeleton';
 import { colors } from '../../constants/colors';
 import { layout } from '../../constants/theme';
+import { useAudience } from '../../contexts/AudienceContext';
 import { translatePlural, useLanguage, type MobileI18nKey, type Translate } from '../../i18n';
 import { formatRatingDisplayValue } from '@shared-client/rating';
 import { formatNumber, formatPhone } from '../../utils/format';
@@ -246,6 +248,7 @@ export function BusinessListSection({
   categoryLabels,
 }: BusinessListSectionProps) {
   const { t } = useLanguage();
+  const { audience } = useAudience();
 
   if (isLoading && !isRefreshing) {
     return (
@@ -270,6 +273,11 @@ export function BusinessListSection({
 
   if (businesses.length === 0) {
     const hasFilters = Boolean(search || selectedCategory);
+
+    // Nothing for the chosen side (docs/AUDIENCE_SPLIT.md): offer the other side.
+    if (audience && !hasFilters) {
+      return <AudienceEmptyState audience={audience} />;
+    }
 
     return (
       <EmptyState

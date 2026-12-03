@@ -1,6 +1,7 @@
 import { useState } from 'react';
 import { StyleSheet, Text, View } from 'react-native';
 import { useQuery, useQueryClient } from '@tanstack/react-query';
+import { BUSINESS_AUDIENCES, type BusinessAudience } from '@shared-client/audience';
 import type { NativeStackScreenProps } from '@react-navigation/native-stack';
 
 import ActionBar from '../../../components/ui/ActionBar';
@@ -9,11 +10,11 @@ import FeedbackBanner from '../../../components/ui/FeedbackBanner';
 import FormField, { FieldGroup, FieldRow } from '../../../components/ui/FormField';
 import Screen from '../../../components/ui/Screen';
 import Section from '../../../components/ui/Section';
-import { CheckboxRow, SwitchRow } from '../../../components/ui/SelectionRow';
+import { CheckboxRow, RadioRow, SwitchRow } from '../../../components/ui/SelectionRow';
 import { colors } from '../../../constants/colors';
 import { space } from '../../../constants/theme';
 import { useToast } from '../../../contexts/ToastContext';
-import { useLanguage } from '../../../i18n';
+import { useLanguage, type MobileI18nKey } from '../../../i18n';
 import type { RootStackParamList } from '../../../navigation/types';
 import { announceNextLaunchStep } from '../overview/launchNav';
 import { catalogApi, catalogKeys, type CatalogBranch } from './catalogApi';
@@ -59,6 +60,7 @@ export default function ServiceEditScreen({ navigation, route }: Props) {
                         serviceId={isEdit ? data.service.id : undefined}
                         serviceBranchId={isEdit ? data.service.branch_id : undefined}
                         branches={data.branches}
+                        businessAudience={data.businessAudience}
                         initial={isEdit ? serviceFormFrom(data) : NEW_SERVICE_FORM}
                         onDone={() => {
                             navigation.goBack();
@@ -72,11 +74,19 @@ export default function ServiceEditScreen({ navigation, route }: Props) {
     );
 }
 
-function ServiceEditor({ bizId, serviceId, serviceBranchId, branches, initial, onDone }: {
+const AUDIENCE_OPTION_KEYS: Record<BusinessAudience, MobileI18nKey> = {
+    women: 'audience.option.women',
+    men: 'audience.option.men',
+    all: 'audience.option.all',
+};
+
+function ServiceEditor({ bizId, serviceId, serviceBranchId, branches, businessAudience, initial, onDone }: {
     bizId: string;
     serviceId?: string;
     serviceBranchId?: string;
     branches: CatalogBranch[];
+    /** Who the salon is for; missing on an older server (then the form has no audience field). */
+    businessAudience?: BusinessAudience;
     initial: ServiceFormState;
     onDone: () => void;
 }) {
@@ -109,7 +119,7 @@ function ServiceEditor({ bizId, serviceId, serviceBranchId, branches, initial, o
         }
         setSaving(true);
         try {
-            const payload = buildServicePayload(form, serviceId);
+            const payload = buildServicePayload(form, serviceId, businessAudience);
             if (serviceId) await catalogApi.updateService(bizId, serviceId, payload);
             else await catalogApi.createService(bizId, payload);
             await queryClient.invalidateQueries({ queryKey: catalogKeys.all(bizId) });
@@ -203,6 +213,29 @@ function ServiceEditor({ bizId, serviceId, serviceBranchId, branches, initial, o
                     />
                 </FieldRow>
             </FieldGroup>
+
+            {/* «Для кого услуга» (docs/AUDIENCE_SPLIT.md): asked only when the salon is for everyone. */}
+            {businessAudience === 'all' ? (
+                <Section title={t('catalog.services.form.audience')} caption={t('catalog.services.form.audienceHint')} testID="service-audience">
+                    <Card variant="plain" padding="md" style={styles.group}>
+                        {BUSINESS_AUDIENCES.map((value) => (
+                            <RadioRow
+                                key={value}
+                                label={t(AUDIENCE_OPTION_KEYS[value])}
+                                selected={form.audience === value}
+                                onSelect={() => update({ audience: value })}
+                                testID={`service-audience-${value}`}
+                            />
+                        ))}
+                    </Card>
+                </Section>
+            ) : businessAudience === 'women' || businessAudience === 'men' ? (
+                <Section title={t('catalog.services.form.audience')} testID="service-audience">
+                    <Text style={ui.muted} testID="service-audience-inherited">
+                        {t(businessAudience === 'women' ? 'catalog.services.form.audienceInherited.women' : 'catalog.services.form.audienceInherited.men')}
+                    </Text>
+                </Section>
+            ) : null}
 
             <Section
                 title={t('catalog.services.form.group.availability')}

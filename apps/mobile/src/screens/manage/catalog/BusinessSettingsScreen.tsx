@@ -3,6 +3,7 @@ import { Modal, Pressable, ScrollView, StyleSheet, Text, View } from 'react-nati
 import { Ionicons } from '@expo/vector-icons';
 import { useQuery, useQueryClient } from '@tanstack/react-query';
 import type { NativeStackScreenProps } from '@react-navigation/native-stack';
+import { BUSINESS_AUDIENCES, type BusinessAudience } from '@shared-client/audience';
 
 import Button from '../../../components/ui/Button';
 import FeedbackBanner from '../../../components/ui/FeedbackBanner';
@@ -15,7 +16,7 @@ import { RadioRow } from '../../../components/ui/SelectionRow';
 import { MIN_TOUCH_TARGET } from '../../../constants/accessibility';
 import { colors } from '../../../constants/colors';
 import { layout, radii, space, typeScale } from '../../../constants/theme';
-import { useLanguage } from '../../../i18n';
+import { useLanguage, type MobileI18nKey } from '../../../i18n';
 import { getApiErrorStatus } from '../../../lib/errors';
 import type { RootStackParamList } from '../../../navigation/types';
 import { catalogApi, catalogKeys, type BusinessSettings, type ContactFields } from './catalogApi';
@@ -54,6 +55,7 @@ export default function BusinessSettingsScreen({ route }: Props) {
                     <ScreenIntro>{bizName || t('catalog.business.contactSettings.selectedBusiness')}</ScreenIntro>
                     <BusinessProfileForm bizId={bizId} bizName={bizName ?? null} initial={query.data!} />
                     <ContactsForm bizId={bizId} initial={query.data!} />
+                    {query.data!.audience ? <AudienceForm bizId={bizId} initial={query.data!.audience} /> : null}
                     <TimeZoneForm bizId={bizId} initial={query.data!.tz} />
                     <ShiftLocationForm bizId={bizId} initial={query.data!.shift_open_radius_m === undefined ? 300 : query.data!.shift_open_radius_m} />
                 </Screen>
@@ -129,6 +131,74 @@ function ContactsForm({ bizId, initial }: { bizId: string; initial: BusinessSett
             {message ? <FeedbackBanner variant={message.variant} message={message.text} compact /> : null}
             <Button title={t('catalog.business.contactSettings.save')} onPress={() => void save()} loading={saving} fullWidth />
         </View>
+    );
+}
+
+const AUDIENCE_OPTION_KEYS: Record<BusinessAudience, MobileI18nKey> = {
+    women: 'audience.option.women',
+    men: 'audience.option.men',
+    all: 'audience.option.all',
+};
+
+/**
+ * «Для кого салон» (businesses.audience, docs/AUDIENCE_SPLIT.md), as the website's
+ * BusinessAudienceSettingsForm: clients who picked the other side do not see the salon in the
+ * catalog; booking itself is never refused.
+ */
+function AudienceForm({ bizId, initial }: { bizId: string; initial: BusinessAudience }) {
+    const { t } = useLanguage();
+    const queryClient = useQueryClient();
+    const [audience, setAudience] = useState<BusinessAudience>(initial);
+    const [saved, setSaved] = useState<BusinessAudience>(initial);
+    const [saving, setSaving] = useState(false);
+    const [message, setMessage] = useState<Message>(null);
+
+    const save = async () => {
+        setSaving(true);
+        setMessage(null);
+        try {
+            await catalogApi.saveSettings(bizId, { audience });
+            setSaved(audience);
+            queryClient.setQueryData<BusinessSettings>(catalogKeys.settings(bizId), (current) => current && { ...current, audience });
+            // The service forms show «Для кого услуга» by the salon's side: they read it again.
+            void queryClient.invalidateQueries({ queryKey: catalogKeys.all(bizId) });
+            setMessage({ variant: 'success', text: t('catalog.business.audience.saved') });
+        } catch (error) {
+            setMessage({
+                variant: 'danger',
+                text: getApiErrorStatus(error) === undefined
+                    ? t('catalog.business.contactSettings.networkError')
+                    : catalogErrorText(error, t('catalog.business.audience.saveError'), t),
+            });
+        } finally {
+            setSaving(false);
+        }
+    };
+
+    return (
+        <Section title={t('catalog.business.audience.heading')} caption={t('catalog.business.audience.hint')} testID="settings-audience">
+            <ListGroup>
+                {BUSINESS_AUDIENCES.map((value) => (
+                    <RadioRow
+                        key={value}
+                        label={t(AUDIENCE_OPTION_KEYS[value])}
+                        selected={audience === value}
+                        onSelect={() => { setAudience(value); setMessage(null); }}
+                        testID={`settings-audience-${value}`}
+                    />
+                ))}
+            </ListGroup>
+            {message ? <FeedbackBanner variant={message.variant} message={message.text} compact /> : null}
+            <Button
+                title={t('catalog.business.audience.save')}
+                onPress={() => void save()}
+                loading={saving}
+                disabled={audience === saved}
+                variant="outline"
+                fullWidth
+                testID="settings-audience-save"
+            />
+        </Section>
     );
 }
 

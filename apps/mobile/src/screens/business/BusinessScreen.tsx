@@ -5,6 +5,7 @@ import { useEffect } from 'react';
 import { Linking, Pressable, Text, View } from 'react-native';
 import { formatRatingDisplayValue } from '@shared-client/rating';
 
+import { AudienceSalonHint, AudienceSwitch } from '../../components/AudienceControls';
 import ActionBar from '../../components/ui/ActionBar';
 import Avatar from '../../components/ui/Avatar';
 import Badge from '../../components/ui/Badge';
@@ -21,12 +22,14 @@ import Section from '../../components/ui/Section';
 import { SkeletonCard, SkeletonList } from '../../components/ui/Skeleton';
 import StatTile, { StatGrid } from '../../components/ui/StatTile';
 import { colors } from '../../constants/colors';
+import { useAudience } from '../../contexts/AudienceContext';
 import { translatePlural, useLanguage, type MobileI18nKey } from '../../i18n';
 import { trackMobileEvent } from '../../lib/analytics';
 import type { RootStackParamList } from '../../navigation/types';
 import { formatPhone } from '../../utils/format';
 import { formatStaffName, getServiceName } from '../../utils/i18n';
 import {
+    businessAudienceView,
     DIRECTORY_LINK_KEYS,
     emailHref,
     formatPromotionDate,
@@ -156,7 +159,10 @@ export function BusinessPageContent({
     onOpenPromotions?: () => void;
 }) {
     const { t, locale } = useLanguage();
-    const { business, branches, services, staff, promotions } = data;
+    const { business, branches, staff, promotions } = data;
+    // «Для кого» (docs/AUDIENCE_SPLIT.md): the services for the client's side or for everyone.
+    const { audience } = useAudience();
+    const { services, salonSide, showSwitch: showAudienceSwitch } = businessAudienceView(business, data.services, audience);
     const hasBranches = branches.length > 0;
     const branchName = (branchId: string) => {
         const branch = branches.find((item) => item.id === branchId);
@@ -327,34 +333,37 @@ export function BusinessPageContent({
                 </Section>
             ) : null}
 
-            {services.length > 0 ? (
+            {data.services.length > 0 ? (
                 <Section
                     title={t('discovery.business.services')}
                     right={<Badge label={String(services.length)} />}
                     testID="business-services"
                 >
-                    <ListGroup>
-                        {services.slice(0, SERVICES_PREVIEW).map((service) => {
-                            const branch = branchName(service.branch_id);
-                            return (
-                                <View key={service.id} style={styles.row}>
-                                    <View style={styles.flex}>
-                                        <Text style={styles.itemTitle}>{getServiceName(service, locale)}</Text>
-                                        {branch ? <Text style={styles.itemMeta}>{branch}</Text> : null}
+                    {showAudienceSwitch ? <AudienceSwitch testID="business-audience" /> : null}
+                    {salonSide ? <AudienceSalonHint side={salonSide} /> : services.length > 0 ? (
+                        <ListGroup>
+                            {services.slice(0, SERVICES_PREVIEW).map((service) => {
+                                const branch = branchName(service.branch_id);
+                                return (
+                                    <View key={service.id} style={styles.row}>
+                                        <View style={styles.flex}>
+                                            <Text style={styles.itemTitle}>{getServiceName(service, locale)}</Text>
+                                            {branch ? <Text style={styles.itemMeta}>{branch}</Text> : null}
+                                        </View>
+                                        <View style={styles.rowEnd}>
+                                            <Text style={styles.price}>{formatServicePrice(service, t)}</Text>
+                                            <Text style={styles.itemMeta}>
+                                                {t('discovery.business.duration', { minutes: service.duration_min })}
+                                            </Text>
+                                        </View>
                                     </View>
-                                    <View style={styles.rowEnd}>
-                                        <Text style={styles.price}>{formatServicePrice(service, t)}</Text>
-                                        <Text style={styles.itemMeta}>
-                                            {t('discovery.business.duration', { minutes: service.duration_min })}
-                                        </Text>
-                                    </View>
-                                </View>
-                            );
-                        })}
-                        {services.length > SERVICES_PREVIEW ? (
-                            <Text style={styles.more}>{t('discovery.business.more', { count: services.length - SERVICES_PREVIEW })}</Text>
-                        ) : null}
-                    </ListGroup>
+                                );
+                            })}
+                            {services.length > SERVICES_PREVIEW ? (
+                                <Text style={styles.more}>{t('discovery.business.more', { count: services.length - SERVICES_PREVIEW })}</Text>
+                            ) : null}
+                        </ListGroup>
+                    ) : null}
                 </Section>
             ) : null}
 

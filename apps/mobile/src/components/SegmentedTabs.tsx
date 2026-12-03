@@ -8,7 +8,8 @@ type Tab<T extends string> = { key: T; label: string };
 
 type Props<T extends string> = {
     tabs: readonly Tab<T>[];
-    value: T;
+    /** null: no tab is selected yet (a choice the user has not made). */
+    value: T | null;
     onChange: (value: T) => void;
     testID?: string;
     /**

@@ -2,6 +2,7 @@ import { useNavigation } from '@react-navigation/native';
 import type { NativeStackNavigationProp } from '@react-navigation/native-stack';
 import { StyleSheet, Text, View } from 'react-native';
 
+import { AudienceSalonHint, AudienceSwitch } from '../../components/AudienceControls';
 import Button from '../../components/ui/Button';
 import EmptyState from '../../components/ui/EmptyState';
 import { ListGroup } from '../../components/ui/ListRow';
@@ -25,7 +26,7 @@ export default function BookingStep2Service() {
     const navigation = useNavigation<NavigationProp>();
     const { bookingData, setServices, setServiceId, toggleServiceId } = useBooking();
     const { t } = useLanguage();
-    const { servicesData, isLoading, hasError, isRetrying, retry } = useBookingStep2Services({
+    const { servicesData, salonSide, showAudienceSwitch, isLoading, hasError, isRetrying, retry } = useBookingStep2Services({
         bookingData,
         setServices,
         setServiceId,
@@ -74,6 +75,19 @@ export default function BookingStep2Service() {
         );
     }
 
+    // «Для кого» (docs/AUDIENCE_SPLIT.md): the switch when the branch has services for one side.
+    const audienceSwitch = showAudienceSwitch ? <AudienceSwitch testID="booking-audience" /> : null;
+
+    if (salonSide) {
+        return (
+            <BookingStepScreen step={2} back={goBack}>
+                {context}
+                {audienceSwitch}
+                <AudienceSalonHint side={salonSide} />
+            </BookingStepScreen>
+        );
+    }
+
     if (!servicesData || servicesData.length === 0) {
         return (
             <BookingStepScreen step={2}>
@@ -113,6 +127,7 @@ export default function BookingStep2Service() {
             summary={summary}
         >
             {context}
+            {audienceSwitch}
             <Section
                 title={t('booking.progress.service')}
                 caption={servicesData.length > 1 ? t('booking.step2.multiHint') : undefined}

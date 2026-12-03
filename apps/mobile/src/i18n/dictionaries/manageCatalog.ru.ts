@@ -353,4 +353,13 @@ export const manageCatalogRu = {
     'catalog.business.profile.descriptionSave': 'Сохранить описание',
     'catalog.business.profile.descriptionSaved': 'Описание сохранено',
     'catalog.business.profile.saveError': 'Не удалось сохранить. Попробуйте ещё раз.',
+    'catalog.business.audience.heading': 'Для кого салон',
+    'catalog.business.audience.hint': 'Клиенты видят салон, если он подходит под их выбор.',
+    'catalog.business.audience.save': 'Сохранить',
+    'catalog.business.audience.saved': 'Сохранено.',
+    'catalog.business.audience.saveError': 'Не удалось сохранить настройку.',
+    'catalog.services.form.audience': 'Для кого услуга',
+    'catalog.services.form.audienceHint': 'Клиенты видят услугу, если она подходит под их выбор.',
+    'catalog.services.form.audienceInherited.women': 'Для женщин, как весь салон',
+    'catalog.services.form.audienceInherited.men': 'Для мужчин, как весь салон',
 } as const;

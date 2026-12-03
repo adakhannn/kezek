@@ -3,6 +3,7 @@ import { FlatList, RefreshControl, View } from 'react-native';
 import { useNavigation } from '@react-navigation/native';
 import type { NativeStackNavigationProp } from '@react-navigation/native-stack';
 
+import { AudienceCatalogBar } from '../components/AudienceControls';
 import LoadingSpinner from '../components/ui/LoadingSpinner';
 import { colors } from '../constants/colors';
 import { useLanguage } from '../i18n';
@@ -97,6 +98,9 @@ export default function HomeScreen() {
                     onOpenBooking={handleOpenBookingDetails}
                 />
             ) : null}
+
+            {/* «Для кого» (docs/AUDIENCE_SPLIT.md): the first-visit card, then the switch. */}
+            <AudienceCatalogBar />
 
             <SearchSection
                 search={search}

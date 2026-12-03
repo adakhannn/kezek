@@ -9,6 +9,7 @@ import { useQuery } from '@tanstack/react-query';
 import * as Location from 'expo-location';
 import { Ionicons } from '@expo/vector-icons';
 
+import { AudienceEmptyState, AudienceSwitch } from '../components/AudienceControls';
 import SegmentedTabs from '../components/SegmentedTabs';
 import Badge from '../components/ui/Badge';
 import Button from '../components/ui/Button';
@@ -22,6 +23,7 @@ import { SkeletonList } from '../components/ui/Skeleton';
 import { MIN_TOUCH_TARGET } from '../constants/accessibility';
 import { colors } from '../constants/colors';
 import { elevation, layout, radii, space, typeScale } from '../constants/theme';
+import { useAudience } from '../contexts/AudienceContext';
 import { useToast } from '../contexts/ToastContext';
 import { useNetworkStatus } from '../hooks/useNetworkStatus';
 import { useLanguage } from '../i18n';
@@ -102,9 +104,14 @@ export default function MapScreen() {
     const { apiKey, keyLoading, baseUrl } = useYandexMapsSetup();
     const webViewRef = useRef<React.ElementRef<typeof WebView>>(null);
 
+    // «Для кого» (docs/AUDIENCE_SPLIT.md): the map, the list and «Рядом» show the chosen side.
+    const { audience, ready: audienceReady } = useAudience();
     const branchesQuery = useQuery({
-        queryKey: BRANCHES_MAP_QUERY_KEY,
-        queryFn: async () => normalizeBranchMapRows(await apiRequest<unknown>('/branches/map')),
+        queryKey: [...BRANCHES_MAP_QUERY_KEY, audience ?? 'all'],
+        queryFn: async () => normalizeBranchMapRows(
+            await apiRequest<unknown>(audience ? `/branches/map?audience=${audience}` : '/branches/map'),
+        ),
+        enabled: audienceReady,
         staleTime: 5 * 60 * 1000,
     });
     const branches = useMemo(() => branchesQuery.data ?? [], [branchesQuery.data]);
@@ -236,7 +243,7 @@ export default function MapScreen() {
         }
         send({ type: 'showUser', lat: position.lat, lon: position.lon });
         try {
-            const items = normalizeNearbyRows(await apiRequest<unknown>(nearbyEndpoint(position.lat, position.lon)));
+            const items = normalizeNearbyRows(await apiRequest<unknown>(nearbyEndpoint(position.lat, position.lon, audience)));
             setNearby({ status: 'done', position, items });
         } catch {
             setNearby({ status: 'error', position });
@@ -287,6 +294,8 @@ export default function MapScreen() {
                 testID="map-list-error"
             />
         );
+    } else if (branchesQuery.data && branches.length === 0 && audience) {
+        dataBlocker = <AudienceEmptyState audience={audience} />;
     } else if (branchesQuery.data && branches.length === 0) {
         dataBlocker = (
             <EmptyState
@@ -329,7 +338,7 @@ export default function MapScreen() {
         );
     }
 
-    const listLoading = branchesQuery.isLoading;
+    const listLoading = branchesQuery.isLoading || !audienceReady;
     const mapLoading = !mapBlocker && (keyLoading || listLoading || status === 'loading');
     const mapReady = !mapBlocker && !mapLoading;
     const cardOpen = !!selected && (view === 'list' || mapReady);
@@ -346,6 +355,7 @@ export default function MapScreen() {
                     onChange={changeView}
                     testID="map-view"
                 />
+                <AudienceSwitch testID="map-audience" />
                 {categories.length > 0 ? (
                     <ChipGroup
                         options={[

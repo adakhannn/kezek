@@ -350,4 +350,13 @@ export const manageCatalogEn: Record<keyof typeof manageCatalogRu, string> = {
     'catalog.business.profile.descriptionSave': 'Save description',
     'catalog.business.profile.descriptionSaved': 'Description saved',
     'catalog.business.profile.saveError': 'Could not save. Please try again.',
+    'catalog.business.audience.heading': 'Who the salon is for',
+    'catalog.business.audience.hint': 'Clients see the salon when it fits their choice.',
+    'catalog.business.audience.save': 'Save',
+    'catalog.business.audience.saved': 'Saved.',
+    'catalog.business.audience.saveError': 'Could not save the setting.',
+    'catalog.services.form.audience': 'Who the service is for',
+    'catalog.services.form.audienceHint': 'Clients see the service when it fits their choice.',
+    'catalog.services.form.audienceInherited.women': 'For women, like the whole salon',
+    'catalog.services.form.audienceInherited.men': 'For men, like the whole salon',
 };

@@ -1,3 +1,4 @@
+import type { BusinessAudience } from '@shared-client/audience';
 import { validateName } from '@shared-client/validation';
 
 import type { Translate } from '../../../i18n';
@@ -13,6 +14,8 @@ export type ServiceFormState = {
     price_to: string;
     active: boolean;
     branch_ids: string[];
+    /** Who the service is for (docs/AUDIENCE_SPLIT.md); sent only when the salon is for everyone. */
+    audience: BusinessAudience;
 };
 
 export type ServiceField = 'nameRu' | 'nameKy' | 'nameEn' | 'duration' | 'priceFrom' | 'priceTo' | 'branches';
@@ -28,6 +31,7 @@ export const NEW_SERVICE_FORM: ServiceFormState = {
     price_to: '',
     active: true,
     branch_ids: [],
+    audience: 'all',
 };
 
 export function serviceFormFrom(data: ServiceForEdit): ServiceFormState {
@@ -41,6 +45,7 @@ export function serviceFormFrom(data: ServiceForEdit): ServiceFormState {
         price_to: service.price_to === 0 ? '' : String(service.price_to),
         active: service.active,
         branch_ids: data.serviceBranchIds,
+        audience: data.service.audience ?? 'all',
     };
 }
 
@@ -80,8 +85,12 @@ export function validateServiceForm(form: ServiceFormState, t: Translate): Servi
     return errors;
 }
 
-/** The body of POST /api/services/create or /api/services/[id]/update (as the website sends it). */
-export function buildServicePayload(form: ServiceFormState, serviceId?: string) {
+/**
+ * The body of POST /api/services/create or /api/services/[id]/update (as the website sends it).
+ * `audience` goes only when the salon is for everyone (`businessAudience`); otherwise the salon's
+ * side applies and the field is not sent.
+ */
+export function buildServicePayload(form: ServiceFormState, serviceId?: string, businessAudience?: BusinessAudience) {
     return {
         name_ru: form.name_ru.trim(),
         name_ky: form.name_ky.trim() || null,
@@ -92,6 +101,7 @@ export function buildServicePayload(form: ServiceFormState, serviceId?: string) 
         active: form.active,
         ...(serviceId ? { service_id: serviceId } : {}),
         branch_ids: form.branch_ids,
+        ...(businessAudience === 'all' ? { audience: form.audience } : {}),
     };
 }
 

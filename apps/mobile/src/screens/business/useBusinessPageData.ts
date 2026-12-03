@@ -1,4 +1,5 @@
 import { useQuery } from '@tanstack/react-query';
+import { effectiveServiceAudience, toBusinessAudience } from '@shared-client/audience';
 
 import { supabase } from '../../lib/supabase';
 import type {
@@ -18,7 +19,7 @@ import type {
 export async function fetchBusinessPage(slug: string): Promise<BusinessPageData | null> {
     const { data: business, error } = await supabase
         .from('businesses')
-        .select('id,slug,name,address,phones,contact_phone,contact_whatsapp,contact_email,website_url,rating_score,tz,description,logo_url')
+        .select('id,slug,name,address,phones,contact_phone,contact_whatsapp,contact_email,website_url,rating_score,tz,description,logo_url,audience')
         .eq('slug', slug)
         .eq('is_approved', true)
         .limit(1)
@@ -27,7 +28,7 @@ export async function fetchBusinessPage(slug: string): Promise<BusinessPageData 
     if (error) throw error;
     if (!business) return null;
 
-    const biz = business as BusinessPageBusiness;
+    const biz = { ...business, audience: toBusinessAudience((business as { audience?: unknown }).audience) } as BusinessPageBusiness;
     const [branchesResult, servicesResult, staffResult, bookableResult] = await Promise.all([
         supabase
             .from('branches')
@@ -38,7 +39,7 @@ export async function fetchBusinessPage(slug: string): Promise<BusinessPageData 
             .order('name', { ascending: true }),
         supabase
             .from('services')
-            .select('id,name_ru,name_ky,name_en,duration_min,price_from,price_to,branch_id')
+            .select('id,name_ru,name_ky,name_en,duration_min,price_from,price_to,branch_id,audience')
             .eq('biz_id', biz.id)
             .eq('active', true)
             .order('name_ru', { ascending: true }),
@@ -77,7 +78,11 @@ export async function fetchBusinessPage(slug: string): Promise<BusinessPageData 
     return {
         business: biz,
         branches,
-        services: (servicesResult.data ?? []) as BusinessPageService[],
+        // «Для кого»: each service carries its effective audience (the salon's side wins).
+        services: ((servicesResult.data ?? []) as (BusinessPageService & { audience?: unknown })[]).map((service) => ({
+            ...service,
+            audience: effectiveServiceAudience(biz.audience, service.audience),
+        })),
         staff: (staffResult.data ?? []) as BusinessPageStaff[],
         promotions,
         // A failed check keeps the page as read (the website does the same).
