@@ -2,6 +2,7 @@ import { isBusinessAudience, type BusinessAudience } from '@shared-client/audien
 
 import { DATABASE_FAILURE_MESSAGES, reportDatabaseError } from '@/lib/apiErrorHandler';
 import { INVALID_AUDIENCE_CODE, INVALID_AUDIENCE_MESSAGE } from '@/lib/audienceParam';
+import { INVALID_SPECIALTY_CODE, INVALID_SPECIALTY_MESSAGE, parseSpecialtyField, specialtyIdBySlug } from '@/lib/specialtyParam';
 import type { DbTableClient } from '@/lib/supabaseTypes';
 
 export type ServiceCreateBody = {
@@ -16,6 +17,8 @@ export type ServiceCreateBody = {
   branch_id?: string | null;
   /** Who the service is for (docs/AUDIENCE_SPLIT.md); written into every branch copy. Default `all`. */
   audience?: BusinessAudience;
+  /** The rankings' specialty slug (docs/RATINGS_V2.md §3); written into every branch copy. null/omitted = none. */
+  specialty?: string | null;
 };
 
 export type ServiceCreateAdminLike = DbTableClient;
@@ -24,7 +27,7 @@ export type ServiceCreateResult =
   | { ok: true; data: { count: number; ids: string[] } }
   | {
       ok: false;
-      error: 'validation' | typeof INVALID_AUDIENCE_CODE;
+      error: 'validation' | typeof INVALID_AUDIENCE_CODE | typeof INVALID_SPECIALTY_CODE;
       message: string;
       status: number;
       details?: Record<string, unknown>;
@@ -81,6 +84,25 @@ export async function createServiceRouteEntry(params: {
     return { ok: false, error: INVALID_AUDIENCE_CODE, message: INVALID_AUDIENCE_MESSAGE, status: 400 };
   }
   const audience: BusinessAudience = body.audience ?? 'all';
+
+  const specialtyField = parseSpecialtyField(body.specialty);
+  if (!specialtyField.ok) {
+    return { ok: false, error: INVALID_SPECIALTY_CODE, message: INVALID_SPECIALTY_MESSAGE, status: 400 };
+  }
+  let specialty_id: string | null = null;
+  if (specialtyField.specialty) {
+    const lookup = await specialtyIdBySlug(admin, specialtyField.specialty);
+    if (!lookup.ok) {
+      return {
+        ok: false,
+        error: 'validation',
+        message: reportDatabaseError('ServiceCreate', lookup.error, DATABASE_FAILURE_MESSAGES.load),
+        status: 400,
+      };
+    }
+    if (!lookup.id) return { ok: false, error: INVALID_SPECIALTY_CODE, message: INVALID_SPECIALTY_MESSAGE, status: 400 };
+    specialty_id = lookup.id;
+  }
 
   let branchIds = Array.isArray(body.branch_ids) ? body.branch_ids.filter(Boolean) : [];
   if (!branchIds.length && body.branch_id) {
@@ -147,6 +169,7 @@ export async function createServiceRouteEntry(params: {
     price_to,
     active,
     audience,
+    specialty_id,
   }));
 
   const { data: inserted, error: insErr } = await admin

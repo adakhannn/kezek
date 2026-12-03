@@ -91,7 +91,7 @@ Limiter normal/critical означает вызванный preset. С 2026-11-1
 | Часть | Контракт |
 | --- | --- |
 | Вход | Необязательный query `branch` — id филиала: в группы попадают только его копии |
-| Успех | `data: { services, branches, bizName, bizCity, businessAudience }`; `services` — копии услуги, сгруппированные по `name_ru` функцией `groupServicesForManagement` (та же, что у страницы): `{ name_ru, name_ky, name_en, duration_min, price_from, price_to, active, branch_ids, audience, first_id }` (`audience` — собственное значение услуги `women`/`men`/`all`; `businessAudience` — аудитория салона: когда она не `all`, форма услуги не спрашивает «Для кого услуга», [AUDIENCE_SPLIT](../AUDIENCE_SPLIT.md)); полностью скрытые услуги остаются, скрытая копия активной услуги — нет. `branches` — активные филиалы `{ id, name }` |
+| Успех | `data: { services, branches, bizName, bizCity, businessAudience }`; `services` — копии услуги, сгруппированные по `name_ru` функцией `groupServicesForManagement` (та же, что у страницы): `{ name_ru, name_ky, name_en, duration_min, price_from, price_to, active, branch_ids, audience, specialty, first_id }` (`specialty` — slug специальности для рейтинга мастеров или `null`, [RATINGS_V2](../RATINGS_V2.md)) (`audience` — собственное значение услуги `women`/`men`/`all`; `businessAudience` — аудитория салона: когда она не `all`, форма услуги не спрашивает «Для кого услуга», [AUDIENCE_SPLIT](../AUDIENCE_SPLIT.md)); полностью скрытые услуги остаются, скрытая копия активной услуги — нет. `branches` — активные филиалы `{ id, name }` |
 | Ошибки | 401/403 контекста; 500 при сбое чтения филиалов или услуг |
 
 #### GET `/api/dashboard/services/[id]`
@@ -101,7 +101,7 @@ Limiter normal/critical означает вызванный preset. С 2026-11-1
 | Часть | Контракт |
 | --- | --- |
 | Вход | `id` услуги текущего бизнеса |
-| Успех | `data: { service, branches, serviceBranchIds, businessAudience }`: поля услуги для формы (с `audience`: `women`/`men`/`all`), активные филиалы, филиалы копий с той же видимостью (как страница редактирования) и аудитория салона |
+| Успех | `data: { service, branches, serviceBranchIds, businessAudience }`: поля услуги для формы (с `audience`: `women`/`men`/`all` и `specialty`: slug или `null`), активные филиалы, филиалы копий с той же видимостью (как страница редактирования) и аудитория салона |
 | Ошибки | 401/403; 404 `not_found`, если услуги нет в текущем бизнесе; 500 при сбое чтения. Service-role чтение только с фильтром `biz_id` |
 
 #### GET `/api/dashboard/branches`
@@ -120,7 +120,7 @@ Limiter normal/critical означает вызванный preset. С 2026-11-1
 | Часть | Контракт |
 | --- | --- |
 | Вход | `branchId` — UUID филиала текущего бизнеса (иначе 400) |
-| Успех | `data: { branch, schedule, ratingWeights, isSuperAdmin, bizSlug, bizName, businessContacts }`: поля формы филиала с `rating_score` и `inherit_business_contacts` (null → true), расписание `branch_working_hours` `{ day_of_week, intervals, breaks }`, веса активного `rating_global_config` или null |
+| Успех | `data: { branch, schedule, ratingWeights, isSuperAdmin, bizSlug, bizName, businessContacts }`: поля формы филиала с `rating_score` (внутренний индекс работы), `city` (`osh`/`bishkek`/`other`/`null`, город для рейтинга мастеров) и `inherit_business_contacts` (null → true), расписание `branch_working_hours` `{ day_of_week, intervals, breaks }`, веса активного `rating_global_config` или null |
 | Ошибки | 401/403; 404 `not_found`, если филиала или бизнеса нет; 500 при сбое чтения филиала, бизнеса или расписания (непрочитанное расписание не выдаётся за «закрыто») |
 
 #### GET `/api/dashboard/contact-settings`
@@ -130,7 +130,7 @@ Limiter normal/critical означает вызванный preset. С 2026-11-1
 | Часть | Контракт |
 | --- | --- |
 | Доступ | Как у POST: `is_super_admin` либо owner_id/owner-роль текущего бизнеса, иначе 403 `forbidden` |
-| Успех | `data: { contact_phone, contact_whatsapp, contact_email, website_url, tz, description, logo_url, shift_open_radius_m, audience }`; `audience` — для кого салон: `women`, `men` или `all` ([AUDIENCE_SPLIT](../AUDIENCE_SPLIT.md)); `tz` уже разрешён (`getBusinessTimezone`: пустой/неизвестный → Asia/Bishkek); `description` и `logo_url` — описание и фото салона (пакет 3, 30 ноября 2026), `null`, если их нет |
+| Успех | `data: { contact_phone, contact_whatsapp, contact_email, website_url, tz, description, logo_url, shift_open_radius_m, audience, ranking_opt_out }`; `ranking_opt_out` — бизнес не участвует в рейтинге мастеров ([RATINGS_V2](../RATINGS_V2.md)); `audience` — для кого салон: `women`, `men` или `all` ([AUDIENCE_SPLIT](../AUDIENCE_SPLIT.md)); `tz` уже разрешён (`getBusinessTimezone`: пустой/неизвестный → Asia/Bishkek); `description` и `logo_url` — описание и фото салона (пакет 3, 30 ноября 2026), `null`, если их нет |
 | Ошибки | 401/403; 404, если бизнеса нет; 500 при сбое чтения |
 ### GET `/api/dashboard/overview`
 
@@ -182,9 +182,9 @@ Limiter normal/critical означает вызванный preset. С 2026-11-1
 | Часть | Контракт |
 | --- | --- |
 | Доступ | Manager direct, затем `is_super_admin` либо проверка owner_id/owner-роли текущего бизнеса |
-| Вход | Поля JSON `contact_phone`, `contact_whatsapp`, `contact_email`, `website_url` (строки либо null), `tz` (часовой пояс бизнеса, строка IANA, ARCH-11), `description` (описание салона, строка либо null; пакет 3), `shift_open_radius_m` и `audience` (для кого салон: `women`, `men` или `all`, [AUDIENCE_SPLIT](../AUDIENCE_SPLIT.md); другое значение — 400 validation). Непустой строгий PATCH: меняются только переданные поля |
+| Вход | Поля JSON `contact_phone`, `contact_whatsapp`, `contact_email`, `website_url` (строки либо null), `tz` (часовой пояс бизнеса, строка IANA, ARCH-11), `description` (описание салона, строка либо null; пакет 3), `shift_open_radius_m`, `audience` (для кого салон: `women`, `men` или `all`, [AUDIENCE_SPLIT](../AUDIENCE_SPLIT.md); другое значение — 400 validation) и `rankingOptOut` (boolean: `true` — бизнес не участвует в рейтинге лучших мастеров, [RATINGS_V2](../RATINGS_V2.md)). Непустой строгий PATCH: меняются только переданные поля |
 | Проверки | Телефоны нормализуются и проверяются E.164; email trim/lowercase, формат и длина <=254; website только HTTPS; пустые строки/null очищают переданное поле; `tz` — зона, которую знает Intl (иначе 400 «Неизвестный часовой пояс»; БД проверяет её ещё раз, DB-16); `description` обрезается по краям, переводы строк Windows приводятся к `\n`, после этого не больше 500 символов (иначе 400 «Описание — не больше 500 символов»; CHECK `businesses_description_length` в БД), пустая строка или null очищают его; пропущенные поля сохраняются |
-| Limiter/успех | normal; `data` содержит четыре сохранённых контактных поля, `tz`, `description`, `logo_url`, `shift_open_radius_m` и `audience` |
+| Limiter/успех | normal; `data` содержит четыре сохранённых контактных поля, `tz`, `description`, `logo_url`, `shift_open_radius_m`, `audience` и `ranking_opt_out` |
 | Ошибки | 403 forbidden без owner/super; 400 validation с details.field; 400 update_failed при ошибке БД; 404 not_found при отсутствии результата; общие исключения |
 
 **Проверено локально 9–10 ноября:** malformed JSON, пустой объект, неизвестные ключи и неверные типы отклоняются до записи по [schema](../../apps/web/src/lib/validation/businessUpdateSchemas.ts). One-field patch сохраняет остальные контакты; проверки [HTTP boundary](../../apps/web/src/__tests__/api/patchContracts.test.ts) и [service](../../apps/web/src/__tests__/lib/businessContactSettingsService.test.ts). Источники: [route](../../apps/web/src/app/api/dashboard/contact-settings/route.ts), [service](../../apps/web/src/lib/businessContactSettingsService.ts), [нормализация](../../apps/web/src/lib/businessContacts.ts), [isBusinessOwner](../../apps/web/src/lib/staffApplicationApprovalService.ts).
@@ -383,6 +383,32 @@ SQL `read_staff_schedule` дополнительно проверяет поря
 | Эффекты | Только чтение через service client: RLS `staff_time_off` открыта лишь руководителям. Работает и при выключенной явной модели расписаний: приложение показывает эти дни в «Моём расписании» как отсутствие, как экран смены называет их выходным |
 
 Источники: [route](../../apps/web/src/app/api/staff/me/time-off/route.ts).
+
+### GET, POST `/api/staff/ranking-consent`
+
+<!-- api-contract: GET /api/staff/ranking-consent -->
+<!-- api-contract: POST /api/staff/ranking-consent -->
+
+| Часть | Контракт |
+| --- | --- |
+| Доступ | Staff cookie сайта или Bearer приложения через [getStaffContextForRequest](../../apps/web/src/lib/authBiz.ts) (карточка — как у `/api/staff/me/schedule`, заголовок выбора карточки учитывается); POST — limiter `normal` |
+| GET | `data: { optIn, businessOptOut, places }`: согласие мастера (`staff.ranking_opt_in`), отключил ли владелец участие бизнеса, места мастера в топ-10 последних 24 снимков, новые первыми: `{period_kind, period_start, city, specialty, place, score, reviews_count}` |
+| POST | Тело `{"optIn": true\|false}` (строго, другие ключи — 400 `validation` «Укажите optIn: true или false»); `data: { optIn }`. Мастер меняет только своё согласие; клиентские сессии писать колонку не могут (триггер) |
+| Ошибки | 400; ошибки staff-контекста (401/403); 404, если карточки нет; 500 |
+
+Источники: [route](../../apps/web/src/app/api/staff/ranking-consent/route.ts), [HTTP](../../apps/web/src/lib/rankings/rankingsHttpService.ts), [service](../../apps/web/src/lib/rankings/rankingPlacesService.ts); правила — [RATINGS_V2](../RATINGS_V2.md).
+
+### GET `/api/dashboard/rankings`
+
+<!-- api-contract: GET /api/dashboard/rankings -->
+
+| Часть | Контракт |
+| --- | --- |
+| Доступ | Владелец и управляющие через [getBizContextForManagers](../../apps/web/src/lib/authBiz.ts) (cookie или Bearer) |
+| Успех | `data: { optedOut, consenting, total, places }`: отключено ли участие бизнеса, сколько активных мастеров согласились из всех активных, места мастеров бизнеса в топ-10 за 12 месяцев `{staff_id, full_name, period_kind, period_start, city, specialty, place, score, reviews_count}` |
+| Ошибки | 401/403 контекста; 500 |
+
+Источники: [route](../../apps/web/src/app/api/dashboard/rankings/route.ts), [service](../../apps/web/src/lib/rankings/rankingPlacesService.ts).
 
 ### POST `/api/staff/[id]/schedule`
 

@@ -34,8 +34,13 @@ export const businessSettingsPatchSchema = z.object({
     shift_open_radius_m: z.number().int().min(50).max(5000).nullable().optional(),
     /** Who the salon is for; clients who chose the other side do not see it in the catalog. */
     audience: businessAudienceSchema.optional(),
+    /** The owner keeps the business out of the masters ranking (docs/RATINGS_V2.md §3). */
+    rankingOptOut: z.boolean().optional(),
 }).strict()
     .refine((value) => Object.keys(value).length > 0, 'Укажите поля для изменения');
+
+/** branches.city (docs/RATINGS_V2.md §3). */
+export const branchCitySchema = z.enum(['osh', 'bishkek', 'other'], { message: serverCommonRu['server.common.branchCityInvalid'] });
 
 // Every update endpoint uses PATCH semantics, including legacy POST/PUT aliases.
 // Omitted fields are preserved; null explicitly clears nullable fields.
@@ -48,6 +53,8 @@ export const branchUpdateSchema = z.object({
     lat: z.number().finite().min(-90).max(90).nullable().optional(),
     lon: z.number().finite().min(-180).max(180).nullable().optional(),
     directory_links: z.record(z.string(), z.string().max(2048).nullable()).optional(),
+    /** City for the masters ranking (docs/RATINGS_V2.md §3); null = not ranked. */
+    city: branchCitySchema.nullable().optional(),
 }).strict().refine((value) => Object.keys(value).length > 0, 'Укажите поля для изменения')
     .refine((value) => {
         const latPresent = Object.hasOwn(value, 'lat');

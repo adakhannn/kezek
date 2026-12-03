@@ -1,6 +1,7 @@
 'use client';
 
 import type { BusinessAudience } from '@shared-client/audience';
+import type { SpecialtySlug } from '@shared-client/rankings';
 
 import ServiceForm from '../ServiceForm';
 
@@ -18,6 +19,7 @@ type SvcForClient = {
     active: boolean;
     branch_id: string;
     audience?: BusinessAudience;
+    specialty?: SpecialtySlug | null;
 };
 
 export default function EditServicePageClient({
@@ -60,6 +62,7 @@ export default function EditServicePageClient({
                         branch_id: svc.branch_id,
                         branch_ids: serviceBranchIds,
                         audience: svc.audience ?? 'all',
+                        specialty: svc.specialty ?? null,
                     }}
                     branches={branches}
                     businessAudience={businessAudience}

@@ -32,6 +32,7 @@ export default function NewServicePageClient({
                     branch_id: '',
                     branch_ids: [],
                     audience: 'all',
+                    specialty: null,
                 }}
                 branches={branches}
                 businessAudience={businessAudience}

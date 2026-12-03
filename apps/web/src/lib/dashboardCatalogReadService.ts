@@ -1,6 +1,8 @@
 import { toBusinessAudience, type BusinessAudience } from '@shared-client/audience';
+import type { SpecialtySlug } from '@shared-client/rankings';
 
 import type { ManagerBusinessContext } from '@/lib/bizContextResolver';
+import { specialtySlugOf } from '@/lib/specialtyParam';
 import type { DbClient } from '@/lib/supabaseTypes';
 import { getBusinessTimezone } from '@/lib/time';
 
@@ -25,6 +27,8 @@ export type ServiceRow = {
     branch_id: string;
     /** Who the service is for (docs/AUDIENCE_SPLIT.md); the same in every copy of the group. */
     audience?: string | null;
+    /** The rankings' specialty (docs/RATINGS_V2.md §3), embedded as specialty:specialties(slug). */
+    specialty?: { slug: string | null } | null;
 };
 
 /** One logical service of the management list: the copies of one name_ru across branches. */
@@ -39,6 +43,8 @@ export type GroupedService = {
     branch_ids: string[];
     /** Who the service is for: women, men or all (its own value; the salon's side wins when not `all`). */
     audience: BusinessAudience;
+    /** The rankings' specialty slug, or null; the same in every copy of the group. */
+    specialty: SpecialtySlug | null;
     /** The copy opened for editing. */
     first_id: string;
 };
@@ -66,6 +72,7 @@ export function groupServicesForManagement(services: ServiceRow[], branchFilter:
                 active: s.active ?? false,
                 branch_ids: [s.branch_id],
                 audience: toBusinessAudience(s.audience),
+                specialty: specialtySlugOf(s),
                 first_id: s.id,
             });
             continue;
@@ -93,7 +100,7 @@ export async function loadServicesOverview(params: {
         params.supabase.from('branches').select('id,name').eq('biz_id', params.bizId).eq('is_active', true).order('name'),
         params.supabase
             .from('services')
-            .select('id,name_ru,name_ky,name_en,duration_min,price_from,price_to,active,branch_id,audience')
+            .select('id,name_ru,name_ky,name_en,duration_min,price_from,price_to,active,branch_id,audience,specialty:specialties(slug)')
             .eq('biz_id', params.bizId)
             .order('name_ru'),
         params.supabase.from('businesses').select('audience').eq('id', params.bizId).maybeSingle(),
@@ -121,7 +128,7 @@ export async function loadServiceForEdit(params: {
     bizId: string;
     serviceId: string;
 }): Promise<Result<{
-    service: Omit<ServiceRow, 'active' | 'audience'> & { active: boolean; audience: BusinessAudience };
+    service: Omit<ServiceRow, 'active' | 'audience' | 'specialty'> & { active: boolean; audience: BusinessAudience; specialty: SpecialtySlug | null };
     branches: Branch[];
     serviceBranchIds: string[];
     businessAudience: BusinessAudience;
@@ -130,7 +137,7 @@ export async function loadServiceForEdit(params: {
     const [{ data: svc, error: svcError }, { data: branches, error: branchesError }, { data: bizRow, error: bizError }] = await Promise.all([
         admin
             .from('services')
-            .select('id,name_ru,name_ky,name_en,duration_min,price_from,price_to,active,branch_id,biz_id,audience')
+            .select('id,name_ru,name_ky,name_en,duration_min,price_from,price_to,active,branch_id,biz_id,audience,specialty:specialties(slug)')
             .eq('id', serviceId)
             .eq('biz_id', bizId)
             .maybeSingle(),
@@ -163,6 +170,7 @@ export async function loadServiceForEdit(params: {
                 active: !!svc.active,
                 branch_id: String(svc.branch_id),
                 audience: toBusinessAudience(svc.audience),
+                specialty: specialtySlugOf(svc),
             },
             branches: (branches ?? []) as Branch[],
             businessAudience: toBusinessAudience(bizRow?.audience),
@@ -251,6 +259,8 @@ export async function loadBranchForEdit(params: {
         lat: number | null;
         lon: number | null;
         rating_score: number | null;
+        /** City for the masters ranking (docs/RATINGS_V2.md §3): osh, bishkek, other or null. */
+        city: string | null;
         inherit_business_contacts: boolean;
     };
     schedule: Array<{ day_of_week: number; intervals: Array<{ start: string; end: string }>; breaks: Array<{ start: string; end: string }> }>;
@@ -265,7 +275,7 @@ export async function loadBranchForEdit(params: {
         supabase.rpc('is_super_admin'),
         supabase
             .from('branches')
-            .select('id,name,address,is_active,biz_id,lat,lon,rating_score,contact_phone,contact_whatsapp,contact_email,website_url,inherit_business_contacts')
+            .select('id,name,address,is_active,biz_id,lat,lon,rating_score,city,contact_phone,contact_whatsapp,contact_email,website_url,inherit_business_contacts')
             .eq('id', branchId)
             .eq('biz_id', bizId)
             .maybeSingle(),
@@ -313,6 +323,7 @@ export async function loadBranchForEdit(params: {
                 lat: branch.lat ?? null,
                 lon: branch.lon ?? null,
                 rating_score: branch.rating_score ?? null,
+                city: branch.city ?? null,
                 inherit_business_contacts: branch.inherit_business_contacts !== false,
                 ...contactsOf(branch),
             },
@@ -340,10 +351,10 @@ export async function loadBranchForEdit(params: {
 export async function loadBusinessSettings(params: {
     admin: DbClient;
     bizId: string;
-}): Promise<Result<ContactFields & { tz: string; description: string | null; logo_url: string | null; shift_open_radius_m: number | null; audience: BusinessAudience }>> {
+}): Promise<Result<ContactFields & { tz: string; description: string | null; logo_url: string | null; shift_open_radius_m: number | null; audience: BusinessAudience; ranking_opt_out: boolean }>> {
     const { data, error } = await params.admin
         .from('businesses')
-        .select('contact_phone,contact_whatsapp,contact_email,website_url,tz,description,logo_url,shift_open_radius_m,audience')
+        .select('contact_phone,contact_whatsapp,contact_email,website_url,tz,description,logo_url,shift_open_radius_m,audience,ranking_opt_out')
         .eq('id', params.bizId)
         .maybeSingle();
     // FE-08: a blank form after a failed read would erase the real contacts on save.
@@ -360,6 +371,8 @@ export async function loadBusinessSettings(params: {
             shift_open_radius_m: data.shift_open_radius_m ?? null,
             // «Для кого» (docs/AUDIENCE_SPLIT.md).
             audience: toBusinessAudience(data.audience),
+            // The masters ranking (docs/RATINGS_V2.md §3): true keeps the business out.
+            ranking_opt_out: data.ranking_opt_out === true,
         },
     };
 }

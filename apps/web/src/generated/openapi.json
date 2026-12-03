@@ -560,7 +560,7 @@
       }
     }
   },
-  "x-explicit-operation-count": 274,
+  "x-explicit-operation-count": 283,
   "x-reviewed-operation-count": 4,
   "paths": {
     "/.well-known/assetlinks.json": {
@@ -2185,6 +2185,63 @@
         },
         "x-next-route": "/admin/api/overview",
         "x-source-file": "apps/web/src/app/admin/api/overview/route.ts",
+        "x-manual-contract": "docs/api/ADMIN_API.md"
+      }
+    },
+    "/admin/api/rankings": {
+      "get": {
+        "tags": [
+          "Inventory only"
+        ],
+        "summary": "Inventory only — see the source-reviewed manual contract",
+        "description": "Authentication, inputs, errors and side effects are described in docs/api/ADMIN_API.md. No typed contract is declared here; absence of a security declaration does not imply public access.",
+        "x-contract-status": "inventory-only",
+        "parameters": [],
+        "responses": {
+          "default": {
+            "description": "Unmodeled response. Consult the linked manual contract and source."
+          }
+        },
+        "x-next-route": "/admin/api/rankings",
+        "x-source-file": "apps/web/src/app/admin/api/rankings/route.ts",
+        "x-manual-contract": "docs/api/ADMIN_API.md"
+      }
+    },
+    "/admin/api/rankings/compute": {
+      "post": {
+        "tags": [
+          "Inventory only"
+        ],
+        "summary": "Inventory only — see the source-reviewed manual contract",
+        "description": "Authentication, inputs, errors and side effects are described in docs/api/ADMIN_API.md. No typed contract is declared here; absence of a security declaration does not imply public access.",
+        "x-contract-status": "inventory-only",
+        "parameters": [],
+        "responses": {
+          "default": {
+            "description": "Unmodeled response. Consult the linked manual contract and source."
+          }
+        },
+        "x-next-route": "/admin/api/rankings/compute",
+        "x-source-file": "apps/web/src/app/admin/api/rankings/compute/route.ts",
+        "x-manual-contract": "docs/api/ADMIN_API.md"
+      }
+    },
+    "/admin/api/rankings/config": {
+      "post": {
+        "tags": [
+          "Inventory only"
+        ],
+        "summary": "Inventory only — see the source-reviewed manual contract",
+        "description": "Authentication, inputs, errors and side effects are described in docs/api/ADMIN_API.md. No typed contract is declared here; absence of a security declaration does not imply public access.",
+        "x-contract-status": "inventory-only",
+        "parameters": [],
+        "responses": {
+          "default": {
+            "description": "Unmodeled response. Consult the linked manual contract and source."
+          }
+        },
+        "x-next-route": "/admin/api/rankings/config",
+        "x-source-file": "apps/web/src/app/admin/api/rankings/config/route.ts",
         "x-manual-contract": "docs/api/ADMIN_API.md"
       }
     },
@@ -4041,6 +4098,25 @@
         "x-manual-contract": "docs/api/AUTH_AND_INTEGRATIONS.md"
       }
     },
+    "/api/cron/staff-rankings": {
+      "get": {
+        "tags": [
+          "Inventory only"
+        ],
+        "summary": "Inventory only — see the source-reviewed manual contract",
+        "description": "Authentication, inputs, errors and side effects are described in docs/api/AUTH_AND_INTEGRATIONS.md. No typed contract is declared here; absence of a security declaration does not imply public access.",
+        "x-contract-status": "inventory-only",
+        "parameters": [],
+        "responses": {
+          "default": {
+            "description": "Unmodeled response. Consult the linked manual contract and source."
+          }
+        },
+        "x-next-route": "/api/cron/staff-rankings",
+        "x-source-file": "apps/web/src/app/api/cron/staff-rankings/route.ts",
+        "x-manual-contract": "docs/api/AUTH_AND_INTEGRATIONS.md"
+      }
+    },
     "/api/cron/whatsapp-inbox": {
       "get": {
         "tags": [
@@ -4670,6 +4746,25 @@
         },
         "x-next-route": "/api/dashboard/overview",
         "x-source-file": "apps/web/src/app/api/dashboard/overview/route.ts",
+        "x-manual-contract": "docs/api/BUSINESS_WORKFLOWS.md"
+      }
+    },
+    "/api/dashboard/rankings": {
+      "get": {
+        "tags": [
+          "Inventory only"
+        ],
+        "summary": "Inventory only — see the source-reviewed manual contract",
+        "description": "Authentication, inputs, errors and side effects are described in docs/api/BUSINESS_WORKFLOWS.md. No typed contract is declared here; absence of a security declaration does not imply public access.",
+        "x-contract-status": "inventory-only",
+        "parameters": [],
+        "responses": {
+          "default": {
+            "description": "Unmodeled response. Consult the linked manual contract and source."
+          }
+        },
+        "x-next-route": "/api/dashboard/rankings",
+        "x-source-file": "apps/web/src/app/api/dashboard/rankings/route.ts",
         "x-manual-contract": "docs/api/BUSINESS_WORKFLOWS.md"
       }
     },
@@ -5792,6 +5887,44 @@
         "x-manual-contract": "docs/api/BOOKING_AND_CATALOG.md"
       }
     },
+    "/api/rankings": {
+      "get": {
+        "tags": [
+          "Inventory only"
+        ],
+        "summary": "Inventory only — see the source-reviewed manual contract",
+        "description": "Authentication, inputs, errors and side effects are described in docs/api/BOOKING_AND_CATALOG.md. No typed contract is declared here; absence of a security declaration does not imply public access.",
+        "x-contract-status": "inventory-only",
+        "parameters": [],
+        "responses": {
+          "default": {
+            "description": "Unmodeled response. Consult the linked manual contract and source."
+          }
+        },
+        "x-next-route": "/api/rankings",
+        "x-source-file": "apps/web/src/app/api/rankings/route.ts",
+        "x-manual-contract": "docs/api/BOOKING_AND_CATALOG.md"
+      }
+    },
+    "/api/rankings/periods": {
+      "get": {
+        "tags": [
+          "Inventory only"
+        ],
+        "summary": "Inventory only — see the source-reviewed manual contract",
+        "description": "Authentication, inputs, errors and side effects are described in docs/api/BOOKING_AND_CATALOG.md. No typed contract is declared here; absence of a security declaration does not imply public access.",
+        "x-contract-status": "inventory-only",
+        "parameters": [],
+        "responses": {
+          "default": {
+            "description": "Unmodeled response. Consult the linked manual contract and source."
+          }
+        },
+        "x-next-route": "/api/rankings/periods",
+        "x-source-file": "apps/web/src/app/api/rankings/periods/route.ts",
+        "x-manual-contract": "docs/api/BOOKING_AND_CATALOG.md"
+      }
+    },
     "/api/reviews/create": {
       "post": {
         "tags": [
@@ -6427,6 +6560,42 @@
         },
         "x-next-route": "/api/staff/me/time-off",
         "x-source-file": "apps/web/src/app/api/staff/me/time-off/route.ts",
+        "x-manual-contract": "docs/api/BUSINESS_WORKFLOWS.md"
+      }
+    },
+    "/api/staff/ranking-consent": {
+      "get": {
+        "tags": [
+          "Inventory only"
+        ],
+        "summary": "Inventory only — see the source-reviewed manual contract",
+        "description": "Authentication, inputs, errors and side effects are described in docs/api/BUSINESS_WORKFLOWS.md. No typed contract is declared here; absence of a security declaration does not imply public access.",
+        "x-contract-status": "inventory-only",
+        "parameters": [],
+        "responses": {
+          "default": {
+            "description": "Unmodeled response. Consult the linked manual contract and source."
+          }
+        },
+        "x-next-route": "/api/staff/ranking-consent",
+        "x-source-file": "apps/web/src/app/api/staff/ranking-consent/route.ts",
+        "x-manual-contract": "docs/api/BUSINESS_WORKFLOWS.md"
+      },
+      "post": {
+        "tags": [
+          "Inventory only"
+        ],
+        "summary": "Inventory only — see the source-reviewed manual contract",
+        "description": "Authentication, inputs, errors and side effects are described in docs/api/BUSINESS_WORKFLOWS.md. No typed contract is declared here; absence of a security declaration does not imply public access.",
+        "x-contract-status": "inventory-only",
+        "parameters": [],
+        "responses": {
+          "default": {
+            "description": "Unmodeled response. Consult the linked manual contract and source."
+          }
+        },
+        "x-next-route": "/api/staff/ranking-consent",
+        "x-source-file": "apps/web/src/app/api/staff/ranking-consent/route.ts",
         "x-manual-contract": "docs/api/BUSINESS_WORKFLOWS.md"
       }
     },

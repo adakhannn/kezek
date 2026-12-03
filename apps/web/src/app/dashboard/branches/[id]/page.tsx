@@ -31,7 +31,7 @@ export default async function EditBranchPage({
     ] = await Promise.all([
         supabase
             .from('branches')
-            .select('id,name,address,is_active,biz_id,lat,lon,rating_score,contact_phone,contact_whatsapp,contact_email,website_url,inherit_business_contacts')
+            .select('id,name,address,is_active,biz_id,lat,lon,rating_score,city,contact_phone,contact_whatsapp,contact_email,website_url,inherit_business_contacts')
             .eq('id', id)
             .eq('biz_id', bizId)
             .maybeSingle(),

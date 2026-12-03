@@ -63,3 +63,19 @@ export function lastFinishedPeriods(now: Date = new Date()): { month: string; ye
     const prevMonth = m === 1 ? `${y - 1}-12-01` : `${y}-${String(m - 1).padStart(2, '0')}-01`;
     return { month: prevMonth, year: `${y - 1}-01-01` };
 }
+
+const CITY_CENTRES: ReadonlyArray<[Exclude<RankingCity, 'other'>, number, number]> = [
+    ['osh', 40.5283, 72.7985],
+    ['bishkek', 42.8746, 74.5698],
+];
+
+/** Within 40 km of the centre of Osh = osh, of Bishkek = bishkek, other coordinates = other (the migration's rule). */
+export function cityFromCoordinates(lat: number | null | undefined, lon: number | null | undefined): RankingCity | null {
+    if (typeof lat !== 'number' || typeof lon !== 'number' || !Number.isFinite(lat) || !Number.isFinite(lon)) return null;
+    const rad = (deg: number) => (deg * Math.PI) / 180;
+    for (const [city, cLat, cLon] of CITY_CENTRES) {
+        const a = Math.sin(rad(lat - cLat) / 2) ** 2 + Math.cos(rad(lat)) * Math.cos(rad(cLat)) * Math.sin(rad(lon - cLon) / 2) ** 2;
+        if (2 * 6371 * Math.asin(Math.sqrt(a)) <= 40) return city;
+    }
+    return 'other';
+}

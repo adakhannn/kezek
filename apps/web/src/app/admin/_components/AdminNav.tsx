@@ -124,6 +124,15 @@ const qualitySection: NavSection = {
             ),
         },
         {
+            href: '/admin/rankings',
+            labelKey: 'ratings.admin.title',
+            icon: (
+                <svg className={iconClasses} fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                    <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M8 21h8m-4-4v4m-5-17h10v5a5 5 0 01-10 0V4zm10 1h3v2a3 3 0 01-3 3m-10-5H4v2a3 3 0 003 3" />
+                </svg>
+            ),
+        },
+        {
             href: '/admin/ratings-status',
             labelKey: 'admin.nav.ratingsHealth',
             icon: (

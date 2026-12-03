@@ -64,6 +64,15 @@ describe('groupServicesForManagement (one grouping for the page and the app)', (
         expect(groupServicesForManagement([service('a1', 'b1', true), service('a2', 'b2', true)], 'b2'))
             .toEqual([expect.objectContaining({ first_id: 'a2', branch_ids: ['b2'] })]);
     });
+
+    test('carries the rankings specialty of the group (docs/RATINGS_V2.md §3); unknown or missing is null', () => {
+        const list = groupServicesForManagement([
+            { ...service('a1', 'b1', true), specialty: { slug: 'barber' } },
+            { ...service('h1', 'b1', true, 'Борода'), specialty: { slug: 'astronaut' } },
+            service('m1', 'b1', true, 'Массаж'),
+        ], '');
+        expect(list.map((group) => [group.name_ru, group.specialty])).toEqual([['Стрижка', 'barber'], ['Борода', null], ['Массаж', null]]);
+    });
 });
 
 describe('GET /api/dashboard/services', () => {
@@ -136,7 +145,7 @@ describe('loaders', () => {
     test('business settings resolve the time zone', async () => {
         const db = database({ businesses: [{ id: 'biz-1', contact_phone: null, contact_whatsapp: null, contact_email: 'a@b.kg', website_url: null, tz: null }] });
         expect(await loadBusinessSettings({ admin: db, bizId: 'biz-1' }))
-            .toEqual({ ok: true, data: { contact_phone: null, contact_whatsapp: null, contact_email: 'a@b.kg', website_url: null, tz: 'Asia/Bishkek', description: null, logo_url: null, shift_open_radius_m: null, audience: 'all' } });
+            .toEqual({ ok: true, data: { contact_phone: null, contact_whatsapp: null, contact_email: 'a@b.kg', website_url: null, tz: 'Asia/Bishkek', description: null, logo_url: null, shift_open_radius_m: null, audience: 'all', ranking_opt_out: false } });
     });
 });
 

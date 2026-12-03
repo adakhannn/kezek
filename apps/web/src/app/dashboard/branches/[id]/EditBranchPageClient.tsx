@@ -1,5 +1,7 @@
 'use client';
 
+import { isRankingCity } from '@shared-client/rankings';
+
 import BranchForm from '../BranchForm';
 import DeleteBranchButton from '../DeleteBranchButton';
 
@@ -41,6 +43,7 @@ export default function EditBranchPageClient({
         contact_email: string | null;
         website_url: string | null;
         inherit_business_contacts: boolean;
+        city?: string | null;
     }; 
     isSuperAdmin: boolean;
     initialSchedule?: BranchSchedule[];
@@ -82,6 +85,7 @@ export default function EditBranchPageClient({
                         contact_email: branch.contact_email ?? '',
                         website_url: branch.website_url ?? '',
                         inherit_business_contacts: branch.inherit_business_contacts !== false,
+                        city: isRankingCity(branch.city) ? branch.city : null,
                     }}
                     businessContacts={businessContacts}
                     apiBase="/api/branches"

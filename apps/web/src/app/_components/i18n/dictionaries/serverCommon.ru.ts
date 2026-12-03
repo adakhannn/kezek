@@ -25,4 +25,10 @@ export const serverCommonRu = {
     'server.common.dnsLookupFailed': 'Сервер сайта не смог найти адрес базы данных.',
     'server.common.imageTooManyPixels': 'Фото слишком большое: не больше 10 000 пикселей по каждой стороне.',
     'server.common.audienceInvalid': 'Неверное значение «для кого»: допустимы women, men и all',
+    'server.common.specialtyInvalid': 'Неизвестная специальность',
+    'server.common.rankingPeriodInvalid': 'Неверный период рейтинга: period=month|year и start=ГГГГ-ММ-01',
+    'server.common.rankingCityInvalid': 'Неизвестный город: допустимы osh, bishkek и other',
+    'server.common.rankingPeriodNotFinished': 'Период ещё не закончился',
+    'server.common.rankingConsentInvalid': 'Укажите optIn: true или false',
+    'server.common.branchCityInvalid': 'Неизвестный город: допустимы osh, bishkek, other или null',
 } as const;

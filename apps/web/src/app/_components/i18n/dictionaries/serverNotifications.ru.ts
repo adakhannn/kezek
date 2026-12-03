@@ -109,4 +109,11 @@ export const serverNotificationsRu = {
     'server.notifications.billingPaymentConfirmedText': '«{business}»: оплата по счёту {number} подтверждена. Тариф «{plan}» действует до {date}.',
     'server.notifications.billingPaymentRejectedSubject': 'Kezek: оплата по счёту {number} не подтверждена',
     'server.notifications.billingPaymentRejectedText': '«{business}»: оплату по счёту {number} подтвердить не удалось. Причина: {reason}. Подробнее: {origin}/dashboard/billing',
+    'server.notifications.rankingTitle': 'Вы в рейтинге лучших мастеров Kezek',
+    'server.notifications.rankingBody': '{place} место · {specialty} · {city} · {period}',
+    'server.notifications.rankingCity.osh': 'Ош',
+    'server.notifications.rankingCity.bishkek': 'Бишкек',
+    'server.notifications.rankingCity.other': 'другие города',
+    'server.notifications.rankingPeriodMonth': '{month}.{year}',
+    'server.notifications.rankingPeriodYear': '{year} год',
 } as const;

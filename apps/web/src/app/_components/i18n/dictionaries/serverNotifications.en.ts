@@ -109,4 +109,11 @@ export const serverNotificationsEn = {
     'server.notifications.billingPaymentConfirmedText': '{business}: the payment for invoice {number} is confirmed. The {plan} plan is active until {date}.',
     'server.notifications.billingPaymentRejectedSubject': 'Kezek: payment for invoice {number} not confirmed',
     'server.notifications.billingPaymentRejectedText': '{business}: the payment for invoice {number} could not be confirmed. Reason: {reason}. Details: {origin}/dashboard/billing',
+    'server.notifications.rankingTitle': 'You are in the Kezek top masters ranking',
+    'server.notifications.rankingBody': 'No. {place} · {specialty} · {city} · {period}',
+    'server.notifications.rankingCity.osh': 'Osh',
+    'server.notifications.rankingCity.bishkek': 'Bishkek',
+    'server.notifications.rankingCity.other': 'other cities',
+    'server.notifications.rankingPeriodMonth': '{month}/{year}',
+    'server.notifications.rankingPeriodYear': '{year}',
 } as const;

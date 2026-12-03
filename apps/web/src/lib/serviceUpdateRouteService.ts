@@ -2,6 +2,7 @@ import { isBusinessAudience, type BusinessAudience } from '@shared-client/audien
 
 import { INVALID_AUDIENCE_CODE, INVALID_AUDIENCE_MESSAGE } from '@/lib/audienceParam';
 import { logError } from '@/lib/log';
+import { INVALID_SPECIALTY_CODE, INVALID_SPECIALTY_MESSAGE, parseSpecialtyField } from '@/lib/specialtyParam';
 import { nullableArg, type DbRpcClient } from '@/lib/supabaseTypes';
 
 export type ServiceUpdateBody = {
@@ -17,6 +18,8 @@ export type ServiceUpdateBody = {
     service_id?: string;
     /** Who the service is for (docs/AUDIENCE_SPLIT.md); omitted = unchanged. Saved into the whole group. */
     audience?: BusinessAudience;
+    /** The rankings' specialty slug (docs/RATINGS_V2.md §3); omitted = unchanged, null = none. Saved into the whole group. */
+    specialty?: string | null;
 };
 
 type BaseError = {
@@ -79,6 +82,11 @@ export async function runServiceUpdateFlow({
         return { ok: false, error: INVALID_AUDIENCE_CODE, message: INVALID_AUDIENCE_MESSAGE, status: 400 };
     }
 
+    const specialty = parseSpecialtyField(body.specialty);
+    if (!specialty.ok) {
+        return { ok: false, error: INVALID_SPECIALTY_CODE, message: INVALID_SPECIALTY_MESSAGE, status: 400 };
+    }
+
     const branchIds: string[] = body.branch_ids ?? (body.branch_id ? [body.branch_id] : []);
     if (branchIds.length === 0) {
         return validationError('Необходимо указать хотя бы один филиал');
@@ -97,12 +105,17 @@ export async function runServiceUpdateFlow({
         p_active: !!body.active,
         // Omitted: update_service_group keeps the group's audience.
         ...(body.audience ? { p_audience: body.audience } : {}),
+        // Omitted: kept; '' clears the group's specialty.
+        ...(specialty.specialty === undefined ? {} : { p_specialty: specialty.specialty ?? '' }),
     });
     if (!error) return { ok: true };
 
     const message = error.message ?? '';
     if (message.includes('SERVICE_FORBIDDEN')) {
         return { ok: false, error: 'forbidden', message: 'Услуга не принадлежит этому бизнесу', status: 403 };
+    }
+    if (message.includes('INVALID_SPECIALTY')) {
+        return { ok: false, error: INVALID_SPECIALTY_CODE, message: INVALID_SPECIALTY_MESSAGE, status: 400 };
     }
     if (message.includes('SERVICE_BRANCH_REQUIRED')) {
         return validationError('Необходимо указать хотя бы один филиал');

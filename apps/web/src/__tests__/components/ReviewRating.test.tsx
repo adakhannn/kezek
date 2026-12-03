@@ -4,7 +4,8 @@ import { render, screen } from '@testing-library/react';
 
 import { en, ky, ru } from '@/app/_components/i18n/dictionaries';
 import { useLanguage } from '@/app/_components/i18n/LanguageProvider';
-import { RankingBadgeChip, ReviewRating, rankingBadgeText, rankingPeriodText } from '@/components/ReviewRating';
+import { RankingBadgeChip, ReviewRating } from '@/components/ReviewRating';
+import { rankingBadgeText, rankingPeriodText } from '@/lib/rankings/rankingText';
 
 jest.mock('@/app/_components/i18n/LanguageProvider', () => ({ useLanguage: jest.fn() }));
 

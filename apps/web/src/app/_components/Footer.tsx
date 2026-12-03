@@ -42,6 +42,12 @@ export function Footer() {
                                 {t('footer.map', 'Карта филиалов')}
                             </Link>
                             <Link
+                                href="/top"
+                                className="text-xs text-[var(--text-muted)] transition-colors hover:text-[var(--accent-primary)] sm:text-sm"
+                            >
+                                {t('ratings.nav.top', 'Лучшие мастера')}
+                            </Link>
+                            <Link
                                 href="/privacy"
                                 className="text-xs text-[var(--text-muted)] transition-colors hover:text-[var(--accent-primary)] sm:text-sm"
                             >

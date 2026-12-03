@@ -105,6 +105,14 @@ Backup/PITR enabled state, фактическое окно хранения, las
 - **Подтверждение оплат.** Список ожидающих — `GET /admin/api/billing/subscriptions?pending=1`; карточка бизнеса с чеком (ссылка на 10 минут) — `GET /admin/api/billing/businesses/{bizId}`. Сверить сумму и референс с выпиской, затем `POST /admin/api/billing/payments/{id}/confirm` (номер чека ККМ — по желанию) или `.../reject` с причиной. Частичную оплату отклоняют с причиной. Возврат — `POST /admin/api/billing/refunds`; ЭСФ — `POST /admin/api/billing/invoices/{id}/esf` после выписки в ИС ЭСФ. Выгрузка для бухгалтера — `GET /admin/api/billing/export?kind=invoices|payments&from=…&to=…`.
 - **Откат запуска.** Очистить `billing_settings.launched_at` (SQL под service role: `update public.billing_settings set launched_at = null;`). Ограничения и cron сразу перестают действовать, данные подписок, счета и оплаты сохраняются; повторный запуск не продлевает уже выданные пробные периоды. Удалять таблицы или счета нельзя: счета и журнал защищены триггерами от изменения и удаления.
 
+## Рейтинги v2
+
+Контракт — [RATINGS_V2](RATINGS_V2.md), объяснение для владельцев — [RATINGS_HOW_IT_WORKS](RATINGS_HOW_IT_WORKS.md).
+
+- **Cron.** `GET /api/cron/recalculate-ratings` (03:00 UTC) теперь ещё пересчитывает рейтинг по отзывам (`recompute_review_ratings`); доля пустого индекса больше не вызывает письмо. `GET /api/cron/staff-rankings` каждый день в 21:00 UTC (03:00 Бишкек), учёт в `cron_executions` как `staff-rankings`: подсчитывает прошедший месяц и год один раз, дальше отвечает `frozen`; пропущенный запуск догоняется следующим.
+- **После применения миграций** — один раз пересчитать историю индекса: [скрипт на 90 дней](../supabase/manual-scripts/ratings_v2_history_recompute.sql).
+- **Пересчёт снимка** — только супер-админ, `/admin/rankings` → «Пересчитать» (`POST /admin/api/rankings/compute` с `force: true`); мастерам новых мест уходит push.
+
 ## Запись инцидента
 
 Для отдельной разрешённой диагностики сохраняют время и timezone, окружение/revision, затронутый пользовательский сценарий, наблюдаемую ошибку, корреляционные IDs без секретов, область влияния, источник evidence и owner-role следующего действия. Разделяют факт, гипотезу и неизвестную причину. Успешный HTTP cron, отсутствие performance-метрик и зелёная UI-панель сами по себе не закрывают инцидент.

@@ -25,4 +25,10 @@ export const serverCommonKy = {
     'server.common.dnsLookupFailed': 'Сайттын сервери маалымат базасынын дарегин таба алган жок.',
     'server.common.imageTooManyPixels': 'Сүрөт өтө чоң: ар бир тарабы 10 000 пикселден ашпашы керек.',
     'server.common.audienceInvalid': '«Кимге» мааниси туура эмес: women, men же all гана болот',
+    'server.common.specialtyInvalid': 'Белгисиз адистик',
+    'server.common.rankingPeriodInvalid': 'Рейтингдин мезгили туура эмес: period=month|year жана start=ЖЖЖЖ-АА-01',
+    'server.common.rankingCityInvalid': 'Белгисиз шаар: osh, bishkek же other гана болот',
+    'server.common.rankingPeriodNotFinished': 'Мезгил али бүткөн жок',
+    'server.common.rankingConsentInvalid': 'optIn: true же false деп көрсөтүңүз',
+    'server.common.branchCityInvalid': 'Белгисиз шаар: osh, bishkek, other же null гана болот',
 } as const;

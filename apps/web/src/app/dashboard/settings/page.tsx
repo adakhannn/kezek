@@ -4,6 +4,7 @@ import { BusinessAudienceSettingsForm } from './BusinessAudienceSettingsForm';
 import { BusinessContactSettingsForm } from './BusinessContactSettingsForm';
 import { BusinessProfileSettingsForm } from './BusinessProfileSettingsForm';
 import { BusinessTimeZoneSettingsForm } from './BusinessTimeZoneSettingsForm';
+import { RankingOptOutSettingsForm } from './RankingOptOutSettingsForm';
 import { ShiftLocationSettingsForm } from './ShiftLocationSettingsForm';
 
 import { getServerLocale, getT } from '@/app/_components/i18n/server';
@@ -42,7 +43,7 @@ export default async function BusinessSettingsPage() {
 
     const { data, error } = await admin
         .from('businesses')
-        .select('contact_phone,contact_whatsapp,contact_email,website_url,tz,description,logo_url,shift_open_radius_m,audience')
+        .select('contact_phone,contact_whatsapp,contact_email,website_url,tz,description,logo_url,shift_open_radius_m,audience,ranking_opt_out')
         .eq('id', bizId)
         .maybeSingle();
 
@@ -62,6 +63,7 @@ export default async function BusinessSettingsPage() {
                 initial={{ description: data?.description ?? null, logo_url: data?.logo_url ?? null }}
             />
             <BusinessAudienceSettingsForm initial={toBusinessAudience(data?.audience)} />
+            <RankingOptOutSettingsForm initial={data?.ranking_opt_out === true} />
             <BusinessContactSettingsForm
                 initial={{
                     contact_phone: data?.contact_phone ?? '',

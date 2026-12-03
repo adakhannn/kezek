@@ -175,9 +175,9 @@
 Цепочка: [route](../../apps/web/src/app/api/cron/recalculate-ratings/route.ts) → [HTTP](../../apps/web/src/lib/recalculateRatingsCronHttpService.ts) → [runRecalculateRatingsCron](../../apps/web/src/lib/recalculateRatingsCronService.ts).
 
 - **Input/auth/limiter:** общие cron правила. Service сам определяет вчерашний день и range по последней `biz_day_metrics.metric_date`, с максимальным lookback 7 дней.
-- **Success:** `200 S(data)` с `message`, `rangeStart`, `rangeEnd`, `processedDays`, `durationMs`; optional `metricsSummary`, `errorsSummary`, `ratingNullSummary`. Полные вложенные поля определены типами `MetricsSummary`, `ErrorsSummary`, `RatingNullSummary` и возвратом функции в source. Это не `updated_count`.
+- **Success:** `200 S(data)` с `message`, `rangeStart`, `rangeEnd`, `processedDays`, `durationMs`, `reviewRatingsChanged` (сколько строк мастеров, филиалов и бизнесов изменил пересчёт рейтинга по отзывам; `null`, если он не удался — тогда уходит письмо об ошибке); optional `metricsSummary`, `errorsSummary`, `ratingNullSummary` (доля пустого индекса только сообщается: с Ratings v2 `NULL` — нормальное «пока нет данных», письмо по ней не отправляется). Полные вложенные поля определены типами `MetricsSummary`, `ErrorsSummary`, `RatingNullSummary` и возвратом функции в source. Это не `updated_count`.
 - **Errors:** 500 `internal` при ошибке recalculation RPC; service также пытается отправить alert email. Ошибки отправки alert логируются и не заменяют исходный результат.
-- **Side effects / ограничения:** вызывает `recalculate_ratings_for_date` (для одного дня передает `p_date:null`) либо `recalculate_ratings_for_date_range`; читает summary и может отправлять письма. Даже при `errorsSummary.total > 0` после успешного RPC ответ остается 200; смотрите вложенные diagnostics. Проверка свежести по одной таблице и ограниченный lookback не гарантируют восстановление всех пропусков. Запуск ожидает RPC и provider в текущем запросе.
+- **Side effects / ограничения:** вызывает `recalculate_ratings_for_date` (для одного дня передает `p_date:null`) либо `recalculate_ratings_for_date_range`, затем `recompute_review_ratings()` ([публичный рейтинг по отзывам](../../supabase/migrations/20261210090000_public_review_rating.sql): отзывы старше 365 дней выпадают); читает summary и может отправлять письма. Даже при `errorsSummary.total > 0` после успешного RPC ответ остается 200; смотрите вложенные diagnostics. Проверка свежести по одной таблице и ограниченный lookback не гарантируют восстановление всех пропусков. Запуск ожидает RPC и provider в текущем запросе.
 
 <!-- api-contract: GET /api/cron/health-check-alerts -->
 ### GET `/api/cron/health-check-alerts`
@@ -198,6 +198,16 @@
 - **Success:** `200 S(data)`: `launched`; при запуске — `now`, `trials_ended`, `past_due`, `moved_to_free`, `downgrades_applied`, `renewal_invoices`, `renewal_failures`, `notifications: {queued, sent, failed}`.
 - **Errors:** 401; 500 `internal`, если сам проход не выполнился (подробность — только в логе); 503 при недоступном учёте запусков.
 - **Side effects / ограничения:** до запуска тарифов ничего не делает. Иначе: закончившиеся пробные периоды → `free`; закончившиеся оплаченные периоды → `past_due` с грейс-периодом (отменённое продление — сразу `free`, отложенное понижение становится тарифом); закончившийся грейс → `free`; за `renewal_notice_days` (7) до конца периода — счёт на продление (если у бизнеса нет другого открытого счёта; сбой, например без реквизитов Kezek, пишется в `billing_events` и повторяется завтра). Напоминания (`trial_ending` за 3 дня, `trial_ended`, `renewal_due` на 7/3/1 день, `past_due`, `grace_ending` за день, `moved_to_free`) ставятся в `billing_notifications` один раз на (бизнес, вид, период) и отправляются владельцу в Telegram и на подтверждённые e-mail; неотправленные повторяются следующими запусками до 5 попыток в течение 3 дней. Не больше 200 сообщений за запуск.
+
+<!-- api-contract: GET /api/cron/staff-rankings -->
+### GET `/api/cron/staff-rankings`
+
+Цепочка: [route](../../apps/web/src/app/api/cron/staff-rankings/route.ts) → [HTTP](../../apps/web/src/lib/rankings/rankingsHttpService.ts) → [runStaffRankingsCron](../../apps/web/src/lib/rankings/rankingComputeService.ts) → SQL `compute_staff_rankings` ([миграция](../../supabase/migrations/20261210090300_staff_rankings.sql)). Каждую ночь в 21:00 UTC (03:00 Asia/Bishkek), правила — [RATINGS_V2](../RATINGS_V2.md) §3.
+
+- **Input/auth/limiter:** общие cron правила (Bearer `CRON_SECRET`, учёт запуска `staff-rankings`).
+- **Success:** `200 S(data)`: `month` и `year` — `{status: computed|frozen, period_kind, period_start, groups, published, rows}` последнего закончившегося месяца и года по календарю Бишкека; `notified: {month, year}` — `{rows, pushed, failed}`.
+- **Errors:** 401; 500 `internal`, если подсчёт или чтение не удались (подробность — в логе); 503 при недоступном учёте запусков.
+- **Side effects / ограничения:** период считается один раз и замораживается: все запуски после 1-го числа (1 января для года) отвечают `frozen` и ничего не меняют. После подсчёта мастерам с новым местом в топ-10 (`notified_at is null`) уходит push (Expo, на языке `preferred_locale`; токен `DeviceNotRegistered` удаляется), строки помечаются уведомлёнными и без push — место видно в кабинете мастера. Ошибка push только логируется.
 
 <!-- api-contract: GET /api/cron/booking-notifications -->
 ### GET `/api/cron/booking-notifications`

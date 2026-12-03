@@ -7,6 +7,7 @@ import EditServicePageClient from './EditServicePageClient';
 import { LoadFailedNotice } from '@/components/LoadFailedNotice';
 import { getBizContextForManagers } from '@/lib/authBiz';
 import { logError, logWarn } from '@/lib/log';
+import { specialtySlugOf } from '@/lib/specialtyParam';
 import { getServiceClient } from '@/lib/supabaseService';
 
 
@@ -34,7 +35,7 @@ export default async function EditServicePage({
     const [{ data: svc, error: svcError }, { data: branches, error: branchesError }, { data: bizRow, error: bizError }] = await Promise.all([
         admin
             .from('services')
-            .select('id,name_ru,name_ky,name_en,duration_min,price_from,price_to,active,branch_id,biz_id,audience')
+            .select('id,name_ru,name_ky,name_en,duration_min,price_from,price_to,active,branch_id,biz_id,audience,specialty:specialties(slug)')
             .eq('id', id)
             .eq('biz_id', bizId)
             .maybeSingle(),
@@ -104,6 +105,7 @@ export default async function EditServicePage({
                 active: !!svc.active,
                 branch_id: String(svc.branch_id),
                 audience: toBusinessAudience(svc.audience),
+                specialty: specialtySlugOf(svc),
             }}
             branches={branches || []}
             serviceBranchIds={Array.from(serviceBranchIds)}

@@ -1,4 +1,4 @@
-import { bishkekToday, isRankingCity, isSpecialtySlug, isValidPeriodStart, lastFinishedPeriods, rankingBadgeTier } from './rankings';
+import { bishkekToday, cityFromCoordinates, isRankingCity, isSpecialtySlug, isValidPeriodStart, lastFinishedPeriods, rankingBadgeTier } from './rankings';
 
 describe('master rankings helpers (docs/RATINGS_V2.md §3)', () => {
     test('badge tiers', () => {
@@ -19,6 +19,14 @@ describe('master rankings helpers (docs/RATINGS_V2.md §3)', () => {
         expect(bishkekToday(new Date('2026-11-30T19:00:00Z'))).toBe('2026-12-01');
         expect(lastFinishedPeriods(new Date('2026-11-30T19:00:00Z'))).toEqual({ month: '2026-11-01', year: '2025-01-01' });
         expect(lastFinishedPeriods(new Date('2027-01-01T00:00:00Z'))).toEqual({ month: '2026-12-01', year: '2026-01-01' });
+    });
+
+    test('the city of a branch by its coordinates (40 km from the centre)', () => {
+        expect(cityFromCoordinates(40.53, 72.8)).toBe('osh');
+        expect(cityFromCoordinates(40.8, 72.33)).toBe('other'); // about 50 km from the centre of Osh
+        expect(cityFromCoordinates(42.87, 74.59)).toBe('bishkek');
+        expect(cityFromCoordinates(41.43, 75.99)).toBe('other');
+        expect(cityFromCoordinates(null, 72.8)).toBeNull();
     });
 
     test('cities and specialties', () => {

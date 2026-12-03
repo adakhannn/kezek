@@ -11,6 +11,7 @@ import { type DashboardHomeClientProps } from './home/types';
 
 import { useLanguage } from '@/app/_components/i18n/LanguageProvider';
 import { SelfStaffButton } from '@/app/dashboard/staff/SelfStaffButton';
+import { OwnerRankingsCard } from '@/components/rankings/RankingCards';
 
 export function DashboardHomeClient(props: DashboardHomeClientProps) {
     const { t, locale } = useLanguage();
@@ -67,6 +68,8 @@ export function DashboardHomeClient(props: DashboardHomeClientProps) {
             {props.bookingLink ? (
                 <BookingLinkCard url={props.bookingLink} bizName={props.bizName} ready={props.launchChecklist.ready} />
             ) : null}
+
+            <OwnerRankingsCard />
 
             <DashboardRatingCard
                 ratingWeights={props.ratingWeights}

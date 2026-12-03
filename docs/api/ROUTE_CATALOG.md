@@ -2,11 +2,11 @@
 
 Статус: автоматически построенная карта исходников. Генератор читает TypeScript AST и локальные re-export; приложение и handlers не выполняются.
 
-В текущем дереве: **240 route-файлов, 296 явных METHOD/path**. Автоматические HEAD/OPTIONS framework не добавляются; middleware, rewrites и доступность deployment этой картой не проверяются.
+В текущем дереве: **248 route-файлов, 305 явных METHOD/path**. Автоматические HEAD/OPTIONS framework не добавляются; middleware, rewrites и доступность deployment этой картой не проверяются.
 
 Для каждой пары есть один api-contract marker в тематическом справочнике. Это контроль полноты навигации; факты контракта сверены чтением исходников, runtime NOT_RUN.
 
-Контрольная сумма 666 исходных файлов (routes и явно связанные из справочников TS/JS/SQL/config): `d411451daeec66703691b6e3991fc932b2efe9eafb1a5fed4a37e1db10de3330`. Изменение этих файлов требует повторной сверки затронутого описания перед обновлением каталога. Транзитивные зависимости без прямой ссылки этим fingerprint не охвачены.
+Контрольная сумма 683 исходных файлов (routes и явно связанные из справочников TS/JS/SQL/config): `73888abd343303ef95bd0009360dd68a7d1f071e88ff2783f3883803feb6d0c2`. Изменение этих файлов требует повторной сверки затронутого описания перед обновлением каталога. Транзитивные зависимости без прямой ссылки этим fingerprint не охвачены.
 
 [Руководство API](../../API_DOCUMENTATION.md) объясняет границы контрактов. Колонка «Делегирование» содержит вызванные из route функции с префиксом run и re-export; это указатель чтения, не полный граф вызовов или доказательство авторизации.
 
@@ -75,6 +75,9 @@
 | `/admin/api/metrics` | GET | [route](../../apps/web/src/app/admin/api/metrics/route.ts) | Внутри route; читать исходник | [справочник](ADMIN_API.md) |
 | `/admin/api/metrics/stats` | GET | [route](../../apps/web/src/app/admin/api/metrics/stats/route.ts) | Внутри route; читать исходник | [справочник](ADMIN_API.md) |
 | `/admin/api/overview` | GET | [route](../../apps/web/src/app/admin/api/overview/route.ts) | [runAdminOverviewHttp](../../apps/web/src/lib/adminPanelHttpService.ts) | [справочник](ADMIN_API.md) |
+| `/admin/api/rankings/compute` | POST | [route](../../apps/web/src/app/admin/api/rankings/compute/route.ts) | [runAdminRankingComputeHttp](../../apps/web/src/lib/rankings/rankingsHttpService.ts) | [справочник](ADMIN_API.md) |
+| `/admin/api/rankings/config` | POST | [route](../../apps/web/src/app/admin/api/rankings/config/route.ts) | [runAdminRankingConfigHttp](../../apps/web/src/lib/rankings/rankingsHttpService.ts) | [справочник](ADMIN_API.md) |
+| `/admin/api/rankings` | GET | [route](../../apps/web/src/app/admin/api/rankings/route.ts) | [runAdminRankingsHttp](../../apps/web/src/lib/rankings/rankingsHttpService.ts) | [справочник](ADMIN_API.md) |
 | `/admin/api/rating-config` | GET, POST | [route](../../apps/web/src/app/admin/api/rating-config/route.ts) | Внутри route; читать исходник | [справочник](ADMIN_API.md) |
 | `/admin/api/role-applications/[id]/status` | POST | [route](../../apps/web/src/app/admin/api/role-applications/[id]/status/route.ts) | Внутри route; читать исходник | [справочник](ADMIN_API.md) |
 | `/admin/api/role-applications` | GET | [route](../../apps/web/src/app/admin/api/role-applications/route.ts) | Внутри route; читать исходник | [справочник](ADMIN_API.md) |
@@ -153,6 +156,7 @@
 | `/api/cron/data-retention` | GET | [route](../../apps/web/src/app/api/cron/data-retention/route.ts) | [runDataRetentionCronHttp](../../apps/web/src/lib/dataRetentionCronHttpService.ts) | [справочник](OPERATIONS_AND_TELEMETRY.md) |
 | `/api/cron/health-check-alerts` | GET | [route](../../apps/web/src/app/api/cron/health-check-alerts/route.ts) | [runHealthCheckAlertsCronHttp](../../apps/web/src/lib/healthCheckAlertsCronHttpService.ts) | [справочник](AUTH_AND_INTEGRATIONS.md) |
 | `/api/cron/recalculate-ratings` | GET | [route](../../apps/web/src/app/api/cron/recalculate-ratings/route.ts) | [runRecalculateRatingsCronHttp](../../apps/web/src/lib/recalculateRatingsCronHttpService.ts) | [справочник](AUTH_AND_INTEGRATIONS.md) |
+| `/api/cron/staff-rankings` | GET | [route](../../apps/web/src/app/api/cron/staff-rankings/route.ts) | [runStaffRankingsCronHttp](../../apps/web/src/lib/rankings/rankingsHttpService.ts) | [справочник](AUTH_AND_INTEGRATIONS.md) |
 | `/api/cron/whatsapp-inbox` | GET | [route](../../apps/web/src/app/api/cron/whatsapp-inbox/route.ts) | [runWhatsAppInboxWorker](../../apps/web/src/lib/whatsappInbox/worker.ts) | [справочник](AUTH_AND_INTEGRATIONS.md) |
 | `/api/dashboard/analytics/load` | GET | [route](../../apps/web/src/app/api/dashboard/analytics/load/route.ts) | [runDashboardAnalyticsLoadHttp](../../apps/web/src/lib/dashboardAnalyticsHttpService.ts) | [справочник](BUSINESS_WORKFLOWS.md) |
 | `/api/dashboard/analytics/overview` | GET | [route](../../apps/web/src/app/api/dashboard/analytics/overview/route.ts) | [runDashboardAnalyticsOverviewHttp](../../apps/web/src/lib/dashboardAnalyticsHttpService.ts) | [справочник](BUSINESS_WORKFLOWS.md) |
@@ -177,6 +181,7 @@
 | `/api/dashboard/finance/[id]/stats` | GET | [route](../../apps/web/src/app/api/dashboard/finance/[id]/stats/route.ts) | [re-export](../../apps/web/src/app/api/dashboard/staff/[id]/finance/stats/route.ts) | [справочник](BUSINESS_WORKFLOWS.md) |
 | `/api/dashboard/finance/all` | GET | [route](../../apps/web/src/app/api/dashboard/finance/all/route.ts) | [re-export](../../apps/web/src/app/api/dashboard/staff/finance/all/route.ts) | [справочник](STAFF_AND_FINANCE.md) |
 | `/api/dashboard/overview` | GET | [route](../../apps/web/src/app/api/dashboard/overview/route.ts) | Внутри route; читать исходник | [справочник](BUSINESS_WORKFLOWS.md) |
+| `/api/dashboard/rankings` | GET | [route](../../apps/web/src/app/api/dashboard/rankings/route.ts) | [runOwnerRankingsHttp](../../apps/web/src/lib/rankings/rankingsHttpService.ts) | [справочник](BUSINESS_WORKFLOWS.md) |
 | `/api/dashboard/services/[id]` | GET | [route](../../apps/web/src/app/api/dashboard/services/[id]/route.ts) | [runServiceForEditHttp](../../apps/web/src/lib/dashboardCatalogReadHttpService.ts) | [справочник](BUSINESS_WORKFLOWS.md) |
 | `/api/dashboard/services` | GET | [route](../../apps/web/src/app/api/dashboard/services/route.ts) | [runServicesOverviewHttp](../../apps/web/src/lib/dashboardCatalogReadHttpService.ts) | [справочник](BUSINESS_WORKFLOWS.md) |
 | `/api/dashboard/staff-shifts/[id]/update-hours` | POST | [route](../../apps/web/src/app/api/dashboard/staff-shifts/[id]/update-hours/route.ts) | [runDashboardStaffShiftUpdateHoursHttp](../../apps/web/src/lib/dashboardStaffShiftUpdateHoursHttpService.ts) | [справочник](STAFF_AND_FINANCE.md) |
@@ -215,6 +220,8 @@
 | `/api/public/work-locations` | GET | [route](../../apps/web/src/app/api/public/work-locations/route.ts) | Внутри route; читать исходник | [справочник](CLIENT_AND_AUTH_FLOWS.md) |
 | `/api/quick-book-guest` | POST | [route](../../apps/web/src/app/api/quick-book-guest/route.ts) | [runQuickBookGuestHttp](../../apps/web/src/lib/quickBookGuestHttpService.ts) | [справочник](BOOKING_AND_CATALOG.md) |
 | `/api/quick-hold` | POST | [route](../../apps/web/src/app/api/quick-hold/route.ts) | [runQuickHoldHttp](../../apps/web/src/lib/quickHoldHttpService.ts) | [справочник](BOOKING_AND_CATALOG.md) |
+| `/api/rankings/periods` | GET | [route](../../apps/web/src/app/api/rankings/periods/route.ts) | [runRankingPeriodsHttp](../../apps/web/src/lib/rankings/rankingsHttpService.ts) | [справочник](BOOKING_AND_CATALOG.md) |
+| `/api/rankings` | GET | [route](../../apps/web/src/app/api/rankings/route.ts) | [runRankingTopHttp](../../apps/web/src/lib/rankings/rankingsHttpService.ts) | [справочник](BOOKING_AND_CATALOG.md) |
 | `/api/reviews/create` | POST | [route](../../apps/web/src/app/api/reviews/create/route.ts) | [runReviewCreateHttp](../../apps/web/src/lib/reviewCreateHttpService.ts) | [справочник](BOOKING_AND_CATALOG.md) |
 | `/api/reviews/update` | POST | [route](../../apps/web/src/app/api/reviews/update/route.ts) | [runReviewUpdateHttp](../../apps/web/src/lib/reviewUpdateHttpService.ts) | [справочник](BOOKING_AND_CATALOG.md) |
 | `/api/services/[id]/delete` | POST | [route](../../apps/web/src/app/api/services/[id]/delete/route.ts) | [runServiceDeleteHttp](../../apps/web/src/lib/serviceDeleteHttpService.ts) | [справочник](BOOKING_AND_CATALOG.md) |
@@ -238,6 +245,7 @@
 | `/api/staff/finance` | GET | [route](../../apps/web/src/app/api/staff/finance/route.ts) | [runStaffFinanceHttp](../../apps/web/src/lib/staffFinanceHttpService.ts) | [справочник](STAFF_AND_FINANCE.md) |
 | `/api/staff/me/schedule` | GET | [route](../../apps/web/src/app/api/staff/me/schedule/route.ts) | Внутри route; читать исходник | [справочник](BUSINESS_WORKFLOWS.md) |
 | `/api/staff/me/time-off` | GET | [route](../../apps/web/src/app/api/staff/me/time-off/route.ts) | Внутри route; читать исходник | [справочник](BUSINESS_WORKFLOWS.md) |
+| `/api/staff/ranking-consent` | GET, POST | [route](../../apps/web/src/app/api/staff/ranking-consent/route.ts) | [runStaffRankingConsentHttp, runStaffRankingStateHttp](../../apps/web/src/lib/rankings/rankingsHttpService.ts) | [справочник](BUSINESS_WORKFLOWS.md) |
 | `/api/staff/self` | POST | [route](../../apps/web/src/app/api/staff/self/route.ts) | [runSelfStaffCardHttp](../../apps/web/src/lib/staffSelfCardHttpService.ts) | [справочник](STAFF_AND_FINANCE.md) |
 | `/api/staff/shift/close` | POST | [route](../../apps/web/src/app/api/staff/shift/close/route.ts) | [runStaffShiftCloseHttp](../../apps/web/src/lib/staffShiftCloseHttpService.ts) | [справочник](STAFF_AND_FINANCE.md) |
 | `/api/staff/shift/items` | POST | [route](../../apps/web/src/app/api/staff/shift/items/route.ts) | [runStaffShiftItemsHttp](../../apps/web/src/lib/staffShiftItemsHttpService.ts) | [справочник](STAFF_AND_FINANCE.md) |

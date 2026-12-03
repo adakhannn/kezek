@@ -109,4 +109,11 @@ export const serverNotificationsKy = {
     'server.notifications.billingPaymentConfirmedText': '«{business}»: {number} эсеп боюнча төлөм тастыкталды. «{plan}» тарифи {date} чейин күчүндө.',
     'server.notifications.billingPaymentRejectedSubject': 'Kezek: {number} эсеп боюнча төлөм тастыкталган жок',
     'server.notifications.billingPaymentRejectedText': '«{business}»: {number} эсеп боюнча төлөмдү тастыктоо мүмкүн болгон жок. Себеби: {reason}. Кененирээк: {origin}/dashboard/billing',
+    'server.notifications.rankingTitle': 'Сиз Kezek мыкты чеберлеринин рейтингиндесиз',
+    'server.notifications.rankingBody': '{place}-орун · {specialty} · {city} · {period}',
+    'server.notifications.rankingCity.osh': 'Ош',
+    'server.notifications.rankingCity.bishkek': 'Бишкек',
+    'server.notifications.rankingCity.other': 'башка шаарлар',
+    'server.notifications.rankingPeriodMonth': '{month}.{year}',
+    'server.notifications.rankingPeriodYear': '{year}-жыл',
 } as const;

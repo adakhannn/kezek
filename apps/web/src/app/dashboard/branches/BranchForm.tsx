@@ -1,5 +1,6 @@
 'use client';
 
+import { RANKING_CITIES, isRankingCity, type RankingCity } from '@shared-client/rankings';
 import { useRouter } from 'next/navigation';
 import { useState } from 'react';
 
@@ -8,6 +9,7 @@ import BranchMapPickerYandex from '@/components/admin/branches/BranchMapPickerYa
 import { AlertBanner } from '@/components/ui/AlertBanner';
 import { Button } from '@/components/ui/Button';
 import { Input } from '@/components/ui/Input';
+import { Select } from '@/components/ui/Select';
 import type { PublicContactFields } from '@/lib/businessContacts';
 
 type Initial = {
@@ -22,6 +24,8 @@ type Initial = {
     contact_email?: string | null;
     website_url?: string | null;
     inherit_business_contacts?: boolean;
+    /** City for the masters ranking (docs/RATINGS_V2.md §3); undefined on create = from the coordinates. */
+    city?: RankingCity | null;
 };
 
 export default function BranchForm({
@@ -135,6 +139,24 @@ export default function BranchForm({
                     {t('branches.form.coordinates', 'Координаты:')} {lat ? lat.toFixed(6) : '—'}, {lon ? lon.toFixed(6) : '—'}
                 </div>
             </div>
+
+            {form.id ? (
+                <Select
+                    label={t('ratings.branch.city', 'Город')}
+                    value={form.city ?? ''}
+                    onChange={(e) => {
+                        const value = e.target.value;
+                        setForm((f) => ({ ...f, city: isRankingCity(value) ? value : null }));
+                    }}
+                    helperText={t('ratings.branch.cityHint', 'Нужен для рейтинга лучших мастеров по городам.')}
+                    data-testid="branch-city"
+                >
+                    <option value="">{t('ratings.branch.cityNone', 'Не указан')}</option>
+                    {RANKING_CITIES.map((city) => (
+                        <option key={city} value={city}>{t(`ratings.city.${city}`, city)}</option>
+                    ))}
+                </Select>
+            ) : null}
 
             <Input
                 label={t('branches.form.address', 'Адрес')}

@@ -1,41 +1,10 @@
 'use client';
 
-import { rankingBadgeTier, type RankingBadge } from '@shared-client/rankings';
-import { publicReviewRating, reviewCountForm, type ReviewRatingFields } from '@shared-client/reviewRating';
+import type { RankingBadge } from '@shared-client/rankings';
+import { publicReviewRating, type ReviewRatingFields } from '@shared-client/reviewRating';
 
 import { useLanguage } from '@/app/_components/i18n/LanguageProvider';
-
-type Translate = (key: string, fallback?: string) => string;
-type Locale = 'ru' | 'ky' | 'en';
-
-const MONTH_KEYS = ['january', 'february', 'march', 'april', 'may', 'june', 'july', 'august', 'september', 'october', 'november', 'december'] as const;
-
-/** «37 отзывов» in the viewer's language. */
-export function reviewCountText(count: number, locale: Locale, t: Translate): string {
-    const form = reviewCountForm(count, locale);
-    const template = form === 'one'
-        ? t('ratings.reviews.one', '{count} отзыв')
-        : form === 'few' ? t('ratings.reviews.few', '{count} отзыва') : t('ratings.reviews.many', '{count} отзывов');
-    return template.replace('{count}', String(count));
-}
-
-/** «ноябрь 2026» / «2026 год» for a ranking period. */
-export function rankingPeriodText(kind: 'month' | 'year', start: string, locale: Locale, t: Translate): string {
-    const year = start.slice(0, 4);
-    if (kind === 'year') return t('ratings.period.year', '{year}').replace('{year}', year);
-    const monthIndex = Number(start.slice(5, 7)) - 1;
-    const name = t(`monthPicker.months.${MONTH_KEYS[monthIndex] ?? 'january'}`, '');
-    const month = locale === 'en' ? name : name.toLocaleLowerCase(locale === 'ky' ? 'ky' : 'ru');
-    return t('ratings.period.month', '{month} {year}').replace('{month}', month).replace('{year}', year);
-}
-
-/** «Топ-3 барберов Оша · ноябрь 2026». */
-export function rankingBadgeText(badge: RankingBadge, locale: Locale, t: Translate): string {
-    return t(`ratings.badge.${rankingBadgeTier(badge.place)}`, '')
-        .replace('{specialty}', t(`ratings.specialtyOf.${badge.specialty}`, badge.specialty))
-        .replace('{city}', t(`ratings.cityOf.${badge.city}`, badge.city))
-        .replace('{period}', rankingPeriodText(badge.period_kind, badge.period_start, locale, t));
-}
+import { rankingBadgeText, reviewCountText } from '@/lib/rankings/rankingText';
 
 type ReviewRatingProps = ReviewRatingFields & {
     /** `badge`: a framed chip for cards; `inline`: plain text in a line. */

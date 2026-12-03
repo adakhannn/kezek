@@ -2,6 +2,7 @@
 'use client';
 
 import { BUSINESS_AUDIENCES, type BusinessAudience } from '@shared-client/audience';
+import { isSpecialtySlug, SPECIALTY_SLUGS, type SpecialtySlug } from '@shared-client/rankings';
 import { useRouter } from 'next/navigation';
 import { useMemo, useState } from 'react';
 
@@ -27,6 +28,7 @@ type Initial = {
     branch_id: string;       // одиночный (используется только в edit)
     branch_ids?: string[];   // множественный (используется только в create)
     audience?: BusinessAudience; // для кого услуга (docs/AUDIENCE_SPLIT.md)
+    specialty?: SpecialtySlug | null; // специальность для рейтинга мастеров (docs/RATINGS_V2.md §3)
 };
 
 type ServiceFormState = Omit<Initial, 'duration_min'> & {
@@ -57,6 +59,7 @@ export default function ServiceForm({
         duration_min: initial.duration_min > 0 ? String(initial.duration_min) : '',
         branch_ids: initial.branch_ids ?? [],
         audience: initial.audience ?? 'all',
+        specialty: initial.specialty ?? null,
     });
 
     // Храним цены как строки для удобного редактирования
@@ -165,6 +168,8 @@ export default function ServiceForm({
                 active: !!form.active,
                 // A salon for one side: its services follow it, the stored value is kept as it is.
                 ...(businessAudience === 'all' ? { audience: form.audience ?? 'all' } : {}),
+                // The masters ranking counts the specialty; one value for the whole group.
+                specialty: form.specialty ?? null,
                 ...(isEdit ? { service_id: form.id } : {}),
                 branch_ids: form.branch_ids ?? [],
             };
@@ -298,6 +303,22 @@ export default function ServiceForm({
                     </p>
                 </div>
             )}
+
+            <Select
+                label={t('ratings.service.specialty', 'Специальность для рейтинга мастеров')}
+                value={form.specialty ?? ''}
+                onChange={(e) => {
+                    const value = e.target.value;
+                    setForm((f) => ({ ...f, specialty: isSpecialtySlug(value) ? value : null }));
+                }}
+                helperText={t('ratings.service.specialtyHint', 'По ней мастер попадает в рейтинг лучших мастеров. Одно значение для всех филиалов услуги.')}
+                data-testid="service-specialty"
+            >
+                <option value="">{t('ratings.service.specialtyNone', 'Не указана')}</option>
+                {SPECIALTY_SLUGS.map((slug) => (
+                    <option key={slug} value={slug}>{t(`ratings.specialty.${slug}`, slug)}</option>
+                ))}
+            </Select>
 
             {/* Мультивыбор филиалов (для создания и редактирования) */}
             <div className="space-y-3">

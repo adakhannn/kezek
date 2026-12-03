@@ -25,4 +25,10 @@ export const serverCommonEn = {
     'server.common.dnsLookupFailed': 'The site server could not resolve the database address.',
     'server.common.imageTooManyPixels': 'The photo is too large: at most 10,000 pixels on each side.',
     'server.common.audienceInvalid': 'Invalid audience: use women, men or all',
+    'server.common.specialtyInvalid': 'Unknown specialty',
+    'server.common.rankingPeriodInvalid': 'Invalid ranking period: period=month|year and start=YYYY-MM-01',
+    'server.common.rankingCityInvalid': 'Unknown city: use osh, bishkek or other',
+    'server.common.rankingPeriodNotFinished': 'The period has not ended yet',
+    'server.common.rankingConsentInvalid': 'Send optIn: true or false',
+    'server.common.branchCityInvalid': 'Unknown city: use osh, bishkek, other or null',
 } as const;

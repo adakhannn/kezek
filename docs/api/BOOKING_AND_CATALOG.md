@@ -237,6 +237,7 @@ Browser сохраняет только request ID под хешем actor/actio
 | `contact_email` | Необязательная строка / `null`; trim, lowercase, проверка email и длины до 254 |
 | `website_url` | Необязательная HTTPS-ссылка / `null` |
 | `inherit_business_contacts` | Наследование контактов включено, если значение не `false` |
+| `city` | Необязательно: `osh`, `bishkek`, `other` или `null` — город для рейтинга мастеров ([RATINGS_V2](../RATINGS_V2.md)); без поля берётся по координатам (до 40 км от центра Оша или Бишкека, иначе `other`; без координат `null`). Другое значение — `400 / validation` |
 
 ```json
 {
@@ -332,6 +333,7 @@ Browser сохраняет только request ID под хешем actor/actio
 | `branch_ids` | Список филиалов; ложные значения фильтруются, дубликаты удаляются; итоговый размер 1–100 |
 | `branch_id` | Fallback для одного филиала, если после обработки `branch_ids` список пуст |
 | `audience` | Необязательно: `women`, `men` или `all` (по умолчанию `all`) — для кого услуга ([AUDIENCE_SPLIT](../AUDIENCE_SPLIT.md)); пишется в каждую копию. Другое значение — `400 / invalid_audience` |
+| `specialty` | Необязательно: slug специальности для рейтинга мастеров (`hair`, `barber`, `nails`, `brows_lashes`, `cosmetology`, `massage`, `makeup`, `other`, [RATINGS_V2](../RATINGS_V2.md)) или `null`; пишется в каждую копию как `services.specialty_id`. Другое значение — `400 / invalid_specialty` |
 
 Филиалы должны существовать в текущем бизнесе; отдельного требования `is_active` в выборке service нет. `price_from` и `price_to` следует передавать явно числами: coercion не является полной схемой типов.
 
@@ -370,6 +372,8 @@ Browser сохраняет только request ID под хешем actor/actio
 Доступ: management context; limiter `normal`. `[id]` проверяется на наличие, но отдельной UUID-проверки в HTTP adapter нет. Это **полная форма изменения группы**, а не PATCH одного поля.
 
 Нужно передать `name_ru` (непустая строка после trim), `duration_min` (именно число, целое `>= 1`), `price_from`, `price_to` (именно конечные числа `>= 0`, `price_to` не меньше `price_from`, как требует ограничение БД) и непустой `branch_ids` либо fallback `branch_id`. `name_ky` / `name_en` допускают `null`, при отсутствии очищаются. Передавайте `active` явно: service использует `!!body.active`, поэтому отсутствие **выключает** услугу. `branch_ids: []` не переключается на `branch_id`; этот update также не повторяет create-ограничение в 100 филиалов и его deduplication. Поле `service_id`, присутствующее в TS-типе, service не использует.
+
+Необязательное `specialty` (slug специальности или `null` — без специальности, [RATINGS_V2](../RATINGS_V2.md)) записывается во всю группу и в добавленные филиалы; без поля специальность группы не меняется, неизвестный slug — `400 / invalid_specialty` (команда `update_service_group` с `p_specialty`, [20261210090200](../../supabase/migrations/20261210090200_service_specialties.sql)).
 
 Необязательное `audience` (`women` / `men` / `all`, [AUDIENCE_SPLIT](../AUDIENCE_SPLIT.md)) записывается во всю группу и в добавленные филиалы; без поля аудитория группы не меняется (добавленные копии получают её). Другое значение — `400 / invalid_audience` до вызова команды. Сайт отправляет поле, только когда салон «всем»: у салона для одной стороны действующая аудитория услуг — аудитория салона.
 
@@ -504,6 +508,31 @@ Browser сохраняет только request ID под хешем actor/actio
 Успех: `{"ok":true,"data":{"audience":"men"}}`. Ошибки: `401 / auth` без сессии или с неверным Bearer-токеном; `400 / invalid_audience` при неверном JSON, отсутствии поля или другом значении; `500 / internal` при ошибке update; `429`.
 
 Вызывающие: переключатель «Женщинам / Мужчинам» сайта ([AudienceControls](../../apps/web/src/app/_components/AudienceControls.tsx)) для вошедшего клиента, вместе с cookie `kezek_audience`. Гостевой выбор из cookie переносится в пустой профиль при первом серверном рендере каталога после входа ([clientAudience.ts](../../apps/web/src/lib/clientAudience.ts)); выбор в профиле главнее cookie.
+
+## Рейтинг лучших мастеров
+
+Правила — [RATINGS_V2](../RATINGS_V2.md) §3. Снимки замораживаются 1-го числа; таблицы снимков закрыты для клиентских сессий, маршруты читают их service role и заново проверяют согласие мастера и участие бизнеса. Источники: [HTTP](../../apps/web/src/lib/rankings/rankingsHttpService.ts), [чтение](../../apps/web/src/lib/rankings/rankingsReadService.ts), [миграция](../../supabase/migrations/20261210090300_staff_rankings.sql); [тесты](../../apps/web/src/__tests__/api/rankings.test.ts).
+
+<!-- api-contract: GET /api/rankings -->
+### GET `/api/rankings`
+
+Публичный, без сессии; limiter `public`; `Cache-Control: public, s-maxage=300`.
+
+| Query | Значение |
+| --- | --- |
+| `period` | `month` (по умолчанию) или `year` |
+| `start` | `YYYY-MM-01` месяца или `YYYY-01-01` года; без него — последний подсчитанный период этого вида |
+| `city` | `osh` (по умолчанию), `bishkek`, `other` |
+| `specialty` | обязательный slug: `hair`, `barber`, `nails`, `brows_lashes`, `cosmetology`, `massage`, `makeup`, `other` |
+
+Успех: `{"ok":true,"data":{"period_kind","period_start","city","specialty","status","participants","items":[...]}}`. `status`: `published` — топ в `items`; `few_participants` — мастеров, прошедших порог, меньше `min_participants` (страница пишет «Рейтинг появится, когда наберётся больше мастеров»); `not_ready` — снимка периода нет (`period_start` = `null`, если не подсчитан ни один период). Элемент: `{place, staff_id, full_name, avatar_url, branch_id, business:{id,name,slug}, score, reviews_count}`, места 1–10 по возрастанию; мастер, отозвавший согласие, и бизнес, отключивший участие, не показываются (их место остаётся пустым). Ошибки: `400 / invalid_period`, `invalid_city`, `invalid_specialty`; `500 / internal`; `429`.
+
+<!-- api-contract: GET /api/rankings/periods -->
+### GET `/api/rankings/periods`
+
+Публичный; limiter `public`; тот же `Cache-Control`. Успех: `{"ok":true,"data":{"periods":[{"period_kind","period_start","computed_at","groups":[{"city","specialty","participants","reviews_count","published"}]}],"cities":["osh","bishkek","other"],"specialties":["hair",...]}}` — подсчитанные периоды, новые первыми (до 24 месяцев и 5 лет), и группы с хотя бы одним засчитанным отзывом. Ошибки: `500 / internal`, `429`.
+
+Публичный мастер на странице салона и в шаге выбора мастера получает `review_avg`, `review_count` и `badge` — лучшее место за 12 месяцев `{place, period_kind, period_start, city, specialty}` или `null` (RPC `staff_ranking_badges(uuid[])`, доступна anon; [чтение](../../apps/web/src/lib/rankings/rankingBadges.ts)).
 
 <!-- api-contract: POST /api/user/update-phone -->
 ### POST `/api/user/update-phone`

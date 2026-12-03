@@ -1,3 +1,4 @@
+import { cityFromCoordinates } from '@shared-client/rankings';
 import type { z } from 'zod';
 
 import { DATABASE_FAILURE_MESSAGES, reportDatabaseError } from '@/lib/apiErrorHandler';
@@ -40,12 +41,12 @@ export async function updateBranch(params: {
   }
   const body = parsed.data;
 
-  const branchCheck = await checkResourceBelongsToBiz<{ id: string; biz_id: string }>(
+  const branchCheck = await checkResourceBelongsToBiz<{ id: string; biz_id: string; city?: string | null }>(
     admin,
     'branches',
     branchId,
     bizId,
-    'id, biz_id',
+    'id, biz_id, city',
   );
 
   if (branchCheck.error || !branchCheck.data) {
@@ -108,10 +109,13 @@ export async function updateBranch(params: {
       }
 
       updateData.coords = coordsToEWKT(v.lat, v.lon);
+      // A branch without a city gets one from its new place; a city the owner chose stays.
+      if (!Object.hasOwn(body, 'city') && !branchCheck.data.city) updateData.city = cityFromCoordinates(v.lat, v.lon);
     } else {
       updateData.coords = null;
     }
   }
+  if (Object.hasOwn(body, 'city')) updateData.city = body.city ?? null;
 
   const { error } = await admin
     .from('branches')

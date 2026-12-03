@@ -1,3 +1,6 @@
+import { cityFromCoordinates, isRankingCity } from '@shared-client/rankings';
+
+import { serverCommonRu } from '@/app/_components/i18n/dictionaries/serverCommon.ru';
 import { DATABASE_FAILURE_MESSAGES, reportDatabaseError } from '@/lib/apiErrorHandler';
 import { type PublicContactFields, validatePublicContacts } from '@/lib/businessContacts';
 import { sanitizeDirectoryLinks, validateDirectoryLinks } from '@/lib/directoryLinks';
@@ -12,6 +15,8 @@ export type BranchCreateBody = PublicContactFields & {
   lon?: number | null;
   directory_links?: Record<string, string | null>;
   inherit_business_contacts?: boolean;
+  /** City for the masters ranking (docs/RATINGS_V2.md §3); omitted = from the coordinates. */
+  city?: string | null;
 };
 
 export type BranchCreateAdminLike = DbTableClient;
@@ -53,6 +58,10 @@ export async function createBranch(params: {
     };
   }
 
+  if (body.city !== undefined && body.city !== null && !isRankingCity(body.city)) {
+    return { ok: false, error: 'validation', message: serverCommonRu['server.common.branchCityInvalid'], status: 400 };
+  }
+  let city = body.city === undefined ? null : body.city;
   let coordsWkt: string | null = null;
   if (body.lat != null && body.lon != null) {
     const v = validateLatLon(body.lat, body.lon);
@@ -66,6 +75,7 @@ export async function createBranch(params: {
     }
 
     coordsWkt = coordsToEWKT(v.lat, v.lon);
+    if (body.city === undefined) city = cityFromCoordinates(v.lat, v.lon);
   }
 
   const explicitLinks = validateDirectoryLinks(body.directory_links);
@@ -99,6 +109,7 @@ export async function createBranch(params: {
       directory_links: directoryLinks,
       ...contacts.value,
       inherit_business_contacts: body.inherit_business_contacts !== false,
+      city,
     })
     .select('id')
     .single();

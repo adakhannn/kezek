@@ -6,6 +6,7 @@ import StaffAvatarUpload from './avatar/StaffAvatarUpload';
 import { StaffOnboarding } from './components/StaffOnboarding';
 
 import { useLanguage } from '@/app/_components/i18n/LanguageProvider';
+import { StaffRankingCard } from '@/components/rankings/RankingCards';
 import { Button } from '@/components/ui/Button';
 import { Card } from '@/components/ui/Card';
 import { transliterate } from '@/lib/transliterate';
@@ -184,6 +185,8 @@ export default function StaffCabinet({
                         </div>
                     </div>
                 </Card>
+
+                <StaffRankingCard />
             </div>
         </main>
     );
