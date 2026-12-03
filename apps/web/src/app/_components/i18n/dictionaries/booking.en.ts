@@ -194,4 +194,8 @@ export const bookingEn = {
     'booking.details.startedNotice': 'The booking has already started: only the salon can cancel or reschedule it now.',
     'booking.details.benefitRescheduleNotice': 'A booking with a promotion or package is rescheduled by the salon. Please contact it.',
     'booking.details.backToBookings': 'My bookings',
+    'booking.rebook.staffUnavailable': 'This master no longer takes online bookings — choose another one',
+    'booking.rebook.searching': 'Looking for the nearest free time…',
+    'booking.rebook.nothingSoon': 'The master has no free time in the next two weeks. Choose another day or another master.',
+    'booking.rebook.foundDay': 'Nearest free time — {day}',
 } as const;

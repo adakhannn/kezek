@@ -259,4 +259,12 @@ export const cabinetKy = {
     'cabinet.meta.title': 'Kezek — жеке кабинет',
     'cabinet.staffInvitations.acceptedInactive': 'Сиз командадасыз. Бизнес карточкаңызды активдештиргенде кызматкердин кабинети ачылат.',
     'cabinet.bookings.card.packageNamed': '«{name}» визит пакети боюнча',
+    'cabinet.bookings.card.actions.bookAgain': 'Кайра жазылуу',
+    'cabinet.rebook.title': 'Кайра жазылуу',
+    'cabinet.rebook.subtitle': 'Ошол эле кызматкер жана кызматтар — убакытты гана тандайсыз',
+    'cabinet.rebook.action.slots': 'Убакыт тандоо',
+    'cabinet.rebook.action.chooseStaff': 'Кызматкер тандоо',
+    'cabinet.rebook.action.businessPage': 'Салондун барагын ачуу',
+    'cabinet.rebook.servicesUnavailable': 'Бул кызмат мындан ары жок — салондун барагынан башкаларын караңыз',
+    'cabinet.rebook.lastVisit': 'Акыркы визит: {date}',
 } as const;

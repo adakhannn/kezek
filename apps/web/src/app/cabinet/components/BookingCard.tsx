@@ -18,6 +18,7 @@ import { ToastContainer } from '@/components/ui/Toast';
 import { buttonStyles } from '@/components/ui/buttonStyles';
 import { useToast } from '@/hooks/useToast';
 import {logError} from '@/lib/log';
+import { rebookBookingPath, type RebookAction } from '@/lib/rebookPreset';
 import { repeatBookingHref } from '@/lib/repeatBookingHref';
 import { getBusinessTimezone } from '@/lib/time';
 import { transliterate } from '@/lib/transliterate';
@@ -40,6 +41,7 @@ export default function BookingCard({
                                         review: initialReview,
                                         promotionApplied,
                                         subscriptionApplied,
+                                        rebook,
                                     }: {
     bookingId: string;
     status: BookingStatus;
@@ -60,6 +62,12 @@ export default function BookingCard({
     review?: { id: string; rating: number; comment: string | null } | null;
     promotionApplied?: Record<string, unknown> | null;
     subscriptionApplied?: Record<string, unknown> | null;
+    /**
+     * «Записаться снова» of a completed visit, checked by the server (docs/REBOOK.md): null hides it
+     * (the business takes no online bookings); undefined means unchecked — the link carries the visit
+     * and the booking form re-checks the master and services itself.
+     */
+    rebook?: { action: RebookAction; href: string } | null;
 }) {
     const [showMap, setShowMap] = useState(false);
     const [openReview, setOpenReview] = useState(false);
@@ -172,7 +180,14 @@ export default function BookingCard({
     }), [bookingId, effectiveBizId, effectiveBranchId, effectiveStaffId, start_at, end_at, tz]);
     const canLeaveReview = status === 'paid' && !review;
     const canEditReview = status === 'paid' && !!review;
-    const canRepeatBooking = !!(service && business);
+    // A completed visit gets «Записаться снова» (time step, same master and services); other
+    // finished bookings keep «Повторить».
+    const isCompletedVisit = status === 'paid';
+    const servicesForRepeat = servicesList?.length ? servicesList.map(item => item.id) : effectiveServiceId ? [effectiveServiceId] : [];
+    const bookAgainHref = isCompletedVisit && business && rebook !== null
+        ? rebook?.href ?? rebookBookingPath(business.slug, { branchId: effectiveBranchId, staffId: effectiveStaffId, serviceIds: servicesForRepeat })
+        : null;
+    const canRepeatBooking = !isCompletedVisit && !!(service && business);
     const hasLocation = !!(business?.name || branch?.name || branch?.address);
     const hasMapCoordinates = branch?.lat != null && branch?.lon != null;
 
@@ -444,6 +459,20 @@ export default function BookingCard({
 
             <div className="flex flex-col gap-3 border-t border-[var(--border-subtle)] pt-4">
                 <div className="flex flex-wrap gap-2">
+                    {bookAgainHref ? (
+                        <a
+                            href={bookAgainHref}
+                            onClick={clearPreviousDraft}
+                            data-testid="booking-card-book-again"
+                            className={buttonStyles({variant:'primary', size:'md'})}
+                        >
+                                <svg className="h-4 w-4" fill="none" stroke="currentColor" viewBox="0 0 24 24" aria-hidden="true">
+                                    <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M4 4v5h.582m15.356 2A8.001 8.001 0 004.582 9m0 0H9m11 11v-5h-.581m0 0a8.003 8.003 0 01-15.357-2m15.357 2H15" />
+                                </svg>
+                            {t('cabinet.bookings.card.actions.bookAgain', 'Записаться снова')}
+                        </a>
+                    ) : null}
+
                     {canRepeatBooking ? (
                         <a
                             href={repeatHref}

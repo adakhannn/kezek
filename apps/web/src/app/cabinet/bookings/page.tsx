@@ -11,7 +11,8 @@ import BookingsPageClient from './BookingsPageClient';
 import { getT } from '@/app/_components/i18n/server';
 import { LoadFailedNotice } from '@/components/LoadFailedNotice';
 import { logError } from '@/lib/log';
-import { createSupabaseServerClient } from '@/lib/supabaseHelpers';
+import { pickRebookCandidates, resolveRebookPresets, toRebookVisits, type RebookCandidate, type RebookVisitRow } from '@/lib/rebookCandidates';
+import { createSupabaseAnonClient, createSupabaseServerClient } from '@/lib/supabaseHelpers';
 import { TZ } from '@/lib/time';
 
 export async function generateMetadata(): Promise<Metadata> {
@@ -60,7 +61,7 @@ export default async function BookingsPage() {
         .select(`
       id, status, start_at, end_at, promotion_applied, subscription_applied,
       service_id, staff_id, branch_id, biz_id,
-      booking_services (duration_min, service:services (id, name_ru, name_ky, name_en, duration_min)),
+      booking_services (duration_min, service_id, order_index, service:services (id, name_ru, name_ky, name_en, duration_min)),
       services:services!bookings_service_id_fkey ( id, name_ru, name_ky, name_en, duration_min ),
       staff:staff!bookings_staff_id_fkey ( id, full_name ),
       branches:branches!bookings_branch_id_fkey ( id, name, lat, lon, address ),
@@ -77,12 +78,30 @@ export default async function BookingsPage() {
         return <LoadFailedNotice page />;
     }
 
+    // «Записаться снова» (docs/REBOOK.md): completed visits are checked against the public catalog.
+    // A failed check leaves the cards with the unchecked preset (the booking form re-checks it) and
+    // hides the block; the history itself is still shown.
+    const paidVisits = toRebookVisits((past ?? []).filter((row) => row.status === 'paid') as unknown as RebookVisitRow[]);
+    let rebook: Record<string, { action: RebookCandidate['action']; href: string } | null> | undefined;
+    let rebookCandidates: RebookCandidate[] = [];
+    if (paidVisits.length > 0) {
+        const resolved = await resolveRebookPresets(createSupabaseAnonClient(), paidVisits);
+        if (resolved.ok) {
+            rebook = Object.fromEntries([...resolved.presets].map(([id, preset]) => [id, preset ? { action: preset.action, href: preset.webPath } : null]));
+            rebookCandidates = pickRebookCandidates(paidVisits, resolved.presets);
+        } else {
+            logError('CabinetBookingsPage', 'Failed to check rebook presets', resolved.error);
+        }
+    }
+
     // jsonb columns (promotion_applied, subscription_applied) are written by booking commands.
     return (
         <ClientCabinet
             userId={userId}
             upcoming={(upcoming ?? []) as unknown as ComponentProps<typeof ClientCabinet>['upcoming']}
             past={(past ?? []) as unknown as ComponentProps<typeof ClientCabinet>['past']}
+            rebook={rebook}
+            rebookCandidates={rebookCandidates}
         />
     );
 }

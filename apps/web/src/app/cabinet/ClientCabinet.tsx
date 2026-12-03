@@ -6,6 +6,7 @@ import { useId, useState } from 'react';
 
 import BookingCard from './components/BookingCard';
 import MyVisitPackagesBlock from './components/MyVisitPackagesBlock';
+import RebookBlock from './components/RebookBlock';
 import StaffInvitationsBlock from './components/StaffInvitationsBlock';
 
 import { useLanguage } from '@/app/_components/i18n/LanguageProvider';
@@ -15,6 +16,7 @@ import { Tabs } from '@/components/ui/Tabs';
 import { buttonStyles } from '@/components/ui/buttonStyles';
 import { bookingCountForm } from '@/lib/bookingCountForm';
 import { cabinetBookingServices, type CabinetVisitService } from '@/lib/cabinetBookingServices';
+import type { RebookAction, RebookCandidate } from '@/lib/rebookPreset';
 
 type Booking = {
     id: string;
@@ -64,10 +66,15 @@ export default function ClientCabinet({
     userId: _userId,
     upcoming,
     past,
+    rebook,
+    rebookCandidates = [],
 }: {
     userId: string;
     upcoming: Booking[];
     past: Booking[];
+    /** «Записаться снова» per completed visit (null = hidden); undefined when the check failed. */
+    rebook?: Record<string, { action: RebookAction; href: string } | null>;
+    rebookCandidates?: RebookCandidate[];
 }) {
     const { t, locale } = useLanguage();
     const [tab, setTab] = useState<'upcoming' | 'past'>('upcoming');
@@ -82,6 +89,7 @@ export default function ClientCabinet({
 
     return (
         <div className="space-y-6">
+            <RebookBlock candidates={rebookCandidates} />
             <StaffInvitationsBlock />
             <MyVisitPackagesBlock />
 
@@ -236,6 +244,7 @@ export default function ClientCabinet({
                                     bizId={b.biz_id ?? business?.id}
                                     review={extractReview(b.reviews)}
                                     subscriptionApplied={b.subscription_applied}
+                                    rebook={rebook ? (rebook[b.id] ?? null) : undefined}
                                     canCancel={false}
                                 />
                             );

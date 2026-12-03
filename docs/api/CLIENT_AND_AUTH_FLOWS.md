@@ -305,6 +305,20 @@ Limiter: `public/shared` = 10 / 60 секунд, `publicRead` = 300 / 60 сек�
 | Auth / errors | Auth выше; 401 auth, 400 UUID, 404 отсутствующая/чужая бронь, 409 financial_reversal_required/not_cancellable/booking_already_started/booking_changed, 403 forbidden при отказе RPC, 500 internal, 429 |
 | Limiter / effects | `normal/shared`; checked `cancel_booking` RPC после проверки client_id. Только hold/confirmed; paid/ledger/applied benefit требуют финансового возврата. Клиент отменяет только до начала записи (`start_at > now()`, R25-10, миграция 20261125150000): после начала — `409 / booking_already_started`. DB trigger ставит уведомление в ту же транзакцию. Прямой UPDATE удалён. Перенос — `POST /api/bookings/[id]/reschedule` с Bearer ([BOOKING_AND_CATALOG.md](BOOKING_AND_CATALOG.md)) |
 
+<!-- api-contract: GET /api/mobile/rebook-candidates -->
+### GET `/api/mobile/rebook-candidates`
+
+Блок «Записаться снова» ([REBOOK](../REBOOK.md), 4 декабря 2026): последние различные сочетания (бизнес, мастер, услуги) из выполненных визитов клиента с готовым пресетом записи. Сайт показывает тот же блок в кабинете (считает его на сервере той же функцией), приложение — контракт для будущего экрана. Источники: [route](../../apps/web/src/app/api/mobile/rebook-candidates/route.ts) → [HTTP](../../apps/web/src/lib/rebookCandidatesHttpService.ts) → [service](../../apps/web/src/lib/rebookCandidates.ts). Проверено jest-тестами (`rebookCandidates.test.ts`, `rebook-candidates.test.ts`), 4 декабря 2026; на развёрнутом окружении не выполнялось.
+
+| Аспект | Контракт |
+| --- | --- |
+| Auth / input | Как у mobile bookings выше: Bearer приложения, иначе cookie сайта; неверный Bearer не переключается на cookie. Query `limit` — целое 1..10, иначе 3 |
+| Success | `S({candidates})`, новые первыми. Элемент: `booking_id`, `last_visit_at` (start_at визита), `action` (`slots` / `choose_staff` / `business_page`), `business {id,slug,name,tz}`, `branch {id,name}\|null`, `staff {id,full_name}\|null` (мастер визита), `staff_available` (мастер остаётся в пресете), `services [{id,name_ru,name_ky,name_en}]` (для `slots`/`choose_staff` — ещё доступные услуги в порядке визита; для `business_page` — услуги визита), `preset {branch_id, staff_id\|null, service_ids[]}`, `web_path` (страница записи сайта с пресетом или страница бизнеса). Пустой список — `candidates: []` |
+| Правило | Берутся до 50 последних визитов со статусом `paid` («Выполнено») при `client_id = user.id`; одинаковые (бизнес, мастер, набор услуг) схлопываются в самый свежий. Проверка по публичному каталогу (anon client, как форма записи): бизнес не принимает онлайн-записи (`public_bookable_business_ids`) — сочетание не возвращается; ни одной услуги визита не осталось активной в том же активном филиале — `business_page`; мастер уволен, скрыт от онлайн-записи лимитом тарифа (`online_hidden_staff_ids`), переведён в другой филиал или не выполняет хотя бы одну из оставшихся услуг (`service_staff`) — `choose_staff`, `staff_id = null`; иначе — `slots`. Аудитория услуг («Для кого») пресет не сужает |
+| Приложение | `slots`: открыть запись с филиалом, мастером и услугами на шаге времени и найти ближайший день со свободным временем мастера (сайт смотрит 14 дней теми же функциями слотов); `choose_staff`: филиал и услуги, шаг выбора мастера с текстом «Мастер больше не принимает онлайн — выберите другого»; `business_page`: экран бизнеса. Запись создаётся обычной командой, которая всё проверяет заново |
+| Errors | 401 auth; 500 internal без текста БД (чтение визитов или каталога); 429 |
+| Limiter / effects | `normal/shared`; только чтение. Ничего не бронирует и не резервирует |
+
 <!-- api-contract: POST /api/mobile/push-tokens -->
 ### POST `/api/mobile/push-tokens`
 

@@ -194,4 +194,8 @@ export const bookingKy = {
     'booking.details.startedNotice': 'Жазылуу башталып калды: эми аны салон гана жокко чыгара же жылдыра алат.',
     'booking.details.benefitRescheduleNotice': 'Акция же абонемент менен жазылууну салон жылдырат — аны менен байланышыңыз.',
     'booking.details.backToBookings': 'Менин жазылыштарым',
+    'booking.rebook.staffUnavailable': 'Кызматкер мындан ары онлайн кабыл албайт — башкасын тандаңыз',
+    'booking.rebook.searching': 'Эң жакын бош убакытты издеп жатабыз…',
+    'booking.rebook.nothingSoon': 'Жакынкы эки жумада кызматкердин бош убактысы жок. Башка күндү же башка кызматкерди тандаңыз.',
+    'booking.rebook.foundDay': 'Эң жакын бош убакыт — {day}',
 } as const;

@@ -2,11 +2,11 @@
 
 Статус: автоматически построенная карта исходников. Генератор читает TypeScript AST и локальные re-export; приложение и handlers не выполняются.
 
-В текущем дереве: **251 route-файлов, 308 явных METHOD/path**. Автоматические HEAD/OPTIONS framework не добавляются; middleware, rewrites и доступность deployment этой картой не проверяются.
+В текущем дереве: **252 route-файлов, 309 явных METHOD/path**. Автоматические HEAD/OPTIONS framework не добавляются; middleware, rewrites и доступность deployment этой картой не проверяются.
 
 Для каждой пары есть один api-contract marker в тематическом справочнике. Это контроль полноты навигации; факты контракта сверены чтением исходников, runtime NOT_RUN.
 
-Контрольная сумма 691 исходных файлов (routes и явно связанные из справочников TS/JS/SQL/config): `040e3760de3ff1346e3f011b27b24054e1642ebdecfab8cef071d307cd894c5e`. Изменение этих файлов требует повторной сверки затронутого описания перед обновлением каталога. Транзитивные зависимости без прямой ссылки этим fingerprint не охвачены.
+Контрольная сумма 694 исходных файлов (routes и явно связанные из справочников TS/JS/SQL/config): `0241a3e8c77f06da676dd99e83b0b9dcf0a081bcc5b462561cb7749df21a5f6e`. Изменение этих файлов требует повторной сверки затронутого описания перед обновлением каталога. Транзитивные зависимости без прямой ссылки этим fingerprint не охвачены.
 
 [Руководство API](../../API_DOCUMENTATION.md) объясняет границы контрактов. Колонка «Делегирование» содержит вызванные из route функции с префиксом run и re-export; это указатель чтения, не полный граф вызовов или доказательство авторизации.
 
@@ -209,6 +209,7 @@
 | `/api/mobile/manager/bookings` | GET | [route](../../apps/web/src/app/api/mobile/manager/bookings/route.ts) | [runListManagerBookingsHttp](../../apps/web/src/lib/mobileManagerHttpService.ts) | [справочник](CLIENT_AND_AUTH_FLOWS.md) |
 | `/api/mobile/manager/businesses` | GET | [route](../../apps/web/src/app/api/mobile/manager/businesses/route.ts) | [runListManagedBusinessesHttp](../../apps/web/src/lib/mobileManagerHttpService.ts) | [справочник](CLIENT_AND_AUTH_FLOWS.md) |
 | `/api/mobile/push-tokens` | POST, DELETE | [route](../../apps/web/src/app/api/mobile/push-tokens/route.ts) | [runRegisterPushTokenHttp, runUnregisterPushTokenHttp](../../apps/web/src/lib/mobilePushTokensHttpService.ts) | [справочник](CLIENT_AND_AUTH_FLOWS.md) |
+| `/api/mobile/rebook-candidates` | GET | [route](../../apps/web/src/app/api/mobile/rebook-candidates/route.ts) | [runRebookCandidatesHttp](../../apps/web/src/lib/rebookCandidatesHttpService.ts) | [справочник](CLIENT_AND_AUTH_FLOWS.md) |
 | `/api/network-check/dns` | GET | [route](../../apps/web/src/app/api/network-check/dns/route.ts) | Внутри route; читать исходник | [справочник](OPERATIONS_AND_TELEMETRY.md) |
 | `/api/notify/ping` | POST | [route](../../apps/web/src/app/api/notify/ping/route.ts) | [runNotifyPingHttp](../../apps/web/src/lib/notifyPingHttpService.ts) | [справочник](AUTH_AND_INTEGRATIONS.md) |
 | `/api/notify` | POST | [route](../../apps/web/src/app/api/notify/route.ts) | [runNotifyHttp](../../apps/web/src/lib/notifyHttpService.ts) | [справочник](AUTH_AND_INTEGRATIONS.md) |

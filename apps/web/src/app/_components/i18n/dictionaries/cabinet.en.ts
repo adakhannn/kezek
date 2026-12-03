@@ -259,4 +259,12 @@ export const cabinetEn = {
     'cabinet.meta.title': 'Kezek — my account',
     'cabinet.staffInvitations.acceptedInactive': 'You\'re in the team. The staff account opens once the business activates your card.',
     'cabinet.bookings.card.packageNamed': 'Visit package “{name}”',
+    'cabinet.bookings.card.actions.bookAgain': 'Book again',
+    'cabinet.rebook.title': 'Book again',
+    'cabinet.rebook.subtitle': 'The same master and services — just pick a time',
+    'cabinet.rebook.action.slots': 'Pick a time',
+    'cabinet.rebook.action.chooseStaff': 'Choose a master',
+    'cabinet.rebook.action.businessPage': 'Open the salon page',
+    'cabinet.rebook.servicesUnavailable': 'This service is no longer offered — see others on the salon page',
+    'cabinet.rebook.lastVisit': 'Last visit: {date}',
 } as const;

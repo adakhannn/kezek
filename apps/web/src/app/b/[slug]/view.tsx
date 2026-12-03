@@ -2,7 +2,7 @@
 
 import { salonSideFor } from '@shared-client/audience';
 import { usePathname, useRouter, useSearchParams } from 'next/navigation';
-import { useEffect, useMemo, useState } from 'react';
+import { useEffect, useMemo, useRef, useState } from 'react';
 
 import { visibleBookingServices } from './bookingAudience';
 import { AuthChoiceModal } from './components/AuthChoiceModal';
@@ -21,12 +21,14 @@ import { useBookingSlotsState } from './hooks/useBookingSlotsState';
 import { useBookingSteps } from './hooks/useBookingSteps';
 import { useBookingViewerMeta } from './hooks/useBookingViewerMeta';
 import { useGuestBooking } from './hooks/useGuestBooking';
+import { useNearestSlotDay } from './hooks/useNearestSlotDay';
 import { useServicesFilter } from './hooks/useServicesFilter';
 import { useTemporaryTransfers } from './hooks/useTemporaryTransfers';
 import type { Data, ServiceStaffRow } from './types';
 
 import { AudienceSalonHint, AudienceSwitch, useAudienceChoice } from '@/app/_components/AudienceControls';
 import { useLanguage } from '@/app/_components/i18n/LanguageProvider';
+import { AlertBanner } from '@/components/ui/AlertBanner';
 import { ToastContainer } from '@/components/ui/Toast';
 import { useToast } from '@/hooks/useToast';
 import { trackBookingFlowStep } from '@/lib/analyticsTrackEvent';
@@ -34,7 +36,10 @@ import { resolvePublicContacts } from '@/lib/businessContacts';
 import { getSessionId, trackFunnelEvent } from '@/lib/funnelEvents';
 import { formatStaffName } from '@/lib/i18nHelpers';
 import { logDebug, logError, logWarn } from '@/lib/log';
-import { getBusinessTimezone, toLabel } from '@/lib/time';
+import { dateAtTz, getBusinessTimezone, toLabel } from '@/lib/time';
+
+/** What the form made of a «Записаться снова» link (see the check below). */
+type RebookVerdict = 'slots' | 'choose_staff' | 'business_page';
 
 export default function BookingForm({ data }: { data: Data }) {
     const { biz, branches, services: allServices, staff } = data;
@@ -81,6 +86,18 @@ export default function BookingForm({ data }: { data: Data }) {
         services: allServices,
         staff,
     });
+    // «Записаться снова» (docs/REBOOK.md): a completed visit's preset arrives as `?rebook=1` with branch,
+    // services and, while the master still takes them online, the master. Read once: the URL is
+    // rewritten as the client moves through the steps.
+    const [rebookLink] = useState(() => ({
+        active: searchParams.get('rebook') === '1',
+        hasDay: searchParams.has('day'),
+        staffId: searchParams.get('staff') ?? '',
+        serviceIds: [...new Set(searchParams.getAll('service'))],
+    }));
+    const [rebookVerdict, setRebookVerdict] = useState<RebookVerdict | null>(null);
+    const rebookChecked = !rebookLink.active || rebookVerdict !== null;
+    const rebookStaffNotice = rebookVerdict === 'choose_staff';
     // Services for the client's side or for everyone, plus those already chosen (a link, a restored
     // selection): a requested service of the other side is kept, not silently dropped.
     const services = useMemo(
@@ -194,7 +211,7 @@ export default function BookingForm({ data }: { data: Data }) {
         totalPriceFromStep4,
         totalPriceToStep4,
     } = useBookingFlowDerived({
-        selectionReady: restoredFromStorage && !serviceStaffLoading && !serviceStaffMissing && !transfersLoading && !transfersError,
+        selectionReady: restoredFromStorage && rebookChecked && !serviceStaffLoading && !serviceStaffMissing && !transfersLoading && !transfersError,
         branchId,
         businessTz,
         day,
@@ -214,13 +231,16 @@ export default function BookingForm({ data }: { data: Data }) {
         staffAvailabilityReady: !transfersLoading && !transfersError,
     });
 
-    // A master is offered only when they perform a service the client sees.
-    const staffFiltered = useMemo(
-        () => (audience && serviceToStaffMap
+    // A master is offered only when they perform a service the client sees. After «Записаться снова»
+    // whose master is gone, masters who perform every preset service come first (if there are any).
+    const staffFiltered = useMemo(() => {
+        const forSide = audience && serviceToStaffMap
             ? staffOnDay.filter((member) => services.some((service) => serviceToStaffMap.get(service.id)?.has(member.id)))
-            : staffOnDay),
-        [audience, serviceToStaffMap, services, staffOnDay],
-    );
+            : staffOnDay;
+        if (!rebookStaffNotice || !serviceToStaffMap || serviceIds.length === 0) return forSide;
+        const performAll = forSide.filter((member) => serviceIds.every((id) => serviceToStaffMap.get(id)?.has(member.id)));
+        return performAll.length > 0 ? performAll : forSide;
+    }, [audience, serviceToStaffMap, services, staffOnDay, rebookStaffNotice, serviceIds]);
 
     const guestBooking = useGuestBooking({
         businessTz,
@@ -305,6 +325,58 @@ export default function BookingForm({ data }: { data: Data }) {
         initialStep,
         initialBranchValid: !searchParams.get('branch') || branches.some(branch => branch.id === searchParams.get('branch')),
     });
+
+    // «Записаться снова»: once the link is restored and the master's services are known, the preset is
+    // checked the way the server did — no service left → the business page; the master gone, hidden
+    // from online booking, moved or no longer doing every service → choose a master. The verdict is
+    // taken once, during render (React re-renders before committing), so the service check in
+    // useBookingFlowDerived never sees the rejected master and never drops the preset services.
+    if (rebookLink.active && rebookVerdict === null && restoredFromStorage && !serviceStaffLoading) {
+        const available = rebookLink.serviceIds.filter((id) =>
+            allServices.some((service) => service.id === id && service.branch_id === branchId));
+        // The link's master, not the current choice: the selection hook's one-time URL restore can be
+        // undone by a remounted effect (React Strict Mode in development), the link cannot.
+        const linkStaffId = rebookLink.staffId;
+        let kind: RebookVerdict = available.length === 0 ? 'business_page' : 'slots';
+        if (kind === 'slots' && linkStaffId !== 'any') {
+            const member = linkStaffId ? staff.find((person) => person.id === linkStaffId) : undefined;
+            // Without the service-staff map (a failed read) the time step fails closed by itself.
+            const performs = serviceStaff === null || available.every((id) =>
+                serviceStaff.some((row) => row.is_active && row.service_id === id && row.staff_id === linkStaffId));
+            if (!member || member.branch_id !== branchId || !performs) kind = 'choose_staff';
+        }
+        setRebookVerdict(kind);
+        if (kind !== 'business_page' && (available.length !== serviceIds.length || available.some((id, index) => serviceIds[index] !== id))) {
+            setServiceIds(available);
+        }
+        if (kind === 'slots' && staffId !== linkStaffId) setStaffId(linkStaffId);
+        if (kind === 'choose_staff') {
+            if (staffId) setStaffId('');
+            if (step > 3) goToStep(3);
+        }
+    }
+    useEffect(() => {
+        if (rebookVerdict === 'business_page') router.replace(`/b/${encodeURIComponent(biz.slug)}`);
+    }, [rebookVerdict, router, biz.slug]);
+
+    // «Записаться снова» lands on the time step at the master's nearest day with free time.
+    const rebookDurationMin = serviceIds.reduce((sum, id) => sum + (allServices.find((service) => service.id === id)?.duration_min ?? 0), 0);
+    const nearest = useNearestSlotDay({
+        enabled: rebookLink.active && !rebookLink.hasDay && rebookChecked && step === 5,
+        bizId: biz.id,
+        branchId,
+        staffId,
+        serviceIds,
+        totalDurationMin: rebookDurationMin,
+        fromDay: todayStr,
+        maxDay: maxStr,
+    });
+    const nearestAppliedRef = useRef(false);
+    useEffect(() => {
+        if (nearestAppliedRef.current || nearest.status !== 'found' || !nearest.day) return;
+        nearestAppliedRef.current = true;
+        if (nearest.day !== dayStr) setDay(dateAtTz(nearest.day, '00:00', businessTz));
+    }, [nearest.status, nearest.day, dayStr, setDay, businessTz]);
 
     useEffect(() => {
         // Do not overwrite the return URL with the initial empty render.
@@ -441,6 +513,30 @@ export default function BookingForm({ data }: { data: Data }) {
                 {salonSide ? (
                     <AudienceSalonHint side={salonSide} onSwitch={(value) => void chooseAudience(value)} />
                 ) : (<>
+                {rebookStaffNotice && !staffId ? (
+                    <AlertBanner
+                        variant="warning"
+                        compact
+                        message={t('booking.rebook.staffUnavailable', 'Мастер больше не принимает онлайн — выберите другого')}
+                    />
+                ) : null}
+                {step === 5 && nearest.status === 'searching' ? (
+                    <AlertBanner variant="info" compact message={t('booking.rebook.searching', 'Ищем ближайшее свободное время…')} />
+                ) : null}
+                {step === 5 && nearest.status === 'found' && nearest.day === dayStr ? (
+                    <AlertBanner
+                        variant="success"
+                        compact
+                        message={t('booking.rebook.foundDay', 'Ближайшее свободное время — {day}').replace('{day}', dayLabel)}
+                    />
+                ) : null}
+                {step === 5 && nearest.status === 'none' ? (
+                    <AlertBanner
+                        variant="warning"
+                        compact
+                        message={t('booking.rebook.nothingSoon', 'В ближайшие две недели у мастера нет свободного времени. Выберите другой день или другого мастера.')}
+                    />
+                ) : null}
                 <BookingSteps
                     stepsMeta={stepsMeta}
                     step={step}
@@ -483,7 +579,7 @@ export default function BookingForm({ data }: { data: Data }) {
                     selectedServicesForStep4={selectedServicesForStep4}
                     slots={slots}
                     slotsError={slotsError}
-                    slotsLoading={slotsLoading}
+                    slotsLoading={slotsLoading || nearest.status === 'searching'}
                     slotsHasMore={hasMore}
                     slotsLoadingMore={loadingMore}
                     slotsMoreError={moreError}

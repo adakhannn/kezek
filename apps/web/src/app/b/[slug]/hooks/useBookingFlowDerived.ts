@@ -58,12 +58,15 @@ export function useBookingFlowDerived({
         // Empty async catalog results are not evidence that a restored choice
         // is invalid. Validate only after selection and its dependencies load.
         if (!selectionReady) return;
-        if (!staffId || !dayStr) {
-            if (!staffId) logDebug('Booking', 'Staff cleared, clearing services');
-            if (!dayStr) logDebug('Booking', 'Day cleared, clearing services');
+        if (!dayStr) {
+            logDebug('Booking', 'Day cleared, clearing services');
             setServiceIds((prev) => (prev.length > 0 ? [] : prev));
             return;
         }
+        // Services chosen before a master (a «Записаться снова» link whose master no longer takes
+        // online bookings) wait for the master; they are checked against what that master performs.
+        // A branch change still clears both (useBookingSelectionState.selectBranch).
+        if (!staffId) return;
 
         setServiceIds((prev) => {
             if (prev.length === 0) return prev;

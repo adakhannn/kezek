@@ -259,4 +259,12 @@ export const cabinetRu = {
     'cabinet.meta.title': 'Kezek — личный кабинет',
     'cabinet.staffInvitations.acceptedInactive': 'Вы в команде. Кабинет сотрудника откроется, когда бизнес активирует вашу карточку.',
     'cabinet.bookings.card.packageNamed': 'По пакету визитов «{name}»',
+    'cabinet.bookings.card.actions.bookAgain': 'Записаться снова',
+    'cabinet.rebook.title': 'Записаться снова',
+    'cabinet.rebook.subtitle': 'Те же мастер и услуги — останется выбрать время',
+    'cabinet.rebook.action.slots': 'Выбрать время',
+    'cabinet.rebook.action.chooseStaff': 'Выбрать мастера',
+    'cabinet.rebook.action.businessPage': 'Открыть страницу салона',
+    'cabinet.rebook.servicesUnavailable': 'Этой услуги больше нет — посмотрите другие на странице салона',
+    'cabinet.rebook.lastVisit': 'Последний визит: {date}',
 } as const;

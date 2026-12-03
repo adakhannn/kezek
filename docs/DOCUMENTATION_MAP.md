@@ -8,7 +8,7 @@
 
 ## Руководства и справочники
 
-Документов: 118.
+Документов: 119.
 
 | Документ | Путь |
 | --- | --- |
@@ -93,6 +93,7 @@
 | [Как считается рейтинг в Kezek](RATINGS_HOW_IT_WORKS.md) | `docs/RATINGS_HOW_IT_WORKS.md` |
 | [Рейтинги v2: отзывы для клиентов, индекс для владельца, рейтинг мастеров](RATINGS_V2.md) | `docs/RATINGS_V2.md` |
 | [Документация Kezek](README.md) | `docs/README.md` |
+| [«Записаться снова»](REBOOK.md) | `docs/REBOOK.md` |
 | [Просьба об отзыве после визита](REVIEW_REQUESTS.md) | `docs/REVIEW_REQUESTS.md` |
 | [Заголовки безопасности веб-приложения](SECURITY_HEADERS.md) | `docs/SECURITY_HEADERS.md` |
 | [Service client и граница бизнеса](SERVICE_CLIENT_USAGE_GUIDE.md) | `docs/SERVICE_CLIENT_USAGE_GUIDE.md` |
