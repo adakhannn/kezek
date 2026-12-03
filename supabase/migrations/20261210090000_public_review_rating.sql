@@ -11,7 +11,7 @@
 --   * private.refresh_review_ratings(staff, branches, businesses) recomputes the given rows (NULL = every
 --     row); the AFTER trigger on reviews (insert, update, delete) refreshes the master, branch and
 --     business of the old and new booking, and the trigger on bookings refreshes them when a reviewed
---     booking changes status, master or branch. public.recompute_review_ratings() (service role, called
+--     booking changes status, master or branch, or is deleted (its review goes by cascade). public.recompute_review_ratings() (service role, called
 --     by the nightly ratings cron) drops reviews that left the 365-day window.
 --   * anon (20261117150000) and authenticated (20261117170000) have column-level SELECT on staff and
 --     businesses, so both get SELECT on the two columns, as description/logo_url (20261130090100);
@@ -24,8 +24,8 @@
 -- 42501. It is removed from every public screen and DTO; the grant goes away after the app release
 -- that stops reading it (docs/RATINGS_V2.md «Реализация»).
 --
--- Rollback: drop trigger reviews_refresh_review_ratings on public.reviews; drop trigger
--- bookings_refresh_review_ratings on public.bookings; drop the guard triggers *_guard_review_columns;
+-- Rollback: drop trigger reviews_refresh_review_ratings on public.reviews; drop triggers
+-- bookings_refresh_review_ratings and bookings_refresh_review_ratings_delete on public.bookings; drop the guard triggers *_guard_review_columns;
 -- drop function public.recompute_review_ratings(), private.refresh_review_ratings(uuid[], uuid[], uuid[]),
 -- private.reviews_refresh_review_ratings(), private.bookings_refresh_review_ratings(),
 -- private.guard_server_only_columns(); alter table staff/branches/businesses drop column review_avg,
@@ -242,6 +242,14 @@ security definer
 set search_path = pg_catalog, public
 as $$
 begin
+    -- A deleted booking takes its review with it (on delete cascade). The cascade runs as the RI trigger
+    -- before this one ("RI_..." sorts first), so the review is gone and the old master, branch and
+    -- business are recomputed without it. Bookings are rarely deleted, so no review check is needed.
+    if tg_op = 'DELETE' then
+        perform private.refresh_review_ratings(
+            array_remove(array[old.staff_id], null), array_remove(array[old.branch_id], null), array_remove(array[old.biz_id], null));
+        return null;
+    end if;
     if not exists (select 1 from public.reviews r where r.booking_id = new.id) then
         return null;
     end if;
@@ -262,6 +270,10 @@ create trigger bookings_refresh_review_ratings after update of status, staff_id,
           or old.branch_id is distinct from new.branch_id or old.biz_id is distinct from new.biz_id
           or old.start_at is distinct from new.start_at)
     execute function private.bookings_refresh_review_ratings();
+
+drop trigger if exists bookings_refresh_review_ratings_delete on public.bookings;
+create trigger bookings_refresh_review_ratings_delete after delete on public.bookings
+    for each row execute function private.bookings_refresh_review_ratings();
 
 -- Existing reviews.
 select private.refresh_review_ratings(null, null, null);

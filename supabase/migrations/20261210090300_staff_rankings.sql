@@ -20,7 +20,10 @@
 --     (the super-admin's explicit recompute). Counted reviews: reviews written in the period (Asia/Bishkek)
 --     of `paid` bookings of an active master who consented, in an approved bookable business that did
 --     not opt out, in a branch with a city; one review per client, master, specialty and calendar month
---     (the latest); reviews by the business's owner, staff or role holders do not count. The specialties
+--     (the latest); reviews by the business's owner, its masters and holders of its owner/admin/manager/staff
+--     roles do not count (a client role row does not exclude). ranking_config.starts_from (2026-12-01): a
+--     month before it and a year ending on or before it answer {status: not_started} unless forced; a
+--     forced recompute keeps notified_at of unchanged places (master, group, place). The specialties
 --     of a review are those of the booking's services. Score: (C·m + Σ) / (C + n) with m = the mean of
 --     all counted reviews of the city and specialty in the period; ties: more reviews, then the share of
 --     the master's clients who came twice or more in the period, then the id. Service role only.
@@ -78,10 +81,13 @@ create table if not exists public.ranking_config (
     min_participants integer not null default 5 check (min_participants between 1 and 1000),
     top_size integer not null default 10 check (top_size between 1 and 10),
     prior_weight numeric(6,2) not null default 5 check (prior_weight > 0 and prior_weight <= 100),
+    starts_from date not null default date '2026-12-01',
     updated_at timestamptz not null default now(),
     updated_by uuid
 );
+alter table public.ranking_config add column if not exists starts_from date not null default date '2026-12-01';
 insert into public.ranking_config (id) values (true) on conflict (id) do nothing;
+comment on column public.ranking_config.starts_from is 'First day the rankings count: a month starting before it and a year ending on or before it are not computed without force (owner decision of 3 December 2026: the first rankings are December 2026 and the year 2026).';
 comment on table public.ranking_config is 'Master rankings thresholds (docs/RATINGS_V2.md §3), one row; edited by the super-admin.';
 
 create table if not exists public.staff_ranking_periods (
@@ -158,6 +164,7 @@ declare
     v_groups integer;
     v_published integer;
     v_rows integer;
+    v_notified jsonb := '[]'::jsonb;
 begin
     if p_kind is null or p_kind not in ('month', 'year') or p_start is null
        or (p_kind = 'month' and p_start <> date_trunc('month', p_start)::date)
@@ -183,12 +190,26 @@ begin
             return jsonb_build_object('status', 'frozen', 'period_kind', p_kind, 'period_start', p_start,
                 'groups', v_groups, 'published', v_published, 'rows', v_rows);
         end if;
+        -- A forced recompute keeps notified_at of places that stay the same (master, group and place):
+        -- those masters were told already and must not get the push again.
+        select coalesce(jsonb_agg(jsonb_build_object('city', city, 'specialty_id', specialty_id, 'staff_id', staff_id,
+                   'place', place, 'notified_at', notified_at)), '[]'::jsonb)
+          into v_notified
+          from public.staff_rankings
+         where period_kind = p_kind and period_start = p_start and notified_at is not null;
         delete from public.staff_ranking_periods where period_kind = p_kind and period_start = p_start;
     end if;
 
     select * into v_cfg from public.ranking_config limit 1;
     if not found then
         raise exception using errcode = 'P0001', message = 'RANKING_CONFIG_MISSING';
+    end if;
+
+    -- Periods before the rankings started are not computed unless the super-admin forces it.
+    if not coalesce(p_force, false)
+       and ((p_kind = 'month' and p_start < v_cfg.starts_from) or (p_kind = 'year' and v_end <= v_cfg.starts_from)) then
+        return jsonb_build_object('status', 'not_started', 'period_kind', p_kind, 'period_start', p_start,
+            'starts_from', v_cfg.starts_from, 'groups', 0, 'published', 0, 'rows', 0);
     end if;
     v_min := case when p_kind = 'month' then v_cfg.month_min_reviews else v_cfg.year_min_reviews end;
 
@@ -210,7 +231,11 @@ begin
            and z.id in (select id from bookable)
            and r.client_id is distinct from z.owner_id
            and not exists (select 1 from public.staff s2 where s2.biz_id = z.id and s2.user_id = r.client_id)
-           and not exists (select 1 from public.user_roles ur where ur.biz_id = z.id and ur.user_id = r.client_id)
+           -- Team roles only: a client role row (desk bookings, an ex-master, a client the admin added)
+           -- is a real client whose review counts.
+           and not exists (select 1 from public.user_roles ur join public.roles ro on ro.id = ur.role_id
+                            where ur.biz_id = z.id and ur.user_id = r.client_id
+                              and ro.key in ('owner', 'admin', 'manager', 'staff'))
     ), with_specialty as (
         select c.*, sv.specialty_id
           from counted c
@@ -273,6 +298,13 @@ begin
       join groups g on g.city = r.city and g.specialty_id = r.specialty_id
      where g.participants >= v_cfg.min_participants
        and r.place <= v_cfg.top_size;
+
+    update public.staff_rankings r
+       set notified_at = (p->>'notified_at')::timestamptz
+      from jsonb_array_elements(v_notified) p
+     where r.period_kind = p_kind and r.period_start = p_start
+       and r.city = p->>'city' and r.specialty_id = (p->>'specialty_id')::uuid
+       and r.staff_id = (p->>'staff_id')::uuid and r.place = (p->>'place')::integer;
 
     select count(*)::integer, (count(*) filter (where published))::integer into v_groups, v_published
       from public.staff_ranking_groups where period_kind = p_kind and period_start = p_start;

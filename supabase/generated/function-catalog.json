@@ -289,7 +289,7 @@
     },
     "private.bookings_refresh_review_ratings()": {
       "arguments": "",
-      "body": "74909d54ef779f06605206f0c5374caf",
+      "body": "9795c73592fb8f8543b3131e27c02a28",
       "config": [
         "search_path=pg_catalog, public"
       ],
@@ -2220,7 +2220,7 @@
     },
     "public.compute_staff_rankings(text,date,boolean,uuid)": {
       "arguments": "p_kind text, p_start date, p_force boolean DEFAULT false, p_actor uuid DEFAULT NULL::uuid",
-      "body": "0a339c06645d02610434012c35045cd5",
+      "body": "9c6fa465dec96c32772015520f20b382",
       "config": [
         "search_path=pg_catalog, public"
       ],

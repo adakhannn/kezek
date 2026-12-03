@@ -28,7 +28,7 @@ test('HEAD counts include 1201 overdue shifts and active promotions even though 
     expect(result.data.healthCheck.checks.promotions).toMatchObject({ activePromotionsCount: 4, ok: false });
     expect(deps.sendAlertEmail).toHaveBeenCalledTimes(1);
 });
-test.each(['staff_shifts', 'branch_promotions', 'staff_day_metrics', 'branch_day_metrics', 'biz_day_metrics', 'client_promotion_usage', 'analytics_events'])('%s error cannot be reported as a healthy zero', async failure => {
+test.each(['staff_shifts', 'branch_promotions', 'client_promotion_usage', 'analytics_events'])('%s error cannot be reported as a healthy zero', async failure => {
     const deps = dependencies({ failure });
     expect(await runHealthCheckAlerts(deps)).toMatchObject({ ok: false, status: 500 });
     expect(deps.sendAlertEmail).not.toHaveBeenCalled();
@@ -36,10 +36,13 @@ test.each(['staff_shifts', 'branch_promotions', 'staff_day_metrics', 'branch_day
 test('missing exact count is an unavailable check, not zero', async () => {
     expect(await runHealthCheckAlerts(dependencies({ missingCount: true }))).toMatchObject({ ok: false, status: 500 });
 });
-test('fresh staff/branch metrics do not conceal stale business metrics', async () => {
-    const result = await runHealthCheckAlerts(dependencies({ staleBiz: true }));
-    expect(result.ok).toBe(true);
-    if (result.ok) expect(result.data.healthCheck.checks.ratings).toMatchObject({ ok: false, daysSinceLastMetric: 9 });
+test('ratings freshness is the recalculate-ratings run, not the newest metric row (Ratings v2: quiet days write none)', async () => {
+    const ran = await runHealthCheckAlerts({ ...dependencies({ staleBiz: true }), cronStatuses: [{ job: 'recalculate-ratings', status: 'healthy',
+        lastSuccessAt: '2026-11-10T03:00:00Z', lastStartedAt: '2026-11-10T03:00:00Z', runningCount: 0 }] });
+    expect(ran.ok && ran.data.healthCheck.checks.ratings).toMatchObject({ ok: true, daysSinceLastRun: 0 });
+    const stale = await runHealthCheckAlerts({ ...dependencies(), cronStatuses: [{ job: 'recalculate-ratings', status: 'overdue',
+        lastSuccessAt: '2026-11-01T03:00:00Z', lastStartedAt: '2026-11-01T03:00:00Z', runningCount: 0 }] });
+    expect(stale.ok && stale.data.healthCheck.checks.ratings).toMatchObject({ ok: false, daysSinceLastRun: 9 });
 });
 test('missed cron execution becomes an explicit alert', async () => {
     const deps = dependencies();

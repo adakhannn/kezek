@@ -91,6 +91,8 @@ export const ratingsEn = {
     'ratings.admin.minParticipants': 'Minimum masters to publish',
     'ratings.admin.topSize': 'Places in the top (at most 10)',
     'ratings.admin.priorWeight': 'Prior weight (C)',
+    'ratings.admin.startsFrom': 'Rankings count from (first day of a month)',
+    'ratings.admin.notStarted': 'The period is before the rankings start ({date}), so it was not computed. Compute it anyway?',
     'ratings.admin.save': 'Save',
     'ratings.admin.saved': 'Saved',
     'ratings.admin.error': 'The action failed',

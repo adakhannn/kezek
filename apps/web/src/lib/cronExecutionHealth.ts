@@ -40,3 +40,15 @@ export async function readCronExecutionHealth(client: HealthClient, now = new Da
     }
     return evaluateCronHealth(data as CronHealthRow[], now, process.env);
 }
+
+/**
+ * Freshness of the ratings recalculation, from the cron execution record (trackCronExecution) of
+ * `recalculate-ratings`. Since Ratings v2 a quiet day writes no metric rows, so max(metric_date) is no
+ * measure of whether the job ran (docs/RATINGS_V2.md «Реализация»).
+ */
+export function ratingsRecalcFreshness(statuses: Pick<CronHealthStatus, 'job' | 'lastSuccessAt'>[], now: Date) {
+    const lastSuccessAt = statuses.find(status => status.job === 'recalculate-ratings')?.lastSuccessAt ?? null;
+    const last = lastSuccessAt ? new Date(lastSuccessAt) : null;
+    const daysSinceLastRun = last ? Math.floor((now.getTime() - last.getTime()) / (1000 * 60 * 60 * 24)) : null;
+    return { lastSuccessAt, daysSinceLastRun, ok: daysSinceLastRun !== null && daysSinceLastRun <= 2 };
+}

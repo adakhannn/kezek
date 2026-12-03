@@ -16,7 +16,8 @@ import type { DbClient, DbQueryClient } from '@/lib/supabaseTypes';
  */
 
 export type ComputeResult = {
-    status: 'computed' | 'frozen';
+    /** not_started: a period before ranking_config.starts_from, not computed (nothing stored). */
+    status: 'computed' | 'frozen' | 'not_started';
     period_kind: RankingPeriodKind;
     period_start: string;
     groups: number;
@@ -88,16 +89,27 @@ export async function notifyNewRankingPlaces(
     start: string,
     fetchImpl: typeof fetch = fetch,
 ): Promise<{ ok: true; data: NotifyResult } | Failure> {
-    const { data, error } = await admin
+    // Claim first, push second: one UPDATE ... WHERE notified_at IS NULL RETURNING marks the rows, so two
+    // runs at once (the cron and a super-admin compute) never push the same place twice. A failed push is
+    // not retried (at most once); the place stays visible in the master's cabinet.
+    const claimed = await admin
         .from('staff_rankings')
-        .select('id,place,period_kind,period_start,city,staff_id,specialties(slug,name_ru,name_ky,name_en),staff(user_id,ranking_opt_in,is_active)')
+        .update({ notified_at: new Date().toISOString() })
         .eq('period_kind', kind)
         .eq('period_start', start)
         .lte('place', 10)
-        .is('notified_at', null);
+        .is('notified_at', null)
+        .select('id');
+    if (claimed.error) return { ok: false, status: 500, error: 'internal', message: reportDatabaseError('RankingNotify', claimed.error, DATABASE_FAILURE_MESSAGES.save) };
+    const ids = (claimed.data ?? []).map((row) => row.id);
+    if (ids.length === 0) return { ok: true, data: { rows: 0, pushed: 0, failed: 0 } };
+
+    const { data, error } = await admin
+        .from('staff_rankings')
+        .select('id,place,period_kind,period_start,city,staff_id,specialties(slug,name_ru,name_ky,name_en),staff(user_id,ranking_opt_in,is_active)')
+        .in('id', ids);
     if (error) return { ok: false, status: 500, error: 'internal', message: reportDatabaseError('RankingNotify', error, DATABASE_FAILURE_MESSAGES.load) };
     const rows = (data ?? []) as unknown as NotifyRow[];
-    if (rows.length === 0) return { ok: true, data: { rows: 0, pushed: 0, failed: 0 } };
 
     const recipients = rows.filter((row) => row.staff?.user_id && row.staff.ranking_opt_in && row.staff.is_active !== false
         && isRankingCity(row.city) && isSpecialtySlug(row.specialties?.slug));
@@ -142,11 +154,6 @@ export async function notifyNewRankingPlaces(
         }
     }
 
-    const { error: markError } = await admin
-        .from('staff_rankings')
-        .update({ notified_at: new Date().toISOString() })
-        .in('id', rows.map((row) => row.id));
-    if (markError) logError('RankingNotify', 'Could not mark ranking rows notified', markError);
     return { ok: true, data: { rows: rows.length, pushed, failed } };
 }
 

@@ -273,6 +273,14 @@ CREATE OR REPLACE FUNCTION private.bookings_refresh_review_ratings()
  SET search_path TO 'pg_catalog', 'public'
 AS $function$
 begin
+    -- A deleted booking takes its review with it (on delete cascade). The cascade runs as the RI trigger
+    -- before this one ("RI_..." sorts first), so the review is gone and the old master, branch and
+    -- business are recomputed without it. Bookings are rarely deleted, so no review check is needed.
+    if tg_op = 'DELETE' then
+        perform private.refresh_review_ratings(
+            array_remove(array[old.staff_id], null), array_remove(array[old.branch_id], null), array_remove(array[old.biz_id], null));
+        return null;
+    end if;
     if not exists (select 1 from public.reviews r where r.booking_id = new.id) then
         return null;
     end if;
@@ -4277,6 +4285,7 @@ declare
     v_groups integer;
     v_published integer;
     v_rows integer;
+    v_notified jsonb := '[]'::jsonb;
 begin
     if p_kind is null or p_kind not in ('month', 'year') or p_start is null
        or (p_kind = 'month' and p_start <> date_trunc('month', p_start)::date)
@@ -4302,12 +4311,26 @@ begin
             return jsonb_build_object('status', 'frozen', 'period_kind', p_kind, 'period_start', p_start,
                 'groups', v_groups, 'published', v_published, 'rows', v_rows);
         end if;
+        -- A forced recompute keeps notified_at of places that stay the same (master, group and place):
+        -- those masters were told already and must not get the push again.
+        select coalesce(jsonb_agg(jsonb_build_object('city', city, 'specialty_id', specialty_id, 'staff_id', staff_id,
+                   'place', place, 'notified_at', notified_at)), '[]'::jsonb)
+          into v_notified
+          from public.staff_rankings
+         where period_kind = p_kind and period_start = p_start and notified_at is not null;
         delete from public.staff_ranking_periods where period_kind = p_kind and period_start = p_start;
     end if;
 
     select * into v_cfg from public.ranking_config limit 1;
     if not found then
         raise exception using errcode = 'P0001', message = 'RANKING_CONFIG_MISSING';
+    end if;
+
+    -- Periods before the rankings started are not computed unless the super-admin forces it.
+    if not coalesce(p_force, false)
+       and ((p_kind = 'month' and p_start < v_cfg.starts_from) or (p_kind = 'year' and v_end <= v_cfg.starts_from)) then
+        return jsonb_build_object('status', 'not_started', 'period_kind', p_kind, 'period_start', p_start,
+            'starts_from', v_cfg.starts_from, 'groups', 0, 'published', 0, 'rows', 0);
     end if;
     v_min := case when p_kind = 'month' then v_cfg.month_min_reviews else v_cfg.year_min_reviews end;
 
@@ -4329,7 +4352,11 @@ begin
            and z.id in (select id from bookable)
            and r.client_id is distinct from z.owner_id
            and not exists (select 1 from public.staff s2 where s2.biz_id = z.id and s2.user_id = r.client_id)
-           and not exists (select 1 from public.user_roles ur where ur.biz_id = z.id and ur.user_id = r.client_id)
+           -- Team roles only: a client role row (desk bookings, an ex-master, a client the admin added)
+           -- is a real client whose review counts.
+           and not exists (select 1 from public.user_roles ur join public.roles ro on ro.id = ur.role_id
+                            where ur.biz_id = z.id and ur.user_id = r.client_id
+                              and ro.key in ('owner', 'admin', 'manager', 'staff'))
     ), with_specialty as (
         select c.*, sv.specialty_id
           from counted c
@@ -4392,6 +4419,13 @@ begin
       join groups g on g.city = r.city and g.specialty_id = r.specialty_id
      where g.participants >= v_cfg.min_participants
        and r.place <= v_cfg.top_size;
+
+    update public.staff_rankings r
+       set notified_at = (p->>'notified_at')::timestamptz
+      from jsonb_array_elements(v_notified) p
+     where r.period_kind = p_kind and r.period_start = p_start
+       and r.city = p->>'city' and r.specialty_id = (p->>'specialty_id')::uuid
+       and r.staff_id = (p->>'staff_id')::uuid and r.place = (p->>'place')::integer;
 
     select count(*)::integer, (count(*) filter (where published))::integer into v_groups, v_published
       from public.staff_ranking_groups where period_kind = p_kind and period_start = p_start;

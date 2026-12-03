@@ -1,5 +1,5 @@
 import type { BackgroundQueueHealth } from '@/lib/backgroundQueueHealth';
-import type { CronHealthStatus } from '@/lib/cronExecutionHealth';
+import { ratingsRecalcFreshness, type CronHealthStatus } from '@/lib/cronExecutionHealth';
 import { logError } from '@/lib/log';
 import type { DbTableClient } from '@/lib/supabaseTypes';
 
@@ -145,54 +145,18 @@ async function collectHealthCheckAlerts({
         });
     }
 
-    const [staffResult, branchResult, bizResult] = await Promise.all([
-        admin
-            .from('staff_day_metrics')
-            .select('metric_date')
-            .order('metric_date', { ascending: false })
-            .limit(1)
-            .maybeSingle(),
-        admin
-            .from('branch_day_metrics')
-            .select('metric_date')
-            .order('metric_date', { ascending: false })
-            .limit(1)
-            .maybeSingle(),
-        admin
-            .from('biz_day_metrics')
-            .select('metric_date')
-            .order('metric_date', { ascending: false })
-            .limit(1)
-            .maybeSingle(),
-    ]);
-    const staffMax = checkedData(staffResult, 'staff_day_metrics');
-    const branchMax = checkedData(branchResult, 'branch_day_metrics');
-    const bizMax = checkedData(bizResult, 'biz_day_metrics');
-
-    const lastMetricDate =
-        staffMax?.metric_date && branchMax?.metric_date && bizMax?.metric_date
-            ? new Date(
-                  Math.min(
-                      staffMax?.metric_date ? new Date(staffMax.metric_date).getTime() : 0,
-                      branchMax?.metric_date ? new Date(branchMax.metric_date).getTime() : 0,
-                      bizMax?.metric_date ? new Date(bizMax.metric_date).getTime() : 0,
-                  ),
-              )
-            : null;
-
-    const daysSinceLastMetric =
-        lastMetricDate == null ? null : Math.floor((now.getTime() - lastMetricDate.getTime()) / (1000 * 60 * 60 * 24));
-
-    if (lastMetricDate === null || (daysSinceLastMetric !== null && daysSinceLastMetric > 2)) {
+    // The ratings cron run record, not max(metric_date): quiet days write no metric rows (Ratings v2).
+    const ratings = ratingsRecalcFreshness(cronStatuses, now);
+    if (!ratings.ok) {
         alerts.push({
-            type: lastMetricDate === null ? 'error' : 'warning',
+            type: ratings.lastSuccessAt === null ? 'error' : 'warning',
             message:
-                lastMetricDate === null
+                ratings.lastSuccessAt === null
                     ? 'Рейтинги никогда не пересчитывались'
-                    : `Последний пересчет рейтингов был ${daysSinceLastMetric} дней назад`,
+                    : `Последний пересчет рейтингов был ${ratings.daysSinceLastRun} дней назад`,
             details: {
-                lastMetricDate: lastMetricDate?.toISOString() ?? null,
-                daysSinceLastMetric,
+                lastSuccessAt: ratings.lastSuccessAt,
+                daysSinceLastRun: ratings.daysSinceLastRun,
             },
         });
     }
@@ -448,11 +412,9 @@ async function collectHealthCheckAlerts({
                 lastCheckDate: formatDate(now, tz, 'yyyy-MM-dd'),
             },
             ratings: {
-                ok: lastMetricDate !== null && daysSinceLastMetric !== null && daysSinceLastMetric <= 2,
-                staffLastMetricDate: staffMax?.metric_date ?? null,
-                branchLastMetricDate: branchMax?.metric_date ?? null,
-                bizLastMetricDate: bizMax?.metric_date ?? null,
-                daysSinceLastMetric,
+                ok: ratings.ok,
+                lastSuccessAt: ratings.lastSuccessAt,
+                daysSinceLastRun: ratings.daysSinceLastRun,
             },
             promotions: {
                 ok:

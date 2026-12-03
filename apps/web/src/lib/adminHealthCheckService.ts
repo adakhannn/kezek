@@ -2,7 +2,7 @@ import type { SupabaseClient } from '@supabase/supabase-js';
 import { formatInTimeZone } from 'date-fns-tz';
 
 import { readBackgroundQueueHealth, type BackgroundQueueHealth } from '@/lib/backgroundQueueHealth';
-import { readCronExecutionHealth, type CronHealthStatus } from '@/lib/cronExecutionHealth';
+import { ratingsRecalcFreshness, readCronExecutionHealth, type CronHealthStatus } from '@/lib/cronExecutionHealth';
 import { logError } from '@/lib/log';
 import { TZ } from '@/lib/time';
 
@@ -96,33 +96,29 @@ export async function runAdminHealthCheck({ admin }: { admin: Pick<SupabaseClien
         return { ok: false, statusCode: 500, errorType: 'internal', message: 'Rating health data is unavailable' };
     }
 
-    const lastMetricDate =
-        staffMax?.metric_date && branchMax?.metric_date && bizMax?.metric_date
-            ? new Date(
-                  Math.min(
-                      staffMax?.metric_date ? new Date(staffMax.metric_date).getTime() : 0,
-                      branchMax?.metric_date ? new Date(branchMax.metric_date).getTime() : 0,
-                      bizMax?.metric_date ? new Date(bizMax.metric_date).getTime() : 0,
-                  ),
-              )
-            : null;
-
-    let daysSinceLastMetric: number | null = null;
-    if (lastMetricDate) {
-        daysSinceLastMetric = Math.floor((now.getTime() - lastMetricDate.getTime()) / (1000 * 60 * 60 * 24));
+    let cronStatuses: CronHealthStatus[];
+    let queueStatuses: BackgroundQueueHealth[];
+    try { [cronStatuses, queueStatuses] = await Promise.all([readCronExecutionHealth(admin, now), readBackgroundQueueHealth(admin)]); }
+    catch (error) {
+        logError('HealthCheck', 'Error reading cron and queue health', error);
+        return { ok: false, statusCode: 500, errorType: 'internal', message: 'Cron health data is unavailable' };
     }
 
-    const ratingsOk = lastMetricDate !== null && daysSinceLastMetric !== null && daysSinceLastMetric <= 2;
+    // Freshness from the recalculate-ratings run record: since Ratings v2 a quiet day writes no metric
+    // rows, so the newest metric_date is shown for information only (docs/RATINGS_V2.md «Реализация»).
+    const ratingsRun = ratingsRecalcFreshness(cronStatuses, now);
+    const ratingsOk = ratingsRun.ok;
+    const daysSinceLastMetric = ratingsRun.daysSinceLastRun;
     if (!ratingsOk) {
         alerts.push({
-            type: lastMetricDate === null ? 'error' : 'warning',
+            type: ratingsRun.lastSuccessAt === null ? 'error' : 'warning',
             message:
-                lastMetricDate === null
+                ratingsRun.lastSuccessAt === null
                     ? 'Рейтинги никогда не пересчитывались'
-                    : `Последний пересчет рейтингов был ${daysSinceLastMetric} дней назад`,
+                    : `Последний пересчет рейтингов был ${ratingsRun.daysSinceLastRun} дней назад`,
             details: {
-                lastMetricDate: lastMetricDate?.toISOString() ?? null,
-                daysSinceLastMetric,
+                lastSuccessAt: ratingsRun.lastSuccessAt,
+                daysSinceLastRun: ratingsRun.daysSinceLastRun,
             },
         });
     }
@@ -171,13 +167,6 @@ export async function runAdminHealthCheck({ admin }: { admin: Pick<SupabaseClien
         });
     }
 
-    let cronStatuses: CronHealthStatus[];
-    let queueStatuses: BackgroundQueueHealth[];
-    try { [cronStatuses, queueStatuses] = await Promise.all([readCronExecutionHealth(admin, now), readBackgroundQueueHealth(admin)]); }
-    catch (error) {
-        logError('HealthCheck', 'Error reading cron and queue health', error);
-        return { ok: false, statusCode: 500, errorType: 'internal', message: 'Cron health data is unavailable' };
-    }
     const unhealthyCron = cronStatuses.filter(job => ['failed', 'stuck', 'overdue', 'unobserved'].includes(job.status));
     for (const job of unhealthyCron) alerts.push({ type: job.status === 'unobserved' ? 'warning' : 'error',
         message: `Cron ${job.job}: ${job.status}`, details: { ...job } });

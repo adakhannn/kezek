@@ -91,6 +91,8 @@ export const ratingsKy = {
     'ratings.admin.minParticipants': 'Жарыялоо үчүн эң аз чебер',
     'ratings.admin.topSize': 'Топтогу орундар (10дон ашпайт)',
     'ratings.admin.priorWeight': 'Априордук баанын салмагы (C)',
+    'ratings.admin.startsFrom': 'Рейтинг эсептеле баштайт (айдын биринчи күнү)',
+    'ratings.admin.notStarted': 'Мезгил рейтинг башталганга чейин ({date}), ошондуктан эсептелген жок. Баары бир эсептейсизби?',
     'ratings.admin.save': 'Сактоо',
     'ratings.admin.saved': 'Сакталды',
     'ratings.admin.error': 'Аракетти аткаруу мүмкүн болгон жок',

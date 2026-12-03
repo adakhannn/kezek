@@ -76,11 +76,16 @@ describe('notifyNewRankingPlaces', () => {
         expect(admin.calls).toContainEqual({ table: 'staff_rankings', method: 'in', args: ['id', ['r1', 'r2', 'r3']] });
     });
 
-    test('nothing new: no push, no write', async () => {
+    test('rows are claimed atomically before any push; nothing claimed = no push', async () => {
         const admin = fakeAdmin({ staff_rankings: { data: [], error: null } });
         const fetchImpl = jest.fn();
         expect(await notifyNewRankingPlaces(admin.client, 'year', '2026-01-01', fetchImpl as never)).toEqual({ ok: true, data: { rows: 0, pushed: 0, failed: 0 } });
         expect(fetchImpl).not.toHaveBeenCalled();
+        // One UPDATE ... WHERE notified_at IS NULL RETURNING id: a concurrent run claims nothing twice.
+        const claim = admin.calls.filter((call) => call.table === 'staff_rankings').map((call) => call.method);
+        expect(claim.slice(0, 6)).toEqual(['update', 'eq', 'eq', 'lte', 'is', 'select']);
+        expect(admin.calls).toContainEqual({ table: 'staff_rankings', method: 'is', args: ['notified_at', null] });
+        expect(admin.calls.some((call) => call.method === 'in')).toBe(false);
     });
 
     test('a failed Expo request is counted, never thrown, and rows are still marked', async () => {

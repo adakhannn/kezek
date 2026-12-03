@@ -2879,6 +2879,7 @@ export type Database = {
                     "min_participants": number;
                     "month_min_reviews": number;
                     "prior_weight": number;
+                    "starts_from": string;
                     "top_size": number;
                     "updated_at": string;
                     "updated_by": string | null;
@@ -2890,6 +2891,7 @@ export type Database = {
                     "min_participants"?: number;
                     "month_min_reviews"?: number;
                     "prior_weight"?: number;
+                    "starts_from"?: string;
                     "top_size"?: number;
                     "updated_at"?: string;
                     "updated_by"?: string | null;
@@ -2900,6 +2902,7 @@ export type Database = {
                     "min_participants"?: number;
                     "month_min_reviews"?: number;
                     "prior_weight"?: number;
+                    "starts_from"?: string;
                     "top_size"?: number;
                     "updated_at"?: string;
                     "updated_by"?: string | null;

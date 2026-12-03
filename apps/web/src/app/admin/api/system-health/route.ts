@@ -2,8 +2,9 @@ import { formatInTimeZone } from 'date-fns-tz';
 
 import { checkCurrentUserIsSuperAdmin } from '@/lib/adminAccess';
 import { withErrorHandler, createErrorResponse, createSuccessResponse } from '@/lib/apiErrorHandler';
+import { ratingsRecalcFreshness, readCronExecutionHealth } from '@/lib/cronExecutionHealth';
 import { getIntegrationsStatus } from '@/lib/integrationsStatusService';
-import { logDebug } from '@/lib/log';
+import { logDebug, logError } from '@/lib/log';
 import { createSupabaseServerClient } from '@/lib/supabaseHelpers';
 import { getServiceClient } from '@/lib/supabaseService';
 import { TZ } from '@/lib/time';
@@ -26,6 +27,8 @@ type SystemHealthResponse = {
             branchLastMetricDate: string | null;
             bizLastMetricDate: string | null;
             daysSinceLastMetric: number | null;
+            /** The last successful recalculate-ratings run (cron_executions); null = never or unreadable. */
+            lastSuccessAt: string | null;
         };
     };
     apiMetrics: {
@@ -119,22 +122,15 @@ export async function GET(_req: Request) {
                 .maybeSingle(),
         ]);
 
-        const lastMetricDate =
-            staffMax?.metric_date || branchMax?.metric_date || bizMax?.metric_date
-                ? new Date(
-                      Math.max(
-                          staffMax?.metric_date ? new Date(staffMax.metric_date).getTime() : 0,
-                          branchMax?.metric_date ? new Date(branchMax.metric_date).getTime() : 0,
-                          bizMax?.metric_date ? new Date(bizMax.metric_date).getTime() : 0
-                      )
-                  )
-                : null;
-
-        let daysSinceLastMetric: number | null = null;
-        if (lastMetricDate) {
-            const diffMs = now.getTime() - lastMetricDate.getTime();
-            daysSinceLastMetric = Math.floor(diffMs / (1000 * 60 * 60 * 24));
+        // Freshness from the recalculate-ratings run record (trackCronExecution): since Ratings v2 a quiet
+        // day writes no metric rows, so the newest metric_date above is shown for information only.
+        let ratingsRun: ReturnType<typeof ratingsRecalcFreshness> = { lastSuccessAt: null, daysSinceLastRun: null, ok: false };
+        try {
+            ratingsRun = ratingsRecalcFreshness(await readCronExecutionHealth(admin, now), now);
+        } catch (error) {
+            logError('SystemHealth', 'Cron health data is unavailable', error);
         }
+        const daysSinceLastMetric = ratingsRun.daysSinceLastRun;
 
         // 2. API-метрики (последний час)
 
@@ -234,7 +230,8 @@ export async function GET(_req: Request) {
                     lastCheckDate: formatInTimeZone(now, TZ, 'yyyy-MM-dd'),
                 },
                 ratings: {
-                    ok: lastMetricDate !== null && daysSinceLastMetric !== null && daysSinceLastMetric <= 2,
+                    ok: ratingsRun.ok,
+                    lastSuccessAt: ratingsRun.lastSuccessAt,
                     staffLastMetricDate: staffMax?.metric_date ?? null,
                     branchLastMetricDate: branchMax?.metric_date ?? null,
                     bizLastMetricDate: bizMax?.metric_date ?? null,

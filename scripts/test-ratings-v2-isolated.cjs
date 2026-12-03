@@ -74,7 +74,9 @@ create table public.booking_services(id uuid primary key default gen_random_uuid
 create table public.visit_package_plans(id uuid primary key default gen_random_uuid(), service_id uuid references public.services on delete set null);
 create table public.reviews(id uuid primary key default gen_random_uuid(), booking_id uuid not null references public.bookings(id), client_id uuid not null,
     rating smallint not null check (rating between 1 and 5), created_at timestamptz not null default now());
-create table public.user_roles(user_id uuid not null, biz_id uuid, role_id uuid);
+create table public.roles(id uuid primary key default gen_random_uuid(), key text not null unique);
+insert into public.roles(key) values ('owner'), ('admin'), ('manager'), ('staff'), ('client'), ('super_admin');
+create table public.user_roles(user_id uuid not null, biz_id uuid, role_id uuid not null references public.roles(id));
 create table public.staff_shifts(id uuid primary key default gen_random_uuid(), staff_id uuid not null, shift_date date not null, late_minutes integer not null default 0);
 create table public.staff_shift_items(id uuid primary key default gen_random_uuid(), booking_id uuid, service_amount numeric);
 create table public.rating_global_config(id uuid primary key default gen_random_uuid(), staff_reviews_weight numeric(5,2) not null default 35,
@@ -202,6 +204,15 @@ let created = false;
         await sql(`update public.bookings set status = 'cancelled' where id = '${id(303)}'`);
         assert.equal(await rating('staff', id(11)), '2:null');
         await sql(`update public.bookings set status = 'paid' where id = '${id(303)}'`);
+        // A deleted booking takes its review with it (cascade) and the rating follows.
+        await sql(`alter table public.reviews drop constraint reviews_booking_id_fkey;
+            alter table public.reviews add constraint reviews_booking_id_fkey foreign key (booking_id) references public.bookings(id) on delete cascade;
+            insert into public.bookings(id, biz_id, branch_id, service_id, staff_id, client_id, start_at, status)
+                values ('${id(308)}', '${id(1)}', '${id(101)}', '${id(201)}', '${id(11)}', '${id(5308)}', now() - interval '1 day', 'paid');
+            insert into public.reviews(booking_id, client_id, rating) values ('${id(308)}', '${id(5308)}', 1);`);
+        assert.equal(await rating('staff', id(11)), '4:3.89', '(20 + 15) / 9');
+        await sql(`delete from public.bookings where id = '${id(308)}'`);
+        assert.equal(await rating('staff', id(11)), '3:4.25');
         // The nightly recompute drops a review that left the window.
         await sql(`alter table public.bookings disable trigger bookings_refresh_review_ratings;
             update public.bookings set start_at = now() - interval '366 days' where id = '${id(301)}';
@@ -351,7 +362,9 @@ let created = false;
             ('${id(31001)}', '${id(3)}', '${id(131)}', '${id(231)}', '${id(41)}', '${id(24101)}', ${inPrevMonth(20)} - interval '1 hour', 'paid'),
             ('${id(31002)}', '${id(3)}', '${id(131)}', '${id(231)}', '${id(41)}', '${id(9003)}', ${inPrevMonth(20)} - interval '1 hour', 'paid'),
             ('${id(31003)}', '${id(3)}', '${id(131)}', '${id(231)}', '${id(41)}', '${id(9100)}', ${inPrevMonth(20)} - interval '1 hour', 'paid');
-            insert into public.user_roles(user_id, biz_id) values ('${id(9100)}', '${id(3)}');
+            insert into public.user_roles(user_id, biz_id, role_id) select '${id(9100)}', '${id(3)}', id from public.roles where key = 'manager';
+            -- A real client with a client role row of the business (desk bookings, an ex-master): still counted.
+            insert into public.user_roles(user_id, biz_id, role_id) select '${id(24201)}', '${id(3)}', id from public.roles where key = 'client';
             insert into public.reviews(booking_id, client_id, rating, created_at) values
                 ('${id(31001)}', '${id(24101)}', 1, ${inPrevMonth(20)}), ('${id(31002)}', '${id(9003)}', 5, ${inPrevMonth(20)}),
                 ('${id(31003)}', '${id(9100)}', 5, ${inPrevMonth(20)});`);
@@ -361,6 +374,16 @@ let created = false;
         await assert.rejects(compute(`'month', date_trunc('month', ${now})::date`), /RANKING_PERIOD_NOT_FINISHED/);
         await assert.rejects(compute(`'month', ${prevMonth} + 1`), /INVALID_RANKING_PERIOD/);
         await assert.rejects(compute(`'week', ${prevMonth}`), /INVALID_RANKING_PERIOD/);
+        // ranking_config.starts_from: a month before it and a year ending on or before it are not computed
+        // (nothing is stored) unless forced.
+        assert.equal(await sql(`select starts_from from public.ranking_config`), '2026-12-01');
+        await sql(`update public.ranking_config set starts_from = (${prevMonth} + interval '1 month')::date`);
+        const early = JSON.parse(await compute(`'month', ${prevMonth}`));
+        assert.equal(early.status, 'not_started');
+        const earlyYear = JSON.parse(await compute(`'year', date_trunc('year', ${prevMonth} - interval '1 year')::date`));
+        assert.equal(earlyYear.status, 'not_started');
+        assert.equal(await sql(`select count(*) from public.staff_ranking_periods`), '0');
+        await sql(`update public.ranking_config set starts_from = date '2000-01-01'`);
         const first = JSON.parse(await compute(`'month', ${prevMonth}`));
         assert.equal(first.status, 'computed');
         const top = () => sql(`select string_agg(right(staff_id::text, 2) || '#' || place || '=' || score || '/' || reviews_count, ',' order by place)
@@ -375,6 +398,11 @@ let created = false;
         // m = (5*(1+2+3+4+5+6) - 1 [41's first client replaced 5 by 1] + 4*(5+4+3+2+1+0)) / 36 = (105 - 4 + 60) / 36.
         assert.equal(await sql(`select score from public.staff_rankings where staff_id = '${id(46)}'`),
             await sql(`select round((5 * (161.0 / 36) + 30) / 11, 3)`));
+        // A forced recompute with unchanged places keeps notified_at: nobody is told twice.
+        await sql(`update public.staff_rankings set notified_at = timestamptz '2026-01-02 03:00+00'`);
+        await compute(`'month', ${prevMonth}, true`);
+        assert.equal(await top(), ranking);
+        assert.equal(await sql(`select count(*) filter (where notified_at = timestamptz '2026-01-02 03:00+00') || '/' || count(*) from public.staff_rankings`), '6/6');
         // Frozen: a second run changes nothing, even after new data.
         await sql(`update public.reviews set rating = 1 where booking_id in (select id from public.bookings where staff_id = '${id(46)}')`);
         const again = JSON.parse(await compute(`'month', ${prevMonth}`));
@@ -384,6 +412,8 @@ let created = false;
         const forced = JSON.parse(await compute(`'month', ${prevMonth}, true, '${id(9999)}'`));
         assert.equal(forced.status, 'computed');
         assert.match(await top(), /46#6=/);
+        // Every place moved, so every row is new and will be notified.
+        assert.equal(await sql(`select count(*) from public.staff_rankings where notified_at is not null`), '0');
         assert.equal(await sql(`select computed_by from public.staff_ranking_periods where period_kind = 'month' and period_start = ${prevMonth}`), id(9999));
         // Below min_participants the group is stored but not published.
         await sql(`update public.ranking_config set min_participants = 7`);

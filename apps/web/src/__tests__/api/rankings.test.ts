@@ -277,6 +277,10 @@ describe('super-admin /admin/api/rankings', () => {
         jest.mocked(getServiceClient).mockReturnValue(admin.client as never);
         await expectErrorResponse(await configPOST(createMockRequest('http://localhost/admin/api/rankings/config', { method: 'POST', body: { top_size: 11 } })), 400, 'validation');
         await expectErrorResponse(await configPOST(createMockRequest('http://localhost/admin/api/rankings/config', { method: 'POST', body: { unknown: 1 } })), 400, 'validation');
+        // starts_from is the first day of a month.
+        await expectErrorResponse(await configPOST(createMockRequest('http://localhost/admin/api/rankings/config', { method: 'POST', body: { starts_from: '2026-12-15' } })), 400, 'validation');
+        await expectSuccessResponse(await configPOST(createMockRequest('http://localhost/admin/api/rankings/config', { method: 'POST', body: { starts_from: '2027-01-01' } })));
+        expect(admin.calls).toContainEqual({ table: 'ranking_config', method: 'update', args: [expect.objectContaining({ starts_from: '2027-01-01' })] });
         const data = await expectSuccessResponse(await configPOST(createMockRequest('http://localhost/admin/api/rankings/config', { method: 'POST', body: { month_min_reviews: 4 } })));
         expect(data.config).toEqual({ month_min_reviews: 4 });
         expect(admin.calls).toContainEqual({ table: 'ranking_config', method: 'update', args: [expect.objectContaining({ month_min_reviews: 4, updated_by: 'admin-1' })] });

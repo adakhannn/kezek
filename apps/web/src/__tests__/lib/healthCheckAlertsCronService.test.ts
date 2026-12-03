@@ -72,12 +72,34 @@ describe('healthCheckAlertsCronService', () => {
             tz: 'Asia/Almaty',
             now: new Date('2026-03-27T12:00:00.000Z'),
             sendAlertEmail: jest.fn().mockResolvedValue({ success: true }),
+            cronStatuses: [{ job: 'recalculate-ratings', status: 'healthy', lastSuccessAt: '2026-03-27T03:00:00.000Z', lastStartedAt: null, runningCount: 0 }],
         });
 
         expect(result.ok).toBe(true);
         if (!result.ok) return;
         expect(result.data.healthCheck.ok).toBe(true);
         expect(result.data.alertSent).toBe(false);
+        // Ratings v2: freshness comes from the cron run record; quiet days write no metric rows.
+        expect(admin.from).not.toHaveBeenCalledWith('staff_day_metrics');
+        expect(result.data.healthCheck.checks.ratings).toEqual({ ok: true, lastSuccessAt: '2026-03-27T03:00:00.000Z', daysSinceLastRun: 0 });
+
+        const stale = await runHealthCheckAlerts({
+            admin: admin as never,
+            formatDate: (_date, _tz, _format) => '2026-03-27',
+            tz: 'Asia/Almaty',
+            now: new Date('2026-03-27T12:00:00.000Z'),
+            sendAlertEmail: jest.fn().mockResolvedValue({ success: true }),
+            cronStatuses: [{ job: 'recalculate-ratings', status: 'overdue', lastSuccessAt: '2026-03-23T03:00:00.000Z', lastStartedAt: null, runningCount: 0 }],
+        });
+        expect(stale.ok && stale.data.healthCheck.alerts.map((alert) => alert.message)).toContain('Последний пересчет рейтингов был 4 дней назад');
+        const never = await runHealthCheckAlerts({
+            admin: admin as never,
+            formatDate: (_date, _tz, _format) => '2026-03-27',
+            tz: 'Asia/Almaty',
+            now: new Date('2026-03-27T12:00:00.000Z'),
+            sendAlertEmail: jest.fn().mockResolvedValue({ success: true }),
+        });
+        expect(never.ok && never.data.healthCheck.alerts.map((alert) => alert.message)).toContain('Рейтинги никогда не пересчитывались');
     });
 
     test.each([

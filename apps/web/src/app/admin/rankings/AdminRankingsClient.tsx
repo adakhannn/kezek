@@ -12,7 +12,7 @@ import { Input } from '@/components/ui/Input';
 import { Select } from '@/components/ui/Select';
 import { rankingPeriodText } from '@/lib/rankings/rankingText';
 
-type Config = { month_min_reviews: number; year_min_reviews: number; min_participants: number; top_size: number; prior_weight: number };
+type Config = { month_min_reviews: number; year_min_reviews: number; min_participants: number; top_size: number; prior_weight: number; starts_from: string };
 type Group = { city: RankingCity; specialty: SpecialtySlug; participants: number; reviews_count: number; published: boolean };
 type Period = { period_kind: RankingPeriodKind; period_start: string; computed_at: string; groups: Group[] };
 
@@ -23,6 +23,7 @@ const CONFIG_FIELDS: Array<[keyof Config, string]> = [
     ['min_participants', 'ratings.admin.minParticipants'],
     ['top_size', 'ratings.admin.topSize'],
     ['prior_weight', 'ratings.admin.priorWeight'],
+    ['starts_from', 'ratings.admin.startsFrom'],
 ];
 
 /** Super admin: ranking_config, the computed snapshots with their groups, compute and an explicit recompute. */
@@ -68,14 +69,21 @@ export function AdminRankingsClient() {
     async function saveConfig(event: React.FormEvent) {
         event.preventDefault();
         if (!config) return;
-        const body = Object.fromEntries(CONFIG_FIELDS.map(([key]) => [key, Number(config[key])]));
+        const body = Object.fromEntries(CONFIG_FIELDS.map(([key]) => [key, key === 'starts_from' ? config[key] : Number(config[key])]));
         if (await post('/admin/api/rankings/config', body)) setMessage({ variant: 'success', text: t('ratings.admin.saved', 'Сохранено') });
     }
 
-    async function compute(kind: RankingPeriodKind, start: string, force: boolean) {
-        if (force && !window.confirm(t('ratings.admin.recomputeConfirm', 'Пересчитать снимок?'))) return;
+    async function compute(kind: RankingPeriodKind, start: string, force: boolean, confirmed = false) {
+        if (force && !confirmed && !window.confirm(t('ratings.admin.recomputeConfirm', 'Пересчитать снимок?'))) return;
         const data = await post('/admin/api/rankings/compute', { period: kind, start, force });
         if (!data) return;
+        // A period before ranking_config.starts_from is skipped; the super-admin may compute it anyway.
+        if (data.status === 'not_started') {
+            if (window.confirm(t('ratings.admin.notStarted', '{date}').replace('{date}', String(data.starts_from ?? '')))) {
+                await compute(kind, start, true, true);
+            }
+            return;
+        }
         setMessage(data.status === 'frozen'
             ? { variant: 'info', text: t('ratings.admin.frozen', 'Снимок уже есть и заморожен.') }
             : {
@@ -100,11 +108,11 @@ export function AdminRankingsClient() {
                         {CONFIG_FIELDS.map(([key, labelKey]) => (
                             <Input
                                 key={key}
-                                type="number"
+                                type={key === 'starts_from' ? 'date' : 'number'}
                                 label={t(labelKey)}
                                 value={config[key]}
-                                min={key === 'prior_weight' ? 0.5 : 1}
-                                step={key === 'prior_weight' ? 0.5 : 1}
+                                min={key === 'starts_from' ? undefined : key === 'prior_weight' ? 0.5 : 1}
+                                step={key === 'starts_from' ? undefined : key === 'prior_weight' ? 0.5 : 1}
                                 onChange={(event) => setConfig({ ...config, [key]: event.target.value })}
                             />
                         ))}
