@@ -14,6 +14,8 @@ const { assertLiveFunctions, SUPABASE_DEFAULT_PRIVILEGES } = require('./lib/live
 const migration = fs.readFileSync(path.join(__dirname, '..', 'supabase', 'migrations', '20261119130000_service_group_update_command.sql'), 'utf8');
 const audienceMigration = fs.readFileSync(path.join(__dirname, '..', 'supabase', 'migrations', '20261209090000_audience_split.sql'), 'utf8');
 const audienceSideMigration = fs.readFileSync(path.join(__dirname, '..', 'supabase', 'migrations', '20261209090100_audience_bookable_side_service.sql'), 'utf8');
+// Ratings v2 redefines update_service_group with p_specialty (docs/RATINGS_V2.md §3).
+const specialtyMigration = fs.readFileSync(path.join(__dirname, '..', 'supabase', 'migrations', '20261210090200_service_specialties.sql'), 'utf8');
 const container = `kezek-service-group-${randomUUID()}`;
 const docker = (args, input = '') => new Promise((resolve, reject) => {
     const child = spawn('docker', args, { windowsHide: true });
@@ -91,9 +93,10 @@ let created = false;
         await sql(migration);
         await sql(audienceMigration);
         await sql(audienceSideMigration);
+        await sql(specialtyMigration);
 
         // Only the service role may run it.
-        const signature = 'public.update_service_group(uuid, uuid, uuid[], text, text, text, integer, numeric, numeric, boolean, text)';
+        const signature = 'public.update_service_group(uuid, uuid, uuid[], text, text, text, integer, numeric, numeric, boolean, text, text)';
         for (const role of ['anon', 'authenticated']) {
             assert.equal(await sql(`select has_function_privilege('${role}', '${signature}', 'EXECUTE')`), 'f', role);
         }

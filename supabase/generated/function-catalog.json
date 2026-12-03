@@ -287,6 +287,26 @@
       "strict": false,
       "volatility": "s"
     },
+    "private.bookings_refresh_review_ratings()": {
+      "arguments": "",
+      "body": "74909d54ef779f06605206f0c5374caf",
+      "config": [
+        "search_path=pg_catalog, public"
+      ],
+      "definer": true,
+      "execute": {
+        "anon": false,
+        "authenticated": false,
+        "public": false,
+        "service_role": false
+      },
+      "kind": "f",
+      "language": "plpgsql",
+      "owner": "postgres",
+      "result": "trigger",
+      "strict": false,
+      "volatility": "v"
+    },
     "private.business_branch_limit(uuid)": {
       "arguments": "p_biz uuid",
       "body": "755b30e2241687f5acae493335b48b45",
@@ -487,6 +507,26 @@
       "strict": false,
       "volatility": "v"
     },
+    "private.guard_server_only_columns()": {
+      "arguments": "",
+      "body": "8c684ae89194abf525ae7997b0e8a029",
+      "config": [
+        "search_path=pg_catalog, public"
+      ],
+      "definer": false,
+      "execute": {
+        "anon": false,
+        "authenticated": false,
+        "public": false,
+        "service_role": false
+      },
+      "kind": "f",
+      "language": "plpgsql",
+      "owner": "postgres",
+      "result": "trigger",
+      "strict": false,
+      "volatility": "v"
+    },
     "private.is_valid_time_zone(text)": {
       "arguments": "p_tz text",
       "body": "4d103365b841ccf930a5f479d8e0e7b3",
@@ -527,6 +567,26 @@
       "strict": false,
       "volatility": "s"
     },
+    "private.refresh_review_ratings(uuid[],uuid[],uuid[])": {
+      "arguments": "p_staff uuid[], p_branches uuid[], p_businesses uuid[]",
+      "body": "91c997a5b4435961f84427718aaef6a3",
+      "config": [
+        "search_path=pg_catalog, public"
+      ],
+      "definer": true,
+      "execute": {
+        "anon": false,
+        "authenticated": false,
+        "public": false,
+        "service_role": false
+      },
+      "kind": "f",
+      "language": "plpgsql",
+      "owner": "postgres",
+      "result": "integer",
+      "strict": false,
+      "volatility": "v"
+    },
     "private.reject_spatial_ref_sys_change()": {
       "arguments": "",
       "body": "6937971e0ba9080882a6d0fc86c94f31",
@@ -550,6 +610,26 @@
     "private.release_expired_overlapping_holds()": {
       "arguments": "",
       "body": "e2a716ab0e84714657110f310b350d4c",
+      "config": [
+        "search_path=pg_catalog, public"
+      ],
+      "definer": true,
+      "execute": {
+        "anon": false,
+        "authenticated": false,
+        "public": false,
+        "service_role": false
+      },
+      "kind": "f",
+      "language": "plpgsql",
+      "owner": "postgres",
+      "result": "trigger",
+      "strict": false,
+      "volatility": "v"
+    },
+    "private.reviews_refresh_review_ratings()": {
+      "arguments": "",
+      "body": "d76c972fc911728b2d4b313a2c367ce7",
       "config": [
         "search_path=pg_catalog, public"
       ],
@@ -1551,7 +1631,7 @@
     },
     "public.calculate_biz_day_metrics(uuid,date)": {
       "arguments": "p_biz_id uuid, p_metric_date date",
-      "body": "bc7167f21d3011756ed865ede0d9e876",
+      "body": "f680d2443d31c07e7b0d5f0040cd9a8f",
       "config": [],
       "definer": false,
       "execute": {
@@ -1569,7 +1649,7 @@
     },
     "public.calculate_biz_rating(uuid)": {
       "arguments": "p_biz_id uuid",
-      "body": "b2ec153e8bcf8aabbe0d2b9dbc629690",
+      "body": "06856651ae7cb6b3abb604609ccaa595",
       "config": [],
       "definer": false,
       "execute": {
@@ -1587,7 +1667,7 @@
     },
     "public.calculate_branch_day_metrics(uuid,date)": {
       "arguments": "p_branch_id uuid, p_metric_date date",
-      "body": "4cad418ac5634a4fe21edefaaea17145",
+      "body": "f8529a2d7b3ce95d8bee2461b78503fa",
       "config": [],
       "definer": false,
       "execute": {
@@ -1605,7 +1685,7 @@
     },
     "public.calculate_branch_rating(uuid)": {
       "arguments": "p_branch_id uuid",
-      "body": "987c34476f4defd5f730cfffa040d1ef",
+      "body": "f9a082ac618c67705281d72ef3096c6a",
       "config": [],
       "definer": false,
       "execute": {
@@ -1623,7 +1703,7 @@
     },
     "public.calculate_staff_day_metrics(uuid,date)": {
       "arguments": "p_staff_id uuid, p_metric_date date",
-      "body": "d4f7bdba95dcb8e38dc18fbcdfc810e1",
+      "body": "2a1611698a1e5332086ac1d0e3308c99",
       "config": [],
       "definer": false,
       "execute": {
@@ -1641,7 +1721,7 @@
     },
     "public.calculate_staff_rating(uuid)": {
       "arguments": "p_staff_id uuid",
-      "body": "fc58f24c77da4423f1aae0160cd0f038",
+      "body": "2a62efe4d857ab7c07b82a9cc3f88e31",
       "config": [],
       "definer": false,
       "execute": {
@@ -2135,6 +2215,26 @@
       "language": "plpgsql",
       "owner": "postgres",
       "result": "trigger",
+      "strict": false,
+      "volatility": "v"
+    },
+    "public.compute_staff_rankings(text,date,boolean,uuid)": {
+      "arguments": "p_kind text, p_start date, p_force boolean DEFAULT false, p_actor uuid DEFAULT NULL::uuid",
+      "body": "0a339c06645d02610434012c35045cd5",
+      "config": [
+        "search_path=pg_catalog, public"
+      ],
+      "definer": true,
+      "execute": {
+        "anon": false,
+        "authenticated": false,
+        "public": false,
+        "service_role": true
+      },
+      "kind": "f",
+      "language": "plpgsql",
+      "owner": "postgres",
+      "result": "jsonb",
       "strict": false,
       "volatility": "v"
     },
@@ -3323,7 +3423,7 @@
     },
     "public.initialize_all_ratings(integer)": {
       "arguments": "p_days_back integer DEFAULT 30",
-      "body": "7f7ea250594c31fb950912d7fa73ce23",
+      "body": "1541c0cfc1223b6747b46209ef74eed8",
       "config": [],
       "definer": false,
       "execute": {
@@ -4353,6 +4453,26 @@
       "strict": false,
       "volatility": "v"
     },
+    "public.recompute_review_ratings()": {
+      "arguments": "",
+      "body": "2c71ed5bb11c8b684db4040ec7becbc2",
+      "config": [
+        "search_path=pg_catalog, public"
+      ],
+      "definer": true,
+      "execute": {
+        "anon": false,
+        "authenticated": false,
+        "public": false,
+        "service_role": true
+      },
+      "kind": "f",
+      "language": "sql",
+      "owner": "postgres",
+      "result": "integer",
+      "strict": false,
+      "volatility": "v"
+    },
     "public.record_billing_refund(uuid,bigint,text,text,uuid)": {
       "arguments": "p_payment uuid, p_amount_tyiyn bigint, p_reason text, p_reference text, p_actor uuid",
       "body": "88ffd9e65693488e7d525e0376faec21",
@@ -5175,6 +5295,26 @@
       "strict": false,
       "volatility": "s"
     },
+    "public.staff_ranking_badges(uuid[])": {
+      "arguments": "p_staff_ids uuid[]",
+      "body": "31394da3123f8e9031151afe691c0760",
+      "config": [
+        "search_path=pg_catalog, public"
+      ],
+      "definer": true,
+      "execute": {
+        "anon": true,
+        "authenticated": true,
+        "public": false,
+        "service_role": true
+      },
+      "kind": "f",
+      "language": "sql",
+      "owner": "postgres",
+      "result": "TABLE(staff_id uuid, place integer, period_kind text, period_start date, city text, specialty text)",
+      "strict": false,
+      "volatility": "s"
+    },
     "public.staff_write_allowed(uuid,uuid)": {
       "arguments": "p_biz_id uuid, p_branch_id uuid",
       "body": "571334279a7b67ac21ed4460a10977e6",
@@ -5357,7 +5497,7 @@
     },
     "public.update_all_aggregated_ratings()": {
       "arguments": "",
-      "body": "ea69bdb65a79f9a8e9ace7164ef60077",
+      "body": "841835ed601b28a87217630b7d903c8d",
       "config": [],
       "definer": false,
       "execute": {
@@ -5453,9 +5593,9 @@
       "strict": false,
       "volatility": "v"
     },
-    "public.update_service_group(uuid,uuid,uuid[],text,text,text,integer,numeric,numeric,boolean,text)": {
-      "arguments": "p_biz_id uuid, p_service_id uuid, p_branch_ids uuid[], p_name_ru text, p_name_ky text, p_name_en text, p_duration_min integer, p_price_from numeric, p_price_to numeric, p_active boolean, p_audience text DEFAULT NULL::text",
-      "body": "7a302bf3de7e441be83d0a2d989dfbd9",
+    "public.update_service_group(uuid,uuid,uuid[],text,text,text,integer,numeric,numeric,boolean,text,text)": {
+      "arguments": "p_biz_id uuid, p_service_id uuid, p_branch_ids uuid[], p_name_ru text, p_name_ky text, p_name_en text, p_duration_min integer, p_price_from numeric, p_price_to numeric, p_active boolean, p_audience text DEFAULT NULL::text, p_specialty text DEFAULT NULL::text",
+      "body": "99bd0148a5b3c71fc4769ac4acff37c4",
       "config": [
         "lock_timeout=5s",
         "search_path=pg_catalog, public"

@@ -8,7 +8,7 @@
 
 ## Руководства и справочники
 
-Документов: 116.
+Документов: 117.
 
 | Документ | Путь |
 | --- | --- |
@@ -91,6 +91,7 @@
 | [Ревью проекта 2026-11-25: серьёзные баги и что мешает считать проект готовым](PROJECT_REVIEW_2026-11-25.md) | `docs/PROJECT_REVIEW_2026-11-25.md` |
 | [Текущее состояние Kezek](PROJECT_STATUS.md) | `docs/PROJECT_STATUS.md` |
 | [Как считается рейтинг в Kezek](RATINGS_HOW_IT_WORKS.md) | `docs/RATINGS_HOW_IT_WORKS.md` |
+| [Рейтинги v2: отзывы для клиентов, индекс для владельца, рейтинг мастеров](RATINGS_V2.md) | `docs/RATINGS_V2.md` |
 | [Документация Kezek](README.md) | `docs/README.md` |
 | [Заголовки безопасности веб-приложения](SECURITY_HEADERS.md) | `docs/SECURITY_HEADERS.md` |
 | [Service client и граница бизнеса](SERVICE_CLIENT_USAGE_GUIDE.md) | `docs/SERVICE_CLIENT_USAGE_GUIDE.md` |

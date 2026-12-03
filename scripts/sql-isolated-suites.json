@@ -59,5 +59,6 @@
   "test-public-bookable-businesses-isolated.cjs",
   "test-guest-booking-limits-isolated.cjs",
   "test-billing-isolated.cjs",
-  "test-audience-split-isolated.cjs"
+  "test-audience-split-isolated.cjs",
+  "test-ratings-v2-isolated.cjs"
 ]

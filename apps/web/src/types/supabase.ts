@@ -1472,6 +1472,7 @@ export type Database = {
                 Row: {
                     "address": string | null;
                     "biz_id": string;
+                    "city": string | null;
                     "contact_email": string | null;
                     "contact_phone": string | null;
                     "contact_whatsapp": string | null;
@@ -1487,12 +1488,15 @@ export type Database = {
                     "name": string;
                     "rating_score": number | null;
                     "rating_updated_at": string | null;
+                    "review_avg": number | null;
+                    "review_count": number;
                     "website_url": string | null;
                 };
                 ComputedFields: never;
                 Insert: {
                     "address"?: string | null;
                     "biz_id": string;
+                    "city"?: string | null;
                     "contact_email"?: string | null;
                     "contact_phone"?: string | null;
                     "contact_whatsapp"?: string | null;
@@ -1508,11 +1512,14 @@ export type Database = {
                     "name": string;
                     "rating_score"?: number | null;
                     "rating_updated_at"?: string | null;
+                    "review_avg"?: number | null;
+                    "review_count"?: number;
                     "website_url"?: string | null;
                 };
                 Update: {
                     "address"?: string | null;
                     "biz_id"?: string;
+                    "city"?: string | null;
                     "contact_email"?: string | null;
                     "contact_phone"?: string | null;
                     "contact_whatsapp"?: string | null;
@@ -1528,6 +1535,8 @@ export type Database = {
                     "name"?: string;
                     "rating_score"?: number | null;
                     "rating_updated_at"?: string | null;
+                    "review_avg"?: number | null;
+                    "review_count"?: number;
                     "website_url"?: string | null;
                 };
                 Relationships: [
@@ -2054,8 +2063,11 @@ export type Database = {
                     "owner_id": string | null;
                     "phones": (string)[] | null;
                     "plan": string | null;
+                    "ranking_opt_out": boolean;
                     "rating_score": number | null;
                     "rating_updated_at": string | null;
+                    "review_avg": number | null;
+                    "review_count": number;
                     "shift_open_radius_m": number | null;
                     "slug": string;
                     "source_application_id": string | null;
@@ -2086,8 +2098,11 @@ export type Database = {
                     "owner_id"?: string | null;
                     "phones"?: (string)[] | null;
                     "plan"?: string | null;
+                    "ranking_opt_out"?: boolean;
                     "rating_score"?: number | null;
                     "rating_updated_at"?: string | null;
+                    "review_avg"?: number | null;
+                    "review_count"?: number;
                     "shift_open_radius_m"?: number | null;
                     "slug": string;
                     "source_application_id"?: string | null;
@@ -2117,8 +2132,11 @@ export type Database = {
                     "owner_id"?: string | null;
                     "phones"?: (string)[] | null;
                     "plan"?: string | null;
+                    "ranking_opt_out"?: boolean;
                     "rating_score"?: number | null;
                     "rating_updated_at"?: string | null;
+                    "review_avg"?: number | null;
+                    "review_count"?: number;
                     "shift_open_radius_m"?: number | null;
                     "slug"?: string;
                     "source_application_id"?: string | null;
@@ -2855,6 +2873,41 @@ export type Database = {
                     }
                 ];
             };
+            "ranking_config": {
+                Row: {
+                    "id": boolean;
+                    "min_participants": number;
+                    "month_min_reviews": number;
+                    "prior_weight": number;
+                    "top_size": number;
+                    "updated_at": string;
+                    "updated_by": string | null;
+                    "year_min_reviews": number;
+                };
+                ComputedFields: never;
+                Insert: {
+                    "id"?: boolean;
+                    "min_participants"?: number;
+                    "month_min_reviews"?: number;
+                    "prior_weight"?: number;
+                    "top_size"?: number;
+                    "updated_at"?: string;
+                    "updated_by"?: string | null;
+                    "year_min_reviews"?: number;
+                };
+                Update: {
+                    "id"?: boolean;
+                    "min_participants"?: number;
+                    "month_min_reviews"?: number;
+                    "prior_weight"?: number;
+                    "top_size"?: number;
+                    "updated_at"?: string;
+                    "updated_by"?: string | null;
+                    "year_min_reviews"?: number;
+                };
+                Relationships: [
+                ];
+            };
             "rating_biz_config": {
                 Row: {
                     "biz_id": string;
@@ -3205,6 +3258,7 @@ export type Database = {
                     "name_ru": string;
                     "price_from": number;
                     "price_to": number;
+                    "specialty_id": string | null;
                 };
                 ComputedFields: never;
                 Insert: {
@@ -3220,6 +3274,7 @@ export type Database = {
                     "name_ru": string;
                     "price_from": number;
                     "price_to": number;
+                    "specialty_id"?: string | null;
                 };
                 Update: {
                     "active"?: boolean | null;
@@ -3234,6 +3289,7 @@ export type Database = {
                     "name_ru"?: string;
                     "price_from"?: number;
                     "price_to"?: number;
+                    "specialty_id"?: string | null;
                 };
                 Relationships: [
                     {
@@ -3254,6 +3310,17 @@ export type Database = {
                         ];
                         isOneToOne: false;
                         referencedRelation: "branches";
+                        referencedColumns: [
+                            "id"
+                        ];
+                    },
+                    {
+                        foreignKeyName: "services_specialty_id_fkey";
+                        columns: [
+                            "specialty_id"
+                        ];
+                        isOneToOne: false;
+                        referencedRelation: "specialties";
                         referencedColumns: [
                             "id"
                         ];
@@ -3286,6 +3353,38 @@ export type Database = {
                 Relationships: [
                 ];
             };
+            "specialties": {
+                Row: {
+                    "created_at": string;
+                    "id": string;
+                    "name_en": string;
+                    "name_ky": string;
+                    "name_ru": string;
+                    "slug": string;
+                    "sort": number;
+                };
+                ComputedFields: never;
+                Insert: {
+                    "created_at"?: string;
+                    "id"?: string;
+                    "name_en": string;
+                    "name_ky": string;
+                    "name_ru": string;
+                    "slug": string;
+                    "sort"?: number;
+                };
+                Update: {
+                    "created_at"?: string;
+                    "id"?: string;
+                    "name_en"?: string;
+                    "name_ky"?: string;
+                    "name_ru"?: string;
+                    "slug"?: string;
+                    "sort"?: number;
+                };
+                Relationships: [
+                ];
+            };
             "staff": {
                 Row: {
                     "avatar_url": string | null;
@@ -3302,8 +3401,11 @@ export type Database = {
                     "percent_master": number;
                     "percent_salon": number;
                     "phone": string | null;
+                    "ranking_opt_in": boolean;
                     "rating_score": number | null;
                     "rating_updated_at": string | null;
+                    "review_avg": number | null;
+                    "review_count": number;
                     "skills": (string)[] | null;
                     "user_id": string | null;
                 };
@@ -3323,8 +3425,11 @@ export type Database = {
                     "percent_master"?: number;
                     "percent_salon"?: number;
                     "phone"?: string | null;
+                    "ranking_opt_in"?: boolean;
                     "rating_score"?: number | null;
                     "rating_updated_at"?: string | null;
+                    "review_avg"?: number | null;
+                    "review_count"?: number;
                     "skills"?: (string)[] | null;
                     "user_id"?: string | null;
                 };
@@ -3343,8 +3448,11 @@ export type Database = {
                     "percent_master"?: number;
                     "percent_salon"?: number;
                     "phone"?: string | null;
+                    "ranking_opt_in"?: boolean;
                     "rating_score"?: number | null;
                     "rating_updated_at"?: string | null;
+                    "review_avg"?: number | null;
+                    "review_count"?: number;
                     "skills"?: (string)[] | null;
                     "user_id"?: string | null;
                 };
@@ -3750,6 +3858,184 @@ export type Database = {
                     },
                     {
                         foreignKeyName: "staff_invitations_staff_id_fkey";
+                        columns: [
+                            "staff_id"
+                        ];
+                        isOneToOne: false;
+                        referencedRelation: "staff";
+                        referencedColumns: [
+                            "id"
+                        ];
+                    }
+                ];
+            };
+            "staff_ranking_groups": {
+                Row: {
+                    "city": string;
+                    "participants": number;
+                    "period_kind": string;
+                    "period_start": string;
+                    "published": boolean;
+                    "reviews_count": number;
+                    "specialty_id": string;
+                };
+                ComputedFields: never;
+                Insert: {
+                    "city": string;
+                    "participants": number;
+                    "period_kind": string;
+                    "period_start": string;
+                    "published": boolean;
+                    "reviews_count": number;
+                    "specialty_id": string;
+                };
+                Update: {
+                    "city"?: string;
+                    "participants"?: number;
+                    "period_kind"?: string;
+                    "period_start"?: string;
+                    "published"?: boolean;
+                    "reviews_count"?: number;
+                    "specialty_id"?: string;
+                };
+                Relationships: [
+                    {
+                        foreignKeyName: "staff_ranking_groups_period_kind_period_start_fkey";
+                        columns: [
+                            "period_kind",
+                            "period_start"
+                        ];
+                        isOneToOne: false;
+                        referencedRelation: "staff_ranking_periods";
+                        referencedColumns: [
+                            "period_kind",
+                            "period_start"
+                        ];
+                    },
+                    {
+                        foreignKeyName: "staff_ranking_groups_specialty_id_fkey";
+                        columns: [
+                            "specialty_id"
+                        ];
+                        isOneToOne: false;
+                        referencedRelation: "specialties";
+                        referencedColumns: [
+                            "id"
+                        ];
+                    }
+                ];
+            };
+            "staff_ranking_periods": {
+                Row: {
+                    "computed_at": string;
+                    "computed_by": string | null;
+                    "config": NonNullable<Json>;
+                    "period_kind": string;
+                    "period_start": string;
+                };
+                ComputedFields: never;
+                Insert: {
+                    "computed_at"?: string;
+                    "computed_by"?: string | null;
+                    "config"?: NonNullable<Json>;
+                    "period_kind": string;
+                    "period_start": string;
+                };
+                Update: {
+                    "computed_at"?: string;
+                    "computed_by"?: string | null;
+                    "config"?: NonNullable<Json>;
+                    "period_kind"?: string;
+                    "period_start"?: string;
+                };
+                Relationships: [
+                ];
+            };
+            "staff_rankings": {
+                Row: {
+                    "biz_id": string;
+                    "city": string;
+                    "created_at": string;
+                    "id": string;
+                    "notified_at": string | null;
+                    "period_kind": string;
+                    "period_start": string;
+                    "place": number;
+                    "return_share": number | null;
+                    "reviews_count": number;
+                    "score": number;
+                    "specialty_id": string;
+                    "staff_id": string;
+                };
+                ComputedFields: never;
+                Insert: {
+                    "biz_id": string;
+                    "city": string;
+                    "created_at"?: string;
+                    "id"?: string;
+                    "notified_at"?: string | null;
+                    "period_kind": string;
+                    "period_start": string;
+                    "place": number;
+                    "return_share"?: number | null;
+                    "reviews_count": number;
+                    "score": number;
+                    "specialty_id": string;
+                    "staff_id": string;
+                };
+                Update: {
+                    "biz_id"?: string;
+                    "city"?: string;
+                    "created_at"?: string;
+                    "id"?: string;
+                    "notified_at"?: string | null;
+                    "period_kind"?: string;
+                    "period_start"?: string;
+                    "place"?: number;
+                    "return_share"?: number | null;
+                    "reviews_count"?: number;
+                    "score"?: number;
+                    "specialty_id"?: string;
+                    "staff_id"?: string;
+                };
+                Relationships: [
+                    {
+                        foreignKeyName: "staff_rankings_biz_id_fkey";
+                        columns: [
+                            "biz_id"
+                        ];
+                        isOneToOne: false;
+                        referencedRelation: "businesses";
+                        referencedColumns: [
+                            "id"
+                        ];
+                    },
+                    {
+                        foreignKeyName: "staff_rankings_period_kind_period_start_fkey";
+                        columns: [
+                            "period_kind",
+                            "period_start"
+                        ];
+                        isOneToOne: false;
+                        referencedRelation: "staff_ranking_periods";
+                        referencedColumns: [
+                            "period_kind",
+                            "period_start"
+                        ];
+                    },
+                    {
+                        foreignKeyName: "staff_rankings_specialty_id_fkey";
+                        columns: [
+                            "specialty_id"
+                        ];
+                        isOneToOne: false;
+                        referencedRelation: "specialties";
+                        referencedColumns: [
+                            "id"
+                        ];
+                    },
+                    {
+                        foreignKeyName: "staff_rankings_staff_id_fkey";
                         columns: [
                             "staff_id"
                         ];
@@ -6183,6 +6469,15 @@ export type Database = {
                 };
                 Returns: Json;
             };
+            "compute_staff_rankings": {
+                Args: {
+                    "p_actor"?: string;
+                    "p_force"?: boolean;
+                    "p_kind": string;
+                    "p_start": string;
+                };
+                Returns: Json;
+            };
             "confirm_billing_payment": {
                 Args: {
                     "p_actor": string;
@@ -7355,6 +7650,10 @@ export type Database = {
                     "p_messages": Json;
                     "p_receiver": string;
                 };
+                Returns: number;
+            };
+            "recompute_review_ratings": {
+                Args: Record<PropertyKey, never>;
                 Returns: number;
             };
             "record_billing_refund": {
@@ -8895,6 +9194,19 @@ export type Database = {
                     "user_id": string;
                 }[];
             };
+            "staff_ranking_badges": {
+                Args: {
+                    "p_staff_ids": (string)[];
+                };
+                Returns: {
+                    "city": string;
+                    "period_kind": string;
+                    "period_start": string;
+                    "place": number;
+                    "specialty": string;
+                    "staff_id": string;
+                }[];
+            };
             "staff_write_allowed": {
                 Args: {
                     "p_biz_id": string;
@@ -9012,6 +9324,7 @@ export type Database = {
                     "p_price_from": number;
                     "p_price_to": number;
                     "p_service_id": string;
+                    "p_specialty"?: string;
                 };
                 Returns: Json;
             };

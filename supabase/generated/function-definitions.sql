@@ -265,6 +265,26 @@ AS $function$
 $function$
 ;
 
+-- signature: private.bookings_refresh_review_ratings()
+CREATE OR REPLACE FUNCTION private.bookings_refresh_review_ratings()
+ RETURNS trigger
+ LANGUAGE plpgsql
+ SECURITY DEFINER
+ SET search_path TO 'pg_catalog', 'public'
+AS $function$
+begin
+    if not exists (select 1 from public.reviews r where r.booking_id = new.id) then
+        return null;
+    end if;
+    perform private.refresh_review_ratings(
+        array_remove(array[old.staff_id, new.staff_id], null),
+        array_remove(array[old.branch_id, new.branch_id], null),
+        array_remove(array[old.biz_id, new.biz_id], null));
+    return null;
+end;
+$function$
+;
+
 -- signature: private.business_branch_limit(uuid)
 CREATE OR REPLACE FUNCTION private.business_branch_limit(p_biz uuid)
  RETURNS integer
@@ -575,6 +595,37 @@ end;
 $function$
 ;
 
+-- signature: private.guard_server_only_columns()
+CREATE OR REPLACE FUNCTION private.guard_server_only_columns()
+ RETURNS trigger
+ LANGUAGE plpgsql
+ SET search_path TO 'pg_catalog', 'public'
+AS $function$
+declare
+    v_arg text;
+    v_column text;
+    v_reset jsonb := '{}'::jsonb;
+begin
+    if current_user not in ('anon', 'authenticated') then
+        return new;
+    end if;
+    foreach v_arg in array tg_argv loop
+        v_column := split_part(v_arg, '=', 1);
+        if tg_op = 'INSERT' then
+            v_reset := v_reset || jsonb_build_object(v_column,
+                case when position('=' in v_arg) > 0 then to_jsonb(substr(v_arg, position('=' in v_arg) + 1)) else 'null'::jsonb end);
+        elsif (to_jsonb(new) -> v_column) is distinct from (to_jsonb(old) -> v_column) then
+            raise exception 'SERVER_ONLY_COLUMN' using errcode = '42501', detail = tg_table_name || '.' || v_column;
+        end if;
+    end loop;
+    if tg_op = 'INSERT' then
+        new := jsonb_populate_record(new, v_reset);
+    end if;
+    return new;
+end;
+$function$
+;
+
 -- signature: private.is_valid_time_zone(text)
 CREATE OR REPLACE FUNCTION private.is_valid_time_zone(p_tz text)
  RETURNS boolean
@@ -618,6 +669,89 @@ begin
                   from public.staff st
                  where st.biz_id = p_biz and st.is_active is true) ranked
          where ranked.rank > v_limit), '{}'::uuid[]);
+end;
+$function$
+;
+
+-- signature: private.refresh_review_ratings(uuid[],uuid[],uuid[])
+CREATE OR REPLACE FUNCTION private.refresh_review_ratings(p_staff uuid[], p_branches uuid[], p_businesses uuid[])
+ RETURNS integer
+ LANGUAGE plpgsql
+ SECURITY DEFINER
+ SET search_path TO 'pg_catalog', 'public'
+AS $function$
+declare
+    v_since timestamptz := now() - interval '365 days';
+    v_changed integer := 0;
+    v_rows integer;
+begin
+    if p_staff is null or cardinality(p_staff) > 0 then
+        with counted as (
+            select b.staff_id as id, count(*)::integer as n, sum(r.rating)::numeric as total
+              from public.reviews r
+              join public.bookings b on b.id = r.booking_id
+             where b.status = 'paid' and b.start_at >= v_since and b.staff_id is not null
+               and (p_staff is null or b.staff_id = any(p_staff))
+             group by b.staff_id
+        ), target as (
+            select t.id, coalesce(c.n, 0) as n,
+                   case when coalesce(c.n, 0) >= 3 then round((5 * 4.0 + c.total) / (5 + c.n), 2) end as avg
+              from public.staff t
+              left join counted c on c.id = t.id
+             where p_staff is null or t.id = any(p_staff)
+        )
+        update public.staff t set review_count = x.n, review_avg = x.avg
+          from target x
+         where t.id = x.id and (t.review_count, t.review_avg) is distinct from (x.n, x.avg);
+        get diagnostics v_rows = row_count;
+        v_changed := v_changed + v_rows;
+    end if;
+
+    if p_branches is null or cardinality(p_branches) > 0 then
+        with counted as (
+            select b.branch_id as id, count(*)::integer as n, sum(r.rating)::numeric as total
+              from public.reviews r
+              join public.bookings b on b.id = r.booking_id
+             where b.status = 'paid' and b.start_at >= v_since and b.branch_id is not null
+               and (p_branches is null or b.branch_id = any(p_branches))
+             group by b.branch_id
+        ), target as (
+            select t.id, coalesce(c.n, 0) as n,
+                   case when coalesce(c.n, 0) >= 3 then round((5 * 4.0 + c.total) / (5 + c.n), 2) end as avg
+              from public.branches t
+              left join counted c on c.id = t.id
+             where p_branches is null or t.id = any(p_branches)
+        )
+        update public.branches t set review_count = x.n, review_avg = x.avg
+          from target x
+         where t.id = x.id and (t.review_count, t.review_avg) is distinct from (x.n, x.avg);
+        get diagnostics v_rows = row_count;
+        v_changed := v_changed + v_rows;
+    end if;
+
+    if p_businesses is null or cardinality(p_businesses) > 0 then
+        with counted as (
+            select b.biz_id as id, count(*)::integer as n, sum(r.rating)::numeric as total
+              from public.reviews r
+              join public.bookings b on b.id = r.booking_id
+             where b.status = 'paid' and b.start_at >= v_since and b.biz_id is not null
+               and (p_businesses is null or b.biz_id = any(p_businesses))
+             group by b.biz_id
+        ), target as (
+            select t.id, coalesce(c.n, 0) as n,
+                   case when coalesce(c.n, 0) >= 3 then round((5 * 4.0 + c.total) / (5 + c.n), 2) end as avg
+              from public.businesses t
+              left join counted c on c.id = t.id
+             where p_businesses is null or t.id = any(p_businesses)
+        )
+        update public.businesses t set review_count = x.n, review_avg = x.avg
+          from target x
+         where t.id = x.id and (t.review_count, t.review_avg) is distinct from (x.n, x.avg);
+        get diagnostics v_rows = row_count;
+        v_changed := v_changed + v_rows;
+    end if;
+
+    return v_changed;
 end;
 $function$
 ;
@@ -684,6 +818,30 @@ begin
         raise warning 'expired holds overlapping booking % were not released: %', new.id, sqlerrm;
     end;
     return new;
+end;
+$function$
+;
+
+-- signature: private.reviews_refresh_review_ratings()
+CREATE OR REPLACE FUNCTION private.reviews_refresh_review_ratings()
+ RETURNS trigger
+ LANGUAGE plpgsql
+ SECURITY DEFINER
+ SET search_path TO 'pg_catalog', 'public'
+AS $function$
+declare
+    v_staff uuid[];
+    v_branches uuid[];
+    v_businesses uuid[];
+begin
+    select coalesce(array_agg(distinct b.staff_id) filter (where b.staff_id is not null), '{}'),
+           coalesce(array_agg(distinct b.branch_id) filter (where b.branch_id is not null), '{}'),
+           coalesce(array_agg(distinct b.biz_id) filter (where b.biz_id is not null), '{}')
+      into v_staff, v_branches, v_businesses
+      from public.bookings b
+     where b.id in (case when tg_op <> 'INSERT' then old.booking_id end, case when tg_op <> 'DELETE' then new.booking_id end);
+    perform private.refresh_review_ratings(v_staff, v_branches, v_businesses);
+    return null;
 end;
 $function$
 ;
@@ -2814,29 +2972,33 @@ CREATE OR REPLACE FUNCTION public.calculate_biz_day_metrics(p_biz_id uuid, p_met
  LANGUAGE plpgsql
 AS $function$
 declare
-    v_avg_branch_score numeric;
+    v_rows integer;
+    v_day_score numeric;
     v_total_clients integer;
     v_total_revenue numeric;
     v_avg_rating numeric;
     v_total_reviews integer;
-    v_day_score numeric;
 begin
-    -- Агрегируем метрики от филиалов бизнеса за день
-    select 
-        coalesce(avg(bdm.day_score), 0),
-        coalesce(sum(bdm.total_clients_count), 0)::integer,
-        coalesce(sum(bdm.total_revenue), 0),
-        coalesce(avg(bdm.avg_rating), 0),
-        coalesce(sum(bdm.total_reviews_count), 0)::integer
-    into v_avg_branch_score, v_total_clients, v_total_revenue, v_avg_rating, v_total_reviews
-    from public.branch_day_metrics bdm
-    where bdm.biz_id = p_biz_id
-      and bdm.metric_date = p_metric_date;
-    
-    -- Рейтинг бизнеса = средний рейтинг филиалов
-    v_day_score := v_avg_branch_score;
-    
-    -- Сохраняем или обновляем дневные метрики бизнеса
+    -- The branches' day scores weighted by their clients of the day (at least 1 each).
+    select count(*)::integer,
+           sum(bdm.day_score * greatest(bdm.total_clients_count, 1)) filter (where bdm.day_score is not null)
+               / nullif(sum(greatest(bdm.total_clients_count, 1)) filter (where bdm.day_score is not null), 0),
+           coalesce(sum(bdm.total_clients_count), 0)::integer,
+           coalesce(sum(bdm.total_revenue), 0),
+           sum(bdm.avg_rating * bdm.total_reviews_count) filter (where bdm.total_reviews_count > 0)
+               / nullif(sum(bdm.total_reviews_count) filter (where bdm.total_reviews_count > 0), 0),
+           coalesce(sum(bdm.total_reviews_count), 0)::integer
+      into v_rows, v_day_score, v_total_clients, v_total_revenue, v_avg_rating, v_total_reviews
+      from public.branch_day_metrics bdm
+     where bdm.biz_id = p_biz_id
+       and bdm.metric_date = p_metric_date;
+
+    if v_rows = 0 then
+        delete from public.biz_day_metrics where biz_id = p_biz_id and metric_date = p_metric_date;
+        return;
+    end if;
+    v_day_score := round(v_day_score, 2);
+
     insert into public.biz_day_metrics (
         biz_id, metric_date,
         avg_branch_score, total_clients_count, total_revenue,
@@ -2844,7 +3006,7 @@ begin
         day_score
     ) values (
         p_biz_id, p_metric_date,
-        v_avg_branch_score, v_total_clients, v_total_revenue,
+        v_day_score, v_total_clients, v_total_revenue,
         v_avg_rating, v_total_reviews,
         v_day_score
     )
@@ -2866,68 +3028,43 @@ CREATE OR REPLACE FUNCTION public.calculate_biz_rating(p_biz_id uuid)
  LANGUAGE plpgsql
 AS $function$
 declare
-    v_config record;
-    v_avg_day_score numeric;
+    v_window integer;
+    v_avg numeric;
+    v_days integer;
     v_rating numeric;
-    v_last_rating numeric;
-    v_metrics_count integer;
-    v_default_rating numeric := 50.0;
 begin
-    -- Получаем активную конфигурацию
-    select * into v_config
-    from public.rating_global_config
-    where is_active = true
-    order by valid_from desc
-    limit 1;
-    
-    if v_config is null then
+    select rating_score into v_rating from public.businesses where id = p_biz_id;
+    if not found then
         return null;
     end if;
-    
-    -- Рассчитываем средний дневной рейтинг за последние N дней
-    select 
-        avg(day_score),
-        count(*)
-    into v_avg_day_score, v_metrics_count
-    from public.biz_day_metrics
-    where biz_id = p_biz_id
-      and metric_date >= current_date - (v_config.window_days || ' days')::interval
-      and metric_date < current_date;
-    
-    -- Если есть метрики в окне - используем среднее
-    if v_metrics_count > 0 and v_avg_day_score is not null then
-        v_rating := round(v_avg_day_score::numeric, 2);
-    else
-        -- Если нет метрик в окне, используем последний известный рейтинг
-        select rating_score into v_last_rating
-        from public.businesses
-        where id = p_biz_id;
-        
-        if v_last_rating is not null and v_last_rating > 0 then
-            -- Используем последний известный рейтинг
-            v_rating := v_last_rating;
-        else
-            -- Если вообще нет истории, рассчитываем как средний рейтинг филиалов или дефолтный
-            select coalesce(avg(br.rating_score), v_default_rating) into v_rating
-            from public.branches br
-            where br.biz_id = p_biz_id 
-              and br.is_active = true 
-              and br.rating_score is not null 
-              and br.rating_score > 0;
-            
-            if v_rating is null or v_rating = 0 then
-                v_rating := v_default_rating;
-            end if;
-        end if;
+
+    select c.window_days into v_window
+      from (
+        select window_days, 1 as priority, valid_from from public.rating_biz_config where biz_id = p_biz_id and is_active = true
+        union all
+        select window_days, 2, valid_from from public.rating_global_config where is_active = true
+      ) c
+     order by c.priority, c.valid_from desc
+     limit 1;
+    if v_window is null then
+        return null;
     end if;
-    
-    -- Обновляем рейтинг в таблице businesses
+
+    select avg(day_score), count(day_score)::integer into v_avg, v_days
+      from public.biz_day_metrics
+     where biz_id = p_biz_id
+       and metric_date >= current_date - v_window
+       and metric_date < current_date;
+
+    if v_days > 0 then
+        v_rating := round(v_avg, 2);
+    end if;
+
     update public.businesses
-    set 
-        rating_score = v_rating,
-        rating_updated_at = timezone('utc'::text, now())
-    where id = p_biz_id;
-    
+       set rating_score = v_rating,
+           rating_updated_at = timezone('utc'::text, now())
+     where id = p_biz_id;
+
     return v_rating;
 end;
 $function$
@@ -2940,38 +3077,41 @@ CREATE OR REPLACE FUNCTION public.calculate_branch_day_metrics(p_branch_id uuid,
 AS $function$
 declare
     v_biz_id uuid;
-    v_avg_staff_score numeric;
+    v_rows integer;
+    v_day_score numeric;
     v_total_clients integer;
     v_total_revenue numeric;
     v_avg_rating numeric;
     v_total_reviews integer;
-    v_day_score numeric;
 begin
-    -- Получаем biz_id
     select biz_id into v_biz_id
     from public.branches
     where id = p_branch_id;
-    
+
     if v_biz_id is null then
         raise exception 'Branch not found';
     end if;
-    
-    -- Агрегируем метрики от сотрудников филиала за день
-    select 
-        coalesce(avg(sdm.day_score), 0),
-        coalesce(sum(sdm.clients_count), 0)::integer,
-        coalesce(sum(sdm.revenue), 0),
-        coalesce(avg(sdm.avg_rating), 0),
-        coalesce(sum(sdm.reviews_count), 0)::integer
-    into v_avg_staff_score, v_total_clients, v_total_revenue, v_avg_rating, v_total_reviews
-    from public.staff_day_metrics sdm
-    where sdm.branch_id = p_branch_id
-      and sdm.metric_date = p_metric_date;
-    
-    -- Рейтинг филиала = средний рейтинг сотрудников (можно добавить дополнительные факторы)
-    v_day_score := v_avg_staff_score;
-    
-    -- Сохраняем или обновляем дневные метрики филиала
+
+    -- The masters' day scores weighted by their clients of the day (at least 1 each).
+    select count(*)::integer,
+           sum(sdm.day_score * greatest(sdm.clients_count, 1)) filter (where sdm.day_score is not null)
+               / nullif(sum(greatest(sdm.clients_count, 1)) filter (where sdm.day_score is not null), 0),
+           coalesce(sum(sdm.clients_count), 0)::integer,
+           coalesce(sum(sdm.revenue), 0),
+           sum(sdm.avg_rating * sdm.reviews_count) filter (where sdm.reviews_count > 0)
+               / nullif(sum(sdm.reviews_count) filter (where sdm.reviews_count > 0), 0),
+           coalesce(sum(sdm.reviews_count), 0)::integer
+      into v_rows, v_day_score, v_total_clients, v_total_revenue, v_avg_rating, v_total_reviews
+      from public.staff_day_metrics sdm
+     where sdm.branch_id = p_branch_id
+       and sdm.metric_date = p_metric_date;
+
+    if v_rows = 0 then
+        delete from public.branch_day_metrics where branch_id = p_branch_id and metric_date = p_metric_date;
+        return;
+    end if;
+    v_day_score := round(v_day_score, 2);
+
     insert into public.branch_day_metrics (
         branch_id, biz_id, metric_date,
         avg_staff_score, total_clients_count, total_revenue,
@@ -2979,11 +3119,12 @@ begin
         day_score
     ) values (
         p_branch_id, v_biz_id, p_metric_date,
-        v_avg_staff_score, v_total_clients, v_total_revenue,
+        v_day_score, v_total_clients, v_total_revenue,
         v_avg_rating, v_total_reviews,
         v_day_score
     )
     on conflict (branch_id, metric_date) do update set
+        biz_id = excluded.biz_id,
         avg_staff_score = excluded.avg_staff_score,
         total_clients_count = excluded.total_clients_count,
         total_revenue = excluded.total_revenue,
@@ -3001,68 +3142,44 @@ CREATE OR REPLACE FUNCTION public.calculate_branch_rating(p_branch_id uuid)
  LANGUAGE plpgsql
 AS $function$
 declare
-    v_config record;
-    v_avg_day_score numeric;
+    v_biz_id uuid;
+    v_window integer;
+    v_avg numeric;
+    v_days integer;
     v_rating numeric;
-    v_last_rating numeric;
-    v_metrics_count integer;
-    v_default_rating numeric := 50.0;
 begin
-    -- Получаем активную конфигурацию
-    select * into v_config
-    from public.rating_global_config
-    where is_active = true
-    order by valid_from desc
-    limit 1;
-    
-    if v_config is null then
+    select biz_id, rating_score into v_biz_id, v_rating from public.branches where id = p_branch_id;
+    if not found then
         return null;
     end if;
-    
-    -- Рассчитываем средний дневной рейтинг за последние N дней
-    select 
-        avg(day_score),
-        count(*)
-    into v_avg_day_score, v_metrics_count
-    from public.branch_day_metrics
-    where branch_id = p_branch_id
-      and metric_date >= current_date - (v_config.window_days || ' days')::interval
-      and metric_date < current_date;
-    
-    -- Если есть метрики в окне - используем среднее
-    if v_metrics_count > 0 and v_avg_day_score is not null then
-        v_rating := round(v_avg_day_score::numeric, 2);
-    else
-        -- Если нет метрик в окне, используем последний известный рейтинг
-        select rating_score into v_last_rating
-        from public.branches
-        where id = p_branch_id;
-        
-        if v_last_rating is not null and v_last_rating > 0 then
-            -- Используем последний известный рейтинг
-            v_rating := v_last_rating;
-        else
-            -- Если вообще нет истории, рассчитываем как средний рейтинг сотрудников или дефолтный
-            select coalesce(avg(s.rating_score), v_default_rating) into v_rating
-            from public.staff s
-            where s.branch_id = p_branch_id 
-              and s.is_active = true 
-              and s.rating_score is not null 
-              and s.rating_score > 0;
-            
-            if v_rating is null or v_rating = 0 then
-                v_rating := v_default_rating;
-            end if;
-        end if;
+
+    select c.window_days into v_window
+      from (
+        select window_days, 1 as priority, valid_from from public.rating_biz_config where biz_id = v_biz_id and is_active = true
+        union all
+        select window_days, 2, valid_from from public.rating_global_config where is_active = true
+      ) c
+     order by c.priority, c.valid_from desc
+     limit 1;
+    if v_window is null then
+        return null;
     end if;
-    
-    -- Обновляем рейтинг в таблице branches
+
+    select avg(day_score), count(day_score)::integer into v_avg, v_days
+      from public.branch_day_metrics
+     where branch_id = p_branch_id
+       and metric_date >= current_date - v_window
+       and metric_date < current_date;
+
+    if v_days > 0 then
+        v_rating := round(v_avg, 2);
+    end if;
+
     update public.branches
-    set 
-        rating_score = v_rating,
-        rating_updated_at = timezone('utc'::text, now())
-    where id = p_branch_id;
-    
+       set rating_score = v_rating,
+           rating_updated_at = timezone('utc'::text, now())
+     where id = p_branch_id;
+
     return v_rating;
 end;
 $function$
@@ -3074,172 +3191,161 @@ CREATE OR REPLACE FUNCTION public.calculate_staff_day_metrics(p_staff_id uuid, p
  LANGUAGE plpgsql
 AS $function$
 declare
-    v_config record;
+    v_biz_id uuid;
+    v_branch_id uuid;
+    v_tz text;
+    v_w_reviews numeric;
+    v_w_productivity numeric;
+    v_w_loyalty numeric;
+    v_w_discipline numeric;
     v_reviews_avg numeric;
     v_reviews_count integer;
     v_clients_count integer;
     v_revenue numeric;
-    v_returning_count integer;
+    v_returning_count integer := 0;
     v_returning_ratio numeric;
     v_late_minutes integer;
     v_shifts_with_late integer;
     v_total_shifts integer;
-    v_biz_id uuid;
-    v_branch_id uuid;
-    v_tz text;
-    
-    -- Компоненты рейтинга
+    v_avg_clients_per_day numeric;
     v_reviews_score numeric;
     v_productivity_score numeric;
     v_loyalty_score numeric;
     v_discipline_score numeric;
+    v_weight_sum numeric;
     v_day_score numeric;
-    
-    -- Вспомогательные переменные для расчета дисциплины
-    v_late_penalty numeric;
-    v_late_ratio numeric;
-    v_avg_clients_per_day numeric;
 begin
-    -- Получаем активную конфигурацию
-    select * into v_config
-    from public.rating_global_config
-    where is_active = true
-    order by valid_from desc
-    limit 1;
-    
-    if v_config is null then
-        raise exception 'No active rating configuration found';
-    end if;
-    
-    -- Получаем biz_id и branch_id сотрудника
     select biz_id, branch_id into v_biz_id, v_branch_id
     from public.staff
     where id = p_staff_id;
-    
+
     if v_biz_id is null then
         raise exception 'Staff not found or has no business';
     end if;
-    v_tz := coalesce((select nullif(btrim(z.tz),'') from public.businesses z where z.id=v_biz_id),'Asia/Bishkek');
-    
-    -- 1. Метрики отзывов (за день)
-    select 
-        coalesce(avg(r.rating), 0),
-        count(*)::integer
-    into v_reviews_avg, v_reviews_count
-    from public.reviews r
-    join public.bookings b on b.id = r.booking_id
-    where b.staff_id = p_staff_id
-      and b.status in ('confirmed', 'paid')
-      and date(b.start_at at time zone v_tz) = p_metric_date;
-    
-    -- Нормализуем среднюю оценку в 0-100 (1-5 -> 0-100)
-    v_reviews_score := (v_reviews_avg / 5.0) * 100.0;
-    
-    -- Штраф за отсутствие отзывов (если нет отзывов, но были клиенты)
-    -- Буст за большое количество отзывов (если > 5 отзывов за день, небольшой буст)
-    if v_reviews_count = 0 then
-        v_reviews_score := v_reviews_score * 0.5; -- Штраф 50% если нет отзывов
-    elsif v_reviews_count >= 5 then
-        v_reviews_score := least(100.0, v_reviews_score * 1.1); -- Буст 10% если много отзывов
+
+    -- The business's own configuration wins over the global one.
+    select c.reviews_w, c.productivity_w, c.loyalty_w, c.discipline_w
+      into v_w_reviews, v_w_productivity, v_w_loyalty, v_w_discipline
+      from (
+        select staff_reviews_weight as reviews_w, staff_productivity_weight as productivity_w,
+               staff_loyalty_weight as loyalty_w, staff_discipline_weight as discipline_w, 1 as priority, valid_from
+          from public.rating_biz_config
+         where biz_id = v_biz_id and is_active = true
+        union all
+        select staff_reviews_weight, staff_productivity_weight, staff_loyalty_weight, staff_discipline_weight, 2, valid_from
+          from public.rating_global_config
+         where is_active = true
+      ) c
+     order by c.priority, c.valid_from desc
+     limit 1;
+
+    if not found then
+        raise exception 'No active rating configuration found';
     end if;
-    
-    -- 2. Метрики продуктивности (количество клиентов за день)
-    select 
-        count(distinct b.client_id)::integer,
-        coalesce(sum(ssi.service_amount), 0)
-    into v_clients_count, v_revenue
-    from public.bookings b
-    left join public.staff_shift_items ssi on ssi.booking_id = b.id
-    where b.staff_id = p_staff_id
-      and b.status in ('confirmed', 'paid')
-      and date(b.start_at at time zone v_tz) = p_metric_date;
-    
-    -- Нормализуем продуктивность: сравниваем со средним по филиалу за последние 30 дней
+
+    v_tz := coalesce((select nullif(btrim(z.tz), '') from public.businesses z where z.id = v_biz_id), 'Asia/Bishkek');
+
+    -- Reviews of the day's bookings.
+    select avg(r.rating), count(*)::integer
+      into v_reviews_avg, v_reviews_count
+      from public.reviews r
+      join public.bookings b on b.id = r.booking_id
+     where b.staff_id = p_staff_id
+       and b.status in ('confirmed', 'paid')
+       and date(b.start_at at time zone v_tz) = p_metric_date;
+
+    -- Clients and revenue of the day.
+    select count(distinct b.client_id)::integer, coalesce(sum(ssi.service_amount), 0)
+      into v_clients_count, v_revenue
+      from public.bookings b
+      left join public.staff_shift_items ssi on ssi.booking_id = b.id
+     where b.staff_id = p_staff_id
+       and b.status in ('confirmed', 'paid')
+       and date(b.start_at at time zone v_tz) = p_metric_date;
+
+    -- Shifts of the day.
+    select coalesce(sum(late_minutes), 0)::integer,
+           count(*) filter (where late_minutes > 0)::integer,
+           count(*)::integer
+      into v_late_minutes, v_shifts_with_late, v_total_shifts
+      from public.staff_shifts
+     where staff_id = p_staff_id
+       and shift_date = p_metric_date;
+
+    -- No shift, no client, no review: there is no day to score. A row left by an earlier calculation goes.
+    if v_total_shifts = 0 and v_clients_count = 0 and v_reviews_count = 0 then
+        delete from public.staff_day_metrics where staff_id = p_staff_id and metric_date = p_metric_date;
+        return;
+    end if;
+
+    -- 1. Reviews: the mean rating on 0-100; a day without reviews has no reviews part.
+    if v_reviews_count > 0 then
+        v_reviews_score := greatest(0, least(100, (v_reviews_avg / 5.0) * 100.0));
+    end if;
+
+    -- 2. Productivity: clients against the branch's mean day of the previous 30 days.
     select coalesce(avg(clients_count), 0) into v_avg_clients_per_day
-    from public.staff_day_metrics
-    where branch_id = v_branch_id
-      and metric_date >= p_metric_date - interval '30 days'
-      and metric_date < p_metric_date;
-    
+      from public.staff_day_metrics
+     where branch_id = v_branch_id
+       and metric_date >= p_metric_date - 30
+       and metric_date < p_metric_date;
+
     if v_avg_clients_per_day > 0 then
-        -- Если выше среднего - 100, если ниже - пропорционально
         v_productivity_score := least(100.0, (v_clients_count::numeric / v_avg_clients_per_day) * 100.0);
     else
-        -- Если нет данных для сравнения, используем абсолютное значение
-        -- 0 клиентов = 0, 10+ клиентов = 100
         v_productivity_score := least(100.0, (v_clients_count::numeric / 10.0) * 100.0);
     end if;
-    
-    -- 3. Метрики возвращаемости (клиенты, которые вернулись 2+ раза)
-    with client_visits as (
-        select 
-            b.client_id,
-            count(*) as visit_count
-        from public.bookings b
-        where b.staff_id = p_staff_id
-          and b.status in ('confirmed', 'paid')
-          and date(b.start_at at time zone v_tz) <= p_metric_date
-        group by b.client_id
-    )
-    select 
-        count(*) filter (where visit_count >= 2)::integer,
-        case 
-            when count(*) > 0 then 
-                (count(*) filter (where visit_count >= 2)::numeric / count(*)::numeric) * 100.0
-            else 0
-        end
-    into v_returning_count, v_returning_ratio
-    from client_visits
-    where client_id in (
-        select distinct client_id
-        from public.bookings
-        where staff_id = p_staff_id
-          and status in ('confirmed', 'paid')
-          and date(start_at at time zone v_tz) = p_metric_date
-    );
-    
-    v_loyalty_score := v_returning_ratio; -- Уже в процентах 0-100
-    
-    -- 4. Метрики дисциплины (опоздания)
-    select 
-        coalesce(sum(late_minutes), 0)::integer,
-        count(*) filter (where late_minutes > 0)::integer,
-        count(*)::integer
-    into v_late_minutes, v_shifts_with_late, v_total_shifts
-    from public.staff_shifts
-    where staff_id = p_staff_id
-      and shift_date = p_metric_date;
-    
-    -- Штраф за опоздания: если есть опоздания, снижаем рейтинг
-    -- 0 опозданий = 100, каждые 30 минут опоздания = -10 баллов, максимум -50
+    v_productivity_score := greatest(0, v_productivity_score);
+
+    -- 3. Loyalty: clients of the day who already came to this master in the previous 180 days. A day of
+    --    new clients scores 50, not 0; a day without clients has no loyalty part.
+    if v_clients_count > 0 then
+        select count(*)::integer into v_returning_count
+          from (
+            select distinct b.client_id
+              from public.bookings b
+             where b.staff_id = p_staff_id
+               and b.status in ('confirmed', 'paid')
+               and b.client_id is not null
+               and date(b.start_at at time zone v_tz) = p_metric_date
+          ) today
+         where exists (
+            select 1 from public.bookings p
+             where p.staff_id = p_staff_id
+               and p.client_id = today.client_id
+               and p.status in ('confirmed', 'paid')
+               and date(p.start_at at time zone v_tz) >= p_metric_date - 180
+               and date(p.start_at at time zone v_tz) < p_metric_date
+         );
+        v_returning_ratio := (v_returning_count::numeric / v_clients_count::numeric) * 100.0;
+        v_loyalty_score := greatest(50.0, least(100.0, v_returning_ratio));
+    end if;
+
+    -- 4. Discipline: 10 points per 30 minutes late (at most 50) plus 0.3 per percent of late shifts.
     if v_total_shifts > 0 then
-        v_late_penalty := least(50.0, (v_late_minutes::numeric / 30.0) * 10.0);
-        v_discipline_score := 100.0 - v_late_penalty;
-        
-        -- Дополнительный штраф за процент смен с опозданием
+        v_discipline_score := 100.0 - least(50.0, (v_late_minutes::numeric / 30.0) * 10.0);
         if v_shifts_with_late > 0 then
-            v_late_ratio := (v_shifts_with_late::numeric / v_total_shifts::numeric) * 100.0;
-            v_discipline_score := v_discipline_score - (v_late_ratio * 0.3); -- Дополнительный штраф
+            v_discipline_score := v_discipline_score - ((v_shifts_with_late::numeric / v_total_shifts::numeric) * 100.0 * 0.3);
         end if;
     else
-        v_discipline_score := 100.0; -- Если нет смен, считаем идеально
+        v_discipline_score := 100.0;
     end if;
-    
-    -- Ограничиваем все компоненты в диапазоне 0-100
-    v_reviews_score := greatest(0, least(100, v_reviews_score));
-    v_productivity_score := greatest(0, least(100, v_productivity_score));
-    v_loyalty_score := greatest(0, least(100, v_loyalty_score));
     v_discipline_score := greatest(0, least(100, v_discipline_score));
-    
-    -- Рассчитываем итоговый дневной рейтинг (взвешенное среднее)
-    v_day_score := (
-        (v_reviews_score * v_config.staff_reviews_weight) +
-        (v_productivity_score * v_config.staff_productivity_weight) +
-        (v_loyalty_score * v_config.staff_loyalty_weight) +
-        (v_discipline_score * v_config.staff_discipline_weight)
-    ) / 100.0;
-    
-    -- Сохраняем или обновляем дневные метрики
+
+    -- The weighted mean of the parts the day has.
+    v_weight_sum := v_w_productivity + v_w_discipline
+        + case when v_reviews_score is not null then v_w_reviews else 0 end
+        + case when v_loyalty_score is not null then v_w_loyalty else 0 end;
+    if v_weight_sum > 0 then
+        v_day_score := (
+            coalesce(v_reviews_score * v_w_reviews, 0)
+            + v_productivity_score * v_w_productivity
+            + coalesce(v_loyalty_score * v_w_loyalty, 0)
+            + v_discipline_score * v_w_discipline
+        ) / v_weight_sum;
+        v_day_score := round(greatest(0, least(100, v_day_score)), 2);
+    end if;
+
     insert into public.staff_day_metrics (
         staff_id, biz_id, branch_id, metric_date,
         avg_rating, reviews_count,
@@ -3256,6 +3362,8 @@ begin
         v_day_score
     )
     on conflict (staff_id, metric_date) do update set
+        biz_id = excluded.biz_id,
+        branch_id = excluded.branch_id,
         avg_rating = excluded.avg_rating,
         reviews_count = excluded.reviews_count,
         clients_count = excluded.clients_count,
@@ -3277,60 +3385,45 @@ CREATE OR REPLACE FUNCTION public.calculate_staff_rating(p_staff_id uuid)
  LANGUAGE plpgsql
 AS $function$
 declare
-    v_config record;
-    v_avg_day_score numeric;
+    v_biz_id uuid;
+    v_window integer;
+    v_avg numeric;
+    v_days integer;
     v_rating numeric;
-    v_last_rating numeric;
-    v_metrics_count integer;
-    v_default_rating numeric := 50.0;
 begin
-    -- Получаем активную конфигурацию
-    select * into v_config
-    from public.rating_global_config
-    where is_active = true
-    order by valid_from desc
-    limit 1;
-    
-    if v_config is null then
+    select biz_id, rating_score into v_biz_id, v_rating from public.staff where id = p_staff_id;
+    if not found then
         return null;
     end if;
-    
-    -- Рассчитываем средний дневной рейтинг за последние N дней
-    -- Считаем только дни с активностью (метрики создаются только при наличии активности)
-    select 
-        avg(day_score),
-        count(*)
-    into v_avg_day_score, v_metrics_count
-    from public.staff_day_metrics
-    where staff_id = p_staff_id
-      and metric_date >= current_date - (v_config.window_days || ' days')::interval
-      and metric_date < current_date;
-    
-    -- Если есть метрики в окне - используем среднее
-    if v_metrics_count > 0 and v_avg_day_score is not null then
-        v_rating := round(v_avg_day_score::numeric, 2);
-    else
-        -- Если нет метрик в окне, используем последний известный рейтинг
-        select rating_score into v_last_rating
-        from public.staff
-        where id = p_staff_id;
-        
-        if v_last_rating is not null and v_last_rating > 0 then
-            -- Используем последний известный рейтинг (не снижаем его резко)
-            v_rating := v_last_rating;
-        else
-            -- Если вообще нет истории, используем дефолтный рейтинг
-            v_rating := v_default_rating;
-        end if;
+
+    select c.window_days into v_window
+      from (
+        select window_days, 1 as priority, valid_from from public.rating_biz_config where biz_id = v_biz_id and is_active = true
+        union all
+        select window_days, 2, valid_from from public.rating_global_config where is_active = true
+      ) c
+     order by c.priority, c.valid_from desc
+     limit 1;
+    if v_window is null then
+        return null;
     end if;
-    
-    -- Обновляем рейтинг в таблице staff
+
+    select avg(day_score), count(day_score)::integer into v_avg, v_days
+      from public.staff_day_metrics
+     where staff_id = p_staff_id
+       and metric_date >= current_date - v_window
+       and metric_date < current_date;
+
+    -- An empty window keeps the last value; no history at all stays NULL («пока нет данных»).
+    if v_days > 0 then
+        v_rating := round(v_avg, 2);
+    end if;
+
     update public.staff
-    set 
-        rating_score = v_rating,
-        rating_updated_at = timezone('utc'::text, now())
-    where id = p_staff_id;
-    
+       set rating_score = v_rating,
+           rating_updated_at = timezone('utc'::text, now())
+     where id = p_staff_id;
+
     return v_rating;
 end;
 $function$
@@ -4164,6 +4257,149 @@ begin
   update public.user_lifecycle_commands set completed=true,completed_at=now() where user_id=old.id;
   if tg_op='DELETE' then return old; end if;
   return new;
+end;
+$function$
+;
+
+-- signature: public.compute_staff_rankings(text,date,boolean,uuid)
+CREATE OR REPLACE FUNCTION public.compute_staff_rankings(p_kind text, p_start date, p_force boolean DEFAULT false, p_actor uuid DEFAULT NULL::uuid)
+ RETURNS jsonb
+ LANGUAGE plpgsql
+ SECURITY DEFINER
+ SET search_path TO 'pg_catalog', 'public'
+AS $function$
+declare
+    v_end date;
+    v_from timestamptz;
+    v_to timestamptz;
+    v_cfg public.ranking_config;
+    v_min integer;
+    v_groups integer;
+    v_published integer;
+    v_rows integer;
+begin
+    if p_kind is null or p_kind not in ('month', 'year') or p_start is null
+       or (p_kind = 'month' and p_start <> date_trunc('month', p_start)::date)
+       or (p_kind = 'year' and p_start <> date_trunc('year', p_start)::date) then
+        raise exception using errcode = '22023', message = 'INVALID_RANKING_PERIOD';
+    end if;
+    v_end := (p_start + case when p_kind = 'month' then interval '1 month' else interval '1 year' end)::date;
+    if v_end > (now() at time zone 'Asia/Bishkek')::date then
+        raise exception using errcode = '22023', message = 'RANKING_PERIOD_NOT_FINISHED';
+    end if;
+    v_from := p_start::timestamp at time zone 'Asia/Bishkek';
+    v_to := v_end::timestamp at time zone 'Asia/Bishkek';
+
+    -- One computation of a period at a time; the second caller sees the frozen snapshot.
+    perform pg_advisory_xact_lock(hashtextextended('staff_rankings:' || p_kind || ':' || p_start::text, 0));
+
+    if exists (select 1 from public.staff_ranking_periods where period_kind = p_kind and period_start = p_start) then
+        if not coalesce(p_force, false) then
+            select count(*)::integer, (count(*) filter (where published))::integer into v_groups, v_published
+              from public.staff_ranking_groups where period_kind = p_kind and period_start = p_start;
+            select count(*)::integer into v_rows
+              from public.staff_rankings where period_kind = p_kind and period_start = p_start;
+            return jsonb_build_object('status', 'frozen', 'period_kind', p_kind, 'period_start', p_start,
+                'groups', v_groups, 'published', v_published, 'rows', v_rows);
+        end if;
+        delete from public.staff_ranking_periods where period_kind = p_kind and period_start = p_start;
+    end if;
+
+    select * into v_cfg from public.ranking_config limit 1;
+    if not found then
+        raise exception using errcode = 'P0001', message = 'RANKING_CONFIG_MISSING';
+    end if;
+    v_min := case when p_kind = 'month' then v_cfg.month_min_reviews else v_cfg.year_min_reviews end;
+
+    insert into public.staff_ranking_periods (period_kind, period_start, computed_by, config)
+    values (p_kind, p_start, p_actor, to_jsonb(v_cfg) - 'id' - 'updated_at' - 'updated_by');
+
+    with bookable as (
+        select unnest(public.public_bookable_business_ids()) as id
+    ), counted as (
+        select r.id as review_id, r.client_id, r.rating, r.created_at, b.id as booking_id, b.service_id,
+               b.staff_id, s.biz_id, br.city,
+               date_trunc('month', r.created_at at time zone 'Asia/Bishkek') as review_month
+          from public.reviews r
+          join public.bookings b on b.id = r.booking_id and b.status = 'paid'
+          join public.staff s on s.id = b.staff_id and s.is_active is true and s.ranking_opt_in
+          join public.businesses z on z.id = s.biz_id and z.id = b.biz_id and z.is_approved is true and not z.ranking_opt_out
+          join public.branches br on br.id = b.branch_id and br.city is not null
+         where r.created_at >= v_from and r.created_at < v_to
+           and z.id in (select id from bookable)
+           and r.client_id is distinct from z.owner_id
+           and not exists (select 1 from public.staff s2 where s2.biz_id = z.id and s2.user_id = r.client_id)
+           and not exists (select 1 from public.user_roles ur where ur.biz_id = z.id and ur.user_id = r.client_id)
+    ), with_specialty as (
+        select c.*, sv.specialty_id
+          from counted c
+          join lateral (
+            select distinct s3.specialty_id
+              from public.services s3
+             where s3.specialty_id is not null
+               and (s3.id = c.service_id
+                    or s3.id in (select bs.service_id from public.booking_services bs where bs.booking_id = c.booking_id))
+          ) sv on true
+    ), dedup as (
+        select distinct on (client_id, staff_id, city, specialty_id, review_month) *
+          from with_specialty
+         order by client_id, staff_id, city, specialty_id, review_month, created_at desc, review_id desc
+    ), group_mean as (
+        select city, specialty_id, avg(rating)::numeric as m, count(*)::integer as n
+          from dedup group by city, specialty_id
+    ), per_staff as (
+        select d.city, d.specialty_id, d.staff_id, d.biz_id, count(*)::integer as n, sum(d.rating)::numeric as total
+          from dedup d group by d.city, d.specialty_id, d.staff_id, d.biz_id
+    ), eligible as (
+        select p.*, round((v_cfg.prior_weight * g.m + p.total) / (v_cfg.prior_weight + p.n), 3) as score
+          from per_staff p
+          join group_mean g on g.city = p.city and g.specialty_id = p.specialty_id
+         where p.n >= v_min
+    ), returning_share as (
+        select e.staff_id, x.share
+          from (select distinct staff_id from eligible) e
+          cross join lateral (
+            select round((count(*) filter (where v.visits >= 2))::numeric / nullif(count(*), 0), 4) as share
+              from (
+                select b.client_id, count(*) as visits
+                  from public.bookings b
+                 where b.staff_id = e.staff_id and b.status = 'paid' and b.client_id is not null
+                   and b.start_at >= v_from and b.start_at < v_to
+                 group by b.client_id
+              ) v
+          ) x
+    ), ranked as (
+        select e.*, rs.share as return_share,
+               row_number() over (partition by e.city, e.specialty_id
+                                  order by e.score desc, e.n desc, rs.share desc nulls last, e.staff_id) as place,
+               count(*) over (partition by e.city, e.specialty_id) as participants
+          from eligible e
+          left join returning_share rs on rs.staff_id = e.staff_id
+    ), groups as (
+        select g.city, g.specialty_id, g.n as reviews_count,
+               coalesce((select max(r.participants) from ranked r where r.city = g.city and r.specialty_id = g.specialty_id), 0)::integer as participants
+          from group_mean g
+    ), saved_groups as (
+        -- A data-modifying CTE runs once and to completion whether or not it is read.
+        insert into public.staff_ranking_groups (period_kind, period_start, city, specialty_id, participants, reviews_count, published)
+        select p_kind, p_start, g.city, g.specialty_id, g.participants, g.reviews_count, g.participants >= v_cfg.min_participants
+          from groups g
+        returning 1
+    )
+    insert into public.staff_rankings (period_kind, period_start, city, specialty_id, staff_id, biz_id, place, score, reviews_count, return_share)
+    select p_kind, p_start, r.city, r.specialty_id, r.staff_id, r.biz_id, r.place, r.score, r.n, r.return_share
+      from ranked r
+      join groups g on g.city = r.city and g.specialty_id = r.specialty_id
+     where g.participants >= v_cfg.min_participants
+       and r.place <= v_cfg.top_size;
+
+    select count(*)::integer, (count(*) filter (where published))::integer into v_groups, v_published
+      from public.staff_ranking_groups where period_kind = p_kind and period_start = p_start;
+    select count(*)::integer into v_rows
+      from public.staff_rankings where period_kind = p_kind and period_start = p_start;
+
+    return jsonb_build_object('status', 'computed', 'period_kind', p_kind, 'period_start', p_start,
+        'groups', v_groups, 'published', v_published, 'rows', v_rows);
 end;
 $function$
 ;
@@ -6880,92 +7116,15 @@ CREATE OR REPLACE FUNCTION public.initialize_all_ratings(p_days_back integer DEF
  LANGUAGE plpgsql
 AS $function$
 declare
-    v_config public.rating_global_config;
-    v_start_date date;
     v_end_date date;
-    r_staff record;
-    r_branch record;
-    r_biz record;
-    v_staff_rating numeric;
-    v_branch_rating numeric;
-    v_biz_rating numeric;
-    v_default_rating numeric := 50.0; -- Стартовый рейтинг для новых бизнесов
 begin
-    raise notice 'Starting rating initialization (last % days)', p_days_back;
-    
-    -- Получаем активную конфигурацию
-    select * into v_config
-    from public.rating_global_config
-    where is_active = true
-    order by valid_from desc
-    limit 1;
-    
-    if v_config is null then
+    if not exists (select 1 from public.rating_global_config where is_active = true) then
         raise exception 'No active rating configuration found';
     end if;
-    
-    -- Определяем диапазон дат для пересчета
-    v_end_date := timezone('Asia/Bishkek', now())::date - interval '1 day'; -- Вчера
-    v_start_date := v_end_date - (p_days_back || ' days')::interval;
-    
-    raise notice 'Recalculating metrics from % to %', v_start_date, v_end_date;
-    
-    -- Пересчитываем метрики за весь диапазон
-    perform public.recalculate_ratings_for_date_range(v_start_date, v_end_date);
-    
-    raise notice 'Updating aggregated ratings...';
-    
-    -- 4. Обновляем агрегированные рейтинги в таблицах staff, branches, businesses
-    for r_staff in select id from public.staff loop
-        begin
-            v_staff_rating := public.calculate_staff_rating(r_staff.id);
-            -- Если рейтинг NULL или 0, устанавливаем начальный рейтинг
-            if v_staff_rating is null or v_staff_rating = 0 then
-                v_staff_rating := v_default_rating;
-            end if;
-            update public.staff set rating_score = v_staff_rating where id = r_staff.id;
-        exception when others then
-            raise notice 'Error updating staff rating for staff_id=%: %', r_staff.id, SQLERRM;
-            -- Устанавливаем минимальный рейтинг при ошибке
-            update public.staff set rating_score = v_default_rating where id = r_staff.id and (rating_score is null or rating_score = 0);
-        end;
-    end loop;
 
-    for r_branch in select id from public.branches loop
-        begin
-            v_branch_rating := public.calculate_branch_rating(r_branch.id);
-            -- Если рейтинг NULL или 0, рассчитываем как средний рейтинг сотрудников
-            if v_branch_rating is null or v_branch_rating = 0 then
-                select coalesce(avg(rating_score), v_default_rating) into v_branch_rating
-                from public.staff
-                where branch_id = r_branch.id and is_active = true;
-            end if;
-            update public.branches set rating_score = v_branch_rating where id = r_branch.id;
-        exception when others then
-            raise notice 'Error updating branch rating for branch_id=%: %', r_branch.id, SQLERRM;
-            -- Устанавливаем минимальный рейтинг при ошибке
-            update public.branches set rating_score = v_default_rating where id = r_branch.id and (rating_score is null or rating_score = 0);
-        end;
-    end loop;
-
-    for r_biz in select id from public.businesses loop
-        begin
-            v_biz_rating := public.calculate_biz_rating(r_biz.id);
-            -- Если рейтинг NULL или 0, рассчитываем как средний рейтинг филиалов
-            if v_biz_rating is null or v_biz_rating = 0 then
-                select coalesce(avg(rating_score), v_default_rating) into v_biz_rating
-                from public.branches
-                where biz_id = r_biz.id and is_active = true;
-            end if;
-            update public.businesses set rating_score = v_biz_rating where id = r_biz.id;
-        exception when others then
-            raise notice 'Error updating biz rating for biz_id=%: %', r_biz.id, SQLERRM;
-            -- Устанавливаем минимальный рейтинг при ошибке
-            update public.businesses set rating_score = v_default_rating where id = r_biz.id and (rating_score is null or rating_score = 0);
-        end;
-    end loop;
-    
-    raise notice 'Rating initialization completed';
+    v_end_date := (timezone('Asia/Bishkek', now()))::date - 1;
+    perform public.recalculate_ratings_for_date_range(v_end_date - p_days_back, v_end_date);
+    perform public.update_all_aggregated_ratings();
 end;
 $function$
 ;
@@ -9027,6 +9186,17 @@ end;
 $function$
 ;
 
+-- signature: public.recompute_review_ratings()
+CREATE OR REPLACE FUNCTION public.recompute_review_ratings()
+ RETURNS integer
+ LANGUAGE sql
+ SECURITY DEFINER
+ SET search_path TO 'pg_catalog', 'public'
+AS $function$
+    select private.refresh_review_ratings(null, null, null);
+$function$
+;
+
 -- signature: public.record_billing_refund(uuid,bigint,text,text,uuid)
 CREATE OR REPLACE FUNCTION public.record_billing_refund(p_payment uuid, p_amount_tyiyn bigint, p_reason text, p_reference text, p_actor uuid)
  RETURNS jsonb
@@ -10553,6 +10723,26 @@ end;
 $function$
 ;
 
+-- signature: public.staff_ranking_badges(uuid[])
+CREATE OR REPLACE FUNCTION public.staff_ranking_badges(p_staff_ids uuid[])
+ RETURNS TABLE(staff_id uuid, place integer, period_kind text, period_start date, city text, specialty text)
+ LANGUAGE sql
+ STABLE SECURITY DEFINER
+ SET search_path TO 'pg_catalog', 'public'
+AS $function$
+    select distinct on (r.staff_id) r.staff_id, r.place, r.period_kind, r.period_start, r.city, sp.slug
+      from public.staff_rankings r
+      join public.staff s on s.id = r.staff_id and s.is_active is true and s.ranking_opt_in
+      join public.businesses z on z.id = s.biz_id and z.is_approved is true and not z.ranking_opt_out
+      join public.specialties sp on sp.id = r.specialty_id
+     where r.staff_id = any((coalesce(p_staff_ids, '{}'::uuid[]))[1:200])
+       and r.place <= 10
+       and (r.period_start + case when r.period_kind = 'month' then interval '1 month' else interval '1 year' end)
+           > (now() at time zone 'Asia/Bishkek') - interval '12 months'
+     order by r.staff_id, r.place, r.period_start desc, r.period_kind desc;
+$function$
+;
+
 -- signature: public.staff_write_allowed(uuid,uuid)
 CREATE OR REPLACE FUNCTION public.staff_write_allowed(p_biz_id uuid, p_branch_id uuid)
  RETURNS boolean
@@ -10870,60 +11060,31 @@ CREATE OR REPLACE FUNCTION public.update_all_aggregated_ratings()
  LANGUAGE plpgsql
 AS $function$
 declare
-    r_staff record;
-    r_branch record;
-    r_biz record;
-    v_staff_rating numeric;
-    v_branch_rating numeric;
-    v_biz_rating numeric;
-    v_default_rating numeric := 50.0;
+    r record;
 begin
-    raise notice 'Updating aggregated ratings for all active staff, branches, and approved businesses...';
-
-    for r_staff in select id from public.staff where is_active = true loop
+    for r in select id from public.staff where is_active = true loop
         begin
-            v_staff_rating := public.calculate_staff_rating(r_staff.id);
-            if v_staff_rating is null then
-                v_staff_rating := v_default_rating;
-            end if;
-            update public.staff set rating_score = v_staff_rating where id = r_staff.id;
+            perform public.calculate_staff_rating(r.id);
         exception when others then
-            raise notice 'Error calculating staff rating for staff_id=%: %', r_staff.id, SQLERRM;
-            update public.staff set rating_score = v_default_rating where id = r_staff.id and rating_score is null;
+            raise notice 'Error calculating staff rating for staff_id=%: %', r.id, SQLERRM;
         end;
     end loop;
 
-    for r_branch in select id from public.branches where is_active = true loop
+    for r in select id from public.branches where is_active = true loop
         begin
-            v_branch_rating := public.calculate_branch_rating(r_branch.id);
-            if v_branch_rating is null then
-                select coalesce(avg(rating_score), v_default_rating) into v_branch_rating
-                from public.staff
-                where branch_id = r_branch.id and is_active = true and rating_score is not null;
-            end if;
-            update public.branches set rating_score = v_branch_rating where id = r_branch.id;
+            perform public.calculate_branch_rating(r.id);
         exception when others then
-            raise notice 'Error calculating branch rating for branch_id=%: %', r_branch.id, SQLERRM;
-            update public.branches set rating_score = v_default_rating where id = r_branch.id and rating_score is null;
+            raise notice 'Error calculating branch rating for branch_id=%: %', r.id, SQLERRM;
         end;
     end loop;
 
-    for r_biz in select id from public.businesses where is_approved = true loop
+    for r in select id from public.businesses where is_approved = true loop
         begin
-            v_biz_rating := public.calculate_biz_rating(r_biz.id);
-            if v_biz_rating is null then
-                select coalesce(avg(rating_score), v_default_rating) into v_biz_rating
-                from public.branches
-                where biz_id = r_biz.id and is_active = true and rating_score is not null;
-            end if;
-            update public.businesses set rating_score = v_biz_rating where id = r_biz.id;
+            perform public.calculate_biz_rating(r.id);
         exception when others then
-            raise notice 'Error calculating biz rating for biz_id=%: %', r_biz.id, SQLERRM;
-            update public.businesses set rating_score = v_default_rating where id = r_biz.id and rating_score is null;
+            raise notice 'Error calculating biz rating for biz_id=%: %', r.id, SQLERRM;
         end;
     end loop;
-
-    raise notice 'Aggregated ratings update completed';
 end;
 $function$
 ;
@@ -11106,8 +11267,8 @@ end;
 $function$
 ;
 
--- signature: public.update_service_group(uuid,uuid,uuid[],text,text,text,integer,numeric,numeric,boolean,text)
-CREATE OR REPLACE FUNCTION public.update_service_group(p_biz_id uuid, p_service_id uuid, p_branch_ids uuid[], p_name_ru text, p_name_ky text, p_name_en text, p_duration_min integer, p_price_from numeric, p_price_to numeric, p_active boolean, p_audience text DEFAULT NULL::text)
+-- signature: public.update_service_group(uuid,uuid,uuid[],text,text,text,integer,numeric,numeric,boolean,text,text)
+CREATE OR REPLACE FUNCTION public.update_service_group(p_biz_id uuid, p_service_id uuid, p_branch_ids uuid[], p_name_ru text, p_name_ky text, p_name_en text, p_duration_min integer, p_price_from numeric, p_price_to numeric, p_active boolean, p_audience text DEFAULT NULL::text, p_specialty text DEFAULT NULL::text)
  RETURNS jsonb
  LANGUAGE plpgsql
  SECURITY DEFINER
@@ -11117,6 +11278,7 @@ AS $function$
 declare
     v_name text;
     v_audience text;
+    v_specialty uuid;
     v_branches uuid[];
     v_missing uuid[];
     v_keep uuid[];
@@ -11128,7 +11290,7 @@ declare
     v_deleted integer := 0;
     v_archived integer := 0;
 begin
-    select name_ru, audience into v_name, v_audience from public.services where id = p_service_id and biz_id = p_biz_id;
+    select name_ru, audience, specialty_id into v_name, v_audience, v_specialty from public.services where id = p_service_id and biz_id = p_biz_id;
     if not found then
         raise exception using errcode = '42501', message = 'SERVICE_FORBIDDEN';
     end if;
@@ -11136,6 +11298,15 @@ begin
         raise exception using errcode = '22023', message = 'INVALID_AUDIENCE';
     end if;
     v_audience := coalesce(p_audience, v_audience);
+    -- The master rankings' specialty (docs/RATINGS_V2.md §3): NULL keeps it, '' clears it, else a slug.
+    if p_specialty = '' then
+        v_specialty := null;
+    elsif p_specialty is not null then
+        select id into v_specialty from public.specialties where slug = p_specialty;
+        if not found then
+            raise exception using errcode = '22023', message = 'INVALID_SPECIALTY';
+        end if;
+    end if;
 
     select array_agg(distinct b) into v_branches from unnest(p_branch_ids) b where b is not null;
     if v_branches is null then
@@ -11174,12 +11345,13 @@ begin
 
     update public.services
        set name_ru = p_name_ru, name_ky = p_name_ky, name_en = p_name_en, duration_min = p_duration_min,
-           price_from = p_price_from, price_to = p_price_to, active = p_active, audience = v_audience
+           price_from = p_price_from, price_to = p_price_to, active = p_active, audience = v_audience,
+           specialty_id = v_specialty
      where biz_id = p_biz_id and name_ru = v_name and branch_id = any(v_keep);
     get diagnostics v_updated = row_count;
 
-    insert into public.services (biz_id, branch_id, name_ru, name_ky, name_en, duration_min, price_from, price_to, active, audience)
-    select p_biz_id, b, p_name_ru, p_name_ky, p_name_en, p_duration_min, p_price_from, p_price_to, p_active, v_audience
+    insert into public.services (biz_id, branch_id, name_ru, name_ky, name_en, duration_min, price_from, price_to, active, audience, specialty_id)
+    select p_biz_id, b, p_name_ru, p_name_ky, p_name_en, p_duration_min, p_price_from, p_price_to, p_active, v_audience, v_specialty
       from unnest(v_add) b;
 
     for v_copy in

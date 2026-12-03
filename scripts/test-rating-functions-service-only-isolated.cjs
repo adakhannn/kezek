@@ -120,6 +120,11 @@ let created = false;
         // The later business-day redefinition (ARCH-11) keeps the service-only grants.
         await applyMigrationFunctionsWhereExist(sql, '20261125100000_business_time_zone_days.sql');
         assert.equal(await sql(`select has_function_privilege('anon', 'public.calculate_staff_day_metrics(uuid,date)', 'EXECUTE')`), 'f');
+        // Ratings v2 (docs/RATINGS_V2.md §2) redefines the day, aggregate and initialisation functions; grants stay.
+        await applyMigrationFunctionsWhereExist(sql, '20261210090100_rating_index_fixes.sql');
+        for (const fn of functions) {
+            assert.equal(await sql(`select has_function_privilege('authenticated', 'public.${fn}', 'EXECUTE')`), 'f', `ratings v2: ${fn}`);
+        }
         await assertLiveFunctions(sql, { suite: 'test-rating-functions-service-only-isolated.cjs' });
         console.log('rating functions are service-only: ok');
     } finally {

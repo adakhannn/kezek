@@ -22,6 +22,8 @@ const read = (file) => fs.readFileSync(path.join(migrations, file), 'utf8').repl
 const bookableMigration = read('20261130090000_public_bookable_businesses.sql');
 const migration = read('20261209090000_audience_split.sql');
 const sideServiceMigration = read('20261209090100_audience_bookable_side_service.sql');
+// Ratings v2 redefines update_service_group with p_specialty (docs/RATINGS_V2.md §3).
+const specialtyMigration = read('20261210090200_service_specialties.sql');
 
 const container = `kezek-audience-split-${randomUUID()}`;
 const docker = (args, input = '') => new Promise((resolve, reject) => {
@@ -177,6 +179,7 @@ let created = false;
 
         await sql(migration);
         await sql(sideServiceMigration);
+        await sql(specialtyMigration);
         await sql(Object.entries(CASES).map(([name, c]) => audienceSql(name, c)).join('\n'));
 
         // Existing and new rows default to `all`; profiles to NULL.
@@ -232,7 +235,7 @@ let created = false;
         assert.equal(await sql(`select string_agg(r || '=' || has_function_privilege(r, 'public.public_bookable_business_ids_for(text)', 'EXECUTE'), ',' order by r)
             from unnest(array['anon','authenticated','service_role']) r`), 'anon=true,authenticated=true,service_role=true');
         assert.equal(await sql(`select exists (select 1 from aclexplode((select proacl from pg_proc where proname = 'public_bookable_business_ids_for')) a where a.grantee = 0)`), 'f');
-        const groupSignature = 'public.update_service_group(uuid, uuid, uuid[], text, text, text, integer, numeric, numeric, boolean, text)';
+        const groupSignature = 'public.update_service_group(uuid, uuid, uuid[], text, text, text, integer, numeric, numeric, boolean, text, text)';
         assert.equal(await sql(`select string_agg(r || '=' || has_function_privilege(r, '${groupSignature}', 'EXECUTE'), ',' order by r)
             from unnest(array['anon','authenticated','service_role']) r`), 'anon=false,authenticated=false,service_role=true');
         assert.equal(await sql(`select count(*) from pg_proc where proname = 'update_service_group'`), '1', 'the old signature is dropped');
@@ -259,6 +262,7 @@ let created = false;
         const before = await sql(`select md5(string_agg(concat_ws(':', id, audience), ',' order by id)) from (select id, audience from public.businesses union all select id, audience from public.services) x`);
         await sql(migration);
         await sql(sideServiceMigration);
+        await sql(specialtyMigration);
         assert.equal(await sql(`select md5(string_agg(concat_ws(':', id, audience), ',' order by id)) from (select id, audience from public.businesses union all select id, audience from public.services) x`), before);
         assert.equal(await asRole('anon', `select array_to_string(public.public_bookable_business_ids_for('men'), ',')`), expectedFor('men'));
 
