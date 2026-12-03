@@ -120,6 +120,8 @@ export type BusinessSettings = ContactFields & {
     audience?: BusinessAudience;
     /** The business keeps out of the Kezek masters ranking (docs/RATINGS_V2.md §3); missing on an older server. */
     ranking_opt_out?: boolean;
+    /** «Просить клиентов оставить отзыв» (docs/REVIEW_REQUESTS.md); missing on an older server. */
+    review_requests_enabled?: boolean;
 };
 
 type Envelope<T> = { ok?: boolean; data?: T; archived?: boolean };
@@ -174,7 +176,7 @@ export const catalogApi = {
         !!(await call(bizId, `/dashboard/branches/${id(branchId)}/promotions/${id(promotionId)}`, { method: 'DELETE' })).archived,
 
     settings: (bizId: string) => read<BusinessSettings>(bizId, '/dashboard/contact-settings'),
-    saveSettings: async (bizId: string, patch: Partial<BusinessSettings> & { rankingOptOut?: boolean }) => {
+    saveSettings: async (bizId: string, patch: Partial<BusinessSettings> & { rankingOptOut?: boolean; reviewRequests?: boolean }) => {
         const response = await call<BusinessSettings>(bizId, '/dashboard/contact-settings', post(patch));
         return response.data ?? null;
     },

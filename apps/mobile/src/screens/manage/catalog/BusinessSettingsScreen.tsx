@@ -1,4 +1,4 @@
-import { useMemo, useState } from 'react';
+import { useMemo, useState, type ComponentProps } from 'react';
 import { Modal, Pressable, ScrollView, StyleSheet, Text, View } from 'react-native';
 import { Ionicons } from '@expo/vector-icons';
 import { useQuery, useQueryClient } from '@tanstack/react-query';
@@ -58,8 +58,32 @@ export default function BusinessSettingsScreen({ route }: Props) {
                     {query.data!.audience ? <AudienceForm bizId={bizId} initial={query.data!.audience} /> : null}
                     <TimeZoneForm bizId={bizId} initial={query.data!.tz} />
                     <ShiftLocationForm bizId={bizId} initial={query.data!.shift_open_radius_m === undefined ? 300 : query.data!.shift_open_radius_m} />
+                    {typeof query.data!.review_requests_enabled === 'boolean' ? (
+                        <SwitchSettingForm
+                            bizId={bizId}
+                            initial={query.data!.review_requests_enabled}
+                            field="review_requests_enabled"
+                            patchKey="reviewRequests"
+                            sectionTitle={t('ratings.reviewRequests.settingsTitle')}
+                            title={t('ratings.reviewRequests.setting')}
+                            subtitle={t('ratings.reviewRequests.settingHint')}
+                            icon="star-outline"
+                            testID="settings-review-requests"
+                        />
+                    ) : null}
                     {typeof query.data!.ranking_opt_out === 'boolean' ? (
-                        <RankingOptOutForm bizId={bizId} initial={query.data!.ranking_opt_out} />
+                        <SwitchSettingForm
+                            bizId={bizId}
+                            initial={query.data!.ranking_opt_out}
+                            field="ranking_opt_out"
+                            patchKey="rankingOptOut"
+                            sectionTitle={t('ratings.settings.title')}
+                            title={t('ratings.settings.optOut')}
+                            subtitle={t('ratings.settings.optOutHint')}
+                            icon="trophy-outline"
+                            testID="settings-ranking"
+                            switchTestID="settings-ranking-opt-out"
+                        />
                     ) : null}
                 </Screen>
             )}
@@ -137,12 +161,26 @@ function ContactsForm({ bizId, initial }: { bizId: string; initial: BusinessSett
     );
 }
 
+type SwitchSettingProps = {
+    bizId: string;
+    initial: boolean;
+    field: 'ranking_opt_out' | 'review_requests_enabled';
+    patchKey: 'rankingOptOut' | 'reviewRequests';
+    sectionTitle: string;
+    title: string;
+    subtitle: string;
+    icon: ComponentProps<typeof ListRow>['icon'];
+    testID: string;
+    switchTestID?: string;
+};
+
 /**
- * «Не участвовать в рейтинге лучших мастеров» (businesses.ranking_opt_out, docs/RATINGS_V2.md §3), as the
- * website's RankingOptOutSettingsForm: the whole salon stays out of the Kezek masters ranking, even for
- * masters who agreed. Saved at once (POST /api/dashboard/contact-settings { rankingOptOut }).
+ * One switch of the business saved at once (POST /api/dashboard/contact-settings), as the website's forms:
+ * «Не участвовать в рейтинге лучших мастеров» (businesses.ranking_opt_out, docs/RATINGS_V2.md §3: the whole
+ * salon stays out of the masters ranking) and «Просить клиентов оставить отзыв»
+ * (businesses.review_requests_enabled, docs/REVIEW_REQUESTS.md: on by default).
  */
-function RankingOptOutForm({ bizId, initial }: { bizId: string; initial: boolean }) {
+function SwitchSettingForm({ bizId, initial, field, patchKey, sectionTitle, title, subtitle, icon, testID, switchTestID }: SwitchSettingProps) {
     const { t } = useLanguage();
     const queryClient = useQueryClient();
     const [optOut, setOptOut] = useState(initial);
@@ -155,8 +193,8 @@ function RankingOptOutForm({ bizId, initial }: { bizId: string; initial: boolean
         setSaving(true);
         setMessage(null);
         try {
-            await catalogApi.saveSettings(bizId, { rankingOptOut: next });
-            queryClient.setQueryData<BusinessSettings>(catalogKeys.settings(bizId), (current) => current && { ...current, ranking_opt_out: next });
+            await catalogApi.saveSettings(bizId, { [patchKey]: next });
+            queryClient.setQueryData<BusinessSettings>(catalogKeys.settings(bizId), (current) => current && { ...current, [field]: next });
             // The overview's «Ваши мастера в рейтинге Kezek» reads it again.
             void queryClient.invalidateQueries({ queryKey: catalogKeys.all(bizId) });
             setMessage({ variant: 'success', text: t('ratings.settings.saved') });
@@ -174,17 +212,17 @@ function RankingOptOutForm({ bizId, initial }: { bizId: string; initial: boolean
     };
 
     return (
-        <Section title={t('ratings.settings.title')} testID="settings-ranking">
+        <Section title={sectionTitle} testID={testID}>
             <ListGroup>
                 <ListRow
-                    icon="trophy-outline"
-                    title={t('ratings.settings.optOut')}
-                    subtitle={t('ratings.settings.optOutHint')}
-                    numberOfLines={2}
+                    icon={icon}
+                    title={title}
+                    subtitle={subtitle}
+                    numberOfLines={3}
                     switchValue={optOut}
                     onSwitchChange={(value) => void save(value)}
                     disabled={saving}
-                    testID="settings-ranking-opt-out"
+                    testID={switchTestID ?? `${testID}-switch`}
                 />
             </ListGroup>
             {message ? <FeedbackBanner variant={message.variant} message={message.text} compact /> : null}

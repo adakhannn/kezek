@@ -141,6 +141,13 @@ describe('a tapped notification opens the booking', () => {
         expect(bookingUrlFromNotification(response({ type: 'other', bizId: BOOKING_ID }))).toBeNull();
     });
 
+    test('a review request opens its review screen, not the booking; a malformed token opens nothing', () => {
+        const token = 'A'.repeat(40) + '_-9';
+        expect(bookingUrlFromNotification(response({ type: 'review_request', bookingId: BOOKING_ID, token }))).toBe(`kezek://r/${token}`);
+        expect(bookingUrlFromNotification(response({ type: 'review_request', bookingId: BOOKING_ID, token: '../cabinet' }))).toBeNull();
+        expect(bookingUrlFromNotification(response({ type: 'review_request', bookingId: BOOKING_ID }))).toBeNull();
+    });
+
     test('cold start and running app', async () => {
         jest.mocked(Notifications.getLastNotificationResponseAsync).mockResolvedValueOnce(response({ bookingId: BOOKING_ID }));
         await expect(initialNotificationUrl()).resolves.toBe(`kezek://booking/${BOOKING_ID}`);

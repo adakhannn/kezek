@@ -9,6 +9,7 @@ import { space } from '../../constants/theme';
 import Avatar from '../../components/ui/Avatar';
 import Button from '../../components/ui/Button';
 import EmptyState from '../../components/ui/EmptyState';
+import FeedbackBanner from '../../components/ui/FeedbackBanner';
 import { ListGroup } from '../../components/ui/ListRow';
 import RankingBadgeChip from '../../components/ui/RankingBadgeChip';
 import RatingBadge, { reviewRatingA11yLabel } from '../../components/ui/RatingBadge';
@@ -97,6 +98,12 @@ export default function BookingStep3Staff() {
             next={{ title: t('booking.nav.next'), onPress: handleNext, disabled: !bookingData.staffId }}
         >
             {context}
+            {/* «Записаться снова» whose master no longer takes online bookings (docs/REBOOK.md). */}
+            {bookingData.rebook?.staffNotice && !bookingData.staffId ? (
+                <View testID="rebook-staff-notice">
+                    <FeedbackBanner variant="warning" compact message={t('booking.rebook.staffUnavailable')} />
+                </View>
+            ) : null}
             <Section title={t('booking.progress.staff')}>
                 <ListGroup inset>
                     {/* "Any master" (C4): the times of every master; the chosen time names the master. */}

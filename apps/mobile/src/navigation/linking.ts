@@ -78,6 +78,15 @@ export const linking: LinkingOptions<RootStackParamList> = {
                     bizId: (bizId: string) => bizId,
                 },
             },
+            // A review request (push { type: 'review_request', token } or the /r/<token> link of an
+            // e-mail or message): the anonymous review screen. kezek://review/<token> is the same.
+            ReviewRequest: {
+                path: 'r/:token',
+                alias: ['review/:token'],
+                parse: {
+                    token: (token: string) => token,
+                },
+            },
             Promotions: {
                 path: 'b/:slug/promotions',
                 parse: {

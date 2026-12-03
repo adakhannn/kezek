@@ -17,6 +17,7 @@ import { getPromotionTitle } from '../../utils/i18n';
 import BookingLoadError from './BookingLoadError';
 import { BookingContextLine, BookingOptionRow, BookingStepScreen, BookingStepSkeleton } from './BookingStepLayout';
 import { useBookingStep1Business } from './useBookingStep1Business';
+import { openRebookSteps } from './bookingFlowNavigation';
 import type { BookingInitialData } from '../bookingFlow/useBookingScreenData';
 
 type RouteParams = {
@@ -25,7 +26,16 @@ type RouteParams = {
     branch?: string;
     /** A master chosen before the flow («Лучшие мастера», a ?staff= link): kept while they do the chosen services. */
     staff?: string;
+    /** «Записаться снова» (rebook '1', docs/REBOOK.md): the visit's services; one id or several (?service=…&service=…). */
+    service?: string | string[];
+    rebook?: string;
 };
+
+/** The service ids of a route preset: one, several (a repeated ?service=), or none. */
+export function presetServiceIds(service: string | string[] | undefined): string[] {
+    const list = Array.isArray(service) ? service : service ? [service] : [];
+    return [...new Set(list.filter((id) => typeof id === 'string' && id.length > 0))];
+}
 
 type NavigationProp = NativeStackNavigationProp<RootStackParamList>;
 type BookingStep1RouteProp = NavigationRouteProp<{ params: RouteParams }, 'params'>;
@@ -37,8 +47,10 @@ type BookingStep1BranchProps = {
 export default function BookingStep1Branch({ initialData }: BookingStep1BranchProps) {
     const navigation = useNavigation<NavigationProp>();
     const route = useRoute<BookingStep1RouteProp>();
-    const { slug, branch: presetBranch, staff: presetStaff } = route.params || {};
-    const { bookingData, hydrateInitialData, setBranchId, setStaffId } = useBooking();
+    const { slug, branch: presetBranch, staff: presetStaff, service: presetService, rebook } = route.params || {};
+    const rebookServices = rebook === '1' && presetBranch ? presetServiceIds(presetService) : [];
+    const rebookKey = rebookServices.join(',');
+    const { bookingData, hydrateInitialData, setBranchId, setStaffId, applyRebookPreset } = useBooking();
     const presetApplied = useRef<string | null>(null);
     const { t } = useLanguage();
     const preparedData = initialData?.business.slug === slug ? initialData : undefined;
@@ -56,15 +68,22 @@ export default function BookingStep1Branch({ initialData }: BookingStep1BranchPr
 
     // Once per preset: a later tap on another branch is the client's choice and stays.
     // The master is set after the branch (choosing a branch clears the master), as the website's ?staff=.
+    // «Записаться снова» (docs/REBOOK.md): branch, services and master at once, then the time step (the
+    // nearest free day is looked up there) or, without a master, the master step with a notice.
     useEffect(() => {
-        const presetKey = `${presetBranch ?? ''}|${presetStaff ?? ''}`;
+        const presetKey = `${presetBranch ?? ''}|${presetStaff ?? ''}|${rebookKey}`;
         if ((!presetBranch && !presetStaff) || presetApplied.current === presetKey) return;
         if (bookingData.business?.slug !== slug) return;
         if (presetBranch && !bookingData.branches.some((branch) => branch.id === presetBranch)) return;
         presetApplied.current = presetKey;
+        if (presetBranch && rebookKey) {
+            applyRebookPreset({ branchId: presetBranch, serviceIds: rebookKey.split(','), staffId: presetStaff ?? '' });
+            navigation.dispatch(openRebookSteps(presetStaff ? 'time' : 'staff'));
+            return;
+        }
         if (presetBranch && bookingData.branchId !== presetBranch) setBranchId(presetBranch);
         if (presetStaff) setStaffId(presetStaff);
-    }, [presetBranch, presetStaff, slug, bookingData.business?.slug, bookingData.branches, bookingData.branchId, setBranchId, setStaffId]);
+    }, [presetBranch, presetStaff, rebookKey, slug, bookingData.business?.slug, bookingData.branches, bookingData.branchId, setBranchId, setStaffId, applyRebookPreset, navigation]);
 
     const handleSelectBranch = (branchId: string) => {
         setBranchId(branchId);

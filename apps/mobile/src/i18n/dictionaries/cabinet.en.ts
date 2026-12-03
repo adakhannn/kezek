@@ -298,4 +298,12 @@ export const cabinetEn: Record<keyof typeof cabinetRu, string> = {
     'cabinet.profile.telegram.notLinked': 'Not linked: Telegram notifications and sign-in are unavailable.',
     'cabinet.profile.telegram.link': 'Link Telegram',
     'cabinet.profile.telegram.linkHint': 'Linking opens on the Kezek website, signed in automatically. When you come back, pull the profile down to refresh.',
+    'cabinet.bookings.card.actions.bookAgain': 'Book again',
+    'cabinet.rebook.title': 'Book again',
+    'cabinet.rebook.subtitle': 'The same master and services — just pick a time',
+    'cabinet.rebook.action.slots': 'Pick a time',
+    'cabinet.rebook.action.chooseStaff': 'Choose a master',
+    'cabinet.rebook.action.businessPage': 'Open the salon page',
+    'cabinet.rebook.servicesUnavailable': 'This service is no longer offered — see others on the salon page',
+    'cabinet.rebook.lastVisit': 'Last visit: {date}',
 };

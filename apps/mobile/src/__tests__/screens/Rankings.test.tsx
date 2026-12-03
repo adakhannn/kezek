@@ -191,6 +191,35 @@ describe('the owner', () => {
         expect(await screen.findByText('Сохранено')).toBeTruthy();
     });
 
+    test('«Просить клиентов оставить отзыв» is on by default and saved at once; an older server hides it', async () => {
+        const posts: unknown[] = [];
+        let enabled: boolean | undefined = true;
+        mockApi((endpoint, options) => {
+            if (endpoint === '/dashboard/contact-settings' && options?.method === 'POST') {
+                posts.push(JSON.parse(String(options.body)));
+                return { ok: true, data: { review_requests_enabled: false } };
+            }
+            if (endpoint === '/dashboard/contact-settings') {
+                return { ok: true, data: { contact_phone: null, contact_whatsapp: null, contact_email: null, website_url: null, tz: 'Asia/Bishkek', review_requests_enabled: enabled } };
+            }
+            return { ok: true };
+        });
+        const props = { route: { params: { bizId: 'biz-1', bizName: 'Low Fade' } } } as unknown as React.ComponentProps<typeof BusinessSettingsScreen>;
+        const view = renderWithQuery(<BusinessSettingsScreen {...props} />);
+
+        const row = await screen.findByTestId('settings-review-requests-switch');
+        expect(screen.getByText('Просить клиентов оставить отзыв')).toBeTruthy();
+        fireEvent.press(row);
+        await waitFor(() => expect(posts).toEqual([{ reviewRequests: false }]));
+        expect(await screen.findByText('Сохранено')).toBeTruthy();
+        view.unmount();
+
+        enabled = undefined;
+        renderWithQuery(<BusinessSettingsScreen {...props} />);
+        await screen.findByTestId('manage-settings-screen');
+        expect(screen.queryByTestId('settings-review-requests')).toBeNull();
+    });
+
     test('the service specialty: one value per group, sent as the website; an older server is left alone', () => {
         const service: ServiceForEdit = {
             service: { id: 's-1', name_ru: 'Стрижка', name_ky: null, name_en: null, duration_min: 30, price_from: 500, price_to: 0, active: true, branch_id: 'br-1', specialty: 'barber' },

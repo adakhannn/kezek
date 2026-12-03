@@ -28,6 +28,33 @@ export function routesAfterBooking<R extends StackRoute>(routes: readonly R[], b
     return { routes: next, index: next.length - 1 };
 }
 
+/** The steps a «Записаться снова» preset opens over the first one: the time step, or the master step without a master. */
+export type RebookTarget = 'time' | 'staff';
+const REBOOK_STEPS: Record<RebookTarget, (keyof RootStackParamList)[]> = {
+    staff: ['BookingStep2Service', 'BookingStep3Staff'],
+    time: ['BookingStep2Service', 'BookingStep3Staff', 'BookingStep4Date', 'BookingStep5Time'],
+};
+
+/**
+ * The root stack after a «Записаться снова» preset (docs/REBOOK.md): the steps in between are stacked
+ * under the target, so Back walks through date, master and services as in a flow the client went through.
+ * Steps already open after the first one are replaced.
+ */
+export function routesForRebook<R extends StackRoute>(routes: readonly R[], target: RebookTarget): { routes: StackRoute[]; index: number } {
+    const steps = new Set<string>(REBOOK_STEPS.time);
+    const base: StackRoute[] = routes.filter((route) => !steps.has(route.name) && route.name !== 'BookingStep6Confirm');
+    const next = [...base, ...REBOOK_STEPS[target].map((name) => ({ name }))];
+    return { routes: next, index: next.length - 1 };
+}
+
+/** The navigation action that opens the steps of a «Записаться снова» preset. */
+export function openRebookSteps(target: RebookTarget) {
+    return (state: NavigationState | PartialState<NavigationState>) => {
+        const { routes, index } = routesForRebook(state.routes as StackRoute[], target);
+        return CommonActions.reset({ ...state, routes, index } as Parameters<typeof CommonActions.reset>[0]);
+    };
+}
+
 /** The navigation action that replaces the wizard with the new booking's details. */
 export function showBookingDetailsAfterBooking(bookingId: string) {
     return (state: NavigationState | PartialState<NavigationState>) => {

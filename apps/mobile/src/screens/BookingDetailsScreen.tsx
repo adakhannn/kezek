@@ -14,6 +14,8 @@ import { BookingDetailsSections } from './bookingDetails/BookingDetailsSections'
 import { RescheduleSheet } from './bookingDetails/RescheduleSheet';
 import { useBookingDetailsData } from './bookingDetails/useBookingDetailsData';
 import { ReviewSheet } from './cabinet/ReviewSheet';
+import { useBookingSessionUser } from './booking/useBookingSessionUser';
+import { openRebook, useRebookCandidates } from './rebook/rebookApi';
 
 type BookingDetailsRouteParams = {
     id: string;
@@ -75,7 +77,16 @@ export default function BookingDetailsScreen() {
         },
     });
 
+    // A completed visit repeats with «Записаться снова» (docs/REBOOK.md): same branch, master and services.
+    const { userId } = useBookingSessionUser();
+    const rebookQuery = useRebookCandidates(booking?.status === 'paid' && !isStaffView && !offlineSavedAt ? userId : null);
+    const rebookCandidate = booking ? rebookQuery.data?.find((candidate) => candidate.booking_id === booking.id) : undefined;
+
     const handleRepeat = () => {
+        if (rebookCandidate) {
+            openRebook(navigation, rebookCandidate);
+            return;
+        }
         const slug = booking?.business?.slug;
         if (!slug) {
             showToast(t('cabinet.details.repeatError'), 'error');
@@ -154,6 +165,7 @@ export default function BookingDetailsScreen() {
                 isCancelling={isCancelling}
                 primaryPhone={primaryPhone}
                 onRepeat={handleRepeat}
+                repeatLabel={rebookCandidate ? t('cabinet.bookings.card.actions.bookAgain') : undefined}
                 onCancel={handleCancel}
                 canReschedule={canReschedule}
                 startedNotice={startedNotice}

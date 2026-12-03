@@ -308,7 +308,7 @@ Limiter: `public/shared` = 10 / 60 секунд, `publicRead` = 300 / 60 сек�
 <!-- api-contract: GET /api/mobile/rebook-candidates -->
 ### GET `/api/mobile/rebook-candidates`
 
-Блок «Записаться снова» ([REBOOK](../REBOOK.md), 4 декабря 2026): последние различные сочетания (бизнес, мастер, услуги) из выполненных визитов клиента с готовым пресетом записи. Сайт показывает тот же блок в кабинете (считает его на сервере той же функцией), приложение — контракт для будущего экрана. Источники: [route](../../apps/web/src/app/api/mobile/rebook-candidates/route.ts) → [HTTP](../../apps/web/src/lib/rebookCandidatesHttpService.ts) → [service](../../apps/web/src/lib/rebookCandidates.ts). Проверено jest-тестами (`rebookCandidates.test.ts`, `rebook-candidates.test.ts`), 4 декабря 2026; на развёрнутом окружении не выполнялось.
+Блок «Записаться снова» ([REBOOK](../REBOOK.md), 4 декабря 2026): последние различные сочетания (бизнес, мастер, услуги) из выполненных визитов клиента с готовым пресетом записи. Сайт показывает тот же блок в кабинете (считает его на сервере той же функцией), приложение — блок в кабинете и кнопка у выполненного визита ([REBOOK](../REBOOK.md), раздел «Приложение»). Источники: [route](../../apps/web/src/app/api/mobile/rebook-candidates/route.ts) → [HTTP](../../apps/web/src/lib/rebookCandidatesHttpService.ts) → [service](../../apps/web/src/lib/rebookCandidates.ts). Проверено jest-тестами (`rebookCandidates.test.ts`, `rebook-candidates.test.ts`), 4 декабря 2026; на развёрнутом окружении не выполнялось.
 
 | Аспект | Контракт |
 | --- | --- |

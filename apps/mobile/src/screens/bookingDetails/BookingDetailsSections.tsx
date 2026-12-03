@@ -27,6 +27,8 @@ type Props = {
     benefitRescheduleNotice: boolean;
     primaryPhone: string | null;
     onRepeat: () => void;
+    /** «Записаться снова» of a completed visit instead of «Повторить запись» (docs/REBOOK.md). */
+    repeatLabel?: string;
     onCancel: () => void;
     onReschedule: () => void;
     onCall: () => void;
@@ -60,6 +62,7 @@ export function BookingDetailsSections({
     benefitRescheduleNotice,
     primaryPhone,
     onRepeat,
+    repeatLabel,
     onCancel,
     onReschedule,
     onCall,
@@ -102,7 +105,7 @@ export function BookingDetailsSections({
             testID="booking-details-screen"
             // "Повторить запись" belongs to a visit that is over; an upcoming one is managed by its own actions.
             footer={isStaffView || canCancel || canReschedule ? undefined : (
-                <ActionBar primary={{ title: t('cabinet.details.repeat'), onPress: onRepeat }} />
+                <ActionBar primary={{ title: repeatLabel ?? t('cabinet.details.repeat'), onPress: onRepeat, testID: 'booking-details-repeat' }} />
             )}
         >
             {isOffline ? (

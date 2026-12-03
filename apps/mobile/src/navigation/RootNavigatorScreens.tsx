@@ -36,6 +36,7 @@ import RoleApplicationScreen from '../screens/apply/RoleApplicationScreen';
 import RoleApplyScreen from '../screens/apply/RoleApplyScreen';
 import PromotionsScreen from '../screens/business/PromotionsScreen';
 import TopMastersScreen from '../screens/rankings/TopMastersScreen';
+import ReviewRequestScreen from '../screens/reviewRequest/ReviewRequestScreen';
 import ManageAnalyticsScreen from '../screens/manage/analytics/ManageAnalyticsScreen';
 import ManageBillingChooseScreen from '../screens/manage/billing/ManageBillingChooseScreen';
 import ManageBillingInvoiceScreen from '../screens/manage/billing/ManageBillingInvoiceScreen';
@@ -110,6 +111,11 @@ function ParityStackScreens(Stack: RootStack, t: Translate) {
                 name="TopMasters"
                 component={TopMastersScreen}
                 options={detail(t('ratings.top.title'), t('nav.eyebrow.discovery'))}
+            />
+            <Stack.Screen
+                name="ReviewRequest"
+                component={ReviewRequestScreen}
+                options={detail(t('ratings.reviewRequest.metaTitle'), t('nav.eyebrow.booking'))}
             />
             <Stack.Screen
                 name="BusinessApply"

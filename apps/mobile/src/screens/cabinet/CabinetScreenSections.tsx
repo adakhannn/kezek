@@ -32,6 +32,8 @@ import { CabinetWorkspacesBlock } from './CabinetWorkspacesBlock';
 import { StaffInvitationsBlock } from './StaffInvitationsBlock';
 import { bookingTitle, type Booking } from './types';
 import { VisitPackagesBlock } from './VisitPackagesBlock';
+import { RebookBlock } from './RebookBlock';
+import { openRebook, useRebookCandidates, type RebookCandidate } from '../rebook/rebookApi';
 
 export const CABINET_STACKED_HEADER_MAX_WIDTH = 420;
 
@@ -118,6 +120,9 @@ export function CabinetScreenSections({
     const isHistory = activeTab === 'history';
     const visibleBookings = isHistory ? pastBookings : upcomingBookings;
     const featuredBooking = upcomingBookings[0] ?? null;
+    // «Записаться снова» of a completed visit (docs/REBOOK.md): the visits the server returned a preset for.
+    const rebookQuery = useRebookCandidates(isOfflineData ? null : userId);
+    const rebookByBooking = new Map<string, RebookCandidate>((rebookQuery.data ?? []).map((candidate) => [candidate.booking_id, candidate]));
     const syncLabel = lastSyncAt ? `${formatDate(lastSyncAt, locale)} • ${formatTime(lastSyncAt)}` : t('cabinet.sync.pending');
 
     // Older history pages load as the history list is scrolled to its end (B11).
@@ -208,6 +213,7 @@ export function CabinetScreenSections({
                 <>
                     <StaffInvitationsBlock userId={userId} />
                     <VisitPackagesBlock userId={userId} />
+                    {!isOfflineData ? <RebookBlock userId={userId} /> : null}
                 </>
             ) : null}
 
@@ -255,6 +261,10 @@ export function CabinetScreenSections({
                                     booking={booking}
                                     isHistory={isHistory}
                                     onReview={!isOfflineData && onReview ? () => onReview(booking) : undefined}
+                                    onRebook={(() => {
+                                        const candidate = booking.status === 'paid' ? rebookByBooking.get(booking.id) : undefined;
+                                        return candidate ? () => openRebook(navigation, candidate) : undefined;
+                                    })()}
                                 />
                             </MotionPressable>
                         ))}
@@ -348,7 +358,7 @@ function CabinetTab({ label, accessibilityLabel, count, selected, onPress }: {
 }
 
 /** One booking: service and state, the time, the master and the place, benefits and the review. */
-function BookingCard({ booking, isHistory, onReview }: { booking: Booking; isHistory: boolean; onReview?: () => void }) {
+function BookingCard({ booking, isHistory, onReview, onRebook }: { booking: Booking; isHistory: boolean; onReview?: () => void; onRebook?: () => void }) {
     const { t, locale } = useLanguage();
     const statusText = getStatusText(booking.status, locale);
     const benefitAmount = booking.promotion?.final_amount ?? booking.package?.final_amount ?? null;
@@ -410,6 +420,18 @@ function BookingCard({ booking, isHistory, onReview }: { booking: Booking; isHis
                             leadingIcon={<Ionicons name="star-outline" size={16} color={colors.text.primary} />}
                         />
                     ) : null}
+                </View>
+            ) : null}
+            {onRebook ? (
+                <View style={styles.bookingFooter}>
+                    <View />
+                    <Button
+                        title={t('cabinet.bookings.card.actions.bookAgain')}
+                        onPress={onRebook}
+                        size="sm"
+                        leadingIcon={<Ionicons name="refresh" size={16} color={colors.text.light} />}
+                        testID={`booking-book-again-${booking.id}`}
+                    />
                 </View>
             ) : null}
         </Card>

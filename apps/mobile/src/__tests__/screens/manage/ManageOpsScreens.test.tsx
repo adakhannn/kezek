@@ -91,6 +91,7 @@ describe('business management screens', () => {
                         timezone: 'Asia/Bishkek', bookingsToday: 0, staffActive: 3, servicesActive: 6, branchesCount: 1, needOnboarding: false,
                         launchChecklist: launchChecklistFixture(ALL_LAUNCH_STEPS), canAddSelfAsStaff: false,
                         ratingScore: null, ratingConfigScope: 'global',
+                        reviewRequests: { asked: 12, answered: 5, days: 30 },
                         ratingWeights: { reviews: 40, productivity: 30, loyalty: 20, discipline: 10, windowDays: 30 },
                     },
                 };
@@ -116,6 +117,8 @@ describe('business management screens', () => {
         expect(screen.queryByText(/Бакыт/)).toBeNull();
         expect(screen.getByText('Согласились участвовать: 2 из 3')).toBeTruthy();
         expect(screen.getByText('Пока нет данных')).toBeTruthy();
+        // Review requests of 30 days (docs/REVIEW_REQUESTS.md), as the website's cabinet home.
+        expect(screen.getByText('Отзывы клиентов. За 30 дней: попросили 12, ответили 5')).toBeTruthy();
         expect(screen.getByTestId('rating-index-caption').props.children).toBe('Индекс работы, видит только команда');
         fireEvent.press(screen.getByText('Открыть рейтинг'));
         expect(mockNavigate).toHaveBeenCalledWith('TopMasters');

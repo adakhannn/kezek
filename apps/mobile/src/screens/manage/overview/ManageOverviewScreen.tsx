@@ -182,6 +182,14 @@ export default function ManageOverviewScreen() {
                 <BookingLinkSection url={data.bookingLink} bizName={data.bizName} ready={data.launchChecklist.ready} />
             ) : null}
 
+            {data.reviewRequests ? (
+                <Card variant="plain" padding="md" testID="overview-review-requests">
+                    <Text style={ui.muted}>
+                        {t('ratings.reviewRequests.homeStat', { asked: data.reviewRequests.asked, answered: data.reviewRequests.answered })}
+                    </Text>
+                </Card>
+            ) : null}
+
             {weights ? (
                 <Section
                     title={t('ops.home.rating.title')}

@@ -43,5 +43,23 @@
   `get_free_slots_service_day_v2` / `get_free_slots_complex_day_v1`, что и шаг «Время»).
 - Ссылка: `/b/<slug>/booking?step=5&branch=…&staff=…&service=…&rebook=1` (без мастера — `step=3`, без `staff`).
 - Приложение: `GET /api/mobile/rebook-candidates` (Bearer или cookie) — контракт в
-  [CLIENT_AND_AUTH_FLOWS](api/CLIENT_AND_AUTH_FLOWS.md#get-apimobilerebook-candidates). Экран в приложении ещё
-  не сделан.
+  [CLIENT_AND_AUTH_FLOWS](api/CLIENT_AND_AUTH_FLOWS.md#get-apimobilerebook-candidates).
+
+## Приложение (4 декабря 2026)
+
+- Кабинет: блок «Записаться снова» — до трёх карточек из `GET /api/mobile/rebook-candidates?limit=10`
+  ([RebookBlock](../apps/mobile/src/screens/cabinet/RebookBlock.tsx), [rebookApi](../apps/mobile/src/screens/rebook/rebookApi.ts));
+  без выполненных визитов или при ошибке чтения блока нет (как на сайте).
+- Кнопка «Записаться снова» у выполненного визита в истории и в деталях записи (вместо «Повторить запись»)
+  появляется, когда сервер вернул этот визит среди кандидатов: в списке записей приложения нет id филиала,
+  мастера и услуг, поэтому старый визит того же сочетания кнопки не получает (на сайте получает).
+- `slots`: маршрут `Booking` с `branch`, `staff`, `service[]`, `rebook: '1'` — те же параметры, что ссылка сайта,
+  поэтому ссылка `/b/<slug>/booking?…&rebook=1` в приложении работает так же. Филиал, услуги и мастер ставятся
+  разом ([BookingContext](../apps/mobile/src/contexts/BookingContext.tsx) `applyRebookPreset`), открываются шаги
+  2–5, и шаг «Время» ищет ближайший день со свободным временем мастера на 14 дней теми же RPC
+  ([useNearestSlotDay](../apps/mobile/src/screens/booking/useNearestSlotDay.ts)) с текстами сайта.
+- `choose_staff`: шаги 2–3, на шаге мастера — «Мастер больше не принимает онлайн — выберите другого», пока мастер не выбран.
+- `business_page`: экран бизнеса.
+- Услуги пресета остаются в списке, даже если «Для кого» их скрыл бы (`keepServiceIds`); другой филиал сбрасывает пресет.
+- Своей проверки пресета (как `view.tsx` сайта) в приложении нет: решение берётся из ответа сервера, шаг
+  мастера сам убирает мастера, который больше не выполняет все услуги, а запись всё проверяет заново.

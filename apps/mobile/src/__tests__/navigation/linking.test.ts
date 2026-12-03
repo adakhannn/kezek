@@ -28,12 +28,15 @@ describe('linking config', () => {
         expect(https).toEqual([
             { scheme: 'https', host: 'kezek.vercel.app', pathPrefix: '/b/' },
             { scheme: 'https', host: 'kezek.vercel.app', pathPrefix: '/booking/' },
+            // A review request link (docs/REVIEW_REQUESTS.md) opens the review screen.
+            { scheme: 'https', host: 'kezek.vercel.app', pathPrefix: '/r/' },
         ]);
         // The web cabinet handoff, magic link and password reset stay in the browser.
         const config = linking.config?.screens as Record<string, any>;
         expect(config.Business.path.startsWith('b/')).toBe(true);
         expect(config.Booking.path.startsWith('b/')).toBe(true);
         expect(config.BookingDetails.path.startsWith('booking/')).toBe(true);
+        expect(config.ReviewRequest.path.startsWith('r/')).toBe(true);
     });
 });
 
@@ -51,6 +54,16 @@ describe('links resolve to the public screens (C1)', () => {
         ]);
         expect(routesOf('b/salon/booking')?.[1]).toEqual({ name: 'Booking', params: { slug: 'salon' } });
         expect(routesOf('booking/abc')?.[1]).toEqual({ name: 'BookingDetails', params: { id: 'abc' } });
+    });
+
+    test('a review request link and a «Записаться снова» link of the website', () => {
+        const token = 'abcdefghijklmnopqrstuvwxyzABCDEFGHIJ0123-_9';
+        expect(routesOf(`r/${token}`)?.[1]).toEqual({ name: 'ReviewRequest', params: { token } });
+        expect(routesOf(`review/${token}`)?.[1]).toEqual({ name: 'ReviewRequest', params: { token } });
+        expect(routesOf('b/salon/booking?step=5&branch=br&staff=st&service=s1&service=s2&rebook=1')?.[1]).toEqual({
+            name: 'Booking',
+            params: { slug: 'salon', step: '5', branch: 'br', staff: 'st', service: ['s1', 's2'], rebook: '1' },
+        });
     });
 });
 

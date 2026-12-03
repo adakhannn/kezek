@@ -16,8 +16,11 @@ export type RootStackParamList = {
     /**
      * branch: the branch to start with (the website's /b/<slug>/booking?branch=<id>, the map card);
      * staff: the master to book with (?staff=<id>, «Лучшие мастера»), kept while they do the chosen services.
+     * «Записаться снова» (docs/REBOOK.md, the website's ?rebook=1&service=…): rebook '1' with the visit's
+     * branch, services and (while they take online bookings) master opens the time step at the master's
+     * nearest free day, or the master step when there is no master.
      */
-    Booking: { slug: string; previewName?: string; branch?: string; staff?: string };
+    Booking: { slug: string; previewName?: string; branch?: string; staff?: string; service?: string | string[]; rebook?: string };
     BookingStep1Branch: { slug: string };
     BookingStep2Service: undefined;
     BookingStep3Staff: undefined;
@@ -53,6 +56,8 @@ export type RootStackParamList = {
     Promotions: { slug: string; previewName?: string };
     /** «Лучшие мастера» (the website's /top): the monthly and yearly top-10 by city and specialty. */
     TopMasters: undefined;
+    /** «Как прошёл визит?» of a review request (push or /r/<token>, docs/REVIEW_REQUESTS.md); no sign-in needed. */
+    ReviewRequest: { token: string };
     /** Connect a new business to Kezek (web /business/apply). */
     BusinessApply: undefined;
     /** Owner or staff application to an existing business (web /business/role-apply). */

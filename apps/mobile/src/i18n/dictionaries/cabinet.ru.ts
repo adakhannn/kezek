@@ -302,4 +302,12 @@ export const cabinetRu = {
     'cabinet.profile.telegram.notLinked': 'Не подключён: уведомления и вход через Telegram недоступны.',
     'cabinet.profile.telegram.link': 'Привязать Telegram',
     'cabinet.profile.telegram.linkHint': 'Привязка откроется на сайте Kezek, вход выполнится автоматически. Вернувшись, потяните профиль вниз, чтобы обновить.',
+    'cabinet.bookings.card.actions.bookAgain': 'Записаться снова',
+    'cabinet.rebook.title': 'Записаться снова',
+    'cabinet.rebook.subtitle': 'Те же мастер и услуги — останется выбрать время',
+    'cabinet.rebook.action.slots': 'Выбрать время',
+    'cabinet.rebook.action.chooseStaff': 'Выбрать мастера',
+    'cabinet.rebook.action.businessPage': 'Открыть страницу салона',
+    'cabinet.rebook.servicesUnavailable': 'Этой услуги больше нет — посмотрите другие на странице салона',
+    'cabinet.rebook.lastVisit': 'Последний визит: {date}',
 } as const;

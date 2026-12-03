@@ -298,4 +298,12 @@ export const cabinetKy: Record<keyof typeof cabinetRu, string> = {
     'cabinet.profile.telegram.notLinked': 'Туташкан эмес: Telegram аркылуу билдирүүлөр жана кирүү жеткиликсиз.',
     'cabinet.profile.telegram.link': 'Telegram’ды байлоо',
     'cabinet.profile.telegram.linkHint': 'Байлоо Kezek сайтында ачылат, кирүү автоматтык түрдө аткарылат. Кайтып келгенде, жаңыртуу үчүн профилди ылдый тартыңыз.',
+    'cabinet.bookings.card.actions.bookAgain': 'Кайра жазылуу',
+    'cabinet.rebook.title': 'Кайра жазылуу',
+    'cabinet.rebook.subtitle': 'Ошол эле кызматкер жана кызматтар — убакытты гана тандайсыз',
+    'cabinet.rebook.action.slots': 'Убакыт тандоо',
+    'cabinet.rebook.action.chooseStaff': 'Кызматкер тандоо',
+    'cabinet.rebook.action.businessPage': 'Салондун барагын ачуу',
+    'cabinet.rebook.servicesUnavailable': 'Бул кызмат мындан ары жок — салондун барагынан башкаларын караңыз',
+    'cabinet.rebook.lastVisit': 'Акыркы визит: {date}',
 };

@@ -208,4 +208,8 @@ export const bookingEn: Record<keyof typeof bookingRu, string> = {
     'booking.map.distance.m': '{value} m',
     'booking.map.distance.km': '{value} km',
     'booking.map.showOnMap': 'Show on the map',
+    'booking.rebook.staffUnavailable': 'This master no longer takes online bookings — choose another one',
+    'booking.rebook.searching': 'Looking for the nearest free time…',
+    'booking.rebook.nothingSoon': 'The master has no free time in the next two weeks. Choose another day or another master.',
+    'booking.rebook.foundDay': 'Nearest free time — {day}',
 };

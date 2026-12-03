@@ -208,4 +208,8 @@ export const bookingKy: Record<keyof typeof bookingRu, string> = {
     'booking.map.distance.m': '{value} м',
     'booking.map.distance.km': '{value} км',
     'booking.map.showOnMap': 'Картада көрсөтүү',
+    'booking.rebook.staffUnavailable': 'Кызматкер мындан ары онлайн кабыл албайт — башкасын тандаңыз',
+    'booking.rebook.searching': 'Эң жакын бош убакытты издеп жатабыз…',
+    'booking.rebook.nothingSoon': 'Жакынкы эки жумада кызматкердин бош убактысы жок. Башка күндү же башка кызматкерди тандаңыз.',
+    'booking.rebook.foundDay': 'Эң жакын бош убакыт — {day}',
 };

@@ -208,4 +208,8 @@ export const bookingRu = {
     'booking.map.distance.m': '{value} м',
     'booking.map.distance.km': '{value} км',
     'booking.map.showOnMap': 'Показать на карте',
+    'booking.rebook.staffUnavailable': 'Мастер больше не принимает онлайн — выберите другого',
+    'booking.rebook.searching': 'Ищем ближайшее свободное время…',
+    'booking.rebook.nothingSoon': 'В ближайшие две недели у мастера нет свободного времени. Выберите другой день или другого мастера.',
+    'booking.rebook.foundDay': 'Ближайшее свободное время — {day}',
 } as const;

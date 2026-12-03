@@ -125,6 +125,23 @@ describe('client side', () => {
         expect(result.current.showAudienceSwitch).toBe(true);
     });
 
+    test('«Записаться снова»: a preset service of the other side stays offered (docs/REBOOK.md)', async () => {
+        mockAudience = 'women';
+        jest.mocked(supabase.from).mockImplementation(((table: string) => {
+            if (table === 'services') {
+                return chain({ data: [service('s1', 'Маникюр', 'women'), service('s3', 'Борода', 'men')], error: null });
+            }
+            if (table === 'businesses') return chain({ data: { audience: 'all' }, error: null });
+            return chain({ data: null, error: { message: 'Network request failed' } });
+        }) as never);
+        api.mockRejectedValue(new Error('Network request failed'));
+        const bookingData = { business: { id: 'biz-1', tz: 'Asia/Bishkek' }, branchId: 'br-1', serviceIds: ['s3'], keepServiceIds: ['s3'] };
+        const wrapper = ({ children }: { children: React.ReactNode }) => withQuery(<>{children}</>);
+        const { result } = renderHook(() => useBookingStep2Services({ bookingData, setServices: jest.fn(), setServiceId: jest.fn() }), { wrapper });
+        await waitFor(() => expect(result.current.servicesData).toBeDefined(), { timeout: 5000 });
+        expect(result.current.servicesData!.map((s) => s.id)).toEqual(['s1', 's3']);
+    });
+
     test('booking step 2 in a men salon names the side for a client of women', async () => {
         mockAudience = 'women';
         jest.mocked(supabase.from).mockImplementation(((table: string) => {

@@ -13,6 +13,8 @@ type BookingDataShape = {
     business?: { id?: string | null; tz?: string | null } | null;
     branchId?: string | null;
     serviceIds?: string[];
+    /** «Записаться снова» services: offered whatever «Для кого» says (docs/REBOOK.md). */
+    keepServiceIds?: string[];
 };
 
 type UseBookingStep2ServicesParams = {
@@ -76,14 +78,16 @@ export function useBookingStep2Services({
     const catalogue = useStaffCatalogue(bizId, !!branchId);
     const locations = useBookingWorkLocations(branchId ? bizId : null, bookingData.business?.tz);
     const staffFailed = !!catalogue.error || !!locations.error;
+    const keepKey = (bookingData.keepServiceIds ?? []).join(',');
     const servicesData = useMemo(() => {
         if (!allServices || !branchId) return undefined;
-        const visible = allServices.filter((service) => audienceVisibleTo(service.audience, audience));
+        const keep = keepKey ? keepKey.split(',') : [];
+        const visible = allServices.filter((service) => audienceVisibleTo(service.audience, audience) || keep.includes(service.id));
         if (catalogue.data && locations.data) {
             return servicesWithStaff(visible, catalogue.data.links, staffForBranch(catalogue.data.staff, branchId, locations.data));
         }
         return staffFailed ? visible : undefined;
-    }, [allServices, audience, branchId, catalogue.data, locations.data, staffFailed]);
+    }, [allServices, audience, branchId, catalogue.data, locations.data, staffFailed, keepKey]);
 
     // The branch has nothing for the chosen side: the step names the side it is for, with a switch.
     // The effective audiences already carry the salon's side, so the salon itself is passed as unknown.

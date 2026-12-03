@@ -2,6 +2,7 @@ import { Pressable, StyleSheet, Text, View } from 'react-native';
 import { useNavigation } from '@react-navigation/native';
 import type { NativeStackNavigationProp } from '@react-navigation/native-stack';
 
+import { formatInTimeZone } from 'date-fns-tz';
 import { formatTimeSlot } from '@shared-client/formatters';
 import { resolveBusinessTimeZone } from '@shared-client/timezone';
 import type { Slot } from '@shared-client/types';
@@ -25,6 +26,7 @@ import { formatBookingDateLabel } from './bookingFormat';
 import { useBookingSessionUser } from './useBookingSessionUser';
 import { useBookingStep5Slots } from './useBookingStep5Slots';
 import { useClientDayBookings } from './useClientDayBookings';
+import { useNearestSlotDay } from './useNearestSlotDay';
 
 type NavigationProp = NativeStackNavigationProp<RootStackParamList>;
 
@@ -38,13 +40,29 @@ type TimeSlot = Slot & {
 
 export default function BookingStep5Time() {
     const navigation = useNavigation<NavigationProp>();
-    const { bookingData, setSelectedSlot } = useBooking();
+    const { bookingData, setSelectedSlot, setRebookNearestDay } = useBooking();
     const tz = resolveBusinessTimeZone(bookingData.business?.tz);
     const { t } = useLanguage();
+    // «Записаться снова» (docs/REBOOK.md): the time step opens at the master's nearest day with free time.
+    const rebook = bookingData.rebook;
+    const nearestStatus = useNearestSlotDay({
+        enabled: !!rebook?.searchDay,
+        bizId: bookingData.business?.id,
+        branchId: bookingData.branchId,
+        staffId: bookingData.staffId,
+        serviceIds: bookingData.serviceIds,
+        totalDurationMin: bookingData.serviceIds.reduce(
+            (sum, id) => sum + (bookingData.services.find((service) => service.id === id)?.duration_min ?? 0),
+            0,
+        ),
+        fromDay: formatInTimeZone(new Date(), tz, 'yyyy-MM-dd'),
+        onResult: setRebookNearestDay,
+    });
+    const searchingDay = nearestStatus === 'searching';
     const {
         slots,
         domainErrorMessage,
-        isLoading,
+        isLoading: slotsLoading,
         refetch,
         showOfflineBanner,
         hasMore,
@@ -53,6 +71,7 @@ export default function BookingStep5Time() {
         loadMoreFailed,
         worksElsewhere,
     } = useBookingStep5Slots(bookingData);
+    const isLoading = slotsLoading || searchingDay;
     const isAny = bookingData.staffId === ANY_STAFF;
     const slotColumns = isAny ? 3 : 4;
     // The day the times belong to, next to the business: "Пн, 30 ноября".
@@ -112,6 +131,25 @@ export default function BookingStep5Time() {
             } : undefined}
         >
             <BookingContextLine name={bookingData.business?.name} detail={selectedDayLabel} />
+
+            {searchingDay ? (
+                <FeedbackBanner variant="info" compact message={t('booking.rebook.searching')} style={bookingStepStyles.banner} />
+            ) : null}
+            {rebook?.nearestDay && rebook.nearestDay === bookingData.selectedDate && selectedDayLabel ? (
+                <View testID="rebook-found-day">
+                    <FeedbackBanner
+                        variant="success"
+                        compact
+                        message={t('booking.rebook.foundDay', { day: selectedDayLabel })}
+                        style={bookingStepStyles.banner}
+                    />
+                </View>
+            ) : null}
+            {rebook?.nearestDay === null && !bookingData.selectedDate ? (
+                <View testID="rebook-nothing-soon">
+                    <FeedbackBanner variant="warning" compact message={t('booking.rebook.nothingSoon')} style={bookingStepStyles.banner} />
+                </View>
+            ) : null}
 
             {showOfflineBanner ? <OfflineBanner onRetry={() => refetch()} style={bookingStepStyles.banner} /> : null}
 

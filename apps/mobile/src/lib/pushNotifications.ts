@@ -189,12 +189,18 @@ export async function unregisterPushTokenOnSignOut(): Promise<void> {
 
 const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
 
+const REVIEW_TOKEN = /^[A-Za-z0-9_-]{43}$/;
+
 /**
- * The link of a tapped notification: a booking push ({ bookingId, type }) opens the booking, a tariff
+ * The link of a tapped notification: a review request ({ type: 'review_request', bookingId, token })
+ * opens its review screen, not the booking; a booking push ({ bookingId, type }) opens the booking, a tariff
  * reminder ({ type: 'billing', bizId }) the «Тариф» screen of that business; anything else, nothing.
  */
 export function bookingUrlFromNotification(response: Notifications.NotificationResponse | null | undefined): string | null {
-    const data = response?.notification?.request?.content?.data as { bookingId?: unknown; type?: unknown; bizId?: unknown } | undefined;
+    const data = response?.notification?.request?.content?.data as { bookingId?: unknown; type?: unknown; bizId?: unknown; token?: unknown } | undefined;
+    if (data?.type === 'review_request') {
+        return typeof data.token === 'string' && REVIEW_TOKEN.test(data.token) ? `kezek://r/${data.token}` : null;
+    }
     const bookingId = typeof data?.bookingId === 'string' ? data.bookingId : '';
     if (UUID.test(bookingId)) return `kezek://booking/${bookingId}`;
     const bizId = typeof data?.bizId === 'string' ? data.bizId : '';

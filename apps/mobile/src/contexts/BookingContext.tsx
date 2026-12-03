@@ -78,7 +78,25 @@ type BookingData = {
     staffId: string;
     selectedDate: string;
     selectedSlot: Slot | null;
+    /**
+     * Services of a «Записаться снова» preset (docs/REBOOK.md): offered even when «Для кого» would hide
+     * them, so the audience split never drops a service the client already had.
+     */
+    keepServiceIds: string[];
+    /** «Записаться снова» in progress; null otherwise, and again after another branch is chosen. */
+    rebook: RebookState | null;
 };
+
+export type RebookState = {
+    /** The visit's master no longer takes online bookings: the master step says so until one is chosen. */
+    staffNotice: boolean;
+    /** Look for the master's nearest day with free time on the time step (14 days, as the website). */
+    searchDay: boolean;
+    /** The search answer: a day, null when nothing is free soon; undefined until it is known. */
+    nearestDay?: string | null;
+};
+
+export type RebookPreset = { branchId: string; serviceIds: string[]; staffId: string };
 
 type BookingContextType = {
     bookingData: BookingData;
@@ -96,6 +114,10 @@ type BookingContextType = {
     setStaffId: (id: string) => void;
     setSelectedDate: (date: string) => void;
     setSelectedSlot: (slot: Slot | null) => void;
+    /** Branch, services and master of a «Записаться снова» preset in one step (no master: choose one). */
+    applyRebookPreset: (preset: RebookPreset) => void;
+    /** The nearest free day was found (it becomes the selected date) or not (null). */
+    setRebookNearestDay: (day: string | null) => void;
     reset: () => void;
 };
 
@@ -111,6 +133,8 @@ const initialState: BookingData = {
     staffId: '',
     selectedDate: '',
     selectedSlot: null,
+    keepServiceIds: [],
+    rebook: null,
 };
 
 const BookingContext = createContext<BookingContextType | undefined>(undefined);
@@ -151,6 +175,7 @@ export function BookingProvider({ children, ownerId = null }: { children: ReactN
     }, []);
 
     // A selected service that is no longer offered (the client switched «Для кого») leaves the selection.
+    // A «Записаться снова» service stays offered (keepServiceIds), so it is never dropped this way.
     const setServices = useCallback((services: Service[]) => {
         setBookingData((prev) => {
             const serviceIds = prev.serviceIds.filter((id) => services.some((service) => service.id === id));
@@ -175,6 +200,8 @@ export function BookingProvider({ children, ownerId = null }: { children: ReactN
             serviceId: '',
             staffId: '',
             selectedSlot: null,
+            keepServiceIds: [],
+            rebook: null,
         }));
     }, []);
 
@@ -203,6 +230,32 @@ export function BookingProvider({ children, ownerId = null }: { children: ReactN
         setBookingData((prev) => ({ ...prev, selectedSlot: slot }));
     }, []);
 
+    const applyRebookPreset = useCallback(({ branchId, serviceIds, staffId }: RebookPreset) => {
+        const ids = [...new Set(serviceIds.filter(Boolean))];
+        setBookingData((prev) => ({
+            ...prev,
+            branchId,
+            serviceIds: ids,
+            serviceId: ids[0] ?? '',
+            staffId,
+            selectedDate: '',
+            selectedSlot: null,
+            keepServiceIds: ids,
+            rebook: { staffNotice: !staffId, searchDay: !!staffId },
+        }));
+    }, []);
+
+    const setRebookNearestDay = useCallback((day: string | null) => {
+        setBookingData((prev) => {
+            if (!prev.rebook) return prev;
+            return {
+                ...prev,
+                rebook: { ...prev.rebook, searchDay: false, nearestDay: day },
+                ...(day ? { selectedDate: day, selectedSlot: null } : {}),
+            };
+        });
+    }, []);
+
     const reset = useCallback(() => {
         setBookingData(initialState);
     }, []);
@@ -223,6 +276,8 @@ export function BookingProvider({ children, ownerId = null }: { children: ReactN
                 setStaffId,
                 setSelectedDate,
                 setSelectedSlot,
+                applyRebookPreset,
+                setRebookNearestDay,
                 reset,
             }}
         >

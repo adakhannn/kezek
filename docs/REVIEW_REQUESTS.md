@@ -129,9 +129,14 @@
 
 ### Контракт для приложения
 
-- Push: `data: { type: 'review_request', bookingId, token }` — и для просьбы, и для напоминания. Сейчас
-  приложение по `bookingId` открывает запись (там вошедший клиент оставляет отзыв как раньше); экран отзыва
-  по токену — задача приложения.
+- Push: `data: { type: 'review_request', bookingId, token }` — и для просьбы, и для напоминания. Приложение
+  (с 4 декабря 2026) по нажатию открывает экран отзыва по токену, а не запись, в том числе при холодном старте
+  ([pushNotifications](../apps/mobile/src/lib/pushNotifications.ts) → `kezek://r/<token>`). Ссылки
+  `https://kezek.vercel.app/r/<token>` и `kezek://review/<token>` открывают тот же экран
+  ([ReviewRequestScreen](../apps/mobile/src/screens/reviewRequest/ReviewRequestScreen.tsx)); для https-ссылки
+  на Android в `app.json` добавлен путь `/r/` — нужна новая сборка EAS. Без входа в аккаунт.
+- Владелец в приложении: переключатель «Просить клиентов оставить отзыв» в настройках бизнеса и строка
+  «За 30 дней: попросили N, ответили M» на обзоре (скрыта, когда `reviewRequests` равно null).
 - Экран по токену вызывает `POST /api/review-requests/view` `{token}`, затем `submit` `{token, rating, comment?}`
   и при желании `opt-out` `{token}`; ответы `state`: `open` / `reviewed` / `invalid`, `submitted` / `reviewed` /
   `invalid`, `opted_out` / `invalid`.

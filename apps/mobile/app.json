@@ -79,6 +79,11 @@
               "scheme": "https",
               "host": "kezek.vercel.app",
               "pathPrefix": "/booking/"
+            },
+            {
+              "scheme": "https",
+              "host": "kezek.vercel.app",
+              "pathPrefix": "/r/"
             }
           ],
           "category": [

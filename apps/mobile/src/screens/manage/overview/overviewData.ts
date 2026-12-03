@@ -54,6 +54,8 @@ export type DashboardOverview = {
     canAddSelfAsStaff?: boolean;
     /** The public booking link to share (package 3); missing on an older server, null without a slug. */
     bookingLink?: string | null;
+    /** Review requests of the last 30 days (docs/REVIEW_REQUESTS.md); null when unread, missing on an older server. */
+    reviewRequests?: { asked: number; answered: number; days: number } | null;
     ratingScore: number | null;
     ratingConfigScope: 'biz' | 'global' | null;
     ratingWeights: { reviews: number; productivity: number; loyalty: number; discipline: number; windowDays: number } | null;
