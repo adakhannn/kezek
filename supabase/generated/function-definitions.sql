@@ -4378,30 +4378,62 @@ begin
         select d.city, d.specialty_id, d.staff_id, d.biz_id, count(*)::integer as n, sum(d.rating)::numeric as total
           from dedup d group by d.city, d.specialty_id, d.staff_id, d.biz_id
     ), eligible as (
-        select p.*, round((v_cfg.prior_weight * g.m + p.total) / (v_cfg.prior_weight + p.n), 3) as score
+        select p.*, round((v_cfg.prior_weight * g.m + p.total) / (v_cfg.prior_weight + p.n), 3) as review_score
           from per_staff p
           join group_mean g on g.city = p.city and g.specialty_id = p.specialty_id
          where p.n >= v_min
-    ), returning_share as (
-        select e.staff_id, x.share
-          from (select distinct staff_id from eligible) e
-          cross join lateral (
-            select round((count(*) filter (where v.visits >= 2))::numeric / nullif(count(*), 0), 4) as share
-              from (
-                select b.client_id, count(*) as visits
-                  from public.bookings b
-                 where b.staff_id = e.staff_id and b.status = 'paid' and b.client_id is not null
-                   and b.start_at >= v_from and b.start_at < v_to
-                 group by b.client_id
-              ) v
-          ) x
-    ), ranked as (
-        select e.*, rs.share as return_share,
-               row_number() over (partition by e.city, e.specialty_id
-                                  order by e.score desc, e.n desc, rs.share desc nulls last, e.staff_id) as place,
-               count(*) over (partition by e.city, e.specialty_id) as participants
+    ), period_clients as (
+        -- Paid visits in the period of every master with counted reviews; the business's own team (owner,
+        -- masters, owner/admin/manager/staff roles) is left out as for reviews. Identity: client_id, as the
+        -- loyalty part of the work index (guests without an account are not counted).
+        select b.staff_id, b.client_id, min(b.start_at) as first_visit, count(*)::integer as visits
+          from public.bookings b
+          join public.staff s on s.id = b.staff_id
+          join public.businesses z on z.id = s.biz_id
+         where b.staff_id in (select staff_id from per_staff)
+           and b.status = 'paid' and b.client_id is not null
+           and b.start_at >= v_from and b.start_at < v_to
+           and b.client_id is distinct from z.owner_id
+           and not exists (select 1 from public.staff s2 where s2.biz_id = z.id and s2.user_id = b.client_id)
+           and not exists (select 1 from public.user_roles ur join public.roles ro on ro.id = ur.role_id
+                            where ur.biz_id = z.id and ur.user_id = b.client_id
+                              and ro.key in ('owner', 'admin', 'manager', 'staff'))
+         group by b.staff_id, b.client_id
+    ), master_returning as (
+        -- A client returns: two or more paid visits in the period, or a paid visit with the same master in
+        -- the 365 days before the first visit of the period.
+        select pc.staff_id, count(*)::integer as clients_n,
+               (count(*) filter (where pc.visits >= 2 or exists (
+                    select 1 from public.bookings e
+                     where e.staff_id = pc.staff_id and e.client_id = pc.client_id and e.status = 'paid'
+                       and e.start_at >= pc.first_visit - interval '365 days' and e.start_at < pc.first_visit)))::integer as returning_n
+          from period_clients pc
+         group by pc.staff_id
+    ), group_returning as (
+        -- m_r: the pooled share of returning clients of the masters of the city and specialty.
+        select p.city, p.specialty_id,
+               sum(coalesce(mr.returning_n, 0))::numeric / nullif(sum(coalesce(mr.clients_n, 0)), 0) as m_r
+          from (select distinct city, specialty_id, staff_id from per_staff) p
+          left join master_returning mr on mr.staff_id = p.staff_id
+         group by p.city, p.specialty_id
+    ), scored as (
+        select e.*, coalesce(mr.clients_n, 0) as clients_n, coalesce(mr.returning_n, 0) as returning_n,
+               case when coalesce(mr.clients_n, 0) > 0 then round(mr.returning_n::numeric / mr.clients_n, 4) end as returning_share,
+               (10 * coalesce(gr.m_r, 0) + coalesce(mr.returning_n, 0)) / (10 + coalesce(mr.clients_n, 0)) as smoothed_share
           from eligible e
-          left join returning_share rs on rs.staff_id = e.staff_id
+          left join master_returning mr on mr.staff_id = e.staff_id
+          left join group_returning gr on gr.city = e.city and gr.specialty_id = e.specialty_id
+    ), final as (
+        -- Score on the 1-5 scale: reviews and the smoothed returning share mapped to 1 + 4·share.
+        select s.*, round((1 - v_cfg.returning_weight) * s.review_score
+                          + v_cfg.returning_weight * (1 + 4 * s.smoothed_share), 3) as score
+          from scored s
+    ), ranked as (
+        select f.*,
+               row_number() over (partition by f.city, f.specialty_id
+                                  order by f.score desc, f.n desc, f.returning_share desc nulls last, f.staff_id) as place,
+               count(*) over (partition by f.city, f.specialty_id) as participants
+          from final f
     ), groups as (
         select g.city, g.specialty_id, g.n as reviews_count,
                coalesce((select max(r.participants) from ranked r where r.city = g.city and r.specialty_id = g.specialty_id), 0)::integer as participants
@@ -4413,8 +4445,10 @@ begin
           from groups g
         returning 1
     )
-    insert into public.staff_rankings (period_kind, period_start, city, specialty_id, staff_id, biz_id, place, score, reviews_count, return_share)
-    select p_kind, p_start, r.city, r.specialty_id, r.staff_id, r.biz_id, r.place, r.score, r.n, r.return_share
+    insert into public.staff_rankings (period_kind, period_start, city, specialty_id, staff_id, biz_id, place, score, reviews_count,
+                                       returning_share, clients_count, returning_count)
+    select p_kind, p_start, r.city, r.specialty_id, r.staff_id, r.biz_id, r.place, r.score, r.n,
+           r.returning_share, r.clients_n, r.returning_n
       from ranked r
       join groups g on g.city = r.city and g.specialty_id = r.specialty_id
      where g.participants >= v_cfg.min_participants

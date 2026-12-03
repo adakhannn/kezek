@@ -48,6 +48,7 @@ export const ratingsEn = {
     'ratings.top.noPeriods': 'No results yet. The first ranking appears on the 1st of next month.',
     'ratings.top.book': 'Book',
     'ratings.top.score': 'Score {value}',
+    'ratings.top.returning': '{percent}% of clients come back',
     'ratings.top.howItWorks': 'How it works: the average review score of the period, adjusted for the number of reviews. One review per client and master counts per month; reviews by the salon\'s own staff do not count. Results are set on the 1st and do not change.',
     'ratings.top.error': 'Could not load the ranking. Refresh the page.',
 
@@ -91,6 +92,7 @@ export const ratingsEn = {
     'ratings.admin.minParticipants': 'Minimum masters to publish',
     'ratings.admin.topSize': 'Places in the top (at most 10)',
     'ratings.admin.priorWeight': 'Prior weight (C)',
+    'ratings.admin.returningWeight': 'Weight of returning clients (0–0.5)',
     'ratings.admin.startsFrom': 'Rankings count from (first day of a month)',
     'ratings.admin.notStarted': 'The period is before the rankings start ({date}), so it was not computed. Compute it anyway?',
     'ratings.admin.save': 'Save',

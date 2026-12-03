@@ -17,6 +17,9 @@ export type RankingPlace = {
     place: number;
     score: number;
     reviews_count: number;
+    /** Share of the master's clients of the period who came back (0–1), null without clients. */
+    returning_share: number | null;
+    clients_count: number;
 };
 
 export type StaffRankingState = {
@@ -46,6 +49,8 @@ type PlaceRow = {
     place: number;
     score: number | string;
     reviews_count: number;
+    returning_share: number | string | null;
+    clients_count: number | null;
     staff_id: string;
     specialties: { slug: string } | null;
     staff?: { full_name: string | null } | null;
@@ -54,7 +59,8 @@ type PlaceRow = {
 function toPlace(row: PlaceRow): RankingPlace | null {
     const slug = row.specialties?.slug;
     if (!isRankingPeriodKind(row.period_kind) || !isRankingCity(row.city) || !isSpecialtySlug(slug)) return null;
-    return { period_kind: row.period_kind, period_start: row.period_start, city: row.city, specialty: slug, place: row.place, score: Number(row.score), reviews_count: row.reviews_count };
+    return { period_kind: row.period_kind, period_start: row.period_start, city: row.city, specialty: slug, place: row.place, score: Number(row.score), reviews_count: row.reviews_count,
+        returning_share: row.returning_share === null || row.returning_share === undefined ? null : Number(row.returning_share), clients_count: row.clients_count ?? 0 };
 }
 
 function failure(scope: string, error: unknown, message: string = DATABASE_FAILURE_MESSAGES.load): Failure {
@@ -73,7 +79,7 @@ export async function readStaffRankingState(admin: DbTableClient, staffId: strin
         admin.from('businesses').select('ranking_opt_out').eq('id', bizId).maybeSingle(),
         admin
             .from('staff_rankings')
-            .select('period_kind,period_start,city,place,score,reviews_count,staff_id,specialties(slug)')
+            .select('period_kind,period_start,city,place,score,reviews_count,returning_share,clients_count,staff_id,specialties(slug)')
             .eq('staff_id', staffId)
             .lte('place', 10)
             .order('period_start', { ascending: false })
@@ -113,7 +119,7 @@ export async function readOwnerRankingState(admin: DbTableClient, bizId: string,
         admin.from('staff').select('id,ranking_opt_in').eq('biz_id', bizId).eq('is_active', true),
         admin
             .from('staff_rankings')
-            .select('period_kind,period_start,city,place,score,reviews_count,staff_id,specialties(slug),staff(full_name)')
+            .select('period_kind,period_start,city,place,score,reviews_count,returning_share,clients_count,staff_id,specialties(slug),staff(full_name)')
             .eq('biz_id', bizId)
             .lte('place', 10)
             .gte('period_start', monthsAgo(12, now))

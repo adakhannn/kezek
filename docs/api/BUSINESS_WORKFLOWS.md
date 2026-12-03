@@ -392,7 +392,7 @@ SQL `read_staff_schedule` дополнительно проверяет поря
 | Часть | Контракт |
 | --- | --- |
 | Доступ | Staff cookie сайта или Bearer приложения через [getStaffContextForRequest](../../apps/web/src/lib/authBiz.ts) (карточка — как у `/api/staff/me/schedule`, заголовок выбора карточки учитывается); POST — limiter `normal` |
-| GET | `data: { optIn, businessOptOut, places }`: согласие мастера (`staff.ranking_opt_in`), отключил ли владелец участие бизнеса, места мастера в топ-10 последних 24 снимков, новые первыми: `{period_kind, period_start, city, specialty, place, score, reviews_count}` |
+| GET | `data: { optIn, businessOptOut, places }`: согласие мастера (`staff.ranking_opt_in`), отключил ли владелец участие бизнеса, места мастера в топ-10 последних 24 снимков, новые первыми: `{period_kind, period_start, city, specialty, place, score, reviews_count, returning_share, clients_count}` |
 | POST | Тело `{"optIn": true\|false}` (строго, другие ключи — 400 `validation` «Укажите optIn: true или false»); `data: { optIn }`. Мастер меняет только своё согласие; клиентские сессии писать колонку не могут (триггер) |
 | Ошибки | 400; ошибки staff-контекста (401/403); 404, если карточки нет; 500 |
 
@@ -405,7 +405,7 @@ SQL `read_staff_schedule` дополнительно проверяет поря
 | Часть | Контракт |
 | --- | --- |
 | Доступ | Владелец и управляющие через [getBizContextForManagers](../../apps/web/src/lib/authBiz.ts) (cookie или Bearer) |
-| Успех | `data: { optedOut, consenting, total, places }`: отключено ли участие бизнеса, сколько активных мастеров согласились из всех активных, места мастеров бизнеса в топ-10 за 12 месяцев `{staff_id, full_name, period_kind, period_start, city, specialty, place, score, reviews_count}` |
+| Успех | `data: { optedOut, consenting, total, places }`: отключено ли участие бизнеса, сколько активных мастеров согласились из всех активных, места мастеров бизнеса в топ-10 за 12 месяцев `{staff_id, full_name, period_kind, period_start, city, specialty, place, score, reviews_count, returning_share, clients_count}` |
 | Ошибки | 401/403 контекста; 500 |
 
 Источники: [route](../../apps/web/src/app/api/dashboard/rankings/route.ts), [service](../../apps/web/src/lib/rankings/rankingPlacesService.ts).

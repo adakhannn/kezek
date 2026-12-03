@@ -93,6 +93,8 @@ const configSchema = z.object({
     min_participants: z.number().int().min(1).max(1000),
     top_size: z.number().int().min(1).max(10),
     prior_weight: z.number().gt(0).max(100),
+    /** Weight of the smoothed returning-client share in the score (0 = reviews only). */
+    returning_weight: z.number().min(0).max(0.5),
     /** First day the rankings count (owner decision: 2026-12-01); earlier periods are not computed without force. */
     starts_from: z.string().regex(/^\d{4}-\d{2}-01$/),
 }).partial().strict().refine((value) => Object.keys(value).length > 0);
@@ -103,7 +105,7 @@ const computeSchema = z.object({
     force: z.boolean().optional(),
 }).strict();
 
-const CONFIG_COLUMNS = 'month_min_reviews,year_min_reviews,min_participants,top_size,prior_weight,starts_from,updated_at,updated_by';
+const CONFIG_COLUMNS = 'month_min_reviews,year_min_reviews,min_participants,top_size,prior_weight,returning_weight,starts_from,updated_at,updated_by';
 
 /** GET /admin/api/rankings: the configuration and the computed periods with their groups. */
 export async function runAdminRankingsHttp(): Promise<NextResponse> {
@@ -121,7 +123,7 @@ export async function runAdminRankingsHttp(): Promise<NextResponse> {
     return createSuccessResponse({ config: config.data, periods: periods.data.periods });
 }
 
-/** POST /admin/api/rankings/config { month_min_reviews?, year_min_reviews?, min_participants?, top_size?, prior_weight? } */
+/** POST /admin/api/rankings/config { month_min_reviews?, year_min_reviews?, min_participants?, top_size?, prior_weight?, returning_weight?, starts_from? } */
 export async function runAdminRankingConfigHttp(req: Request): Promise<NextResponse> {
     const access = await requireCurrentSuperAdmin();
     if (!access.ok) return access.response;

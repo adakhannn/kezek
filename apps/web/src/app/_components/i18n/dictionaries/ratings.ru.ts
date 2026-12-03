@@ -50,6 +50,7 @@ export const ratingsRu = {
     'ratings.top.noPeriods': 'Итоги ещё не подводились. Первый рейтинг появится 1-го числа следующего месяца.',
     'ratings.top.book': 'Записаться',
     'ratings.top.score': 'Оценка {value}',
+    'ratings.top.returning': '{percent}% клиентов возвращаются',
     'ratings.top.howItWorks': 'Как считается: средняя оценка отзывов за период с поправкой на их число. От одного клиента засчитывается один отзыв мастеру за месяц, отзывы сотрудников салона не учитываются. Итоги подводятся 1-го числа и больше не меняются.',
     'ratings.top.error': 'Не удалось загрузить рейтинг. Обновите страницу.',
 
@@ -93,6 +94,7 @@ export const ratingsRu = {
     'ratings.admin.minParticipants': 'Минимум мастеров для публикации',
     'ratings.admin.topSize': 'Мест в топе (не больше 10)',
     'ratings.admin.priorWeight': 'Вес априорной оценки (C)',
+    'ratings.admin.returningWeight': 'Вес возвращаемости клиентов (0–0.5)',
     'ratings.admin.startsFrom': 'Рейтинг считается с (первое число месяца)',
     'ratings.admin.notStarted': 'Период раньше начала рейтинга ({date}), поэтому не подсчитан. Подсчитать его всё равно?',
     'ratings.admin.save': 'Сохранить',

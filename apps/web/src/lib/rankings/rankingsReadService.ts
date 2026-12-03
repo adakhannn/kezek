@@ -30,9 +30,13 @@ export type RankingTopItem = {
     avatar_url: string | null;
     branch_id: string | null;
     business: { id: string; name: string; slug: string };
-    /** The ranking score: the Bayesian mean of the period's counted reviews, 1–5. */
+    /** The ranking score, 1–5: the Bayesian review mean blended with the smoothed returning-client share. */
     score: number;
     reviews_count: number;
+    /** Share of the master's clients of the period who came back (0–1), null without clients. */
+    returning_share: number | null;
+    /** Distinct clients with a paid visit at the master in the period. */
+    clients_count: number;
 };
 
 export type RankingTopStatus = 'published' | 'few_participants' | 'not_ready';
@@ -86,6 +90,8 @@ type SnapshotRow = {
     place: number;
     score: number | string;
     reviews_count: number;
+    returning_share: number | string | null;
+    clients_count: number | null;
     staff_id: string;
     staff: { full_name: string | null; avatar_url: string | null; branch_id: string | null; is_active: boolean | null; ranking_opt_in: boolean } | null;
     businesses: { id: string; name: string | null; slug: string | null; is_approved: boolean | null; ranking_opt_out: boolean } | null;
@@ -135,7 +141,7 @@ export async function readRankingTop(admin: DbTableClient, query: RankingTopQuer
 
     const rows = await admin
         .from('staff_rankings')
-        .select('place,score,reviews_count,staff_id,staff(full_name,avatar_url,branch_id,is_active,ranking_opt_in),businesses(id,name,slug,is_approved,ranking_opt_out)')
+        .select('place,score,reviews_count,returning_share,clients_count,staff_id,staff(full_name,avatar_url,branch_id,is_active,ranking_opt_in),businesses(id,name,slug,is_approved,ranking_opt_out)')
         .eq('period_kind', query.kind)
         .eq('period_start', start)
         .eq('city', query.city)
@@ -159,6 +165,8 @@ export async function readRankingTop(admin: DbTableClient, query: RankingTopQuer
             business: { id: business.id, name: business.name ?? '', slug: business.slug ?? '' },
             score: Number(row.score),
             reviews_count: row.reviews_count,
+            returning_share: row.returning_share == null ? null : Number(row.returning_share),
+            clients_count: row.clients_count ?? 0,
         });
     }
     return { ok: true, data: { ...base, status: 'published', participants, items } };

@@ -133,6 +133,14 @@ export default async function TopMastersPage({ searchParams }: { searchParams: P
                                                 <span className="font-semibold text-amber-700 dark:text-amber-300">{item.score.toFixed(1)} ★</span>
                                                 {' · '}
                                                 {reviewCountText(item.reviews_count, locale, tr)}
+                                                {item.returning_share !== null ? (
+                                                    <>
+                                                        {' · '}
+                                                        <span data-testid="top-returning">
+                                                            {t('ratings.top.returning', '{percent}% клиентов возвращаются').replace('{percent}', String(Math.round(item.returning_share * 100)))}
+                                                        </span>
+                                                    </>
+                                                ) : null}
                                             </p>
                                         </div>
                                         <Link

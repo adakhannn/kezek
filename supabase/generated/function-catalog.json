@@ -2220,7 +2220,7 @@
     },
     "public.compute_staff_rankings(text,date,boolean,uuid)": {
       "arguments": "p_kind text, p_start date, p_force boolean DEFAULT false, p_actor uuid DEFAULT NULL::uuid",
-      "body": "9c6fa465dec96c32772015520f20b382",
+      "body": "5c977b632bbda8c24ab4b0a16c41f3d0",
       "config": [
         "search_path=pg_catalog, public"
       ],

@@ -12,7 +12,7 @@ import { Input } from '@/components/ui/Input';
 import { Select } from '@/components/ui/Select';
 import { rankingPeriodText } from '@/lib/rankings/rankingText';
 
-type Config = { month_min_reviews: number; year_min_reviews: number; min_participants: number; top_size: number; prior_weight: number; starts_from: string };
+type Config = { month_min_reviews: number; year_min_reviews: number; min_participants: number; top_size: number; prior_weight: number; returning_weight: number; starts_from: string };
 type Group = { city: RankingCity; specialty: SpecialtySlug; participants: number; reviews_count: number; published: boolean };
 type Period = { period_kind: RankingPeriodKind; period_start: string; computed_at: string; groups: Group[] };
 
@@ -23,6 +23,7 @@ const CONFIG_FIELDS: Array<[keyof Config, string]> = [
     ['min_participants', 'ratings.admin.minParticipants'],
     ['top_size', 'ratings.admin.topSize'],
     ['prior_weight', 'ratings.admin.priorWeight'],
+    ['returning_weight', 'ratings.admin.returningWeight'],
     ['starts_from', 'ratings.admin.startsFrom'],
 ];
 
@@ -111,8 +112,9 @@ export function AdminRankingsClient() {
                                 type={key === 'starts_from' ? 'date' : 'number'}
                                 label={t(labelKey)}
                                 value={config[key]}
-                                min={key === 'starts_from' ? undefined : key === 'prior_weight' ? 0.5 : 1}
-                                step={key === 'starts_from' ? undefined : key === 'prior_weight' ? 0.5 : 1}
+                                min={key === 'starts_from' ? undefined : key === 'returning_weight' ? 0 : key === 'prior_weight' ? 0.5 : 1}
+                                max={key === 'returning_weight' ? 0.5 : undefined}
+                                step={key === 'starts_from' ? undefined : key === 'returning_weight' ? 0.05 : key === 'prior_weight' ? 0.5 : 1}
                                 onChange={(event) => setConfig({ ...config, [key]: event.target.value })}
                             />
                         ))}

@@ -55,6 +55,8 @@ const snapshotRow = (place: number, overrides: Record<string, unknown> = {}) => 
     place,
     score: '4.812',
     reviews_count: 12,
+    returning_share: '0.7200',
+    clients_count: 25,
     staff_id: `staff-${place}`,
     staff: { full_name: `Master ${place}`, avatar_url: null, branch_id: 'branch-1', is_active: true, ranking_opt_in: true },
     businesses: { id: 'biz-1', name: 'Barbershop', slug: 'barbershop', is_approved: true, ranking_opt_out: false },
@@ -104,7 +106,7 @@ describe('GET /api/rankings', () => {
 
         expect(data).toMatchObject({ period_kind: 'month', period_start: '2026-11-01', city: 'osh', specialty: 'barber', status: 'published', participants: 7 });
         expect(data.items).toEqual([
-            { place: 1, staff_id: 'staff-1', full_name: 'Master 1', avatar_url: null, branch_id: 'branch-1', business: { id: 'biz-1', name: 'Barbershop', slug: 'barbershop' }, score: 4.812, reviews_count: 12 },
+            { place: 1, staff_id: 'staff-1', full_name: 'Master 1', avatar_url: null, branch_id: 'branch-1', business: { id: 'biz-1', name: 'Barbershop', slug: 'barbershop' }, score: 4.812, reviews_count: 12, returning_share: 0.72, clients_count: 25 },
             expect.objectContaining({ place: 4, staff_id: 'staff-4' }),
         ]);
         // Lower places are never read; the public answer may be cached.
@@ -171,11 +173,11 @@ describe('/api/staff/ranking-consent', () => {
         const admin = fakeAdmin({
             staff: { data: { ranking_opt_in: true }, error: null },
             businesses: { data: { ranking_opt_out: false }, error: null },
-            staff_rankings: { data: [{ period_kind: 'month', period_start: '2026-11-01', city: 'osh', place: 2, score: 4.7, reviews_count: 9, staff_id: 'staff-1', specialties: { slug: 'barber' } }], error: null },
+            staff_rankings: { data: [{ period_kind: 'month', period_start: '2026-11-01', city: 'osh', place: 2, score: 4.7, reviews_count: 9, returning_share: null, clients_count: 0, staff_id: 'staff-1', specialties: { slug: 'barber' } }], error: null },
         });
         jest.mocked(getServiceClient).mockReturnValue(admin.client as never);
         const data = await expectSuccessResponse(await consentGET(createMockRequest('http://localhost/api/staff/ranking-consent')));
-        expect(data).toMatchObject({ optIn: true, businessOptOut: false, places: [{ period_kind: 'month', period_start: '2026-11-01', city: 'osh', specialty: 'barber', place: 2, score: 4.7, reviews_count: 9 }] });
+        expect(data).toMatchObject({ optIn: true, businessOptOut: false, places: [{ period_kind: 'month', period_start: '2026-11-01', city: 'osh', specialty: 'barber', place: 2, score: 4.7, reviews_count: 9, returning_share: null, clients_count: 0 }] });
         expect(admin.calls).toContainEqual({ table: 'staff', method: 'eq', args: ['id', 'staff-1'] });
         expect(admin.calls).toContainEqual({ table: 'staff_rankings', method: 'eq', args: ['staff_id', 'staff-1'] });
     });
@@ -207,13 +209,13 @@ describe('GET /api/dashboard/rankings', () => {
         const admin = fakeAdmin({
             businesses: { data: { ranking_opt_out: false }, error: null },
             staff: { data: [{ id: 'a', ranking_opt_in: true }, { id: 'b', ranking_opt_in: false }, { id: 'c', ranking_opt_in: true }], error: null },
-            staff_rankings: { data: [{ period_kind: 'year', period_start: '2026-01-01', city: 'bishkek', place: 1, score: 4.9, reviews_count: 40, staff_id: 'a', specialties: { slug: 'nails' }, staff: { full_name: 'Aida' } }], error: null },
+            staff_rankings: { data: [{ period_kind: 'year', period_start: '2026-01-01', city: 'bishkek', place: 1, score: 4.9, reviews_count: 40, returning_share: '0.5000', clients_count: 30, staff_id: 'a', specialties: { slug: 'nails' }, staff: { full_name: 'Aida' } }], error: null },
         });
         jest.mocked(getServiceClient).mockReturnValue(admin.client as never);
         const data = await expectSuccessResponse(await ownerGET());
         expect(data).toMatchObject({
             optedOut: false, consenting: 2, total: 3,
-            places: [{ staff_id: 'a', full_name: 'Aida', period_kind: 'year', period_start: '2026-01-01', city: 'bishkek', specialty: 'nails', place: 1, score: 4.9, reviews_count: 40 }],
+            places: [{ staff_id: 'a', full_name: 'Aida', period_kind: 'year', period_start: '2026-01-01', city: 'bishkek', specialty: 'nails', place: 1, score: 4.9, reviews_count: 40, returning_share: 0.5, clients_count: 30 }],
         });
         expect(admin.calls).toContainEqual({ table: 'staff_rankings', method: 'eq', args: ['biz_id', 'biz-1'] });
     });
@@ -277,6 +279,9 @@ describe('super-admin /admin/api/rankings', () => {
         jest.mocked(getServiceClient).mockReturnValue(admin.client as never);
         await expectErrorResponse(await configPOST(createMockRequest('http://localhost/admin/api/rankings/config', { method: 'POST', body: { top_size: 11 } })), 400, 'validation');
         await expectErrorResponse(await configPOST(createMockRequest('http://localhost/admin/api/rankings/config', { method: 'POST', body: { unknown: 1 } })), 400, 'validation');
+        // returning_weight is 0..0.5.
+        await expectErrorResponse(await configPOST(createMockRequest('http://localhost/admin/api/rankings/config', { method: 'POST', body: { returning_weight: 0.6 } })), 400, 'validation');
+        await expectSuccessResponse(await configPOST(createMockRequest('http://localhost/admin/api/rankings/config', { method: 'POST', body: { returning_weight: 0 } })));
         // starts_from is the first day of a month.
         await expectErrorResponse(await configPOST(createMockRequest('http://localhost/admin/api/rankings/config', { method: 'POST', body: { starts_from: '2026-12-15' } })), 400, 'validation');
         await expectSuccessResponse(await configPOST(createMockRequest('http://localhost/admin/api/rankings/config', { method: 'POST', body: { starts_from: '2027-01-01' } })));

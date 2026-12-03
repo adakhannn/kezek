@@ -2879,6 +2879,7 @@ export type Database = {
                     "min_participants": number;
                     "month_min_reviews": number;
                     "prior_weight": number;
+                    "returning_weight": number;
                     "starts_from": string;
                     "top_size": number;
                     "updated_at": string;
@@ -2891,6 +2892,7 @@ export type Database = {
                     "min_participants"?: number;
                     "month_min_reviews"?: number;
                     "prior_weight"?: number;
+                    "returning_weight"?: number;
                     "starts_from"?: string;
                     "top_size"?: number;
                     "updated_at"?: string;
@@ -2902,6 +2904,7 @@ export type Database = {
                     "min_participants"?: number;
                     "month_min_reviews"?: number;
                     "prior_weight"?: number;
+                    "returning_weight"?: number;
                     "starts_from"?: string;
                     "top_size"?: number;
                     "updated_at"?: string;
@@ -3958,13 +3961,15 @@ export type Database = {
                 Row: {
                     "biz_id": string;
                     "city": string;
+                    "clients_count": number;
                     "created_at": string;
                     "id": string;
                     "notified_at": string | null;
                     "period_kind": string;
                     "period_start": string;
                     "place": number;
-                    "return_share": number | null;
+                    "returning_count": number;
+                    "returning_share": number | null;
                     "reviews_count": number;
                     "score": number;
                     "specialty_id": string;
@@ -3974,13 +3979,15 @@ export type Database = {
                 Insert: {
                     "biz_id": string;
                     "city": string;
+                    "clients_count"?: number;
                     "created_at"?: string;
                     "id"?: string;
                     "notified_at"?: string | null;
                     "period_kind": string;
                     "period_start": string;
                     "place": number;
-                    "return_share"?: number | null;
+                    "returning_count"?: number;
+                    "returning_share"?: number | null;
                     "reviews_count": number;
                     "score": number;
                     "specialty_id": string;
@@ -3989,13 +3996,15 @@ export type Database = {
                 Update: {
                     "biz_id"?: string;
                     "city"?: string;
+                    "clients_count"?: number;
                     "created_at"?: string;
                     "id"?: string;
                     "notified_at"?: string | null;
                     "period_kind"?: string;
                     "period_start"?: string;
                     "place"?: number;
-                    "return_share"?: number | null;
+                    "returning_count"?: number;
+                    "returning_share"?: number | null;
                     "reviews_count"?: number;
                     "score"?: number;
                     "specialty_id"?: string;

@@ -29,6 +29,8 @@ const reviewMigration = read('20261210090000_public_review_rating.sql');
 const indexMigration = read('20261210090100_rating_index_fixes.sql');
 const specialtyMigration = read('20261210090200_service_specialties.sql');
 const rankingMigration = read('20261210090300_staff_rankings.sql');
+// Client returning in the ranking score (owner request of 3 December 2026); it redefines compute_staff_rankings.
+const returningMigration = read('20261211090000_ranking_returning_clients.sql');
 
 const container = `kezek-ratings-v2-${randomUUID()}`;
 const docker = (args, input = '') => new Promise((resolve, reject) => {
@@ -312,6 +314,8 @@ let created = false;
 
         // ---- 20261210090300: rankings ----
         await sql(rankingMigration);
+        await sql(returningMigration);
+        assert.equal(await sql(`select returning_weight from public.ranking_config`), '0.20');
         assert.equal(await sql(`select string_agg(name || '=' || coalesce(city, 'null'), ',' order by name) from public.branches`),
             'Bishkek=bishkek,Naryn=other,Nowhere=null,Osh=osh');
         await assert.rejects(sql(`update public.branches set city = 'tokyo' where id = '${id(101)}'`), /branches_city_check/);
@@ -396,8 +400,13 @@ let created = false;
         assert.equal(await sql(`select participants || ':' || reviews_count || ':' || published from public.staff_ranking_groups
             where period_kind = 'month' and period_start = ${prevMonth} and city = 'osh'`), '6:36:true');
         // m = (5*(1+2+3+4+5+6) - 1 [41's first client replaced 5 by 1] + 4*(5+4+3+2+1+0)) / 36 = (105 - 4 + 60) / 36.
+        // Score = 0.8·review + 0.2·(1 + 4·smoothed returning share). Only 41's client 24101 came twice in the
+        // period (the owner's and the manager's own visits do not count): m_r = 1/36; 46 has 0 of 6.
         assert.equal(await sql(`select score from public.staff_rankings where staff_id = '${id(46)}'`),
-            await sql(`select round((5 * (161.0 / 36) + 30) / 11, 3)`));
+            await sql(`select round(0.8 * ((5 * (161.0 / 36) + 30) / 11) + 0.2 * (1 + 4 * ((10 * (1.0 / 36)) / 16)), 3)`));
+        assert.equal(await sql(`select string_agg(right(staff_id::text, 2) || '=' || returning_count || '/' || clients_count || ':' || coalesce(returning_share::text, 'null'), ',' order by place)
+            from public.staff_rankings where period_kind = 'month' and period_start = ${prevMonth}`),
+            '46=0/6:0.0000,45=0/6:0.0000,44=0/6:0.0000,43=0/6:0.0000,42=0/6:0.0000,41=1/6:0.1667');
         // A forced recompute with unchanged places keeps notified_at: nobody is told twice.
         await sql(`update public.staff_rankings set notified_at = timestamptz '2026-01-02 03:00+00'`);
         await compute(`'month', ${prevMonth}, true`);
@@ -438,6 +447,32 @@ let created = false;
         assert.equal(await sql(`select string_agg(r || '=' || has_function_privilege(r, 'public.compute_staff_rankings(text, date, boolean, uuid)', 'EXECUTE'), ',' order by r)
             from unnest(array['anon','authenticated','service_role']) r`), 'anon=false,authenticated=false,service_role=true');
 
+        // Returning in the score. Weight 0: the score is the review score and the order is the old one.
+        await sql(`update public.ranking_config set returning_weight = 0`);
+        await compute(`'month', ${prevMonth}, true`);
+        assert.match(await top(), /^46#1=.*,45#2=.*,44#3=.*,43#4=.*,42#5=.*,41#6=/);
+        assert.equal(await sql(`select score from public.staff_rankings where staff_id = '${id(46)}'`),
+            await sql(`select round((5 * (161.0 / 36) + 30) / 11, 3)`));
+        // Every client of 43 visited 43 in the 365 days before (returning via an earlier visit), one of 44 too;
+        // a visit 400 days before does not count. Weight 0.2 again.
+        await sql(`insert into public.bookings(biz_id, branch_id, service_id, staff_id, client_id, start_at, status)
+            select '${id(3)}', '${id(131)}', '${id(231)}', '${id(43)}', ('00000000-0000-4000-8000-' || lpad((20000 + 43 * 100 + k)::text, 12, '0'))::uuid,
+                   ${inPrevMonth(1)} - interval '100 days', 'paid' from generate_series(1, 6) k;
+            insert into public.bookings(biz_id, branch_id, service_id, staff_id, client_id, start_at, status) values
+                ('${id(3)}', '${id(131)}', '${id(231)}', '${id(44)}', '${id(24401)}', ${inPrevMonth(1)} - interval '200 days', 'paid'),
+                ('${id(3)}', '${id(131)}', '${id(231)}', '${id(45)}', '${id(24501)}', ${inPrevMonth(1)} - interval '400 days', 'paid');
+            update public.ranking_config set returning_weight = 0.2;`);
+        await compute(`'month', ${prevMonth}, true`);
+        assert.equal(await sql(`select string_agg(right(staff_id::text, 2) || '=' || returning_count || '/' || clients_count, ',' order by staff_id)
+            from public.staff_rankings where period_kind = 'month' and period_start = ${prevMonth}`), '41=1/6,42=0/6,43=6/6,44=1/6,45=0/6,46=0/6');
+        // Smoothing: 43's raw share 1.0 counts as (10·m_r + 6) / 16 with m_r = 8/36, not as 1.0; it still
+        // lifts 43 (review rank 4) to the first place.
+        assert.equal(await sql(`select score from public.staff_rankings where staff_id = '${id(43)}'`),
+            await sql(`select round(0.8 * ((5 * (161.0 / 36) + 27) / 11) + 0.2 * (1 + 4 * ((10 * (8.0 / 36) + 6) / 16)), 3)`));
+        assert.match(await top(), /^43#1=.*,46#2=.*,45#3=.*,44#4=.*,42#5=.*,41#6=/);
+        assert.equal(await sql(`select config->>'returning_weight' from public.staff_ranking_periods where period_kind = 'month' and period_start = ${prevMonth}`), '0.20');
+        await assert.rejects(sql(`update public.ranking_config set returning_weight = 0.6`), /ranking_config_returning_weight_check/);
+
         // Re-running every file changes nothing.
         const state = () => sql(`select md5(concat_ws('|',
             (select string_agg(concat_ws(':', id, review_count, review_avg, rating_score, ranking_opt_in), ',' order by id) from public.staff),
@@ -450,6 +485,7 @@ let created = false;
         await sql(indexMigration);
         await sql(specialtyMigration);
         await sql(rankingMigration);
+        await sql(returningMigration);
         assert.equal(await state(), before);
 
         await assertLiveFunctions(sql, { suite: 'test-ratings-v2-isolated.cjs' });

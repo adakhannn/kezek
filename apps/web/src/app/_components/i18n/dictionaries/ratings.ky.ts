@@ -48,6 +48,7 @@ export const ratingsKy = {
     'ratings.top.noPeriods': 'Жыйынтык али чыгарыла элек. Биринчи рейтинг кийинки айдын 1-күнү чыгат.',
     'ratings.top.book': 'Жазылуу',
     'ratings.top.score': 'Баа {value}',
+    'ratings.top.returning': 'Кардарлардын {percent}% кайра келет',
     'ratings.top.howItWorks': 'Кантип эсептелет: мезгилдеги пикирлердин орточо баасы, алардын санына жараша оңдолот. Бир кардардан бир чеберге айына бир пикир эсептелет, салон кызматкерлеринин пикирлери эсептелбейт. Жыйынтык ар айдын 1-күнү чыгарылат жана өзгөрбөйт.',
     'ratings.top.error': 'Рейтингди жүктөө мүмкүн болгон жок. Баракты жаңылаңыз.',
 
@@ -91,6 +92,7 @@ export const ratingsKy = {
     'ratings.admin.minParticipants': 'Жарыялоо үчүн эң аз чебер',
     'ratings.admin.topSize': 'Топтогу орундар (10дон ашпайт)',
     'ratings.admin.priorWeight': 'Априордук баанын салмагы (C)',
+    'ratings.admin.returningWeight': 'Кардарлардын кайтып келүүсүнүн салмагы (0–0.5)',
     'ratings.admin.startsFrom': 'Рейтинг эсептеле баштайт (айдын биринчи күнү)',
     'ratings.admin.notStarted': 'Мезгил рейтинг башталганга чейин ({date}), ошондуктан эсептелген жок. Баары бир эсептейсизби?',
     'ratings.admin.save': 'Сактоо',
