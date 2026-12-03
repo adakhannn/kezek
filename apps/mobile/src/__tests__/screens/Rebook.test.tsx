@@ -14,7 +14,8 @@ import { routesForRebook } from '../../screens/booking/bookingFlowNavigation';
 import { findNearestSlotDay, rebookSearchDays, REBOOK_SEARCH_DAYS } from '../../screens/booking/useNearestSlotDay';
 import type { BookingInitialData } from '../../screens/bookingFlow/useBookingScreenData';
 import { RebookBlock } from '../../screens/cabinet/RebookBlock';
-import { openRebook, type RebookCandidate } from '../../screens/rebook/rebookApi';
+import { mapClientBookingListItemToBooking } from '../../screens/cabinet/types';
+import { openRebook, rebookTargetForVisit, type RebookCandidate } from '../../screens/rebook/rebookApi';
 import { createTestQueryClient } from '../testQueryClient';
 
 // The real booking state, not the shared stub of jest.setup.
@@ -217,6 +218,35 @@ describe('helpers', () => {
         });
         await expect(findNearestSlotDay(days, probe)).resolves.toBe('2027-01-03');
         await expect(findNearestSlotDay(days, async () => false)).resolves.toBeNull();
+    });
+
+    test('a visit: its own rebook field decides; an older server falls back to the candidates', () => {
+        const business = { name: 'Low Fade', slug: 'low-fade' };
+        const preset = { branch_id: 'br-2', staff_id: null, service_ids: ['sv-1'] };
+        const candidates = [candidate('b-1', 'slots')];
+
+        expect(rebookTargetForVisit({ id: 'b-1', status: 'paid', business, rebook: { action: 'choose_staff', preset } }, candidates))
+            .toEqual({ action: 'choose_staff', preset, business: { slug: 'low-fade', name: 'Low Fade' } });
+        expect(rebookTargetForVisit({ id: 'b-1', status: 'paid', business, rebook: null }, candidates)).toBeNull();
+        expect(rebookTargetForVisit({ id: 'b-1', status: 'paid', business }, candidates)).toBe(candidates[0]);
+        expect(rebookTargetForVisit({ id: 'b-2', status: 'paid', business }, candidates)).toBeNull();
+        expect(rebookTargetForVisit({ id: 'b-1', status: 'confirmed', business }, candidates)).toBeNull();
+
+        // A business page preset has no branch: the business opens.
+        const navigation = { navigate: jest.fn() };
+        openRebook(navigation, { action: 'business_page', preset: { branch_id: null, staff_id: null, service_ids: [] }, business: { slug: 'low-fade', name: 'Low Fade' } });
+        expect(navigation.navigate).toHaveBeenCalledWith('Business', { slug: 'low-fade', previewName: 'Low Fade' });
+    });
+
+    test('the cabinet list keeps the field and the slug; an older server has no field', () => {
+        const row = {
+            id: 'b-1', start_at: '2026-11-20T05:00:00Z', end_at: '2026-11-20T06:00:00Z', status: 'paid' as const,
+            service: null, staff: null, branch: null, business: { name: 'Low Fade', slug: 'low-fade' },
+        };
+        const rebook = { action: 'slots' as const, preset: { branch_id: 'br-2', staff_id: 'st-7', service_ids: ['sv-1'] } };
+        expect(mapClientBookingListItemToBooking({ ...row, rebook })).toEqual(expect.objectContaining({ rebook, business: expect.objectContaining({ slug: 'low-fade' }) }));
+        expect(mapClientBookingListItemToBooking({ ...row, rebook: null }).rebook).toBeNull();
+        expect('rebook' in mapClientBookingListItemToBooking(row)).toBe(false);
     });
 
     test('openRebook: a candidate without services opens the business page', () => {

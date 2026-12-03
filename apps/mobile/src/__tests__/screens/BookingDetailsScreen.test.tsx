@@ -15,11 +15,12 @@ import { createTestQueryClient } from '../testQueryClient';
 let mockRouteId = 'test-booking-id';
 const mockNavigationReset = jest.fn();
 const mockNavigationReplace = jest.fn();
+const mockNavigate = jest.fn();
 
 jest.mock('@react-navigation/native', () => ({
     NavigationContainer: ({ children }: { children: React.ReactNode }) => children,
     useNavigation: () => ({
-        navigate: jest.fn(),
+        navigate: mockNavigate,
         goBack: jest.fn(),
         reset: mockNavigationReset,
         replace: mockNavigationReplace,
@@ -146,6 +147,31 @@ describe('BookingDetailsScreen', () => {
         renderWithProviders(<BookingDetailsScreen />);
 
         expect(await screen.findByText('Повторить запись')).toBeTruthy();
+    });
+
+    test('«Записаться снова» of a completed visit follows its server preset (docs/REBOOK.md)', async () => {
+        const visit = {
+            id: 'test-booking-id', start_at: '2020-01-01T10:00:00Z', end_at: '2020-01-01T11:00:00Z', status: 'paid',
+            viewer_role: 'client', service: null, staff: null, branch: null,
+            business: { name: 'Тестовый бизнес', slug: 'test-business', phones: [] },
+            rebook: { action: 'slots', preset: { branch_id: 'br-1', staff_id: 'st-1', service_ids: ['sv-1'] } },
+        };
+        mockedApiRequest.mockResolvedValue({ ok: true, data: visit } as never);
+        const view = renderWithProviders(<BookingDetailsScreen />);
+
+        fireEvent.press(await screen.findByText('Записаться снова'));
+        expect(mockNavigate).toHaveBeenCalledWith('Booking', {
+            slug: 'test-business', previewName: 'Тестовый бизнес', branch: 'br-1', staff: 'st-1', service: ['sv-1'], rebook: '1',
+        });
+        // The field decides: the candidates are not read.
+        expect(mockedApiRequest.mock.calls.some(([endpoint]) => String(endpoint).includes('rebook-candidates'))).toBe(false);
+        view.unmount();
+
+        // null: the business takes no online bookings — the old «Повторить запись».
+        mockedApiRequest.mockResolvedValue({ ok: true, data: { ...visit, rebook: null } } as never);
+        renderWithProviders(<BookingDetailsScreen />);
+        expect(await screen.findByText('Повторить запись')).toBeTruthy();
+        expect(screen.queryByText('Записаться снова')).toBeNull();
     });
 
     test('allows cancelling confirmed upcoming booking', async () => {

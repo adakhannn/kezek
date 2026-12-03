@@ -15,7 +15,7 @@ import { RescheduleSheet } from './bookingDetails/RescheduleSheet';
 import { useBookingDetailsData } from './bookingDetails/useBookingDetailsData';
 import { ReviewSheet } from './cabinet/ReviewSheet';
 import { useBookingSessionUser } from './booking/useBookingSessionUser';
-import { openRebook, useRebookCandidates } from './rebook/rebookApi';
+import { openRebook, rebookTargetForVisit, useRebookCandidates } from './rebook/rebookApi';
 
 type BookingDetailsRouteParams = {
     id: string;
@@ -79,8 +79,10 @@ export default function BookingDetailsScreen() {
 
     // A completed visit repeats with «Записаться снова» (docs/REBOOK.md): same branch, master and services.
     const { userId } = useBookingSessionUser();
-    const rebookQuery = useRebookCandidates(booking?.status === 'paid' && !isStaffView && !offlineSavedAt ? userId : null);
-    const rebookCandidate = booking ? rebookQuery.data?.find((candidate) => candidate.booking_id === booking.id) : undefined;
+    // The visit's own `rebook` field; the candidates are read only for an older server without it.
+    const rebookUsable = booking?.status === 'paid' && !isStaffView && !offlineSavedAt;
+    const rebookQuery = useRebookCandidates(rebookUsable && booking?.rebook === undefined ? userId : null);
+    const rebookCandidate = booking && rebookUsable ? rebookTargetForVisit(booking, rebookQuery.data) : null;
 
     const handleRepeat = () => {
         if (rebookCandidate) {

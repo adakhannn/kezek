@@ -1,4 +1,5 @@
 import { useQuery } from '@tanstack/react-query';
+import type { ClientBookingRebookDto } from '@shared-client/types';
 
 import { apiRequest } from '../../lib/api';
 import type { RootStackParamList } from '../../navigation/types';
@@ -68,10 +69,17 @@ type Navigate = {
     navigate: <K extends 'Business' | 'Booking'>(screen: K, params: RootStackParamList[K]) => void;
 };
 
-/** Opens what the candidate's action says: the time step, the master step or the business page. */
-export function openRebook(navigation: Navigate, candidate: RebookCandidate) {
-    const { business, preset } = candidate;
-    if (candidate.action === 'business_page' || preset.service_ids.length === 0) {
+/** What «Записаться снова» opens: a candidate of the cabinet block or the `rebook` field of a visit. */
+export type RebookTarget = {
+    action: RebookAction;
+    preset: { branch_id: string | null; staff_id: string | null; service_ids: string[] };
+    business: { slug: string; name: string };
+};
+
+/** Opens what the action says: the time step, the master step or the business page. */
+export function openRebook(navigation: Navigate, target: RebookTarget) {
+    const { business, preset } = target;
+    if (target.action === 'business_page' || !preset.branch_id || preset.service_ids.length === 0) {
         navigation.navigate('Business', { slug: business.slug, previewName: business.name });
         return;
     }
@@ -79,10 +87,28 @@ export function openRebook(navigation: Navigate, candidate: RebookCandidate) {
         slug: business.slug,
         previewName: business.name,
         branch: preset.branch_id,
-        ...(candidate.action === 'slots' && preset.staff_id ? { staff: preset.staff_id } : {}),
+        ...(target.action === 'slots' && preset.staff_id ? { staff: preset.staff_id } : {}),
         service: preset.service_ids,
         rebook: '1',
     });
+}
+
+/**
+ * «Записаться снова» of one visit. The server's `rebook` field of the visit (GET /api/mobile/bookings and
+ * /:id) decides: null — no button. An older server has no field: the visit is matched against the
+ * rebook candidates (the newest visit of each combination). No business slug — no button.
+ */
+export function rebookTargetForVisit(
+    visit: { id: string; status: string; rebook?: ClientBookingRebookDto | null; business?: { slug?: string | null; name?: string | null } | null },
+    candidates: RebookCandidate[] | undefined,
+): RebookTarget | null {
+    if (visit.status !== 'paid') return null;
+    if (visit.rebook !== undefined) {
+        const slug = visit.business?.slug;
+        if (!visit.rebook || !slug) return null;
+        return { action: visit.rebook.action, preset: visit.rebook.preset, business: { slug, name: visit.business?.name ?? '' } };
+    }
+    return candidates?.find((candidate) => candidate.booking_id === visit.id) ?? null;
 }
 
 /** The service names of a candidate in the app language, Russian as the fallback. */

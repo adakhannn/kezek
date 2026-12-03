@@ -2,6 +2,7 @@ import type {
     ClientBookingListItemDto,
     ClientBookingPackageDto,
     ClientBookingPromotionDto,
+    ClientBookingRebookDto,
     ClientBookingReviewDto,
     ClientBookingServiceDto,
 } from '@shared-client/types';
@@ -28,6 +29,8 @@ export type Booking = {
     } | null;
     business: {
         name: string;
+        /** The business page slug; missing from older offline caches. */
+        slug?: string | null;
         /** businesses.tz; missing from older servers and old offline caches (Asia/Bishkek then). */
         tz?: string | null;
     } | null;
@@ -37,6 +40,8 @@ export type Booking = {
     package?: ClientBookingPackageDto | null;
     review?: ClientBookingReviewDto | null;
     canReview?: boolean;
+    /** «Записаться снова» of a completed visit (docs/REBOOK.md); undefined from older servers and caches. */
+    rebook?: ClientBookingRebookDto | null;
 };
 
 export function mapClientBookingListItemToBooking(b: ClientBookingListItemDto): Booking {
@@ -66,6 +71,7 @@ export function mapClientBookingListItemToBooking(b: ClientBookingListItemDto): 
         business: b.business
             ? {
                   name: b.business.name ?? '',
+                  slug: b.business.slug ?? null,
                   tz: b.business.tz ?? null,
               }
             : null,
@@ -74,6 +80,7 @@ export function mapClientBookingListItemToBooking(b: ClientBookingListItemDto): 
         package: b.package ?? null,
         review: b.review ?? null,
         canReview: !!b.can_review,
+        ...(b.rebook !== undefined ? { rebook: b.rebook } : {}),
     };
 }
 
