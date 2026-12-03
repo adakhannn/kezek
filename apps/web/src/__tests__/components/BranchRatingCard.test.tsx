@@ -38,18 +38,21 @@ describe('BranchRatingCard', () => {
         renderCard();
 
         expect(screen.getByRole('heading', { name: 'Рейтинг филиала' })).toBeTruthy();
-        expect(screen.getByText('Недостаточно данных')).toBeTruthy();
+        expect(screen.getByText('Пока нет данных')).toBeTruthy();
+        // The internal index is for the team only (docs/RATINGS_V2.md §2).
+        expect(screen.getByTestId('rating-index-caption').textContent).toBe('Индекс работы, видит только команда');
         expect(screen.getByText('Отзывы клиентов')).toBeTruthy();
 
         fireEvent.click(screen.getByRole('button', { name: 'English' }));
         expect(screen.getByRole('heading', { name: 'Branch rating' })).toBeTruthy();
-        expect(screen.getByText('Not enough data yet')).toBeTruthy();
+        expect(screen.getByText('No data yet')).toBeTruthy();
+        expect(screen.getByTestId('rating-index-caption').textContent).toBe('Work index, visible to the team only');
         expect(screen.getByText('Client reviews')).toBeTruthy();
         expect(screen.queryByText('Рейтинг филиала')).toBeNull();
 
         fireEvent.click(screen.getByRole('button', { name: 'Кыргызча' }));
         expect(screen.getByRole('heading', { name: 'Филиалдын рейтинги' })).toBeTruthy();
-        expect(screen.getByText('Азырынча маалымат жетишсиз')).toBeTruthy();
+        expect(screen.getByText('Азырынча маалымат жок')).toBeTruthy();
         expect(screen.getByText('Кардарлардын пикирлери')).toBeTruthy();
     });
 
