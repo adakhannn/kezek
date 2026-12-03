@@ -180,18 +180,29 @@ begin
     -- 3.2. запускаем инициализацию всех рейтингов
     perform public.initialize_all_ratings(30);
 
+    -- Ratings v2 (docs/RATINGS_V2.md §2): без смен, клиентов и отзывов дней нет, а без истории индекс
+    -- остаётся NULL («Пока нет данных»), а не 50 по умолчанию.
     select exists (
         select 1 from public.staff where id = v_staff_id and rating_score is not null
     ) into v_has_rating;
 
-    if not v_has_rating then
-        raise exception '[TEST 3] После initialize_all_ratings у тестового сотрудника должен появиться rating_score (не NULL)';
+    if v_has_rating then
+        raise exception '[TEST 3] Сотрудник без смен, клиентов и отзывов должен остаться без индекса (NULL), а не получить значение по умолчанию';
+    end if;
+
+    if exists (select 1 from public.staff_day_metrics where staff_id = v_staff_id) then
+        raise exception '[TEST 3] Пустые дни не должны записываться в staff_day_metrics';
+    end if;
+
+    if exists (select 1 from public.branches where id = v_branch_id and rating_score is not null)
+       or exists (select 1 from public.businesses where id = v_biz_id and rating_score is not null) then
+        raise exception '[TEST 3] Филиал и бизнес без истории должны остаться без индекса (NULL)';
     end if;
 
     -- 3.3. проверяем, что дневные метрики могут быть посчитаны за конкретную дату
     perform public.recalculate_ratings_for_date(v_today);
 
-    raise notice '[TEST 3] OK — инициализация и пересчет рейтингов выполняются без ошибок, сотрудник получает рейтинг';
+    raise notice '[TEST 3] OK — инициализация и пересчет рейтингов выполняются без ошибок, без истории индекс NULL';
 end;
 $$;
 
