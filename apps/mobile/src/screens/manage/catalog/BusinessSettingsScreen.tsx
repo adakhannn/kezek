@@ -58,6 +58,9 @@ export default function BusinessSettingsScreen({ route }: Props) {
                     {query.data!.audience ? <AudienceForm bizId={bizId} initial={query.data!.audience} /> : null}
                     <TimeZoneForm bizId={bizId} initial={query.data!.tz} />
                     <ShiftLocationForm bizId={bizId} initial={query.data!.shift_open_radius_m === undefined ? 300 : query.data!.shift_open_radius_m} />
+                    {typeof query.data!.ranking_opt_out === 'boolean' ? (
+                        <RankingOptOutForm bizId={bizId} initial={query.data!.ranking_opt_out} />
+                    ) : null}
                 </Screen>
             )}
         </QueryState>
@@ -131,6 +134,61 @@ function ContactsForm({ bizId, initial }: { bizId: string; initial: BusinessSett
             {message ? <FeedbackBanner variant={message.variant} message={message.text} compact /> : null}
             <Button title={t('catalog.business.contactSettings.save')} onPress={() => void save()} loading={saving} fullWidth />
         </View>
+    );
+}
+
+/**
+ * «Не участвовать в рейтинге лучших мастеров» (businesses.ranking_opt_out, docs/RATINGS_V2.md §3), as the
+ * website's RankingOptOutSettingsForm: the whole salon stays out of the Kezek masters ranking, even for
+ * masters who agreed. Saved at once (POST /api/dashboard/contact-settings { rankingOptOut }).
+ */
+function RankingOptOutForm({ bizId, initial }: { bizId: string; initial: boolean }) {
+    const { t } = useLanguage();
+    const queryClient = useQueryClient();
+    const [optOut, setOptOut] = useState(initial);
+    const [saving, setSaving] = useState(false);
+    const [message, setMessage] = useState<Message>(null);
+
+    const save = async (next: boolean) => {
+        const previous = optOut;
+        setOptOut(next);
+        setSaving(true);
+        setMessage(null);
+        try {
+            await catalogApi.saveSettings(bizId, { rankingOptOut: next });
+            queryClient.setQueryData<BusinessSettings>(catalogKeys.settings(bizId), (current) => current && { ...current, ranking_opt_out: next });
+            // The overview's «Ваши мастера в рейтинге Kezek» reads it again.
+            void queryClient.invalidateQueries({ queryKey: catalogKeys.all(bizId) });
+            setMessage({ variant: 'success', text: t('ratings.settings.saved') });
+        } catch (error) {
+            setOptOut(previous);
+            setMessage({
+                variant: 'danger',
+                text: getApiErrorStatus(error) === undefined
+                    ? t('catalog.business.contactSettings.networkError')
+                    : catalogErrorText(error, t('ratings.settings.error'), t),
+            });
+        } finally {
+            setSaving(false);
+        }
+    };
+
+    return (
+        <Section title={t('ratings.settings.title')} testID="settings-ranking">
+            <ListGroup>
+                <ListRow
+                    icon="trophy-outline"
+                    title={t('ratings.settings.optOut')}
+                    subtitle={t('ratings.settings.optOutHint')}
+                    numberOfLines={2}
+                    switchValue={optOut}
+                    onSwitchChange={(value) => void save(value)}
+                    disabled={saving}
+                    testID="settings-ranking-opt-out"
+                />
+            </ListGroup>
+            {message ? <FeedbackBanner variant={message.variant} message={message.text} compact /> : null}
+        </Section>
     );
 }
 

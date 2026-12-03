@@ -1,0 +1,220 @@
+import { useNavigation } from '@react-navigation/native';
+import type { NativeStackNavigationProp } from '@react-navigation/native-stack';
+import { useQuery } from '@tanstack/react-query';
+import { useState } from 'react';
+import { StyleSheet, Text, View } from 'react-native';
+import { RANKING_CITIES, SPECIALTY_SLUGS, type RankingCity, type SpecialtySlug } from '@shared-client/rankings';
+
+import SegmentedTabs from '../../components/SegmentedTabs';
+import Avatar from '../../components/ui/Avatar';
+import Button from '../../components/ui/Button';
+import Card from '../../components/ui/Card';
+import ChipGroup from '../../components/ui/ChipGroup';
+import EmptyState from '../../components/ui/EmptyState';
+import ErrorState from '../../components/ui/ErrorState';
+import Screen from '../../components/ui/Screen';
+import ScreenIntro from '../../components/ui/ScreenIntro';
+import Section from '../../components/ui/Section';
+import { SkeletonList } from '../../components/ui/Skeleton';
+import { colors } from '../../constants/colors';
+import { space, typeScale } from '../../constants/theme';
+import { useLanguage } from '../../i18n';
+import { cityName, rankingPeriodText, reviewCountText, specialtyName } from '../../lib/ratingText';
+import type { RootStackParamList } from '../../navigation/types';
+import { formatStaffName } from '../../utils/i18n';
+import { rankingKeys, rankingsApi, type RankingItem, type RankingPeriod } from './rankingsApi';
+
+type Navigation = NativeStackNavigationProp<RootStackParamList>;
+
+const periodKey = (period: Pick<RankingPeriod, 'period_kind' | 'period_start'>) => `${period.period_kind}:${period.period_start}`;
+
+/** The period shown, as the website's /top: the chosen one, else the latest month, else the latest year. */
+export function choosePeriod(periods: RankingPeriod[], chosen: string | null): RankingPeriod | null {
+    return periods.find((period) => periodKey(period) === chosen)
+        ?? periods.find((period) => period.period_kind === 'month')
+        ?? periods[0]
+        ?? null;
+}
+
+/** Without a chosen specialty: the first one with a published top in the city, else hairdressers (as /top). */
+export function chooseSpecialty(period: RankingPeriod | null, city: RankingCity, chosen: SpecialtySlug | null): SpecialtySlug {
+    if (chosen) return chosen;
+    return period?.groups.find((group) => group.city === city && group.published)?.specialty ?? 'hair';
+}
+
+/**
+ * «Лучшие мастера» (docs/RATINGS_V2.md §3), the website's /top: the frozen top-10 of a city, a specialty
+ * and a month or year. Only masters who agreed, in businesses that take part. «Записаться» opens the
+ * booking flow of the master's salon with the master chosen.
+ */
+export default function TopMastersScreen() {
+    const navigation = useNavigation<Navigation>();
+    const { t } = useLanguage();
+    const [city, setCity] = useState<RankingCity>('osh');
+    const [chosenSpecialty, setChosenSpecialty] = useState<SpecialtySlug | null>(null);
+    const [chosenPeriod, setChosenPeriod] = useState<string | null>(null);
+
+    const periodsQuery = useQuery({ queryKey: rankingKeys.periods, queryFn: rankingsApi.periods });
+    const period = choosePeriod(periodsQuery.data?.periods ?? [], chosenPeriod);
+    const specialty = chooseSpecialty(period, city, chosenSpecialty);
+    const topQuery = useQuery({
+        queryKey: rankingKeys.top(period?.period_kind ?? '', period?.period_start ?? '', city, specialty),
+        queryFn: () => rankingsApi.top({ kind: period!.period_kind, start: period!.period_start, city, specialty }),
+        enabled: !!period,
+    });
+
+    const refresh = () => {
+        void periodsQuery.refetch();
+        if (period) void topQuery.refetch();
+    };
+
+    const book = (item: RankingItem) =>
+        navigation.navigate('Booking', {
+            slug: item.business.slug,
+            previewName: item.business.name,
+            ...(item.branch_id ? { branch: item.branch_id } : {}),
+            staff: item.staff_id,
+        });
+
+    const intro = <ScreenIntro>{t('ratings.top.subtitle')}</ScreenIntro>;
+    const footnote = <Text style={styles.footnote}>{t('ratings.top.howItWorks')}</Text>;
+
+    if (periodsQuery.isLoading) {
+        return (
+            <Screen testID="top-masters-loading">
+                {intro}
+                <View accessibilityLabel={t('common.loading')}>
+                    <SkeletonList rows={5} />
+                </View>
+            </Screen>
+        );
+    }
+
+    if (periodsQuery.isError) {
+        return (
+            <Screen>
+                <ErrorState title={t('ratings.top.error')} onRetry={() => void periodsQuery.refetch()} testID="top-masters-error" />
+            </Screen>
+        );
+    }
+
+    if (!period) {
+        return (
+            <Screen refreshing={periodsQuery.isRefetching} onRefresh={refresh} testID="top-masters">
+                {intro}
+                <View testID="top-no-periods">
+                    <EmptyState icon="trophy-outline" title={t('ratings.top.noPeriods')} />
+                </View>
+                {footnote}
+            </Screen>
+        );
+    }
+
+    const periods = periodsQuery.data?.periods ?? [];
+    const top = topQuery.data;
+
+    return (
+        <Screen refreshing={periodsQuery.isRefetching || topQuery.isRefetching} onRefresh={refresh} testID="top-masters">
+            {intro}
+            <Section title={t('ratings.top.city')}>
+                <SegmentedTabs
+                    tabs={RANKING_CITIES.map((key) => ({ key, label: cityName(t, key) }))}
+                    value={city}
+                    onChange={setCity}
+                    scrollable
+                    testID="top-city"
+                />
+            </Section>
+            <Section title={t('ratings.top.specialty')}>
+                <ChipGroup
+                    options={SPECIALTY_SLUGS.map((key) => ({ key, label: specialtyName(t, key) }))}
+                    value={specialty}
+                    onChange={setChosenSpecialty}
+                    accessibilityLabel={t('ratings.top.specialty')}
+                    testID="top-specialty"
+                />
+            </Section>
+            <Section title={t('ratings.top.period')}>
+                <ChipGroup
+                    options={periods.map((item) => ({
+                        key: periodKey(item),
+                        label: `${t(`ratings.kind.${item.period_kind}`)}: ${rankingPeriodText(t, item.period_kind, item.period_start)}`,
+                    }))}
+                    value={periodKey(period)}
+                    onChange={setChosenPeriod}
+                    accessibilityLabel={t('ratings.top.period')}
+                    testID="top-period"
+                />
+            </Section>
+
+            {topQuery.isLoading ? (
+                <View accessibilityLabel={t('common.loading')}>
+                    <SkeletonList rows={5} />
+                </View>
+            ) : topQuery.isError || !top ? (
+                <ErrorState title={t('ratings.top.error')} onRetry={() => void topQuery.refetch()} compact testID="top-list-error" />
+            ) : top.status !== 'published' || top.items.length === 0 ? (
+                <View testID="top-not-published">
+                    <EmptyState
+                        icon="trophy-outline"
+                        title={t(top.status === 'few_participants' ? 'ratings.top.fewParticipants' : 'ratings.top.notReady')}
+                        compact
+                    />
+                </View>
+            ) : (
+                <Section
+                    title={`${specialtyName(t, specialty)} · ${cityName(t, city)} · ${rankingPeriodText(t, period.period_kind, period.period_start)}`}
+                    testID="top-list"
+                >
+                    {top.items.map((item) => <TopItem key={item.staff_id} item={item} onBook={() => book(item)} />)}
+                </Section>
+            )}
+            {footnote}
+        </Screen>
+    );
+}
+
+function TopItem({ item, onBook }: { item: RankingItem; onBook: () => void }) {
+    const { t, locale } = useLanguage();
+    const name = formatStaffName(item.full_name, locale);
+    const score = t('ratings.top.scoreLine', { value: item.score.toFixed(1), reviews: reviewCountText(t, item.reviews_count) });
+    return (
+        <Card variant="plain" padding="md" testID="top-item">
+            <View style={styles.item}>
+                <View
+                    style={styles.itemInfo}
+                    accessible
+                    accessibilityLabel={[t('ratings.place', { place: item.place }), name, item.business.name, score].join(', ')}
+                >
+                    <Text style={styles.place}>{item.place}</Text>
+                    <Avatar name={name} uri={item.avatar_url} size={48} />
+                    <View style={styles.itemText}>
+                        <Text style={styles.name} numberOfLines={2}>{name}</Text>
+                        <Text style={styles.meta} numberOfLines={1}>{item.business.name}</Text>
+                        <Text style={styles.score}>{score}</Text>
+                    </View>
+                </View>
+                <View>
+                    <Button
+                        title={t('ratings.top.book')}
+                        onPress={onBook}
+                        size="sm"
+                        accessibilityLabel={t('ratings.top.bookA11y', { name })}
+                        testID={`top-book-${item.staff_id}`}
+                    />
+                </View>
+            </View>
+        </Card>
+    );
+}
+
+const styles = StyleSheet.create({
+    item: { flexDirection: 'row', alignItems: 'center', gap: space.md },
+    itemInfo: { flex: 1, flexDirection: 'row', alignItems: 'center', gap: space.md },
+    itemText: { flex: 1, gap: space.xxs },
+    place: { ...typeScale.title, minWidth: 28, textAlign: 'center', color: colors.tone.accent.fg },
+    name: { ...typeScale.headline, color: colors.text.primary },
+    meta: { ...typeScale.caption, color: colors.text.secondary },
+    score: { ...typeScale.caption, fontWeight: '600', color: colors.tone.warning.fg },
+    footnote: { ...typeScale.caption, color: colors.text.tertiary },
+});

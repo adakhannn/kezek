@@ -1,4 +1,5 @@
 import type { BusinessAudience } from '@shared-client/audience';
+import { isSpecialtySlug, type SpecialtySlug } from '@shared-client/rankings';
 import { validateName } from '@shared-client/validation';
 
 import type { Translate } from '../../../i18n';
@@ -16,6 +17,11 @@ export type ServiceFormState = {
     branch_ids: string[];
     /** Who the service is for (docs/AUDIENCE_SPLIT.md); sent only when the salon is for everyone. */
     audience: BusinessAudience;
+    /**
+     * The masters ranking's specialty (docs/RATINGS_V2.md §3), one per service group; null = none.
+     * undefined: the server did not send it (older), so the form neither shows nor sends it.
+     */
+    specialty?: SpecialtySlug | null;
 };
 
 export type ServiceField = 'nameRu' | 'nameKy' | 'nameEn' | 'duration' | 'priceFrom' | 'priceTo' | 'branches';
@@ -32,6 +38,7 @@ export const NEW_SERVICE_FORM: ServiceFormState = {
     active: true,
     branch_ids: [],
     audience: 'all',
+    specialty: null,
 };
 
 export function serviceFormFrom(data: ServiceForEdit): ServiceFormState {
@@ -46,6 +53,7 @@ export function serviceFormFrom(data: ServiceForEdit): ServiceFormState {
         active: service.active,
         branch_ids: data.serviceBranchIds,
         audience: data.service.audience ?? 'all',
+        specialty: 'specialty' in service ? (isSpecialtySlug(service.specialty) ? service.specialty : null) : undefined,
     };
 }
 
@@ -102,6 +110,8 @@ export function buildServicePayload(form: ServiceFormState, serviceId?: string, 
         ...(serviceId ? { service_id: serviceId } : {}),
         branch_ids: form.branch_ids,
         ...(businessAudience === 'all' ? { audience: form.audience } : {}),
+        // The website always sends it; omitted only when an older server did not tell the current value.
+        ...(form.specialty !== undefined ? { specialty: form.specialty } : {}),
     };
 }
 

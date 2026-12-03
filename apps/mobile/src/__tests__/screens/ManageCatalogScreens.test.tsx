@@ -98,11 +98,13 @@ describe('ServiceEditScreen (/dashboard/services/new)', () => {
 
         fireEvent.changeText(screen.getByTestId('service-name-ru'), 'Укладка');
         fireEvent.press(screen.getByTestId('service-branch-b1'));
+        // The masters ranking's specialty (docs/RATINGS_V2.md §3), as the website's ServiceForm.
+        fireEvent.press(screen.getByText('Барбер'));
         fireEvent.press(screen.getByText('Сохранить'));
         await waitFor(() => expect(api).toHaveBeenCalledWith('/services/create', expect.objectContaining({ method: 'POST' })));
         const body = JSON.parse((api.mock.calls.find(([e]) => e === '/services/create')![1] as RequestInit).body as string);
         expect(body).toEqual({
-            name_ru: 'Укладка', name_ky: null, name_en: null, duration_min: 60, price_from: 0, price_to: 0, active: true, branch_ids: ['b1'],
+            name_ru: 'Укладка', name_ky: null, name_en: null, duration_min: 60, price_from: 0, price_to: 0, active: true, branch_ids: ['b1'], specialty: 'barber',
         });
         await waitFor(() => expect(navigation.goBack).toHaveBeenCalled());
     });

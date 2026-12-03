@@ -27,6 +27,7 @@ import { LoadError, ScreenSkeleton, ui } from '../opsKit/ui';
 import { openLaunchTarget } from './launchNav';
 import { BookingLinkSection } from './BookingLinkSection';
 import { LaunchChecklistSection } from './LaunchChecklistSection';
+import { OwnerRankingsSection } from './OwnerRankingsSection';
 import { fetchOverview, homeFocus, quickActions, SECTION_WEB_PATH, type DashboardOverview, type DashboardSection } from './overviewData';
 
 type Nav = NativeStackNavigationProp<RootStackParamList>;
@@ -199,7 +200,7 @@ export default function ManageOverviewScreen() {
                                 {data.ratingScore <= 10 ? <Text style={[ui.muted, styles.warning]}>{t('ops.home.rating.lowRatingHint')}</Text> : null}
                             </View>
                         ) : (
-                            <Text style={[ui.muted, styles.score]}>{t('ops.home.rating.noRating')}</Text>
+                            <Text style={[ui.muted, styles.score]}>{t('ratings.index.noData')}</Text>
                         )}
                         <View style={ui.separator} />
                         {([
@@ -215,10 +216,12 @@ export default function ManageOverviewScreen() {
                                 {t(data.ratingConfigScope === 'biz' ? 'ops.home.rating.scope.biz' : 'ops.home.rating.scope.global')}
                             </Text>
                         ) : null}
-                        <Text style={[ui.hint, styles.ratingNote]}>{t('ops.home.rating.hint')}</Text>
+                        <Text style={[ui.hint, styles.ratingNote]} testID="rating-index-caption">{t('ratings.index.caption')}</Text>
                     </Card>
                 </Section>
             ) : null}
+
+            <OwnerRankingsSection bizId={params.bizId} />
         </Screen>
     );
 }

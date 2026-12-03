@@ -13,6 +13,7 @@ import { parityEn } from './parity.en';
 import { manageOpsEn } from './manageOps.en';
 import { uiEn } from './ui.en';
 import { billingEn } from './billing.en';
+import { ratingsEn } from './ratings.en';
 import type { Dictionary } from './ru';
 
 export const en: Dictionary = {
@@ -31,4 +32,5 @@ export const en: Dictionary = {
     ...manageOpsEn,
     ...uiEn,
     ...billingEn,
+    ...ratingsEn,
 };

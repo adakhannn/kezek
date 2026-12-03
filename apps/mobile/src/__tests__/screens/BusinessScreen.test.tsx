@@ -37,14 +37,16 @@ const data: BusinessPageData = {
         contact_whatsapp: '+996555000222',
         contact_email: null,
         website_url: 'http://insecure.example',
-        rating_score: 50,
+        review_avg: 4.25,
+        review_count: 12,
     },
     branches: [
         {
             id: 'br-1',
             name: 'Центр',
             address: 'Ленина 1',
-            rating_score: 90,
+            review_avg: 4.8,
+            review_count: 37,
             directory_links: {
                 instagram: 'instagram.com/salon',
                 two_gis: 'https://evil.example/2gis',
@@ -58,7 +60,7 @@ const data: BusinessPageData = {
         { id: 's-1', name_ru: 'Стрижка', name_en: 'Haircut', duration_min: 45, price_from: 1000, price_to: 1500, branch_id: 'br-1' },
         { id: 's-2', name_ru: 'Укладка', duration_min: 30, price_from: null, price_to: null, branch_id: 'br-1' },
     ],
-    staff: [{ id: 'st-1', full_name: 'Айгуль', branch_id: 'br-1', avatar_url: null, rating_score: null }],
+    staff: [{ id: 'st-1', full_name: 'Айгуль', branch_id: 'br-1', avatar_url: null, review_avg: null, review_count: 1 }],
     promotions: [
         {
             id: 'p-1',
@@ -109,16 +111,19 @@ describe('BusinessPageContent', () => {
 
     afterEach(() => jest.restoreAllMocks());
 
-    test('shows the rating on the 0-5 scale, branches, services, staff and promotions', () => {
+    test('shows the review rating («4.3 ★ · 12 отзывов», «Новый»), branches, services, staff and promotions', () => {
         const onBook = jest.fn();
         render(<BusinessPageContent data={data} onBook={onBook} onOpenMap={jest.fn()} />);
 
         expect(screen.getByText('Salon Aru')).toBeTruthy();
         // The badge is hidden from screen readers (the card label carries the rating).
         const hidden = { includeHiddenElements: true };
-        expect(screen.getByText('2.5', hidden)).toBeTruthy();
-        expect(screen.getByText('4.5', hidden)).toBeTruthy();
-        expect(screen.queryByText('50.0', hidden)).toBeNull();
+        expect(screen.getByText('4.3', hidden)).toBeTruthy();
+        expect(screen.getByText('4.8', hidden)).toBeTruthy();
+        expect(screen.getByText('· 37 отзывов', hidden)).toBeTruthy();
+        // The master has one review: «Новый», never a number.
+        expect(screen.getByText('Новый', hidden)).toBeTruthy();
+        expect(screen.queryByText('2.5', hidden)).toBeNull();
         expect(screen.getByText('1 акция')).toBeTruthy();
         expect(screen.getByText('Стрижка')).toBeTruthy();
         expect(screen.getByText('45 мин')).toBeTruthy();

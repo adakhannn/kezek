@@ -118,7 +118,7 @@ export default function ManageStaffDetailScreen() {
                             {ratingWeights ? (
                                 <Badge
                                     icon="star"
-                                    label={`${t('manageStaff.staff.rating.title.short')}: ${ratingScore !== null ? ratingScore.toFixed(1) : '—'}`}
+                                    label={`${t('manageStaff.staff.rating.title.short')}: ${ratingScore !== null ? ratingScore.toFixed(1) : t('ratings.index.noData')}`}
                                     tone="warning"
                                 />
                             ) : null}
@@ -206,8 +206,13 @@ export default function ManageStaffDetailScreen() {
                     <Card variant="plain" padding="md" style={styles.rating}>
                         <View style={styles.score}>
                             <Text style={styles.scoreLabel}>{t('manageStaff.staff.rating.scoreLabel')}</Text>
-                            <Text style={styles.scoreValue}>{ratingScore !== null ? ratingScore.toFixed(1) : '—'}</Text>
+                            {ratingScore !== null ? (
+                                <Text style={styles.scoreValue}>{ratingScore.toFixed(1)}</Text>
+                            ) : (
+                                <Text style={ui.muted}>{t('ratings.index.noData')}</Text>
+                            )}
                             <Text style={ui.muted}>{t(ratingAdviceKey(ratingScore))}</Text>
+                            <Text style={ui.muted} testID="rating-index-caption">{t('ratings.index.caption')}</Text>
                         </View>
                         <View style={ui.hairline} />
                         {FACTORS.map((factor) => {

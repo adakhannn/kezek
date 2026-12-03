@@ -2,10 +2,12 @@ import { useState } from 'react';
 import { StyleSheet, Text, View } from 'react-native';
 import { useQuery, useQueryClient } from '@tanstack/react-query';
 import { BUSINESS_AUDIENCES, type BusinessAudience } from '@shared-client/audience';
+import { SPECIALTY_SLUGS } from '@shared-client/rankings';
 import type { NativeStackScreenProps } from '@react-navigation/native-stack';
 
 import ActionBar from '../../../components/ui/ActionBar';
 import Card from '../../../components/ui/Card';
+import ChipGroup from '../../../components/ui/ChipGroup';
 import FeedbackBanner from '../../../components/ui/FeedbackBanner';
 import FormField, { FieldGroup, FieldRow } from '../../../components/ui/FormField';
 import Screen from '../../../components/ui/Screen';
@@ -73,6 +75,9 @@ export default function ServiceEditScreen({ navigation, route }: Props) {
         </QueryState>
     );
 }
+
+/** The «Не указана» chip of the specialty. */
+const NO_SPECIALTY = 'none';
 
 const AUDIENCE_OPTION_KEYS: Record<BusinessAudience, MobileI18nKey> = {
     women: 'audience.option.women',
@@ -234,6 +239,22 @@ function ServiceEditor({ bizId, serviceId, serviceBranchId, branches, businessAu
                     <Text style={ui.muted} testID="service-audience-inherited">
                         {t(businessAudience === 'women' ? 'catalog.services.form.audienceInherited.women' : 'catalog.services.form.audienceInherited.men')}
                     </Text>
+                </Section>
+            ) : null}
+
+            {form.specialty !== undefined ? (
+                <Section title={t('ratings.service.specialty')} caption={t('ratings.service.specialtyHint')} testID="service-specialty">
+                    <ChipGroup
+                        options={[
+                            { key: NO_SPECIALTY, label: t('ratings.service.specialtyNone') },
+                            ...SPECIALTY_SLUGS.map((key) => ({ key, label: t(`ratings.specialty.${key}`) })),
+                        ]}
+                        value={form.specialty ?? NO_SPECIALTY}
+                        onChange={(value) => update({ specialty: value === NO_SPECIALTY ? null : value })}
+                        layout="wrap"
+                        accessibilityLabel={t('ratings.service.specialty')}
+                        testID="service-specialty-chips"
+                    />
                 </Section>
             ) : null}
 

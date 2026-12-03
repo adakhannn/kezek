@@ -174,7 +174,6 @@ export const bookingRu = {
     'booking.home.a11y.categories': 'Категории: {list}',
     'booking.home.a11y.address': 'Адрес: {address}',
     'booking.home.a11y.phone': 'Телефон: {phone}',
-    'booking.home.a11y.rating': 'Рейтинг: {rating}',
 
     // MapScreen
     'booking.map.unavailableTitle': 'Карта недоступна',

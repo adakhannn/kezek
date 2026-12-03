@@ -64,7 +64,8 @@ const SALON = {
     address: 'Some street',
     phones: null,
     categories: ['hair'],
-    rating_score: 50,
+    review_avg: 4.5,
+    review_count: 3,
 };
 const NAILS = { ...SALON, id: 'biz-2', name: 'Nail Studio', slug: 'nail-studio', categories: ['nails'] };
 
@@ -121,7 +122,7 @@ describe('home discovery', () => {
         expect(await screen.findByText('2 акции')).toBeTruthy();
         const card = screen.getByLabelText(/^Test Salon\./);
         expect(card.props.accessibilityLabel).toContain('Категории: Парикмахерская');
-        expect(card.props.accessibilityLabel).toContain('Рейтинг: 2.5');
+        expect(card.props.accessibilityLabel).toContain('Оценка 4.5 из 5, 3 отзыва');
     });
 
     test('the card opens the business page, its button the booking flow, without an account', async () => {

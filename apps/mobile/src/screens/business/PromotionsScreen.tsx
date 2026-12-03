@@ -95,7 +95,7 @@ export default function PromotionsScreen() {
             <View style={styles.header}>
                 <Text style={styles.business} accessibilityRole="header" numberOfLines={2}>{business.name}</Text>
                 <View style={styles.meta}>
-                    <RatingBadge rating={business.rating_score ?? null} size="small" />
+                    <RatingBadge review_avg={business.review_avg} review_count={business.review_count} size="small" accessible />
                     {business.address ? <Text style={styles.metaText} numberOfLines={2}>{business.address}</Text> : null}
                 </View>
             </View>

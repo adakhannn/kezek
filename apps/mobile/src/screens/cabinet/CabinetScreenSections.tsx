@@ -299,6 +299,13 @@ export function CabinetScreenSections({
 
             <ListGroup inset>
                 <ListRow
+                    icon="trophy-outline"
+                    title={t('ratings.nav.top')}
+                    subtitle={t('ratings.top.entryHint')}
+                    onPress={() => navigation.navigate('TopMasters')}
+                    testID="cabinet-top-masters"
+                />
+                <ListRow
                     icon="settings-outline"
                     iconTone="neutral"
                     title={t('cabinet.footer.openProfile')}

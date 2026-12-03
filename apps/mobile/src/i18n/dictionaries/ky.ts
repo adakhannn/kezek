@@ -13,6 +13,7 @@ import { parityKy } from './parity.ky';
 import { manageOpsKy } from './manageOps.ky';
 import { uiKy } from './ui.ky';
 import { billingKy } from './billing.ky';
+import { ratingsKy } from './ratings.ky';
 import type { Dictionary } from './ru';
 
 export const ky: Dictionary = {
@@ -31,4 +32,5 @@ export const ky: Dictionary = {
     ...manageOpsKy,
     ...uiKy,
     ...billingKy,
+    ...ratingsKy,
 };

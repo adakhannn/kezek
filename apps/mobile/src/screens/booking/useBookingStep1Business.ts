@@ -6,14 +6,18 @@ type Branch = {
     id: string;
     name: string;
     address?: string | null;
-    rating_score: number | null;
+    /** Public review rating (docs/RATINGS_V2.md §1): NULL below three reviews; never rating_score. */
+    review_avg?: number | null;
+    review_count?: number | null;
 };
 
 type Business = {
     id: string;
     name: string;
     slug: string;
-    rating_score: number | null;
+    /** Public review rating (docs/RATINGS_V2.md §1): NULL below three reviews; never rating_score. */
+    review_avg?: number | null;
+    review_count?: number | null;
 };
 
 type BusinessWithBranchesResult = {

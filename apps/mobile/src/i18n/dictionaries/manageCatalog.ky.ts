@@ -12,7 +12,6 @@ export const manageCatalogKy: Record<keyof typeof manageCatalogRu, string> = {
     'catalog.branch.rating.factor.productivity': 'Кардарлардын саны',
     'catalog.branch.rating.factor.reviews': 'Кардарлардын пикирлери',
     'catalog.branch.rating.factorsTitle': 'Рейтингге эмне таасир этет',
-    'catalog.branch.rating.noScore': 'Азырынча маалымат жетишсиз',
     'catalog.branch.rating.outOf': '100 упайдан',
     'catalog.branch.rating.period': 'Мезгил: {period}',
     'catalog.branch.rating.refresh': 'Күн сайын жаңыртылат',

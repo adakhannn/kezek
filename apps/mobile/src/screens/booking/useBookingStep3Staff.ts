@@ -22,7 +22,9 @@ export type StaffItem = {
     id: string;
     full_name: string;
     branch_id: string;
-    rating_score: number | null;
+    /** Public review rating (docs/RATINGS_V2.md §1): NULL below three reviews; never rating_score. */
+    review_avg?: number | null;
+    review_count?: number | null;
     avatar_url: string | null;
 };
 
@@ -53,10 +55,10 @@ export function useStaffCatalogue(bizId: string | null | undefined, enabled = tr
             const [staffResult, linksResult, hiddenResult] = await Promise.all([
                 supabase
                     .from('staff')
-                    .select('id, full_name, branch_id, rating_score, avatar_url')
+                    .select('id, full_name, branch_id, review_avg, review_count, avatar_url')
                     .eq('biz_id', bizId!)
                     .eq('is_active', true)
-                    .order('rating_score', { ascending: false, nullsFirst: false })
+                    .order('review_avg', { ascending: false, nullsFirst: false })
                     .order('full_name'),
                 supabase
                     .from('service_staff')

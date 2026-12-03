@@ -36,13 +36,13 @@ jest.mock('../../hooks/useBusinessWithBranches', () => ({
                 id: 'test-business-id',
                 name: 'Test Salon',
                 slug: 'test-business-slug',
-                rating_score: 4.8,
+                review_avg: 4.8, review_count: 12,
             },
             branches: [
                 {
                     id: 'branch-1',
                     name: 'Main Branch',
-                    rating_score: 4.7,
+                    review_avg: 4.7, review_count: 12,
                 },
             ],
         },

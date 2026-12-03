@@ -19,7 +19,9 @@ export type BusinessPageBusiness = {
     contact_whatsapp?: string | null;
     contact_email?: string | null;
     website_url?: string | null;
-    rating_score: number | null;
+    /** Public review rating (docs/RATINGS_V2.md §1): NULL below three reviews; never rating_score. */
+    review_avg?: number | null;
+    review_count?: number | null;
     tz?: string | null;
     /** The salon description and photo (package 3). */
     description?: string | null;
@@ -32,7 +34,9 @@ export type BusinessPageBranch = {
     id: string;
     name: string;
     address?: string | null;
-    rating_score: number | null;
+    /** Public review rating (docs/RATINGS_V2.md §1): NULL below three reviews; never rating_score. */
+    review_avg?: number | null;
+    review_count?: number | null;
     directory_links?: unknown;
     contact_phone?: string | null;
     contact_whatsapp?: string | null;
@@ -59,7 +63,9 @@ export type BusinessPageStaff = {
     full_name: string;
     branch_id: string;
     avatar_url?: string | null;
-    rating_score: number | null;
+    /** Public review rating (docs/RATINGS_V2.md §1): NULL below three reviews; never rating_score. */
+    review_avg?: number | null;
+    review_count?: number | null;
 };
 
 export type BusinessPagePromotion = {

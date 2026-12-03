@@ -2,8 +2,8 @@ import { Ionicons } from '@expo/vector-icons';
 import { useNavigation, useRoute, type RouteProp } from '@react-navigation/native';
 import type { NativeStackNavigationProp } from '@react-navigation/native-stack';
 import { useEffect } from 'react';
+import type { RankingBadge } from '@shared-client/rankings';
 import { Linking, Pressable, Text, View } from 'react-native';
-import { formatRatingDisplayValue } from '@shared-client/rating';
 
 import { AudienceSalonHint, AudienceSwitch } from '../../components/AudienceControls';
 import ActionBar from '../../components/ui/ActionBar';
@@ -15,7 +15,8 @@ import EmptyState from '../../components/ui/EmptyState';
 import ErrorState from '../../components/ui/ErrorState';
 import { ListGroup } from '../../components/ui/ListRow';
 import MotionPressable from '../../components/ui/MotionPressable';
-import RatingBadge from '../../components/ui/RatingBadge';
+import RankingBadgeChip from '../../components/ui/RankingBadgeChip';
+import RatingBadge, { reviewRatingA11yLabel } from '../../components/ui/RatingBadge';
 import Screen from '../../components/ui/Screen';
 import ScreenIntro from '../../components/ui/ScreenIntro';
 import Section from '../../components/ui/Section';
@@ -23,6 +24,7 @@ import { SkeletonCard, SkeletonList } from '../../components/ui/Skeleton';
 import StatTile, { StatGrid } from '../../components/ui/StatTile';
 import { colors } from '../../constants/colors';
 import { useAudience } from '../../contexts/AudienceContext';
+import { useStaffRankingBadges } from '../../hooks/useStaffRankingBadges';
 import { translatePlural, useLanguage, type MobileI18nKey } from '../../i18n';
 import { trackMobileEvent } from '../../lib/analytics';
 import type { RootStackParamList } from '../../navigation/types';
@@ -73,6 +75,8 @@ export default function BusinessScreen() {
     const { t } = useLanguage();
     const query = useBusinessPageData(slug);
     const bizId = query.data?.business.id;
+    // The master ranking badge (docs/RATINGS_V2.md §3); a failed read shows none.
+    const rankingBadges = useStaffRankingBadges((query.data?.staff ?? []).slice(0, STAFF_PREVIEW).map((person) => person.id));
 
     useEffect(() => {
         if (bizId) {
@@ -134,6 +138,7 @@ export default function BusinessScreen() {
             data={query.data}
             refreshing={query.isRefetching}
             onRefresh={() => void query.refetch()}
+            rankingBadges={rankingBadges}
             onBook={openBooking}
             onOpenMap={() => navigation.navigate('Map')}
             onOpenPromotions={() =>
@@ -149,8 +154,11 @@ export function BusinessPageContent({
     onBook,
     onOpenMap,
     onOpenPromotions,
+    rankingBadges,
 }: {
     data: BusinessPageData;
+    /** The masters' ranking badges by staff id (useStaffRankingBadges); none while loading or after a failure. */
+    rankingBadges?: Record<string, RankingBadge>;
     refreshing?: boolean;
     onRefresh?: () => void;
     onBook: () => void;
@@ -228,15 +236,11 @@ export function BusinessPageContent({
                             {business.name}
                         </Text>
                         <View
-                            accessible={typeof business.rating_score === 'number'}
-                            accessibilityLabel={
-                                typeof business.rating_score === 'number'
-                                    ? t('booking.home.a11y.rating', { rating: formatRatingDisplayValue(business.rating_score) })
-                                    : undefined
-                            }
+                            accessible
+                            accessibilityLabel={reviewRatingA11yLabel(t, business)}
                             style={styles.ratingWrap}
                         >
-                            <RatingBadge rating={business.rating_score ?? null} size="small" />
+                            <RatingBadge review_avg={business.review_avg} review_count={business.review_count} size="small" />
                         </View>
                     </View>
                 </View>
@@ -383,7 +387,8 @@ export function BusinessPageContent({
                                     <View style={styles.stack}>
                                         <Text style={styles.itemTitle} numberOfLines={2}>{name}</Text>
                                         {branch ? <Text style={styles.itemMeta} numberOfLines={1}>{branch}</Text> : null}
-                                        <RatingBadge rating={person.rating_score ?? null} size="small" />
+                                        <RatingBadge review_avg={person.review_avg} review_count={person.review_count} size="small" accessible />
+                                        <RankingBadgeChip badge={rankingBadges?.[person.id]} />
                                     </View>
                                 </View>
                             );
@@ -422,7 +427,7 @@ function BranchCard({ data, branch, onOpenMap }: { data: BusinessPageData; branc
         <Card variant="plain" padding="md" style={styles.branch}>
             <View style={styles.stack}>
                 <Text style={styles.itemTitle}>{formatStaffName(branch.name, locale)}</Text>
-                <RatingBadge rating={branch.rating_score ?? null} size="small" />
+                <RatingBadge review_avg={branch.review_avg} review_count={branch.review_count} size="small" accessible />
                 {branch.address ? (
                     <View style={styles.metaRow}>
                         <Ionicons name="location-outline" size={16} color={colors.text.secondary} accessible={false} importantForAccessibility="no" />

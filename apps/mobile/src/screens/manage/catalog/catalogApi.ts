@@ -49,6 +49,8 @@ export type ServiceForEdit = {
         branch_id: string;
         /** The service's own audience (the salon's side wins when it is not `all`). */
         audience?: BusinessAudience;
+        /** The masters ranking's specialty slug or null; missing on an older server. */
+        specialty?: string | null;
     };
     branches: CatalogBranch[];
     serviceBranchIds: string[];
@@ -96,6 +98,8 @@ export type BranchForEdit = {
         lon: number | null;
         rating_score: number | null;
         inherit_business_contacts: boolean;
+        /** The city for the masters ranking: osh, bishkek, other or null; missing on an older server. */
+        city?: string | null;
     };
     schedule: BranchScheduleRow[];
     ratingWeights: BranchRatingWeights | null;
@@ -114,6 +118,8 @@ export type BusinessSettings = ContactFields & {
     shift_open_radius_m?: number | null;
     /** Who the salon is for (docs/AUDIENCE_SPLIT.md); missing on an older server. */
     audience?: BusinessAudience;
+    /** The business keeps out of the Kezek masters ranking (docs/RATINGS_V2.md §3); missing on an older server. */
+    ranking_opt_out?: boolean;
 };
 
 type Envelope<T> = { ok?: boolean; data?: T; archived?: boolean };
@@ -168,7 +174,7 @@ export const catalogApi = {
         !!(await call(bizId, `/dashboard/branches/${id(branchId)}/promotions/${id(promotionId)}`, { method: 'DELETE' })).archived,
 
     settings: (bizId: string) => read<BusinessSettings>(bizId, '/dashboard/contact-settings'),
-    saveSettings: async (bizId: string, patch: Partial<BusinessSettings>) => {
+    saveSettings: async (bizId: string, patch: Partial<BusinessSettings> & { rankingOptOut?: boolean }) => {
         const response = await call<BusinessSettings>(bizId, '/dashboard/contact-settings', post(patch));
         return response.data ?? null;
     },

@@ -15,7 +15,6 @@ export const manageCatalogRu = {
     'catalog.branch.rating.factor.productivity': 'Количество клиентов',
     'catalog.branch.rating.factor.reviews': 'Отзывы клиентов',
     'catalog.branch.rating.factorsTitle': 'Что влияет на рейтинг',
-    'catalog.branch.rating.noScore': 'Недостаточно данных',
     'catalog.branch.rating.outOf': 'из 100',
     'catalog.branch.rating.period': 'Период: {period}',
     'catalog.branch.rating.refresh': 'Обновляется ежедневно',

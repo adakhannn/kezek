@@ -104,7 +104,7 @@ describe('HomeScreen', () => {
                         address: 'Some street',
                         phones: ['+996555000111'],
                         categories: ['hair', 'nails'],
-                        rating_score: 4.5,
+                        review_avg: 4.5, review_count: 12,
                     },
                 ];
             }
@@ -321,7 +321,7 @@ describe('HomeScreen', () => {
         let categoriesAnswer: 'fail' | 'names' = 'fail';
         mockedApiRequest.mockImplementation(async (endpoint: string) => {
             if (endpoint.startsWith('/mobile/businesses')) {
-                return [{ id: 'biz-1', name: 'Test Salon', slug: 'test-salon', address: null, phones: [], categories: ['zhenskaya-parikmaherskaya'], rating_score: null }];
+                return [{ id: 'biz-1', name: 'Test Salon', slug: 'test-salon', address: null, phones: [], categories: ['zhenskaya-parikmaherskaya'], review_avg: null, review_count: 0 }];
             }
             if (endpoint === '/mobile/categories') {
                 if (categoriesAnswer === 'fail') throw new Error('Network request failed');
@@ -364,7 +364,7 @@ describe('HomeScreen', () => {
                         address: 'Some street',
                         phones: ['+996555000111'],
                         categories: ['hair'],
-                        rating_score: 4.5,
+                        review_avg: 4.5, review_count: 12,
                     },
                 ];
             }
@@ -417,7 +417,7 @@ describe('HomeScreen', () => {
                     address: 'Some street',
                     phones: null,
                     categories: ['hair'],
-                    rating_score: 4.5,
+                    review_avg: 4.5, review_count: 12,
                 }));
             }
 
@@ -430,7 +430,7 @@ describe('HomeScreen', () => {
                         address: 'Some street',
                         phones: null,
                         categories: ['hair'],
-                        rating_score: 4.5,
+                        review_avg: 4.5, review_count: 12,
                     },
                 ];
             }
@@ -480,7 +480,7 @@ describe('HomeScreen', () => {
                         address: 'Some street',
                         phones: null,
                         categories: ['hair'],
-                        rating_score: 5,
+                        review_avg: 5, review_count: 12,
                     },
                 ];
             }

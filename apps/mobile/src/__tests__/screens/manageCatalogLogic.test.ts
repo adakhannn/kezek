@@ -89,7 +89,7 @@ describe('service form (ServiceForm.tsx)', () => {
         const form = { ...valid, name_ru: ' Стрижка ', name_en: ' ', duration_min: '45', price_from: '500', price_to: '700,5' };
         expect(buildServicePayload(form)).toEqual({
             name_ru: 'Стрижка', name_ky: null, name_en: null, duration_min: 45, price_from: 500, price_to: 700.5,
-            active: true, branch_ids: ['b1'],
+            active: true, branch_ids: ['b1'], specialty: null,
         });
         expect(buildServicePayload(form, 's1')).toMatchObject({ service_id: 's1' });
     });

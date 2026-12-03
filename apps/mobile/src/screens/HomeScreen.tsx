@@ -20,6 +20,7 @@ import {
     UpcomingBookingsSection,
 } from './home/HomeScreenSections';
 import { HomeForBusinessCard } from './home/HomeForBusinessCard';
+import { TopMastersEntry } from './rankings/TopMastersEntry';
 import { styles } from './home/homeScreenStyles';
 import { useHomeScreenData } from './home/useHomeScreenData';
 import type { HomeBusiness } from './home/types';
@@ -123,6 +124,8 @@ export default function HomeScreen() {
                 onOpenMap={handleOpenMap}
                 onOpenBusiness={handleBusinessPress}
             />
+
+            <TopMastersEntry />
 
             <CategoriesSection
                 categories={availableCategories}

@@ -31,13 +31,14 @@ export function BranchRatingCard({ score, weights }: { score: number | null; wei
                         {t(score === null ? 'catalog.branch.rating.statusLabel' : 'catalog.branch.rating.scoreLabel')}
                     </Text>
                     {score === null ? (
-                        <Text style={styles.noScore}>{t('catalog.branch.rating.noScore')}</Text>
+                        <Text style={styles.noScore}>{t('ratings.index.noData')}</Text>
                     ) : (
                         <Text style={styles.value}>
                             {score.toFixed(1)} <Text style={styles.outOf}>{t('catalog.branch.rating.outOf')}</Text>
                         </Text>
                     )}
                     <Text style={styles.advice}>{t(ratingAdviceKey(score))}</Text>
+                    <Text style={styles.advice} testID="rating-index-caption">{t('ratings.index.caption')}</Text>
                 </View>
 
                 <View style={styles.divider} />

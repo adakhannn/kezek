@@ -18,6 +18,7 @@ import { formatDate, formatTime } from '../../utils/format';
 import { getServiceName } from '../../utils/i18n';
 import { BookingStatusPill } from './bookingStatusPill';
 import { StaffAvatarEditor } from './StaffAvatarEditor';
+import { StaffRankingBlock } from './StaffRankingBlock';
 import type { StaffBookingsTab, StaffInfo, UpcomingBooking } from './types';
 import { staffServicePriceKey, type StaffService } from './useStaffServices';
 
@@ -190,6 +191,8 @@ export function StaffScreenSections({
                     />
                 )}
             </Section>
+
+            <StaffRankingBlock staffId={staffInfo.id} />
         </Screen>
     );
 }

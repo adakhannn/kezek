@@ -174,7 +174,6 @@ export const bookingEn: Record<keyof typeof bookingRu, string> = {
     'booking.home.a11y.categories': 'Categories: {list}',
     'booking.home.a11y.address': 'Address: {address}',
     'booking.home.a11y.phone': 'Phone: {phone}',
-    'booking.home.a11y.rating': 'Rating: {rating}',
 
     // MapScreen
     'booking.map.unavailableTitle': 'The map is unavailable',

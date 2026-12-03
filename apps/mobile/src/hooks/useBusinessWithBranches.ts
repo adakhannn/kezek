@@ -12,7 +12,9 @@ export type BusinessRow = {
     id: string;
     name: string;
     slug: string;
-    rating_score: number | null;
+    /** Public review rating (docs/RATINGS_V2.md §1): NULL below three reviews; never rating_score. */
+    review_avg?: number | null;
+    review_count?: number | null;
     /** businesses.tz: the zone of the slot times and booking days (ARCH-11). */
     tz?: string | null;
 };
@@ -20,7 +22,9 @@ export type BusinessRow = {
 export type BranchRow = {
     id: string;
     name: string;
-    rating_score: number | null;
+    /** Public review rating (docs/RATINGS_V2.md §1): NULL below three reviews; never rating_score. */
+    review_avg?: number | null;
+    review_count?: number | null;
 };
 
 export type BusinessWithBranches = {
@@ -45,7 +49,7 @@ function businessNotFound(t: Translate): Error {
 async function fetchBusinessWithBranches(slug: string, t: Translate): Promise<BusinessWithBranches> {
     const { data: biz, error: bizError } = await supabase
         .from('businesses')
-        .select('id, name, slug, rating_score, tz')
+        .select('id, name, slug, review_avg, review_count, tz')
         .eq('slug', slug)
         .eq('is_approved', true)
         .maybeSingle();
@@ -55,10 +59,10 @@ async function fetchBusinessWithBranches(slug: string, t: Translate): Promise<Bu
 
     const { data: branches, error: branchesError } = await supabase
         .from('branches')
-        .select('id, name, address, rating_score')
+        .select('id, name, address, review_avg, review_count')
         .eq('biz_id', biz.id)
         .eq('is_active', true)
-        .order('rating_score', { ascending: false, nullsFirst: false })
+        .order('review_avg', { ascending: false, nullsFirst: false })
         .order('name');
 
     if (branchesError) throw branchesError;

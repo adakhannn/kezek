@@ -12,14 +12,13 @@ import EmptyState from '../../components/ui/EmptyState';
 import ErrorState from '../../components/ui/ErrorState';
 import ListRow from '../../components/ui/ListRow';
 import MotionPressable from '../../components/ui/MotionPressable';
-import RatingBadge from '../../components/ui/RatingBadge';
+import RatingBadge, { reviewRatingA11yLabel } from '../../components/ui/RatingBadge';
 import Section from '../../components/ui/Section';
 import { SkeletonCard } from '../../components/ui/Skeleton';
 import { colors } from '../../constants/colors';
 import { layout } from '../../constants/theme';
 import { useAudience } from '../../contexts/AudienceContext';
 import { translatePlural, useLanguage, type MobileI18nKey, type Translate } from '../../i18n';
-import { formatRatingDisplayValue } from '@shared-client/rating';
 import { formatNumber, formatPhone } from '../../utils/format';
 
 import { namedCategories } from './homeDiscovery';
@@ -342,7 +341,7 @@ export const BusinessCard = React.memo(function BusinessCard({
           <View style={styles.businessMain}>
             <Text style={styles.businessName} numberOfLines={2}>{business.name}</Text>
             <View style={styles.businessRating}>
-              <RatingBadge rating={business.rating_score ?? null} size="small" />
+              <RatingBadge review_avg={business.review_avg} review_count={business.review_count} size="small" />
               {business.promotions_count ? (
                 <Badge
                   icon="pricetag-outline"
@@ -430,9 +429,7 @@ function buildBusinessAccessibilityLabel(
     parts.push(t('booking.home.a11y.phone', { phone: formatPhone(business.phones[0]) }));
   }
 
-  if (typeof business.rating_score === 'number') {
-    parts.push(t('booking.home.a11y.rating', { rating: formatRatingDisplayValue(business.rating_score) }));
-  }
+  parts.push(reviewRatingA11yLabel(t, business));
 
   return parts.join('. ');
 }

@@ -64,7 +64,7 @@ export default function BookingStep6Confirm() {
                 <SummaryRow icon="business-outline" label={t('booking.step6.business')}>
                     <View style={styles.inline}>
                         <Text style={styles.value} numberOfLines={2}>{bookingData.business?.name}</Text>
-                        <RatingBadge rating={bookingData.business?.rating_score ?? null} size="small" />
+                        <RatingBadge review_avg={bookingData.business?.review_avg} review_count={bookingData.business?.review_count} size="small" compact />
                     </View>
                     {/* Which branch and where: a business can have several. */}
                     {selectedBranch ? (

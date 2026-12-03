@@ -7,7 +7,7 @@ import { useBooking } from '../../contexts/BookingContext';
 import Badge from '../../components/ui/Badge';
 import EmptyState from '../../components/ui/EmptyState';
 import { ListGroup } from '../../components/ui/ListRow';
-import RatingBadge from '../../components/ui/RatingBadge';
+import RatingBadge, { reviewRatingA11yLabel } from '../../components/ui/RatingBadge';
 import Section from '../../components/ui/Section';
 import { space } from '../../constants/theme';
 import { useLanguage } from '../../i18n';
@@ -23,6 +23,8 @@ type RouteParams = {
     slug: string;
     /** A branch chosen before the flow (the map card, a ?branch= link): selected once it is loaded. */
     branch?: string;
+    /** A master chosen before the flow («Лучшие мастера», a ?staff= link): kept while they do the chosen services. */
+    staff?: string;
 };
 
 type NavigationProp = NativeStackNavigationProp<RootStackParamList>;
@@ -35,8 +37,8 @@ type BookingStep1BranchProps = {
 export default function BookingStep1Branch({ initialData }: BookingStep1BranchProps) {
     const navigation = useNavigation<NavigationProp>();
     const route = useRoute<BookingStep1RouteProp>();
-    const { slug, branch: presetBranch } = route.params || {};
-    const { bookingData, hydrateInitialData, setBranchId } = useBooking();
+    const { slug, branch: presetBranch, staff: presetStaff } = route.params || {};
+    const { bookingData, hydrateInitialData, setBranchId, setStaffId } = useBooking();
     const presetApplied = useRef<string | null>(null);
     const { t } = useLanguage();
     const preparedData = initialData?.business.slug === slug ? initialData : undefined;
@@ -53,13 +55,16 @@ export default function BookingStep1Branch({ initialData }: BookingStep1BranchPr
     const businessData = preparedData ?? fallbackData;
 
     // Once per preset: a later tap on another branch is the client's choice and stays.
+    // The master is set after the branch (choosing a branch clears the master), as the website's ?staff=.
     useEffect(() => {
-        if (!presetBranch || presetApplied.current === presetBranch) return;
+        const presetKey = `${presetBranch ?? ''}|${presetStaff ?? ''}`;
+        if ((!presetBranch && !presetStaff) || presetApplied.current === presetKey) return;
         if (bookingData.business?.slug !== slug) return;
-        if (!bookingData.branches.some((branch) => branch.id === presetBranch)) return;
-        presetApplied.current = presetBranch;
-        if (bookingData.branchId !== presetBranch) setBranchId(presetBranch);
-    }, [presetBranch, slug, bookingData.business?.slug, bookingData.branches, bookingData.branchId, setBranchId]);
+        if (presetBranch && !bookingData.branches.some((branch) => branch.id === presetBranch)) return;
+        presetApplied.current = presetKey;
+        if (presetBranch && bookingData.branchId !== presetBranch) setBranchId(presetBranch);
+        if (presetStaff) setStaffId(presetStaff);
+    }, [presetBranch, presetStaff, slug, bookingData.business?.slug, bookingData.branches, bookingData.branchId, setBranchId, setStaffId]);
 
     const handleSelectBranch = (branchId: string) => {
         setBranchId(branchId);
@@ -131,7 +136,8 @@ export default function BookingStep1Branch({ initialData }: BookingStep1BranchPr
                                 subtitle={branch.address?.trim() || null}
                                 selected={bookingData.branchId === branch.id}
                                 onPress={() => handleSelectBranch(branch.id)}
-                                footer={<RatingBadge rating={branch.rating_score ?? null} size="small" />}
+                                footer={<RatingBadge review_avg={branch.review_avg} review_count={branch.review_count} size="small" />}
+                                accessibilityLabel={[branch.name, branch.address?.trim(), reviewRatingA11yLabel(t, branch)].filter(Boolean).join(', ')}
                                 testID={`booking-branch-${branch.id}`}
                             />
                         ))}

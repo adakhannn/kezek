@@ -1,3 +1,5 @@
+import { isRankingCity, type RankingCity } from '@shared-client/rankings';
+
 import type { MobileI18nKey } from '../../../i18n';
 import type { BranchForEdit, ContactFields } from './catalogApi';
 
@@ -16,6 +18,11 @@ export type BranchFormState = {
     contact_email: string;
     website_url: string;
     inherit_business_contacts: boolean;
+    /**
+     * The city for the masters ranking (docs/RATINGS_V2.md §3), edited only on an existing branch, as the
+     * website. undefined: a new branch or an older server (then the server takes it from the coordinates).
+     */
+    city?: RankingCity | null;
 };
 
 export const NEW_BRANCH_FORM: BranchFormState = {
@@ -43,6 +50,7 @@ export function branchFormFrom(branch: BranchForEdit['branch']): BranchFormState
         contact_email: branch.contact_email ?? '',
         website_url: branch.website_url ?? '',
         inherit_business_contacts: branch.inherit_business_contacts !== false,
+        city: 'city' in branch ? (isRankingCity(branch.city) ? branch.city : null) : undefined,
     };
 }
 
@@ -88,7 +96,7 @@ export function parseCoordinates(lat: string, lon: string): Coordinates | null {
  * The body of POST /api/branches/create or /api/branches/[id]/update: the website's fields, only the
  * keys the strict update schema accepts. Null when the coordinates are invalid.
  */
-export function buildBranchPayload(form: BranchFormState) {
+export function buildBranchPayload(form: BranchFormState, initial?: BranchFormState) {
     const coords = parseCoordinates(form.lat, form.lon);
     if (!coords) return null;
     return {
@@ -102,6 +110,8 @@ export function buildBranchPayload(form: BranchFormState) {
         contact_email: form.contact_email,
         website_url: form.website_url,
         inherit_business_contacts: form.inherit_business_contacts,
+        // Only a city the owner changed: an unchanged empty city is still taken from new coordinates.
+        ...(form.city !== undefined && form.city !== initial?.city ? { city: form.city } : {}),
     };
 }
 

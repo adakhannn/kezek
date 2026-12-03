@@ -81,6 +81,46 @@ describe('business management screens', () => {
         expect(mockNavigate).toHaveBeenCalledWith('ManageBookings', { bizId: 'biz-1', bizName: 'Low Fade', tz: 'Asia/Bishkek' });
     });
 
+    test('the overview: the work index is team-only, «Пока нет данных» without a score, the masters in the Kezek ranking', async () => {
+        mockApi((endpoint) => {
+            if (endpoint === '/api/dashboard/overview') {
+                return {
+                    ok: true,
+                    data: {
+                        staffApplications: { pending: 0 }, bizName: 'Low Fade', bizCity: 'Ош', formattedDate: '2026-11-26T06:00:00Z',
+                        timezone: 'Asia/Bishkek', bookingsToday: 0, staffActive: 3, servicesActive: 6, branchesCount: 1, needOnboarding: false,
+                        launchChecklist: launchChecklistFixture(ALL_LAUNCH_STEPS), canAddSelfAsStaff: false,
+                        ratingScore: null, ratingConfigScope: 'global',
+                        ratingWeights: { reviews: 40, productivity: 30, loyalty: 20, discipline: 10, windowDays: 30 },
+                    },
+                };
+            }
+            if (endpoint === '/dashboard/rankings') {
+                return {
+                    ok: true,
+                    data: {
+                        optedOut: false, consenting: 2, total: 3,
+                        places: [
+                            { staff_id: 'st-1', full_name: 'Айгуль', period_kind: 'month', period_start: '2026-11-01', city: 'osh', specialty: 'barber', place: 2, score: 4.7, reviews_count: 9 },
+                            // A specialty of a newer server is dropped.
+                            { staff_id: 'st-2', full_name: 'Бакыт', period_kind: 'month', period_start: '2026-11-01', city: 'osh', specialty: 'astronaut', place: 1, score: 4.9, reviews_count: 9 },
+                        ],
+                    },
+                };
+            }
+            return { ok: true };
+        });
+        renderScreen(ManageOverviewScreen);
+
+        expect(await screen.findByText('Айгуль: 2 место · Барбер · Ош · ноябрь 2026')).toBeTruthy();
+        expect(screen.queryByText(/Бакыт/)).toBeNull();
+        expect(screen.getByText('Согласились участвовать: 2 из 3')).toBeTruthy();
+        expect(screen.getByText('Пока нет данных')).toBeTruthy();
+        expect(screen.getByTestId('rating-index-caption').props.children).toBe('Индекс работы, видит только команда');
+        fireEvent.press(screen.getByText('Открыть рейтинг'));
+        expect(mockNavigate).toHaveBeenCalledWith('TopMasters');
+    });
+
     test('analytics: KPIs as tiles and the days as a bar chart with an axis', async () => {
         const point = { homeViews: 0, businessPageViews: 0, bookingFlowStarts: 0, bookingsCreated: 0, promoBookings: 0, promoRevenue: 0 };
         mockApi((endpoint) => {

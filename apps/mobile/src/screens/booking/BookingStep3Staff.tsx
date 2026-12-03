@@ -5,13 +5,17 @@ import type { NativeStackNavigationProp } from '@react-navigation/native-stack';
 
 import { useBooking } from '../../contexts/BookingContext';
 import { colors } from '../../constants/colors';
+import { space } from '../../constants/theme';
 import Avatar from '../../components/ui/Avatar';
 import Button from '../../components/ui/Button';
 import EmptyState from '../../components/ui/EmptyState';
 import { ListGroup } from '../../components/ui/ListRow';
-import RatingBadge from '../../components/ui/RatingBadge';
+import RankingBadgeChip from '../../components/ui/RankingBadgeChip';
+import RatingBadge, { reviewRatingA11yLabel } from '../../components/ui/RatingBadge';
 import Section from '../../components/ui/Section';
+import { useStaffRankingBadges } from '../../hooks/useStaffRankingBadges';
 import { useLanguage } from '../../i18n';
+import { rankingBadgeText } from '../../lib/ratingText';
 import { RootStackParamList } from '../../navigation/types';
 import { trackMobileEvent } from '../../lib/analytics';
 import BookingLoadError from './BookingLoadError';
@@ -30,6 +34,7 @@ export default function BookingStep3Staff() {
         setStaff,
         setStaffId,
     });
+    const badges = useStaffRankingBadges(staffData?.map((staff) => staff.id) ?? []);
     const goBack = () => navigation.goBack();
 
     const handleSelectStaff = (staffId: string) => {
@@ -115,7 +120,17 @@ export default function BookingStep3Staff() {
                                 key={staff.id}
                                 title={staff.full_name}
                                 leading={<Avatar name={staff.full_name} uri={staff.avatar_url} size={40} ring={isSelected} />}
-                                footer={<RatingBadge rating={staff.rating_score ?? null} size="small" />}
+                                footer={(
+                                    <View style={styles.badges}>
+                                        <RatingBadge review_avg={staff.review_avg} review_count={staff.review_count} size="small" />
+                                        <RankingBadgeChip badge={badges[staff.id]} />
+                                    </View>
+                                )}
+                                accessibilityLabel={[
+                                    staff.full_name,
+                                    reviewRatingA11yLabel(t, staff),
+                                    badges[staff.id] ? rankingBadgeText(t, badges[staff.id]) : null,
+                                ].filter(Boolean).join(', ')}
                                 selected={isSelected}
                                 onPress={() => handleSelectStaff(staff.id)}
                             />
@@ -128,6 +143,7 @@ export default function BookingStep3Staff() {
 }
 
 const styles = StyleSheet.create({
+    badges: { flexDirection: 'row', flexWrap: 'wrap', alignItems: 'center', gap: space.xs },
     anyIcon: {
         width: 40,
         height: 40,

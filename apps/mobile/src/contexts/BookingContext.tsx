@@ -5,7 +5,9 @@ type Branch = {
     id: string;
     name: string;
     address?: string | null;
-    rating_score: number | null;
+    /** Public review rating (docs/RATINGS_V2.md §1): NULL below three reviews. */
+    review_avg?: number | null;
+    review_count?: number | null;
 };
 
 export type Service = {
@@ -27,7 +29,9 @@ type Staff = {
     full_name: string;
     /** The home branch; a master may work at another branch on a given day (C5). */
     branch_id: string;
-    rating_score: number | null;
+    /** Public review rating (docs/RATINGS_V2.md §1): NULL below three reviews. */
+    review_avg?: number | null;
+    review_count?: number | null;
     avatar_url: string | null;
 };
 
@@ -54,7 +58,9 @@ type Business = {
     slug: string;
     /** businesses.tz (ARCH-11). */
     tz?: string | null;
-    rating_score: number | null;
+    /** Public review rating (docs/RATINGS_V2.md §1): NULL below three reviews. */
+    review_avg?: number | null;
+    review_count?: number | null;
 };
 
 type BookingData = {

@@ -13,8 +13,11 @@ export type RootStackParamList = {
     BookingDetails: { id: string };
     /** The public business page (/b/<slug>), before the booking steps. */
     Business: { slug: string; previewName?: string };
-    /** branch: the branch to start with (the website's /b/<slug>/booking?branch=<id>, the map card). */
-    Booking: { slug: string; previewName?: string; branch?: string };
+    /**
+     * branch: the branch to start with (the website's /b/<slug>/booking?branch=<id>, the map card);
+     * staff: the master to book with (?staff=<id>, «Лучшие мастера»), kept while they do the chosen services.
+     */
+    Booking: { slug: string; previewName?: string; branch?: string; staff?: string };
     BookingStep1Branch: { slug: string };
     BookingStep2Service: undefined;
     BookingStep3Staff: undefined;
@@ -48,6 +51,8 @@ export type RootStackParamList = {
     StaffCreateBooking: undefined;
     /** Every active promotion of a business by branch (web /b/<slug>/promotions). */
     Promotions: { slug: string; previewName?: string };
+    /** «Лучшие мастера» (the website's /top): the monthly and yearly top-10 by city and specialty. */
+    TopMasters: undefined;
     /** Connect a new business to Kezek (web /business/apply). */
     BusinessApply: undefined;
     /** Owner or staff application to an existing business (web /business/role-apply). */

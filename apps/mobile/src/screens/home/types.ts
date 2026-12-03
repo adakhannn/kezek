@@ -5,7 +5,9 @@ export type HomeBusiness = {
     address: string | null;
     phones: string[] | null;
     categories: string[] | null;
-    rating_score: number | null;
+    /** Public review rating (docs/RATINGS_V2.md §1): NULL below three reviews; never rating_score. */
+    review_avg?: number | null;
+    review_count?: number | null;
     /** The salon photo or logo (package 3). */
     logo_url?: string | null;
     /** Active promotions of the business, as the web card badge; missing until counted. */

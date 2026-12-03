@@ -16,13 +16,17 @@ export type BookingInitialData = {
         id: string;
         name: string;
         slug: string;
-        rating_score: number | null;
+        /** Public review rating (docs/RATINGS_V2.md §1): NULL below three reviews; never rating_score. */
+        review_avg?: number | null;
+        review_count?: number | null;
     };
     branches: {
         id: string;
         name: string;
         address?: string | null;
-        rating_score: number | null;
+        /** Public review rating (docs/RATINGS_V2.md §1): NULL below three reviews; never rating_score. */
+        review_avg?: number | null;
+        review_count?: number | null;
     }[];
 };
 
@@ -64,7 +68,7 @@ export function useBookingScreenData({ slug }: Options) {
 
             const { data: biz, error } = await supabase
                 .from('businesses')
-                .select('id, name, slug, rating_score, tz')
+                .select('id, name, slug, review_avg, review_count, tz')
                 .eq('slug', slug)
                 .eq('is_approved', true)
                 .single();
@@ -74,10 +78,10 @@ export function useBookingScreenData({ slug }: Options) {
 
             const branches = await supabase
                 .from('branches')
-                .select('id, name, address, rating_score')
+                .select('id, name, address, review_avg, review_count')
                 .eq('biz_id', biz.id)
                 .eq('is_active', true)
-                .order('rating_score', { ascending: false, nullsFirst: false })
+                .order('review_avg', { ascending: false, nullsFirst: false })
                 .order('name');
 
             if (branches.error) throw branches.error;

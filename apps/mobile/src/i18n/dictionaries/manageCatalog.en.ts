@@ -12,7 +12,6 @@ export const manageCatalogEn: Record<keyof typeof manageCatalogRu, string> = {
     'catalog.branch.rating.factor.productivity': 'Number of clients',
     'catalog.branch.rating.factor.reviews': 'Client reviews',
     'catalog.branch.rating.factorsTitle': 'What affects the rating',
-    'catalog.branch.rating.noScore': 'Not enough data yet',
     'catalog.branch.rating.outOf': 'out of 100',
     'catalog.branch.rating.period': 'Period: {period}',
     'catalog.branch.rating.refresh': 'Updated daily',

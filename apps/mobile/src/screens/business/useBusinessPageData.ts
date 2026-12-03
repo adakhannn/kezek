@@ -19,7 +19,7 @@ import type {
 export async function fetchBusinessPage(slug: string): Promise<BusinessPageData | null> {
     const { data: business, error } = await supabase
         .from('businesses')
-        .select('id,slug,name,address,phones,contact_phone,contact_whatsapp,contact_email,website_url,rating_score,tz,description,logo_url,audience')
+        .select('id,slug,name,address,phones,contact_phone,contact_whatsapp,contact_email,website_url,review_avg,review_count,tz,description,logo_url,audience')
         .eq('slug', slug)
         .eq('is_approved', true)
         .limit(1)
@@ -32,10 +32,11 @@ export async function fetchBusinessPage(slug: string): Promise<BusinessPageData 
     const [branchesResult, servicesResult, staffResult, bookableResult] = await Promise.all([
         supabase
             .from('branches')
-            .select('id,name,address,rating_score,directory_links,contact_phone,contact_whatsapp,contact_email,website_url,inherit_business_contacts')
+            .select('id,name,address,review_avg,review_count,directory_links,contact_phone,contact_whatsapp,contact_email,website_url,inherit_business_contacts')
             .eq('biz_id', biz.id)
             .eq('is_active', true)
-            .order('rating_score', { ascending: false, nullsFirst: false })
+            .order('review_avg', { ascending: false, nullsFirst: false })
+            .order('review_count', { ascending: false })
             .order('name', { ascending: true }),
         supabase
             .from('services')
@@ -45,10 +46,11 @@ export async function fetchBusinessPage(slug: string): Promise<BusinessPageData 
             .order('name_ru', { ascending: true }),
         supabase
             .from('staff')
-            .select('id,full_name,branch_id,avatar_url,rating_score')
+            .select('id,full_name,branch_id,avatar_url,review_avg,review_count')
             .eq('biz_id', biz.id)
             .eq('is_active', true)
-            .order('rating_score', { ascending: false, nullsFirst: false })
+            .order('review_avg', { ascending: false, nullsFirst: false })
+            .order('review_count', { ascending: false })
             .order('full_name', { ascending: true }),
         // The website's rule (package 3): can a client book this business now?
         supabase.rpc('business_is_bookable', { p_biz_id: biz.id }),

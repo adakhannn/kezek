@@ -28,7 +28,7 @@ jest.mock('../../lib/analytics', () => ({ trackMobileEvent: jest.fn() }));
 
 const mockBooking = {
     bookingData: {
-        business: { id: 'biz-1', name: 'Salon', slug: 'salon', rating_score: null },
+        business: { id: 'biz-1', name: 'Salon', slug: 'salon', review_avg: null, review_count: 0 },
         branchId: 'branch-1',
         serviceIds: ['s-1'],
         services: [],

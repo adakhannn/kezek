@@ -44,8 +44,8 @@ const promo = (extra: Partial<BusinessPagePromotion>): BusinessPagePromotion => 
 
 describe('promotions page model', () => {
     const branches = [
-        { id: 'br-1', name: 'Центр', address: 'Ленина 1', rating_score: null },
-        { id: 'br-2', name: 'Юг', address: null, rating_score: null },
+        { id: 'br-1', name: 'Центр', address: 'Ленина 1', review_avg: null, review_count: 0 },
+        { id: 'br-2', name: 'Юг', address: null, review_avg: null, review_count: 0 },
     ] as BusinessPageData['branches'];
 
     test('groups by branch in the order of the first promotion', () => {
@@ -69,8 +69,8 @@ const mockPage = (data: BusinessPageData) =>
 describe('PromotionsScreen', () => {
     test('shows the promotions by branch and books from there', async () => {
         mockPage({
-            business: { id: 'b', slug: 'salon', name: 'Salon Aru', address: 'Ош', phones: [], rating_score: null },
-            branches: [{ id: 'br-1', name: 'Центр', address: 'Ленина 1', rating_score: null }],
+            business: { id: 'b', slug: 'salon', name: 'Salon Aru', address: 'Ош', phones: [], review_avg: null, review_count: 0 },
+            branches: [{ id: 'br-1', name: 'Центр', address: 'Ленина 1', review_avg: null, review_count: 0 }],
             services: [],
             staff: [],
             promotions: [promo({ id: 'p1', title_ru: 'Первый визит', description_ru: 'Для новых клиентов', valid_to: '2026-12-31' })],
@@ -90,7 +90,7 @@ describe('PromotionsScreen', () => {
 
     test('no promotions', async () => {
         mockPage({
-            business: { id: 'b', slug: 'salon', name: 'Salon Aru', address: null, phones: [], rating_score: null },
+            business: { id: 'b', slug: 'salon', name: 'Salon Aru', address: null, phones: [], review_avg: null, review_count: 0 },
             branches: [], services: [], staff: [], promotions: [],
         });
         render(<QueryClientProvider client={createTestQueryClient()}><PromotionsScreen /></QueryClientProvider>);

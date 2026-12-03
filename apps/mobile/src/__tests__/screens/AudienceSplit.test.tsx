@@ -61,8 +61,8 @@ const service = (id: string, name: string, audience: 'women' | 'men' | 'all') =>
 
 function page(businessAudience: 'women' | 'men' | 'all', services: ReturnType<typeof service>[]): BusinessPageData {
     return {
-        business: { id: 'biz-1', slug: 'salon', name: 'Salon', address: null, phones: null, rating_score: null, audience: businessAudience },
-        branches: [{ id: 'br-1', name: 'Центр', address: null, rating_score: null, directory_links: null, inherit_business_contacts: true }],
+        business: { id: 'biz-1', slug: 'salon', name: 'Salon', address: null, phones: null, review_avg: null, review_count: 0, audience: businessAudience },
+        branches: [{ id: 'br-1', name: 'Центр', address: null, review_avg: null, review_count: 0, directory_links: null, inherit_business_contacts: true }],
         services,
         staff: [],
         promotions: [],

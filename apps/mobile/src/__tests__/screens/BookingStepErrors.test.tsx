@@ -106,7 +106,7 @@ describe('steps 2 and 3', () => {
             chain(
                 table === 'staff'
                     ? {
-                          data: [{ id: 'staff-2', full_name: 'Айгерим', branch_id: 'branch-1', rating_score: null, avatar_url: null }],
+                          data: [{ id: 'staff-2', full_name: 'Айгерим', branch_id: 'branch-1', review_avg: null, review_count: 0, avatar_url: null }],
                           error: null,
                       }
                     : { data: [], error: null },

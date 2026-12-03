@@ -4,10 +4,12 @@ import * as Location from 'expo-location';
 import { Ionicons } from '@expo/vector-icons';
 import { useQuery, useQueryClient } from '@tanstack/react-query';
 import type { NativeStackScreenProps } from '@react-navigation/native-stack';
+import { RANKING_CITIES } from '@shared-client/rankings';
 
 import ActionBar from '../../../components/ui/ActionBar';
 import Button from '../../../components/ui/Button';
 import Card from '../../../components/ui/Card';
+import ChipGroup from '../../../components/ui/ChipGroup';
 import FeedbackBanner from '../../../components/ui/FeedbackBanner';
 import FormField, { FieldGroup, FieldRow } from '../../../components/ui/FormField';
 import ListRow, { ListGroup } from '../../../components/ui/ListRow';
@@ -132,6 +134,9 @@ const CONTACT_INPUTS: { field: ContactField; label: 'catalog.branches.form.conta
     { field: 'website_url', label: 'catalog.branches.form.contacts.website', placeholder: 'https://example.com', keyboard: 'url' },
 ];
 
+/** The «Не указан» chip of the ranking city. */
+const NO_CITY = 'none';
+
 function BranchEditor({ bizId, detail, initial, businessContacts, onDone, onOpenSchedule, onOpenPromotions }: {
     bizId: string;
     detail?: BranchForEdit;
@@ -201,7 +206,7 @@ function BranchEditor({ bizId, detail, initial, businessContacts, onDone, onOpen
 
     const save = async () => {
         setFormError(null);
-        const payload = buildBranchPayload(form);
+        const payload = buildBranchPayload(form, initial);
         const missingName = !form.name.trim();
         setNameError(missingName ? t('catalog.app.nameRequired') : null);
         setCoordsError(payload ? null : t('catalog.app.coordsInvalid'));
@@ -375,6 +380,22 @@ function BranchEditor({ bizId, detail, initial, businessContacts, onDone, onOpen
                     );
                 })}
             </FieldGroup>
+
+            {form.city !== undefined ? (
+                <Section title={t('ratings.branch.city')} caption={t('ratings.branch.cityHint')} testID="branch-city">
+                    <ChipGroup
+                        options={[
+                            { key: NO_CITY, label: t('ratings.branch.cityNone') },
+                            ...RANKING_CITIES.map((key) => ({ key, label: t(`ratings.city.${key}`) })),
+                        ]}
+                        value={form.city ?? NO_CITY}
+                        onChange={(value) => update({ city: value === NO_CITY ? null : value })}
+                        layout="wrap"
+                        accessibilityLabel={t('ratings.branch.city')}
+                        testID="branch-city-chips"
+                    />
+                </Section>
+            ) : null}
 
             <Card variant="plain" padding="md" style={ui.group}>
                 <SwitchRow

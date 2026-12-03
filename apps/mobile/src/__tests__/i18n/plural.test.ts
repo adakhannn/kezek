@@ -44,6 +44,7 @@ describe('plural forms', () => {
             'ops.finance.staffStats.shiftCount',
             'ops.packages.bindingBranchCount',
             'ops.packages.visitCount',
+            'ratings.reviews',
             'staff.shiftQuick.operationsQueued',
             'staff.shifts.clientsCount',
         ]);

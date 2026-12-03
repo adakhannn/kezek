@@ -174,7 +174,6 @@ export const bookingKy: Record<keyof typeof bookingRu, string> = {
     'booking.home.a11y.categories': 'Категориялар: {list}',
     'booking.home.a11y.address': 'Дарек: {address}',
     'booking.home.a11y.phone': 'Телефон: {phone}',
-    'booking.home.a11y.rating': 'Рейтинг: {rating}',
 
     // MapScreen
     'booking.map.unavailableTitle': 'Карта жеткиликсиз',
