@@ -73,7 +73,7 @@ create table public.staff_schedule_rules(id uuid primary key default gen_random_
     kind public.schedule_rule_kind not null, day_of_week smallint, date_on date, date_from date, date_to date, is_active boolean not null default true);
 create table public.working_hours(id uuid primary key default gen_random_uuid(), biz_id uuid not null, staff_id uuid not null, day_of_week smallint not null);
 create table public.bookings(id uuid primary key default gen_random_uuid(), biz_id uuid, branch_id uuid, service_id uuid references public.services(id) on delete restrict,
-    staff_id uuid, client_id uuid, start_at timestamptz not null, status public.booking_status not null);
+    staff_id uuid, client_id uuid, start_at timestamptz not null, status public.booking_status not null, source text not null default 'web');
 create table public.booking_services(id uuid primary key default gen_random_uuid(), booking_id uuid not null references public.bookings on delete cascade,
     service_id uuid not null references public.services on delete restrict);
 create table public.visit_package_plans(id uuid primary key default gen_random_uuid(), service_id uuid references public.services on delete set null);
@@ -477,28 +477,32 @@ let created = false;
         await assert.rejects(sql(`update public.ranking_config set returning_weight = 0.6`), /ranking_config_returning_weight_check/);
 
         // Guest reviews (20261212090000): the author of a review without an account is its phone, so a guest
-        // counts once per master and month; a guest review from a team phone (here the master's card) does not count.
+        // counts once per master and month; a guest review from a team phone (here the master's card) does not count,
+        // nor one of a booking the business typed at the desk (source 'web'): only online guest bookings (source 'guest').
         await installLiveFunction(sql, 'public.normalize_booking_phone(text)');
         await installLiveFunction(sql, 'public.reviews_set_client_id()');
         await sql(guestMigration);
         const groupReviews = () => sql(`select reviews_count from public.staff_ranking_groups where period_kind = 'month' and period_start = ${prevMonth} and city = 'osh'`);
         const reviewsBefore = Number(await groupReviews());
+        const publicBefore = Number(await sql(`select review_count from public.staff where id = '${id(42)}'`));
         await sql(`update public.staff set phone = '0555 900 042' where id = '${id(42)}';
-            insert into public.bookings(id, biz_id, branch_id, service_id, staff_id, client_id, start_at, status)
+            insert into public.bookings(id, biz_id, branch_id, service_id, staff_id, client_id, start_at, status, source)
             select ('00000000-0000-4000-8000-' || lpad(n::text, 12, '0'))::uuid, '${id(3)}', '${id(131)}', '${id(231)}', '${id(42)}', null,
-                   ${inPrevMonth(21)} - interval '1 hour', 'paid' from generate_series(32001, 32004) n;
+                   ${inPrevMonth(21)} - interval '1 hour', 'paid', case when n = 32005 then 'web' else 'guest' end from generate_series(32001, 32005) n;
             insert into public.reviews(booking_id, client_id, guest_phone, rating, created_at) values
                 ('${id(32001)}', null, '+996555700001', 5, ${inPrevMonth(21)}), ('${id(32002)}', null, '+996555700001', 5, ${inPrevMonth(22)}),
-                ('${id(32003)}', null, '+996555700002', 5, ${inPrevMonth(21)}), ('${id(32004)}', null, '+996555900042', 5, ${inPrevMonth(21)});`);
+                ('${id(32003)}', null, '+996555700002', 5, ${inPrevMonth(21)}), ('${id(32004)}', null, '+996555900042', 5, ${inPrevMonth(21)}),
+                ('${id(32005)}', null, '+996555700003', 5, ${inPrevMonth(21)});`);
         await assert.rejects(sql(`insert into public.reviews(booking_id, client_id, rating) values ('${id(32001)}', null, 5)`), /reviews_author_check|duplicate key/);
         await compute(`'month', ${prevMonth}, true`);
         assert.equal(await sql(`select reviews_count from public.staff_rankings where staff_id = '${id(42)}' and period_kind = 'month' and period_start = ${prevMonth}`), '8',
-            'two guests (one of them twice) count twice; the review from the master card phone does not');
+            'two online guests (one of them twice) count twice; the master card phone and the desk booking do not');
         assert.equal(Number(await groupReviews()), reviewsBefore + 2);
         assert.equal(await sql(`select clients_count from public.staff_rankings where staff_id = '${id(42)}' and period_kind = 'month' and period_start = ${prevMonth}`), '6',
             'the returning part still counts accounts only');
         // The public review rating counts guest reviews by booking (the master's last 365 days).
-        assert.equal(await sql(`select review_count >= 4 from public.staff where id = '${id(42)}'`), 't');
+        // The desk guest review is public (review_avg) even though the rankings leave it out.
+        assert.equal(Number(await sql(`select review_count from public.staff where id = '${id(42)}'`)), publicBefore + 5);
 
         // Re-running every file changes nothing.
         const state = () => sql(`select md5(concat_ws('|',

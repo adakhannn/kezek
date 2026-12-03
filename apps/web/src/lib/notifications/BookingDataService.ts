@@ -25,7 +25,7 @@ export class BookingDataService {
         const { data: booking, error: bookingError } = await this.admin
             .from('bookings')
             .select(`
-                id, notification_revision, status, start_at, end_at, created_at, client_id, client_phone, client_name, client_email,
+                id, notification_revision, status, start_at, end_at, created_at, client_id, client_phone, client_name, client_email, source,
                 services:services!bookings_service_id_fkey ( name_ru, name_ky, name_en, duration_min, price_from, price_to ),
                 staff:staff!bookings_staff_id_fkey ( full_name, email, phone, user_id ),
                 biz:businesses!bookings_biz_id_fkey ( id, name, tz, email_notify_to, slug, address, phones, owner_id ),

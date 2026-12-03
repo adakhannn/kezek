@@ -40,7 +40,9 @@ test('enqueues due reminders through the bounded service RPC and rejects a malfo
 test('review requests: reminders and the skip reason go through their service RPCs (docs/REVIEW_REQUESTS.md)', async () => {
     const rpc = jest.fn().mockResolvedValueOnce({ data: 2, error: null }).mockResolvedValueOnce({ data: 'review_exists', error: null })
         .mockResolvedValueOnce({ data: null, error: null }).mockResolvedValueOnce({ data: 5, error: null })
-        .mockResolvedValueOnce({ data: null, error: { message: 'permission denied' } });
+        .mockResolvedValueOnce({ data: null, error: { message: 'permission denied' } })
+        .mockResolvedValueOnce({ data: '2034-01-02T04:00:00+00:00', error: null }).mockResolvedValueOnce({ data: null, error: null })
+        .mockResolvedValueOnce({ data: 7, error: null }).mockResolvedValueOnce({ data: null, error: { message: 'OUTBOX_LEASE_LOST' } });
     const store = createOutboxStore({ rpc } as never);
     const review = { ...event, booking_id: 'booking', event_type: 'review_request' } as OutboxEvent;
     expect(await store.enqueueReviewReminders()).toBe(2);
@@ -50,4 +52,10 @@ test('review requests: reminders and the skip reason go through their service RP
     expect(await store.reviewSkipReason(review)).toBeNull();
     await expect(store.reviewSkipReason(review)).rejects.toThrow('OUTBOX_DATABASE_FAILED');
     await expect(store.enqueueReviewReminders()).rejects.toThrow('OUTBOX_DATABASE_FAILED');
+    // The quiet-hours deferral of a late claim: the new time, NULL to send now, the lease checked by SQL.
+    expect(await store.deferReviewQuietHours(review)).toBe('2034-01-02T04:00:00+00:00');
+    expect(rpc).toHaveBeenLastCalledWith('defer_review_request_quiet_hours', { p_event_id: event.id, p_lease_token: event.lease_token });
+    expect(await store.deferReviewQuietHours(review)).toBeNull();
+    await expect(store.deferReviewQuietHours(review)).rejects.toThrow('OUTBOX_DATABASE_FAILED');
+    await expect(store.deferReviewQuietHours(review)).rejects.toThrow('OUTBOX_LEASE_LOST');
 });

@@ -10,9 +10,9 @@ import { buildHtmlPersonal, first } from './utils';
 import { whatsappRecipientPhone } from './whatsappRecipients';
 import { bookingWhatsAppTemplateLanguage } from './whatsappTemplates';
 
-import { readWhatsAppAllowance } from '@/lib/billing/planAccess';
 import { getEmailFrom, getSiteOrigin, getWhatsAppReviewRequestTemplateName } from '@/lib/env';
 import { escapeHtml } from '@/lib/htmlEscape';
+import { logWarn } from '@/lib/log';
 import { listPushTokens } from '@/lib/pushTokens';
 import { createReviewToken, reviewLink } from '@/lib/reviewRequests/reviewToken';
 import { normalizePhoneToE164 } from '@/lib/senders/sms';
@@ -47,18 +47,34 @@ const oneLine = (value: string) => value.replace(/\s+/g, ' ').trim();
 
 /**
  * The WhatsApp number of a review request: an account's verified, enabled WhatsApp number (the rule of
- * booking messages); for a booking without an account the phone of the booking. A guest phone is not
- * verified, but the business marked this visit done, so the person was at the salon with that number;
- * the business's monthly WhatsApp allowance still applies (docs/REVIEW_REQUESTS.md «Реализация»).
+ * booking messages); for a booking without an account only the phone the guest typed into the public
+ * booking form (bookings.source 'guest'), never a phone a business typed at the desk. A guest phone is not
+ * verified, but the business marked this visit done, so the person was at the salon with that number
+ * (docs/REVIEW_REQUESTS.md «Реализация»).
  */
 export function reviewRequestWhatsAppPhone(booking: BookingRow, client: ParticipantData): string | null {
     const phone = booking.client_id
         ? whatsappRecipientPhone('client', client)
-        : normalizePhoneToE164(booking.client_phone);
+        : booking.source === 'guest' ? normalizePhoneToE164(booking.client_phone) : null;
     return phone ? phone.replace(/\D/g, '') || null : null;
 }
 
 type IssueToken = (bookingId: string, hash: string) => Promise<void>;
+
+/**
+ * Whether the business keeps at least 20% of its monthly WhatsApp quota (review_request_whatsapp_allowed):
+ * booking messages need the rest. Unreadable means no WhatsApp for the review request (logged).
+ */
+async function reviewWhatsAppAllowed(admin: SupabaseClient, bizId: string): Promise<boolean> {
+    try {
+        const { data, error } = await admin.rpc('review_request_whatsapp_allowed', { p_biz_id: bizId });
+        if (error) logWarn('ReviewRequestPlanner', 'WhatsApp allowance could not be read', { bizId, error });
+        return !error && data === true;
+    } catch (error) {
+        logWarn('ReviewRequestPlanner', 'WhatsApp allowance could not be read', { bizId, error });
+        return false;
+    }
+}
 
 async function issueTokenRpc(admin: SupabaseClient, bookingId: string, hash: string) {
     const { error } = await admin.rpc('issue_review_request_token', { p_booking_id: bookingId, p_token_hash: hash });
@@ -68,14 +84,16 @@ async function issueTokenRpc(admin: SupabaseClient, bookingId: string, hash: str
 /**
  * The deliveries of one review request or reminder (docs/REVIEW_REQUESTS.md): one channel, the first that
  * reaches the client — push to the app (every install), else Telegram (linked, verified, not switched
- * off), else WhatsApp (only with WHATSAPP_REVIEW_REQUEST_TEMPLATE_NAME and allowance left), else the
- * verified e-mail addresses. A new link is issued only when a channel exists; an empty list means nobody
+ * off), else WhatsApp (only the request, never the reminder; only with WHATSAPP_REVIEW_REQUEST_TEMPLATE_NAME,
+ * an account's verified number or an online guest booking, and at least 20% of the monthly WhatsApp quota
+ * left), else the verified e-mail addresses. The link is put into the prepared payload; the database
+ * redacts it there when the event ends (docs/REVIEW_REQUESTS.md «Реализация»). A new link is issued only when a channel exists; an empty list means nobody
  * can be asked (the worker closes the event as obsolete 'no_channel').
  */
 export async function planReviewRequest(
     admin: SupabaseClient,
     booking: BookingRow,
-    _type: ReviewRequestType,
+    type: ReviewRequestType,
     issueToken: IssueToken = (bookingId, hash) => issueTokenRpc(admin, bookingId, hash),
 ): Promise<PreparedDelivery[]> {
     const client = await new ParticipantDataService(admin, admin, true).getClientData(booking);
@@ -116,10 +134,9 @@ export async function planReviewRequest(
     }
 
     const templateName = getWhatsAppReviewRequestTemplateName();
-    const phone = templateName ? reviewRequestWhatsAppPhone(booking, client) : null;
+    const phone = templateName && type === 'review_request' ? reviewRequestWhatsAppPhone(booking, client) : null;
     if (templateName && phone && biz?.id) {
-        const allowance = await readWhatsAppAllowance(admin, biz.id);
-        if (allowance === null || allowance > 0) {
+        if (await reviewWhatsAppAllowed(admin, biz.id)) {
             const { url } = await link();
             const language = bookingWhatsAppTemplateLanguage(locale);
             const params = language.locale === locale ? texts : reviewRequestTexts(booking, language.locale);

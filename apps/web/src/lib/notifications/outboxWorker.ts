@@ -49,6 +49,9 @@ export async function runBookingNotificationWorker({ store, plan, send, now = Da
             // A review request is about a visit that took place: it is sent after the start by design.
             const review = isReviewRequestType(event.event_type);
             if (!review && hasStarted(booking, now())) return await finish('obsolete', 'booking_in_past');
+            // A review request claimed late (backlog, retry backoff) never goes out at night: the SQL
+            // moves it to 10:00 of the business day and releases the lease without spending an attempt.
+            if (review && await store.deferReviewQuietHours(event)) return 'continue';
             // A reminder delayed past its window (queue downtime) is noise: the 2-hour one or the
             // visit itself comes next. Same bounds as enqueue_booking_reminders().
             if (isReminderType(event.event_type) && reminderWindowPassed(booking, event.event_type, now())) {

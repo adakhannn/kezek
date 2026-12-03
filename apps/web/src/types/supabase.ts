@@ -6702,6 +6702,13 @@ export type Database = {
                 };
                 Returns: undefined;
             };
+            "defer_review_request_quiet_hours": {
+                Args: {
+                    "p_event_id": string;
+                    "p_lease_token": string;
+                };
+                Returns: string;
+            };
             "delete_branch_without_history": {
                 Args: {
                     "p_biz_id": string;
@@ -7951,6 +7958,12 @@ export type Database = {
                     "p_days"?: number;
                 };
                 Returns: Json;
+            };
+            "review_request_whatsapp_allowed": {
+                Args: {
+                    "p_biz_id": string;
+                };
+                Returns: boolean;
             };
             "revoke_branch_admin": {
                 Args: {

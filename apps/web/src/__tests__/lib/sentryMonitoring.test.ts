@@ -122,6 +122,16 @@ describe('event scrubbing', () => {
         expect(event.user).toEqual({ id: 'user-1' });
     });
 
+    test('a review link /r/<token> loses its token in the URL, the transaction and breadcrumbs (docs/REVIEW_REQUESTS.md)', () => {
+        const token = 'Re04bhYe-KmzjSiTjVkvOr-2KXCGXwXGbfqlC_6lXhc';
+        const event = scrubEvent({
+            request: { url: `https://kezek.vercel.app/r/${token}` },
+            transaction: `/r/${token}`,
+            breadcrumbs: [{ category: 'navigation', data: { from: '/', to: `/r/${token}` } }],
+        }, { dropConsole: true });
+        expect(JSON.stringify(event)).not.toContain(token);
+    });
+
     test('messages, exception values, fingerprints, tags, transaction and extra are sanitized', () => {
         const event = scrubEvent({
             message: 'mail to ada@example.kg failed',

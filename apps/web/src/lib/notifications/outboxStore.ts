@@ -26,6 +26,11 @@ export interface OutboxStore {
     enqueueReviewReminders(): Promise<number>;
     /** Why a review request/reminder of the booking must not go out now, or null (review_request_skip_reason). */
     reviewSkipReason(event: OutboxEvent): Promise<string | null>;
+    /**
+     * Moves a claimed review request/reminder that would go out in the quiet hours 22:00-09:00 of the
+     * business to 10:00 (back to pending, no attempt spent); the new time, or null when it may go now.
+     */
+    deferReviewQuietHours(event: OutboxEvent): Promise<string | null>;
 }
 
 /** Every DB HTTP request has its own deadline, including auth-admin lookups in preparation. */
@@ -66,6 +71,11 @@ export function createOutboxStore(admin: SupabaseClient): OutboxStore {
         },
         reviewSkipReason: async event => {
             const data = await rpc('review_request_skip_reason', { p_booking_id: event.booking_id, p_event_type: event.event_type });
+            if (data !== null && typeof data !== 'string') throw new OutboxStoreError('OUTBOX_DATABASE_FAILED');
+            return data || null;
+        },
+        deferReviewQuietHours: async event => {
+            const data = await rpc('defer_review_request_quiet_hours', identity(event));
             if (data !== null && typeof data !== 'string') throw new OutboxStoreError('OUTBOX_DATABASE_FAILED');
             return data || null;
         },

@@ -25,7 +25,8 @@ const booking: BookingRow = {
     staff: { full_name: 'Азамат', email: null, phone: null }, branches: { name: 'Центр', address: null },
     biz: { id: 'biz-1', name: 'Barber <Osh>', tz: 'Asia/Bishkek', slug: 'barber', address: null, phones: null, email_notify_to: ['owner@example.invalid'] },
 };
-const guest: BookingRow = { ...booking, client_id: null };
+// A guest who booked through the public form (bookings.source 'guest'); a desk booking has source 'web'.
+const guest: BookingRow = { ...booking, client_id: null, source: 'guest' };
 
 function mockClient(client: ParticipantData) {
     jest.mocked(ParticipantDataService).mockImplementation(() => ({
@@ -94,20 +95,33 @@ test('Telegram that is not verified or switched off is skipped; without a WhatsA
     expect(JSON.stringify(plan)).not.toContain('typed@example.invalid');
 });
 
-test('WhatsApp only with the template: an account needs its verified number; four parameters, allowance respected', async () => {
+test('WhatsApp only with the template: an account needs its verified number; four parameters, 20% of the quota kept', async () => {
     jest.mocked(getWhatsAppReviewRequestTemplateName).mockReturnValue('kezek_review_request');
     mockClient(participant({ whatsappPhone: '+996555000111', whatsappVerified: true, notificationEmails: ['client@example.invalid'] }));
-    const admin = { rpc: jest.fn().mockResolvedValue({ data: 5, error: null }) };
+    const admin = { rpc: jest.fn().mockResolvedValue({ data: true, error: null }) };
     const plan = await planReviewRequest(admin as never, booking, 'review_request', issuer().issue);
-    expect(admin.rpc).toHaveBeenCalledWith('business_whatsapp_allowance', { p_biz: 'biz-1' });
+    expect(admin.rpc).toHaveBeenCalledWith('review_request_whatsapp_allowed', { p_biz_id: 'biz-1' });
     expect(plan).toHaveLength(1);
     expect(plan[0]).toMatchObject({ channel: 'whatsapp', payload: { to: '996555000111', type: 'template', template: { name: 'kezek_review_request', language: { code: 'ru' } } } });
     const parameters = (plan[0].payload.template as { components: Array<{ parameters: Array<{ text: string }> }> }).components[0].parameters.map(value => value.text);
     expect(parameters.slice(0, 3)).toEqual(['Стрижка', 'Азамат', 'Barber <Osh>']);
     expect(parameters[3]).toMatch(/^https:\/\/example\.invalid\/r\/[A-Za-z0-9_-]{43}$/);
 
-    admin.rpc.mockResolvedValue({ data: 0, error: null });
-    expect((await planReviewRequest(admin as never, booking, 'review_request', issuer().issue)).map(value => value.channel)).toEqual(['email']);
+    // Less than 20% of the quota left, or the check failed: no WhatsApp, the next channel.
+    for (const answer of [{ data: false, error: null }, { data: null, error: { message: 'timeout' } }]) {
+        admin.rpc.mockResolvedValue(answer);
+        expect((await planReviewRequest(admin as never, booking, 'review_request', issuer().issue)).map(value => value.channel)).toEqual(['email']);
+    }
+});
+
+test('the reminder never goes over WhatsApp', async () => {
+    jest.mocked(getWhatsAppReviewRequestTemplateName).mockReturnValue('kezek_review_request');
+    mockClient(participant({ whatsappPhone: '+996555000111', whatsappVerified: true, notificationEmails: ['client@example.invalid'] }));
+    const admin = { rpc: jest.fn().mockResolvedValue({ data: true, error: null }) };
+    expect((await planReviewRequest(admin as never, booking, 'review_reminder', issuer().issue)).map(value => value.channel)).toEqual(['email']);
+    expect(admin.rpc).not.toHaveBeenCalledWith('review_request_whatsapp_allowed', expect.anything());
+    mockClient(participant({ notificationEmails: [] }));
+    expect(await planReviewRequest(admin as never, guest, 'review_reminder', issuer().issue)).toEqual([]);
 });
 
 test('a guest booking: WhatsApp to the booking phone when the template exists, never the typed e-mail', async () => {
@@ -118,9 +132,19 @@ test('a guest booking: WhatsApp to the booking phone when the template exists, n
     expect(listPushTokens).not.toHaveBeenCalled();
 
     jest.mocked(getWhatsAppReviewRequestTemplateName).mockReturnValue('kezek_review_request');
-    const admin = { rpc: jest.fn().mockResolvedValue({ data: null, error: null }) };
+    const admin = { rpc: jest.fn().mockResolvedValue({ data: true, error: null }) };
     const plan = await planReviewRequest(admin as never, guest, 'review_request', issue);
     expect(plan).toEqual([expect.objectContaining({ channel: 'whatsapp', payload: expect.objectContaining({ to: '996555123456' }) })]);
+});
+
+test('a phone the business typed at the desk never gets WhatsApp', async () => {
+    jest.mocked(getWhatsAppReviewRequestTemplateName).mockReturnValue('kezek_review_request');
+    mockClient(participant({ notificationEmails: [] }));
+    const admin = { rpc: jest.fn().mockResolvedValue({ data: true, error: null }) };
+    for (const source of ['web', null, undefined]) {
+        expect(await planReviewRequest(admin as never, { ...guest, source }, 'review_request', issuer().issue)).toEqual([]);
+    }
+    expect(admin.rpc).not.toHaveBeenCalled();
 });
 
 test('nobody reachable: no deliveries and no link issued', async () => {

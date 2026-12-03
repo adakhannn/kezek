@@ -37,6 +37,11 @@ describe('toLoggable', () => {
 });
 
 describe('sanitizeText', () => {
+    test('a review link loses its token (docs/REVIEW_REQUESTS.md), also inside a URL', () => {
+        const token = 'Re04bhYe-KmzjSiTjVkvOr-2KXCGXwXGbfqlC_6lXhc';
+        expect(sanitizeText(`GET https://kezek.vercel.app/r/${token} failed`)).toBe('GET https://kezek.vercel.app/r/[REDACTED] failed');
+        expect(sanitizeText('/r/short')).toBe('/r/short');
+    });
     test('masks contacts, including their URL-encoded forms, and keeps ids, statuses and dates', () => {
         const text = sanitizeText('user ada.l@example.kg phone +996555123456 query email=eq.ada%40example.kg&phone=eq.%2B996555123456 id 6f1c2a3b-1111-4222-8333-444455556666 status 503 at 2026-11-18T10:00:00Z');
 

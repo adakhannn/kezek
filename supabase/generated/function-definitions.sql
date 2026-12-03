@@ -745,6 +745,25 @@ end;
 $function$
 ;
 
+-- signature: private.redact_review_request_deliveries()
+CREATE OR REPLACE FUNCTION private.redact_review_request_deliveries()
+ RETURNS trigger
+ LANGUAGE plpgsql
+ SECURITY DEFINER
+ SET search_path TO 'pg_catalog', 'public'
+AS $function$
+begin
+    update public.booking_notification_deliveries d
+       set payload = regexp_replace(
+                         regexp_replace(d.payload::text, '/r/[A-Za-z0-9_-]{43}', '/r/[redacted]', 'g'),
+                         '"token": "[A-Za-z0-9_-]{43}"', '"token": "[redacted]"', 'g')::jsonb
+     where d.event_id = new.id
+       and d.payload::text ~ '(/r/|"token": ")[A-Za-z0-9_-]{43}';
+    return null;
+end;
+$function$
+;
+
 -- signature: private.refresh_review_ratings(uuid[],uuid[],uuid[])
 CREATE OR REPLACE FUNCTION private.refresh_review_ratings(p_staff uuid[], p_branches uuid[], p_businesses uuid[])
  RETURNS integer
@@ -951,6 +970,8 @@ declare
     v_booking public.bookings;
     v_enabled boolean;
     v_phone text;
+    v_own_created timestamptz;
+    v_own_id uuid;
 begin
     if p_event_type not in ('review_request', 'review_reminder') or p_stage not in ('enqueue', 'send') then
         raise exception 'INVALID_REVIEW_REQUEST_CHECK' using errcode = '22023';
@@ -959,6 +980,8 @@ begin
     if not found then return 'booking_removed'; end if;
     if v_booking.status <> 'paid' then return 'booking_not_paid'; end if;
     if p_stage = 'send' and v_booking.start_at > now() then return 'visit_not_started'; end if;
+    -- Nobody is asked about a visit more than a week old (a late «paid», a long backlog).
+    if v_booking.end_at < now() - interval '7 days' then return 'visit_too_old'; end if;
     if exists (select 1 from public.reviews r where r.booking_id = p_booking_id) then return 'review_exists'; end if;
     select z.review_requests_enabled into v_enabled from public.businesses z where z.id = v_booking.biz_id;
     if v_enabled is not true then return 'business_disabled'; end if;
@@ -984,7 +1007,16 @@ begin
                                         where o.booking_id = p_booking_id and o.event_type = 'review_request') then
         return 'already_requested';
     end if;
-    -- One request per client and business in 7 days: queued ones count when queueing, sent ones always.
+    -- One request per client and business in 7 days: queued ones count when queueing, sent ones always; at
+    -- send time an earlier-queued request (created_at, id) that is being sent right now blocks this one, so
+    -- two requests of one client in the same worker batch send only the earlier.
+    if p_stage = 'send' then
+        select o.created_at, o.id into v_own_created, v_own_id
+          from public.booking_notification_outbox o
+         where o.booking_id = p_booking_id and o.event_type = 'review_request'
+         order by o.created_at desc, o.id desc
+         limit 1;
+    end if;
     if exists (
         select 1
           from public.booking_notification_outbox o
@@ -997,7 +1029,9 @@ begin
                 or (v_booking.client_id is null and b2.client_id is null
                     and public.normalize_booking_phone(b2.client_phone) = v_phone))
            and ((o.status = 'sent' and o.completed_at > now() - interval '7 days')
-                or (p_stage = 'enqueue' and o.status in ('pending', 'processing') and o.created_at > now() - interval '7 days'))) then
+                or (p_stage = 'enqueue' and o.status in ('pending', 'processing') and o.created_at > now() - interval '7 days')
+                or (p_stage = 'send' and o.status = 'processing' and v_own_id is not null
+                    and (o.created_at, o.id) < (v_own_created, v_own_id)))) then
         return 'recent_request';
     end if;
     return null;
@@ -4535,6 +4569,8 @@ begin
                               and ro.key in ('owner', 'admin', 'manager', 'staff'))
            -- A guest review from a team phone does not count either.
            and (r.client_id is not null or not private.is_business_team_phone(z.id, r.guest_phone))
+           -- A guest review counts only for a booking the guest made online (not a phone typed at the desk).
+           and (r.client_id is not null or b.source = 'guest')
     ), with_specialty as (
         select c.*, sv.specialty_id
           from counted c
@@ -5409,6 +5445,40 @@ begin
     update public.staff_invitations
        set status = 'declined', decided_at = now()
      where id = v_invitation.id;
+end;
+$function$
+;
+
+-- signature: public.defer_review_request_quiet_hours(uuid,uuid)
+CREATE OR REPLACE FUNCTION public.defer_review_request_quiet_hours(p_event_id uuid, p_lease_token uuid)
+ RETURNS timestamp with time zone
+ LANGUAGE plpgsql
+ SECURITY DEFINER
+ SET search_path TO 'pg_catalog', 'public'
+AS $function$
+declare
+    v_event public.booking_notification_outbox;
+    v_tz text;
+    v_at timestamptz;
+begin
+    select * into v_event from public.booking_notification_outbox where id = p_event_id for update;
+    if not found or v_event.status <> 'processing' or v_event.lease_token is distinct from p_lease_token
+       or v_event.lease_until <= clock_timestamp() then
+        raise exception 'OUTBOX_LEASE_LOST' using errcode = '40001';
+    end if;
+    if v_event.event_type not in ('review_request', 'review_reminder') then
+        raise exception 'INVALID_REVIEW_REQUEST_EVENT' using errcode = '22023';
+    end if;
+    select z.tz into v_tz
+      from public.bookings b join public.businesses z on z.id = b.biz_id
+     where b.id = v_event.booking_id;
+    v_at := private.review_request_send_at(now(), v_tz);
+    if v_at <= now() then return null; end if;
+    update public.booking_notification_outbox
+       set status = 'pending', lease_token = null, lease_until = null,
+           attempts = greatest(attempts - 1, 0), last_error_code = 'quiet_hours', available_at = v_at
+     where id = p_event_id;
+    return v_at;
 end;
 $function$
 ;
@@ -10297,6 +10367,25 @@ begin
        and o.completed_at >= now() - make_interval(days => p_days)
        and b.biz_id = p_biz_id;
     return jsonb_build_object('asked', v_asked, 'answered', v_answered, 'days', p_days);
+end;
+$function$
+;
+
+-- signature: public.review_request_whatsapp_allowed(uuid)
+CREATE OR REPLACE FUNCTION public.review_request_whatsapp_allowed(p_biz_id uuid)
+ RETURNS boolean
+ LANGUAGE plpgsql
+ STABLE SECURITY DEFINER
+ SET search_path TO 'pg_catalog', 'public'
+AS $function$
+declare
+    v_quota integer;
+begin
+    select e.whatsapp_monthly_quota into v_quota from private.business_effective_plan(p_biz_id) e;
+    if not found then return false; end if;
+    if v_quota is null then return true; end if;
+    if v_quota <= 0 then return false; end if;
+    return (v_quota - private.business_whatsapp_used(p_biz_id, now())) >= v_quota * 0.2;
 end;
 $function$
 ;

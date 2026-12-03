@@ -3,7 +3,9 @@
 // test-booking-notification-outbox-isolated.cjs does), the closed default privileges, then
 //   20261212090000 guest reviews: a review of a guest booking (guest_phone, no account), the author check;
 //   20261212090100 review requests: the paid trigger and its send time (2 h after the visit, out of the quiet
-//     hours 22:00-09:00 of the business zone), every skip reason at enqueue and at send, the 7-day rule,
+//     hours 22:00-09:00 of the business zone), every skip reason at enqueue and at send (visit_too_old too),
+//     the 7-day rule and its send-time order in one worker batch, the quiet-hours deferral of a late claim,
+//     the WhatsApp quota rule, the redaction of the raw link in the delivery payloads when the event ends,
 //     the reminder 24 h after a sent request, links (hash only, 14 days, 5 per booking, single use), the page,
 //     the review by link for an account and a guest, «Больше не присылать», the cabinet numbers, the column
 //     guard and the ACL;
@@ -224,6 +226,8 @@ grant select, insert, update on public.reviews to authenticated;
         const later = book({ clientId: longAgo });
         pay(later);
         assert.equal(requests(later), 'review_request@1:pending');
+        // A visit that ended more than 7 days ago (a late «paid»).
+        skipped('visit_too_old', book({ clientId: client(), start: "now() - interval '8 days 1 hour'", end: "now() - interval '8 days'" }));
         // Turned off by the business.
         sql(`update public.businesses set review_requests_enabled = false where id = '${B2}';`);
         skipped('business_disabled', book({ biz: B2, clientId: client() }));
@@ -235,10 +239,18 @@ grant select, insert, update on public.reviews to authenticated;
         const future = book({ clientId: client(), status: 'paid', start: "now() + interval '1 day'", end: "now() + interval '1 day 1 hour'" });
         assert.equal(requests(future), 'review_request@0:pending', 'queued; the send waits for the visit');
         assert.equal(sendReason(future), 'visit_not_started');
+        // Queued in time, but the send comes more than 7 days after the visit (a long backlog).
+        const stale = book({ clientId: client() });
+        pay(stale);
+        assert.equal(sendReason(stale), 'null');
+        sql(`update public.bookings set start_at = now() - interval '8 days 1 hour', end_at = now() - interval '8 days' where id = '${stale}';`);
+        assert.equal(sendReason(stale), 'visit_too_old');
         sql(`update public.businesses set review_requests_enabled = false where id = '${B1}';`);
         assert.equal(sendReason(ended), 'business_disabled');
         sql(`update public.businesses set review_requests_enabled = true where id = '${B1}';`);
-        // Pending requests of the same client do not block each other at send time; a sent one does.
+        // Two requests of one client that were queued together (concurrent «paid»): pending ones do not block
+        // each other at send time; when one worker batch claims both, the earlier-queued one goes and the later
+        // one is skipped; a sent one blocks.
         const twice = client();
         const twiceA = book({ clientId: twice });
         const twiceB = book({ clientId: twice });
@@ -247,12 +259,81 @@ grant select, insert, update on public.reviews to authenticated;
             update public.bookings set status = 'paid' where id = '${twiceB}';
             update public.booking_notification_outbox o set booking_revision = b.notification_revision from public.bookings b where b.id = o.booking_id and o.booking_id = '${twiceB}';`);
         assert.equal(sendReason(twiceB), 'null');
+        sql(`update public.booking_notification_outbox set status = 'processing' where booking_id in ('${twiceA}', '${twiceB}') and event_type = 'review_request';`);
+        assert.equal(sendReason(twiceA), 'null', 'the earlier-queued request of the batch goes');
+        assert.equal(sendReason(twiceB), 'recent_request', 'the later one of the same batch does not');
         markSent(twiceA);
         assert.equal(sendReason(twiceB), 'recent_request');
         assert.equal(sendReason(twiceA), 'null', 'its own request does not count');
         // The reminder follows a sent request.
         assert.equal(sendReason(guestFirst, 'review_reminder'), 'request_not_sent');
         failure(`set role service_role; select public.review_request_skip_reason('${ended}', 'confirm');`, /INVALID_REVIEW_REQUEST_CHECK/);
+
+        // ---- Quiet hours at send time: a late claim goes back to pending until 10:00 ----
+        const zoneAt = (from, to) => sql(`select name from pg_timezone_names where name ~ '^Etc/GMT[-+][0-9]+$'
+            and (now() at time zone name)::time between '${from}' and '${to}' order by name limit 1;`);
+        const [nightZone, dayZone] = [zoneAt('00:30', '07:30'), zoneAt('11:00', '20:00')];
+        assert.ok(nightZone && dayZone, 'zones for night and day');
+        const quietBiz = randomUUID();
+        sql(`insert into public.businesses(id, name, tz, owner_id) values ('${quietBiz}', 'Quiet', '${nightZone}', null);`);
+        places[quietBiz] = places[B1];
+        const lateClaim = book({ biz: quietBiz, clientId: client() });
+        pay(lateClaim);
+        const lease = randomUUID();
+        const claimLate = () => sql(`update public.booking_notification_outbox set status = 'processing', attempts = attempts + 1, lease_token = '${lease}',
+            lease_until = now() + interval '90 seconds' where booking_id = '${lateClaim}' and event_type = 'review_request' returning id;`);
+        const lateEvent = claimLate();
+        const defer = (token = lease) => call(`select coalesce(public.defer_review_request_quiet_hours('${lateEvent}', '${token}')::text, 'null');`);
+        failure(`set role service_role; select public.defer_review_request_quiet_hours('${lateEvent}', '${randomUUID()}');`, /OUTBOX_LEASE_LOST/);
+        assert.notEqual(defer(), 'null', 'night in the business zone');
+        assert.equal(sql(`select concat_ws(',', status, attempts, coalesce(lease_token::text, 'null'), last_error_code,
+                (available_at = private.review_request_send_at(now(), '${nightZone}'))::text,
+                to_char(available_at at time zone '${nightZone}', 'HH24:MI'))
+            from public.booking_notification_outbox where id = '${lateEvent}';`), 'pending,0,null,quiet_hours,true,10:00', 'back to pending at 10:00, the attempt given back');
+        failure(`set role service_role; select public.defer_review_request_quiet_hours('${lateEvent}', '${lease}');`, /OUTBOX_LEASE_LOST/);
+        sql(`update public.businesses set tz = '${dayZone}' where id = '${quietBiz}';`);
+        claimLate();
+        assert.equal(defer(), 'null', 'daytime: send now');
+        assert.equal(sql(`select status from public.booking_notification_outbox where id = '${lateEvent}';`), 'processing');
+        const otherEvent = sql(`insert into public.booking_notification_outbox(booking_id, booking_revision, event_type, status, lease_token, lease_until)
+            values ('${lateClaim}', 99, 'confirm', 'processing', '${lease}', now() + interval '90 seconds') returning id;`);
+        failure(`set role service_role; select public.defer_review_request_quiet_hours('${otherEvent}', '${lease}');`, /INVALID_REVIEW_REQUEST_EVENT/);
+
+        // ---- The raw link leaves the stored payloads when the event ends ----
+        const rawToken = randomBytes(32).toString('base64url');
+        assert.equal(rawToken.length, 43);
+        const deliveryKey = channel => channel + ':' + hash();
+        sql(`insert into public.booking_notification_deliveries(event_id, delivery_key, channel, payload) values
+            ('${lateEvent}', '${deliveryKey('telegram')}', 'telegram', jsonb_build_object('chat_id', 1, 'text', '<a href="https://kezek.vercel.app/r/${rawToken}">Оценить</a>')),
+            ('${lateEvent}', '${deliveryKey('push')}', 'push', jsonb_build_object('to', 'ExponentPushToken[abc]', 'data', jsonb_build_object('type', 'review_request', 'token', '${rawToken}'))),
+            ('${lateEvent}', '${deliveryKey('email')}', 'email', jsonb_build_object('to', 'a@example.com', 'text', 'no link'));`);
+        const tokenCopies = () => sql(`select count(*) from public.booking_notification_deliveries where event_id = '${lateEvent}' and payload::text like '%${rawToken}%';`);
+        sql(`update public.booking_notification_outbox set attempts = attempts where id = '${lateEvent}';`);
+        assert.equal(tokenCopies(), '2', 'kept while the event is being sent');
+        sql(`update public.booking_notification_outbox set status = 'sent', completed_at = now(), lease_token = null, lease_until = null where id = '${lateEvent}';`);
+        assert.equal(tokenCopies(), '0', 'redacted when the event ends');
+        assert.equal(sql(`select string_agg(channel || '=' || (payload::text ~ '/r/\\[redacted\\]|"token": "\\[redacted\\]"')::text, ',' order by channel)
+            from public.booking_notification_deliveries where event_id = '${lateEvent}';`), 'email=false,push=true,telegram=true');
+        sql(`delete from public.booking_notification_outbox where id in ('${lateEvent}', '${otherEvent}');`);
+
+        // ---- WhatsApp only while at least 20% of the monthly quota is left (stubbed plan, dropped after) ----
+        const quotaBiz = randomUUID();
+        sql(`create table public.test_quota(biz uuid primary key, quota integer, used integer not null default 0);
+            create function private.business_effective_plan(p_biz uuid) returns table (launched boolean, plan_code text, status text,
+                max_active_staff integer, max_branches integer, whatsapp_monthly_quota integer, features text[])
+                language sql as $$ select true, 'start', 'active', 1, 1, q.quota, array[]::text[] from public.test_quota q where q.biz = p_biz $$;
+            create function private.business_whatsapp_used(p_biz uuid, p_now timestamptz) returns integer
+                language sql as $$ select coalesce((select used from public.test_quota where biz = p_biz), 0) $$;`);
+        const allowed = (quota, used) => {
+            sql(`delete from public.test_quota; ${quota === undefined ? '' : `insert into public.test_quota values ('${quotaBiz}', ${lit(quota)}, ${used});`}`);
+            return call(`select public.review_request_whatsapp_allowed('${quotaBiz}')::text;`);
+        };
+        assert.equal(allowed(undefined), 'false', 'no plan');
+        assert.equal(allowed(null, 500), 'true', 'no quota (before launch)');
+        assert.equal(allowed(0, 0), 'false', 'a plan without WhatsApp');
+        assert.equal(allowed(100, 80), 'true', 'exactly 20% left');
+        assert.equal(allowed(100, 81), 'false', 'less than 20% left');
+        sql(`drop function private.business_effective_plan(uuid); drop function private.business_whatsapp_used(uuid, timestamptz); drop table public.test_quota;`);
 
         // ---- Reminders ----
         sql("update public.booking_notification_outbox set status = 'obsolete', completed_at = now() where event_type = 'review_request' and status = 'pending';");
@@ -375,13 +456,15 @@ grant select, insert, update on public.reviews to authenticated;
         assert.equal(sql("select review_requests_enabled from public.businesses where name = 'Client-made';"), 't', 'an insert by a client session gets the default');
         const publicFunctions = ["public.review_request_skip_reason('" + visit + "', 'review_request')", 'public.enqueue_review_reminders(1)',
             `public.issue_review_request_token('${visit}', '${hash()}')`, `public.review_request_by_token('${link}')`,
-            `public.submit_review_by_token('${link}', 5)`, `public.opt_out_review_requests_by_token('${link}')`, `public.review_request_stats('${B1}')`];
+            `public.submit_review_by_token('${link}', 5)`, `public.opt_out_review_requests_by_token('${link}')`, `public.review_request_stats('${B1}')`,
+            `public.defer_review_request_quiet_hours('${randomUUID()}', '${randomUUID()}')`, `public.review_request_whatsapp_allowed('${B1}')`];
         for (const role of ['anon', 'authenticated']) {
             for (const statement of publicFunctions) failure(`set role ${role}; select ${statement};`, /permission denied/);
             for (const table of ['review_request_tokens', 'review_request_opt_outs']) failure(`set role ${role}; select * from public.${table};`, /permission denied/);
         }
         for (const fn of ['private.review_request_skip_reason(uuid, text, text)', 'private.review_request_booking(text, boolean)', 'private.bookings_enqueue_review_request()',
-            'private.is_business_team_member(uuid, uuid, text)', 'private.is_business_team_phone(uuid, text)', 'private.review_request_send_at(timestamptz, text)']) {
+            'private.is_business_team_member(uuid, uuid, text)', 'private.is_business_team_phone(uuid, text)', 'private.review_request_send_at(timestamptz, text)',
+            'private.redact_review_request_deliveries()']) {
             assert.equal(sql(`select string_agg(r || '=' || has_function_privilege(r, '${fn}', 'EXECUTE'), ',' order by r) from unnest(array['anon','authenticated','service_role']) r;`),
                 'anon=false,authenticated=false,service_role=false', fn);
         }
@@ -413,9 +496,10 @@ grant select, insert, update on public.reviews to authenticated;
         sql(migration('20261212090100_review_requests.sql'));
         assert.equal(state(), before);
         assert.equal(sql("select count(*) from pg_trigger where tgname like 'bookings_enqueue_review_request%';"), '2');
+        assert.equal(sql("select count(*) from pg_trigger where tgname = 'booking_notification_outbox_redact_review_links';"), '1');
 
         await assertLiveFunctions(sql, { suite: 'test-review-requests-isolated.cjs' });
-        console.log('PASS review requests: paid trigger and send time out of quiet hours, every skip reason at enqueue and send, 7-day rule, one reminder, hashed single-use links, account and guest reviews, opt-out, cabinet numbers, column guard, ACL, re-run no-op.');
+        console.log('PASS review requests: paid trigger and send time out of quiet hours, every skip reason at enqueue and send, 7-day rule and batch order, quiet-hours deferral, WhatsApp quota rule, link redaction, one reminder, hashed single-use links, account and guest reviews, opt-out, cabinet numbers, column guard, ACL, re-run no-op.');
     } finally {
         if (/^kezek-review-requests-[0-9a-f-]{36}$/.test(name)) run(['rm', '-f', '-v', name], undefined, true);
     }

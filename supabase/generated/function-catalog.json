@@ -627,6 +627,26 @@
       "strict": false,
       "volatility": "s"
     },
+    "private.redact_review_request_deliveries()": {
+      "arguments": "",
+      "body": "083363057b6c1f3fa66b3ce5705ac068",
+      "config": [
+        "search_path=pg_catalog, public"
+      ],
+      "definer": true,
+      "execute": {
+        "anon": false,
+        "authenticated": false,
+        "public": false,
+        "service_role": false
+      },
+      "kind": "f",
+      "language": "plpgsql",
+      "owner": "postgres",
+      "result": "trigger",
+      "strict": false,
+      "volatility": "v"
+    },
     "private.refresh_review_ratings(uuid[],uuid[],uuid[])": {
       "arguments": "p_staff uuid[], p_branches uuid[], p_businesses uuid[]",
       "body": "91c997a5b4435961f84427718aaef6a3",
@@ -729,7 +749,7 @@
     },
     "private.review_request_skip_reason(uuid,text,text)": {
       "arguments": "p_booking_id uuid, p_event_type text, p_stage text",
-      "body": "60102c64e77fa07ac04e726f7e7246e5",
+      "body": "90ea3d28e1eda23bb0dc536f4737d739",
       "config": [
         "search_path=pg_catalog, public"
       ],
@@ -2340,7 +2360,7 @@
     },
     "public.compute_staff_rankings(text,date,boolean,uuid)": {
       "arguments": "p_kind text, p_start date, p_force boolean DEFAULT false, p_actor uuid DEFAULT NULL::uuid",
-      "body": "b60a6837a892c54c8d3e714c5d894ec2",
+      "body": "2e998d7638d52238d11933c3a6acd295",
       "config": [
         "search_path=pg_catalog, public"
       ],
@@ -2640,6 +2660,26 @@
       "language": "plpgsql",
       "owner": "postgres",
       "result": "void",
+      "strict": false,
+      "volatility": "v"
+    },
+    "public.defer_review_request_quiet_hours(uuid,uuid)": {
+      "arguments": "p_event_id uuid, p_lease_token uuid",
+      "body": "46ea812530e596bf3f776f10f953576d",
+      "config": [
+        "search_path=pg_catalog, public"
+      ],
+      "definer": true,
+      "execute": {
+        "anon": false,
+        "authenticated": false,
+        "public": false,
+        "service_role": true
+      },
+      "kind": "f",
+      "language": "plpgsql",
+      "owner": "postgres",
+      "result": "timestamp with time zone",
       "strict": false,
       "volatility": "v"
     },
@@ -5093,6 +5133,26 @@
       "language": "plpgsql",
       "owner": "postgres",
       "result": "jsonb",
+      "strict": false,
+      "volatility": "s"
+    },
+    "public.review_request_whatsapp_allowed(uuid)": {
+      "arguments": "p_biz_id uuid",
+      "body": "a4c7cc5a91dc96cabbf4759db5853918",
+      "config": [
+        "search_path=pg_catalog, public"
+      ],
+      "definer": true,
+      "execute": {
+        "anon": false,
+        "authenticated": false,
+        "public": false,
+        "service_role": true
+      },
+      "kind": "f",
+      "language": "plpgsql",
+      "owner": "postgres",
+      "result": "boolean",
       "strict": false,
       "volatility": "s"
     },

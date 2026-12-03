@@ -79,6 +79,8 @@ export interface BookingRow {
     client_phone: string | null;
     client_name: string | null;
     client_email: string | null;
+    /** How the booking was made: 'guest' = the public guest form (20261201090000); default 'web'. */
+    source?: string | null;
     services: ServiceRow[] | ServiceRow | null;
     staff: StaffRow[] | StaffRow | null;
     biz: BizRow[] | BizRow | null;

@@ -16,8 +16,11 @@
 --     rule «one review per client, master, city, specialty and month» holds for guests (before, DISTINCT ON
 --     would have folded every guest review of a master and month into one). A guest review whose phone is
 --     the phone of the business's team (a master card, or the profile of the owner, a master's account or an
---     owner/admin/manager/staff role holder) does not count, like a team member's own review. The returning
---     part still counts accounts only (unchanged).
+--     owner/admin/manager/staff role holder) does not count, like a team member's own review. A guest review
+--     counts in the rankings only when the booking came through the public guest form (bookings.source =
+--     'guest', 20261201090000): a phone a business typed at the desk cannot be used to write reviews for its
+--     own masters. The public review_avg still shows every guest review. The returning part still counts
+--     accounts only (unchanged).
 --   * private.is_business_team_phone(biz, phone) is that phone rule; private.is_business_team_member(biz,
 --     client, phone) adds the account rule of the rankings; the review requests use both.
 --
@@ -198,6 +201,8 @@ begin
                               and ro.key in ('owner', 'admin', 'manager', 'staff'))
            -- A guest review from a team phone does not count either.
            and (r.client_id is not null or not private.is_business_team_phone(z.id, r.guest_phone))
+           -- A guest review counts only for a booking the guest made online (not a phone typed at the desk).
+           and (r.client_id is not null or b.source = 'guest')
     ), with_specialty as (
         select c.*, sv.specialty_id
           from counted c

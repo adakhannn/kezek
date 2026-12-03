@@ -29,6 +29,7 @@ function setup(deliveries = [delivery('email')]) {
         enqueueReminders: jest.fn().mockResolvedValue(0),
         enqueueReviewReminders: jest.fn().mockResolvedValue(0),
         reviewSkipReason: jest.fn().mockResolvedValue(null),
+        deferReviewQuietHours: jest.fn().mockResolvedValue(null),
     };
     const plan = jest.fn().mockResolvedValue([]);
     const send = jest.fn().mockResolvedValue('provider-receipt');
@@ -296,6 +297,23 @@ describe('review requests (docs/REVIEW_REQUESTS.md)', () => {
         expect(deps.plan).toHaveBeenCalledWith(expect.objectContaining({ id: 'booking' }), type);
         expect(deps.store.prepare).toHaveBeenCalledWith(expect.anything(), planned);
         expect(deps.store.finish).toHaveBeenLastCalledWith(expect.objectContaining({ event_type: type }), 'sent', '', 0);
+    });
+
+    test.each([null, '2034-01-01T10:00:00Z'])('a request claimed in the quiet hours (prepared_at %s) goes back to pending without being sent', async (prepared) => {
+        const deps = setup([delivery('telegram')]); claimOnce(deps, reviewEvent('review_request', prepared));
+        deps.store.booking.mockResolvedValue(paidBooking);
+        deps.store.deferReviewQuietHours.mockResolvedValue('2034-01-02T04:00:00Z');
+        const result = await runBookingNotificationWorker({ ...deps, now: () => after });
+        expect(result.outcomes).toEqual(['continue']);
+        expect(deps.store.deferReviewQuietHours).toHaveBeenCalledWith(expect.objectContaining({ event_type: 'review_request' }));
+        expect(deps.store.reviewSkipReason).not.toHaveBeenCalled(); expect(deps.plan).not.toHaveBeenCalled();
+        expect(deps.send).not.toHaveBeenCalled(); expect(deps.store.finish).not.toHaveBeenCalled();
+    });
+
+    test('booking events never ask for the quiet hours', async () => {
+        const deps = setup([delivery('telegram')]);
+        await runBookingNotificationWorker(deps);
+        expect(deps.store.deferReviewQuietHours).not.toHaveBeenCalled();
     });
 
     test('a skip reason from the database closes the event without planning', async () => {

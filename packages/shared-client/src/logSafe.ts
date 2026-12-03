@@ -120,6 +120,8 @@ const EMAIL_RE = /[A-Z0-9._%+-]{1,64}@[A-Z0-9-]{1,63}(?:\.[A-Z0-9-]{1,63}){0,8}\
 const EMAIL_ENCODED_RE = /[A-Z0-9._%+-]{1,64}%40[A-Z0-9-]{1,63}(?:\.[A-Z0-9-]{1,63}){0,8}\.[A-Z]{2,24}(?![A-Z0-9-])/gi;
 const PHONE_RE = /(^|[^\w+-])(\+?\d{9,15})(?![\w-])/g;
 const PHONE_ENCODED_RE = /%2B\d{9,15}(?!\d)/gi;
+// A review link /r/<token> (docs/REVIEW_REQUESTS.md): the 43-character token lets anyone write the review.
+const REVIEW_LINK_RE = /\/r\/[A-Za-z0-9_-]{43}(?![A-Za-z0-9_-])/g;
 const MAX_TEXT_LENGTH = 2000;
 
 /**
@@ -135,6 +137,7 @@ export function sanitizeText(value: string): string {
 
     const capped = value.length > MAX_TEXT_LENGTH ? `${value.slice(0, MAX_TEXT_LENGTH)}…[truncated]` : value;
     return capped
+        .replace(REVIEW_LINK_RE, '/r/[REDACTED]')
         .replace(BEARER_RE, 'Bearer [REDACTED]')
         .replace(SENSITIVE_ASSIGNMENT_RE, (_match, prefix: string) => `${prefix}[REDACTED]`)
         .replace(JWT_RE, '[REDACTED_JWT]')

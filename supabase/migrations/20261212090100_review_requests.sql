@@ -8,16 +8,27 @@
 -- revision and makes the event obsolete as for every booking event. enqueue_review_reminders() (called by
 -- the worker each run) queues one 'review_reminder' 24 h after a sent request when there is still no review.
 --
--- No request (skip reasons): the booking is not paid or (at send time) has not started; a review exists; a
+-- No request (skip reasons): the booking is not paid or (at send time) has not started; the visit ended more
+-- than 7 days ago (visit_too_old, at queueing and at sending); a review exists; a
 -- request was already queued for this booking (any revision); the business turned requests off
 -- (businesses.review_requests_enabled); the client opted out (review_request_opt_outs, by account or E.164
 -- phone); the client is the business's team (private.is_business_team_member, 20261212090000); the booking
 -- has neither an account nor a plausible phone; this client (account, or phone of a guest booking) already
--- has a request of this business queued or sent in the last 7 days. Bookings that were paid before this
--- migration get nothing (no backfill).
+-- has a request of this business queued or sent in the last 7 days. At send time a request of the same client
+-- and business that was queued earlier and is being sent right now (status processing, two events of one
+-- worker batch) also blocks the later one, so a concurrent batch sends one. Bookings that were paid before
+-- this migration get nothing (no backfill).
 --
--- The link /r/<token>: the web server makes 32 random bytes and stores only their SHA-256 hex
--- (issue_review_request_token), bound to one booking, valid 14 days. review_request_by_token() reads what the
+-- Quiet hours are checked again at send time: a request or reminder claimed late (backlog, retry backoff)
+-- inside 22:00-09:00 of the business is put back to pending until 10:00 (defer_review_request_quiet_hours)
+-- without spending an attempt. WhatsApp is decided by the web planner; review_request_whatsapp_allowed()
+-- says whether the business still has at least 20% of its monthly WhatsApp quota.
+--
+-- The link /r/<token>: the web server makes 32 random bytes; review_request_tokens keeps only their SHA-256
+-- hex (issue_review_request_token), bound to one booking, valid 14 days. The raw link is part of the prepared
+-- delivery payload (booking_notification_deliveries) only while the event is being sent: when the event
+-- ends (sent, failed or obsolete) the trigger booking_notification_outbox_redact_review_links replaces the
+-- token there with [redacted]. review_request_by_token() reads what the
 -- page shows; submit_review_by_token() writes the review (one per booking, the token is marked used) for an
 -- account (client_id of the booking) or a guest (guest_phone, 20261212090000); opt_out_review_requests_by_token()
 -- records «Больше не присылать». An unknown, expired or foreign token gives {"state":"invalid"} and nothing else.
@@ -28,7 +39,8 @@
 -- definer functions.
 --
 -- Rollback: drop triggers bookings_enqueue_review_request and bookings_enqueue_review_request_insert on
--- public.bookings; drop the functions of this file; delete from public.booking_notification_outbox where
+-- public.bookings and booking_notification_outbox_redact_review_links on public.booking_notification_outbox;
+-- drop the functions of this file; delete from public.booking_notification_outbox where
 -- event_type in ('review_request', 'review_reminder') (deliveries cascade) and restore the event_type check
 -- of 20261125160000; drop table public.review_request_tokens, public.review_request_opt_outs; drop trigger
 -- businesses_guard_review_request_column on public.businesses; alter table public.businesses drop column
@@ -116,6 +128,8 @@ declare
     v_booking public.bookings;
     v_enabled boolean;
     v_phone text;
+    v_own_created timestamptz;
+    v_own_id uuid;
 begin
     if p_event_type not in ('review_request', 'review_reminder') or p_stage not in ('enqueue', 'send') then
         raise exception 'INVALID_REVIEW_REQUEST_CHECK' using errcode = '22023';
@@ -124,6 +138,8 @@ begin
     if not found then return 'booking_removed'; end if;
     if v_booking.status <> 'paid' then return 'booking_not_paid'; end if;
     if p_stage = 'send' and v_booking.start_at > now() then return 'visit_not_started'; end if;
+    -- Nobody is asked about a visit more than a week old (a late «paid», a long backlog).
+    if v_booking.end_at < now() - interval '7 days' then return 'visit_too_old'; end if;
     if exists (select 1 from public.reviews r where r.booking_id = p_booking_id) then return 'review_exists'; end if;
     select z.review_requests_enabled into v_enabled from public.businesses z where z.id = v_booking.biz_id;
     if v_enabled is not true then return 'business_disabled'; end if;
@@ -149,7 +165,16 @@ begin
                                         where o.booking_id = p_booking_id and o.event_type = 'review_request') then
         return 'already_requested';
     end if;
-    -- One request per client and business in 7 days: queued ones count when queueing, sent ones always.
+    -- One request per client and business in 7 days: queued ones count when queueing, sent ones always; at
+    -- send time an earlier-queued request (created_at, id) that is being sent right now blocks this one, so
+    -- two requests of one client in the same worker batch send only the earlier.
+    if p_stage = 'send' then
+        select o.created_at, o.id into v_own_created, v_own_id
+          from public.booking_notification_outbox o
+         where o.booking_id = p_booking_id and o.event_type = 'review_request'
+         order by o.created_at desc, o.id desc
+         limit 1;
+    end if;
     if exists (
         select 1
           from public.booking_notification_outbox o
@@ -162,7 +187,9 @@ begin
                 or (v_booking.client_id is null and b2.client_id is null
                     and public.normalize_booking_phone(b2.client_phone) = v_phone))
            and ((o.status = 'sent' and o.completed_at > now() - interval '7 days')
-                or (p_stage = 'enqueue' and o.status in ('pending', 'processing') and o.created_at > now() - interval '7 days'))) then
+                or (p_stage = 'enqueue' and o.status in ('pending', 'processing') and o.created_at > now() - interval '7 days')
+                or (p_stage = 'send' and o.status = 'processing' and v_own_id is not null
+                    and (o.created_at, o.id) < (v_own_created, v_own_id)))) then
         return 'recent_request';
     end if;
     return null;
@@ -439,10 +466,90 @@ begin
 end;
 $$;
 
+-- The worker, after claiming a review request or reminder: when now() is inside the quiet hours of the
+-- business, the event goes back to pending until 10:00 (lease released, the claim's attempt given back) and
+-- the new time is returned; NULL when it may be sent now. The lease is checked as in finish_booking_notification.
+create or replace function public.defer_review_request_quiet_hours(p_event_id uuid, p_lease_token uuid)
+returns timestamptz
+language plpgsql
+security definer
+set search_path = pg_catalog, public
+as $$
+declare
+    v_event public.booking_notification_outbox;
+    v_tz text;
+    v_at timestamptz;
+begin
+    select * into v_event from public.booking_notification_outbox where id = p_event_id for update;
+    if not found or v_event.status <> 'processing' or v_event.lease_token is distinct from p_lease_token
+       or v_event.lease_until <= clock_timestamp() then
+        raise exception 'OUTBOX_LEASE_LOST' using errcode = '40001';
+    end if;
+    if v_event.event_type not in ('review_request', 'review_reminder') then
+        raise exception 'INVALID_REVIEW_REQUEST_EVENT' using errcode = '22023';
+    end if;
+    select z.tz into v_tz
+      from public.bookings b join public.businesses z on z.id = b.biz_id
+     where b.id = v_event.booking_id;
+    v_at := private.review_request_send_at(now(), v_tz);
+    if v_at <= now() then return null; end if;
+    update public.booking_notification_outbox
+       set status = 'pending', lease_token = null, lease_until = null,
+           attempts = greatest(attempts - 1, 0), last_error_code = 'quiet_hours', available_at = v_at
+     where id = p_event_id;
+    return v_at;
+end;
+$$;
+
+-- WhatsApp review requests only while the business keeps at least 20% of its monthly WhatsApp quota (the
+-- booking messages need it more). No plan row: false; no quota (unlimited): true.
+create or replace function public.review_request_whatsapp_allowed(p_biz_id uuid)
+returns boolean
+language plpgsql
+stable
+security definer
+set search_path = pg_catalog, public
+as $$
+declare
+    v_quota integer;
+begin
+    select e.whatsapp_monthly_quota into v_quota from private.business_effective_plan(p_biz_id) e;
+    if not found then return false; end if;
+    if v_quota is null then return true; end if;
+    if v_quota <= 0 then return false; end if;
+    return (v_quota - private.business_whatsapp_used(p_biz_id, now())) >= v_quota * 0.2;
+end;
+$$;
+
+-- The raw review link lives in the prepared delivery payload only while the event is sent.
+create or replace function private.redact_review_request_deliveries()
+returns trigger
+language plpgsql
+security definer
+set search_path = pg_catalog, public
+as $$
+begin
+    update public.booking_notification_deliveries d
+       set payload = regexp_replace(
+                         regexp_replace(d.payload::text, '/r/[A-Za-z0-9_-]{43}', '/r/[redacted]', 'g'),
+                         '"token": "[A-Za-z0-9_-]{43}"', '"token": "[redacted]"', 'g')::jsonb
+     where d.event_id = new.id
+       and d.payload::text ~ '(/r/|"token": ")[A-Za-z0-9_-]{43}';
+    return null;
+end;
+$$;
+
+drop trigger if exists booking_notification_outbox_redact_review_links on public.booking_notification_outbox;
+create trigger booking_notification_outbox_redact_review_links after update of status on public.booking_notification_outbox
+    for each row when (new.event_type in ('review_request', 'review_reminder')
+                       and new.status in ('sent', 'failed', 'obsolete') and old.status is distinct from new.status)
+    execute function private.redact_review_request_deliveries();
+
 revoke all on function private.review_request_send_at(timestamptz, text),
     private.review_request_skip_reason(uuid, text, text),
     private.bookings_enqueue_review_request(),
-    private.review_request_booking(text, boolean)
+    private.review_request_booking(text, boolean),
+    private.redact_review_request_deliveries()
     from public, anon, authenticated;
 revoke all on function public.review_request_skip_reason(uuid, text),
     public.enqueue_review_reminders(integer),
@@ -450,7 +557,9 @@ revoke all on function public.review_request_skip_reason(uuid, text),
     public.review_request_by_token(text),
     public.submit_review_by_token(text, integer, text),
     public.opt_out_review_requests_by_token(text),
-    public.review_request_stats(uuid, integer)
+    public.review_request_stats(uuid, integer),
+    public.defer_review_request_quiet_hours(uuid, uuid),
+    public.review_request_whatsapp_allowed(uuid)
     from public, anon, authenticated, service_role;
 grant execute on function public.review_request_skip_reason(uuid, text),
     public.enqueue_review_reminders(integer),
@@ -458,7 +567,9 @@ grant execute on function public.review_request_skip_reason(uuid, text),
     public.review_request_by_token(text),
     public.submit_review_by_token(text, integer, text),
     public.opt_out_review_requests_by_token(text),
-    public.review_request_stats(uuid, integer)
+    public.review_request_stats(uuid, integer),
+    public.defer_review_request_quiet_hours(uuid, uuid),
+    public.review_request_whatsapp_allowed(uuid)
     to service_role;
 
 comment on function public.review_request_skip_reason(uuid, text) is
@@ -475,5 +586,9 @@ comment on function public.opt_out_review_requests_by_token(text) is
     'Records «Больше не присылать» for the account or guest phone of the link: state opted_out/invalid. Service role only.';
 comment on function public.review_request_stats(uuid, integer) is
     'Review requests of the business sent in the last p_days days (asked) and how many have a review (answered). Service role only.';
+comment on function public.defer_review_request_quiet_hours(uuid, uuid) is
+    'Puts a claimed review request/reminder back to pending until 10:00 when now() is in the quiet hours 22:00-09:00 of the business; returns that time or NULL. Worker; service role only.';
+comment on function public.review_request_whatsapp_allowed(uuid) is
+    'Whether the business keeps at least 20% of its monthly WhatsApp quota for a review request over WhatsApp. Worker; service role only.';
 
 commit;
