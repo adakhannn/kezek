@@ -1,6 +1,6 @@
 import { NextResponse } from 'next/server';
 
-import { createErrorResponse, createSuccessResponse } from '@/lib/apiErrorHandler';
+import { createErrorResponse, createSuccessResponse, reportDatabaseError } from '@/lib/apiErrorHandler';
 import { managerAccessToBusiness } from '@/lib/businessManagerAccess';
 import { getSupabaseAnonKey, getSupabaseUrl } from '@/lib/env';
 import { resolveMobileBookingAuth } from '@/lib/mobileBookingAuthService';
@@ -8,10 +8,23 @@ import {
     cancelMobileBooking,
     getMobileBookingDetails,
     listMobileBookings,
+    type MobileRebookResolver,
     parseMobileBookingsPage,
 } from '@/lib/mobileBookingsService';
+import { resolveRebookPresets } from '@/lib/rebookCandidates';
 import { getRouteParamUuid } from '@/lib/routeParams';
-import { createSupabaseAdminClient, createSupabaseServerClient } from '@/lib/supabaseHelpers';
+import { createSupabaseAdminClient, createSupabaseAnonClient, createSupabaseServerClient } from '@/lib/supabaseHelpers';
+
+/**
+ * «Записаться снова» for completed visits (docs/REBOOK.md): one public-catalog read per call (anon
+ * client, as the booking form sees it). A failed read is reported and leaves `rebook: null` (no button).
+ */
+const resolveRebook: MobileRebookResolver = async (visits) => {
+    const resolved = await resolveRebookPresets(createSupabaseAnonClient(), visits);
+    if (resolved.ok) return resolved.presets;
+    reportDatabaseError('MobileBookingsRebook', resolved.error);
+    return null;
+};
 
 export async function runListMobileBookingsHttp(req: Request): Promise<NextResponse> {
     const authResult = await resolveMobileBookingAuth({
@@ -32,6 +45,7 @@ export async function runListMobileBookingsHttp(req: Request): Promise<NextRespo
         userId: authResult.user.id,
         limit,
         offset,
+        resolveRebook,
     });
 
     if (!result.ok) {
@@ -64,6 +78,7 @@ export async function runGetMobileBookingDetailsHttp(
         // B1: a manager's push opens the booking too; the role check reads with the service role.
         isBusinessManager: async (bizId) =>
             (await managerAccessToBusiness(createSupabaseAdminClient(), userId, bizId)) === 'manager',
+        resolveRebook,
     });
 
     if (!result.ok) {

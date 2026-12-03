@@ -44,6 +44,10 @@
 - Ссылка: `/b/<slug>/booking?step=5&branch=…&staff=…&service=…&rebook=1` (без мастера — `step=3`, без `staff`).
 - Приложение: `GET /api/mobile/rebook-candidates` (Bearer или cookie) — контракт в
   [CLIENT_AND_AUTH_FLOWS](api/CLIENT_AND_AUTH_FLOWS.md#get-apimobilerebook-candidates).
+- Каждая запись `GET /api/mobile/bookings` и `GET /api/mobile/bookings/[id]` (вид клиента) несёт `rebook`
+  `{action, preset: {branch_id, staff_id, service_ids}}` для визита `paid` или `null` — то же правило, одним
+  пакетом на страницу списка ([mobileBookingsService](../apps/web/src/lib/mobileBookingsService.ts)); так кнопка
+  в приложении есть у любого выполненного визита, а не только у кандидатов блока.
 
 ## Приложение (4 декабря 2026)
 

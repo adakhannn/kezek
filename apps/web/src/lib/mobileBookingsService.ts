@@ -5,6 +5,7 @@ import type {
     ClientBookingListItemDto,
     ClientBookingPackageDto,
     ClientBookingPromotionDto,
+    ClientBookingRebookDto,
     ClientBookingReviewDto,
     ClientBookingServiceDto,
     ClientBookingsPageDto,
@@ -12,6 +13,7 @@ import type {
 
 import { reportDatabaseError } from '@/lib/apiErrorHandler';
 import { bookingCancellationError } from '@/lib/bookingCancellationError';
+import type { RebookPreset, RebookVisit } from '@/lib/rebookPreset';
 import type { DbQueryClient } from '@/lib/supabaseTypes';
 
 type BookingListService = {
@@ -36,6 +38,7 @@ type BookingListBusiness = {
 };
 
 type BookingServiceLine = {
+    service_id?: string | null;
     order_index?: number | null;
     duration_min?: number | null;
     service:
@@ -52,6 +55,10 @@ type BookingReviewRow = {
 
 type BookingListRow = {
     id: string | number;
+    biz_id?: string | null;
+    branch_id?: string | null;
+    staff_id?: string | null;
+    service_id?: string | null;
     start_at: string;
     end_at: string;
     status: ClientBookingListItemDto['status'];
@@ -99,6 +106,7 @@ type BookingDetailsRow = {
     biz_id?: string | null;
     branch_id?: string | null;
     staff_id?: string | null;
+    service_id?: string | null;
     client_id?: string | null;
     client_name?: string | null;
     promotion_applied?: unknown;
@@ -236,6 +244,67 @@ export function canLeaveReview(
     return row.status === 'paid' && Number.isFinite(startAt) && startAt <= now.getTime();
 }
 
+/**
+ * Resolves «Записаться снова» presets for several completed visits in one batch (rebookCandidates:
+ * resolveRebookPresets against the public catalog). Returns null when the catalog read failed; the
+ * visits then carry `rebook: null` (no button) instead of failing the bookings answer.
+ */
+export type MobileRebookResolver = (visits: RebookVisit[]) => Promise<Map<string, RebookPreset | null> | null>;
+
+type RebookSourceRow = {
+    id: string | number;
+    status: string;
+    start_at: string;
+    biz_id?: string | null;
+    branch_id?: string | null;
+    staff_id?: string | null;
+    service_id?: string | null;
+    booking_services?: BookingServiceLine[] | null;
+    business: { slug: string | null; name: string | null; tz?: string | null } | Array<{ slug: string | null; name: string | null; tz?: string | null }> | null;
+};
+
+/** A completed visit as the rebook rule reads it; null when it is not `paid` or lacks a business. */
+export function toMobileRebookVisit(row: RebookSourceRow): RebookVisit | null {
+    if (row.status !== 'paid') return null;
+    const business = toSingle(row.business);
+    if (!row.biz_id || !business?.slug) return null;
+    const fromLines = [...(row.booking_services ?? [])]
+        .sort((a, b) => (a.order_index ?? 0) - (b.order_index ?? 0))
+        .flatMap((line) => (line.service_id ? [line.service_id] : []));
+    const serviceIds = fromLines.length > 0 ? fromLines : row.service_id ? [row.service_id] : [];
+    return {
+        bookingId: String(row.id),
+        startAt: String(row.start_at),
+        business: { id: row.biz_id, slug: business.slug, name: business.name ?? '', tz: business.tz ?? null },
+        // Names are not used by the rule; only the ids matter here.
+        branch: row.branch_id ? { id: row.branch_id, name: '' } : null,
+        staff: row.staff_id ? { id: row.staff_id, full_name: '' } : null,
+        serviceIds,
+        services: [],
+    };
+}
+
+export function toRebookDto(preset: RebookPreset | null | undefined): ClientBookingRebookDto | null {
+    if (!preset) return null;
+    return {
+        action: preset.action,
+        preset: { branch_id: preset.branchId, staff_id: preset.staffId, service_ids: preset.serviceIds },
+    };
+}
+
+/** One resolver call for all completed visits of the rows; empty map when there are none. */
+async function resolveRebookForRows(
+    rows: RebookSourceRow[],
+    resolveRebook: MobileRebookResolver,
+): Promise<Map<string, RebookPreset | null>> {
+    const visits = rows.flatMap((row) => {
+        const visit = toMobileRebookVisit(row);
+        return visit ? [visit] : [];
+    });
+    if (visits.length === 0) return new Map();
+    return (await resolveRebook(visits)) ?? new Map();
+}
+
 /** limit 1..100 (default 50) and offset >= 0 from the query string; anything else is the default. */
 export function parseMobileBookingsPage(searchParams: URLSearchParams): { limit: number; offset: number } {
     const rawLimit = Number.parseInt(searchParams.get('limit') ?? '', 10);
@@ -253,12 +322,15 @@ export async function listMobileBookings({
     limit = MOBILE_BOOKINGS_DEFAULT_LIMIT,
     offset = 0,
     now = new Date(),
+    resolveRebook,
 }: {
     client: MobileBookingsClient;
     userId: string;
     limit?: number;
     offset?: number;
     now?: Date;
+    /** Adds `rebook` to every item (one batch per page); without it the field is absent. */
+    resolveRebook?: MobileRebookResolver;
 }): Promise<{ ok: true; data: ClientBookingListItemDto[]; page: ClientBookingsPageDto } | ServiceFailure> {
     // One row beyond the page tells whether another page exists (B11: history was capped at 50).
     const { data, error } = await client
@@ -266,13 +338,17 @@ export async function listMobileBookings({
         .select(
             `
                         id,
+                        biz_id,
+                        branch_id,
+                        staff_id,
+                        service_id,
                         start_at,
                         end_at,
                         status,
                         promotion_applied,
                         subscription_applied,
                         service:services(name_ru, name_ky, name_en),
-                        booking_services(order_index, duration_min, service:services(name_ru, name_ky, name_en, duration_min)),
+                        booking_services(service_id, order_index, duration_min, service:services(name_ru, name_ky, name_en, duration_min)),
                         staff:staff(full_name),
                         branch:branches(name,address),
                         business:businesses(name,slug,tz),
@@ -296,7 +372,10 @@ export async function listMobileBookings({
     const allRows = (data ?? []) as BookingListRow[];
     const hasMore = allRows.length > limit;
     const rows = hasMore ? allRows.slice(0, limit) : allRows;
-    const promotionTitles = await loadPromotionTitles(client, rows.map((row) => row.promotion_applied));
+    const [promotionTitles, rebookPresets] = await Promise.all([
+        loadPromotionTitles(client, rows.map((row) => row.promotion_applied)),
+        resolveRebook ? resolveRebookForRows(rows, resolveRebook) : Promise.resolve(null),
+    ]);
 
     return {
         ok: true,
@@ -349,6 +428,7 @@ export async function listMobileBookings({
                 package: mapAppliedPackage(booking.subscription_applied),
                 review,
                 can_review: canLeaveReview(booking, review, now),
+                ...(rebookPresets ? { rebook: toRebookDto(rebookPresets.get(String(booking.id))) } : {}),
             };
         }),
     };
@@ -377,6 +457,7 @@ export async function getMobileBookingDetails({
     bookingId,
     isBusinessManager,
     now = new Date(),
+    resolveRebook,
 }: {
     client: MobileBookingsClient;
     userId: string;
@@ -384,6 +465,8 @@ export async function getMobileBookingDetails({
     /** Owner, admin or manager of the business (businessManagerAccess); without it only client and master read. */
     isBusinessManager?: (bizId: string) => Promise<boolean>;
     now?: Date;
+    /** Adds `rebook` (client's own view only; null for others); without it the field is absent. */
+    resolveRebook?: MobileRebookResolver;
 }): Promise<{ ok: true; data: ClientBookingDetailsDto } | ServiceFailure> {
     const { data, error } = await client
         .from('bookings')
@@ -396,12 +479,13 @@ export async function getMobileBookingDetails({
                         biz_id,
                         branch_id,
                         staff_id,
+                        service_id,
                         client_id,
                         client_name,
                         promotion_applied,
                         subscription_applied,
                         service:services(name_ru, name_ky, name_en, duration_min, price_from, price_to),
-                        booking_services(order_index, duration_min, service:services(name_ru, name_ky, name_en, duration_min)),
+                        booking_services(service_id, order_index, duration_min, service:services(name_ru, name_ky, name_en, duration_min)),
                         staff:staff(full_name, user_id, is_active),
                         branch:branches(name, address, lat, lon),
                         business:businesses(name, slug, phones, tz),
@@ -452,7 +536,11 @@ export async function getMobileBookingDetails({
     const business = toSingle(row.business);
     const services = mapBookingServices(row.booking_services);
     const review = isClient ? mapReview(row.reviews) : null;
-    const promotionTitles = await loadPromotionTitles(client, [row.promotion_applied]);
+    const [promotionTitles, rebookPresets] = await Promise.all([
+        loadPromotionTitles(client, [row.promotion_applied]),
+        resolveRebook && isClient ? resolveRebookForRows([row], resolveRebook) : Promise.resolve(null),
+    ]);
+    const rebook = resolveRebook ? { rebook: toRebookDto(rebookPresets?.get(String(row.id))) } : {};
 
     return {
         ok: true,
@@ -511,6 +599,7 @@ export async function getMobileBookingDetails({
             ...(isClient
                 ? { review, can_review: canLeaveReview(row, review, now) }
                 : { can_review: false, client_name: row.client_name ?? null }),
+            ...rebook,
         },
     };
 }

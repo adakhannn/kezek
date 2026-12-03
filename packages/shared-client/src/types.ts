@@ -219,6 +219,19 @@ export type ClientBookingExtrasDto = {
     review?: ClientBookingReviewDto | null;
     /** The client may leave a review now (own booking, paid, visit started, no review yet). */
     can_review?: boolean;
+    /**
+     * «Записаться снова» for a completed (`paid`) visit in the client's own view (docs/REBOOK.md);
+     * null for other statuses, other viewers or a business that takes no online bookings. Absent
+     * from older servers.
+     */
+    rebook?: ClientBookingRebookDto | null;
+};
+
+/** What «Записаться снова» opens: the time step, the master step or the business page. */
+export type ClientBookingRebookDto = {
+    action: 'slots' | 'choose_staff' | 'business_page';
+    /** branch_id and service_ids are empty for `business_page`; staff_id is null unless `slots`. */
+    preset: { branch_id: string | null; staff_id: string | null; service_ids: string[] };
 };
 
 /** Элемент списка броней в мобильном/веб-кабинете клиента */

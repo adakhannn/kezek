@@ -22,6 +22,16 @@ jest.mock('@/lib/businessManagerAccess', () => ({
 jest.mock('@/lib/supabaseHelpers', () => ({
     createSupabaseServerClient: jest.fn(),
     createSupabaseAdminClient: jest.fn(() => ({ kind: 'admin' })),
+    createSupabaseAnonClient: jest.fn(() => ({ kind: 'anon' })),
+}));
+
+jest.mock('@/lib/rebookCandidates', () => ({
+    resolveRebookPresets: jest.fn(),
+}));
+
+jest.mock('@/lib/apiErrorHandler', () => ({
+    ...jest.requireActual('@/lib/apiErrorHandler'),
+    reportDatabaseError: jest.fn(() => 'reported'),
 }));
 
 jest.mock('@/lib/routeParams', () => ({
@@ -32,6 +42,8 @@ import { resolveMobileBookingAuth } from '@/lib/mobileBookingAuthService';
 import { managerAccessToBusiness } from '@/lib/businessManagerAccess';
 import { cancelMobileBooking, getMobileBookingDetails, listMobileBookings } from '@/lib/mobileBookingsService';
 import { getRouteParamUuid } from '@/lib/routeParams';
+import { reportDatabaseError } from '@/lib/apiErrorHandler';
+import { resolveRebookPresets } from '@/lib/rebookCandidates';
 
 describe('mobileBookingsHttpService', () => {
     beforeEach(() => {
@@ -57,6 +69,7 @@ describe('mobileBookingsHttpService', () => {
             userId: 'user-1',
             limit: 50,
             offset: 0,
+            resolveRebook: expect.any(Function),
         });
         expect(response.status).toBe(200);
         expect(body.data).toEqual([{ id: 'booking-1' }]);
@@ -85,6 +98,7 @@ describe('mobileBookingsHttpService', () => {
             userId: 'user-1',
             bookingId: 'booking-1',
             isBusinessManager: expect.any(Function),
+            resolveRebook: expect.any(Function),
         });
         expect(response.status).toBe(200);
         expect(body.data).toEqual({ id: 'booking-1' });
@@ -149,5 +163,22 @@ describe('mobileBookingsHttpService', () => {
         });
         expect(response.status).toBe(200);
         expect(body.data).toEqual({ alreadyCancelled: false });
+    });
+
+    test('rebook: the resolver reads the public catalog once with the anon client; a failed read is reported and yields null', async () => {
+        (resolveMobileBookingAuth as jest.Mock).mockResolvedValue({ ok: true, client: { from: jest.fn() }, user: { id: 'user-1' } });
+        (listMobileBookings as jest.Mock).mockResolvedValue({ ok: true, data: [], page: { offset: 0, limit: 50, has_more: false, next_offset: null } });
+        await runListMobileBookingsHttp(new Request('http://localhost/api/mobile/bookings'));
+        const { resolveRebook } = (listMobileBookings as jest.Mock).mock.calls[0][0];
+        const visits = [{ bookingId: 'b1' }];
+
+        const presets = new Map([['b1', null]]);
+        (resolveRebookPresets as jest.Mock).mockResolvedValueOnce({ ok: true, presets });
+        await expect(resolveRebook(visits)).resolves.toBe(presets);
+        expect(resolveRebookPresets).toHaveBeenCalledWith({ kind: 'anon' }, visits);
+
+        (resolveRebookPresets as jest.Mock).mockResolvedValueOnce({ ok: false, error: { message: 'boom' } });
+        await expect(resolveRebook(visits)).resolves.toBeNull();
+        expect(reportDatabaseError).toHaveBeenCalledWith('MobileBookingsRebook', { message: 'boom' });
     });
 });
