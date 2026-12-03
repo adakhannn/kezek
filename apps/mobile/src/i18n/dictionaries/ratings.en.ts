@@ -48,6 +48,7 @@ export const ratingsEn: Record<keyof typeof ratingsRu, string> = {
     'ratings.top.noPeriods': 'No results yet. The first ranking appears on the 1st of next month.',
     'ratings.top.book': 'Book',
     'ratings.top.score': 'Score {value}',
+    'ratings.top.returning': '{percent}% of clients come back',
     'ratings.top.howItWorks': 'How it works: the average review score of the period, adjusted for the number of reviews. One review per client and master counts per month; reviews by the salon\'s own staff do not count. Results are set on the 1st and do not change.',
     'ratings.staff.title': 'Top masters ranking',
     'ratings.staff.consent': 'Take part in the Kezek top masters ranking: your name, photo and salon will be public',

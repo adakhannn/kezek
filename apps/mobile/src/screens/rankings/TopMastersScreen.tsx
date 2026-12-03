@@ -22,7 +22,7 @@ import { useLanguage } from '../../i18n';
 import { cityName, rankingPeriodText, reviewCountText, specialtyName } from '../../lib/ratingText';
 import type { RootStackParamList } from '../../navigation/types';
 import { formatStaffName } from '../../utils/i18n';
-import { rankingKeys, rankingsApi, type RankingItem, type RankingPeriod } from './rankingsApi';
+import { rankingKeys, rankingsApi, returningPercent, type RankingItem, type RankingPeriod } from './rankingsApi';
 
 type Navigation = NativeStackNavigationProp<RootStackParamList>;
 
@@ -178,13 +178,15 @@ function TopItem({ item, onBook }: { item: RankingItem; onBook: () => void }) {
     const { t, locale } = useLanguage();
     const name = formatStaffName(item.full_name, locale);
     const score = t('ratings.top.scoreLine', { value: item.score.toFixed(1), reviews: reviewCountText(t, item.reviews_count) });
+    const percent = returningPercent(item.returning_share);
+    const returning = percent === null ? null : t('ratings.top.returning', { percent });
     return (
         <Card variant="plain" padding="md" testID="top-item">
             <View style={styles.item}>
                 <View
                     style={styles.itemInfo}
                     accessible
-                    accessibilityLabel={[t('ratings.place', { place: item.place }), name, item.business.name, score].join(', ')}
+                    accessibilityLabel={[t('ratings.place', { place: item.place }), name, item.business.name, score, returning].filter(Boolean).join(', ')}
                 >
                     <Text style={styles.place}>{item.place}</Text>
                     <Avatar name={name} uri={item.avatar_url} size={48} />
@@ -192,6 +194,7 @@ function TopItem({ item, onBook }: { item: RankingItem; onBook: () => void }) {
                         <Text style={styles.name} numberOfLines={2}>{name}</Text>
                         <Text style={styles.meta} numberOfLines={1}>{item.business.name}</Text>
                         <Text style={styles.score}>{score}</Text>
+                        {returning ? <Text style={styles.meta} testID="top-item-returning">{returning}</Text> : null}
                     </View>
                 </View>
                 <View>

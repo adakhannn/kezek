@@ -29,6 +29,10 @@ export type RankingItem = {
     business: { id: string; name: string; slug: string };
     score: number;
     reviews_count: number;
+    /** Share of the master's clients of the period who came back (0–1), null when unknown; missing on an older server. */
+    returning_share?: number | null;
+    /** Clients of the period counted for returning_share. */
+    clients_count?: number;
 };
 
 export type RankingTop = {
@@ -51,6 +55,8 @@ export type RankingPlace = {
     place: number;
     score: number;
     reviews_count: number;
+    returning_share?: number | null;
+    clients_count?: number;
     staff_id?: string;
     full_name?: string;
 };
@@ -64,6 +70,11 @@ async function read<T>(endpoint: string, init?: RequestInit): Promise<T> {
     const response = await apiRequest<Envelope<T>>(endpoint, init);
     if (!response?.ok || response.data === undefined) throw new Error('Unexpected response');
     return response.data;
+}
+
+/** «64% клиентов возвращаются» needs a share 0–1; anything else is not shown. */
+export function returningPercent(share: unknown): number | null {
+    return typeof share === 'number' && Number.isFinite(share) && share >= 0 && share <= 1 ? Math.round(share * 100) : null;
 }
 
 /** Places with a city, specialty or period this app does not know (a newer server) are dropped. */

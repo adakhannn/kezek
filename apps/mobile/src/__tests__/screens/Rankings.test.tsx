@@ -13,7 +13,7 @@ import { resetCurrentBusiness } from '../../screens/manage/currentBusiness';
 import BusinessSettingsScreen from '../../screens/manage/catalog/BusinessSettingsScreen';
 import { buildServicePayload, NEW_SERVICE_FORM, serviceFormFrom } from '../../screens/manage/catalog/serviceForm';
 import TopMastersScreen, { choosePeriod, chooseSpecialty } from '../../screens/rankings/TopMastersScreen';
-import type { RankingPeriod } from '../../screens/rankings/rankingsApi';
+import { returningPercent, type RankingPeriod } from '../../screens/rankings/rankingsApi';
 import { StaffRankingBlock } from '../../screens/staff/StaffRankingBlock';
 import { createTestQueryClient } from '../testQueryClient';
 
@@ -65,6 +65,7 @@ describe('«Лучшие мастера»', () => {
         expect(chooseSpecialty(NOVEMBER, 'osh', null)).toBe('barber');
         expect(chooseSpecialty(NOVEMBER, 'bishkek', null)).toBe('hair');
         expect(chooseSpecialty(NOVEMBER, 'osh', 'nails')).toBe('nails');
+        expect([0.637, 0, 1, null, undefined, 1.2, -0.1].map(returningPercent)).toEqual([64, 0, 100, null, null, null, null]);
     });
 
     test('the top-10 of the latest month; «Записаться» opens the booking with that master', async () => {
@@ -78,6 +79,11 @@ describe('«Лучшие мастера»', () => {
                         items: [{
                             place: 1, staff_id: 'st-1', full_name: 'Айбек', avatar_url: null, branch_id: 'br-1',
                             business: { id: 'biz-1', name: 'Low Fade', slug: 'low-fade' }, score: 4.86, reviews_count: 21,
+                            returning_share: 0.637, clients_count: 33,
+                        }, {
+                            // Unknown returning (null) and an older server (missing): no line.
+                            place: 2, staff_id: 'st-2', full_name: 'Бакыт', avatar_url: null, branch_id: null,
+                            business: { id: 'biz-2', name: 'Fade Up', slug: 'fade-up' }, score: 4.5, reviews_count: 9, returning_share: null, clients_count: 0,
                         }],
                     },
                 };
@@ -90,6 +96,8 @@ describe('«Лучшие мастера»', () => {
         expect(api).toHaveBeenCalledWith('/rankings?period=month&start=2026-11-01&city=osh&specialty=barber', undefined);
         expect(screen.getByText('Барбер · Ош · ноябрь 2026')).toBeTruthy();
         expect(screen.getByText('4.9 ★ · 21 отзыв')).toBeTruthy();
+        // The master ranking score counts returning clients (commit 4876c565).
+        expect(screen.getAllByTestId('top-item-returning').map((node) => node.props.children)).toEqual(['64% клиентов возвращаются']);
         fireEvent.press(screen.getByLabelText('Записаться к мастеру Айбек'));
         expect(mockNavigate).toHaveBeenCalledWith('Booking', { slug: 'low-fade', previewName: 'Low Fade', branch: 'br-1', staff: 'st-1' });
     });
