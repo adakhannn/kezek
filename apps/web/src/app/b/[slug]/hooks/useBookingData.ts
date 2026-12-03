@@ -7,7 +7,8 @@ type Branch = {
     id: string;
     name: string;
     address?: string | null;
-    rating_score: number | null;
+    review_avg: number | null;
+    review_count: number;
 };
 
 type Service = {
@@ -26,7 +27,8 @@ type Staff = {
     full_name: string;
     branch_id: string;
     avatar_url?: string | null;
-    rating_score: number | null;
+    review_avg: number | null;
+    review_count: number;
 };
 
 type Promotion = {
@@ -56,10 +58,10 @@ export function useBookingData(bizId: string) {
             // Загружаем филиалы
             const { data: branches, error: branchesError } = await supabase
                 .from('branches')
-                .select('id, name, address, rating_score')
+                .select('id, name, address, review_avg, review_count')
                 .eq('biz_id', bizId)
                 .eq('is_active', true)
-                .order('rating_score', { ascending: false, nullsFirst: false })
+                .order('review_avg', { ascending: false, nullsFirst: false })
                 .order('name');
 
             if (branchesError) throw branchesError;
@@ -79,10 +81,10 @@ export function useBookingData(bizId: string) {
                     .order('name_ru'),
                 supabase
                     .from('staff')
-                    .select('id, full_name, branch_id, avatar_url, rating_score')
+                    .select('id, full_name, branch_id, avatar_url, review_avg, review_count')
                     .eq('biz_id', bizId)
                     .eq('is_active', true)
-                    .order('rating_score', { ascending: false, nullsFirst: false })
+                    .order('review_avg', { ascending: false, nullsFirst: false })
                     .order('full_name'),
                 branchIds.length > 0
                     ? supabase

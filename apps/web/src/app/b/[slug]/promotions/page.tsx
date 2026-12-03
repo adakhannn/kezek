@@ -19,12 +19,12 @@ async function getData(slug: string) {
     }
 
     const [biz] = await q(
-        `businesses?select=id,slug,name,address,phones,rating_score&slug=eq.${slug}&is_approved=eq.true&limit=1`
+        `businesses?select=id,slug,name,address,phones,review_avg,review_count&slug=eq.${slug}&is_approved=eq.true&limit=1`
     );
     if (!biz) return null;
 
     const branches = await q(
-        `branches?select=id,name,address,rating_score&biz_id=eq.${biz.id}&is_active=eq.true&order=rating_score.desc.nullslast&order=name.asc`
+        `branches?select=id,name,address,review_avg,review_count&biz_id=eq.${biz.id}&is_active=eq.true&order=review_avg.desc.nullslast&order=name.asc`
     );
 
     // активные акции для всех филиалов бизнеса с полной информацией

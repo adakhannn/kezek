@@ -6,7 +6,7 @@ import { BookingEmptyState } from '../BookingEmptyState';
 import type { Staff } from '../types';
 
 import { useLanguage } from '@/app/_components/i18n/LanguageProvider';
-import { RatingDisplay } from '@/components/RatingDisplay';
+import { RankingBadgeChip, ReviewRating } from '@/components/ReviewRating';
 import { Badge } from '@/components/ui/Badge';
 import { formatStaffName } from '@/lib/i18nHelpers';
 import { displayAvatarUrl } from '@/lib/supabaseProxyClient';
@@ -129,8 +129,9 @@ export function StaffSelector({ staff, selectedStaffId, onSelect, dayStr, loadin
                                     <span className="type-label truncate text-[var(--text-primary)]" data-testid="master-option">
                                         {formatName(person.full_name)}
                                     </span>
-                                    <RatingDisplay score={person.rating_score} t={t} variant="badge" hideWhenEmpty className="ml-2 px-2 py-0.5 [&_svg]:w-3 [&_svg]:h-3" />
+                                    <ReviewRating review_avg={person.review_avg} review_count={person.review_count} compact className="ml-2 shrink-0" />
                                 </div>
+                                <RankingBadgeChip badge={person.badge} className="mt-1" />
                                 <div className="mt-2">
                                     <Badge variant={active ? 'accent' : 'neutral'}>
                                         {stateLabel}

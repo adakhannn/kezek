@@ -235,6 +235,14 @@ export async function runRecalculateRatingsCron({
         };
     }
 
+    // The public review rating (docs/RATINGS_V2.md §1): reviews older than 365 days leave it without any
+    // write, so the nightly run recomputes it. A failure is logged and reported, the index result stands.
+    const reviewRatings = await supabase.rpc('recompute_review_ratings');
+    if (reviewRatings.error) {
+        logError('RecalculateRatingsCron', 'RPC recompute_review_ratings failed', reviewRatings.error);
+    }
+    const reviewRatingsChanged = reviewRatings.error ? null : Number(reviewRatings.data ?? 0);
+
     const errorsSummary = await loadErrorsSummary(supabase, yesterdayStr);
     const { metricsSummary, ratingNullSummary } = await loadMetricsAndRatingSummary(supabase, yesterdayStr);
     const processedDays = countDays(rangeStartStr, yesterdayStr);
@@ -244,21 +252,21 @@ export async function runRecalculateRatingsCron({
         ratingNullSummary && ratingNullSummary.branchesTotal > 0 ? ratingNullSummary.branchesNull / ratingNullSummary.branchesTotal : 0;
     const bizNullShare = ratingNullSummary && ratingNullSummary.bizTotal > 0 ? ratingNullSummary.bizNull / ratingNullSummary.bizTotal : 0;
 
-    const hasErrors = (errorsSummary?.total ?? 0) > 0;
-    const hasCriticalNullShare = staffNullShare > 0.1 || branchesNullShare > 0.1 || bizNullShare > 0.1;
+    const hasErrors = (errorsSummary?.total ?? 0) > 0 || reviewRatingsChanged === null;
 
-    if (hasErrors || hasCriticalNullShare) {
+    // NULL is a normal value of the index since Ratings v2 («пока нет данных»), so the share of rows
+    // without it is reported, not alerted on.
+    if (hasErrors) {
         const alertResult = await sendAlertEmail([
             {
-                type: hasErrors ? 'error' : 'warning',
-                message: hasErrors
-                    ? 'Критические ошибки пересчета рейтингов'
-                    : 'Высокая доля сущностей без рейтинга после пересчета рейтингов',
+                type: 'error',
+                message: 'Критические ошибки пересчета рейтингов',
                 details: {
                     rangeStart: rangeStartStr,
                     rangeEnd: yesterdayStr,
                     processedDays,
                     errorsSummary,
+                    reviewRatingsFailed: reviewRatingsChanged === null,
                     ratingNullSummary,
                     shares: {
                         staffNullShare,
@@ -296,6 +304,7 @@ export async function runRecalculateRatingsCron({
             metricsSummary,
             errorsSummary,
             ratingNullSummary,
+            reviewRatingsChanged,
         },
     };
 }

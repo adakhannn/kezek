@@ -7,7 +7,7 @@ import Link from 'next/link';
 
 import { AudienceSalonHint, AudienceSwitch, useAudienceChoice } from '@/app/_components/AudienceControls';
 import { useLanguage } from '@/app/_components/i18n/LanguageProvider';
-import { RatingDisplay } from '@/components/RatingDisplay';
+import { RankingBadgeChip, ReviewRating } from '@/components/ReviewRating';
 import { PublicContactActions } from '@/components/business/PublicContactActions';
 import { Badge } from '@/components/ui/Badge';
 import { Card, cardStyles } from '@/components/ui/Card';
@@ -133,7 +133,7 @@ export default function BusinessInfo({
                                 description={biz.description ?? undefined}
                                 meta={
                                     <div className="flex flex-wrap items-center gap-3">
-                                        <RatingDisplay score={biz.rating_score} t={t} variant="badge" hideWhenEmpty className="px-3 py-1" />
+                                        <ReviewRating review_avg={biz.review_avg} review_count={biz.review_count} className="px-3 py-1" />
                                         {biz.address ? (
                                             <span className="type-caption rounded-full border border-[var(--border-subtle)] bg-[var(--surface-emphasis)] px-3 py-1.5 text-[var(--text-secondary)]">
                                                 {biz.address}
@@ -233,13 +233,7 @@ export default function BusinessInfo({
                                                         <p className="type-caption mt-2 text-[var(--text-secondary)]">{branch.address}</p>
                                                     ) : null}
                                                 </div>
-                                                <RatingDisplay
-                                                    score={branch.rating_score}
-                                                    t={t}
-                                                    variant="badge"
-                                                    hideWhenEmpty
-                                                    className="shrink-0 px-2 py-0.5"
-                                                />
+                                                <ReviewRating review_avg={branch.review_avg} review_count={branch.review_count} className="shrink-0" />
                                             </div>
                                             <PublicContactActions contacts={resolvePublicContacts(biz, branch)} compact className="mt-4" />
                                             {branch.directory_links && Object.values(branch.directory_links).some(Boolean) ? (
@@ -387,11 +381,10 @@ export default function BusinessInfo({
                                                     </div>
                                                 </div>
 
-                                                {typeof person.rating_score === 'number' ? (
-                                                    <div className="mt-3">
-                                                        <RatingDisplay score={person.rating_score} t={t} variant="badge" className="px-1.5 py-0.5" />
-                                                    </div>
-                                                ) : null}
+                                                <div className="mt-3 flex flex-wrap items-center gap-2">
+                                                    <ReviewRating review_avg={person.review_avg} review_count={person.review_count} />
+                                                    <RankingBadgeChip badge={person.badge} />
+                                                </div>
                                             </div>
                                         );
                                     })}

@@ -87,12 +87,9 @@ export function DashboardHomeClient(props: DashboardHomeClientProps) {
                     'Сейчас используется глобальная формула рейтинга платформы.',
                 )}
                 scoreLabel={t('dashboard.rating.scoreLabel', 'Текущий балл')}
-                noRatingLabel={t('common.rating.noRating', 'Нет рейтинга')}
+                noRatingLabel={t('ratings.index.noData', 'Пока нет данных')}
                 lowRatingHint={t('common.rating.lowRatingHint', 'низкий рейтинг')}
-                overallHint={t(
-                    'dashboard.rating.hint',
-                    'Чем выше рейтинг, тем выше позиция бизнеса, филиалов и сотрудников в выдаче.',
-                )}
+                overallHint={t('ratings.index.caption', 'Индекс работы, видит только команда')}
                 moreInfoLabel={t('dashboard.rating.moreInfo', 'Как считается рейтинг →')}
             />
         </main>

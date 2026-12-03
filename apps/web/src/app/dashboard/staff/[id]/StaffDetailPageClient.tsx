@@ -270,6 +270,9 @@ export default function StaffDetailPageClient({
                     />
                     <div className="mt-4 grid gap-4 md:grid-cols-2">
                         <div className="space-y-2">
+                            <p className="type-caption font-medium text-[var(--text-secondary)]" data-testid="rating-index-caption">
+                                {t('ratings.index.caption', 'Индекс работы, видит только команда')}
+                            </p>
                             <p className="type-caption text-[var(--text-muted)]">{buildRatingAdvice(effectiveRatingScore, t)}</p>
                             <div className="flex flex-wrap gap-2">
                                 <Badge variant="success">{t('dashboard.rating.factor.reviews', 'Отзывы')}: {ratingWeights.reviews}%</Badge>
@@ -282,7 +285,7 @@ export default function StaffDetailPageClient({
                             <div className="rounded-2xl border border-[var(--border-subtle)] bg-[var(--surface-card)] px-4 py-3">
                                 <p className="type-caption text-[var(--text-secondary)]">{t('staff.rating.scoreLabel', 'Текущий балл')}</p>
                                 <p className="type-metric mt-1 text-[var(--text-primary)]">
-                                    {effectiveRatingScore !== null ? effectiveRatingScore.toFixed(1) : '—'}
+                                    {effectiveRatingScore !== null ? effectiveRatingScore.toFixed(1) : t('ratings.index.noData', 'Пока нет данных')}
                                 </p>
                             </div>
                         </div>

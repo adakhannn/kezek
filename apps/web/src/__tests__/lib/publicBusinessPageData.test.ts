@@ -49,6 +49,30 @@ const full = (overrides: Partial<Record<string, Result>> = {}) => ({
 });
 
 describe('readPublicBusinessPage', () => {
+    it('shows the public review rating and the ranking badge, never the internal index (docs/RATINGS_V2.md)', async () => {
+        const staff = { data: [{ id: 'st-1', full_name: 'Первый', review_avg: 4.8, review_count: 37 }, { id: 'st-2', full_name: 'Второй', review_avg: null, review_count: 1 }], error: null };
+        const fake = fakeSupabase(full({ staff }));
+        const badgeRow = { staff_id: 'st-1', place: 2, period_kind: 'month', period_start: '2026-11-01', city: 'osh', specialty: 'barber' };
+        fake.rpc.mockImplementation((name: string) => Promise.resolve(
+            name === 'staff_ranking_badges' ? { data: [badgeRow, { ...badgeRow, staff_id: 'st-2', city: 'tokyo' }], error: null }
+                : name === 'online_hidden_staff_ids' ? { data: [], error: null } : { data: true, error: null }));
+        const data = await readPublicBusinessPage(fake.client, 'salon');
+        expect(fake.rpc).toHaveBeenCalledWith('staff_ranking_badges', { p_staff_ids: ['st-1', 'st-2'] });
+        expect(data?.staff).toEqual([
+            expect.objectContaining({ id: 'st-1', review_avg: 4.8, review_count: 37, badge: { place: 2, period_kind: 'month', period_start: '2026-11-01', city: 'osh', specialty: 'barber' } }),
+            // An unknown city (a newer server) drops the badge instead of showing garbage.
+            expect.objectContaining({ id: 'st-2', badge: null }),
+        ]);
+        const selects = fake.queries.flatMap((q) => q.calls.filter((c) => c.method === 'select').map((c) => String(c.args[0])));
+        expect(selects.join(' ')).not.toContain('rating_score');
+        expect(selects.filter((s) => s.includes('review_avg,review_count'))).toHaveLength(3);
+
+        // A failed badge read shows the masters without badges.
+        fake.rpc.mockImplementation((name: string) => Promise.resolve(
+            name === 'staff_ranking_badges' ? { data: null, error: { code: 'XX000' } } : name === 'online_hidden_staff_ids' ? { data: [], error: null } : { data: true, error: null }));
+        expect((await readPublicBusinessPage(fake.client, 'salon'))?.staff.map((m) => m.badge)).toEqual([null, null]);
+    });
+
     it('leaves out masters over the plan limit; a failed read of them shows everyone', async () => {
         const staff = { data: [{ id: 'st-1', full_name: 'Первый' }, { id: 'st-2', full_name: 'Последний' }], error: null };
         const hiddenRead = fakeSupabase(full({ staff }), undefined, { data: ['st-2'], error: null });

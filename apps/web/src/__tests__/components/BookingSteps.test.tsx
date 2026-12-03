@@ -53,14 +53,14 @@ describe('BookingSteps', () => {
     });
 });
 
-describe('BranchSelector without ratings', () => {
-    test('shows no rating badge when a branch has no score, and only the selected branch gets a state badge', () => {
+describe('BranchSelector review rating (docs/RATINGS_V2.md)', () => {
+    test('shows «Новый» below three reviews, the review rating from three on, and only the selected branch gets a state badge', () => {
         const t = (key: string, fallback?: string) => fallback ?? key;
         render(
             <BranchSelector
                 branches={[
-                    { id: 'b1', name: 'First', rating_score: null },
-                    { id: 'b2', name: 'Second', rating_score: 80 },
+                    { id: 'b1', name: 'First', review_avg: null, review_count: 2 },
+                    { id: 'b2', name: 'Second', review_avg: 4.84, review_count: 37 },
                 ]}
                 selectedBranchId="b2"
                 onSelect={jest.fn()}
@@ -70,7 +70,10 @@ describe('BranchSelector without ratings', () => {
         );
 
         expect(screen.queryByText('Нет рейтинга')).toBeNull();
-        expect(screen.getByText('4.0')).toBeTruthy();
+        expect(screen.getByText('Новый')).toBeTruthy();
+        expect(screen.getByTestId('review-rating').textContent).toBe('4.8★· 37 отзывов');
+        // The internal index (0-100) is never turned into stars any more.
+        expect(screen.queryByText('4.0')).toBeNull();
         expect(screen.queryByText('Доступно для выбора')).toBeNull();
         expect(screen.getByText('Выбрано для записи')).toBeTruthy();
         expect(screen.queryByText(/Шаг \d/)).toBeNull();

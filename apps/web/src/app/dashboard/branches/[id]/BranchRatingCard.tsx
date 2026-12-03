@@ -65,6 +65,9 @@ export default function BranchRatingCard({ score, weights }: BranchRatingCardPro
                             <p className="mt-2 max-w-2xl text-sm leading-6 text-slate-300">
                                 {t('branch.rating.subtitle').replace('{days}', String(weights.windowDays))}
                             </p>
+                            <p className="mt-1 text-xs font-medium text-amber-200/90" data-testid="rating-index-caption">
+                                {t('ratings.index.caption', 'Индекс работы, видит только команда')}
+                            </p>
                         </div>
                     </div>
 
@@ -85,7 +88,7 @@ export default function BranchRatingCard({ score, weights }: BranchRatingCardPro
                                 {t('branch.rating.statusLabel')}
                             </p>
                             <p className="mt-2 text-lg font-semibold leading-snug text-white">
-                                {t('branch.rating.noScore')}
+                                {t('ratings.index.noData', 'Пока нет данных')}
                             </p>
                         </>
                     ) : (

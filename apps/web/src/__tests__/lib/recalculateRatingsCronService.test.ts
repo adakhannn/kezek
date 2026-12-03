@@ -147,4 +147,48 @@ describe('recalculateRatingsCronService', () => {
         expect(sendAlertEmail).toHaveBeenCalledWith([expect.objectContaining({ type: 'error', details: expect.objectContaining({ errorsSummary: { total: 1, byType: { staff: 1 } } }) })]);
         expect(logError).not.toHaveBeenCalled();
     });
+
+    describe('public review rating (docs/RATINGS_V2.md §1)', () => {
+        function quietTables(nullCount: number) {
+            return jest.fn((table: string) => {
+                if (table === 'biz_day_metrics') {
+                    return { select: jest.fn().mockReturnThis(), order: jest.fn().mockReturnThis(), limit: jest.fn().mockReturnThis(),
+                        maybeSingle: jest.fn().mockResolvedValue({ data: { metric_date: '2026-03-25' } }), eq: jest.fn().mockReturnThis() };
+                }
+                if (table === 'rating_recalc_errors') {
+                    return { select: jest.fn().mockReturnThis(), eq: jest.fn().mockResolvedValue({ data: [], error: null }) };
+                }
+                return { select: jest.fn().mockReturnThis(), eq: jest.fn().mockResolvedValue(createCountResult(10)), is: jest.fn().mockResolvedValue(createCountResult(nullCount)) };
+            });
+        }
+
+        test('the nightly run recomputes it and reports the changed rows; NULL index rows are not alerted on', async () => {
+            const rpc = jest.fn((name: string) => Promise.resolve(name === 'recompute_review_ratings' ? { data: 7, error: null } : { data: null, error: null }));
+            const sendAlertEmail = jest.fn().mockResolvedValue({ success: true });
+            // 10 of 10 rows without the internal index: normal since v2 («пока нет данных»).
+            const result = await runRecalculateRatingsCron({
+                supabase: { from: quietTables(10), rpc } as never,
+                measurePerformance: async (_operation, fn) => fn(),
+                sendAlertEmail, tz: 'Asia/Bishkek', todayStr: '2026-03-27', nowMs: () => 1000,
+            });
+            expect(rpc).toHaveBeenCalledWith('recompute_review_ratings');
+            expect(result.ok && result.data.reviewRatingsChanged).toBe(7);
+            expect(sendAlertEmail).not.toHaveBeenCalled();
+        });
+
+        test('a failed recompute is logged and alerted, the index result stands', async () => {
+            const rpc = jest.fn((name: string) => Promise.resolve(name === 'recompute_review_ratings'
+                ? { data: null, error: { message: 'boom', code: 'XX000' } } : { data: null, error: null }));
+            const sendAlertEmail = jest.fn().mockResolvedValue({ success: true });
+            const result = await runRecalculateRatingsCron({
+                supabase: { from: quietTables(0), rpc } as never,
+                measurePerformance: async (_operation, fn) => fn(),
+                sendAlertEmail, tz: 'Asia/Bishkek', todayStr: '2026-03-27', nowMs: () => 1000,
+            });
+            expect(result.ok).toBe(true);
+            expect(result.ok && result.data.reviewRatingsChanged).toBeNull();
+            expect(logError).toHaveBeenCalledWith('RecalculateRatingsCron', 'RPC recompute_review_ratings failed', expect.anything());
+            expect(sendAlertEmail).toHaveBeenCalledWith([expect.objectContaining({ type: 'error', details: expect.objectContaining({ reviewRatingsFailed: true }) })]);
+        });
+    });
 });

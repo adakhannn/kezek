@@ -38,7 +38,7 @@
   "src/lib/promotionsDebugRouteService.ts": 3,
   "src/lib/promotionsDebugService.ts": 4,
   "src/lib/ratingsManualRecalculateService.ts": 3,
-  "src/lib/recalculateRatingsCronService.ts": 3,
+  "src/lib/recalculateRatingsCronService.ts": 2,
   "src/lib/senders/email.ts": 2,
   "src/lib/senders/whatsapp.ts": 26,
   "src/lib/staffAvatarRemoveService.ts": 1,

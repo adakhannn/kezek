@@ -1,18 +1,20 @@
 import { effectiveServiceAudience, toBusinessAudience, type BusinessAudience } from '@shared-client/audience';
+import type { RankingBadge } from '@shared-client/rankings';
 import { cache } from 'react';
 
 import { sanitizeDirectoryLinks } from '@/lib/directoryLinks';
 import { isBusinessBookable } from '@/lib/publicCatalog';
+import { readStaffRankingBadges } from '@/lib/rankings/rankingBadges';
 import { createSupabaseAnonClient } from '@/lib/supabaseHelpers';
 
 type AnonClient = ReturnType<typeof createSupabaseAnonClient>;
 
 const BUSINESS_COLUMNS =
-    'id,slug,name,address,phones,contact_phone,contact_whatsapp,contact_email,website_url,rating_score,tz,description,logo_url,audience';
+    'id,slug,name,address,phones,contact_phone,contact_whatsapp,contact_email,website_url,review_avg,review_count,tz,description,logo_url,audience';
 const BRANCH_COLUMNS =
-    'id,name,address,rating_score,directory_links,contact_phone,contact_whatsapp,contact_email,website_url,inherit_business_contacts';
+    'id,name,address,review_avg,review_count,directory_links,contact_phone,contact_whatsapp,contact_email,website_url,inherit_business_contacts';
 const SERVICE_COLUMNS = 'id,name_ru,name_ky,name_en,duration_min,price_from,price_to,branch_id,audience';
-const STAFF_COLUMNS = 'id,full_name,branch_id,avatar_url,rating_score';
+const STAFF_COLUMNS = 'id,full_name,branch_id,avatar_url,review_avg,review_count';
 // At most this many active promotions per business are shown; a salon never runs that many at once.
 const PROMOTION_LIMIT = 50;
 // `!inner`: a promotion appears only with a branch the visitor can see. Row-level security shows anon
@@ -30,7 +32,9 @@ export type PublicBusiness = {
     contact_whatsapp?: string | null;
     contact_email?: string | null;
     website_url?: string | null;
-    rating_score: number | null;
+    /** Public review rating (docs/RATINGS_V2.md §1): Bayesian mean, NULL below three reviews. */
+    review_avg: number | null;
+    review_count: number;
     tz?: string | null;
     description?: string | null;
     logo_url?: string | null;
@@ -42,7 +46,8 @@ export type PublicBranch = {
     id: string;
     name: string;
     address?: string | null;
-    rating_score: number | null;
+    review_avg: number | null;
+    review_count: number;
     contact_phone?: string | null;
     contact_whatsapp?: string | null;
     contact_email?: string | null;
@@ -64,7 +69,16 @@ export type PublicService = {
     audience?: BusinessAudience;
 };
 
-export type PublicStaff = { id: string; full_name: string; branch_id: string; avatar_url?: string | null; rating_score: number | null };
+export type PublicStaff = {
+    id: string;
+    full_name: string;
+    branch_id: string;
+    avatar_url?: string | null;
+    review_avg: number | null;
+    review_count: number;
+    /** The best ranking place of the last 12 months (docs/RATINGS_V2.md §3), or null. */
+    badge?: RankingBadge | null;
+};
 
 export type PublicBusinessPromotion = {
     id: string;
@@ -126,7 +140,8 @@ export async function readPublicBusinessPage(supabase: AnonClient, slug: string)
             .select(BRANCH_COLUMNS)
             .eq('biz_id', biz.id)
             .eq('is_active', true)
-            .order('rating_score', { ascending: false, nullsFirst: false })
+            .order('review_avg', { ascending: false, nullsFirst: false })
+            .order('review_count', { ascending: false })
             .order('name', { ascending: true }),
         supabase
             .from('services')
@@ -139,7 +154,8 @@ export async function readPublicBusinessPage(supabase: AnonClient, slug: string)
             .select(STAFF_COLUMNS)
             .eq('biz_id', biz.id)
             .eq('is_active', true)
-            .order('rating_score', { ascending: false, nullsFirst: false })
+            .order('review_avg', { ascending: false, nullsFirst: false })
+            .order('review_count', { ascending: false })
             .order('full_name', { ascending: true }),
         supabase
             .from('branch_promotions')
@@ -160,13 +176,17 @@ export async function readPublicBusinessPage(supabase: AnonClient, slug: string)
         (branch) => ({ ...branch, directory_links: sanitizeDirectoryLinks(branch.directory_links) }),
     );
 
+    const staff = rows('staff', staffResult as unknown as { data: PublicStaff[] | null; error: unknown }).filter(member => !hidden.has(member.id));
+    // The badge is decoration: a failed read shows the masters without it.
+    const badges = await readStaffRankingBadges(supabase, staff.map(member => member.id));
+
     return {
         biz,
         branches,
         services: rows('services', serviceResult as unknown as { data: PublicService[] | null; error: unknown }).map(
             (service) => ({ ...service, audience: effectiveServiceAudience(biz.audience, service.audience) }),
         ),
-        staff: rows('staff', staffResult as unknown as { data: PublicStaff[] | null; error: unknown }).filter(member => !hidden.has(member.id)),
+        staff: staff.map(member => ({ ...member, badge: badges.get(member.id) ?? null })),
         promotions: rows('promotions', promotionResult as unknown as { data: PublicBusinessPromotion[] | null; error: unknown }),
         bookable,
     };

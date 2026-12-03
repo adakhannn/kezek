@@ -122,15 +122,16 @@ describe('BusinessInfo visible landing localization', () => {
         expect(metrics.children).toHaveLength(3);
     });
 
-    it('shows the promotions tile and a rating badge when the business has them', () => {
+    it('shows the promotions tile and the review rating when the business has them', () => {
         setLanguage('ru');
         render(<BusinessInfo data={{
             ...fixture,
-            branches: [{ ...fixture.branches[0], rating_score: 90 }],
+            branches: [{ ...fixture.branches[0], review_avg: 4.52, review_count: 12 }],
             promotions: [{ id: 'promo-1', branch_id: 'branch-1', promotion_type: 'birthday_discount', title_ru: null, params: { discount_percent: 10 } }],
         }} />);
         expect(screen.getByTestId('business-metrics').children).toHaveLength(4);
         expect(screen.getAllByText('4.5').length).toBeGreaterThan(0);
+        expect(screen.getAllByTestId('review-rating')[0].textContent).toContain('12 отзывов');
     });
 
     it('updates public product copy when the active language changes', () => {

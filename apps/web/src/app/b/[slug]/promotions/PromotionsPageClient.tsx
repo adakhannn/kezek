@@ -3,12 +3,12 @@
 import Link from 'next/link';
 
 import { useLanguage } from '@/app/_components/i18n/LanguageProvider';
-import { RatingDisplay } from '@/components/RatingDisplay';
+import { ReviewRating } from '@/components/ReviewRating';
 import { formatStaffName } from '@/lib/i18nHelpers';
 import { formatLocalizedDate } from '@/lib/kyDateFormat';
 
-type Biz = { id: string; slug: string; name: string; address: string; phones: string[]; rating_score: number | null };
-type Branch = { id: string; name: string; address?: string | null; rating_score: number | null };
+type Biz = { id: string; slug: string; name: string; address: string; phones: string[]; review_avg: number | null; review_count: number };
+type Branch = { id: string; name: string; address?: string | null; review_avg: number | null; review_count: number };
 type Promotion = {
     id: string;
     branch_id: string;
@@ -138,7 +138,7 @@ export default function PromotionsPageClient({ data }: { data: Data }) {
                         <h1 className="text-3xl sm:text-4xl font-bold text-gray-900 dark:text-gray-100">
                             {t('promotions.page.title', 'Акции и специальные предложения')}
                         </h1>
-                        <RatingDisplay score={biz.rating_score} t={t} variant="badge" className="px-3 py-1" />
+                        <ReviewRating review_avg={biz.review_avg} review_count={biz.review_count} className="px-3 py-1" />
                     </div>
                     <h2 className="text-xl sm:text-2xl font-semibold text-gray-700 dark:text-gray-300">{biz.name}</h2>
                     {biz.address && <p className="text-sm text-gray-600 dark:text-gray-400">{biz.address}</p>}

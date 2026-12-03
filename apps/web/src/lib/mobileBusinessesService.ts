@@ -14,7 +14,8 @@ type BusinessRow = {
     address: string | null;
     phones: string[] | null;
     categories: string[] | null;
-    rating_score: number | null;
+    review_avg: number | string | null;
+    review_count: number | null;
     logo_url?: string | null;
     audience?: string | null;
 };
@@ -69,7 +70,7 @@ export async function listMobileBusinesses({
 
     let query = supabase
         .from('businesses')
-        .select('id,name,slug,address,phones,categories,rating_score,logo_url,audience')
+        .select('id,name,slug,address,phones,categories,review_avg,review_count,logo_url,audience')
         .eq('is_approved', true)
         .in('id', bookable.ids);
 
@@ -107,10 +108,10 @@ export async function listMobileBusinesses({
             address: business.address ?? null,
             phones: Array.isArray(business.phones) ? business.phones : business.phones ?? null,
             categories: Array.isArray(business.categories) ? business.categories : business.categories ?? null,
-            rating_score:
-                typeof business.rating_score === 'number'
-                    ? business.rating_score
-                    : business.rating_score ?? null,
+            // The internal work index is not public any more (docs/RATINGS_V2.md); the field stays null.
+            rating_score: null,
+            review_avg: business.review_avg === null || business.review_avg === undefined ? null : Number(business.review_avg),
+            review_count: business.review_count ?? 0,
             logo_url: business.logo_url ?? null,
             audience: toBusinessAudience(business.audience),
         })),

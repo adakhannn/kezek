@@ -32,6 +32,7 @@ import { monthPickerRu } from './monthPicker.ru';
 import { networkCheckRu } from './networkCheck.ru';
 import { notificationsRu } from './notifications.ru';
 import { pricingRu } from './pricing.ru';
+import { ratingsRu } from './ratings.ru';
 import { scheduleFormRu } from './scheduleForm';
 import { schedulingRu } from './scheduling';
 import { selectBusinessRu } from './selectBusiness.ru';
@@ -76,4 +77,5 @@ export const ru: Translations = Object.assign(
     pricingRu,
     adminBillingRu,
     billingRu,
+    ratingsRu,
 );

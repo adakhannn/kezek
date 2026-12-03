@@ -1,3 +1,4 @@
+import { publicReviewRating, reviewCountForm } from '@shared-client/reviewRating';
 import type { Metadata } from 'next';
 import Link from 'next/link';
 
@@ -27,13 +28,6 @@ const PAGE_SIZE = 9;
 
 type SearchParams = { q?: string; cat?: string; page?: string };
 
-function formatPublicRatingScore(score: number): string {
-    const normalizedScore = score > 5 ? score / 20 : score;
-    const safeScore = Math.min(5, Math.max(0, normalizedScore));
-
-    return safeScore.toFixed(1);
-}
-
 export async function generateMetadata(): Promise<Metadata> {
     const locale = await getServerLocale();
     const t = getT(locale);
@@ -53,7 +47,9 @@ type Business = {
     phones: string[] | null;
     contact_phone: string | null;
     categories: string[] | null;
-    rating_score: number | null;
+    /** Public review rating (docs/RATINGS_V2.md §1); NULL below three reviews. */
+    review_avg: number | null;
+    review_count: number;
     logo_url?: string | null;
     promotions_count?: number;
     has_active_branches?: boolean;
@@ -96,7 +92,7 @@ export default async function Home({
 
         let query = supabase
             .from('businesses')
-            .select('id,slug,name,address,phones,contact_phone,categories,rating_score,logo_url', { count: 'exact' })
+            .select('id,slug,name,address,phones,contact_phone,categories,review_avg,review_count,logo_url', { count: 'exact' })
             .eq('is_approved', true)
             .in('id', bookable.ids);
 
@@ -113,7 +109,8 @@ export default async function Home({
 
         query = query
             .range(from, to)
-            .order('rating_score', { ascending: false, nullsFirst: false })
+            .order('review_avg', { ascending: false, nullsFirst: false })
+            .order('review_count', { ascending: false })
             .order('name', { ascending: true });
 
         const { data: businesses, count, error: businessesError } = await query;
@@ -223,6 +220,7 @@ export default async function Home({
                                         query={q}
                                         index={index}
                                         t={t}
+                                        locale={locale}
                                         categoryLabels={categoryLabels}
                                     />
                                 ))}
@@ -260,8 +258,10 @@ function MarketplaceBusinessCard({
     query,
     index,
     t,
+    locale,
     categoryLabels,
 }: {
+    locale: 'ru' | 'ky' | 'en';
     business: Business;
     activeCategory: string;
     query: string;
@@ -269,7 +269,9 @@ function MarketplaceBusinessCard({
     t: Translator;
     categoryLabels: Record<string, string>;
 }) {
-    const hasRating = typeof business.rating_score === 'number';
+    const rating = publicReviewRating(business);
+    const hasRating = rating.kind === 'rated';
+    const reviews = t(`ratings.reviews.${reviewCountForm(rating.count, locale)}` as I18nKey, '{count}').replace('{count}', String(rating.count));
     const initial = business.name.trim().charAt(0).toUpperCase() || 'K';
 
     return (
@@ -305,12 +307,19 @@ function MarketplaceBusinessCard({
                                     ? 'border-[color:color-mix(in_srgb,var(--status-warning)_35%,transparent)] bg-[color:color-mix(in_srgb,var(--status-warning)_14%,transparent)] text-[var(--status-warning)]'
                                     : 'border-[var(--border-subtle)] bg-[var(--surface-emphasis)] text-[var(--text-muted)]'
                             }`}
-                            aria-label={hasRating
-                                ? t('home.card.ratingLabel', 'Рейтинг {score}').replace('{score}', formatPublicRatingScore(Number(business.rating_score)))
-                                : undefined}
+                            aria-label={rating.kind === 'rated'
+                                ? t('ratings.a11y.rated', 'Оценка {value} из 5, {reviews}').replace('{value}', rating.label).replace('{reviews}', reviews)
+                                : t('ratings.a11y.new', 'Новый: пока меньше трёх отзывов')}
                         >
-                            <span aria-hidden="true">{hasRating ? '★' : '—'}</span>
-                            <span>{hasRating ? formatPublicRatingScore(Number(business.rating_score)) : t('home.card.new', 'Новый')}</span>
+                            {rating.kind === 'rated' ? (
+                                <>
+                                    <span>{rating.label}</span>
+                                    <span aria-hidden="true">★</span>
+                                    <span aria-hidden="true" className="font-normal">· {reviews}</span>
+                                </>
+                            ) : (
+                                <span>{t('ratings.new', 'Новый')}</span>
+                            )}
                         </div>
                     </div>
 

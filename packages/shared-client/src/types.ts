@@ -147,7 +147,15 @@ export type PublicBusinessDto = {
     address: string | null;
     phones: string[] | null;
     categories: string[] | null;
+    /**
+     * @deprecated Always null since Ratings v2 (docs/RATINGS_V2.md): the internal work index is not public.
+     * Kept so a released app reads null («Новый») instead of failing; use review_avg / review_count.
+     */
     rating_score: number | null;
+    /** Public review rating: Bayesian mean 1–5, NULL below three reviews; missing from an older server. */
+    review_avg?: number | null;
+    /** Reviews of paid bookings of the last 365 days; missing from an older server. */
+    review_count?: number;
     /** The salon photo or logo (package 3); missing from an older server. */
     logo_url?: string | null;
     /** Who the salon is for: women, men or all (docs/AUDIENCE_SPLIT.md); missing from an older server = all. */

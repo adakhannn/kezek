@@ -1,6 +1,8 @@
 /**
  * Типы данных для формы бронирования
  */
+import type { RankingBadge } from '@shared-client/rankings';
+
 
 export type Biz = {
     id: string;
@@ -12,7 +14,9 @@ export type Biz = {
     contact_whatsapp?: string | null;
     contact_email?: string | null;
     website_url?: string | null;
-    rating_score: number | null;
+    /** Public review rating (docs/RATINGS_V2.md §1); NULL below three reviews. */
+    review_avg: number | null;
+    review_count: number;
     tz?: string | null;
     /** Who the salon is for (docs/AUDIENCE_SPLIT.md). */
     audience?: 'women' | 'men' | 'all';
@@ -22,7 +26,8 @@ export type Branch = {
     id: string;
     name: string;
     address?: string | null;
-    rating_score: number | null;
+    review_avg: number | null;
+    review_count: number;
     contact_phone?: string | null;
     contact_whatsapp?: string | null;
     contact_email?: string | null;
@@ -54,7 +59,10 @@ export type Staff = {
     full_name: string;
     branch_id: string;
     avatar_url?: string | null;
-    rating_score: number | null;
+    review_avg: number | null;
+    review_count: number;
+    /** The best ranking place of the last 12 months, or null. */
+    badge?: RankingBadge | null;
 };
 
 export type Promotion = {

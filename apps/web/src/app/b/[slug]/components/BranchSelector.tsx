@@ -3,7 +3,7 @@
 import { BookingEmptyState } from '../BookingEmptyState';
 import type { Branch } from '../types';
 
-import { RatingDisplay } from '@/components/RatingDisplay';
+import { ReviewRating } from '@/components/ReviewRating';
 import { Badge } from '@/components/ui/Badge';
 import { Card, cardStyles } from '@/components/ui/Card';
 
@@ -88,13 +88,7 @@ export function BranchSelector({
                                         ) : null}
                                     </div>
 
-                                    <RatingDisplay
-                                        score={branch.rating_score}
-                                        t={t}
-                                        variant="badge"
-                                        hideWhenEmpty
-                                        className="shrink-0 px-2 py-0.5 [&_svg]:h-3 [&_svg]:w-3"
-                                    />
+                                    <ReviewRating review_avg={branch.review_avg} review_count={branch.review_count} className="shrink-0" />
                                 </div>
 
                                 {active ? (
