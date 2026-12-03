@@ -29,6 +29,8 @@ type ListRowProps = {
     destructive?: boolean;
     accessibilityHint?: string;
     numberOfLines?: number;
+    /** Lines of the subtitle before it is cut with «…» (2 by default); a setting's explanation needs all of it. */
+    subtitleNumberOfLines?: number;
     style?: StyleProp<ViewStyle>;
     testID?: string;
 };
@@ -53,6 +55,7 @@ export default function ListRow({
     destructive,
     accessibilityHint,
     numberOfLines = 1,
+    subtitleNumberOfLines = 2,
     style,
     testID,
 }: ListRowProps) {
@@ -70,7 +73,7 @@ export default function ListRow({
             ) : null)}
             <View style={styles.body}>
                 <Text style={[styles.title, destructive ? styles.titleDanger : null]} numberOfLines={numberOfLines}>{title}</Text>
-                {subtitle ? <Text style={styles.subtitle} numberOfLines={2}>{subtitle}</Text> : null}
+                {subtitle ? <Text style={styles.subtitle} numberOfLines={subtitleNumberOfLines}>{subtitle}</Text> : null}
             </View>
             {value ? <Text style={styles.value} numberOfLines={1}>{value}</Text> : null}
             {trailing}

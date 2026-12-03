@@ -191,6 +191,18 @@ describe('the owner', () => {
         expect(await screen.findByText('Сохранено')).toBeTruthy();
     });
 
+    test('the opt-out explanation is not cut to two lines', async () => {
+        // On a phone the hint wrapped to three lines and ended in «даже если сами согласил…».
+        mockApi((endpoint) => endpoint === '/dashboard/contact-settings'
+            ? { ok: true, data: { contact_phone: null, contact_whatsapp: null, contact_email: null, website_url: null, tz: 'Asia/Bishkek', ranking_opt_out: false } }
+            : { ok: true });
+        const props = { route: { params: { bizId: 'biz-1', bizName: 'Low Fade' } } } as unknown as React.ComponentProps<typeof BusinessSettingsScreen>;
+        renderWithQuery(<BusinessSettingsScreen {...props} />);
+
+        const hint = await screen.findByText('Мастера салона не попадут в рейтинг, даже если сами согласились.');
+        expect(hint.props.numberOfLines).toBeGreaterThan(2);
+    });
+
     test('«Просить клиентов оставить отзыв» is on by default and saved at once; an older server hides it', async () => {
         const posts: unknown[] = [];
         let enabled: boolean | undefined = true;

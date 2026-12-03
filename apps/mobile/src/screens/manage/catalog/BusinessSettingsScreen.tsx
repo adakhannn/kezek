@@ -219,6 +219,7 @@ function SwitchSettingForm({ bizId, initial, field, patchKey, sectionTitle, titl
                     title={title}
                     subtitle={subtitle}
                     numberOfLines={3}
+                    subtitleNumberOfLines={6}
                     switchValue={optOut}
                     onSwitchChange={(value) => void save(value)}
                     disabled={saving}
