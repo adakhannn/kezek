@@ -64,4 +64,6 @@ export const serverBookingEn = {
     'server.booking.managerBookingsQueryInvalid': 'Specify the business and the section of the bookings list',
     'server.booking.managerBookingsLoadFailed': 'Could not load the business bookings',
     'server.booking.managedBusinessesLoadFailed': 'Could not load your businesses',
+    'server.booking.reviewCommentTooLong': 'The comment is longer than 1000 characters',
+    'server.booking.reviewRequestInvalid': 'Check the rating and the comment',
 } as const;

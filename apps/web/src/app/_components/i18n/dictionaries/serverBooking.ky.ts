@@ -64,4 +64,6 @@ export const serverBookingKy = {
     'server.booking.managerBookingsQueryInvalid': 'Бизнести жана жазылуулар тизмесинин бөлүмүн көрсөтүңүз',
     'server.booking.managerBookingsLoadFailed': 'Бизнестин жазылууларын жүктөө мүмкүн болгон жок',
     'server.booking.managedBusinessesLoadFailed': 'Бизнестериңизди жүктөө мүмкүн болгон жок',
+    'server.booking.reviewCommentTooLong': 'Комментарий 1000 белгиден узун',
+    'server.booking.reviewRequestInvalid': 'Баа менен комментарийди текшериңиз',
 } as const;

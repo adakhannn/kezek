@@ -64,4 +64,6 @@ export const serverBookingRu = {
     'server.booking.managerBookingsQueryInvalid': 'Укажите бизнес и раздел списка записей',
     'server.booking.managerBookingsLoadFailed': 'Не удалось загрузить записи бизнеса',
     'server.booking.managedBusinessesLoadFailed': 'Не удалось загрузить ваши бизнесы',
+    'server.booking.reviewCommentTooLong': 'Комментарий длиннее 1000 символов',
+    'server.booking.reviewRequestInvalid': 'Проверьте оценку и комментарий',
 } as const;

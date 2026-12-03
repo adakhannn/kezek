@@ -22,6 +22,10 @@ export interface OutboxStore {
     prune(): Promise<number>;
     /** Enqueues due client reminders (24 h / 2 h before the visit); returns how many were added. */
     enqueueReminders(): Promise<number>;
+    /** Enqueues review reminders 24 h after a sent review request without a review (docs/REVIEW_REQUESTS.md). */
+    enqueueReviewReminders(): Promise<number>;
+    /** Why a review request/reminder of the booking must not go out now, or null (review_request_skip_reason). */
+    reviewSkipReason(event: OutboxEvent): Promise<string | null>;
 }
 
 /** Every DB HTTP request has its own deadline, including auth-admin lookups in preparation. */
@@ -54,6 +58,16 @@ export function createOutboxStore(admin: SupabaseClient): OutboxStore {
             const data = await rpc('enqueue_booking_reminders', { p_limit: 200 });
             if (typeof data !== 'number' || !Number.isInteger(data) || data < 0) throw new OutboxStoreError('OUTBOX_DATABASE_FAILED');
             return data;
+        },
+        enqueueReviewReminders: async () => {
+            const data = await rpc('enqueue_review_reminders', { p_limit: 200 });
+            if (typeof data !== 'number' || !Number.isInteger(data) || data < 0) throw new OutboxStoreError('OUTBOX_DATABASE_FAILED');
+            return data;
+        },
+        reviewSkipReason: async event => {
+            const data = await rpc('review_request_skip_reason', { p_booking_id: event.booking_id, p_event_type: event.event_type });
+            if (data !== null && typeof data !== 'string') throw new OutboxStoreError('OUTBOX_DATABASE_FAILED');
+            return data || null;
         },
     };
 }

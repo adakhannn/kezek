@@ -68,6 +68,9 @@ v2 разделяет это на три вещи.
   (месяц — 5, год — 30; хранится в `ranking_config`, правит супер-админ).
 - Засчитывается один отзыв на пару «клиент — мастер» за месяц (последний), только с записей `paid`;
   отзывы клиентов, которые сами являются сотрудниками или владельцем этого бизнеса, не считаются.
+  Отзыв гостя без аккаунта (по ссылке из просьбы об отзыве, [REVIEW_REQUESTS](REVIEW_REQUESTS.md)): автор —
+  телефон записи (`reviews.guest_phone`), правило «один на клиента и месяц» действует по телефону; отзыв с
+  телефона команды бизнеса (карточка мастера, профиль владельца или сотрудника) не считается.
 
 ### Очки
 Байесовское среднее отзывов периода по специальности (`C = 5`, `m` = среднее всех засчитанных отзывов
@@ -122,6 +125,9 @@ score, reviews_count, created_at; unique по period_kind, period_start, city, s
 - Пересчёт истории индекса за 90 дней — [скрипт](../supabase/manual-scripts/ratings_v2_history_recompute.sql)
   (или `POST /api/admin/initialize-ratings` кусками по 31 дню, затем `finalize_only`). Миграции его не запускают.
 - Изолированный SQL-набор `scripts/test-ratings-v2-isolated.cjs` (CI matrix).
+- [20261212090000_guest_reviews](../supabase/migrations/20261212090000_guest_reviews.sql) (4 декабря 2026,
+  [REVIEW_REQUESTS](REVIEW_REQUESTS.md)) — гостевые отзывы и автор `client_id`/`guest_phone` в
+  `compute_staff_rankings`; публичный рейтинг считает их по записи без изменений.
 
 ### API
 - Публичные: `GET /api/rankings`, `GET /api/rankings/periods` ([контракт](api/BOOKING_AND_CATALOG.md#рейтинг-лучших-мастеров)).

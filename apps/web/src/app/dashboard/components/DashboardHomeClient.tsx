@@ -69,6 +69,14 @@ export function DashboardHomeClient(props: DashboardHomeClientProps) {
                 <BookingLinkCard url={props.bookingLink} bizName={props.bizName} ready={props.launchChecklist.ready} />
             ) : null}
 
+            {props.reviewRequests ? (
+                <p className="type-caption rounded-xl border border-[var(--border-subtle,#e5e7eb)] px-4 py-3 text-[var(--text-secondary)]" data-testid="review-request-stats">
+                    {t('ratings.reviewRequests.homeStat', 'Отзывы клиентов. За 30 дней: попросили {asked}, ответили {answered}')
+                        .replace('{asked}', String(props.reviewRequests.asked))
+                        .replace('{answered}', String(props.reviewRequests.answered))}
+                </p>
+            ) : null}
+
             <OwnerRankingsCard />
 
             <DashboardRatingCard

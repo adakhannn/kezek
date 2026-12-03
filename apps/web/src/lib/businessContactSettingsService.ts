@@ -17,7 +17,7 @@ export async function updateBusinessContactSettings(params: {
     if (!parsed.success) {
         return { ok: false as const, status: 400, error: 'validation', message: parsed.error.issues[0].message };
     }
-    const { tz, description, shift_open_radius_m: shiftOpenRadius, audience, rankingOptOut, ...contacts } = parsed.data;
+    const { tz, description, shift_open_radius_m: shiftOpenRadius, audience, rankingOptOut, reviewRequests, ...contacts } = parsed.data;
     const validation = validatePublicContactPatch(contacts);
     if (!validation.ok) {
         return {
@@ -38,12 +38,14 @@ export async function updateBusinessContactSettings(params: {
         ...(audience === undefined ? {} : { audience }),
         // The masters ranking (docs/RATINGS_V2.md §3): the owner keeps the whole business out.
         ...(rankingOptOut === undefined ? {} : { ranking_opt_out: rankingOptOut }),
+        // Review requests after a visit (docs/REVIEW_REQUESTS.md).
+        ...(reviewRequests === undefined ? {} : { review_requests_enabled: reviewRequests }),
     };
     const { data, error } = await params.admin
         .from('businesses')
         .update(patch)
         .eq('id', params.bizId)
-        .select('contact_phone,contact_whatsapp,contact_email,website_url,tz,description,logo_url,shift_open_radius_m,audience,ranking_opt_out')
+        .select('contact_phone,contact_whatsapp,contact_email,website_url,tz,description,logo_url,shift_open_radius_m,audience,ranking_opt_out,review_requests_enabled')
         .maybeSingle();
 
     if (error) {

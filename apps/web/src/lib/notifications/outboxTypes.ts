@@ -1,4 +1,4 @@
-import type { BookingEventType } from './types';
+import type { OutboxEventType } from './types';
 
 // A new channel needs a member here, a branch in outboxTransport and the channel check of
 // booking_notification_deliveries widened by a migration (push: 20261125170000).
@@ -10,7 +10,7 @@ export type StoredDelivery = {
     sent_at: string | null; first_attempt_at: string | null; last_error_code: string | null;
 };
 export type OutboxEvent = {
-    id: string; booking_id: string; booking_revision: number; event_type: BookingEventType;
+    id: string; booking_id: string; booking_revision: number; event_type: OutboxEventType;
     lease_token: string; lease_until: string; prepared_at: string | null; attempts: number;
 };
 export type DeliveryOutcome = 'retry' | 'failed' | 'ambiguous';

@@ -265,6 +265,33 @@ AS $function$
 $function$
 ;
 
+-- signature: private.bookings_enqueue_review_request()
+CREATE OR REPLACE FUNCTION private.bookings_enqueue_review_request()
+ RETURNS trigger
+ LANGUAGE plpgsql
+ SECURITY DEFINER
+ SET search_path TO 'pg_catalog', 'public'
+AS $function$
+declare
+    v_tz text;
+begin
+    -- Marking a visit done must never fail because of a review request: a failure is a warning only.
+    begin
+        if private.review_request_skip_reason(new.id, 'review_request', 'enqueue') is null then
+            select z.tz into v_tz from public.businesses z where z.id = new.biz_id;
+            insert into public.booking_notification_outbox (booking_id, booking_revision, event_type, available_at)
+            values (new.id, new.notification_revision, 'review_request',
+                    private.review_request_send_at(greatest(now(), new.end_at) + interval '2 hours', v_tz))
+            on conflict (booking_id, booking_revision, event_type) do nothing;
+        end if;
+    exception when others then
+        raise warning 'REVIEW_REQUEST_ENQUEUE_FAILED booking % sqlstate %', new.id, sqlstate;
+    end;
+    return null;
+end;
+$function$
+;
+
 -- signature: private.bookings_refresh_review_ratings()
 CREATE OR REPLACE FUNCTION private.bookings_refresh_review_ratings()
  RETURNS trigger
@@ -634,6 +661,43 @@ end;
 $function$
 ;
 
+-- signature: private.is_business_team_member(uuid,uuid,text)
+CREATE OR REPLACE FUNCTION private.is_business_team_member(p_biz_id uuid, p_client_id uuid, p_phone text)
+ RETURNS boolean
+ LANGUAGE sql
+ STABLE SECURITY DEFINER
+ SET search_path TO 'pg_catalog', 'public'
+AS $function$
+    select (p_client_id is not null and (
+                exists (select 1 from public.businesses z where z.id = p_biz_id and z.owner_id = p_client_id)
+                or exists (select 1 from public.staff s where s.biz_id = p_biz_id and s.user_id = p_client_id)
+                or exists (select 1 from public.user_roles ur join public.roles ro on ro.id = ur.role_id
+                            where ur.biz_id = p_biz_id and ur.user_id = p_client_id
+                              and ro.key in ('owner', 'admin', 'manager', 'staff'))))
+        or private.is_business_team_phone(p_biz_id, p_phone);
+$function$
+;
+
+-- signature: private.is_business_team_phone(uuid,text)
+CREATE OR REPLACE FUNCTION private.is_business_team_phone(p_biz_id uuid, p_phone text)
+ RETURNS boolean
+ LANGUAGE sql
+ STABLE SECURITY DEFINER
+ SET search_path TO 'pg_catalog', 'public'
+AS $function$
+    select p_phone is not null and (
+        exists (select 1 from public.staff s
+                 where s.biz_id = p_biz_id and public.normalize_booking_phone(s.phone) = p_phone)
+        or exists (select 1
+                     from (select z.owner_id as id from public.businesses z where z.id = p_biz_id
+                           union select s.user_id from public.staff s where s.biz_id = p_biz_id
+                           union select ur.user_id from public.user_roles ur join public.roles ro on ro.id = ur.role_id
+                                  where ur.biz_id = p_biz_id and ro.key in ('owner', 'admin', 'manager', 'staff')) team
+                     join public.profiles p on p.id = team.id
+                    where public.normalize_booking_phone(p.phone) = p_phone));
+$function$
+;
+
 -- signature: private.is_valid_time_zone(text)
 CREATE OR REPLACE FUNCTION private.is_valid_time_zone(p_tz text)
  RETURNS boolean
@@ -826,6 +890,117 @@ begin
         raise warning 'expired holds overlapping booking % were not released: %', new.id, sqlerrm;
     end;
     return new;
+end;
+$function$
+;
+
+-- signature: private.review_request_booking(text,boolean)
+CREATE OR REPLACE FUNCTION private.review_request_booking(p_token_hash text, p_lock boolean)
+ RETURNS public.bookings
+ LANGUAGE plpgsql
+ SECURITY DEFINER
+ SET search_path TO 'pg_catalog', 'public'
+AS $function$
+declare
+    v_token public.review_request_tokens;
+    v_booking public.bookings;
+begin
+    if p_token_hash is null or p_token_hash !~ '^[0-9a-f]{64}$' then return null; end if;
+    if p_lock then
+        select * into v_token from public.review_request_tokens where token_hash = p_token_hash for update;
+    else
+        select * into v_token from public.review_request_tokens where token_hash = p_token_hash;
+    end if;
+    if not found or v_token.expires_at <= now() then return null; end if;
+    select * into v_booking from public.bookings where id = v_token.booking_id;
+    if not found or v_booking.status <> 'paid' or v_booking.start_at > now() then return null; end if;
+    return v_booking;
+end;
+$function$
+;
+
+-- signature: private.review_request_send_at(timestamp with time zone,text)
+CREATE OR REPLACE FUNCTION private.review_request_send_at(p_at timestamp with time zone, p_tz text)
+ RETURNS timestamp with time zone
+ LANGUAGE plpgsql
+ STABLE
+ SET search_path TO 'pg_catalog'
+AS $function$
+declare
+    v_tz text := coalesce(nullif(p_tz, ''), 'Asia/Bishkek');
+    v_local timestamp := p_at at time zone v_tz;
+begin
+    if v_local::time >= time '22:00' then
+        return ((v_local::date + 1) + time '10:00') at time zone v_tz;
+    elsif v_local::time < time '09:00' then
+        return (v_local::date + time '10:00') at time zone v_tz;
+    end if;
+    return p_at;
+end;
+$function$
+;
+
+-- signature: private.review_request_skip_reason(uuid,text,text)
+CREATE OR REPLACE FUNCTION private.review_request_skip_reason(p_booking_id uuid, p_event_type text, p_stage text)
+ RETURNS text
+ LANGUAGE plpgsql
+ STABLE SECURITY DEFINER
+ SET search_path TO 'pg_catalog', 'public'
+AS $function$
+declare
+    v_booking public.bookings;
+    v_enabled boolean;
+    v_phone text;
+begin
+    if p_event_type not in ('review_request', 'review_reminder') or p_stage not in ('enqueue', 'send') then
+        raise exception 'INVALID_REVIEW_REQUEST_CHECK' using errcode = '22023';
+    end if;
+    select * into v_booking from public.bookings where id = p_booking_id;
+    if not found then return 'booking_removed'; end if;
+    if v_booking.status <> 'paid' then return 'booking_not_paid'; end if;
+    if p_stage = 'send' and v_booking.start_at > now() then return 'visit_not_started'; end if;
+    if exists (select 1 from public.reviews r where r.booking_id = p_booking_id) then return 'review_exists'; end if;
+    select z.review_requests_enabled into v_enabled from public.businesses z where z.id = v_booking.biz_id;
+    if v_enabled is not true then return 'business_disabled'; end if;
+    v_phone := public.normalize_booking_phone(v_booking.client_phone);
+    if v_booking.client_id is null and v_phone is null then return 'no_recipient'; end if;
+    if exists (select 1 from public.review_request_opt_outs x
+                where x.client_id = v_booking.client_id or (v_phone is not null and x.phone = v_phone)) then
+        return 'client_opted_out';
+    end if;
+    if private.is_business_team_member(v_booking.biz_id, v_booking.client_id,
+                                       case when v_booking.client_id is null then v_phone end) then
+        return 'team_member';
+    end if;
+    if p_event_type = 'review_reminder' then
+        -- The reminder follows a request of this booking that went out.
+        if not exists (select 1 from public.booking_notification_outbox o
+                        where o.booking_id = p_booking_id and o.event_type = 'review_request' and o.status = 'sent') then
+            return 'request_not_sent';
+        end if;
+        return null;
+    end if;
+    if p_stage = 'enqueue' and exists (select 1 from public.booking_notification_outbox o
+                                        where o.booking_id = p_booking_id and o.event_type = 'review_request') then
+        return 'already_requested';
+    end if;
+    -- One request per client and business in 7 days: queued ones count when queueing, sent ones always.
+    if exists (
+        select 1
+          from public.booking_notification_outbox o
+          join public.bookings b2 on b2.id = o.booking_id
+         where o.event_type = 'review_request'
+           and o.created_at > now() - interval '21 days'
+           and o.booking_id <> p_booking_id
+           and b2.biz_id = v_booking.biz_id
+           and ((v_booking.client_id is not null and b2.client_id = v_booking.client_id)
+                or (v_booking.client_id is null and b2.client_id is null
+                    and public.normalize_booking_phone(b2.client_phone) = v_phone))
+           and ((o.status = 'sent' and o.completed_at > now() - interval '7 days')
+                or (p_stage = 'enqueue' and o.status in ('pending', 'processing') and o.created_at > now() - interval '7 days'))) then
+        return 'recent_request';
+    end if;
+    return null;
 end;
 $function$
 ;
@@ -4340,8 +4515,9 @@ begin
     with bookable as (
         select unnest(public.public_bookable_business_ids()) as id
     ), counted as (
-        select r.id as review_id, r.client_id, r.rating, r.created_at, b.id as booking_id, b.service_id,
-               b.staff_id, s.biz_id, br.city,
+        -- The author: the account, else the phone of a guest review (docs/REVIEW_REQUESTS.md).
+        select r.id as review_id, coalesce(r.client_id::text, 'guest:' || r.guest_phone) as author, r.rating, r.created_at,
+               b.id as booking_id, b.service_id, b.staff_id, s.biz_id, br.city,
                date_trunc('month', r.created_at at time zone 'Asia/Bishkek') as review_month
           from public.reviews r
           join public.bookings b on b.id = r.booking_id and b.status = 'paid'
@@ -4357,6 +4533,8 @@ begin
            and not exists (select 1 from public.user_roles ur join public.roles ro on ro.id = ur.role_id
                             where ur.biz_id = z.id and ur.user_id = r.client_id
                               and ro.key in ('owner', 'admin', 'manager', 'staff'))
+           -- A guest review from a team phone does not count either.
+           and (r.client_id is not null or not private.is_business_team_phone(z.id, r.guest_phone))
     ), with_specialty as (
         select c.*, sv.specialty_id
           from counted c
@@ -4368,9 +4546,9 @@ begin
                     or s3.id in (select bs.service_id from public.booking_services bs where bs.booking_id = c.booking_id))
           ) sv on true
     ), dedup as (
-        select distinct on (client_id, staff_id, city, specialty_id, review_month) *
+        select distinct on (author, staff_id, city, specialty_id, review_month) *
           from with_specialty
-         order by client_id, staff_id, city, specialty_id, review_month, created_at desc, review_id desc
+         order by author, staff_id, city, specialty_id, review_month, created_at desc, review_id desc
     ), group_mean as (
         select city, specialty_id, avg(rating)::numeric as m, count(*)::integer as n
           from dedup group by city, specialty_id
@@ -5653,6 +5831,45 @@ begin
         select id, notification_revision, event_type from due
         on conflict (booking_id, booking_revision, event_type) do nothing;
     get diagnostics v_count = row_count;
+    return v_count;
+end;
+$function$
+;
+
+-- signature: public.enqueue_review_reminders(integer)
+CREATE OR REPLACE FUNCTION public.enqueue_review_reminders(p_limit integer DEFAULT 200)
+ RETURNS integer
+ LANGUAGE plpgsql
+ SECURITY DEFINER
+ SET search_path TO 'pg_catalog', 'public'
+AS $function$
+declare
+    v_count integer;
+begin
+    if p_limit is null or p_limit not between 1 and 1000 then
+        raise exception 'INVALID_REMINDER_LIMIT' using errcode = '22023';
+    end if;
+    with due as (
+        select o.booking_id, b.notification_revision, z.tz
+          from public.booking_notification_outbox o
+          join public.bookings b on b.id = o.booking_id and b.notification_revision = o.booking_revision
+          join public.businesses z on z.id = b.biz_id
+         where o.event_type = 'review_request' and o.status = 'sent'
+           and o.completed_at <= now() - interval '24 hours' and o.completed_at > now() - interval '72 hours'
+           and not exists (select 1 from public.booking_notification_outbox r
+                            where r.booking_id = o.booking_id and r.event_type = 'review_reminder')
+           and private.review_request_skip_reason(o.booking_id, 'review_reminder', 'enqueue') is null
+         order by o.completed_at
+         limit p_limit
+    )
+    insert into public.booking_notification_outbox (booking_id, booking_revision, event_type, available_at)
+    select due.booking_id, due.notification_revision, 'review_reminder', private.review_request_send_at(now(), due.tz)
+      from due
+    on conflict (booking_id, booking_revision, event_type) do nothing;
+    get diagnostics v_count = row_count;
+    delete from public.review_request_tokens
+     where token_hash in (select t.token_hash from public.review_request_tokens t
+                           where t.expires_at < now() - interval '30 days' limit 500);
     return v_count;
 end;
 $function$
@@ -7389,6 +7606,32 @@ end;
 $function$
 ;
 
+-- signature: public.issue_review_request_token(uuid,text)
+CREATE OR REPLACE FUNCTION public.issue_review_request_token(p_booking_id uuid, p_token_hash text)
+ RETURNS timestamp with time zone
+ LANGUAGE plpgsql
+ SECURITY DEFINER
+ SET search_path TO 'pg_catalog', 'public'
+AS $function$
+declare
+    v_expires timestamptz := now() + interval '14 days';
+begin
+    if p_token_hash is null or p_token_hash !~ '^[0-9a-f]{64}$' then
+        raise exception 'INVALID_REVIEW_TOKEN' using errcode = '22023';
+    end if;
+    perform 1 from public.bookings where id = p_booking_id for share;
+    if not found then
+        raise exception 'REVIEW_BOOKING_NOT_FOUND' using errcode = 'P0002';
+    end if;
+    if (select count(*) from public.review_request_tokens where booking_id = p_booking_id) >= 5 then
+        raise exception 'REVIEW_TOKEN_LIMIT' using errcode = '22023';
+    end if;
+    insert into public.review_request_tokens (token_hash, booking_id, expires_at) values (p_token_hash, p_booking_id, v_expires);
+    return v_expires;
+end;
+$function$
+;
+
 -- signature: public.launch_billing(uuid)
 CREATE OR REPLACE FUNCTION public.launch_billing(p_actor uuid)
  RETURNS jsonb
@@ -8072,6 +8315,34 @@ begin
         values(p_staff_id,p_biz_id,p_branch_id,p_shift_date,'open',statement_timestamp(),p_expected_start,p_late_minutes)
         returning * into v_existing;
     return jsonb_build_object('ok',true,'action','created','shift',to_jsonb(v_existing));
+end;
+$function$
+;
+
+-- signature: public.opt_out_review_requests_by_token(text)
+CREATE OR REPLACE FUNCTION public.opt_out_review_requests_by_token(p_token_hash text)
+ RETURNS jsonb
+ LANGUAGE plpgsql
+ SECURITY DEFINER
+ SET search_path TO 'pg_catalog', 'public'
+AS $function$
+declare
+    v_booking public.bookings := private.review_request_booking(p_token_hash, false);
+    v_phone text;
+begin
+    if v_booking.id is null then
+        return jsonb_build_object('state', 'invalid');
+    end if;
+    if v_booking.client_id is not null then
+        insert into public.review_request_opt_outs (client_id) values (v_booking.client_id) on conflict (client_id) do nothing;
+    else
+        v_phone := public.normalize_booking_phone(v_booking.client_phone);
+        if v_phone is null then
+            return jsonb_build_object('state', 'invalid');
+        end if;
+        insert into public.review_request_opt_outs (phone) values (v_phone) on conflict (phone) do nothing;
+    end if;
+    return jsonb_build_object('state', 'opted_out');
 end;
 $function$
 ;
@@ -9955,6 +10226,81 @@ end;
 $function$
 ;
 
+-- signature: public.review_request_by_token(text)
+CREATE OR REPLACE FUNCTION public.review_request_by_token(p_token_hash text)
+ RETURNS jsonb
+ LANGUAGE plpgsql
+ SECURITY DEFINER
+ SET search_path TO 'pg_catalog', 'public'
+AS $function$
+declare
+    v_booking public.bookings := private.review_request_booking(p_token_hash, false);
+    v_result jsonb;
+begin
+    if v_booking.id is null then
+        return jsonb_build_object('state', 'invalid');
+    end if;
+    update public.review_request_tokens set opened_at = now() where token_hash = p_token_hash and opened_at is null;
+    select jsonb_build_object(
+               'state', case when exists (select 1 from public.reviews r where r.booking_id = v_booking.id) then 'reviewed' else 'open' end,
+               'booking_id', v_booking.id,
+               'start_at', v_booking.start_at,
+               'end_at', v_booking.end_at,
+               'timezone', coalesce(z.tz, 'Asia/Bishkek'),
+               'business_name', z.name,
+               'branch_name', br.name,
+               'staff_name', s.full_name,
+               'service', case when sv.id is null then null
+                               else jsonb_build_object('name_ru', sv.name_ru, 'name_ky', sv.name_ky, 'name_en', sv.name_en) end)
+      into v_result
+      from public.businesses z
+      left join public.branches br on br.id = v_booking.branch_id
+      left join public.staff s on s.id = v_booking.staff_id
+      left join public.services sv on sv.id = v_booking.service_id
+     where z.id = v_booking.biz_id;
+    return coalesce(v_result, jsonb_build_object('state', 'invalid'));
+end;
+$function$
+;
+
+-- signature: public.review_request_skip_reason(uuid,text)
+CREATE OR REPLACE FUNCTION public.review_request_skip_reason(p_booking_id uuid, p_event_type text)
+ RETURNS text
+ LANGUAGE sql
+ STABLE SECURITY DEFINER
+ SET search_path TO 'pg_catalog', 'public'
+AS $function$
+    select private.review_request_skip_reason(p_booking_id, p_event_type, 'send');
+$function$
+;
+
+-- signature: public.review_request_stats(uuid,integer)
+CREATE OR REPLACE FUNCTION public.review_request_stats(p_biz_id uuid, p_days integer DEFAULT 30)
+ RETURNS jsonb
+ LANGUAGE plpgsql
+ STABLE SECURITY DEFINER
+ SET search_path TO 'pg_catalog', 'public'
+AS $function$
+declare
+    v_asked integer;
+    v_answered integer;
+begin
+    if p_biz_id is null or p_days is null or p_days not between 1 and 365 then
+        raise exception 'INVALID_REVIEW_STATS' using errcode = '22023';
+    end if;
+    select count(distinct o.booking_id)::integer,
+           count(distinct o.booking_id) filter (where exists (select 1 from public.reviews r where r.booking_id = o.booking_id))::integer
+      into v_asked, v_answered
+      from public.booking_notification_outbox o
+      join public.bookings b on b.id = o.booking_id
+     where o.event_type = 'review_request' and o.status = 'sent'
+       and o.completed_at >= now() - make_interval(days => p_days)
+       and b.biz_id = p_biz_id;
+    return jsonb_build_object('asked', v_asked, 'answered', v_answered, 'days', p_days);
+end;
+$function$
+;
+
 -- signature: public.reviews_set_client_id()
 CREATE OR REPLACE FUNCTION public.reviews_set_client_id()
  RETURNS trigger
@@ -9963,13 +10309,17 @@ CREATE OR REPLACE FUNCTION public.reviews_set_client_id()
 AS $function$
 begin
     if tg_op = 'INSERT' then
-        new.client_id := auth.uid();
         if current_user in ('anon', 'authenticated') then
+            new.client_id := auth.uid();
+            new.guest_phone := null;
             new.created_at := now();
+        else
+            -- Service role and SECURITY DEFINER commands (submit_review_by_token) name the author themselves.
+            new.client_id := coalesce(new.client_id, auth.uid());
         end if;
     elsif current_user in ('anon', 'authenticated')
-          and (new.id, new.booking_id, new.client_id, new.created_at)
-              is distinct from (old.id, old.booking_id, old.client_id, old.created_at) then
+          and (new.id, new.booking_id, new.client_id, new.created_at, new.guest_phone)
+              is distinct from (old.id, old.booking_id, old.client_id, old.created_at, old.guest_phone) then
         raise exception 'REVIEW_FIELD_READ_ONLY' using errcode = '42501';
     end if;
     new.updated_at := now();
@@ -10848,6 +11198,54 @@ begin
     if v_job<>p_job then raise exception using errcode='22023',message='CRON_EXECUTION_CONFLICT'; end if;
     return p_id;
 end $function$
+;
+
+-- signature: public.submit_review_by_token(text,integer,text)
+CREATE OR REPLACE FUNCTION public.submit_review_by_token(p_token_hash text, p_rating integer, p_comment text DEFAULT NULL::text)
+ RETURNS jsonb
+ LANGUAGE plpgsql
+ SECURITY DEFINER
+ SET search_path TO 'pg_catalog', 'public'
+AS $function$
+declare
+    v_booking public.bookings;
+    v_comment text := nullif(btrim(coalesce(p_comment, '')), '');
+    v_phone text;
+    v_id uuid;
+begin
+    if p_rating is null or p_rating not between 1 and 5 then
+        raise exception 'INVALID_REVIEW_RATING' using errcode = '22023';
+    end if;
+    if char_length(coalesce(v_comment, '')) > 1000 then
+        raise exception 'REVIEW_COMMENT_TOO_LONG' using errcode = '22023';
+    end if;
+    v_booking := private.review_request_booking(p_token_hash, true);
+    if v_booking.id is null then
+        return jsonb_build_object('state', 'invalid');
+    end if;
+    if exists (select 1 from public.reviews r where r.booking_id = v_booking.id) then
+        return jsonb_build_object('state', 'reviewed');
+    end if;
+    if exists (select 1 from public.review_request_tokens where token_hash = p_token_hash and used_at is not null) then
+        return jsonb_build_object('state', 'invalid');
+    end if;
+    if v_booking.client_id is null then
+        v_phone := public.normalize_booking_phone(v_booking.client_phone);
+        if v_phone is null then
+            return jsonb_build_object('state', 'invalid');
+        end if;
+    end if;
+    insert into public.reviews (booking_id, client_id, guest_phone, rating, comment)
+    values (v_booking.id, v_booking.client_id, v_phone, p_rating, v_comment)
+    on conflict (booking_id) do nothing
+    returning id into v_id;
+    if v_id is null then
+        return jsonb_build_object('state', 'reviewed');
+    end if;
+    update public.review_request_tokens set used_at = now() where token_hash = p_token_hash;
+    return jsonb_build_object('state', 'submitted');
+end;
+$function$
 ;
 
 -- signature: public.super_admin_user_ids()

@@ -262,6 +262,12 @@ export function getWhatsAppBookingTemplateName(kind: 'confirmed' | 'cancelled' |
     return names[kind]?.trim() ?? '';
 }
 
+/** Approved Meta template of the review request after a visit (docs/REVIEW_REQUESTS.md); empty = no WhatsApp
+ * review requests. Its translations follow the booking template languages below. */
+export function getWhatsAppReviewRequestTemplateName(): string {
+    return process.env.WHATSAPP_REVIEW_REQUEST_TEMPLATE_NAME?.trim() ?? '';
+}
+
 /** Meta language code of the booking templates: WHATSAPP_BOOKING_TEMPLATE_LANG_KY / _EN when that
  * translation is approved, otherwise WHATSAPP_BOOKING_TEMPLATE_LANG (default 'ru'). An empty result
  * for ky/en means the recipient gets the default translation. */

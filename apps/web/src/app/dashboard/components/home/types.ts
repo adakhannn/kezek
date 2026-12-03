@@ -22,6 +22,8 @@ export type DashboardHomeClientProps = {
         discipline: number;
         windowDays: number;
     } | null;
+    /** Review requests of the last 30 days (docs/REVIEW_REQUESTS.md); null when they could not be read. */
+    reviewRequests?: { asked: number; answered: number; days: number } | null;
 };
 
 export type DashboardMetricCard = {

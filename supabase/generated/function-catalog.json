@@ -287,6 +287,26 @@
       "strict": false,
       "volatility": "s"
     },
+    "private.bookings_enqueue_review_request()": {
+      "arguments": "",
+      "body": "7931f578f630f376b7dc5d8ec2386aa2",
+      "config": [
+        "search_path=pg_catalog, public"
+      ],
+      "definer": true,
+      "execute": {
+        "anon": false,
+        "authenticated": false,
+        "public": false,
+        "service_role": false
+      },
+      "kind": "f",
+      "language": "plpgsql",
+      "owner": "postgres",
+      "result": "trigger",
+      "strict": false,
+      "volatility": "v"
+    },
     "private.bookings_refresh_review_ratings()": {
       "arguments": "",
       "body": "9795c73592fb8f8543b3131e27c02a28",
@@ -527,6 +547,46 @@
       "strict": false,
       "volatility": "v"
     },
+    "private.is_business_team_member(uuid,uuid,text)": {
+      "arguments": "p_biz_id uuid, p_client_id uuid, p_phone text",
+      "body": "38056bec03218524d6137025de3a5eaa",
+      "config": [
+        "search_path=pg_catalog, public"
+      ],
+      "definer": true,
+      "execute": {
+        "anon": false,
+        "authenticated": false,
+        "public": false,
+        "service_role": false
+      },
+      "kind": "f",
+      "language": "sql",
+      "owner": "postgres",
+      "result": "boolean",
+      "strict": false,
+      "volatility": "s"
+    },
+    "private.is_business_team_phone(uuid,text)": {
+      "arguments": "p_biz_id uuid, p_phone text",
+      "body": "8934a7ffebe4178044b81e4144a21328",
+      "config": [
+        "search_path=pg_catalog, public"
+      ],
+      "definer": true,
+      "execute": {
+        "anon": false,
+        "authenticated": false,
+        "public": false,
+        "service_role": false
+      },
+      "kind": "f",
+      "language": "sql",
+      "owner": "postgres",
+      "result": "boolean",
+      "strict": false,
+      "volatility": "s"
+    },
     "private.is_valid_time_zone(text)": {
       "arguments": "p_tz text",
       "body": "4d103365b841ccf930a5f479d8e0e7b3",
@@ -626,6 +686,66 @@
       "result": "trigger",
       "strict": false,
       "volatility": "v"
+    },
+    "private.review_request_booking(text,boolean)": {
+      "arguments": "p_token_hash text, p_lock boolean",
+      "body": "9218e97cafb3925d807c735aa17ae485",
+      "config": [
+        "search_path=pg_catalog, public"
+      ],
+      "definer": true,
+      "execute": {
+        "anon": false,
+        "authenticated": false,
+        "public": false,
+        "service_role": false
+      },
+      "kind": "f",
+      "language": "plpgsql",
+      "owner": "postgres",
+      "result": "public.bookings",
+      "strict": false,
+      "volatility": "v"
+    },
+    "private.review_request_send_at(timestamp with time zone,text)": {
+      "arguments": "p_at timestamp with time zone, p_tz text",
+      "body": "dd1905c78c21859bf9d0020e18f32603",
+      "config": [
+        "search_path=pg_catalog"
+      ],
+      "definer": false,
+      "execute": {
+        "anon": false,
+        "authenticated": false,
+        "public": false,
+        "service_role": false
+      },
+      "kind": "f",
+      "language": "plpgsql",
+      "owner": "postgres",
+      "result": "timestamp with time zone",
+      "strict": false,
+      "volatility": "s"
+    },
+    "private.review_request_skip_reason(uuid,text,text)": {
+      "arguments": "p_booking_id uuid, p_event_type text, p_stage text",
+      "body": "60102c64e77fa07ac04e726f7e7246e5",
+      "config": [
+        "search_path=pg_catalog, public"
+      ],
+      "definer": true,
+      "execute": {
+        "anon": false,
+        "authenticated": false,
+        "public": false,
+        "service_role": false
+      },
+      "kind": "f",
+      "language": "plpgsql",
+      "owner": "postgres",
+      "result": "text",
+      "strict": false,
+      "volatility": "s"
     },
     "private.reviews_refresh_review_ratings()": {
       "arguments": "",
@@ -2220,7 +2340,7 @@
     },
     "public.compute_staff_rankings(text,date,boolean,uuid)": {
       "arguments": "p_kind text, p_start date, p_force boolean DEFAULT false, p_actor uuid DEFAULT NULL::uuid",
-      "body": "5c977b632bbda8c24ab4b0a16c41f3d0",
+      "body": "b60a6837a892c54c8d3e714c5d894ec2",
       "config": [
         "search_path=pg_catalog, public"
       ],
@@ -2668,6 +2788,26 @@
       "body": "729ea7f17ac787e77cb0f71fe68c4616",
       "config": [
         "search_path=public, pg_temp"
+      ],
+      "definer": true,
+      "execute": {
+        "anon": false,
+        "authenticated": false,
+        "public": false,
+        "service_role": true
+      },
+      "kind": "f",
+      "language": "plpgsql",
+      "owner": "postgres",
+      "result": "integer",
+      "strict": false,
+      "volatility": "v"
+    },
+    "public.enqueue_review_reminders(integer)": {
+      "arguments": "p_limit integer DEFAULT 200",
+      "body": "6a2af6dd17194ff776bf9d9867ad34b3",
+      "config": [
+        "search_path=pg_catalog, public"
       ],
       "definer": true,
       "execute": {
@@ -3479,6 +3619,26 @@
       "strict": false,
       "volatility": "v"
     },
+    "public.issue_review_request_token(uuid,text)": {
+      "arguments": "p_booking_id uuid, p_token_hash text",
+      "body": "322f2cbe622303eec8cad76e77e43605",
+      "config": [
+        "search_path=pg_catalog, public"
+      ],
+      "definer": true,
+      "execute": {
+        "anon": false,
+        "authenticated": false,
+        "public": false,
+        "service_role": true
+      },
+      "kind": "f",
+      "language": "plpgsql",
+      "owner": "postgres",
+      "result": "timestamp with time zone",
+      "strict": false,
+      "volatility": "v"
+    },
     "public.launch_billing(uuid)": {
       "arguments": "p_actor uuid",
       "body": "016156c568328ba46bf66b2c4776889d",
@@ -3764,6 +3924,26 @@
       "execute": {
         "anon": false,
         "authenticated": true,
+        "public": false,
+        "service_role": true
+      },
+      "kind": "f",
+      "language": "plpgsql",
+      "owner": "postgres",
+      "result": "jsonb",
+      "strict": false,
+      "volatility": "v"
+    },
+    "public.opt_out_review_requests_by_token(text)": {
+      "arguments": "p_token_hash text",
+      "body": "9272905bb6deb241cb301268e105ea59",
+      "config": [
+        "search_path=pg_catalog, public"
+      ],
+      "definer": true,
+      "execute": {
+        "anon": false,
+        "authenticated": false,
         "public": false,
         "service_role": true
       },
@@ -4856,9 +5036,69 @@
       "strict": false,
       "volatility": "v"
     },
+    "public.review_request_by_token(text)": {
+      "arguments": "p_token_hash text",
+      "body": "a8dbb1614da5dad459348a3e42614398",
+      "config": [
+        "search_path=pg_catalog, public"
+      ],
+      "definer": true,
+      "execute": {
+        "anon": false,
+        "authenticated": false,
+        "public": false,
+        "service_role": true
+      },
+      "kind": "f",
+      "language": "plpgsql",
+      "owner": "postgres",
+      "result": "jsonb",
+      "strict": false,
+      "volatility": "v"
+    },
+    "public.review_request_skip_reason(uuid,text)": {
+      "arguments": "p_booking_id uuid, p_event_type text",
+      "body": "4d8368f8170a56034214dc7cac26d8a7",
+      "config": [
+        "search_path=pg_catalog, public"
+      ],
+      "definer": true,
+      "execute": {
+        "anon": false,
+        "authenticated": false,
+        "public": false,
+        "service_role": true
+      },
+      "kind": "f",
+      "language": "sql",
+      "owner": "postgres",
+      "result": "text",
+      "strict": false,
+      "volatility": "s"
+    },
+    "public.review_request_stats(uuid,integer)": {
+      "arguments": "p_biz_id uuid, p_days integer DEFAULT 30",
+      "body": "fa7e6b91033c97a96f33b763f87c98f5",
+      "config": [
+        "search_path=pg_catalog, public"
+      ],
+      "definer": true,
+      "execute": {
+        "anon": false,
+        "authenticated": false,
+        "public": false,
+        "service_role": true
+      },
+      "kind": "f",
+      "language": "plpgsql",
+      "owner": "postgres",
+      "result": "jsonb",
+      "strict": false,
+      "volatility": "s"
+    },
     "public.reviews_set_client_id()": {
       "arguments": "",
-      "body": "03d6f2c72b65ada504622cfe0b8c7b44",
+      "body": "5c863715434347f636bd4992c5d82623",
       "config": [
         "search_path=pg_catalog, public"
       ],
@@ -5352,6 +5592,26 @@
       "language": "plpgsql",
       "owner": "postgres",
       "result": "uuid",
+      "strict": false,
+      "volatility": "v"
+    },
+    "public.submit_review_by_token(text,integer,text)": {
+      "arguments": "p_token_hash text, p_rating integer, p_comment text DEFAULT NULL::text",
+      "body": "1ace4c0bd62eba88ffc4c1b63e93a429",
+      "config": [
+        "search_path=pg_catalog, public"
+      ],
+      "definer": true,
+      "execute": {
+        "anon": false,
+        "authenticated": false,
+        "public": false,
+        "service_role": true
+      },
+      "kind": "f",
+      "language": "plpgsql",
+      "owner": "postgres",
+      "result": "jsonb",
       "strict": false,
       "volatility": "v"
     },

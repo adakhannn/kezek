@@ -10,8 +10,22 @@ export type ReminderType = 'reminder_24h' | 'reminder_2h';
 /** Every booking outbox event type, and so every booking message the planner renders. */
 export type BookingEventType = NotifyType | ReminderType;
 
-export function isReminderType(type: BookingEventType): type is ReminderType {
+export function isReminderType(type: OutboxEventType): type is ReminderType {
     return type === 'reminder_24h' || type === 'reminder_2h';
+}
+
+/**
+ * Review requests after a visit (docs/REVIEW_REQUESTS.md): queued by the paid trigger and by
+ * enqueue_review_reminders() (migration 20261212090100), planned by reviewRequestPlanner, not by the
+ * booking planner.
+ */
+export type ReviewRequestType = 'review_request' | 'review_reminder';
+
+/** Every event type of booking_notification_outbox. */
+export type OutboxEventType = BookingEventType | ReviewRequestType;
+
+export function isReviewRequestType(type: OutboxEventType): type is ReviewRequestType {
+    return type === 'review_request' || type === 'review_reminder';
 }
 
 export type RoleKey = 'client' | 'staff' | 'owner' | 'admin';

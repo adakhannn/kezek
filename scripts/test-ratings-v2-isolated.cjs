@@ -31,6 +31,8 @@ const specialtyMigration = read('20261210090200_service_specialties.sql');
 const rankingMigration = read('20261210090300_staff_rankings.sql');
 // Client returning in the ranking score (owner request of 3 December 2026); it redefines compute_staff_rankings.
 const returningMigration = read('20261211090000_ranking_returning_clients.sql');
+// Guest reviews (docs/REVIEW_REQUESTS.md); it redefines compute_staff_rankings again.
+const guestMigration = read('20261212090000_guest_reviews.sql');
 
 const container = `kezek-ratings-v2-${randomUUID()}`;
 const docker = (args, input = '') => new Promise((resolve, reject) => {
@@ -63,7 +65,8 @@ create table public.services(id uuid primary key default gen_random_uuid(), biz_
     name_ru text not null, name_ky text, name_en text, duration_min integer not null default 30, price_from numeric not null default 0, price_to numeric not null default 0,
     active boolean default true, audience text not null default 'all');
 create table public.staff(id uuid primary key, biz_id uuid not null references public.businesses(id), branch_id uuid not null references public.branches(id),
-    full_name text, is_active boolean default true, user_id uuid, rating_score numeric(5,2), rating_updated_at timestamptz);
+    full_name text, phone text, is_active boolean default true, user_id uuid, rating_score numeric(5,2), rating_updated_at timestamptz);
+create table public.profiles(id uuid primary key, phone text);
 create table public.service_staff(service_id uuid not null references public.services(id) on delete cascade, staff_id uuid not null references public.staff(id), is_active boolean not null default true);
 create table public.staff_schedule_versions(id uuid primary key default gen_random_uuid(), staff_id uuid not null, biz_id uuid not null, kind text not null);
 create table public.staff_schedule_rules(id uuid primary key default gen_random_uuid(), biz_id uuid not null, staff_id uuid not null,
@@ -473,6 +476,30 @@ let created = false;
         assert.equal(await sql(`select config->>'returning_weight' from public.staff_ranking_periods where period_kind = 'month' and period_start = ${prevMonth}`), '0.20');
         await assert.rejects(sql(`update public.ranking_config set returning_weight = 0.6`), /ranking_config_returning_weight_check/);
 
+        // Guest reviews (20261212090000): the author of a review without an account is its phone, so a guest
+        // counts once per master and month; a guest review from a team phone (here the master's card) does not count.
+        await installLiveFunction(sql, 'public.normalize_booking_phone(text)');
+        await installLiveFunction(sql, 'public.reviews_set_client_id()');
+        await sql(guestMigration);
+        const groupReviews = () => sql(`select reviews_count from public.staff_ranking_groups where period_kind = 'month' and period_start = ${prevMonth} and city = 'osh'`);
+        const reviewsBefore = Number(await groupReviews());
+        await sql(`update public.staff set phone = '0555 900 042' where id = '${id(42)}';
+            insert into public.bookings(id, biz_id, branch_id, service_id, staff_id, client_id, start_at, status)
+            select ('00000000-0000-4000-8000-' || lpad(n::text, 12, '0'))::uuid, '${id(3)}', '${id(131)}', '${id(231)}', '${id(42)}', null,
+                   ${inPrevMonth(21)} - interval '1 hour', 'paid' from generate_series(32001, 32004) n;
+            insert into public.reviews(booking_id, client_id, guest_phone, rating, created_at) values
+                ('${id(32001)}', null, '+996555700001', 5, ${inPrevMonth(21)}), ('${id(32002)}', null, '+996555700001', 5, ${inPrevMonth(22)}),
+                ('${id(32003)}', null, '+996555700002', 5, ${inPrevMonth(21)}), ('${id(32004)}', null, '+996555900042', 5, ${inPrevMonth(21)});`);
+        await assert.rejects(sql(`insert into public.reviews(booking_id, client_id, rating) values ('${id(32001)}', null, 5)`), /reviews_author_check|duplicate key/);
+        await compute(`'month', ${prevMonth}, true`);
+        assert.equal(await sql(`select reviews_count from public.staff_rankings where staff_id = '${id(42)}' and period_kind = 'month' and period_start = ${prevMonth}`), '8',
+            'two guests (one of them twice) count twice; the review from the master card phone does not');
+        assert.equal(Number(await groupReviews()), reviewsBefore + 2);
+        assert.equal(await sql(`select clients_count from public.staff_rankings where staff_id = '${id(42)}' and period_kind = 'month' and period_start = ${prevMonth}`), '6',
+            'the returning part still counts accounts only');
+        // The public review rating counts guest reviews by booking (the master's last 365 days).
+        assert.equal(await sql(`select review_count >= 4 from public.staff where id = '${id(42)}'`), 't');
+
         // Re-running every file changes nothing.
         const state = () => sql(`select md5(concat_ws('|',
             (select string_agg(concat_ws(':', id, review_count, review_avg, rating_score, ranking_opt_in), ',' order by id) from public.staff),
@@ -486,6 +513,7 @@ let created = false;
         await sql(specialtyMigration);
         await sql(rankingMigration);
         await sql(returningMigration);
+        await sql(guestMigration);
         assert.equal(await state(), before);
 
         await assertLiveFunctions(sql, { suite: 'test-ratings-v2-isolated.cjs' });

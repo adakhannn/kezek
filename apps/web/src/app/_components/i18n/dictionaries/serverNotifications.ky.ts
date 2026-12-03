@@ -116,4 +116,9 @@ export const serverNotificationsKy = {
     'server.notifications.rankingCity.other': 'башка шаарлар',
     'server.notifications.rankingPeriodMonth': '{month}.{year}',
     'server.notifications.rankingPeriodYear': '{year}-жыл',
+    'server.notifications.reviewRequestTitle': 'Визитке баа бериңиз',
+    'server.notifications.reviewRequestBody': '{master} чебердеги {service} сизге жактыбы? {business} салонундагы визитке баа бериңиз',
+    'server.notifications.reviewRequestBodyNoMaster': '{service} сизге жактыбы? {business} салонундагы визитке баа бериңиз',
+    'server.notifications.reviewRequestAction': 'Баа берүү',
+    'server.notifications.reviewRequestNote': 'Шилтеме 14 күн жарактуу. Мындай суроо-талаптарды алгыңыз келбесе, барактагы «Мындан ары жибербеңиз» баскычын басыңыз.',
 } as const;

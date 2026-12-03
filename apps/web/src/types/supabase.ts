@@ -2068,6 +2068,7 @@ export type Database = {
                     "rating_updated_at": string | null;
                     "review_avg": number | null;
                     "review_count": number;
+                    "review_requests_enabled": boolean;
                     "shift_open_radius_m": number | null;
                     "slug": string;
                     "source_application_id": string | null;
@@ -2103,6 +2104,7 @@ export type Database = {
                     "rating_updated_at"?: string | null;
                     "review_avg"?: number | null;
                     "review_count"?: number;
+                    "review_requests_enabled"?: boolean;
                     "shift_open_radius_m"?: number | null;
                     "slug": string;
                     "source_application_id"?: string | null;
@@ -2137,6 +2139,7 @@ export type Database = {
                     "rating_updated_at"?: string | null;
                     "review_avg"?: number | null;
                     "review_count"?: number;
+                    "review_requests_enabled"?: boolean;
                     "shift_open_radius_m"?: number | null;
                     "slug"?: string;
                     "source_application_id"?: string | null;
@@ -3133,12 +3136,87 @@ export type Database = {
                 Relationships: [
                 ];
             };
+            "review_request_opt_outs": {
+                Row: {
+                    "client_id": string | null;
+                    "created_at": string;
+                    "id": string;
+                    "phone": string | null;
+                };
+                ComputedFields: never;
+                Insert: {
+                    "client_id"?: string | null;
+                    "created_at"?: string;
+                    "id"?: string;
+                    "phone"?: string | null;
+                };
+                Update: {
+                    "client_id"?: string | null;
+                    "created_at"?: string;
+                    "id"?: string;
+                    "phone"?: string | null;
+                };
+                Relationships: [
+                    {
+                        foreignKeyName: "review_request_opt_outs_client_id_fkey";
+                        columns: [
+                            "client_id"
+                        ];
+                        isOneToOne: true;
+                        referencedRelation: "auth_users_view";
+                        referencedColumns: [
+                            "id"
+                        ];
+                    }
+                ];
+            };
+            "review_request_tokens": {
+                Row: {
+                    "booking_id": string;
+                    "created_at": string;
+                    "expires_at": string;
+                    "opened_at": string | null;
+                    "token_hash": string;
+                    "used_at": string | null;
+                };
+                ComputedFields: never;
+                Insert: {
+                    "booking_id": string;
+                    "created_at"?: string;
+                    "expires_at": string;
+                    "opened_at"?: string | null;
+                    "token_hash": string;
+                    "used_at"?: string | null;
+                };
+                Update: {
+                    "booking_id"?: string;
+                    "created_at"?: string;
+                    "expires_at"?: string;
+                    "opened_at"?: string | null;
+                    "token_hash"?: string;
+                    "used_at"?: string | null;
+                };
+                Relationships: [
+                    {
+                        foreignKeyName: "review_request_tokens_booking_id_fkey";
+                        columns: [
+                            "booking_id"
+                        ];
+                        isOneToOne: false;
+                        referencedRelation: "bookings";
+                        referencedColumns: [
+                            "id"
+                        ];
+                    }
+                ];
+            };
             "reviews": {
                 Row: {
                     "booking_id": string;
-                    "client_id": string;
+                    "client_id": string | null;
                     "comment": string | null;
                     "created_at": string;
+                    "guest_phone": string | null;
                     "id": string;
                     "rating": number;
                     "updated_at": string;
@@ -3146,18 +3224,20 @@ export type Database = {
                 ComputedFields: never;
                 Insert: {
                     "booking_id": string;
-                    "client_id": string;
+                    "client_id"?: string | null;
                     "comment"?: string | null;
                     "created_at"?: string;
+                    "guest_phone"?: string | null;
                     "id"?: string;
                     "rating": number;
                     "updated_at"?: string;
                 };
                 Update: {
                     "booking_id"?: string;
-                    "client_id"?: string;
+                    "client_id"?: string | null;
                     "comment"?: string | null;
                     "created_at"?: string;
+                    "guest_phone"?: string | null;
                     "id"?: string;
                     "rating"?: number;
                     "updated_at"?: string;
@@ -6704,6 +6784,12 @@ export type Database = {
                 };
                 Returns: number;
             };
+            "enqueue_review_reminders": {
+                Args: {
+                    "p_limit"?: number;
+                };
+                Returns: number;
+            };
             "equals": {
                 Args: {
                     "geom1": unknown;
@@ -7212,6 +7298,13 @@ export type Database = {
                 };
                 Returns: Json;
             };
+            "issue_review_request_token": {
+                Args: {
+                    "p_booking_id": string;
+                    "p_token_hash": string;
+                };
+                Returns: string;
+            };
             "launch_billing": {
                 Args: {
                     "p_actor": string;
@@ -7317,6 +7410,12 @@ export type Database = {
                     "p_opened_at": string;
                     "p_shift_date": string;
                     "p_staff_id": string;
+                };
+                Returns: Json;
+            };
+            "opt_out_review_requests_by_token": {
+                Args: {
+                    "p_token_hash": string;
                 };
                 Returns: Json;
             };
@@ -7832,6 +7931,26 @@ export type Database = {
                     "intervals": Json;
                     "tz": string;
                 }[];
+            };
+            "review_request_by_token": {
+                Args: {
+                    "p_token_hash": string;
+                };
+                Returns: Json;
+            };
+            "review_request_skip_reason": {
+                Args: {
+                    "p_booking_id": string;
+                    "p_event_type": string;
+                };
+                Returns: string;
+            };
+            "review_request_stats": {
+                Args: {
+                    "p_biz_id": string;
+                    "p_days"?: number;
+                };
+                Returns: Json;
             };
             "revoke_branch_admin": {
                 Args: {
@@ -9232,6 +9351,14 @@ export type Database = {
                     "p_job": string;
                 };
                 Returns: string;
+            };
+            "submit_review_by_token": {
+                Args: {
+                    "p_comment"?: string;
+                    "p_rating": number;
+                    "p_token_hash": string;
+                };
+                Returns: Json;
             };
             "super_admin_user_ids": {
                 Args: Record<PropertyKey, never>;

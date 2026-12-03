@@ -1,14 +1,15 @@
 // Integration fixture for 20261118160000_review_write_rules. A disposable PostgreSQL loads the
 // production review functions, trigger and policies from the baseline, shows a review for a
 // visit that never happened and a review moved to another booking, applies the real migration
-// and checks who may create, edit and delete reviews.
+// and checks who may create, edit and delete reviews. Then 20261212090000_guest_reviews (it
+// redefines reviews_set_client_id): the server writes a guest review, a client session cannot.
 const assert = require('node:assert/strict');
 const fs = require('node:fs');
 const path = require('node:path');
 const { spawn } = require('node:child_process');
 const { randomUUID } = require('node:crypto');
 const { POSTGRES_IMAGE } = require('./lib/isolated-postgres.cjs');
-const { assertLiveFunctions } = require('./lib/live-schema.cjs');
+const { assertLiveFunctions, installLiveFunction } = require('./lib/live-schema.cjs');
 
 const migrations = path.join(__dirname, '..', 'supabase', 'migrations');
 const read = (file) => fs.readFileSync(path.join(migrations, file), 'utf8').replace(/\r/g, '');
@@ -39,7 +40,7 @@ const asRole = (role, id, body) =>
 
 const [client, other, owner] = [randomUUID(), randomUUID(), randomUUID()];
 const [biz, staff] = [randomUUID(), randomUUID()];
-const [paid, paid2, future, cancelled, noShow, othersPaid] = Array.from({ length: 6 }, () => randomUUID());
+const [paid, paid2, future, cancelled, noShow, othersPaid, guestPaid] = Array.from({ length: 7 }, () => randomUUID());
 let created = false;
 
 (async () => {
@@ -65,7 +66,13 @@ let created = false;
             grant usage on schema public to anon, authenticated, service_role;
             create type public.booking_status as enum ('hold', 'confirmed', 'paid', 'cancelled', 'no_show');
             create table public.businesses(id uuid primary key, owner_id uuid);
-            create table public.staff(id uuid primary key, biz_id uuid);
+            create table public.staff(id uuid primary key, biz_id uuid, phone text, user_id uuid);
+            create schema private;
+            create table public.profiles(id uuid primary key, phone text);
+            create table public.roles(id uuid primary key default gen_random_uuid(), key text not null unique);
+            create table public.user_roles(user_id uuid not null, biz_id uuid, role_id uuid not null references public.roles(id));
+            -- compute_staff_rankings (redefined by 20261212090000) declares a variable of this row type.
+            create table public.ranking_config(id integer primary key);
             create table public.bookings(id uuid primary key, client_id uuid, staff_id uuid, status public.booking_status,
                 start_at timestamptz, end_at timestamptz);
             create table public.reviews(id uuid primary key default gen_random_uuid(),
@@ -82,7 +89,8 @@ let created = false;
                 ('${future}', '${client}', '${staff}', 'confirmed', now() + interval '2 days', now() + interval '2 days 1 hour'),
                 ('${cancelled}', '${client}', '${staff}', 'cancelled', now() - interval '3 days', now() - interval '3 days' + interval '1 hour'),
                 ('${noShow}', '${client}', '${staff}', 'no_show', now() - interval '4 days', now() - interval '4 days' + interval '1 hour'),
-                ('${othersPaid}', '${other}', '${staff}', 'paid', now() - interval '1 day', now() - interval '1 day' + interval '1 hour');`);
+                ('${othersPaid}', '${other}', '${staff}', 'paid', now() - interval '1 day', now() - interval '1 day' + interval '1 hour'),
+                ('${guestPaid}', null, '${staff}', 'paid', now() - interval '1 day', now() - interval '1 day' + interval '1 hour');`);
 
         // Production review objects, from the baseline.
         await sql([
@@ -136,6 +144,20 @@ let created = false;
 
         assert.equal(await sql(`select string_agg(policyname || ':' || cmd, ',' order by policyname collate "C") from pg_policies where tablename = 'reviews'`),
             'Users can select own reviews:SELECT,reviews_insert_self:INSERT,reviews_select_self:SELECT,reviews_update_self:UPDATE');
+
+        // 20261212090000: a guest review (no account) has its phone as the author; only the server writes it.
+        await installLiveFunction(sql, 'public.normalize_booking_phone(text)');
+        await sql(read('20261212090000_guest_reviews.sql'));
+        await assert.rejects(asRole('service_role', null, `insert into public.reviews(booking_id, rating) values ('${guestPaid}', 5)`), /reviews_author_check/);
+        await assert.rejects(asRole('service_role', null, `insert into public.reviews(booking_id, guest_phone, rating) values ('${guestPaid}', '0555123456', 5)`), /reviews_author_check/);
+        assert.equal(await asRole('service_role', null, `insert into public.reviews(booking_id, guest_phone, rating) values ('${guestPaid}', '+996555123456', 5)
+            returning coalesce(client_id::text, 'null') || ',' || guest_phone`), 'null,+996555123456');
+        assert.equal(await asRole('authenticated', client, `insert into public.reviews(booking_id, rating, guest_phone) values ('${paid}', 5, '+996555123456')
+            returning (client_id = '${client}')::text || ',' || coalesce(guest_phone, 'null')`), 'true,null', 'a client session cannot name a guest author');
+        await assert.rejects(asRole('authenticated', client, `update public.reviews set guest_phone = '+996555123456' where booking_id = '${paid}'`), /REVIEW_FIELD_READ_ONLY/);
+        assert.equal(await asRole('authenticated', client, `update public.reviews set rating = 3 where booking_id = '${paid}' returning rating::text`), '3');
+        assert.equal(await asRole('service_role', null, `insert into public.reviews(booking_id, client_id, rating) values ('${othersPaid}', '${other}', 4) returning (client_id = '${other}')::text`),
+            'true', 'the service role names the account author');
 
         await assertLiveFunctions(sql, { suite: 'test-review-write-rules-isolated.cjs' });
         console.log('review write rules: ok');

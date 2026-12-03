@@ -116,4 +116,9 @@ export const serverNotificationsEn = {
     'server.notifications.rankingCity.other': 'other cities',
     'server.notifications.rankingPeriodMonth': '{month}/{year}',
     'server.notifications.rankingPeriodYear': '{year}',
+    'server.notifications.reviewRequestTitle': 'Rate your visit',
+    'server.notifications.reviewRequestBody': 'How was your {service} with {master}? Rate your visit to {business}',
+    'server.notifications.reviewRequestBodyNoMaster': 'How was your {service}? Rate your visit to {business}',
+    'server.notifications.reviewRequestAction': 'Rate the visit',
+    'server.notifications.reviewRequestNote': 'The link works for 14 days. To stop these requests, choose “Don\'t send again” on the page.',
 } as const;

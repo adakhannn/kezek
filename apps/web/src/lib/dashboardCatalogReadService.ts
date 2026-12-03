@@ -351,10 +351,10 @@ export async function loadBranchForEdit(params: {
 export async function loadBusinessSettings(params: {
     admin: DbClient;
     bizId: string;
-}): Promise<Result<ContactFields & { tz: string; description: string | null; logo_url: string | null; shift_open_radius_m: number | null; audience: BusinessAudience; ranking_opt_out: boolean }>> {
+}): Promise<Result<ContactFields & { tz: string; description: string | null; logo_url: string | null; shift_open_radius_m: number | null; audience: BusinessAudience; ranking_opt_out: boolean; review_requests_enabled: boolean }>> {
     const { data, error } = await params.admin
         .from('businesses')
-        .select('contact_phone,contact_whatsapp,contact_email,website_url,tz,description,logo_url,shift_open_radius_m,audience,ranking_opt_out')
+        .select('contact_phone,contact_whatsapp,contact_email,website_url,tz,description,logo_url,shift_open_radius_m,audience,ranking_opt_out,review_requests_enabled')
         .eq('id', params.bizId)
         .maybeSingle();
     // FE-08: a blank form after a failed read would erase the real contacts on save.
@@ -373,6 +373,8 @@ export async function loadBusinessSettings(params: {
             audience: toBusinessAudience(data.audience),
             // The masters ranking (docs/RATINGS_V2.md §3): true keeps the business out.
             ranking_opt_out: data.ranking_opt_out === true,
+            // Review requests after a visit (docs/REVIEW_REQUESTS.md); on unless the owner turned them off.
+            review_requests_enabled: data.review_requests_enabled !== false,
         },
     };
 }

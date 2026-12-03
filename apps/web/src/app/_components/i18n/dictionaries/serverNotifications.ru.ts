@@ -116,4 +116,9 @@ export const serverNotificationsRu = {
     'server.notifications.rankingCity.other': 'другие города',
     'server.notifications.rankingPeriodMonth': '{month}.{year}',
     'server.notifications.rankingPeriodYear': '{year} год',
+    'server.notifications.reviewRequestTitle': 'Оцените визит',
+    'server.notifications.reviewRequestBody': 'Как вам {service} у мастера {master}? Оцените визит в {business}',
+    'server.notifications.reviewRequestBodyNoMaster': 'Как вам {service}? Оцените визит в {business}',
+    'server.notifications.reviewRequestAction': 'Оценить визит',
+    'server.notifications.reviewRequestNote': 'Ссылка действует 14 дней. Если не хотите получать такие просьбы, нажмите на странице «Больше не присылать».',
 } as const;

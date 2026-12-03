@@ -142,4 +142,17 @@ describe('GET /api/dashboard/overview (the /dashboard numbers for the mobile app
         const data = await loadDashboardHomeData({ supabase: supabase as never, bizId: 'biz-1', userId: 'u-1', business: { tz: null } as never }, adminWith() as never);
         expect(data).toMatchObject({ ratingConfigScope: 'biz', needOnboarding: false, ratingWeights: { windowDays: 14 }, timezone: 'Asia/Bishkek' });
     });
+
+    test('review requests of 30 days (docs/REVIEW_REQUESTS.md); a failed read hides the line, not the home', async () => {
+        const supabase = supabaseWith({ staff: 1, services: 1, branches: 1, bookings: 1 });
+        const context = { supabase: supabase as never, bizId: 'biz-1', userId: 'u-1', business: { tz: null } as never };
+        const rpc = jest.fn().mockResolvedValueOnce({ data: { asked: 4, answered: 1, days: 30 }, error: null })
+            .mockResolvedValueOnce({ data: null, error: { code: '57014', message: 'timeout', details: null, hint: null } });
+        const admin = Object.assign(adminWith(), { rpc });
+        expect((await loadDashboardHomeData(context, admin as never))?.reviewRequests).toEqual({ asked: 4, answered: 1, days: 30 });
+        expect(rpc).toHaveBeenCalledWith('review_request_stats', { p_biz_id: 'biz-1', p_days: 30 });
+        const failed = await loadDashboardHomeData(context, admin as never);
+        expect(failed).not.toBeNull();
+        expect(failed?.reviewRequests).toBeNull();
+    });
 });

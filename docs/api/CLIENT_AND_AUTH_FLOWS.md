@@ -410,6 +410,42 @@ Limiter: `public/shared` = 10 / 60 секунд, `publicRead` = 300 / 60 сек�
 | Errors | 401 `{ok:false,error:"auth"}`; 500 `{ok:false,error:"notification_email_lookup_failed"}` для RPC lookup. Ошибка sync (например, `NOTIFICATION_EMAIL_NOT_PROVEN`) записывается в лог, а список всё равно возвращается |
 | Limiter / effects | Нет. **GET сначала выполняет записи** через `sync_user_notification_email` для подтверждённого account email и Google identities (не помеченных провайдером как неподтверждённые), затем читает результат; `user_metadata` не используется (ENG-81). Это не чистый read endpoint |
 
+## Просьба об отзыве после визита
+
+Страница `/r/<token>` из письма, Telegram, WhatsApp или push ([REVIEW_REQUESTS](../REVIEW_REQUESTS.md)) и приложение (push `data: {type:'review_request', bookingId, token}`) вызывают три анонимных маршрута. Вход — без входа в аккаунт, поэтому оставить отзыв может и гость. Токен — 43 символа base64url (32 случайных байта); он передаётся только в JSON-теле, в URL API его нет. Сервер хранит и ищет только SHA-256 токена ([reviewToken](../../apps/web/src/lib/reviewRequests/reviewToken.ts)). Источники: [routes](../../apps/web/src/app/api/review-requests), [HTTP](../../apps/web/src/lib/reviewRequests/reviewRequestHttpService.ts), [service](../../apps/web/src/lib/reviewRequests/reviewRequestService.ts), [SQL](../../supabase/migrations/20261212090100_review_requests.sql). Проверено jest-тестами (`review-requests.test.ts`) и изолированным SQL-набором `test-review-requests-isolated.cjs`, 4 декабря 2026; на развёрнутом окружении не выполнялось.
+
+Общее для трёх маршрутов: строгая zod-схема (лишние поля — 400 `validation`); токен не той формы даёт `{state:"invalid"}` без обращения к БД; неизвестная, просроченная (14 дней) ссылка или ссылка на визит, который больше не «Выполнено» или ещё не начался, — тот же `{state:"invalid"}` и ничего больше. Ошибка БД — 500 `internal` без текста БД. Функции SQL исполняет только service role. Вошедший клиент по-прежнему может оставить отзыв обычным способом (из своих записей).
+
+<!-- api-contract: POST /api/review-requests/view -->
+### POST `/api/review-requests/view`
+
+| Аспект | Контракт |
+| --- | --- |
+| Input | JSON `{token}` (строка до 100 символов) |
+| Success | `S({state:"invalid"})` либо `S({state:"open"\|"reviewed", bookingId, startAt, endAt, timezone, businessName, branchName, staffName, service:{name_ru,name_ky,name_en}\|null})`; `reviewed` — у записи уже есть отзыв |
+| Errors | 400 validation; 500 internal; 429 |
+| Limiter / effects | `public`, 60 запросов в минуту на адрес. RPC `review_request_by_token`; первый просмотр отмечает `opened_at` ссылки |
+
+<!-- api-contract: POST /api/review-requests/submit -->
+### POST `/api/review-requests/submit`
+
+| Аспект | Контракт |
+| --- | --- |
+| Input | JSON `{token, rating, comment?}`: `rating` — целое 1–5 (иначе `server.booking.reviewRatingInvalid`), `comment` — строка или null, обрезается по краям, после этого не больше 1000 символов (иначе `server.booking.reviewCommentTooLong` «Комментарий длиннее 1000 символов»); пустая строка — без комментария |
+| Success | `S({state:"submitted"})` — отзыв записан; `S({state:"reviewed"})` — у записи уже есть отзыв (повторная отправка, другая ссылка той же записи); `S({state:"invalid"})` — ссылка недействительна или уже использована |
+| Errors | 400 validation (до записи); 500 internal; 429 |
+| Limiter / effects | `public`, 10 запросов в минуту на адрес. RPC `submit_review_by_token` (SECURITY DEFINER): один отзыв на запись (`on conflict (booking_id) do nothing`); автор — `client_id` записи, а для гостевой записи — `reviews.guest_phone` (E.164 телефона записи, [20261212090000](../../supabase/migrations/20261212090000_guest_reviews.sql)); ссылка помечается использованной. Публичный рейтинг (`review_count`/`review_avg`) обновляется триггерами |
+
+<!-- api-contract: POST /api/review-requests/opt-out -->
+### POST `/api/review-requests/opt-out`
+
+| Аспект | Контракт |
+| --- | --- |
+| Input | JSON `{token}` |
+| Success | `S({state:"opted_out"})` (повторно — то же) либо `S({state:"invalid"})` |
+| Errors | 400 validation; 500 internal; 429 |
+| Limiter / effects | `public`, 10 запросов в минуту на адрес. RPC `opt_out_review_requests_by_token`: «Больше не присылать» — строка `review_request_opt_outs` по аккаунту записи, а для гостя по E.164 телефону; просьбы об отзыве больше не приходят ни от одного салона |
+
 ## Публичное расписание, карта и поиск
 
 <!-- api-contract: GET /api/public/work-locations -->

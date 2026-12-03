@@ -34,6 +34,7 @@ export default async function DashboardHome() {
             ratingScore={data.ratingScore}
             ratingConfigScope={data.ratingConfigScope}
             ratingWeights={data.ratingWeights}
+            reviewRequests={data.reviewRequests}
         />
     );
 }

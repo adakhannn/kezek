@@ -4,8 +4,9 @@ import type { getBizContextForManagers } from '@/lib/authBiz';
 import { publicBookingUrl } from '@/lib/bookingLink';
 import { loadLaunchChecklist, type LaunchChecklist } from '@/lib/launchChecklist';
 import { logError } from '@/lib/log';
+import { readReviewRequestStats, type ReviewRequestStats } from '@/lib/reviewRequests/reviewRequestService';
 import { loadStaffApplicationSummary, type StaffApplicationSummary } from '@/lib/staffApplicationSummary';
-import type { DbTableClient } from '@/lib/supabaseTypes';
+import type { DbRpcClient, DbTableClient } from '@/lib/supabaseTypes';
 import { getBusinessTimezone } from '@/lib/time';
 
 type BizContext = Awaited<ReturnType<typeof getBizContextForManagers>>;
@@ -44,6 +45,8 @@ export type DashboardHomeData = {
     ratingScore: number | null;
     ratingConfigScope: 'biz' | 'global' | null;
     ratingWeights: DashboardRatingWeights | null;
+    /** «Просьбы об отзыве за 30 дней: отправлено N, ответили M» (docs/REVIEW_REQUESTS.md); null if unreadable. */
+    reviewRequests: ReviewRequestStats | null;
 };
 
 type RatingConfigRow = {
@@ -79,7 +82,7 @@ async function count(
  */
 export async function loadDashboardHomeData(
     ctx: Pick<BizContext, 'supabase' | 'bizId' | 'business' | 'userId'>,
-    admin: DbTableClient,
+    admin: DbTableClient & DbRpcClient,
     now: Date = new Date(),
 ): Promise<DashboardHomeData | null> {
     const { supabase, bizId, business, userId } = ctx;
@@ -91,6 +94,7 @@ export async function loadDashboardHomeData(
         staffApplications,
         launchChecklist,
         ownCard,
+        reviewRequests,
     ] = await Promise.all([
         Promise.all([
             count(supabase, 'staff', [{ col: 'biz_id', eq: bizId }, { col: 'is_active', eq: true }]),
@@ -115,6 +119,7 @@ export async function loadDashboardHomeData(
         loadStaffApplicationSummary(userId, bizId),
         loadLaunchChecklist(admin, bizId, business, now),
         readOwnStaffCard(admin, bizId, userId),
+        readHomeReviewRequestStats(admin, bizId),
     ]);
 
     const biz = business as (typeof business & { city?: string | null }) | null;
@@ -168,7 +173,18 @@ export async function loadDashboardHomeData(
                   windowDays: Number(effectiveRatingConfig.window_days),
               }
             : null,
+        reviewRequests,
     };
+}
+
+/** The review-request numbers are secondary: a failed read hides the line instead of failing the home. */
+async function readHomeReviewRequestStats(admin: DbRpcClient, bizId: string): Promise<ReviewRequestStats | null> {
+    try {
+        return await readReviewRequestStats(admin, bizId, 30);
+    } catch (error) {
+        logError('DashboardHome', 'Failed to read review request stats', { bizId, error });
+        return null;
+    }
 }
 
 /** The caller's own staff card in this business: 'active', 'inactive' or 'none' (a failed read: 'active', so nothing is offered). */

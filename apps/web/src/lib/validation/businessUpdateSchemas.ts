@@ -36,6 +36,8 @@ export const businessSettingsPatchSchema = z.object({
     audience: businessAudienceSchema.optional(),
     /** The owner keeps the business out of the masters ranking (docs/RATINGS_V2.md §3). */
     rankingOptOut: z.boolean().optional(),
+    /** Ask clients for a review after the visit (docs/REVIEW_REQUESTS.md); default on. */
+    reviewRequests: z.boolean().optional(),
 }).strict()
     .refine((value) => Object.keys(value).length > 0, 'Укажите поля для изменения');
 

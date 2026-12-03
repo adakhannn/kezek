@@ -2,11 +2,11 @@
 
 Статус: автоматически построенная карта исходников. Генератор читает TypeScript AST и локальные re-export; приложение и handlers не выполняются.
 
-В текущем дереве: **248 route-файлов, 305 явных METHOD/path**. Автоматические HEAD/OPTIONS framework не добавляются; middleware, rewrites и доступность deployment этой картой не проверяются.
+В текущем дереве: **251 route-файлов, 308 явных METHOD/path**. Автоматические HEAD/OPTIONS framework не добавляются; middleware, rewrites и доступность deployment этой картой не проверяются.
 
 Для каждой пары есть один api-contract marker в тематическом справочнике. Это контроль полноты навигации; факты контракта сверены чтением исходников, runtime NOT_RUN.
 
-Контрольная сумма 683 исходных файлов (routes и явно связанные из справочников TS/JS/SQL/config): `578ae30e705385599e377d26b500a20c8c9f17bd2de6825a15c26c97f4851e54`. Изменение этих файлов требует повторной сверки затронутого описания перед обновлением каталога. Транзитивные зависимости без прямой ссылки этим fingerprint не охвачены.
+Контрольная сумма 691 исходных файлов (routes и явно связанные из справочников TS/JS/SQL/config): `040e3760de3ff1346e3f011b27b24054e1642ebdecfab8cef071d307cd894c5e`. Изменение этих файлов требует повторной сверки затронутого описания перед обновлением каталога. Транзитивные зависимости без прямой ссылки этим fingerprint не охвачены.
 
 [Руководство API](../../API_DOCUMENTATION.md) объясняет границы контрактов. Колонка «Делегирование» содержит вызванные из route функции с префиксом run и re-export; это указатель чтения, не полный граф вызовов или доказательство авторизации.
 
@@ -222,6 +222,9 @@
 | `/api/quick-hold` | POST | [route](../../apps/web/src/app/api/quick-hold/route.ts) | [runQuickHoldHttp](../../apps/web/src/lib/quickHoldHttpService.ts) | [справочник](BOOKING_AND_CATALOG.md) |
 | `/api/rankings/periods` | GET | [route](../../apps/web/src/app/api/rankings/periods/route.ts) | [runRankingPeriodsHttp](../../apps/web/src/lib/rankings/rankingsHttpService.ts) | [справочник](BOOKING_AND_CATALOG.md) |
 | `/api/rankings` | GET | [route](../../apps/web/src/app/api/rankings/route.ts) | [runRankingTopHttp](../../apps/web/src/lib/rankings/rankingsHttpService.ts) | [справочник](BOOKING_AND_CATALOG.md) |
+| `/api/review-requests/opt-out` | POST | [route](../../apps/web/src/app/api/review-requests/opt-out/route.ts) | [runReviewRequestOptOutHttp](../../apps/web/src/lib/reviewRequests/reviewRequestHttpService.ts) | [справочник](CLIENT_AND_AUTH_FLOWS.md) |
+| `/api/review-requests/submit` | POST | [route](../../apps/web/src/app/api/review-requests/submit/route.ts) | [runReviewRequestSubmitHttp](../../apps/web/src/lib/reviewRequests/reviewRequestHttpService.ts) | [справочник](CLIENT_AND_AUTH_FLOWS.md) |
+| `/api/review-requests/view` | POST | [route](../../apps/web/src/app/api/review-requests/view/route.ts) | [runReviewRequestViewHttp](../../apps/web/src/lib/reviewRequests/reviewRequestHttpService.ts) | [справочник](CLIENT_AND_AUTH_FLOWS.md) |
 | `/api/reviews/create` | POST | [route](../../apps/web/src/app/api/reviews/create/route.ts) | [runReviewCreateHttp](../../apps/web/src/lib/reviewCreateHttpService.ts) | [справочник](BOOKING_AND_CATALOG.md) |
 | `/api/reviews/update` | POST | [route](../../apps/web/src/app/api/reviews/update/route.ts) | [runReviewUpdateHttp](../../apps/web/src/lib/reviewUpdateHttpService.ts) | [справочник](BOOKING_AND_CATALOG.md) |
 | `/api/services/[id]/delete` | POST | [route](../../apps/web/src/app/api/services/[id]/delete/route.ts) | [runServiceDeleteHttp](../../apps/web/src/lib/serviceDeleteHttpService.ts) | [справочник](BOOKING_AND_CATALOG.md) |

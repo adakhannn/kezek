@@ -2,13 +2,13 @@ import { OutboxStoreError, type EventOutcome, type OutboxStore } from './outboxS
 import { PROVIDER_DEADLINE_MS } from './outboxTransport';
 import type { OutboxEvent, PreparedDelivery, StoredDelivery } from './outboxTypes';
 import { ProviderDeliveryError, RECIPIENT_GONE_CODES } from './outboxTypes';
-import { isReminderType, type BookingEventType, type BookingRow, type ReminderType } from './types';
+import { isReminderType, isReviewRequestType, type BookingRow, type OutboxEventType, type ReminderType } from './types';
 
 import { logError } from '@/lib/log';
 
 type WorkerDeps = {
     store: OutboxStore;
-    plan: (booking: BookingRow, type: BookingEventType) => Promise<PreparedDelivery[]>;
+    plan: (booking: BookingRow, type: OutboxEventType) => Promise<PreparedDelivery[]>;
     send: (eventId: string, delivery: StoredDelivery) => Promise<string>;
     now?: () => number;
 };
@@ -27,6 +27,13 @@ export async function runBookingNotificationWorker({ store, plan, send, now = Da
         errors++;
         logError('BookingNotificationWorker', 'Booking reminders could not be enqueued', { error });
     }
+    // Review reminders (docs/REVIEW_REQUESTS.md), the same way: a failure is counted, not thrown.
+    let reviewReminders = 0;
+    try { reviewReminders = await store.enqueueReviewReminders(); }
+    catch (error) {
+        errors++;
+        logError('BookingNotificationWorker', 'Review reminders could not be enqueued', { error });
+    }
     const process = async (event: OutboxEvent) => {
         const finish = async (outcome: EventOutcome, code?: string, retryAfter = 0) => {
             await store.finish(event, outcome, code, retryAfter);
@@ -39,13 +46,26 @@ export async function runBookingNotificationWorker({ store, plan, send, now = Da
             if (!matchesEvent(booking, event)) return await finish('obsolete', 'booking_revision_changed');
             // After a backlog or the first activation, a "confirmed"/"cancelled" message about a
             // visit that has already started is noise (R25-15): close the event without sending.
-            if (hasStarted(booking, now())) return await finish('obsolete', 'booking_in_past');
+            // A review request is about a visit that took place: it is sent after the start by design.
+            const review = isReviewRequestType(event.event_type);
+            if (!review && hasStarted(booking, now())) return await finish('obsolete', 'booking_in_past');
             // A reminder delayed past its window (queue downtime) is noise: the 2-hour one or the
             // visit itself comes next. Same bounds as enqueue_booking_reminders().
             if (isReminderType(event.event_type) && reminderWindowPassed(booking, event.event_type, now())) {
                 return await finish('obsolete', 'reminder_window_passed');
             }
-            if (!event.prepared_at) await store.prepare(event, await plan(booking, event.event_type));
+            if (!event.prepared_at) {
+                // A review request is checked once more before it is prepared: a review written meanwhile,
+                // the business turning requests off, an opt-out or a request sent for another visit end it.
+                if (review) {
+                    const reason = await store.reviewSkipReason(event);
+                    if (reason) return await finish('obsolete', reason);
+                }
+                const planned = await plan(booking, event.event_type);
+                // No channel reaches the client: nothing was asked, so the event must not count as sent.
+                if (review && planned.length === 0) return await finish('obsolete', 'no_channel');
+                await store.prepare(event, planned);
+            }
             const deliveries = await store.deliveries(event);
             let failed = false;
             let retry = false;
@@ -113,7 +133,7 @@ export async function runBookingNotificationWorker({ store, plan, send, now = Da
         outcomes.push(...await Promise.all(events.map(process)));
     }
     const pruned = await store.prune();
-    return { claimed: seen.size, outcomes, errors, pruned, reminders };
+    return { claimed: seen.size, outcomes, errors, pruned, reminders, reviewReminders };
 }
 
 function hasStarted(booking: BookingRow, nowMs: number) {
@@ -133,6 +153,8 @@ function matchesEvent(booking: BookingRow, event: OutboxEvent) {
     if (booking.notification_revision !== event.booking_revision) return false;
     if (event.event_type === 'hold') return ['hold', 'pending_hold'].includes(booking.status);
     if (event.event_type === 'cancel') return booking.status === 'cancelled';
+    // Review requests: only a visit still marked done (paid); a cancellation also changed the revision.
+    if (isReviewRequestType(event.event_type)) return booking.status === 'paid';
     // confirm and both reminders: only a booking still confirmed at send time. A reschedule or a
     // cancellation changed the revision and failed above.
     return booking.status === 'confirmed';

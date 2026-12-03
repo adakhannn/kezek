@@ -36,3 +36,18 @@ test('enqueues due reminders through the bounded service RPC and rejects a malfo
     await expect(store.enqueueReminders()).rejects.toThrow('OUTBOX_DATABASE_FAILED');
     await expect(store.enqueueReminders()).rejects.toThrow('OUTBOX_DATABASE_FAILED');
 });
+
+test('review requests: reminders and the skip reason go through their service RPCs (docs/REVIEW_REQUESTS.md)', async () => {
+    const rpc = jest.fn().mockResolvedValueOnce({ data: 2, error: null }).mockResolvedValueOnce({ data: 'review_exists', error: null })
+        .mockResolvedValueOnce({ data: null, error: null }).mockResolvedValueOnce({ data: 5, error: null })
+        .mockResolvedValueOnce({ data: null, error: { message: 'permission denied' } });
+    const store = createOutboxStore({ rpc } as never);
+    const review = { ...event, booking_id: 'booking', event_type: 'review_request' } as OutboxEvent;
+    expect(await store.enqueueReviewReminders()).toBe(2);
+    expect(rpc).toHaveBeenCalledWith('enqueue_review_reminders', { p_limit: 200 });
+    expect(await store.reviewSkipReason(review)).toBe('review_exists');
+    expect(rpc).toHaveBeenCalledWith('review_request_skip_reason', { p_booking_id: 'booking', p_event_type: 'review_request' });
+    expect(await store.reviewSkipReason(review)).toBeNull();
+    await expect(store.reviewSkipReason(review)).rejects.toThrow('OUTBOX_DATABASE_FAILED');
+    await expect(store.enqueueReviewReminders()).rejects.toThrow('OUTBOX_DATABASE_FAILED');
+});

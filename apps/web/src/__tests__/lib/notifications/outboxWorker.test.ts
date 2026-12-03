@@ -27,6 +27,8 @@ function setup(deliveries = [delivery('email')]) {
         fail: jest.fn().mockImplementation(async (_event, key, outcome) => { deliveries.find(value => value.delivery_key === key)!.status = outcome === 'retry' ? 'pending' : outcome; }),
         finish: jest.fn().mockResolvedValue(undefined), prune: jest.fn().mockResolvedValue(0),
         enqueueReminders: jest.fn().mockResolvedValue(0),
+        enqueueReviewReminders: jest.fn().mockResolvedValue(0),
+        reviewSkipReason: jest.fn().mockResolvedValue(null),
     };
     const plan = jest.fn().mockResolvedValue([]);
     const send = jest.fn().mockResolvedValue('provider-receipt');
@@ -263,5 +265,74 @@ describe('push to a removed app install', () => {
         deps = setup([{ ...delivery('push', 'failed'), last_error_code: 'push_InvalidCredentials' }]);
         await runBookingNotificationWorker(deps);
         expect(deps.store.finish).toHaveBeenLastCalledWith(event, 'failed', 'delivery_requires_review', 0);
+    });
+});
+
+describe('review requests (docs/REVIEW_REQUESTS.md)', () => {
+    const reviewEvent = (type: 'review_request' | 'review_reminder', prepared_at: string | null = null) => ({ ...event, event_type: type, prepared_at });
+    const paidBooking = { id: 'booking', status: 'paid', notification_revision: 4, start_at: '2034-01-01T08:00:00Z', end_at: '2034-01-01T09:00:00Z' };
+    const after = Date.parse('2034-01-01T11:00:00Z');
+    const claimOnce = (deps: ReturnType<typeof setup>, value: OutboxEvent) =>
+        deps.store.claim.mockImplementation(async (exclude: string[]) => exclude.includes(event.id) ? [] : [value]);
+
+    test('every run enqueues review reminders and reports how many; a failure is counted, not thrown', async () => {
+        let deps = setup(); deps.store.enqueueReviewReminders.mockResolvedValue(2);
+        expect((await runBookingNotificationWorker(deps)).reviewReminders).toBe(2);
+        deps = setup(); const cause = new Error('rpc down');
+        deps.store.enqueueReviewReminders.mockRejectedValue(cause);
+        const result = await runBookingNotificationWorker(deps);
+        expect(result).toMatchObject({ errors: 1, reviewReminders: 0 });
+        expect(deps.send).toHaveBeenCalledTimes(1);
+        expect(logError).toHaveBeenCalledWith('BookingNotificationWorker', 'Review reminders could not be enqueued', { error: cause });
+    });
+
+    test.each(['review_request', 'review_reminder'] as const)('a %s of a paid visit that already started is checked, planned and sent', async (type) => {
+        const deps = setup(); claimOnce(deps, reviewEvent(type));
+        deps.store.booking.mockResolvedValue(paidBooking);
+        const planned = [{ key: 'push:hash', channel: 'push', payload: { data: { type: 'review_request' } } }];
+        deps.plan.mockResolvedValue(planned);
+        await runBookingNotificationWorker({ ...deps, now: () => after });
+        expect(deps.store.reviewSkipReason).toHaveBeenCalledWith(expect.objectContaining({ event_type: type }));
+        expect(deps.plan).toHaveBeenCalledWith(expect.objectContaining({ id: 'booking' }), type);
+        expect(deps.store.prepare).toHaveBeenCalledWith(expect.anything(), planned);
+        expect(deps.store.finish).toHaveBeenLastCalledWith(expect.objectContaining({ event_type: type }), 'sent', '', 0);
+    });
+
+    test('a skip reason from the database closes the event without planning', async () => {
+        const deps = setup(); claimOnce(deps, reviewEvent('review_request'));
+        deps.store.booking.mockResolvedValue(paidBooking);
+        deps.store.reviewSkipReason.mockResolvedValue('review_exists');
+        await runBookingNotificationWorker({ ...deps, now: () => after });
+        expect(deps.plan).not.toHaveBeenCalled(); expect(deps.send).not.toHaveBeenCalled();
+        expect(deps.store.finish).toHaveBeenLastCalledWith(expect.anything(), 'obsolete', 'review_exists', 0);
+    });
+
+    test('no channel to the client: obsolete no_channel, nothing prepared, so it does not count as asked', async () => {
+        const deps = setup(); claimOnce(deps, reviewEvent('review_request'));
+        deps.store.booking.mockResolvedValue(paidBooking);
+        await runBookingNotificationWorker({ ...deps, now: () => after });
+        expect(deps.store.prepare).not.toHaveBeenCalled();
+        expect(deps.store.finish).toHaveBeenLastCalledWith(expect.anything(), 'obsolete', 'no_channel', 0);
+    });
+
+    test.each([
+        ['cancelled', 4, 'booking_revision_changed'],
+        ['confirmed', 4, 'booking_revision_changed'],
+        ['paid', 5, 'booking_revision_changed'],
+    ])('a request for a %s booking at revision %s is closed without asking the database', async (status, revision, code) => {
+        const deps = setup(); claimOnce(deps, reviewEvent('review_request'));
+        deps.store.booking.mockResolvedValue({ ...paidBooking, status, notification_revision: revision });
+        await runBookingNotificationWorker({ ...deps, now: () => after });
+        expect(deps.store.reviewSkipReason).not.toHaveBeenCalled(); expect(deps.plan).not.toHaveBeenCalled();
+        expect(deps.store.finish).toHaveBeenLastCalledWith(expect.anything(), 'obsolete', code, 0);
+    });
+
+    test('a prepared request is retried from its stored deliveries without a new check or plan', async () => {
+        const deps = setup([delivery('telegram')]); claimOnce(deps, reviewEvent('review_request', '2034-01-01T10:00:00Z'));
+        deps.store.booking.mockResolvedValue(paidBooking);
+        await runBookingNotificationWorker({ ...deps, now: () => after });
+        expect(deps.store.reviewSkipReason).not.toHaveBeenCalled(); expect(deps.plan).not.toHaveBeenCalled();
+        expect(deps.send).toHaveBeenCalledTimes(1);
+        expect(deps.store.finish).toHaveBeenLastCalledWith(expect.anything(), 'sent', '', 0);
     });
 });

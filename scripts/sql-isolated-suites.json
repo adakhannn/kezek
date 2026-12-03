@@ -60,5 +60,6 @@
   "test-guest-booking-limits-isolated.cjs",
   "test-billing-isolated.cjs",
   "test-audience-split-isolated.cjs",
-  "test-ratings-v2-isolated.cjs"
+  "test-ratings-v2-isolated.cjs",
+  "test-review-requests-isolated.cjs"
 ]
