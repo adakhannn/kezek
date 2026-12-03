@@ -1,9 +1,10 @@
 'use client';
 
-import { audienceVisibleTo, salonSideFor } from '@shared-client/audience';
+import { salonSideFor } from '@shared-client/audience';
 import { usePathname, useRouter, useSearchParams } from 'next/navigation';
 import { useEffect, useMemo, useState } from 'react';
 
+import { visibleBookingServices } from './bookingAudience';
 import { AuthChoiceModal } from './components/AuthChoiceModal';
 import { BookingConfirmModal } from './components/BookingConfirmModal';
 import { BookingFormSections } from './components/BookingFormSections';
@@ -44,11 +45,6 @@ export default function BookingForm({ data }: { data: Data }) {
         initial: data.viewerAudience ?? null,
         signedIn: !!data.viewerSignedIn,
     });
-    const services = useMemo(
-        () => allServices.filter((service) => audienceVisibleTo(service.audience, audience)),
-        [allServices, audience],
-    );
-    const salonSide = salonSideFor(biz.audience, allServices.map((service) => service.audience), audience);
     const showAudienceSwitch = allServices.some((service) => service.audience && service.audience !== 'all');
     const toast = useToast();
     const searchParams = useSearchParams();
@@ -82,9 +78,18 @@ export default function BookingForm({ data }: { data: Data }) {
         bizTz: biz.tz,
         branches,
         searchParams,
-        services,
+        services: allServices,
         staff,
     });
+    // Services for the client's side or for everyone, plus those already chosen (a link, a restored
+    // selection): a requested service of the other side is kept, not silently dropped.
+    const services = useMemo(
+        () => visibleBookingServices(allServices, audience, serviceIds),
+        [allServices, audience, serviceIds],
+    );
+    const salonSide = serviceIds.length > 0
+        ? null
+        : salonSideFor(biz.audience, allServices.map((service) => service.audience), audience);
 
     const { data: branchPromotions = [], error: branchPromotionsError } = useBranchPromotions(branchId || null);
     useEffect(() => {

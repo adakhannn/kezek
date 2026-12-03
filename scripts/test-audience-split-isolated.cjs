@@ -6,6 +6,9 @@
 // businesses.audience column (column-level SELECT) while the tables stay closed otherwise; that the checks
 // refuse unknown values; that update_service_group writes p_audience into the whole group, keeps it when
 // NULL and gives added branches the group's value; and that a re-run changes nothing.
+// 20261209090100_audience_bookable_side_service: the side's service must be performed by an active master
+// with a schedule (a unisex salon whose men's service has no master is not listed for men), and a salon
+// kept visible only by upcoming bookings is listed for the side of the booked service (single or complex).
 const assert = require('node:assert/strict');
 const fs = require('node:fs');
 const path = require('node:path');
@@ -18,6 +21,7 @@ const migrations = path.join(__dirname, '..', 'supabase', 'migrations');
 const read = (file) => fs.readFileSync(path.join(migrations, file), 'utf8').replace(/\r/g, '');
 const bookableMigration = read('20261130090000_public_bookable_businesses.sql');
 const migration = read('20261209090000_audience_split.sql');
+const sideServiceMigration = read('20261209090100_audience_bookable_side_service.sql');
 
 const container = `kezek-audience-split-${randomUUID()}`;
 const docker = (args, input = '') => new Promise((resolve, reject) => {
@@ -50,6 +54,11 @@ const CASES = {
     ALL_UNISEX: { n: 6, audience: 'all', services: [['all', true]] },
     MEN_INACTIVE: { n: 7, audience: 'all', services: [['women', true], ['men', false]] },
     NOT_BOOKABLE_MEN: { n: 8, audience: 'men', services: [['men', true]], bookable: false },
+    // The men's service has no master: men cannot book here (review finding of 3 December).
+    SIDE_NO_MASTER: { n: 9, audience: 'all', services: [['women', true], ['men', true]] },
+    // Nobody can book now, but an upcoming booking keeps the salon findable for the booked side.
+    BOOKINGS_ONLY: { n: 10, audience: 'all', services: [['men', true], ['women', true]], bookable: false, booking: 'single' },
+    BOOKINGS_ONLY_COMPLEX: { n: 11, audience: 'all', services: [['women', true]], bookable: false, booking: 'complex' },
 };
 
 const fixture = `
@@ -93,7 +102,7 @@ alter default privileges for role postgres in schema public revoke execute on fu
 alter default privileges for role postgres revoke execute on functions from public;
 `;
 
-function businessSql(name, { n, services, bookable = true }) {
+function businessSql(name, { n, services, bookable = true, booking }) {
     const lines = [
         `insert into public.businesses(id, name) values ('${biz(n)}', '${name}');`,
         `insert into public.branches(id, biz_id, name) values ('${branch(n)}', '${biz(n)}', 'Branch ${n}');`,
@@ -107,6 +116,15 @@ function businessSql(name, { n, services, bookable = true }) {
         lines.push(`insert into public.services(id, biz_id, branch_id, name_ru, active) values ('${service(n, k)}', '${biz(n)}', '${branch(n)}', 'Service ${n}.${k}', ${active});`);
     });
     lines.push(`insert into public.service_staff(service_id, staff_id) values ('${service(n, 0)}', '${staff(n)}');`);
+    if (booking === 'single') {
+        lines.push(`insert into public.bookings(biz_id, service_id, start_at, status) values ('${biz(n)}', '${service(n, 0)}', now() + interval '2 days', 'confirmed');`);
+        // A cancelled booking of the other service does not count.
+        lines.push(`insert into public.bookings(biz_id, service_id, start_at, status) values ('${biz(n)}', '${service(n, 1)}', now() + interval '2 days', 'cancelled');`);
+    }
+    if (booking === 'complex') {
+        lines.push(`insert into public.bookings(id, biz_id, service_id, start_at, status) values ('${id(700 + n)}', '${biz(n)}', null, now() + interval '2 days', 'hold');`);
+        lines.push(`insert into public.booking_services(booking_id, service_id) values ('${id(700 + n)}', '${service(n, 0)}');`);
+    }
     return lines.join('\n');
 }
 
@@ -127,6 +145,9 @@ const expectedFor = (side) => Object.entries({
     ALL_UNISEX: { women: true, men: true },
     MEN_INACTIVE: { women: true, men: false },
     NOT_BOOKABLE_MEN: { women: false, men: false },
+    SIDE_NO_MASTER: { women: true, men: false },
+    BOOKINGS_ONLY: { women: false, men: true },
+    BOOKINGS_ONLY_COMPLEX: { women: true, men: false },
 }).filter(([, sides]) => sides[side]).map(([name]) => biz(CASES[name].n)).sort().join(',');
 
 let created = false;
@@ -155,6 +176,7 @@ let created = false;
         await assert.rejects(asRole('anon', 'select audience from public.businesses'), /does not exist|permission denied/);
 
         await sql(migration);
+        await sql(sideServiceMigration);
         await sql(Object.entries(CASES).map(([name, c]) => audienceSql(name, c)).join('\n'));
 
         // Existing and new rows default to `all`; profiles to NULL.
@@ -178,6 +200,17 @@ let created = false;
             assert.equal(await asRole(role, `select array_to_string(public.public_bookable_business_ids_for(null), ',')`), bookable, `${role} null`);
         }
         assert.ok(!bookable.includes(biz(CASES.NOT_BOOKABLE_MEN.n)), 'a business nobody can book stays out');
+        // A salon kept only by bookings is in the plain list; the side list follows the booked service.
+        assert.ok(bookable.includes(biz(CASES.BOOKINGS_ONLY.n)) && bookable.includes(biz(CASES.BOOKINGS_ONLY_COMPLEX.n)));
+
+        // The men's service of SIDE_NO_MASTER gets a master: men can book there now.
+        const noMaster = CASES.SIDE_NO_MASTER.n;
+        await sql(`insert into public.service_staff(service_id, staff_id) values ('${service(noMaster, 1)}', '${staff(noMaster)}')`);
+        assert.ok((await asRole('anon', `select array_to_string(public.public_bookable_business_ids_for('men'), ',')`)).includes(biz(noMaster)));
+        // An inactive link or an inactive master does not count.
+        await sql(`update public.service_staff set is_active = false where service_id = '${service(noMaster, 1)}'`);
+        assert.ok(!(await asRole('anon', `select array_to_string(public.public_bookable_business_ids_for('men'), ',')`)).includes(biz(noMaster)));
+        await sql(`delete from public.service_staff where service_id = '${service(noMaster, 1)}'`);
         for (const invalid of ['all', 'kids', '']) {
             await assert.rejects(asRole('anon', `select public.public_bookable_business_ids_for('${invalid}')`), /INVALID_AUDIENCE/, invalid);
         }
@@ -225,6 +258,7 @@ let created = false;
         // Re-running changes nothing.
         const before = await sql(`select md5(string_agg(concat_ws(':', id, audience), ',' order by id)) from (select id, audience from public.businesses union all select id, audience from public.services) x`);
         await sql(migration);
+        await sql(sideServiceMigration);
         assert.equal(await sql(`select md5(string_agg(concat_ws(':', id, audience), ',' order by id)) from (select id, audience from public.businesses union all select id, audience from public.services) x`), before);
         assert.equal(await asRole('anon', `select array_to_string(public.public_bookable_business_ids_for('men'), ',')`), expectedFor('men'));
 

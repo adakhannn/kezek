@@ -81,6 +81,21 @@ it('with a side: the list is narrowed in SQL and the switch replaces the card', 
     expect(global.fetch).toHaveBeenCalledWith('/api/profile/audience', expect.objectContaining({ method: 'POST', body: JSON.stringify({ audience: 'women' }) }));
 });
 
+it('a failed profile save undoes the switch: cookie and highlight go back, no refresh', async () => {
+    (resolveViewerAudience as jest.Mock).mockResolvedValue({ audience: 'men', signedIn: true });
+    setup([salon]);
+    document.cookie = 'kezek_audience=men; path=/';
+    global.fetch = jest.fn().mockResolvedValue({ ok: false, status: 500 });
+
+    render(await Home({ searchParams: Promise.resolve({}) }));
+    await act(async () => { fireEvent.click(screen.getByRole('button', { name: ru['audience.option.women'] })); });
+
+    expect(document.cookie).toContain('kezek_audience=men');
+    expect(screen.getByRole('button', { name: ru['audience.option.men'] }).getAttribute('aria-pressed')).toBe('true');
+    expect(screen.getByRole('alert').textContent).toBe(ru['audience.saveError']);
+    expect(mockRefresh).not.toHaveBeenCalled();
+});
+
 it('an empty side says so and offers the other side', async () => {
     (resolveViewerAudience as jest.Mock).mockResolvedValue({ audience: 'men', signedIn: false });
     setup([]);

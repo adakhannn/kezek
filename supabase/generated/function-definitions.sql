@@ -8169,9 +8169,12 @@ CREATE OR REPLACE FUNCTION public.public_bookable_business_ids_for(p_audience te
  STABLE SECURITY DEFINER
  SET search_path TO 'pg_catalog', 'public'
 AS $function$
+declare
+    v_bookable uuid[];
 begin
+    v_bookable := public.public_bookable_business_ids();
     if p_audience is null then
-        return public.public_bookable_business_ids();
+        return v_bookable;
     end if;
     if p_audience not in ('women', 'men') then
         raise exception using errcode = '22023', message = 'INVALID_AUDIENCE';
@@ -8179,13 +8182,50 @@ begin
     return (
         select coalesce(array_agg(b.id order by b.id), '{}'::uuid[])
         from public.businesses b
-        where b.id = any(public.public_bookable_business_ids())
-          and exists (
-              select 1
-              from public.services s
-              where s.biz_id = b.id
-                and s.active is true
-                and (case when b.audience = 'all' then s.audience else b.audience end) in (p_audience, 'all')
+        where b.id = any(v_bookable)
+          and (
+              exists (
+                  select 1
+                  from public.services s
+                  join public.service_staff ss on ss.service_id = s.id and ss.is_active is true
+                  join public.staff st on st.id = ss.staff_id and st.biz_id = b.id and st.is_active is true
+                  where s.biz_id = b.id
+                    and s.active is true
+                    and (case when b.audience = 'all' then s.audience else b.audience end) in (p_audience, 'all')
+                    and (
+                        exists (
+                            select 1 from public.staff_schedule_versions v
+                            where v.staff_id = st.id and v.biz_id = b.id and v.kind = 'week'
+                        )
+                        or exists (
+                            select 1 from public.staff_schedule_rules r
+                            where r.staff_id = st.id
+                              and r.biz_id = b.id
+                              and r.is_active is true
+                              and case
+                                  when r.kind = 'date'
+                                      then r.date_on >= (now() at time zone coalesce(nullif(b.tz, ''), 'Asia/Bishkek'))::date
+                                  else r.date_to is null
+                                      or r.date_to >= (now() at time zone coalesce(nullif(b.tz, ''), 'Asia/Bishkek'))::date
+                              end
+                        )
+                        or exists (
+                            select 1 from public.working_hours w
+                            where w.staff_id = st.id and w.biz_id = b.id
+                        )
+                    )
+              )
+              or exists (
+                  select 1
+                  from public.bookings bk
+                  join public.services s on s.biz_id = b.id
+                       and (s.id = bk.service_id
+                            or exists (select 1 from public.booking_services bs where bs.booking_id = bk.id and bs.service_id = s.id))
+                  where bk.biz_id = b.id
+                    and bk.start_at > now()
+                    and bk.status not in ('cancelled', 'no_show')
+                    and (case when b.audience = 'all' then s.audience else b.audience end) in (p_audience, 'all')
+              )
           )
     );
 end;

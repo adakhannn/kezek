@@ -44,6 +44,8 @@ export function useAudienceChoice({ initial, signedIn, onChanged }: ChoiceOption
     }, [initial]);
 
     const choose = useCallback(async (value: ClientAudience) => {
+        const previous = audience;
+        const previousCookie = readAudienceCookie();
         setAudience(value);
         setFailed(false);
         writeAudienceCookie(value);
@@ -57,14 +59,19 @@ export function useAudienceChoice({ initial, signedIn, onChanged }: ChoiceOption
                 });
                 if (!response.ok) throw new Error(`HTTP ${response.status}`);
             } catch (error) {
+                // The profile wins on the next server render, so a half-saved switch would flip back on
+                // its own: undo it now and say so, without refreshing the page.
                 logWarn('Audience', 'Could not save the audience choice to the profile', error);
+                setAudience(previous);
+                writeAudienceCookie(previousCookie);
                 setFailed(true);
+                return;
             } finally {
                 setSaving(false);
             }
         }
         onChanged?.(value);
-    }, [onChanged, signedIn]);
+    }, [audience, onChanged, signedIn]);
 
     return { audience, choose, saving, failed };
 }
