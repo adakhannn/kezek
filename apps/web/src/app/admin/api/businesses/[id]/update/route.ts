@@ -119,6 +119,11 @@ export async function PATCH(req: Request, context: unknown) {
             updates.is_approved = !!body.is_approved;
         }
 
+        // «Для кого салон» (docs/AUDIENCE_SPLIT.md); the schema accepts only women, men or all.
+        if (body.audience !== undefined) {
+            updates.audience = body.audience;
+        }
+
         if (Object.keys(updates).length === 0) {
             return NextResponse.json({ ok: true, data: existing });
         }

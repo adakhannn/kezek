@@ -24,4 +24,5 @@ export const serverCommonKy = {
     'server.common.deleteFailed': 'Өчүрүү мүмкүн болгон жок. Кайра аракет кылыңыз.',
     'server.common.dnsLookupFailed': 'Сайттын сервери маалымат базасынын дарегин таба алган жок.',
     'server.common.imageTooManyPixels': 'Сүрөт өтө чоң: ар бир тарабы 10 000 пикселден ашпашы керек.',
+    'server.common.audienceInvalid': '«Кимге» мааниси туура эмес: women, men же all гана болот',
 } as const;

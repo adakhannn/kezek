@@ -1,5 +1,6 @@
 'use client';
 
+import { audienceVisibleTo, salonSideFor } from '@shared-client/audience';
 import { usePathname, useRouter, useSearchParams } from 'next/navigation';
 import { useEffect, useMemo, useState } from 'react';
 
@@ -23,6 +24,7 @@ import { useServicesFilter } from './hooks/useServicesFilter';
 import { useTemporaryTransfers } from './hooks/useTemporaryTransfers';
 import type { Data, ServiceStaffRow } from './types';
 
+import { AudienceSalonHint, AudienceSwitch, useAudienceChoice } from '@/app/_components/AudienceControls';
 import { useLanguage } from '@/app/_components/i18n/LanguageProvider';
 import { ToastContainer } from '@/components/ui/Toast';
 import { useToast } from '@/hooks/useToast';
@@ -34,8 +36,20 @@ import { logDebug, logError, logWarn } from '@/lib/log';
 import { getBusinessTimezone, toLabel } from '@/lib/time';
 
 export default function BookingForm({ data }: { data: Data }) {
-    const { biz, branches, services, staff } = data;
+    const { biz, branches, services: allServices, staff } = data;
     const { t, locale } = useLanguage();
+    // «Для кого» (docs/AUDIENCE_SPLIT.md): the form offers the services for the client's side or for
+    // everyone. It is a visibility choice: the switch shows the other side, the server books any service.
+    const { audience, choose: chooseAudience, saving: audienceSaving } = useAudienceChoice({
+        initial: data.viewerAudience ?? null,
+        signedIn: !!data.viewerSignedIn,
+    });
+    const services = useMemo(
+        () => allServices.filter((service) => audienceVisibleTo(service.audience, audience)),
+        [allServices, audience],
+    );
+    const salonSide = salonSideFor(biz.audience, allServices.map((service) => service.audience), audience);
+    const showAudienceSwitch = allServices.some((service) => service.audience && service.audience !== 'all');
     const toast = useToast();
     const searchParams = useSearchParams();
     const router = useRouter();
@@ -170,7 +184,7 @@ export default function BookingForm({ data }: { data: Data }) {
         serviceCurrent,
         servicesForBooking,
         staffCurrent,
-        staffFiltered,
+        staffFiltered: staffOnDay,
         totalDurationStep4,
         totalPriceFromStep4,
         totalPriceToStep4,
@@ -194,6 +208,14 @@ export default function BookingForm({ data }: { data: Data }) {
         workingLocations,
         staffAvailabilityReady: !transfersLoading && !transfersError,
     });
+
+    // A master is offered only when they perform a service the client sees.
+    const staffFiltered = useMemo(
+        () => (audience && serviceToStaffMap
+            ? staffOnDay.filter((member) => services.some((service) => serviceToStaffMap.get(service.id)?.has(member.id)))
+            : staffOnDay),
+        [audience, serviceToStaffMap, services, staffOnDay],
+    );
 
     const guestBooking = useGuestBooking({
         businessTz,
@@ -402,6 +424,18 @@ export default function BookingForm({ data }: { data: Data }) {
                     <PromotionsList promotions={branchPromotions} t={t} />
                 ) : null}
 
+                {showAudienceSwitch ? (
+                    <AudienceSwitch
+                        value={audience}
+                        onChange={(value) => void chooseAudience(value)}
+                        disabled={audienceSaving}
+                        className="w-full sm:w-auto"
+                    />
+                ) : null}
+
+                {salonSide ? (
+                    <AudienceSalonHint side={salonSide} onSwitch={(value) => void chooseAudience(value)} />
+                ) : (<>
                 <BookingSteps
                     stepsMeta={stepsMeta}
                     step={step}
@@ -468,6 +502,7 @@ export default function BookingForm({ data }: { data: Data }) {
                     onStaffSelect={handleStaffSelect}
                     onRetrySlots={retryAvailability}
                 />
+                </>)}
             </div>
 
             <AuthChoiceModal

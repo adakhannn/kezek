@@ -1,5 +1,7 @@
 'use client';
 
+import type { BusinessAudience } from '@shared-client/audience';
+
 import ServiceForm from '../ServiceForm';
 
 import { useLanguage } from '@/app/_components/i18n/LanguageProvider';
@@ -15,16 +17,19 @@ type SvcForClient = {
     price_to: number;
     active: boolean;
     branch_id: string;
+    audience?: BusinessAudience;
 };
 
 export default function EditServicePageClient({
     svc,
     branches,
     serviceBranchIds,
+    businessAudience = 'all',
 }: {
     svc: SvcForClient;
     branches: { id: string; name: string }[];
     serviceBranchIds: string[];
+    businessAudience?: BusinessAudience;
 }) {
     const { t } = useLanguage();
 
@@ -54,8 +59,10 @@ export default function EditServicePageClient({
                         active: svc.active,
                         branch_id: svc.branch_id,
                         branch_ids: serviceBranchIds,
+                        audience: svc.audience ?? 'all',
                     }}
                     branches={branches}
+                    businessAudience={businessAudience}
                     apiBase="/api/services"
                 />
             </div>

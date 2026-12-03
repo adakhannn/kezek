@@ -24,4 +24,5 @@ export const serverCommonEn = {
     'server.common.deleteFailed': 'Could not delete. Please try again.',
     'server.common.dnsLookupFailed': 'The site server could not resolve the database address.',
     'server.common.imageTooManyPixels': 'The photo is too large: at most 10,000 pixels on each side.',
+    'server.common.audienceInvalid': 'Invalid audience: use women, men or all',
 } as const;

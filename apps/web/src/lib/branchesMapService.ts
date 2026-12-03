@@ -1,3 +1,5 @@
+import type { ClientAudience } from '@shared-client/audience';
+
 import { businessOf, coordinate, loadApprovedBranches, type BranchDiscoveryClient } from '@/lib/branches/approvedBranches';
 import { logError } from '@/lib/log';
 import { loadPublicCategoryLabels, type PublicCategoryClient } from '@/lib/publicCategoryLabels';
@@ -28,17 +30,19 @@ export type BranchesMapResult =
           status: number;
       };
 
-/** Active branches of approved businesses that have coordinates. */
+/** Active branches of approved businesses that have coordinates; with `audience`, of businesses for that side. */
 export async function listBranchesMap({
     supabase,
     cityId,
     categoryId,
+    audience = null,
 }: {
     supabase: BranchDiscoveryClient & PublicCategoryClient;
     cityId?: string;
     categoryId?: string;
+    audience?: ClientAudience | null;
 }): Promise<BranchesMapResult> {
-    const result = await loadApprovedBranches(supabase, { cityId, categoryId });
+    const result = await loadApprovedBranches(supabase, { cityId, categoryId, audience });
     if (!result.ok) {
         // Database error text stays in the server log; this endpoint is public.
         logError('BranchesMap', 'Error loading branches', result.message);

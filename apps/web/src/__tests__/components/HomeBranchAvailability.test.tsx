@@ -12,6 +12,7 @@ jest.mock('@/app/_components/i18n/LanguageProvider', () => ({ useLanguage: jest.
 jest.mock('@/app/_components/i18n/server', () => ({ getServerLocale: jest.fn(), getT: jest.fn() }));
 jest.mock('@/lib/supabaseHelpers', () => ({ createSupabaseServerClient: jest.fn() }));
 jest.mock('@/lib/analyticsTrackEvent', () => ({ HomeViewTracker: () => null }));
+jest.mock('@/lib/clientAudience', () => ({ resolveViewerAudience: async () => ({ audience: null, signedIn: false }) }));
 jest.mock('@/lib/publicCategoryLabels', () => ({
     loadPublicCategoryLabels: jest.fn().mockResolvedValue({}),
     publicCategoryLabel: (_labels: unknown, value: string) => value,

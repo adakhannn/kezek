@@ -17,7 +17,7 @@ export async function updateBusinessContactSettings(params: {
     if (!parsed.success) {
         return { ok: false as const, status: 400, error: 'validation', message: parsed.error.issues[0].message };
     }
-    const { tz, description, shift_open_radius_m: shiftOpenRadius, ...contacts } = parsed.data;
+    const { tz, description, shift_open_radius_m: shiftOpenRadius, audience, ...contacts } = parsed.data;
     const validation = validatePublicContactPatch(contacts);
     if (!validation.ok) {
         return {
@@ -35,12 +35,13 @@ export async function updateBusinessContactSettings(params: {
         // Package 3: the salon description, trimmed; empty clears it.
         ...(description === undefined ? {} : { description: normalizeBusinessDescription(description) }),
         ...(shiftOpenRadius === undefined ? {} : { shift_open_radius_m: shiftOpenRadius }),
+        ...(audience === undefined ? {} : { audience }),
     };
     const { data, error } = await params.admin
         .from('businesses')
         .update(patch)
         .eq('id', params.bizId)
-        .select('contact_phone,contact_whatsapp,contact_email,website_url,tz,description,logo_url,shift_open_radius_m')
+        .select('contact_phone,contact_whatsapp,contact_email,website_url,tz,description,logo_url,shift_open_radius_m,audience')
         .maybeSingle();
 
     if (error) {

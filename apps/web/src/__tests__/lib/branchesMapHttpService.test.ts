@@ -31,6 +31,7 @@ describe('branchesMapHttpService', () => {
             supabase: expect.any(Object),
             cityId: 'city-1',
             categoryId: 'spa',
+            audience: null,
         });
         expect(response.status).toBe(200);
         expect(body.data).toHaveLength(1);

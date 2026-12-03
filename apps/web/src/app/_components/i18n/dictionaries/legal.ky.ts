@@ -67,7 +67,7 @@ export const legalKy = {
     'legal.privacy.s7.p': 'Сервис зарыл cookies гана колдонот. Аналитикалык жана жарнамалык cookies жок. Браузерде cookies тыюу салынса, сайтта аккаунтка кирүү мүмкүн болбойт.',
     'legal.privacy.s7.types': 'Сайт кайсы cookies коёт:',
     'legal.privacy.s7.i1': 'Кирүү cookies (sb-…) — сеанс иштеп турганда аккаунтта калышыңыз үчүн',
-    'legal.privacy.s7.i2': 'kezek_lang — сайттын тили, 1 жыл; kezek_preferred_cabinet жана kezek_staff_id — кайсы кабинетти жана кайсы чебер карточкасын ачуу',
+    'legal.privacy.s7.i2': 'kezek_lang — сайттын тили, 1 жыл; kezek_audience — салондорду кимге көрсөтүү (аялдарга же эркектерге), 1 жыл; kezek_preferred_cabinet жана kezek_staff_id — кайсы кабинетти жана кайсы чебер карточкасын ачуу',
     'legal.privacy.s7.i3': 'kezek_yandex_*, __Host-kezek-telegram-login — Яндекс жана Telegram аркылуу кирүүнү коргоо, бир нече мүнөт',
     'legal.privacy.s7.i4': 'Сайт ошондой эле браузерде тилди жана кирүүдөн мурун тандалган жазылууну сактайт; тиркеме сеансты жана тилди телефондун корголгон сактагычында сактайт. Карта бар беттер Яндекс Карталарды, кирүү бети Telegram баскычын жүктөйт',
     'legal.privacy.s8.title': '8. Купуялык саясатындагы өзгөртүүлөр',

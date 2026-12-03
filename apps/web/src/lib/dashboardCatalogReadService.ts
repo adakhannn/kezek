@@ -1,3 +1,5 @@
+import { toBusinessAudience, type BusinessAudience } from '@shared-client/audience';
+
 import type { ManagerBusinessContext } from '@/lib/bizContextResolver';
 import type { DbClient } from '@/lib/supabaseTypes';
 import { getBusinessTimezone } from '@/lib/time';
@@ -21,6 +23,8 @@ export type ServiceRow = {
     price_to: number;
     active: boolean | null;
     branch_id: string;
+    /** Who the service is for (docs/AUDIENCE_SPLIT.md); the same in every copy of the group. */
+    audience?: string | null;
 };
 
 /** One logical service of the management list: the copies of one name_ru across branches. */
@@ -33,6 +37,8 @@ export type GroupedService = {
     price_to: number;
     active: boolean;
     branch_ids: string[];
+    /** Who the service is for: women, men or all (its own value; the salon's side wins when not `all`). */
+    audience: BusinessAudience;
     /** The copy opened for editing. */
     first_id: string;
 };
@@ -59,6 +65,7 @@ export function groupServicesForManagement(services: ServiceRow[], branchFilter:
                 price_to: s.price_to,
                 active: s.active ?? false,
                 branch_ids: [s.branch_id],
+                audience: toBusinessAudience(s.audience),
                 first_id: s.id,
             });
             continue;
@@ -81,18 +88,20 @@ export async function loadServicesOverview(params: {
     bizId: string;
     business: Pick<ManagerBusinessContext, 'name' | 'city'> | null;
     branchFilter: string;
-}): Promise<Result<{ services: GroupedService[]; branches: Branch[]; bizName: string | null; bizCity: string | null }>> {
-    const [{ data: branches, error: branchesError }, { data: services, error }] = await Promise.all([
+}): Promise<Result<{ services: GroupedService[]; branches: Branch[]; bizName: string | null; bizCity: string | null; businessAudience: BusinessAudience }>> {
+    const [{ data: branches, error: branchesError }, { data: services, error }, { data: bizRow, error: bizError }] = await Promise.all([
         params.supabase.from('branches').select('id,name').eq('biz_id', params.bizId).eq('is_active', true).order('name'),
         params.supabase
             .from('services')
-            .select('id,name_ru,name_ky,name_en,duration_min,price_from,price_to,active,branch_id')
+            .select('id,name_ru,name_ky,name_en,duration_min,price_from,price_to,active,branch_id,audience')
             .eq('biz_id', params.bizId)
             .order('name_ru'),
+        params.supabase.from('businesses').select('audience').eq('id', params.bizId).maybeSingle(),
     ]);
     // FE-08: a failed read is an error, never an empty list.
     if (branchesError) return dbFailure('Не удалось загрузить филиалы', branchesError);
     if (error) return dbFailure('Не удалось загрузить услуги', error);
+    if (bizError) return dbFailure('Не удалось загрузить услуги', bizError);
     return {
         ok: true,
         data: {
@@ -100,6 +109,8 @@ export async function loadServicesOverview(params: {
             branches: (branches ?? []) as Branch[],
             bizName: params.business?.name ?? null,
             bizCity: params.business?.city ?? null,
+            // The service form shows «Для кого услуга» only when the salon is for everyone.
+            businessAudience: toBusinessAudience(bizRow?.audience),
         },
     };
 }
@@ -109,18 +120,24 @@ export async function loadServiceForEdit(params: {
     admin: DbClient;
     bizId: string;
     serviceId: string;
-}): Promise<Result<{ service: Omit<ServiceRow, 'active'> & { active: boolean }; branches: Branch[]; serviceBranchIds: string[] }>> {
+}): Promise<Result<{
+    service: Omit<ServiceRow, 'active' | 'audience'> & { active: boolean; audience: BusinessAudience };
+    branches: Branch[];
+    serviceBranchIds: string[];
+    businessAudience: BusinessAudience;
+}>> {
     const { admin, bizId, serviceId } = params;
-    const [{ data: svc, error: svcError }, { data: branches, error: branchesError }] = await Promise.all([
+    const [{ data: svc, error: svcError }, { data: branches, error: branchesError }, { data: bizRow, error: bizError }] = await Promise.all([
         admin
             .from('services')
-            .select('id,name_ru,name_ky,name_en,duration_min,price_from,price_to,active,branch_id,biz_id')
+            .select('id,name_ru,name_ky,name_en,duration_min,price_from,price_to,active,branch_id,biz_id,audience')
             .eq('id', serviceId)
             .eq('biz_id', bizId)
             .maybeSingle(),
         admin.from('branches').select('id,name').eq('biz_id', bizId).eq('is_active', true).order('name'),
+        admin.from('businesses').select('audience').eq('id', bizId).maybeSingle(),
     ]);
-    if (svcError || branchesError) return dbFailure('Не удалось загрузить услугу', svcError ?? branchesError);
+    if (svcError || branchesError || bizError) return dbFailure('Не удалось загрузить услугу', svcError ?? branchesError ?? bizError);
     if (!svc || String(svc.biz_id) !== String(bizId)) {
         return { ok: false, error: 'not_found', message: 'Услуга не найдена', status: 404 };
     }
@@ -145,8 +162,10 @@ export async function loadServiceForEdit(params: {
                 price_to: Number(svc.price_to),
                 active: !!svc.active,
                 branch_id: String(svc.branch_id),
+                audience: toBusinessAudience(svc.audience),
             },
             branches: (branches ?? []) as Branch[],
+            businessAudience: toBusinessAudience(bizRow?.audience),
             serviceBranchIds: Array.from(new Set((copies ?? []).map((row: { branch_id: string }) => row.branch_id))),
         },
     };
@@ -321,10 +340,10 @@ export async function loadBranchForEdit(params: {
 export async function loadBusinessSettings(params: {
     admin: DbClient;
     bizId: string;
-}): Promise<Result<ContactFields & { tz: string; description: string | null; logo_url: string | null; shift_open_radius_m: number | null }>> {
+}): Promise<Result<ContactFields & { tz: string; description: string | null; logo_url: string | null; shift_open_radius_m: number | null; audience: BusinessAudience }>> {
     const { data, error } = await params.admin
         .from('businesses')
-        .select('contact_phone,contact_whatsapp,contact_email,website_url,tz,description,logo_url,shift_open_radius_m')
+        .select('contact_phone,contact_whatsapp,contact_email,website_url,tz,description,logo_url,shift_open_radius_m,audience')
         .eq('id', params.bizId)
         .maybeSingle();
     // FE-08: a blank form after a failed read would erase the real contacts on save.
@@ -339,6 +358,8 @@ export async function loadBusinessSettings(params: {
             description: data.description ?? null,
             logo_url: data.logo_url ?? null,
             shift_open_radius_m: data.shift_open_radius_m ?? null,
+            // «Для кого» (docs/AUDIENCE_SPLIT.md).
+            audience: toBusinessAudience(data.audience),
         },
     };
 }

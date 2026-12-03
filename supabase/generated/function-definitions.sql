@@ -8162,6 +8162,36 @@ end;
 $function$
 ;
 
+-- signature: public.public_bookable_business_ids_for(text)
+CREATE OR REPLACE FUNCTION public.public_bookable_business_ids_for(p_audience text)
+ RETURNS uuid[]
+ LANGUAGE plpgsql
+ STABLE SECURITY DEFINER
+ SET search_path TO 'pg_catalog', 'public'
+AS $function$
+begin
+    if p_audience is null then
+        return public.public_bookable_business_ids();
+    end if;
+    if p_audience not in ('women', 'men') then
+        raise exception using errcode = '22023', message = 'INVALID_AUDIENCE';
+    end if;
+    return (
+        select coalesce(array_agg(b.id order by b.id), '{}'::uuid[])
+        from public.businesses b
+        where b.id = any(public.public_bookable_business_ids())
+          and exists (
+              select 1
+              from public.services s
+              where s.biz_id = b.id
+                and s.active is true
+                and (case when b.audience = 'all' then s.audience else b.audience end) in (p_audience, 'all')
+          )
+    );
+end;
+$function$
+;
+
 -- signature: public.public_bookable_business_ids()
 CREATE OR REPLACE FUNCTION public.public_bookable_business_ids()
  RETURNS uuid[]
@@ -11036,8 +11066,8 @@ end;
 $function$
 ;
 
--- signature: public.update_service_group(uuid,uuid,uuid[],text,text,text,integer,numeric,numeric,boolean)
-CREATE OR REPLACE FUNCTION public.update_service_group(p_biz_id uuid, p_service_id uuid, p_branch_ids uuid[], p_name_ru text, p_name_ky text, p_name_en text, p_duration_min integer, p_price_from numeric, p_price_to numeric, p_active boolean)
+-- signature: public.update_service_group(uuid,uuid,uuid[],text,text,text,integer,numeric,numeric,boolean,text)
+CREATE OR REPLACE FUNCTION public.update_service_group(p_biz_id uuid, p_service_id uuid, p_branch_ids uuid[], p_name_ru text, p_name_ky text, p_name_en text, p_duration_min integer, p_price_from numeric, p_price_to numeric, p_active boolean, p_audience text DEFAULT NULL::text)
  RETURNS jsonb
  LANGUAGE plpgsql
  SECURITY DEFINER
@@ -11046,6 +11076,7 @@ CREATE OR REPLACE FUNCTION public.update_service_group(p_biz_id uuid, p_service_
 AS $function$
 declare
     v_name text;
+    v_audience text;
     v_branches uuid[];
     v_missing uuid[];
     v_keep uuid[];
@@ -11057,10 +11088,14 @@ declare
     v_deleted integer := 0;
     v_archived integer := 0;
 begin
-    select name_ru into v_name from public.services where id = p_service_id and biz_id = p_biz_id;
+    select name_ru, audience into v_name, v_audience from public.services where id = p_service_id and biz_id = p_biz_id;
     if not found then
         raise exception using errcode = '42501', message = 'SERVICE_FORBIDDEN';
     end if;
+    if p_audience is not null and p_audience not in ('women', 'men', 'all') then
+        raise exception using errcode = '22023', message = 'INVALID_AUDIENCE';
+    end if;
+    v_audience := coalesce(p_audience, v_audience);
 
     select array_agg(distinct b) into v_branches from unnest(p_branch_ids) b where b is not null;
     if v_branches is null then
@@ -11099,12 +11134,12 @@ begin
 
     update public.services
        set name_ru = p_name_ru, name_ky = p_name_ky, name_en = p_name_en, duration_min = p_duration_min,
-           price_from = p_price_from, price_to = p_price_to, active = p_active
+           price_from = p_price_from, price_to = p_price_to, active = p_active, audience = v_audience
      where biz_id = p_biz_id and name_ru = v_name and branch_id = any(v_keep);
     get diagnostics v_updated = row_count;
 
-    insert into public.services (biz_id, branch_id, name_ru, name_ky, name_en, duration_min, price_from, price_to, active)
-    select p_biz_id, b, p_name_ru, p_name_ky, p_name_en, p_duration_min, p_price_from, p_price_to, p_active
+    insert into public.services (biz_id, branch_id, name_ru, name_ky, name_en, duration_min, price_from, price_to, active, audience)
+    select p_biz_id, b, p_name_ru, p_name_ky, p_name_en, p_duration_min, p_price_from, p_price_to, p_active, v_audience
       from unnest(v_add) b;
 
     for v_copy in

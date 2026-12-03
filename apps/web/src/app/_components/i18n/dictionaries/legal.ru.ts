@@ -69,7 +69,7 @@ export const legalRu = {
     'legal.privacy.s7.p': 'Сервис использует только необходимые cookies. Аналитических и рекламных cookies нет. Если запретить cookies в браузере, войти в аккаунт на сайте не получится.',
     'legal.privacy.s7.types': 'Какие cookies ставит сайт:',
     'legal.privacy.s7.i1': 'Cookies входа (sb-…) — чтобы вы оставались в аккаунте, пока действует сессия',
-    'legal.privacy.s7.i2': 'kezek_lang — язык сайта, 1 год; kezek_preferred_cabinet и kezek_staff_id — какой кабинет и какую карточку мастера открывать',
+    'legal.privacy.s7.i2': 'kezek_lang — язык сайта, 1 год; kezek_audience — кому показывать салоны (женщинам или мужчинам), 1 год; kezek_preferred_cabinet и kezek_staff_id — какой кабинет и какую карточку мастера открывать',
     'legal.privacy.s7.i3': 'kezek_yandex_*, __Host-kezek-telegram-login — защита входа через Яндекс и Telegram, несколько минут',
     'legal.privacy.s7.i4': 'Сайт также хранит в браузере язык и выбор записи, сделанный до входа; приложение хранит сессию и язык в защищённом хранилище телефона. Страницы с картой загружают Яндекс Карты, страница входа — кнопку Telegram',
     'legal.privacy.s8.title': '8. Изменения в Политике конфиденциальности',

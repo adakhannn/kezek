@@ -1,3 +1,6 @@
+import { isBusinessAudience, type BusinessAudience } from '@shared-client/audience';
+
+import { INVALID_AUDIENCE_CODE, INVALID_AUDIENCE_MESSAGE } from '@/lib/audienceParam';
 import { logError } from '@/lib/log';
 import { nullableArg, type DbRpcClient } from '@/lib/supabaseTypes';
 
@@ -12,6 +15,8 @@ export type ServiceUpdateBody = {
     branch_id?: string;
     branch_ids?: string[];
     service_id?: string;
+    /** Who the service is for (docs/AUDIENCE_SPLIT.md); omitted = unchanged. Saved into the whole group. */
+    audience?: BusinessAudience;
 };
 
 type BaseError = {
@@ -70,6 +75,10 @@ export async function runServiceUpdateFlow({
         return validationError('Минимальная цена не может быть больше максимальной');
     }
 
+    if (body.audience !== undefined && !isBusinessAudience(body.audience)) {
+        return { ok: false, error: INVALID_AUDIENCE_CODE, message: INVALID_AUDIENCE_MESSAGE, status: 400 };
+    }
+
     const branchIds: string[] = body.branch_ids ?? (body.branch_id ? [body.branch_id] : []);
     if (branchIds.length === 0) {
         return validationError('Необходимо указать хотя бы один филиал');
@@ -86,6 +95,8 @@ export async function runServiceUpdateFlow({
         p_price_from: body.price_from,
         p_price_to: body.price_to,
         p_active: !!body.active,
+        // Omitted: update_service_group keeps the group's audience.
+        ...(body.audience ? { p_audience: body.audience } : {}),
     });
     if (!error) return { ok: true };
 

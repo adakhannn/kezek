@@ -1,4 +1,7 @@
+import { isBusinessAudience, type BusinessAudience } from '@shared-client/audience';
+
 import { DATABASE_FAILURE_MESSAGES, reportDatabaseError } from '@/lib/apiErrorHandler';
+import { INVALID_AUDIENCE_CODE, INVALID_AUDIENCE_MESSAGE } from '@/lib/audienceParam';
 import type { DbTableClient } from '@/lib/supabaseTypes';
 
 export type ServiceCreateBody = {
@@ -11,6 +14,8 @@ export type ServiceCreateBody = {
   active?: boolean;
   branch_ids?: string[];
   branch_id?: string | null;
+  /** Who the service is for (docs/AUDIENCE_SPLIT.md); written into every branch copy. Default `all`. */
+  audience?: BusinessAudience;
 };
 
 export type ServiceCreateAdminLike = DbTableClient;
@@ -19,7 +24,7 @@ export type ServiceCreateResult =
   | { ok: true; data: { count: number; ids: string[] } }
   | {
       ok: false;
-      error: 'validation';
+      error: 'validation' | typeof INVALID_AUDIENCE_CODE;
       message: string;
       status: number;
       details?: Record<string, unknown>;
@@ -71,6 +76,11 @@ export async function createServiceRouteEntry(params: {
       status: 400,
     };
   }
+
+  if (body.audience !== undefined && !isBusinessAudience(body.audience)) {
+    return { ok: false, error: INVALID_AUDIENCE_CODE, message: INVALID_AUDIENCE_MESSAGE, status: 400 };
+  }
+  const audience: BusinessAudience = body.audience ?? 'all';
 
   let branchIds = Array.isArray(body.branch_ids) ? body.branch_ids.filter(Boolean) : [];
   if (!branchIds.length && body.branch_id) {
@@ -136,6 +146,7 @@ export async function createServiceRouteEntry(params: {
     price_from,
     price_to,
     active,
+    audience,
   }));
 
   const { data: inserted, error: insErr } = await admin

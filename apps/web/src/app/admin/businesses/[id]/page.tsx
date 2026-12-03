@@ -1,3 +1,4 @@
+import { toBusinessAudience } from '@shared-client/audience';
 import Link from 'next/link';
 import type { ReactNode } from 'react';
 
@@ -32,6 +33,7 @@ type BizRow = {
     contact_email: string | null;
     website_url: string | null;
     branch_limit: number;
+    audience?: string | null;
 };
 
 type OwnerMini = {
@@ -274,6 +276,7 @@ export default async function BusinessDetailPage({ params }: { params: Promise<R
                         website_url: business.website_url,
                         is_approved: isApproved,
                         created_at: business.created_at,
+                        audience: toBusinessAudience(business.audience),
                     }}
                 />
 

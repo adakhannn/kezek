@@ -33,6 +33,7 @@ describe('mobileBusinessesHttpService', () => {
             category: 'spa',
             page: 1,
             limit: 20,
+            audience: null,
         });
         expect(response.status).toBe(200);
         expect(body.data).toHaveLength(1);

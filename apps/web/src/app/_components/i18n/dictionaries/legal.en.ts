@@ -67,7 +67,7 @@ export const legalEn = {
     'legal.privacy.s7.p': 'The Service uses only necessary cookies. There are no analytics or advertising cookies. If you block cookies in your browser, you will not be able to sign in on the website.',
     'legal.privacy.s7.types': 'Cookies the website sets:',
     'legal.privacy.s7.i1': 'Sign-in cookies (sb-…) — keep you signed in while the session lasts',
-    'legal.privacy.s7.i2': 'kezek_lang — the website language, 1 year; kezek_preferred_cabinet and kezek_staff_id — which workspace and which staff profile to open',
+    'legal.privacy.s7.i2': 'kezek_lang — the website language, 1 year; kezek_audience — who to show salons for (women or men), 1 year; kezek_preferred_cabinet and kezek_staff_id — which workspace and which staff profile to open',
     'legal.privacy.s7.i3': 'kezek_yandex_*, __Host-kezek-telegram-login — protect Yandex and Telegram sign-in, a few minutes',
     'legal.privacy.s7.i4': 'The website also keeps your language and the booking choices made before sign-in in your browser; the app keeps your session and language in the phone’s secure storage. Pages with a map load Yandex Maps, and the sign-in page loads the Telegram button',
     'legal.privacy.s8.title': '8. Changes to the Privacy Policy',

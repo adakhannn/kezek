@@ -6,6 +6,8 @@
  * silently dropped matching branches once the catalogue grew.
  */
 
+import type { ClientAudience } from '@shared-client/audience';
+
 import { logWarn } from '@/lib/log';
 import { loadBookableBusinessIds } from '@/lib/publicCatalog';
 import type { DbQueryClient } from '@/lib/supabaseTypes';
@@ -41,6 +43,8 @@ export type ApprovedBranchFilters = {
     categoryId?: string;
     cityId?: string;
     bounds?: GeoBounds;
+    /** The client's side (docs/AUDIENCE_SPLIT.md): only businesses with a service for it; null = all. */
+    audience?: ClientAudience | null;
 };
 
 export type BranchDiscoveryClient = DbQueryClient;
@@ -85,7 +89,7 @@ export async function loadApprovedBranches(
     const categoryId = filters.categoryId?.trim();
     const rows: ApprovedBranchRow[] = [];
     // The map and nearby show only businesses a client can really book (package 3).
-    const bookable = await loadBookableBusinessIds(supabase);
+    const bookable = await loadBookableBusinessIds(supabase, filters.audience ?? null);
     if (!bookable.ok) return { ok: false, message: 'Failed to read bookable businesses' };
     if (!bookable.ids.length) return { ok: true, rows, truncated: false };
 

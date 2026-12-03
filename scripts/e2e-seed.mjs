@@ -32,6 +32,10 @@ export const IDS = {
     serviceHaircut: 'e2e00000-0000-4000-8000-000000000021',
     serviceStyling: 'e2e00000-0000-4000-8000-000000000022',
     serviceColoring: 'e2e00000-0000-4000-8000-000000000023',
+    // «Для кого» (docs/AUDIENCE_SPLIT.md): one service for women and one for men. Their names share no
+    // word with Стрижка / Укладка / Окрашивание, which the specs pick by text.
+    serviceManicure: 'e2e00000-0000-4000-8000-000000000024',
+    serviceBeard: 'e2e00000-0000-4000-8000-000000000025',
     staff: 'e2e00000-0000-4000-8000-000000000031',
     staffMulti: 'e2e00000-0000-4000-8000-000000000032',
     promotionFirstVisit: 'e2e00000-0000-4000-8000-000000000041',
@@ -197,6 +201,12 @@ values
     ('${IDS.serviceStyling}', '${IDS.business}', '${IDS.branch}', 'Укладка', 'Styling', 30, 700, 700, true),
     ('${IDS.serviceColoring}', '${IDS.business}', '${IDS.branch}', 'Окрашивание', 'Coloring', 60, 1500, 1500, true)
 on conflict (id) do nothing;
+
+insert into public.services (id, biz_id, branch_id, name_ru, name_en, duration_min, price_from, price_to, active, audience)
+values
+    ('${IDS.serviceManicure}', '${IDS.business}', '${IDS.branch}', 'Маникюр', 'Manicure', 45, 800, 800, true, 'women'),
+    ('${IDS.serviceBeard}', '${IDS.business}', '${IDS.branch}', 'Оформление бороды', 'Beard trim', 30, 400, 400, true, 'men')
+on conflict (id) do update set audience = excluded.audience;
 
 insert into public.staff (id, biz_id, branch_id, full_name, is_active, user_id, email, phone, percent_master, percent_salon, hourly_rate)
 values

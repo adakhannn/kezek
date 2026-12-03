@@ -2,6 +2,7 @@ import { isValidTimeZone } from '@shared-client/timezone';
 import { z } from 'zod';
 
 import { serverBusinessRu } from '@/app/_components/i18n/dictionaries/serverBusiness.ru';
+import { serverCommonRu } from '@/app/_components/i18n/dictionaries/serverCommon.ru';
 import { BUSINESS_DESCRIPTION_MAX, descriptionLength } from '@/lib/businessProfile';
 
 const contactShape = {
@@ -21,6 +22,9 @@ export const businessTimeZoneSchema = z.string().max(64).refine(isValidTimeZone,
 export const businessDescriptionSchema = z.string().max(5000)
     .refine((value) => descriptionLength(value) <= BUSINESS_DESCRIPTION_MAX, serverBusinessRu['server.business.descriptionTooLong']);
 
+/** Who a salon or a service is for (docs/AUDIENCE_SPLIT.md). */
+export const businessAudienceSchema = z.enum(['women', 'men', 'all'], { message: serverCommonRu['server.common.audienceInvalid'] });
+
 /** The owner's business settings form: public contacts, the time zone and the description (PATCH semantics). */
 export const businessSettingsPatchSchema = z.object({
     ...contactShape,
@@ -28,6 +32,8 @@ export const businessSettingsPatchSchema = z.object({
     description: businessDescriptionSchema.nullable().optional(),
     /** Masters open the day's shift within this many metres of the branch; null switches it off. */
     shift_open_radius_m: z.number().int().min(50).max(5000).nullable().optional(),
+    /** Who the salon is for; clients who chose the other side do not see it in the catalog. */
+    audience: businessAudienceSchema.optional(),
 }).strict()
     .refine((value) => Object.keys(value).length > 0, 'Укажите поля для изменения');
 
@@ -57,4 +63,5 @@ export const businessUpdateSchema = z.object({
     address: z.string().trim().max(2000).nullable().optional(),
     phones: z.array(z.string().trim().min(1).max(100)).max(100).nullable().optional(),
     is_approved: z.boolean().optional(),
+    audience: businessAudienceSchema.optional(),
 }).strict().refine((value) => Object.keys(value).length > 0, 'Укажите поля для изменения');

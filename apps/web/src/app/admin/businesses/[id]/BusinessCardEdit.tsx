@@ -1,5 +1,6 @@
 'use client';
 
+import { BUSINESS_AUDIENCES, type BusinessAudience } from '@shared-client/audience';
 import { useRouter } from 'next/navigation';
 import { useState } from 'react';
 
@@ -10,6 +11,8 @@ import { Button } from '@/components/ui/Button';
 import { Card } from '@/components/ui/Card';
 import { Input } from '@/components/ui/Input';
 import { SectionHeader } from '@/components/ui/SectionHeader';
+import { Select } from '@/components/ui/Select';
+import { AUDIENCE_OPTION_KEYS } from '@/lib/audienceLabels';
 import { slugifyBusinessName } from '@/lib/businessSlug';
 
 type CategoryOption = {
@@ -32,6 +35,8 @@ type Props = {
         website_url: string | null;
         is_approved: boolean;
         created_at: string | null;
+        /** Who the salon is for (docs/AUDIENCE_SPLIT.md). */
+        audience: BusinessAudience;
     };
 };
 
@@ -54,6 +59,7 @@ export function BusinessCardEdit({ bizId, initial, categoryOptions }: Props) {
     });
     const [phonesText, setPhonesText] = useState((initial.phones ?? []).join('\n'));
     const [isApproved, setIsApproved] = useState(initial.is_approved);
+    const [audience, setAudience] = useState<BusinessAudience>(initial.audience);
 
     function reset() {
         setName(initial.name);
@@ -69,6 +75,7 @@ export function BusinessCardEdit({ bizId, initial, categoryOptions }: Props) {
         });
         setPhonesText((initial.phones ?? []).join('\n'));
         setIsApproved(initial.is_approved);
+        setAudience(initial.audience);
         setError(null);
     }
 
@@ -96,6 +103,7 @@ export function BusinessCardEdit({ bizId, initial, categoryOptions }: Props) {
                     phones: phones.length > 0 ? phones : null,
                     ...contacts,
                     is_approved: isApproved,
+                    audience,
                 }),
             });
             const payload = (await response.json()) as { ok?: boolean; error?: string };
@@ -248,6 +256,18 @@ export function BusinessCardEdit({ bizId, initial, categoryOptions }: Props) {
                         </div>
                     </fieldset>
 
+                    <Select
+                        label={t('business.audience.heading')}
+                        value={audience}
+                        onChange={(event) => setAudience(event.target.value as BusinessAudience)}
+                        helperText={t('business.audience.hint')}
+                        data-testid="admin-business-audience"
+                    >
+                        {BUSINESS_AUDIENCES.map((value) => (
+                            <option key={value} value={value}>{t(AUDIENCE_OPTION_KEYS[value])}</option>
+                        ))}
+                    </Select>
+
                     <label className="flex cursor-pointer items-start gap-3 rounded-xl border border-[var(--border-default)] p-4">
                         <input
                             type="checkbox"
@@ -286,6 +306,10 @@ export function BusinessCardEdit({ bizId, initial, categoryOptions }: Props) {
                                       ).format(new Date(initial.created_at))
                                     : '—'
                             }
+                        />
+                        <InfoBlock
+                            label={t('business.audience.heading')}
+                            value={t(AUDIENCE_OPTION_KEYS[initial.audience])}
                         />
                         <InfoBlock
                             label={t('admin.businessDetail.address', 'Адрес')}

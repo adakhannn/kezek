@@ -150,6 +150,8 @@ export type PublicBusinessDto = {
     rating_score: number | null;
     /** The salon photo or logo (package 3); missing from an older server. */
     logo_url?: string | null;
+    /** Who the salon is for: women, men or all (docs/AUDIENCE_SPLIT.md); missing from an older server = all. */
+    audience?: 'women' | 'men' | 'all';
 };
 
 /** One service of a booking (booking_services, in booking order). */

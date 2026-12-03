@@ -1,3 +1,5 @@
+import type { ClientAudience } from '@shared-client/audience';
+
 import { logError } from '@/lib/log';
 import type { DbRpcClient } from '@/lib/supabaseTypes';
 
@@ -8,12 +10,20 @@ import type { DbRpcClient } from '@/lib/supabaseTypes';
  * performed by an active master with a schedule, or upcoming bookings. Every catalog list (home,
  * search, map, nearby, GET /api/mobile/businesses) narrows its query to these ids on the server;
  * the business page asks the same function for one business.
+ *
+ * With a client side (docs/AUDIENCE_SPLIT.md) the list is narrowed in SQL to businesses with an active
+ * service for that side or for everyone (public_bookable_business_ids_for, 20261209090000).
  */
 
 export type BookableIdsResult = { ok: true; ids: string[] } | { ok: false; error: unknown };
 
-export async function loadBookableBusinessIds(supabase: DbRpcClient): Promise<BookableIdsResult> {
-    const { data, error } = await supabase.rpc('public_bookable_business_ids');
+export async function loadBookableBusinessIds(
+    supabase: DbRpcClient,
+    audience: ClientAudience | null = null,
+): Promise<BookableIdsResult> {
+    const { data, error } = audience
+        ? await supabase.rpc('public_bookable_business_ids_for', { p_audience: audience })
+        : await supabase.rpc('public_bookable_business_ids');
     if (error) {
         logError('PublicCatalog', 'Failed to read bookable businesses', error);
         return { ok: false, error };

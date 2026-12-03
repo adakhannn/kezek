@@ -1,3 +1,4 @@
+import { INVALID_AUDIENCE_CODE, INVALID_AUDIENCE_MESSAGE, parseAudienceParam } from '@/lib/audienceParam';
 import {
     boundingBox,
     businessOf,
@@ -47,6 +48,15 @@ function parseNearbyParams(requestUrl: string) {
     const rawCityId = (url.searchParams.get('cityId') ?? '').trim();
     const limitParam = url.searchParams.get('limit');
     const radiusParam = url.searchParams.get('radiusKm');
+    const audience = parseAudienceParam(url.searchParams.get('audience'));
+    if (!audience.ok) {
+        return {
+            ok: false as const,
+            error: INVALID_AUDIENCE_CODE,
+            message: INVALID_AUDIENCE_MESSAGE,
+            status: 400,
+        };
+    }
 
     const v = validateLatLon(latParam != null ? Number(latParam) : undefined, lonParam != null ? Number(lonParam) : undefined);
     if (!v.ok) {
@@ -96,6 +106,7 @@ function parseNearbyParams(requestUrl: string) {
             rawCityId,
             limit,
             radiusKm,
+            audience: audience.audience,
         },
     };
 }
@@ -112,7 +123,7 @@ export async function buildNearbyBranches({
         return parsed;
     }
 
-    const { userLat, userLon, rawCategoryId, rawCityId, limit, radiusKm } = parsed.data;
+    const { userLat, userLon, rawCategoryId, rawCityId, limit, radiusKm, audience } = parsed.data;
 
     try {
         // The bounding box is applied in SQL, so the candidate set is every
@@ -121,6 +132,7 @@ export async function buildNearbyBranches({
             categoryId: rawCategoryId || undefined,
             cityId: rawCityId || undefined,
             bounds: boundingBox(userLat, userLon, radiusKm),
+            audience,
         });
         if (!result.ok) {
             logError('BranchesNearby', 'Error loading branches', result.message);

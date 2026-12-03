@@ -1,3 +1,4 @@
+import { effectiveServiceAudience, toBusinessAudience, type BusinessAudience } from '@shared-client/audience';
 import { cache } from 'react';
 
 import { sanitizeDirectoryLinks } from '@/lib/directoryLinks';
@@ -7,10 +8,10 @@ import { createSupabaseAnonClient } from '@/lib/supabaseHelpers';
 type AnonClient = ReturnType<typeof createSupabaseAnonClient>;
 
 const BUSINESS_COLUMNS =
-    'id,slug,name,address,phones,contact_phone,contact_whatsapp,contact_email,website_url,rating_score,tz,description,logo_url';
+    'id,slug,name,address,phones,contact_phone,contact_whatsapp,contact_email,website_url,rating_score,tz,description,logo_url,audience';
 const BRANCH_COLUMNS =
     'id,name,address,rating_score,directory_links,contact_phone,contact_whatsapp,contact_email,website_url,inherit_business_contacts';
-const SERVICE_COLUMNS = 'id,name_ru,name_ky,name_en,duration_min,price_from,price_to,branch_id';
+const SERVICE_COLUMNS = 'id,name_ru,name_ky,name_en,duration_min,price_from,price_to,branch_id,audience';
 const STAFF_COLUMNS = 'id,full_name,branch_id,avatar_url,rating_score';
 // At most this many active promotions per business are shown; a salon never runs that many at once.
 const PROMOTION_LIMIT = 50;
@@ -33,6 +34,8 @@ export type PublicBusiness = {
     tz?: string | null;
     description?: string | null;
     logo_url?: string | null;
+    /** Who the salon is for (docs/AUDIENCE_SPLIT.md). */
+    audience?: BusinessAudience;
 };
 
 export type PublicBranch = {
@@ -57,6 +60,8 @@ export type PublicService = {
     price_from?: number | null;
     price_to?: number | null;
     branch_id: string;
+    /** The effective audience: the salon's unless it is `all`, else the service's own. */
+    audience?: BusinessAudience;
 };
 
 export type PublicStaff = { id: string; full_name: string; branch_id: string; avatar_url?: string | null; rating_score: number | null };
@@ -111,8 +116,9 @@ export async function readPublicBusinessPage(supabase: AnonClient, slug: string)
         .limit(1)
         .maybeSingle();
     if (business.error) throw new PublicBusinessReadError('business', business.error);
-    const biz = business.data as unknown as PublicBusiness | null;
-    if (!biz) return null;
+    const row = business.data as unknown as PublicBusiness | null;
+    if (!row) return null;
+    const biz: PublicBusiness = { ...row, audience: toBusinessAudience(row.audience) };
 
     const [branchResult, serviceResult, staffResult, promotionResult, bookable, hiddenResult] = await Promise.all([
         supabase
@@ -157,7 +163,9 @@ export async function readPublicBusinessPage(supabase: AnonClient, slug: string)
     return {
         biz,
         branches,
-        services: rows('services', serviceResult as unknown as { data: PublicService[] | null; error: unknown }),
+        services: rows('services', serviceResult as unknown as { data: PublicService[] | null; error: unknown }).map(
+            (service) => ({ ...service, audience: effectiveServiceAudience(biz.audience, service.audience) }),
+        ),
         staff: rows('staff', staffResult as unknown as { data: PublicStaff[] | null; error: unknown }).filter(member => !hidden.has(member.id)),
         promotions: rows('promotions', promotionResult as unknown as { data: PublicBusinessPromotion[] | null; error: unknown }),
         bookable,

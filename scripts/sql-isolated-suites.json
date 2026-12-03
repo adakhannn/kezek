@@ -58,5 +58,6 @@
   "test-staff-invitations-isolated.cjs",
   "test-public-bookable-businesses-isolated.cjs",
   "test-guest-booking-limits-isolated.cjs",
-  "test-billing-isolated.cjs"
+  "test-billing-isolated.cjs",
+  "test-audience-split-isolated.cjs"
 ]

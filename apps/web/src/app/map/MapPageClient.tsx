@@ -1,10 +1,12 @@
 'use client';
 
+import type { ClientAudience } from '@shared-client/audience';
 import Link from 'next/link';
 import { useCallback, useEffect, useRef, useState } from 'react';
 
 import { branchBookingHref } from './branchBookingHref';
 
+import { AudienceEmptyState, AudienceSwitch, useAudienceChoice } from '@/app/_components/AudienceControls';
 import { useLanguage } from '@/app/_components/i18n/LanguageProvider';
 import { bookingCountForm } from '@/lib/bookingCountForm';
 import { escapeHtml } from '@/lib/htmlEscape';
@@ -36,10 +38,16 @@ const DEFAULT_CENTER: [number, number] = [40.5146, 72.803]; // Osh
 const DEFAULT_ZOOM = 12;
 const NEARBY_ZOOM = 14;
 
-type Props = { yandexMapsApiKey?: string | null };
+type Props = {
+    yandexMapsApiKey?: string | null;
+    /** «Для кого» (docs/AUDIENCE_SPLIT.md): the side from the cookie or the profile; null = all. */
+    initialAudience?: ClientAudience | null;
+    signedIn?: boolean;
+};
 
-export default function MapPageClient({ yandexMapsApiKey }: Props) {
+export default function MapPageClient({ yandexMapsApiKey, initialAudience = null, signedIn = false }: Props) {
     const { t, locale } = useLanguage();
+    const { audience, choose: chooseAudience, saving: audienceSaving } = useAudienceChoice({ initial: initialAudience, signedIn });
     const mapRef = useRef<HTMLDivElement>(null);
     const ymapsMapRef = useRef<YMap | null>(null);
     const placemarksRef = useRef<unknown[]>([]);
@@ -64,11 +72,12 @@ export default function MapPageClient({ yandexMapsApiKey }: Props) {
     const hasDistance = nearbyList != null;
     const selectedBranch = displayList.find((branch) => branch.id === selectedId) ?? null;
 
-    const fetchMap = useCallback(async (catId: string) => {
+    const fetchMap = useCallback(async (catId: string, side: ClientAudience | null) => {
         setLoading(true);
         try {
             const params = new URLSearchParams();
             if (catId) params.set('categoryId', catId);
+            if (side) params.set('audience', side);
             const res = await fetch(`/api/branches/map?${params}`);
             const json = await res.json();
             if (!json?.ok) throw new Error(json?.message ?? 'Failed to load');
@@ -98,8 +107,8 @@ export default function MapPageClient({ yandexMapsApiKey }: Props) {
     }, []);
 
     useEffect(() => {
-        fetchMap(categoryId);
-    }, [categoryId, fetchMap]);
+        fetchMap(categoryId, audience);
+    }, [audience, categoryId, fetchMap]);
 
     useEffect(() => {
         let destroyed = false;
@@ -213,6 +222,7 @@ export default function MapPageClient({ yandexMapsApiKey }: Props) {
                 try {
                     const params = new URLSearchParams({ lat: String(lat), lon: String(lon), limit: '20' });
                     if (categoryId) params.set('categoryId', categoryId);
+                    if (audience) params.set('audience', audience);
                     const res = await fetch(`/api/branches/nearby?${params}`);
                     const json = await res.json();
                     if (!json?.ok) throw new Error(json?.message ?? 'Failed');
@@ -245,7 +255,7 @@ export default function MapPageClient({ yandexMapsApiKey }: Props) {
             },
             { enableHighAccuracy: false, timeout: 20000, maximumAge: 300000 }
         );
-    }, [categoryId, t]);
+    }, [audience, categoryId, t]);
 
     return (
         <section className="mx-auto w-full max-w-[var(--container-xl)] px-3 py-5 sm:px-5 sm:py-7 lg:px-6 lg:py-8">
@@ -261,6 +271,12 @@ export default function MapPageClient({ yandexMapsApiKey }: Props) {
                     <p className="type-body mt-2 text-[var(--text-secondary)]">
                         {t('common.map.description', 'Найдите удобный филиал рядом, сравните адреса и сразу перейдите к записи.')}
                     </p>
+                    <AudienceSwitch
+                        value={audience}
+                        onChange={(value) => void chooseAudience(value)}
+                        disabled={audienceSaving}
+                        className="mt-3 w-full sm:w-auto"
+                    />
                 </div>
 
                 <div className="flex flex-col gap-2 sm:flex-row lg:justify-end">
@@ -365,11 +381,15 @@ export default function MapPageClient({ yandexMapsApiKey }: Props) {
                                 </p>
                                 <button
                                     type="button"
-                                    onClick={() => fetchMap(categoryId)}
+                                    onClick={() => fetchMap(categoryId, audience)}
                                     className="mt-4 min-h-[42px] rounded-[var(--radius-md)] bg-[var(--accent-primary)] px-4 py-2 text-sm font-semibold text-[var(--text-inverse)]"
                                 >
                                     {t('common.map.retryBranches', 'Попробовать снова')}
                                 </button>
+                            </div>
+                        ) : displayList.length === 0 && audience && !categoryId && !hasDistance ? (
+                            <div className="p-4">
+                                <AudienceEmptyState compact audience={audience} onSwitch={(value) => void chooseAudience(value)} />
                             </div>
                         ) : displayList.length === 0 ? (
                             <div className="m-4 rounded-[18px] bg-[var(--surface-emphasis)] p-6 text-center">

@@ -252,9 +252,10 @@ Limiter: `public/shared` = 10 / 60 секунд, `publicRead` = 300 / 60 сек�
 
 | Аспект | Контракт |
 | --- | --- |
-| Auth / input | Публичный anon client. Query `search`, `category`, `page` default 1, `limit` default 20. Не-конечные числа заменяются default; page округляется вниз и ограничен снизу 1, limit — целое 1..50. Search обрезается до 100 и экранирует `%`, `_`, `\` для ilike |
-| Success | `S(PublicBusinessDto[])`: `{id,name,slug,address,phones,categories,rating_score,logo_url}` (`logo_url` — фото или логотип салона либо `null`, пакет 3); нет total/hasMore envelope |
-| Errors | 500 internal query error; общий mapper; 429 |
+| Auth / input | Публичный anon client. Query `search`, `category`, `audience` (`women`/`men`; пусто или нет — без фильтра; другое — 400 `invalid_audience`, [AUDIENCE_SPLIT](../AUDIENCE_SPLIT.md)), `page` default 1, `limit` default 20. Не-конечные числа заменяются default; page округляется вниз и ограничен снизу 1, limit — целое 1..50. Search обрезается до 100 и экранирует `%`, `_`, `\` для ilike |
+| Success | `S(PublicBusinessDto[])`: `{id,name,slug,address,phones,categories,rating_score,logo_url,audience}` (`logo_url` — фото или логотип салона либо `null`, пакет 3; `audience` — для кого салон: `women`/`men`/`all`); нет total/hasMore envelope |
+| Audience | С `audience=X` список сужается в SQL до бизнесов с активной услугой, действующая аудитория которой `X` или `all` (RPC [`public_bookable_business_ids_for`](../../supabase/migrations/20261209090000_audience_split.sql)); салон `men` не виден стороне `women`, салон `all` только с женскими услугами не виден стороне `men` |
+| Errors | 400 `invalid_audience`; 500 internal query error; общий mapper; 429 |
 | Limiter / effects | `publicRead`, 300 / мин на адрес (CGNAT, пакет 3B); читает approved businesses, в которые клиент действительно может записаться (RPC [`public_bookable_business_ids`](../../supabase/migrations/20261130090000_public_bookable_businesses.sql), то же правило, что в каталоге сайта: активный филиал с часами работы и активная услуга, которую выполняет активный мастер с графиком, или будущие записи; пакет 3 онбординга, 30 ноября 2026), фильтрует search по name/address и category, сортирует name и применяет range. Сбой чтения правила — 500, а не список пустых салонов. Записи не изменяет |
 
 <!-- api-contract: GET /api/mobile/categories -->
@@ -442,9 +443,9 @@ Limiter: `public/shared` = 10 / 60 секунд, `publicRead` = 300 / 60 сек�
 
 | Аспект | Контракт |
 | --- | --- |
-| Auth / input | Публичный anon client; необязательные query `cityId`, `categoryId` (trim, без UUID-схемы). Только активные филиалы: параметра `onlyActive` больше нет (до 17 ноября 2026 `onlyActive=false` отдавал скрытые бизнесом филиалы) |
+| Auth / input | Публичный anon client; необязательные query `cityId`, `categoryId` (trim, без UUID-схемы) и `audience` (`women`/`men`: только бизнесы с услугами для этой стороны или для всех, [AUDIENCE_SPLIT](../AUDIENCE_SPLIT.md); другое значение — 400 `invalid_audience`). Только активные филиалы: параметра `onlyActive` больше нет (до 17 ноября 2026 `onlyActive=false` отдавал скрытые бизнесом филиалы) |
 | Success | `S(BranchMapItem[])`: id/businessId/businessName/businessSlug/branchName/address/lat/lon/categoryId/categoryName; nullable значения определены в source type |
-| Errors | 500 internal при ошибке запроса (текст ошибки БД только в серверном логе); общий mapper, 429 |
+| Errors | 400 `invalid_audience`; 500 internal при ошибке запроса (текст ошибки БД только в серверном логе); общий mapper, 429 |
 | Limiter / effects | `publicRead`, 300 / мин на адрес (CGNAT, пакет 3B); один запрос филиалов с встроенным approved business (`businesses!branches_biz_id_fkey!inner`), только бизнесы, в которые можно записаться (`biz_id` из RPC `public_bookable_business_ids`, пакет 3; сбой чтения правила — 500), city/category и координаты фильтруются в SQL, страницы читаются до пустой (не полагаясь на max_rows), предохранитель 10 000 строк пишет warning в лог. Записей нет |
 
 <!-- api-contract: GET /api/branches/nearby -->
@@ -454,9 +455,9 @@ Limiter: `public/shared` = 10 / 60 секунд, `publicRead` = 300 / 60 сек�
 
 | Аспект | Контракт |
 | --- | --- |
-| Auth / input | Публичный anon client. Query lat [-90,90], lon [-180,180] обязательны; `limit` default 20, положительное конечное число округляется вниз/max50; `radiusKm` default20, диапазон1..200; cityId/categoryId необязательны |
+| Auth / input | Публичный anon client. Query lat [-90,90], lon [-180,180] обязательны; `limit` default 20, положительное конечное число округляется вниз/max50; `radiusKm` default20, диапазон1..200; cityId/categoryId необязательны; `audience` (`women`/`men`) — как у `/api/branches/map` |
 | Success | `S(BranchNearbyItem[])`: поля map + distanceKm, округлённое до 2 знаков; categoryName из публичного справочника категорий |
-| Errors | 400 validation координат/limit/radius; 500 internal (текст ошибки БД только в серверном логе); 429 |
+| Errors | 400 validation координат/limit/radius; 400 `invalid_audience`; 500 internal (текст ошибки БД только в серверном логе); 429 |
 | Limiter / effects | `publicRead`, 300 / мин на адрес (CGNAT, пакет 3B); bounding box вокруг точки (консервативный по долготе, без него у полюсов/антимеридиана) применяется в SQL к активным филиалам approved businesses, в которые можно записаться (`public_bookable_business_ids`, пакет 3), вместе с city/category, затем точное расстояние, радиус, сортировка и limit в JS. Предварительного лимита до геофильтра нет (исправлено 17 ноября 2026, ENG-10). Записей нет |
 
 <!-- api-contract: GET /api/businesses/search -->

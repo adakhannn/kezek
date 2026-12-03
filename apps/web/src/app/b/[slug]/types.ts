@@ -14,6 +14,8 @@ export type Biz = {
     website_url?: string | null;
     rating_score: number | null;
     tz?: string | null;
+    /** Who the salon is for (docs/AUDIENCE_SPLIT.md). */
+    audience?: 'women' | 'men' | 'all';
 };
 
 export type Branch = {
@@ -43,6 +45,8 @@ export type Service = {
     price_from?: number | null;
     price_to?: number | null;
     branch_id: string;
+    /** The effective audience of the service (the salon's unless it is `all`). */
+    audience?: 'women' | 'men' | 'all';
 };
 
 export type Staff = {
@@ -64,6 +68,9 @@ export type Promotion = {
 
 export type Data = {
     biz: Biz;
+    /** The client's side from the cookie or the profile (docs/AUDIENCE_SPLIT.md); null = all. */
+    viewerAudience?: 'women' | 'men' | null;
+    viewerSignedIn?: boolean;
     branches: Branch[];
     services: Service[];
     staff: Staff[];

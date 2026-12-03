@@ -7,6 +7,7 @@ import { BusinessNotReady } from './BusinessNotReady';
 
 import { getT, getServerLocale } from '@/app/_components/i18n/server';
 import { BusinessPageViewTracker } from '@/lib/analyticsTrackEvent';
+import { resolveViewerAudience } from '@/lib/clientAudience';
 import { loadPublicBusinessPage } from '@/lib/publicBusinessPageData';
 import { viewerManagesBusiness } from '@/lib/publicBusinessViewer';
 import { generateAlternates } from '@/lib/seo';
@@ -69,10 +70,14 @@ export default async function Page({
         );
     }
 
+    // «Для кого» (docs/AUDIENCE_SPLIT.md): the page opens by a direct link whatever the side; services
+    // are filtered for it and a salon for the other side shows a hint with a switch.
+    const viewer = await resolveViewerAudience();
+
     return (
         <>
             <BusinessPageViewTracker bizId={data.biz.id} />
-            <BusinessInfo data={data} />
+            <BusinessInfo data={data} viewerAudience={viewer.audience} signedIn={viewer.signedIn} />
         </>
     );
 }

@@ -1,10 +1,18 @@
 'use client';
 
+import type { BusinessAudience } from '@shared-client/audience';
+
 import ServiceForm from '../ServiceForm';
 
 import { useLanguage } from '@/app/_components/i18n/LanguageProvider';
 
-export default function NewServicePageClient({ branches }: { branches: { id: string; name: string }[] }) {
+export default function NewServicePageClient({
+    branches,
+    businessAudience = 'all',
+}: {
+    branches: { id: string; name: string }[];
+    businessAudience?: BusinessAudience;
+}) {
     const { t } = useLanguage();
 
     return (
@@ -23,8 +31,10 @@ export default function NewServicePageClient({ branches }: { branches: { id: str
                     active: true,
                     branch_id: '',
                     branch_ids: [],
+                    audience: 'all',
                 }}
                 branches={branches}
+                businessAudience={businessAudience}
                 apiBase="/api/services"
             />
         </main>

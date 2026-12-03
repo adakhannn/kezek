@@ -1,4 +1,5 @@
-// Integration fixture for 20261119130000_service_group_update_command (ARCH-07). A disposable
+// Integration fixture for 20261119130000_service_group_update_command (ARCH-07), as replaced by
+// 20261209090000_audience_split (p_audience; the old signature is dropped). A disposable
 // PostgreSQL holds the tables the command touches, shaped as production has them (keys, checks and
 // delete rules), runs the real migration and checks that an edit of a service group is saved whole
 // or not at all, that history and sold packages keep their copies, and that concurrent edits wait.
@@ -11,6 +12,7 @@ const { POSTGRES_IMAGE } = require('./lib/isolated-postgres.cjs');
 const { assertLiveFunctions, SUPABASE_DEFAULT_PRIVILEGES } = require('./lib/live-schema.cjs');
 
 const migration = fs.readFileSync(path.join(__dirname, '..', 'supabase', 'migrations', '20261119130000_service_group_update_command.sql'), 'utf8');
+const audienceMigration = fs.readFileSync(path.join(__dirname, '..', 'supabase', 'migrations', '20261209090000_audience_split.sql'), 'utf8');
 const container = `kezek-service-group-${randomUUID()}`;
 const docker = (args, input = '') => new Promise((resolve, reject) => {
     const child = spawn('docker', args, { windowsHide: true });
@@ -66,6 +68,7 @@ let created = false;
                 service_id uuid not null references public.services on delete restrict);
             create table public.visit_package_plans(id uuid primary key default gen_random_uuid(), service_id uuid references public.services on delete set null);
             create table public.service_staff(service_id uuid not null references public.services on delete cascade, staff_id uuid not null);
+            create table public.profiles(id uuid primary key);
 
             insert into public.businesses values ('${biz}'), ('${otherBiz}');
             insert into public.branches values ('${b1}', '${biz}', 'Center'), ('${b2}', '${biz}', 'North'), ('${b3}', '${biz}', 'South'),
@@ -85,9 +88,10 @@ let created = false;
             insert into public.service_staff values ('${id(106)}', '${id(900)}'), ('${id(101)}', '${id(900)}');`);
 
         await sql(migration);
+        await sql(audienceMigration);
 
         // Only the service role may run it.
-        const signature = 'public.update_service_group(uuid, uuid, uuid[], text, text, text, integer, numeric, numeric, boolean)';
+        const signature = 'public.update_service_group(uuid, uuid, uuid[], text, text, text, integer, numeric, numeric, boolean, text)';
         for (const role of ['anon', 'authenticated']) {
             assert.equal(await sql(`select has_function_privilege('${role}', '${signature}', 'EXECUTE')`), 'f', role);
         }

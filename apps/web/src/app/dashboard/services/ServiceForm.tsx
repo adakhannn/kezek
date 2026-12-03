@@ -1,6 +1,7 @@
 // apps/web/src/app/dashboard/services/ServiceForm.tsx
 'use client';
 
+import { BUSINESS_AUDIENCES, type BusinessAudience } from '@shared-client/audience';
 import { useRouter } from 'next/navigation';
 import { useMemo, useState } from 'react';
 
@@ -8,6 +9,8 @@ import { useLanguage } from '@/app/_components/i18n/LanguageProvider';
 import { AlertBanner } from '@/components/ui/AlertBanner';
 import { Button } from '@/components/ui/Button';
 import { Input } from '@/components/ui/Input';
+import { Select } from '@/components/ui/Select';
+import { AUDIENCE_OPTION_KEYS } from '@/lib/audienceLabels';
 import { validateName } from '@/lib/validation';
 
 type Branch = { id: string; name: string };
@@ -23,6 +26,7 @@ type Initial = {
     active: boolean;
     branch_id: string;       // одиночный (используется только в edit)
     branch_ids?: string[];   // множественный (используется только в create)
+    audience?: BusinessAudience; // для кого услуга (docs/AUDIENCE_SPLIT.md)
 };
 
 type ServiceFormState = Omit<Initial, 'duration_min'> & {
@@ -35,10 +39,13 @@ export default function ServiceForm({
                                         initial,
                                         branches,
                                         apiBase,
+                                        businessAudience = 'all',
                                     }: {
     initial: Initial;
     branches: Branch[];
     apiBase: string; // '/api/services'
+    /** The salon's side: «Для кого услуга» is asked only when the salon is for everyone. */
+    businessAudience?: BusinessAudience;
 }) {
     const r = useRouter();
     const { t } = useLanguage();
@@ -49,6 +56,7 @@ export default function ServiceForm({
         ...initial,
         duration_min: initial.duration_min > 0 ? String(initial.duration_min) : '',
         branch_ids: initial.branch_ids ?? [],
+        audience: initial.audience ?? 'all',
     });
 
     // Храним цены как строки для удобного редактирования
@@ -155,6 +163,8 @@ export default function ServiceForm({
                 price_from: priceFromNum,
                 price_to: priceToNum,
                 active: !!form.active,
+                // A salon for one side: its services follow it, the stored value is kept as it is.
+                ...(businessAudience === 'all' ? { audience: form.audience ?? 'all' } : {}),
                 ...(isEdit ? { service_id: form.id } : {}),
                 branch_ids: form.branch_ids ?? [],
             };
@@ -267,6 +277,27 @@ export default function ServiceForm({
                     error={fieldErrors.priceTo}
                 />
             </div>
+
+            {businessAudience === 'all' ? (
+                <Select
+                    label={t('services.form.audience')}
+                    value={form.audience ?? 'all'}
+                    onChange={(e) => setForm((f) => ({ ...f, audience: e.target.value as BusinessAudience }))}
+                    helperText={t('services.form.audienceHint')}
+                    data-testid="service-audience"
+                >
+                    {BUSINESS_AUDIENCES.map((value) => (
+                        <option key={value} value={value}>{t(AUDIENCE_OPTION_KEYS[value])}</option>
+                    ))}
+                </Select>
+            ) : (
+                <div className="space-y-1" data-testid="service-audience-inherited">
+                    <p className="text-sm font-medium text-gray-700 dark:text-gray-300">{t('services.form.audience')}</p>
+                    <p className="type-body text-[var(--text-secondary)]">
+                        {t(businessAudience === 'women' ? 'services.form.audienceInherited.women' : 'services.form.audienceInherited.men')}
+                    </p>
+                </div>
+            )}
 
             {/* Мультивыбор филиалов (для создания и редактирования) */}
             <div className="space-y-3">

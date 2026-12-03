@@ -82,6 +82,7 @@ describe('mobileBusinessesService', () => {
                     categories: ['massage'],
                     rating_score: 4.9,
                     logo_url: 'https://storage.test/object/public/avatars/business-logos/1/logo.png',
+                    audience: 'all',
                 },
             ],
         });

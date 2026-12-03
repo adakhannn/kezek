@@ -1,3 +1,4 @@
+import { toBusinessAudience, type ClientAudience } from '@shared-client/audience';
 import type { PublicBusinessDto } from '@shared-client/types';
 
 import { reportDatabaseError } from '@/lib/apiErrorHandler';
@@ -15,6 +16,7 @@ type BusinessRow = {
     categories: string[] | null;
     rating_score: number | null;
     logo_url?: string | null;
+    audience?: string | null;
 };
 
 export type MobileBusinessesResult =
@@ -36,12 +38,15 @@ export async function listMobileBusinesses({
     category,
     page = 1,
     limit = 20,
+    audience = null,
 }: {
     supabase: DbQueryClient;
     search?: string;
     category?: string;
     page?: number;
     limit?: number;
+    /** The client's side (docs/AUDIENCE_SPLIT.md): only businesses with a service for it; null = all. */
+    audience?: ClientAudience | null;
 }): Promise<MobileBusinessesResult> {
     const rawSearch = (search ?? '').trim();
     const rawCategory = (category ?? '').trim();
@@ -51,7 +56,7 @@ export async function listMobileBusinesses({
     const to = from + safeLimit - 1;
 
     // Only businesses a client can really book (package 3), the same rule as the website catalog.
-    const bookable = await loadBookableBusinessIds(supabase);
+    const bookable = await loadBookableBusinessIds(supabase, audience);
     if (!bookable.ok) {
         return {
             ok: false,
@@ -64,7 +69,7 @@ export async function listMobileBusinesses({
 
     let query = supabase
         .from('businesses')
-        .select('id,name,slug,address,phones,categories,rating_score,logo_url')
+        .select('id,name,slug,address,phones,categories,rating_score,logo_url,audience')
         .eq('is_approved', true)
         .in('id', bookable.ids);
 
@@ -107,6 +112,7 @@ export async function listMobileBusinesses({
                     ? business.rating_score
                     : business.rating_score ?? null,
             logo_url: business.logo_url ?? null,
+            audience: toBusinessAudience(business.audience),
         })),
     };
 }

@@ -136,7 +136,7 @@ describe('loaders', () => {
     test('business settings resolve the time zone', async () => {
         const db = database({ businesses: [{ id: 'biz-1', contact_phone: null, contact_whatsapp: null, contact_email: 'a@b.kg', website_url: null, tz: null }] });
         expect(await loadBusinessSettings({ admin: db, bizId: 'biz-1' }))
-            .toEqual({ ok: true, data: { contact_phone: null, contact_whatsapp: null, contact_email: 'a@b.kg', website_url: null, tz: 'Asia/Bishkek', description: null, logo_url: null, shift_open_radius_m: null } });
+            .toEqual({ ok: true, data: { contact_phone: null, contact_whatsapp: null, contact_email: 'a@b.kg', website_url: null, tz: 'Asia/Bishkek', description: null, logo_url: null, shift_open_radius_m: null, audience: 'all' } });
     });
 });
 

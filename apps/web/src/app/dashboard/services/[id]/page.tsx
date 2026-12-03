@@ -1,3 +1,4 @@
+import { toBusinessAudience } from '@shared-client/audience';
 import { notFound } from 'next/navigation';
 
 
@@ -30,10 +31,10 @@ export default async function EditServicePage({
         });
     }
 
-    const [{ data: svc, error: svcError }, { data: branches, error: branchesError }] = await Promise.all([
+    const [{ data: svc, error: svcError }, { data: branches, error: branchesError }, { data: bizRow, error: bizError }] = await Promise.all([
         admin
             .from('services')
-            .select('id,name_ru,name_ky,name_en,duration_min,price_from,price_to,active,branch_id,biz_id')
+            .select('id,name_ru,name_ky,name_en,duration_min,price_from,price_to,active,branch_id,biz_id,audience')
             .eq('id', id)
             .eq('biz_id', bizId)
             .maybeSingle(),
@@ -43,13 +44,15 @@ export default async function EditServicePage({
             .eq('biz_id', bizId)
             .eq('is_active', true)
             .order('name'),
+        // «Для кого услуга» is asked only when the salon is for everyone (docs/AUDIENCE_SPLIT.md).
+        admin.from('businesses').select('audience').eq('id', bizId).maybeSingle(),
     ]);
 
     // Логируем ошибки для отладки
     // FE-08: a failed read is an error, not "not found"; an empty branch choice would drop the
     // service from its branches on save.
-    if (svcError || branchesError) {
-        logError('EditServicePage', 'Error loading service or branches', { serviceId: id, svcError, branchesError });
+    if (svcError || branchesError || bizError) {
+        logError('EditServicePage', 'Error loading service or branches', { serviceId: id, svcError, branchesError, bizError });
         return <LoadFailedNotice page />;
     }
 
@@ -100,9 +103,11 @@ export default async function EditServicePage({
                 price_to: Number(svc.price_to),
                 active: !!svc.active,
                 branch_id: String(svc.branch_id),
+                audience: toBusinessAudience(svc.audience),
             }}
             branches={branches || []}
             serviceBranchIds={Array.from(serviceBranchIds)}
+            businessAudience={toBusinessAudience(bizRow?.audience)}
         />
     );
 }

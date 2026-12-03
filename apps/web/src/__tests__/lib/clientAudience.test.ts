@@ -1,0 +1,90 @@
+/**
+ * The viewer's catalog side on server pages (docs/AUDIENCE_SPLIT.md): the cookie for a guest, the profile
+ * for a signed-in client, and the sign-in merge of the cookie into an empty profile.
+ */
+import { cookies } from 'next/headers';
+
+import { resolveViewerAudience } from '@/lib/clientAudience';
+import { createSupabaseServerClient } from '@/lib/supabaseHelpers';
+import { getServiceClient } from '@/lib/supabaseService';
+
+jest.mock('next/headers', () => ({ cookies: jest.fn() }));
+jest.mock('@/lib/supabaseHelpers', () => ({ createSupabaseServerClient: jest.fn() }));
+jest.mock('@/lib/supabaseService', () => ({ getServiceClient: jest.fn() }));
+jest.mock('@/lib/log', () => ({ logWarn: jest.fn(), logError: jest.fn() }));
+
+function withCookie(value?: string) {
+    jest.mocked(cookies).mockResolvedValue({ get: (name: string) => (name === 'kezek_audience' && value ? { value } : undefined) } as never);
+}
+
+function withUser(id: string | null) {
+    jest.mocked(createSupabaseServerClient).mockResolvedValue({
+        auth: { getUser: jest.fn().mockResolvedValue({ data: { user: id ? { id } : null }, error: null }) },
+    } as never);
+}
+
+function withProfile(row: { audience: string | null } | null, error: unknown = null) {
+    const updateIs = jest.fn().mockResolvedValue({ error: null });
+    const updateEq = jest.fn(() => ({ is: updateIs }));
+    const update = jest.fn(() => ({ eq: updateEq }));
+    const maybeSingle = jest.fn().mockResolvedValue({ data: row, error });
+    const select = jest.fn(() => ({ eq: () => ({ maybeSingle }) }));
+    jest.mocked(getServiceClient).mockReturnValue({ from: jest.fn(() => ({ select, update })) } as never);
+    return { update, updateEq, updateIs };
+}
+
+beforeEach(() => jest.clearAllMocks());
+
+test('a guest: the cookie decides; nothing is read from profiles', async () => {
+    withCookie('men');
+    withUser(null);
+    const profile = withProfile(null);
+
+    expect(await resolveViewerAudience()).toEqual({ audience: 'men', signedIn: false });
+    expect(getServiceClient).not.toHaveBeenCalled();
+    expect(profile.update).not.toHaveBeenCalled();
+});
+
+test('a guest without a choice sees everything; an unknown cookie value is ignored', async () => {
+    withCookie('kids');
+    withUser(null);
+
+    expect(await resolveViewerAudience()).toEqual({ audience: null, signedIn: false });
+});
+
+test('a signed-in client: the profile wins over the cookie', async () => {
+    withCookie('men');
+    withUser('user-1');
+    const profile = withProfile({ audience: 'women' });
+
+    expect(await resolveViewerAudience()).toEqual({ audience: 'women', signedIn: true });
+    expect(profile.update).not.toHaveBeenCalled();
+});
+
+test('sign-in merge: the cookie fills an empty profile, only if it is still empty', async () => {
+    withCookie('women');
+    withUser('user-1');
+    const profile = withProfile({ audience: null });
+
+    expect(await resolveViewerAudience()).toEqual({ audience: 'women', signedIn: true });
+    expect(profile.update).toHaveBeenCalledWith({ audience: 'women' });
+    expect(profile.updateEq).toHaveBeenCalledWith('id', 'user-1');
+    expect(profile.updateIs).toHaveBeenCalledWith('audience', null);
+});
+
+test('no cookie and an empty profile: everything, nothing written', async () => {
+    withCookie();
+    withUser('user-1');
+    const profile = withProfile({ audience: null });
+
+    expect(await resolveViewerAudience()).toEqual({ audience: null, signedIn: true });
+    expect(profile.update).not.toHaveBeenCalled();
+});
+
+test('a failed profile read falls back to the cookie', async () => {
+    withCookie('men');
+    withUser('user-1');
+    withProfile(null, { message: 'down' });
+
+    expect(await resolveViewerAudience()).toEqual({ audience: 'men', signedIn: true });
+});

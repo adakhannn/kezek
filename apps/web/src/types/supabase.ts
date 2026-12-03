@@ -2033,6 +2033,7 @@ export type Database = {
             "businesses": {
                 Row: {
                     "address": string | null;
+                    "audience": string;
                     "branch_limit": number;
                     "categories": (string)[] | null;
                     "city_id": string | null;
@@ -2064,6 +2065,7 @@ export type Database = {
                 ComputedFields: never;
                 Insert: {
                     "address"?: string | null;
+                    "audience"?: string;
                     "branch_limit"?: number;
                     "categories"?: (string)[] | null;
                     "city_id"?: string | null;
@@ -2094,6 +2096,7 @@ export type Database = {
                 };
                 Update: {
                     "address"?: string | null;
+                    "audience"?: string;
                     "branch_limit"?: number;
                     "categories"?: (string)[] | null;
                     "city_id"?: string | null;
@@ -2735,6 +2738,7 @@ export type Database = {
             };
             "profiles": {
                 Row: {
+                    "audience": string | null;
                     "full_name": string | null;
                     "id": string;
                     "notify_email": boolean | null;
@@ -2754,6 +2758,7 @@ export type Database = {
                 };
                 ComputedFields: never;
                 Insert: {
+                    "audience"?: string | null;
                     "full_name"?: string | null;
                     "id": string;
                     "notify_email"?: boolean | null;
@@ -2772,6 +2777,7 @@ export type Database = {
                     "yandex_username"?: string | null;
                 };
                 Update: {
+                    "audience"?: string | null;
                     "full_name"?: string | null;
                     "id"?: string;
                     "notify_email"?: boolean | null;
@@ -3188,6 +3194,7 @@ export type Database = {
             "services": {
                 Row: {
                     "active": boolean | null;
+                    "audience": string;
                     "biz_id": string;
                     "branch_id": string;
                     "created_at": string | null;
@@ -3202,6 +3209,7 @@ export type Database = {
                 ComputedFields: never;
                 Insert: {
                     "active"?: boolean | null;
+                    "audience"?: string;
                     "biz_id": string;
                     "branch_id": string;
                     "created_at"?: string | null;
@@ -3215,6 +3223,7 @@ export type Database = {
                 };
                 Update: {
                     "active"?: boolean | null;
+                    "audience"?: string;
                     "biz_id"?: string;
                     "branch_id"?: string;
                     "created_at"?: string | null;
@@ -7157,6 +7166,12 @@ export type Database = {
                 Args: Record<PropertyKey, never>;
                 Returns: (string)[];
             };
+            "public_bookable_business_ids_for": {
+                Args: {
+                    "p_audience": string;
+                };
+                Returns: (string)[];
+            };
             "publish_staff_schedule": {
                 Args: {
                     "p_actor": string;
@@ -8987,6 +9002,7 @@ export type Database = {
             "update_service_group": {
                 Args: {
                     "p_active": boolean;
+                    "p_audience"?: string;
                     "p_biz_id": string;
                     "p_branch_ids": (string)[];
                     "p_duration_min": number;

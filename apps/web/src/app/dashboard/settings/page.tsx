@@ -1,3 +1,6 @@
+import { toBusinessAudience } from '@shared-client/audience';
+
+import { BusinessAudienceSettingsForm } from './BusinessAudienceSettingsForm';
 import { BusinessContactSettingsForm } from './BusinessContactSettingsForm';
 import { BusinessProfileSettingsForm } from './BusinessProfileSettingsForm';
 import { BusinessTimeZoneSettingsForm } from './BusinessTimeZoneSettingsForm';
@@ -39,7 +42,7 @@ export default async function BusinessSettingsPage() {
 
     const { data, error } = await admin
         .from('businesses')
-        .select('contact_phone,contact_whatsapp,contact_email,website_url,tz,description,logo_url,shift_open_radius_m')
+        .select('contact_phone,contact_whatsapp,contact_email,website_url,tz,description,logo_url,shift_open_radius_m,audience')
         .eq('id', bizId)
         .maybeSingle();
 
@@ -58,6 +61,7 @@ export default async function BusinessSettingsPage() {
             <BusinessProfileSettingsForm
                 initial={{ description: data?.description ?? null, logo_url: data?.logo_url ?? null }}
             />
+            <BusinessAudienceSettingsForm initial={toBusinessAudience(data?.audience)} />
             <BusinessContactSettingsForm
                 initial={{
                     contact_phone: data?.contact_phone ?? '',

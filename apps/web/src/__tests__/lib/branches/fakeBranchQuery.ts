@@ -34,8 +34,9 @@ export function fakeBranchClient(
     };
 
     const rpcs: string[] = [];
+    const rpcArgs: unknown[] = [];
     const client = {
-        rpc: (name: string) => { rpcs.push(name); return Promise.resolve(bookable); },
+        rpc: (name: string, args?: unknown) => { rpcs.push(name); rpcArgs.push(args); return Promise.resolve(bookable); },
         from: (table: string) => {
             if (table === 'categories') {
                 return {
@@ -51,7 +52,7 @@ export function fakeBranchClient(
         },
     };
 
-    return { client, calls, ranges, selects, rpcs };
+    return { client, calls, ranges, selects, rpcs, rpcArgs };
 }
 
 export function branch(id: string, lat: number, lon: number, business: Record<string, unknown> = {}) {

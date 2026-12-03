@@ -1,6 +1,7 @@
 import type { Metadata } from 'next';
 import Link from 'next/link';
 
+import { AudienceCatalogBar, AudienceCatalogEmpty } from './_components/AudienceControls';
 import {
     HomeAboutButtonText,
     HomeBookButtonText,
@@ -13,6 +14,7 @@ import { getT, getServerLocale, type I18nKey } from './_components/i18n/server';
 
 import { Badge } from '@/components/ui/Badge';
 import { HomeViewTracker } from '@/lib/analyticsTrackEvent';
+import { resolveViewerAudience } from '@/lib/clientAudience';
 import { logWarn } from '@/lib/log';
 import { publicBusinessSearchFilter } from '@/lib/publicBusinessSearchFilter';
 import { loadBookableBusinessIds } from '@/lib/publicCatalog';
@@ -73,6 +75,8 @@ export default async function Home({
     const pageNum = Math.max(1, Number.parseInt(page || '1', 10));
     const locale = await getServerLocale();
     const t = getT(locale);
+    // «Для кого» (docs/AUDIENCE_SPLIT.md): the cookie or the profile; links need not carry it.
+    const viewer = await resolveViewerAudience();
 
     let total = 0;
     let pages = 1;
@@ -84,7 +88,8 @@ export default async function Home({
     try {
         const supabase = await createSupabaseServerClient();
         // Only businesses a client can really book (package 3): no empty salons in the catalog.
-        const bookable = await loadBookableBusinessIds(supabase);
+        // With a chosen side, only those with services for it.
+        const bookable = await loadBookableBusinessIds(supabase, viewer.audience);
         if (!bookable.ok) {
             throw bookable.error;
         }
@@ -204,6 +209,7 @@ export default async function Home({
                 </HomeHero>
 
                 <section className="space-y-6">
+                    <AudienceCatalogBar initial={viewer.audience} signedIn={viewer.signedIn} />
                     <div className="space-y-5">
                         <HomeResultsHeader totalResults={total} q={q} cat={cat} categoryLabels={categoryLabels} />
 
@@ -232,6 +238,8 @@ export default async function Home({
                                     {t('home.unavailable.description', 'Не удалось загрузить данные. Обновите страницу или попробуйте ещё раз позже.')}
                                 </p>
                             </section>
+                        ) : viewer.audience && !q && !cat ? (
+                            <AudienceCatalogEmpty audience={viewer.audience} signedIn={viewer.signedIn} />
                         ) : (
                             <HomeEmptyState q={q} cat={cat} />
                         )}

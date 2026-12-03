@@ -1,9 +1,11 @@
 'use client';
 
+import { audienceVisibleTo, salonSideFor, type ClientAudience } from '@shared-client/audience';
 import { useQueryClient } from '@tanstack/react-query';
 import Image from 'next/image';
 import Link from 'next/link';
 
+import { AudienceSalonHint, AudienceSwitch, useAudienceChoice } from '@/app/_components/AudienceControls';
 import { useLanguage } from '@/app/_components/i18n/LanguageProvider';
 import { RatingDisplay } from '@/components/RatingDisplay';
 import { PublicContactActions } from '@/components/business/PublicContactActions';
@@ -21,9 +23,23 @@ import { displayAvatarUrl } from '@/lib/supabaseProxyClient';
 
 type Data = Omit<PublicBusinessPageView, 'promotions'> & { promotions?: PublicBusinessPageView['promotions'] };
 
-export default function BusinessInfo({ data }: { data: Data }) {
+export default function BusinessInfo({
+    data,
+    viewerAudience = null,
+    signedIn = false,
+}: {
+    data: Data;
+    /** «Для кого» (docs/AUDIENCE_SPLIT.md): the client's side from the cookie or the profile. */
+    viewerAudience?: ClientAudience | null;
+    signedIn?: boolean;
+}) {
     const { biz, branches, services, staff, promotions = [] } = data;
     const { t, locale } = useLanguage();
+    const { audience, choose: chooseAudience, saving: audienceSaving } = useAudienceChoice({ initial: viewerAudience, signedIn });
+    // Services for the client's side or for everyone; a salon for the other side shows a hint instead.
+    const visibleServices = services.filter((service) => audienceVisibleTo(service.audience, audience));
+    const salonSide = salonSideFor(biz.audience, services.map((service) => service.audience), audience);
+    const showAudienceSwitch = services.some((service) => service.audience && service.audience !== 'all');
     const queryClient = useQueryClient();
     const hasActiveBranches = branches.length > 0;
     const noBranchesMessage = t('booking.empty.noBranches', 'Здесь пока нельзя записаться онлайн. Загляните позже.');
@@ -169,7 +185,7 @@ export default function BusinessInfo({ data }: { data: Data }) {
                                     label={t('business.metrics.branches', 'Филиалы')}
                                 />
                                 <BusinessMetric
-                                    value={services.length}
+                                    value={salonSide ? services.length : visibleServices.length}
                                     label={t('business.metrics.services', 'Услуги')}
                                 />
                                 <BusinessMetric
@@ -252,12 +268,25 @@ export default function BusinessInfo({ data }: { data: Data }) {
                                     title={t('business.info.services', 'Услуги')}
                                     action={
                                         <span className="rounded-full border border-[var(--border-subtle)] bg-[var(--surface-emphasis)] px-3 py-2 text-xs font-medium text-[var(--text-secondary)]">
-                                            {services.length} {countLabel(services.length, 'business.info.servicesCount', t('business.info.servicesCount', 'услуг'))}
+                                            {visibleServices.length} {countLabel(visibleServices.length, 'business.info.servicesCount', t('business.info.servicesCount', 'услуг'))}
                                         </span>
                                     }
                                 />
+                                {showAudienceSwitch ? (
+                                    <AudienceSwitch
+                                        value={audience}
+                                        onChange={(value) => void chooseAudience(value)}
+                                        disabled={audienceSaving}
+                                        className="mt-4 w-full sm:w-auto"
+                                    />
+                                ) : null}
+                                {salonSide ? (
+                                    <div className="mt-5">
+                                        <AudienceSalonHint side={salonSide} onSwitch={(value) => void chooseAudience(value)} />
+                                    </div>
+                                ) : (
                                 <div className="mt-5 grid gap-3 sm:grid-cols-2">
-                                    {services.slice(0, 8).map((service) => {
+                                    {visibleServices.slice(0, 8).map((service) => {
                                         const branch = branches.find((branchItem) => branchItem.id === service.branch_id);
 
                                         return (
@@ -290,7 +319,7 @@ export default function BusinessInfo({ data }: { data: Data }) {
                                             </div>
                                         );
                                     })}
-                                    {services.length > 8 ? (
+                                    {visibleServices.length > 8 ? (
                                         <div
                                             className={cardStyles({
                                                 variant: 'outlined',
@@ -299,11 +328,12 @@ export default function BusinessInfo({ data }: { data: Data }) {
                                             })}
                                         >
                                             <span className="type-caption">
-                                                +{services.length - 8} {t('business.info.more', 'ещё')}
+                                                +{visibleServices.length - 8} {t('business.info.more', 'ещё')}
                                             </span>
                                         </div>
                                     ) : null}
                                 </div>
+                                )}
                             </Card>
                         ) : null}
 

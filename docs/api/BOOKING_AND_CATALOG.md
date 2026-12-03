@@ -331,6 +331,7 @@ Browser сохраняет только request ID под хешем actor/actio
 | `active` | Необязательно, по умолчанию `true` |
 | `branch_ids` | Список филиалов; ложные значения фильтруются, дубликаты удаляются; итоговый размер 1–100 |
 | `branch_id` | Fallback для одного филиала, если после обработки `branch_ids` список пуст |
+| `audience` | Необязательно: `women`, `men` или `all` (по умолчанию `all`) — для кого услуга ([AUDIENCE_SPLIT](../AUDIENCE_SPLIT.md)); пишется в каждую копию. Другое значение — `400 / invalid_audience` |
 
 Филиалы должны существовать в текущем бизнесе; отдельного требования `is_active` в выборке service нет. `price_from` и `price_to` следует передавать явно числами: coercion не является полной схемой типов.
 
@@ -370,9 +371,11 @@ Browser сохраняет только request ID под хешем actor/actio
 
 Нужно передать `name_ru` (непустая строка после trim), `duration_min` (именно число, целое `>= 1`), `price_from`, `price_to` (именно конечные числа `>= 0`, `price_to` не меньше `price_from`, как требует ограничение БД) и непустой `branch_ids` либо fallback `branch_id`. `name_ky` / `name_en` допускают `null`, при отсутствии очищаются. Передавайте `active` явно: service использует `!!body.active`, поэтому отсутствие **выключает** услугу. `branch_ids: []` не переключается на `branch_id`; этот update также не повторяет create-ограничение в 100 филиалов и его deduplication. Поле `service_id`, присутствующее в TS-типе, service не использует.
 
+Необязательное `audience` (`women` / `men` / `all`, [AUDIENCE_SPLIT](../AUDIENCE_SPLIT.md)) записывается во всю группу и в добавленные филиалы; без поля аудитория группы не меняется (добавленные копии получают её). Другое значение — `400 / invalid_audience` до вызова команды. Сайт отправляет поле, только когда салон «всем»: у салона для одной стороны действующая аудитория услуг — аудитория салона.
+
 Пример полного тела — как в create выше. Успех: `{"ok":true}`, без обновлённого объекта.
 
-Всю правку выполняет одна SQL-команда [`update_service_group`](../../supabase/migrations/20261119130000_service_group_update_command.sql) в одной транзакции (ARCH-07). Она проверяет target `[id]` в бизнесе и блокирует **все услуги этого бизнеса с исходным `name_ru` target**. Затем обновляет выбранные филиалы, добавляет отсутствующие записи и удаляет отвязанные. Отвязанная копия, на которую ссылаются брони или план пакета визитов, выключается (`active: false`), как при удалении услуги. Это групповая операция по совпадению имени, а не изменение единственной строки `[id]`. Одновременные правки одной услуги ждут друг друга.
+Всю правку выполняет одна SQL-команда [`update_service_group`](../../supabase/migrations/20261119130000_service_group_update_command.sql) (с `p_audience` — [20261209090000](../../supabase/migrations/20261209090000_audience_split.sql)) в одной транзакции (ARCH-07). Она проверяет target `[id]` в бизнесе и блокирует **все услуги этого бизнеса с исходным `name_ru` target**. Затем обновляет выбранные филиалы, добавляет отсутствующие записи и удаляет отвязанные. Отвязанная копия, на которую ссылаются брони или план пакета визитов, выключается (`active: false`), как при удалении услуги. Это групповая операция по совпадению имени, а не изменение единственной строки `[id]`. Одновременные правки одной услуги ждут друг друга.
 
 Ошибки: вход и нарушение ограничений БД — `400 / validation`; target не найден или чужой — `403 / forbidden`; отсутствующие или чужие филиалы — `403 / forbidden` с `details.missing`; будущие неотменённые брони (обычные или комплексные) в отвязываемых филиалах — `409 / conflict` с `details.branches`; правка, ждавшая другую дольше 5 секунд, — `503 / service_unavailable`; прочий сбой команды — `500 / internal`; общие ошибки context и `429`. Любая ошибка означает, что не сохранено ничего.
 
@@ -484,6 +487,23 @@ Browser сохраняет только request ID под хешем actor/actio
 Успех: `{"ok":true,"data":{"locale":"ky"}}`. Ошибки: `401 / auth` без сессии или с неверным Bearer-токеном; `400 / validation` при неверном JSON или другом языке; `500 / internal` при ошибке update; `429`.
 
 Вызывающие: [LanguageProvider](../../apps/web/src/app/_components/i18n/LanguageProvider.tsx) при выборе языка и [AuthStatusUpdater](../../apps/web/src/app/_components/AuthStatusWrapper.tsx) при загрузке и после входа, через [preferredLocaleSync](../../apps/web/src/lib/preferredLocaleSync.ts): fire-and-forget, 401 игнорируется, повтор для того же пользователя и языка отсекает маркер `localStorage`. Мобильное приложение вызывает его с Bearer-токеном из [profileLocaleSync.ts](../../apps/mobile/src/i18n/profileLocaleSync.ts) при смене языка во время входа и один раз после входа, если сохранён не русский; fire-and-forget, ошибки игнорируются.
+
+<!-- api-contract: POST /api/profile/audience -->
+### POST `/api/profile/audience`
+
+Источники: [route](../../apps/web/src/app/api/profile/audience/route.ts) → [HTTP](../../apps/web/src/lib/profileAudienceHttpService.ts); [миграция](../../supabase/migrations/20261209090000_audience_split.sql); правило — [AUDIENCE_SPLIT](../AUDIENCE_SPLIT.md). Проверено unit-тестом маршрута.
+
+Доступ: `Authorization: Bearer <access token>` мобильного приложения, иначе cookie-сессия сайта (как `/api/profile/locale`); при неверном Bearer-токене cookie не читается и ответ — `401`. Limiter `normal`. Сохраняет сторону каталога, которую выбрал клиент, в `profiles.audience`. Тело — только выбор:
+
+```json
+{"audience": "men"}
+```
+
+`audience` — `women`, `men` или `null` (выбора нет, каталог показывает всё); поле обязательно. Профиль определяет только сессия; другие поля тела не читаются. Service-role клиент обновляет одну колонку строки `profiles.id = user.id`; при отсутствии строки профиля ничего не создаётся и ответ остаётся успешным. `/api/profile/update` это поле не трогает.
+
+Успех: `{"ok":true,"data":{"audience":"men"}}`. Ошибки: `401 / auth` без сессии или с неверным Bearer-токеном; `400 / invalid_audience` при неверном JSON, отсутствии поля или другом значении; `500 / internal` при ошибке update; `429`.
+
+Вызывающие: переключатель «Женщинам / Мужчинам» сайта ([AudienceControls](../../apps/web/src/app/_components/AudienceControls.tsx)) для вошедшего клиента, вместе с cookie `kezek_audience`. Гостевой выбор из cookie переносится в пустой профиль при первом серверном рендере каталога после входа ([clientAudience.ts](../../apps/web/src/lib/clientAudience.ts)); выбор в профиле главнее cookie.
 
 <!-- api-contract: POST /api/user/update-phone -->
 ### POST `/api/user/update-phone`

@@ -1,0 +1,65 @@
+/**
+ * «Для кого» (docs/AUDIENCE_SPLIT.md): salons and services for women, for men or for everyone, and the
+ * side a client picked. The client's choice is a visibility filter, never a booking rule. Shared by the
+ * website and the app so both apply the same rule.
+ */
+
+/** The side a client picks (profiles.audience, cookie / SecureStore kezek_audience). */
+export type ClientAudience = 'women' | 'men';
+
+/** Who a salon or a service is for (businesses.audience, services.audience). */
+export type BusinessAudience = ClientAudience | 'all';
+
+export const CLIENT_AUDIENCES: readonly ClientAudience[] = ['women', 'men'];
+export const BUSINESS_AUDIENCES: readonly BusinessAudience[] = ['women', 'men', 'all'];
+
+/** Cookie (website) and SecureStore key (app) of a guest's choice. */
+export const AUDIENCE_STORAGE_KEY = 'kezek_audience';
+
+export function isClientAudience(value: unknown): value is ClientAudience {
+    return value === 'women' || value === 'men';
+}
+
+export function isBusinessAudience(value: unknown): value is BusinessAudience {
+    return value === 'women' || value === 'men' || value === 'all';
+}
+
+/** A stored or received value as a business audience; anything unknown (an older server) is `all`. */
+export function toBusinessAudience(value: unknown): BusinessAudience {
+    return isBusinessAudience(value) ? value : 'all';
+}
+
+/** The other side, for «show services for men» when the salon is for men. */
+export function otherAudience(value: ClientAudience): ClientAudience {
+    return value === 'women' ? 'men' : 'women';
+}
+
+/** The effective audience of a service: the salon's when it is not `all`, else the service's own. */
+export function effectiveServiceAudience(business: unknown, service: unknown): BusinessAudience {
+    const salon = toBusinessAudience(business);
+    return salon === 'all' ? toBusinessAudience(service) : salon;
+}
+
+/** Whether something for `audience` is shown to a client who picked `choice` (null = not chosen: all). */
+export function audienceVisibleTo(audience: unknown, choice: ClientAudience | null | undefined): boolean {
+    if (!choice) return true;
+    const value = toBusinessAudience(audience);
+    return value === 'all' || value === choice;
+}
+
+/**
+ * The side a salon is for when a client of `choice` has nothing to book there: the salon's own side, or
+ * the only side its services are for. Null when the salon has something for `choice` or is mixed.
+ */
+export function salonSideFor(
+    businessAudience: unknown,
+    serviceAudiences: readonly unknown[],
+    choice: ClientAudience | null | undefined,
+): ClientAudience | null {
+    if (!choice) return null;
+    if (serviceAudiences.some((value) => audienceVisibleTo(value, choice))) return null;
+    const salon = toBusinessAudience(businessAudience);
+    if (salon !== 'all') return salon;
+    const sides = new Set(serviceAudiences.map(toBusinessAudience).filter(isClientAudience));
+    return sides.size === 1 ? [...sides][0] : null;
+}
