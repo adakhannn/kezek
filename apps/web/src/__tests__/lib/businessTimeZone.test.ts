@@ -137,7 +137,7 @@ describe('business settings: time zone', () => {
         expect(await updateBusinessContactSettings({ admin, bizId: 'biz-1', input: { tz: 'Asia/Almaty' } }))
             .toMatchObject({ ok: true, data: { tz: 'Asia/Almaty' } });
         expect(query.update).toHaveBeenCalledWith({ tz: 'Asia/Almaty' });
-        expect(query.select).toHaveBeenCalledWith('contact_phone,contact_whatsapp,contact_email,website_url,tz,description,logo_url,shift_open_radius_m,audience,ranking_opt_out,review_requests_enabled,walk_in_queue_mode,walk_in_max_waiting,walk_in_max_wait_min,walk_in_call_timeout_min,walk_in_join_radius_m,walk_in_requires_shift');
+        expect(query.select).toHaveBeenCalledWith('contact_phone,contact_whatsapp,contact_email,website_url,tz,description,logo_url,shift_open_radius_m,audience,ranking_opt_out,review_requests_enabled');
     });
 
     test('a zone change refused for future bookings is a 409 with its own code (R25-12)', async () => {

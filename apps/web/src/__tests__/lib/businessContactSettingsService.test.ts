@@ -34,7 +34,8 @@ describe('businessContactSettingsService', () => {
         expect(await updateBusinessContactSettings({ admin, bizId: 'biz-1', input: { walkInQueue: { mode: 'staff', maxWaiting: 8, joinRadiusM: null } } }))
             .toMatchObject({ ok: true });
         expect(query.update).toHaveBeenCalledWith({ walk_in_queue_mode: 'staff', walk_in_max_waiting: 8, walk_in_join_radius_m: null });
-        expect(query.select.mock.calls[0][0]).toContain('walk_in_queue_mode');
+        // The walk_in_* columns are read apart (loadWalkInQueueSettings) so a database without them keeps saving.
+        expect(query.select.mock.calls[0][0]).not.toContain('walk_in_queue_mode');
         for (const walkInQueue of [{ mode: 'all' }, { maxWaiting: 21 }, { maxWaitMin: 10 }, { callTimeoutMin: 0 }, { joinRadiusM: 20 }, { other: 1 }]) {
             expect(await updateBusinessContactSettings({ admin, bizId: 'biz-1', input: { walkInQueue } })).toMatchObject({ ok: false, status: 400 });
         }

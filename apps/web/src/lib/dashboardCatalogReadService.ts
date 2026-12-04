@@ -353,6 +353,31 @@ export type WalkInQueueSettings = {
     join_radius_m: number | null; requires_shift: boolean;
 };
 
+const WALK_IN_QUEUE_DEFAULTS: WalkInQueueSettings = {
+    mode: 'off', max_waiting: 5, max_wait_min: 120, call_timeout_min: 5, join_radius_m: 500, requires_shift: true,
+};
+
+/**
+ * Read apart from the rest of the settings: the walk_in_* columns arrive with migration 20261213090000, and a
+ * database without them must keep the settings page working (the queue then reads as off).
+ */
+export async function loadWalkInQueueSettings(admin: DbClient, bizId: string): Promise<WalkInQueueSettings> {
+    const { data, error } = await admin
+        .from('businesses')
+        .select('walk_in_queue_mode,walk_in_max_waiting,walk_in_max_wait_min,walk_in_call_timeout_min,walk_in_join_radius_m,walk_in_requires_shift')
+        .eq('id', bizId)
+        .maybeSingle();
+    if (error || !data) return WALK_IN_QUEUE_DEFAULTS;
+    return {
+        mode: data.walk_in_queue_mode === 'staff' || data.walk_in_queue_mode === 'clients' ? data.walk_in_queue_mode : 'off',
+        max_waiting: data.walk_in_max_waiting ?? 5,
+        max_wait_min: data.walk_in_max_wait_min ?? 120,
+        call_timeout_min: data.walk_in_call_timeout_min ?? 5,
+        join_radius_m: data.walk_in_join_radius_m === undefined ? 500 : data.walk_in_join_radius_m,
+        requires_shift: data.walk_in_requires_shift !== false,
+    };
+}
+
 /** GET /api/dashboard/contact-settings: the owner's settings form (public contacts and time zone). */
 export async function loadBusinessSettings(params: {
     admin: DbClient;
@@ -360,7 +385,7 @@ export async function loadBusinessSettings(params: {
 }): Promise<Result<ContactFields & { tz: string; description: string | null; logo_url: string | null; shift_open_radius_m: number | null; audience: BusinessAudience; ranking_opt_out: boolean; review_requests_enabled: boolean; walk_in_queue: WalkInQueueSettings }>> {
     const { data, error } = await params.admin
         .from('businesses')
-        .select('contact_phone,contact_whatsapp,contact_email,website_url,tz,description,logo_url,shift_open_radius_m,audience,ranking_opt_out,review_requests_enabled,walk_in_queue_mode,walk_in_max_waiting,walk_in_max_wait_min,walk_in_call_timeout_min,walk_in_join_radius_m,walk_in_requires_shift')
+        .select('contact_phone,contact_whatsapp,contact_email,website_url,tz,description,logo_url,shift_open_radius_m,audience,ranking_opt_out,review_requests_enabled')
         .eq('id', params.bizId)
         .maybeSingle();
     // FE-08: a blank form after a failed read would erase the real contacts on save.
@@ -382,14 +407,7 @@ export async function loadBusinessSettings(params: {
             // Review requests after a visit (docs/REVIEW_REQUESTS.md); on unless the owner turned them off.
             review_requests_enabled: data.review_requests_enabled !== false,
             // The live queue (docs/WALK_IN_QUEUE.md §6).
-            walk_in_queue: {
-                mode: data.walk_in_queue_mode === 'staff' || data.walk_in_queue_mode === 'clients' ? data.walk_in_queue_mode : 'off',
-                max_waiting: data.walk_in_max_waiting ?? 5,
-                max_wait_min: data.walk_in_max_wait_min ?? 120,
-                call_timeout_min: data.walk_in_call_timeout_min ?? 5,
-                join_radius_m: data.walk_in_join_radius_m === undefined ? 500 : data.walk_in_join_radius_m,
-                requires_shift: data.walk_in_requires_shift !== false,
-            },
+            walk_in_queue: await loadWalkInQueueSettings(params.admin, params.bizId),
         },
     };
 }
