@@ -12,6 +12,7 @@ import { useConfirm } from '../contexts/ConfirmContext';
 import { useToast } from '../contexts/ToastContext';
 import { translatePlural, useLanguage } from '../i18n';
 import { getErrorMessage } from '../lib/errors';
+import { formatPrice } from '../utils/format';
 import type { RootStackParamList } from '../navigation/types';
 import { readStaffQueueWaiting } from './queue/queueApi';
 import { ShiftQuickSections } from './shiftQuick/ShiftQuickSections';
@@ -23,7 +24,7 @@ type ShiftQuickNavigationProp = NativeStackNavigationProp<RootStackParamList, 'S
 
 export default function ShiftQuickScreen() {
     const navigation = useNavigation<ShiftQuickNavigationProp>();
-    const { t } = useLanguage();
+    const { t, locale } = useLanguage();
     const [showAddClient, setShowAddClient] = useState(false);
     const [editingItemIndex, setEditingItemIndex] = useState<number | null>(null);
     const [editorBase, setEditorBase] = useState<ShiftLedgerSnapshot | null>(null);
@@ -139,9 +140,15 @@ export default function ShiftQuickScreen() {
         catch (error) { showToast(getErrorMessage(error, t('staff.shiftQuick.refreshShift'), t), 'error'); return; }
         // People still in the master's live queue lose their places with the shift (docs/WALK_IN_QUEUE.md §4.8).
         const waiting = staffInfo ? await readStaffQueueWaiting(staffInfo.id) : 0;
+        // The master sees what they close with: clients, turnover and their earnings.
+        const totals = t('staff.shiftQuick.closeConfirmTotals', {
+            clients: String(base.items.length),
+            turnover: formatPrice(metrics.totalAmount, locale),
+            earned: formatPrice(metrics.finalMasterShare, locale),
+        });
         const shouldClose = await confirm({
             title: t('staff.shiftQuick.closeConfirmTitle'),
-            message: waiting > 0 ? translatePlural(t, 'queue.shiftClose.message', waiting) : t('staff.shiftQuick.closeConfirmMessage'),
+            message: `${totals} ${waiting > 0 ? translatePlural(t, 'queue.shiftClose.message', waiting) : t('staff.shiftQuick.closeConfirmMessage')}`,
             confirmLabel: t('staff.shiftQuick.closeConfirmLabel'),
             cancelLabel: t('staff.cancel'),
             variant: 'danger',

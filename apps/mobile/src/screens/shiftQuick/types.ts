@@ -19,6 +19,7 @@ export type TodayShift = {
         shift_date: string;
         status: 'open' | 'closed';
         opened_at: string | null;
+        closed_at?: string | null;
         total_amount: number;
         consumables_amount: number;
         master_share: number;

@@ -318,7 +318,7 @@ describe('ShiftQuickScreen', () => {
                 }),
             ]);
         });
-        expect(await screen.findByText(/1 .*очеред/)).toBeTruthy();
+        expect(await screen.findByText(/1 изменение ждёт отправки/)).toBeTruthy();
 
         isOnline = true;
         fireEvent.press(await screen.findByText(TEXT.retry));

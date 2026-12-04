@@ -152,7 +152,11 @@ export default function ManageStaffFinanceScreen() {
         if (!shift) return;
         const accepted = await confirm({
             title: t('manageStaff.staff.finance.shift.close'),
-            message: t('manageStaff.closeConfirm', { amount: money(revenue.total) }),
+            message: t('manageStaff.closeConfirm', {
+                clients: String(items.length),
+                turnover: money(calculations.totalAmount),
+                earned: money(calculations.masterShare),
+            }),
             confirmLabel: t('manageStaff.staff.finance.shift.close'),
             cancelLabel: t('manageStaff.common.cancel'),
             variant: 'danger',

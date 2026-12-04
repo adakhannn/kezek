@@ -250,6 +250,29 @@ export function ShiftQuickSections({
                 </Section>
             ) : null}
 
+            {!isOpen && shift?.status === 'closed' ? (
+                // After closing, the master still sees what the day brought: the stored final share.
+                <Section title={t('staff.shiftQuick.summaryTitle')}>
+                    <Card variant="plain" padding="md" style={styles.summary} testID="shift-closed-summary">
+                        <View accessibilityRole="text">
+                            {shift.closed_at ? (
+                                <Text style={styles.statusDescription}>
+                                    {t('staff.shiftQuick.closedAtTime', { time: formatTime(shift.closed_at, timeZone) })}
+                                </Text>
+                            ) : null}
+                            <Text style={styles.summaryEarned}>{t('staff.shiftQuick.youEarned', { amount: money(shift.master_share) })}</Text>
+                        </View>
+                        <View style={styles.timeline}>
+                            <KeyValueRow label={t('staff.shiftQuick.clients')} value={String(items.length)} />
+                            <KeyValueRow label={t('staff.turnover')} value={money(shift.total_amount)} />
+                            {shift.consumables_amount > 0 ? (
+                                <KeyValueRow label={t('staff.consumables')} value={money(shift.consumables_amount)} />
+                            ) : null}
+                        </View>
+                    </Card>
+                </Section>
+            ) : null}
+
             {isOpen ? (
                 !addClientForm.showAddClient ? (
                     <Button
@@ -565,6 +588,8 @@ const styles = StyleSheet.create({
         borderTopWidth: StyleSheet.hairlineWidth,
         borderTopColor: colors.border.subtle,
     },
+    summary: { gap: space.md },
+    summaryEarned: { ...typeScale.title, color: colors.tone.success.fg },
     form: { gap: 0 },
     formBanner: { marginBottom: space.lg },
     formActions: { flexDirection: 'row', gap: space.md },

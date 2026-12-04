@@ -112,10 +112,12 @@ export function statsSummary(stats: StaffFinanceStatsPayload) {
     };
 }
 
-/** What a shift card shows as the employee's money: the guarantee when it exceeds the share. */
+/**
+ * What a shift card shows as the master's money: the stored final share (master_share already
+ * includes the hourly-minimum top-up), the same figure the master sees in the app and on the site.
+ */
 export function shiftEmployeeAmount(shift: StaffFinanceStatsShift): number {
-    const guaranteeDominates = shift.guaranteed_amount > 0 && shift.guaranteed_amount > shift.master_share;
-    return guaranteeDominates ? shift.guaranteed_amount : shift.master_share;
+    return shift.master_share;
 }
 
 /** The stats request's date parameter for a period (useStaffFinanceStatsData). */

@@ -108,13 +108,15 @@ describe('ShiftsScreen in Kyrgyz', () => {
         expect(screen.queryByText('Сменалар жана статистика')).toBeNull();
         expect(screen.getByText('Ай')).toBeTruthy();
         expect(screen.getByText('Айлануу')).toBeTruthy();
-        expect(screen.getByText('Кызматкердин үлүшү')).toBeTruthy();
-        expect(screen.getByText('кирешенин 60%')).toBeTruthy();
+        expect(screen.getByText('Сиздин табышыңыз')).toBeTruthy();
+        expect(screen.getByText('кызматтардын айлануусунун 60%')).toBeTruthy();
         expect(screen.getByText('5 мин')).toBeTruthy();
-        expect(screen.getAllByText('800 сом')).toHaveLength(2);
+        expect(screen.getAllByText('480 сом')).toHaveLength(2);
+        expect(screen.getByText('Айлануу: 800 сом')).toBeTruthy();
         expect(screen.getByText('1 кардар')).toBeTruthy();
         expect(screen.getByText('Жабык')).toBeTruthy();
-        expect(screen.getByText('Кызматкерге: 480 сом')).toBeTruthy();
+        expect(screen.getByText('Иштеген: 1 саат')).toBeTruthy();
+        expect(screen.getByText('Салонго: 440 сом')).toBeTruthy();
         expect(screen.queryByText('Смены и статистика')).toBeNull();
 
         fireEvent.press(screen.getByText('2026-ж., 6-июнь'));

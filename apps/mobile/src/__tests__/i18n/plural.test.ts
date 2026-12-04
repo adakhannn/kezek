@@ -78,12 +78,12 @@ describe('plural forms', () => {
             .toEqual(['Для бизнеса разрешено до 1 филиала', 'Для бизнеса разрешено до 3 филиалов']);
 
         expect(counted(tRu, 'staff.shiftQuick.operationsQueued', [1, 2, 5])).toEqual([
-            '1 операция в очереди',
-            '2 операции в очереди',
-            '5 операций в очереди',
+            '1 изменение ждёт отправки',
+            '2 изменения ждут отправки',
+            '5 изменений ждут отправки',
         ]);
-        expect(counted(tEn, 'staff.shiftQuick.operationsQueued', [1, 4])).toEqual(['1 operation in the queue', '4 operations in the queue']);
-        expect(counted(tKy, 'staff.shiftQuick.operationsQueued', [3])).toEqual(['Кезекте 3 операция']);
+        expect(counted(tEn, 'staff.shiftQuick.operationsQueued', [1, 4])).toEqual(['1 change waiting to be sent', '4 changes waiting to be sent']);
+        expect(counted(tKy, 'staff.shiftQuick.operationsQueued', [3])).toEqual(['3 өзгөрүү жөнөтүүнү күтүүдө']);
 
         expect(counted(tRu, 'booking.duration.minutesLong', [1, 3, 30])).toEqual(['1 минута', '3 минуты', '30 минут']);
         expect(counted(tEn, 'booking.duration.minutesLong', [1, 45])).toEqual(['1 minute', '45 minutes']);

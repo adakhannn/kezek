@@ -1,5 +1,12 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
+import {
+    calculateBaseShares,
+    calculateDisplayShares,
+    calculateTopupAmount,
+    calculateTotalConsumables,
+    calculateTotalServiceAmount,
+} from '@core-domain/finance';
 import { useToast } from '../../contexts/ToastContext';
 import { useAuth } from '../../hooks/useAuth';
 import { useCurrentStaff } from '../../hooks/useCurrentStaff';
@@ -254,20 +261,7 @@ export function useShiftQuickScreenData() {
         } catch (error) { showToast(getErrorMessage(error, t('staff.shiftQuick.refreshError'), t), 'error'); }
         finally { setRefreshing(false); }
     };
-    const metrics = useMemo<ShiftQuickMetrics>(() => {
-        const items = financeQuery.data?.today.items || [];
-        const totalAmount = items.reduce((sum, item) => sum + item.serviceAmount, 0);
-        const totalConsumables = items.reduce((sum, item) => sum + item.consumablesAmount, 0);
-        const percentMaster = financeQuery.data?.staffPercentMaster ?? 60;
-        const percentSalon = financeQuery.data?.staffPercentSalon ?? 40;
-        const normalizedMaster = percentMaster + percentSalon > 0 ? percentMaster / (percentMaster + percentSalon) : 0;
-        const baseMasterShare = Math.round(totalAmount * normalizedMaster);
-        const currentGuaranteed = financeQuery.data?.currentGuaranteedAmount || 0;
-        const finalMasterShare = Math.max(currentGuaranteed, baseMasterShare);
-        const topupAmount = Math.max(0, currentGuaranteed - baseMasterShare);
-        return { totalAmount, totalConsumables, finalMasterShare, topupAmount, baseMasterShare, currentGuaranteed,
-            finalSalonShare: Math.max(0, totalAmount - baseMasterShare + totalConsumables - topupAmount) };
-    }, [financeQuery.data]);
+    const metrics = useMemo<ShiftQuickMetrics>(() => computeShiftQuickMetrics(financeQuery.data), [financeQuery.data]);
     const reviewOperation = queue.find(item => item.state === 'review');
     const reviewItems = owner && reviewOperation && ownsOperation(reviewOperation, owner)
         && isShiftLedgerSnapshot(reviewOperation.data) ? reviewOperation.data.items : undefined;
@@ -278,4 +272,26 @@ export function useShiftQuickScreenData() {
             && ownsOperation(reviewOperation, owner) && isShiftLedgerSnapshot(reviewOperation.data),
         reloadForReview, discardReviewedQueue, metrics, openShiftMutation, closeShiftMutation,
         addClientMutation, updateClientMutation, deleteClientMutation, onRefresh };
+}
+
+/**
+ * The live split of an open shift, from the shared finance domain the website and the close command
+ * use (@core-domain/finance): base shares by percent, then the hourly minimum tops the master up.
+ */
+export function computeShiftQuickMetrics(data: FinanceData | undefined): ShiftQuickMetrics {
+    const items = data?.today.items || [];
+    const totalAmount = calculateTotalServiceAmount(items);
+    const totalConsumables = calculateTotalConsumables(items);
+    const base = calculateBaseShares(totalAmount, totalConsumables, data?.staffPercentMaster ?? 60, data?.staffPercentSalon ?? 40);
+    const currentGuaranteed = data?.currentGuaranteedAmount ?? 0;
+    const shares = calculateDisplayShares(base.masterShare, base.salonShare, data?.currentGuaranteedAmount ?? null, true);
+    return {
+        totalAmount,
+        totalConsumables,
+        finalMasterShare: shares.masterShare,
+        finalSalonShare: shares.salonShare,
+        topupAmount: calculateTopupAmount(currentGuaranteed, base.masterShare),
+        baseMasterShare: base.masterShare,
+        currentGuaranteed,
+    };
 }

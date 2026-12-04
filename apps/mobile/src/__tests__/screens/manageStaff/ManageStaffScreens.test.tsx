@@ -5,6 +5,7 @@ import { QueryClientProvider } from '@tanstack/react-query';
 import { apiRequest } from '../../../lib/api';
 import { MANAGE_MENU, manageMenuFor } from '../../../screens/manage/manageMenu';
 import ManageStaffDetailScreen from '../../../screens/manageStaff/ManageStaffDetailScreen';
+import ManageStaffFinanceScreen from '../../../screens/manageStaff/ManageStaffFinanceScreen';
 import ManageStaffListScreen from '../../../screens/manageStaff/ManageStaffListScreen';
 import { createTestQueryClient } from '../../testQueryClient';
 
@@ -167,5 +168,44 @@ describe('ManageStaffDetailScreen (/dashboard/staff/[id])', () => {
         await waitFor(() => expect(api).toHaveBeenCalledWith('/api/staff/staff-1/update', expect.objectContaining({ method: 'POST' })));
         const call = api.mock.calls.find(([endpoint]) => endpoint === '/api/staff/staff-1/update');
         expect(JSON.parse(String(call?.[1]?.body))).toMatchObject({ percent_master: 70, percent_salon: 30, branch_id: 'b1', is_active: true });
+    });
+});
+
+describe('ManageStaffFinanceScreen (/dashboard/staff/[id]/finance)', () => {
+    test('closing the shift states the clients, the turnover and what goes to the master', async () => {
+        mockParams = { bizId: 'biz-1', staffId: 'staff-1', staffName: 'Азамат Касымов' };
+        mockConfirm.mockResolvedValue(false);
+        api.mockImplementation(async (endpoint: string) => {
+            if (endpoint.startsWith('/api/staff/finance')) {
+                return {
+                    ok: true,
+                    data: {
+                        calendar: { date: '2026-12-05', timezone: 'Asia/Bishkek' },
+                        today: {
+                            exists: true,
+                            status: 'open',
+                            shift: {
+                                id: 'shift-1', ledger_revision: 2, shift_date: '2026-12-05', opened_at: '2026-12-05T03:00:00Z', closed_at: null,
+                                status: 'open', total_amount: 0, consumables_amount: 0, master_share: 0, salon_share: 0, percent_master: 60, percent_salon: 40,
+                            },
+                            items: [
+                                { id: 'i1', clientName: 'Клиент 1', serviceName: 'Стрижка', serviceAmount: 500, consumablesAmount: 50 },
+                                { id: 'i2', clientName: 'Клиент 2', serviceName: 'Борода', serviceAmount: 300, consumablesAmount: 0 },
+                            ],
+                        },
+                        staffPercentMaster: 60, staffPercentSalon: 40, hourlyRate: null, currentHoursWorked: null,
+                        currentGuaranteedAmount: null, isDayOff: false,
+                    },
+                };
+            }
+            return { ok: true };
+        });
+        renderWithClient(<ManageStaffFinanceScreen />);
+        fireEvent.press(await screen.findByText('Закрыть смену', {}, { timeout: 5000 }));
+        await waitFor(() => expect(mockConfirm).toHaveBeenCalledWith(expect.objectContaining({
+            message: 'Закрыть смену? Клиентов: 2 · Оборот 800 сом · Мастеру 480 сом. После закрытия добавить клиентов нельзя.',
+        })));
+        expect(screen.getByText('Мастеру за смену')).toBeTruthy();
+        expect(screen.getByText('Салону за смену')).toBeTruthy();
     });
 });

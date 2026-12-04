@@ -165,11 +165,17 @@ describe('ShiftsScreen', () => {
 
         renderWithProviders(<ShiftsScreen />);
 
-        expect(await screen.findAllByText('800 сом')).toHaveLength(2);
-        expect(await screen.findByText('480 сом')).toBeTruthy();
-        expect(await screen.findByText('440 сом')).toBeTruthy();
-        expect(await screen.findByText('60% от выручки')).toBeTruthy();
-        expect(await screen.findByText('40% от выручки')).toBeTruthy();
+        // The master's key number is their earnings: the hero tile and the shift headline.
+        expect(await screen.findAllByText('480 сом')).toHaveLength(2);
+        expect(screen.getByText('Ваш заработок')).toBeTruthy();
+        // The percent is that same amount over the services turnover.
+        expect(screen.getByText('60% от оборота услуг')).toBeTruthy();
+        expect(screen.getByText('800 сом')).toBeTruthy();
+        expect(screen.getByText('440 сом')).toBeTruthy();
+        expect(screen.getByText('Оборот: 800 сом')).toBeTruthy();
+        expect(screen.getByText('Салону: 440 сом')).toBeTruthy();
+        expect(screen.getByText('Отработано: 1 ч')).toBeTruthy();
+        expect(screen.queryByText(/За выход/)).toBeNull();
         expect(await screen.findByText('1 клиент')).toBeTruthy();
 
         fireEvent.press(await screen.findByText('6 июня 2026'));
@@ -191,15 +197,15 @@ describe('ShiftsScreen', () => {
                     shiftsCount: 1,
                     openShiftsCount: 0,
                     closedShiftsCount: 1,
-                    totalAmount: 100,
-                    totalMaster: 500,
-                    totalSalon: 0,
+                    totalAmount: 1000,
+                    totalMaster: 800,
+                    totalSalon: 210,
                     totalConsumables: 10,
                     totalLateMinutes: 0,
                     totalClients: 0,
-                    totalBaseMasterShare: 60,
-                    totalBaseSalonShare: 50,
-                    totalGuaranteedAmount: 500,
+                    totalBaseMasterShare: 600,
+                    totalBaseSalonShare: 410,
+                    totalGuaranteedAmount: 800,
                     hasGuaranteedPayment: true,
                     shifts: [
                         {
@@ -208,16 +214,16 @@ describe('ShiftsScreen', () => {
                             status: 'closed',
                             opened_at: '2026-06-06T11:00:00.000Z',
                             closed_at: '2026-06-06T12:00:00.000Z',
-                            total_amount: 100,
+                            total_amount: 1000,
                             consumables_amount: 10,
-                            base_master_share: 60,
-                            base_salon_share: 50,
-                            master_share: 500,
-                            salon_share: 0,
+                            base_master_share: 600,
+                            base_salon_share: 410,
+                            master_share: 800,
+                            salon_share: 210,
                             late_minutes: 0,
-                            hours_worked: 1,
-                            hourly_rate: 500,
-                            guaranteed_amount: 500,
+                            hours_worked: 8,
+                            hourly_rate: 100,
+                            guaranteed_amount: 800,
                             items: [],
                         },
                     ],
@@ -227,12 +233,15 @@ describe('ShiftsScreen', () => {
 
         renderWithProviders(<ShiftsScreen />);
 
-        expect(await screen.findByText('500 сом')).toBeTruthy();
-        expect(await screen.findByText('60% от выручки')).toBeTruthy();
-        expect(await screen.findByText('40% от выручки')).toBeTruthy();
-        expect(await screen.findByText('Сотруднику: 500 сом')).toBeTruthy();
-        expect(await screen.findByText('Базовая: 60 сом')).toBeTruthy();
-        expect(await screen.findByText('За выход: 1 ч')).toBeTruthy();
+        // The stored final share (the minimum already applied) is the headline and the hero.
+        expect(await screen.findAllByText('800 сом')).toHaveLength(2);
+        expect(screen.getByText('80% от оборота услуг')).toBeTruthy();
+        expect(screen.getByText('Минимум за часы: 800 сом')).toBeTruthy();
+        expect(screen.getByText('если доля меньше — доплачиваем до минимума')).toBeTruthy();
+        expect(screen.getByText('По проценту: 600 сом')).toBeTruthy();
+        // Hours and money have their own labels: never «За выход: 8 ч».
+        expect(screen.getByText('Отработано: 8 ч')).toBeTruthy();
+        expect(screen.queryByText(/За выход/)).toBeNull();
     });
 
     test('derives revenue percentages from the legacy stats contract', async () => {
@@ -263,8 +272,8 @@ describe('ShiftsScreen', () => {
 
         renderWithProviders(<ShiftsScreen />);
 
-        expect(await screen.findByText('60% от выручки')).toBeTruthy();
-        expect(await screen.findByText('40% от выручки')).toBeTruthy();
+        expect(await screen.findByText('60% от оборота услуг')).toBeTruthy();
+        expect(screen.queryByText(/от выручки/)).toBeNull();
     });
 
     test('renders successful empty state when selected period has no shifts', async () => {

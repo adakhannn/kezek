@@ -25,6 +25,7 @@ import { radii, space, typeScale } from '../../constants/theme';
 import { useLanguage, type MobileI18nKey } from '../../i18n';
 import { translatePlural } from '../../i18n/plural';
 import type { RootStackParamList } from '../../navigation/types';
+import { formatNumber } from '../../utils/format';
 import { monthLabel, shortDateTime } from '../manage/opsKit/format';
 import { fetchFinanceAuditLog, fetchFinanceStats, updateShiftHours } from './api';
 import { usePlanErrorPrompt } from '../manage/billing/planErrors';
@@ -327,7 +328,7 @@ function ShiftCard({ bizId, shift, onHoursUpdated }: { bizId: string; shift: Sta
                     <View style={ui.hairline} />
                     <KeyValueRow label={t('manageStaff.finance.staffStats.baseShare')} value={money(shift.base_master_share ?? shift.master_share)} />
                     <KeyValueRow label={t('manageStaff.finance.staffStats.guaranteedAmount')} value={money(shift.guaranteed_amount)} />
-                    <KeyValueRow label={t('manageStaff.finance.staffStats.hours')} value={shift.hours_worked !== null ? t('staff.hours', { hours: formatAmount(shift.hours_worked, locale) }) : '—'} />
+                    <KeyValueRow label={t('manageStaff.finance.staffStats.hours')} value={shift.hours_worked !== null ? t('staff.hours', { hours: formatNumber(shift.hours_worked, locale, 1) }) : '—'} />
                     {shift.status === 'closed' || editing ? (
                         <View style={ui.gap}>
                             {!editing ? (

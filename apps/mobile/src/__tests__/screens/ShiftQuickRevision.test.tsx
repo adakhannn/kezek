@@ -165,10 +165,10 @@ test('409 keeps the immutable draft and rejects another unrelated write', async 
     const { result } = await mountHook();
     const base = captureShiftLedger(result.current.financeData);
     api.mockRejectedValue(conflict());
-    await act(async () => { await expect(result.current.addClientMutation.mutateAsync({ base, item })).rejects.toThrow('Черновик сохранён'); });
+    await act(async () => { await expect(result.current.addClientMutation.mutateAsync({ base, item })).rejects.toThrow('Ваши изменения сохранены на телефоне'); });
     const queue = await getOfflineQueue();
     expect(queue[0]).toMatchObject({ state: 'review', edit: { item }, data: { expectedShiftId: 'shift-1', expectedRevision: 3 } });
-    await act(async () => { await expect(result.current.closeShiftMutation.mutateAsync(base)).rejects.toThrow('Сначала проверьте'); });
+    await act(async () => { await expect(result.current.closeShiftMutation.mutateAsync(base)).rejects.toThrow('Сначала разберитесь'); });
     expect(payloads()).toHaveLength(1);
 });
 
@@ -189,7 +189,7 @@ test('malformed success is an uncertain outcome, not a successful save or an aut
     const { result } = await mountHook();
     const base = captureShiftLedger(result.current.financeData);
     api.mockImplementation(async path => path === '/api/staff/finance' ? { ok: true, data: server } : { ok: true });
-    await act(async () => { await expect(result.current.addClientMutation.mutateAsync({ base, item })).rejects.toThrow('Черновик сохранён'); });
+    await act(async () => { await expect(result.current.addClientMutation.mutateAsync({ base, item })).rejects.toThrow('Ваши изменения сохранены на телефоне'); });
     await act(async () => { await result.current.onRefresh(); });
     expect(payloads()).toHaveLength(1);
     expect((await getOfflineQueue())[0].state).toBe('review');
@@ -254,7 +254,7 @@ test('closing the shift with people in the live queue warns that their places ar
     render(<ShiftQuickScreen />, { wrapper });
     fireEvent.press(await screen.findByText('Закрыть смену', {}, { timeout: 15000 }));
     await waitFor(() => expect(mockConfirm).toHaveBeenCalledWith(expect.objectContaining({
-        message: 'В очереди 2 человека. Закрыть смену и отменить их места?',
+        message: 'Клиентов: 0 · Оборот 0 сом · Вам 0 сом. В очереди 2 человека. Закрыть смену и отменить их места?',
     })));
     expect(api).toHaveBeenCalledWith('/api/staff/queue', { headers: { 'x-kezek-staff-id': 'staff-1' } });
     expect(api.mock.calls.some(([path]) => path === '/api/staff/shift/close')).toBe(false);
@@ -270,14 +270,14 @@ test('explicit review reloads fresh data and requires a new Save before replacin
     fireEvent.press(await screen.findByText('Добавить клиента', {}, { timeout: 15000 }));
     fireEvent.changeText(await screen.findByPlaceholderText('Имя клиента'), 'Kept draft');
     fireEvent.press(screen.getByText('Сохранить'));
-    expect(await screen.findByText('Нужна сверка смены')).toBeTruthy();
+    expect(await screen.findByText('Проверьте смену')).toBeTruthy();
     expect(screen.getByPlaceholderText('Имя клиента').props.editable).toBe(false);
     server = finance(8, [{ ...item, id: 'remote', clientName: 'Remote client' }]);
-    fireEvent.press(screen.getByText('Загрузить актуальную смену'));
+    fireEvent.press(screen.getByText('Обновить смену'));
     await screen.findByText('Remote client');
     expect(payloads()).toHaveLength(1);
     expect((await getOfflineQueue())[0]).toMatchObject({ data: { expectedRevision: 3 } });
-    fireEvent.press(screen.getByText('Сверить черновик в редакторе'));
+    fireEvent.press(screen.getByText('Открыть мои изменения'));
     await waitFor(() => expect(screen.getByPlaceholderText('Имя клиента').props.value).toBe('Kept draft'));
     await act(async () => {});
     expect(payloads()).toHaveLength(1);
@@ -297,7 +297,7 @@ test('explicit reconciliation recognizes a previously committed new draft by its
     server = finance(3, [{ ...draft, id: clientId }]);
     const { wrapper } = createWrapper();
     render(<ShiftQuickScreen />, { wrapper });
-    fireEvent.press(await screen.findByText('Сверить черновик в редакторе'));
+    fireEvent.press(await screen.findByText('Открыть мои изменения'));
     await screen.findByText('Сохранить изменения');
     await act(async () => {});
     expect(payloads()).toHaveLength(0);
@@ -327,7 +327,7 @@ test('explicit review cannot silently transfer yesterday\'s draft into a differe
     await saveOfflineQueue([operation]);
     const { wrapper } = createWrapper();
     render(<ShiftQuickScreen />, { wrapper });
-    fireEvent.press(await screen.findByText('Сверить черновик в редакторе'));
+    fireEvent.press(await screen.findByText('Открыть мои изменения'));
     await act(async () => {});
     expect(screen.queryByPlaceholderText('Имя клиента')).toBeNull();
     expect(payloads()).toHaveLength(0);
@@ -443,4 +443,30 @@ describe('removing a client added by mistake (S4)', () => {
         await waitFor(() => expect(payloads()).toHaveLength(1));
         expect(payloads()[0].items.map(entry => entry.id)).toEqual(['booked-1']);
     });
+});
+
+test('the close confirmation states the clients, the turnover and what the master earns', async () => {
+    server = finance(3, [{ ...item, id: 'item-1' }]);
+    mockConfirm.mockResolvedValue(false);
+    const { wrapper } = createWrapper();
+    render(<ShiftQuickScreen />, { wrapper });
+    fireEvent.press(await screen.findByText('Закрыть смену', {}, { timeout: 15000 }));
+    await waitFor(() => expect(mockConfirm).toHaveBeenCalledWith(expect.objectContaining({
+        message: 'Клиентов: 1 · Оборот 500 сом · Вам 300 сом. После закрытия добавить клиентов нельзя.',
+    })));
+});
+
+test('after closing, the master still sees the summary of the shift with the stored earnings', async () => {
+    const open = finance(3, [{ ...item, id: 'item-1' }]);
+    server = { ...open, today: { ...open.today, status: 'closed', shift: { ...open.today.shift!, status: 'closed',
+        closed_at: '2026-11-10T13:40:00Z', total_amount: 500, consumables_amount: 50, master_share: 320, salon_share: 230 } } };
+    const { wrapper } = createWrapper();
+    render(<ShiftQuickScreen />, { wrapper });
+    expect(await screen.findByText('Итоги смены', {}, { timeout: 15000 })).toBeTruthy();
+    expect(screen.getByText('Смена закрыта в 19:40')).toBeTruthy();
+    // The stored final share, not a share recomputed on the phone (300 by percent).
+    expect(screen.getByText('Вы заработали 320 сом')).toBeTruthy();
+    expect(screen.getByText('Оборот')).toBeTruthy();
+    expect(screen.getByText('Рабочий день завершён. Данные доступны для просмотра.')).toBeTruthy();
+    expect(screen.queryByText('Закрыть смену')).toBeNull();
 });

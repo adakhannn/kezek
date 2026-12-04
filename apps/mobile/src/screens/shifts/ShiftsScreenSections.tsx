@@ -51,19 +51,10 @@ export function ShiftsScreenSections({
 }: Props) {
     const { t, locale } = useLanguage();
     const money = (amount: number) => formatPrice(amount, locale);
-    const hasBaseShareTotals =
-        typeof stats.totalBaseMasterShare === 'number' &&
-        typeof stats.totalBaseSalonShare === 'number';
-    const baseSalonShare = Math.max(
-        0,
-        (hasBaseShareTotals ? stats.totalBaseSalonShare! : stats.totalSalon) -
-            stats.totalConsumables,
-    );
-    const baseMasterShare = hasBaseShareTotals
-        ? stats.totalBaseMasterShare!
-        : Math.max(0, stats.totalAmount - baseSalonShare);
-    const percent = (share: number) => stats.totalAmount > 0
-        ? t('staff.shifts.percentOfRevenue', { percent: formatNumber((share / stats.totalAmount) * 100, locale, 1) })
+    // The percent sits next to the master's final amount and is that amount over the services
+    // turnover (consumables go to the salon and are not part of the base).
+    const masterPercent = stats.totalAmount > 0
+        ? t('staff.shifts.percentOfRevenue', { percent: formatNumber((stats.totalMaster / stats.totalAmount) * 100, locale, 1) })
         : undefined;
 
     return (
@@ -82,20 +73,18 @@ export function ShiftsScreenSections({
             />
 
             <View style={styles.kpis}>
-                <StatTile label={t('staff.turnover')} value={money(stats.totalAmount)} icon="wallet-outline" tone="accent" />
+                {/* The master's key number is what they earned; the turnover is secondary. */}
+                <StatTile
+                    label={t('staff.shifts.staffShare')}
+                    value={money(stats.totalMaster)}
+                    hint={masterPercent}
+                    icon="wallet-outline"
+                    tone="success"
+                    testID="shifts-earnings"
+                />
                 <StatGrid>
-                    <StatTile
-                        label={t('staff.shifts.staffShare')}
-                        value={money(stats.totalMaster)}
-                        hint={percent(baseMasterShare)}
-                        tone="success"
-                    />
-                    <StatTile
-                        label={t('staff.shifts.businessShare')}
-                        value={money(stats.totalSalon)}
-                        hint={percent(baseSalonShare)}
-                        tone="info"
-                    />
+                    <StatTile label={t('staff.turnover')} value={money(stats.totalAmount)} icon="trending-up-outline" />
+                    <StatTile label={t('staff.shifts.businessShare')} value={money(stats.totalSalon)} icon="business-outline" />
                 </StatGrid>
                 <StatGrid>
                     <StatTile label={t('staff.shifts.shiftsCount')} value={String(stats.shiftsCount)} icon="time-outline" />
@@ -127,7 +116,7 @@ export function ShiftsScreenSections({
     );
 }
 
-/** One shift: date, state and total; tap to see the clients of the shift. */
+/** One shift: date, state and the master's earnings; tap to see the clients of the shift. */
 function ShiftCard({ shift, timeZone }: { shift: Shift; timeZone?: string | null }) {
     const { t, locale } = useLanguage();
     const money = (amount: number) => formatPrice(amount, locale);
@@ -136,10 +125,10 @@ function ShiftCard({ shift, timeZone }: { shift: Shift; timeZone?: string | null
     const clock = (iso: string) => formatTime(iso, timeZone);
     const [expanded, setExpanded] = useState(shift.status === 'open');
     const isOpen = shift.status === 'open';
-    const hasGuaranteed =
-        shift.guaranteed_amount > 0 &&
-        !!shift.hourly_rate &&
-        shift.guaranteed_amount > shift.base_master_share;
+    // master_share is the stored final amount (the hourly minimum already applied); the minimum
+    // line only explains it.
+    const hasMinimum = shift.guaranteed_amount > 0 && !!shift.hourly_rate;
+    const minimumApplied = hasMinimum && shift.guaranteed_amount > shift.base_master_share;
 
     return (
         <Card variant="plain" padding="md" style={styles.shift}>
@@ -167,31 +156,25 @@ function ShiftCard({ shift, timeZone }: { shift: Shift; timeZone?: string | null
                     </View>
                 </View>
                 <View style={styles.shiftTotal}>
-                    <Text style={styles.totalAmount}>{money(shift.total_amount)}</Text>
+                    <Text style={styles.totalAmount}>{money(shift.master_share)}</Text>
                     <Ionicons name={expanded ? 'chevron-up' : 'chevron-down'} size={18} color={colors.text.tertiary} />
                 </View>
             </Pressable>
 
             <View style={styles.split}>
-                {hasGuaranteed ? (
+                <Text style={styles.meta}>{t('staff.shifts.turnoverAmount', { amount: money(shift.total_amount) })}</Text>
+                {hasMinimum ? (
                     <>
-                        <Text style={styles.toMaster}>{t('staff.shifts.toEmployee', { amount: money(shift.guaranteed_amount) })}</Text>
-                        {shift.hours_worked !== null ? (
-                            <Text style={styles.meta}>{t('staff.shifts.perShift', { value: hours(shift.hours_worked) })}</Text>
-                        ) : null}
-                        <Text style={[styles.meta, styles.striked]}>{t('staff.shifts.baseShare', { amount: money(shift.base_master_share) })}</Text>
+                        <Text style={styles.meta}>{t('staff.shifts.hourlyMinimum', { amount: money(shift.guaranteed_amount) })}</Text>
+                        <Text style={styles.hint}>{t('staff.shifts.hourlyMinimumHint')}</Text>
                     </>
-                ) : (
-                    <>
-                        <Text style={styles.toMaster}>{t('staff.shifts.toEmployee', { amount: money(shift.master_share) })}</Text>
-                        {shift.guaranteed_amount > 0 && shift.hourly_rate ? (
-                            <Text style={styles.meta}>
-                                {t('staff.shifts.perShift', { value: money(shift.guaranteed_amount) })}
-                                {shift.hours_worked !== null ? <Text> ({hours(shift.hours_worked)})</Text> : null}
-                            </Text>
-                        ) : null}
-                    </>
-                )}
+                ) : null}
+                {minimumApplied ? (
+                    <Text style={[styles.meta, styles.striked]}>{t('staff.shifts.baseShare', { amount: money(shift.base_master_share) })}</Text>
+                ) : null}
+                {shift.hours_worked !== null && shift.hours_worked > 0 ? (
+                    <Text style={styles.meta}>{t('staff.shifts.workedHours', { hours: hours(shift.hours_worked) })}</Text>
+                ) : null}
                 <Text style={styles.meta}>{t('staff.shifts.toBusiness', { amount: money(shift.salon_share) })}</Text>
                 <Text style={styles.meta}>{t('staff.shifts.consumablesAmount', { amount: money(shift.consumables_amount) })}</Text>
             </View>
@@ -247,14 +230,14 @@ const styles = StyleSheet.create({
     metaRow: { flexDirection: 'row', flexWrap: 'wrap', columnGap: space.sm },
     meta: { ...typeScale.caption, color: colors.text.secondary },
     shiftTotal: { flexDirection: 'row', alignItems: 'center', gap: space.xs },
-    totalAmount: { ...typeScale.headline, color: colors.text.primary },
+    totalAmount: { ...typeScale.headline, color: colors.tone.success.fg },
     split: {
         gap: space.xxs,
         paddingTop: space.md,
         borderTopWidth: StyleSheet.hairlineWidth,
         borderTopColor: colors.border.subtle,
     },
-    toMaster: { ...typeScale.callout, fontWeight: '600', color: colors.tone.success.fg },
+    hint: { ...typeScale.caption, color: colors.text.tertiary },
     striked: { textDecorationLine: 'line-through', color: colors.text.tertiary },
     items: {
         gap: space.sm,
