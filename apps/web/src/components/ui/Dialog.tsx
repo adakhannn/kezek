@@ -111,7 +111,7 @@ export function Dialog({
 
     return (
         <div
-            className="fixed inset-0 z-50 flex items-center justify-center bg-black/55 p-4 backdrop-blur-[2px]"
+            className="fixed inset-0 z-[130] flex items-center justify-center bg-black/55 p-4 backdrop-blur-[2px]"
             onClick={() => {
                 if (dismissible) onClose();
             }}
@@ -125,7 +125,7 @@ export function Dialog({
                 tabIndex={-1}
                 onClick={(event) => event.stopPropagation()}
                 className={clsx(
-                    'w-full rounded-[var(--radius-xl)] border border-[var(--border-subtle)] bg-[var(--surface-elevated)] shadow-[var(--shadow-lg)]',
+                    'max-h-[calc(100dvh-2rem)] w-full overflow-y-auto rounded-[var(--radius-xl)] border border-[var(--border-subtle)] bg-[var(--surface-elevated)] shadow-[var(--shadow-lg)]',
                     sizeStyles[size],
                     className,
                 )}
