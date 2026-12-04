@@ -32,7 +32,7 @@ interface ClientsListHeaderProps {
 
 export function ClientsListHeader({
     shiftDate,
-    timezone,
+    timezone: _timezone,
     isOpen,
     isClosed,
     isReadOnly = false,
@@ -78,7 +78,8 @@ export function ClientsListHeader({
                         )}
                     </div>
                     <div className="text-sm sm:text-base text-gray-600 dark:text-gray-400">
-                        {financeDateLabel(shiftDate)?.split('-').reverse().join('.')} {timezone ? '(' + timezone + ')' : ''}
+                        {/* The business time zone decides the day; its raw IANA name is not shown. */}
+                        {financeDateLabel(shiftDate)?.split('-').reverse().join('.')}
                     </div>
                 </div>
             </div>

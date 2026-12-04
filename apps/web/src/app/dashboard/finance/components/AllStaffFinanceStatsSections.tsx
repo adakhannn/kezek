@@ -2,14 +2,12 @@
 
 import Link from 'next/link';
 
+
 import type { BranchOption, Period, StaffStat, TotalStats } from './allStaffFinanceStatsTypes';
 import { financeDateAnchor, financePeriodDate } from './financePeriodDate';
 
-// The unit comes from the dictionaries: 'сом' in ru and ky, 'som' in en (FE-10).
-function formatMoney(value: number, locale: string, t: (key: 'finance.money', fallback: string) => string) {
-    const amount = value.toLocaleString(locale === 'en' ? 'en-US' : 'ru-RU');
-    return t('finance.money', '{amount} сом').replace('{amount}', () => amount);
-}
+import { formatMoney } from '@/lib/finance/financeFormat';
+
 
 function StaffStatus({
     period,

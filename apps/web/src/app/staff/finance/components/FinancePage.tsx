@@ -19,6 +19,7 @@ import { useShiftCalculations } from '../hooks/useShiftCalculations';
 import type { ShiftItem } from '../types';
 import { prepareShiftItemsForSave, serializeShiftItems } from '../utils/itemLogic';
 
+import { CloseShiftConfirm } from './CloseShiftConfirm';
 import {
     FinanceClientsTabSection,
     FinanceDraftErrorSection,
@@ -194,6 +195,7 @@ export const FinancePage = memo(function FinancePage({ staffId, viewScope, showH
         localItems,
         shift,
         isOpen ?? false,
+        // The same fallback as the SQL shift commands; the page says when the percent is not set.
         financeData.data?.staffPercentMaster ?? 60,
         financeData.data?.staffPercentSalon ?? 40,
         financeData.data?.hourlyRate ?? null,
@@ -203,6 +205,9 @@ export const FinancePage = memo(function FinancePage({ staffId, viewScope, showH
     const {
         handleOpenShift,
         handleCloseShift,
+        closeConfirmOpen,
+        cancelCloseShift,
+        confirmCloseShift,
         loadingMessage,
         shouldShowLoading,
     } = useFinanceShiftActions({
@@ -219,6 +224,15 @@ export const FinancePage = memo(function FinancePage({ staffId, viewScope, showH
             <ToastContainer
                 toasts={toast.toasts}
                 onRemove={toast.removeToast}
+            />
+            <CloseShiftConfirm
+                open={closeConfirmOpen}
+                isOwnerView={!!staffId}
+                clientsCount={localItems.length}
+                turnover={calculations.totalAmount}
+                masterShare={calculations.masterShare}
+                onCancel={cancelCloseShift}
+                onConfirm={() => void confirmCloseShift()}
             />
             
             <FinanceHeaderSection

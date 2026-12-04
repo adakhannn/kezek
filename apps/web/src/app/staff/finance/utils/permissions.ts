@@ -58,6 +58,14 @@ export function checkPermissions(context: PermissionContext): PermissionResult {
     return { canEdit: true, canAdd: true, canDelete: true, canOpenShift: false, canCloseShift: true };
 }
 
+/**
+ * A row that came from a booking cannot be deleted, as in the app: the close marks that booking done and
+ * uses the client's package visit or promotion, so removing the row would lose the visit.
+ */
+export function canDeleteShiftItem(item: { bookingId?: string | null }, permissions: PermissionResult): boolean {
+    return permissions.canDelete && !item.bookingId;
+}
+
 function reasonText(key: PermissionReasonKey, t: Translate): string {
     switch (key) {
         case 'staff.finance.permissions.closed':

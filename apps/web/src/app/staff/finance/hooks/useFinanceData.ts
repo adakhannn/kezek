@@ -36,6 +36,7 @@ export interface FinanceData {
     }>;
     staffPercentMaster: number;
     staffPercentSalon: number;
+    percentConfigured: boolean;
     hourlyRate: number | null;
     currentHoursWorked: number | null;
     currentGuaranteedAmount: number | null;
@@ -67,6 +68,7 @@ export interface FinanceDataResponse {
     }>;
     staffPercentMaster: number;
     staffPercentSalon: number;
+    percentConfigured?: boolean;
     hourlyRate: number | null;
     currentHoursWorked: number | null;
     currentGuaranteedAmount: number | null;
@@ -258,6 +260,7 @@ export function useFinanceData({
             allShifts: response.allShifts ?? [],
             staffPercentMaster: response.staffPercentMaster ?? 60,
             staffPercentSalon: response.staffPercentSalon ?? 40,
+            percentConfigured: response.percentConfigured ?? true,
             hourlyRate: response.hourlyRate ?? null,
             currentHoursWorked: response.currentHoursWorked ?? null,
             currentGuaranteedAmount: response.currentGuaranteedAmount ?? null,

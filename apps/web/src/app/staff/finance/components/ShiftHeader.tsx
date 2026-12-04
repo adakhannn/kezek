@@ -30,7 +30,8 @@ export function ShiftHeader({ timezone, shiftDate, shift, status }: ShiftHeaderP
                         </span>
                     </div>
                     <div className="text-base text-gray-600 dark:text-gray-400">
-                        {financeDateLabel(shiftDate)?.split('-').reverse().join('.')} {timezone ? '(' + timezone + ')' : ''}
+                        {/* The business time zone decides the day; its raw IANA name is not shown. */}
+                        {financeDateLabel(shiftDate)?.split('-').reverse().join('.')}
                     </div>
                     {status === 'open' && shift && (
                         <div className="text-xs text-gray-500 dark:text-gray-400 mt-1">

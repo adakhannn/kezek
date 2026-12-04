@@ -15,6 +15,7 @@ import { Tabs } from './Tabs';
 import { useLanguage } from '@/app/_components/i18n/LanguageProvider';
 import { AlertBanner } from '@/components/ui/AlertBanner';
 import { Button } from '@/components/ui/Button';
+import { formatMoney } from '@/lib/finance/financeFormat';
 
 type ShiftCalculations = {
     totalAmount: number;
@@ -145,6 +146,13 @@ export function FinanceShiftTabSection({
     onCloseShift,
     t,
 }: FinanceShiftTabSectionProps) {
+    const { locale } = useLanguage();
+    const money = (value: number) => formatMoney(value, locale, t as (key: string, fallback: string) => string);
+    // A missing percent is not shown as a silent 60/40 (the SQL fallback the totals still use).
+    const percentConfigured = financeData.data?.percentConfigured ?? true;
+    const percentNotSet = staffId
+        ? t('finance.percentNotSetOwner', 'Процент не задан — укажите его в карточке мастера')
+        : t('finance.percentNotSet', 'Процент не задан — спросите владельца');
     return (
         <div className={`space-y-4 ${staffId ? 'p-4 sm:p-6' : 'px-6 pb-6'}`}>
             <FinanceLoadErrorBanner financeData={financeData} />
@@ -172,8 +180,13 @@ export function FinanceShiftTabSection({
                 />
             </div>
 
+            {shift && !percentConfigured && (
+                <AlertBanner variant="warning" message={percentNotSet} />
+            )}
+
             {shift && (
                 <ShiftSummary
+                    isOwnerView={!!staffId}
                     calculations={calculations}
                     shift={shift}
                     isOpen={isOpen}
@@ -190,20 +203,20 @@ export function FinanceShiftTabSection({
                     <div className="grid sm:grid-cols-2 gap-6">
                         <div>
                             <h4 className="text-xs font-semibold text-gray-700 dark:text-gray-300 mb-3 uppercase tracking-wide">
-                                {t('staff.finance.details.composition', 'Состав оборота')}
+                                {t('staff.finance.details.composition', 'Оборот')}
                             </h4>
                             <div className="space-y-2 text-sm">
                                 <div className="flex justify-between">
-                                    <span className="text-gray-600 dark:text-gray-400">{t('staff.finance.details.serviceAmount', 'Услуги')}</span>
-                                    <span className="font-semibold">{calculations.totalAmount.toLocaleString('ru-RU')} {t('staff.finance.shift.som', 'сом')}</span>
+                                    <span className="text-gray-600 dark:text-gray-400">{t('finance.turnover', 'Оборот')}</span>
+                                    <span className="font-semibold">{money(calculations.totalAmount)}</span>
                                 </div>
                                 <div className="flex justify-between">
-                                    <span className="text-gray-600 dark:text-gray-400">{t('staff.finance.details.consumables', 'Расходники')}</span>
-                                    <span className="font-semibold text-amber-600 dark:text-amber-400">{calculations.totalConsumables.toLocaleString('ru-RU')} {t('staff.finance.shift.som', 'сом')}</span>
+                                    <span className="text-gray-600 dark:text-gray-400">{t('finance.consumablesRevenue', 'Расходники')}</span>
+                                    <span className="font-semibold text-amber-600 dark:text-amber-400">{money(calculations.totalConsumables)}</span>
                                 </div>
                                 <div className="flex justify-between pt-2 border-t border-gray-200 dark:border-gray-700 font-medium">
                                     <span>{t('staff.finance.details.total', 'Итого')}</span>
-                                    <span>{(calculations.totalAmount + calculations.totalConsumables).toLocaleString('ru-RU')} {t('staff.finance.shift.som', 'сом')}</span>
+                                    <span>{money(calculations.totalAmount + calculations.totalConsumables)}</span>
                                 </div>
                             </div>
                         </div>
@@ -215,15 +228,17 @@ export function FinanceShiftTabSection({
                             <div className="space-y-2 text-sm">
                                 <div className="flex justify-between">
                                     <span className="text-gray-600 dark:text-gray-400">
-                                        {t('staff.finance.details.staffShare', 'Сотрудник')} <span className="text-xs">({financeData.data?.staffPercentMaster ?? 60}%)</span>
+                                        {staffId ? t('finance.toMaster', 'Мастеру') : t('finance.toYou', 'Вам')}{' '}
+                                        <span className="text-xs">{percentConfigured ? `(${financeData.data?.staffPercentMaster}%)` : `(${percentNotSet})`}</span>
                                     </span>
-                                    <span className="font-semibold text-emerald-600 dark:text-emerald-400">{calculations.masterShare.toLocaleString('ru-RU')} {t('staff.finance.shift.som', 'сом')}</span>
+                                    <span className="font-semibold text-emerald-600 dark:text-emerald-400">{money(calculations.masterShare)}</span>
                                 </div>
                                 <div className="flex justify-between">
                                     <span className="text-gray-600 dark:text-gray-400">
-                                        {t('staff.finance.details.businessShare', 'Бизнес')} <span className="text-xs">{t('staff.finance.details.businessSharePercent', '({percent}% + расходники)').replace('{percent}', String(financeData.data?.staffPercentSalon ?? 40))}</span>
+                                        {t('finance.toSalon', 'Салону')}{' '}
+                                        {percentConfigured && <span className="text-xs">{t('staff.finance.details.businessSharePercent', '({percent}% + расходники)').replace('{percent}', String(financeData.data?.staffPercentSalon))}</span>}
                                     </span>
-                                    <span className="font-semibold text-indigo-600 dark:text-indigo-400">{calculations.salonShare.toLocaleString('ru-RU')} {t('staff.finance.shift.som', 'сом')}</span>
+                                    <span className="font-semibold text-indigo-600 dark:text-indigo-400">{money(calculations.salonShare)}</span>
                                 </div>
                             </div>
                         </div>

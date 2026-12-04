@@ -4,11 +4,12 @@ import { memo, useState } from 'react';
 
 import type { ShiftItem } from '../types';
 import { deduplicateServiceNameString, formatTime } from '../utils';
-import { checkPermissions, getPermissionMessage, type PermissionContext } from '../utils/permissions';
+import { canDeleteShiftItem, checkPermissions, getPermissionMessage, type PermissionContext } from '../utils/permissions';
 
 import { useLanguage } from '@/app/_components/i18n/LanguageProvider';
 import { useBusinessTimeZone } from '@/components/BusinessTimeZoneContext';
 import { ConfirmDialog } from '@/components/ui/ConfirmDialog';
+import { formatMoneyAmount } from '@/lib/finance/financeFormat';
 
 interface ClientItemProps {
     item: ShiftItem;
@@ -38,11 +39,13 @@ function ClientItemComponent({ item, idx: _idx, isOpen, isClosed, isReadOnly, st
     };
     const permissions = checkPermissions(permissionContext);
     const canEdit = permissions.canEdit;
-    const canDelete = permissions.canDelete;
+    const canDelete = canDeleteShiftItem(item, permissions);
     
     // Получаем сообщения о недоступных действиях
     const editMessage = getPermissionMessage('edit', permissionContext, t);
-    const deleteMessage = getPermissionMessage('delete', permissionContext, t);
+    const deleteMessage = permissions.canDelete && hasBooking
+        ? t('staff.finance.permissions.bookingRowDelete', 'Клиента из записи удалить нельзя: запись отмечается при закрытии смены.')
+        : getPermissionMessage('delete', permissionContext, t);
 
     return (
         <div
@@ -84,14 +87,14 @@ function ClientItemComponent({ item, idx: _idx, isOpen, isClosed, isReadOnly, st
                     <div className={`text-sm font-bold ${(item.serviceAmount ?? 0) > 0 ? 'text-gray-900 dark:text-gray-100' : 'text-gray-400'}`}>
                         {(item.serviceAmount ?? 0) === 0 && !deduplicateServiceNameString(item.serviceName)
                             ? <span className="text-gray-400">—</span>
-                            : `${(item.serviceAmount ?? 0).toLocaleString('ru-RU')} ${currency}`}
+                            : `${formatMoneyAmount(item.serviceAmount, locale)} ${currency}`}
                     </div>
                 </div>
                 <div className="text-right">
                     <div className={`text-sm font-semibold ${(item.consumablesAmount ?? 0) > 0 ? 'text-amber-600 dark:text-amber-400' : 'text-gray-400'}`}>
                         {(item.consumablesAmount ?? 0) === 0
                             ? <span className="text-gray-400">0</span>
-                            : `${(item.consumablesAmount ?? 0).toLocaleString('ru-RU')}`} {currency}
+                            : formatMoneyAmount(item.consumablesAmount, locale)} {currency}
                     </div>
                 </div>
                 <div className="text-right">
@@ -137,7 +140,7 @@ function ClientItemComponent({ item, idx: _idx, isOpen, isClosed, isReadOnly, st
                         <div className={`text-sm font-bold ${(item.serviceAmount ?? 0) > 0 ? 'text-gray-900 dark:text-gray-100' : 'text-gray-400'}`}>
                             {(item.serviceAmount ?? 0) === 0 && !deduplicateServiceNameString(item.serviceName)
                                 ? <span className="text-gray-400">—</span>
-                                : `${(item.serviceAmount ?? 0).toLocaleString('ru-RU')} ${currency}`}
+                                : `${formatMoneyAmount(item.serviceAmount, locale)} ${currency}`}
                         </div>
                     </div>
                     <div>
@@ -145,7 +148,7 @@ function ClientItemComponent({ item, idx: _idx, isOpen, isClosed, isReadOnly, st
                         <div className={`text-sm font-semibold ${(item.consumablesAmount ?? 0) > 0 ? 'text-amber-600 dark:text-amber-400' : 'text-gray-400'}`}>
                             {(item.consumablesAmount ?? 0) === 0
                                 ? <span className="text-gray-400">0</span>
-                                : `${(item.consumablesAmount ?? 0).toLocaleString('ru-RU')}`} {currency}
+                                : formatMoneyAmount(item.consumablesAmount, locale)} {currency}
                         </div>
                     </div>
                 </div>

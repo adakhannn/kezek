@@ -8,13 +8,9 @@ import { Badge } from '@/components/ui/Badge';
 import { Card } from '@/components/ui/Card';
 import { SectionHeader } from '@/components/ui/SectionHeader';
 import { bookingCountForm } from '@/lib/bookingCountForm';
+import { formatMoney } from '@/lib/finance/financeFormat';
 import type { StaffFinanceStatsPayload, StaffFinanceStatsPeriod } from '@/lib/finance/types';
 
-// The unit comes from the dictionaries: 'сом' in ru and ky, 'som' in en (FE-10).
-function formatMoney(value: number, locale: string, t: (key: 'finance.money', fallback: string) => string) {
-    const amount = value.toLocaleString(locale === 'en' ? 'en-US' : 'ru-RU');
-    return t('finance.money', '{amount} сом').replace('{amount}', () => amount);
-}
 
 function formatPercent(value: number, total: number) {
     if (total <= 0) return '0%';

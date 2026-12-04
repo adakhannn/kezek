@@ -71,6 +71,8 @@ export interface ShiftDataServiceResult {
     services: Array<{ name_ru: string; name_ky: string | null; name_en: string | null }>;
     staffPercentMaster: number;
     staffPercentSalon: number;
+    /** False when the staff card has no percent: the page says so instead of a silent 60/40. */
+    percentConfigured: boolean;
     hourlyRate: number | null;
     currentHoursWorked: number | null;
     currentGuaranteedAmount: number | null;
@@ -264,6 +266,8 @@ export async function getShiftData({
         logError('ShiftDataService', 'Error loading staff for percent', staffError);
     }
 
+    // 60/40 is the SQL shift commands' fallback; percentConfigured tells the page it is not the card's.
+    const percentConfigured = staffData?.percent_master != null && staffData?.percent_salon != null;
     const staffPercentMaster = Number(staffData?.percent_master ?? 60);
     const staffPercentSalon = Number(staffData?.percent_salon ?? 40);
     const hourlyRate = staffData?.hourly_rate ? Number(staffData.hourly_rate) : null;
@@ -591,6 +595,7 @@ export async function getShiftData({
         services: availableServices,
         staffPercentMaster,
         staffPercentSalon,
+        percentConfigured,
         hourlyRate,
         currentHoursWorked,
         currentGuaranteedAmount,
@@ -622,6 +627,8 @@ export type FinanceResponsePayload = {
     allShifts: ShiftDataServiceResult['allShifts'];
     staffPercentMaster: number;
     staffPercentSalon: number;
+    /** False when the staff card has no percent: the page says so instead of a silent 60/40. */
+    percentConfigured: boolean;
     hourlyRate: number | null;
     currentHoursWorked: number | null;
     currentGuaranteedAmount: number | null;
@@ -651,6 +658,7 @@ export function buildFinanceResponsePayload(result: ShiftDataServiceResult): Fin
         allShifts: result.allShifts,
         staffPercentMaster: result.staffPercentMaster,
         staffPercentSalon: result.staffPercentSalon,
+        percentConfigured: result.percentConfigured,
         hourlyRate: result.hourlyRate,
         currentHoursWorked: result.currentHoursWorked,
         currentGuaranteedAmount: result.currentGuaranteedAmount,

@@ -64,8 +64,9 @@ export function ShiftControls({
                     >
                         {t('staff.finance.shift.refresh', 'Обновить')}
                     </Button>
+                    {/* Closing ends the day: it must not look like the open button (it asks first). */}
                     <Button
-                        variant="primary"
+                        variant="danger"
                         onClick={onCloseShift}
                         disabled={loading || saving}
                         isLoading={saving}

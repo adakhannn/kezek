@@ -208,7 +208,7 @@ Save передаёт все позиции одним RPC `save_staff_shift_com
 | --- | --- |
 | Доступ | Staff cookie; query/body не читаются |
 | Limiter | Нет в route |
-| Успех | `data` содержит `today`, `allShifts`, `bookings`, `services`, `staffPercentMaster`, `staffPercentSalon`, `hourlyRate`, `currentHoursWorked`, `currentGuaranteedAmount`, `isDayOff`, `stats` |
+| Успех | `data` содержит `today`, `allShifts`, `bookings`, `services`, `staffPercentMaster`, `staffPercentSalon`, `percentConfigured` (false, если в карточке нет процента: страница пишет «Процент не задан», а суммы считаются по запасным 60/40, как в SQL), `hourlyRate`, `currentHoursWorked`, `currentGuaranteedAmount`, `isDayOff`, `stats` |
 | Нет смены | `data.today`: `exists: false`, `status: none`, `shift: null`, `items: []` |
 | Ошибки | 500 при ошибке чтения смены или истории; исключения контекста — по общей обёртке |
 

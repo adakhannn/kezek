@@ -27,7 +27,7 @@ test('staff statistics use service plus materials as the payout denominator', ()
     expect(screen.getByText('92.3% • от оборота')).toBeTruthy();
     expect(screen.getByText('7.7% • от оборота')).toBeTruthy();
     expect(screen.getByText('240 сом')).toBeTruthy();
-    expect(screen.getByText('Доплата по гарантии: 240 сом')).toBeTruthy();
+    expect(screen.getByText('Доплата до минимума: 240 сом')).toBeTruthy();
 });
 
 test('a nonzero guarantee below the base is not a top-up', () => {
@@ -35,8 +35,8 @@ test('a nonzero guarantee below the base is not a top-up', () => {
         totalTopupAmount: 0, hasGuaranteedPayment: false,
         shifts: [{ ...shift, guaranteed_amount: 6, master_share: 360, salon_share: 290, topup_amount: 0 }] };
     render(<StaffFinanceStatsSummary stats={below} period="day" periodLabel="13Oct" locale="ru" t={t} />);
-    expect(screen.getByText('В этом периоде доплата по гарантии не применялась')).toBeTruthy();
-    expect(screen.queryByText('Доплата по гарантии: 6 сом')).toBeNull();
+    expect(screen.getByText('В этом периоде доплаты до минимума не было')).toBeTruthy();
+    expect(screen.queryByText('Доплата до минимума: 6 сом')).toBeNull();
 });
 
 test('the closed shift card shows original base separately from the guarantee payout', () => {

@@ -26,12 +26,15 @@ test.each([
         render(<ShiftSummary calculations={{totalAmount:251,totalConsumables:49,displayTotalAmount:251,masterShare:151,salonShare:149}}
             shift={shift} isOpen hourlyRate={null} currentHoursWorked={null} currentGuaranteedAmount={null}
             items={[]} shiftDate={new Date('2026-10-12T06:00:00Z')} />);
-        expect(screen.getByText(dictionary['finance.totalWithConsumables'])).toBeTruthy();
+        // «Оборот» is the services only; consumables are shown separately (group A glossary).
+        expect(screen.getByText(dictionary['finance.turnover'])).toBeTruthy();
+        expect(screen.getByText(dictionary['finance.yourEarnings'])).toBeTruthy();
+        expect(screen.getByText(dictionary['finance.toSalon'])).toBeTruthy();
         expect(screen.getByRole('heading',{name:title,exact:true})).toBeTruthy();
         expect(screen.getByRole('button',{name:exportLabel,exact:true})).toBeTruthy();
-        expect(screen.getByText('300')).toBeTruthy();
+        expect(screen.getByText('251')).toBeTruthy();
         const currency = dictionary['staff.finance.shift.som'];
-        expect(screen.getByText(`${dictionary['finance.servicesRevenue']}: 251 ${currency} · ${dictionary['finance.consumablesRevenue']}: 49 ${currency}`)).toBeTruthy();
+        expect(screen.getByText(`${dictionary['finance.consumablesRevenue']}: 49 ${currency}`)).toBeTruthy();
         expect(screen.getByText('151')).toBeTruthy();
         expect(screen.getByText('149')).toBeTruthy();
     },

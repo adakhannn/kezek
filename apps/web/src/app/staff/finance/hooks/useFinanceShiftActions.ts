@@ -1,4 +1,4 @@
-import { useCallback, useMemo } from 'react';
+import { useCallback, useMemo, useState } from 'react';
 
 import type { ShiftItem } from '../types';
 
@@ -19,6 +19,9 @@ export function useFinanceShiftActions({
     mutations,
     t,
 }: UseFinanceShiftActionsOptions) {
+    // Closing finalizes the day (bookings are marked done, packages used): it is asked first.
+    const [closeConfirmOpen, setCloseConfirmOpen] = useState(false);
+
     const handleOpenShift = useCallback(async () => {
         try {
             await mutations.openShift();
@@ -27,7 +30,18 @@ export function useFinanceShiftActions({
         }
     }, [mutations]);
 
-    const handleCloseShift = useCallback(async () => {
+    /** The close button: shows the confirmation with the shift totals, closes nothing yet. */
+    const handleCloseShift = useCallback(() => {
+        setCloseConfirmOpen(true);
+    }, []);
+
+    const cancelCloseShift = useCallback(() => {
+        setCloseConfirmOpen(false);
+    }, []);
+
+    /** The confirmation's «Закрыть смену». */
+    const confirmCloseShift = useCallback(async () => {
+        setCloseConfirmOpen(false);
         try {
             await mutations.closeShift(localItems);
         } catch {
@@ -56,8 +70,10 @@ export function useFinanceShiftActions({
     return {
         handleOpenShift,
         handleCloseShift,
+        closeConfirmOpen,
+        cancelCloseShift,
+        confirmCloseShift,
         loadingMessage,
         shouldShowLoading,
     };
 }
-

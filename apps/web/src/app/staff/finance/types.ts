@@ -87,6 +87,7 @@ export type TodayResponse =
           }>;
           staffPercentMaster?: number;
           staffPercentSalon?: number;
+          percentConfigured?: boolean;
           hourlyRate?: number | null;
           currentHoursWorked?: number | null;
           currentGuaranteedAmount?: number | null;

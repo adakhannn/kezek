@@ -145,6 +145,8 @@ export function useFinanceItemActions({
 
     const handleDeleteItem = useCallback(
         async (idx: number) => {
+            // Booking rows are never deleted (see canDeleteShiftItem); the button is hidden for them.
+            if (localItems[idx]?.bookingId) return;
             setLocalItems((prev) => removeShiftItemAtIndex(prev, idx));
             setExpandedItems((prev) => shiftExpandedItemsAfterDelete(prev, idx));
 
