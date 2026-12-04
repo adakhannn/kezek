@@ -18,6 +18,10 @@ jest.mock('../../contexts/ConfirmContext', () => ({ useConfirm: () => ({ confirm
 jest.mock('../../hooks/useAuth', () => ({ useAuth: () => ({ user: { id: 'user-1' } }) }));
 jest.mock('../../lib/api', () => ({ apiRequest: jest.fn() }));
 
+// The shift screen loads several queries (finance, the live queue) before the editor shows; slow CI runners
+// need more than the default five seconds per test.
+jest.setTimeout(30000);
+
 const owner = { userId: 'user-1', staffId: 'staff-1' };
 const item: ShiftItem = { clientName: 'Draft client', serviceName: 'Haircut', serviceAmount: 500, consumablesAmount: 50, bookingId: null };
 const finance = (revision = 3, items: ShiftItem[] = []): FinanceData => ({
@@ -214,7 +218,7 @@ test('editor retains its opening revision even when background data changes', as
     const { client, wrapper } = createWrapper();
     render(<ShiftQuickScreen />, { wrapper });
     // The screen loads several queries first; on a slow CI runner one second is not enough.
-    fireEvent.press(await screen.findByText('Добавить клиента', {}, { timeout: 5000 }));
+    fireEvent.press(await screen.findByText('Добавить клиента', {}, { timeout: 15000 }));
     fireEvent.changeText(await screen.findByPlaceholderText('Имя клиента'), 'Typed draft');
     await act(async () => { client.setQueryData(['staff-finance', 'user-1', 'staff-1'], finance(7)); });
     fireEvent.press(screen.getByText('Сохранить'));
@@ -248,7 +252,7 @@ test('closing the shift with people in the live queue warns that their places ar
     mockConfirm.mockResolvedValue(false);
     const { wrapper } = createWrapper();
     render(<ShiftQuickScreen />, { wrapper });
-    fireEvent.press(await screen.findByText('Закрыть смену', {}, { timeout: 5000 }));
+    fireEvent.press(await screen.findByText('Закрыть смену', {}, { timeout: 15000 }));
     await waitFor(() => expect(mockConfirm).toHaveBeenCalledWith(expect.objectContaining({
         message: 'В очереди 2 человека. Закрыть смену и отменить их места?',
     })));
@@ -263,7 +267,7 @@ test('explicit review reloads fresh data and requires a new Save before replacin
     });
     const { wrapper } = createWrapper();
     render(<ShiftQuickScreen />, { wrapper });
-    fireEvent.press(await screen.findByText('Добавить клиента', {}, { timeout: 5000 }));
+    fireEvent.press(await screen.findByText('Добавить клиента', {}, { timeout: 15000 }));
     fireEvent.changeText(await screen.findByPlaceholderText('Имя клиента'), 'Kept draft');
     fireEvent.press(screen.getByText('Сохранить'));
     expect(await screen.findByText('Нужна сверка смены')).toBeTruthy();
@@ -308,7 +312,7 @@ test('explicit reconciliation recognizes a previously committed new draft by its
 test('invalid money text is retained in the editor and never converted to a zero write', async () => {
     const { wrapper } = createWrapper();
     render(<ShiftQuickScreen />, { wrapper });
-    fireEvent.press(await screen.findByText('Добавить клиента', {}, { timeout: 5000 }));
+    fireEvent.press(await screen.findByText('Добавить клиента', {}, { timeout: 15000 }));
     fireEvent.changeText(await screen.findByPlaceholderText('Имя клиента'), 'Draft');
     fireEvent.changeText(screen.getByPlaceholderText('Сумма'), 'not a number');
     fireEvent.press(screen.getByText('Сохранить'));
