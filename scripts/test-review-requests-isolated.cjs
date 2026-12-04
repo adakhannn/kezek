@@ -498,6 +498,9 @@ grant select, insert, update on public.reviews to authenticated;
         assert.equal(sql("select count(*) from pg_trigger where tgname like 'bookings_enqueue_review_request%';"), '2');
         assert.equal(sql("select count(*) from pg_trigger where tgname = 'booking_notification_outbox_redact_review_links';"), '1');
 
+        // 20261213090100 (walk-in queue) needs booking tables this suite does not build; its trigger and reminder bodies:
+        await installLiveFunction(sql, 'public.booking_notification_enqueue_trigger()');
+        await installLiveFunction(sql, 'public.enqueue_booking_reminders(integer)');
         await assertLiveFunctions(sql, { suite: 'test-review-requests-isolated.cjs' });
         console.log('PASS review requests: paid trigger and send time out of quiet hours, every skip reason at enqueue and send, 7-day rule and batch order, quiet-hours deferral, WhatsApp quota rule, link redaction, one reminder, hashed single-use links, account and guest reviews, opt-out, cabinet numbers, column guard, ACL, re-run no-op.');
     } finally {

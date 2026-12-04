@@ -407,6 +407,11 @@ jobs:
           SUPABASE_DB_URL: postgresql://postgres:postgres@127.0.0.1:54322/postgres
         run: pnpm test:sql
 
+      - name: Walk-in queue on the full chain (two sessions, committed synthetic rows)
+        env:
+          SUPABASE_DB_URL: postgresql://postgres:postgres@127.0.0.1:54322/postgres
+        run: pnpm test:sql:walk-in
+
       - name: Stop local Supabase
         if: always()
         run: pnpm exec supabase stop --no-backup

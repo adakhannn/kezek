@@ -98,6 +98,7 @@
     "supabase": "supabase",
     "db:push": "supabase db push",
     "test:sql": "node scripts/run-sql-tests.mjs",
+    "test:sql:walk-in": "node scripts/test-walk-in-queue-db.mjs",
     "test:api": "pnpm -C apps/web test",
     "test:e2e": "pnpm -C apps/web test:e2e",
     "test": "pnpm test:api",

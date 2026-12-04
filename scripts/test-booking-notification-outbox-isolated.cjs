@@ -6,7 +6,7 @@ const { randomUUID } = require('node:crypto');
 const assert = require('node:assert/strict');
 const path = require('node:path');
 const { POSTGRES_IMAGE, POSTGRES_MAJOR } = require('./lib/isolated-postgres.cjs');
-const { assertLiveFunctions, SUPABASE_DEFAULT_PRIVILEGES } = require('./lib/live-schema.cjs');
+const { assertLiveFunctions, installLiveFunction, SUPABASE_DEFAULT_PRIVILEGES } = require('./lib/live-schema.cjs');
 const root = path.resolve(__dirname, '..');
 const name = 'kezek-outbox-regression-' + randomUUID();
 const run = (args, input, allowError = false) => {
@@ -59,7 +59,7 @@ const delivery = (channel, suffix = 'a') => ({ key: channel+':'+suffix.repeat(64
     sql(`create role anon; create role authenticated; create role service_role bypassrls;
       ${SUPABASE_DEFAULT_PRIVILEGES}
       create table bookings(id uuid primary key,status text,start_at timestamptz default now(),end_at timestamptz default now()+interval '30 minutes',
-        staff_id uuid,branch_id uuid,biz_id uuid,service_id uuid,created_at timestamptz not null default now()-interval '7 days');`);
+        staff_id uuid,branch_id uuid,biz_id uuid,service_id uuid,source text,created_at timestamptz not null default now()-interval '7 days');`);
     sql(readFileSync(migration,'utf8'));
     sql(readFileSync(path.join(root,'supabase/migrations/20261110125000_booking_outbox_throughput.sql'),'utf8'));
     // pg_cron is not installed here; besides its drops, 20261119020000 only schedules two cleanup jobs.
@@ -70,6 +70,10 @@ const delivery = (channel, suffix = 'a') => ({ key: channel+':'+suffix.repeat(64
     // push_tokens references auth.users; the synthetic schema has only the key.
     sql('create schema auth; create table auth.users(id uuid primary key);');
     sql(readFileSync(path.join(root,'supabase/migrations/20261125170000_push_tokens.sql'),'utf8'));
+    // 20261213090100 needs the booking tables (reschedule_booking_request); the full-chain walk-in test runs it whole.
+    // Here: its trigger and reminder bodies, which queue nothing ordinary for a walk-in booking.
+    installLiveFunction(sql,'public.booking_notification_enqueue_trigger()');
+    installLiveFunction(sql,'public.enqueue_booking_reminders(integer)');
     assert.equal(sql("select to_regprocedure('public.claim_booking_notifications(integer,integer)') is null;"),'t','the old claim is gone');
     const bookingId=addBooking();
     const firstEvent=call(`select enqueue_booking_notification('${bookingId}','confirm');`);
@@ -292,6 +296,9 @@ const delivery = (channel, suffix = 'a') => ({ key: channel+':'+suffix.repeat(64
     }
     sql(`delete from auth.users where id='${pushUser}';`);
     assert.equal(call('select count(*) from push_tokens;'),'0','tokens go with the account');
+    reset();const walkIn=randomUUID();
+    sql(`insert into bookings(id,status,source) values('${walkIn}','confirmed','walk_in'); update bookings set status='cancelled' where id='${walkIn}';`);
+    assert.equal(sql(`select count(*) from booking_notification_outbox where booking_id='${walkIn}';`),'0','a walk-in booking queues no confirm/cancel');
     await assertLiveFunctions(sql, { suite: 'test-booking-notification-outbox-isolated.cjs' });
     console.log('PASS isolated outbox PostgreSQL: concurrent claim isolation, immutable preparation, lease fencing, partial receipts, non-idempotent ambiguity, email retry window, revision fencing, finite retries, retained tombstone/PII pruning, push channel, closed push_tokens, ACL. No provider calls.');
   } finally {

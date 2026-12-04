@@ -310,6 +310,8 @@ const book = (input, guest = true, actor = user) => JSON.parse(sql(command(rando
     sql(source('20261205090000_billing_over_limit_staff_offline.sql')); sql(source('20261205090100_billing_over_limit_booking_refusal.sql'));
     // The ranking of masters kept online follows the latest migration (20261206090000: the owner's choice first).
     installLiveFunction(sql, 'private.online_hidden_staff(uuid,uuid)');
+    // Walk-in bookings: no ordinary confirm/cancel, no client reschedule (the full-chain walk-in test covers them).
+    sql(source('20261213090100_walk_in_queue_notifications.sql'));
     await assertLiveFunctions(sql, { suite: 'test-guest-booking-limits-isolated.cjs', stubs: {
       'private.billing_launched()': { reason: 'tariffs not launched: the suite has no billing tables (billing_settings)', skip: ['body'] },
       'public.schedule_contains_booking(uuid,uuid,timestamp with time zone,timestamp with time zone)': {

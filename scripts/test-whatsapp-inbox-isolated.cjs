@@ -268,6 +268,7 @@ const expectFailure = (statement, pattern) => {
     sql(source('20261205090000_billing_over_limit_staff_offline.sql')); sql(source('20261205090100_billing_over_limit_booking_refusal.sql'));
     // The ranking of masters kept online follows the latest migration (20261206090000: the owner's choice first).
     installLiveFunction(sql, 'private.online_hidden_staff(uuid,uuid)');
+    sql(source('20261213090100_walk_in_queue_notifications.sql'));
     await assertLiveFunctions(sql, { suite: 'test-whatsapp-inbox-isolated.cjs', stubs: {
       'private.billing_launched()': { reason: 'tariffs not launched: the suite has no billing tables (billing_settings)', skip: ['body'] },
     } });

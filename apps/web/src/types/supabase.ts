@@ -2073,6 +2073,12 @@ export type Database = {
                     "slug": string;
                     "source_application_id": string | null;
                     "tz": string | null;
+                    "walk_in_call_timeout_min": number;
+                    "walk_in_join_radius_m": number | null;
+                    "walk_in_max_wait_min": number;
+                    "walk_in_max_waiting": number;
+                    "walk_in_queue_mode": string;
+                    "walk_in_requires_shift": boolean;
                     "website_url": string | null;
                 };
                 ComputedFields: never;
@@ -2109,6 +2115,12 @@ export type Database = {
                     "slug": string;
                     "source_application_id"?: string | null;
                     "tz"?: string | null;
+                    "walk_in_call_timeout_min"?: number;
+                    "walk_in_join_radius_m"?: number | null;
+                    "walk_in_max_wait_min"?: number;
+                    "walk_in_max_waiting"?: number;
+                    "walk_in_queue_mode"?: string;
+                    "walk_in_requires_shift"?: boolean;
                     "website_url"?: string | null;
                 };
                 Update: {
@@ -2144,6 +2156,12 @@ export type Database = {
                     "slug"?: string;
                     "source_application_id"?: string | null;
                     "tz"?: string | null;
+                    "walk_in_call_timeout_min"?: number;
+                    "walk_in_join_radius_m"?: number | null;
+                    "walk_in_max_wait_min"?: number;
+                    "walk_in_max_waiting"?: number;
+                    "walk_in_queue_mode"?: string;
+                    "walk_in_requires_shift"?: boolean;
                     "website_url"?: string | null;
                 };
                 Relationships: [
@@ -5286,6 +5304,126 @@ export type Database = {
                     }
                 ];
             };
+            "walk_in_queue_entries": {
+                Row: {
+                    "biz_id": string;
+                    "booking_id": string;
+                    "branch_id": string;
+                    "call_count": number;
+                    "called_at": string | null;
+                    "client_id": string | null;
+                    "client_phone_e164": string | null;
+                    "close_reason": string | null;
+                    "closed_at": string | null;
+                    "created_by": string;
+                    "id": string;
+                    "joined_at": string;
+                    "origin": string;
+                    "queue_day": string;
+                    "request_id": string;
+                    "serving_at": string | null;
+                    "staff_id": string;
+                    "status": string;
+                };
+                ComputedFields: never;
+                Insert: {
+                    "biz_id": string;
+                    "booking_id": string;
+                    "branch_id": string;
+                    "call_count"?: number;
+                    "called_at"?: string | null;
+                    "client_id"?: string | null;
+                    "client_phone_e164"?: string | null;
+                    "close_reason"?: string | null;
+                    "closed_at"?: string | null;
+                    "created_by": string;
+                    "id"?: string;
+                    "joined_at"?: string;
+                    "origin": string;
+                    "queue_day": string;
+                    "request_id": string;
+                    "serving_at"?: string | null;
+                    "staff_id": string;
+                    "status"?: string;
+                };
+                Update: {
+                    "biz_id"?: string;
+                    "booking_id"?: string;
+                    "branch_id"?: string;
+                    "call_count"?: number;
+                    "called_at"?: string | null;
+                    "client_id"?: string | null;
+                    "client_phone_e164"?: string | null;
+                    "close_reason"?: string | null;
+                    "closed_at"?: string | null;
+                    "created_by"?: string;
+                    "id"?: string;
+                    "joined_at"?: string;
+                    "origin"?: string;
+                    "queue_day"?: string;
+                    "request_id"?: string;
+                    "serving_at"?: string | null;
+                    "staff_id"?: string;
+                    "status"?: string;
+                };
+                Relationships: [
+                    {
+                        foreignKeyName: "walk_in_queue_entries_biz_id_fkey";
+                        columns: [
+                            "biz_id"
+                        ];
+                        isOneToOne: false;
+                        referencedRelation: "businesses";
+                        referencedColumns: [
+                            "id"
+                        ];
+                    },
+                    {
+                        foreignKeyName: "walk_in_queue_entries_booking_id_fkey";
+                        columns: [
+                            "booking_id"
+                        ];
+                        isOneToOne: true;
+                        referencedRelation: "bookings";
+                        referencedColumns: [
+                            "id"
+                        ];
+                    },
+                    {
+                        foreignKeyName: "walk_in_queue_entries_branch_id_fkey";
+                        columns: [
+                            "branch_id"
+                        ];
+                        isOneToOne: false;
+                        referencedRelation: "branches";
+                        referencedColumns: [
+                            "id"
+                        ];
+                    },
+                    {
+                        foreignKeyName: "walk_in_queue_entries_client_id_fkey";
+                        columns: [
+                            "client_id"
+                        ];
+                        isOneToOne: false;
+                        referencedRelation: "auth_users_view";
+                        referencedColumns: [
+                            "id"
+                        ];
+                    },
+                    {
+                        foreignKeyName: "walk_in_queue_entries_staff_id_fkey";
+                        columns: [
+                            "staff_id"
+                        ];
+                        isOneToOne: false;
+                        referencedRelation: "staff";
+                        referencedColumns: [
+                            "id"
+                        ];
+                    }
+                ];
+            };
             "whatsapp_inbox": {
                 Row: {
                     "attempts": number;
@@ -5787,6 +5925,41 @@ export type Database = {
             };
         };
         Functions: {
+            "__plpgsql_show_dependency_tb": {
+                Args: {
+                    "anycompatiblerangetype"?: unknown;
+                    "anycompatibletype"?: unknown;
+                    "anyelememttype"?: unknown;
+                    "anyenumtype"?: unknown;
+                    "anyrangetype"?: unknown;
+                    "funcoid": unknown;
+                    "relid"?: unknown;
+                };
+                Returns: {
+                    "name": string;
+                    "oid": unknown;
+                    "params": string;
+                    "schema": string;
+                    "type": string;
+                }[];
+            } | {
+                Args: {
+                    "anycompatiblerangetype"?: unknown;
+                    "anycompatibletype"?: unknown;
+                    "anyelememttype"?: unknown;
+                    "anyenumtype"?: unknown;
+                    "anyrangetype"?: unknown;
+                    "name": string;
+                    "relid"?: unknown;
+                };
+                Returns: {
+                    "name": string;
+                    "oid": unknown;
+                    "params": string;
+                    "schema": string;
+                    "type": string;
+                }[];
+            };
             "_assert_booking_transition_access": {
                 Args: {
                     "p_booking_id": string;
@@ -6472,6 +6645,13 @@ export type Database = {
             "check_user_lifecycle_request": {
                 Args: Record<PropertyKey, never>;
                 Returns: undefined;
+            };
+            "claim_booking_notification": {
+                Args: {
+                    "p_event_id": string;
+                    "p_lease_seconds": number;
+                };
+                Returns: Json;
             };
             "claim_booking_notification_batch": {
                 Args: {
@@ -7425,6 +7605,311 @@ export type Database = {
                     "p_token_hash": string;
                 };
                 Returns: Json;
+            };
+            "plpgsql_check_function": {
+                Args: {
+                    "all_warnings"?: boolean;
+                    "anycompatiblerangetype"?: unknown;
+                    "anycompatibletype"?: unknown;
+                    "anyelememttype"?: unknown;
+                    "anyenumtype"?: unknown;
+                    "anyrangetype"?: unknown;
+                    "compatibility_warnings"?: boolean;
+                    "constant_tracing"?: boolean;
+                    "extra_warnings"?: boolean;
+                    "fatal_errors"?: boolean;
+                    "format"?: string;
+                    "funcoid": unknown;
+                    "incomment_options_usage_warning"?: boolean;
+                    "newtable"?: unknown;
+                    "oldtable"?: unknown;
+                    "other_warnings"?: boolean;
+                    "performance_warnings"?: boolean;
+                    "relid"?: unknown;
+                    "security_warnings"?: boolean;
+                    "use_incomment_options"?: boolean;
+                    "without_warnings"?: boolean;
+                };
+                Returns: string[];
+            } | {
+                Args: {
+                    "all_warnings"?: boolean;
+                    "anycompatiblerangetype"?: unknown;
+                    "anycompatibletype"?: unknown;
+                    "anyelememttype"?: unknown;
+                    "anyenumtype"?: unknown;
+                    "anyrangetype"?: unknown;
+                    "compatibility_warnings"?: boolean;
+                    "constant_tracing"?: boolean;
+                    "extra_warnings"?: boolean;
+                    "fatal_errors"?: boolean;
+                    "format"?: string;
+                    "incomment_options_usage_warning"?: boolean;
+                    "name": string;
+                    "newtable"?: unknown;
+                    "oldtable"?: unknown;
+                    "other_warnings"?: boolean;
+                    "performance_warnings"?: boolean;
+                    "relid"?: unknown;
+                    "security_warnings"?: boolean;
+                    "use_incomment_options"?: boolean;
+                    "without_warnings"?: boolean;
+                };
+                Returns: string[];
+            };
+            "plpgsql_check_function_tb": {
+                Args: {
+                    "all_warnings"?: boolean;
+                    "anycompatiblerangetype"?: unknown;
+                    "anycompatibletype"?: unknown;
+                    "anyelememttype"?: unknown;
+                    "anyenumtype"?: unknown;
+                    "anyrangetype"?: unknown;
+                    "compatibility_warnings"?: boolean;
+                    "constant_tracing"?: boolean;
+                    "extra_warnings"?: boolean;
+                    "fatal_errors"?: boolean;
+                    "funcoid": unknown;
+                    "incomment_options_usage_warning"?: boolean;
+                    "newtable"?: unknown;
+                    "oldtable"?: unknown;
+                    "other_warnings"?: boolean;
+                    "performance_warnings"?: boolean;
+                    "relid"?: unknown;
+                    "security_warnings"?: boolean;
+                    "use_incomment_options"?: boolean;
+                    "without_warnings"?: boolean;
+                };
+                Returns: {
+                    "context": string;
+                    "detail": string;
+                    "functionid": unknown;
+                    "hint": string;
+                    "level": string;
+                    "lineno": number;
+                    "message": string;
+                    "position": number;
+                    "query": string;
+                    "sqlstate": string;
+                    "statement": string;
+                }[];
+            } | {
+                Args: {
+                    "all_warnings"?: boolean;
+                    "anycompatiblerangetype"?: unknown;
+                    "anycompatibletype"?: unknown;
+                    "anyelememttype"?: unknown;
+                    "anyenumtype"?: unknown;
+                    "anyrangetype"?: unknown;
+                    "compatibility_warnings"?: boolean;
+                    "constant_tracing"?: boolean;
+                    "extra_warnings"?: boolean;
+                    "fatal_errors"?: boolean;
+                    "incomment_options_usage_warning"?: boolean;
+                    "name": string;
+                    "newtable"?: unknown;
+                    "oldtable"?: unknown;
+                    "other_warnings"?: boolean;
+                    "performance_warnings"?: boolean;
+                    "relid"?: unknown;
+                    "security_warnings"?: boolean;
+                    "use_incomment_options"?: boolean;
+                    "without_warnings"?: boolean;
+                };
+                Returns: {
+                    "context": string;
+                    "detail": string;
+                    "functionid": unknown;
+                    "hint": string;
+                    "level": string;
+                    "lineno": number;
+                    "message": string;
+                    "position": number;
+                    "query": string;
+                    "sqlstate": string;
+                    "statement": string;
+                }[];
+            };
+            "plpgsql_check_pragma": {
+                Args: {
+                    "name": (string)[];
+                };
+                Returns: number;
+            };
+            "plpgsql_check_profiler": {
+                Args: {
+                    "enable"?: boolean;
+                };
+                Returns: boolean;
+            };
+            "plpgsql_check_tracer": {
+                Args: {
+                    "enable"?: boolean;
+                    "verbosity"?: string;
+                };
+                Returns: boolean;
+            };
+            "plpgsql_coverage_branches": {
+                Args: {
+                    "funcoid": unknown;
+                };
+                Returns: number;
+            } | {
+                Args: {
+                    "name": string;
+                };
+                Returns: number;
+            };
+            "plpgsql_coverage_statements": {
+                Args: {
+                    "funcoid": unknown;
+                };
+                Returns: number;
+            } | {
+                Args: {
+                    "name": string;
+                };
+                Returns: number;
+            };
+            "plpgsql_profiler_function_statements_tb": {
+                Args: {
+                    "funcoid": unknown;
+                };
+                Returns: {
+                    "avg_time": number;
+                    "block_num": number;
+                    "exec_stmts": number;
+                    "exec_stmts_err": number;
+                    "lineno": number;
+                    "max_time": number;
+                    "parent_note": string;
+                    "parent_stmtid": number;
+                    "processed_rows": number;
+                    "queryid": number;
+                    "stmtid": number;
+                    "stmtname": string;
+                    "total_time": number;
+                }[];
+            } | {
+                Args: {
+                    "name": string;
+                };
+                Returns: {
+                    "avg_time": number;
+                    "block_num": number;
+                    "exec_stmts": number;
+                    "exec_stmts_err": number;
+                    "lineno": number;
+                    "max_time": number;
+                    "parent_note": string;
+                    "parent_stmtid": number;
+                    "processed_rows": number;
+                    "queryid": number;
+                    "stmtid": number;
+                    "stmtname": string;
+                    "total_time": number;
+                }[];
+            };
+            "plpgsql_profiler_function_tb": {
+                Args: {
+                    "funcoid": unknown;
+                };
+                Returns: {
+                    "avg_time": number;
+                    "cmds_on_row": number;
+                    "exec_stmts": number;
+                    "exec_stmts_err": number;
+                    "lineno": number;
+                    "max_time": (number)[];
+                    "processed_rows": (number)[];
+                    "queryids": (number)[];
+                    "source": string;
+                    "stmt_lineno": number;
+                    "total_time": number;
+                }[];
+            } | {
+                Args: {
+                    "name": string;
+                };
+                Returns: {
+                    "avg_time": number;
+                    "cmds_on_row": number;
+                    "exec_stmts": number;
+                    "exec_stmts_err": number;
+                    "lineno": number;
+                    "max_time": (number)[];
+                    "processed_rows": (number)[];
+                    "queryids": (number)[];
+                    "source": string;
+                    "stmt_lineno": number;
+                    "total_time": number;
+                }[];
+            };
+            "plpgsql_profiler_functions_all": {
+                Args: Record<PropertyKey, never>;
+                Returns: {
+                    "avg_time": number;
+                    "exec_count": number;
+                    "exec_stmts_err": number;
+                    "funcoid": unknown;
+                    "max_time": number;
+                    "min_time": number;
+                    "stddev_time": number;
+                    "total_time": number;
+                }[];
+            };
+            "plpgsql_profiler_install_fake_queryid_hook": {
+                Args: Record<PropertyKey, never>;
+                Returns: undefined;
+            };
+            "plpgsql_profiler_remove_fake_queryid_hook": {
+                Args: Record<PropertyKey, never>;
+                Returns: undefined;
+            };
+            "plpgsql_profiler_reset": {
+                Args: {
+                    "funcoid": unknown;
+                };
+                Returns: undefined;
+            };
+            "plpgsql_profiler_reset_all": {
+                Args: Record<PropertyKey, never>;
+                Returns: undefined;
+            };
+            "plpgsql_show_dependency_tb": {
+                Args: {
+                    "anycompatiblerangetype"?: unknown;
+                    "anycompatibletype"?: unknown;
+                    "anyelememttype"?: unknown;
+                    "anyenumtype"?: unknown;
+                    "anyrangetype"?: unknown;
+                    "fnname": string;
+                    "relid"?: unknown;
+                };
+                Returns: {
+                    "name": string;
+                    "oid": unknown;
+                    "params": string;
+                    "schema": string;
+                    "type": string;
+                }[];
+            } | {
+                Args: {
+                    "anycompatiblerangetype"?: unknown;
+                    "anycompatibletype"?: unknown;
+                    "anyelememttype"?: unknown;
+                    "anyenumtype"?: unknown;
+                    "anyrangetype"?: unknown;
+                    "funcoid": unknown;
+                    "relid"?: unknown;
+                };
+                Returns: {
+                    "name": string;
+                    "oid": unknown;
+                    "params": string;
+                    "schema": string;
+                    "type": string;
+                }[];
             };
             "populate_geometry_columns": {
                 Args: {
@@ -9513,6 +9998,80 @@ export type Database = {
                     "p_actor": string;
                     "p_invoice": string;
                     "p_reason": string;
+                };
+                Returns: Json;
+            };
+            "walk_in_call_next": {
+                Args: {
+                    "p_actor": string;
+                    "p_as": string;
+                    "p_staff_id": string;
+                };
+                Returns: Json;
+            };
+            "walk_in_client_entries": {
+                Args: {
+                    "p_client": string;
+                };
+                Returns: Json;
+            };
+            "walk_in_close_staff_day": {
+                Args: {
+                    "p_actor": string;
+                    "p_as": string;
+                    "p_reason": string;
+                    "p_staff_id": string;
+                };
+                Returns: number;
+            };
+            "walk_in_command": {
+                Args: {
+                    "p_action": string;
+                    "p_actor": string;
+                    "p_as": string;
+                    "p_entry_id": string;
+                };
+                Returns: Json;
+            };
+            "walk_in_expire_due": {
+                Args: {
+                    "p_limit"?: number;
+                };
+                Returns: number;
+            };
+            "walk_in_join": {
+                Args: {
+                    "p_actor": string;
+                    "p_origin": string;
+                    "p_payload": Json;
+                    "p_request_id": string;
+                };
+                Returns: Json;
+            };
+            "walk_in_preview": {
+                Args: {
+                    "p_actor": string;
+                    "p_biz": string;
+                    "p_branch": string;
+                    "p_origin": string;
+                    "p_service_ids": (string)[];
+                    "p_staff": string;
+                };
+                Returns: Json;
+            };
+            "walk_in_queue_skip_reason": {
+                Args: {
+                    "p_event_id": string;
+                };
+                Returns: string;
+            };
+            "walk_in_staff_queue": {
+                Args: {
+                    "p_actor": string;
+                    "p_as": string;
+                    "p_biz": string;
+                    "p_branch": string;
+                    "p_staff": string;
                 };
                 Returns: Json;
             };
