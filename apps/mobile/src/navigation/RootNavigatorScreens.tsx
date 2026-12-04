@@ -36,6 +36,7 @@ import RoleApplicationScreen from '../screens/apply/RoleApplicationScreen';
 import RoleApplyScreen from '../screens/apply/RoleApplyScreen';
 import PromotionsScreen from '../screens/business/PromotionsScreen';
 import TopMastersScreen from '../screens/rankings/TopMastersScreen';
+import QueueLinkScreen from '../screens/queue/QueueLinkScreen';
 import ReviewRequestScreen from '../screens/reviewRequest/ReviewRequestScreen';
 import ManageAnalyticsScreen from '../screens/manage/analytics/ManageAnalyticsScreen';
 import ManageBillingChooseScreen from '../screens/manage/billing/ManageBillingChooseScreen';
@@ -89,6 +90,7 @@ const GuardedManageStaffFinanceScreen = withSessionGate(ManageStaffFinanceScreen
 const GuardedManageStaffFinanceStatsScreen = withSessionGate(ManageStaffFinanceStatsScreen, 'workspace');
 
 const GuardedStaffCreateBookingScreen = withSessionGate(withStaffRouteGuard(StaffCreateBookingScreen), 'workspace');
+const GuardedQueueLinkScreen = withSessionGate(QueueLinkScreen, 'workspace');
 
 /**
  * Screens of the website brought into the app: promotions, the business and role applications and
@@ -116,6 +118,11 @@ function ParityStackScreens(Stack: RootStack, t: Translate) {
                 name="ReviewRequest"
                 component={ReviewRequestScreen}
                 options={detail(t('ratings.reviewRequest.metaTitle'), t('nav.eyebrow.booking'))}
+            />
+            <Stack.Screen
+                name="QueueLink"
+                component={GuardedQueueLinkScreen}
+                options={detail(t('queue.title'), t('nav.eyebrow.workspace'))}
             />
             <Stack.Screen
                 name="BusinessApply"

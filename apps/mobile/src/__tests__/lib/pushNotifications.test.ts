@@ -148,6 +148,21 @@ describe('a tapped notification opens the booking', () => {
         expect(bookingUrlFromNotification(response({ type: 'review_request', bookingId: BOOKING_ID }))).toBeNull();
     });
 
+    test('a live queue push: queue_joined opens the queue link, the client events the booking, bad ids nothing', () => {
+        const queue = (event: unknown, bookingId: unknown = BOOKING_ID) => response({ type: 'queue', event, bookingId, entryId: BOOKING_ID });
+        expect(bookingUrlFromNotification(queue('queue_joined'))).toBe(`kezek://queue/${BOOKING_ID}`);
+        expect(bookingUrlFromNotification(queue('queue_called'))).toBe(`kezek://booking/${BOOKING_ID}`);
+        expect(bookingUrlFromNotification(queue('queue_next'))).toBe(`kezek://booking/${BOOKING_ID}`);
+        expect(bookingUrlFromNotification(queue('queue_closed'))).toBe(`kezek://booking/${BOOKING_ID}`);
+        // A future event name still opens the booking; an old build without `event` too.
+        expect(bookingUrlFromNotification(queue('queue_something_new'))).toBe(`kezek://booking/${BOOKING_ID}`);
+        expect(bookingUrlFromNotification(queue(undefined))).toBe(`kezek://booking/${BOOKING_ID}`);
+        expect(bookingUrlFromNotification(queue('queue_joined', '../cabinet'))).toBeNull();
+        expect(bookingUrlFromNotification(queue('queue_called', null))).toBeNull();
+        // Unknown types keep being ignored unless they carry a booking.
+        expect(bookingUrlFromNotification(response({ type: 'something_else' }))).toBeNull();
+    });
+
     test('cold start and running app', async () => {
         jest.mocked(Notifications.getLastNotificationResponseAsync).mockResolvedValueOnce(response({ bookingId: BOOKING_ID }));
         await expect(initialNotificationUrl()).resolves.toBe(`kezek://booking/${BOOKING_ID}`);

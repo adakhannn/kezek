@@ -87,6 +87,14 @@ export const linking: LinkingOptions<RootStackParamList> = {
                     token: (token: string) => token,
                 },
             },
+            // A client queued themself (push { type: 'queue', event: 'queue_joined', bookingId }): the master's or
+            // the reception's live queue (docs/WALK_IN_QUEUE.md §7).
+            QueueLink: {
+                path: 'queue/:bookingId',
+                parse: {
+                    bookingId: (bookingId: string) => bookingId,
+                },
+            },
             Promotions: {
                 path: 'b/:slug/promotions',
                 parse: {
