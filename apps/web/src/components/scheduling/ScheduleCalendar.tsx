@@ -1,9 +1,17 @@
 'use client';
 
-import { useCallback, useEffect, useRef, useState } from 'react';
+import { clsx } from 'clsx';
+import { useCallback, useEffect, useRef, useState, type ReactNode } from 'react';
+
+import { addDaysYmd, formatScheduleDay } from './scheduleDays';
 
 import { useLanguage } from '@/app/_components/i18n/LanguageProvider';
-import type { ScheduleSnapshot } from '@/lib/scheduling/model';
+import { AlertBanner } from '@/components/ui/AlertBanner';
+import { Badge } from '@/components/ui/Badge';
+import { Button } from '@/components/ui/Button';
+import { Card } from '@/components/ui/Card';
+import { Skeleton } from '@/components/ui/Skeleton';
+import type { EffectiveDay, ScheduleSnapshot } from '@/lib/scheduling/model';
 import { staffSelectionHeaders } from '@/lib/staffSelection';
 
 /** `staffId`: the staff cabinet's card on screen, sent with the request (ARCH-02). */
@@ -34,14 +42,22 @@ export function useScheduleSnapshot(endpoint: string, staffId?: string | null) {
     return { snapshot, error, loading, refresh, showPeriod };
 }
 
+/** The employee's own read-only schedule (staff cabinet). */
 export default function ScheduleCalendar({ endpoint, branches, staffId }: { endpoint: string; branches: { id: string; name: string }[]; staffId?: string | null }) {
     const { t } = useLanguage();
     const { snapshot, error, loading, refresh, showPeriod } = useScheduleSnapshot(endpoint, staffId);
-    if (loading) return <p role="status">{t('scheduleForm.loading', "Загружаем график…")}</p>;
-    if (error) return <div role="alert">{error} <button onClick={() => void refresh()}>{t('scheduleForm.retry', "Повторить")}</button></div>;
+    if (loading && !snapshot) return <ScheduleDaysSkeleton />;
+    if (error && !snapshot) return <AlertBanner variant="danger" message={error}
+        action={<Button type="button" size="sm" variant="outline" onClick={() => void refresh()}>{t('scheduleForm.retry', "Повторить")}</Button>} />;
     if (!snapshot) return null;
-    return <div className="space-y-4"><SchedulePeriodNav snapshot={snapshot} change={showPeriod} />
+    return <div className="space-y-4"><SchedulePeriodNav snapshot={snapshot} change={showPeriod} disabled={loading} />
         <ScheduleDays snapshot={snapshot} branches={branches} /></div>;
+}
+
+export function ScheduleDaysSkeleton() {
+    return <div role="status" aria-busy="true" className="space-y-2">
+        {Array.from({ length: 7 }, (_, index) => <Skeleton key={index} className="h-14 w-full" />)}
+    </div>;
 }
 
 export function SchedulePeriodNav({ snapshot, change, disabled = false }: {
@@ -49,37 +65,69 @@ export function SchedulePeriodNav({ snapshot, change, disabled = false }: {
 }) {
     const { t } = useLanguage();
     const start = snapshot.days[0]?.date || snapshot.today;
-    function move(offset: number) {
-        const date = new Date(`${start}T12:00:00Z`);
-        date.setUTCDate(date.getUTCDate() + offset);
-        change(date.toISOString().slice(0, 10));
-    }
     return <nav className="flex flex-wrap items-center gap-2">
-        <button type="button" className="rounded-lg border border-slate-500/30 p-2 text-sm" disabled={disabled} onClick={() => move(-14)}>{t('scheduling.previous')}</button>
-        <button type="button" className="rounded-lg border border-slate-500/30 p-2 text-sm" disabled={disabled} onClick={() => change(snapshot.today)}>{t('scheduling.today')}</button>
-        <button type="button" className="rounded-lg border border-slate-500/30 p-2 text-sm" disabled={disabled} onClick={() => move(14)}>{t('scheduling.next')}</button>
+        <Button type="button" variant="outline" disabled={disabled} onClick={() => change(addDaysYmd(start, -14))}>{t('scheduling.previous')}</Button>
+        <Button type="button" variant="outline" disabled={disabled || start === snapshot.today} onClick={() => change(snapshot.today)}>{t('scheduling.today')}</Button>
+        <Button type="button" variant="outline" disabled={disabled} onClick={() => change(addDaysYmd(start, 14))}>{t('scheduling.next')}</Button>
     </nav>;
 }
 
-export function ScheduleDays({ snapshot, branches }: { snapshot: ScheduleSnapshot; branches: { id: string; name: string }[] }) {
-    const { t } = useLanguage();
-    const allEmpty = snapshot.days.every(day => day.source === 'unconfigured');
-    return <div className="space-y-4">
-        {allEmpty && <div className="rounded-xl border border-indigo-500/30 bg-indigo-500/10 p-4">
-            <h2 className="font-semibold">{t('scheduleForm.emptyTitle', "График пока не назначен")}</h2>
-            <p>{t('scheduleForm.emptyHint', "Руководитель назначит рабочие часы. До этого запись клиентов недоступна.")}</p>
-        </div>}
-        <p className="text-sm text-slate-400">{t('scheduleForm.time', 'Время')}: {snapshot.timezone}. {t('scheduleForm.breakHint', 'Перерывы недоступны для записи.')}</p>
-        <div className="grid gap-3 sm:grid-cols-2 xl:grid-cols-3">
-            {snapshot.days.map(day => <article key={day.date} className="rounded-xl border border-slate-500/30 p-4">
-                <h3 className="font-semibold">{day.date.split('-').reverse().join('.')}</h3>
-                <p className="text-sm text-slate-400">{{ week: t('scheduleForm.week', "Обычный график"), day: t('scheduleForm.day', "Исключение на день"), legacy: t('scheduleForm.legacy', "Ранее назначенный график"), absence: t('scheduleForm.absence', "Отсутствие"), unconfigured: t('scheduleForm.unconfigured', "График не назначен") }[day.source]}</p>
-                {day.intervals.length ? <>
-                    <p className="mt-2 font-medium">{day.intervals.map(r => `${r.start}–${r.end}`).join(', ')}</p>
-                    {day.breaks.length > 0 && <p className="text-sm">{t('scheduling.breaks', 'Перерывы')}: {day.breaks.map(r => `${r.start}–${r.end}`).join(', ')}</p>}
-                    <p className="text-sm">{branches.find(b => b.id === day.branch_id)?.name || t('scheduleForm.branchUnavailable', "Филиал недоступен")}</p>
-                </> : day.source !== 'unconfigured' && day.source !== 'absence' ? <p className="mt-2">{t('scheduling.off', 'Выходной')}</p> : null}
-            </article>)}
-        </div>
+/**
+ * The resolved schedule of the shown days, one row per day. With `onEdit` (the manager's page) a
+ * row of today or later opens that day; without it (the employee) the list is read-only.
+ */
+export function ScheduleDays({ snapshot, branches, homeBranchId, onEdit, emptyAction }: {
+    snapshot: ScheduleSnapshot;
+    branches: { id: string; name: string }[];
+    homeBranchId?: string;
+    onEdit?: (day: EffectiveDay) => void;
+    emptyAction?: ReactNode;
+}) {
+    const { t, locale } = useLanguage();
+    const allEmpty = snapshot.days.length > 0 && snapshot.days.every(day => day.source === 'unconfigured');
+    const tomorrow = addDaysYmd(snapshot.today, 1);
+    const branchName = (id: string | null) => branches.find(b => b.id === id)?.name || t('scheduleForm.branchUnavailable', "Филиал недоступен");
+    return <div className="space-y-3">
+        {allEmpty && (onEdit
+            ? <AlertBanner variant="info" title={t('scheduleForm.emptyOwnerTitle')} message={t('scheduleForm.emptyOwnerHint')} action={emptyAction} />
+            : <AlertBanner variant="info" title={t('scheduleForm.emptyTitle', "График пока не назначен")} message={t('scheduleForm.emptyHint', "Руководитель назначит рабочие часы. До этого запись клиентов недоступна.")} />)}
+        <Card padding="none" className="divide-y divide-[var(--border-subtle)] overflow-hidden">
+            {snapshot.days.map(day => {
+                const editable = Boolean(onEdit) && day.date >= snapshot.today;
+                const label = formatScheduleDay(day.date, locale);
+                const relative = day.date === snapshot.today ? t('scheduling.today') : day.date === tomorrow ? t('scheduleForm.tomorrow') : '';
+                const showBranch = day.intervals.length > 0 && (homeBranchId ? day.branch_id !== homeBranchId : branches.length > 1);
+                const body = <>
+                    <div className="w-28 shrink-0 sm:w-48">
+                        <p className={clsx('font-medium text-[var(--text-primary)]', day.date < snapshot.today && 'text-[var(--text-muted)]')}>{label}</p>
+                        {relative && <p className="text-xs font-semibold text-[var(--accent-primary)]">{relative}</p>}
+                    </div>
+                    <div className="min-w-0 flex-1">
+                        {day.source === 'absence'
+                            ? <Badge variant="warning">{t('scheduleForm.statusAbsence')}</Badge>
+                            : day.intervals.length
+                                ? <>
+                                    <p className="font-semibold text-[var(--text-primary)]">{day.intervals.map((r, i) => <span key={i} className="mr-2 inline-block whitespace-nowrap">{r.start}–{r.end}</span>)}</p>
+                                    {day.breaks.length > 0 && <p className="text-sm text-[var(--text-muted)]">{t('scheduleForm.breakLabel')}: {day.breaks.map((r, i) => <span key={i} className="mr-2 inline-block whitespace-nowrap">{r.start}–{r.end}</span>)}</p>}
+                                </>
+                                : day.source === 'unconfigured'
+                                    ? <p className="text-[var(--text-muted)]">{t('scheduleForm.statusUnset')}</p>
+                                    : <p className="text-[var(--text-secondary)]">{t('scheduling.off', 'Выходной')}</p>}
+                        {(showBranch || day.source === 'day') && <p className="mt-0.5 flex flex-wrap gap-x-3 text-xs text-[var(--text-muted)]">
+                            {showBranch && <span>{branchName(day.branch_id)}</span>}
+                            {day.source === 'day' && <span>{t('scheduleForm.changedForDay')}</span>}
+                        </p>}
+                    </div>
+                </>;
+                return editable
+                    ? <button key={day.date} type="button" onClick={() => onEdit?.(day)}
+                        aria-label={`${t('scheduleForm.editDay')}: ${label}`}
+                        className="flex min-h-[56px] w-full items-center gap-x-3 px-4 py-3 sm:gap-x-4 text-left transition-colors hover:bg-[var(--surface-emphasis)] focus-visible:bg-[var(--surface-emphasis)] focus-visible:outline-none">
+                        {body}
+                        <span aria-hidden="true" className="shrink-0 text-sm font-medium text-[var(--accent-primary)]"><span className="hidden sm:inline">{t('scheduleForm.editDay')} </span>›</span>
+                    </button>
+                    : <div key={day.date} className="flex min-h-[56px] items-center gap-x-3 px-4 py-3 sm:gap-x-4">{body}</div>;
+            })}
+        </Card>
     </div>;
 }

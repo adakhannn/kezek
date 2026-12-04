@@ -2,12 +2,16 @@
 
 import { useCallback, useEffect, useRef, useState } from 'react';
 
+import { formatScheduleDay } from './scheduleDays';
+
 import { useLanguage } from '@/app/_components/i18n/LanguageProvider';
+import { Button } from '@/components/ui/Button';
 
 type TimeOff = { id: string; date_from: string; date_to: string; reason: string | null; created_at: string | null; cancelled_at: string | null };
 
 export default function TimeOffEditor({ staffId, onChanged }: { staffId: string; onChanged: () => Promise<unknown> }) {
-    const { t } = useLanguage();
+    const { t, locale } = useLanguage();
+    const day = (ymd: string) => formatScheduleDay(ymd, locale);
     const endpoint = `/api/staff/${staffId}/time-off`;
     const [items, setItems] = useState<TimeOff[]>([]);
     const [today, setToday] = useState('');
@@ -64,25 +68,25 @@ export default function TimeOffEditor({ staffId, onChanged }: { staffId: string;
         finally { inFlight.current = false; setBusy(false); }
     }
 
-    return <section className="rounded-2xl border border-slate-500/30 p-4 sm:p-6 space-y-4">
-        <h2 className="text-xl font-semibold">{t('scheduleForm.absenceTitle')}</h2>
-        <p className="text-sm text-slate-400">{t('scheduleForm.absenceHint')}</p>
+    return <section className="space-y-4">
+        <h3 className="font-semibold text-[var(--text-primary)]">{t('scheduleForm.absenceTitle')}</h3>
+        <p className="text-sm text-[var(--text-muted)]">{t('scheduleForm.absenceHint')}</p>
         <div className="grid gap-3 sm:grid-cols-2">
             <label className="flex flex-col gap-1">{t('scheduleForm.absenceFrom')}<input className="rounded-lg border border-slate-500/40 bg-transparent p-2" type="date" min={today} value={from} disabled={busy} onChange={e => { setFrom(e.target.value); setReview(false); }} /></label>
             <label className="flex flex-col gap-1">{t('scheduleForm.absenceTo')}<input className="rounded-lg border border-slate-500/40 bg-transparent p-2" type="date" min={from || today} value={to} disabled={busy} onChange={e => { setTo(e.target.value); setReview(false); }} /></label>
         </div>
         <label className="flex flex-col gap-1">{t('scheduleForm.absenceReason')}<input className="rounded-lg border border-slate-500/40 bg-transparent p-2" maxLength={240} value={reason} disabled={busy} onChange={e => { setReason(e.target.value); setReview(false); }} /></label>
-        {review && <div className="rounded-xl bg-indigo-500/10 p-3" role="status">{t('scheduleForm.absenceReview')} {from} — {to}. {t('scheduleForm.conflictHint')}</div>}
+        {review && <div className="rounded-xl bg-indigo-500/10 p-3" role="status">{t('scheduleForm.absenceReview')} {day(from)} — {day(to)}. {t('scheduleForm.conflictHint')}</div>}
         <div className="flex flex-wrap gap-3">
-            <button type="button" disabled={busy || !today} className="rounded-xl bg-indigo-600 px-5 py-2 text-white disabled:opacity-50" onClick={() => void create()}>{review ? t('scheduleForm.absenceConfirm') : t('scheduleForm.absenceReviewButton')}</button>
+            <Button type="button" variant="secondary" disabled={busy || !today} onClick={() => void create()}>{review ? t('scheduleForm.absenceConfirm') : t('scheduleForm.absenceReviewButton')}</Button>
             {review && <button type="button" disabled={busy} className="underline" onClick={() => setReview(false)}>{t('scheduleForm.absenceBack')}</button>}
         </div>
         {error && <p role="alert" className="text-rose-400">{error} <button type="button" className="underline" onClick={() => void load().then(() => setError('')).catch(() => {})}>{t('scheduleForm.retry')}</button></p>}
         {notice && <p role="status" className="text-emerald-400">{notice}</p>}
-        <h3 className="font-semibold">{t('scheduleForm.absenceHistory')}</h3>
-        {items.length === 0 ? <p className="text-sm text-slate-400">{t('scheduleForm.absenceEmpty')}</p> : <ul className="space-y-2">{items.map(item => <li key={item.id} className="rounded-xl border border-slate-500/30 p-3">
-            <div className="flex flex-wrap items-center justify-between gap-2"><span>{item.date_from} — {item.date_to}</span><span className="text-sm text-slate-400">{item.cancelled_at ? t('scheduleForm.absenceCancelledState') : t('scheduleForm.absenceActive')}</span></div>
-            {item.reason && <p className="text-sm text-slate-400">{item.reason}</p>}
+        <h4 className="font-semibold text-[var(--text-primary)]">{t('scheduleForm.absenceHistory')}</h4>
+        {items.length === 0 ? <p className="text-sm text-[var(--text-muted)]">{t('scheduleForm.absenceEmpty')}</p> : <ul className="space-y-2">{items.map(item => <li key={item.id} className="rounded-xl border border-slate-500/30 p-3">
+            <div className="flex flex-wrap items-center justify-between gap-2"><span>{day(item.date_from)} — {day(item.date_to)}</span><span className="text-sm text-[var(--text-muted)]">{item.cancelled_at ? t('scheduleForm.absenceCancelledState') : t('scheduleForm.absenceActive')}</span></div>
+            {item.reason && <p className="text-sm text-[var(--text-muted)]">{item.reason}</p>}
             {!item.cancelled_at && item.date_from >= today && <div className="mt-2">
                 {cancelId === item.id ? <div className="space-x-3"><span>{t('scheduleForm.absenceCancelReview')}</span><button type="button" disabled={busy} className="text-rose-400 underline" onClick={() => void cancel()}>{t('scheduleForm.absenceCancelConfirm')}</button><button type="button" disabled={busy} className="underline" onClick={() => setCancelId(null)}>{t('scheduleForm.absenceBack')}</button></div>
                     : <button type="button" disabled={busy} className="text-indigo-400 underline" onClick={() => setCancelId(item.id)}>{t('scheduleForm.absenceCancel')}</button>}
