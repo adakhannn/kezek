@@ -25,6 +25,7 @@ export const serverQueueEn = {
     'server.queue.invalidRequest': 'Check the queue details',
     'server.queue.notFound': 'Place in the queue not found',
     'server.queue.branchNotFound': 'The branch was not found or is closed',
+    'server.queue.businessNotFound': 'The salon was not found',
     'server.queue.forbidden': 'You have no access to this master\'s queue',
     'server.queue.busy': 'The queue is busy. Try again in a few seconds.',
     'server.queue.failed': 'The queue action could not be completed',

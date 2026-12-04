@@ -1,7 +1,9 @@
 import { NextResponse } from 'next/server';
 
 import { scheduleQueueNotification } from './queueNotifyNow';
+import { readQueueAvailability } from './walkInQueueAvailability';
 import {
+    queueAvailabilityQuerySchema,
     queueJoinSchema,
     queuePreviewQuerySchema,
     receptionQueueAddSchema,
@@ -69,6 +71,20 @@ async function clientAuth(req: Request, scope: string) {
     const auth = await resolveRequestAuthContext(req, scope);
     if (auth instanceof Response) return auth as NextResponse;
     return { userId: auth.user.id, origin: auth.authSource === 'bearer' ? 'client_app' as const : 'client_web' as const };
+}
+
+/**
+ * GET /api/queue/availability?biz_id= — public (the salon page is public): the mode, the shift rule and the
+ * open shifts per branch, never clients or tickets. The join itself needs an account.
+ */
+export async function runQueueAvailabilityHttp(req: Request): Promise<NextResponse> {
+    const scope = 'QueueAvailability';
+    const query = validateQuery(new URL(req.url), queueAvailabilityQuerySchema);
+    if (!query.success) return query.response;
+    const result = await readQueueAvailability(getServiceClient(), query.data.biz_id, scope);
+    if (result === 'error') return failed();
+    if (!result) return createErrorResponse('not_found', m['server.queue.businessNotFound'], undefined, 404);
+    return createSuccessResponse(result);
 }
 
 /** GET /api/queue/preview */

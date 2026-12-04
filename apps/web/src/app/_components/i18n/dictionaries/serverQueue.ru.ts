@@ -25,6 +25,7 @@ export const serverQueueRu = {
     'server.queue.invalidRequest': 'Проверьте данные для очереди',
     'server.queue.notFound': 'Место в очереди не найдено',
     'server.queue.branchNotFound': 'Филиал не найден или не работает',
+    'server.queue.businessNotFound': 'Салон не найден',
     'server.queue.forbidden': 'Нет доступа к очереди этого мастера',
     'server.queue.busy': 'Очередь сейчас занята. Повторите через несколько секунд.',
     'server.queue.failed': 'Не удалось выполнить действие с очередью',

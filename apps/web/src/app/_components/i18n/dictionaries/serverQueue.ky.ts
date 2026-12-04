@@ -25,6 +25,7 @@ export const serverQueueKy = {
     'server.queue.invalidRequest': 'Кезек үчүн маалыматтарды текшериңиз',
     'server.queue.notFound': 'Кезектеги орун табылган жок',
     'server.queue.branchNotFound': 'Филиал табылган жок же иштебейт',
+    'server.queue.businessNotFound': 'Салон табылган жок',
     'server.queue.forbidden': 'Бул чебердин кезегине кирүү укугуңуз жок',
     'server.queue.busy': 'Кезек азыр бош эмес. Бир нече секунддан кийин кайталаңыз.',
     'server.queue.failed': 'Кезек менен аракетти аткаруу мүмкүн болгон жок',

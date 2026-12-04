@@ -464,6 +464,17 @@ Limiter: `public/shared` = 10 / 60 секунд, `publicRead` = 300 / 60 сек�
 
 Клиентская часть очереди ([WALK_IN_QUEUE](../WALK_IN_QUEUE.md) §10). Вход — cookie сайта или Bearer приложения (`resolveRequestAuthContext`), без входа 401; `origin` в SQL — `client_app` (Bearer) или `client_web` (cookie). Бизнес берётся из филиала, актор — из сессии; service-only функции `walk_in_*` проверяют всё ещё раз. Очередь выключена у всех салонов, пока владелец не включит её (`walk_in_queue_mode`); клиенты встают сами только в режиме `clients`. Ошибки очереди (`server.queue.*`, на языке запроса): 403 `walk_in_disabled`, `walk_in_blocked`, `walk_in_too_far` (`details: { distance_m, radius_m }`, расстояние округлено до 50 м), `forbidden`; 409 `walk_in_full`, `walk_in_no_time_today`, `walk_in_wait_too_long`, `walk_in_shift_not_open`, `walk_in_service_not_performed`, `walk_in_not_working_today`, `walk_in_staff_unavailable`, `walk_in_no_staff_available`, `walk_in_already_queued`, `walk_in_request_conflict`, `walk_in_invalid_transition`, `walk_in_queue_empty`; 429 `walk_in_daily_limit` и limiter; 400 `validation`, `location_required`, `location_imprecise`; 404 `not_found`; 503 `service_unavailable` (блокировка, повторить); 500 `internal` (текст БД наружу не выходит, причина — в Sentry).
 
+### GET `/api/queue/availability`
+
+<!-- api-contract: GET /api/queue/availability -->
+
+| Часть | Контракт |
+| --- | --- |
+| Вход | query `biz_id` (UUID); strict. Без входа: страница салона публичная, встать в очередь можно только с аккаунтом |
+| Успех | `data: { enabled, requires_shift, branches[] { branch_id, open_staff, needs_location } }`. `enabled` — салон пускает клиентов в очередь (`walk_in_queue_mode = 'clients'`); иначе `{ enabled: false, requires_shift: false, branches: [] }` без других чтений. `open_staff` — мастера с открытой сменой в филиале сегодня (день салона); `needs_location` — у филиала есть координаты и у салона радиус, поэтому `join` попросит позицию. Ни клиентов, ни талонов. Блок «Живая очередь» показывается, когда `enabled` и (`requires_shift = false` или `open_staff > 0`); точный ответ для мастера — `preview` |
+| Limiter | route `publicRead` (300 в минуту на адрес) |
+| Ошибки | 400 validation; 404 `not_found` (`server.queue.businessNotFound`: салона нет или он не одобрен); 500 `internal` |
+
 ### GET `/api/queue/preview`
 
 <!-- api-contract: GET /api/queue/preview -->
@@ -507,7 +518,7 @@ Limiter: `public/shared` = 10 / 60 секунд, `publicRead` = 300 / 60 сек�
 | Успех | `data: { entry, changed, moved, conflict }`, `entry.status = left`; запись отменяется, очередь за ним сдвигается вперёд |
 | Ошибки | 401; 404 одинаково для чужого и несуществующего талона; 409 `walk_in_invalid_transition` для уже закрытого |
 
-Источники: [HTTP](../../apps/web/src/lib/walkInQueue/walkInQueueHttp.ts), [service](../../apps/web/src/lib/walkInQueue/walkInQueueService.ts), [schemas](../../apps/web/src/lib/walkInQueue/walkInQueueSchemas.ts), [SQL](../../supabase/migrations/20261213090000_walk_in_queue.sql), [тесты](../../apps/web/src/__tests__/lib/walkInQueue/walkInQueueHttp.test.ts), [SQL-тест](../../scripts/test-walk-in-queue-db.mjs).
+Источники: [HTTP](../../apps/web/src/lib/walkInQueue/walkInQueueHttp.ts), [availability](../../apps/web/src/lib/walkInQueue/walkInQueueAvailability.ts), [service](../../apps/web/src/lib/walkInQueue/walkInQueueService.ts), [schemas](../../apps/web/src/lib/walkInQueue/walkInQueueSchemas.ts), [SQL](../../supabase/migrations/20261213090000_walk_in_queue.sql), [тесты](../../apps/web/src/__tests__/lib/walkInQueue/walkInQueueHttp.test.ts), [SQL-тест](../../scripts/test-walk-in-queue-db.mjs).
 
 ## Публичное расписание, карта и поиск
 

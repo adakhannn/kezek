@@ -18,6 +18,9 @@ export const queuePreviewQuerySchema = z.object({
     message: 'Up to five different services', path: ['service_id'],
 });
 
+/** GET /api/queue/availability: whether a salon page shows «Живая очередь». */
+export const queueAvailabilityQuerySchema = z.object({ biz_id: uuidSchema }).strict();
+
 /** POST /api/queue/join: the client queues themself; the phone's position is checked against the branch. */
 export const queueJoinSchema = z.object({
     branch_id: uuidSchema,
