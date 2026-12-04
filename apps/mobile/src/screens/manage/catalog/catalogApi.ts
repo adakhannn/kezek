@@ -122,6 +122,28 @@ export type BusinessSettings = ContactFields & {
     ranking_opt_out?: boolean;
     /** «Просить клиентов оставить отзыв» (docs/REVIEW_REQUESTS.md); missing on an older server. */
     review_requests_enabled?: boolean;
+    /** «Живая очередь» (docs/WALK_IN_QUEUE.md §6); missing on an older server (the block is hidden then). */
+    walk_in_queue?: WalkInQueueSettingsRead;
+};
+
+/** The live queue settings as GET /api/dashboard/contact-settings reads them. */
+export type WalkInQueueSettingsRead = {
+    mode: 'off' | 'staff' | 'clients';
+    max_waiting: number;
+    max_wait_min: number;
+    call_timeout_min: number;
+    join_radius_m: number | null;
+    requires_shift: boolean;
+};
+
+/** The `walkInQueue` patch of POST /api/dashboard/contact-settings. */
+export type WalkInQueuePatch = {
+    mode?: WalkInQueueSettingsRead['mode'];
+    maxWaiting?: number;
+    maxWaitMin?: number;
+    callTimeoutMin?: number;
+    joinRadiusM?: number | null;
+    requiresShift?: boolean;
 };
 
 type Envelope<T> = { ok?: boolean; data?: T; archived?: boolean };
@@ -176,7 +198,10 @@ export const catalogApi = {
         !!(await call(bizId, `/dashboard/branches/${id(branchId)}/promotions/${id(promotionId)}`, { method: 'DELETE' })).archived,
 
     settings: (bizId: string) => read<BusinessSettings>(bizId, '/dashboard/contact-settings'),
-    saveSettings: async (bizId: string, patch: Partial<BusinessSettings> & { rankingOptOut?: boolean; reviewRequests?: boolean }) => {
+    saveSettings: async (
+        bizId: string,
+        patch: Partial<Omit<BusinessSettings, 'walk_in_queue'>> & { rankingOptOut?: boolean; reviewRequests?: boolean; walkInQueue?: WalkInQueuePatch },
+    ) => {
         const response = await call<BusinessSettings>(bizId, '/dashboard/contact-settings', post(patch));
         return response.data ?? null;
     },

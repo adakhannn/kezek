@@ -19,6 +19,7 @@ import { layout, radii, space, typeScale } from '../../../constants/theme';
 import { useLanguage, type MobileI18nKey } from '../../../i18n';
 import { getApiErrorStatus } from '../../../lib/errors';
 import type { RootStackParamList } from '../../../navigation/types';
+import WalkInQueueSettingsForm from '../../queue/WalkInQueueSettingsForm';
 import { catalogApi, catalogKeys, type BusinessSettings, type ContactFields } from './catalogApi';
 import { BusinessProfileForm } from './BusinessProfileForm';
 import { apiErrorBody, catalogErrorText } from './catalogErrors';
@@ -58,6 +59,8 @@ export default function BusinessSettingsScreen({ route }: Props) {
                     {query.data!.audience ? <AudienceForm bizId={bizId} initial={query.data!.audience} /> : null}
                     <TimeZoneForm bizId={bizId} initial={query.data!.tz} />
                     <ShiftLocationForm bizId={bizId} initial={query.data!.shift_open_radius_m === undefined ? 300 : query.data!.shift_open_radius_m} />
+                    {/* An older server does not read the queue settings: no block rather than a wrong «Выключена». */}
+                    {query.data!.walk_in_queue ? <WalkInQueueSettingsForm bizId={bizId} initial={query.data!.walk_in_queue} /> : null}
                     {typeof query.data!.review_requests_enabled === 'boolean' ? (
                         <SwitchSettingForm
                             bizId={bizId}
