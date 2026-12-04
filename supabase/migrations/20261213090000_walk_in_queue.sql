@@ -32,9 +32,10 @@
 -- their event types, the trigger and reminder exclusions and the immediate claim are in 20261213090100.
 --
 -- Rollback (after 20261213090100 is rolled back): select cron.unschedule('kezek_walk_in_expire'); drop
--- trigger bookings_walk_in_status_changed on public.bookings; drop the functions of this file; update
+-- trigger bookings_walk_in_status_changed on public.bookings; drop table public.walk_in_queue_entries (its
+-- trigger walk_in_queue_entries_match_booking goes with it); then drop the functions of this file; update
 -- public.bookings set source = 'web' where source = 'walk_in' (or keep them: they are ordinary bookings);
--- drop table public.walk_in_queue_entries; drop trigger businesses_guard_walk_in_columns on
+-- drop trigger businesses_guard_walk_in_columns on
 -- public.businesses; alter table public.businesses drop column walk_in_queue_mode, walk_in_max_waiting,
 -- walk_in_max_wait_min, walk_in_call_timeout_min, walk_in_join_radius_m, walk_in_requires_shift.
 -- Re-running this file changes nothing.
