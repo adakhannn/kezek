@@ -20,6 +20,7 @@ import { bookingsKy } from './bookings.ky';
 import { branchesKy } from './branches.ky';
 import { businessKy } from './business.ky';
 import { cabinetKy } from './cabinet.ky';
+import { clientQueueKy } from './clientQueue.ky';
 import { commonKy } from './common.ky';
 import { dashboardKy } from './dashboard.ky';
 import { datePickerKy } from './datePicker.ky';
@@ -80,4 +81,5 @@ export const ky: Translations = Object.assign(
     billingKy,
     ratingsKy,
     walkInQueueKy,
+    clientQueueKy,
 );

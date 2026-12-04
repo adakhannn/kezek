@@ -61,6 +61,26 @@ test('the texts: the master, the time in the business zone, the salon; never a p
         .toBe('Очередь к мастеру Азамат на сегодня закрыта. Barber <Osh>');
 });
 
+test('every queue event and every way a ticket closes reads as a finished sentence in ru, ky and en', () => {
+    const tickets = [
+        waiting,
+        ...['no_show', 'removed', 'booking_cancelled', 'shift_closed', 'day_ended', 'stale', 'staff_inactive']
+            .map((reason) => ({ id: 'e', status: reason === 'no_show' ? 'skipped' : reason === 'removed' || reason === 'booking_cancelled' ? 'removed' : 'expired', close_reason: reason })),
+    ];
+    for (const locale of ['ru', 'ky', 'en'] as const) {
+        for (const type of ['queue_joined', 'queue_next', 'queue_called', 'queue_closed'] as const) {
+            for (const ticket of type === 'queue_closed' ? tickets.slice(1) : [waiting]) {
+                const { title, body } = queueMessageTexts(booking, type, ticket, locale, now);
+                for (const text of [title, body]) {
+                    expect(text).not.toMatch(/\{\w+\}|server\.notifications|undefined|null/);
+                    expect(text.trim().length).toBeGreaterThan(5);
+                }
+                if (type !== 'queue_joined') expect(body).toContain('Азамат');
+            }
+        }
+    }
+});
+
 test('the client: push to every install, with the ticket in the data; e-mail and WhatsApp are never used', async () => {
     mockClient(participant({ telegramId: 7, telegramVerified: true }));
     jest.mocked(listPushTokens).mockResolvedValue([

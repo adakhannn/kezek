@@ -5,6 +5,8 @@ import { useQueryClient } from '@tanstack/react-query';
 import Image from 'next/image';
 import Link from 'next/link';
 
+import { WalkInQueueBlock } from './queue/WalkInQueueBlock';
+
 import { AudienceSalonHint, AudienceSwitch, useAudienceChoice } from '@/app/_components/AudienceControls';
 import { useLanguage } from '@/app/_components/i18n/LanguageProvider';
 import { RankingBadgeChip, ReviewRating } from '@/components/ReviewRating';
@@ -205,6 +207,15 @@ export default function BusinessInfo({
 
                 <section className="grid gap-6 lg:grid-cols-[minmax(0,1fr)_22rem]">
                     <div className="space-y-6">
+                        <WalkInQueueBlock
+                            bizId={biz.id}
+                            slug={biz.slug}
+                            timezone={biz.tz}
+                            branches={branches}
+                            services={visibleServices}
+                            staff={staff}
+                            signedIn={signedIn}
+                        />
                         {branches.length > 0 ? (
                             <Card variant="elevated" padding="lg">
                                 <SectionHeader

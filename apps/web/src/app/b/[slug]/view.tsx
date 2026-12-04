@@ -24,6 +24,7 @@ import { useGuestBooking } from './hooks/useGuestBooking';
 import { useNearestSlotDay } from './hooks/useNearestSlotDay';
 import { useServicesFilter } from './hooks/useServicesFilter';
 import { useTemporaryTransfers } from './hooks/useTemporaryTransfers';
+import { WalkInQueueBlock } from './queue/WalkInQueueBlock';
 import type { Data, ServiceStaffRow } from './types';
 
 import { AudienceSalonHint, AudienceSwitch, useAudienceChoice } from '@/app/_components/AudienceControls';
@@ -499,6 +500,19 @@ export default function BookingForm({ data }: { data: Data }) {
                 {/* Guest sign-in guidance lives in the time step and the summary, where it applies. */}
                 {branchId && branchPromotions.length > 0 ? (
                     <PromotionsList promotions={branchPromotions} t={t} />
+                ) : null}
+
+                {/* «Живая очередь» (docs/WALK_IN_QUEUE.md §11): only on the first step, and only when the salon has it on. */}
+                {step === 1 ? (
+                    <WalkInQueueBlock
+                        bizId={biz.id}
+                        slug={biz.slug}
+                        timezone={biz.tz}
+                        branches={branches}
+                        services={allServices}
+                        staff={staff}
+                        signedIn={isAuthed || Boolean(data.viewerSignedIn)}
+                    />
                 ) : null}
 
                 {showAudienceSwitch ? (

@@ -1,0 +1,239 @@
+/** @jest-environment jsdom */
+import { act, fireEvent, render, screen, waitFor } from '@testing-library/react';
+
+import { useLanguage } from '@/app/_components/i18n/LanguageProvider';
+import { clientQueueEn } from '@/app/_components/i18n/dictionaries/clientQueue.en';
+import { clientQueueKy } from '@/app/_components/i18n/dictionaries/clientQueue.ky';
+import { clientQueueRu } from '@/app/_components/i18n/dictionaries/clientQueue.ru';
+import { walkInQueueRu } from '@/app/_components/i18n/dictionaries/walkInQueue.ru';
+import { WalkInQueueBlock } from '@/app/b/[slug]/queue/WalkInQueueBlock';
+import ActiveQueueCard from '@/app/cabinet/components/ActiveQueueCard';
+import { MyQueueClient } from '@/app/cabinet/queue/MyQueueClient';
+import { CLIENT_QUEUE_POLL_MS } from '@/lib/walkInQueue/clientQueueModel';
+
+jest.mock('@/app/_components/i18n/LanguageProvider', () => ({ useLanguage: jest.fn() }));
+const push = jest.fn();
+jest.mock('next/navigation', () => ({ useRouter: () => ({ push }) }));
+
+const BIZ = '11111111-1111-4111-8111-111111111111';
+const BRANCH = '22222222-2222-4222-8222-222222222222';
+const AZAMAT = '33333333-3333-4333-8333-333333333333';
+const ERLAN = '44444444-4444-4444-8444-444444444444';
+const CUT = '55555555-5555-4555-8555-555555555555';
+const dictionary: Record<string, string> = { ...walkInQueueRu, ...clientQueueRu };
+
+const reply = (status: number, body: unknown) => Promise.resolve({ ok: status < 400, status, json: async () => body });
+const ok = (data: unknown) => reply(200, { ok: true, data });
+const availability = (over: Record<string, unknown> = {}) => ({ enabled: true, requires_shift: true, branches: [{ branch_id: BRANCH, open_staff: 1, needs_location: false }], ...over });
+const option = (staff_id: string, over: Record<string, unknown> = {}) => ({ staff_id, available: true, reason: null, eta_start: '2026-12-04T08:40:00Z', position: 2, waiting_count: 1, ...over });
+const preview = (options = [option(AZAMAT), option(ERLAN, { available: false, reason: 'shift_not_open', eta_start: null, position: null })]) => ({ ...options[0], options });
+const ticket = (over: Record<string, unknown> = {}) => ({
+    id: 'e1', status: 'waiting', close_reason: null, booking_id: 'b1', staff_id: AZAMAT, start_at: '2026-12-04T08:40:00Z', end_at: '2026-12-04T09:10:00Z',
+    eta_start: '2026-12-04T08:40:00Z', position: 3, people_ahead: 2, joined_at: '2026-12-04T08:00:00Z', called_at: null, serving_at: null, closed_at: null,
+    services: [{ id: CUT, name_ru: 'Стрижка', name_ky: 'Чач кыркуу', name_en: 'Haircut', duration_min: 30 }],
+    business: { name: 'Барбершоп', slug: 'barber', tz: 'Asia/Bishkek' }, branch: { name: 'Центр', address: 'Ленина, 1' }, staff: { id: AZAMAT, name: 'Азамат' },
+    ...over,
+});
+
+let fetchMock: jest.Mock;
+let routes: Record<string, () => Promise<unknown>>;
+
+function route(url: string) {
+    const key = Object.keys(routes).find((prefix) => url.startsWith(prefix));
+    return key ? routes[key]() : reply(404, { ok: false });
+}
+
+function renderBlock(signedIn = true) {
+    return render(
+        <WalkInQueueBlock
+            bizId={BIZ}
+            slug="barber"
+            timezone="Asia/Bishkek"
+            branches={[{ id: BRANCH, name: 'Центр', address: 'Ленина, 1' }]}
+            services={[{ id: CUT, name_ru: 'Стрижка', duration_min: 30, branch_id: BRANCH }]}
+            staff={[{ id: AZAMAT, full_name: 'Азамат', branch_id: BRANCH }, { id: ERLAN, full_name: 'Эрлан', branch_id: BRANCH }]}
+            signedIn={signedIn}
+        />,
+    );
+}
+
+beforeEach(() => {
+    push.mockReset();
+    jest.mocked(useLanguage).mockReturnValue({ locale: 'ru', t: (key: string, fallback?: string) => dictionary[key] ?? fallback ?? key } as ReturnType<typeof useLanguage>);
+    routes = {
+        '/api/queue/availability': () => ok(availability()),
+        '/api/queue/preview': () => ok(preview()),
+        '/api/queue/join': () => ok({ entry: ticket(), replayed: false }),
+        '/api/queue/my': () => ok({ items: [ticket()] }),
+        '/api/queue/e1/leave': () => ok({ entry: ticket({ status: 'left' }), changed: true, moved: true, conflict: null }),
+    };
+    fetchMock = jest.fn((url: string) => route(String(url)));
+    global.fetch = fetchMock as unknown as typeof fetch;
+});
+afterEach(() => jest.useRealTimers());
+
+describe('salon page block', () => {
+    test.each([
+        ['the queue is off', () => ok(availability({ enabled: false, branches: [] }))],
+        ['nobody opened a shift', () => ok(availability({ branches: [{ branch_id: BRANCH, open_staff: 0, needs_location: false }] }))],
+        ['the answer failed', () => reply(500, { ok: false })],
+    ])('hidden when %s', async (_case, answer) => {
+        routes['/api/queue/availability'] = answer;
+        renderBlock();
+        await waitFor(() => expect(fetchMock).toHaveBeenCalledWith(`/api/queue/availability?biz_id=${BIZ}`, { cache: 'no-store' }));
+        expect(screen.queryByTestId('walk-in-queue-block')).toBeNull();
+    });
+
+    test('without a shift rule the block shows even before a shift opens', async () => {
+        routes['/api/queue/availability'] = () => ok(availability({ requires_shift: false, branches: [{ branch_id: BRANCH, open_staff: 0, needs_location: false }] }));
+        renderBlock();
+        expect(await screen.findByTestId('walk-in-queue-block')).toBeTruthy();
+    });
+
+    test('a signed-out visitor is sent to sign-in and back to the open form', async () => {
+        renderBlock(false);
+        const link = await screen.findByTestId('walk-in-queue-sign-in');
+        expect(link.getAttribute('href')).toBe(`/auth/sign-in?redirect=${encodeURIComponent('/b/barber?queue=1')}`);
+        expect(screen.getByText(clientQueueRu['queue.client.signIn'])).toBeTruthy();
+    });
+});
+
+describe('join form', () => {
+    async function openForm() {
+        renderBlock();
+        fireEvent.click(await screen.findByTestId('walk-in-queue-open'));
+        fireEvent.click(screen.getByRole('checkbox', { name: /Стрижка/ }));
+        await screen.findByText('Азамат');
+    }
+
+    test('one preview for the branch: each master with the time and people ahead or why not', async () => {
+        await openForm();
+        const previewCall = fetchMock.mock.calls.map(([url]) => String(url)).find((url) => url.startsWith('/api/queue/preview'));
+        expect(previewCall).toBe(`/api/queue/preview?branch_id=${BRANCH}&any=1&service_id=${CUT}`);
+        expect(screen.getAllByText('Примерно в 14:40 · перед вами 1 человек')).toHaveLength(2); // «Любой мастер» and Азамат
+        expect(screen.getByText(clientQueueRu['queue.client.reason.shiftNotOpen'])).toBeTruthy();
+        expect((screen.getByRole('radio', { name: /Эрлан/ }) as HTMLInputElement).disabled).toBe(true);
+    });
+
+    test('joins with the confirmation line and one Idempotency-Key per form, then opens «Моя очередь»', async () => {
+        routes['/api/queue/join'] = () => reply(503, { ok: false, error: 'service_unavailable', message: 'Повторите' });
+        await openForm();
+        fireEvent.click(screen.getByRole('radio', { name: /Азамат/ }));
+        expect(screen.getByTestId('walk-in-queue-confirm').textContent)
+            .toBe('Вы встанете в очередь к мастеру Азамат. Ожидаемое время — 14:40. Перед вами 1 человек.');
+        fireEvent.click(screen.getByTestId('walk-in-queue-join'));
+        expect(await screen.findByText('Повторите')).toBeTruthy();
+        routes['/api/queue/join'] = () => ok({ entry: ticket(), replayed: true });
+        fireEvent.click(screen.getByTestId('walk-in-queue-join'));
+        await waitFor(() => expect(push).toHaveBeenCalledWith('/cabinet/queue'));
+        const joins = fetchMock.mock.calls.filter(([url]) => url === '/api/queue/join');
+        expect(joins).toHaveLength(2);
+        expect(joins[0][1].headers['Idempotency-Key']).toBe(joins[1][1].headers['Idempotency-Key']);
+        expect(JSON.parse(joins[1][1].body)).toEqual({ branch_id: BRANCH, staff_id: AZAMAT, service_ids: [CUT] });
+    });
+
+    test('a branch with a radius asks for the position and sends it; a refusal says to ask the administrator', async () => {
+        routes['/api/queue/availability'] = () => ok(availability({ branches: [{ branch_id: BRANCH, open_staff: 1, needs_location: true }] }));
+        routes['/api/queue/join'] = () => reply(403, { ok: false, error: 'walk_in_too_far', message: 'Далеко', details: { distance_m: 1200, radius_m: 500 } });
+        const getCurrentPosition = jest.fn((success: PositionCallback) => success({ coords: { latitude: 40.51, longitude: 72.8, accuracy: 24.6 } } as GeolocationPosition));
+        Object.defineProperty(navigator, 'geolocation', { value: { getCurrentPosition }, configurable: true });
+        await openForm();
+        expect(screen.getByText(clientQueueRu['queue.client.location.explain'])).toBeTruthy();
+        fireEvent.click(screen.getByTestId('walk-in-queue-join'));
+        expect(await screen.findByText(/до филиала 1200 м, нужно не дальше 500 м\. Попросите администратора/)).toBeTruthy();
+        const body = JSON.parse(fetchMock.mock.calls.find(([url]) => url === '/api/queue/join')[1].body);
+        expect(body).toEqual({ branch_id: BRANCH, staff_id: null, service_ids: [CUT], lat: 40.51, lon: 72.8, accuracy_m: 25 });
+    });
+
+    test('a denied position never calls join', async () => {
+        routes['/api/queue/availability'] = () => ok(availability({ branches: [{ branch_id: BRANCH, open_staff: 1, needs_location: true }] }));
+        Object.defineProperty(navigator, 'geolocation', { value: { getCurrentPosition: (_ok: unknown, fail: PositionErrorCallback) => fail({ code: 1 } as GeolocationPositionError) }, configurable: true });
+        await openForm();
+        fireEvent.click(screen.getByTestId('walk-in-queue-join'));
+        expect(await screen.findByText(new RegExp(clientQueueRu['queue.client.location.denied'].slice(0, 30)))).toBeTruthy();
+        expect(fetchMock.mock.calls.some(([url]) => url === '/api/queue/join')).toBe(false);
+    });
+
+    test('a refusal for everyone (already in a queue) is said in words and offers booking', async () => {
+        routes['/api/queue/preview'] = () => ok({ staff_id: null, available: false, reason: 'already_queued', eta_start: null, position: null, waiting_count: null, options: [] });
+        renderBlock();
+        fireEvent.click(await screen.findByTestId('walk-in-queue-open'));
+        fireEvent.click(screen.getByRole('checkbox', { name: /Стрижка/ }));
+        expect(await screen.findByText(clientQueueRu['queue.client.reason.alreadyQueued'])).toBeTruthy();
+        expect((screen.getByTestId('walk-in-queue-join') as HTMLButtonElement).disabled).toBe(true);
+        expect(screen.getByRole('link', { name: clientQueueRu['queue.client.book'] }).getAttribute('href')).toBe('/b/barber/booking');
+    });
+});
+
+describe('«Моя очередь»', () => {
+    test('the place, the time in the salon zone, the master and the branch; polls every 15 s while visible', async () => {
+        jest.useFakeTimers();
+        render(<MyQueueClient />);
+        await act(async () => { await jest.advanceTimersByTimeAsync(1); });
+        expect(screen.getByTestId('my-queue-headline').textContent).toBe('Перед вами 2 человека');
+        expect(screen.getByText('Ожидаемое время — 14:40')).toBeTruthy();
+        expect(screen.getByText('Азамат')).toBeTruthy();
+        expect(screen.getByText('Ленина, 1')).toBeTruthy();
+        const reads = () => fetchMock.mock.calls.filter(([url]) => url === '/api/queue/my').length;
+        expect(reads()).toBe(1);
+        await act(async () => { await jest.advanceTimersByTimeAsync(CLIENT_QUEUE_POLL_MS); });
+        expect(reads()).toBe(2);
+        Object.defineProperty(document, 'visibilityState', { value: 'hidden', configurable: true });
+        await act(async () => { await jest.advanceTimersByTimeAsync(CLIENT_QUEUE_POLL_MS); });
+        expect(reads()).toBe(2);
+        Object.defineProperty(document, 'visibilityState', { value: 'visible', configurable: true });
+    });
+
+    test('called reads «Мастер готов — подходите»; a closed ticket says why', async () => {
+        routes['/api/queue/my'] = () => ok({ items: [ticket({ status: 'called' })] });
+        const { unmount } = render(<MyQueueClient />);
+        expect(await screen.findByText('Мастер готов — подходите')).toBeTruthy();
+        unmount();
+        routes['/api/queue/my'] = () => ok({ items: [ticket({ status: 'expired', close_reason: 'shift_closed', closed_at: '2026-12-04T09:00:00Z' })] });
+        render(<MyQueueClient />);
+        expect(await screen.findByTestId('my-queue-closed')).toBeTruthy();
+        expect(screen.getByText(clientQueueRu['queue.client.closed.shiftClosed'])).toBeTruthy();
+        expect(screen.queryByTestId('my-queue-leave')).toBeNull();
+    });
+
+    test('«Выйти из очереди» asks first, then leaves and reloads', async () => {
+        const confirm = jest.spyOn(window, 'confirm').mockReturnValueOnce(false).mockReturnValueOnce(true);
+        render(<MyQueueClient />);
+        fireEvent.click(await screen.findByTestId('my-queue-leave'));
+        expect(fetchMock.mock.calls.some(([url]) => url === '/api/queue/e1/leave')).toBe(false);
+        routes['/api/queue/my'] = () => ok({ items: [ticket({ status: 'left', closed_at: '2026-12-04T09:00:00Z' })] });
+        fireEvent.click(screen.getByTestId('my-queue-leave'));
+        expect((await screen.findByTestId('my-queue-closed')).textContent).toBe(clientQueueRu['queue.client.closed.clientLeft']);
+        expect(fetchMock).toHaveBeenCalledWith('/api/queue/e1/leave', { method: 'POST' });
+        confirm.mockRestore();
+    });
+
+    test('no ticket: an empty state that leads to the salons', async () => {
+        routes['/api/queue/my'] = () => ok({ items: [] });
+        render(<MyQueueClient />);
+        expect(await screen.findByText(clientQueueRu['queue.client.ticket.emptyTitle'])).toBeTruthy();
+    });
+
+    test('the cabinet card shows only an active ticket and opens it', async () => {
+        jest.useFakeTimers();
+        const { unmount } = render(<ActiveQueueCard />);
+        await act(async () => { await jest.advanceTimersByTimeAsync(1); });
+        const card = screen.getByTestId('active-queue-card');
+        expect(card.getAttribute('href')).toBe('/cabinet/queue?entry=e1');
+        expect(card.textContent).toContain('Очередь');
+        expect(card.textContent).toContain('Барбершоп · Азамат · Ожидаемое время — 14:40');
+        unmount();
+        routes['/api/queue/my'] = () => ok({ items: [ticket({ status: 'done', closed_at: '2026-12-04T09:00:00Z' })] });
+        render(<ActiveQueueCard />);
+        await act(async () => { await jest.advanceTimersByTimeAsync(1); });
+        expect(screen.queryByTestId('active-queue-card')).toBeNull();
+    });
+});
+
+test('ky and en have every client queue text with the same placeholders', () => {
+    const placeholders = (text: string) => (text.match(/\{\w+\}/g) ?? []).sort().join(',');
+    for (const other of [clientQueueKy, clientQueueEn] as Array<Record<string, string>>) {
+        expect(Object.keys(other).sort()).toEqual(Object.keys(clientQueueRu).sort());
+        for (const [key, text] of Object.entries(clientQueueRu as Record<string, string>)) expect(placeholders(other[key])).toBe(placeholders(text));
+    }
+});

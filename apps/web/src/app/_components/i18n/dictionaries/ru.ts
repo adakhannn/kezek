@@ -20,6 +20,7 @@ import { bookingsRu } from './bookings.ru';
 import { branchesRu } from './branches.ru';
 import { businessRu } from './business.ru';
 import { cabinetRu } from './cabinet.ru';
+import { clientQueueRu } from './clientQueue.ru';
 import { commonRu } from './common.ru';
 import { dashboardRu } from './dashboard.ru';
 import { datePickerRu } from './datePicker.ru';
@@ -80,4 +81,5 @@ export const ru: Translations = Object.assign(
     billingRu,
     ratingsRu,
     walkInQueueRu,
+    clientQueueRu,
 );

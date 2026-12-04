@@ -4,6 +4,7 @@ import { canCancel as canCancelBooking, type BookingStatus } from '@core-domain/
 import Link from 'next/link';
 import { useId, useState } from 'react';
 
+import ActiveQueueCard from './components/ActiveQueueCard';
 import BookingCard from './components/BookingCard';
 import MyVisitPackagesBlock from './components/MyVisitPackagesBlock';
 import RebookBlock from './components/RebookBlock';
@@ -89,6 +90,7 @@ export default function ClientCabinet({
 
     return (
         <div className="space-y-6">
+            <ActiveQueueCard />
             <RebookBlock candidates={rebookCandidates} />
             <StaffInvitationsBlock />
             <MyVisitPackagesBlock />

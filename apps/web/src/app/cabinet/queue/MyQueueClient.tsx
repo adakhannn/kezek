@@ -1,0 +1,146 @@
+'use client';
+
+import Link from 'next/link';
+import { useState } from 'react';
+
+import { useMyQueue } from './useMyQueue';
+
+import { useLanguage } from '@/app/_components/i18n/LanguageProvider';
+import { AlertBanner } from '@/components/ui/AlertBanner';
+import { Button } from '@/components/ui/Button';
+import { Card } from '@/components/ui/Card';
+import { EmptyState } from '@/components/ui/EmptyState';
+import { PageHeader } from '@/components/ui/PageHeader';
+import { SkeletonText } from '@/components/ui/Skeleton';
+import { buttonStyles } from '@/components/ui/buttonStyles';
+import {
+    closedText,
+    fill,
+    isActiveEntry,
+    pickEntry,
+    serviceName,
+    ticketHeadline,
+    ticketTime,
+} from '@/lib/walkInQueue/clientQueueModel';
+
+/**
+ * «Моя очередь» (docs/WALK_IN_QUEUE.md §11): the place in big letters, the expected time in the salon's zone,
+ * the master, the branch and the services; «Мастер готов — подходите» on an accent background; a ticket closed
+ * in the last 30 minutes says why; «Выйти из очереди». Reloads every 15 s while the tab is visible.
+ */
+export function MyQueueClient({ entryId }: { entryId?: string | null }) {
+    const { t, locale } = useLanguage();
+    const { items, error, reload } = useMyQueue({ poll: true });
+    const [leaving, setLeaving] = useState(false);
+    const [notice, setNotice] = useState<{ variant: 'success' | 'danger'; text: string } | null>(null);
+    const entry = items ? pickEntry(items, entryId) : null;
+
+    async function leave() {
+        if (!entry || !window.confirm(`${t('queue.client.leave.title')}\n${t('queue.client.leave.message')}`)) return;
+        setLeaving(true);
+        setNotice(null);
+        try {
+            const response = await fetch(`/api/queue/${encodeURIComponent(entry.id)}/leave`, { method: 'POST' });
+            const payload = await response.json().catch(() => null) as { ok?: boolean; message?: string } | null;
+            // After leaving, the closed ticket itself reads «Вы вышли из очереди».
+            if (!response.ok || !payload?.ok) {
+                setNotice({ variant: 'danger', text: typeof payload?.message === 'string' ? payload.message : t('queue.client.leave.error') });
+            }
+        } catch {
+            setNotice({ variant: 'danger', text: t('queue.client.leave.error') });
+        } finally {
+            setLeaving(false);
+            void reload();
+        }
+    }
+
+    const header = <PageHeader title={t('queue.client.ticket.title')} />;
+
+    if (!items && error) {
+        return <div className="space-y-6">{header}<AlertBanner variant="danger" message={t('queue.client.ticket.loadError')} /></div>;
+    }
+    if (!items) {
+        return <div className="space-y-6" aria-busy="true">{header}<Card padding="lg"><SkeletonText lines={4} /></Card></div>;
+    }
+    if (!entry) {
+        return (
+            <div className="space-y-6">
+                {header}
+                {notice ? <AlertBanner variant={notice.variant} message={notice.text} /> : null}
+                <EmptyState
+                    title={t('queue.client.ticket.emptyTitle')}
+                    description={t('queue.client.ticket.emptyMessage')}
+                    action={<Link href="/" className={buttonStyles({ variant: 'primary' })}>{t('queue.client.ticket.findSalon')}</Link>}
+                />
+            </div>
+        );
+    }
+
+    const active = isActiveEntry(entry);
+    const called = entry.status === 'called';
+    const time = ticketTime(entry);
+    const salonHref = entry.business?.slug ? `/b/${entry.business.slug}` : null;
+
+    return (
+        <div className="space-y-6">
+            {header}
+            <div aria-live="polite" className="space-y-3">
+                {notice ? <AlertBanner variant={notice.variant} message={notice.text} /> : null}
+                {error ? <AlertBanner variant="warning" compact message={t('queue.client.ticket.loadError')} /> : null}
+            </div>
+            <Card
+                variant="elevated"
+                padding="lg"
+                data-testid="my-queue-ticket"
+                className={called ? 'border-[var(--accent-primary)] bg-[var(--surface-emphasis)]' : undefined}
+            >
+                <div aria-live="polite">
+                    {active ? (
+                        <>
+                            <p className={`type-page-title ${called ? 'text-[var(--accent-primary)]' : 'text-[var(--text-primary)]'}`} data-testid="my-queue-headline">
+                                {ticketHeadline(entry, t, locale)}
+                            </p>
+                            {time && entry.status === 'waiting' ? (
+                                <p className="type-section-title mt-2 text-[var(--text-secondary)]">{fill(t('queue.client.ticket.eta'), { time })}</p>
+                            ) : null}
+                        </>
+                    ) : (
+                        <p className="type-section-title text-[var(--text-primary)]" data-testid="my-queue-closed">{closedText(entry, t)}</p>
+                    )}
+                </div>
+                <dl className="mt-5 grid gap-3 sm:grid-cols-2">
+                    {entry.staff?.name ? (
+                        <div>
+                            <dt className="type-caption text-[var(--text-muted)]">{t('queue.client.master')}</dt>
+                            <dd className="type-label text-[var(--text-primary)]">{entry.staff.name}</dd>
+                        </div>
+                    ) : null}
+                    {entry.business?.name ? (
+                        <div>
+                            <dt className="type-caption text-[var(--text-muted)]">{t('queue.client.ticket.salon')}</dt>
+                            <dd className="type-label text-[var(--text-primary)]">
+                                {entry.business.name}
+                                {entry.branch?.name ? ` · ${entry.branch.name}` : ''}
+                            </dd>
+                            {entry.branch?.address ? <dd className="type-caption text-[var(--text-secondary)]">{entry.branch.address}</dd> : null}
+                        </div>
+                    ) : null}
+                    {entry.services.length > 0 ? (
+                        <div className="sm:col-span-2">
+                            <dt className="type-caption text-[var(--text-muted)]">{t('queue.add.services', 'Услуги')}</dt>
+                            <dd className="type-body text-[var(--text-primary)]">{entry.services.map((service) => serviceName(service, locale)).join(', ')}</dd>
+                        </div>
+                    ) : null}
+                </dl>
+                <div className="mt-6 flex flex-wrap gap-2">
+                    {active ? (
+                        <Button type="button" variant="outline" isLoading={leaving} onClick={() => void leave()} data-testid="my-queue-leave">
+                            {t('queue.client.leave.button')}
+                        </Button>
+                    ) : null}
+                    {salonHref ? <Link href={salonHref} className={buttonStyles({ variant: active ? 'ghost' : 'primary' })}>{t('queue.client.ticket.openSalon')}</Link> : null}
+                </div>
+            </Card>
+        </div>
+    );
+}

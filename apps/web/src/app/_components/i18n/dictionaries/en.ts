@@ -20,6 +20,7 @@ import { bookingsEn } from './bookings.en';
 import { branchesEn } from './branches.en';
 import { businessEn } from './business.en';
 import { cabinetEn } from './cabinet.en';
+import { clientQueueEn } from './clientQueue.en';
 import { commonEn } from './common.en';
 import { dashboardEn } from './dashboard.en';
 import { datePickerEn } from './datePicker.en';
@@ -80,4 +81,5 @@ export const en: Translations = Object.assign(
     billingEn,
     ratingsEn,
     walkInQueueEn,
+    clientQueueEn,
 );
