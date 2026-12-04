@@ -989,7 +989,7 @@
     },
     "private.walk_in_client_refusal(uuid,uuid,date)": {
       "arguments": "p_biz uuid, p_client uuid, p_day date",
-      "body": "6b58b88561f4b267b3e1ea1d08b150a3",
+      "body": "83d11f8fef801f18811a7ede18956d60",
       "config": [
         "search_path=pg_catalog, public"
       ],
@@ -1029,7 +1029,7 @@
     },
     "private.walk_in_earliest_fit(uuid,uuid,date,timestamp with time zone,integer,uuid)": {
       "arguments": "p_staff uuid, p_branch uuid, p_day date, p_from timestamp with time zone, p_minutes integer, p_exclude uuid DEFAULT NULL::uuid",
-      "body": "42c1c13bd317b54ebca686b49fa76bed",
+      "body": "2ba9589f3c2f44465400d952b250cb70",
       "config": [
         "search_path=pg_catalog, public"
       ],
@@ -1169,7 +1169,7 @@
     },
     "private.walk_in_pull_forward(uuid,date)": {
       "arguments": "p_staff uuid, p_day date",
-      "body": "f9e9274fa102a4dba07dac91fb39c53f",
+      "body": "549c8c5beba3e14cd0d404f28739f02e",
       "config": [
         "search_path=pg_catalog, public"
       ],
@@ -1186,6 +1186,26 @@
       "result": "integer",
       "strict": false,
       "volatility": "v"
+    },
+    "private.walk_in_request_hash(text,jsonb,uuid)": {
+      "arguments": "p_origin text, p_payload jsonb, p_client uuid",
+      "body": "c457099cc809de41b0b1028b2b18d3ef",
+      "config": [
+        "search_path=pg_catalog, public"
+      ],
+      "definer": true,
+      "execute": {
+        "anon": false,
+        "authenticated": false,
+        "public": false,
+        "service_role": false
+      },
+      "kind": "f",
+      "language": "sql",
+      "owner": "postgres",
+      "result": "text",
+      "strict": false,
+      "volatility": "i"
     },
     "private.walk_in_services(uuid,uuid,uuid[])": {
       "arguments": "p_biz uuid, p_branch uuid, p_service_ids uuid[]",
@@ -1204,6 +1224,26 @@
       "language": "plpgsql",
       "owner": "postgres",
       "result": "jsonb",
+      "strict": false,
+      "volatility": "s"
+    },
+    "private.walk_in_staff_branch(uuid,date)": {
+      "arguments": "p_staff uuid, p_day date",
+      "body": "626bcf1314d46b74bc0f008e1ca2cdeb",
+      "config": [
+        "search_path=pg_catalog, public"
+      ],
+      "definer": true,
+      "execute": {
+        "anon": false,
+        "authenticated": false,
+        "public": false,
+        "service_role": false
+      },
+      "kind": "f",
+      "language": "sql",
+      "owner": "postgres",
+      "result": "uuid",
       "strict": false,
       "volatility": "s"
     },
@@ -6334,7 +6374,7 @@
     },
     "public.walk_in_call_next(uuid,uuid,text)": {
       "arguments": "p_staff_id uuid, p_actor uuid, p_as text",
-      "body": "66a18448da72d1ff4c278800e9616d69",
+      "body": "31b76db174e3b2f6922807ff42cb9108",
       "config": [
         "lock_timeout=5s",
         "search_path=pg_catalog, public"
@@ -6375,7 +6415,7 @@
     },
     "public.walk_in_close_staff_day(uuid,uuid,text,text)": {
       "arguments": "p_staff_id uuid, p_actor uuid, p_as text, p_reason text",
-      "body": "5dbc036e8f8e6b7a215ac86e15902be8",
+      "body": "7a4e7dc26575b1d992abf69cb642f4fb",
       "config": [
         "lock_timeout=5s",
         "search_path=pg_catalog, public"
@@ -6396,7 +6436,7 @@
     },
     "public.walk_in_command(uuid,text,uuid,text)": {
       "arguments": "p_entry_id uuid, p_action text, p_actor uuid, p_as text",
-      "body": "75a98bfe6640d2b110ecb1382fe9cc44",
+      "body": "9c2466286e8f15b114de55868d7f9f4b",
       "config": [
         "lock_timeout=5s",
         "search_path=pg_catalog, public"
@@ -6417,7 +6457,7 @@
     },
     "public.walk_in_expire_due(integer)": {
       "arguments": "p_limit integer DEFAULT 200",
-      "body": "0238071b25fb0824bef9c31ce438345f",
+      "body": "ce4c4aff5021616384280ff891029a34",
       "config": [
         "lock_timeout=5s",
         "search_path=pg_catalog, public"
@@ -6438,7 +6478,7 @@
     },
     "public.walk_in_join(uuid,jsonb,uuid,text)": {
       "arguments": "p_request_id uuid, p_payload jsonb, p_actor uuid, p_origin text",
-      "body": "e51f54d2320a215713c184c41ac9b2a1",
+      "body": "399ca02232dc80420b26a318a9974c97",
       "config": [
         "lock_timeout=5s",
         "search_path=pg_catalog, public"
@@ -6459,7 +6499,7 @@
     },
     "public.walk_in_preview(uuid,uuid,uuid,uuid[],uuid,text)": {
       "arguments": "p_biz uuid, p_branch uuid, p_staff uuid, p_service_ids uuid[], p_actor uuid, p_origin text",
-      "body": "2af4d0421565e9495855458e4309612a",
+      "body": "3cf57efd3ac19ac64bba227d5925fb03",
       "config": [
         "search_path=pg_catalog, public"
       ],

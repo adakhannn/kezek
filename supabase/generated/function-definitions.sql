@@ -1264,16 +1264,21 @@ CREATE OR REPLACE FUNCTION private.walk_in_client_refusal(p_biz uuid, p_client u
  SET search_path TO 'pg_catalog', 'public'
 AS $function$
 begin
-    if exists (select 1 from public.walk_in_queue_entries e where e.client_id = p_client and e.status in ('waiting', 'called', 'serving')) then
+    if exists (select 1 from public.walk_in_queue_entries e
+                where e.client_id = p_client and e.status in ('waiting', 'called', 'serving')
+                  and (e.origin in ('client_app', 'client_web') or e.biz_id = p_biz)) then
         return 'already_queued';
     end if;
     if (select count(*) from public.walk_in_queue_entries e
-         where e.client_id = p_client and e.status = 'skipped' and e.closed_at > now() - interval '30 days') >= 2
+         where e.client_id = p_client and e.origin in ('client_app', 'client_web')
+           and e.status = 'skipped' and e.closed_at > now() - interval '30 days') >= 2
        and exists (select 1 from public.walk_in_queue_entries e
-                    where e.client_id = p_client and e.status = 'skipped' and e.closed_at > now() - interval '7 days') then
+                    where e.client_id = p_client and e.origin in ('client_app', 'client_web')
+                      and e.status = 'skipped' and e.closed_at > now() - interval '7 days') then
         return 'blocked';
     end if;
-    if (select count(*) from public.walk_in_queue_entries e where e.client_id = p_client and e.queue_day = p_day) >= 3 then
+    if (select count(*) from public.walk_in_queue_entries e
+         where e.client_id = p_client and e.origin in ('client_app', 'client_web') and e.queue_day = p_day) >= 3 then
         return 'daily_limit';
     end if;
     return null;
@@ -1323,10 +1328,14 @@ begin
         or p_minutes is null or p_minutes not between 1 and 1440 then
         return null;
     end if;
-    select private.walk_in_business_tz(s.biz_id) into v_tz from public.staff s where s.id = p_staff;
-    if v_tz is null then return null; end if;
     select * into v_day from public.resolve_staff_day(p_staff, p_day) limit 1;
     if not found or v_day.branch_id is distinct from p_branch then return null; end if;
+    -- The zone the working day is written in (the branch's on a transfer), else the business zone.
+    v_tz := nullif(btrim(v_day.tz), '');
+    if v_tz is null then
+        select private.walk_in_business_tz(s.biz_id) into v_tz from public.staff s where s.id = p_staff;
+    end if;
+    if v_tz is null then return null; end if;
     v_len := make_interval(mins => p_minutes);
     v_from := date_trunc('minute', p_from);
     if v_from < p_from then v_from := v_from + interval '1 minute'; end if;
@@ -1580,11 +1589,19 @@ CREATE OR REPLACE FUNCTION private.walk_in_pull_forward(p_staff uuid, p_day date
 AS $function$
 declare
     r record;
-    v_prev timestamptz := now();
+    v_prev timestamptz;
+    v_busy_until timestamptz;
+    v_overrun boolean;
     v_len interval;
     v_new timestamptz;
     v_moved integer := 0;
 begin
+    select max(b.end_at), coalesce(bool_or(e.status = 'serving' and b.end_at <= now()), false)
+      into v_busy_until, v_overrun
+      from public.walk_in_queue_entries e join public.bookings b on b.id = e.booking_id
+     where e.staff_id = p_staff and e.queue_day = p_day and e.status in ('called', 'serving');
+    if v_overrun then return 0; end if;
+    v_prev := greatest(now(), coalesce(v_busy_until, now()));
     for r in select b.id as booking_id, b.start_at, b.end_at, b.branch_id
                from public.walk_in_queue_entries e join public.bookings b on b.id = e.booking_id
               where e.staff_id = p_staff and e.queue_day = p_day and e.status = 'waiting' and b.status = 'confirmed'
@@ -1603,6 +1620,24 @@ begin
     end loop;
     return v_moved;
 end;
+$function$
+;
+
+-- signature: private.walk_in_request_hash(text,jsonb,uuid)
+CREATE OR REPLACE FUNCTION private.walk_in_request_hash(p_origin text, p_payload jsonb, p_client uuid)
+ RETURNS text
+ LANGUAGE sql
+ IMMUTABLE SECURITY DEFINER
+ SET search_path TO 'pg_catalog', 'public'
+AS $function$
+    select md5(jsonb_build_object(
+        'origin', p_origin,
+        'biz_id', p_payload->'biz_id', 'branch_id', p_payload->'branch_id',
+        'staff_id', nullif(p_payload->>'staff_id', ''), 'service_ids', p_payload->'service_ids',
+        'client_id', p_client,
+        'client_name', case when p_origin in ('reception', 'staff') then nullif(btrim(p_payload->>'client_name'), '') end,
+        'client_phone', case when p_origin in ('reception', 'staff') then nullif(btrim(p_payload->>'client_phone'), '') end,
+        'client_email', case when p_origin in ('reception', 'staff') then nullif(lower(btrim(p_payload->>'client_email')), '') end)::text);
 $function$
 ;
 
@@ -1632,6 +1667,18 @@ begin
     end if;
     return v_items;
 end;
+$function$
+;
+
+-- signature: private.walk_in_staff_branch(uuid,date)
+CREATE OR REPLACE FUNCTION private.walk_in_staff_branch(p_staff uuid, p_day date)
+ RETURNS uuid
+ LANGUAGE sql
+ STABLE SECURITY DEFINER
+ SET search_path TO 'pg_catalog', 'public'
+AS $function$
+    select coalesce((select d.branch_id from public.resolve_staff_day(p_staff, p_day) d where d.branch_id is not null limit 1),
+                    (select s.branch_id from public.staff s where s.id = p_staff));
 $function$
 ;
 
@@ -12532,6 +12579,7 @@ CREATE OR REPLACE FUNCTION public.walk_in_call_next(p_staff_id uuid, p_actor uui
 AS $function$
 declare
     v_staff public.staff;
+    v_day date;
     v_entry uuid;
 begin
     if p_staff_id is null or p_actor is null or p_as not in ('reception', 'staff') then
@@ -12541,11 +12589,12 @@ begin
     if not found then
         raise exception using errcode = 'P0002', message = 'WALK_IN_NOT_FOUND';
     end if;
-    perform private.walk_in_assert_actor(v_staff.biz_id, v_staff.branch_id, p_staff_id, p_actor, p_as);
+    v_day := private.walk_in_business_day(v_staff.biz_id);
+    perform private.walk_in_assert_actor(v_staff.biz_id, private.walk_in_staff_branch(p_staff_id, v_day), p_staff_id, p_actor, p_as);
     perform 1 from public.staff where id = p_staff_id for update;
     select e.id into v_entry
       from public.walk_in_queue_entries e join public.bookings b on b.id = e.booking_id
-     where e.staff_id = p_staff_id and e.queue_day = private.walk_in_business_day(v_staff.biz_id) and e.status = 'waiting'
+     where e.staff_id = p_staff_id and e.queue_day = v_day and e.status = 'waiting'
      order by b.start_at, e.joined_at, e.id
      limit 1;
     if v_entry is null then
@@ -12580,6 +12629,7 @@ CREATE OR REPLACE FUNCTION public.walk_in_close_staff_day(p_staff_id uuid, p_act
 AS $function$
 declare
     v_staff public.staff;
+    v_day date;
     r record;
     v_count integer := 0;
 begin
@@ -12590,10 +12640,15 @@ begin
     if not found then
         raise exception using errcode = 'P0002', message = 'WALK_IN_NOT_FOUND';
     end if;
-    perform private.walk_in_assert_actor(v_staff.biz_id, v_staff.branch_id, p_staff_id, p_actor, p_as);
+    v_day := private.walk_in_business_day(v_staff.biz_id);
+    perform private.walk_in_assert_actor(v_staff.biz_id, private.walk_in_staff_branch(p_staff_id, v_day), p_staff_id, p_actor, p_as);
     perform 1 from public.staff where id = p_staff_id for update;
     for r in select e.id, e.status, e.booking_id from public.walk_in_queue_entries e
-              where e.staff_id = p_staff_id and e.status in ('waiting', 'called', 'serving') order by e.joined_at for update
+              where e.staff_id = p_staff_id and e.status in ('waiting', 'called', 'serving')
+                and (p_reason = 'day_ended' or e.queue_day < v_day
+                     or exists (select 1 from public.staff_shifts sh where sh.staff_id = e.staff_id
+                                  and sh.shift_date = e.queue_day and sh.status = 'closed'))
+              order by e.joined_at for update
     loop
         perform 1 from public.bookings where id = r.booking_id for update;
         perform private.walk_in_close(r.id, case when r.status = 'serving' then 'done' else 'expired' end, p_reason);
@@ -12618,7 +12673,9 @@ declare
     v_now timestamptz := date_trunc('minute', now());
     v_len interval;
     v_fit timestamptz;
+    v_from timestamptz;
     v_moved boolean := false;
+    v_released boolean := false;
     v_conflict jsonb;
     v_event uuid;
     v_done text;
@@ -12650,7 +12707,7 @@ begin
                             when 'skip' then 'skipped' when 'remove' then 'removed' else 'left' end;
     if v_entry.status = v_done then
         return jsonb_build_object('entry', private.walk_in_entry_view(v_entry.id, p_as = 'client'), 'changed', false,
-            'moved', false, 'conflict', null, 'notify_event_id', null);
+            'moved', false, 'conflict', null, 'notify_event_id', null, 'released', false);
     end if;
     if not (case p_action
               when 'call' then v_entry.status = 'waiting'
@@ -12693,9 +12750,31 @@ begin
             v_event := private.walk_in_enqueue(v_booking.id, 'queue_called');
         end if;
     elsif p_action = 'done' then
-        -- A visit that ended early frees the rest of its time.
         if v_booking.status = 'confirmed' and v_booking.start_at < v_now and v_booking.end_at > v_now then
+            -- A visit that ended early frees the rest of its time.
             update public.bookings set end_at = v_now where id = v_booking.id;
+        elsif v_booking.status = 'confirmed' and v_booking.start_at >= v_now then
+            -- The visit took place before its booking (called while another booking held «now», 4.3): the
+            -- booking goes to the time the visit took when that time is free, else it is cancelled, so no
+            -- future time stays booked for a visit that is over.
+            v_from := date_trunc('minute', coalesce(v_entry.serving_at, v_entry.called_at, now()));
+            if v_from >= v_now then v_from := v_now - interval '1 minute'; end if;
+            if not exists (select 1 from public.bookings b
+                            where b.staff_id = v_entry.staff_id and b.id <> v_booking.id
+                              and b.status in ('hold', 'confirmed', 'paid')
+                              and tstzrange(b.start_at, b.end_at, '[)') && tstzrange(v_from, v_now, '[)')) then
+                begin
+                    update public.bookings set start_at = v_from, end_at = v_now where id = v_booking.id;
+                    v_moved := true;
+                exception when others then
+                    v_moved := false;
+                end;
+            end if;
+            if not v_moved then
+                perform private.walk_in_close(v_entry.id, 'done', null);
+                update public.bookings set status = 'cancelled' where id = v_booking.id and status = 'confirmed';
+                v_released := true;
+            end if;
         end if;
         perform private.walk_in_close(v_entry.id, 'done', null);
     else
@@ -12705,7 +12784,7 @@ begin
     perform private.walk_in_pull_forward(v_entry.staff_id, v_entry.queue_day);
     perform private.walk_in_notify_next(v_entry.staff_id, v_entry.queue_day);
     return jsonb_build_object('entry', private.walk_in_entry_view(v_entry.id, p_as = 'client'), 'changed', true,
-        'moved', v_moved, 'conflict', v_conflict, 'notify_event_id', v_event);
+        'moved', v_moved, 'conflict', v_conflict, 'notify_event_id', v_event, 'released', v_released);
 end;
 $function$
 ;
@@ -12720,8 +12799,11 @@ CREATE OR REPLACE FUNCTION public.walk_in_expire_due(p_limit integer DEFAULT 200
 AS $function$
 declare
     v_staff uuid;
+    v_biz uuid;
+    v_day date;
     r record;
     v_count integer := 0;
+    v_closed integer;
 begin
     if p_limit is null or p_limit not between 1 and 1000 then
         raise exception using errcode = '22023', message = 'INVALID_WALK_IN_LIMIT';
@@ -12732,16 +12814,32 @@ begin
         exit when v_count >= p_limit;
         perform 1 from public.staff where id = v_staff for update skip locked;
         continue when not found;
+        v_closed := 0;
         for r in
+            with activity as (
+                select x.queue_day, max(greatest(x.joined_at, coalesce(x.called_at, x.joined_at),
+                                                 coalesce(x.serving_at, x.joined_at), coalesce(x.closed_at, x.joined_at))) as last_at
+                  from public.walk_in_queue_entries x
+                 where x.staff_id = v_staff
+                   and x.queue_day >= (select min(y.queue_day) from public.walk_in_queue_entries y
+                                        where y.staff_id = v_staff and y.status in ('waiting', 'called', 'serving'))
+                 group by x.queue_day
+            )
             select e.id, e.status, e.booking_id,
                    case when st.is_active is not true then 'staff_inactive'
                         when e.queue_day < private.walk_in_business_day(e.biz_id) then 'day_ended'
                         when exists (select 1 from public.staff_shifts sh where sh.staff_id = e.staff_id and sh.shift_date = e.queue_day
                                        and sh.status = 'closed' and sh.closed_at >= e.joined_at) then 'shift_closed'
-                        when e.status in ('waiting', 'called') and b.end_at < now() - interval '30 minutes' then 'stale' end as reason
+                        when e.status = 'waiting' and b.start_at < now() - interval '2 hours'
+                             and a.last_at < now() - interval '2 hours' then 'stale'
+                        when e.status = 'called'
+                             and e.called_at < now() - make_interval(mins => z.walk_in_call_timeout_min + 30)
+                             and a.last_at < now() - interval '30 minutes' then 'stale' end as reason
               from public.walk_in_queue_entries e
               join public.bookings b on b.id = e.booking_id
               join public.staff st on st.id = e.staff_id
+              join public.businesses z on z.id = e.biz_id
+              left join activity a on a.queue_day = e.queue_day
              where e.staff_id = v_staff and e.status in ('waiting', 'called', 'serving')
              order by e.joined_at
         loop
@@ -12751,7 +12849,14 @@ begin
             perform private.walk_in_close(r.id,
                 case when r.status = 'serving' then 'done' when r.reason = 'staff_inactive' then 'removed' else 'expired' end, r.reason);
             v_count := v_count + 1;
+            v_closed := v_closed + 1;
         end loop;
+        if v_closed > 0 then
+            select s.biz_id into v_biz from public.staff s where s.id = v_staff;
+            v_day := private.walk_in_business_day(v_biz);
+            perform private.walk_in_pull_forward(v_staff, v_day);
+            perform private.walk_in_notify_next(v_staff, v_day);
+        end if;
     end loop;
     return v_count;
 end;
@@ -12778,7 +12883,9 @@ declare
     v_client uuid;
     v_name text;
     v_phone text;
+    v_email text;
     v_phone_e164 text;
+    v_hash text;
     v_day date;
     v_candidates uuid[];
     v_options jsonb;
@@ -12799,16 +12906,6 @@ begin
         or octet_length(p_payload::text) > 8192 or p_origin is null or v_as not in ('client', 'reception', 'staff') then
         raise exception using errcode = '22023', message = 'INVALID_WALK_IN_REQUEST';
     end if;
-    -- One request at a time per key; a repeat answers what the first one did.
-    perform pg_advisory_xact_lock(hashtextextended('walk_in_join:' || p_request_id::text, 0));
-    select * into v_existing from public.walk_in_queue_entries where request_id = p_request_id;
-    if found then
-        if v_existing.created_by is distinct from p_actor then
-            raise exception using errcode = 'P0001', message = 'WALK_IN_REQUEST_CONFLICT';
-        end if;
-        return jsonb_build_object('entry', private.walk_in_entry_view(v_existing.id, v_as = 'client'), 'replayed', true);
-    end if;
-
     begin
         v_biz_id := (p_payload->>'biz_id')::uuid;
         v_branch := (p_payload->>'branch_id')::uuid;
@@ -12819,6 +12916,7 @@ begin
             v_client := nullif(p_payload->>'client_id', '')::uuid;
             v_name := nullif(btrim(p_payload->>'client_name'), '');
             v_phone := nullif(btrim(p_payload->>'client_phone'), '');
+            v_email := nullif(btrim(p_payload->>'client_email'), '');
         else
             v_lat := (p_payload->>'lat')::double precision;
             v_lon := (p_payload->>'lon')::double precision;
@@ -12827,8 +12925,21 @@ begin
     exception when others then
         raise exception using errcode = '22023', message = 'INVALID_WALK_IN_REQUEST';
     end;
+    v_hash := private.walk_in_request_hash(p_origin, p_payload, case when v_as = 'client' then p_actor else v_client end);
+
+    -- One request at a time per key; a repeat answers what the first one did, another request is refused.
+    perform pg_advisory_xact_lock(hashtextextended('walk_in_join:' || p_request_id::text, 0));
+    select * into v_existing from public.walk_in_queue_entries where request_id = p_request_id;
+    if found then
+        if v_existing.created_by is distinct from p_actor
+            or (v_existing.request_hash is not null and v_existing.request_hash is distinct from v_hash) then
+            raise exception using errcode = 'P0001', message = 'WALK_IN_REQUEST_CONFLICT';
+        end if;
+        return jsonb_build_object('entry', private.walk_in_entry_view(v_existing.id, v_as = 'client'), 'replayed', true);
+    end if;
+
     if v_biz_id is null or v_branch is null or (v_as = 'staff' and v_staff is null)
-        or length(coalesce(v_name, '')) > 100 or length(coalesce(v_phone, '')) > 32 then
+        or length(coalesce(v_name, '')) > 100 or length(coalesce(v_phone, '')) > 32 or length(coalesce(v_email, '')) > 254 then
         raise exception using errcode = '22023', message = 'INVALID_WALK_IN_REQUEST';
     end if;
     if not exists (select 1 from public.branches br where br.id = v_branch and br.biz_id = v_biz_id and br.is_active is true) then
@@ -12838,14 +12949,18 @@ begin
         v_client := p_actor;
     else
         perform private.walk_in_assert_actor(v_biz_id, v_branch, v_staff, p_actor, v_as);
+        v_phone_e164 := public.normalize_booking_phone(v_phone);
         if v_client is not null then
-            if not exists (select 1 from auth.users u where u.id = v_client) then
-                raise exception using errcode = '22023', message = 'INVALID_WALK_IN_REQUEST';
+            -- Only a client of this business, or the account whose confirmed contact was typed at the desk.
+            if not exists (select 1 from public.bookings b where b.biz_id = v_biz_id and b.client_id = v_client)
+               and not exists (select 1 from public.find_accounts_by_contact(v_email, ltrim(v_phone_e164, '+')) f
+                                where f.id = v_client and (v_email is not null or v_phone_e164 is not null)) then
+                raise exception using errcode = '22023', message = 'WALK_IN_CLIENT_UNKNOWN';
             end if;
             v_name := null;
             v_phone := null;
+            v_phone_e164 := null;
         end if;
-        v_phone_e164 := public.normalize_booking_phone(v_phone);
     end if;
     select * into v_biz from public.businesses where id = v_biz_id;
     if v_biz.is_approved is not true or v_biz.walk_in_queue_mode = 'off' or (v_as = 'client' and v_biz.walk_in_queue_mode <> 'clients') then
@@ -12877,18 +12992,23 @@ begin
             raise exception using errcode = 'P0001', message = 'WALK_IN_' || upper(v_reason);
         end if;
     elsif (v_client is not null and exists (select 1 from public.walk_in_queue_entries e
-                                              where e.client_id = v_client and e.status in ('waiting', 'called', 'serving')))
+                                              where e.biz_id = v_biz_id and e.client_id = v_client
+                                                and e.status in ('waiting', 'called', 'serving')))
        or (v_phone_e164 is not null and exists (select 1 from public.walk_in_queue_entries e
                                                   where e.biz_id = v_biz_id and e.client_phone_e164 = v_phone_e164
                                                     and e.status in ('waiting', 'called', 'serving'))) then
         raise exception using errcode = 'P0001', message = 'WALK_IN_ALREADY_QUEUED';
     end if;
 
-    -- The masters, locked in id order (the staff row is the lock of every booking command).
+    -- The masters of this branch (home branch or working here today), locked in id order (the staff row is
+    -- the lock of every booking command).
     select array_agg(st.id order by st.id) into v_candidates
-      from public.staff st where st.biz_id = v_biz_id and st.is_active is true and (v_staff is null or st.id = v_staff);
+      from public.staff st
+     where st.biz_id = v_biz_id and st.is_active is true
+       and (st.id = v_staff
+            or (v_staff is null and (st.branch_id = v_branch or private.walk_in_staff_branch(st.id, v_day) = v_branch)));
     if v_candidates is null then
-        raise exception using errcode = 'P0001', message = 'WALK_IN_STAFF_UNAVAILABLE';
+        raise exception using errcode = 'P0001', message = case when v_staff is null then 'WALK_IN_NO_STAFF_AVAILABLE' else 'WALK_IN_STAFF_UNAVAILABLE' end;
     end if;
     perform 1 from public.staff st where st.id = any(v_candidates) order by st.id for update;
     select coalesce(jsonb_agg(private.walk_in_evaluate(v_biz_id, v_branch, c, v_services, v_as, v_day) order by c), '[]'::jsonb)
@@ -12919,9 +13039,9 @@ begin
     end if;
     begin
         insert into public.walk_in_queue_entries(biz_id, branch_id, staff_id, booking_id, queue_day, client_id, client_phone_e164,
-                                                 origin, created_by, request_id)
+                                                 origin, created_by, request_id, request_hash)
         values (v_biz_id, v_branch, v_staff, v_booking, v_day, v_client, case when v_client is null then v_phone_e164 end,
-                p_origin, p_actor, p_request_id)
+                p_origin, p_actor, p_request_id, v_hash)
         returning id into v_entry;
     exception when unique_violation then
         raise exception using errcode = 'P0001', message = 'WALK_IN_ALREADY_QUEUED';
@@ -12975,7 +13095,9 @@ begin
     select coalesce(jsonb_agg(private.walk_in_evaluate(p_biz, p_branch, st.id, v_services, v_as, v_day) order by st.id), '[]'::jsonb)
       into v_options
       from public.staff st
-     where st.biz_id = p_biz and st.is_active is true and (p_staff is null or st.id = p_staff);
+     where st.biz_id = p_biz and st.is_active is true
+       and (st.id = p_staff
+            or (p_staff is null and (st.branch_id = p_branch or private.walk_in_staff_branch(st.id, v_day) = p_branch)));
     if p_staff is not null then
         v_best := coalesce(v_options->0, jsonb_build_object('staff_id', p_staff, 'available', false, 'reason', 'staff_unavailable',
             'eta_start', null, 'position', null, 'waiting_count', null));

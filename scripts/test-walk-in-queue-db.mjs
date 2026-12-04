@@ -98,8 +98,11 @@ async function main() {
     const B1 = id('biz1');
     const B2 = id('biz2');
     const [A, BR2, OTHER] = [id('branchA'), id('branchB'), id('branchOther')];
-    const users = ['owner1', 'owner2', 'manager1', 'master1', 'master2', 'c1', 'c2', 'c3', 'c4', 'c5', 'c6'];
-    const masters = ['m1', 'm2', 'm3', 'm4', 'm5', 'm6', 'm7', 'm8'];
+    const users = ['owner1', 'owner2', 'manager1', 'master1', 'master2', 'c1', 'c2', 'c3', 'c4', 'c5', 'c6', 'c7'];
+    const masters = ['m1', 'm2', 'm3', 'm4', 'm5', 'm6', 'm7', 'm8', 'm9', 'm10'];
+    // Confirmed phones of the accounts the desk links (20261214090000: an account only by its typed contact or a past booking).
+    const phoneBase = String(parseInt(tag.slice(0, 6), 16) % 1_000_000).padStart(6, '0');
+    const phones = Object.fromEntries(['c2', 'c3', 'c4', 'c7'].map((u, i) => [u, `9967${i}${i}${phoneBase}`.slice(0, 12)]));
     const [S30, S60, S15, SB] = [id('s30'), id('s60'), id('s15'), id('sB')];
     const wholeDay = JSON.stringify([{ start: '00:00', end: '23:59' }]);
     const cleanup = [];
@@ -107,6 +110,7 @@ async function main() {
     try {
         sql(`begin;
             insert into auth.users(id, email) values ${users.map(u => `(${lit(id(u))}, ${lit(`${u}-${tag}@walk-in.kezek.test`)})`).join(', ')};
+            ${Object.entries(phones).map(([u, digits]) => `update auth.users set phone = ${lit(digits)}, phone_confirmed_at = now() where id = ${lit(id(u))};`).join(' ')}
             insert into public.businesses(id, name, slug, tz, owner_id, is_approved, branch_limit) values
                 (${lit(B1)}, 'Walk-in ${tag}', 'walk-in-${tag}', ${lit(tz)}, ${lit(id('owner1'))}, true, 3),
                 (${lit(B2)}, 'Other ${tag}', 'walk-in-other-${tag}', ${lit(tz)}, ${lit(id('owner2'))}, true, 3);
@@ -194,7 +198,11 @@ async function main() {
         assert.equal(ms(b1.end_at) - ms(b1.start_at), 30 * MIN);
         assert.equal(events(e1.entry.booking_id), '', 'no confirm for a walk-in booking, no queue_joined from the reception');
         // 60 min do not fit before the online booking at +60: after it (+90).
-        const e2 = join(actors.owner1, 'reception', reception(M.m1, [S60], { client_id: actors.c2 }));
+        // An account only when the desk typed its confirmed contact (or it booked here before).
+        joinFails(actors.owner1, 'reception', reception(M.m1, [S60], { client_id: actors.c2 }), /WALK_IN_CLIENT_UNKNOWN/);
+        joinFails(actors.owner1, 'reception', reception(M.m1, [S60], { client_id: actors.c2, client_phone: `+${phones.c3}` }), /WALK_IN_CLIENT_UNKNOWN/);
+        joinFails(actors.owner1, 'reception', reception(M.m1, [S60], { client_id: actors.c2, client_email: `c3-${tag}@walk-in.kezek.test` }), /WALK_IN_CLIENT_UNKNOWN/);
+        const e2 = join(actors.owner1, 'reception', reception(M.m1, [S60], { client_id: actors.c2, client_phone: `0${phones.c2.slice(3)}` }));
         assert.equal(ms(booking(e2.entry.booking_id).start_at), ms(onlineStart) + 30 * MIN);
         assert.equal(e2.entry.position, 2);
         assert.equal(e2.entry.client_name, null, 'an account: the name comes from the profile');
@@ -211,6 +219,8 @@ async function main() {
         assert.equal(again.replayed, true);
         assert.equal(again.entry.id, first.entry.id);
         failure(`set role service_role; select public.walk_in_join(${lit(key)}, ${json(reception(M.m2, [S30]))}, ${lit(actors.manager1)}, 'reception');`, /WALK_IN_REQUEST_CONFLICT/);
+        // The same key with another request (another service) is refused, not answered with the first ticket.
+        failure(`set role service_role; select public.walk_in_join(${lit(key)}, ${json(reception(M.m2, [S15]))}, ${lit(actors.owner1)}, 'reception');`, /WALK_IN_REQUEST_CONFLICT/);
         act(first.entry.id, 'remove', actors.owner1, 'reception');
         joinFails(actors.owner1, 'reception', reception(M.m2, [S30], { client_phone: '+996555112233' }), /WALK_IN_ALREADY_QUEUED/);
         joinFails(actors.owner1, 'reception', reception(M.m2, [S30], { client_id: actors.c2 }), /WALK_IN_ALREADY_QUEUED/);
@@ -262,12 +272,12 @@ async function main() {
         't', 'queue_next follows the booking to its new revision');
 
         // ---- call / start / done details on m2 ----
-        const x1 = join(actors.master2, 'staff', { biz_id: B1, branch_id: A, staff_id: M.m2, service_ids: [S30], client_id: actors.c3 });
+        const x1 = join(actors.master2, 'staff', { biz_id: B1, branch_id: A, staff_id: M.m2, service_ids: [S30], client_id: actors.c3, client_phone: `+${phones.c3}` });
         assert.equal(x1.entry.origin, 'staff');
         // The visit started 20 minutes ago (the master started early): «Готово» now shortens it.
         sql(`update public.bookings set start_at = date_trunc('minute', now()) - interval '20 minutes', end_at = date_trunc('minute', now()) + interval '10 minutes'
              where id = ${lit(x1.entry.booking_id)};`);
-        const x2 = join(actors.master2, 'staff', { biz_id: B1, branch_id: A, staff_id: M.m2, service_ids: [S30], client_id: actors.c4 });
+        const x2 = join(actors.master2, 'staff', { biz_id: B1, branch_id: A, staff_id: M.m2, service_ids: [S30], client_id: actors.c4, client_phone: `+${phones.c4}` });
         assert.equal(booking(x2.entry.booking_id).start_at, booking(x1.entry.booking_id).end_at, 'after the current visit');
         assert.equal(act(x1.entry.id, 'start', actors.master2, 'staff').moved, false, 'already started');
         act(x1.entry.id, 'done', actors.owner1, 'reception');
@@ -299,7 +309,7 @@ async function main() {
 
         // ---- 4.3: the booking in the way is never moved ----
         const blocker = sql(`insert into public.bookings(biz_id, branch_id, service_id, staff_id, start_at, end_at, status, source, client_name)
-            values (${lit(B1)}, ${lit(A)}, ${lit(S30)}, ${lit(M.m3)}, date_trunc('minute', now()), date_trunc('minute', now()) + interval '30 minutes', 'confirmed', 'web', 'Айгуль')
+            values (${lit(B1)}, ${lit(A)}, ${lit(S30)}, ${lit(M.m3)}, date_trunc('minute', now()) - interval '10 minutes', date_trunc('minute', now()) + interval '20 minutes', 'confirmed', 'web', 'Айгуль')
             returning id;`);
         const y1 = join(actors.owner1, 'reception', reception(M.m3, [S30]));
         assert.equal(booking(y1.entry.booking_id).start_at, booking(blocker).end_at);
@@ -308,11 +318,20 @@ async function main() {
         assert.equal(blocked.conflict.booking_id, blocker);
         assert.equal(blocked.conflict.client_name, 'Айгуль');
         assert.equal(booking(y1.entry.booking_id).start_at, booking(blocker).end_at, 'kept its time');
+        // «Готово» while the booking is still in the future (the visit took Айгуль's time): the future time is
+        // released (the booking cannot go to the past over Айгуль), never kept booked for a visit that is over.
+        const released = act(y1.entry.id, 'done', actors.owner1, 'reception');
+        assert.equal(released.entry.status, 'done');
+        assert.equal(released.released, true);
+        assert.equal(booking(y1.entry.booking_id).status, 'cancelled', 'no future slot stays booked');
+        assert.equal(entry(y1.entry.id).status, 'done', 'the ticket stays done');
+        assert.equal(booking(blocker).status, 'confirmed', 'the booking in the way is never touched');
         // Cancelled from the calendar: the ticket follows and the client hears it (here: no account, no message).
-        sql(`update public.bookings set status = 'cancelled' where id = ${lit(y1.entry.booking_id)};`);
-        assert.equal(entry(y1.entry.id).status, 'removed');
-        assert.equal(entry(y1.entry.id).close_reason, 'booking_cancelled');
-        assert.equal(events(y1.entry.booking_id), '', 'no cancel message for a walk-in booking');
+        const y2 = join(actors.owner1, 'reception', reception(M.m3, [S30]));
+        sql(`update public.bookings set status = 'cancelled' where id = ${lit(y2.entry.booking_id)};`);
+        assert.equal(entry(y2.entry.id).status, 'removed');
+        assert.equal(entry(y2.entry.id).close_reason, 'booking_cancelled');
+        assert.equal(events(y2.entry.booking_id), '', 'no cancel message for a walk-in booking');
 
         // ---- Clients ----
         setBiz(B1, `walk_in_queue_mode = 'clients', walk_in_max_wait_min = 120`);
@@ -349,6 +368,20 @@ async function main() {
         for (let i = 0; i < 2; i++) act(join(actors.c5, 'client_app', own(M.m5)).entry.id, 'skip', actors.owner1, 'reception');
         joinFails(actors.c5, 'client_app', own(M.m5), /WALK_IN_BLOCKED/);
         join(actors.owner1, 'reception', reception(M.m5, [S30], { client_id: actors.c5 }));
+        // A desk ticket does not count for the client's own rules: two desk «Не подошёл» do not block ...
+        for (let i = 0; i < 2; i++) {
+            act(join(actors.owner1, 'reception', reception(M.m4, [S30], { client_id: actors.c7, client_phone: `+${phones.c7}` })).entry.id,
+                'skip', actors.owner1, 'reception');
+        }
+        assert.equal(preview(B1, A, M.m4, [S30], actors.c7, 'client_app').available, true, 'not blocked by desk skips');
+        // ... and a desk ticket in one salon does not stop an own ticket in another (one per account per salon stays).
+        assert.equal(entry(e2.entry.id).status, 'waiting');
+        assert.equal(preview(B1, A, M.m4, [S30], actors.c2, 'client_app').reason, 'already_queued', 'same salon: already queued');
+        setBiz(B2, `walk_in_queue_mode = 'clients', walk_in_requires_shift = false`);
+        const elsewhere = join(actors.c2, 'client_app', { biz_id: B2, branch_id: OTHER, staff_id: id('x1'), service_ids: [id('sx')] });
+        assert.equal(elsewhere.entry.status, 'waiting');
+        act(elsewhere.entry.id, 'leave', actors.c2, 'client');
+        setBiz(B2, `walk_in_queue_mode = 'off', walk_in_requires_shift = true`);
         // No shift needed when the salon says so; masters hidden by the plan stay with the reception (not tested: billing off).
         setBiz(B1, 'walk_in_requires_shift = false');
         const noShift = join(actors.c6, 'client_app', own(M.m7, { branch_id: BR2, service_ids: [SB], lat: null, lon: null }));
@@ -438,19 +471,56 @@ async function main() {
         assert.equal(raceSame.replayed, true);
         assert.equal(ms(booking(raceB.entry.booking_id).start_at), ms(booking(raceA.entry.booking_id).end_at), 'the second gets the next window');
 
+        // ---- A master running late, a serving visit past its end ----
+        // m10: A is served, C waits after A. A runs past its planned end: a pull-forward (D leaves) must not
+        // put C at «now» while the master is still busy with A.
+        const lateA = join(actors.owner1, 'reception', reception(M.m10, [S30]));
+        const lateC = join(actors.owner1, 'reception', reception(M.m10, [S30]));
+        act(lateA.entry.id, 'start', actors.owner1, 'reception');
+        sql(`update public.bookings set start_at = date_trunc('minute', now()) - interval '100 minutes', end_at = date_trunc('minute', now()) - interval '70 minutes'
+             where id = ${lit(lateA.entry.booking_id)};`);
+        const lateCStart = booking(lateC.entry.booking_id).start_at;
+        const lateD = join(actors.owner1, 'reception', reception(M.m10, [S15]));
+        act(lateD.entry.id, 'remove', actors.owner1, 'reception');
+        assert.equal(booking(lateC.entry.booking_id).start_at, lateCStart, 'nobody is placed at «now» while the master serves past the plan');
+        // C's planned time is long past (its end 40 minutes ago) but the master is active in the queue: C stays.
+        sql(`update public.bookings set start_at = date_trunc('minute', now()) - interval '70 minutes', end_at = date_trunc('minute', now()) - interval '40 minutes'
+             where id = ${lit(lateC.entry.booking_id)};`);
+        // m9: P is first, Q (an account) waits after P; P's day is over -> Q comes forward and hears «Вы следующий».
+        const firstP = join(actors.owner1, 'reception', reception(M.m9, [S30]));
+        const nextQ = join(actors.owner1, 'reception', reception(M.m9, [S30], { client_id: actors.c4, client_phone: `+${phones.c4}` }));
+        const nextQStart = ms(booking(nextQ.entry.booking_id).start_at);
+        sql(`update public.walk_in_queue_entries set queue_day = queue_day - 1 where id = ${lit(firstP.entry.id)};`);
+
         // ---- The cron safety net: closed shift, past day, stale, inactive master ----
         sql(`update public.staff_shifts set status = 'closed', closed_at = now() where staff_id = ${lit(M.m6)} and shift_date = ${lit(today)};`);
         sql(`update public.walk_in_queue_entries set queue_day = queue_day - 1 where id = ${lit(raceB.entry.id)};`);
+        // Late but active (the old rule cancelled it 30 minutes after its planned end).
         sql(`update public.bookings set start_at = now() - interval '90 minutes', end_at = now() - interval '60 minutes' where id = ${lit(transferred.entry.booking_id)};`);
+        // Forgotten: m7's only ticket, two hours past its time, no queue activity of m7 for three hours.
+        sql(`update public.bookings set start_at = date_trunc('minute', now()) - interval '200 minutes', end_at = date_trunc('minute', now()) - interval '170 minutes'
+             where id = ${lit(noShift.entry.booking_id)};
+             update public.walk_in_queue_entries set joined_at = now() - interval '3 hours' where id = ${lit(noShift.entry.id)};`);
         sql(`update public.staff set is_active = false where id = ${lit(M.m4)};`);
         const expired = Number(service('select public.walk_in_expire_due(1000);'));
-        assert.ok(expired >= 4, `expired ${expired}`);
+        assert.ok(expired >= 5, `expired ${expired}`);
         assert.equal(entry(afterBreak.entry.id).close_reason, 'shift_closed');
         assert.equal(entry(raceB.entry.id).close_reason, 'day_ended');
-        assert.equal(entry(transferred.entry.id).close_reason, 'stale');
+        assert.equal(entry(noShift.entry.id).close_reason, 'stale');
+        assert.equal(entry(transferred.entry.id).status, 'waiting', 'a master running late keeps the queue');
+        assert.equal(entry(lateC.entry.id).status, 'waiting', 'waiting behind a late visit is not stale');
+        assert.equal(entry(lateA.entry.id).status, 'serving');
         assert.equal(entry(fitsEnd.entry.id).status, 'removed');
         assert.equal(booking(afterBreak.entry.booking_id).status, 'cancelled', 'not «Не пришёл»');
         assert.equal(entry(e2.entry.id).status, 'waiting', 'live tickets stay');
+        assert.equal(entry(firstP.entry.id).close_reason, 'day_ended');
+        assert.ok(ms(booking(nextQ.entry.booking_id).start_at) < nextQStart, 'the cron pulls the rest forward');
+        assert.equal(events(nextQ.entry.booking_id), 'queue_next', '... and says «Вы следующий»');
+        // Closing a shift ends only the queue of a day whose shift is closed (an old shift closed late keeps today's queue).
+        assert.equal(service(`select public.walk_in_close_staff_day(${lit(M.m1)}, ${lit(actors.master1)}, 'staff', 'shift_closed');`), '0');
+        assert.equal(entry(e2.entry.id).status, 'waiting');
+        sql(`insert into public.staff_shifts(staff_id, biz_id, branch_id, shift_date, opened_at, closed_at, status)
+             values (${lit(M.m1)}, ${lit(B1)}, ${lit(A)}, ${lit(today)}::date, now() - interval '5 hours', now(), 'closed');`);
         // Closing a master's day by hand: waiting -> expired with «queue_closed» to the account.
         assert.equal(service(`select public.walk_in_close_staff_day(${lit(M.m1)}, ${lit(actors.master1)}, 'staff', 'shift_closed');`), '1');
         assert.equal(entry(e2.entry.id).status, 'expired');
@@ -463,16 +533,16 @@ async function main() {
             where b.biz_id = ${lit(B1)} and b.source = 'walk_in' and o.event_type in ('confirm', 'cancel', 'reminder_24h', 'reminder_2h');`)), 0,
             'not one ordinary message for any walk-in booking of the run');
 
-        // ---- Re-running both migrations changes nothing ----
+        // ---- Re-running the migrations changes nothing ----
         const state = () => sql(`select md5(string_agg(concat_ws(':', e.id, e.status, e.close_reason, b.status, b.start_at, b.end_at), ',' order by e.id))
             from public.walk_in_queue_entries e join public.bookings b on b.id = e.booking_id where e.biz_id = ${lit(B1)};`);
         const stateBefore = state();
-        for (const file of ['20261213090000_walk_in_queue.sql', '20261213090100_walk_in_queue_notifications.sql']) {
+        for (const file of ['20261213090000_walk_in_queue.sql', '20261213090100_walk_in_queue_notifications.sql', '20261214090000_walk_in_queue_fixes.sql']) {
             sql(fs.readFileSync(new URL(`../supabase/migrations/${file}`, import.meta.url), 'utf8'));
         }
         assert.equal(state(), stateBefore);
         assert.equal(sql("select walk_in_queue_mode from public.businesses where id = " + lit(B1) + ";"), 'staff', 'settings kept');
-        console.log('PASS walk-in queue: ACL, off by default, placement and FIFO around online bookings, idempotency, limits, any master, pull-forward never later, call/start/done/skip/remove/leave, 4.3 conflict, client rules, working-day cutoffs, isolation, notification exclusions, concurrent joins, cron expiry.');
+        console.log('PASS walk-in queue: ACL, off by default, placement and FIFO around online bookings, idempotency, limits, any master, pull-forward never later, call/start/done/skip/remove/leave, 4.3 conflict, client rules, working-day cutoffs, isolation, notification exclusions, concurrent joins, cron expiry by inactivity (late master), desk accounts and desk tickets outside the client rules, key reuse conflict, released future slot on «Готово», no pull to «now» past a serving visit.');
     } finally {
         if (cleanup.length) {
             const bizList = `${lit(B1)}, ${lit(B2)}`;

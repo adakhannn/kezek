@@ -5320,6 +5320,7 @@ export type Database = {
                     "joined_at": string;
                     "origin": string;
                     "queue_day": string;
+                    "request_hash": string | null;
                     "request_id": string;
                     "serving_at": string | null;
                     "staff_id": string;
@@ -5341,6 +5342,7 @@ export type Database = {
                     "joined_at"?: string;
                     "origin": string;
                     "queue_day": string;
+                    "request_hash"?: string | null;
                     "request_id": string;
                     "serving_at"?: string | null;
                     "staff_id": string;
@@ -5361,6 +5363,7 @@ export type Database = {
                     "joined_at"?: string;
                     "origin"?: string;
                     "queue_day"?: string;
+                    "request_hash"?: string | null;
                     "request_id"?: string;
                     "serving_at"?: string | null;
                     "staff_id"?: string;
