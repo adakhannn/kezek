@@ -9,6 +9,7 @@ import { SkeletonBlock, SkeletonCard, SkeletonList } from '../components/ui/Skel
 import { useLanguage } from '../i18n';
 import { getErrorMessage } from '../lib/errors';
 import { RootStackParamList } from '../navigation/types';
+import StaffQueueBlock from './queue/StaffQueueBlock';
 import { StaffBusinessPicker } from './staff/StaffBusinessPicker';
 import { StaffScreenSections } from './staff/StaffScreenSections';
 import { useStaffScreenData } from './staff/useStaffScreenData';
@@ -127,6 +128,15 @@ export default function StaffScreen() {
             onOpenSchedule={() => navigation.navigate('StaffSchedule')}
             onCreateBooking={() => navigation.navigate('StaffCreateBooking')}
             services={staffServices.data}
+            queueBlock={(
+                <StaffQueueBlock
+                    staffInfo={staffInfo}
+                    services={staffServices.data}
+                    servicesLoading={staffServices.isLoading}
+                    servicesError={!!staffServices.error}
+                    onRetryServices={() => void staffServices.refetch()}
+                />
+            )}
             onChangeBusiness={
                 staffRecords.length > 1
                     ? () => {

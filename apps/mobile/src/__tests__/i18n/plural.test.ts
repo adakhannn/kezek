@@ -44,6 +44,8 @@ describe('plural forms', () => {
             'ops.finance.staffStats.shiftCount',
             'ops.packages.bindingBranchCount',
             'ops.packages.visitCount',
+            'queue.peopleWaiting',
+            'queue.shiftClose.message',
             'ratings.reviews',
             'staff.shiftQuick.operationsQueued',
             'staff.shifts.clientsCount',
@@ -84,5 +86,12 @@ describe('plural forms', () => {
         expect(counted(tRu, 'booking.duration.minutesLong', [1, 3, 30])).toEqual(['1 минута', '3 минуты', '30 минут']);
         expect(counted(tEn, 'booking.duration.minutesLong', [1, 45])).toEqual(['1 minute', '45 minutes']);
         expect(counted(tKy, 'booking.duration.minutesLong', [45])).toEqual(['45 мүнөт']);
+
+        // The live queue: the master's line and the shift close warning (docs/WALK_IN_QUEUE.md §4.8).
+        expect(counted(tRu, 'queue.peopleWaiting', [1, 2, 5, 21])).toEqual(['Ждёт 1 человек', 'Ждут 2 человека', 'Ждут 5 человек', 'Ждёт 21 человек']);
+        expect(counted(tEn, 'queue.peopleWaiting', [1, 3])).toEqual(['1 person waiting', '3 people waiting']);
+        expect(counted(tRu, 'queue.shiftClose.message', [1, 2, 5]).map((text) => text.split('.')[0]))
+            .toEqual(['В очереди 1 человек', 'В очереди 2 человека', 'В очереди 5 человек']);
+        expect(counted(tKy, 'queue.shiftClose.message', [2])[0]).toContain('Кезекте 2 киши');
     });
 });

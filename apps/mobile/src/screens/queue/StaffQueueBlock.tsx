@@ -1,0 +1,119 @@
+import { useState } from 'react';
+import { Ionicons } from '@expo/vector-icons';
+import { useQuery, useQueryClient } from '@tanstack/react-query';
+
+import Button from '../../components/ui/Button';
+import FeedbackBanner from '../../components/ui/FeedbackBanner';
+import Section from '../../components/ui/Section';
+import { colors } from '../../constants/colors';
+import { useToast } from '../../contexts/ToastContext';
+import { useNow } from '../../hooks/useNow';
+import { useScreenFocused } from '../../hooks/useScreenFocused';
+import { useLanguage } from '../../i18n';
+import { formatTime } from '../../utils/format';
+import { getServiceName } from '../../utils/i18n';
+import type { StaffInfo } from '../staff/types';
+import type { StaffService } from '../staff/useStaffServices';
+import AddToQueueSheet from './AddToQueueSheet';
+import { addToQueue, fetchStaffQueue, QUEUE_POLL_MS, queueVisible } from './queueApi';
+import QueueStaffCard from './QueueStaffCard';
+import { useQueueActions } from './useQueueActions';
+
+/** The react-query key of a master's own queue. */
+export const staffQueueKey = (staffId: string) => ['staff-queue', staffId] as const;
+
+/**
+ * «Очередь» on the master's workspace (docs/WALK_IN_QUEUE.md §11): the current client, the waiting line,
+ * «Позвать следующего», the ticket buttons without «Убрать», and «Добавить в очередь» with the master's own
+ * services (a name and phone, or «Клиент в зале»). Shown only while the business has the queue on; an
+ * unread first answer (an older server, no network) shows nothing rather than a block about a feature that
+ * may be off. Polled every 15 s while the workspace is in front and the app is active.
+ */
+export default function StaffQueueBlock({ staffInfo, services, servicesLoading, servicesError, onRetryServices }: {
+    staffInfo: StaffInfo;
+    services?: StaffService[];
+    servicesLoading?: boolean;
+    servicesError?: boolean;
+    onRetryServices?: () => void;
+}) {
+    const { t, locale } = useLanguage();
+    const { showToast } = useToast();
+    const queryClient = useQueryClient();
+    const focused = useScreenFocused();
+    const { now } = useNow(15_000);
+    const [adding, setAdding] = useState(false);
+    const timezone = staffInfo.business?.tz ?? null;
+    const board = useQuery({
+        queryKey: staffQueueKey(staffInfo.id),
+        queryFn: () => fetchStaffQueue(staffInfo.id),
+        refetchInterval: focused ? QUEUE_POLL_MS : false,
+        refetchIntervalInBackground: false,
+        retry: false,
+    });
+    const refresh = () => {
+        void queryClient.invalidateQueries({ queryKey: staffQueueKey(staffInfo.id) });
+        void queryClient.invalidateQueries({ queryKey: ['staff-bookings'] });
+    };
+    const actions = useQueueActions({ actor: { kind: 'staff', staffId: staffInfo.id }, timezone, onChanged: refresh });
+
+    const data = board.data;
+    if (!queueVisible(data)) return null;
+    const member = data.staff[0] ?? { staff_id: staffInfo.id, name: staffInfo.full_name, working_today: false, shift: null, entries: [] };
+
+    return (
+        <Section title={t('queue.title')} testID="staff-queue">
+            {board.error ? (
+                <FeedbackBanner
+                    variant="warning"
+                    message={t('queue.refreshError')}
+                    compact
+                    action={<Button title={t('cabinet.ui.retry')} onPress={() => void board.refetch()} size="sm" variant="outline" />}
+                />
+            ) : null}
+            <QueueStaffCard
+                member={member}
+                timezone={timezone}
+                callTimeoutMin={data.settings.call_timeout_min}
+                now={now}
+                showName={false}
+                canRemove={false}
+                pending={actions.pending}
+                conflict={actions.conflicts[member.staff_id]}
+                onAction={(entry, action) => void actions.act(entry, action)}
+                onCallNext={(staffId) => void actions.callNext(staffId)}
+                onSkipAndNext={(entry, hasNext) => void actions.skipAndCallNext(entry, hasNext)}
+            />
+            {/* Turned off with tickets left: they are served to the end of the day, nobody new joins. */}
+            {data.settings.mode === 'off' ? null : (
+                <Button
+                    title={t('queue.add')}
+                    onPress={() => setAdding(true)}
+                    variant="outline"
+                    fullWidth
+                    leadingIcon={<Ionicons name="person-add-outline" size={20} color={colors.tone.accent.fg} />}
+                    testID="staff-queue-add"
+                />
+            )}
+            <AddToQueueSheet
+                visible={adding}
+                onClose={() => setAdding(false)}
+                servicesFor={() => (services ?? []).map((service) => ({
+                    key: service.id,
+                    label: `${getServiceName(service, locale)} · ${service.duration_min} ${t('ops.bookings.min')}`,
+                }))}
+                servicesLoading={servicesLoading}
+                servicesError={servicesError}
+                onRetryServices={onRetryServices}
+                allowAccount={false}
+                onSubmit={({ serviceIds, client }) => addToQueue({
+                    actor: { kind: 'staff', staffId: staffInfo.id },
+                    body: { service_ids: serviceIds, client_name: client.client_name, client_phone: client.client_phone },
+                })}
+                onAdded={(entry) => {
+                    showToast(t('queue.added', { time: formatTime(entry.eta_start ?? entry.start_at, timezone) }), 'success');
+                    refresh();
+                }}
+            />
+        </Section>
+    );
+}

@@ -58,6 +58,8 @@ export type RootStackParamList = {
     TopMasters: undefined;
     /** «Как прошёл визит?» of a review request (push or /r/<token>, docs/REVIEW_REQUESTS.md); no sign-in needed. */
     ReviewRequest: { token: string };
+    /** A «queue_joined» push (kezek://queue/<bookingId>): opens the master's queue or the reception's. */
+    QueueLink: { bookingId: string };
     /** Connect a new business to Kezek (web /business/apply). */
     BusinessApply: undefined;
     /** Owner or staff application to an existing business (web /business/role-apply). */
@@ -66,7 +68,8 @@ export type RootStackParamList = {
     RoleApplication: { mode: 'owner' | 'staff' };
     /** Business management: the website's /dashboard home, bookings, analytics, finance, packages, applications. */
     ManageOverview: ManageRouteParams;
-    ManageBookings: ManageRouteParams;
+    /** tab/deskView: a queue push opens «Ресепшен» on its live queue. */
+    ManageBookings: ManageRouteParams & { tab?: 'calendar' | 'list' | 'desk'; deskView?: 'booking' | 'queue' };
     /** One booking in the business cabinet: details and the owner's / manager's actions. */
     ManageBookingDetails: ManageRouteParams & { bookingId: string };
     ManageAnalytics: ManageRouteParams;

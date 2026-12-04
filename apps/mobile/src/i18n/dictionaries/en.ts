@@ -14,6 +14,7 @@ import { manageOpsEn } from './manageOps.en';
 import { uiEn } from './ui.en';
 import { billingEn } from './billing.en';
 import { ratingsEn } from './ratings.en';
+import { queueEn } from './queue.en';
 import type { Dictionary } from './ru';
 
 export const en: Dictionary = {
@@ -33,4 +34,5 @@ export const en: Dictionary = {
     ...uiEn,
     ...billingEn,
     ...ratingsEn,
+    ...queueEn,
 };

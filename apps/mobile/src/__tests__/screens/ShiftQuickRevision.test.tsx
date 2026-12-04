@@ -236,6 +236,26 @@ test('Close confirmation retains its initial version while the dialog is open', 
     expect(JSON.parse(String(call?.[1]?.body)).expectedRevision).toBe(3);
 });
 
+test('closing the shift with people in the live queue warns that their places are cancelled', async () => {
+    const waiting = (id: string, status: string) => ({ id, status, booking_id: `b-${id}`, staff_id: 'staff-1', start_at: '', end_at: '', joined_at: '', services: [] });
+    api.mockImplementation(async (path) => {
+        if (path === '/api/staff/finance') return { ok: true, data: server };
+        if (path === '/api/staff/queue') {
+            return { ok: true, data: { settings: { mode: 'staff' }, staff: [{ staff_id: 'staff-1', entries: [waiting('a', 'waiting'), waiting('b', 'called')] }] } };
+        }
+        return { ok: true, data: { shift: { ...server.today.shift, status: 'closed', ledger_revision: 4 } } };
+    });
+    mockConfirm.mockResolvedValue(false);
+    const { wrapper } = createWrapper();
+    render(<ShiftQuickScreen />, { wrapper });
+    fireEvent.press(await screen.findByText('Закрыть смену', {}, { timeout: 5000 }));
+    await waitFor(() => expect(mockConfirm).toHaveBeenCalledWith(expect.objectContaining({
+        message: 'В очереди 2 человека. Закрыть смену и отменить их места?',
+    })));
+    expect(api).toHaveBeenCalledWith('/api/staff/queue', { headers: { 'x-kezek-staff-id': 'staff-1' } });
+    expect(api.mock.calls.some(([path]) => path === '/api/staff/shift/close')).toBe(false);
+});
+
 test('explicit review reloads fresh data and requires a new Save before replacing the old draft', async () => {
     api.mockImplementation(async path => {
         if (path === '/api/staff/finance') return { ok: true, data: server };

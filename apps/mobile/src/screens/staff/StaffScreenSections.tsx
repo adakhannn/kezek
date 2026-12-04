@@ -1,4 +1,5 @@
 import { Ionicons } from '@expo/vector-icons';
+import type { ReactNode } from 'react';
 import { Pressable, StyleSheet, Text, View } from 'react-native';
 
 import ClientContactActions from '../../components/ClientContactActions';
@@ -49,6 +50,8 @@ type Props = {
     onCreateBooking?: () => void;
     /** "Мои услуги" of the website's staff cabinet; undefined while loading. */
     services?: StaffService[];
+    /** «Живая очередь» of the master (docs/WALK_IN_QUEUE.md §11); renders nothing while the queue is off. */
+    queueBlock?: ReactNode;
 };
 
 /**
@@ -66,6 +69,7 @@ export function StaffScreenSections({
     onChangeBusiness,
     onCreateBooking,
     services,
+    queueBlock,
 }: Props) {
     const { t, locale } = useLanguage();
     const tz = staffInfo.business?.tz;
@@ -97,6 +101,8 @@ export function StaffScreenSections({
                     <ListRow icon="stats-chart-outline" iconTone="success" title={t('staff.workspace.stats')} onPress={onOpenShifts} />
                 </ListGroup>
             </View>
+
+            {queueBlock}
 
             {hasPlace ? (
                 <Section title={t('staff.workspace.placeTitle')}>

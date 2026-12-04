@@ -14,7 +14,7 @@ import { LoadError, ScreenSkeleton } from '../opsKit/ui';
 import BookingsCalendarTab from './BookingsCalendarTab';
 import { fetchBookingOptions, type BranchOption, type StaffOption } from './bookingsData';
 import BookingsListTab from './BookingsListTab';
-import QuickDeskTab from './QuickDeskTab';
+import DeskTab from './DeskTab';
 import { useStaffNamesakeNotes } from './staffNames';
 
 export type BookingsTab = 'calendar' | 'list' | 'desk';
@@ -24,12 +24,14 @@ const NO_BRANCHES: BranchOption[] = [];
 
 /**
  * The website's /dashboard/bookings: the day calendar by master, the list with search, filters,
- * presets and status actions, and QuickDesk (an internal booking for a client at the desk).
+ * presets and status actions, and the desk: QuickDesk (an internal booking for a client at the desk) and the
+ * live queue when the business turned it on.
  */
 export default function ManageBookingsScreen() {
     const { params } = useRoute<RouteProp<RootStackParamList, 'ManageBookings'>>();
     const { t } = useLanguage();
-    const [tab, setTab] = useState<BookingsTab>('calendar');
+    // A queue push (docs/WALK_IN_QUEUE.md §7) opens the reception with its live queue.
+    const [tab, setTab] = useState<BookingsTab>(params.tab ?? 'calendar');
     const business = useCurrentBusinessReady(params.bizId);
     const timezone = resolveBusinessTimeZone(params.tz);
     const options = useQuery({
@@ -64,7 +66,7 @@ export default function ManageBookingsScreen() {
             ) : tab === 'list' ? (
                 <BookingsListTab bizId={params.bizId} timezone={timezone} branches={options.data.branches} staffNotes={staffNotes} />
             ) : (
-                <QuickDeskTab bizId={params.bizId} timezone={timezone} options={options.data} staffNotes={staffNotes} />
+                <DeskTab bizId={params.bizId} timezone={timezone} options={options.data} staffNotes={staffNotes} initialView={params.deskView} />
             )}
         </View>
     );

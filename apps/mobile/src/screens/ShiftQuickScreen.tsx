@@ -10,9 +10,10 @@ import { SkeletonBlock, SkeletonCard } from '../components/ui/Skeleton';
 import { StatGrid } from '../components/ui/StatTile';
 import { useConfirm } from '../contexts/ConfirmContext';
 import { useToast } from '../contexts/ToastContext';
-import { useLanguage } from '../i18n';
+import { translatePlural, useLanguage } from '../i18n';
 import { getErrorMessage } from '../lib/errors';
 import type { RootStackParamList } from '../navigation/types';
+import { readStaffQueueWaiting } from './queue/queueApi';
 import { ShiftQuickSections } from './shiftQuick/ShiftQuickSections';
 import { useShiftQuickScreenData } from './shiftQuick/useShiftQuickScreenData';
 import { captureShiftLedger, createShiftClientId, isShiftLedgerSnapshot } from './shiftQuick/commandProtocol';
@@ -136,9 +137,11 @@ export default function ShiftQuickScreen() {
         let base: ShiftLedgerSnapshot;
         try { base = captureShiftLedger(financeData, t); }
         catch (error) { showToast(getErrorMessage(error, t('staff.shiftQuick.refreshShift'), t), 'error'); return; }
+        // People still in the master's live queue lose their places with the shift (docs/WALK_IN_QUEUE.md §4.8).
+        const waiting = staffInfo ? await readStaffQueueWaiting(staffInfo.id) : 0;
         const shouldClose = await confirm({
             title: t('staff.shiftQuick.closeConfirmTitle'),
-            message: t('staff.shiftQuick.closeConfirmMessage'),
+            message: waiting > 0 ? translatePlural(t, 'queue.shiftClose.message', waiting) : t('staff.shiftQuick.closeConfirmMessage'),
             confirmLabel: t('staff.shiftQuick.closeConfirmLabel'),
             cancelLabel: t('staff.cancel'),
             variant: 'danger',
