@@ -17,6 +17,7 @@
       "brace-expansion@2": "2.1.7",
       "browserslist": "4.29.5",
       "compression": "1.8.2",
+      "dompurify": "3.5.0",
       "cross-spawn@7": "7.1.2",
       "fast-uri": "3.1.9",
       "flatted": "3.4.4",
