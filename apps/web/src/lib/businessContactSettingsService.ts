@@ -17,7 +17,7 @@ export async function updateBusinessContactSettings(params: {
     if (!parsed.success) {
         return { ok: false as const, status: 400, error: 'validation', message: parsed.error.issues[0].message };
     }
-    const { tz, description, shift_open_radius_m: shiftOpenRadius, audience, rankingOptOut, reviewRequests, ...contacts } = parsed.data;
+    const { tz, description, shift_open_radius_m: shiftOpenRadius, audience, rankingOptOut, reviewRequests, walkInQueue, ...contacts } = parsed.data;
     const validation = validatePublicContactPatch(contacts);
     if (!validation.ok) {
         return {
@@ -40,12 +40,19 @@ export async function updateBusinessContactSettings(params: {
         ...(rankingOptOut === undefined ? {} : { ranking_opt_out: rankingOptOut }),
         // Review requests after a visit (docs/REVIEW_REQUESTS.md).
         ...(reviewRequests === undefined ? {} : { review_requests_enabled: reviewRequests }),
+        // The live queue (docs/WALK_IN_QUEUE.md §6); off for every business until the owner turns it on.
+        ...(walkInQueue?.mode === undefined ? {} : { walk_in_queue_mode: walkInQueue.mode }),
+        ...(walkInQueue?.maxWaiting === undefined ? {} : { walk_in_max_waiting: walkInQueue.maxWaiting }),
+        ...(walkInQueue?.maxWaitMin === undefined ? {} : { walk_in_max_wait_min: walkInQueue.maxWaitMin }),
+        ...(walkInQueue?.callTimeoutMin === undefined ? {} : { walk_in_call_timeout_min: walkInQueue.callTimeoutMin }),
+        ...(walkInQueue?.joinRadiusM === undefined ? {} : { walk_in_join_radius_m: walkInQueue.joinRadiusM }),
+        ...(walkInQueue?.requiresShift === undefined ? {} : { walk_in_requires_shift: walkInQueue.requiresShift }),
     };
     const { data, error } = await params.admin
         .from('businesses')
         .update(patch)
         .eq('id', params.bizId)
-        .select('contact_phone,contact_whatsapp,contact_email,website_url,tz,description,logo_url,shift_open_radius_m,audience,ranking_opt_out,review_requests_enabled')
+        .select('contact_phone,contact_whatsapp,contact_email,website_url,tz,description,logo_url,shift_open_radius_m,audience,ranking_opt_out,review_requests_enabled,walk_in_queue_mode,walk_in_max_waiting,walk_in_max_wait_min,walk_in_call_timeout_min,walk_in_join_radius_m,walk_in_requires_shift')
         .maybeSingle();
 
     if (error) {

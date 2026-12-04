@@ -460,6 +460,55 @@ Limiter: `public/shared` = 10 / 60 секунд, `publicRead` = 300 / 60 сек�
 | Errors | 400 validation; 500 internal; 429 |
 | Limiter / effects | `public`, 10 запросов в минуту на адрес. RPC `opt_out_review_requests_by_token`: «Больше не присылать» — строка `review_request_opt_outs` по аккаунту записи, а для гостя по E.164 телефону; просьбы об отзыве больше не приходят ни от одного салона |
 
+## Живая очередь («Записаться следующим»)
+
+Клиентская часть очереди ([WALK_IN_QUEUE](../WALK_IN_QUEUE.md) §10). Вход — cookie сайта или Bearer приложения (`resolveRequestAuthContext`), без входа 401; `origin` в SQL — `client_app` (Bearer) или `client_web` (cookie). Бизнес берётся из филиала, актор — из сессии; service-only функции `walk_in_*` проверяют всё ещё раз. Очередь выключена у всех салонов, пока владелец не включит её (`walk_in_queue_mode`); клиенты встают сами только в режиме `clients`. Ошибки очереди (`server.queue.*`, на языке запроса): 403 `walk_in_disabled`, `walk_in_blocked`, `walk_in_too_far` (`details: { distance_m, radius_m }`, расстояние округлено до 50 м), `forbidden`; 409 `walk_in_full`, `walk_in_no_time_today`, `walk_in_wait_too_long`, `walk_in_shift_not_open`, `walk_in_service_not_performed`, `walk_in_not_working_today`, `walk_in_staff_unavailable`, `walk_in_no_staff_available`, `walk_in_already_queued`, `walk_in_request_conflict`, `walk_in_invalid_transition`, `walk_in_queue_empty`; 429 `walk_in_daily_limit` и limiter; 400 `validation`, `location_required`, `location_imprecise`; 404 `not_found`; 503 `service_unavailable` (блокировка, повторить); 500 `internal` (текст БД наружу не выходит, причина — в Sentry).
+
+### GET `/api/queue/preview`
+
+<!-- api-contract: GET /api/queue/preview -->
+
+| Часть | Контракт |
+| --- | --- |
+| Вход | query `branch_id`, ровно одно из `staff_id` или `any=1`, `service_id` (1–5 разных, параметр повторяется); strict |
+| Успех | `data: { staff_id, available, reason, eta_start, position, waiting_count, options[] }`; `reason` при `available: false`: `disabled`, `already_queued`, `blocked`, `daily_limit`, `staff_unavailable`, `not_working_today`, `shift_not_open`, `service_not_performed`, `full`, `no_time_today`, `wait_too_long` (тогда `eta_start` — честное время, предложить обычную запись); `options` — по мастеру для «к любому»; без имён и данных других клиентов |
+| Limiter | route `normal`; затем `normal` на пользователя (`identifier: user.id`) |
+| Ошибки | 401; 400 validation; 404 филиал не найден или закрыт; ошибки очереди |
+
+### POST `/api/queue/join`
+
+<!-- api-contract: POST /api/queue/join -->
+
+| Часть | Контракт |
+| --- | --- |
+| Вход | заголовок `Idempotency-Key` (UUID v4, обязателен); JSON strict `{ branch_id, staff_id \| null, service_ids (1–5 разных), lat?, lon?, accuracy_m? }`. Координаты нужны, если у филиала есть координаты и радиус (`walk_in_join_radius_m`); не сохраняются и не пишутся в логи |
+| Успех | `data: { entry, replayed }`; `entry` — вид талона клиента: `id, status, close_reason, booking_id, staff_id, queue_day, start_at, end_at, eta_start, position, people_ahead, joined_at, called_at, serving_at, closed_at, services[]{id,name_ru,name_ky,name_en,duration_min}, business{name,slug,tz}, branch{name,address}, staff{id,name}`; повтор того же ключа тем же пользователем — тот же талон, `replayed: true`; тот же ключ другим пользователем — 409 `walk_in_request_conflict` |
+| Правила | один активный талон у клиента во всём Kezek; 3 входа в день; 2 «не подошёл» за 30 дней — 7 дней только через администратора; открытая смена мастера (`walk_in_requires_shift`); не больше `walk_in_max_waiting` ожидающих и `walk_in_max_wait_min` ожидания; запись (`bookings.source = walk_in`) ставится в самое раннее окно рабочего дня и никогда не сдвигает чужие записи; мастеру и менеджерам уходит push `queue_joined` |
+| Limiter | route `normal`; затем 5 за 10 минут на аккаунт (не на адрес) |
+| Ошибки | 401; 400 без ключа или с неверным телом; 404 филиал; ошибки очереди |
+
+### GET `/api/queue/my`
+
+<!-- api-contract: GET /api/queue/my -->
+
+| Часть | Контракт |
+| --- | --- |
+| Успех | `data: { items }` — талоны клиента: активные и закрытые за последние 30 минут (экран объясняет почему), вид как у `join` |
+| Limiter | route `normal`; затем `normal` на пользователя |
+| Ошибки | 401; 500/503 |
+
+### POST `/api/queue/[id]/leave`
+
+<!-- api-contract: POST /api/queue/[id]/leave -->
+
+| Часть | Контракт |
+| --- | --- |
+| Вход | `id` талона в пути; тело не читается |
+| Успех | `data: { entry, changed, moved, conflict }`, `entry.status = left`; запись отменяется, очередь за ним сдвигается вперёд |
+| Ошибки | 401; 404 одинаково для чужого и несуществующего талона; 409 `walk_in_invalid_transition` для уже закрытого |
+
+Источники: [HTTP](../../apps/web/src/lib/walkInQueue/walkInQueueHttp.ts), [service](../../apps/web/src/lib/walkInQueue/walkInQueueService.ts), [schemas](../../apps/web/src/lib/walkInQueue/walkInQueueSchemas.ts), [SQL](../../supabase/migrations/20261213090000_walk_in_queue.sql), [тесты](../../apps/web/src/__tests__/lib/walkInQueue/walkInQueueHttp.test.ts), [SQL-тест](../../scripts/test-walk-in-queue-db.mjs).
+
 ## Публичное расписание, карта и поиск
 
 <!-- api-contract: GET /api/public/work-locations -->

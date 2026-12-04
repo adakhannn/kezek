@@ -59,3 +59,18 @@ test('review requests: reminders and the skip reason go through their service RP
     await expect(store.deferReviewQuietHours(review)).rejects.toThrow('OUTBOX_DATABASE_FAILED');
     await expect(store.deferReviewQuietHours(review)).rejects.toThrow('OUTBOX_LEASE_LOST');
 });
+
+test('walk-in queue: the skip reason and the claim by id go through their service RPCs (docs/WALK_IN_QUEUE.md)', async () => {
+    const claimed = { ...event, event_type: 'queue_called' };
+    const rpc = jest.fn().mockResolvedValueOnce({ data: 'queue_state_changed', error: null }).mockResolvedValueOnce({ data: null, error: null })
+        .mockResolvedValueOnce({ data: claimed, error: null }).mockResolvedValueOnce({ data: null, error: null })
+        .mockResolvedValueOnce({ data: [claimed], error: null });
+    const store = createOutboxStore({ rpc } as never);
+    expect(await store.queueSkipReason(claimed as OutboxEvent)).toBe('queue_state_changed');
+    expect(rpc).toHaveBeenLastCalledWith('walk_in_queue_skip_reason', { p_event_id: event.id });
+    expect(await store.queueSkipReason(claimed as OutboxEvent)).toBeNull();
+    expect(await store.claimById(event.id)).toEqual(claimed);
+    expect(rpc).toHaveBeenLastCalledWith('claim_booking_notification', { p_event_id: event.id, p_lease_seconds: 90 });
+    expect(await store.claimById(event.id)).toBeNull();
+    await expect(store.claimById(event.id)).rejects.toThrow('OUTBOX_DATABASE_FAILED');
+});

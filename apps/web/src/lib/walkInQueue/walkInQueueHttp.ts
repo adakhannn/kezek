@@ -1,0 +1,285 @@
+import { NextResponse } from 'next/server';
+
+import { sendQueueNotificationNow } from './queueNotifyNow';
+import {
+    queueJoinSchema,
+    queuePreviewQuerySchema,
+    receptionQueueAddSchema,
+    receptionQueueQuerySchema,
+    staffQueueAddSchema,
+} from './walkInQueueSchemas';
+import {
+    callNextInQueue,
+    commandPayload,
+    commandQueueEntry,
+    joinQueue,
+    previewQueue,
+    readClientEntries,
+    readStaffQueue,
+    type QueueAction,
+    type QueueCommandResult,
+} from './walkInQueueService';
+
+import { serverQueueRu } from '@/app/_components/i18n/dictionaries/serverQueue.ru';
+import { createErrorResponse, createSuccessResponse } from '@/lib/apiErrorHandler';
+import { getBizContextForManagers, getStaffContextForRequest } from '@/lib/authBiz';
+import { readBookingRequestIdentity } from '@/lib/bookingRequestHttp';
+import { managerAccessToBusiness } from '@/lib/businessManagerAccess';
+import { checkRateLimit, RateLimitConfigs, rateLimitDeniedResponse } from '@/lib/rateLimit';
+import { hasBearerAuthorization, resolveRequestAuthContext } from '@/lib/requestAuthContext';
+import { getRouteParamUuid } from '@/lib/routeParams';
+import { getServiceClient } from '@/lib/supabaseService';
+import { validateQuery, validateRequest } from '@/lib/validation/apiValidation';
+
+/**
+ * HTTP boundary of the walk-in queue (docs/WALK_IN_QUEUE.md §10). Client routes take the website cookie or
+ * the app's Bearer token; reception routes the current business of the cabinet (cookie) or, in the app, the
+ * business of the branch/ticket/master with managerAccessToBusiness (like mark-attendance); master routes
+ * getStaffContextForRequest. The SQL commands check the actor again; every answer is { ok, data | error }.
+ */
+
+const m = serverQueueRu;
+type Admin = ReturnType<typeof getServiceClient>;
+
+/** «Встать в очередь»: 5 attempts in 10 minutes per account (not per address: a salon shares one Wi-Fi). */
+const JOIN_LIMIT = { maxRequests: 5, windowMs: 10 * 60_000 };
+
+const notFound = () => createErrorResponse('not_found', m['server.queue.notFound'], undefined, 404);
+const branchNotFound = () => createErrorResponse('not_found', m['server.queue.branchNotFound'], undefined, 404);
+const forbidden = () => createErrorResponse('forbidden', m['server.queue.forbidden'], undefined, 403);
+const failed = () => createErrorResponse('internal', m['server.queue.failed'], undefined, 500);
+
+async function activeBranchBiz(admin: Admin, branchId: string): Promise<string | null | 'error'> {
+    const { data, error } = await admin.from('branches').select('biz_id').eq('id', branchId).eq('is_active', true).maybeSingle();
+    if (error) return 'error';
+    return data?.biz_id ? String(data.biz_id) : null;
+}
+
+/** The answer of a command, after «Мастер готов» went out (when the worker is on). */
+async function commandResponse(result: QueueCommandResult) {
+    await sendQueueNotificationNow(result.notifyEventId);
+    return createSuccessResponse(commandPayload(result));
+}
+
+// ---------------------------------------------------------------- client
+
+async function clientAuth(req: Request, scope: string) {
+    const auth = await resolveRequestAuthContext(req, scope);
+    if (auth instanceof Response) return auth as NextResponse;
+    return { userId: auth.user.id, origin: auth.authSource === 'bearer' ? 'client_app' as const : 'client_web' as const };
+}
+
+/** GET /api/queue/preview */
+export async function runQueuePreviewHttp(req: Request): Promise<NextResponse> {
+    const scope = 'QueuePreview';
+    const auth = await clientAuth(req, scope);
+    if (auth instanceof NextResponse) return auth;
+    const query = validateQuery(new URL(req.url), queuePreviewQuerySchema);
+    if (!query.success) return query.response;
+    const budget = await checkRateLimit(req, { ...RateLimitConfigs.normal, identifier: auth.userId }, '/api/queue/preview');
+    if (!budget.success) return rateLimitDeniedResponse(budget);
+    const admin = getServiceClient();
+    const bizId = await activeBranchBiz(admin, query.data.branch_id);
+    if (bizId === 'error') return failed();
+    if (!bizId) return branchNotFound();
+    const result = await previewQueue(admin, {
+        bizId, branchId: query.data.branch_id, staffId: query.data.staff_id ?? null, serviceIds: query.data.service_id,
+        actorId: auth.userId, origin: auth.origin,
+    }, scope);
+    if (!result.ok) return result.response;
+    return createSuccessResponse(result.data);
+}
+
+/** POST /api/queue/join */
+export async function runQueueJoinHttp(req: Request): Promise<NextResponse> {
+    const scope = 'QueueJoin';
+    const auth = await clientAuth(req, scope);
+    if (auth instanceof NextResponse) return auth;
+    const identity = readBookingRequestIdentity(req, false);
+    if (identity instanceof NextResponse) return identity;
+    const body = await validateRequest(req, queueJoinSchema);
+    if (!body.success) return body.response;
+    const budget = await checkRateLimit(req, { ...JOIN_LIMIT, identifier: auth.userId }, '/api/queue/join');
+    if (!budget.success) return rateLimitDeniedResponse(budget);
+    const admin = getServiceClient();
+    const bizId = await activeBranchBiz(admin, body.data.branch_id);
+    if (bizId === 'error') return failed();
+    if (!bizId) return branchNotFound();
+    const result = await joinQueue(admin, {
+        requestId: identity.requestId, actorId: auth.userId, origin: auth.origin,
+        payload: {
+            biz_id: bizId, branch_id: body.data.branch_id, staff_id: body.data.staff_id, service_ids: body.data.service_ids,
+            lat: body.data.lat ?? null, lon: body.data.lon ?? null, accuracy_m: body.data.accuracy_m ?? null,
+        },
+    }, scope);
+    if (!result.ok) return result.response;
+    return createSuccessResponse(result.data);
+}
+
+/** GET /api/queue/my */
+export async function runQueueMyHttp(req: Request): Promise<NextResponse> {
+    const scope = 'QueueMy';
+    const auth = await clientAuth(req, scope);
+    if (auth instanceof NextResponse) return auth;
+    const budget = await checkRateLimit(req, { ...RateLimitConfigs.normal, identifier: auth.userId }, '/api/queue/my');
+    if (!budget.success) return rateLimitDeniedResponse(budget);
+    const result = await readClientEntries(getServiceClient(), auth.userId, scope);
+    if (!result.ok) return result.response;
+    return createSuccessResponse({ items: result.data });
+}
+
+/** POST /api/queue/[id]/leave */
+export async function runQueueLeaveHttp(req: Request, context: unknown): Promise<NextResponse> {
+    const scope = 'QueueLeave';
+    const entryId = await getRouteParamUuid(context, 'id');
+    const auth = await clientAuth(req, scope);
+    if (auth instanceof NextResponse) return auth;
+    const result = await commandQueueEntry(getServiceClient(), { entryId, action: 'leave', actorId: auth.userId, as: 'client' }, scope);
+    if (!result.ok) return result.response;
+    return createSuccessResponse(commandPayload(result.data));
+}
+
+// ---------------------------------------------------------------- reception
+
+type Target = { table: 'branches' | 'walk_in_queue_entries' | 'staff'; id: string };
+
+async function targetBiz(admin: Admin, target: Target): Promise<string | null | 'error'> {
+    const { data, error } = await admin.from(target.table).select('biz_id').eq('id', target.id).maybeSingle();
+    if (error) return 'error';
+    return data?.biz_id ? String(data.biz_id) : null;
+}
+
+/**
+ * The reception actor and the business of the target. The website acts in its current business: a
+ * target of another business is «not found». The app (Bearer) has no current business: the caller
+ * must manage the target's business.
+ */
+async function receptionActor(req: Request, scope: string, admin: Admin, target: Target): Promise<{ userId: string; bizId: string } | NextResponse> {
+    if (hasBearerAuthorization(req)) {
+        const auth = await resolveRequestAuthContext(req, scope);
+        if (auth instanceof Response) return auth as NextResponse;
+        const bizId = await targetBiz(admin, target);
+        if (bizId === 'error') return failed();
+        if (!bizId) return target.table === 'branches' ? branchNotFound() : notFound();
+        if (await managerAccessToBusiness(admin, auth.user.id, bizId) !== 'manager') return forbidden();
+        return { userId: auth.user.id, bizId };
+    }
+    const context = await getBizContextForManagers();
+    const bizId = await targetBiz(admin, target);
+    if (bizId === 'error') return failed();
+    if (!bizId || bizId !== context.bizId) return target.table === 'branches' ? branchNotFound() : notFound();
+    return { userId: context.userId, bizId };
+}
+
+/** GET /api/dashboard/queue?branch_id= */
+export async function runReceptionQueueHttp(req: Request): Promise<NextResponse> {
+    const scope = 'DashboardQueue';
+    const query = validateQuery(new URL(req.url), receptionQueueQuerySchema);
+    if (!query.success) return query.response;
+    const admin = getServiceClient();
+    const actor = await receptionActor(req, scope, admin, { table: 'branches', id: query.data.branch_id });
+    if (actor instanceof NextResponse) return actor;
+    const result = await readStaffQueue(admin, {
+        bizId: actor.bizId, branchId: query.data.branch_id, staffId: null, actorId: actor.userId, as: 'reception',
+    }, scope);
+    if (!result.ok) return result.response;
+    return createSuccessResponse(result.data);
+}
+
+/** POST /api/dashboard/queue */
+export async function runReceptionQueueAddHttp(req: Request): Promise<NextResponse> {
+    const scope = 'DashboardQueueAdd';
+    const identity = readBookingRequestIdentity(req, false);
+    if (identity instanceof NextResponse) return identity;
+    const body = await validateRequest(req, receptionQueueAddSchema);
+    if (!body.success) return body.response;
+    const admin = getServiceClient();
+    const actor = await receptionActor(req, scope, admin, { table: 'branches', id: body.data.branch_id });
+    if (actor instanceof NextResponse) return actor;
+    const result = await joinQueue(admin, {
+        requestId: identity.requestId, actorId: actor.userId, origin: 'reception',
+        payload: {
+            biz_id: actor.bizId, branch_id: body.data.branch_id, staff_id: body.data.staff_id, service_ids: body.data.service_ids,
+            client_id: body.data.client_id ?? null, client_name: body.data.client_name ?? null, client_phone: body.data.client_phone ?? null,
+        },
+    }, scope);
+    if (!result.ok) return result.response;
+    return createSuccessResponse(result.data);
+}
+
+/** POST /api/dashboard/queue/[id]/{call,start,done,skip,remove} */
+export async function runReceptionQueueActionHttp(req: Request, context: unknown, action: Exclude<QueueAction, 'leave'>): Promise<NextResponse> {
+    const scope = 'DashboardQueueAction';
+    const entryId = await getRouteParamUuid(context, 'id');
+    const admin = getServiceClient();
+    const actor = await receptionActor(req, scope, admin, { table: 'walk_in_queue_entries', id: entryId });
+    if (actor instanceof NextResponse) return actor;
+    const result = await commandQueueEntry(admin, { entryId, action, actorId: actor.userId, as: 'reception' }, scope);
+    if (!result.ok) return result.response;
+    return commandResponse(result.data);
+}
+
+/** POST /api/dashboard/queue/staff/[staffId]/call-next */
+export async function runReceptionQueueCallNextHttp(req: Request, context: unknown): Promise<NextResponse> {
+    const scope = 'DashboardQueueCallNext';
+    const staffId = await getRouteParamUuid(context, 'staffId');
+    const admin = getServiceClient();
+    const actor = await receptionActor(req, scope, admin, { table: 'staff', id: staffId });
+    if (actor instanceof NextResponse) return actor;
+    const result = await callNextInQueue(admin, { staffId, actorId: actor.userId, as: 'reception' }, scope);
+    if (!result.ok) return result.response;
+    return commandResponse(result.data);
+}
+
+// ---------------------------------------------------------------- master
+
+/** GET /api/staff/queue */
+export async function runStaffQueueHttp(req: Request): Promise<NextResponse> {
+    const scope = 'StaffQueue';
+    const staff = await getStaffContextForRequest(req, scope);
+    const result = await readStaffQueue(getServiceClient(), {
+        bizId: staff.bizId, branchId: null, staffId: staff.staffId, actorId: staff.userId, as: 'staff',
+    }, scope);
+    if (!result.ok) return result.response;
+    return createSuccessResponse(result.data);
+}
+
+/** POST /api/staff/queue */
+export async function runStaffQueueAddHttp(req: Request): Promise<NextResponse> {
+    const scope = 'StaffQueueAdd';
+    const identity = readBookingRequestIdentity(req, false);
+    if (identity instanceof NextResponse) return identity;
+    const body = await validateRequest(req, staffQueueAddSchema);
+    if (!body.success) return body.response;
+    const staff = await getStaffContextForRequest(req, scope);
+    const branchId = body.data.branch_id ?? staff.branchId;
+    if (!branchId) return branchNotFound();
+    const result = await joinQueue(getServiceClient(), {
+        requestId: identity.requestId, actorId: staff.userId, origin: 'staff',
+        payload: {
+            biz_id: staff.bizId, branch_id: branchId, staff_id: staff.staffId, service_ids: body.data.service_ids,
+            client_id: body.data.client_id ?? null, client_name: body.data.client_name ?? null, client_phone: body.data.client_phone ?? null,
+        },
+    }, scope);
+    if (!result.ok) return result.response;
+    return createSuccessResponse(result.data);
+}
+
+/** POST /api/staff/queue/[id]/{call,start,done,skip} */
+export async function runStaffQueueActionHttp(req: Request, context: unknown, action: 'call' | 'start' | 'done' | 'skip'): Promise<NextResponse> {
+    const scope = 'StaffQueueAction';
+    const entryId = await getRouteParamUuid(context, 'id');
+    const staff = await getStaffContextForRequest(req, scope);
+    const result = await commandQueueEntry(getServiceClient(), { entryId, action, actorId: staff.userId, as: 'staff' }, scope);
+    if (!result.ok) return result.response;
+    return commandResponse(result.data);
+}
+
+/** POST /api/staff/queue/call-next */
+export async function runStaffQueueCallNextHttp(req: Request): Promise<NextResponse> {
+    const scope = 'StaffQueueCallNext';
+    const staff = await getStaffContextForRequest(req, scope);
+    const result = await callNextInQueue(getServiceClient(), { staffId: staff.staffId, actorId: staff.userId, as: 'staff' }, scope);
+    if (!result.ok) return result.response;
+    return commandResponse(result.data);
+}

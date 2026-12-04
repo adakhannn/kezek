@@ -1,0 +1,215 @@
+import { NextResponse } from 'next/server';
+
+import { serverQueueRu } from '@/app/_components/i18n/dictionaries/serverQueue.ru';
+import { createErrorResponse } from '@/lib/apiErrorHandler';
+import { logError } from '@/lib/log';
+
+/**
+ * The walk-in queue («Записаться следующим», docs/WALK_IN_QUEUE.md) over its service-only SQL commands
+ * (migrations 20261213090000/090100). The actor always comes from the verified session of the HTTP
+ * boundary; SQL checks the business, the branch, the master and the role again and locks in the
+ * booking order (staff, ticket, booking). Messages are Russian; serverMessages.ts answers them in the
+ * language of the request (server.queue.* dictionaries).
+ */
+
+/** The rpc port of the service client (tests pass a fake). */
+export type QueueRpcPort = {
+    rpc(name: string, args: Record<string, unknown>): PromiseLike<{ data: unknown; error: { message: string; code?: string } | null }>;
+};
+
+/** Who acts in SQL terms: the reception (owner, admin, manager, branch admin), the master, the client. */
+export type QueueActorRole = 'reception' | 'staff' | 'client';
+export type QueueOrigin = 'client_app' | 'client_web' | 'reception' | 'staff';
+export type QueueAction = 'call' | 'start' | 'done' | 'skip' | 'remove' | 'leave';
+
+type Failure = readonly [error: string, message: string, status: number];
+
+const m = serverQueueRu;
+const UNAVAILABLE: Failure = ['service_unavailable', m['server.queue.busy'], 503];
+const FAILED: Failure = ['internal', m['server.queue.failed'], 500];
+
+/** The SQL errors of the queue commands as public answers. Raw database text never leaves. */
+const FAILURES: Readonly<Record<string, Failure>> = {
+    WALK_IN_DISABLED: ['walk_in_disabled', m['server.queue.disabled'], 403],
+    WALK_IN_FULL: ['walk_in_full', m['server.queue.full'], 409],
+    WALK_IN_NO_TIME_TODAY: ['walk_in_no_time_today', m['server.queue.noTimeToday'], 409],
+    WALK_IN_WAIT_TOO_LONG: ['walk_in_wait_too_long', m['server.queue.waitTooLong'], 409],
+    WALK_IN_SHIFT_NOT_OPEN: ['walk_in_shift_not_open', m['server.queue.shiftNotOpen'], 409],
+    WALK_IN_SERVICE_NOT_PERFORMED: ['walk_in_service_not_performed', m['server.queue.serviceNotPerformed'], 409],
+    WALK_IN_NOT_WORKING_TODAY: ['walk_in_not_working_today', m['server.queue.notWorkingToday'], 409],
+    WALK_IN_STAFF_UNAVAILABLE: ['walk_in_staff_unavailable', m['server.queue.staffUnavailable'], 409],
+    WALK_IN_NO_STAFF_AVAILABLE: ['walk_in_no_staff_available', m['server.queue.noStaffAvailable'], 409],
+    WALK_IN_ALREADY_QUEUED: ['walk_in_already_queued', m['server.queue.alreadyQueued'], 409],
+    WALK_IN_BLOCKED: ['walk_in_blocked', m['server.queue.blocked'], 403],
+    WALK_IN_DAILY_LIMIT: ['walk_in_daily_limit', m['server.queue.dailyLimit'], 429],
+    WALK_IN_LOCATION_REQUIRED: ['location_required', m['server.queue.locationRequired'], 400],
+    WALK_IN_LOCATION_IMPRECISE: ['location_imprecise', m['server.queue.locationImprecise'], 400],
+    WALK_IN_REQUEST_CONFLICT: ['walk_in_request_conflict', m['server.queue.requestConflict'], 409],
+    WALK_IN_INVALID_TRANSITION: ['walk_in_invalid_transition', m['server.queue.invalidTransition'], 409],
+    WALK_IN_QUEUE_EMPTY: ['walk_in_queue_empty', m['server.queue.queueEmpty'], 409],
+    WALK_IN_SERVICE_NOT_FOUND: ['validation', m['server.queue.serviceNotFound'], 400],
+    INVALID_WALK_IN_REQUEST: ['validation', m['server.queue.invalidRequest'], 400],
+    WALK_IN_NOT_FOUND: ['not_found', m['server.queue.notFound'], 404],
+    WALK_IN_FORBIDDEN: ['forbidden', m['server.queue.forbidden'], 403],
+};
+
+const TOO_FAR = /^WALK_IN_TOO_FAR:(\d+):(\d+)$/;
+
+/** The public answer of a failed queue command; unknown failures are logged (Sentry) without data. */
+export function queueFailureResponse(error: { message: string; code?: string }, scope: string): NextResponse {
+    const far = TOO_FAR.exec(error.message);
+    if (far) {
+        const message = m['server.queue.tooFar'].replace('{distance}', far[1]).replace('{radius}', far[2]);
+        return createErrorResponse('walk_in_too_far', message, { distance_m: Number(far[1]), radius_m: Number(far[2]) }, 403);
+    }
+    let failure = FAILURES[error.message];
+    // Lock timeout or serialization: nothing committed; the same request may be retried.
+    if (!failure && (error.code === '55P03' || error.code === '40001')) failure = UNAVAILABLE;
+    if (!failure) {
+        logError(scope, 'Walk-in queue command failed', { sqlState: error.code ?? null });
+        failure = FAILED;
+    }
+    return respond(failure);
+}
+
+function respond([code, message, status]: Failure): NextResponse {
+    return createErrorResponse(code, message, undefined, status);
+}
+
+type RpcResult = { ok: true; data: unknown } | { ok: false; response: NextResponse };
+
+async function call(db: QueueRpcPort, name: string, args: Record<string, unknown>, scope: string): Promise<RpcResult> {
+    let result: Awaited<ReturnType<QueueRpcPort['rpc']>>;
+    try {
+        result = await db.rpc(name, args);
+    } catch (error) {
+        logError(scope, 'Walk-in queue command could not be sent', { error });
+        return { ok: false, response: respond(UNAVAILABLE) };
+    }
+    if (result.error) return { ok: false, response: queueFailureResponse(result.error, scope) };
+    return { ok: true, data: result.data };
+}
+
+function isRecord(value: unknown): value is Record<string, unknown> {
+    return Boolean(value) && typeof value === 'object' && !Array.isArray(value);
+}
+
+function unexpected(scope: string, name: string): { ok: false; response: NextResponse } {
+    logError(scope, 'Walk-in queue command returned an unexpected result', { rpc: name });
+    return { ok: false, response: respond(FAILED) };
+}
+
+export type QueueEntryView = Record<string, unknown> & { id: string; status: string; booking_id: string };
+
+function isEntry(value: unknown): value is QueueEntryView {
+    return isRecord(value) && typeof value.id === 'string' && typeof value.status === 'string' && typeof value.booking_id === 'string';
+}
+
+export type QueuePreviewInput = {
+    bizId: string; branchId: string; staffId: string | null; serviceIds: string[];
+    actorId: string; origin: QueueOrigin;
+};
+
+/** walk_in_preview: whether and when the client would be served; no other client's data. */
+export async function previewQueue(db: QueueRpcPort, input: QueuePreviewInput, scope: string) {
+    const name = 'walk_in_preview';
+    const result = await call(db, name, {
+        p_biz: input.bizId, p_branch: input.branchId, p_staff: input.staffId, p_service_ids: input.serviceIds,
+        p_actor: input.actorId, p_origin: input.origin,
+    }, scope);
+    if (!result.ok) return result;
+    if (!isRecord(result.data) || typeof result.data.available !== 'boolean') return unexpected(scope, name);
+    return { ok: true as const, data: result.data };
+}
+
+export type QueueJoinInput = {
+    requestId: string; actorId: string; origin: QueueOrigin;
+    payload: {
+        biz_id: string; branch_id: string; staff_id: string | null; service_ids: string[];
+        client_id?: string | null; client_name?: string | null; client_phone?: string | null;
+        lat?: number | null; lon?: number | null; accuracy_m?: number | null;
+    };
+};
+
+/** walk_in_join: the ticket with its booking (source walk_in); a repeat of the key answers the same ticket. */
+export async function joinQueue(db: QueueRpcPort, input: QueueJoinInput, scope: string) {
+    const name = 'walk_in_join';
+    const result = await call(db, name, {
+        p_request_id: input.requestId, p_payload: input.payload, p_actor: input.actorId, p_origin: input.origin,
+    }, scope);
+    if (!result.ok) return result;
+    const data = result.data;
+    if (!isRecord(data) || !isEntry(data.entry) || typeof data.replayed !== 'boolean') return unexpected(scope, name);
+    return { ok: true as const, data: { entry: data.entry, replayed: data.replayed } };
+}
+
+export type QueueCommandResult = {
+    entry: QueueEntryView; changed: boolean; moved: boolean;
+    conflict: Record<string, unknown> | null; notifyEventId: string | null;
+};
+
+function commandResult(data: unknown): QueueCommandResult | null {
+    if (!isRecord(data) || !isEntry(data.entry) || typeof data.changed !== 'boolean') return null;
+    return {
+        entry: data.entry,
+        changed: data.changed,
+        moved: data.moved === true,
+        conflict: isRecord(data.conflict) ? data.conflict : null,
+        notifyEventId: typeof data.notify_event_id === 'string' ? data.notify_event_id : null,
+    };
+}
+
+/** walk_in_command: one transition of a ticket (a repeat answers changed = false). */
+export async function commandQueueEntry(
+    db: QueueRpcPort,
+    input: { entryId: string; action: QueueAction; actorId: string; as: QueueActorRole },
+    scope: string,
+) {
+    const name = 'walk_in_command';
+    const result = await call(db, name, { p_entry_id: input.entryId, p_action: input.action, p_actor: input.actorId, p_as: input.as }, scope);
+    if (!result.ok) return result;
+    const data = commandResult(result.data);
+    return data ? { ok: true as const, data } : unexpected(scope, name);
+}
+
+/** walk_in_call_next: «Позвать следующего» of one master. */
+export async function callNextInQueue(
+    db: QueueRpcPort,
+    input: { staffId: string; actorId: string; as: 'reception' | 'staff' },
+    scope: string,
+) {
+    const name = 'walk_in_call_next';
+    const result = await call(db, name, { p_staff_id: input.staffId, p_actor: input.actorId, p_as: input.as }, scope);
+    if (!result.ok) return result;
+    const data = commandResult(result.data);
+    return data ? { ok: true as const, data } : unexpected(scope, name);
+}
+
+/** walk_in_staff_queue: the queue screen of the reception (a branch) or of the master (own queue). */
+export async function readStaffQueue(
+    db: QueueRpcPort,
+    input: { bizId: string; branchId: string | null; staffId: string | null; actorId: string; as: 'reception' | 'staff' },
+    scope: string,
+) {
+    const name = 'walk_in_staff_queue';
+    const result = await call(db, name, {
+        p_biz: input.bizId, p_branch: input.branchId, p_staff: input.staffId, p_actor: input.actorId, p_as: input.as,
+    }, scope);
+    if (!result.ok) return result;
+    if (!isRecord(result.data) || !Array.isArray(result.data.staff)) return unexpected(scope, name);
+    return { ok: true as const, data: result.data };
+}
+
+/** walk_in_client_entries: the client's own tickets (active ones and those closed in the last 30 minutes). */
+export async function readClientEntries(db: QueueRpcPort, clientId: string, scope: string) {
+    const name = 'walk_in_client_entries';
+    const result = await call(db, name, { p_client: clientId }, scope);
+    if (!result.ok) return result;
+    if (!Array.isArray(result.data) || !result.data.every(isEntry)) return unexpected(scope, name);
+    return { ok: true as const, data: result.data as QueueEntryView[] };
+}
+
+/** The command answer of the API: the ticket, whether it moved, and the booking in the way (4.3). */
+export function commandPayload(result: QueueCommandResult) {
+    return { entry: result.entry, changed: result.changed, moved: result.moved, conflict: result.conflict };
+}

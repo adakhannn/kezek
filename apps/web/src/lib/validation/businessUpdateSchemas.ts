@@ -38,6 +38,18 @@ export const businessSettingsPatchSchema = z.object({
     rankingOptOut: z.boolean().optional(),
     /** Ask clients for a review after the visit (docs/REVIEW_REQUESTS.md); default on. */
     reviewRequests: z.boolean().optional(),
+    /**
+     * The live queue (docs/WALK_IN_QUEUE.md §6): off / staff (reception and masters) / clients (also clients
+     * themselves), and its limits. Same bounds as businesses_walk_in_settings_check; joinRadiusM null = no check.
+     */
+    walkInQueue: z.object({
+        mode: z.enum(['off', 'staff', 'clients']).optional(),
+        maxWaiting: z.number().int().min(1).max(20).optional(),
+        maxWaitMin: z.number().int().min(15).max(480).optional(),
+        callTimeoutMin: z.number().int().min(1).max(30).optional(),
+        joinRadiusM: z.number().int().min(50).max(5000).nullable().optional(),
+        requiresShift: z.boolean().optional(),
+    }).strict().optional(),
 }).strict()
     .refine((value) => Object.keys(value).length > 0, 'Укажите поля для изменения');
 

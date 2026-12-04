@@ -1,5 +1,6 @@
 import type { NextResponse } from 'next/server';
 
+import { serverQueueRu } from '@/app/_components/i18n/dictionaries/serverQueue.ru';
 import { createErrorResponse } from '@/lib/apiErrorHandler';
 import type { BookingRequestIdentity } from '@/lib/bookingRequestHttp';
 import { BOOKING_LIMIT_FAILURES, callBookingCommand, type BookingRequestSupabasePort } from '@/lib/bookingRequestService';
@@ -33,6 +34,8 @@ const FAILURES: Readonly<Record<string, Failure>> = {
     BOOKING_TOO_FAR_AHEAD: BOOKING_LIMIT_FAILURES.BOOKING_TOO_FAR_AHEAD,
     // The explicit-schedule trigger's own overlap check.
     SCHEDULE_SLOT_TAKEN: SLOT_TAKEN,
+    // 20261213090100: a walk-in booking moves with its queue; the client leaves the queue and books a time.
+    WALK_IN_RESCHEDULE_NOT_ALLOWED: ['walk_in_reschedule_not_allowed', serverQueueRu['server.queue.rescheduleNotAllowed'], 409],
 };
 
 function failureFor(error: { message: string; code?: string }): Failure | null {

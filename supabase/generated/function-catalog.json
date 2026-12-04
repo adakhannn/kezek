@@ -1891,7 +1891,7 @@
     },
     "public.booking_notification_enqueue_trigger()": {
       "arguments": "",
-      "body": "241429843865d0d124953c42f36142e0",
+      "body": "55c1069461085bc172923b92b00322f6",
       "config": [
         "search_path=public, pg_temp"
       ],

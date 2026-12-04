@@ -1,6 +1,6 @@
 jest.mock('@/lib/log', () => ({ logError: jest.fn(), logWarn: jest.fn(), logDebug: jest.fn() }));
 import { logError } from '@/lib/log';
-import { runBookingNotificationWorker } from '@/lib/notifications/outboxWorker';
+import { runBookingNotificationWorker, sendQueueEventNow } from '@/lib/notifications/outboxWorker';
 import { OutboxStoreError } from '@/lib/notifications/outboxStore';
 import { ProviderDeliveryError, type OutboxEvent, type StoredDelivery } from '@/lib/notifications/outboxTypes';
 
@@ -30,6 +30,8 @@ function setup(deliveries = [delivery('email')]) {
         enqueueReviewReminders: jest.fn().mockResolvedValue(0),
         reviewSkipReason: jest.fn().mockResolvedValue(null),
         deferReviewQuietHours: jest.fn().mockResolvedValue(null),
+        queueSkipReason: jest.fn().mockResolvedValue(null),
+        claimById: jest.fn().mockResolvedValue(null),
     };
     const plan = jest.fn().mockResolvedValue([]);
     const send = jest.fn().mockResolvedValue('provider-receipt');
@@ -352,5 +354,71 @@ describe('review requests (docs/REVIEW_REQUESTS.md)', () => {
         expect(deps.store.reviewSkipReason).not.toHaveBeenCalled(); expect(deps.plan).not.toHaveBeenCalled();
         expect(deps.send).toHaveBeenCalledTimes(1);
         expect(deps.store.finish).toHaveBeenLastCalledWith(expect.anything(), 'sent', '', 0);
+    });
+});
+
+describe('walk-in queue messages (docs/WALK_IN_QUEUE.md §7)', () => {
+    const queueEvent = (type: 'queue_called' | 'queue_next' | 'queue_closed' | 'queue_joined', prepared_at: string | null = null): OutboxEvent =>
+        ({ ...event, event_type: type, prepared_at });
+    // The visit's time has come (the call moves the booking to now) and the revision moved on with a pull-forward.
+    const started = { id: 'booking', status: 'confirmed', notification_revision: 9, start_at: '2034-01-01T08:00:00Z', end_at: '2034-01-01T08:30:00Z' };
+    const now = () => Date.parse('2034-01-01T08:05:00Z');
+    const claimOnce = (deps: ReturnType<typeof setup>, value: OutboxEvent) =>
+        deps.store.claim.mockImplementation(async (exclude: string[]) => exclude.includes(event.id) ? [] : [value]);
+
+    test('«Мастер готов» about a visit that starts now is planned and sent; no started-visit or revision rule', async () => {
+        const deps = setup([]); claimOnce(deps, queueEvent('queue_called'));
+        deps.store.booking.mockResolvedValue(started);
+        const planned = [{ key: 'push:hash', channel: 'push', payload: { data: { type: 'queue' } } }];
+        deps.plan.mockResolvedValue(planned);
+        await runBookingNotificationWorker({ ...deps, now });
+        expect(deps.store.queueSkipReason).toHaveBeenCalledWith(expect.objectContaining({ event_type: 'queue_called' }));
+        expect(deps.plan).toHaveBeenCalledWith(expect.objectContaining({ id: 'booking' }), 'queue_called');
+        expect(deps.store.prepare).toHaveBeenCalledWith(expect.anything(), planned);
+        expect(deps.store.finish).toHaveBeenLastCalledWith(expect.objectContaining({ event_type: 'queue_called' }), 'sent', '', 0);
+    });
+
+    test('a ticket no longer in the state of the message closes the event, even when prepared', async () => {
+        const deps = setup([delivery('telegram')]); claimOnce(deps, queueEvent('queue_next', '2034-01-01T08:00:00Z'));
+        deps.store.booking.mockResolvedValue(started);
+        deps.store.queueSkipReason.mockResolvedValue('queue_state_changed');
+        await runBookingNotificationWorker({ ...deps, now });
+        expect(deps.send).not.toHaveBeenCalled();
+        expect(deps.store.finish).toHaveBeenLastCalledWith(expect.anything(), 'obsolete', 'queue_state_changed', 0);
+    });
+
+    test('nobody to tell (a desk ticket without an account): obsolete no_channel', async () => {
+        const deps = setup([]); claimOnce(deps, queueEvent('queue_closed'));
+        deps.store.booking.mockResolvedValue({ ...started, status: 'cancelled' });
+        await runBookingNotificationWorker({ ...deps, now });
+        expect(deps.store.prepare).not.toHaveBeenCalled();
+        expect(deps.store.finish).toHaveBeenLastCalledWith(expect.anything(), 'obsolete', 'no_channel', 0);
+    });
+
+    test('booking events never ask the queue', async () => {
+        const deps = setup([delivery('telegram')]);
+        await runBookingNotificationWorker(deps);
+        expect(deps.store.queueSkipReason).not.toHaveBeenCalled();
+    });
+
+    test('the immediate send claims the event by id and delivers it like the cron run', async () => {
+        const deps = setup([delivery('push')]);
+        deps.store.claimById.mockResolvedValue(queueEvent('queue_called', '2034-01-01T08:00:00Z'));
+        deps.store.booking.mockResolvedValue(started);
+        expect(await sendQueueEventNow({ ...deps, now }, 'event')).toBe('sent');
+        expect(deps.store.claimById).toHaveBeenCalledWith('event');
+        expect(deps.send).toHaveBeenCalledTimes(1);
+    });
+
+    test('an event the cron already took is left to it', async () => {
+        const deps = setup();
+        expect(await sendQueueEventNow(deps, 'event')).toBe('not_claimed');
+        expect(deps.store.booking).not.toHaveBeenCalled();
+    });
+
+    test('a claim of another event or type is refused', async () => {
+        const deps = setup();
+        deps.store.claimById.mockResolvedValue({ ...event, event_type: 'confirm' });
+        await expect(sendQueueEventNow(deps, 'event')).rejects.toThrow('OUTBOX_INVALID_CLAIM');
     });
 });

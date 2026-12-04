@@ -255,6 +255,11 @@ async function main() {
         assert.equal(events(e2.entry.booking_id), 'queue_next', '«Вы следующий» once to the first waiting account');
         act(e3.entry.id, 'skip', actors.manager1, 'reception');
         assert.equal(events(e2.entry.booking_id), 'queue_next', 'not twice');
+        // A move of the booking (a new revision) carries the pending queue message with it.
+        sql(`update public.bookings set end_at = end_at - interval '1 minute' where id = ${lit(e2.entry.booking_id)};`);
+        assert.equal(sql(`select bool_and(o.booking_revision = b.notification_revision) from public.booking_notification_outbox o
+            join public.bookings b on b.id = o.booking_id where o.booking_id = ${lit(e2.entry.booking_id)} and o.event_type = 'queue_next';`),
+        't', 'queue_next follows the booking to its new revision');
 
         // ---- call / start / done details on m2 ----
         const x1 = join(actors.master2, 'staff', { biz_id: B1, branch_id: A, staff_id: M.m2, service_ids: [S30], client_id: actors.c3 });

@@ -42,7 +42,20 @@ begin
     if tg_op='UPDATE' and new.notification_revision=old.notification_revision then return new; end if;
     v_type:=case new.status::text when 'hold' then 'hold' when 'pending_hold' then 'hold' when 'confirmed' then 'confirm' when 'cancelled' then 'cancel' end;
     -- A walk-in booking moves with its queue: its messages are the queue events (20261213090000).
-    if new.source = 'walk_in' and v_type in ('confirm', 'cancel') then return new; end if;
+    if new.source = 'walk_in' then
+        -- A move (pull-forward, «Позвать») must not make a queue message obsolete: the pending ones
+        -- follow the booking to its new revision; walk_in_queue_skip_reason() still judges them.
+        if tg_op = 'UPDATE' then
+            update public.booking_notification_outbox o set booking_revision = new.notification_revision
+             where o.booking_id = new.id and o.booking_revision = old.notification_revision
+               and o.event_type in ('queue_joined', 'queue_next', 'queue_called', 'queue_closed')
+               and o.status in ('pending', 'processing')
+               and not exists (select 1 from public.booking_notification_outbox x
+                                where x.booking_id = new.id and x.booking_revision = new.notification_revision
+                                  and x.event_type = o.event_type);
+        end if;
+        if v_type in ('confirm', 'cancel') then return new; end if;
+    end if;
     if v_type is not null then perform public.enqueue_booking_notification(new.id,v_type); end if;
     return new;
 end;

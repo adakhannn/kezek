@@ -2,39 +2,25 @@ import { OutboxStoreError, type EventOutcome, type OutboxStore } from './outboxS
 import { PROVIDER_DEADLINE_MS } from './outboxTransport';
 import type { OutboxEvent, PreparedDelivery, StoredDelivery } from './outboxTypes';
 import { ProviderDeliveryError, RECIPIENT_GONE_CODES } from './outboxTypes';
-import { isReminderType, isReviewRequestType, type BookingRow, type OutboxEventType, type ReminderType } from './types';
+import { isQueueEventType, isReminderType, isReviewRequestType, type BookingRow, type OutboxEventType, type ReminderType } from './types';
 
 import { logError } from '@/lib/log';
 
-type WorkerDeps = {
+export type WorkerDeps = {
     store: OutboxStore;
     plan: (booking: BookingRow, type: OutboxEventType) => Promise<PreparedDelivery[]>;
     send: (eventId: string, delivery: StoredDelivery) => Promise<string>;
     now?: () => number;
 };
 
-/** Bounded waves of two jobs, with no same-run retries, before the DB lease. */
-export async function runBookingNotificationWorker({ store, plan, send, now = Date.now }: WorkerDeps) {
-    const deadline = now() + 45_000;
-    const seen = new Set<string>();
-    const outcomes: string[] = [];
-    let errors = 0;
-    // Reminders due now become ordinary events of this and later runs (enqueue_booking_reminders).
-    // A failure here must not hold back confirmations, so it is logged and counted, not thrown.
-    let reminders = 0;
-    try { reminders = await store.enqueueReminders(); }
-    catch (error) {
-        errors++;
-        logError('BookingNotificationWorker', 'Booking reminders could not be enqueued', { error });
-    }
-    // Review reminders (docs/REVIEW_REQUESTS.md), the same way: a failure is counted, not thrown.
-    let reviewReminders = 0;
-    try { reviewReminders = await store.enqueueReviewReminders(); }
-    catch (error) {
-        errors++;
-        logError('BookingNotificationWorker', 'Review reminders could not be enqueued', { error });
-    }
-    const process = async (event: OutboxEvent) => {
+type ProcessResult = EventOutcome | 'lease_lost';
+
+/**
+ * Processes one claimed event: plan once, then deliver what is not yet sent. `onError` counts the
+ * failures the caller reports (the cron run turns them into a failed run).
+ */
+function createEventProcessor({ store, plan, send, now = Date.now }: WorkerDeps, deadline: number, onError: () => void) {
+    return async (event: OutboxEvent): Promise<ProcessResult> => {
         const finish = async (outcome: EventOutcome, code?: string, retryAfter = 0) => {
             await store.finish(event, outcome, code, retryAfter);
             return outcome;
@@ -44,11 +30,19 @@ export async function runBookingNotificationWorker({ store, plan, send, now = Da
             if (!booking) return await finish('obsolete', 'booking_removed');
             if (booking.notification_revision === undefined) throw new Error('Notification schema missing');
             if (!matchesEvent(booking, event)) return await finish('obsolete', 'booking_revision_changed');
+            // A walk-in queue message (docs/WALK_IN_QUEUE.md §7) is about now: «come in» arrives when the
+            // visit's time has come, so the started-visit rule does not apply. Instead the ticket must still
+            // be in the state the message speaks about, checked before every attempt.
+            const queue = isQueueEventType(event.event_type);
+            if (queue) {
+                const reason = await store.queueSkipReason(event);
+                if (reason) return await finish('obsolete', reason);
+            }
             // After a backlog or the first activation, a "confirmed"/"cancelled" message about a
             // visit that has already started is noise (R25-15): close the event without sending.
             // A review request is about a visit that took place: it is sent after the start by design.
             const review = isReviewRequestType(event.event_type);
-            if (!review && hasStarted(booking, now())) return await finish('obsolete', 'booking_in_past');
+            if (!review && !queue && hasStarted(booking, now())) return await finish('obsolete', 'booking_in_past');
             // A review request claimed late (backlog, retry backoff) never goes out at night: the SQL
             // moves it to 10:00 of the business day and releases the lease without spending an attempt.
             if (review && await store.deferReviewQuietHours(event)) return 'continue';
@@ -66,7 +60,7 @@ export async function runBookingNotificationWorker({ store, plan, send, now = Da
                 }
                 const planned = await plan(booking, event.event_type);
                 // No channel reaches the client: nothing was asked, so the event must not count as sent.
-                if (review && planned.length === 0) return await finish('obsolete', 'no_channel');
+                if ((review || queue) && planned.length === 0) return await finish('obsolete', 'no_channel');
                 await store.prepare(event, planned);
             }
             const deliveries = await store.deliveries(event);
@@ -115,7 +109,7 @@ export async function runBookingNotificationWorker({ store, plan, send, now = Da
             // The logger masks phones/e-mails in messages and details; no payload is passed here.
             const obsolete = error instanceof OutboxStoreError && error.code === 'OUTBOX_EVENT_OBSOLETE';
             if (!obsolete) {
-                errors++;
+                onError();
                 logError('BookingNotificationWorker', 'Outbox event processing failed',
                     { eventId: event.id, eventType: event.event_type, attempt: event.attempts, error });
             }
@@ -124,6 +118,31 @@ export async function runBookingNotificationWorker({ store, plan, send, now = Da
             } catch { return 'lease_lost'; }
         }
     };
+}
+
+/** Bounded waves of two jobs, with no same-run retries, before the DB lease. */
+export async function runBookingNotificationWorker(deps: WorkerDeps) {
+    const { store, now = Date.now } = deps;
+    const deadline = now() + 45_000;
+    const seen = new Set<string>();
+    const outcomes: string[] = [];
+    let errors = 0;
+    // Reminders due now become ordinary events of this and later runs (enqueue_booking_reminders).
+    // A failure here must not hold back confirmations, so it is logged and counted, not thrown.
+    let reminders = 0;
+    try { reminders = await store.enqueueReminders(); }
+    catch (error) {
+        errors++;
+        logError('BookingNotificationWorker', 'Booking reminders could not be enqueued', { error });
+    }
+    // Review reminders (docs/REVIEW_REQUESTS.md), the same way: a failure is counted, not thrown.
+    let reviewReminders = 0;
+    try { reviewReminders = await store.enqueueReviewReminders(); }
+    catch (error) {
+        errors++;
+        logError('BookingNotificationWorker', 'Review reminders could not be enqueued', { error });
+    }
+    const process = createEventProcessor(deps, deadline, () => { errors++; });
     // Admission leaves time for one provider deadline plus acknowledgements.
     // SQL excludes every already-seen event, including immediate continuations.
     while (seen.size < 100 && now() + PROVIDER_DEADLINE_MS + 12_000 < deadline) {
@@ -137,6 +156,20 @@ export async function runBookingNotificationWorker({ store, plan, send, now = Da
     }
     const pruned = await store.prune();
     return { claimed: seen.size, outcomes, errors, pruned, reminders, reviewReminders };
+}
+
+/**
+ * Sends one walk-in queue event right after the command that queued it committed («Мастер готов»
+ * should not wait for the 2-minute cron): the same claim lease, idempotent delivery and outcomes as the
+ * cron worker. An event the cron already took, or one that is not a queue event, is left to the cron.
+ */
+export async function sendQueueEventNow(deps: WorkerDeps, eventId: string): Promise<ProcessResult | 'not_claimed'> {
+    const { store, now = Date.now } = deps;
+    const event = await store.claimById(eventId);
+    if (!event) return 'not_claimed';
+    if (event.id !== eventId || !isQueueEventType(event.event_type)) throw new OutboxStoreError('OUTBOX_INVALID_CLAIM');
+    // A failure is logged by the processor and left as a retry for the cron run.
+    return createEventProcessor(deps, now() + 25_000, () => undefined)(event);
 }
 
 function hasStarted(booking: BookingRow, nowMs: number) {
@@ -153,6 +186,10 @@ function reminderWindowPassed(booking: BookingRow, type: ReminderType, nowMs: nu
 }
 
 function matchesEvent(booking: BookingRow, event: OutboxEvent) {
+    // Walk-in queue events follow their booking to each new revision (a pull-forward moves it; see
+    // booking_notification_enqueue_trigger, 20261213090100) and walk_in_queue_skip_reason() judges the
+    // ticket, so neither the claimed revision nor the booking state decides here.
+    if (isQueueEventType(event.event_type)) return true;
     if (booking.notification_revision !== event.booking_revision) return false;
     if (event.event_type === 'hold') return ['hold', 'pending_hold'].includes(booking.status);
     if (event.event_type === 'cancel') return booking.status === 'cancelled';

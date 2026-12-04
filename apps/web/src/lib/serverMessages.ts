@@ -31,6 +31,9 @@ import { serverBusinessRu } from '@/app/_components/i18n/dictionaries/serverBusi
 import { serverCommonEn } from '@/app/_components/i18n/dictionaries/serverCommon.en';
 import { serverCommonKy } from '@/app/_components/i18n/dictionaries/serverCommon.ky';
 import { serverCommonRu } from '@/app/_components/i18n/dictionaries/serverCommon.ru';
+import { serverQueueEn } from '@/app/_components/i18n/dictionaries/serverQueue.en';
+import { serverQueueKy } from '@/app/_components/i18n/dictionaries/serverQueue.ky';
+import { serverQueueRu } from '@/app/_components/i18n/dictionaries/serverQueue.ru';
 import { serverStaffEn } from '@/app/_components/i18n/dictionaries/serverStaff.en';
 import { serverStaffKy } from '@/app/_components/i18n/dictionaries/serverStaff.ky';
 import { serverStaffRu } from '@/app/_components/i18n/dictionaries/serverStaff.ru';
@@ -39,10 +42,10 @@ export type ServerLocale = 'ru' | 'ky' | 'en';
 
 type Dictionary = Readonly<Record<string, string>>;
 
-const RU: Dictionary = { ...serverCommonRu, ...serverAuthRu, ...serverBookingRu, ...serverStaffRu, ...serverBusinessRu, ...serverAdminRu, ...serverBillingRu };
+const RU: Dictionary = { ...serverCommonRu, ...serverAuthRu, ...serverBookingRu, ...serverStaffRu, ...serverBusinessRu, ...serverAdminRu, ...serverBillingRu, ...serverQueueRu };
 const TRANSLATIONS: Record<'ky' | 'en', Dictionary> = {
-    ky: { ...serverCommonKy, ...serverAuthKy, ...serverBookingKy, ...serverStaffKy, ...serverBusinessKy, ...serverAdminKy, ...serverBillingKy },
-    en: { ...serverCommonEn, ...serverAuthEn, ...serverBookingEn, ...serverStaffEn, ...serverBusinessEn, ...serverAdminEn, ...serverBillingEn },
+    ky: { ...serverCommonKy, ...serverAuthKy, ...serverBookingKy, ...serverStaffKy, ...serverBusinessKy, ...serverAdminKy, ...serverBillingKy, ...serverQueueKy },
+    en: { ...serverCommonEn, ...serverAuthEn, ...serverBookingEn, ...serverStaffEn, ...serverBusinessEn, ...serverAdminEn, ...serverBillingEn, ...serverQueueEn },
 };
 
 /** All server messages by locale, for the dictionary test. */

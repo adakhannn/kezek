@@ -1,0 +1,31 @@
+// Server messages of the walk-in queue (docs/WALK_IN_QUEUE.md, FE-10): each value is the exact Russian text a
+// service returns in an API response, or a pattern of it with {placeholders}; ky and en translate it. Not part of
+// the client bundle: only src/lib/serverMessages.ts and the queue services import these.
+export const serverQueueEn = {
+    'server.queue.disabled': 'The queue is not open at this salon right now',
+    'server.queue.full': 'Too many people are already waiting for this master. Book a time instead.',
+    'server.queue.noTimeToday': 'The master has no free time today. Book another day.',
+    'server.queue.waitTooLong': 'The wait would be too long. Book the time we found instead.',
+    'server.queue.shiftNotOpen': 'The master has not opened the shift yet',
+    'server.queue.serviceNotPerformed': 'The master does not perform this service',
+    'server.queue.notWorkingToday': 'The master does not work at this branch today',
+    'server.queue.staffUnavailable': 'The master is not taking the queue right now',
+    'server.queue.noStaffAvailable': 'No master can take the queue right now',
+    'server.queue.alreadyQueued': 'There is already an active place in the queue',
+    'server.queue.blocked': 'You cannot join the queue yourself right now. Ask the administrator to add you.',
+    'server.queue.dailyLimit': 'You have already joined the queue three times today',
+    'server.queue.locationRequired': 'Allow location access to join the queue',
+    'server.queue.locationImprecise': 'Your location is too imprecise. Try again near a window or outside.',
+    'server.queue.tooFar': 'You can join the queue only near the salon: the branch is {distance} m away, the limit is {radius} m',
+    'server.queue.requestConflict': 'This request was already used for another place in the queue. Refresh and try again.',
+    'server.queue.invalidTransition': 'The place in the queue has already changed. Refresh the screen.',
+    'server.queue.queueEmpty': 'Nobody is waiting for this master',
+    'server.queue.serviceNotFound': 'The service is not available for the queue at this branch',
+    'server.queue.invalidRequest': 'Check the queue details',
+    'server.queue.notFound': 'Place in the queue not found',
+    'server.queue.branchNotFound': 'The branch was not found or is closed',
+    'server.queue.forbidden': 'You have no access to this master\'s queue',
+    'server.queue.busy': 'The queue is busy. Try again in a few seconds.',
+    'server.queue.failed': 'The queue action could not be completed',
+    'server.queue.rescheduleNotAllowed': 'A place in the live queue cannot be rescheduled. Leave the queue and book a time instead.',
+} as const;

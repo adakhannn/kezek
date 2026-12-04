@@ -1,0 +1,107 @@
+import { listManagerPushRecipients } from '@/lib/notifications/managerPushRecipients';
+import { ParticipantDataService } from '@/lib/notifications/ParticipantDataService';
+import { planQueueEvent, queueMessageTexts } from '@/lib/notifications/queueEventPlanner';
+import type { BookingRow, ParticipantData } from '@/lib/notifications/types';
+import { listPushTokens } from '@/lib/pushTokens';
+
+jest.mock('@/lib/notifications/ParticipantDataService');
+jest.mock('@/lib/notifications/managerPushRecipients', () => ({ listManagerPushRecipients: jest.fn() }));
+jest.mock('@/lib/pushTokens', () => ({ listPushTokens: jest.fn() }));
+
+const participant = (values: Partial<ParticipantData> = {}): ParticipantData => ({
+    email: 'client@example.invalid', notificationEmails: ['client@example.invalid'], name: 'Synthetic', phone: null, whatsappPhone: null,
+    telegramId: null, notifyEmail: true, notifyWhatsApp: true, notifyTelegram: true, whatsappVerified: true, telegramVerified: false, ...values,
+});
+const booking: BookingRow = {
+    id: 'booking-1', notification_revision: 2, status: 'confirmed', source: 'walk_in',
+    start_at: '2034-01-01T08:40:00Z', end_at: '2034-01-01T09:10:00Z', created_at: '2034-01-01T08:00:00Z',
+    client_id: 'client-1', client_name: null, client_email: null, client_phone: null,
+    services: { name_ru: 'Стрижка', name_en: 'Haircut', duration_min: 30, price_from: 500, price_to: 500 },
+    staff: { full_name: 'Азамат', email: null, phone: null, user_id: 'master-1' }, branches: { name: 'Центр', address: null },
+    biz: { id: 'biz-1', name: 'Barber <Osh>', tz: 'Asia/Bishkek', slug: 'barber', address: null, phones: null, email_notify_to: null, owner_id: 'owner-1' },
+};
+const now = Date.parse('2034-01-01T08:00:00Z');
+
+/** Service-role reads: the ticket of the booking and a profile locale. */
+function admin(ticket: { id: string; status: string; close_reason: string | null } | null, locale: string | null = 'ru') {
+    return {
+        from: jest.fn((table: string) => {
+            const chain = {
+                select: jest.fn(() => chain), eq: jest.fn(() => chain),
+                maybeSingle: jest.fn(async () => ({ data: table === 'walk_in_queue_entries' ? ticket : { preferred_locale: locale }, error: null })),
+            };
+            return chain;
+        }),
+    };
+}
+
+function mockClient(client: ParticipantData) {
+    jest.mocked(ParticipantDataService).mockImplementation(() => ({
+        getClientData: jest.fn().mockResolvedValue(client),
+    }) as unknown as ParticipantDataService);
+}
+
+const waiting = { id: 'entry-1', status: 'waiting', close_reason: null };
+
+beforeEach(() => {
+    jest.clearAllMocks();
+    jest.mocked(listPushTokens).mockResolvedValue([]);
+    jest.mocked(listManagerPushRecipients).mockResolvedValue([]);
+});
+
+test('the texts: the master, the time in the business zone, the salon; never a past time', () => {
+    expect(queueMessageTexts(booking, 'queue_next', waiting, 'ru', now))
+        .toEqual({ title: 'Вы следующий', body: 'Вы следующий к мастеру Азамат, примерно в 14:40. Barber <Osh>' });
+    expect(queueMessageTexts(booking, 'queue_next', waiting, 'en', Date.parse('2034-01-01T09:00:00Z')).body)
+        .toBe('You are next for Азамат, at about 15:00. Barber <Osh>');
+    expect(queueMessageTexts(booking, 'queue_called', waiting, 'ky', now).body).toBe('Азамат чебер даяр, келиңиз. Barber <Osh>');
+    expect(queueMessageTexts(booking, 'queue_closed', { id: 'e', status: 'skipped', close_reason: 'no_show' }, 'ru', now).body)
+        .toBe('Вас позвали, но вы не подошли. Место в очереди к мастеру Азамат закрыто.');
+    expect(queueMessageTexts(booking, 'queue_closed', { id: 'e', status: 'expired', close_reason: 'shift_closed' }, 'ru', now).body)
+        .toBe('Очередь к мастеру Азамат на сегодня закрыта. Barber <Osh>');
+});
+
+test('the client: push to every install, with the ticket in the data; e-mail and WhatsApp are never used', async () => {
+    mockClient(participant({ telegramId: 7, telegramVerified: true }));
+    jest.mocked(listPushTokens).mockResolvedValue([
+        { user_id: 'client-1', token: 'ExponentPushToken[aaaaaaaaaaaa]' }, { user_id: 'client-1', token: 'ExponentPushToken[bbbbbbbbbbbb]' },
+    ]);
+    const plan = await planQueueEvent(admin({ id: 'entry-1', status: 'called', close_reason: null }) as never, booking, 'queue_called', now);
+    expect(plan.map(value => value.channel)).toEqual(['push', 'push']);
+    expect(plan[0].payload).toMatchObject({
+        title: 'Мастер готов', body: 'Мастер Азамат готов, подходите. Barber <Osh>',
+        data: { type: 'queue', event: 'queue_called', bookingId: 'booking-1', entryId: 'entry-1' },
+    });
+    expect(listPushTokens).toHaveBeenCalledWith(expect.anything(), ['client-1']);
+});
+
+test('the client without the app: Telegram when linked and verified, HTML-escaped', async () => {
+    mockClient(participant({ telegramId: 7, telegramVerified: true, locale: 'en' }));
+    const plan = await planQueueEvent(admin(waiting) as never, booking, 'queue_next', now);
+    expect(plan).toHaveLength(1);
+    expect(plan[0].channel).toBe('telegram');
+    expect(plan[0].payload).toMatchObject({ chat_id: 7, parse_mode: 'HTML' });
+    expect(plan[0].payload.text).toBe('<b>You are next</b>\nYou are next for Азамат, at about 14:40. Barber &lt;Osh&gt;');
+});
+
+test('nobody to reach: an unverified Telegram, a desk ticket without an account, a missing ticket', async () => {
+    mockClient(participant({ telegramId: 7, telegramVerified: false }));
+    expect(await planQueueEvent(admin(waiting) as never, booking, 'queue_called', now)).toEqual([]);
+    expect(await planQueueEvent(admin(waiting) as never, { ...booking, client_id: null, client_name: 'Гость' }, 'queue_called', now)).toEqual([]);
+    expect(await planQueueEvent(admin(null) as never, booking, 'queue_called', now)).toEqual([]);
+});
+
+test('queue_joined: the master and the managers by push, each install once, in their own language', async () => {
+    jest.mocked(listManagerPushRecipients).mockResolvedValue([{ userId: 'owner-1', locale: 'en' }]);
+    jest.mocked(listPushTokens).mockResolvedValue([
+        { user_id: 'master-1', token: 'ExponentPushToken[master000001]' },
+        { user_id: 'owner-1', token: 'ExponentPushToken[owner0000001]' },
+        { user_id: 'owner-1', token: 'ExponentPushToken[master000001]' },
+    ]);
+    const plan = await planQueueEvent(admin(waiting, 'ky') as never, booking, 'queue_joined', now);
+    expect(listManagerPushRecipients).toHaveBeenCalledWith(expect.anything(), 'biz-1', 'owner-1');
+    expect(plan.map(value => value.payload.to)).toEqual(['ExponentPushToken[master000001]', 'ExponentPushToken[owner0000001]']);
+    expect(plan[0].payload).toMatchObject({ title: 'Кезекте жаңы кардар' });
+    expect(plan[1].payload).toMatchObject({ title: 'New client in the queue', body: 'A client joined the queue for Азамат: Haircut, at about 14:40' });
+    expect(ParticipantDataService).not.toHaveBeenCalled();
+});

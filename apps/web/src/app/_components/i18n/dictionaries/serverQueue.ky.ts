@@ -1,0 +1,31 @@
+// Server messages of the walk-in queue (docs/WALK_IN_QUEUE.md, FE-10): each value is the exact Russian text a
+// service returns in an API response, or a pattern of it with {placeholders}; ky and en translate it. Not part of
+// the client bundle: only src/lib/serverMessages.ts and the queue services import these.
+export const serverQueueKy = {
+    'server.queue.disabled': 'Бул салондо кезек азыр иштебейт',
+    'server.queue.full': 'Бул чеберге күтүп тургандар көп. Убакытка жазылыңыз.',
+    'server.queue.noTimeToday': 'Бүгүн чеберде бош убакыт жок. Башка күнгө жазылыңыз.',
+    'server.queue.waitTooLong': 'Өтө көп күтүүгө туура келет. Табылган убакытка жазылыңыз.',
+    'server.queue.shiftNotOpen': 'Чебер азырынча сменаны ачкан жок',
+    'server.queue.serviceNotPerformed': 'Чебер бул кызматты аткарбайт',
+    'server.queue.notWorkingToday': 'Чебер бүгүн бул филиалда иштебейт',
+    'server.queue.staffUnavailable': 'Чебер азыр кезек кабыл албайт',
+    'server.queue.noStaffAvailable': 'Азыр кезекке турууга боло турган чебер жок',
+    'server.queue.alreadyQueued': 'Кезекте активдүү орун бар',
+    'server.queue.blocked': 'Азыр өз алдынча кезекке турууга болбойт. Администратордон кезекке коюуну сураныңыз.',
+    'server.queue.dailyLimit': 'Бүгүн сиз кезекке үч жолу турдуңуз',
+    'server.queue.locationRequired': 'Кезекке туруу үчүн геолокацияга уруксат бериңиз',
+    'server.queue.locationImprecise': 'Геолокация өтө так эмес аныкталды. Терезенин жанында же сыртта кайра аракет кылыңыз.',
+    'server.queue.tooFar': 'Кезекке салондун жанында гана турууга болот: филиалга чейин {distance} м, {radius} м ичинде болушуңуз керек',
+    'server.queue.requestConflict': 'Бул суроо-талап кезектеги башка орун үчүн колдонулган. Экранды жаңыртып, кайталаңыз.',
+    'server.queue.invalidTransition': 'Кезектеги орун өзгөрдү. Экранды жаңыртыңыз.',
+    'server.queue.queueEmpty': 'Чеберге кезекте эч ким жок',
+    'server.queue.serviceNotFound': 'Кызмат бул филиалдагы кезек үчүн жеткиликсиз',
+    'server.queue.invalidRequest': 'Кезек үчүн маалыматтарды текшериңиз',
+    'server.queue.notFound': 'Кезектеги орун табылган жок',
+    'server.queue.branchNotFound': 'Филиал табылган жок же иштебейт',
+    'server.queue.forbidden': 'Бул чебердин кезегине кирүү укугуңуз жок',
+    'server.queue.busy': 'Кезек азыр бош эмес. Бир нече секунддан кийин кайталаңыз.',
+    'server.queue.failed': 'Кезек менен аракетти аткаруу мүмкүн болгон жок',
+    'server.queue.rescheduleNotAllowed': 'Тирүү кезектеги орунду жылдырууга болбойт. Кезектен чыгып, убакытка жазылыңыз.',
+} as const;

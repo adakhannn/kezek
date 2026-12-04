@@ -14,6 +14,7 @@
 - [Финансовый дашборд](#финансовый-дашборд): общая статистика, данные сотрудника, детальная статистика
 - [Акции филиала](#акции-филиала): create, list, update, delete
 - [Управление сменами из дашборда](#управление-сменами-из-дашборда): open, update-hours
+- [Живая очередь мастера](#живая-очередь-мастера): queue, call-next, call, start, done, skip
 
 ## Общие правила чтения контракта
 
@@ -673,3 +674,79 @@ Service client ставит `status: cancelled` и `decided_at` ожидающе
 Сервис читает scoped snapshot и вызывает общий calculateShiftFinancials с сохранёнными total_amount, consumables_amount, percent_master/percent_salon и hourly_rate. Текущие условия сотрудника не переоценивают закрытую смену. Service-only command блокирует staff → shift, повторно проверяет closed + expectedRevision и границы дня по TZ бизнеса, затем атомарно меняет часы/выплаты и пересчитывает day/month/year aggregates. Ledger, cash totals и исторические ставки не переписываются. Ошибка агрегатов откатывает всю команду, включая revision. Обычный день не допускает 25 часов.
 
 Источники: [route](../../apps/web/src/app/api/dashboard/staff-shifts/[id]/update-hours/route.ts), [HTTP](../../apps/web/src/lib/dashboardStaffShiftUpdateHoursHttpService.ts), [service](../../apps/web/src/lib/dashboardStaffShiftUpdateHoursService.ts), [core-domain calculation](../../packages/core-domain/src/finance/shift.ts), [UI editor](../../apps/web/src/app/dashboard/staff/[id]/finance/components/StaffFinanceShiftCard.tsx), [SQL command и snapshot](../../supabase/migrations/20261110131000_shift_hours_adjustment.sql), [isolated SQL regression](../../scripts/test-shift-hours-adjustment-isolated.mjs).
+
+## Живая очередь мастера
+
+Очередь мастера в приложении ([WALK_IN_QUEUE](../WALK_IN_QUEUE.md) §10). Доступ: `getStaffContextForRequest` (`X-Kezek-Staff-Id` для мастера нескольких бизнесов); только своя очередь: SQL сверяет `staff.user_id` с актором. Limiter — route `normal`. «Позвать» отправляет «Мастер готов» сразу, как на ресепшене. Ответы и ошибки — как у ресепшена ([BUSINESS_WORKFLOWS](BUSINESS_WORKFLOWS.md#живая-очередь-ресепшен)).
+
+### GET `/api/staff/queue`
+
+<!-- api-contract: GET /api/staff/queue -->
+
+| Часть | Контракт |
+| --- | --- |
+| Успех | `data: { queue_day, settings, staff: [ { staff_id, name, working_today, shift, entries[] } ] }` — один мастер (сам) |
+| Ошибки | 401/403/400 карточки сотрудника; ошибки очереди |
+
+### POST `/api/staff/queue`
+
+<!-- api-contract: POST /api/staff/queue -->
+
+| Часть | Контракт |
+| --- | --- |
+| Вход | `Idempotency-Key`; JSON strict `{ branch_id? (по умолчанию филиал карточки), service_ids (1–5, только свои услуги), client_id?, client_name?, client_phone? }`; `staff_id` не принимается |
+| Успех | `data: { entry, replayed }` |
+| Ошибки | 400; карточка; ошибки очереди |
+
+### POST `/api/staff/queue/[id]/call`
+
+<!-- api-contract: POST /api/staff/queue/[id]/call -->
+
+| Часть | Контракт |
+| --- | --- |
+| Что | как `POST /api/dashboard/queue/[id]/call`, только для своих талонов |
+| Успех | `data: { entry, changed, moved, conflict }` |
+| Ошибки | 403 `forbidden` для чужого талона; 404; 409; ошибки очереди |
+
+### POST `/api/staff/queue/[id]/start`
+
+<!-- api-contract: POST /api/staff/queue/[id]/start -->
+
+| Часть | Контракт |
+| --- | --- |
+| Что | как `POST /api/dashboard/queue/[id]/start`, только для своих талонов |
+| Успех | `data: { entry, changed, moved, conflict }` |
+| Ошибки | 403 `forbidden` для чужого талона; 404; 409; ошибки очереди |
+
+### POST `/api/staff/queue/[id]/done`
+
+<!-- api-contract: POST /api/staff/queue/[id]/done -->
+
+| Часть | Контракт |
+| --- | --- |
+| Что | как `POST /api/dashboard/queue/[id]/done`, только для своих талонов |
+| Успех | `data: { entry, changed, moved, conflict }` |
+| Ошибки | 403 `forbidden` для чужого талона; 404; 409; ошибки очереди |
+
+### POST `/api/staff/queue/[id]/skip`
+
+<!-- api-contract: POST /api/staff/queue/[id]/skip -->
+
+| Часть | Контракт |
+| --- | --- |
+| Что | как `POST /api/dashboard/queue/[id]/skip`, только для своих талонов |
+| Успех | `data: { entry, changed, moved, conflict }` |
+| Ошибки | 403 `forbidden` для чужого талона; 404; 409; ошибки очереди |
+
+### POST `/api/staff/queue/call-next`
+
+<!-- api-contract: POST /api/staff/queue/call-next -->
+
+| Часть | Контракт |
+| --- | --- |
+| Что | «Позвать следующего» в своей очереди |
+| Успех | `data: { entry, changed, moved, conflict }` |
+| Ошибки | 409 `walk_in_queue_empty`; ошибки очереди |
+
+Источники: [HTTP](../../apps/web/src/lib/walkInQueue/walkInQueueHttp.ts), [service](../../apps/web/src/lib/walkInQueue/walkInQueueService.ts), [schemas](../../apps/web/src/lib/walkInQueue/walkInQueueSchemas.ts), [SQL](../../supabase/migrations/20261213090000_walk_in_queue.sql), [тесты](../../apps/web/src/__tests__/lib/walkInQueue/walkInQueueHttp.test.ts), [SQL-тест](../../scripts/test-walk-in-queue-db.mjs).
+

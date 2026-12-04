@@ -14,6 +14,7 @@
 - [Планы и клиентские пакеты визитов](#планы-и-клиентские-пакеты-визитов)
 - [Заявки на бизнес и роли](#заявки-на-бизнес-и-роли)
 - [Обработка заявок и администраторы филиала](#обработка-заявок-и-администраторы-филиала)
+- [Живая очередь: ресепшен](#живая-очередь-ресепшен)
 
 ## Общие соглашения
 
@@ -130,7 +131,7 @@ Limiter normal/critical означает вызванный preset. С 2026-11-1
 | Часть | Контракт |
 | --- | --- |
 | Доступ | Как у POST: `is_super_admin` либо owner_id/owner-роль текущего бизнеса, иначе 403 `forbidden` |
-| Успех | `data: { contact_phone, contact_whatsapp, contact_email, website_url, tz, description, logo_url, shift_open_radius_m, audience, ranking_opt_out, review_requests_enabled }`; `ranking_opt_out` — бизнес не участвует в рейтинге мастеров ([RATINGS_V2](../RATINGS_V2.md)); `review_requests_enabled` — «Просить клиентов оставить отзыв» (по умолчанию `true`, [REVIEW_REQUESTS](../REVIEW_REQUESTS.md)); `audience` — для кого салон: `women`, `men` или `all` ([AUDIENCE_SPLIT](../AUDIENCE_SPLIT.md)); `tz` уже разрешён (`getBusinessTimezone`: пустой/неизвестный → Asia/Bishkek); `description` и `logo_url` — описание и фото салона (пакет 3, 30 ноября 2026), `null`, если их нет |
+| Успех | `data: { contact_phone, contact_whatsapp, contact_email, website_url, tz, description, logo_url, shift_open_radius_m, audience, ranking_opt_out, review_requests_enabled, walk_in_queue: { mode, max_waiting, max_wait_min, call_timeout_min, join_radius_m, requires_shift } }`; `walk_in_queue` — живая очередь ([WALK_IN_QUEUE](../WALK_IN_QUEUE.md) §6), `mode` `off` по умолчанию; `ranking_opt_out` — бизнес не участвует в рейтинге мастеров ([RATINGS_V2](../RATINGS_V2.md)); `review_requests_enabled` — «Просить клиентов оставить отзыв» (по умолчанию `true`, [REVIEW_REQUESTS](../REVIEW_REQUESTS.md)); `audience` — для кого салон: `women`, `men` или `all` ([AUDIENCE_SPLIT](../AUDIENCE_SPLIT.md)); `tz` уже разрешён (`getBusinessTimezone`: пустой/неизвестный → Asia/Bishkek); `description` и `logo_url` — описание и фото салона (пакет 3, 30 ноября 2026), `null`, если их нет |
 | Ошибки | 401/403; 404, если бизнеса нет; 500 при сбое чтения |
 ### GET `/api/dashboard/overview`
 
@@ -184,7 +185,7 @@ Limiter normal/critical означает вызванный preset. С 2026-11-1
 | Доступ | Manager direct, затем `is_super_admin` либо проверка owner_id/owner-роли текущего бизнеса |
 | Вход | Поля JSON `contact_phone`, `contact_whatsapp`, `contact_email`, `website_url` (строки либо null), `tz` (часовой пояс бизнеса, строка IANA, ARCH-11), `description` (описание салона, строка либо null; пакет 3), `shift_open_radius_m`, `audience` (для кого салон: `women`, `men` или `all`, [AUDIENCE_SPLIT](../AUDIENCE_SPLIT.md); другое значение — 400 validation) `rankingOptOut` (boolean: `true` — бизнес не участвует в рейтинге лучших мастеров, [RATINGS_V2](../RATINGS_V2.md)) и `reviewRequests` (boolean: «Просить клиентов оставить отзыв» после визита, `businesses.review_requests_enabled`, [REVIEW_REQUESTS](../REVIEW_REQUESTS.md); колонку пишет только сервер, триггер `businesses_guard_review_request_column`). Непустой строгий PATCH: меняются только переданные поля |
 | Проверки | Телефоны нормализуются и проверяются E.164; email trim/lowercase, формат и длина <=254; website только HTTPS; пустые строки/null очищают переданное поле; `tz` — зона, которую знает Intl (иначе 400 «Неизвестный часовой пояс»; БД проверяет её ещё раз, DB-16); `description` обрезается по краям, переводы строк Windows приводятся к `\n`, после этого не больше 500 символов (иначе 400 «Описание — не больше 500 символов»; CHECK `businesses_description_length` в БД), пустая строка или null очищают его; пропущенные поля сохраняются |
-| Limiter/успех | normal; `data` содержит четыре сохранённых контактных поля, `tz`, `description`, `logo_url`, `shift_open_radius_m`, `audience`, `ranking_opt_out` и `review_requests_enabled` |
+| Limiter/успех | normal; `data` содержит четыре сохранённых контактных поля, `tz`, `description`, `logo_url`, `shift_open_radius_m`, `audience`, `ranking_opt_out`, `review_requests_enabled` и `walk_in_queue_*` |
 | Ошибки | 403 forbidden без owner/super; 400 validation с details.field; 400 update_failed при ошибке БД; 404 not_found при отсутствии результата; общие исключения |
 
 **Проверено локально 9–10 ноября:** malformed JSON, пустой объект, неизвестные ключи и неверные типы отклоняются до записи по [schema](../../apps/web/src/lib/validation/businessUpdateSchemas.ts). One-field patch сохраняет остальные контакты; проверки [HTTP boundary](../../apps/web/src/__tests__/api/patchContracts.test.ts) и [service](../../apps/web/src/__tests__/lib/businessContactSettingsService.test.ts). Источники: [route](../../apps/web/src/app/api/dashboard/contact-settings/route.ts), [service](../../apps/web/src/lib/businessContactSettingsService.ts), [нормализация](../../apps/web/src/lib/businessContacts.ts), [isBusinessOwner](../../apps/web/src/lib/staffApplicationApprovalService.ts).
@@ -702,3 +703,87 @@ biz_id не в формате UUID отклоняется 400 invalid_input до
 Репозиторная функция `branch_admins_effective` получает бизнес **из переданного филиала** и сама не сверяет вызывающий manager-контекст; поэтому проверка выполняется в [HTTP service](../../apps/web/src/lib/branchAdminListHttpService.ts) до привилегированного вызова (исправлено 17 ноября 2026: раньше проверки не было, а синхронное чтение params давало undefined). Возвращённые записи могут повторять пользователя с разными source.
 
 Источники: [route](../../apps/web/src/app/dashboard/api/branches/[id]/admins/list/route.ts), [HTTP service](../../apps/web/src/lib/branchAdminListHttpService.ts), [определение RPC](../../supabase/migrations_archive/20250101000000_create_branch_admins_effective.sql), [поздние grants/revokes](../../supabase/migrations_archive/20260307000000_security_advisor_rls_and_revokes.sql).
+
+## Живая очередь: ресепшен
+
+Салонная часть очереди ([WALK_IN_QUEUE](../WALK_IN_QUEUE.md) §10). Доступ: сайт — cookie и текущий бизнес (`getBizContextForManagers`): цель из другого бизнеса — 404; приложение — Bearer и `managerAccessToBusiness` по бизнесу цели (иначе 403); затем SQL `_internal_booking_actor_allowed` (владелец, админ, менеджер, админ филиала). Limiter — route `normal`. Команда «Позвать» сразу после коммита отправляет «Мастер готов» клиенту (push, иначе Telegram) тем же кодом worker, если включён `BOOKING_NOTIFICATION_WORKER_ENABLED`; что не ушло, отправит cron. Ошибки очереди (`server.queue.*`, на языке запроса): 403 `walk_in_disabled`, `walk_in_blocked`, `walk_in_too_far` (`details: { distance_m, radius_m }`, расстояние округлено до 50 м), `forbidden`; 409 `walk_in_full`, `walk_in_no_time_today`, `walk_in_wait_too_long`, `walk_in_shift_not_open`, `walk_in_service_not_performed`, `walk_in_not_working_today`, `walk_in_staff_unavailable`, `walk_in_no_staff_available`, `walk_in_already_queued`, `walk_in_request_conflict`, `walk_in_invalid_transition`, `walk_in_queue_empty`; 429 `walk_in_daily_limit` и limiter; 400 `validation`, `location_required`, `location_imprecise`; 404 `not_found`; 503 `service_unavailable` (блокировка, повторить); 500 `internal` (текст БД наружу не выходит, причина — в Sentry).
+
+### GET `/api/dashboard/queue`
+
+<!-- api-contract: GET /api/dashboard/queue -->
+
+| Часть | Контракт |
+| --- | --- |
+| Вход | query strict `branch_id` |
+| Успех | `data: { queue_day, settings{mode,max_waiting,max_wait_min,call_timeout_min,join_radius_m,requires_shift}, staff[]{staff_id,name,working_today,shift,entries[]} }` — мастера, работающие в филиале сегодня или с талонами в нём; `entries` — активные талоны (вызванные и обслуживаемые первыми, затем ожидающие по очереди), вид талона для салона |
+| Ошибки | 400; 401/403; 404 филиал другого бизнеса или неизвестный; ошибки очереди |
+
+### POST `/api/dashboard/queue`
+
+<!-- api-contract: POST /api/dashboard/queue -->
+
+| Часть | Контракт |
+| --- | --- |
+| Вход | `Idempotency-Key`; JSON strict `{ branch_id, staff_id \| null (к любому), service_ids (1–5), client_id?, client_name? (≤100), client_phone? (≤32) }`: аккаунт, или имя и телефон, или никого («Клиент в зале») |
+| Успех | `data: { entry, replayed }` (вид для салона); без сообщений клиенту |
+| Ошибки | 400; 401/403; 404; ошибки очереди (`walk_in_disabled` при режиме `off`) |
+
+### POST `/api/dashboard/queue/[id]/call`
+
+<!-- api-contract: POST /api/dashboard/queue/[id]/call -->
+
+| Часть | Контракт |
+| --- | --- |
+| Что | позвать: статус `called`, запись переносится на «сейчас», если окно свободно, иначе `conflict`; клиенту «Мастер готов» |
+| Успех | `data: { entry, changed, moved, conflict }`: `entry` — вид талона для салона (`id, status, close_reason, booking_id, biz_id, branch_id, staff_id, queue_day, start_at, end_at, eta_start, position, people_ahead, joined_at, called_at, serving_at, closed_at, services[], origin, call_count, client_id, booking_status, client_name, client_phone`); `changed: false` — переход уже был (повтор безопасен); `moved` — запись перенесена на «сейчас»; `conflict` — запись, которая мешает позвать раньше (4.3): `{ booking_id, start_at, end_at, walk_in, client_name }` |
+| Ошибки | 401/403; 404 талон другого бизнеса или неизвестный; 409 `walk_in_invalid_transition`; ошибки очереди |
+
+### POST `/api/dashboard/queue/[id]/start`
+
+<!-- api-contract: POST /api/dashboard/queue/[id]/start -->
+
+| Часть | Контракт |
+| --- | --- |
+| Что | начать обслуживание: `serving` (тоже переносит на «сейчас») |
+| Успех | `data: { entry, changed, moved, conflict }`: `entry` — вид талона для салона (`id, status, close_reason, booking_id, biz_id, branch_id, staff_id, queue_day, start_at, end_at, eta_start, position, people_ahead, joined_at, called_at, serving_at, closed_at, services[], origin, call_count, client_id, booking_status, client_name, client_phone`); `changed: false` — переход уже был (повтор безопасен); `moved` — запись перенесена на «сейчас»; `conflict` — запись, которая мешает позвать раньше (4.3): `{ booking_id, start_at, end_at, walk_in, client_name }` |
+| Ошибки | 401/403; 404 талон другого бизнеса или неизвестный; 409 `walk_in_invalid_transition`; ошибки очереди |
+
+### POST `/api/dashboard/queue/[id]/done`
+
+<!-- api-contract: POST /api/dashboard/queue/[id]/done -->
+
+| Часть | Контракт |
+| --- | --- |
+| Что | готово: `done`; если визит закончился раньше — запись укорачивается до «сейчас», очередь сдвигается вперёд; «Выполнено» не ставится (закрытие смены) |
+| Успех | `data: { entry, changed, moved, conflict }`: `entry` — вид талона для салона (`id, status, close_reason, booking_id, biz_id, branch_id, staff_id, queue_day, start_at, end_at, eta_start, position, people_ahead, joined_at, called_at, serving_at, closed_at, services[], origin, call_count, client_id, booking_status, client_name, client_phone`); `changed: false` — переход уже был (повтор безопасен); `moved` — запись перенесена на «сейчас»; `conflict` — запись, которая мешает позвать раньше (4.3): `{ booking_id, start_at, end_at, walk_in, client_name }` |
+| Ошибки | 401/403; 404 талон другого бизнеса или неизвестный; 409 `walk_in_invalid_transition`; ошибки очереди |
+
+### POST `/api/dashboard/queue/[id]/skip`
+
+<!-- api-contract: POST /api/dashboard/queue/[id]/skip -->
+
+| Часть | Контракт |
+| --- | --- |
+| Что | не подошёл: `skipped`, запись «Не пришёл», клиенту `queue_closed` |
+| Успех | `data: { entry, changed, moved, conflict }`: `entry` — вид талона для салона (`id, status, close_reason, booking_id, biz_id, branch_id, staff_id, queue_day, start_at, end_at, eta_start, position, people_ahead, joined_at, called_at, serving_at, closed_at, services[], origin, call_count, client_id, booking_status, client_name, client_phone`); `changed: false` — переход уже был (повтор безопасен); `moved` — запись перенесена на «сейчас»; `conflict` — запись, которая мешает позвать раньше (4.3): `{ booking_id, start_at, end_at, walk_in, client_name }` |
+| Ошибки | 401/403; 404 талон другого бизнеса или неизвестный; 409 `walk_in_invalid_transition`; ошибки очереди |
+
+### POST `/api/dashboard/queue/[id]/remove`
+
+<!-- api-contract: POST /api/dashboard/queue/[id]/remove -->
+
+| Часть | Контракт |
+| --- | --- |
+| Что | убрать: `removed`, запись отменяется, клиенту `queue_closed` |
+| Успех | `data: { entry, changed, moved, conflict }`: `entry` — вид талона для салона (`id, status, close_reason, booking_id, biz_id, branch_id, staff_id, queue_day, start_at, end_at, eta_start, position, people_ahead, joined_at, called_at, serving_at, closed_at, services[], origin, call_count, client_id, booking_status, client_name, client_phone`); `changed: false` — переход уже был (повтор безопасен); `moved` — запись перенесена на «сейчас»; `conflict` — запись, которая мешает позвать раньше (4.3): `{ booking_id, start_at, end_at, walk_in, client_name }` |
+| Ошибки | 401/403; 404 талон другого бизнеса или неизвестный; 409 `walk_in_invalid_transition`; ошибки очереди |
+
+### POST `/api/dashboard/queue/staff/[staffId]/call-next`
+
+<!-- api-contract: POST /api/dashboard/queue/staff/[staffId]/call-next -->
+
+| Часть | Контракт |
+| --- | --- |
+| Что | «Позвать следующего»: первый ожидающий талон мастера сегодня, как `call` |
+| Успех | `data: { entry, changed, moved, conflict }`: `entry` — вид талона для салона (`id, status, close_reason, booking_id, biz_id, branch_id, staff_id, queue_day, start_at, end_at, eta_start, position, people_ahead, joined_at, called_at, serving_at, closed_at, services[], origin, call_count, client_id, booking_status, client_name, client_phone`); `changed: false` — переход уже был (повтор безопасен); `moved` — запись перенесена на «сейчас»; `conflict` — запись, которая мешает позвать раньше (4.3): `{ booking_id, start_at, end_at, walk_in, client_name }` |
+| Ошибки | 401/403; 404 мастер другого бизнеса; 409 `walk_in_queue_empty`; ошибки очереди |

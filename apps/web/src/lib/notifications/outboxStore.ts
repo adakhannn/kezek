@@ -31,6 +31,10 @@ export interface OutboxStore {
      * business to 10:00 (back to pending, no attempt spent); the new time, or null when it may go now.
      */
     deferReviewQuietHours(event: OutboxEvent): Promise<string | null>;
+    /** Why a walk-in queue event must not go out now, or null (walk_in_queue_skip_reason). */
+    queueSkipReason(event: OutboxEvent): Promise<string | null>;
+    /** Claims one pending walk-in queue event by id with the worker lease, or null (claim_booking_notification). */
+    claimById(eventId: string): Promise<OutboxEvent | null>;
 }
 
 /** Every DB HTTP request has its own deadline, including auth-admin lookups in preparation. */
@@ -78,6 +82,17 @@ export function createOutboxStore(admin: SupabaseClient): OutboxStore {
             const data = await rpc('defer_review_request_quiet_hours', identity(event));
             if (data !== null && typeof data !== 'string') throw new OutboxStoreError('OUTBOX_DATABASE_FAILED');
             return data || null;
+        },
+        queueSkipReason: async event => {
+            const data = await rpc('walk_in_queue_skip_reason', { p_event_id: event.id });
+            if (data !== null && typeof data !== 'string') throw new OutboxStoreError('OUTBOX_DATABASE_FAILED');
+            return data || null;
+        },
+        claimById: async eventId => {
+            const data = await rpc('claim_booking_notification', { p_event_id: eventId, p_lease_seconds: 90 });
+            if (data === null) return null;
+            if (typeof data !== 'object' || Array.isArray(data) || typeof (data as OutboxEvent).id !== 'string') throw new OutboxStoreError('OUTBOX_DATABASE_FAILED');
+            return data as OutboxEvent;
         },
     };
 }

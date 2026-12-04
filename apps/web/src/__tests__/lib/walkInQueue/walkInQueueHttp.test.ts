@@ -1,0 +1,208 @@
+jest.mock('@/lib/log', () => ({ logError: jest.fn(), logWarn: jest.fn(), logDebug: jest.fn() }));
+jest.mock('@/lib/requestAuthContext', () => ({ resolveRequestAuthContext: jest.fn(), hasBearerAuthorization: jest.fn() }));
+jest.mock('@/lib/authBiz', () => ({ getBizContextForManagers: jest.fn(), getStaffContextForRequest: jest.fn() }));
+jest.mock('@/lib/businessManagerAccess', () => ({ managerAccessToBusiness: jest.fn() }));
+jest.mock('@/lib/supabaseService', () => ({ getServiceClient: jest.fn() }));
+jest.mock('@/lib/rateLimit', () => ({
+    checkRateLimit: jest.fn(),
+    rateLimitDeniedResponse: jest.fn(() => new Response(JSON.stringify({ ok: false, error: 'rate_limit_exceeded' }), { status: 429 })),
+    RateLimitConfigs: { normal: { maxRequests: 30, windowMs: 60000, perSession: true } },
+}));
+jest.mock('@/lib/walkInQueue/queueNotifyNow', () => ({ sendQueueNotificationNow: jest.fn() }));
+
+import { NextResponse } from 'next/server';
+
+import { getBizContextForManagers, getStaffContextForRequest } from '@/lib/authBiz';
+import { managerAccessToBusiness } from '@/lib/businessManagerAccess';
+import { checkRateLimit, rateLimitDeniedResponse } from '@/lib/rateLimit';
+import { hasBearerAuthorization, resolveRequestAuthContext } from '@/lib/requestAuthContext';
+import { getServiceClient } from '@/lib/supabaseService';
+import { sendQueueNotificationNow } from '@/lib/walkInQueue/queueNotifyNow';
+import {
+    runQueueJoinHttp,
+    runQueueLeaveHttp,
+    runQueueMyHttp,
+    runQueuePreviewHttp,
+    runReceptionQueueActionHttp,
+    runReceptionQueueAddHttp,
+    runReceptionQueueCallNextHttp,
+    runReceptionQueueHttp,
+    runStaffQueueActionHttp,
+    runStaffQueueAddHttp,
+    runStaffQueueCallNextHttp,
+    runStaffQueueHttp,
+} from '@/lib/walkInQueue/walkInQueueHttp';
+
+const BRANCH = '11111111-1111-4111-8111-111111111111';
+const STAFF = '22222222-2222-4222-8222-222222222222';
+const SERVICE = '33333333-3333-4333-8333-333333333333';
+const ENTRY = '44444444-4444-4444-8444-444444444444';
+const KEY = '55555555-5555-4555-8555-555555555555';
+const entry = { id: ENTRY, status: 'waiting', booking_id: 'booking-1' };
+
+/** The service client: table reads by id give `rows[table]`, rpc gives `rpcResult`. */
+function fakeAdmin(rows: Record<string, { biz_id: string } | null>, rpcResult: { data: unknown; error: unknown }) {
+    const from = jest.fn((table: string) => {
+        const chain = {
+            select: jest.fn(() => chain),
+            eq: jest.fn(() => chain),
+            maybeSingle: jest.fn(async () => ({ data: rows[table] ?? null, error: null })),
+        };
+        return chain;
+    });
+    return { from, rpc: jest.fn().mockResolvedValue(rpcResult) };
+}
+
+const json = (url: string, body: unknown, headers: Record<string, string> = { 'Idempotency-Key': KEY }) =>
+    new Request(url, { method: 'POST', headers: { 'Content-Type': 'application/json', ...headers }, body: JSON.stringify(body) });
+const params = (values: Record<string, string>) => ({ params: Promise.resolve(values) });
+
+let admin: ReturnType<typeof fakeAdmin>;
+
+beforeEach(() => {
+    jest.resetAllMocks();
+    admin = fakeAdmin({ branches: { biz_id: 'biz-1' }, walk_in_queue_entries: { biz_id: 'biz-1' }, staff: { biz_id: 'biz-1' } },
+        { data: { entry, replayed: false }, error: null });
+    jest.mocked(getServiceClient).mockReturnValue(admin as never);
+    jest.mocked(checkRateLimit).mockResolvedValue({ success: true, limit: 5, remaining: 4, reset: 0 });
+    jest.mocked(rateLimitDeniedResponse).mockImplementation(() => NextResponse.json({ ok: false, error: 'rate_limit_exceeded' }, { status: 429 }));
+    jest.mocked(resolveRequestAuthContext).mockResolvedValue({ supabase: {}, user: { id: 'client-user' }, authSource: 'bearer' } as never);
+    jest.mocked(hasBearerAuthorization).mockReturnValue(false);
+    jest.mocked(getBizContextForManagers).mockResolvedValue({ userId: 'manager-user', bizId: 'biz-1' } as never);
+    jest.mocked(getStaffContextForRequest).mockResolvedValue({ userId: 'master-user', staffId: STAFF, bizId: 'biz-1', branchId: BRANCH } as never);
+});
+
+describe('client', () => {
+    test('join needs a session', async () => {
+        const denied = NextResponse.json({ ok: false, error: 'auth' }, { status: 401 });
+        jest.mocked(resolveRequestAuthContext).mockResolvedValue(denied);
+        expect(await runQueueJoinHttp(json('http://localhost/api/queue/join', {}))).toBe(denied);
+        expect(admin.rpc).not.toHaveBeenCalled();
+    });
+
+    test('join needs an Idempotency-Key and a valid body', async () => {
+        const body = { branch_id: BRANCH, staff_id: STAFF, service_ids: [SERVICE] };
+        expect((await runQueueJoinHttp(json('http://localhost/api/queue/join', body, {}))).status).toBe(400);
+        expect((await runQueueJoinHttp(json('http://localhost/api/queue/join', { ...body, service_ids: [] }))).status).toBe(400);
+        expect((await runQueueJoinHttp(json('http://localhost/api/queue/join', { ...body, service_ids: [SERVICE, SERVICE] }))).status).toBe(400);
+        expect((await runQueueJoinHttp(json('http://localhost/api/queue/join', { ...body, client_id: STAFF }))).status).toBe(400);
+        expect(admin.rpc).not.toHaveBeenCalled();
+    });
+
+    test('join takes the business from the branch and the actor from the session, not the body', async () => {
+        const response = await runQueueJoinHttp(json('http://localhost/api/queue/join',
+            { branch_id: BRANCH, staff_id: null, service_ids: [SERVICE], lat: 40.5, lon: 72.8, accuracy_m: 20 }));
+        expect(response.status).toBe(200);
+        expect(await response.json()).toEqual({ ok: true, data: { entry, replayed: false } });
+        expect(checkRateLimit).toHaveBeenCalledWith(expect.any(Request), { maxRequests: 5, windowMs: 600000, identifier: 'client-user' }, '/api/queue/join');
+        expect(admin.rpc).toHaveBeenCalledWith('walk_in_join', {
+            p_request_id: KEY, p_actor: 'client-user', p_origin: 'client_app',
+            p_payload: { biz_id: 'biz-1', branch_id: BRANCH, staff_id: null, service_ids: [SERVICE], lat: 40.5, lon: 72.8, accuracy_m: 20 },
+        });
+    });
+
+    test('the website session joins as client_web; the join budget is per account', async () => {
+        jest.mocked(resolveRequestAuthContext).mockResolvedValue({ supabase: {}, user: { id: 'client-user' }, authSource: 'cookie' } as never);
+        jest.mocked(checkRateLimit).mockResolvedValue({ success: false, limit: 5, remaining: 0, reset: 0, retryAfter: 300 });
+        expect((await runQueueJoinHttp(json('http://localhost/api/queue/join', { branch_id: BRANCH, staff_id: null, service_ids: [SERVICE] }))).status).toBe(429);
+        expect(admin.rpc).not.toHaveBeenCalled();
+    });
+
+    test('a closed or unknown branch is 404 before any command', async () => {
+        admin = fakeAdmin({ branches: null }, { data: null, error: null });
+        jest.mocked(getServiceClient).mockReturnValue(admin as never);
+        expect((await runQueueJoinHttp(json('http://localhost/api/queue/join', { branch_id: BRANCH, staff_id: null, service_ids: [SERVICE] }))).status).toBe(404);
+        expect(admin.rpc).not.toHaveBeenCalled();
+    });
+
+    test('preview: a master or «any master», repeated service_id', async () => {
+        admin.rpc.mockResolvedValue({ data: { available: true, staff_id: STAFF, position: 2, waiting_count: 1, eta_start: 'x', options: [] }, error: null });
+        const ok = await runQueuePreviewHttp(new Request(`http://localhost/api/queue/preview?branch_id=${BRANCH}&any=1&service_id=${SERVICE}`));
+        expect(ok.status).toBe(200);
+        expect(admin.rpc).toHaveBeenCalledWith('walk_in_preview', expect.objectContaining({ p_staff: null, p_service_ids: [SERVICE], p_origin: 'client_app' }));
+        expect((await runQueuePreviewHttp(new Request(`http://localhost/api/queue/preview?branch_id=${BRANCH}&service_id=${SERVICE}`))).status).toBe(400);
+        expect((await runQueuePreviewHttp(new Request(`http://localhost/api/queue/preview?branch_id=${BRANCH}&staff_id=${STAFF}&any=1&service_id=${SERVICE}`))).status).toBe(400);
+    });
+
+    test('my tickets and leave act as the session user', async () => {
+        admin.rpc.mockResolvedValueOnce({ data: [entry], error: null });
+        expect(await (await runQueueMyHttp(new Request('http://localhost/api/queue/my'))).json()).toEqual({ ok: true, data: { items: [entry] } });
+        expect(admin.rpc).toHaveBeenLastCalledWith('walk_in_client_entries', { p_client: 'client-user' });
+        admin.rpc.mockResolvedValueOnce({ data: { entry: { ...entry, status: 'left' }, changed: true, moved: false, conflict: null, notify_event_id: null }, error: null });
+        const left = await runQueueLeaveHttp(json(`http://localhost/api/queue/${ENTRY}/leave`, {}), params({ id: ENTRY }));
+        expect((await left.json()).data.entry.status).toBe('left');
+        expect(admin.rpc).toHaveBeenLastCalledWith('walk_in_command', { p_entry_id: ENTRY, p_action: 'leave', p_actor: 'client-user', p_as: 'client' });
+    });
+
+    test('another client\'s ticket is the same 404 as a missing one', async () => {
+        admin.rpc.mockResolvedValue({ data: null, error: { message: 'WALK_IN_NOT_FOUND', code: 'P0002' } });
+        expect((await runQueueLeaveHttp(json(`http://localhost/api/queue/${ENTRY}/leave`, {}), params({ id: ENTRY }))).status).toBe(404);
+    });
+});
+
+describe('reception', () => {
+    test('the website acts in its current business: another business\'s branch is 404', async () => {
+        jest.mocked(getBizContextForManagers).mockResolvedValue({ userId: 'manager-user', bizId: 'biz-2' } as never);
+        expect((await runReceptionQueueHttp(new Request(`http://localhost/api/dashboard/queue?branch_id=${BRANCH}`))).status).toBe(404);
+        expect(admin.rpc).not.toHaveBeenCalled();
+    });
+
+    test('the reception screen of a branch', async () => {
+        admin.rpc.mockResolvedValue({ data: { queue_day: '2026-12-04', settings: {}, staff: [] }, error: null });
+        expect((await runReceptionQueueHttp(new Request(`http://localhost/api/dashboard/queue?branch_id=${BRANCH}`))).status).toBe(200);
+        expect(admin.rpc).toHaveBeenCalledWith('walk_in_staff_queue', { p_biz: 'biz-1', p_branch: BRANCH, p_staff: null, p_actor: 'manager-user', p_as: 'reception' });
+    });
+
+    test('the app (Bearer) must manage the business of the target', async () => {
+        jest.mocked(hasBearerAuthorization).mockReturnValue(true);
+        jest.mocked(managerAccessToBusiness).mockResolvedValue('none');
+        expect((await runReceptionQueueActionHttp(json(`http://localhost/api/dashboard/queue/${ENTRY}/call`, {}), params({ id: ENTRY }), 'call')).status).toBe(403);
+        expect(admin.rpc).not.toHaveBeenCalled();
+        jest.mocked(managerAccessToBusiness).mockResolvedValue('manager');
+        admin.rpc.mockResolvedValue({ data: { entry: { ...entry, status: 'called' }, changed: true, moved: true, conflict: null, notify_event_id: 'event-1' }, error: null });
+        const called = await runReceptionQueueActionHttp(json(`http://localhost/api/dashboard/queue/${ENTRY}/call`, {}), params({ id: ENTRY }), 'call');
+        expect(await called.json()).toEqual({ ok: true, data: { entry: { ...entry, status: 'called' }, changed: true, moved: true, conflict: null } });
+        expect(admin.rpc).toHaveBeenCalledWith('walk_in_command', { p_entry_id: ENTRY, p_action: 'call', p_actor: 'client-user', p_as: 'reception' });
+        expect(sendQueueNotificationNow).toHaveBeenCalledWith('event-1');
+    });
+
+    test('adding a ticket passes the desk client and needs an Idempotency-Key', async () => {
+        const body = { branch_id: BRANCH, staff_id: STAFF, service_ids: [SERVICE], client_name: 'Гость', client_phone: '+996700000000' };
+        expect((await runReceptionQueueAddHttp(json('http://localhost/api/dashboard/queue', body, {}))).status).toBe(400);
+        expect((await runReceptionQueueAddHttp(json('http://localhost/api/dashboard/queue', body))).status).toBe(200);
+        expect(admin.rpc).toHaveBeenCalledWith('walk_in_join', {
+            p_request_id: KEY, p_actor: 'manager-user', p_origin: 'reception',
+            p_payload: { biz_id: 'biz-1', branch_id: BRANCH, staff_id: STAFF, service_ids: [SERVICE], client_id: null, client_name: 'Гость', client_phone: '+996700000000' },
+        });
+    });
+
+    test('call-next is scoped by the master\'s business', async () => {
+        admin.rpc.mockResolvedValue({ data: { entry, changed: true, moved: false, conflict: { booking_id: 'b2' }, notify_event_id: null }, error: null });
+        const response = await runReceptionQueueCallNextHttp(json(`http://localhost/api/dashboard/queue/staff/${STAFF}/call-next`, {}), params({ staffId: STAFF }));
+        expect((await response.json()).data.conflict).toEqual({ booking_id: 'b2' });
+        expect(admin.rpc).toHaveBeenCalledWith('walk_in_call_next', { p_staff_id: STAFF, p_actor: 'manager-user', p_as: 'reception' });
+        expect(sendQueueNotificationNow).toHaveBeenCalledWith(null);
+    });
+});
+
+describe('master', () => {
+    test('the master reads and calls only through the own staff context', async () => {
+        admin.rpc.mockResolvedValue({ data: { queue_day: '2026-12-04', settings: {}, staff: [] }, error: null });
+        await runStaffQueueHttp(new Request('http://localhost/api/staff/queue'));
+        expect(admin.rpc).toHaveBeenCalledWith('walk_in_staff_queue', { p_biz: 'biz-1', p_branch: null, p_staff: STAFF, p_actor: 'master-user', p_as: 'staff' });
+        admin.rpc.mockResolvedValue({ data: { entry, changed: true, moved: false, conflict: null, notify_event_id: null }, error: null });
+        await runStaffQueueCallNextHttp(json('http://localhost/api/staff/queue/call-next', {}));
+        expect(admin.rpc).toHaveBeenLastCalledWith('walk_in_call_next', { p_staff_id: STAFF, p_actor: 'master-user', p_as: 'staff' });
+        await runStaffQueueActionHttp(json(`http://localhost/api/staff/queue/${ENTRY}/done`, {}), params({ id: ENTRY }), 'done');
+        expect(admin.rpc).toHaveBeenLastCalledWith('walk_in_command', { p_entry_id: ENTRY, p_action: 'done', p_actor: 'master-user', p_as: 'staff' });
+    });
+
+    test('the master adds to the own queue in the branch of the context', async () => {
+        await runStaffQueueAddHttp(json('http://localhost/api/staff/queue', { service_ids: [SERVICE] }));
+        expect(admin.rpc).toHaveBeenCalledWith('walk_in_join', {
+            p_request_id: KEY, p_actor: 'master-user', p_origin: 'staff',
+            p_payload: { biz_id: 'biz-1', branch_id: BRANCH, staff_id: STAFF, service_ids: [SERVICE], client_id: null, client_name: null, client_phone: null },
+        });
+        expect((await runStaffQueueAddHttp(json('http://localhost/api/staff/queue', { service_ids: [SERVICE], staff_id: STAFF }))).status).toBe(400);
+    });
+});

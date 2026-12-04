@@ -25,6 +25,21 @@ describe('businessContactSettingsService', () => {
         expect(await updateBusinessContactSettings({ admin, bizId: 'biz-1', input: { reviewRequests: 'no' } })).toMatchObject({ ok: false, status: 400 });
     });
 
+    test('the live queue (docs/WALK_IN_QUEUE.md §6): mode and limits are written with the table bounds', async () => {
+        const query = {
+            update: jest.fn().mockReturnThis(), eq: jest.fn().mockReturnThis(), select: jest.fn().mockReturnThis(),
+            maybeSingle: jest.fn().mockResolvedValue({ data: { walk_in_queue_mode: 'staff' }, error: null }),
+        };
+        const admin = { from: jest.fn().mockReturnValue(query) };
+        expect(await updateBusinessContactSettings({ admin, bizId: 'biz-1', input: { walkInQueue: { mode: 'staff', maxWaiting: 8, joinRadiusM: null } } }))
+            .toMatchObject({ ok: true });
+        expect(query.update).toHaveBeenCalledWith({ walk_in_queue_mode: 'staff', walk_in_max_waiting: 8, walk_in_join_radius_m: null });
+        expect(query.select.mock.calls[0][0]).toContain('walk_in_queue_mode');
+        for (const walkInQueue of [{ mode: 'all' }, { maxWaiting: 21 }, { maxWaitMin: 10 }, { callTimeoutMin: 0 }, { joinRadiusM: 20 }, { other: 1 }]) {
+            expect(await updateBusinessContactSettings({ admin, bizId: 'biz-1', input: { walkInQueue } })).toMatchObject({ ok: false, status: 400 });
+        }
+    });
+
     test.each([null, [], {}, 42, { contact_email: false }, { website_url: 'http://unsafe.example' }, { unknown: 'value' }])(
         'rejects invalid input before any write: %j', async (input) => {
             const admin = { from: jest.fn() };

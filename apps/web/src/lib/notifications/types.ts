@@ -21,8 +21,18 @@ export function isReminderType(type: OutboxEventType): type is ReminderType {
  */
 export type ReviewRequestType = 'review_request' | 'review_reminder';
 
+/**
+ * Walk-in queue messages (docs/WALK_IN_QUEUE.md §7, migration 20261213090100): queued by the queue
+ * commands, planned by queueEventPlanner (one channel: push, else Telegram).
+ */
+export type QueueEventType = 'queue_joined' | 'queue_next' | 'queue_called' | 'queue_closed';
+
 /** Every event type of booking_notification_outbox. */
-export type OutboxEventType = BookingEventType | ReviewRequestType;
+export type OutboxEventType = BookingEventType | ReviewRequestType | QueueEventType;
+
+export function isQueueEventType(type: OutboxEventType): type is QueueEventType {
+    return type === 'queue_joined' || type === 'queue_next' || type === 'queue_called' || type === 'queue_closed';
+}
 
 export function isReviewRequestType(type: OutboxEventType): type is ReviewRequestType {
     return type === 'review_request' || type === 'review_reminder';

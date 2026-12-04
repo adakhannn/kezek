@@ -1,0 +1,31 @@
+// Server messages of the walk-in queue (docs/WALK_IN_QUEUE.md, FE-10): each value is the exact Russian text a
+// service returns in an API response, or a pattern of it with {placeholders}; ky and en translate it. Not part of
+// the client bundle: only src/lib/serverMessages.ts and the queue services import these.
+export const serverQueueRu = {
+    'server.queue.disabled': 'Очередь в этом салоне сейчас не работает',
+    'server.queue.full': 'К этому мастеру уже много ожидающих. Запишитесь на время.',
+    'server.queue.noTimeToday': 'Сегодня у мастера нет свободного времени. Запишитесь на другой день.',
+    'server.queue.waitTooLong': 'Ждать придётся слишком долго. Запишитесь на найденное время.',
+    'server.queue.shiftNotOpen': 'Мастер ещё не открыл смену',
+    'server.queue.serviceNotPerformed': 'Мастер не выполняет эту услугу',
+    'server.queue.notWorkingToday': 'Мастер сегодня не работает в этом филиале',
+    'server.queue.staffUnavailable': 'Мастер сейчас не принимает очередь',
+    'server.queue.noStaffAvailable': 'Сейчас нет мастеров, к которым можно встать в очередь',
+    'server.queue.alreadyQueued': 'Уже есть активное место в очереди',
+    'server.queue.blocked': 'Встать в очередь самостоятельно сейчас нельзя. Попросите администратора поставить вас в очередь.',
+    'server.queue.dailyLimit': 'Сегодня вы уже трижды вставали в очередь',
+    'server.queue.locationRequired': 'Разрешите доступ к геопозиции, чтобы встать в очередь',
+    'server.queue.locationImprecise': 'Геопозиция определена слишком неточно. Попробуйте ещё раз у окна или на улице.',
+    'server.queue.tooFar': 'Встать в очередь можно только рядом с салоном: до филиала {distance} м, нужно не дальше {radius} м',
+    'server.queue.requestConflict': 'Этот запрос уже использован для другого места в очереди. Обновите экран и повторите.',
+    'server.queue.invalidTransition': 'Место в очереди уже изменилось. Обновите экран.',
+    'server.queue.queueEmpty': 'В очереди к мастеру никого нет',
+    'server.queue.serviceNotFound': 'Услуга недоступна для очереди в этом филиале',
+    'server.queue.invalidRequest': 'Проверьте данные для очереди',
+    'server.queue.notFound': 'Место в очереди не найдено',
+    'server.queue.branchNotFound': 'Филиал не найден или не работает',
+    'server.queue.forbidden': 'Нет доступа к очереди этого мастера',
+    'server.queue.busy': 'Очередь сейчас занята. Повторите через несколько секунд.',
+    'server.queue.failed': 'Не удалось выполнить действие с очередью',
+    'server.queue.rescheduleNotAllowed': 'Место в живой очереди нельзя перенести. Выйдите из очереди и запишитесь на время.',
+} as const;
