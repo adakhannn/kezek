@@ -2,6 +2,8 @@
  * Расчёт сумм по позициям смены и корректировкам.
  */
 
+import { fromMoneyCents, toMoneyCents } from './money';
+
 export interface ShiftItem {
     serviceAmount?: number | null;
     consumablesAmount?: number | null;
@@ -13,23 +15,23 @@ export interface ShiftAdjustment {
 }
 
 export function calculateTotalServiceAmount(items: ShiftItem[]): number {
-    return items.reduce((sum, it) => {
+    return fromMoneyCents(items.reduce((sum, it) => {
         const amount =
             typeof it.serviceAmount === 'number' && !Number.isNaN(it.serviceAmount)
                 ? it.serviceAmount
                 : 0;
-        return sum + (amount >= 0 ? amount : 0);
-    }, 0);
+        return sum + (amount >= 0 ? toMoneyCents(amount) : 0);
+    }, 0));
 }
 
 export function calculateTotalConsumables(items: ShiftItem[]): number {
-    return items.reduce((sum, it) => {
+    return fromMoneyCents(items.reduce((sum, it) => {
         const amount =
             typeof it.consumablesAmount === 'number' && !Number.isNaN(it.consumablesAmount)
                 ? it.consumablesAmount
                 : 0;
-        return sum + (amount >= 0 ? amount : 0);
-    }, 0);
+        return sum + (amount >= 0 ? toMoneyCents(amount) : 0);
+    }, 0));
 }
 
 export function applyAdjustmentsToTotals(
@@ -57,15 +59,15 @@ export function applyAdjustmentsToTotals(
                     : 0;
 
             return {
-                serviceDelta: acc.serviceDelta + service,
-                consumablesDelta: acc.consumablesDelta + consumables,
+                serviceDelta: acc.serviceDelta + toMoneyCents(service),
+                consumablesDelta: acc.consumablesDelta + toMoneyCents(consumables),
             };
         },
         { serviceDelta: 0, consumablesDelta: 0 },
     );
 
-    const totalAmount = Math.max(0, baseTotalAmount + deltas.serviceDelta);
-    const totalConsumables = Math.max(0, baseTotalConsumables + deltas.consumablesDelta);
+    const totalAmount = fromMoneyCents(Math.max(0, toMoneyCents(baseTotalAmount) + deltas.serviceDelta));
+    const totalConsumables = fromMoneyCents(Math.max(0, toMoneyCents(baseTotalConsumables) + deltas.consumablesDelta));
 
     return { totalAmount, totalConsumables };
 }

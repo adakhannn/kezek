@@ -2,6 +2,7 @@
   "extends": "../shared-client/tsconfig.json",
   "compilerOptions": {
     "rootDir": "src",
+    "lib": ["ES2017", "ES2020.BigInt"],
     "outDir": "dist"
   },
   "include": [

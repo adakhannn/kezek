@@ -3,6 +3,7 @@
  */
 
 import { calculateTopupAmount } from './guarantee';
+import { fromMoneyCents, toMoneyCents } from './money';
 
 export interface DisplayShares {
     masterShare: number;
@@ -18,7 +19,7 @@ export function calculateDisplayShares(
     if (isOpen && guaranteedAmount !== null && guaranteedAmount !== undefined) {
         const topupAmount = calculateTopupAmount(guaranteedAmount, baseMasterShare);
         const finalMasterShare = guaranteedAmount > baseMasterShare ? guaranteedAmount : baseMasterShare;
-        const finalSalonShare = Math.max(0, baseSalonShare - topupAmount);
+        const finalSalonShare = fromMoneyCents(Math.max(0, toMoneyCents(baseSalonShare) - toMoneyCents(topupAmount)));
 
         return {
             masterShare: Math.round(finalMasterShare * 100) / 100,

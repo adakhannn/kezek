@@ -90,4 +90,13 @@ describe('staffFinanceStatsService', () => {
             shifts: [expect.objectContaining({ hours_worked: null })],
         } });
     });
+    test('sums money in tyiyn, without float drift', async () => {
+        const closed = { status: 'closed', consumables_amount: 0.1, guaranteed_amount: 0, topup_amount: 0, hours_worked: null, percent_master: 60, percent_salon: 40 };
+        const { run } = setup([
+            { ...closed, id: 'a', shift_date: '2024-01-15', total_amount: 1048.05, master_share: 629, salon_share: 419.15 },
+            { ...closed, id: 'b', shift_date: '2024-01-15', total_amount: 850.15, master_share: 510, salon_share: 340.35 },
+        ]);
+        const result = await run('period=day&date=2024-01-15');
+        expect(result).toMatchObject({ ok: true, stats: { totalAmount: 1898.2, totalSalon: 759.5, totalConsumables: 0.2 } });
+    });
 });

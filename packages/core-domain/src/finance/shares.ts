@@ -2,15 +2,15 @@
  * Расчёт базовых долей мастера и салона.
  */
 
-import { normalizePercentages } from './normalize';
+import { calculateMasterShareExact, fromMoneyCents, toMoneyCents } from './money';
 
 export function calculateBaseMasterShare(
     totalAmount: number,
     percentMaster: number,
     percentSalon: number,
 ): number {
-    const normalized = normalizePercentages(percentMaster, percentSalon);
-    return Math.round((totalAmount * normalized.master) / 100);
+    // Same rounding as the SQL shift commands (round(total * pm / (pm + ps))).
+    return calculateMasterShareExact(totalAmount, percentMaster, percentSalon);
 }
 
 export function calculateBaseSalonShare(
@@ -19,9 +19,9 @@ export function calculateBaseSalonShare(
     percentMaster: number,
     percentSalon: number,
 ): number {
-    const normalized = normalizePercentages(percentMaster, percentSalon);
-    const shareFromAmount = Math.round((totalAmount * normalized.salon) / 100);
-    return shareFromAmount + totalConsumables;
+    // The salon gets the rounding remainder, as in SQL: total - master + consumables.
+    const master = calculateMasterShareExact(totalAmount, percentMaster, percentSalon);
+    return fromMoneyCents(toMoneyCents(totalAmount) - toMoneyCents(master) + toMoneyCents(totalConsumables));
 }
 
 export function calculateBaseShares(
@@ -35,7 +35,7 @@ export function calculateBaseShares(
     return {
         masterShare,
         // Assign the rounding remainder to the salon so the revenue split is conserved.
-        salonShare: totalAmount - masterShare + totalConsumables,
+        salonShare: fromMoneyCents(toMoneyCents(totalAmount) - toMoneyCents(masterShare) + toMoneyCents(totalConsumables)),
     };
 }
 

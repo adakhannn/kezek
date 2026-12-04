@@ -1,4 +1,6 @@
-﻿import { publicErrorMessage } from '@/lib/apiErrorHandler';
+﻿import { sumMoney } from '@core-domain/finance/money';
+
+import { publicErrorMessage } from '@/lib/apiErrorHandler';
 import { readFinanceReport, readFinanceReportToday, financeReportWorkedHours, type FinanceReport, type ReportClient } from '@/lib/finance/reportSnapshot';
 import type { StaffFinanceStatsPeriod, StaffFinanceStatsShiftItem } from '@/lib/finance/types';
 import { logDebug, logError } from '@/lib/log';
@@ -122,16 +124,17 @@ export async function runStaffFinanceStats({
         shifts: mappedShifts,
     };
 
+    // Money is summed in tyiyn: float sums left 1898.1999999999998 on the page.
+    stats.totalAmount = sumMoney(mappedShifts.map((shift) => shift.total_amount));
+    stats.totalMaster = sumMoney(mappedShifts.map((shift) => shift.master_share));
+    stats.totalSalon = sumMoney(mappedShifts.map((shift) => shift.salon_share));
+    stats.totalConsumables = sumMoney(mappedShifts.map((shift) => shift.consumables_amount));
+    stats.totalBaseMasterShare = sumMoney(mappedShifts.map((shift) => shift.base_master_share));
+    stats.totalBaseSalonShare = sumMoney(mappedShifts.map((shift) => shift.base_salon_share));
+    stats.totalGuaranteedAmount = sumMoney(mappedShifts.map((shift) => shift.guaranteed_amount));
+    stats.totalTopupAmount = sumMoney(mappedShifts.map((shift) => shift.topup_amount));
     for (const shift of mappedShifts) {
-        stats.totalAmount += shift.total_amount;
-        stats.totalMaster += shift.master_share;
-        stats.totalSalon += shift.salon_share;
-        stats.totalConsumables += shift.consumables_amount;
         stats.totalLateMinutes += shift.late_minutes;
-        stats.totalBaseMasterShare += shift.base_master_share;
-        stats.totalBaseSalonShare += shift.base_salon_share;
-        stats.totalGuaranteedAmount += shift.guaranteed_amount;
-        stats.totalTopupAmount += shift.topup_amount;
         stats.hasGuaranteedPayment ||= shift.topup_amount > 0;
     }
 
