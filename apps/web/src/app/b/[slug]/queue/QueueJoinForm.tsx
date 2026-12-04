@@ -204,6 +204,11 @@ export function QueueJoinForm({
             {serviceIds.length > 0 ? (
                 <fieldset aria-busy={loadingPreview}>
                     <legend className="type-label text-[var(--text-secondary)]">{t('queue.client.master')}</legend>
+                    {loadingPreview && !preview && !previewFailed ? (
+                        <p className="type-caption mt-2 text-[var(--text-muted)]" role="status" data-testid="walk-in-queue-preview-loading">
+                            {t('queue.client.previewLoading')}
+                        </p>
+                    ) : null}
                     {previewFailed ? <AlertBanner variant="danger" compact className="mt-2" message={t('queue.client.previewError')} /> : null}
                     {refusedForAll ? (
                         <AlertBanner variant="warning" compact className="mt-2" message={refusalText(preview.reason, t)} />

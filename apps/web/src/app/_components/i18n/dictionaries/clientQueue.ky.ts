@@ -40,6 +40,7 @@ export const clientQueueKy = {
     'queue.client.location.unavailable': 'Геопозицияны аныктоо мүмкүн болгон жок. Геолокация күйгүзүлгөнүн текшерип, кайра аракет кылыңыз.',
     'queue.client.loadError': 'Салондун кезегин ачуу мүмкүн болгон жок',
     'queue.client.previewError': 'Кезектеги убакытты билүү мүмкүн болгон жок',
+    'queue.client.previewLoading': 'Чеберлерди текшерип жатабыз…',
     'queue.client.unavailable.title': 'Азыр кезекке турууга болбойт',
     'queue.client.unavailable.message': 'Салондо сменада чеберлер жок же кезек өчүк. Ыңгайлуу убакытка жазылыңыз.',
     'queue.client.book': 'Убакытка жазылуу',

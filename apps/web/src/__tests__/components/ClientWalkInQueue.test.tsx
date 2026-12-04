@@ -115,6 +115,20 @@ describe('join form', () => {
         expect((screen.getByRole('radio', { name: /Эрлан/ }) as HTMLInputElement).disabled).toBe(true);
     });
 
+    test('while the preview loads the form says so; when nobody works today it explains why', async () => {
+        let answer: (value: unknown) => void = () => undefined;
+        routes['/api/queue/preview'] = () => new Promise((resolve) => { answer = resolve; });
+        renderBlock();
+        fireEvent.click(await screen.findByTestId('walk-in-queue-open'));
+        fireEvent.click(screen.getByRole('checkbox', { name: /Стрижка/ }));
+        expect((await screen.findByTestId('walk-in-queue-preview-loading')).textContent).toBe(clientQueueRu['queue.client.previewLoading']);
+        await act(async () => {
+            answer({ ok: true, status: 200, json: async () => ({ ok: true, data: { staff_id: null, available: false, reason: 'no_staff_available', eta_start: null, position: null, waiting_count: null, options: [] } }) });
+        });
+        expect(await screen.findByText(clientQueueRu['queue.client.reason.noStaffAvailable'])).toBeTruthy();
+        expect(screen.queryByTestId('walk-in-queue-preview-loading')).toBeNull();
+    });
+
     test('joins with the confirmation line and one Idempotency-Key per form, then opens «Моя очередь»', async () => {
         routes['/api/queue/join'] = () => reply(503, { ok: false, error: 'service_unavailable', message: 'Повторите' });
         await openForm();
@@ -196,15 +210,19 @@ describe('«Моя очередь»', () => {
         expect(screen.queryByTestId('my-queue-leave')).toBeNull();
     });
 
-    test('«Выйти из очереди» asks first, then leaves and reloads', async () => {
-        const confirm = jest.spyOn(window, 'confirm').mockReturnValueOnce(false).mockReturnValueOnce(true);
+    test('«Выйти из очереди» asks in the site dialog first, then leaves and reloads', async () => {
+        const confirm = jest.spyOn(window, 'confirm');
         render(<MyQueueClient />);
         fireEvent.click(await screen.findByTestId('my-queue-leave'));
+        expect(screen.getByText(clientQueueRu['queue.client.leave.message'])).toBeTruthy();
+        fireEvent.click(screen.getByRole('button', { name: walkInQueueRu['queue.add.cancel'] }));
         expect(fetchMock.mock.calls.some(([url]) => url === '/api/queue/e1/leave')).toBe(false);
         routes['/api/queue/my'] = () => ok({ items: [ticket({ status: 'left', closed_at: '2026-12-04T09:00:00Z' })] });
         fireEvent.click(screen.getByTestId('my-queue-leave'));
+        fireEvent.click(screen.getByRole('button', { name: clientQueueRu['queue.client.leave.confirm'] }));
         expect((await screen.findByTestId('my-queue-closed')).textContent).toBe(clientQueueRu['queue.client.closed.clientLeft']);
         expect(fetchMock).toHaveBeenCalledWith('/api/queue/e1/leave', { method: 'POST' });
+        expect(confirm).not.toHaveBeenCalled();
         confirm.mockRestore();
     });
 

@@ -40,6 +40,7 @@ export const clientQueueEn = {
     'queue.client.location.unavailable': 'Could not get your location. Check that location is on and try again.',
     'queue.client.loadError': 'Could not open the salon’s queue',
     'queue.client.previewError': 'Could not get the queue time',
+    'queue.client.previewLoading': 'Checking the masters…',
     'queue.client.unavailable.title': 'The queue is not open now',
     'queue.client.unavailable.message': 'No master is on shift or the queue is off. Book a convenient time.',
     'queue.client.book': 'Book a time',

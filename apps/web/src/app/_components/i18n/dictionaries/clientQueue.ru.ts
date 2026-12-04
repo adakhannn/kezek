@@ -40,6 +40,7 @@ export const clientQueueRu = {
     'queue.client.location.unavailable': 'Не удалось определить геопозицию. Проверьте, что геолокация включена, и попробуйте ещё раз.',
     'queue.client.loadError': 'Не удалось открыть очередь салона',
     'queue.client.previewError': 'Не удалось узнать время в очереди',
+    'queue.client.previewLoading': 'Проверяем мастеров…',
     'queue.client.unavailable.title': 'Сейчас встать в очередь нельзя',
     'queue.client.unavailable.message': 'В салоне нет мастеров на смене или очередь выключена. Запишитесь на удобное время.',
     'queue.client.book': 'Записаться на время',

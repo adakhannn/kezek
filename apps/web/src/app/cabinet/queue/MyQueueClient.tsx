@@ -9,6 +9,7 @@ import { useLanguage } from '@/app/_components/i18n/LanguageProvider';
 import { AlertBanner } from '@/components/ui/AlertBanner';
 import { Button } from '@/components/ui/Button';
 import { Card } from '@/components/ui/Card';
+import { ConfirmDialog } from '@/components/ui/ConfirmDialog';
 import { EmptyState } from '@/components/ui/EmptyState';
 import { PageHeader } from '@/components/ui/PageHeader';
 import { SkeletonText } from '@/components/ui/Skeleton';
@@ -32,11 +33,12 @@ export function MyQueueClient({ entryId }: { entryId?: string | null }) {
     const { t, locale } = useLanguage();
     const { items, error, reload } = useMyQueue({ poll: true });
     const [leaving, setLeaving] = useState(false);
+    const [confirmLeave, setConfirmLeave] = useState(false);
     const [notice, setNotice] = useState<{ variant: 'success' | 'danger'; text: string } | null>(null);
     const entry = items ? pickEntry(items, entryId) : null;
 
     async function leave() {
-        if (!entry || !window.confirm(`${t('queue.client.leave.title')}\n${t('queue.client.leave.message')}`)) return;
+        if (!entry) return;
         setLeaving(true);
         setNotice(null);
         try {
@@ -50,6 +52,7 @@ export function MyQueueClient({ entryId }: { entryId?: string | null }) {
             setNotice({ variant: 'danger', text: t('queue.client.leave.error') });
         } finally {
             setLeaving(false);
+            setConfirmLeave(false);
             void reload();
         }
     }
@@ -134,13 +137,24 @@ export function MyQueueClient({ entryId }: { entryId?: string | null }) {
                 </dl>
                 <div className="mt-6 flex flex-wrap gap-2">
                     {active ? (
-                        <Button type="button" variant="outline" isLoading={leaving} onClick={() => void leave()} data-testid="my-queue-leave">
+                        <Button type="button" variant="outline" isLoading={leaving} onClick={() => setConfirmLeave(true)} data-testid="my-queue-leave">
                             {t('queue.client.leave.button')}
                         </Button>
                     ) : null}
                     {salonHref ? <Link href={salonHref} className={buttonStyles({ variant: active ? 'ghost' : 'primary' })}>{t('queue.client.ticket.openSalon')}</Link> : null}
                 </div>
             </Card>
+            <ConfirmDialog
+                open={confirmLeave}
+                onClose={() => setConfirmLeave(false)}
+                onConfirm={() => void leave()}
+                title={t('queue.client.leave.title')}
+                message={t('queue.client.leave.message')}
+                confirmLabel={t('queue.client.leave.confirm')}
+                cancelLabel={t('queue.add.cancel', 'Отмена')}
+                confirmVariant="danger"
+                isLoading={leaving}
+            />
         </div>
     );
 }
