@@ -724,9 +724,9 @@ biz_id не в формате UUID отклоняется 400 invalid_input до
 
 | Часть | Контракт |
 | --- | --- |
-| Вход | `Idempotency-Key`; JSON strict `{ branch_id, staff_id \| null (к любому), service_ids (1–5), client_id?, client_name? (≤100), client_phone? (≤32) }`: аккаунт, или имя и телефон, или никого («Клиент в зале») |
-| Успех | `data: { entry, replayed }` (вид для салона); без сообщений клиенту |
-| Ошибки | 400; 401/403; 404; ошибки очереди (`walk_in_disabled` при режиме `off`) |
+| Вход | `Idempotency-Key`; JSON strict `{ branch_id, staff_id \| null (к любому), service_ids (1–5), client_id?, client_name? (≤100), client_phone? (≤32), client_email? }`: аккаунт, или имя и телефон, или никого («Клиент в зале»). Аккаунт — только клиент этого бизнеса (была запись) или найденный по подтверждённому телефону/e-mail, который передан вместе с ним (поиск `GET /api/users/search`); «к любому» — только мастера этого филиала |
+| Успех | `data: { entry, replayed }` (вид для салона); без сообщений клиенту. Талон с ресепшена не считается в правилах самого клиента (один свой талон в Kezek, 3 в день, блок на 7 дней) |
+| Ошибки | 400 (`walk_in_client_unknown` — аккаунт не клиент бизнеса и контакт не совпал, после 20261214090000); 401/403; 404; 409 `walk_in_request_conflict` — тот же `Idempotency-Key` с другим запросом; 429 — больше 30 добавлений за 10 минут; ошибки очереди (`walk_in_disabled` при режиме `off`) |
 
 ### POST `/api/dashboard/queue/[id]/call`
 
@@ -735,7 +735,7 @@ biz_id не в формате UUID отклоняется 400 invalid_input до
 | Часть | Контракт |
 | --- | --- |
 | Что | позвать: статус `called`, запись переносится на «сейчас», если окно свободно, иначе `conflict`; клиенту «Мастер готов» |
-| Успех | `data: { entry, changed, moved, conflict }`: `entry` — вид талона для салона (`id, status, close_reason, booking_id, biz_id, branch_id, staff_id, queue_day, start_at, end_at, eta_start, position, people_ahead, joined_at, called_at, serving_at, closed_at, services[], origin, call_count, client_id, booking_status, client_name, client_phone`); `changed: false` — переход уже был (повтор безопасен); `moved` — запись перенесена на «сейчас»; `conflict` — запись, которая мешает позвать раньше (4.3): `{ booking_id, start_at, end_at, walk_in, client_name }` |
+| Успех | `data: { entry, changed, moved, conflict, released }`: `entry` — вид талона для салона (`id, status, close_reason, booking_id, biz_id, branch_id, staff_id, queue_day, start_at, end_at, eta_start, position, people_ahead, joined_at, called_at, serving_at, closed_at, services[], origin, call_count, client_id, booking_status, client_name, client_phone`); `changed: false` — переход уже был (повтор безопасен); `moved` — запись перенесена на «сейчас»; `conflict` — запись, которая мешает позвать раньше (4.3): `{ booking_id, start_at, end_at, walk_in, client_name }`; `released` — «Готово» освободило запись, оставшуюся в будущем |
 | Ошибки | 401/403; 404 талон другого бизнеса или неизвестный; 409 `walk_in_invalid_transition`; ошибки очереди |
 
 ### POST `/api/dashboard/queue/[id]/start`
@@ -745,7 +745,7 @@ biz_id не в формате UUID отклоняется 400 invalid_input до
 | Часть | Контракт |
 | --- | --- |
 | Что | начать обслуживание: `serving` (тоже переносит на «сейчас») |
-| Успех | `data: { entry, changed, moved, conflict }`: `entry` — вид талона для салона (`id, status, close_reason, booking_id, biz_id, branch_id, staff_id, queue_day, start_at, end_at, eta_start, position, people_ahead, joined_at, called_at, serving_at, closed_at, services[], origin, call_count, client_id, booking_status, client_name, client_phone`); `changed: false` — переход уже был (повтор безопасен); `moved` — запись перенесена на «сейчас»; `conflict` — запись, которая мешает позвать раньше (4.3): `{ booking_id, start_at, end_at, walk_in, client_name }` |
+| Успех | `data: { entry, changed, moved, conflict, released }`: `entry` — вид талона для салона (`id, status, close_reason, booking_id, biz_id, branch_id, staff_id, queue_day, start_at, end_at, eta_start, position, people_ahead, joined_at, called_at, serving_at, closed_at, services[], origin, call_count, client_id, booking_status, client_name, client_phone`); `changed: false` — переход уже был (повтор безопасен); `moved` — запись перенесена на «сейчас»; `conflict` — запись, которая мешает позвать раньше (4.3): `{ booking_id, start_at, end_at, walk_in, client_name }`; `released` — «Готово» освободило запись, оставшуюся в будущем |
 | Ошибки | 401/403; 404 талон другого бизнеса или неизвестный; 409 `walk_in_invalid_transition`; ошибки очереди |
 
 ### POST `/api/dashboard/queue/[id]/done`
@@ -754,8 +754,8 @@ biz_id не в формате UUID отклоняется 400 invalid_input до
 
 | Часть | Контракт |
 | --- | --- |
-| Что | готово: `done`; если визит закончился раньше — запись укорачивается до «сейчас», очередь сдвигается вперёд; «Выполнено» не ставится (закрытие смены) |
-| Успех | `data: { entry, changed, moved, conflict }`: `entry` — вид талона для салона (`id, status, close_reason, booking_id, biz_id, branch_id, staff_id, queue_day, start_at, end_at, eta_start, position, people_ahead, joined_at, called_at, serving_at, closed_at, services[], origin, call_count, client_id, booking_status, client_name, client_phone`); `changed: false` — переход уже был (повтор безопасен); `moved` — запись перенесена на «сейчас»; `conflict` — запись, которая мешает позвать раньше (4.3): `{ booking_id, start_at, end_at, walk_in, client_name }` |
+| Что | готово: `done`; если визит закончился раньше — запись укорачивается до «сейчас», очередь сдвигается вперёд; если запись так и осталась в будущем (позвали без переноса, 4.3) — она переносится на время визита, а если оно занято — отменяется, чтобы будущее время освободилось (`released: true`, после 20261214090000); «Выполнено» не ставится (закрытие смены) |
+| Успех | `data: { entry, changed, moved, conflict, released }`: `entry` — вид талона для салона (`id, status, close_reason, booking_id, biz_id, branch_id, staff_id, queue_day, start_at, end_at, eta_start, position, people_ahead, joined_at, called_at, serving_at, closed_at, services[], origin, call_count, client_id, booking_status, client_name, client_phone`); `changed: false` — переход уже был (повтор безопасен); `moved` — запись перенесена на «сейчас»; `conflict` — запись, которая мешает позвать раньше (4.3): `{ booking_id, start_at, end_at, walk_in, client_name }`; `released` — «Готово» освободило запись, оставшуюся в будущем |
 | Ошибки | 401/403; 404 талон другого бизнеса или неизвестный; 409 `walk_in_invalid_transition`; ошибки очереди |
 
 ### POST `/api/dashboard/queue/[id]/skip`
@@ -765,7 +765,7 @@ biz_id не в формате UUID отклоняется 400 invalid_input до
 | Часть | Контракт |
 | --- | --- |
 | Что | не подошёл: `skipped`, запись «Не пришёл», клиенту `queue_closed` |
-| Успех | `data: { entry, changed, moved, conflict }`: `entry` — вид талона для салона (`id, status, close_reason, booking_id, biz_id, branch_id, staff_id, queue_day, start_at, end_at, eta_start, position, people_ahead, joined_at, called_at, serving_at, closed_at, services[], origin, call_count, client_id, booking_status, client_name, client_phone`); `changed: false` — переход уже был (повтор безопасен); `moved` — запись перенесена на «сейчас»; `conflict` — запись, которая мешает позвать раньше (4.3): `{ booking_id, start_at, end_at, walk_in, client_name }` |
+| Успех | `data: { entry, changed, moved, conflict, released }`: `entry` — вид талона для салона (`id, status, close_reason, booking_id, biz_id, branch_id, staff_id, queue_day, start_at, end_at, eta_start, position, people_ahead, joined_at, called_at, serving_at, closed_at, services[], origin, call_count, client_id, booking_status, client_name, client_phone`); `changed: false` — переход уже был (повтор безопасен); `moved` — запись перенесена на «сейчас»; `conflict` — запись, которая мешает позвать раньше (4.3): `{ booking_id, start_at, end_at, walk_in, client_name }`; `released` — «Готово» освободило запись, оставшуюся в будущем |
 | Ошибки | 401/403; 404 талон другого бизнеса или неизвестный; 409 `walk_in_invalid_transition`; ошибки очереди |
 
 ### POST `/api/dashboard/queue/[id]/remove`
@@ -775,7 +775,7 @@ biz_id не в формате UUID отклоняется 400 invalid_input до
 | Часть | Контракт |
 | --- | --- |
 | Что | убрать: `removed`, запись отменяется, клиенту `queue_closed` |
-| Успех | `data: { entry, changed, moved, conflict }`: `entry` — вид талона для салона (`id, status, close_reason, booking_id, biz_id, branch_id, staff_id, queue_day, start_at, end_at, eta_start, position, people_ahead, joined_at, called_at, serving_at, closed_at, services[], origin, call_count, client_id, booking_status, client_name, client_phone`); `changed: false` — переход уже был (повтор безопасен); `moved` — запись перенесена на «сейчас»; `conflict` — запись, которая мешает позвать раньше (4.3): `{ booking_id, start_at, end_at, walk_in, client_name }` |
+| Успех | `data: { entry, changed, moved, conflict, released }`: `entry` — вид талона для салона (`id, status, close_reason, booking_id, biz_id, branch_id, staff_id, queue_day, start_at, end_at, eta_start, position, people_ahead, joined_at, called_at, serving_at, closed_at, services[], origin, call_count, client_id, booking_status, client_name, client_phone`); `changed: false` — переход уже был (повтор безопасен); `moved` — запись перенесена на «сейчас»; `conflict` — запись, которая мешает позвать раньше (4.3): `{ booking_id, start_at, end_at, walk_in, client_name }`; `released` — «Готово» освободило запись, оставшуюся в будущем |
 | Ошибки | 401/403; 404 талон другого бизнеса или неизвестный; 409 `walk_in_invalid_transition`; ошибки очереди |
 
 ### POST `/api/dashboard/queue/staff/[staffId]/call-next`
@@ -785,5 +785,5 @@ biz_id не в формате UUID отклоняется 400 invalid_input до
 | Часть | Контракт |
 | --- | --- |
 | Что | «Позвать следующего»: первый ожидающий талон мастера сегодня, как `call` |
-| Успех | `data: { entry, changed, moved, conflict }`: `entry` — вид талона для салона (`id, status, close_reason, booking_id, biz_id, branch_id, staff_id, queue_day, start_at, end_at, eta_start, position, people_ahead, joined_at, called_at, serving_at, closed_at, services[], origin, call_count, client_id, booking_status, client_name, client_phone`); `changed: false` — переход уже был (повтор безопасен); `moved` — запись перенесена на «сейчас»; `conflict` — запись, которая мешает позвать раньше (4.3): `{ booking_id, start_at, end_at, walk_in, client_name }` |
+| Успех | `data: { entry, changed, moved, conflict, released }`: `entry` — вид талона для салона (`id, status, close_reason, booking_id, biz_id, branch_id, staff_id, queue_day, start_at, end_at, eta_start, position, people_ahead, joined_at, called_at, serving_at, closed_at, services[], origin, call_count, client_id, booking_status, client_name, client_phone`); `changed: false` — переход уже был (повтор безопасен); `moved` — запись перенесена на «сейчас»; `conflict` — запись, которая мешает позвать раньше (4.3): `{ booking_id, start_at, end_at, walk_in, client_name }`; `released` — «Готово» освободило запись, оставшуюся в будущем |
 | Ошибки | 401/403; 404 мастер другого бизнеса; 409 `walk_in_queue_empty`; ошибки очереди |

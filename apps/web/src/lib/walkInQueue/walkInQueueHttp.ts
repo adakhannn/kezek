@@ -1,6 +1,6 @@
 import { NextResponse } from 'next/server';
 
-import { sendQueueNotificationNow } from './queueNotifyNow';
+import { scheduleQueueNotification } from './queueNotifyNow';
 import {
     queueJoinSchema,
     queuePreviewQuerySchema,
@@ -43,6 +43,8 @@ type Admin = ReturnType<typeof getServiceClient>;
 
 /** «Встать в очередь»: 5 attempts in 10 minutes per account (not per address: a salon shares one Wi-Fi). */
 const JOIN_LIMIT = { maxRequests: 5, windowMs: 10 * 60_000 };
+/** A ticket added at the desk (reception or master): 30 in 10 minutes per account, enough for a busy salon. */
+const DESK_ADD_LIMIT = { maxRequests: 30, windowMs: 10 * 60_000 };
 
 const notFound = () => createErrorResponse('not_found', m['server.queue.notFound'], undefined, 404);
 const branchNotFound = () => createErrorResponse('not_found', m['server.queue.branchNotFound'], undefined, 404);
@@ -55,9 +57,9 @@ async function activeBranchBiz(admin: Admin, branchId: string): Promise<string |
     return data?.biz_id ? String(data.biz_id) : null;
 }
 
-/** The answer of a command, after «Мастер готов» went out (when the worker is on). */
-async function commandResponse(result: QueueCommandResult) {
-    await sendQueueNotificationNow(result.notifyEventId);
+/** The answer of a command; «Мастер готов» goes out after the response (when the worker is on). */
+function commandResponse(result: QueueCommandResult) {
+    scheduleQueueNotification(result.notifyEventId);
     return createSuccessResponse(commandPayload(result));
 }
 
@@ -141,6 +143,14 @@ export async function runQueueLeaveHttp(req: Request, context: unknown): Promise
 
 // ---------------------------------------------------------------- reception
 
+/** The desk client: an account (with the contact it was found by), or a name and phone, or nobody. */
+function deskClientPayload(body: { client_id?: string | null; client_name?: string | null; client_phone?: string | null; client_email?: string | null }) {
+    return {
+        client_id: body.client_id ?? null, client_name: body.client_name ?? null, client_phone: body.client_phone ?? null,
+        ...(body.client_email ? { client_email: body.client_email } : {}),
+    };
+}
+
 type Target = { table: 'branches' | 'walk_in_queue_entries' | 'staff'; id: string };
 
 async function targetBiz(admin: Admin, target: Target): Promise<string | null | 'error'> {
@@ -196,11 +206,13 @@ export async function runReceptionQueueAddHttp(req: Request): Promise<NextRespon
     const admin = getServiceClient();
     const actor = await receptionActor(req, scope, admin, { table: 'branches', id: body.data.branch_id });
     if (actor instanceof NextResponse) return actor;
+    const budget = await checkRateLimit(req, { ...DESK_ADD_LIMIT, identifier: actor.userId }, '/api/dashboard/queue');
+    if (!budget.success) return rateLimitDeniedResponse(budget);
     const result = await joinQueue(admin, {
         requestId: identity.requestId, actorId: actor.userId, origin: 'reception',
         payload: {
             biz_id: actor.bizId, branch_id: body.data.branch_id, staff_id: body.data.staff_id, service_ids: body.data.service_ids,
-            client_id: body.data.client_id ?? null, client_name: body.data.client_name ?? null, client_phone: body.data.client_phone ?? null,
+            ...deskClientPayload(body.data),
         },
     }, scope);
     if (!result.ok) return result.response;
@@ -254,11 +266,13 @@ export async function runStaffQueueAddHttp(req: Request): Promise<NextResponse> 
     const staff = await getStaffContextForRequest(req, scope);
     const branchId = body.data.branch_id ?? staff.branchId;
     if (!branchId) return branchNotFound();
+    const budget = await checkRateLimit(req, { ...DESK_ADD_LIMIT, identifier: staff.userId }, '/api/staff/queue');
+    if (!budget.success) return rateLimitDeniedResponse(budget);
     const result = await joinQueue(getServiceClient(), {
         requestId: identity.requestId, actorId: staff.userId, origin: 'staff',
         payload: {
             biz_id: staff.bizId, branch_id: branchId, staff_id: staff.staffId, service_ids: body.data.service_ids,
-            client_id: body.data.client_id ?? null, client_name: body.data.client_name ?? null, client_phone: body.data.client_phone ?? null,
+            ...deskClientPayload(body.data),
         },
     }, scope);
     if (!result.ok) return result.response;

@@ -21,6 +21,7 @@ export const serverQueueEn = {
     'server.queue.invalidTransition': 'The place in the queue has already changed. Refresh the screen.',
     'server.queue.queueEmpty': 'Nobody is waiting for this master',
     'server.queue.serviceNotFound': 'The service is not available for the queue at this branch',
+    'server.queue.clientUnknown': 'This client cannot be queued: find them by phone or e-mail, or enter a name and phone',
     'server.queue.invalidRequest': 'Check the queue details',
     'server.queue.notFound': 'Place in the queue not found',
     'server.queue.branchNotFound': 'The branch was not found or is closed',

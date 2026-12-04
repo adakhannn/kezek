@@ -48,6 +48,7 @@ const FAILURES: Readonly<Record<string, Failure>> = {
     WALK_IN_INVALID_TRANSITION: ['walk_in_invalid_transition', m['server.queue.invalidTransition'], 409],
     WALK_IN_QUEUE_EMPTY: ['walk_in_queue_empty', m['server.queue.queueEmpty'], 409],
     WALK_IN_SERVICE_NOT_FOUND: ['validation', m['server.queue.serviceNotFound'], 400],
+    WALK_IN_CLIENT_UNKNOWN: ['walk_in_client_unknown', m['server.queue.clientUnknown'], 400],
     INVALID_WALK_IN_REQUEST: ['validation', m['server.queue.invalidRequest'], 400],
     WALK_IN_NOT_FOUND: ['not_found', m['server.queue.notFound'], 404],
     WALK_IN_FORBIDDEN: ['forbidden', m['server.queue.forbidden'], 403],
@@ -126,7 +127,7 @@ export type QueueJoinInput = {
     requestId: string; actorId: string; origin: QueueOrigin;
     payload: {
         biz_id: string; branch_id: string; staff_id: string | null; service_ids: string[];
-        client_id?: string | null; client_name?: string | null; client_phone?: string | null;
+        client_id?: string | null; client_name?: string | null; client_phone?: string | null; client_email?: string | null;
         lat?: number | null; lon?: number | null; accuracy_m?: number | null;
     };
 };
@@ -146,6 +147,8 @@ export async function joinQueue(db: QueueRpcPort, input: QueueJoinInput, scope: 
 export type QueueCommandResult = {
     entry: QueueEntryView; changed: boolean; moved: boolean;
     conflict: Record<string, unknown> | null; notifyEventId: string | null;
+    /** «Готово» freed a booking that stayed in the future (20261214090000). */
+    released: boolean;
 };
 
 function commandResult(data: unknown): QueueCommandResult | null {
@@ -156,6 +159,7 @@ function commandResult(data: unknown): QueueCommandResult | null {
         moved: data.moved === true,
         conflict: isRecord(data.conflict) ? data.conflict : null,
         notifyEventId: typeof data.notify_event_id === 'string' ? data.notify_event_id : null,
+        released: data.released === true,
     };
 }
 
@@ -211,5 +215,31 @@ export async function readClientEntries(db: QueueRpcPort, clientId: string, scop
 
 /** The command answer of the API: the ticket, whether it moved, and the booking in the way (4.3). */
 export function commandPayload(result: QueueCommandResult) {
-    return { entry: result.entry, changed: result.changed, moved: result.moved, conflict: result.conflict };
+    return { entry: result.entry, changed: result.changed, moved: result.moved, conflict: result.conflict, released: result.released };
+}
+
+/**
+ * The shift of a master was closed: their waiting and called tickets of that day end (expired, «queue_closed»
+ * to the client), a serving one ends as done (walk_in_close_staff_day). Without it the cron did it within
+ * 5 minutes. Never fails the shift close: the close is already saved; a failure is logged and the cron
+ * catches up.
+ */
+export async function closeQueueAfterShift(
+    db: QueueRpcPort,
+    input: { staffId: string; actorId: string; as: 'reception' | 'staff' },
+    scope: string,
+): Promise<number | null> {
+    try {
+        const { data, error } = await db.rpc('walk_in_close_staff_day', {
+            p_staff_id: input.staffId, p_actor: input.actorId, p_as: input.as, p_reason: 'shift_closed',
+        });
+        if (error) {
+            logError(scope, 'Walk-in queue was not closed with the shift; the cron closes it', { sqlState: error.code ?? null });
+            return null;
+        }
+        return typeof data === 'number' ? data : null;
+    } catch (error) {
+        logError(scope, 'Walk-in queue was not closed with the shift; the cron closes it', { error });
+        return null;
+    }
 }

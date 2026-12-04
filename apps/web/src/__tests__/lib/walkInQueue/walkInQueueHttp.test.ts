@@ -8,7 +8,7 @@ jest.mock('@/lib/rateLimit', () => ({
     rateLimitDeniedResponse: jest.fn(() => new Response(JSON.stringify({ ok: false, error: 'rate_limit_exceeded' }), { status: 429 })),
     RateLimitConfigs: { normal: { maxRequests: 30, windowMs: 60000, perSession: true } },
 }));
-jest.mock('@/lib/walkInQueue/queueNotifyNow', () => ({ sendQueueNotificationNow: jest.fn() }));
+jest.mock('@/lib/walkInQueue/queueNotifyNow', () => ({ scheduleQueueNotification: jest.fn() }));
 
 import { NextResponse } from 'next/server';
 
@@ -17,7 +17,7 @@ import { managerAccessToBusiness } from '@/lib/businessManagerAccess';
 import { checkRateLimit, rateLimitDeniedResponse } from '@/lib/rateLimit';
 import { hasBearerAuthorization, resolveRequestAuthContext } from '@/lib/requestAuthContext';
 import { getServiceClient } from '@/lib/supabaseService';
-import { sendQueueNotificationNow } from '@/lib/walkInQueue/queueNotifyNow';
+import { scheduleQueueNotification } from '@/lib/walkInQueue/queueNotifyNow';
 import {
     runQueueJoinHttp,
     runQueueLeaveHttp,
@@ -161,9 +161,9 @@ describe('reception', () => {
         jest.mocked(managerAccessToBusiness).mockResolvedValue('manager');
         admin.rpc.mockResolvedValue({ data: { entry: { ...entry, status: 'called' }, changed: true, moved: true, conflict: null, notify_event_id: 'event-1' }, error: null });
         const called = await runReceptionQueueActionHttp(json(`http://localhost/api/dashboard/queue/${ENTRY}/call`, {}), params({ id: ENTRY }), 'call');
-        expect(await called.json()).toEqual({ ok: true, data: { entry: { ...entry, status: 'called' }, changed: true, moved: true, conflict: null } });
+        expect(await called.json()).toEqual({ ok: true, data: { entry: { ...entry, status: 'called' }, changed: true, moved: true, conflict: null, released: false } });
         expect(admin.rpc).toHaveBeenCalledWith('walk_in_command', { p_entry_id: ENTRY, p_action: 'call', p_actor: 'client-user', p_as: 'reception' });
-        expect(sendQueueNotificationNow).toHaveBeenCalledWith('event-1');
+        expect(scheduleQueueNotification).toHaveBeenCalledWith('event-1');
     });
 
     test('adding a ticket passes the desk client and needs an Idempotency-Key', async () => {
@@ -176,12 +176,38 @@ describe('reception', () => {
         });
     });
 
+    test('an account goes with the contact it was found by; the desk add is rate limited', async () => {
+        const body = { branch_id: BRANCH, staff_id: null, service_ids: [SERVICE], client_id: ENTRY, client_email: 'client@example.com' };
+        expect((await runReceptionQueueAddHttp(json('http://localhost/api/dashboard/queue', body))).status).toBe(200);
+        expect(admin.rpc).toHaveBeenCalledWith('walk_in_join', expect.objectContaining({
+            p_payload: { biz_id: 'biz-1', branch_id: BRANCH, staff_id: null, service_ids: [SERVICE], client_id: ENTRY, client_name: null, client_phone: null, client_email: 'client@example.com' },
+        }));
+        expect(checkRateLimit).toHaveBeenCalledWith(expect.any(Request), expect.objectContaining({ maxRequests: 30, identifier: 'manager-user' }), '/api/dashboard/queue');
+        jest.mocked(checkRateLimit).mockResolvedValue({ success: false, limit: 30, remaining: 0, reset: 0 });
+        expect((await runReceptionQueueAddHttp(json('http://localhost/api/dashboard/queue', body))).status).toBe(429);
+        expect((await runStaffQueueAddHttp(json('http://localhost/api/staff/queue', { service_ids: [SERVICE] }))).status).toBe(429);
+        expect(admin.rpc).toHaveBeenCalledTimes(1);
+    });
+
+    test('an unknown desk account is a localized 400, not database text', async () => {
+        admin.rpc.mockResolvedValue({ data: null, error: { message: 'WALK_IN_CLIENT_UNKNOWN', code: '22023' } });
+        const response = await runReceptionQueueAddHttp(json('http://localhost/api/dashboard/queue', { branch_id: BRANCH, staff_id: STAFF, service_ids: [SERVICE], client_id: ENTRY }));
+        expect(response.status).toBe(400);
+        expect((await response.json()).error).toBe('walk_in_client_unknown');
+    });
+
+    test('«Готово» says when it freed a future booking', async () => {
+        admin.rpc.mockResolvedValue({ data: { entry: { ...entry, status: 'done' }, changed: true, moved: false, conflict: null, notify_event_id: null, released: true }, error: null });
+        const done = await runReceptionQueueActionHttp(json(`http://localhost/api/dashboard/queue/${ENTRY}/done`, {}), params({ id: ENTRY }), 'done');
+        expect((await done.json()).data.released).toBe(true);
+    });
+
     test('call-next is scoped by the master\'s business', async () => {
         admin.rpc.mockResolvedValue({ data: { entry, changed: true, moved: false, conflict: { booking_id: 'b2' }, notify_event_id: null }, error: null });
         const response = await runReceptionQueueCallNextHttp(json(`http://localhost/api/dashboard/queue/staff/${STAFF}/call-next`, {}), params({ staffId: STAFF }));
         expect((await response.json()).data.conflict).toEqual({ booking_id: 'b2' });
         expect(admin.rpc).toHaveBeenCalledWith('walk_in_call_next', { p_staff_id: STAFF, p_actor: 'manager-user', p_as: 'reception' });
-        expect(sendQueueNotificationNow).toHaveBeenCalledWith(null);
+        expect(scheduleQueueNotification).toHaveBeenCalledWith(null);
     });
 });
 

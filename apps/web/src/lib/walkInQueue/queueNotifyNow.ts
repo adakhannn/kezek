@@ -1,3 +1,5 @@
+import { after } from 'next/server';
+
 import { logError } from '@/lib/log';
 import { sendQueueEventNow } from '@/lib/notifications/outboxWorker';
 import { createBookingNotificationWorkerDeps } from '@/lib/notifications/outboxWorkerDeps';
@@ -14,5 +16,19 @@ export async function sendQueueNotificationNow(eventId: string | null): Promise<
         await sendQueueEventNow(createBookingNotificationWorkerDeps(), eventId);
     } catch (error) {
         logError('WalkInQueueNotify', 'Immediate queue message failed; the cron run sends it', { eventId, error });
+    }
+}
+
+/**
+ * Sends the event after the response went out (Next `after`), so «Позвать» answers the master at once.
+ * Outside a request scope (scripts, tests) `after` throws: the send then runs detached.
+ */
+export function scheduleQueueNotification(eventId: string | null): void {
+    if (!eventId) return;
+    const send = () => sendQueueNotificationNow(eventId);
+    try {
+        after(send);
+    } catch {
+        void send();
     }
 }

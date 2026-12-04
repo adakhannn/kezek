@@ -2,6 +2,8 @@ jest.mock('@/lib/staffShift/closeSnapshot', () => ({ ...jest.requireActual('@/li
 const { readShiftCloseSnapshot } = jest.requireMock('@/lib/staffShift/closeSnapshot');
 import { POST } from '@/app/api/staff/shift/close/route';
 
+// The walk-in queue of the closed day ends with the shift; its SQL is tested in test-walk-in-queue-db.mjs.
+jest.mock('@/lib/walkInQueue/walkInQueueService', () => ({ closeQueueAfterShift: jest.fn(async () => 0) }));
 jest.mock('@/lib/authBiz', () => ({ getStaffContextForRequest: jest.fn() }));
 jest.mock('@/lib/supabaseService', () => ({ getServiceClient: jest.fn() }));
 jest.mock('@/lib/staffPrivateFields', () => ({ readStaffPrivateFields: jest.fn() }));
@@ -62,6 +64,7 @@ describe('/api/staff/shift/close', () => {
             p_calculation: expect.objectContaining({ totalAmount: 0, totalConsumables: 0, closedAt: '2024-01-15T17:00:00.000Z' }),
         });
         expect(supabase.rpc).not.toHaveBeenCalled();
+        expect(jest.requireMock('@/lib/walkInQueue/walkInQueueService').closeQueueAfterShift).toHaveBeenCalledWith(expect.anything(), { staffId: 'staff-id', actorId: 'user-id', as: 'staff' }, 'StaffShiftClose');
     });
 
     test('passes the calculated eight-hour guarantee when there are no clients', async () => {

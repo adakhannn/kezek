@@ -4,6 +4,7 @@ import { serverQueueRu } from '@/app/_components/i18n/dictionaries/serverQueue.r
 import { logError } from '@/lib/log';
 import {
     callNextInQueue,
+    closeQueueAfterShift,
     commandQueueEntry,
     joinQueue,
     previewQueue,
@@ -94,7 +95,7 @@ test('an unexpected result shape is a logged 500, not a partial answer', async (
 test('a command returns the «Мастер готов» event id to send now', async () => {
     const port = db({ data: { entry, changed: true, moved: true, conflict: null, notify_event_id: 'event-1' } });
     const result = await commandQueueEntry(port, { entryId: 'entry-1', action: 'call', actorId: 'u', as: 'staff' }, 'T');
-    expect(result).toEqual({ ok: true, data: { entry, changed: true, moved: true, conflict: null, notifyEventId: 'event-1' } });
+    expect(result).toEqual({ ok: true, data: { entry, changed: true, moved: true, conflict: null, notifyEventId: 'event-1', released: false } });
     expect(port.rpc).toHaveBeenCalledWith('walk_in_command', { p_entry_id: 'entry-1', p_action: 'call', p_actor: 'u', p_as: 'staff' });
 });
 
@@ -115,4 +116,14 @@ test('the staff queue and the client entries are validated', async () => {
     expect((await readStaffQueue(db({ data: { staff: [] } }), { bizId: 'b', branchId: 'br', staffId: null, actorId: 'u', as: 'reception' }, 'T')).ok).toBe(true);
     expect((await readStaffQueue(db({ data: [] }), { bizId: 'b', branchId: 'br', staffId: null, actorId: 'u', as: 'reception' }, 'T')).ok).toBe(false);
     expect(await readClientEntries(db({ data: [entry] }), 'u', 'T')).toEqual({ ok: true, data: [entry] });
+});
+
+test('closing a shift ends that day\'s queue and never fails the close', async () => {
+    const db = { rpc: jest.fn().mockResolvedValue({ data: 2, error: null }) };
+    expect(await closeQueueAfterShift(db, { staffId: 'staff-1', actorId: 'user-1', as: 'staff' }, 'Test')).toBe(2);
+    expect(db.rpc).toHaveBeenCalledWith('walk_in_close_staff_day', { p_staff_id: 'staff-1', p_actor: 'user-1', p_as: 'staff', p_reason: 'shift_closed' });
+    db.rpc.mockResolvedValue({ data: null, error: { message: 'WALK_IN_FORBIDDEN', code: '42501' } });
+    expect(await closeQueueAfterShift(db, { staffId: 'staff-1', actorId: 'user-1', as: 'reception' }, 'Test')).toBeNull();
+    db.rpc.mockRejectedValue(new Error('network'));
+    expect(await closeQueueAfterShift(db, { staffId: 'staff-1', actorId: 'user-1', as: 'reception' }, 'Test')).toBeNull();
 });

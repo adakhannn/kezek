@@ -28,11 +28,16 @@ export const queueJoinSchema = z.object({
     accuracy_m: z.number().min(0).max(100_000).nullable().optional(),
 }).strict();
 
-/** The client of a ticket added by the reception or the master: an account, or a name and phone, or nobody. */
+/**
+ * The client of a ticket added by the reception or the master: an account, or a name and phone, or nobody.
+ * An account goes with the confirmed phone or e-mail it was found by (or it booked here before):
+ * 20261214090000 answers WALK_IN_CLIENT_UNKNOWN otherwise.
+ */
 const deskClient = {
     client_id: uuidSchema.nullable().optional(),
     client_name: z.string().trim().max(100).nullable().optional(),
     client_phone: z.string().trim().max(32).nullable().optional(),
+    client_email: z.string().trim().max(254).email().nullable().optional(),
 };
 
 /** POST /api/dashboard/queue: the reception adds a ticket. */

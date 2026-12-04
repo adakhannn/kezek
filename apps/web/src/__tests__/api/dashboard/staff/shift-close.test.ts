@@ -19,6 +19,8 @@ import {
     expectSuccessResponse,
 } from '../../testHelpers';
 
+// The walk-in queue of the closed day ends with the shift; its SQL is tested in test-walk-in-queue-db.mjs.
+jest.mock('@/lib/walkInQueue/walkInQueueService', () => ({ closeQueueAfterShift: jest.fn(async () => 0) }));
 jest.mock('@/lib/withManagerContext', () => ({
     withManagerContext: jest.fn(),
 }));
@@ -520,5 +522,6 @@ describe('/api/dashboard/staff/[id]/shift/close', () => {
         expect(savedLedger.eq).toHaveBeenCalledWith('shift_id','11111111-1111-4111-8111-111111111111');
         expect(savedLedger.delete).not.toHaveBeenCalled();
         expect(savedLedger.insert).not.toHaveBeenCalled();
+        expect(jest.requireMock('@/lib/walkInQueue/walkInQueueService').closeQueueAfterShift).toHaveBeenCalledWith(expect.anything(), expect.objectContaining({ as: 'reception' }), 'DashboardStaffShiftClose');
     });
 });

@@ -6,8 +6,10 @@ import { getStaffContextForRequest } from '@/lib/authBiz';
 import { logError } from '@/lib/log';
 import { checkVerifiedPrincipalRateLimit, rateLimitDeniedResponse, RateLimitConfigs } from '@/lib/rateLimit';
 import { runStaffShiftClose } from '@/lib/staffShiftCloseService';
+import { getServiceClient } from '@/lib/supabaseService';
 import { validateRequest } from '@/lib/validation/apiValidation';
 import { closeShiftSchema } from '@/lib/validation/schemas';
+import { closeQueueAfterShift } from '@/lib/walkInQueue/walkInQueueService';
 
 export async function runStaffShiftCloseHttp(req: Request): Promise<NextResponse> {
     const startTime = Date.now();
@@ -59,6 +61,8 @@ export async function runStaffShiftCloseHttp(req: Request): Promise<NextResponse
             statusCode = result.statusCode;
             return createErrorResponse(result.errorType, result.message, undefined, result.statusCode);
         }
+        // The walk-in queue of the closed day ends with the shift (docs/WALK_IN_QUEUE.md 4.8).
+        await closeQueueAfterShift(getServiceClient(), { staffId, actorId: userId, as: 'staff' }, 'StaffShiftClose');
 
         statusCode = 200;
         logApiMetric({

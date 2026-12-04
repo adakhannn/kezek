@@ -110,7 +110,7 @@ Resolver управления учитывает owner/admin/manager, super_admi
 
 Первичная сверка 30 октября; атомарная команда Close и локальные API/SQL-регрессии обновлены 10 ноября 2026.
 
-Закрывает смену expectedShiftId сотрудника из `getStaffContextForRequest`; persisted shift_date определяет её финансовый день. Выбранный сотрудник или дата из query/body этим обработчиком не принимаются.
+Закрывает смену expectedShiftId сотрудника из `getStaffContextForRequest`; persisted shift_date определяет её финансовый день. Выбранный сотрудник или дата из query/body этим обработчиком не принимаются. После закрытия живая очередь мастера за этот день закрывается (`walk_in_close_staff_day`: ожидающие — «Отменено», клиентам сообщение); сбой этого шага не отменяет закрытие смены, очередь закроет cron.
 
 **Rate Limiting:** ingress600/min; после verified staff context — user5/min и business300/min. [Контракт и503](../../RATE_LIMITING.md).
 
@@ -694,9 +694,9 @@ Service client ставит `status: cancelled` и `decided_at` ожидающе
 
 | Часть | Контракт |
 | --- | --- |
-| Вход | `Idempotency-Key`; JSON strict `{ branch_id? (по умолчанию филиал карточки), service_ids (1–5, только свои услуги), client_id?, client_name?, client_phone? }`; `staff_id` не принимается |
+| Вход | `Idempotency-Key`; JSON strict `{ branch_id? (по умолчанию филиал карточки), service_ids (1–5, только свои услуги), client_id?, client_name?, client_phone?, client_email? }`; `staff_id` не принимается; аккаунт — как у ресепшена (клиент бизнеса или с совпавшим подтверждённым контактом) |
 | Успех | `data: { entry, replayed }` |
-| Ошибки | 400; карточка; ошибки очереди |
+| Ошибки | 400 (`walk_in_client_unknown`); карточка; 409 `walk_in_request_conflict`; 429 — больше 30 добавлений за 10 минут; ошибки очереди |
 
 ### POST `/api/staff/queue/[id]/call`
 
@@ -705,7 +705,7 @@ Service client ставит `status: cancelled` и `decided_at` ожидающе
 | Часть | Контракт |
 | --- | --- |
 | Что | как `POST /api/dashboard/queue/[id]/call`, только для своих талонов |
-| Успех | `data: { entry, changed, moved, conflict }` |
+| Успех | `data: { entry, changed, moved, conflict, released }` |
 | Ошибки | 403 `forbidden` для чужого талона; 404; 409; ошибки очереди |
 
 ### POST `/api/staff/queue/[id]/start`
@@ -715,7 +715,7 @@ Service client ставит `status: cancelled` и `decided_at` ожидающе
 | Часть | Контракт |
 | --- | --- |
 | Что | как `POST /api/dashboard/queue/[id]/start`, только для своих талонов |
-| Успех | `data: { entry, changed, moved, conflict }` |
+| Успех | `data: { entry, changed, moved, conflict, released }` |
 | Ошибки | 403 `forbidden` для чужого талона; 404; 409; ошибки очереди |
 
 ### POST `/api/staff/queue/[id]/done`
@@ -725,7 +725,7 @@ Service client ставит `status: cancelled` и `decided_at` ожидающе
 | Часть | Контракт |
 | --- | --- |
 | Что | как `POST /api/dashboard/queue/[id]/done`, только для своих талонов |
-| Успех | `data: { entry, changed, moved, conflict }` |
+| Успех | `data: { entry, changed, moved, conflict, released }` |
 | Ошибки | 403 `forbidden` для чужого талона; 404; 409; ошибки очереди |
 
 ### POST `/api/staff/queue/[id]/skip`
@@ -735,7 +735,7 @@ Service client ставит `status: cancelled` и `decided_at` ожидающе
 | Часть | Контракт |
 | --- | --- |
 | Что | как `POST /api/dashboard/queue/[id]/skip`, только для своих талонов |
-| Успех | `data: { entry, changed, moved, conflict }` |
+| Успех | `data: { entry, changed, moved, conflict, released }` |
 | Ошибки | 403 `forbidden` для чужого талона; 404; 409; ошибки очереди |
 
 ### POST `/api/staff/queue/call-next`
@@ -745,7 +745,7 @@ Service client ставит `status: cancelled` и `decided_at` ожидающе
 | Часть | Контракт |
 | --- | --- |
 | Что | «Позвать следующего» в своей очереди |
-| Успех | `data: { entry, changed, moved, conflict }` |
+| Успех | `data: { entry, changed, moved, conflict, released }` |
 | Ошибки | 409 `walk_in_queue_empty`; ошибки очереди |
 
 Источники: [HTTP](../../apps/web/src/lib/walkInQueue/walkInQueueHttp.ts), [service](../../apps/web/src/lib/walkInQueue/walkInQueueService.ts), [schemas](../../apps/web/src/lib/walkInQueue/walkInQueueSchemas.ts), [SQL](../../supabase/migrations/20261213090000_walk_in_queue.sql), [тесты](../../apps/web/src/__tests__/lib/walkInQueue/walkInQueueHttp.test.ts), [SQL-тест](../../scripts/test-walk-in-queue-db.mjs).

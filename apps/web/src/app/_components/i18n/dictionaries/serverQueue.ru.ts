@@ -21,6 +21,7 @@ export const serverQueueRu = {
     'server.queue.invalidTransition': 'Место в очереди уже изменилось. Обновите экран.',
     'server.queue.queueEmpty': 'В очереди к мастеру никого нет',
     'server.queue.serviceNotFound': 'Услуга недоступна для очереди в этом филиале',
+    'server.queue.clientUnknown': 'Этого клиента нельзя поставить в очередь: найдите его по телефону или e-mail либо введите имя и телефон',
     'server.queue.invalidRequest': 'Проверьте данные для очереди',
     'server.queue.notFound': 'Место в очереди не найдено',
     'server.queue.branchNotFound': 'Филиал не найден или не работает',

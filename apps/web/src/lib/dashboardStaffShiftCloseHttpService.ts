@@ -4,6 +4,7 @@ import { createErrorResponse, createSuccessResponse } from '@/lib/apiErrorHandle
 import { runDashboardStaffShiftClose } from '@/lib/dashboardStaffShiftCloseService';
 import { checkVerifiedPrincipalRateLimit, rateLimitDeniedResponse, RateLimitConfigs } from '@/lib/rateLimit';
 import { getRouteParamUuid } from '@/lib/routeParams';
+import { closeQueueAfterShift } from '@/lib/walkInQueue/walkInQueueService';
 import { withManagerContext } from '@/lib/withManagerContext';
 
 export async function runDashboardStaffShiftCloseHttp(
@@ -26,6 +27,8 @@ export async function runDashboardStaffShiftCloseHttp(
     if (!result.ok) {
       return createErrorResponse(result.errorType, result.message, undefined, result.statusCode);
     }
+    // The walk-in queue of the closed day ends with the shift (docs/WALK_IN_QUEUE.md 4.8).
+    await closeQueueAfterShift(admin, { staffId, actorId: userId, as: 'reception' }, 'DashboardStaffShiftClose');
 
     return createSuccessResponse({ shift: result.shift });
   });

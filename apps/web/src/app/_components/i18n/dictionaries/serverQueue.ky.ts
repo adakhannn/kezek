@@ -21,6 +21,7 @@ export const serverQueueKy = {
     'server.queue.invalidTransition': 'Кезектеги орун өзгөрдү. Экранды жаңыртыңыз.',
     'server.queue.queueEmpty': 'Чеберге кезекте эч ким жок',
     'server.queue.serviceNotFound': 'Кызмат бул филиалдагы кезек үчүн жеткиликсиз',
+    'server.queue.clientUnknown': 'Бул кардарды кезекке коюуга болбойт: аны телефон же e-mail аркылуу табыңыз же атын жана телефонун жазыңыз',
     'server.queue.invalidRequest': 'Кезек үчүн маалыматтарды текшериңиз',
     'server.queue.notFound': 'Кезектеги орун табылган жок',
     'server.queue.branchNotFound': 'Филиал табылган жок же иштебейт',
