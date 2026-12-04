@@ -8,7 +8,7 @@
 
 ## Руководства и справочники
 
-Документов: 119.
+Документов: 120.
 
 | Документ | Путь |
 | --- | --- |
@@ -103,6 +103,7 @@
 | [UI Definition Of Done](UI_DEFINITION_OF_DONE.md) | `docs/UI_DEFINITION_OF_DONE.md` |
 | [UI System Foundation](UI_SYSTEM_FOUNDATION.md) | `docs/UI_SYSTEM_FOUNDATION.md` |
 | [user_current_business — модель выбора и границы инвариантов](USER_CURRENT_BUSINESS_INVARIANTS.md) | `docs/USER_CURRENT_BUSINESS_INVARIANTS.md` |
+| [Живая очередь к мастеру («Записаться следующим»)](WALK_IN_QUEUE.md) | `docs/WALK_IN_QUEUE.md` |
 | [WhatsApp mobile auth: события, SQL и предлагаемые alerts](WHATSAPP_MOBILE_ALERTS_DASHBOARD.md) | `docs/WHATSAPP_MOBILE_ALERTS_DASHBOARD.md` |
 | [API: административные операции](api/ADMIN_API.md) | `docs/api/ADMIN_API.md` |
 | [API: аутентификация, администрирование и интеграции](api/AUTH_AND_INTEGRATIONS.md) | `docs/api/AUTH_AND_INTEGRATIONS.md` |
