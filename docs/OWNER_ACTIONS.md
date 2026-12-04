@@ -217,7 +217,7 @@ expo.dev → проект Kezek → **Environment variables** → Add. Окру�
 1. **Демо-аккаунты для проверяющих.** Проверяющие Apple и Google не получат код в WhatsApp или Telegram. Нужен вход, который они смогут пройти: Google-аккаунт или тестовые номера с постоянным кодом в Supabase (Authentication → Phone → test numbers). Лучше три роли: клиент, владелец, мастер. Данные впишите в App Store Connect (App Review Information) и в Play Console (App access). Агенты такие аккаунты не создают.
 2. **`google-services.json` для push на Android.** Firebase → Project settings → ваше Android-приложение `kg.kezek.app` → скачайте файл. Без него push на Android не включится (ключа FCM в EAS для этого мало). Передайте файл агентам через EAS (`eas env:create` с типом file, имя `GOOGLE_SERVICES_JSON`) — агенты подключат его в `app.json`. Сам файл в репозиторий не кладите.
 3. **Переменные EAS для профиля preview:** `EXPO_PUBLIC_SUPABASE_URL`, `EXPO_PUBLIC_SUPABASE_ANON_KEY`, `EXPO_PUBLIC_API_URL`. Без них пробная сборка закрывается при запуске (так задумано).
-4. **Подпись.** Пусть EAS сам управляет ключами. Сохраните резервную копию ключа Android (`npx eas credentials` → Android → Download). SHA-256 ключа Play App Signing впишите в Vercel как `ANDROID_APP_LINK_SHA256_FINGERPRINTS` (MOB-05).
+4. **Подпись.** Пусть EAS сам управляет ключами. Сохраните резервную копию ключа Android (`npx eas credentials` → Android → Download). SHA-256 ключа Play App Signing допишите через запятую в Vercel в `ANDROID_APP_LINK_SHA256_FINGERPRINTS` (MOB-05). С 4 декабря 2026 там уже стоит отпечаток ключа EAS для пробных сборок.
 5. **App Store Connect:** App Privacy (черновик ответов — в аудите у агентов, ниже кратко), возрастной рейтинг (ожидается 4+), ссылки `https://kezek.vercel.app/privacy` и страница поддержки, демо-аккаунт. В `app.json` включены iPad (`supportsTablet`) — нужны скриншоты iPad 13", либо скажите агентам отключить iPad.
 6. **Google Play Console:** Data safety (адрес удаления данных `https://kezek.vercel.app/data-deletion`), App access (демо-аккаунт), рейтинг IARC (ожидается Everyone), целевая аудитория 18+, реклама — «нет». Для `eas submit` нужен сервисный аккаунт Google (JSON-ключ храните в EAS, не в репозитории).
 7. **Контактный email** для запросов о данных и удалении — его нет на страницах `/privacy` и `/data-deletion`, а Google Play его требует. Сообщите адрес, агенты добавят (R25-24).
@@ -233,7 +233,7 @@ expo.dev → проект Kezek → **Environment variables** → Add. Окру�
 
 - **Кыргызский текст.** Покажите носителю языка сайт, приложение и уведомления; правки — в словарях `apps/web/src/app/_components/i18n/dictionaries/*.ky.ts` и `apps/mobile/src/i18n/dictionaries/*.ky.ts`.
 - **Шаблоны WhatsApp на кыргызском и английском** для уведомлений о заявках: создаются и одобряются в Meta (WhatsApp Manager). Язык задаётся переменной `WHATSAPP_APPLICATION_TEMPLATE_LANGUAGE`; см. [WHATSAPP_SETUP](../WHATSAPP_SETUP.md).
-- **Открытие ссылок прямо в приложении (MOB-05):** нужны SHA-256 отпечаток ключа подписи Android из EAS (`npx eas credentials`) для `ANDROID_APP_LINK_SHA256_FINGERPRINTS` в Vercel и Team ID Apple для iOS.
+- **Открытие ссылок прямо в приложении (MOB-05):** на Android для пробных сборок работает с 4 декабря 2026 (отпечаток ключа EAS в `ANDROID_APP_LINK_SHA256_FINGERPRINTS` на Vercel). Перед выпуском в Google Play допишите туда же отпечаток ключа Play App Signing. Для iOS нужен Team ID Apple.
 
 ### Шаблоны WhatsApp для уведомлений о записи (R25-07)
 
