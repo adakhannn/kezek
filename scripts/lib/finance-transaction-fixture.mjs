@@ -116,6 +116,8 @@ export async function setupFinanceFixture(sql) {
  for(const name of ['20261125140000_booking_price_all_services.sql','20261125140100_reporting_revenue_all_services.sql']) await sql(await migration(name));
  // 20261208090000: a master opens the shift only near the branch; masters write shifts only through the commands.
  await sql(await migration('20261208090000_shift_open_near_branch.sql'));
+ // 20261215090000: save no longer settles bookings (close does); a reopened shift keeps its saved split.
+ await sql(await migration('20261215090000_shift_settle_on_close.sql'));
  await sql(`grant usage on schema public,auth to anon,authenticated,service_role;
  grant execute on function auth.uid(),auth.role() to anon,authenticated,service_role;
  grant all on all tables in schema public,auth to service_role;

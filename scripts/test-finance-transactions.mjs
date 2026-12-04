@@ -78,8 +78,10 @@ try {
  await sql(`${asActor()} ${save()};`);
  assert.equal(await sql(`select created_at from staff_shift_items where id='${ids.item}'`),createdAt);
  assert.equal(await sql('select count(*) from staff_shift_items'),'1');
- assert.equal(await sql('select count(*) from client_visit_package_uses'),'1');
- assert.equal(await sql(`select remaining_visits from client_visit_packages where id='${ids.pack}'`),'2');
+ // Save shows the package price but settles nothing: the close does (20261215090000).
+ assert.equal(await sql('select count(*) from client_visit_package_uses'),'0');
+ assert.equal(await sql(`select remaining_visits from client_visit_packages where id='${ids.pack}'`),'3');
+ assert.equal(await sql(`select status||','||(subscription_applied is null) from bookings where id='${ids.booking}'`),'confirmed,true');
  assert.equal(await sql(`select remaining_visits from client_visit_packages where id='${ids.otherPack}'`),'99');
  assert.equal(await sql(`select total_amount||','||consumables_amount||','||master_share||','||salon_share from staff_shifts where id='${ids.shift}'`),'500.00,100,300,300.00');
  console.log('PASS tenant guards, package business scope, idempotent save and rollback');
@@ -114,6 +116,10 @@ try {
  await race(close(revision),save(),/SHIFT_CLOSED/);
  await sql(`${asActor()} ${close(revision)};`);
  assert.equal(await sql(`select shifts_count from staff_shift_aggregates where period_type='day'`),'1');
+ // The close settled the booking and used one package visit, at the price the save showed.
+ assert.equal(await sql(`select status||','||(subscription_applied->>'final_amount') from bookings where id='${ids.booking}'`),'paid,500.00');
+ assert.equal(await sql('select count(*) from client_visit_package_uses'),'1');
+ assert.equal(await sql(`select remaining_visits from client_visit_packages where id='${ids.pack}'`),'2');
  await assert.rejects(sql(`${asActor(ids.staffUser,'authenticated')} insert into staff_shift_items(shift_id,service_amount) values('${ids.shift}',1);`),/SHIFT_COMMAND_REQUIRED/);
  await assert.rejects(sql(`${asActor(ids.staffUser,'authenticated')} update staff_shifts set status='open' where id='${ids.shift}';`),/SHIFT_COMMAND_REQUIRED/);
  console.log('PASS real overlapping Save/Save, Save/Close, direct item/Close, Close/Save locks, Close lock timeout and direct finance/status guards');
@@ -124,8 +130,15 @@ try {
  const reopened=JSON.parse(await sql(`${asActor(ids.owner,'authenticated')} select open_staff_shift_safe('${ids.staff}','${ids.biz}','${ids.branch}','${day}','${day} 09:00+06');`));
  assert.equal(reopened.action,'reopened');
  assert.equal(await sql(`select shifts_count from staff_shift_aggregates where period_type='day'`),'0');
- await sql(`update staff set hourly_rate=200 where id='${ids.staff}';`);
- await sql(`${asActor()} ${close(await rev(),{percent_master:60,percent_salon:40,hourly_rate:200},{hoursWorked:2,hourlyRate:200,guaranteedAmount:400,topupAmount:100,finalMasterShare:400,finalSalonShare:200})};`);
+ // A reopened shift keeps the split and hourly rate it was closed with (20261215090000), whatever the
+ // staff card says now: the snapshot reports them, save keeps them and the close checks them.
+ await sql(`update staff set hourly_rate=200,percent_master=50,percent_salon=50 where id='${ids.staff}';`);
+ const reopenedSnapshot=JSON.parse(await sql(`${asActor()} select read_staff_shift_close_snapshot('${ids.biz}','${ids.staff}','${ids.shift}');`));
+ assert.deepEqual(reopenedSnapshot.staff,{percent_master:60,percent_salon:40,hourly_rate:null});
+ await assert.rejects(sql(`${asActor()} ${close(await rev(),{percent_master:50,percent_salon:50,hourly_rate:200})};`),/SHIFT_SETTINGS_CHANGED/);
+ await sql(`${asActor()} ${save()};`);
+ assert.equal(await sql(`select percent_master::numeric(5,2)||','||master_share from staff_shifts where id='${ids.shift}'`),'60.00,300');
+ await sql(`${asActor()} ${close(await rev(),reopenedSnapshot.staff,{hoursWorked:2,hourlyRate:200,guaranteedAmount:400,topupAmount:100,finalMasterShare:400,finalSalonShare:200})};`);
  assert.equal(await sql(`select shifts_count||','||total_master||','||total_salon from staff_shift_aggregates where period_type='day'`),'1,400.00,200.00');
  console.log('PASS manager-only reopen, guarantee aggregation and reclose idempotence');
  // A tenant reassignment while the attendance command waits for the booking row cannot keep the old
@@ -157,6 +170,35 @@ try {
  assert.equal(await sql(`select shift_date in ((now() at time zone 'Asia/Bishkek')::date,((now()-interval '10 minutes') at time zone 'Asia/Bishkek')::date) from staff_shifts where id='${createdShift}'`),'t');
  assert.equal(await sql(`select count(*) from staff_shift_items where shift_id='${createdShift}'`),'1');
  console.log('PASS absent-shift create/create overlap on the business-local today, required revision and canonical acknowledgement');
+ // 20261215090000: save never settles a booking. It shows the price the close will charge (here the
+ // free package visit of business B), the close settles, and a benefit that vanished in between stops it.
+ await sql('update branch_promotions set is_active=false');
+ const oItem={clientId:'20000000-0000-4000-8000-0000000000a1',bookingId:ids.otherBooking,clientName:'Synthetic B',serviceName:'Service',serviceAmount:1000,consumablesAmount:0};
+ const oRev=async()=>Number(await sql(`select ledger_revision from staff_shifts where id='${ids.otherShift}'`));
+ const oSave=async items=>JSON.parse((await sql(`${asActor()} select save_staff_shift_command('${ids.otherStaff}','${ids.otherBiz}','${day}',${lit(items)},'${ids.otherOwner}',false,${await oRev()},'${ids.otherShift}');`)).split('\n').at(-1));
+ const oClose=async total=>sql(`${asActor()} select close_staff_shift_command('${ids.otherShift}','${ids.otherOwner}',${await oRev()},${lit({percent_master:60,percent_salon:40,hourly_rate:null})},${lit({totalAmount:total,totalConsumables:0,normalizedPercentMaster:60,normalizedPercentSalon:40,finalMasterShare:total*0.6,finalSalonShare:total*0.4,hoursWorked:null,hourlyRate:null,guaranteedAmount:0,topupAmount:0,closedAt:`${day}T12:00:00+06:00`})});`);
+ const otherState=()=>sql(`select b.status||','||(b.subscription_applied is null)||','||p.remaining_visits||','||(select count(*) from client_visit_package_uses u where u.booking_id=b.id) from bookings b,client_visit_packages p where b.id='${ids.otherBooking}' and p.id='${ids.otherPack}'`);
+ let oSaved=await oSave([oItem]);
+ assert.equal(oSaved.items[0].serviceAmount,0);
+ assert.equal(await otherState(),'confirmed,true,99,0');
+ assert.equal(await sql(`select benefit_price from staff_shift_items where id='${oItem.clientId}'`),'0.00');
+ // Removing the row before the close loses nothing: the package visit was never used.
+ await oSave([]);
+ assert.equal(await otherState(),'confirmed,true,99,0');
+ oSaved=await oSave([oItem]);assert.equal(oSaved.items[0].serviceAmount,0);
+ // The last package visit is used elsewhere between save and close: the close refuses and writes nothing.
+ await sql(`update client_visit_packages set remaining_visits=0 where id='${ids.otherPack}'`);
+ await assert.rejects(oClose(0),/SHIFT_PRICING_CHANGED/);
+ assert.equal(await otherState(),'confirmed,true,0,0');
+ assert.equal(await sql(`select status from staff_shifts where id='${ids.otherShift}'`),'open');
+ // The next save, with the stale free price echoed back, returns the row to the catalog price.
+ oSaved=await oSave([{...oItem,serviceAmount:0}]);
+ assert.equal(oSaved.items[0].serviceAmount,1000);
+ assert.equal(await sql(`select coalesce(benefit_price::text,'NULL') from staff_shift_items where id='${oItem.clientId}'`),'NULL');
+ await oClose(1000);
+ assert.equal(await otherState(),'paid,true,0,0');
+ assert.equal(await sql(`select status||','||total_amount from staff_shifts where id='${ids.otherShift}'`),'closed,1000');
+ console.log('PASS save previews the benefit price without settling; removal before close keeps the visit; a vanished benefit stops the close');
  await assertLiveFunctions(sql, { suite: 'test-finance-transactions.mjs' });
  console.log('PASS all isolated finance transaction regressions');
 } finally { if(created) await docker(['rm','--force',container]); }

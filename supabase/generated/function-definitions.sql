@@ -4770,7 +4770,7 @@ CREATE OR REPLACE FUNCTION public.close_staff_shift_command(p_shift_id uuid, p_a
  SET statement_timeout TO '10s'
  SET lock_timeout TO '2s'
 AS $function$
-declare v_shift public.staff_shifts%rowtype; v_staff record; v_booking record; v_result jsonb; v_total numeric; v_consumables numeric;
+declare v_shift public.staff_shifts%rowtype; v_staff record; v_booking record; v_result jsonb; v_total numeric; v_consumables numeric; v_settings jsonb;
 begin
     -- Only the trusted backend may submit a result computed by core-domain.
     if auth.role() is distinct from 'service_role' then raise exception using errcode='42501',message='FINANCE_FORBIDDEN'; end if;
@@ -4783,8 +4783,15 @@ begin
     if p_expected_revision is null or v_shift.ledger_revision<>p_expected_revision then
         raise exception using errcode='40001',message='SHIFT_STALE';
     end if;
-    if jsonb_build_object('percent_master',v_staff.percent_master,'percent_salon',v_staff.percent_salon,'hourly_rate',v_staff.hourly_rate)
-        is distinct from p_expected_settings then raise exception using errcode='40001',message='SHIFT_SETTINGS_CHANGED'; end if;
+    -- The settings the close snapshot reported (read_staff_shift_close_snapshot): a reopened shift is
+    -- recalculated with the percentages and hourly rate saved on it, not the current staff card.
+    if v_shift.reopened_at is not null and v_shift.percent_master is not null and v_shift.percent_salon is not null then
+        v_settings:=jsonb_build_object('percent_master',round(v_shift.percent_master,6),'percent_salon',round(v_shift.percent_salon,6),
+            'hourly_rate',v_shift.hourly_rate);
+    else
+        v_settings:=jsonb_build_object('percent_master',v_staff.percent_master,'percent_salon',v_staff.percent_salon,'hourly_rate',v_staff.hourly_rate);
+    end if;
+    if v_settings is distinct from p_expected_settings then raise exception using errcode='40001',message='SHIFT_SETTINGS_CHANGED'; end if;
     if jsonb_typeof(p_calculation) is distinct from 'object' then raise exception using errcode='22023',message='SHIFT_CALCULATION_INVALID'; end if;
     if (p_calculation->>'closedAt')::timestamptz < (v_shift.shift_date::timestamp at time zone public.finance_business_timezone(v_shift.biz_id))
         or (p_calculation->>'closedAt')::timestamptz > ((v_shift.shift_date+1)::timestamp at time zone public.finance_business_timezone(v_shift.biz_id))
@@ -4823,9 +4830,13 @@ begin
             perform public.update_booking_status_no_check(v_booking.id,'no_show');
         end if;
     end loop;
+    -- The settlement must give the price the rows show: a benefit the save did not see, or a previewed
+    -- benefit that no longer applies (benefit_price, 20261215090000), stops the close.
     if exists(select 1 from public.staff_shift_items i join public.bookings b on b.id=i.booking_id where i.shift_id=p_shift_id
-        and coalesce(b.subscription_applied,b.promotion_applied)->>'final_amount' is not null
-        and i.service_amount is distinct from (coalesce(b.subscription_applied,b.promotion_applied)->>'final_amount')::numeric) then
+        and ((coalesce(b.subscription_applied,b.promotion_applied)->>'final_amount' is not null
+            and i.service_amount is distinct from (coalesce(b.subscription_applied,b.promotion_applied)->>'final_amount')::numeric)
+          or (i.benefit_price is not null
+            and i.benefit_price is distinct from (coalesce(b.subscription_applied,b.promotion_applied)->>'final_amount')::numeric))) then
         raise exception using errcode='40001',message='SHIFT_PRICING_CHANGED';
     end if;
     v_result:=public.close_staff_shift_safe(p_shift_id,
@@ -9777,7 +9788,11 @@ AS $function$
 declare v_result jsonb;
 begin
     if p_biz_id is null or p_staff_id is null or p_shift_id is null then raise exception using errcode='22023',message='FINANCE_SCOPE_REQUIRED'; end if;
-    select jsonb_build_object('shift',to_jsonb(sh),'staff',jsonb_build_object('percent_master',st.percent_master,'percent_salon',st.percent_salon,'hourly_rate',st.hourly_rate),
+    select jsonb_build_object('shift',to_jsonb(sh),-- A reopened shift reports the settings it was closed with (rounded so they survive a JSON
+        -- round trip through the web exactly); close_staff_shift_command compares the same value.
+        'staff',case when sh.reopened_at is not null and sh.percent_master is not null and sh.percent_salon is not null
+            then jsonb_build_object('percent_master',round(sh.percent_master,6),'percent_salon',round(sh.percent_salon,6),'hourly_rate',sh.hourly_rate)
+            else jsonb_build_object('percent_master',st.percent_master,'percent_salon',st.percent_salon,'hourly_rate',st.hourly_rate) end,
         'timezone',public.finance_business_timezone(sh.biz_id),'dayStart',sh.shift_date::timestamp at time zone public.finance_business_timezone(sh.biz_id),
         'dayHours',extract(epoch from (((sh.shift_date+1)::timestamp at time zone public.finance_business_timezone(sh.biz_id))-(sh.shift_date::timestamp at time zone public.finance_business_timezone(sh.biz_id))))/3600,
         -- The close is never later than the end of the shift day, nor than the original close of a
@@ -11102,6 +11117,7 @@ declare
     v_amount numeric; v_consumables numeric; v_total numeric; v_total_consumables numeric;
     v_pm numeric; v_ps numeric; v_sum numeric; v_master numeric; v_name text; v_service text;
     v_ids uuid[]:='{}'; v_booking_ids uuid[]:='{}'; v_position integer:=0; v_existing_count integer; v_written integer;
+    v_prices jsonb:='{}'; v_price numeric;
 begin
     v_actor:=case when auth.role()='service_role' then p_actor_id else auth.uid() end;
     if v_actor is null then raise exception using errcode='42501',message='FINANCE_FORBIDDEN'; end if;
@@ -11169,29 +11185,59 @@ begin
     if v_existing_count>10 and jsonb_array_length(v_items)=0 then
         raise exception using errcode='22023',message='SHIFT_CLEAR_REQUIRES_REVIEW';
     end if;
+    -- Save never settles a booking: the visit is marked done and a package visit or promotion is used
+    -- only by close_staff_shift_command. A row shows the price the close will charge: the benefit price
+    -- of an already settled booking, otherwise the result of settling it in a subtransaction that is
+    -- always rolled back (same functions as the close, no package debit, status or usage left behind).
     for v_booking_id in select unnest(v_booking_ids) order by 1 loop
-        if exists(select 1 from public.bookings where id=v_booking_id and status not in ('paid','no_show') and start_at<=now()) then
-            perform public.update_booking_status_with_promotion(v_booking_id,'paid');
+        select * into v_booking from public.bookings where id=v_booking_id;
+        v_price:=(coalesce(v_booking.subscription_applied,v_booking.promotion_applied)->>'final_amount')::numeric;
+        if v_price is null and v_booking.status not in ('paid','no_show') then
+            begin
+                perform public.update_booking_status_with_promotion(v_booking_id,'paid');
+                select (coalesce(subscription_applied,promotion_applied)->>'final_amount')::numeric into v_price
+                    from public.bookings where id=v_booking_id;
+                raise exception using errcode='P0001',message='SHIFT_PRICE_PREVIEW_ROLLBACK';
+            exception when others then
+                if sqlerrm<>'SHIFT_PRICE_PREVIEW_ROLLBACK' then
+                    -- A race on the package or a lock wait is retryable; any other failure leaves the
+                    -- entered amount, and the close (which settles for real) reports it.
+                    if sqlstate in ('40001','40P01','55P03','57014') then raise; end if;
+                    v_price:=null;
+                end if;
+            end;
         end if;
+        if v_price is not null then v_prices:=v_prices||jsonb_build_object(v_booking_id::text,v_price); end if;
     end loop;
 
     delete from public.staff_shift_items s where s.shift_id=v_shift.id
         and not exists(select 1 from jsonb_array_elements(v_items) i where (i->>'id')::uuid=s.id);
-    insert into public.staff_shift_items(id,shift_id,client_name,service_name,service_amount,consumables_amount,booking_id,created_at)
+    -- A row whose benefit no longer applies but still carries the benefit price the client echoed back
+    -- returns to the booking's catalog price instead of keeping, say, a free package visit.
+    insert into public.staff_shift_items(id,shift_id,client_name,service_name,service_amount,consumables_amount,booking_id,created_at,benefit_price)
     select i.id,v_shift.id,i.client_name,i.service_name,
-        coalesce((coalesce(b.subscription_applied,b.promotion_applied)->>'final_amount')::numeric,i.service_amount),
-        i.consumables_amount,i.booking_id,i.created_at
+        case when v_prices ? (i.booking_id::text) then (v_prices->>(i.booking_id::text))::numeric
+            when e.benefit_price is not null and e.booking_id is not null and i.service_amount=e.benefit_price
+                then coalesce(nullif(private.booking_catalog_amount(e.booking_id),0),i.service_amount)
+            else i.service_amount end,
+        i.consumables_amount,i.booking_id,i.created_at,(v_prices->>(i.booking_id::text))::numeric
     from jsonb_to_recordset(v_items) as i(id uuid,client_name text,service_name text,service_amount numeric,consumables_amount numeric,booking_id uuid,created_at timestamptz)
-    left join public.bookings b on b.id=i.booking_id
+    left join public.staff_shift_items e on e.id=i.id and e.shift_id=v_shift.id
     on conflict(id) do update set client_name=excluded.client_name,service_name=excluded.service_name,
-        service_amount=excluded.service_amount,consumables_amount=excluded.consumables_amount,booking_id=excluded.booking_id
+        service_amount=excluded.service_amount,consumables_amount=excluded.consumables_amount,booking_id=excluded.booking_id,
+        benefit_price=excluded.benefit_price
     where public.staff_shift_items.shift_id=v_shift.id;
     get diagnostics v_written=row_count;
     if v_written<>jsonb_array_length(v_items) then raise exception using errcode='42501',message='SHIFT_ITEM_SCOPE'; end if;
 
     select coalesce(sum(service_amount),0),coalesce(sum(consumables_amount),0) into v_total,v_total_consumables
         from public.staff_shift_items where shift_id=v_shift.id;
-    v_pm:=coalesce(v_staff.percent_master,60); v_ps:=coalesce(v_staff.percent_salon,40);
+    -- A reopened shift keeps the split it was closed with; the staff card may have changed since.
+    if v_shift.reopened_at is not null and v_shift.percent_master is not null and v_shift.percent_salon is not null then
+        v_pm:=v_shift.percent_master; v_ps:=v_shift.percent_salon;
+    else
+        v_pm:=coalesce(v_staff.percent_master,60); v_ps:=coalesce(v_staff.percent_salon,40);
+    end if;
     if v_pm<0 or v_pm::text in ('NaN','Infinity','-Infinity') then v_pm:=60; end if;
     if v_ps<0 or v_ps::text in ('NaN','Infinity','-Infinity') then v_ps:=40; end if;
     v_sum:=case when v_pm+v_ps=0 then 100 else v_pm+v_ps end;

@@ -4459,6 +4459,7 @@ export type Database = {
             };
             "staff_shift_items": {
                 Row: {
+                    "benefit_price": number | null;
                     "booking_id": string | null;
                     "client_name": string | null;
                     "consumables_amount": number;
@@ -4471,6 +4472,7 @@ export type Database = {
                 };
                 ComputedFields: never;
                 Insert: {
+                    "benefit_price"?: number | null;
                     "booking_id"?: string | null;
                     "client_name"?: string | null;
                     "consumables_amount"?: number;
@@ -4482,6 +4484,7 @@ export type Database = {
                     "shift_id": string;
                 };
                 Update: {
+                    "benefit_price"?: number | null;
                     "booking_id"?: string | null;
                     "client_name"?: string | null;
                     "consumables_amount"?: number;

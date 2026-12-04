@@ -42,11 +42,13 @@ try {
  assert.equal(await sql('select count(*) from staff_shift_items'),'0');
  assert.equal(await sql('select count(*) from client_visit_package_uses'),'0');
  await sql(`update bookings set status='confirmed' where id='${ids.booking}'`);
+ // A saved row still blocks cancellation, but the save itself settles nothing (20261215090000):
+ // the booking stays confirmed and its package visit unused until the close.
  await race(save(await revision()),cancel,/BOOKING_FINANCIAL_REVERSAL_REQUIRED/);
- assert.equal(await sql(`select status from bookings where id='${ids.booking}'`),'paid');
+ assert.equal(await sql(`select status from bookings where id='${ids.booking}'`),'confirmed');
  assert.equal(await sql('select count(*) from staff_shift_items'),'1');
- assert.equal(await sql('select count(*) from client_visit_package_uses'),'1');
- assert.equal(await sql(`select remaining_visits from client_visit_packages where id='${ids.pack}'`),'2');
+ assert.equal(await sql('select count(*) from client_visit_package_uses'),'0');
+ assert.equal(await sql(`select remaining_visits from client_visit_packages where id='${ids.pack}'`),'3');
  const snapshot=await sql(`select row_to_json(i) from staff_shift_items i where id='${ids.item}'`);
  const calculation={totalAmount:500,totalConsumables:100,normalizedPercentMaster:60,normalizedPercentSalon:40,
   finalMasterShare:300,finalSalonShare:300,hoursWorked:null,hourlyRate:null,guaranteedAmount:0,topupAmount:0,closedAt:`${day}T12:00:00+06:00`};
@@ -56,6 +58,7 @@ try {
  assert.equal(await sql(`select status from bookings where id='${ids.booking}'`),'paid');
  assert.equal(await sql(`select row_to_json(i) from staff_shift_items i where id='${ids.item}'`),snapshot);
  assert.equal(await sql('select count(*) from client_visit_package_uses'),'1');
+ assert.equal(await sql(`select remaining_visits from client_visit_packages where id='${ids.pack}'`),'2');
  assert.equal(await sql(`select count(*) from booking_notification_outbox where booking_id='${ids.booking}' and event_type='cancel'`),'1','only the first successful cancellation enqueued');
  // The walk-in queue (20261213090100) changed only which sources the trigger skips; this chain has no queue.
  await installLiveFunction(sql, 'public.booking_notification_enqueue_trigger()');
