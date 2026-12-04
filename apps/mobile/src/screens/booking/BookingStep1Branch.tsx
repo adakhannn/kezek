@@ -14,6 +14,7 @@ import { useLanguage } from '../../i18n';
 import { RootStackParamList } from '../../navigation/types';
 import { trackMobileEvent } from '../../lib/analytics';
 import { getPromotionTitle } from '../../utils/i18n';
+import WalkInQueueEntry from '../queue/WalkInQueueEntry';
 import BookingLoadError from './BookingLoadError';
 import { BookingContextLine, BookingOptionRow, BookingStepScreen, BookingStepSkeleton } from './BookingStepLayout';
 import { useBookingStep1Business } from './useBookingStep1Business';
@@ -170,6 +171,16 @@ export default function BookingStep1Branch({ initialData }: BookingStep1BranchPr
                     compact
                 />
             )}
+
+            {/* The live queue of the chosen branch, when it takes clients now (docs/WALK_IN_QUEUE.md §11). */}
+            {bookingData.branchId ? (
+                <WalkInQueueEntry
+                    bizId={businessData.business.id}
+                    branchId={bookingData.branchId}
+                    onJoin={(branchId) => navigation.navigate('QueueJoin', { slug: businessData.business.slug ?? slug, branchId })}
+                    testID="booking-walk-in-queue"
+                />
+            ) : null}
 
             {branchPromotions.length > 0 ? (
                 <Section title={t('booking.step1.promotions')}>

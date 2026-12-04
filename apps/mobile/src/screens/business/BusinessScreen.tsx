@@ -28,6 +28,7 @@ import { useStaffRankingBadges } from '../../hooks/useStaffRankingBadges';
 import { translatePlural, useLanguage, type MobileI18nKey } from '../../i18n';
 import { trackMobileEvent } from '../../lib/analytics';
 import type { RootStackParamList } from '../../navigation/types';
+import WalkInQueueEntry from '../queue/WalkInQueueEntry';
 import { formatPhone } from '../../utils/format';
 import { formatStaffName, getServiceName } from '../../utils/i18n';
 import {
@@ -140,6 +141,7 @@ export default function BusinessScreen() {
             onRefresh={() => void query.refetch()}
             rankingBadges={rankingBadges}
             onBook={openBooking}
+            onJoinQueue={(branchId) => navigation.navigate('QueueJoin', { slug: query.data!.business.slug, branchId })}
             onOpenMap={() => navigation.navigate('Map')}
             onOpenPromotions={() =>
                 navigation.navigate('Promotions', { slug: query.data!.business.slug, previewName: query.data!.business.name })}
@@ -152,6 +154,7 @@ export function BusinessPageContent({
     refreshing = false,
     onRefresh,
     onBook,
+    onJoinQueue,
     onOpenMap,
     onOpenPromotions,
     rankingBadges,
@@ -162,6 +165,8 @@ export function BusinessPageContent({
     refreshing?: boolean;
     onRefresh?: () => void;
     onBook: () => void;
+    /** «Встать в очередь» of the live queue block (shown only when the salon takes clients in its queue). */
+    onJoinQueue?: (branchId: string | null) => void;
     onOpenMap: () => void;
     /** The website's /b/<slug>/promotions page: every promotion by branch with its dates. */
     onOpenPromotions?: () => void;
@@ -271,6 +276,8 @@ export function BusinessPageContent({
                     </Text>
                 )}
             </Card>
+
+            {hasBranches && onJoinQueue ? <WalkInQueueEntry bizId={business.id} onJoin={onJoinQueue} /> : null}
 
             <StatGrid columns={2}>
                 <StatTile icon="storefront-outline" value={String(branches.length)} label={t('discovery.business.branches')} />

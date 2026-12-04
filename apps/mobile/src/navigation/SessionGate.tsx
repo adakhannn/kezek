@@ -11,13 +11,14 @@ import { useNavigationSession } from './NavigationSessionContext';
 import type { RootStackParamList } from './types';
 
 /** Which account screen asks for the sign-in: the text says what the account opens. */
-export type SessionGateReason = 'cabinet' | 'profile' | 'booking' | 'workspace';
+export type SessionGateReason = 'cabinet' | 'profile' | 'booking' | 'workspace' | 'queue';
 
 const MESSAGE_KEYS: Record<SessionGateReason, MobileI18nKey> = {
     cabinet: 'discovery.signIn.message.cabinet',
     profile: 'discovery.signIn.message.profile',
     booking: 'discovery.signIn.message.booking',
     workspace: 'discovery.signIn.message.workspace',
+    queue: 'queue.client.signIn',
 };
 
 type RootNavigation = NativeStackNavigationProp<RootStackParamList>;

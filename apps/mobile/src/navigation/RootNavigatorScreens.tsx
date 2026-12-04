@@ -36,6 +36,8 @@ import RoleApplicationScreen from '../screens/apply/RoleApplicationScreen';
 import RoleApplyScreen from '../screens/apply/RoleApplyScreen';
 import PromotionsScreen from '../screens/business/PromotionsScreen';
 import TopMastersScreen from '../screens/rankings/TopMastersScreen';
+import MyQueueScreen from '../screens/queue/MyQueueScreen';
+import QueueJoinScreen from '../screens/queue/QueueJoinScreen';
 import QueueLinkScreen from '../screens/queue/QueueLinkScreen';
 import ReviewRequestScreen from '../screens/reviewRequest/ReviewRequestScreen';
 import ManageAnalyticsScreen from '../screens/manage/analytics/ManageAnalyticsScreen';
@@ -91,6 +93,9 @@ const GuardedManageStaffFinanceStatsScreen = withSessionGate(ManageStaffFinanceS
 
 const GuardedStaffCreateBookingScreen = withSessionGate(withStaffRouteGuard(StaffCreateBookingScreen), 'workspace');
 const GuardedQueueLinkScreen = withSessionGate(QueueLinkScreen, 'workspace');
+// The client's live queue: the app asks for the sign-in first (owner, 4 December 2026), then comes back here.
+const GuardedQueueJoinScreen = withSessionGate(QueueJoinScreen, 'queue');
+const GuardedMyQueueScreen = withSessionGate(MyQueueScreen, 'queue');
 
 /**
  * Screens of the website brought into the app: promotions, the business and role applications and
@@ -123,6 +128,16 @@ function ParityStackScreens(Stack: RootStack, t: Translate) {
                 name="QueueLink"
                 component={GuardedQueueLinkScreen}
                 options={detail(t('queue.title'), t('nav.eyebrow.workspace'))}
+            />
+            <Stack.Screen
+                name="QueueJoin"
+                component={GuardedQueueJoinScreen}
+                options={detail(t('queue.client.join'), t('nav.eyebrow.booking'))}
+            />
+            <Stack.Screen
+                name="MyQueue"
+                component={GuardedMyQueueScreen}
+                options={detail(t('queue.client.ticket.title'), t('nav.eyebrow.booking'))}
             />
             <Stack.Screen
                 name="BusinessApply"

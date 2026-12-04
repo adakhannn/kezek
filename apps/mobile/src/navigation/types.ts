@@ -60,6 +60,10 @@ export type RootStackParamList = {
     ReviewRequest: { token: string };
     /** A «queue_joined» push (kezek://queue/<bookingId>): opens the master's queue or the reception's. */
     QueueLink: { bookingId: string };
+    /** «Встать в очередь» of a salon (docs/WALK_IN_QUEUE.md §11); branchId: the branch chosen before, if one. */
+    QueueJoin: { slug: string; branchId?: string | null };
+    /** «Моя очередь»: the client's ticket (kezek://my-queue/<entryId> of a client queue push, «Мои записи»). */
+    MyQueue: { entryId?: string } | undefined;
     /** Connect a new business to Kezek (web /business/apply). */
     BusinessApply: undefined;
     /** Owner or staff application to an existing business (web /business/role-apply). */

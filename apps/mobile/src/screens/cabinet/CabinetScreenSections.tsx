@@ -34,6 +34,7 @@ import { bookingTitle, type Booking } from './types';
 import { VisitPackagesBlock } from './VisitPackagesBlock';
 import { RebookBlock } from './RebookBlock';
 import { openRebook, rebookTargetForVisit, useRebookCandidates } from '../rebook/rebookApi';
+import ActiveQueueCard from '../queue/ActiveQueueCard';
 
 export const CABINET_STACKED_HEADER_MAX_WIDTH = 420;
 
@@ -176,6 +177,9 @@ export function CabinetScreenSections({
                     style={styles.banner}
                 />
             ) : null}
+
+            {/* The active live queue ticket first, with the «Очередь» label (docs/WALK_IN_QUEUE.md §11). */}
+            {!isOfflineData ? <ActiveQueueCard testID="cabinet-active-queue" /> : null}
 
             {featuredBooking ? (
                 <MotionPressable

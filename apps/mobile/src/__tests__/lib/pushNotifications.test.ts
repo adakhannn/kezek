@@ -12,6 +12,7 @@ import {
     readPushEnabled,
     readPushRegistration,
     subscribeToNotificationTaps,
+    subscribeToQueuePushes,
     syncPushRegistration,
     unregisterPushTokenOnSignOut,
 } from '../../lib/pushNotifications';
@@ -148,12 +149,16 @@ describe('a tapped notification opens the booking', () => {
         expect(bookingUrlFromNotification(response({ type: 'review_request', bookingId: BOOKING_ID }))).toBeNull();
     });
 
-    test('a live queue push: queue_joined opens the queue link, the client events the booking, bad ids nothing', () => {
-        const queue = (event: unknown, bookingId: unknown = BOOKING_ID) => response({ type: 'queue', event, bookingId, entryId: BOOKING_ID });
+    test('a live queue push: queue_joined opens the queue link, the client events the ticket, bad ids nothing', () => {
+        const ENTRY_ID = '0e1f2a3b-4c5d-4e6f-8a9b-0c1d2e3f4a5b';
+        const queue = (event: unknown, bookingId: unknown = BOOKING_ID, entryId: unknown = ENTRY_ID) => response({ type: 'queue', event, bookingId, entryId });
         expect(bookingUrlFromNotification(queue('queue_joined'))).toBe(`kezek://queue/${BOOKING_ID}`);
-        expect(bookingUrlFromNotification(queue('queue_called'))).toBe(`kezek://booking/${BOOKING_ID}`);
-        expect(bookingUrlFromNotification(queue('queue_next'))).toBe(`kezek://booking/${BOOKING_ID}`);
-        expect(bookingUrlFromNotification(queue('queue_closed'))).toBe(`kezek://booking/${BOOKING_ID}`);
+        expect(bookingUrlFromNotification(queue('queue_called'))).toBe(`kezek://my-queue/${ENTRY_ID}`);
+        expect(bookingUrlFromNotification(queue('queue_next'))).toBe(`kezek://my-queue/${ENTRY_ID}`);
+        expect(bookingUrlFromNotification(queue('queue_closed'))).toBe(`kezek://my-queue/${ENTRY_ID}`);
+        // A missing or bad entryId still opens «Моя очередь» (the active ticket), never a path from the payload.
+        expect(bookingUrlFromNotification(queue('queue_called', BOOKING_ID, '../cabinet'))).toBe('kezek://my-queue');
+        expect(bookingUrlFromNotification(queue('queue_next', BOOKING_ID, null))).toBe('kezek://my-queue');
         // A future event name still opens the booking; an old build without `event` too.
         expect(bookingUrlFromNotification(queue('queue_something_new'))).toBe(`kezek://booking/${BOOKING_ID}`);
         expect(bookingUrlFromNotification(queue(undefined))).toBe(`kezek://booking/${BOOKING_ID}`);
@@ -161,6 +166,23 @@ describe('a tapped notification opens the booking', () => {
         expect(bookingUrlFromNotification(queue('queue_called', null))).toBeNull();
         // Unknown types keep being ignored unless they carry a booking.
         expect(bookingUrlFromNotification(response({ type: 'something_else' }))).toBeNull();
+    });
+
+    test('a queue push that arrives while the app is open refreshes the ticket; other pushes do not', () => {
+        const remove = jest.fn();
+        let received: ((notification: unknown) => void) | undefined;
+        jest.mocked(Notifications.addNotificationReceivedListener).mockImplementationOnce(((callback: (notification: unknown) => void) => {
+            received = callback;
+            return { remove };
+        }) as never);
+        const listener = jest.fn();
+        const unsubscribe = subscribeToQueuePushes(listener);
+        received?.({ request: { content: { data: { type: 'booking', bookingId: BOOKING_ID } } } });
+        expect(listener).not.toHaveBeenCalled();
+        received?.({ request: { content: { data: { type: 'queue', event: 'queue_next', bookingId: BOOKING_ID } } } });
+        expect(listener).toHaveBeenCalledTimes(1);
+        unsubscribe();
+        expect(remove).toHaveBeenCalled();
     });
 
     test('cold start and running app', async () => {

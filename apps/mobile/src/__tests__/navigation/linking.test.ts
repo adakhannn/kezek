@@ -47,6 +47,13 @@ describe('links resolve to the public screens (C1)', () => {
         return state?.routes.map((route) => ({ name: route.name, params: route.params }));
     };
 
+    test('a client queue push opens «Моя очередь», with or without the ticket id', () => {
+        expect(routesOf('my-queue/0e1f2a3b-4c5d-4e6f-8a9b-0c1d2e3f4a5b')?.[1]).toEqual({ name: 'MyQueue', params: { entryId: '0e1f2a3b-4c5d-4e6f-8a9b-0c1d2e3f4a5b' } });
+        expect(routesOf('my-queue')?.[1]?.name).toBe('MyQueue');
+        // The staff link of queue_joined is unchanged.
+        expect(routesOf('queue/abc')?.[1]).toEqual({ name: 'QueueLink', params: { bookingId: 'abc' } });
+    });
+
     test('a business, its booking flow and a booking keep the home screen under them', () => {
         expect(routesOf('b/salon')).toEqual([
             { name: 'Main', params: undefined },

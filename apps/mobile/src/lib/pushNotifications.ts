@@ -191,24 +191,33 @@ const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
 
 const REVIEW_TOKEN = /^[A-Za-z0-9_-]{43}$/;
 
+/** The live queue events of the client's own ticket (docs/WALK_IN_QUEUE.md §7). */
+const CLIENT_QUEUE_EVENTS = new Set(['queue_next', 'queue_called', 'queue_closed']);
+
 /**
  * The link of a tapped notification: a review request ({ type: 'review_request', bookingId, token })
- * opens its review screen, not the booking; a live queue push opens the queue (queue_joined) or the booking; a
+ * opens its review screen, not the booking; a live queue push opens the queue (queue_joined) or the client's ticket; a
  * booking push ({ bookingId, type }) opens the booking, a tariff
  * reminder ({ type: 'billing', bizId }) the «Тариф» screen of that business; anything else, nothing.
  */
 export function bookingUrlFromNotification(response: Notifications.NotificationResponse | null | undefined): string | null {
-    const data = response?.notification?.request?.content?.data as { bookingId?: unknown; type?: unknown; bizId?: unknown; token?: unknown; event?: unknown } | undefined;
+    const data = response?.notification?.request?.content?.data as { bookingId?: unknown; type?: unknown; bizId?: unknown; token?: unknown; event?: unknown; entryId?: unknown } | undefined;
     if (data?.type === 'review_request') {
         return typeof data.token === 'string' && REVIEW_TOKEN.test(data.token) ? `kezek://r/${data.token}` : null;
     }
     const bookingId = typeof data?.bookingId === 'string' ? data.bookingId : '';
     // The live queue ({ type: 'queue', event, bookingId, entryId }, docs/WALK_IN_QUEUE.md §7): a client queued
     // themself (queue_joined, to the master and managers) opens the master's or the reception's queue; the
-    // client's own events (queue_next, queue_called, queue_closed) open the ticket's booking.
+    // client's own events (queue_next, queue_called, queue_closed) open «Моя очередь» on that ticket. An event of
+    // a newer server opens the booking, as every build did before the ticket screen.
     if (data?.type === 'queue') {
         if (!UUID.test(bookingId)) return null;
-        return data.event === 'queue_joined' ? `kezek://queue/${bookingId}` : `kezek://booking/${bookingId}`;
+        if (data.event === 'queue_joined') return `kezek://queue/${bookingId}`;
+        if (typeof data.event === 'string' && CLIENT_QUEUE_EVENTS.has(data.event)) {
+            const entryId = typeof data.entryId === 'string' && UUID.test(data.entryId) ? data.entryId : null;
+            return entryId ? `kezek://my-queue/${entryId}` : 'kezek://my-queue';
+        }
+        return `kezek://booking/${bookingId}`;
     }
     if (UUID.test(bookingId)) return `kezek://booking/${bookingId}`;
     const bizId = typeof data?.bizId === 'string' ? data.bizId : '';
@@ -229,6 +238,19 @@ export function subscribeToNotificationTaps(listener: (url: string) => void): ()
     const subscription = Notifications.addNotificationResponseReceivedListener(response => {
         const url = bookingUrlFromNotification(response);
         if (url) listener(url);
+    });
+    return () => subscription.remove();
+}
+
+/**
+ * A live queue push that arrived while the app is open: the ticket screen reads the queue again at once
+ * (docs/WALK_IN_QUEUE.md §8) instead of waiting for the next 15 s poll. Returns the unsubscribe function.
+ */
+export function subscribeToQueuePushes(listener: () => void): () => void {
+    if (typeof Notifications.addNotificationReceivedListener !== 'function') return () => undefined;
+    const subscription = Notifications.addNotificationReceivedListener((notification) => {
+        const data = notification?.request?.content?.data as { type?: unknown } | undefined;
+        if (data?.type === 'queue') listener();
     });
     return () => subscription.remove();
 }

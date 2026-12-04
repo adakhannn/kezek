@@ -95,6 +95,13 @@ export const linking: LinkingOptions<RootStackParamList> = {
                     bookingId: (bookingId: string) => bookingId,
                 },
             },
+            // A client queue push (queue_next, queue_called, queue_closed) and links to the client's ticket.
+            MyQueue: {
+                path: 'my-queue/:entryId?',
+                parse: {
+                    entryId: (entryId: string) => entryId,
+                },
+            },
             Promotions: {
                 path: 'b/:slug/promotions',
                 parse: {

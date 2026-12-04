@@ -20,6 +20,7 @@ import {
     UpcomingBookingsSection,
 } from './home/HomeScreenSections';
 import { HomeForBusinessCard } from './home/HomeForBusinessCard';
+import ActiveQueueCard from './queue/ActiveQueueCard';
 import { TopMastersEntry } from './rankings/TopMastersEntry';
 import { styles } from './home/homeScreenStyles';
 import { useHomeScreenData } from './home/useHomeScreenData';
@@ -93,11 +94,15 @@ export default function HomeScreen() {
             <HomeScreenHeader showOfflineBanner={showOfflineBanner} />
 
             {user ? (
-                <UpcomingBookingsSection
-                    bookings={upcomingBookings}
-                    onOpenAll={handleOpenAllBookings}
-                    onOpenBooking={handleOpenBookingDetails}
-                />
+                <>
+                    {/* The active live queue ticket before the visits (docs/WALK_IN_QUEUE.md §11). */}
+                    <ActiveQueueCard testID="home-active-queue" />
+                    <UpcomingBookingsSection
+                        bookings={upcomingBookings}
+                        onOpenAll={handleOpenAllBookings}
+                        onOpenBooking={handleOpenBookingDetails}
+                    />
+                </>
             ) : null}
 
             {/* «Для кого» (docs/AUDIENCE_SPLIT.md): the first-visit card, then the switch. */}

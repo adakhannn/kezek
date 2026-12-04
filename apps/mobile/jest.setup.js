@@ -78,6 +78,7 @@ jest.mock('expo-notifications', () => ({
     getExpoPushTokenAsync: jest.fn(async () => ({ type: 'expo', data: 'ExponentPushToken[unit-test-install]' })),
     getLastNotificationResponseAsync: jest.fn(async () => null),
     addNotificationResponseReceivedListener: jest.fn(() => ({ remove: jest.fn() })),
+    addNotificationReceivedListener: jest.fn(() => ({ remove: jest.fn() })),
 }));
 
 jest.mock('expo-device', () => ({ isDevice: true, deviceName: 'Unit test phone' }));
