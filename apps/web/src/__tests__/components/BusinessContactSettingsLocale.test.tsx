@@ -93,7 +93,10 @@ test('existing superadmin page control remains allowed', async () => {
     rpc.mockResolvedValue({ data: true });
     render(await BusinessSettingsPage());
     expect(screen.getByRole('heading', { name: 'Настройки бизнеса' })).toBeTruthy();
-    expect(from).toHaveBeenCalledTimes(1);
+    // The business row and, read apart so a database without them still renders, the walk-in queue settings.
+    expect(from).toHaveBeenCalledTimes(2);
+    expect(from.mock.calls.every(([table]) => table === 'businesses')).toBe(true);
+    expect(screen.getByTestId('walk-in-queue-settings')).toBeTruthy();
 });
 
 test.each([

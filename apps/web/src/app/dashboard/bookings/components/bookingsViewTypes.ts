@@ -33,4 +33,4 @@ export type BookingItem = {
     client_phone?: string | null;
 };
 
-export type TabKey = 'calendar' | 'list' | 'desk';
+export type TabKey = 'calendar' | 'list' | 'desk' | 'queue';

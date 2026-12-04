@@ -5,6 +5,7 @@ import { useMemo, useState } from 'react';
 import { BookingsViewTabs, CalendarDaySection } from './components/BookingsViewSections';
 import { DashboardBookingsListSection } from './components/DashboardBookingsListSection';
 import { QuickDesk } from './components/QuickDesk';
+import { WalkInQueuePanel } from './components/WalkInQueuePanel';
 import type { BranchRow, ServiceRow, StaffRow, TabKey } from './components/bookingsViewTypes';
 import { notify } from './notify';
 
@@ -18,18 +19,31 @@ export default function AdminBookingsView({
     services,
     staff,
     branches,
+    queueEnabled = false,
 }: {
     bizId: string;
     businessTz?: string | null;
     services: ServiceRow[];
     staff: StaffRow[];
     branches: BranchRow[];
+    /** The live queue is on for the business (walk_in_queue_mode is not 'off'). */
+    queueEnabled?: boolean;
 }) {
     const { t } = useLanguage();
     const [tab, setTab] = useState<TabKey>('calendar');
     const timezone = getBusinessTimezone(businessTz);
 
     const tabMeta = useMemo(() => {
+        if (tab === 'queue') {
+            return {
+                title: t('queue.workspace.title', 'Живая очередь'),
+                description: t(
+                    'queue.workspace.description',
+                    'Клиенты в зале по мастерам: позовите следующего, отметьте начало и конец визита. Место в очереди — это настоящая запись в свободное время мастера.',
+                ),
+                chip: t('queue.workspace.chip', 'Живая очередь'),
+            };
+        }
         if (tab === 'desk') {
             return {
                 title: t('bookings.workspace.tab.quickdesk', 'QuickDesk'),
@@ -96,7 +110,7 @@ export default function AdminBookingsView({
                 />
 
                 <div className="mt-5">
-                    <BookingsViewTabs value={tab} onChange={setTab} />
+                    <BookingsViewTabs value={tab} onChange={setTab} showQueue={queueEnabled} />
                 </div>
 
                 <div className="mt-4 rounded-[var(--radius-lg)] border border-[var(--border-subtle)] bg-[var(--surface-elevated)] px-4 py-3">
@@ -115,6 +129,9 @@ export default function AdminBookingsView({
                     timezone={timezone}
                     notify={notify}
                 />
+            )}
+            {tab === 'queue' && queueEnabled && (
+                <WalkInQueuePanel branches={branches} services={services} timezone={timezone} />
             )}
             {tab === 'desk' && (
                 <QuickDesk

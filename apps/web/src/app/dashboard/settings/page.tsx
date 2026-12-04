@@ -7,12 +7,14 @@ import { BusinessTimeZoneSettingsForm } from './BusinessTimeZoneSettingsForm';
 import { RankingOptOutSettingsForm } from './RankingOptOutSettingsForm';
 import { ReviewRequestSettingsForm } from './ReviewRequestSettingsForm';
 import { ShiftLocationSettingsForm } from './ShiftLocationSettingsForm';
+import { WalkInQueueSettingsForm } from './WalkInQueueSettingsForm';
 
 import { getServerLocale, getT } from '@/app/_components/i18n/server';
 import { LoadFailedNotice } from '@/components/LoadFailedNotice';
 import { AlertBanner } from '@/components/ui/AlertBanner';
 import { PageHeader } from '@/components/ui/PageHeader';
 import { getBizContextForManagers } from '@/lib/authBiz';
+import { loadWalkInQueueSettings } from '@/lib/dashboardCatalogReadService';
 import { logError } from '@/lib/log';
 import { isBusinessOwner } from '@/lib/staffApplicationApprovalService';
 import { getServiceClient } from '@/lib/supabaseService';
@@ -42,6 +44,8 @@ export default async function BusinessSettingsPage() {
         );
     }
 
+    // Read apart: a database without the walk-in columns reads as «off» (docs/WALK_IN_QUEUE.md §16).
+    const walkInQueue = await loadWalkInQueueSettings(admin, bizId);
     const { data, error } = await admin
         .from('businesses')
         .select('contact_phone,contact_whatsapp,contact_email,website_url,tz,description,logo_url,shift_open_radius_m,audience,ranking_opt_out,review_requests_enabled')
@@ -66,6 +70,7 @@ export default async function BusinessSettingsPage() {
             <BusinessAudienceSettingsForm initial={toBusinessAudience(data?.audience)} />
             <RankingOptOutSettingsForm initial={data?.ranking_opt_out === true} />
             <ReviewRequestSettingsForm initial={data?.review_requests_enabled !== false} />
+            <WalkInQueueSettingsForm initial={walkInQueue} />
             <BusinessContactSettingsForm
                 initial={{
                     contact_phone: data?.contact_phone ?? '',

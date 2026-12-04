@@ -6,7 +6,9 @@ import { BookingsClientWrapper } from './BookingsClientWrapper';
 import { getT } from '@/app/_components/i18n/server';
 import { LoadFailedNotice } from '@/components/LoadFailedNotice';
 import { getBizContextForManagers, BizAccessError } from '@/lib/authBiz'; // <-- твой рабочий хелпер
+import { loadWalkInQueueSettings } from '@/lib/dashboardCatalogReadService';
 import { logError } from '@/lib/log';
+import { getServiceClient } from '@/lib/supabaseService';
 
 export const dynamic = 'force-dynamic';
 export const runtime = 'nodejs';
@@ -49,6 +51,17 @@ export default async function Page() {
             return <LoadFailedNotice page />;
         }
 
+        // The live queue tab only when the business turned the queue on (a database without the walk-in
+        // columns reads as off, docs/WALK_IN_QUEUE.md §16).
+        // When the queue was turned off with tickets still active, the tab stays until they are served.
+        const admin = getServiceClient();
+        const [walkInQueue, activeTickets] = await Promise.all([
+            loadWalkInQueueSettings(admin, bizId),
+            admin.from('walk_in_queue_entries').select('id', { count: 'exact', head: true })
+                .eq('biz_id', bizId).in('status', ['waiting', 'called', 'serving']),
+        ]);
+        const queueEnabled = walkInQueue.mode !== 'off' || (!activeTickets.error && (activeTickets.count ?? 0) > 0);
+
         // Вкладка «Список» сама загружает страницы через dashboard_bookings_page (FE-03): прежняя
         // SSR-страница без фильтра (с отменёнными, без имён клиентов) только мелькала под «Загрузка...».
 
@@ -59,6 +72,7 @@ export default async function Page() {
                 services={services || []}
                 staff={staff || []}
                 branches={branches || []}
+                queueEnabled={queueEnabled}
             />
         );
     } catch (e: unknown) {

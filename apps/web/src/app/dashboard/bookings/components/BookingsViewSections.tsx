@@ -18,9 +18,12 @@ import { supabase } from '@/lib/supabaseClient';
 export function BookingsViewTabs({
     value,
     onChange,
+    showQueue = false,
 }: {
     value: BookingViewTabKey;
     onChange: (value: BookingViewTabKey) => void;
+    /** «Очередь» (docs/WALK_IN_QUEUE.md §11) only while the business has the live queue on. */
+    showQueue?: boolean;
 }) {
     const { t } = useLanguage();
 
@@ -34,6 +37,7 @@ export function BookingsViewTabs({
                 { key: 'calendar', label: t('bookings.tabs.calendar', 'Календарь') },
                 { key: 'list', label: t('bookings.tabs.list', 'Список') },
                 { key: 'desk', label: t('bookings.tabs.desk', 'QuickDesk') },
+                ...(showQueue ? [{ key: 'queue', label: t('queue.tab', 'Очередь') }] : []),
             ]}
         />
     );

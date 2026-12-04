@@ -39,6 +39,7 @@ import { selectBusinessRu } from './selectBusiness.ru';
 import { servicesRu } from './services.ru';
 import { staffRu } from './staff.ru';
 import { timeRangeRu } from './timeRange.ru';
+import { walkInQueueRu } from './walkInQueue.ru';
 
 export const ru: Translations = Object.assign(
     {},
@@ -78,4 +79,5 @@ export const ru: Translations = Object.assign(
     adminBillingRu,
     billingRu,
     ratingsRu,
+    walkInQueueRu,
 );
