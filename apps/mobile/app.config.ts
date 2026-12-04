@@ -43,10 +43,24 @@ export function sentryPlugins(env: Record<string, string | undefined> = process.
     return organization && project ? [['@sentry/react-native/expo', { organization, project }]] : [];
 }
 
+/**
+ * Firebase config for Android push (FCM). EAS provides it as the file variable GOOGLE_SERVICES_JSON
+ * (preview and production, set 5 December 2026); the file is not kept in the repository. Without it a
+ * build still works, it just gets no push token on Android.
+ */
+export function androidConfig(
+    android: ExpoConfig['android'],
+    env: Record<string, string | undefined> = process.env,
+): ExpoConfig['android'] {
+    const googleServicesFile = env.GOOGLE_SERVICES_JSON?.trim();
+    return googleServicesFile ? { ...android, googleServicesFile } : android;
+}
+
 export default ({ config }: ConfigContext): ExpoConfig => ({
     ...config,
     name: config.name ?? 'Kezek',
     slug: config.slug ?? 'kezek-mobile',
+    android: androidConfig(config.android),
     plugins: [...(config.plugins ?? []), ...sentryPlugins()],
     extra: { ...config.extra, ...backendExtra() },
 });

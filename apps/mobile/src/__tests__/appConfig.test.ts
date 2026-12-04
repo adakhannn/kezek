@@ -1,4 +1,4 @@
-import appConfig, { backendExtra, PRODUCTION_BACKEND, resolveAppEnv, sentryPlugins } from '../../app.config';
+import appConfig, { androidConfig, backendExtra, PRODUCTION_BACKEND, resolveAppEnv, sentryPlugins } from '../../app.config';
 
 describe('app.config backend selection (MOB-06)', () => {
     test('only a production build defaults to the production backend', () => {
@@ -42,6 +42,16 @@ describe('app.config backend selection (MOB-06)', () => {
         expect(result.name).toBe('Kezek');
         expect(result.extra).toMatchObject({ eas: { projectId: 'x' } });
         expect(result.extra).toHaveProperty('appEnv');
+    });
+});
+
+describe('app.config Android push (FCM)', () => {
+    test('the EAS file variable GOOGLE_SERVICES_JSON becomes android.googleServicesFile', () => {
+        const android = { package: 'kg.kezek.app' };
+        expect(androidConfig(android, {})).toEqual(android);
+        expect(androidConfig(android, { GOOGLE_SERVICES_JSON: ' /tmp/eas/google-services.json ' }))
+            .toEqual({ package: 'kg.kezek.app', googleServicesFile: '/tmp/eas/google-services.json' });
+        expect(androidConfig(undefined, { GOOGLE_SERVICES_JSON: '/tmp/g.json' })).toEqual({ googleServicesFile: '/tmp/g.json' });
     });
 });
 
