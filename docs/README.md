@@ -45,7 +45,7 @@
 | Границы модулей | [MODULE_BOUNDARIES.md](MODULE_BOUNDARIES.md) | Правила размещения нового кода |
 | База | [Supabase](../supabase/README.md), [миграции](../supabase/APPLY_MIGRATIONS.md) | Исходная схема, порядок изменений и ограничения восстановления |
 | Расписания | [Модель расписаний](EXPLICIT_STAFF_SCHEDULES.md), [история включения](SCHEDULE_REMOTE_ROLLOUT.md), [исторический откат](STAFF_SCHEDULE_ROLLBACK.md) | Модель данных и датированные наблюдения; старые rollout/rollback не являются текущими инструкциями запуска |
-| Финансы и пакеты | [Финансовый API](FINANCE_API.md), [контракты пакетов](api/BUSINESS_WORKFLOWS.md), [проект решения](SUBSCRIPTIONS_AND_PACKAGES_FEATURE.md) | Текущее поведение отдельно от исходного плана; известные ограничения отмечены в реестре |
+| Финансы и пакеты | [Правила финансов](FINANCE_RULES.md), [Финансовый API](FINANCE_API.md), [контракты пакетов](api/BUSINESS_WORKFLOWS.md), [проект решения](SUBSCRIPTIONS_AND_PACKAGES_FEATURE.md) | Текущее поведение отдельно от исходного плана; известные ограничения отмечены в реестре |
 | Даты | [Модель дат](DATE_HANDLING_MODEL.md), [риски дат](DATE_HANDLING_RISKS.md) | Договорённости о часовых поясах и границах суток |
 | Авторизация | [Google](MOBILE_GOOGLE_AUTH_ADR.md), [WhatsApp](MOBILE_WHATSAPP_AUTH_ADR.md), [привязка Telegram](TELEGRAM_LINKING_ADR.md) | ADR — записи архитектурных решений для потоков входа и привязки |
 | Безопасность | [Заголовки и CSP](SECURITY_HEADERS.md), [лимиты запросов](../RATE_LIMITING.md) | Какие хосты разрешены браузеру и почему; ключи и числа limiter |

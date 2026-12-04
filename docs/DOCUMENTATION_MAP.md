@@ -8,7 +8,7 @@
 
 ## Руководства и справочники
 
-Документов: 120.
+Документов: 121.
 
 | Документ | Путь |
 | --- | --- |
@@ -77,6 +77,7 @@
 | [Инженерные проблемы Kezek](ENGINEERING_FINDINGS.md) | `docs/ENGINEERING_FINDINGS.md` |
 | [Явные расписания сотрудников — состояние реализации](EXPLICIT_STAFF_SCHEDULES.md) | `docs/EXPLICIT_STAFF_SCHEDULES.md` |
 | [Финансовый API: навигация по исходникам](FINANCE_API.md) | `docs/FINANCE_API.md` |
+| [Правила финансов Kezek](FINANCE_RULES.md) | `docs/FINANCE_RULES.md` |
 | [Первый запуск: маршрут по документации](FIRST_RUN_WALKTHROUGH.md) | `docs/FIRST_RUN_WALKTHROUGH.md` |
 | [Глоссарий Kezek](GLOSSARY.md) | `docs/GLOSSARY.md` |
 | [Локальная проверка Telegram](LOCAL_TELEGRAM_TESTING.md) | `docs/LOCAL_TELEGRAM_TESTING.md` |
