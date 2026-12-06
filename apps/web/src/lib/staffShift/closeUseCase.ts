@@ -99,12 +99,15 @@ export function closeStaffShiftUseCase(
     const totalDiscount = calculateTotalDiscount(lines);
     const totalTips = calculateTotalTips(lines);
 
+    // Hours are always recorded, from the opening to the close time (manual, cron and auto-close alike), so
+    // the master sees «Отработано» with or without an hourly rate; only the guarantee needs the rate
+    // (calculateGuaranteedAmount ignores hours without one).
     let hoursWorked: number | null = null;
 
-    if (hourlyRate && shift.opened_at) {
+    if (shift.opened_at) {
         const openedAt = new Date(shift.opened_at);
-        const diffMs = now.getTime() - openedAt.getTime();
-        hoursWorked = Math.round((diffMs / (1000 * 60 * 60)) * 100) / 100;
+        const diffMs = Math.max(0, now.getTime() - openedAt.getTime());
+        hoursWorked = Number.isFinite(diffMs) ? Math.round((diffMs / (1000 * 60 * 60)) * 100) / 100 : null;
 
         logDebug('StaffShiftCloseUseCase', 'Hours calculation', {
             openedAt: shift.opened_at,

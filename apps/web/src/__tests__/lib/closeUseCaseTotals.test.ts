@@ -39,4 +39,27 @@ describe('closeStaffShiftUseCase totals', () => {
         if (triple.kind !== 'ok') throw new Error('expected ok');
         expect(triple.totalAmount).toBe(1350.45);
     });
+
+    test('hours are recorded without an hourly rate; the guarantee needs a rate', () => {
+        const items = [{ serviceAmount: 1000 }];
+        const noRate = closeStaffShiftUseCase({ now, staff, shift, items });
+        if (noRate.kind !== 'ok') throw new Error('expected ok');
+        expect(noRate.hoursWorked).toBe(8);
+        expect(noRate.financials.guaranteedAmount).toBe(0);
+        expect(noRate.financials.finalMasterShare).toBe(600);
+
+        const withRate = closeStaffShiftUseCase({ now, staff: { ...staff, hourlyRate: 100 }, shift, items });
+        if (withRate.kind !== 'ok') throw new Error('expected ok');
+        expect(withRate.hoursWorked).toBe(8);
+        expect(withRate.financials.guaranteedAmount).toBe(800);
+        expect(withRate.financials.finalMasterShare).toBe(800);
+
+        // A close time before the opening (clock skew) is zero hours, never negative; no opening, no hours.
+        const skewed = closeStaffShiftUseCase({ now: new Date('2026-11-25T02:00:00Z'), staff, shift, items });
+        if (skewed.kind !== 'ok') throw new Error('expected ok');
+        expect(skewed.hoursWorked).toBe(0);
+        const unopened = closeStaffShiftUseCase({ now, staff, shift: { ...shift, opened_at: null }, items });
+        if (unopened.kind !== 'ok') throw new Error('expected ok');
+        expect(unopened.hoursWorked).toBeNull();
+    });
 });
