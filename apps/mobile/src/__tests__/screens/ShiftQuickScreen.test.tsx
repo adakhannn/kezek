@@ -447,6 +447,22 @@ describe('ShiftQuickScreen', () => {
         expect(mockedApiRequest.mock.calls.some(([, options]) => JSON.stringify(options?.headers ?? {}).includes('staff-1'))).toBe(false);
     });
 
+    test('a very short closed shift shows «Отработано 0,0 ч», not a dash', async () => {
+        const closedShift = {
+            id: 'shift-1', ledger_revision: 4, shift_date: '2026-06-03', status: 'closed', opened_at: '2026-06-03T08:00:00.000Z',
+            closed_at: '2026-06-03T08:01:00.000Z', total_amount: 0, consumables_amount: 0, master_share: 0, salon_share: 0,
+            hours_worked: 0, hourly_rate: null, guaranteed_amount: 0,
+        };
+        mockedApiRequest.mockImplementation(async (endpoint: string, options) => endpoint === '/api/staff/finance'
+            ? { ok: true, data: financeData({ today: { exists: true, status: 'closed', shift: closedShift, items: [] } }) }
+            : savedResponse(options));
+
+        renderWithProviders(<ShiftQuickScreen />);
+
+        expect((await screen.findAllByText('0,0 ч', {}, { timeout: 5000 })).length).toBeGreaterThan(0);
+        expect(screen.getAllByText('Отработано').length).toBeGreaterThan(0);
+    });
+
     test('the add-client form fills from today bookings and the master services; a booking row is saved linked', async () => {
         const openShift = {
             id: 'shift-1', ledger_revision: 3, shift_date: '2026-06-03', status: 'open', opened_at: '2026-06-03T08:00:00.000Z',

@@ -25,7 +25,7 @@ import { useLanguage, type MobileI18nKey } from '../../i18n';
 import { translatePlural } from '../../i18n/plural';
 import { shiftLineNotes } from '../../lib/shiftLine';
 import type { RootStackParamList } from '../../navigation/types';
-import { formatNumber } from '../../utils/format';
+import { formatHours, formatNumber } from '../../utils/format';
 import { shortDateTime } from '../manage/opsKit/format';
 import FinancePeriodPicker from '../manage/finance/FinancePeriodPicker';
 import { payoutQueryKeys } from '../manage/finance/payoutsData';
@@ -336,7 +336,7 @@ function ShiftCard({ bizId, shift, onHoursUpdated }: { bizId: string; shift: Sta
                     {shift.guaranteed_amount > 0 ? (
                         <KeyValueRow label={t('manageStaff.finance.staffStats.guaranteedAmount')} value={money(shift.guaranteed_amount)} />
                     ) : null}
-                    <KeyValueRow label={t('manageStaff.finance.staffStats.hours')} value={shift.hours_worked !== null ? t('staff.hours', { hours: formatNumber(shift.hours_worked, locale, 1) }) : '—'} />
+                    <KeyValueRow label={t('manageStaff.finance.staffStats.hours')} value={shift.hours_worked != null ? t('staff.hours', { hours: formatHours(shift.hours_worked, locale) }) : '—'} />
                     {shift.status === 'closed' || editing ? (
                         <View style={ui.gap}>
                             {!editing ? (

@@ -114,6 +114,15 @@ export function formatNumber(value: number, locale: Locale, maxFractionDigits = 
 }
 
 /**
+ * Hours worked with one decimal at most («7,5», «8»). A shift shorter than three minutes rounds to
+ * zero and reads «0,0» (en «0.0»): a measured duration, never a dash for «unknown».
+ */
+export function formatHours(value: number, locale: Locale): string {
+    const text = formatNumber(value, locale, 1);
+    return text === '0' ? `0${locale === 'en' ? '.' : ','}0` : text;
+}
+
+/**
  * Форматирование цены: «1 500 сом», en «1,500 som».
  */
 export function formatPrice(price: number | null | undefined, locale: Locale = 'ru'): string {

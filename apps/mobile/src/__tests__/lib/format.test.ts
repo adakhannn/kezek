@@ -7,9 +7,20 @@ import { formatMoney, formatNumber as opsFormatNumber } from '../../screens/mana
 import { formatAmount } from '../../screens/manageStaff/financeView';
 import { staffServicePriceKey } from '../../screens/staff/useStaffServices';
 import { createTranslate } from '../../i18n/translate';
-import { formatDate, formatDateTime, formatNumber, formatPrice, formatYmd } from '../../utils/format';
+import { formatDate, formatDateTime, formatHours, formatNumber, formatPrice, formatYmd } from '../../utils/format';
 
 const NBSP = ' ';
+
+describe('formatHours', () => {
+    test('one decimal at most; zero hours of a very short shift read 0,0, not a dash', () => {
+        expect(formatHours(0, 'ru')).toBe('0,0');
+        expect(formatHours(0.02, 'ky')).toBe('0,0');
+        expect(formatHours(0, 'en')).toBe('0.0');
+        expect(formatHours(7.5, 'ru')).toBe('7,5');
+        expect(formatHours(8, 'ru')).toBe('8');
+        expect(formatHours(0.1, 'en')).toBe('0.1');
+    });
+});
 
 describe('utils/format', () => {
     test('a Russian date has no leading zero on the day and a genitive month', () => {

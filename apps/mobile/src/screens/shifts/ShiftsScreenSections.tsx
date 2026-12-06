@@ -15,7 +15,7 @@ import { colors } from '../../constants/colors';
 import { space, typeScale } from '../../constants/theme';
 import { translatePlural, useLanguage } from '../../i18n';
 import { shiftLineNotes } from '../../lib/shiftLine';
-import { formatNumber, formatPrice, formatTime, formatYmd } from '../../utils/format';
+import { formatHours, formatNumber, formatPrice, formatTime, formatYmd } from '../../utils/format';
 import FinancePeriodPicker from '../manage/finance/FinancePeriodPicker';
 import MyPayoutsSection from './MyPayoutsSection';
 import type { Shift, ShiftStats } from './types';
@@ -139,7 +139,7 @@ export function ShiftsScreenSections({
 function ShiftCard({ shift, timeZone }: { shift: Shift; timeZone?: string | null }) {
     const { t, locale } = useLanguage();
     const money = (amount: number) => formatPrice(amount, locale);
-    const hours = (value: number) => t('staff.hours', { hours: formatNumber(value, locale, 1) });
+    const hours = (value: number) => t('staff.hours', { hours: formatHours(value, locale) });
     // The shift opened on the business clock, not the phone's.
     const clock = (iso: string) => formatTime(iso, timeZone);
     const [expanded, setExpanded] = useState(shift.status === 'open');
@@ -198,7 +198,8 @@ function ShiftCard({ shift, timeZone }: { shift: Shift; timeZone?: string | null
                 {(shift.tips_amount ?? 0) > 0 ? (
                     <Text style={styles.meta}>{t('finance.tipLine', { amount: money(shift.tips_amount ?? 0) })}</Text>
                 ) : null}
-                {shift.hours_worked !== null && shift.hours_worked > 0 ? (
+                {/* A very short shift worked 0 hours: «0,0 ч», not hidden. */}
+                {shift.hours_worked != null ? (
                     <Text style={styles.meta}>{t('staff.shifts.workedHours', { hours: hours(shift.hours_worked) })}</Text>
                 ) : null}
                 {shift.consumables_amount > 0 ? (
