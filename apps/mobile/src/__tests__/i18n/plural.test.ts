@@ -41,7 +41,6 @@ describe('plural forms', () => {
             'manageStaff.clientCount',
             'manageStaff.shiftCount',
             'ops.applications.approved.scheduled',
-            'ops.finance.staffStats.shiftCount',
             'ops.packages.bindingBranchCount',
             'ops.packages.visitCount',
             'queue.client.ahead',
