@@ -8,8 +8,7 @@ import { MyPayoutsSummary } from './MyPayoutsSummary';
 
 import { useLanguage } from '@/app/_components/i18n/LanguageProvider';
 import { useBusinessTimeZone } from '@/components/BusinessTimeZoneContext';
-import DatePickerPopover from '@/components/pickers/DatePickerPopover';
-import MonthPickerPopover from '@/components/pickers/MonthPickerPopover';
+import { FinancePeriodPicker } from '@/components/finance/FinancePeriodPicker';
 import { Card } from '@/components/ui/Card';
 import { formatMoney } from '@/lib/finance/financeFormat';
 
@@ -27,6 +26,7 @@ export function statsPayoutRange(period: PeriodKey, date: Date, month: Date, yea
     return { dateFrom: today, dateTo: today };
 }
 
+const STATS_PERIODS: readonly PeriodKey[] = ['day', 'month', 'year', 'all'];
 
 interface StatsViewProps {
     stats: Stats;
@@ -57,6 +57,20 @@ export function StatsView({
     const { t, locale } = useLanguage();
     const money = (value: number) => formatMoney(value, locale, (key, fallback) => t(key, fallback));
     const payoutRange = statsPayoutRange(statsPeriod, selectedDate, selectedMonth, selectedYear, tz);
+    const today = formatInTimeZone(new Date(), tz, 'yyyy-MM-dd');
+    // The page keeps a day, a month and a year apart; the picker works with one business-local day anchor.
+    const anchor = statsPeriod === 'month'
+        ? `${formatInTimeZone(selectedMonth, tz, 'yyyy-MM')}-01`
+        : statsPeriod === 'year'
+            ? `${selectedYear}-01-01`
+            : formatInTimeZone(selectedDate, tz, 'yyyy-MM-dd');
+    const changeAnchor = (value: string) => {
+        const [year, month, day] = value.split('-').map(Number);
+        if (!year) return;
+        if (statsPeriod === 'year') onYearChange(year);
+        else if (statsPeriod === 'month') onMonthChange(new Date(year, (month || 1) - 1, 1));
+        else onDateChange(new Date(year, (month || 1) - 1, day || 1));
+    };
 
     return (
         <Card variant="elevated" className="p-6 space-y-4">
@@ -69,111 +83,18 @@ export function StatsView({
                 </div>
             </div>
             
-            {/* Фильтры по периодам */}
-            <div className="space-y-3">
-                <div className="flex flex-wrap gap-2">
-                    <button
-                        type="button"
-                        onClick={() => onPeriodChange('day')}
-                        className={`px-3 py-1.5 text-sm rounded-md border transition-colors ${
-                            statsPeriod === 'day'
-                                ? 'bg-indigo-600 text-white border-indigo-600'
-                                : 'bg-white dark:bg-gray-800 text-gray-700 dark:text-gray-300 border-gray-300 dark:border-gray-700 hover:bg-gray-50 dark:hover:bg-gray-700'
-                        }`}
-                    >
-                        {t('staff.finance.stats.period.day', 'День')}
-                    </button>
-                    <button
-                        type="button"
-                        onClick={() => onPeriodChange('month')}
-                        className={`px-3 py-1.5 text-sm rounded-md border transition-colors ${
-                            statsPeriod === 'month'
-                                ? 'bg-indigo-600 text-white border-indigo-600'
-                                : 'bg-white dark:bg-gray-800 text-gray-700 dark:text-gray-300 border-gray-300 dark:border-gray-700 hover:bg-gray-50 dark:hover:bg-gray-700'
-                        }`}
-                    >
-                        {t('staff.finance.stats.period.month', 'Месяц')}
-                    </button>
-                    <button
-                        type="button"
-                        onClick={() => onPeriodChange('year')}
-                        className={`px-3 py-1.5 text-sm rounded-md border transition-colors ${
-                            statsPeriod === 'year'
-                                ? 'bg-indigo-600 text-white border-indigo-600'
-                                : 'bg-white dark:bg-gray-800 text-gray-700 dark:text-gray-300 border-gray-300 dark:border-gray-700 hover:bg-gray-50 dark:hover:bg-gray-700'
-                        }`}
-                    >
-                        {t('staff.finance.stats.period.year', 'Год')}
-                    </button>
-                    <button
-                        type="button"
-                        onClick={() => onPeriodChange('all')}
-                        className={`px-3 py-1.5 text-sm rounded-md border transition-colors ${
-                            statsPeriod === 'all'
-                                ? 'bg-indigo-600 text-white border-indigo-600'
-                                : 'bg-white dark:bg-gray-800 text-gray-700 dark:text-gray-300 border-gray-300 dark:border-gray-700 hover:bg-gray-50 dark:hover:bg-gray-700'
-                        }`}
-                    >
-                        {t('staff.finance.stats.period.all', 'Все время')}
-                    </button>
-                </div>
-                
-                {/* Фильтры для выбранного периода */}
-                {statsPeriod === 'day' && (
-                    <div className="flex items-center gap-2">
-                        <label className="text-sm text-gray-600 dark:text-gray-400">
-                            {t('staff.finance.stats.selectDate', 'Выберите дату')}:
-                        </label>
-                        <DatePickerPopover
-                            value={formatInTimeZone(selectedDate, tz, 'yyyy-MM-dd')}
-                            onChange={(dateStr) => {
-                                const [year, month, day] = dateStr.split('-').map(Number);
-                                onDateChange(new Date(year, month - 1, day));
-                            }}
-                            className="inline-block"
-                        />
-                    </div>
-                )}
-                
-                {statsPeriod === 'month' && (
-                    <div className="flex items-center gap-2">
-                        <label className="text-sm text-gray-600 dark:text-gray-400">
-                            {t('staff.finance.stats.selectMonth', 'Выберите месяц')}:
-                        </label>
-                        <MonthPickerPopover
-                            value={formatInTimeZone(selectedMonth, tz, 'yyyy-MM-dd')}
-                            onChange={(dateStr) => {
-                                const [year, month] = dateStr.split('-').map(Number);
-                                onMonthChange(new Date(year, month - 1, 1));
-                            }}
-                            className="inline-block"
-                        />
-                    </div>
-                )}
-                
-                {statsPeriod === 'year' && (
-                    <div className="flex items-center gap-2">
-                        <label className="text-sm text-gray-600 dark:text-gray-400">
-                            {t('staff.finance.stats.selectYear', 'Выберите год')}:
-                        </label>
-                        <select
-                            value={selectedYear}
-                            onChange={(e) => onYearChange(Number(e.target.value))}
-                            className="px-3 py-1.5 text-sm rounded-md border border-gray-300 dark:border-gray-700 bg-white dark:bg-gray-800 text-gray-900 dark:text-gray-100 focus:border-indigo-500 focus:outline-none focus:ring-1 focus:ring-indigo-500"
-                        >
-                            {Array.from({ length: 10 }, (_, i) => {
-                                const year = new Date().getFullYear() - 5 + i;
-                                return (
-                                    <option key={year} value={year}>
-                                        {year}
-                                    </option>
-                                );
-                            })}
-                        </select>
-                    </div>
-                )}
-            </div>
-            
+            {/* The same period picker as the owner's finance page and the app: tabs, arrows, calendar. */}
+            <FinancePeriodPicker
+                period={statsPeriod}
+                periods={STATS_PERIODS}
+                anchor={anchor}
+                maxDate={today}
+                onPeriodChange={onPeriodChange}
+                onAnchorChange={changeAnchor}
+                t={(key, fallback) => t(key, fallback)}
+                testId="staff-stats-period"
+            />
+
             {/* The master's own money first: earnings, then what is paid and still to pay. The salon's
                 share is the owner's figure (docs/FINANCE_RULES.md glossary), as in the app. */}
             <div className="grid sm:grid-cols-3 gap-4 text-sm">

@@ -4,10 +4,12 @@ import Link from 'next/link';
 
 
 import type { BranchOption, FinancePreliminary, Period, StaffStat, TotalStats } from './allStaffFinanceStatsTypes';
-import { financeDateAnchor, financePeriodDate } from './financePeriodDate';
 
+import { FinancePeriodPicker } from '@/components/finance/FinancePeriodPicker';
 import { formatMoney, formatPercentOf } from '@/lib/finance/financeFormat';
 
+
+const PERIODS: readonly Period[] = ['day', 'month', 'year'];
 
 function StaffStatus({
     period,
@@ -86,57 +88,33 @@ export function AllStaffFinanceStatsFilters({
     t: (key: string, fallback?: string) => string;
 }) {
     return (
-        <div className="flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between">
-            <div className="flex items-center gap-2 flex-wrap">
-                {(['day', 'month', 'year'] as Period[]).map((value) => (
-                    <button
-                        key={value}
-                        onClick={() => onPeriodChange(value)}
-                        className={`px-3 py-1.5 sm:px-4 sm:py-2 rounded-lg text-xs sm:text-sm font-medium transition-colors ${
-                            period === value
-                                ? 'bg-indigo-600 text-white'
-                                : 'bg-gray-100 dark:bg-gray-800 text-gray-700 dark:text-gray-300 hover:bg-gray-200 dark:hover:bg-gray-700'
-                        }`}
-                    >
-                        {value === 'day' && t('finance.period.day', 'День')}
-                        {value === 'month' && t('finance.period.month', 'Месяц')}
-                        {value === 'year' && t('finance.period.year', 'Год')}
-                    </button>
-                ))}
-            </div>
-
-            <div className="flex items-center gap-2 flex-wrap justify-end">
-                {branches.length > 0 && (
-                    <select
-                        value={branchId}
-                        onChange={(event) => onBranchChange(event.target.value as string | 'all')}
-                        className="px-3 py-2 rounded-lg border border-gray-300 dark:border-gray-700 bg-white dark:bg-gray-900 text-sm text-gray-900 dark:text-gray-100"
-                    >
-                        <option value="all">{t('finance.branch.all', 'Все филиалы')}</option>
-                        {branches.map((branch) => (
-                            <option key={branch.id} value={branch.id}>
-                                {branch.name}
-                            </option>
-                        ))}
-                    </select>
-                )}
-
-                <input
-                    type={period === 'year' ? 'number' : period === 'month' ? 'month' : 'date'}
-                    value={financePeriodDate(period, date)}
-                    onChange={(event) => onDateChange(financeDateAnchor(period, event.target.value))}
-                    className="flex-1 sm:flex-none px-3 py-2 rounded-lg border border-gray-300 dark:border-gray-700 bg-white dark:bg-gray-900 text-sm"
-                />
-
-                <button
-                    onClick={onRefresh}
-                    disabled={loading}
-                    className="px-4 py-2 rounded-lg bg-indigo-600 text-white text-sm font-medium hover:bg-indigo-700 disabled:opacity-50 disabled:cursor-not-allowed whitespace-nowrap"
+        // The site's shared period picker (tabs, arrows, calendar), as on the master's page and in the app.
+        <FinancePeriodPicker
+            period={period}
+            periods={PERIODS}
+            anchor={date}
+            loading={loading}
+            onPeriodChange={onPeriodChange}
+            onAnchorChange={onDateChange}
+            onRefresh={onRefresh}
+            t={t}
+        >
+            {branches.length > 0 && (
+                <select
+                    value={branchId}
+                    onChange={(event) => onBranchChange(event.target.value as string | 'all')}
+                    aria-label={t('finance.branch', 'Филиал')}
+                    className="h-11 px-3 rounded-lg border border-gray-300 dark:border-gray-700 bg-white dark:bg-gray-900 text-sm text-gray-900 dark:text-gray-100"
                 >
-                    {loading ? t('finance.loading', 'Загрузка...') : t('finance.update', 'Обновить')}
-                </button>
-            </div>
-        </div>
+                    <option value="all">{t('finance.branch.all', 'Все филиалы')}</option>
+                    {branches.map((branch) => (
+                        <option key={branch.id} value={branch.id}>
+                            {branch.name}
+                        </option>
+                    ))}
+                </select>
+            )}
+        </FinancePeriodPicker>
     );
 }
 
