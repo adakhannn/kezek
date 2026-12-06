@@ -131,8 +131,9 @@ describe('owner period stats: percents of turnover (docs/FINANCE_RULES.md)', () 
         expect(screen.getAllByText(/^10\s000 сом$/).length).toBeGreaterThan(0);
         expect(screen.getByText('Мастеру')).toBeTruthy();
         expect(screen.getByText('Салону')).toBeTruthy();
-        expect(screen.getAllByText('60% · от оборота')).toHaveLength(2);
-        expect(screen.queryByText('50% · от оборота')).toBeNull();
+        // «Мастеру» keeps its caption; «Салону» leaves the consumables out of its percent: (6 000 − 2 000) / 10 000.
+        expect(screen.getByText('60% · от оборота')).toBeTruthy();
+        expect(screen.getByText('40% оборота + расходники 2 000 сом')).toBeTruthy();
     });
 });
 

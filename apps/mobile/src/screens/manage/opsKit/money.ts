@@ -25,3 +25,17 @@ export function formatMoneyRounded(value: number, t: Translate): string {
 export function formatShare(value: number, total: number, locale: Locale = 'ru', digits = 1): string {
     return total > 0 ? `${formatNumber((value / total) * 100, locale, digits)}%` : '0%';
 }
+
+/**
+ * The «Салону» caption when the salon figure includes consumables: «40% оборота + расходники 100 сом».
+ * The salon's percent of turnover leaves the consumables out ((salon − consumables) / turnover), so it
+ * adds up to 100% with the masters' percent instead of 110%. Null without consumables: the caller keeps
+ * its plain «N% от оборота».
+ */
+export function salonShareWithConsumables(totalSalon: number, consumables: number, turnover: number, t: Translate): string | null {
+    if (!(consumables > 0)) return null;
+    return t('ops.finance.share.salonWithConsumables', {
+        percent: formatShare(totalSalon - consumables, turnover, t.locale),
+        amount: formatMoney(consumables, t),
+    });
+}

@@ -229,6 +229,7 @@ export const manageOpsEn: Record<keyof typeof manageOpsRu, string> = {
     'ops.finance.period.day': 'Day',
     'ops.finance.period.month': 'Month',
     'ops.finance.period.year': 'Year',
+    'ops.finance.share.salonWithConsumables': '{percent} of turnover + materials {amount}',
     'ops.finance.share.split': 'of turnover',
     'ops.finance.shifts': 'Shifts',
     'ops.finance.shifts.closedCount': 'Closed: {count}',

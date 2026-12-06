@@ -19,7 +19,7 @@ import { radii, space, typeScale, type Tone } from '../../../constants/theme';
 import { useLanguage, type MobileI18nKey } from '../../../i18n';
 import type { RootStackParamList } from '../../../navigation/types';
 import { useCurrentBusinessReady } from '../opsKit/format';
-import { formatMoney, formatShare } from '../opsKit/money';
+import { formatMoney, formatShare, salonShareWithConsumables } from '../opsKit/money';
 import { LoadError, ScreenSkeleton } from '../opsKit/ui';
 import { fetchAllStaffFinance, type FinancePeriod, type StaffStat } from './financeData';
 import FinancePackagesSection from './FinancePackagesSection';
@@ -143,7 +143,10 @@ export default function ManageFinanceScreen() {
                                 <StatTile
                                     label={t('ops.finance.toBusiness')}
                                     value={formatMoney(totals.totalSalon, t)}
-                                    hint={totals.totalSalon < 0 ? t('finance.salonNegativeHint') : `${formatShare(totals.totalSalon, turnover, locale)} ${t('ops.finance.share.split')}`}
+                                    hint={totals.totalSalon < 0
+                                        ? t('finance.salonNegativeHint')
+                                        : salonShareWithConsumables(totals.totalSalon, totals.totalConsumables, turnover, t)
+                                            ?? `${formatShare(totals.totalSalon, turnover, locale)} ${t('ops.finance.share.split')}`}
                                 />
                                 <StatTile
                                     icon="time-outline"

@@ -30,6 +30,7 @@ import { shortDateTime } from '../manage/opsKit/format';
 import FinancePeriodPicker from '../manage/finance/FinancePeriodPicker';
 import { payoutQueryKeys } from '../manage/finance/payoutsData';
 import { todayInTz } from '../manage/opsKit/dates';
+import { salonShareWithConsumables } from '../manage/opsKit/money';
 import { fetchFinanceAuditLog, fetchFinanceStats, updateShiftHours } from './api';
 import { usePlanErrorPrompt } from '../manage/billing/planErrors';
 import { financeLoadErrorMessage, staffErrorMessage } from './errors';
@@ -126,7 +127,8 @@ export default function ManageStaffFinanceStatsScreen() {
                     <StatTile label={t('manageStaff.finance.staffStats.toEmployee')} value={money(data.totalMaster)} tone="success"
                         hint={`${formatShare(data.totalMaster, summary.turnover, locale)} · ${t('manageStaff.finance.share.split')}`} />
                     <StatTile label={t('manageStaff.finance.staffStats.toBusiness')} value={money(data.totalSalon)} tone="accent"
-                        hint={`${formatShare(data.totalSalon, summary.turnover, locale)} · ${t('manageStaff.finance.share.split')}`} />
+                        hint={salonShareWithConsumables(data.totalSalon, data.totalConsumables, summary.turnover, t)
+                            ?? `${formatShare(data.totalSalon, summary.turnover, locale)} · ${t('manageStaff.finance.share.split')}`} />
                     {summary.guaranteeUsed ? (
                         <StatTile label={t('finance.topup.owner')} value={money(summary.topup)} tone="warning"
                             hint={`${t('manageStaff.finance.guarantees.baseShare')}: ${money(data.totalBaseMasterShare)}`} />

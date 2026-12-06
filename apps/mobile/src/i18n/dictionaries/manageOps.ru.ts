@@ -231,6 +231,7 @@ export const manageOpsRu = {
     'ops.finance.period.day': 'День',
     'ops.finance.period.month': 'Месяц',
     'ops.finance.period.year': 'Год',
+    'ops.finance.share.salonWithConsumables': '{percent} оборота + расходники {amount}',
     'ops.finance.share.split': 'от оборота',
     'ops.finance.shifts': 'Смены',
     'ops.finance.shifts.closedCount': 'Закрытые: {count}',

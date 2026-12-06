@@ -229,6 +229,7 @@ export const manageOpsKy: Record<keyof typeof manageOpsRu, string> = {
     'ops.finance.period.day': 'Күн',
     'ops.finance.period.month': 'Ай',
     'ops.finance.period.year': 'Жыл',
+    'ops.finance.share.salonWithConsumables': '{percent} жүгүртүүдөн + материалдар {amount}',
     'ops.finance.share.split': 'жүгүртүүдөн',
     'ops.finance.shifts': 'Сменалар',
     'ops.finance.shifts.closedCount': 'Жабык: {count}',

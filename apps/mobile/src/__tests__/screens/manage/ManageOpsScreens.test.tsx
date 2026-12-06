@@ -182,7 +182,9 @@ describe('business management screens', () => {
         // Turnover is services only; the shares are percents of it, consumables are on top.
         expect(screen.getAllByText('Оборот').length).toBeGreaterThan(0);
         expect(screen.getByText('40% от оборота')).toBeTruthy();
-        expect(screen.getByText('80% от оборота')).toBeTruthy();
+        // The salon figure includes consumables: its percent leaves them out, so 40% + 60% = 100%, not 120%.
+        expect(screen.getByText('60% оборота + расходники 2 000 сом')).toBeTruthy();
+        expect(screen.queryByText('80% от оборота')).toBeNull();
         fireEvent.press(screen.getByTestId('finance-staff-st-1'));
         // One screen for a master's stats (the staff section's), on the period shown here.
         expect(mockNavigate).toHaveBeenCalledWith('ManageStaffFinanceStats', expect.objectContaining({ staffId: 'st-1', bizId: 'biz-1', period: 'day', date: null }));
