@@ -17,11 +17,14 @@ import { translatePlural, useLanguage } from '../../i18n';
 import { shiftLineNotes } from '../../lib/shiftLine';
 import { formatNumber, formatPrice, formatTime, formatYmd } from '../../utils/format';
 import FinancePeriodPicker from '../manage/finance/FinancePeriodPicker';
+import MyPayoutsSection from './MyPayoutsSection';
 import type { Shift, ShiftStats } from './types';
 
 type Period = 'day' | 'month' | 'year';
 
 type Props = {
+    /** The master's staff card (their payouts are read as this card). */
+    staffId: string;
     staffName: string;
     stats: ShiftStats;
     period: Period;
@@ -39,6 +42,7 @@ type Props = {
 
 /** The master's shifts and earnings for a day, month or year (the website's /staff/finance). */
 export function ShiftsScreenSections({
+    staffId,
     staffName,
     stats,
     period,
@@ -110,6 +114,9 @@ export function ShiftsScreenSections({
                 money={money}
                 masterLabel={t('staff.shifts.staffShare')}
             />
+
+            {/* «Выплачено» / «К выплате» of the same period and the payout records (wave 2b). */}
+            <MyPayoutsSection staffId={staffId} period={period} date={date} timeZone={timeZone} />
 
             {stats.shifts.length > 0 ? (
                 <Section title={t('staff.shifts.periodTitle')}>

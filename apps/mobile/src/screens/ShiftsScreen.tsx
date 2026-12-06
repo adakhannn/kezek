@@ -91,6 +91,7 @@ export default function ShiftsScreen() {
 
     return (
         <ShiftsScreenSections
+            staffId={staffInfo.id}
             staffName={staffInfo.full_name}
             stats={stats}
             period={period}

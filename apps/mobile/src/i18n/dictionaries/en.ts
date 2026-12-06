@@ -16,6 +16,7 @@ import { billingEn } from './billing.en';
 import { ratingsEn } from './ratings.en';
 import { queueEn } from './queue.en';
 import { financeEn } from './finance.en';
+import { financeLedgerEn } from './financeLedger.en';
 import type { Dictionary } from './ru';
 
 export const en: Dictionary = {
@@ -37,4 +38,5 @@ export const en: Dictionary = {
     ...ratingsEn,
     ...queueEn,
     ...financeEn,
+    ...financeLedgerEn,
 };

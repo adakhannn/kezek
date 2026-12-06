@@ -1,0 +1,38 @@
+/**
+ * Payouts to masters and visit packages as a prepayment (docs/FINANCE_RULES.md, wave 2b): the same
+ * words as the website (finance.payouts.*, finance.packages.*).
+ */
+export const financeLedgerRu = {
+    'finance.payouts.title': 'Выплаты мастерам',
+    'finance.payouts.mine': 'Ваши выплаты',
+    'finance.payouts.description': 'Начислено — заработок и чаевые закрытых смен за период. Выплачено — выплаты, авансы и корректировки за период. К выплате — всё начисленное минус всё выплаченное на конец периода.',
+    'finance.payouts.mineHint': 'К выплате — всё, что вы заработали, минус всё, что вам выплатили, на конец периода.',
+    'finance.payouts.accrued': 'Начислено',
+    'finance.payouts.paid': 'Выплачено',
+    'finance.payouts.toPay': 'К выплате',
+    'finance.payouts.failed': 'Не удалось загрузить выплаты',
+    'finance.payouts.record': 'Записать выплату',
+    'finance.payouts.kind': 'Вид',
+    'finance.payouts.kind.payout': 'Выплата',
+    'finance.payouts.kind.advance': 'Аванс',
+    'finance.payouts.kind.correction': 'Корректировка',
+    'finance.payouts.amount': 'Сумма',
+    'finance.payouts.method': 'Способ',
+    'finance.payouts.reason': 'Причина',
+    'finance.payouts.reasonOptional': 'Необязательно',
+    'finance.payouts.reasonHint': 'Для корректировки причина обязательна. Чтобы уменьшить выплаченное, укажите сумму со знаком минус.',
+    'finance.payouts.reasonRequired': 'Укажите причину корректировки — не короче 3 символов.',
+    'finance.payouts.date': 'Дата выплаты',
+    'finance.payouts.save': 'Записать',
+    'finance.payouts.saving': 'Записываем…',
+    'finance.payouts.saved': 'Выплата записана',
+    'finance.payouts.cancel': 'Отмена',
+    'finance.payouts.history': 'Записи за период',
+    'finance.payouts.historyEmpty': 'За период выплат нет',
+    'finance.payouts.appendOnly': 'Записи не удаляются: ошибку исправьте корректировкой.',
+    'finance.payouts.by': 'Записал(а): {name}',
+    'finance.payouts.openShifts': 'Есть открытые смены: их заработок войдёт после закрытия.',
+    'finance.payouts.amountInvalid': 'Введите сумму: больше нуля, у корректировки — не ноль, не больше двух знаков после запятой.',
+    'finance.payouts.empty': 'За период нет начислений и выплат',
+    'finance.payouts.inactive': 'Не работает',
+} as const;
