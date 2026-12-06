@@ -38,8 +38,9 @@ test.describe('Корректировка hours_worked и перерасчёт �
         await expect(card).toContainText('Закрыта');
         await card.getByRole('button').first().click();
 
-        const hoursValue = card.getByText('ч', { exact: true }).locator('xpath=following-sibling::p[1]');
-        const current = Number(await hoursValue.textContent());
+        const hoursValue = card.getByText('Отработано', { exact: true }).locator('xpath=following-sibling::p[1]');
+        // «7,5 ч»: at most one decimal, a comma in Russian.
+        const current = Number(((await hoursValue.textContent()) ?? '').replace(/[^\d,.]/g, '').replace(',', '.'));
         const next = current === 8.5 ? 7.5 : 8.5;
 
         await card.getByRole('button', { name: 'Исправить часы' }).click();
@@ -53,12 +54,12 @@ test.describe('Корректировка hours_worked и перерасчёт �
 
         const refreshed = await openStaffShiftOfDay(page, staffId, businessDate(-1));
         await refreshed.getByRole('button').first().click();
-        await expect(refreshed.getByText('ч', { exact: true }).locator('xpath=following-sibling::p[1]')).toHaveText(next.toFixed(2));
-        // Guarantee = hours × hourly rate; it stays below the 60% share, so the shares do not change.
-        const guarantee = refreshed.getByText('Гарантия', { exact: true }).locator('xpath=following-sibling::p[1]');
+        await expect(refreshed.getByText('Отработано', { exact: true }).locator('xpath=following-sibling::p[1]')).toHaveText(`${String(next).replace('.', ',')} ч`);
+        // Hourly minimum = hours × hourly rate; it stays below the 60% share, so the shares do not change.
+        const guarantee = refreshed.getByText('Минимум за часы', { exact: true }).locator('xpath=following-sibling::p[1]');
         await expect(guarantee).toContainText(String(next * HOURLY_RATE));
-        await expect(refreshed).toContainText(/Сотруднику: 2[\s ]?100 сом/);
-        await expect(refreshed).toContainText(/Бизнесу: 1[\s ]?400 сом/);
+        await expect(refreshed).toContainText(/Мастеру: 2[\s\u00a0\u202f]?100 сом/);
+        await expect(refreshed).toContainText(/Салону: 1[\s\u00a0\u202f]?400 сом/);
     });
 
     for (const [title, value] of [
@@ -91,7 +92,7 @@ test.describe('Корректировка hours_worked и перерасчёт �
         const card = await openStaffShiftOfDay(page, staffId, businessDate(0));
         // An open shift card is expanded and shows no hours editor.
         await expect(card).toContainText('Открыта');
-        await expect(card.getByText('Гарантия', { exact: true })).toBeVisible();
+        await expect(card.getByText('Минимум за часы', { exact: true })).toBeVisible();
         await expect(card.getByRole('button', { name: 'Исправить часы' })).toHaveCount(0);
     });
 });

@@ -202,19 +202,8 @@ export const FinancePage = memo(function FinancePage({ staffId, viewScope, showH
         financeData.data?.currentGuaranteedAmount ?? null,
     );
 
-    const {
-        handleOpenShift,
-        handleCloseShift,
-        closeConfirmOpen,
-        cancelCloseShift,
-        confirmCloseShift,
-        loadingMessage,
-        shouldShowLoading,
-    } = useFinanceShiftActions({
-        localItems,
-        mutations,
-        t,
-    });
+    const shiftActions = useFinanceShiftActions({ localItems, mutations, t });
+    const { handleOpenShift, handleCloseShift, loadingMessage, shouldShowLoading } = shiftActions;
 
     return (
         <>
@@ -225,15 +214,8 @@ export const FinancePage = memo(function FinancePage({ staffId, viewScope, showH
                 toasts={toast.toasts}
                 onRemove={toast.removeToast}
             />
-            <CloseShiftConfirm
-                open={closeConfirmOpen}
-                isOwnerView={!!staffId}
-                clientsCount={localItems.length}
-                turnover={calculations.totalAmount}
-                masterShare={calculations.masterShare}
-                onCancel={cancelCloseShift}
-                onConfirm={() => void confirmCloseShift()}
-            />
+            <CloseShiftConfirm open={shiftActions.closeConfirmOpen} isOwnerView={!!staffId} clientsCount={localItems.length} turnover={calculations.totalAmount}
+                masterShare={calculations.masterShare} onCancel={shiftActions.cancelCloseShift} onConfirm={() => void shiftActions.confirmCloseShift()} />
             
             <FinanceHeaderSection
                 showHeader={showHeader}

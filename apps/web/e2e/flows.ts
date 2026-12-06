@@ -129,6 +129,12 @@ async function reopenShiftAsManager(page: Page): Promise<void> {
     }
 }
 
+/** Closing a shift asks first: press «Закрыть смену», then confirm it in the dialog. */
+export async function confirmShiftClose(page: Page): Promise<void> {
+    await page.getByRole('button', { name: 'Закрыть смену' }).click();
+    await page.getByRole('dialog').getByRole('button', { name: 'Закрыть смену' }).click();
+}
+
 /**
  * Staff finance workspace (/staff/finance or the manager's copy): makes today's shift open.
  * Earlier specs may have closed it; the manager's page offers "reopen", the staff page does not.

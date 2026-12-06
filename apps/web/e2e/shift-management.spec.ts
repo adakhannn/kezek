@@ -6,7 +6,7 @@
 import { test, expect } from './fixtures';
 
 import { signInWithPassword } from './authHelpers';
-import { addShiftClient, ensureShiftOpen } from './flows';
+import { addShiftClient, confirmShiftClose, ensureShiftOpen } from './flows';
 import { readRequiredEnv, skipIfMissingE2EEnv } from './testEnv';
 
 skipIfMissingE2EEnv('shift-management.spec.ts', ['E2E_TEST_STAFF_EMAIL', 'E2E_TEST_STAFF_PASSWORD']);
@@ -31,7 +31,7 @@ test.describe('Управление сменой сотрудника', () => {
 
         await test.step('Закрытие смены', async () => {
             await page.getByRole('button', { name: /^Текущая смена/ }).first().click();
-            await page.getByRole('button', { name: 'Закрыть смену' }).click();
+            await confirmShiftClose(page);
             // The staff page shows the closed status; reopening is the manager's action.
             await expect(page.getByText('Закрыта', { exact: true })).toBeVisible({ timeout: 20_000 });
             await expect(page.getByRole('button', { name: 'Закрыть смену' })).toHaveCount(0);

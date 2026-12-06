@@ -8,7 +8,7 @@
 import { test, expect, type StorageState } from './fixtures';
 
 import { applyStorageStateCookies, createStorageStateForEmailSeed } from './authHelpers';
-import { addShiftClient, businessDate, ensureShiftOpen, openStaffShiftOfDay, shiftSummaryAmount } from './flows';
+import { addShiftClient, confirmShiftClose, businessDate, ensureShiftOpen, openStaffShiftOfDay, shiftSummaryAmount } from './flows';
 import { readRequiredEnv, skipIfMissingE2EEnv } from './testEnv';
 
 skipIfMissingE2EEnv('staff-finance-pages.spec.ts', ['E2E_TEST_MANAGER_EMAIL', 'E2E_TEST_STAFF_EMAIL', 'E2E_TEST_STAFF_ID']);
@@ -43,7 +43,9 @@ test.describe('Страницы финансов сотрудника', () => {
             await ensureShiftOpen(page);
 
             const today = businessDate(0).split('-').reverse().join('.');
-            await expect(page.getByText(new RegExp(`${today.replace(/\./g, '\\.')} \\(Asia/Bishkek\\)`))).toBeVisible();
+            // The date is shown without the raw IANA time zone.
+            await expect(page.getByText(today, { exact: true }).first()).toBeVisible();
+            await expect(page.getByText('Asia/Bishkek')).toHaveCount(0);
             await expect(page.getByText('Открыта').first()).toBeVisible();
             await expect(page.getByText('Сводка по смене')).toBeVisible();
         });
@@ -151,7 +153,7 @@ test.describe('Страницы финансов сотрудника', () => {
             await addShiftClient(page, { name: 'Тестовый Клиент', service: 'Стрижка', amount: 1000 });
 
             await page.getByRole('button', { name: /^Текущая смена/ }).first().click();
-            await page.getByRole('button', { name: 'Закрыть смену' }).click();
+            await confirmShiftClose(page);
             // The staff page shows the closed status; reopening is the manager's action.
             await expect(page.getByText('Закрыта', { exact: true })).toBeVisible({ timeout: 20_000 });
             await expect(page.getByRole('button', { name: 'Закрыть смену' })).toHaveCount(0);
@@ -172,8 +174,8 @@ test.describe('Страницы финансов сотрудника', () => {
             await ensureShiftOpen(page);
 
             await expect(page.getByText('Сводка по смене')).toBeVisible();
-            await expect(page.getByText('Итого сотруднику за смену')).toBeVisible();
-            await expect(page.getByText('Итого бизнесу за смену')).toBeVisible();
+            await expect(page.getByText('Ваш заработок', { exact: true })).toBeVisible();
+            await expect(page.getByText('Салону', { exact: true })).toBeVisible();
         });
 
         test('должен корректно отображать часы и доход по смене', async ({ page }) => {
@@ -182,12 +184,12 @@ test.describe('Страницы финансов сотрудника', () => {
             await addShiftClient(page, { name: 'Клиент для теста дохода', service: 'Окрашивание', amount: 2500 });
 
             await page.getByRole('button', { name: /^Текущая смена/ }).first().click();
-            const toStaff = await shiftSummaryAmount(page, 'Итого сотруднику за смену');
-            const toBusiness = await shiftSummaryAmount(page, 'Итого бизнесу за смену');
-            // 60/40 split of at least the 2500 just added; the guarantee (100 сом/ч) is shown next to it.
+            const toStaff = await shiftSummaryAmount(page, 'Ваш заработок');
+            const toBusiness = await shiftSummaryAmount(page, 'Салону');
+            // 60/40 split of at least the 2500 just added; the hourly minimum (100 сом/ч) is shown next to it.
             expect(toStaff + toBusiness).toBeGreaterThanOrEqual(2500);
             expect(toBusiness).toBeGreaterThan(0);
-            await expect(page.getByText(/Оплата за выход: \d+\.\d{2} сом/)).toBeVisible();
+            await expect(page.getByText(/^Минимум за часы: [\d\s  ]+(,\d{2})? сом$/)).toBeVisible();
         });
 
         test('должен корректно фильтровать данные по периодам в статистике', async ({ page }) => {

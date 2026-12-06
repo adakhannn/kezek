@@ -10,7 +10,7 @@
 import { test, expect, type Page, type StorageState } from './fixtures';
 
 import { applyStorageStateCookies, createStorageStateForEmailSeed } from './authHelpers';
-import { addShiftClient, businessDate, ensureShiftOpen, openStaffShiftOfDay, shiftSummaryAmount } from './flows';
+import { addShiftClient, confirmShiftClose, businessDate, ensureShiftOpen, openStaffShiftOfDay, shiftSummaryAmount } from './flows';
 import { readRequiredEnv, skipIfMissingE2EEnv } from './testEnv';
 
 skipIfMissingE2EEnv('finance-disputes-verification.spec.ts', ['E2E_TEST_MANAGER_EMAIL', 'E2E_TEST_STAFF_EMAIL', 'E2E_TEST_STAFF_ID']);
@@ -62,13 +62,13 @@ test.describe('Проверка совпадения сумм между UI и �
         let uiToBusiness = 0;
         await test.step('Закрытие смены и суммы в UI', async () => {
             await page.getByRole('button', { name: /^Текущая смена/ }).first().click();
-            await page.getByRole('button', { name: 'Закрыть смену' }).click();
+            await confirmShiftClose(page);
             // The staff page shows the closed status; reopening is the manager's action.
             await expect(page.getByText('Закрыта', { exact: true })).toBeVisible({ timeout: 20_000 });
             await expect(page.getByRole('button', { name: 'Закрыть смену' })).toHaveCount(0);
 
-            uiToStaff = await shiftSummaryAmount(page, 'Итого сотруднику за смену');
-            uiToBusiness = await shiftSummaryAmount(page, 'Итого бизнесу за смену');
+            uiToStaff = await shiftSummaryAmount(page, 'Ваш заработок');
+            uiToBusiness = await shiftSummaryAmount(page, 'Салону');
             expect(uiToStaff).toBeGreaterThan(0);
             expect(uiToBusiness).toBeGreaterThan(0);
         });
