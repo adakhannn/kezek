@@ -76,7 +76,7 @@ export function FinancePackagesSection({ period, date, branchId, locale, t }: {
     };
 
     const payment = (method: string) => t(`finance.payment.${method}`, method);
-    const when = (iso: string) => new Date(iso).toLocaleDateString(locale === 'en' ? 'en-GB' : 'ru-RU', { day: 'numeric', month: 'short' });
+    const when = (iso: string) => new Date(iso).toLocaleDateString(locale === 'en' ? 'en-GB' : locale === 'ky' ? 'ky-KG' : 'ru-RU', { day: 'numeric', month: 'short' });
     const empty = report && report.sales.count === 0 && report.uses.length === 0 && report.advanceRemaining === 0 && report.expiredUnused === 0;
 
     return (
@@ -89,7 +89,9 @@ export function FinancePackagesSection({ period, date, branchId, locale, t }: {
                 {notice && <p role="status" className="text-sm text-gray-700 dark:text-gray-200">{notice}</p>}
                 {error ? (
                     <p role="alert" className="text-sm text-red-600 dark:text-red-400">{error}</p>
-                ) : !report ? null : empty ? (
+                ) : !report ? (
+                    <div aria-hidden="true" className="h-20 rounded-lg bg-gray-100 dark:bg-gray-800 animate-pulse" />
+                ) : empty ? (
                     <p className="text-sm text-gray-500 dark:text-gray-400">{t('finance.packages.empty', 'За период нет продаж и списаний пакетов')}</p>
                 ) : (
                     <>
@@ -108,10 +110,12 @@ export function FinancePackagesSection({ period, date, branchId, locale, t }: {
                                 <dd className="font-bold text-indigo-700 dark:text-indigo-300">{money(report.advanceRemaining)}</dd>
                                 <dd className="text-xs text-gray-500 dark:text-gray-400">{t('finance.packages.advanceHint', '').replace('{count}', String(report.advancePackages))}</dd>
                             </div>
-                            <div>
-                                <dt className="text-xs text-gray-500 dark:text-gray-400">{t('finance.packages.expired', 'Не использовано, срок истёк')}</dt>
-                                <dd className="font-semibold">{money(report.expiredUnused)}</dd>
-                            </div>
+                            {report.expiredUnused !== 0 && (
+                                <div>
+                                    <dt className="text-xs text-gray-500 dark:text-gray-400">{t('finance.packages.expired', 'Не использовано, срок истёк')}</dt>
+                                    <dd className="font-semibold">{money(report.expiredUnused)}</dd>
+                                </div>
+                            )}
                         </dl>
                         {report.salesList.length > 0 && (
                             <div>

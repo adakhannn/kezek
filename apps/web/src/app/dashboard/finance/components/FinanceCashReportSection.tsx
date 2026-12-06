@@ -131,7 +131,9 @@ export function FinanceCashReportSection({
                     <p className="text-sm text-gray-500 dark:text-gray-400">{t('finance.cash.dayOnly', 'Касса считается за один день: выберите период «День».')}</p>
                 ) : error ? (
                     <p role="alert" className="text-sm text-red-600 dark:text-red-400">{error}</p>
-                ) : !report ? null : report.branches.every((branch) => !branchHasMoney(branch)) && !report.unassignedPackageSales?.count ? (
+                ) : !report ? (
+                    <div aria-hidden="true" className="h-20 rounded-lg bg-gray-100 dark:bg-gray-800 animate-pulse" />
+                ) : report.branches.every((branch) => !branchHasMoney(branch)) && !report.unassignedPackageSales?.count ? (
                     <p className="text-sm text-gray-500 dark:text-gray-400">{t('finance.cash.empty', 'За этот день нет строк смен')}</p>
                 ) : (
                     <div className="space-y-4">
@@ -145,15 +147,24 @@ export function FinanceCashReportSection({
                                         </span>
                                     )}
                                 </div>
-                                <dl className="grid grid-cols-2 sm:grid-cols-4 lg:grid-cols-7 gap-3 text-sm">
+                                {/* How clients paid, then the cash the register should hold, as in the app; zero package and payout lines are left out. */}
+                                <dl className="grid grid-cols-2 sm:grid-cols-3 lg:grid-cols-6 gap-3 text-sm">
                                     <div><dt className="text-xs text-gray-500 dark:text-gray-400">{t('finance.payment.cash', 'Наличные')}</dt><dd className="font-semibold">{money(branch.cash)}</dd></div>
                                     <div><dt className="text-xs text-gray-500 dark:text-gray-400">{t('finance.cash.nonCash', 'Безналичные')}</dt><dd className="font-semibold">{money(branch.nonCash)}</dd></div>
-                                    <div><dt className="text-xs text-gray-500 dark:text-gray-400">{t('finance.cash.packages', 'Пакеты')}</dt><dd className="font-semibold">{money(branch.packageAmount)}</dd></div>
-                                    <div><dt className="text-xs text-gray-500 dark:text-gray-400">{t('finance.cash.packageSales', 'Продажи пакетов')}</dt><dd className="font-semibold">{money(branch.packageSales ?? 0)}</dd></div>
-                                    <div><dt className="text-xs text-gray-500 dark:text-gray-400">{t('finance.tips', 'Чаевые')}</dt><dd className="font-semibold">{money(branch.tips)}</dd></div>
-                                    <div><dt className="text-xs text-gray-500 dark:text-gray-400">{t('finance.cash.payouts', 'Выплачено мастерам наличными')}</dt><dd className="font-semibold">{money(branch.cashPayouts)}</dd></div>
-                                    <div><dt className="text-xs text-gray-500 dark:text-gray-400">{t('finance.cash.expected', 'Ожидается в кассе')}</dt><dd className="font-bold text-emerald-700 dark:text-emerald-300">{money(branch.expectedCash)}</dd></div>
+                                    {(branch.packageAmount !== 0 || branch.packageVisits > 0) && (
+                                        <div><dt className="text-xs text-gray-500 dark:text-gray-400">{t('finance.cash.packages', 'Пакеты')}</dt><dd className="font-semibold">{money(branch.packageAmount)}</dd></div>
+                                    )}
+                                    {(branch.packageSales ?? 0) !== 0 && (
+                                        <div><dt className="text-xs text-gray-500 dark:text-gray-400">{t('finance.cash.packageSales', 'Продажи пакетов')}</dt><dd className="font-semibold">{money(branch.packageSales ?? 0)}</dd></div>
+                                    )}
+                                    {branch.cashPayouts !== 0 && (
+                                        <div><dt className="text-xs text-gray-500 dark:text-gray-400">{t('finance.cash.payouts', 'Выплачено мастерам наличными')}</dt><dd className="font-semibold">{money(branch.cashPayouts)}</dd></div>
+                                    )}
+                                    <div><dt className="text-xs text-gray-500 dark:text-gray-400">{t('finance.cash.expected', 'Ожидается в кассе')}</dt><dd className={`font-bold ${branch.expectedCash < 0 ? 'text-amber-700 dark:text-amber-300' : 'text-emerald-700 dark:text-emerald-300'}`}>{money(branch.expectedCash)}</dd></div>
                                 </dl>
+                                {branch.tips > 0 && (
+                                    <p className="mt-2 text-xs text-gray-500 dark:text-gray-400">{t('finance.cash.tipsLine', 'Чаевые мастерам: {amount} — в кассу не входят').replace('{amount}', money(branch.tips))}</p>
+                                )}
                             </div>
                         ))}
                         {report.unassignedPackageSales && report.unassignedPackageSales.count > 0 && (
@@ -163,7 +174,6 @@ export function FinanceCashReportSection({
                                     .replace('{cash}', money(report.unassignedPackageSales.cash))}
                             </p>
                         )}
-                        <p className="text-xs text-gray-500 dark:text-gray-400">{t('finance.cash.tipsNote', 'Чаевые отдаются мастеру и в кассу не входят.')}</p>
                     </div>
                 )}
             </div>

@@ -6,7 +6,7 @@ import Link from 'next/link';
 import type { BranchOption, FinancePreliminary, Period, StaffStat, TotalStats } from './allStaffFinanceStatsTypes';
 import { financeDateAnchor, financePeriodDate } from './financePeriodDate';
 
-import { formatMoney } from '@/lib/finance/financeFormat';
+import { formatMoney, formatPercentOf } from '@/lib/finance/financeFormat';
 
 
 function StaffStatus({
@@ -151,20 +151,18 @@ export function AllStaffFinanceStatsTotals({
     locale: string;
     t: (key: string, fallback?: string) => string;
 }) {
-    const totalWithConsumables = totalStats.totalAmount + totalStats.totalConsumables;
-    const shareOfTotal = (value: number) => totalWithConsumables > 0
-        ? `${((value / totalWithConsumables) * 100).toFixed(1)}%`
-        : '0%';
+    // Turnover is what clients paid for services; the shares are percents of it (docs/FINANCE_RULES.md),
+    // the same basis as the app. Consumables are paid on top and go to the salon.
+    const shareOfTurnover = (value: number) => formatPercentOf(value, totalStats.totalAmount, locale);
     return (
         <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-3 sm:gap-4">
             <div className="bg-gradient-to-br from-indigo-600 to-indigo-700 rounded-xl p-4 sm:p-6 text-white shadow-lg">
                 <div className="text-xs uppercase tracking-wide text-indigo-100 mb-2">
-                    {t('finance.totalWithConsumables', 'Услуги и расходники')}
+                    {t('finance.turnover', 'Оборот')}
                 </div>
-                <div className="text-xl sm:text-2xl font-bold">{formatMoney(totalWithConsumables, locale, t)}</div>
+                <div className="text-xl sm:text-2xl font-bold">{formatMoney(totalStats.totalAmount, locale, t)}</div>
                 <div className="text-xs text-indigo-100 mt-1">
-                    {t('finance.servicesRevenue', 'Услуги')}: {formatMoney(totalStats.totalAmount, locale, t)}
-                    {' · '}{t('finance.consumablesRevenue', 'Расходники')}: {formatMoney(totalStats.totalConsumables, locale, t)}
+                    {t('finance.consumablesRevenue', 'Расходники')}: {formatMoney(totalStats.totalConsumables, locale, t)}
                 </div>
                 <div className="text-xs text-indigo-100 mt-1">{periodLabel}</div>
             </div>
@@ -175,7 +173,7 @@ export function AllStaffFinanceStatsTotals({
                 </div>
                 <div className="text-xl sm:text-2xl font-bold">{formatMoney(totalStats.totalMaster, locale, t)}</div>
                 <div className="text-xs text-emerald-100 mt-1">
-                    {shareOfTotal(totalStats.totalMaster)} {t('finance.ofTotal', 'от общей суммы')}
+                    {shareOfTurnover(totalStats.totalMaster)} {t('finance.share.split', 'от оборота')}
                 </div>
                 {(totalStats.totalTopup ?? 0) > 0 && (
                     <div className="text-xs text-emerald-100 mt-1">
@@ -195,7 +193,9 @@ export function AllStaffFinanceStatsTotals({
                 </div>
                 <div className="text-xl sm:text-2xl font-bold">{formatMoney(totalStats.totalSalon, locale, t)}</div>
                 <div className="text-xs text-blue-100 mt-1">
-                    {shareOfTotal(totalStats.totalSalon)} {t('finance.ofTotal', 'от общей суммы')}
+                    {totalStats.totalSalon < 0
+                        ? t('finance.salonNegativeHint', 'Минус: доплату до минимума или скидку по акции салон оплатил из своей кассы.')
+                        : `${shareOfTurnover(totalStats.totalSalon)} ${t('finance.share.split', 'от оборота')}`}
                 </div>
             </div>
 

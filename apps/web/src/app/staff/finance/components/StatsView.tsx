@@ -11,6 +11,7 @@ import { useBusinessTimeZone } from '@/components/BusinessTimeZoneContext';
 import DatePickerPopover from '@/components/pickers/DatePickerPopover';
 import MonthPickerPopover from '@/components/pickers/MonthPickerPopover';
 import { Card } from '@/components/ui/Card';
+import { formatMoney } from '@/lib/finance/financeFormat';
 
 /** The business-local first and last day of the stats period; all time = today only. */
 export function statsPayoutRange(period: PeriodKey, date: Date, month: Date, year: number, tz: string, now = new Date()): { dateFrom: string; dateTo: string } {
@@ -53,7 +54,8 @@ export function StatsView({
     onYearChange,
 }: StatsViewProps) {
     const tz = useBusinessTimeZone();
-    const { t } = useLanguage();
+    const { t, locale } = useLanguage();
+    const money = (value: number) => formatMoney(value, locale, (key, fallback) => t(key, fallback));
     const payoutRange = statsPayoutRange(statsPeriod, selectedDate, selectedMonth, selectedYear, tz);
 
     return (
@@ -172,30 +174,24 @@ export function StatsView({
                 )}
             </div>
             
+            {/* The master's own money first: earnings, then what is paid and still to pay. The salon's
+                share is the owner's figure (docs/FINANCE_RULES.md glossary), as in the app. */}
             <div className="grid sm:grid-cols-3 gap-4 text-sm">
-                <div className="space-y-1">
-                    <div className="text-gray-600 dark:text-gray-400">{t('staff.finance.stats.totalRevenue', 'Общая выручка')}</div>
-                    <div className="text-lg font-semibold text-gray-900 dark:text-gray-100">
-                        {stats.totalAmount} {t('staff.finance.shift.som', 'сом')}
-                    </div>
+                <div data-testid="my-earnings" className="space-y-1 rounded-lg border border-emerald-200 bg-emerald-50 p-3 dark:border-emerald-800/50 dark:bg-emerald-900/20">
+                    <div className="text-emerald-700 dark:text-emerald-300">{t('finance.yourEarnings', 'Ваш заработок')}</div>
+                    <div className="text-2xl font-bold text-emerald-700 dark:text-emerald-300">{money(stats.totalMaster)}</div>
                 </div>
-                <div className="space-y-1">
-                    <div className="text-gray-600 dark:text-gray-400">{t('staff.finance.stats.staffAmount', 'Сумма сотрудника')}</div>
-                    <div className="text-lg font-semibold text-gray-900 dark:text-gray-100">
-                        {stats.totalMaster} {t('staff.finance.shift.som', 'сом')}
-                    </div>
-                </div>
-                <div className="space-y-1">
-                    <div className="text-gray-600 dark:text-gray-400">{t('staff.finance.stats.businessAmount', 'Сумма бизнеса')}</div>
-                    <div className="text-lg font-semibold text-gray-900 dark:text-gray-100">
-                        {stats.totalSalon} {t('staff.finance.shift.som', 'сом')}
-                    </div>
+                <div className="space-y-1 p-3">
+                    <div className="text-gray-600 dark:text-gray-400">{t('finance.turnover', 'Оборот')}</div>
+                    <div className="text-lg font-semibold text-gray-900 dark:text-gray-100">{money(stats.totalAmount)}</div>
                 </div>
             </div>
             <MyPayoutsSummary dateFrom={payoutRange.dateFrom} dateTo={payoutRange.dateTo} allTime={statsPeriod === 'all'} />
-            <div className="mt-3 text-sm text-gray-600 dark:text-gray-400">
-                {t('staff.finance.stats.totalLate', 'Суммарное опоздание')}: {stats.totalLateMinutes} {t('staff.finance.shift.minutes', 'минут')}
-            </div>
+            {stats.totalLateMinutes > 0 && (
+                <div className="mt-3 text-sm text-amber-700 dark:text-amber-300">
+                    {t('staff.finance.stats.totalLate', 'Опоздания')}: {stats.totalLateMinutes} {t('staff.finance.shift.minutes', 'мин')}
+                </div>
+            )}
         </Card>
     );
 }

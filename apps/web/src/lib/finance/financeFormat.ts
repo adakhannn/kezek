@@ -44,6 +44,12 @@ export function formatMoney(value: number | null | undefined, locale: string | n
     return t('finance.money', '{amount} сом').replace('{amount}', formatMoneyAmount(value, locale));
 }
 
+/** A share of a total in the UI language: «12,5%», «40%» (en «12.5%»); «0%» when the total is not positive. */
+export function formatPercentOf(value: number, total: number, locale: string | null | undefined): string {
+    if (!(total > 0)) return '0%';
+    return new Intl.NumberFormat(financeIntlLocale(locale), { maximumFractionDigits: 1 }).format((finite(value) / total) * 100) + '%';
+}
+
 /** «7,5 ч» / «7.5 h»: at most one decimal, none for whole hours. */
 export function formatHours(hours: number | null | undefined, locale: string | null | undefined, t: Translate): string {
     const value = new Intl.NumberFormat(financeIntlLocale(locale), { maximumFractionDigits: 1 }).format(finite(hours));

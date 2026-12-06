@@ -175,7 +175,8 @@ test.describe('Страницы финансов сотрудника', () => {
 
             await expect(page.getByText('Сводка по смене')).toBeVisible();
             await expect(page.getByText('Ваш заработок', { exact: true })).toBeVisible();
-            await expect(page.getByText('Салону', { exact: true })).toBeVisible();
+            // The salon's share is the owner's figure (docs/FINANCE_RULES.md glossary).
+            await expect(page.getByText('Салону', { exact: true })).toHaveCount(0);
         });
 
         test('должен корректно отображать часы и доход по смене', async ({ page }) => {
@@ -185,10 +186,8 @@ test.describe('Страницы финансов сотрудника', () => {
 
             await page.getByRole('button', { name: /^Текущая смена/ }).first().click();
             const toStaff = await shiftSummaryAmount(page, 'Ваш заработок');
-            const toBusiness = await shiftSummaryAmount(page, 'Салону');
-            // 60/40 split of at least the 2500 just added; the hourly minimum (100 сом/ч) is shown next to it.
-            expect(toStaff + toBusiness).toBeGreaterThanOrEqual(2500);
-            expect(toBusiness).toBeGreaterThan(0);
+            // 60% of at least the 2500 just added; the hourly minimum (100 сом/ч) is shown next to it.
+            expect(toStaff).toBeGreaterThanOrEqual(1500);
             await expect(page.getByText(/^Минимум за часы: [\d\s  ]+(,\d{2})? сом$/)).toBeVisible();
         });
 
@@ -200,7 +199,7 @@ test.describe('Страницы финансов сотрудника', () => {
             // The fixture's closed shift of yesterday (3500 сом) is always within "all time".
             await page.getByRole('button', { name: 'Все время', exact: true }).click();
             await expect(page.getByText(/Всего закрытых смен: [1-9]\d*/)).toBeVisible();
-            const revenue = page.getByText('Общая выручка', { exact: true }).locator('xpath=following-sibling::div[1]');
+            const revenue = page.getByText('Оборот', { exact: true }).locator('xpath=following-sibling::div[1]');
             await expect(revenue).toContainText(/\d+ сом/);
             expect(Number((await revenue.textContent())?.replace(/[^\d]/g, ''))).toBeGreaterThanOrEqual(3500);
 

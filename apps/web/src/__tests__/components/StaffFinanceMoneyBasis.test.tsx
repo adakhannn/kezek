@@ -21,11 +21,12 @@ const stats = {
     totalTopupAmount: 240, hasGuaranteedPayment: true, shifts: [shift],
 };
 
-test('staff statistics use service plus materials as the payout denominator', () => {
+test('staff statistics: the turnover is services only and the shares are percents of it (FINANCE_RULES)', () => {
     render(<StaffFinanceStatsSummary stats={stats} period="day" periodLabel="13Oct" locale="ru" t={t} />);
-    expect(screen.getByText('650 сом')).toBeTruthy();
-    expect(screen.getByText('92.3% • от оборота')).toBeTruthy();
-    expect(screen.getByText('7.7% • от оборота')).toBeTruthy();
+    expect(screen.getAllByText('600 сом').length).toBeGreaterThan(0);
+    expect(screen.getByText('Расходники: 50 сом')).toBeTruthy();
+    expect(screen.getByText('100% • от оборота')).toBeTruthy();
+    expect(screen.getByText('8,3% • от оборота')).toBeTruthy();
     expect(screen.getByText('240 сом')).toBeTruthy();
     expect(screen.getByText('Доплата до минимума: 240 сом')).toBeTruthy();
 });
@@ -42,7 +43,7 @@ test('a nonzero guarantee below the base is not a top-up', () => {
 test('the closed shift card shows original base separately from the guarantee payout', () => {
     render(<StaffFinanceShiftCard shift={shift} locale="ru" t={t} />);
     fireEvent.click(screen.getByRole('button', { name: /13.10.2026 Закрыта/ }));
-    // The expanded card's original percentage share must stay 360, not final payout600.
-    expect(screen.getByText('650 сом')).toBeTruthy();
+    // The headline is the turnover; the expanded card's original percentage share stays 360, not the final 600.
+    expect(screen.getByText('Оборот: 600 сом')).toBeTruthy();
     expect(screen.getByText('360 сом')).toBeTruthy();
 });

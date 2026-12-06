@@ -8,14 +8,10 @@ import { Badge } from '@/components/ui/Badge';
 import { Card } from '@/components/ui/Card';
 import { SectionHeader } from '@/components/ui/SectionHeader';
 import { bookingCountForm } from '@/lib/bookingCountForm';
-import { formatMoney } from '@/lib/finance/financeFormat';
+import { formatMoney, formatPercentOf } from '@/lib/finance/financeFormat';
 import type { StaffFinanceStatsPayload, StaffFinanceStatsPeriod } from '@/lib/finance/types';
 
 
-function formatPercent(value: number, total: number) {
-    if (total <= 0) return '0%';
-    return `${((value / total) * 100).toFixed(1)}%`;
-}
 
 export function StaffFinanceStatsFilters({
     period,
@@ -122,18 +118,15 @@ export function StaffFinanceStatsSummary({
     locale: string;
     t: (key: string, fallback: string) => string;
 }) {
-    // totalAmount remains the API's service-only amount. Material receipts are
-    // allocated to the business too, so include them in the displayed turnover.
-    const turnover = stats.totalAmount + stats.totalConsumables;
+    // Turnover is what clients paid for services; the shares are percents of it and consumables
+    // (100% to the salon) are shown apart (docs/FINANCE_RULES.md), the same as in the app.
+    const turnover = stats.totalAmount;
     const topup = stats.totalTopupAmount ?? stats.shifts.reduce((sum, shift) =>
         sum + (shift.topup_amount ?? Math.max(0, shift.guaranteed_amount - (shift.base_master_share ?? shift.master_share))), 0);
     const guaranteeUsed = topup > 0;
     const reviewFlags = [
         stats.totalLateMinutes > 0
             ? `${t('finance.flags.late', 'Late minutes')}: ${stats.totalLateMinutes}`
-            : null,
-        stats.totalConsumables > 0
-            ? `${t('finance.flags.consumables', 'Consumables')}: ${formatMoney(stats.totalConsumables, locale, t)}`
             : null,
         guaranteeUsed
             ? `${t('finance.flags.guarantee', 'Guarantee top-up')}: ${formatMoney(topup, locale, t)}`
@@ -146,14 +139,18 @@ export function StaffFinanceStatsSummary({
                 <Card variant="default" padding="md">
                     <p className="type-label text-[var(--text-secondary)]">{t('finance.staffStats.turnover', 'Turnover')}</p>
                     <p className="type-metric mt-2 text-[var(--text-primary)]">{formatMoney(turnover, locale, t)}</p>
-                    <p className="type-caption mt-1 text-[var(--text-muted)]">{periodLabel}</p>
+                    <p className="type-caption mt-1 text-[var(--text-muted)]">
+                        {stats.totalConsumables > 0
+                            ? `${t('finance.staffStats.consumables', 'Расходники')}: ${formatMoney(stats.totalConsumables, locale, t)}`
+                            : periodLabel}
+                    </p>
                 </Card>
 
                 <Card variant="default" padding="md">
                     <p className="type-label text-[var(--text-secondary)]">{t('finance.staffStats.toEmployee', 'Employee share')}</p>
                     <p className="type-metric mt-2 text-emerald-500">{formatMoney(stats.totalMaster, locale, t)}</p>
                     <p className="type-caption mt-1 text-[var(--text-muted)]">
-                        {formatPercent(stats.totalMaster, turnover)} • {t('finance.share.split', 'of turnover')}
+                        {formatPercentOf(stats.totalMaster, turnover, locale)} • {t('finance.share.split', 'of turnover')}
                     </p>
                 </Card>
 
@@ -161,7 +158,7 @@ export function StaffFinanceStatsSummary({
                     <p className="type-label text-[var(--text-secondary)]">{t('finance.staffStats.toBusiness', 'Business share')}</p>
                     <p className="type-metric mt-2 text-indigo-500">{formatMoney(stats.totalSalon, locale, t)}</p>
                     <p className="type-caption mt-1 text-[var(--text-muted)]">
-                        {formatPercent(stats.totalSalon, turnover)} • {t('finance.share.split', 'of turnover')}
+                        {formatPercentOf(stats.totalSalon, turnover, locale)} • {t('finance.share.split', 'of turnover')}
                     </p>
                 </Card>
 
@@ -196,7 +193,7 @@ export function StaffFinanceStatsSummary({
                         {t('finance.preliminaryHint', 'Смены ещё не закрыты: суммы могут измениться. В итоги выше они не входят.')}
                     </p>
                     <div className="mt-3 grid gap-3 sm:grid-cols-4">
-                        <p className="type-caption">{t('finance.staffStats.turnover', 'Turnover')}: <span className="font-semibold">{formatMoney(stats.preliminary.totalAmount + stats.preliminary.totalConsumables, locale, t)}</span></p>
+                        <p className="type-caption">{t('finance.staffStats.turnover', 'Turnover')}: <span className="font-semibold">{formatMoney(stats.preliminary.totalAmount, locale, t)}</span></p>
                         <p className="type-caption text-emerald-600 dark:text-emerald-400">{t('finance.staffStats.toEmployee', 'Employee share')}: <span className="font-semibold">{formatMoney(stats.preliminary.totalMaster, locale, t)}</span></p>
                         <p className="type-caption text-indigo-600 dark:text-indigo-400">{t('finance.staffStats.toBusiness', 'Business share')}: <span className="font-semibold">{formatMoney(stats.preliminary.totalSalon, locale, t)}</span></p>
                         <p className="type-caption">{t('finance.tips', 'Чаевые')}: <span className="font-semibold">{formatMoney(stats.preliminary.totalTips, locale, t)}</span></p>

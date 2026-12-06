@@ -29,13 +29,25 @@ test.each([
         // «Оборот» is the services only; consumables are shown separately (group A glossary).
         expect(screen.getByText(dictionary['finance.turnover'])).toBeTruthy();
         expect(screen.getByText(dictionary['finance.yourEarnings'])).toBeTruthy();
-        expect(screen.getByText(dictionary['finance.toSalon'])).toBeTruthy();
+        // The salon's share is the owner's figure (FINANCE_RULES glossary): not on the master's page.
+        expect(screen.queryByText(dictionary['finance.toSalon'])).toBeNull();
         expect(screen.getByRole('heading',{name:title,exact:true})).toBeTruthy();
         expect(screen.getByRole('button',{name:exportLabel,exact:true})).toBeTruthy();
         expect(screen.getByText('251')).toBeTruthy();
         const currency = dictionary['staff.finance.shift.som'];
         expect(screen.getByText(`${dictionary['finance.consumablesRevenue']}: 49 ${currency}`)).toBeTruthy();
         expect(screen.getByText('151')).toBeTruthy();
-        expect(screen.getByText('149')).toBeTruthy();
+        expect(screen.queryByText('149')).toBeNull();
     },
 );
+
+test('the owner looking at a master\'s shift sees «Мастеру» and «Салону»', () => {
+    const dictionary = { ...financeRu, ...staffRu } as Record<string, string>;
+    jest.mocked(useLanguage).mockReturnValue({ locale: 'ru', t: (key: string, fallback?: string) => dictionary[key] ?? fallback ?? key } as ReturnType<typeof useLanguage>);
+    render(<ShiftSummary isOwnerView calculations={{totalAmount:251,totalConsumables:49,displayTotalAmount:251,masterShare:151,salonShare:149}}
+        shift={shift} isOpen hourlyRate={null} currentHoursWorked={null} currentGuaranteedAmount={null}
+        items={[]} shiftDate={new Date('2026-10-12T06:00:00Z')} />);
+    expect(screen.getByText(dictionary['finance.toMaster'])).toBeTruthy();
+    expect(screen.getByText(dictionary['finance.toSalon'])).toBeTruthy();
+    expect(screen.getByText('149')).toBeTruthy();
+});

@@ -77,10 +77,15 @@ export function ShiftSummary({
             </div>
             {shift?.auto_closed && (
                 <div role="status" className="rounded-lg border border-amber-300 bg-amber-50 px-4 py-3 text-sm font-medium text-amber-800 dark:border-amber-700/60 dark:bg-amber-900/20 dark:text-amber-200">
-                    {t('finance.autoClosed', 'Закрыта автоматически — проверьте часы')}
+                    <div>{t('finance.autoClosed', 'Закрыта автоматически — проверьте часы')}</div>
+                    <div className="mt-1 font-normal">
+                        {isOwnerView
+                            ? t('finance.autoClosedHint', 'Мастер не закрыл смену — система закрыла её сама. Проверьте часы и при необходимости исправьте.')
+                            : t('finance.autoClosedHintMaster', 'Смену не закрыли вовремя — система закрыла её сама. Если часы неверные, скажите владельцу.')}
+                    </div>
                 </div>
             )}
-            <div className="grid grid-cols-1 sm:grid-cols-3 gap-4">
+            <div className={`grid grid-cols-1 gap-4 ${isOwnerView ? 'sm:grid-cols-3' : 'sm:grid-cols-2'}`}>
             {/* Общий оборот */}
             <div className="bg-gradient-to-br from-gray-50 to-gray-100 dark:from-gray-800/50 dark:to-gray-900/50 rounded-lg border border-gray-200 dark:border-gray-700 p-4">
                 <div className="text-xs uppercase tracking-wide text-gray-500 dark:text-gray-400 mb-2">
@@ -121,7 +126,7 @@ export function ShiftSummary({
                 {((isOpen && hourlyRate && currentHoursWorked !== null && currentGuaranteedAmount !== null) ||
                     (!isOpen && shift?.hourly_rate && shift.hours_worked !== null && shift.hours_worked !== undefined && shift.guaranteed_amount !== null && shift.guaranteed_amount !== undefined)) && (
                     <div className="mt-2 pt-2 border-t border-emerald-200 dark:border-emerald-800/50">
-                        <div className="text-xs text-emerald-600 dark:text-emerald-400" title={t('finance.hourlyMinimumHint', 'если доля меньше — доплачиваем до минимума')}>
+                        <div className="text-xs text-emerald-600 dark:text-emerald-400">
                             {t('finance.hourlyMinimum', 'Минимум за часы')}: <span className="font-semibold">
                                 {money(isOpen ? currentGuaranteedAmount : shift?.guaranteed_amount)}
                             </span>
@@ -136,7 +141,8 @@ export function ShiftSummary({
                 )}
             </div>
             
-            {/* Бизнесу */}
+            {/* The salon's share is the owner's figure (docs/FINANCE_RULES.md glossary): not on the master's own page. */}
+            {isOwnerView && (
             <div className="bg-gradient-to-br from-indigo-50 to-indigo-100 dark:from-indigo-900/20 dark:to-indigo-800/20 rounded-lg border border-indigo-200 dark:border-indigo-800/50 p-4">
                 <div className="text-xs uppercase tracking-wide text-indigo-600 dark:text-indigo-400 mb-2">
                     {t('finance.toSalon', 'Салону')}
@@ -144,7 +150,11 @@ export function ShiftSummary({
                 <div className="text-2xl font-bold text-indigo-600 dark:text-indigo-400">
                     {formatMoneyAmount(calculations.salonShare, locale)} <span className="text-base text-indigo-500">{currency}</span>
                 </div>
+                {calculations.salonShare < 0 && (
+                    <p className="mt-2 text-xs text-indigo-700 dark:text-indigo-300">{t('finance.salonNegativeHint', 'Минус: доплату до минимума или скидку по акции салон оплатил из своей кассы.')}</p>
+                )}
             </div>
+            )}
             </div>
         </div>
     );

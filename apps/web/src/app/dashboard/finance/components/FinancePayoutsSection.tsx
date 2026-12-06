@@ -57,7 +57,9 @@ export function FinancePayoutsSection({ period, date, branchId, locale, t }: {
             <div className="px-4 sm:px-6 py-4">
                 {error ? (
                     <p role="alert" className="text-sm text-red-600 dark:text-red-400">{error}</p>
-                ) : !summary ? null : rows.length === 0 ? (
+                ) : !summary ? (
+                    <div aria-hidden="true" className="h-20 rounded-lg bg-gray-100 dark:bg-gray-800 animate-pulse" />
+                ) : rows.length === 0 ? (
                     <p className="text-sm text-gray-500 dark:text-gray-400">{t('finance.payouts.empty', 'За период нет начислений и выплат')}</p>
                 ) : (
                     <div className="overflow-x-auto">
