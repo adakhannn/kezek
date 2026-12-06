@@ -2,7 +2,7 @@ import { Fragment, useState } from 'react';
 import { StyleSheet, Text, View } from 'react-native';
 import { Ionicons } from '@expo/vector-icons';
 import { useRoute, type RouteProp } from '@react-navigation/native';
-import { useQuery } from '@tanstack/react-query';
+import { useQuery, useQueryClient } from '@tanstack/react-query';
 import { formatInTimeZone } from 'date-fns-tz';
 import { resolveBusinessTimeZone } from '@shared-client/timezone';
 
@@ -28,9 +28,11 @@ import type { RootStackParamList } from '../../navigation/types';
 import { formatNumber } from '../../utils/format';
 import { shortDateTime } from '../manage/opsKit/format';
 import FinancePeriodPicker from '../manage/finance/FinancePeriodPicker';
+import { payoutQueryKeys } from '../manage/finance/payoutsData';
+import { todayInTz } from '../manage/opsKit/dates';
 import { fetchFinanceAuditLog, fetchFinanceStats, updateShiftHours } from './api';
 import { usePlanErrorPrompt } from '../manage/billing/planErrors';
-import { staffErrorMessage } from './errors';
+import { financeLoadErrorMessage, staffErrorMessage } from './errors';
 import {
     formatAmount,
     formatShare,
@@ -54,6 +56,7 @@ const AUDIT_FIELDS: Record<string, MobileI18nKey> = {
 export default function ManageStaffFinanceStatsScreen() {
     const { params } = useRoute<RouteProp<RootStackParamList, 'ManageStaffFinanceStats'>>();
     const { t, locale } = useLanguage();
+    const queryClient = useQueryClient();
     const tz = resolveBusinessTimeZone(params.tz);
     // Opened from Finance, the report starts on the period shown there.
     const [period, setPeriod] = useState<StaffFinanceStatsPeriod>(params.period ?? 'day');
@@ -70,12 +73,16 @@ export default function ManageStaffFinanceStatsScreen() {
     });
 
     const money = (value: number) => t('manageStaff.finance.money', { amount: formatAmount(value, locale) });
-    const shownDate = date ?? stats.data?.dateFrom ?? '';
+    // Today in the business time zone until the server names the period: the picker and the payouts
+    // block must not wait for (or disappear with) a failed stats request.
+    const shownDate = date ?? stats.data?.dateFrom ?? todayInTz(params.tz);
     const stepping = stats.isFetching;
+    // The payouts block has its own request; a reload of the screen reloads it too.
+    const reloadPayouts = () => queryClient.invalidateQueries({ queryKey: payoutQueryKeys.business(params.bizId) });
 
     const refresh = async () => {
         setRefreshing(true);
-        try { await Promise.all([stats.refetch(), audit.refetch()]); } finally { setRefreshing(false); }
+        try { await Promise.all([stats.refetch(), audit.refetch(), reloadPayouts()]); } finally { setRefreshing(false); }
     };
 
     let body;
@@ -90,7 +97,7 @@ export default function ManageStaffFinanceStatsScreen() {
         body = (
             <ErrorState
                 title={t('manageStaff.finance.error.title')}
-                message={staffErrorMessage(stats.error, t('manageStaff.finance.loadError'), t)}
+                message={financeLoadErrorMessage(stats.error, t('manageStaff.finance.loadError'), t)}
                 retryLabel={t('manageStaff.finance.retry')}
                 onRetry={() => void stats.refetch()}
             />
@@ -182,7 +189,7 @@ export default function ManageStaffFinanceStatsScreen() {
                 loading={stepping}
                 onPeriodChange={setPeriod}
                 onAnchorChange={setDate}
-                onRefresh={() => void stats.refetch()}
+                onRefresh={() => { void stats.refetch(); void reloadPayouts(); }}
             />
 
             {body}

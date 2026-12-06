@@ -16,6 +16,7 @@ import { radii, space, typeScale } from '../../constants/theme';
 import { useToast } from '../../contexts/ToastContext';
 import { useLanguage } from '../../i18n';
 import { getErrorMessage } from '../../lib/errors';
+import { financeLoadErrorMessage } from './errors';
 import PayoutList, { PAYOUT_KIND_LABEL, PAYOUT_METHOD_LABEL } from '../manage/finance/PayoutList';
 import {
     fetchStaffPayouts,
@@ -59,7 +60,9 @@ export default function StaffPayoutsSection({ bizId, staffId, period, date, time
     });
     const [formOpen, setFormOpen] = useState(false);
     const money = (value: number) => formatMoney(value, t);
-    const report = query.data;
+    // A failed load of another period never shows the previous period's figures as this one's.
+    const failed = !!query.error && (!query.data || query.isPlaceholderData);
+    const report = failed ? undefined : query.data;
 
     return (
         <Section
@@ -73,11 +76,11 @@ export default function StaffPayoutsSection({ bizId, staffId, period, date, time
                     <SkeletonBlock height={84} radius={16} />
                     <SkeletonBlock height={84} radius={16} />
                 </StatGrid>
-            ) : query.error && !report ? (
+            ) : failed ? (
                 <ErrorState
                     compact
                     title={t('finance.payouts.failed')}
-                    message={getErrorMessage(query.error, t('staff.checkConnection'), t)}
+                    message={financeLoadErrorMessage(query.error, '', t)}
                     onRetry={() => void query.refetch()}
                 />
             ) : report ? (

@@ -70,6 +70,59 @@ describe('one master\'s finance stats for the owner: one route', () => {
     });
 });
 
+describe('stats failing to load (prod 403 «Нет доступа к кабинету сотрудника», Dec 2026)', () => {
+    const forbidden = () => Object.assign(new Error('Нет доступа к кабинету сотрудника'), { status: 403 });
+    const payoutsReport = () => ({ ok: true, data: {
+        staffId: 'staff-1', dateFrom: '2026-12-07', dateTo: '2026-12-07',
+        totals: { masterShare: 600, tips: 0, accrued: 600, paid: 200, toPay: 400, outstanding: 400, closedShifts: 1, openShifts: 0 },
+        payouts: [{ id: 'p-1', kind: 'payout', amount: 200, method: 'cash', reason: null, paidAt: '2026-12-07T08:00:00Z', createdByName: 'Адахан' }],
+    } });
+
+    test('the period picker stays, the error says what to do next and the payouts load on their own', async () => {
+        api.mockImplementation(async (endpoint: string) => {
+            if (endpoint.includes('/finance/stats')) throw forbidden();
+            if (endpoint.includes('/finance/audit-log')) return { ok: true, data: { entries: [] } };
+            if (endpoint.includes('/payouts')) return payoutsReport();
+            return { ok: true };
+        });
+        renderWithClient(<ManageStaffFinanceStatsScreen />);
+
+        expect(await screen.findByText(/^Нет доступа к кабинету сотрудника\. Обновите экран\./, {}, { timeout: 5000 })).toBeTruthy();
+        // The arrows and the date stay, so another period can be tried.
+        expect(screen.getByTestId('finance-anchor-prev')).toBeTruthy();
+        expect(screen.getByTestId('finance-anchor-next')).toBeTruthy();
+        // «Начислено / Выплачено / К выплате» and the records do not depend on the stats request.
+        expect(await screen.findByTestId('staff-payouts-accrued')).toBeTruthy();
+        expect(screen.getByText('Записал(а): Адахан')).toBeTruthy();
+        const payoutCalls = api.mock.calls.map(([endpoint]) => endpoint).filter((endpoint) => endpoint.includes('/payouts'));
+        expect(payoutCalls[0]).toMatch(/^\/api\/dashboard\/staff\/staff-1\/payouts\?dateFrom=\d{4}-\d{2}-\d{2}&dateTo=\d{4}-\d{2}-\d{2}$/);
+
+        // A step back loads both for the previous day.
+        fireEvent.press(screen.getByTestId('finance-anchor-prev'));
+        await waitFor(() => expect(statsCalls().some((endpoint) => /period=day&date=\d{4}-\d{2}-\d{2}/.test(endpoint))).toBe(true));
+    });
+
+    test('the payouts block shows its own error with a retry, apart from the stats', async () => {
+        let payoutsFail = true;
+        api.mockImplementation(async (endpoint: string) => {
+            if (endpoint.includes('/finance/stats')) return { ok: true, data: { stats: stats() } };
+            if (endpoint.includes('/finance/audit-log')) return { ok: true, data: { entries: [] } };
+            if (endpoint.includes('/payouts')) {
+                if (payoutsFail) throw Object.assign(new Error('Internal'), { status: 500 });
+                return payoutsReport();
+            }
+            return { ok: true };
+        });
+        renderWithClient(<ManageStaffFinanceStatsScreen />);
+
+        expect(await screen.findByText('Не удалось загрузить выплаты', {}, { timeout: 5000 })).toBeTruthy();
+        expect(screen.getByText('Оборот')).toBeTruthy();
+        payoutsFail = false;
+        fireEvent.press(screen.getAllByText('Повторить').at(-1)!);
+        expect(await screen.findByTestId('staff-payouts-accrued')).toBeTruthy();
+    });
+});
+
 describe('owner period stats: percents of turnover (docs/FINANCE_RULES.md)', () => {
     test('turnover is services only; «Мастеру» and «Салону» are percents of it, consumables shown on top', async () => {
         renderWithClient(<ManageStaffFinanceStatsScreen />);

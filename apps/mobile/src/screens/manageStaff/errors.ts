@@ -23,3 +23,18 @@ export function staffErrorMessage(error: unknown, fallback: string, t: Translate
     if (status !== 401 && isReadableServerMessage(raw, t.locale)) return raw.trim();
     return getErrorMessage(error, fallback, t);
 }
+
+/**
+ * A finance load error that says what to do next: the reason (the server's readable answer or the
+ * usual message by status) and the next step. Offline, timeout and an expired session already name
+ * their step; a 403 asks to refresh and check the account; anything else asks to retry or pick
+ * another period. An empty fallback leaves only the step (the error title already names the failure).
+ */
+export function financeLoadErrorMessage(error: unknown, fallback: string, t: Translate): string {
+    const reason = staffErrorMessage(error, fallback, t).trim();
+    const selfExplaining = [t('cabinet.error.network'), t('cabinet.error.timeout'), t('cabinet.error.sessionExpired')];
+    if (selfExplaining.includes(reason)) return reason;
+    const step = t(getApiErrorStatus(error) === 403 ? 'manageStaff.finance.error.hintAccess' : 'manageStaff.finance.error.hintRetry');
+    if (!reason) return step;
+    return `${/[.!?…]$/.test(reason) ? reason : `${reason}.`} ${step}`;
+}

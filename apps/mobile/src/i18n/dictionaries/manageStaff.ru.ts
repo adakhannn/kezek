@@ -82,6 +82,8 @@ export const manageStaffRu = {
     'manageStaff.finance.consumablesRevenue': 'Расходники',
     'manageStaff.finance.empty.description': 'Цифры появятся, когда мастер закроет первую смену.',
     'manageStaff.finance.empty.title': 'Пока нет данных',
+    'manageStaff.finance.error.hintAccess': 'Обновите экран. Если ошибка повторится, проверьте, что вы вошли как владелец или менеджер этого бизнеса.',
+    'manageStaff.finance.error.hintRetry': 'Нажмите «Попробовать снова» или выберите другой период.',
     'manageStaff.finance.error.title': 'Не удалось загрузить финансы мастера',
     'manageStaff.finance.filters.dateLabel': 'Дата периода',
     'manageStaff.finance.filters.description': 'Выберите период и обновите статистику на этой странице.',

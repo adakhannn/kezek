@@ -79,6 +79,8 @@ export const manageStaffKy: Record<keyof typeof manageStaffRu, string> = {
     'manageStaff.finance.consumablesRevenue': 'Материалдар',
     'manageStaff.finance.empty.description': 'Чебер биринчи сменасын жапканда сандар пайда болот.',
     'manageStaff.finance.empty.title': 'Азырынча маалымат жок',
+    'manageStaff.finance.error.hintAccess': 'Экранды жаңыртыңыз. Ката кайталанса, бул бизнестин ээси же менеджери катары киргениңизди текшериңиз.',
+    'manageStaff.finance.error.hintRetry': '«Кайра аракет кылуу» баскычын басыңыз же башка мезгилди тандаңыз.',
     'manageStaff.finance.error.title': 'Чебердин каржысын жүктөө мүмкүн болгон жок',
     'manageStaff.finance.filters.dateLabel': 'Мезгилдин датасы',
     'manageStaff.finance.filters.description': 'Мезгилди тандап, ушул беттеги статистиканы жаңылаңыз.',
