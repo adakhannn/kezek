@@ -47,6 +47,11 @@ export function shiftLinesCsvRows(lines: ShiftLineExportRow[], t: Translate): st
     return [header, ...rows];
 }
 
+/** A branch with anything to show for the day: shift lines, cash payouts or package sales. */
+function branchHasMoney(branch: CashReport['branches'][number]): boolean {
+    return branch.linesCount > 0 || branch.cashPayouts !== 0 || (branch.packageSales ?? 0) > 0;
+}
+
 export function FinanceCashReportSection({
     period, date, branchId, locale, t,
 }: {
@@ -126,11 +131,11 @@ export function FinanceCashReportSection({
                     <p className="text-sm text-gray-500 dark:text-gray-400">{t('finance.cash.dayOnly', 'Касса считается за один день: выберите период «День».')}</p>
                 ) : error ? (
                     <p role="alert" className="text-sm text-red-600 dark:text-red-400">{error}</p>
-                ) : !report ? null : report.branches.every((branch) => branch.linesCount === 0) ? (
+                ) : !report ? null : report.branches.every((branch) => !branchHasMoney(branch)) && !report.unassignedPackageSales?.count ? (
                     <p className="text-sm text-gray-500 dark:text-gray-400">{t('finance.cash.empty', 'За этот день нет строк смен')}</p>
                 ) : (
                     <div className="space-y-4">
-                        {report.branches.filter((branch) => branch.linesCount > 0).map((branch) => (
+                        {report.branches.filter(branchHasMoney).map((branch) => (
                             <div key={branch.branchId} className="rounded-lg border border-gray-200 dark:border-gray-800 p-3">
                                 <div className="flex items-center justify-between gap-2 mb-2">
                                     <div className="text-sm font-semibold text-gray-900 dark:text-gray-100">{branch.branchName}</div>
@@ -140,16 +145,24 @@ export function FinanceCashReportSection({
                                         </span>
                                     )}
                                 </div>
-                                <dl className="grid grid-cols-2 sm:grid-cols-3 lg:grid-cols-6 gap-3 text-sm">
+                                <dl className="grid grid-cols-2 sm:grid-cols-4 lg:grid-cols-7 gap-3 text-sm">
                                     <div><dt className="text-xs text-gray-500 dark:text-gray-400">{t('finance.payment.cash', 'Наличные')}</dt><dd className="font-semibold">{money(branch.cash)}</dd></div>
                                     <div><dt className="text-xs text-gray-500 dark:text-gray-400">{t('finance.cash.nonCash', 'Безналичные')}</dt><dd className="font-semibold">{money(branch.nonCash)}</dd></div>
                                     <div><dt className="text-xs text-gray-500 dark:text-gray-400">{t('finance.cash.packages', 'Пакеты')}</dt><dd className="font-semibold">{money(branch.packageAmount)}</dd></div>
+                                    <div><dt className="text-xs text-gray-500 dark:text-gray-400">{t('finance.cash.packageSales', 'Продажи пакетов')}</dt><dd className="font-semibold">{money(branch.packageSales ?? 0)}</dd></div>
                                     <div><dt className="text-xs text-gray-500 dark:text-gray-400">{t('finance.tips', 'Чаевые')}</dt><dd className="font-semibold">{money(branch.tips)}</dd></div>
                                     <div><dt className="text-xs text-gray-500 dark:text-gray-400">{t('finance.cash.payouts', 'Выплачено мастерам наличными')}</dt><dd className="font-semibold">{money(branch.cashPayouts)}</dd></div>
                                     <div><dt className="text-xs text-gray-500 dark:text-gray-400">{t('finance.cash.expected', 'Ожидается в кассе')}</dt><dd className="font-bold text-emerald-700 dark:text-emerald-300">{money(branch.expectedCash)}</dd></div>
                                 </dl>
                             </div>
                         ))}
+                        {report.unassignedPackageSales && report.unassignedPackageSales.count > 0 && (
+                            <p className="text-sm text-gray-700 dark:text-gray-200">
+                                {t('finance.cash.unassignedPackageSales', 'Продажи пакетов без филиала: {amount}, из них наличными {cash}')
+                                    .replace('{amount}', money(report.unassignedPackageSales.total))
+                                    .replace('{cash}', money(report.unassignedPackageSales.cash))}
+                            </p>
+                        )}
                         <p className="text-xs text-gray-500 dark:text-gray-400">{t('finance.cash.tipsNote', 'Чаевые отдаются мастеру и в кассу не входят.')}</p>
                     </div>
                 )}

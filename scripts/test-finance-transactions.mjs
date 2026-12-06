@@ -304,6 +304,76 @@ try {
  const cashAfter=JSON.parse(await sql(`${asActor()} select read_daily_cash_report('${ids.biz}','${ids.owner}','${cDate}',null);`)).branches[0];
  assert.deepEqual([cashAfter.cash,cashAfter.cashPayouts,cashAfter.expectedCash],[300,900,-600]);
  console.log('PASS append-only payouts: validation, idempotency, tenant scope, totals and cash payouts');
+ // 20261219090000: a package sold for 1000 som for 3 visits. Each visit is 333.33 of turnover with payment
+ // "package" and no discount; the last one takes the remainder; the sale counts in the cash report of its day.
+ const pDay='2026-10-20', pShift='e0000000-0000-4000-8000-0000000000f1', pPlan='e0000000-0000-4000-8000-0000000000f2', pPack='e0000000-0000-4000-8000-0000000000f3';
+ const pBookings=['e0000000-0000-4000-8000-0000000000b1','e0000000-0000-4000-8000-0000000000b2','e0000000-0000-4000-8000-0000000000b3'];
+ const client2='e0000000-0000-4000-8000-0000000000c2', pPack2='e0000000-0000-4000-8000-0000000000f4';
+ await sql(`insert into staff_shifts(id,staff_id,biz_id,branch_id,shift_date,opened_at) values('${pShift}','${ids.staff}','${ids.biz}','${ids.branch}','${pDay}','${pDay} 09:00+06');
+  insert into visit_package_plans(id,biz_id,name_ru,visit_count,validity_days,discount_type,discount_value,price) values('${pPlan}','${ids.biz}','Prepaid 3',3,30,'percent',0,1000);
+  insert into client_visit_packages(id,client_id,plan_id,remaining_visits,valid_until,purchased_at,sale_price,payment_method,branch_id,visits_total,client_name)
+   values('${pPack}','${ids.client}','${pPlan}',3,'2050-01-01','${pDay} 08:00+06',1000,'cash','${ids.branch}',3,'Synthetic client');
+  insert into bookings(id,biz_id,branch_id,staff_id,service_id,client_id,start_at,end_at) values
+   ${pBookings.map((b,i)=>`('${b}','${ids.biz}','${ids.branch}','${ids.staff}','${ids.service}','${ids.client}','${pDay} 1${i}:00+06','${pDay} 1${i}:30+06')`).join(',')};`);
+ await assert.rejects(sql(`insert into client_visit_packages(client_id,plan_id,remaining_visits,valid_until,sale_price) values('${ids.client}','${pPlan}',3,'2050-01-01',1000)`),/client_visit_packages_prepaid_complete/);
+ await assert.rejects(sql(`update visit_package_plans set price=0 where id='${pPlan}'`),/visit_package_plans_price_range/);
+ const pRev=async()=>Number(await sql(`select ledger_revision from staff_shifts where id='${pShift}'`));
+ const pItem={clientId:'e0000000-0000-4000-8000-0000000000a1',bookingId:pBookings[0],clientName:'Synthetic client',serviceName:'Service',serviceAmount:1000,consumablesAmount:0};
+ const pSaved=JSON.parse(lastLine(await sql(`${asActor()} select save_staff_shift_command('${ids.staff}','${ids.biz}','${pDay}',${lit([pItem])},'${ids.owner}',false,${await pRev()},'${pShift}');`)));
+ assert.deepEqual([pSaved.items[0].serviceAmount,pSaved.items[0].paymentMethod,pSaved.items[0].discountAmount],[333.33,'package',0]);
+ // The save only previewed the visit: the package is untouched until the close.
+ assert.equal(await sql(`select remaining_visits from client_visit_packages where id='${pPack}'`),'3');
+ // The master's percent (70 / 30 frozen at open) is taken from 333.33, not from the catalog 1000.
+ assert.equal(await sql(`select total_amount||','||discount_amount||','||master_share from staff_shifts where id='${pShift}'`),'333.33,0.00,233');
+ const pSnapshot=JSON.parse(await sql(`${asActor()} select read_staff_shift_close_snapshot('${ids.biz}','${ids.staff}','${pShift}');`));
+ await sql(`${asActor()} select close_staff_shift_command('${pShift}','${ids.owner}',${await pRev()},${lit(pSnapshot.staff)},${lit({totalAmount:333.33,totalConsumables:0,totalDiscount:0,normalizedPercentMaster:70,normalizedPercentSalon:30,finalMasterShare:233,finalSalonShare:100.33,hoursWorked:null,hourlyRate:null,guaranteedAmount:0,topupAmount:0,closedAt:`${pDay}T12:00:00+06:00`})});`);
+ assert.equal(await sql(`select b.status||','||(b.subscription_applied->>'final_amount')||','||(b.subscription_applied->>'prepaid')||','||u.visit_amount from bookings b join client_visit_package_uses u on u.booking_id=b.id where b.id='${pBookings[0]}'`),'paid,333.33,true,333.33');
+ // The other two visits settle outside a shift; the last one takes the remainder: 333.33 + 333.33 + 333.34 = 1000.
+ for(const b of pBookings.slice(1)) await sql(`set request.jwt.claim.role='service_role'; set request.jwt.claim.sub='${ids.owner}'; select update_booking_status_with_promotion('${b}','paid');`);
+ assert.equal(await sql(`select string_agg(visit_amount::text,',' order by used_at,visit_amount) from client_visit_package_uses where client_visit_package_id='${pPack}'`),'333.33,333.33,333.34');
+ assert.equal(await sql(`select remaining_visits from client_visit_packages where id='${pPack}'`),'0');
+ const revert=(use,reason='Debited by mistake',actor=ids.owner,biz=ids.biz)=>sql(`${asActor()} select revert_visit_package_use('${biz}','${actor}','${use}',${reason===null?'null':`'${reason}'`});`).then(v=>JSON.parse(lastLine(v)));
+ const useOf=b=>sql(`select id from client_visit_package_uses where booking_id='${b}'`);
+ // A visit counted by a closed shift is not undone; a reason is required; another business cannot touch it.
+ await assert.rejects(revert(await useOf(pBookings[0])),/PACKAGE_USE_SHIFT_CLOSED/);
+ await assert.rejects(revert(await useOf(pBookings[2]),'  '),/PACKAGE_REVERT_REASON_REQUIRED/);
+ await assert.rejects(revert(await useOf(pBookings[2]),'Mistake',ids.otherOwner),/FINANCE_FORBIDDEN/);
+ await assert.rejects(revert(await useOf(pBookings[2]),'Mistake',ids.otherOwner,ids.otherBiz),/PACKAGE_USE_NOT_FOUND/);
+ await assert.rejects(revert(await useOf(pBookings[2]),'Mistake',ids.staffUser),/FINANCE_FORBIDDEN/);
+ await assert.rejects(sql(`${asActor(ids.owner,'authenticated')} select revert_visit_package_use('${ids.biz}','${ids.owner}','${await useOf(pBookings[2])}','Mistake');`),/permission denied/);
+ const thirdUse=await useOf(pBookings[2]);
+ const reverted=await revert(thirdUse);
+ assert.deepEqual([reverted.remainingVisits,reverted.alreadyReverted],[1,false]);
+ assert.equal((await revert(thirdUse)).alreadyReverted,true);
+ assert.equal(await sql(`select (subscription_applied is null)||','||(select reverted_at is not null and revert_reason='Debited by mistake' and reverted_by='${ids.owner}' from client_visit_package_uses where id='${thirdUse}') from bookings where id='${pBookings[2]}'`),'true,true');
+ // History outlives a deleted booking and a deleted client account.
+ await sql(`delete from bookings where id='${pBookings[2]}'`);
+ assert.equal(await sql(`select coalesce(booking_id::text,'NULL')||','||visit_amount from client_visit_package_uses where id='${thirdUse}'`),'NULL,333.34');
+ await sql(`insert into auth.users values('${client2}'); insert into profiles values('${client2}','Second client');
+  insert into client_visit_packages(id,client_id,plan_id,remaining_visits,valid_until,purchased_at,sale_price,payment_method,branch_id,visits_total,client_name)
+   values('${pPack2}','${client2}','${pPlan}',3,'2000-01-01','${pDay} 09:00+06',900,'card',null,3,'Second client'); delete from auth.users where id='${client2}';`);
+ assert.equal(await sql(`select coalesce(client_id::text,'NULL')||','||client_name from client_visit_packages where id='${pPack2}'`),'NULL,Second client');
+ await assert.rejects(sql(`delete from client_visit_packages where id='${pPack}'`),/client_visit_package_uses_client_visit_package_id_fkey/);
+ // The owner report: sales of the period by method, uses, the advance still owed and what expired unused.
+ // Visits are dated by when they were debited (today here), sales by the sale day.
+ const pToday=await sql("select (now() at time zone 'Asia/Bishkek')::date");
+ const pkg=JSON.parse(lastLine(await sql(`${asActor()} select read_visit_package_finance('${ids.biz}','${ids.owner}','${pDay}','${pToday}',null);`)));
+ assert.deepEqual(pkg.sales,{count:2,total:1900,cash:1000,card:900,transfer:0});
+ assert.deepEqual([pkg.advanceRemaining,pkg.advancePackages,pkg.expiredUnused],[333.34,1,900]);
+ // The discount-card visit of the earlier shift is listed too, with the price the client paid at the visit.
+ assert.equal(pkg.uses.filter(u=>u.prepaid).length,3); assert.equal(pkg.uses.filter(u=>u.revertedAt).length,1);
+ assert.ok(pkg.uses.some(u=>!u.prepaid && u.visitAmount===500));
+ assert.equal(pkg.salesList.find(s=>s.id===pPack2).clientName,'Second client');
+ const pkgBranch=JSON.parse(lastLine(await sql(`${asActor()} select read_visit_package_finance('${ids.biz}','${ids.owner}','${pDay}','${pDay}','${ids.branch}');`)));
+ assert.deepEqual(pkgBranch.sales,{count:1,total:1000,cash:1000,card:0,transfer:0});
+ await assert.rejects(sql(`${asActor()} select read_visit_package_finance('${ids.biz}','${ids.otherOwner}','${pDay}','${pDay}',null);`),/FINANCE_FORBIDDEN/);
+ await assert.rejects(sql(`${asActor()} select read_visit_package_finance('${ids.biz}','${ids.staffUser}','${pDay}','${pDay}',null);`),/FINANCE_FORBIDDEN/);
+ await assert.rejects(sql(`${asActor()} select read_visit_package_finance('${ids.biz}','${ids.owner}','${pDay}','${pDay}','${ids.otherBranch}');`),/REPORT_SCOPE_INVALID/);
+ // The cash report of the sale day: package visits are not cash; the cash sale is; the card sale without a branch is apart.
+ const pCash=JSON.parse(await sql(`${asActor()} select read_daily_cash_report('${ids.biz}','${ids.owner}','${pDay}',null);`));
+ assert.deepEqual([pCash.branches[0].cash,pCash.branches[0].packageAmount,pCash.branches[0].packageVisits,pCash.branches[0].packageSales,pCash.branches[0].packageSalesCash,pCash.branches[0].expectedCash],[0,333.33,1,1000,1000,1000]);
+ assert.deepEqual(pCash.unassignedPackageSales,{total:900,cash:0,count:1});
+ console.log('PASS prepaid packages: visit price, no discount, last-visit remainder, undo with a reason, kept history, owner report and cash');
  await assertLiveFunctions(sql, { suite: 'test-finance-transactions.mjs' });
  console.log('PASS all isolated finance transaction regressions');
 } finally { if(created) await docker(['rm','--force',container]); }

@@ -124,6 +124,8 @@ export async function setupFinanceFixture(sql) {
  await sql(await migration('20261217090000_shift_notification_outbox.sql'));
  // 20261218090000: the payouts ledger; the cash report counts cash payouts.
  await sql(await migration('20261218090000_staff_payouts.sql'));
+ // 20261219090000: packages sold at a price are a prepayment; package history outlives bookings and accounts.
+ await sql(await migration('20261219090000_visit_package_prepayment.sql'));
  await sql(`grant usage on schema public,auth to anon,authenticated,service_role;
  grant execute on function auth.uid(),auth.role() to anon,authenticated,service_role;
  grant all on all tables in schema public,auth to service_role;

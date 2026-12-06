@@ -9,18 +9,26 @@ import { validateQuery } from '@/lib/validation/apiValidation';
 import { cashReportQuerySchema, shiftLinesQuerySchema } from '@/lib/validation/schemas';
 import { withManagerContext } from '@/lib/withManagerContext';
 
-/** One branch of the daily cash report (read_daily_cash_report, 20261216090100). */
+/** One branch of the daily cash report (read_daily_cash_report, 20261216090100; payouts 20261218090000; package sales 20261219090000). */
 export type CashReportBranch = {
     branchId: string; branchName: string;
     cash: number; card: number; transfer: number; nonCash: number;
     packageAmount: number; packageVisits: number; tips: number;
-    /** Cash paid out to masters from the register: 0 until payouts exist (wave 2b). */
+    /** Cash paid out to masters from the register (staff_payouts, method cash). */
     cashPayouts: number;
-    /** cash - cashPayouts: what should be in the register at the end of the day. */
+    /** Packages sold that day in the branch (all methods) and the cash part of it. */
+    packageSales: number;
+    packageSalesCash: number;
+    /** cash + packageSalesCash - cashPayouts: what should be in the register at the end of the day. */
     expectedCash: number;
     linesCount: number; shiftsCount: number; openShifts: number;
 };
-export type CashReport = { date: string; branches: CashReportBranch[] };
+export type CashReport = {
+    date: string;
+    branches: CashReportBranch[];
+    /** Package sales of the day recorded without a branch (only when no branch filter is set). */
+    unassignedPackageSales?: { total: number; cash: number; count: number };
+};
 
 /** One shift line of export_shift_lines (20261216090100). */
 export type ShiftLineExportRow = {

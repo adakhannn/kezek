@@ -66,4 +66,5 @@ export const serverBookingKy = {
     'server.booking.managedBusinessesLoadFailed': 'Бизнестериңизди жүктөө мүмкүн болгон жок',
     'server.booking.reviewCommentTooLong': 'Комментарий 1000 белгиден узун',
     'server.booking.reviewRequestInvalid': 'Баа менен комментарийди текшериңиз',
+    'server.booking.packageBranchInvalid': 'Сатуу филиалы бул бизнесте табылган жок',
 } as const;

@@ -66,4 +66,5 @@ export const serverBookingEn = {
     'server.booking.managedBusinessesLoadFailed': 'Could not load your businesses',
     'server.booking.reviewCommentTooLong': 'The comment is longer than 1000 characters',
     'server.booking.reviewRequestInvalid': 'Check the rating and the comment',
+    'server.booking.packageBranchInvalid': 'The branch of the sale is not in this business',
 } as const;

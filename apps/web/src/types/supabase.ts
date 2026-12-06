@@ -2428,23 +2428,35 @@ export type Database = {
             };
             "client_visit_package_uses": {
                 Row: {
-                    "booking_id": string;
+                    "booking_id": string | null;
                     "client_visit_package_id": string;
                     "id": string;
+                    "revert_reason": string | null;
+                    "reverted_at": string | null;
+                    "reverted_by": string | null;
                     "used_at": string;
+                    "visit_amount": number | null;
                 };
                 ComputedFields: never;
                 Insert: {
-                    "booking_id": string;
+                    "booking_id"?: string | null;
                     "client_visit_package_id": string;
                     "id"?: string;
+                    "revert_reason"?: string | null;
+                    "reverted_at"?: string | null;
+                    "reverted_by"?: string | null;
                     "used_at"?: string;
+                    "visit_amount"?: number | null;
                 };
                 Update: {
-                    "booking_id"?: string;
+                    "booking_id"?: string | null;
                     "client_visit_package_id"?: string;
                     "id"?: string;
+                    "revert_reason"?: string | null;
+                    "reverted_at"?: string | null;
+                    "reverted_by"?: string | null;
                     "used_at"?: string;
+                    "visit_amount"?: number | null;
                 };
                 Relationships: [
                     {
@@ -2468,42 +2480,82 @@ export type Database = {
                         referencedColumns: [
                             "id"
                         ];
+                    },
+                    {
+                        foreignKeyName: "client_visit_package_uses_reverted_by_fkey";
+                        columns: [
+                            "reverted_by"
+                        ];
+                        isOneToOne: false;
+                        referencedRelation: "auth_users_view";
+                        referencedColumns: [
+                            "id"
+                        ];
                     }
                 ];
             };
             "client_visit_packages": {
                 Row: {
-                    "client_id": string;
+                    "branch_id": string | null;
+                    "client_id": string | null;
+                    "client_name": string | null;
                     "created_at": string;
                     "id": string;
+                    "payment_method": string | null;
                     "plan_id": string;
                     "purchased_at": string;
                     "remaining_visits": number;
                     "request_id": string | null;
+                    "sale_price": number | null;
+                    "sold_by": string | null;
                     "valid_until": string;
+                    "visits_total": number | null;
                 };
                 ComputedFields: never;
                 Insert: {
-                    "client_id": string;
+                    "branch_id"?: string | null;
+                    "client_id"?: string | null;
+                    "client_name"?: string | null;
                     "created_at"?: string;
                     "id"?: string;
+                    "payment_method"?: string | null;
                     "plan_id": string;
                     "purchased_at"?: string;
                     "remaining_visits": number;
                     "request_id"?: string | null;
+                    "sale_price"?: number | null;
+                    "sold_by"?: string | null;
                     "valid_until": string;
+                    "visits_total"?: number | null;
                 };
                 Update: {
-                    "client_id"?: string;
+                    "branch_id"?: string | null;
+                    "client_id"?: string | null;
+                    "client_name"?: string | null;
                     "created_at"?: string;
                     "id"?: string;
+                    "payment_method"?: string | null;
                     "plan_id"?: string;
                     "purchased_at"?: string;
                     "remaining_visits"?: number;
                     "request_id"?: string | null;
+                    "sale_price"?: number | null;
+                    "sold_by"?: string | null;
                     "valid_until"?: string;
+                    "visits_total"?: number | null;
                 };
                 Relationships: [
+                    {
+                        foreignKeyName: "client_visit_packages_branch_id_fkey";
+                        columns: [
+                            "branch_id"
+                        ];
+                        isOneToOne: false;
+                        referencedRelation: "branches";
+                        referencedColumns: [
+                            "id"
+                        ];
+                    },
                     {
                         foreignKeyName: "client_visit_packages_client_id_fkey";
                         columns: [
@@ -2522,6 +2574,17 @@ export type Database = {
                         ];
                         isOneToOne: false;
                         referencedRelation: "visit_package_plans";
+                        referencedColumns: [
+                            "id"
+                        ];
+                    },
+                    {
+                        foreignKeyName: "client_visit_packages_sold_by_fkey";
+                        columns: [
+                            "sold_by"
+                        ];
+                        isOneToOne: false;
+                        referencedRelation: "auth_users_view";
                         referencedColumns: [
                             "id"
                         ];
@@ -5434,6 +5497,7 @@ export type Database = {
                     "name_en": string | null;
                     "name_ky": string | null;
                     "name_ru": string;
+                    "price": number | null;
                     "service_id": string | null;
                     "updated_at": string;
                     "validity_days": number;
@@ -5451,6 +5515,7 @@ export type Database = {
                     "name_en"?: string | null;
                     "name_ky"?: string | null;
                     "name_ru": string;
+                    "price"?: number | null;
                     "service_id"?: string | null;
                     "updated_at"?: string;
                     "validity_days": number;
@@ -5467,6 +5532,7 @@ export type Database = {
                     "name_en"?: string | null;
                     "name_ky"?: string | null;
                     "name_ru"?: string;
+                    "price"?: number | null;
                     "service_id"?: string | null;
                     "updated_at"?: string;
                     "validity_days"?: number;
@@ -8156,6 +8222,16 @@ export type Database = {
                 };
                 Returns: boolean;
             };
+            "read_visit_package_finance": {
+                Args: {
+                    "p_actor_id": string;
+                    "p_biz_id": string;
+                    "p_branch_id"?: string;
+                    "p_date_from": string;
+                    "p_date_to": string;
+                };
+                Returns: Json;
+            };
             "recalculate_business_daily_stats": {
                 Args: {
                     "p_date": string;
@@ -8373,6 +8449,15 @@ export type Database = {
                     "intervals": Json;
                     "tz": string;
                 }[];
+            };
+            "revert_visit_package_use": {
+                Args: {
+                    "p_actor_id": string;
+                    "p_biz_id": string;
+                    "p_reason": string;
+                    "p_use_id": string;
+                };
+                Returns: Json;
             };
             "review_request_by_token": {
                 Args: {

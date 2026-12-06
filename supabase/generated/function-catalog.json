@@ -1830,7 +1830,7 @@
     },
     "public.apply_visit_package_to_booking_impl_20261109(uuid)": {
       "arguments": "p_booking_id uuid",
-      "body": "d3c1d8cbce882d0ce9bdb99e704c03ff",
+      "body": "01db847418117a2ba9d6d68566a2c42b",
       "config": [
         "search_path=pg_catalog, public"
       ],
@@ -4916,7 +4916,7 @@
     },
     "public.read_daily_cash_report(uuid,uuid,date,uuid)": {
       "arguments": "p_biz_id uuid, p_actor_id uuid, p_date date, p_branch_id uuid DEFAULT NULL::uuid",
-      "body": "94093782d1c16cfe499f62c3a59d8089",
+      "body": "e30f812104e5e4cf9ae4f51ae8b3326f",
       "config": [
         "search_path=pg_catalog, public"
       ],
@@ -5193,6 +5193,26 @@
       "result": "boolean",
       "strict": false,
       "volatility": "v"
+    },
+    "public.read_visit_package_finance(uuid,uuid,date,date,uuid)": {
+      "arguments": "p_biz_id uuid, p_actor_id uuid, p_date_from date, p_date_to date, p_branch_id uuid DEFAULT NULL::uuid",
+      "body": "b44defbf535538c0323502d7c4f0bebe",
+      "config": [
+        "search_path=pg_catalog, public"
+      ],
+      "definer": true,
+      "execute": {
+        "anon": false,
+        "authenticated": false,
+        "public": false,
+        "service_role": true
+      },
+      "kind": "f",
+      "language": "plpgsql",
+      "owner": "postgres",
+      "result": "jsonb",
+      "strict": false,
+      "volatility": "s"
     },
     "public.recalculate_business_daily_stats(date,text)": {
       "arguments": "p_date date, p_default_tz text DEFAULT 'Asia/Bishkek'::text",
@@ -5717,6 +5737,26 @@
       "strict": false,
       "volatility": "v"
     },
+    "public.revert_visit_package_use(uuid,uuid,uuid,text)": {
+      "arguments": "p_biz_id uuid, p_actor_id uuid, p_use_id uuid, p_reason text",
+      "body": "6b42f211d5538826552fe5684128e9d4",
+      "config": [
+        "search_path=pg_catalog, public"
+      ],
+      "definer": true,
+      "execute": {
+        "anon": false,
+        "authenticated": false,
+        "public": false,
+        "service_role": true
+      },
+      "kind": "f",
+      "language": "plpgsql",
+      "owner": "postgres",
+      "result": "jsonb",
+      "strict": false,
+      "volatility": "v"
+    },
     "public.review_request_by_token(text)": {
       "arguments": "p_token_hash text",
       "body": "a8dbb1614da5dad459348a3e42614398",
@@ -5899,7 +5939,7 @@
     },
     "public.save_staff_shift_command_internal_v1(uuid,uuid,date,jsonb,uuid,boolean,bigint)": {
       "arguments": "p_staff_id uuid, p_biz_id uuid, p_shift_date date, p_items jsonb, p_actor_id uuid DEFAULT NULL::uuid, p_allow_create boolean DEFAULT false, p_expected_revision bigint DEFAULT NULL::bigint",
-      "body": "8b3e2831891ed0fcbf3f82aa2ac0f8d8",
+      "body": "4312515d937991ae66519de3605d5702",
       "config": [
         "search_path=pg_catalog, public"
       ],

@@ -8,6 +8,7 @@ import {
     AllStaffFinanceStatsTotals,
 } from './AllStaffFinanceStatsSections';
 import { FinanceCashReportSection } from './FinanceCashReportSection';
+import { FinancePackagesSection } from './FinancePackagesSection';
 import { FinancePayoutsSection } from './FinancePayoutsSection';
 import { useAllStaffFinanceStatsData } from './useAllStaffFinanceStatsData';
 
@@ -131,6 +132,8 @@ export default function AllStaffFinanceStats() {
             <FinanceCashReportSection period={period} date={date} branchId={branchId} locale={locale} t={t} />
 
             <FinancePayoutsSection period={period} date={date} branchId={branchId} locale={locale} t={t} />
+
+            <FinancePackagesSection period={period} date={date} branchId={branchId} locale={locale} t={t} />
         </div>
     );
 }

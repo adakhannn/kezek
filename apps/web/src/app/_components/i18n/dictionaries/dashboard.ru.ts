@@ -282,4 +282,9 @@ export const dashboardRu = {
     'dashboard.bookingLink.qrHide': 'Скрыть QR-код',
     'dashboard.bookingLink.qrAlt': 'QR-код ссылки для записи',
     'dashboard.bookingLink.qrDownload': 'Скачать QR-код',
+    'dashboard.visitPackages.form.price': 'Цена пакета, сом',
+    'dashboard.visitPackages.form.priceHint': 'С ценой пакет — предоплата: визит стоит цена / число визитов, мастер получает свой процент от неё. Пусто — скидочная карта.',
+    'dashboard.visitPackages.form.error.price': 'Цена пакета: больше 0 и не больше 100 000 000, до тыйына',
+    'dashboard.visitPackages.sell.priceLabel': 'Цена',
+    'dashboard.visitPackages.sell.paymentMethod': 'Как оплатили',
 } as const;

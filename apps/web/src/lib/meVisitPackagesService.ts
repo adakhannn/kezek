@@ -12,7 +12,8 @@ type PackagesAdminLike = DbTableClient;
 
 type VisitPackageRow = {
     id: string;
-    client_id: string;
+    /** Nullable in the schema (20261219090000); here always the signed-in client. */
+    client_id: string | null;
     plan_id: string;
     remaining_visits: number;
     valid_until: string;

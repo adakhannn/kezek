@@ -204,4 +204,10 @@ export const serverStaffEn = {
     'server.staff.payoutsFailed': 'Could not load the payouts',
     'server.staff.payoutRecordFailed': 'Could not record the payout',
     'server.staff.payoutsForbidden': 'No access to this payouts of this master',
+    'server.staff.packagesFinanceFailed': 'Could not load the package report',
+    'server.staff.packagesFinanceForbidden': 'No access to the package report',
+    'server.staff.packageUseNotFound': 'This package visit is not in this business',
+    'server.staff.packageRevertReasonRequired': 'Give a reason for the undo, at least 3 characters.',
+    'server.staff.packageUseShiftClosed': 'The visit is already counted in a closed shift and cannot be undone.',
+    'server.staff.packageRevertFailed': 'Could not undo the package visit',
 } as const;

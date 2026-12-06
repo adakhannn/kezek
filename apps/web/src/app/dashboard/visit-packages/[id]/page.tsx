@@ -22,6 +22,7 @@ type PlanRow = {
     discount_value: number;
     service_id: string | null;
     branch_ids: string[] | null;
+    price: number | string | null;
     is_active: boolean;
 };
 
@@ -40,7 +41,7 @@ export default async function VisitPackageEditPage({
     ] = await Promise.all([
         supabase
             .from('visit_package_plans')
-            .select('id,name_ru,name_ky,name_en,visit_count,validity_days,discount_type,discount_value,service_id,branch_ids,is_active')
+            .select('id,name_ru,name_ky,name_en,visit_count,validity_days,discount_type,discount_value,service_id,branch_ids,price,is_active')
             .eq('id', id)
             .eq('biz_id', bizId)
             .maybeSingle(),
@@ -97,6 +98,7 @@ export default async function VisitPackageEditPage({
                             discount_value: Number(row.discount_value),
                             service_id: row.service_id,
                             branch_ids: row.branch_ids,
+                            price: row.price == null ? null : Number(row.price),
                             is_active: row.is_active,
                         }}
                         branches={branchList}

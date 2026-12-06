@@ -1,6 +1,7 @@
 import { resolveBusinessTimeZone } from '@shared-client/timezone';
 import { formatInTimeZone } from 'date-fns-tz';
 
+import { serverBookingRu } from '@/app/_components/i18n/dictionaries/serverBooking.ru';
 import { reportDatabaseError } from '@/lib/apiErrorHandler';
 import { logError } from '@/lib/log';
 import type { DbTableClient } from '@/lib/supabaseTypes';
@@ -13,19 +14,29 @@ export type VisitPackagesListQuery = {
 
 export type SellVisitPackageBody = {
   plan_id: string;
+  /** How a priced package was paid; cash when omitted. */
+  payment_method?: 'cash' | 'card' | 'transfer';
+  branch_id?: string;
 };
 
 type ClientVisitPackageRow = {
   id: string;
-  client_id: string;
+  /** Null once the client deleted the account (20261219090000): the sale stays. */
+  client_id: string | null;
   plan_id: string;
   remaining_visits: number;
   valid_until: string;
   purchased_at: string;
   created_at: string;
+  sale_price?: number | string | null;
+  payment_method?: string | null;
+  branch_id?: string | null;
+  visits_total?: number | null;
+  client_name?: string | null;
 };
 
-const SOLD_PACKAGE_COLUMNS = 'id, client_id, plan_id, remaining_visits, valid_until, purchased_at, created_at';
+const SOLD_PACKAGE_COLUMNS =
+  'id, client_id, plan_id, remaining_visits, valid_until, purchased_at, created_at, sale_price, payment_method, branch_id, visits_total, client_name';
 
 /**
  * Today in the business's own time zone (API-11): a package's term and expiry follow the
@@ -57,10 +68,45 @@ function soldPackage(row: ClientVisitPackageRow) {
     valid_until: row.valid_until,
     purchased_at: row.purchased_at,
     created_at: row.created_at,
+    sale_price: row.sale_price == null ? null : Number(row.sale_price),
+    payment_method: (row.payment_method ?? null) as 'cash' | 'card' | 'transfer' | null,
+    branch_id: row.branch_id ?? null,
+    visits_total: row.visits_total ?? null,
   };
 }
 
 export type VisitPackagesAdminLike = DbTableClient;
+
+/**
+ * The branch a sale is recorded in (the cash report counts it there): the one the seller chose, else the
+ * plan's only branch, else the business's only active branch; otherwise none (shown apart in the report).
+ */
+async function resolveSaleBranch(
+  admin: VisitPackagesAdminLike,
+  bizId: string,
+  requested: string | undefined,
+  planBranchIds: string[] | null,
+): Promise<{ ok: true; branchId: string | null } | { ok: false }> {
+  if (requested) {
+    const { data } = await admin.from('branches').select('id').eq('id', requested).eq('biz_id', bizId).maybeSingle();
+    return data ? { ok: true, branchId: requested } : { ok: false };
+  }
+  if (planBranchIds && planBranchIds.length === 1) return { ok: true, branchId: planBranchIds[0] };
+  const { data, error } = await admin.from('branches').select('id').eq('biz_id', bizId).eq('is_active', true).limit(2);
+  if (error || !data || data.length !== 1) return { ok: true, branchId: null };
+  return { ok: true, branchId: data[0].id };
+}
+
+/** The client's name at the sale: the package keeps it when the account is deleted. */
+async function clientNameSnapshot(admin: VisitPackagesAdminLike, clientId: string): Promise<string | null> {
+  try {
+    const { data } = await admin.from('profiles').select('full_name').eq('id', clientId).maybeSingle();
+    const name = data?.full_name?.trim();
+    return name ? name.slice(0, 200) : null;
+  } catch {
+    return null;
+  }
+}
 
 export type VisitPackagesResult<T> =
   | { ok: true; data: T }
@@ -81,7 +127,7 @@ export async function listVisitPackages(params: {
   VisitPackagesResult<{
     packages: Array<{
       id: string;
-      client_id: string;
+      client_id: string | null;
       client_name: string | null;
       plan_id: string;
       remaining_visits: number;
@@ -92,6 +138,9 @@ export async function listVisitPackages(params: {
       plan_name_ky: string | null;
       plan_name_en: string | null;
       plan_visit_count: number | null;
+      sale_price: number | null;
+      payment_method: 'cash' | 'card' | 'transfer' | null;
+      visits_total: number | null;
     }>;
   }>
 > {
@@ -120,7 +169,7 @@ export async function listVisitPackages(params: {
 
   let packagesQuery = params.admin
     .from('client_visit_packages')
-    .select('id, client_id, plan_id, remaining_visits, valid_until, purchased_at, created_at')
+    .select(SOLD_PACKAGE_COLUMNS)
     .in('plan_id', planIds)
     .order('purchased_at', { ascending: false });
 
@@ -150,7 +199,9 @@ export async function listVisitPackages(params: {
   }
 
   const planMap = new Map((planRows ?? []).map((plan) => [plan.id, plan] as const));
-  const clientIds = [...new Set((packagesResult.data ?? []).map((row) => row.client_id))];
+  const clientIds = [
+    ...new Set((packagesResult.data ?? []).map((row) => row.client_id).filter((id): id is string => Boolean(id))),
+  ];
 
   const profileResult =
     clientIds.length > 0
@@ -185,7 +236,7 @@ export async function listVisitPackages(params: {
     return {
       id: row.id,
       client_id: row.client_id,
-      client_name: nameByClientId[row.client_id] ?? null,
+      client_name: (row.client_id ? nameByClientId[row.client_id] : undefined) ?? row.client_name ?? null,
       plan_id: row.plan_id,
       remaining_visits: row.remaining_visits,
       valid_until: row.valid_until,
@@ -195,6 +246,9 @@ export async function listVisitPackages(params: {
       plan_name_ky: plan?.name_ky ?? null,
       plan_name_en: plan?.name_en ?? null,
       plan_visit_count: plan?.visit_count ?? null,
+      sale_price: row.sale_price == null ? null : Number(row.sale_price),
+      payment_method: (row.payment_method ?? null) as 'cash' | 'card' | 'transfer' | null,
+      visits_total: row.visits_total ?? null,
       plan_branch_ids: plan?.branch_ids ?? null,
     };
   });
@@ -223,25 +277,19 @@ export async function sellVisitPackage(params: {
   body: SellVisitPackageBody;
   /** Idempotency-Key of the sale attempt (API-11): a retry returns the package already sold. */
   requestId?: string | null;
+  /** The manager who sells (client_visit_packages.sold_by). */
+  actorId?: string | null;
   now?: Date;
 }): Promise<
   VisitPackagesResult<{
     /** True when this request was already served: the package is the one sold before. */
     replayed?: boolean;
-    package: {
-      id: string;
-      client_id: string;
-      plan_id: string;
-      remaining_visits: number;
-      valid_until: string;
-      purchased_at: string;
-      created_at: string;
-    };
+    package: ReturnType<typeof soldPackage>;
   }>
 > {
   const { data: plan, error: planError } = await params.admin
     .from('visit_package_plans')
-    .select('id, biz_id, visit_count, validity_days, is_active')
+    .select('id, biz_id, visit_count, validity_days, is_active, price, branch_ids')
     .eq('id', params.body.plan_id)
     .eq('biz_id', params.bizId)
     .maybeSingle();
@@ -264,9 +312,17 @@ export async function sellVisitPackage(params: {
     };
   }
 
+  const branch = await resolveSaleBranch(params.admin, params.bizId, params.body.branch_id, plan.branch_ids);
+  if (!branch.ok) {
+    return { ok: false, error: 'validation', message: serverBookingRu['server.booking.packageBranchInvalid'], status: 400 };
+  }
+
   const now = params.now ?? new Date();
   const today = await businessToday(params.admin, params.bizId, now);
   const validUntilDate = addDays(today, plan.validity_days);
+  // A plan with a price is sold as a prepayment (20261219090000); a priceless plan stays a discount card.
+  const salePrice = plan.price == null ? null : Number(plan.price);
+  const clientName = await clientNameSnapshot(params.admin, params.clientId);
 
   const { data: sold, error: insertError } = await params.admin
     .from('client_visit_packages')
@@ -276,6 +332,12 @@ export async function sellVisitPackage(params: {
       remaining_visits: plan.visit_count,
       valid_until: validUntilDate,
       purchased_at: now.toISOString(),
+      visits_total: plan.visit_count,
+      branch_id: branch.branchId,
+      client_name: clientName,
+      sold_by: params.actorId ?? null,
+      sale_price: salePrice,
+      payment_method: salePrice == null ? null : params.body.payment_method ?? 'cash',
       ...(params.requestId ? { request_id: params.requestId } : {}),
     })
     .select(SOLD_PACKAGE_COLUMNS)

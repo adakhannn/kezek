@@ -65,6 +65,7 @@ export default async function VisitPackageNewPage() {
                             discount_value: 10,
                             service_id: null,
                             branch_ids: null,
+                            price: null,
                         }}
                         branches={branchList}
                         services={serviceList}

@@ -13,6 +13,8 @@ export type VisitPackagePlanRow = {
   discount_value: number | string;
   service_id: string | null;
   branch_ids: string[] | null;
+  /** Sale price (prepayment, 20261219090000); null: a discount card. */
+  price?: number | string | null;
   is_active: boolean;
   created_at: string;
   updated_at: string;
@@ -28,6 +30,7 @@ export type VisitPackagePlanCreateBody = {
   discount_value: number;
   service_id?: string | null;
   branch_ids?: string[] | null;
+  price?: number | null;
 };
 
 export type VisitPackagePlanPatchBody = Partial<VisitPackagePlanCreateBody> & {
@@ -59,6 +62,7 @@ function mapVisitPackagePlan(row: VisitPackagePlanRow) {
     discount_value: Number(row.discount_value),
     service_id: row.service_id ?? null,
     branch_ids: row.branch_ids ?? null,
+    price: row.price == null ? null : Number(row.price),
     is_active: row.is_active,
     created_at: row.created_at,
     updated_at: row.updated_at,
@@ -77,6 +81,8 @@ function buildVisitPackagePlanUpdate(body: VisitPackagePlanPatchBody) {
   if (body.discount_value !== undefined) update.discount_value = body.discount_value;
   if (body.service_id !== undefined) update.service_id = body.service_id;
   if (body.branch_ids !== undefined) update.branch_ids = body.branch_ids;
+  // A PATCH without price keeps it; null makes the plan a discount card again for new sales.
+  if (body.price !== undefined) update.price = body.price;
   if (body.is_active !== undefined) update.is_active = body.is_active;
 
   return update;
@@ -154,6 +160,7 @@ export async function createVisitPackagePlan(params: {
       validity_days: number;
       discount_type: 'percent' | 'fixed_price';
       discount_value: number;
+      price: number | null;
       is_active: boolean;
       created_at: string;
     };
@@ -172,9 +179,10 @@ export async function createVisitPackagePlan(params: {
       discount_value: params.body.discount_value,
       service_id: params.body.service_id ?? null,
       branch_ids: params.body.branch_ids ?? null,
+      price: params.body.price ?? null,
       is_active: true,
     })
-    .select('id, name_ru, visit_count, validity_days, discount_type, discount_value, is_active, created_at')
+    .select('id, name_ru, visit_count, validity_days, discount_type, discount_value, price, is_active, created_at')
     .single();
 
   if (error || !data) {
@@ -196,6 +204,7 @@ export async function createVisitPackagePlan(params: {
         validity_days: data.validity_days,
         discount_type: data.discount_type,
         discount_value: Number(data.discount_value),
+        price: data.price == null ? null : Number(data.price),
         is_active: data.is_active,
         created_at: data.created_at,
       },

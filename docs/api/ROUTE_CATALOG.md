@@ -2,11 +2,11 @@
 
 Статус: автоматически построенная карта исходников. Генератор читает TypeScript AST и локальные re-export; приложение и handlers не выполняются.
 
-В текущем дереве: **275 route-файлов, 335 явных METHOD/path**. Автоматические HEAD/OPTIONS framework не добавляются; middleware, rewrites и доступность deployment этой картой не проверяются.
+В текущем дереве: **277 route-файлов, 337 явных METHOD/path**. Автоматические HEAD/OPTIONS framework не добавляются; middleware, rewrites и доступность deployment этой картой не проверяются.
 
 Для каждой пары есть один api-contract marker в тематическом справочнике. Это контроль полноты навигации; факты контракта сверены чтением исходников, runtime NOT_RUN.
 
-Контрольная сумма 728 исходных файлов (routes и явно связанные из справочников TS/JS/SQL/config): `c720686adcb939daadff7ddb9da5285ed553117ee4bacda14db67d706f1f538f`. Изменение этих файлов требует повторной сверки затронутого описания перед обновлением каталога. Транзитивные зависимости без прямой ссылки этим fingerprint не охвачены.
+Контрольная сумма 732 исходных файлов (routes и явно связанные из справочников TS/JS/SQL/config): `a11c6b5020cb994f5df3b412234aec74e6b4f56784228110819d761f3fb6d9ad`. Изменение этих файлов требует повторной сверки затронутого описания перед обновлением каталога. Транзитивные зависимости без прямой ссылки этим fingerprint не охвачены.
 
 [Руководство API](../../API_DOCUMENTATION.md) объясняет границы контрактов. Колонка «Делегирование» содержит вызванные из route функции с префиксом run и re-export; это указатель чтения, не полный граф вызовов или доказательство авторизации.
 
@@ -182,6 +182,7 @@
 | `/api/dashboard/finance/all` | GET | [route](../../apps/web/src/app/api/dashboard/finance/all/route.ts) | [re-export](../../apps/web/src/app/api/dashboard/staff/finance/all/route.ts) | [справочник](STAFF_AND_FINANCE.md) |
 | `/api/dashboard/finance/cash-report` | GET | [route](../../apps/web/src/app/api/dashboard/finance/cash-report/route.ts) | [runCashReportHttp](../../apps/web/src/lib/finance/cashReportService.ts) | [справочник](STAFF_AND_FINANCE.md) |
 | `/api/dashboard/finance/lines` | GET | [route](../../apps/web/src/app/api/dashboard/finance/lines/route.ts) | [runShiftLinesHttp](../../apps/web/src/lib/finance/cashReportService.ts) | [справочник](STAFF_AND_FINANCE.md) |
+| `/api/dashboard/finance/packages` | GET | [route](../../apps/web/src/app/api/dashboard/finance/packages/route.ts) | [runVisitPackageFinanceHttp](../../apps/web/src/lib/finance/visitPackageFinanceService.ts) | [справочник](STAFF_AND_FINANCE.md) |
 | `/api/dashboard/finance/payouts` | GET | [route](../../apps/web/src/app/api/dashboard/finance/payouts/route.ts) | [runBusinessPayoutsHttp](../../apps/web/src/lib/finance/payoutsService.ts) | [справочник](STAFF_AND_FINANCE.md) |
 | `/api/dashboard/overview` | GET | [route](../../apps/web/src/app/api/dashboard/overview/route.ts) | Внутри route; читать исходник | [справочник](BUSINESS_WORKFLOWS.md) |
 | `/api/dashboard/queue/[id]/call` | POST | [route](../../apps/web/src/app/api/dashboard/queue/[id]/call/route.ts) | [runReceptionQueueActionHttp](../../apps/web/src/lib/walkInQueue/walkInQueueHttp.ts) | [справочник](BUSINESS_WORKFLOWS.md) |
@@ -208,6 +209,7 @@
 | `/api/dashboard/visit-package-plans/[id]` | PATCH | [route](../../apps/web/src/app/api/dashboard/visit-package-plans/[id]/route.ts) | [runVisitPackagePlanPatchHttp](../../apps/web/src/lib/visitPackagePlanPatchHttpService.ts) | [справочник](BUSINESS_WORKFLOWS.md) |
 | `/api/dashboard/visit-package-plans` | GET, POST | [route](../../apps/web/src/app/api/dashboard/visit-package-plans/route.ts) | [runCreateVisitPackagePlanHttp, runListVisitPackagePlansHttp](../../apps/web/src/lib/visitPackagePlansHttpService.ts) | [справочник](BUSINESS_WORKFLOWS.md) |
 | `/api/dashboard/visit-packages` | GET | [route](../../apps/web/src/app/api/dashboard/visit-packages/route.ts) | [runListVisitPackagesHttp](../../apps/web/src/lib/visitPackagesHttpService.ts) | [справочник](BUSINESS_WORKFLOWS.md) |
+| `/api/dashboard/visit-packages/uses/[id]/revert` | POST | [route](../../apps/web/src/app/api/dashboard/visit-packages/uses/[id]/revert/route.ts) | [runRevertVisitPackageUseHttp](../../apps/web/src/lib/finance/visitPackageFinanceService.ts) | [справочник](STAFF_AND_FINANCE.md) |
 | `/api/funnel-events` | POST | [route](../../apps/web/src/app/api/funnel-events/route.ts) | [runFunnelEventsHttp](../../apps/web/src/lib/funnelEventsHttpService.ts) | [справочник](OPERATIONS_AND_TELEMETRY.md) |
 | `/api/me/current-business` | GET, POST | [route](../../apps/web/src/app/api/me/current-business/route.ts) | [runGetCurrentBusinessHttp, runSetCurrentBusinessHttp](../../apps/web/src/lib/currentBusinessHttpService.ts) | [справочник](BUSINESS_WORKFLOWS.md) |
 | `/api/me/current-staff` | POST | [route](../../apps/web/src/app/api/me/current-staff/route.ts) | [runSetCurrentStaffHttp](../../apps/web/src/lib/currentStaffHttpService.ts) | [справочник](BUSINESS_WORKFLOWS.md) |

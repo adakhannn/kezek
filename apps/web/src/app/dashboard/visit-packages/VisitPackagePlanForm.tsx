@@ -25,6 +25,8 @@ export type VisitPackagePlanFormInitial = {
     discount_value: number;
     service_id: string | null;
     branch_ids: string[] | null;
+    /** Sale price: the package is a prepayment; null: a discount card. */
+    price: number | null;
     is_active?: boolean;
 };
 
@@ -108,6 +110,12 @@ export default function VisitPackagePlanForm({ initial, branches, services }: Pr
                 return;
             }
 
+            if (form.price != null && (!(form.price > 0) || form.price > 100000000 || Math.abs(Math.round(form.price * 100) - form.price * 100) > 1e-6)) {
+                setErr(t('dashboard.visitPackages.form.error.price', 'Цена пакета: больше 0 и не больше 100 000 000, до тыйына'));
+                setSaving(false);
+                return;
+            }
+
             const payload = {
                 name_ru: nameRu,
                 name_ky: form.name_ky?.trim() || null,
@@ -118,6 +126,7 @@ export default function VisitPackagePlanForm({ initial, branches, services }: Pr
                 discount_value: form.discount_value,
                 service_id: form.service_id || null,
                 branch_ids: form.branch_ids && form.branch_ids.length > 0 ? form.branch_ids : null,
+                price: form.price,
                 ...(isEdit && form.is_active !== undefined ? { is_active: form.is_active } : {}),
             };
 
@@ -202,6 +211,25 @@ export default function VisitPackagePlanForm({ initial, branches, services }: Pr
                     }
                     required
                 />
+            </div>
+
+            <div className="space-y-1">
+                <Input
+                    label={t('dashboard.visitPackages.form.price', 'Цена пакета, сом')}
+                    type="number"
+                    min={0}
+                    max={100000000}
+                    step={0.01}
+                    value={form.price ?? ''}
+                    onChange={(e) => {
+                        const raw = String(e.target.value).trim();
+                        const value = raw === '' ? null : parseFloat(raw);
+                        setForm((f) => ({ ...f, price: value == null || Number.isNaN(value) ? null : value }));
+                    }}
+                />
+                <p className="text-xs text-gray-500 dark:text-gray-400">
+                    {t('dashboard.visitPackages.form.priceHint', 'С ценой пакет — предоплата. Пусто — скидочная карта.')}
+                </p>
             </div>
 
             <div className="space-y-2">

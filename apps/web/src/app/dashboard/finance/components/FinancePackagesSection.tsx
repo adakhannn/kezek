@@ -1,0 +1,165 @@
+'use client';
+
+import { useCallback, useEffect, useRef, useState } from 'react';
+
+import type { Period } from './allStaffFinanceStatsTypes';
+import { financePeriodRange } from './financePeriodDate';
+
+import { formatMoney } from '@/lib/finance/financeFormat';
+import type { VisitPackageFinance, VisitPackageUse } from '@/lib/finance/visitPackageFinanceService';
+
+type Translate = (key: string, fallback?: string) => string;
+type ApiAnswer<T> = { ok?: boolean; data?: T; message?: string };
+
+/**
+ * «Пакеты визитов» on the business finance page: package sales of the period (a line apart from service
+ * turnover), the advance still owed in visits, and the visits of the period with an undo for a wrong debit.
+ */
+export function FinancePackagesSection({ period, date, branchId, locale, t }: {
+    period: Period;
+    /** The business-local day anchor of the page (YYYY-MM-DD); '' until the server answered. */
+    date: string;
+    branchId: string | 'all';
+    locale: string;
+    t: Translate;
+}) {
+    const [report, setReport] = useState<VisitPackageFinance | null>(null);
+    const [error, setError] = useState<string | null>(null);
+    const [notice, setNotice] = useState<string | null>(null);
+    const [busyUse, setBusyUse] = useState<string | null>(null);
+    const sequence = useRef(0);
+    const money = (value: number) => formatMoney(value, locale, (key, fallback) => t(key, fallback));
+    const failed = t('finance.packages.failed', 'Не удалось загрузить отчёт по пакетам');
+
+    const load = useCallback(async () => {
+        if (!date) return;
+        const requestId = ++sequence.current;
+        setError(null);
+        const { dateFrom, dateTo } = financePeriodRange(period, date);
+        const params = new URLSearchParams({ dateFrom, dateTo });
+        if (branchId !== 'all') params.set('branchId', branchId);
+        try {
+            const response = await fetch(`/api/dashboard/finance/packages?${params.toString()}`, { cache: 'no-store' });
+            const json = (await response.json()) as ApiAnswer<VisitPackageFinance>;
+            if (requestId !== sequence.current) return;
+            if (!response.ok || !json.ok || !json.data) throw new Error(json.message || failed);
+            setReport(json.data);
+        } catch (value) {
+            if (requestId !== sequence.current) return;
+            setReport(null);
+            setError(value instanceof Error ? value.message : failed);
+        }
+    }, [period, date, branchId, failed]);
+
+    useEffect(() => { void load(); }, [load]);
+
+    const revert = async (use: VisitPackageUse) => {
+        const reason = window.prompt(t('finance.packages.revertPrompt', 'Почему отменяете списание визита? Не короче 3 символов.'))?.trim();
+        if (!reason) return;
+        setBusyUse(use.id);
+        setNotice(null);
+        try {
+            const response = await fetch(`/api/dashboard/visit-packages/uses/${use.id}/revert`, {
+                method: 'POST',
+                headers: { 'Content-Type': 'application/json' },
+                body: JSON.stringify({ reason }),
+            });
+            const json = (await response.json()) as ApiAnswer<unknown>;
+            if (!response.ok || !json.ok) throw new Error(json.message || failed);
+            setNotice(t('finance.packages.revertedOk', 'Визит возвращён в пакет'));
+            await load();
+        } catch (value) {
+            setNotice(value instanceof Error ? value.message : failed);
+        } finally {
+            setBusyUse(null);
+        }
+    };
+
+    const payment = (method: string) => t(`finance.payment.${method}`, method);
+    const when = (iso: string) => new Date(iso).toLocaleDateString(locale === 'en' ? 'en-GB' : 'ru-RU', { day: 'numeric', month: 'short' });
+    const empty = report && report.sales.count === 0 && report.uses.length === 0 && report.advanceRemaining === 0 && report.expiredUnused === 0;
+
+    return (
+        <section data-testid="finance-packages" className="bg-white dark:bg-gray-900 rounded-xl shadow-sm border border-gray-200 dark:border-gray-800 overflow-hidden">
+            <div className="px-4 sm:px-6 py-3 sm:py-4 border-b border-gray-200 dark:border-gray-800">
+                <h2 className="text-base sm:text-lg font-semibold text-gray-900 dark:text-gray-100">{t('finance.packages.title', 'Пакеты визитов: продажи и аванс')}</h2>
+                <p className="text-xs text-gray-500 dark:text-gray-400">{t('finance.packages.description', '')}</p>
+            </div>
+            <div className="px-4 sm:px-6 py-4 space-y-4">
+                {notice && <p role="status" className="text-sm text-gray-700 dark:text-gray-200">{notice}</p>}
+                {error ? (
+                    <p role="alert" className="text-sm text-red-600 dark:text-red-400">{error}</p>
+                ) : !report ? null : empty ? (
+                    <p className="text-sm text-gray-500 dark:text-gray-400">{t('finance.packages.empty', 'За период нет продаж и списаний пакетов')}</p>
+                ) : (
+                    <>
+                        <dl className="grid grid-cols-2 sm:grid-cols-4 gap-3 text-sm">
+                            <div>
+                                <dt className="text-xs text-gray-500 dark:text-gray-400">{t('finance.packages.sales', 'Продажи пакетов')}</dt>
+                                <dd className="font-semibold">{money(report.sales.total)}</dd>
+                                <dd className="text-xs text-gray-500 dark:text-gray-400">{t('finance.packages.salesCount', 'Продано пакетов: {count}').replace('{count}', String(report.sales.count))}</dd>
+                            </div>
+                            <div>
+                                <dt className="text-xs text-gray-500 dark:text-gray-400">{payment('cash')} / {t('finance.cash.nonCash', 'Безналичные')}</dt>
+                                <dd className="font-semibold">{money(report.sales.cash)} / {money(report.sales.card + report.sales.transfer)}</dd>
+                            </div>
+                            <div>
+                                <dt className="text-xs text-gray-500 dark:text-gray-400">{t('finance.packages.advance', 'Аванс по пакетам (остаток)')}</dt>
+                                <dd className="font-bold text-indigo-700 dark:text-indigo-300">{money(report.advanceRemaining)}</dd>
+                                <dd className="text-xs text-gray-500 dark:text-gray-400">{t('finance.packages.advanceHint', '').replace('{count}', String(report.advancePackages))}</dd>
+                            </div>
+                            <div>
+                                <dt className="text-xs text-gray-500 dark:text-gray-400">{t('finance.packages.expired', 'Не использовано, срок истёк')}</dt>
+                                <dd className="font-semibold">{money(report.expiredUnused)}</dd>
+                            </div>
+                        </dl>
+                        {report.salesList.length > 0 && (
+                            <div>
+                                <h3 className="text-sm font-semibold text-gray-900 dark:text-gray-100 mb-1">{t('finance.packages.salesList', 'Продажи за период')}</h3>
+                                <ul className="divide-y divide-gray-100 dark:divide-gray-800 text-sm">
+                                    {report.salesList.map((sale) => (
+                                        <li key={sale.id} className="py-2 flex flex-wrap justify-between gap-2">
+                                            <span className="text-gray-900 dark:text-gray-100">{when(sale.soldAt)} · {sale.clientName ?? '—'} · {sale.planName ?? '—'}</span>
+                                            <span className="text-gray-700 dark:text-gray-200">{money(sale.salePrice)} · {payment(sale.paymentMethod)}</span>
+                                        </li>
+                                    ))}
+                                </ul>
+                            </div>
+                        )}
+                        {report.uses.length > 0 && (
+                            <div>
+                                <h3 className="text-sm font-semibold text-gray-900 dark:text-gray-100 mb-1">{t('finance.packages.uses', 'Списания визитов за период')}</h3>
+                                <ul className="divide-y divide-gray-100 dark:divide-gray-800 text-sm">
+                                    {report.uses.map((use) => (
+                                        <li key={use.id} className="py-2 flex flex-wrap items-center justify-between gap-2">
+                                            <span className={use.revertedAt ? 'text-gray-400 line-through dark:text-gray-500' : 'text-gray-900 dark:text-gray-100'}>
+                                                {when(use.usedAt)} · {use.clientName ?? '—'} · {use.planName ?? '—'}
+                                                {' · '}{use.prepaid ? t('finance.packages.prepaid', 'предоплата') : t('finance.packages.discountCard', 'скидочная карта')}
+                                                {use.visitAmount != null && <> · {money(use.visitAmount)}</>}
+                                            </span>
+                                            {use.revertedAt ? (
+                                                <span className="text-xs text-gray-500 dark:text-gray-400">
+                                                    {t('finance.packages.reverted', 'Отменено: {reason}').replace('{reason}', use.revertReason ?? '')}
+                                                    {use.revertedByName ? ` (${use.revertedByName})` : ''}
+                                                </span>
+                                            ) : (
+                                                <button
+                                                    type="button"
+                                                    onClick={() => { void revert(use); }}
+                                                    disabled={busyUse !== null}
+                                                    className="text-xs font-medium text-indigo-600 hover:underline disabled:opacity-50 dark:text-indigo-400"
+                                                >
+                                                    {t('finance.packages.revert', 'Отменить списание')}
+                                                </button>
+                                            )}
+                                        </li>
+                                    ))}
+                                </ul>
+                            </div>
+                        )}
+                    </>
+                )}
+            </div>
+        </section>
+    );
+}

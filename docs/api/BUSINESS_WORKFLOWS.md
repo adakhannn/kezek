@@ -491,7 +491,7 @@ Manager-операции ниже используют manager wrapper. К ук�
 | Часть | Контракт |
 | --- | --- |
 | Вход/limiter | Query не читается; limiter отсутствует |
-| Успех | `data: { plans }`, все планы бизнеса по created_at убыванию; полный mapVisitPackagePlan ниже |
+| Успех | `data: { plans }`, все планы бизнеса по created_at убыванию; полный mapVisitPackagePlan ниже, включая `price` (число или null, с 2026-12-19) |
 | Ошибки/ограничения | 500 server при ошибке БД, без её текста (только в серверном логе, ENG-47); активность не фильтруется; нет пагинации |
 
 Источники: [route](../../apps/web/src/app/api/dashboard/visit-package-plans/route.ts), [HTTP](../../apps/web/src/lib/visitPackagePlansHttpService.ts), [VisitPackagePlanRow и mapVisitPackagePlan](../../apps/web/src/lib/visitPackagePlansService.ts).
@@ -502,8 +502,8 @@ Manager-операции ниже используют manager wrapper. К ук�
 
 | Часть | Контракт |
 | --- | --- |
-| Body | Строгая visitPackagePlanSchema: name_ru 1–200; optional nullable name_ky/name_en <=200; visit_count целое 1–1000; validity_days целое 1–3650; discount_type percent/fixed_price; discount_value число 0–100000, для percent <=100; optional nullable service_id UUID и branch_ids UUID[] |
-| Limiter/успех | normal; `data: { plan }` с id,name_ru,visit_count,validity_days,discount_type,discount_value,is_active,created_at |
+| Body | Строгая visitPackagePlanSchema: name_ru 1–200; optional nullable name_ky/name_en <=200; visit_count целое 1–1000; validity_days целое 1–3650; discount_type percent/fixed_price; discount_value число 0–100000, для percent <=100; optional nullable service_id UUID и branch_ids UUID[]; optional nullable `price` > 0 и ≤ 100 000 000, до тыйына: план с ценой продаётся как предоплата ([20261219090000](../../supabase/migrations/20261219090000_visit_package_prepayment.sql)), без цены — скидочная карта, как раньше |
+| Limiter/успех | normal; `data: { plan }` с id,name_ru,visit_count,validity_days,discount_type,discount_value,price,is_active,created_at |
 | Ошибки/эффекты | 400 validation schema; 500 server при вставке/пустом результате; новая строка всегда is_active=true, biz_id из контекста |
 | Ограничения | Service не проверяет бизнес вложенных service_id/branch_ids; UUID-schema не подтверждает принадлежность. Body is_active не принимается |
 
@@ -515,7 +515,7 @@ Manager-операции ниже используют manager wrapper. К ук�
 
 | Часть | Контракт |
 | --- | --- |
-| Вход | UUID пути; строгая visitPackagePlanPatchSchema: все поля создания необязательны плюс boolean is_active |
+| Вход | UUID пути; строгая visitPackagePlanPatchSchema: все поля создания необязательны плюс boolean is_active. `price` без поля не меняется, `null` делает план снова скидочной картой для новых продаж; уже проданные пакеты сохраняют свою цену продажи |
 | Limiter/успех | normal; `data: { plan }` с id,name_ru,is_active,updated_at; пустой patch — `data: { plan_id, updated: false }` |
 | Ошибки | 400 UUID/schema; 404 not_found нет плана/другой biz; 500 server при чтении/update; общие ошибки |
 | Ограничения | PATCH-schema не повторяет cross-field проверку percent <=100 из create и не сверяет новый discount_value с сохранённым discount_type. Принадлежность вложенных service/branch IDs не проверяется сервисом |
@@ -529,7 +529,7 @@ Manager-операции ниже используют manager wrapper. К ук�
 | Часть | Контракт |
 | --- | --- |
 | Query | Строгая schema: optional clientId UUID, branchId UUID, status active/expired/all, default all |
-| Limiter/успех | Нет; `data: { packages }`, поля id,client_id,client_name,plan_id,remaining_visits,valid_until,purchased_at,created_at и plan_name_ru/ky/en,plan_visit_count |
+| Limiter/успех | Нет; `data: { packages }`, поля id,client_id,client_name,plan_id,remaining_visits,valid_until,purchased_at,created_at, plan_name_ru/ky/en,plan_visit_count и с 2026-12-19 sale_price (null у скидочной карты), payment_method, visits_total. После удаления аккаунта клиента пакет остаётся: `client_id = null`, `client_name` — имя на момент продажи |
 | Ошибки | 400 validation; 500 server при чтении планов/пакетов/профилей; общие ошибки |
 | Ограничения | Пакеты ограничиваются IDs планов текущего бизнеса. active = valid_until >= текущая UTC-дата и remaining_visits >0; expired = прошедшая дата или remaining_visits==0. branchId фильтрует plan.branch_ids уже после чтения; null/пустой массив означают все филиалы. Нет пагинации |
 
@@ -541,10 +541,10 @@ Manager-операции ниже используют manager wrapper. К ук�
 
 | Часть | Контракт |
 | --- | --- |
-| Вход | UUID clientId пути; строгий JSON `{ plan_id: UUID }`; заголовок `Idempotency-Key` (UUID) — один на попытку продажи, повтор после потерянного ответа отправляет тот же (API-11). Без заголовка запрос принимается, но защиты от повтора нет |
-| Limiter/успех | normal; `data: { package }`: id,client_id,plan_id,remaining_visits,valid_until,purchased_at,created_at; при повторе того же ключа — `data: { replayed: true, package }` с уже проданным пакетом |
-| Ошибки | 400 validation ID/schema/неактивного плана/некорректного ключа; 404 not_found нет/ошибка плана в бизнесе; 409 conflict — ключ уже оформил продажу другому клиенту или плану; 500 server при вставке (без текста БД); общие ошибки |
-| Эффекты | Создаёт client_visit_packages с количеством из плана; срок считается от сегодняшней даты в часовом поясе бизнеса (`businesses.tz`, по умолчанию Asia/Bishkek) + validity_days, а не по UTC. Ключ хранится в `request_id` (уникален): второй пакет по тому же ключу не создаётся |
+| Вход | UUID clientId пути; строгий JSON `{ plan_id: UUID, payment_method?: cash \| card \| transfer, branch_id?: UUID }` (`payment_method` учитывается только у плана с ценой, по умолчанию `cash`; `branch_id` — филиал продажи, иначе единственный филиал плана, иначе единственный активный филиал бизнеса, иначе без филиала); заголовок `Idempotency-Key` (UUID) — один на попытку продажи, повтор после потерянного ответа отправляет тот же (API-11). Без заголовка запрос принимается, но защиты от повтора нет |
+| Limiter/успех | normal; `data: { package }`: id,client_id,plan_id,remaining_visits,valid_until,purchased_at,created_at,sale_price,payment_method,branch_id,visits_total; при повторе того же ключа — `data: { replayed: true, package }` с уже проданным пакетом |
+| Ошибки | 400 validation ID/schema/неактивного плана/некорректного ключа/«Филиал продажи не найден в этом бизнесе»; 404 not_found нет/ошибка плана в бизнесе; 409 conflict — ключ уже оформил продажу другому клиенту или плану; 500 server при вставке (без текста БД); общие ошибки |
+| Эффекты | Создаёт client_visit_packages с количеством из плана; срок считается от сегодняшней даты в часовом поясе бизнеса (`businesses.tz`, по умолчанию Asia/Bishkek) + validity_days, а не по UTC. Ключ хранится в `request_id` (уникален): второй пакет по тому же ключу не создаётся. С 2026-12-19 запись хранит продажу: `sale_price` = цена плана на момент продажи (null у плана без цены), способ оплаты, кто продал (`sold_by`), филиал, имя клиента и число визитов. Продажа с ценой попадает в «Продажи пакетов» и в кассу дня (наличные), не в оборот услуг; см. [STAFF_AND_FINANCE](STAFF_AND_FINANCE.md) |
 
 Проверяется план текущего бизнеса; отдельной проверки связи clientId с бизнесом, оплаты или платёжной транзакции в сервисе нет. Название sell не означает подтверждённый платёж. Источники: [route](../../apps/web/src/app/api/dashboard/clients/[clientId]/visit-packages/route.ts), [HTTP](../../apps/web/src/lib/visitPackagesHttpService.ts), [schema](../../apps/web/src/lib/validation/schemas.ts), [sellVisitPackage](../../apps/web/src/lib/visitPackagesService.ts).
 

@@ -258,6 +258,14 @@ export const staffPayoutsQuerySchema = z.object({
 /** GET /api/dashboard/finance/payouts: every master of the business for a period, one branch or all. */
 export const businessPayoutsQuerySchema = shiftLinesQuerySchema;
 
+/** GET /api/dashboard/finance/packages: package sales, visits and the advance of a period. */
+export const visitPackageFinanceQuerySchema = shiftLinesQuerySchema;
+
+/** POST /api/dashboard/visit-packages/uses/[id]/revert: why the visit is returned to the package. */
+export const revertVisitPackageUseSchema = z.object({
+    reason: z.string().trim().min(3).max(500),
+}).strict();
+
 /** POST /api/dashboard/staff/[id]/payouts: one append-only record (FINANCE_RULES «Выплаты мастерам»). */
 export const recordStaffPayoutSchema = z.object({
     kind: z.enum(['payout', 'advance', 'correction']),
@@ -355,6 +363,8 @@ export const visitPackagePlanSchema = z.object({
     discount_value: z.number().nonnegative('Значение скидки не может быть отрицательным').max(100000),
     service_id: uuidSchema.optional().nullable(),
     branch_ids: z.array(uuidSchema).optional().nullable(),
+    /** Sale price of the package (a prepayment); null or absent: a discount card (FINANCE_RULES «Пакеты визитов»). */
+    price: z.number().positive().max(100000000).refine((value) => Math.abs(Math.round(value * 100) - value * 100) < 1e-6).optional().nullable(),
 }).strict().refine(
     (data) => {
         if (data.discount_type === 'percent') return data.discount_value <= 100;
@@ -376,6 +386,8 @@ export const visitPackagePlanPatchSchema = z.object({
     discount_value: z.number().nonnegative().max(100000).optional(),
     service_id: uuidSchema.optional().nullable(),
     branch_ids: z.array(uuidSchema).optional().nullable(),
+    /** Sale price of the package (a prepayment); null or absent: a discount card (FINANCE_RULES «Пакеты визитов»). */
+    price: z.number().positive().max(100000000).refine((value) => Math.abs(Math.round(value * 100) - value * 100) < 1e-6).optional().nullable(),
     is_active: z.boolean().optional(),
 }).strict();
 
@@ -384,6 +396,10 @@ export const visitPackagePlanPatchSchema = z.object({
  */
 export const sellVisitPackageSchema = z.object({
     plan_id: uuidSchema,
+    /** How the client paid for a priced package; cash when omitted. Ignored for a priceless plan. */
+    payment_method: z.enum(['cash', 'card', 'transfer']).optional(),
+    /** Branch of the sale; otherwise the plan's only branch or the business's only branch. */
+    branch_id: uuidSchema.optional(),
 }).strict();
 
 /**

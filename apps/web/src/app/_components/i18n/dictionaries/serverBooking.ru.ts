@@ -66,4 +66,5 @@ export const serverBookingRu = {
     'server.booking.managedBusinessesLoadFailed': 'Не удалось загрузить ваши бизнесы',
     'server.booking.reviewCommentTooLong': 'Комментарий длиннее 1000 символов',
     'server.booking.reviewRequestInvalid': 'Проверьте оценку и комментарий',
+    'server.booking.packageBranchInvalid': 'Филиал продажи не найден в этом бизнесе',
 } as const;

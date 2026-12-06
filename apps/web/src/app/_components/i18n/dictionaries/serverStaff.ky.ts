@@ -204,4 +204,10 @@ export const serverStaffKy = {
     'server.staff.payoutsFailed': 'Төлөмдөрдү алуу мүмкүн болгон жок',
     'server.staff.payoutRecordFailed': 'Төлөмдү жазуу мүмкүн болгон жок',
     'server.staff.payoutsForbidden': 'Бул мастердин төлөмдөрүнө кирүү укугу жок',
+    'server.staff.packagesFinanceFailed': 'Пакеттер боюнча отчётту алуу мүмкүн болгон жок',
+    'server.staff.packagesFinanceForbidden': 'Пакеттер боюнча отчётко кирүү укугу жок',
+    'server.staff.packageUseNotFound': 'Визиттин эсептен чыгарылышы бул бизнесте табылган жок',
+    'server.staff.packageRevertReasonRequired': 'Жокко чыгаруунун себебин жазыңыз — 3 белгиден кем эмес.',
+    'server.staff.packageUseShiftClosed': 'Визит жабылган сменада эсепке алынган — эсептен чыгарууну жокко чыгарууга болбойт.',
+    'server.staff.packageRevertFailed': 'Визиттин эсептен чыгарылышын жокко чыгаруу мүмкүн болгон жок',
 } as const;

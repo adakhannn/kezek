@@ -204,4 +204,10 @@ export const serverStaffRu = {
     'server.staff.payoutsFailed': 'Не удалось получить выплаты',
     'server.staff.payoutRecordFailed': 'Не удалось записать выплату',
     'server.staff.payoutsForbidden': 'Нет доступа к выплатам этого мастера',
+    'server.staff.packagesFinanceFailed': 'Не удалось получить отчёт по пакетам',
+    'server.staff.packagesFinanceForbidden': 'Нет доступа к отчёту по пакетам',
+    'server.staff.packageUseNotFound': 'Списание визита не найдено в этом бизнесе',
+    'server.staff.packageRevertReasonRequired': 'Укажите причину отмены — не короче 3 символов.',
+    'server.staff.packageUseShiftClosed': 'Визит уже учтён в закрытой смене — отменить списание нельзя.',
+    'server.staff.packageRevertFailed': 'Не удалось отменить списание визита',
 } as const;

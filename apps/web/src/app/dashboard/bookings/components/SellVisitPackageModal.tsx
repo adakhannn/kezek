@@ -18,8 +18,12 @@ type Plan = {
     validity_days: number;
     discount_type: string;
     discount_value: number;
+    /** Sale price: a prepaid package; null: a discount card. */
+    price?: number | null;
     is_active: boolean;
 };
+
+type SalePaymentMethod = 'cash' | 'card' | 'transfer';
 
 type SellVisitPackageModalProps = {
     isOpen: boolean;
@@ -43,6 +47,7 @@ export function SellVisitPackageModal({
     const [selling, setSelling] = useState(false);
     const [error, setError] = useState<string | null>(null);
     const [selectedPlanId, setSelectedPlanId] = useState<string>('');
+    const [paymentMethod, setPaymentMethod] = useState<SalePaymentMethod>('cash');
     const [upgrade, setUpgrade] = useState<PlanUpgradeInfo | null>(null);
     // One key per sale attempt (API-11): a retry after a lost answer cannot sell a second package.
     const saleKey = useRef<{ planId: string; key: string | null } | null>(null);
@@ -74,6 +79,7 @@ export function SellVisitPackageModal({
         fetchPlans();
         setSelling(false);
         setError(null);
+        setPaymentMethod('cash');
         saleKey.current = null;
     }, [isOpen, fetchPlans]);
 
@@ -85,17 +91,23 @@ export function SellVisitPackageModal({
         setSelling(true);
         setError(null);
         setUpgrade(null);
-        if (saleKey.current?.planId !== selectedPlanId) {
+        // A new key when the plan or the payment method changes: the server would replay the first sale otherwise.
+        const attempt = `${selectedPlanId}:${paymentMethod}`;
+        if (saleKey.current?.planId !== attempt) {
             // Without crypto.randomUUID (very old browsers) the sale is sent without a key, as before.
             const key = typeof crypto !== 'undefined' && typeof crypto.randomUUID === 'function' ? crypto.randomUUID() : null;
-            saleKey.current = { planId: selectedPlanId, key };
+            saleKey.current = { planId: attempt, key };
         }
         const keyHeader: Record<string, string> = saleKey.current.key ? { 'Idempotency-Key': saleKey.current.key } : {};
         try {
             const res = await fetch(`/api/dashboard/clients/${clientId}/visit-packages`, {
                 method: 'POST',
                 headers: { 'Content-Type': 'application/json', ...keyHeader },
-                body: JSON.stringify({ plan_id: selectedPlanId }),
+                body: JSON.stringify(
+                    plans.find((plan) => plan.id === selectedPlanId)?.price != null
+                        ? { plan_id: selectedPlanId, payment_method: paymentMethod }
+                        : { plan_id: selectedPlanId },
+                ),
             });
             const json = await res.json();
             const upgradeNeeded = planUpgradeFromPayload(json);
@@ -126,14 +138,23 @@ export function SellVisitPackageModal({
         validityDays: t('dashboard.visitPackages.sell.validityDaysLabel', 'Срок (дней)'),
         discount: t('dashboard.visitPackages.sell.discountLabel', 'Скидка'),
         pricePerVisit: t('dashboard.visitPackages.sell.pricePerVisitLabel', 'Цена за визит'),
+        price: t('dashboard.visitPackages.sell.priceLabel', 'Цена'),
     };
+    // A priced plan is a prepayment: its price is the term; a priceless plan shows its discount.
     const planTerms = (plan: Plan) => [
         `${termLabel.visits}: ${plan.visit_count}`,
         `${termLabel.validityDays}: ${plan.validity_days}`,
-        plan.discount_type === 'percent'
-            ? `${termLabel.discount}: ${plan.discount_value}%`
-            : `${termLabel.pricePerVisit}: ${plan.discount_value}`,
+        plan.price != null
+            ? `${termLabel.price}: ${plan.price}`
+            : plan.discount_type === 'percent'
+                ? `${termLabel.discount}: ${plan.discount_value}%`
+                : `${termLabel.pricePerVisit}: ${plan.discount_value}`,
     ].join(', ');
+    const methods: { value: SalePaymentMethod; label: string }[] = [
+        { value: 'cash', label: t('finance.payment.cash', 'Наличные') },
+        { value: 'card', label: t('finance.payment.card', 'Карта') },
+        { value: 'transfer', label: t('finance.payment.transfer', 'Перевод (Mbank, O!Dengi, QR)') },
+    ];
     const clientLabel = t('dashboard.visitPackages.sell.clientLabel', 'Клиент');
 
     return (
@@ -199,6 +220,23 @@ export function SellVisitPackageModal({
                             <p className="type-caption text-[var(--text-muted)]">
                                 {selectedPlan.name_ru}: {planTerms(selectedPlan)}
                             </p>
+                        ) : null}
+                        {selectedPlan?.price != null ? (
+                            <div className="space-y-2">
+                                <label htmlFor="sell-package-payment" className="type-label block text-[var(--text-primary)]">
+                                    {t('dashboard.visitPackages.sell.paymentMethod', 'Как оплатили')}
+                                </label>
+                                <select
+                                    id="sell-package-payment"
+                                    value={paymentMethod}
+                                    onChange={(e) => setPaymentMethod(e.target.value as SalePaymentMethod)}
+                                    className="min-h-[44px] w-full rounded-[var(--radius-md)] border border-[var(--border-default)] bg-[var(--surface-card)] px-4 py-3 text-sm text-[var(--text-primary)]"
+                                >
+                                    {methods.map((method) => (
+                                        <option key={method.value} value={method.value}>{method.label}</option>
+                                    ))}
+                                </select>
+                            </div>
                         ) : null}
                     </div>
                 ) : null}

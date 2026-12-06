@@ -49,7 +49,7 @@ export async function runSellVisitPackageHttp(
     return validationResult.response;
   }
 
-  return withManagerContext(req, 'SellVisitPackage', async ({ admin, bizId }) => {
+  return withManagerContext(req, 'SellVisitPackage', async ({ admin, bizId, userId }) => {
     // Selling packages is a paid feature after tariffs launch; packages already sold are honoured.
     const denied = await planFeatureDenial(admin, bizId, 'visit_packages');
     if (denied) return denied;
@@ -59,6 +59,7 @@ export async function runSellVisitPackageHttp(
       clientId,
       body: validationResult.data,
       requestId,
+      actorId: userId,
     });
 
     if (!result.ok) {

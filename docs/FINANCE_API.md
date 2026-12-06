@@ -34,6 +34,8 @@
 | `GET /api/dashboard/staff/[id]/payouts` | Выплаты и итоги одного мастера (менеджеры) | [service](../apps/web/src/lib/finance/payoutsService.ts), [SQL](../supabase/migrations/20261218090000_staff_payouts.sql) |
 | `POST /api/dashboard/staff/[id]/payouts` | Записать выплату, аванс или корректировку (менеджеры, журнал только дополняется) | [service](../apps/web/src/lib/finance/payoutsService.ts), [SQL](../supabase/migrations/20261218090000_staff_payouts.sql) |
 | `GET /api/staff/payouts` | Свои «Выплачено» и «К выплате» (мастер) | [service](../apps/web/src/lib/finance/payoutsService.ts), [SQL](../supabase/migrations/20261218090000_staff_payouts.sql) |
+| `GET /api/dashboard/finance/packages` | Продажи пакетов, списания визитов и аванс по пакетам за период (менеджеры) | [service](../apps/web/src/lib/finance/visitPackageFinanceService.ts), [SQL](../supabase/migrations/20261219090000_visit_package_prepayment.sql) |
+| `POST /api/dashboard/visit-packages/uses/[id]/revert` | Отмена ошибочного списания визита с причиной (менеджеры) | [service](../apps/web/src/lib/finance/visitPackageFinanceService.ts), [SQL](../supabase/migrations/20261219090000_visit_package_prepayment.sql) |
 
 ## Волна 2a (2026-12-16): строки смены, условия, касса
 
@@ -48,13 +50,14 @@
 - **Касса за день** и **CSV строк смен** — см. маршруты выше. Деньги в CSV — `formatMoneyPlain` (тыйыны, без `toFixed`), CSV строит общий `toCsv`.
 - **Мобильное приложение**: новые поля строк приходят в `GET /api/staff/finance` (`today.items[]`), отправляются в `POST /api/staff/shift/items` (`paymentMethod`, `tipAmount`) и возвращаются в его ответе; `bookings[]` содержит `catalog_amount`, `bookings[].services` — `service_id`, `price_from`, `price_to`. Все изменения добавочные: старый клиент без новых полей работает, строки сохраняются как `cash` без чаевых.
 
-## Волна 2b (2026-12-18): выплаты мастерам
+## Волна 2b (2026-12-18): выплаты мастерам, пакеты как предоплата
 
 Миграция [20261218090000_staff_payouts.sql](../supabase/migrations/20261218090000_staff_payouts.sql), контракты — [STAFF_AND_FINANCE.md](api/STAFF_AND_FINANCE.md).
 
 - **Журнал выплат** (`staff_payouts`): вид `payout` | `advance` | `correction`, сумма (у корректировки может быть отрицательной, причина обязательна), способ `cash` | `card` | `transfer`, `paid_at`, кто записал. Записи не изменяются и не удаляются (триггер `PAYOUT_APPEND_ONLY`); ошибку исправляют корректировкой. Пишут только владелец, админ и менеджер через сервер; мастер читает только свои.
 - **Начислено** = доля мастера + чаевые закрытых смен периода; **выплачено** — сумма записей периода; **к выплате за период** = начислено − выплачено; **остаток** (`outstanding`) — всё начисленное минус всё выплаченное по конец периода; сайт показывает его как «К выплате».
 - **Касса за день**: `cashPayouts` — наличные выплаты дня филиала, `expectedCash = cash - cashPayouts`.
+- **Пакеты как предоплата** ([20261219090000](../supabase/migrations/20261219090000_visit_package_prepayment.sql)): у плана есть необязательная цена `price`. Продажа плана с ценой хранит цену продажи, способ оплаты, кто продал, филиал и имя клиента; она попадает в «Продажи пакетов» в день продажи (наличные — в кассу дня), а не в оборот услуг. Визит такого пакета стоит цена / число визитов (до тыйына, последний визит берёт остаток): это оборот строки смены со способом оплаты «пакет» без скидки, мастер получает свой процент от него. «Аванс по пакетам (остаток)» — цена продажи минус стоимость списанных визитов у действующих пакетов. План без цены остаётся скидочной картой, как раньше. Менеджер может отменить ошибочное списание с причиной (кроме визита в закрытой смене); запись об отмене сохраняется. История продаж и списаний не удаляется вместе с записью клиента или аккаунтом.
 - **Письмо о закрытии смены** идёт через `shift_notification_outbox` с повторами ([20261217090000](../supabase/migrations/20261217090000_shift_notification_outbox.sql)), см. [notifications README](../apps/web/src/lib/notifications/README.md).
 
 ## Уточнения к прежней редакции

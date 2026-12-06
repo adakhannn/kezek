@@ -78,7 +78,10 @@ describe('POST /api/dashboard/clients/[clientId]/visit-packages', () => {
                 eq: jest.fn().mockReturnThis(),
                 maybeSingle: jest.fn().mockResolvedValue({ data: plan, error: null }),
             })
+            // 20261219090000: the only active branch of the business and the client name snapshot.
+            .mockReturnValueOnce({ select: jest.fn().mockReturnThis(), eq: jest.fn().mockReturnThis(), limit: jest.fn().mockResolvedValue({ data: [{ id: 'branch-1' }], error: null }) })
             .mockReturnValueOnce(businessTimeZone())
+            .mockReturnValueOnce({ select: jest.fn().mockReturnThis(), eq: jest.fn().mockReturnThis(), maybeSingle: jest.fn().mockResolvedValue({ data: { full_name: 'Client' }, error: null }) })
             .mockReturnValueOnce({
                 insert: jest.fn().mockReturnThis(),
                 select: jest.fn().mockReturnThis(),
