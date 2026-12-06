@@ -65,6 +65,13 @@ export type BusinessPayoutRow = {
     openShifts: number;
 };
 
+/** Query keys of payouts; every key starts with the business, so a new record refreshes them all. */
+export const payoutQueryKeys = {
+    business: (bizId: string) => ['manage-payouts', bizId] as const,
+    staff: (bizId: string, staffId: string, dateFrom: string, dateTo: string) => ['manage-payouts', bizId, 'staff', staffId, dateFrom, dateTo] as const,
+    all: (bizId: string, dateFrom: string, dateTo: string, branchId: string) => ['manage-payouts', bizId, 'all', dateFrom, dateTo, branchId] as const,
+};
+
 type Envelope<T> = { ok?: boolean; data?: T; message?: string; error?: string };
 
 const num = (value: unknown) => (typeof value === 'number' && Number.isFinite(value) ? value : Number(value) || 0);

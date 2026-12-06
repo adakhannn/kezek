@@ -40,6 +40,7 @@ import {
     statsSummary,
 } from './financeView';
 import { staffQueryKeys } from './queryKeys';
+import StaffPayoutsSection from './StaffPayoutsSection';
 import type { StaffFinanceStatsPeriod, StaffFinanceStatsShift } from './types';
 import { Badge, StatTile, dmy, ui } from './ui';
 
@@ -185,6 +186,9 @@ export default function ManageStaffFinanceStatsScreen() {
             />
 
             {body}
+
+            {/* Accrued, paid and «К выплате» of the same period, and «Записать выплату» (wave 2b). */}
+            <StaffPayoutsSection bizId={params.bizId} staffId={params.staffId} period={period} date={shownDate} timeZone={params.tz} />
 
             <Section
                 title={t('manageStaff.finance.auditLog.title')}

@@ -22,6 +22,7 @@ import { useCurrentBusinessReady } from '../opsKit/format';
 import { formatMoney, formatShare } from '../opsKit/money';
 import { LoadError, ScreenSkeleton } from '../opsKit/ui';
 import { fetchAllStaffFinance, type FinancePeriod, type StaffStat } from './financeData';
+import FinancePayoutsSection from './FinancePayoutsSection';
 import FinancePeriodPicker from './FinancePeriodPicker';
 
 /** The state of a master in the report: the day's shift, or (month, year) whether they still work. */
@@ -208,6 +209,18 @@ export default function ManageFinanceScreen() {
                     </Section>
                 </View>
             )}
+
+            {/* Accrued, paid and «К выплате» per master (wave 2b); shown even for a period without shifts. */}
+            <FinancePayoutsSection
+                bizId={params.bizId}
+                period={period}
+                anchor={shownAnchor}
+                branchId={branchId}
+                onOpenStaff={(row) => navigation.navigate('ManageStaffFinanceStats', {
+                    bizId: params.bizId, bizName: params.bizName, tz: params.tz ?? null, staffId: row.staffId, staffName: row.staffName,
+                    period, date: anchor,
+                })}
+            />
         </Screen>
     );
 }
