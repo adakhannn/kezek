@@ -1,6 +1,9 @@
 import * as Notifications from 'expo-notifications';
 import * as SecureStore from 'expo-secure-store';
 import Constants from 'expo-constants';
+import * as fs from 'fs';
+import * as path from 'path';
+import { Platform } from 'react-native';
 
 import { apiRequest } from '../../lib/api';
 import {
@@ -18,6 +21,8 @@ import {
 } from '../../lib/pushNotifications';
 
 jest.mock('../../lib/api', () => ({ apiRequest: jest.fn() }));
+let mockIsDevice = true;
+jest.mock('expo-device', () => ({ get isDevice() { return mockIsDevice; }, deviceName: 'Unit test phone' }));
 
 const TOKEN = 'ExponentPushToken[unit-test-install]';
 const BOOKING_ID = '7d9f1c2e-3b4a-4c5d-8e6f-0a1b2c3d4e5f';
@@ -37,7 +42,49 @@ beforeEach(() => {
     (Constants as unknown as { expoConfig: unknown }).expoConfig = { extra: { eas: { projectId: 'eas-project-id' } } };
 });
 
-afterEach(() => { jest.useRealTimers(); });
+afterEach(() => {
+    jest.useRealTimers();
+    (Platform as { OS: string }).OS = 'ios';
+    mockIsDevice = true;
+});
+
+const simulate = (os: 'ios' | 'android', isDevice: boolean) => {
+    (Platform as { OS: string }).OS = os;
+    mockIsDevice = isDevice;
+};
+
+describe('emulators and simulators', () => {
+    test('an iOS simulator is unsupported and never sees the permission dialog', async () => {
+        simulate('ios', false);
+        await expect(enablePushNotifications('user-1')).resolves.toBe('unsupported');
+        expect(Notifications.requestPermissionsAsync).not.toHaveBeenCalled();
+        expect(apiRequest).not.toHaveBeenCalled();
+    });
+
+    test('an Android emulator with Google Play gets its token, after the channel and the runtime permission', async () => {
+        simulate('android', false);
+        await expect(enablePushNotifications('user-1')).resolves.toBe('enabled');
+        const channelOrder = jest.mocked(Notifications.setNotificationChannelAsync).mock.invocationCallOrder[0];
+        expect(channelOrder).toBeLessThan(jest.mocked(Notifications.requestPermissionsAsync).mock.invocationCallOrder[0]);
+        expect(JSON.parse(calls('POST')[0][1]!.body as string)).toEqual(expect.objectContaining({ token: TOKEN, platform: 'android' }));
+    });
+
+    test('an Android emulator without Google Play: a clear result, no crash, nothing registered', async () => {
+        simulate('android', false);
+        jest.mocked(Notifications.getExpoPushTokenAsync).mockRejectedValueOnce(new Error('SERVICE_NOT_AVAILABLE'));
+        await expect(enablePushNotifications('user-1')).resolves.toBe('tokenUnavailable');
+        expect(apiRequest).not.toHaveBeenCalled();
+        expect(await readPushRegistration()).toBeNull();
+    });
+
+    test('the POST_NOTIFICATIONS permission reaches the Android manifest and is not blocked', () => {
+        const libManifest = fs.readFileSync(require.resolve('expo-notifications/android/src/main/AndroidManifest.xml'), 'utf8');
+        expect(libManifest).toContain('android.permission.POST_NOTIFICATIONS');
+        const app = JSON.parse(fs.readFileSync(path.join(__dirname, '../../../app.json'), 'utf8')) as { expo: { android: { blockedPermissions?: string[] }; plugins: unknown[] } };
+        expect(app.expo.android.blockedPermissions ?? []).not.toContain('android.permission.POST_NOTIFICATIONS');
+        expect(app.expo.plugins.some(p => (Array.isArray(p) ? p[0] : p) === 'expo-notifications')).toBe(true);
+    });
+});
 
 describe('the Profile switch', () => {
     test('on: asks for the permission once, gets the token with the EAS project id and registers it', async () => {

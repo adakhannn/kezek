@@ -6,5 +6,6 @@ export const pushRu = {
     'push.denied.message': 'Разрешите уведомления для Kezek в настройках телефона.',
     'push.denied.openSettings': 'Открыть настройки',
     'push.unsupported': 'Push-уведомления работают только в приложении Kezek на телефоне.',
+    'push.tokenUnavailable': 'Не удалось подключить push на этом устройстве. Проверьте интернет и попробуйте позже; на Android нужны сервисы Google Play.',
     'push.error': 'Не удалось изменить настройку. Проверьте интернет и попробуйте снова.',
 } as const;

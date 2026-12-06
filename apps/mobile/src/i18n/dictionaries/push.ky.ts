@@ -7,5 +7,6 @@ export const pushKy: Record<keyof typeof pushRu, string> = {
     'push.denied.message': 'Телефондун жөндөөлөрүнөн Kezek үчүн билдирмелерге уруксат бериңиз.',
     'push.denied.openSettings': 'Жөндөөлөрдү ачуу',
     'push.unsupported': 'Push-билдирмелер телефондогу Kezek колдонмосунда гана иштейт.',
+    'push.tokenUnavailable': 'Бул түзмөктө push туташкан жок. Интернетти текшерип, кийинчерээк кайра аракет кылыңыз; Android үчүн Google Play кызматтары керек.',
     'push.error': 'Жөндөөнү өзгөртүү мүмкүн болгон жок. Интернетти текшерип, кайра аракет кылыңыз.',
 };

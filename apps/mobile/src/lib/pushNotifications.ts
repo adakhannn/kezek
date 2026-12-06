@@ -29,7 +29,21 @@ export const PUSH_SIGN_OUT_TIMEOUT_MS = 3000;
 const ANDROID_CHANNEL_ID = 'default';
 
 export type PushRegistration = { userId: string; token: string };
-export type EnablePushResult = 'enabled' | 'denied' | 'unsupported';
+/**
+ * - unsupported: no push here at all (iOS simulator, web, a build without the EAS project id);
+ * - tokenUnavailable: the platform supports push but this device could not get a token (an Android
+ *   emulator without Google Play services, Google services unreachable).
+ */
+export type EnablePushResult = 'enabled' | 'denied' | 'unsupported' | 'tokenUnavailable';
+
+/**
+ * Whether this device can receive push at all. The iOS simulator cannot; Android emulators with
+ * Google Play services can, so on Android the token request itself decides.
+ */
+function pushCapableDevice(): boolean {
+    if (Platform.OS === 'android') return true;
+    return Platform.OS === 'ios' && Device.isDevice === true;
+}
 
 type RequestWithTimeout = RequestInit & { timeoutMs?: number };
 
@@ -99,13 +113,22 @@ async function registerToken(userId: string, token: string): Promise<void> {
  * registers the token. Throws when the server could not save it (the switch stays off).
  */
 export async function enablePushNotifications(userId: string): Promise<EnablePushResult> {
-    if (!Device.isDevice || (Platform.OS !== 'ios' && Platform.OS !== 'android')) return 'unsupported';
+    if (!pushCapableDevice()) return 'unsupported';
+    if (!easProjectId()) return 'unsupported';
+    // The channel comes first: on Android 13+ requestPermissionsAsync shows the POST_NOTIFICATIONS
+    // runtime dialog (the permission is declared by the expo-notifications manifest).
     await ensureAndroidChannel();
     let permission = await Notifications.getPermissionsAsync();
     if (!permission.granted && permission.canAskAgain) permission = await Notifications.requestPermissionsAsync();
     if (!permission.granted) return 'denied';
-    const token = await currentToken();
-    if (!token) return 'unsupported';
+    let token: string | null;
+    try {
+        token = await currentToken();
+    } catch (error) {
+        logWarn('pushNotifications', 'Push token is unavailable on this device', { message: error instanceof Error ? error.message : String(error) });
+        return 'tokenUnavailable';
+    }
+    if (!token) return 'tokenUnavailable';
     await registerToken(userId, token);
     await SecureStore.deleteItemAsync(optOutKey(userId));
     return 'enabled';
@@ -125,7 +148,7 @@ export async function disablePushNotifications(userId: string): Promise<void> {
 }
 
 async function tokenIfPermitted(): Promise<string | null> {
-    if (!Device.isDevice) return null;
+    if (!pushCapableDevice()) return null;
     try {
         return (await Notifications.getPermissionsAsync()).granted ? await currentToken() : null;
     } catch {
@@ -150,7 +173,7 @@ export async function readPushEnabled(userId: string): Promise<boolean> {
  */
 export async function syncPushRegistration(userId: string): Promise<void> {
     try {
-        if (!Device.isDevice) return;
+        if (!pushCapableDevice()) return;
         if (await SecureStore.getItemAsync(optOutKey(userId))) return;
         const permission = await Notifications.getPermissionsAsync();
         if (!permission.granted) return;

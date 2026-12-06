@@ -53,6 +53,14 @@ test('a refused permission leaves it off and offers the phone settings', async (
     alert.mockRestore();
 });
 
+test('a device that cannot get a push token (emulator without Google Play) leaves it off and explains why', async () => {
+    jest.mocked(enablePushNotifications).mockResolvedValue('tokenUnavailable');
+    render(<PushNotificationsSwitch userId="user-1" />);
+    await toggle(true);
+    expect(screen.getByTestId('profile-push-switch').props.value).toBe(false);
+    expect(mockShowToast).toHaveBeenCalledWith(expect.stringContaining('Google Play'), 'error');
+});
+
 test('a server error keeps the previous state and says so', async () => {
     jest.mocked(readPushEnabled).mockResolvedValue(true);
     jest.mocked(disablePushNotifications).mockRejectedValue(new Error('offline'));

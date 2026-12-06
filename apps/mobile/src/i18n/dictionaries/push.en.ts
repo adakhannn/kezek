@@ -7,5 +7,6 @@ export const pushEn: Record<keyof typeof pushRu, string> = {
     'push.denied.message': 'Allow notifications for Kezek in your phone settings.',
     'push.denied.openSettings': 'Open settings',
     'push.unsupported': 'Push notifications work only in the Kezek app on a phone.',
+    'push.tokenUnavailable': "Couldn't turn on push on this device. Check your connection and try again later; Android needs Google Play services.",
     'push.error': "Couldn't change the setting. Check your connection and try again.",
 };

@@ -43,6 +43,8 @@ export function PushNotificationsSwitch({ userId }: { userId: string | undefined
                 ]);
             } else if (result === 'unsupported') {
                 showToast(t('push.unsupported'), 'info');
+            } else if (result === 'tokenUnavailable') {
+                showToast(t('push.tokenUnavailable'), 'error');
             }
         } catch (error) {
             logWarn('PushNotificationsSwitch', 'Push setting change failed', { message: error instanceof Error ? error.message : String(error) });
