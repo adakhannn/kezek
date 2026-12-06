@@ -2,6 +2,7 @@ import type { FinanceData, SavedShiftLedger, ShiftCloseCommand, ShiftItem, Shift
 import { getRandomValues } from 'expo-crypto';
 
 import { createTranslate, type Translate } from '../../i18n/translate';
+import { linePaymentFields, positiveAmount } from '../../lib/shiftLine';
 
 /** Russian texts for callers that pass no `t` (the screen always passes its own). */
 const russian: Translate = createTranslate('ru');
@@ -24,11 +25,18 @@ export function captureShiftLedger(data: FinanceData | null | undefined, t: Tran
     return { expectedShiftId: shift.id, expectedRevision: shift.ledger_revision, items: serializeShiftItems(data.today.items) };
 }
 
-export function serializeShiftItems(items: ShiftItem[]): ShiftItem[] {
-    // note/createdAt are read-only response fields, rejected by the strict command schema.
-    return items.map(({ id, clientId, clientName, serviceName, serviceAmount, consumablesAmount, bookingId }) => ({
+/**
+ * The lines as the save and close commands carry them. note/createdAt are read-only response fields,
+ * rejected by the strict command schema; a package line leaves its method out (the server keeps it).
+ * `forDisplay` keeps the server's read-only discount and package method for showing a saved ledger.
+ */
+export function serializeShiftItems(items: ShiftItem[], options: { forDisplay?: boolean } = {}): ShiftItem[] {
+    return items.map(({ id, clientId, clientName, serviceName, serviceAmount, consumablesAmount, bookingId, paymentMethod, tipAmount, discountAmount }) => ({
         ...(id ? { id } : {}), ...(clientId ? { clientId } : {}),
         clientName, serviceName, serviceAmount, consumablesAmount, bookingId: bookingId ?? null,
+        ...linePaymentFields(paymentMethod, tipAmount),
+        ...(options.forDisplay && paymentMethod === 'package' ? { paymentMethod } : {}),
+        ...(options.forDisplay && positiveAmount(discountAmount) > 0 ? { discountAmount } : {}),
     }));
 }
 
@@ -49,8 +57,12 @@ export function editShiftLedger(edit: ShiftItemEdit, t: Translate = russian): Sh
     if (edit.itemId) {
         const index = items.findIndex(item => item.id === edit.itemId);
         if (index < 0) throw new Error(t('staff.shiftQuick.clientGone'));
-        if (items[index].bookingId) throw new Error(t('staff.shiftQuick.bookingRowReadOnly'));
-        items[index] = { ...items[index], ...edit.item, id: edit.itemId };
+        // A saved booking row keeps its booking and client (the server refuses a relink, 409);
+        // its amounts, payment method and tip can change, as on the website.
+        const bookingId = items[index].bookingId;
+        items[index] = bookingId
+            ? { ...items[index], ...edit.item, id: edit.itemId, bookingId, clientName: items[index].clientName, serviceName: items[index].serviceName }
+            : { ...items[index], ...edit.item, id: edit.itemId };
     } else {
         items.push({ ...edit.item });
     }
@@ -87,7 +99,7 @@ export function readSavedLedger(response: unknown, expected: ShiftLedgerSnapshot
         || data.items.some(item => typeof item.id !== 'string' || !item.id)) {
         throw new UnconfirmedShiftCommandError(t('staff.shiftQuick.unconfirmed'));
     }
-    return { ...data, items: serializeShiftItems(data.items) };
+    return { ...data, items: serializeShiftItems(data.items, { forDisplay: true }) };
 }
 
 export function applySavedLedger(current: FinanceData, saved: SavedShiftLedger, t: Translate = russian): FinanceData {

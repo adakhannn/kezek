@@ -146,6 +146,8 @@ export type WireShiftItem = {
     serviceAmount: number;
     consumablesAmount: number;
     bookingId: string | null;
+    paymentMethod?: 'cash' | 'card' | 'transfer';
+    tipAmount?: number;
 };
 
 /** The manager's shift commands, exactly as the website sends them (useFinanceMutations). */

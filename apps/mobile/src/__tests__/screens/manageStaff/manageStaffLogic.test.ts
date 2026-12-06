@@ -256,10 +256,21 @@ describe('finance display (same ledger and domain as the website)', () => {
     });
 
     test('client rows: amounts checked, walk-ins get the automatic name, service names deduplicated', () => {
-        expect(shiftItemFromDraft({ clientName: '', serviceName: 'A + A + B', serviceAmount: '500', consumablesAmount: '', bookingId: null }, 'Клиент 2'))
-            .toEqual({ ok: true, item: { clientName: 'Клиент 2', serviceName: 'A + B', serviceAmount: 500, consumablesAmount: 0, bookingId: null } });
-        expect(shiftItemFromDraft({ clientName: '', serviceName: '', serviceAmount: '-1', consumablesAmount: '', bookingId: null }, 'Клиент 1'))
+        const draft = { paymentMethod: 'cash' as const, tipAmount: '' };
+        expect(shiftItemFromDraft({ ...draft, clientName: '', serviceName: 'A + A + B', serviceAmount: '500', consumablesAmount: '', bookingId: null }, 'Клиент 2'))
+            .toEqual({ ok: true, item: { clientName: 'Клиент 2', serviceName: 'A + B', serviceAmount: 500, consumablesAmount: 0, bookingId: null, paymentMethod: 'cash', tipAmount: 0 } });
+        expect(shiftItemFromDraft({ ...draft, clientName: '', serviceName: '', serviceAmount: '-1', consumablesAmount: '', bookingId: null }, 'Клиент 1'))
             .toEqual({ ok: false, error: 'amount' });
+        // Wave 2a: the tip and the payment method travel with the line; a package line leaves its method to the server.
+        expect(shiftItemFromDraft({ ...draft, clientName: 'A', serviceName: '', serviceAmount: '500', consumablesAmount: '', bookingId: null, tipAmount: 'abc' }, 'Клиент 1'))
+            .toEqual({ ok: false, error: 'amount' });
+        expect(wireShiftItems([
+            { clientName: 'A', serviceName: '', serviceAmount: 500, consumablesAmount: 0, paymentMethod: 'card', tipAmount: 100, discountAmount: 50 },
+            { id: 'i2', clientName: 'B', serviceName: '', serviceAmount: 0, consumablesAmount: 0, bookingId: 'b1', paymentMethod: 'package', tipAmount: 0 },
+        ])).toEqual([
+            { clientName: 'A', serviceName: '', serviceAmount: 500, consumablesAmount: 0, bookingId: null, paymentMethod: 'card', tipAmount: 100 },
+            { id: 'i2', clientName: 'B', serviceName: '', serviceAmount: 0, consumablesAmount: 0, bookingId: 'b1', tipAmount: 0 },
+        ]);
         expect(nextAutoClientName([{ clientName: 'Клиент 1', serviceName: '', serviceAmount: 0, consumablesAmount: 0 }], 'Клиент', null)).toBe('Клиент 2');
         expect(wireShiftItems([{ ...items[0], createdAt: '2030-01-07T10:00:00Z' }])).toEqual([
             { id: 'i1', clientName: 'A', serviceName: 'Стрижка', serviceAmount: 1000, consumablesAmount: 100, bookingId: null },

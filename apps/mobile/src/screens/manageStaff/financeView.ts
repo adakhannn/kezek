@@ -6,6 +6,7 @@ import {
 } from '@core-domain/finance';
 
 import type { Locale } from '../../i18n/locale';
+import { linePaymentFields, parseTipAmount, type ShiftPaymentMethod } from '../../lib/shiftLine';
 import { formatNumber } from '../../utils/format';
 import type { WireShiftItem } from './api';
 import type {
@@ -162,6 +163,7 @@ export function wireShiftItems(items: ManagedShiftItem[]): WireShiftItem[] {
         serviceAmount: item.serviceAmount,
         consumablesAmount: item.consumablesAmount,
         bookingId: item.bookingId ?? null,
+        ...linePaymentFields(item.paymentMethod, item.tipAmount),
     }));
 }
 
@@ -189,9 +191,17 @@ export function bookingServiceName(booking: FinanceBooking, locale: Locale): str
     return services.map((service) => serviceTitle(service, locale)).filter(Boolean).join(' + ');
 }
 
-export type ShiftItemDraft = { clientName: string; serviceName: string; serviceAmount: string; consumablesAmount: string; bookingId: string | null };
+export type ShiftItemDraft = {
+    clientName: string;
+    serviceName: string;
+    serviceAmount: string;
+    consumablesAmount: string;
+    bookingId: string | null;
+    paymentMethod: ShiftPaymentMethod;
+    tipAmount: string;
+};
 
-export type ShiftItemDraftResult = { ok: true; item: Omit<ManagedShiftItem, 'id' | 'clientId' | 'createdAt'> } | { ok: false; error: 'amount' | 'client' };
+export type ShiftItemDraftResult = { ok: true; item: Omit<ManagedShiftItem, 'id' | 'clientId' | 'createdAt' | 'discountAmount'> } | { ok: false; error: 'amount' | 'client' };
 
 const MAX_AMOUNT = 100_000_000;
 
@@ -199,7 +209,8 @@ const MAX_AMOUNT = 100_000_000;
 export function shiftItemFromDraft(draft: ShiftItemDraft, autoClientLabel: string): ShiftItemDraftResult {
     const serviceAmount = Number(draft.serviceAmount.trim().replace(',', '.') || 0);
     const consumablesAmount = Number(draft.consumablesAmount.trim().replace(',', '.') || 0);
-    if (!Number.isFinite(serviceAmount) || !Number.isFinite(consumablesAmount)
+    const tipAmount = parseTipAmount(draft.tipAmount);
+    if (!Number.isFinite(serviceAmount) || !Number.isFinite(consumablesAmount) || tipAmount === null
         || serviceAmount < 0 || consumablesAmount < 0 || serviceAmount > MAX_AMOUNT || consumablesAmount > MAX_AMOUNT) {
         return { ok: false, error: 'amount' };
     }
@@ -212,6 +223,9 @@ export function shiftItemFromDraft(draft: ShiftItemDraft, autoClientLabel: strin
             serviceAmount,
             consumablesAmount,
             bookingId: draft.bookingId,
+            // A package line keeps its method (set by the server); the others take the chosen one.
+            paymentMethod: draft.paymentMethod,
+            tipAmount,
         },
     };
 }

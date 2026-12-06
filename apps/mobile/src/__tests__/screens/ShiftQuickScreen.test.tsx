@@ -494,4 +494,79 @@ describe('ShiftQuickScreen', () => {
             clientName: 'Айгуль', serviceName: 'Стрижка', serviceAmount: 500, bookingId: '11111111-1111-4111-8111-111111111111',
         })]);
     });
+
+    describe('payment method, tip and discount of a line (wave 2a)', () => {
+        const openShift = {
+            id: 'shift-1', ledger_revision: 3, shift_date: '2026-06-03', status: 'open', opened_at: '2026-06-03T08:00:00.000Z',
+            total_amount: 500, consumables_amount: 0, master_share: 0, salon_share: 0, hours_worked: null, hourly_rate: null, guaranteed_amount: 0,
+        };
+        const bookingRow = {
+            id: 'item-b', clientName: 'Айгуль', serviceName: 'Стрижка', serviceAmount: 400, consumablesAmount: 0,
+            bookingId: '11111111-1111-4111-8111-111111111111', createdAt: '2026-06-03T08:30:00.000Z',
+            paymentMethod: 'cash', tipAmount: 0, discountAmount: 100,
+        };
+        const manualRow = { id: 'item-m', clientName: 'Бакыт', serviceName: 'Борода', serviceAmount: 300, consumablesAmount: 0, bookingId: null };
+        const mockShift = (items: unknown[], save: (options?: RequestInit) => unknown = savedResponse) => {
+            mockedApiRequest.mockImplementation(async (endpoint: string, options) => {
+                if (endpoint === '/api/staff/finance') {
+                    return { ok: true, data: financeData({ today: { exists: true, status: 'open', shift: openShift, items } }) };
+                }
+                return save(options);
+            });
+        };
+        const savedBody = () => {
+            const call = mockedApiRequest.mock.calls.find(([endpoint]) => endpoint === '/api/staff/shift/items');
+            return JSON.parse(call?.[1]?.body as string);
+        };
+
+        test('a saved booking row shows its promotion discount and is edited (card, tip) without losing its booking', async () => {
+            mockShift([bookingRow]);
+            renderWithProviders(<ShiftQuickScreen />);
+
+            expect(await screen.findByText('Скидка по акции: 100 сом — оплачивает салон')).toBeTruthy();
+            // A booking row is never removed: the server keeps it once saved.
+            expect(screen.queryByLabelText(/Удалить/)).toBeNull();
+
+            fireEvent.press(screen.getByText(TEXT.edit));
+            expect(await screen.findByTestId('shift-quick-booking-locked')).toBeTruthy();
+            expect(screen.getByPlaceholderText(TEXT.clientName).props.editable).toBe(false);
+            fireEvent.press(screen.getByTestId('shift-line-payment-card'));
+            fireEvent.changeText(screen.getByTestId('shift-line-tip'), '150');
+            fireEvent.press(screen.getByText(TEXT.saveChanges));
+
+            await waitFor(() => expect(mockedApiRequest).toHaveBeenCalledWith('/api/staff/shift/items', expect.objectContaining({ method: 'POST' })));
+            const [item] = savedBody().items;
+            expect(item).toEqual(expect.objectContaining({
+                id: 'item-b', bookingId: '11111111-1111-4111-8111-111111111111', clientName: 'Айгуль', paymentMethod: 'card', tipAmount: 150,
+            }));
+            // The discount is the server's own figure; the app never sends it back.
+            expect(item).not.toHaveProperty('discountAmount');
+        });
+
+        test('a package line shows «Пакет» read-only and leaves its method to the server', async () => {
+            mockShift([{ ...bookingRow, paymentMethod: 'package', serviceAmount: 0 }]);
+            renderWithProviders(<ShiftQuickScreen />);
+
+            fireEvent.press(await screen.findByText(TEXT.edit));
+            expect(await screen.findByTestId('shift-line-payment-package')).toBeTruthy();
+            expect(screen.queryByTestId('shift-line-payment-card')).toBeNull();
+            fireEvent.press(screen.getByText(TEXT.saveChanges));
+
+            await waitFor(() => expect(mockedApiRequest).toHaveBeenCalledWith('/api/staff/shift/items', expect.objectContaining({ method: 'POST' })));
+            expect(savedBody().items[0]).not.toHaveProperty('paymentMethod');
+        });
+
+        test('the server refusing a booking row change (409) is explained and nothing is queued', async () => {
+            const locked = 'Строку с записью клиента нельзя удалить или привязать к другой записи после сохранения.';
+            mockShift([manualRow], () => { throw Object.assign(new Error(locked), { status: 409 }); });
+            renderWithProviders(<ShiftQuickScreen />);
+
+            fireEvent.press(await screen.findByText(TEXT.edit));
+            fireEvent.press(await screen.findByTestId('shift-line-payment-transfer'));
+            fireEvent.press(screen.getByText(TEXT.saveChanges));
+
+            expect(await screen.findByText(locked)).toBeTruthy();
+            expect(await getOfflineQueue()).toEqual([]);
+        });
+    });
 });

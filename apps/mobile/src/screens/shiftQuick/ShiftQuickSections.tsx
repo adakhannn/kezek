@@ -23,9 +23,11 @@ import OfflineBanner from '../../components/ui/OfflineBanner';
 import ScreenIntro from '../../components/ui/ScreenIntro';
 import Section from '../../components/ui/Section';
 import StatTile, { StatGrid } from '../../components/ui/StatTile';
+import { PaymentMethodField, TipField } from '../../components/ShiftLineFields';
 import { colors } from '../../constants/colors';
 import { layout, radii, space, typeScale } from '../../constants/theme';
 import { translatePlural, useLanguage, type Translate } from '../../i18n';
+import { shiftLineNotes, type ManualPaymentMethod, type ShiftPaymentMethod } from '../../lib/shiftLine';
 import { formatDate, formatNumber, formatPrice, formatTime } from '../../utils/format';
 import type { FinanceData, ShiftItem, ShiftQuickMetrics } from './types';
 
@@ -36,6 +38,10 @@ type AddClientFormState = {
     newServiceName: string;
     newServiceAmount: string;
     newConsumablesAmount: string;
+    newPaymentMethod: ShiftPaymentMethod;
+    newTipAmount: string;
+    /** Editing a saved booking row: its booking and client are fixed, the money can change. */
+    editingBookingRow?: boolean;
     error?: string | null;
     /** The master's services as chips; choosing fills the service text and the amount. */
     serviceOptions?: readonly ChipItem<string>[];
@@ -51,6 +57,8 @@ type AddClientFormActions = {
     setNewServiceName: (value: string) => void;
     setNewServiceAmount: (value: string) => void;
     setNewConsumablesAmount: (value: string) => void;
+    setNewPaymentMethod: (value: ManualPaymentMethod) => void;
+    setNewTipAmount: (value: string) => void;
     selectServices?: (ids: string[]) => void;
     pickBooking?: (bookingId: string) => void;
     resetForm: () => void;
@@ -127,6 +135,9 @@ export function ShiftQuickSections({
     const serviceInputRef = useRef<TextInput>(null);
     const amountInputRef = useRef<TextInput>(null);
     const consumablesInputRef = useRef<TextInput>(null);
+    const tipInputRef = useRef<TextInput>(null);
+    const bookingRow = !!addClientForm.editingBookingRow;
+    const canSubmit = !formLocked && (bookingRow || !!addClientForm.newClientName.trim());
     const revealActiveField = () => {
         requestAnimationFrame(() => scrollRef.current?.scrollToEnd({ animated: true }));
     };
@@ -318,18 +329,21 @@ export function ShiftQuickSections({
                                     />
                                 </View>
                             ) : null}
+                            {bookingRow ? (
+                                <Text style={[styles.pickHint, styles.lockedHint]} testID="shift-quick-booking-locked">{t('finance.bookingLocked')}</Text>
+                            ) : null}
                             <FormField
                                 placeholder={t('staff.shiftQuick.clientNamePlaceholder')}
-                                editable={!formLocked}
+                                editable={!formLocked && !bookingRow}
                                 value={addClientForm.newClientName}
                                 onChangeText={addClientActions.setNewClientName}
-                                autoFocus
+                                autoFocus={!bookingRow}
                                 returnKeyType="next"
                                 blurOnSubmit={false}
                                 onFocus={revealActiveField}
                                 onSubmitEditing={() => serviceInputRef.current?.focus()}
                             />
-                            {(addClientForm.serviceOptions?.length ?? 0) > 0 && addClientActions.selectServices && addClientForm.serviceOptions ? (
+                            {!bookingRow && (addClientForm.serviceOptions?.length ?? 0) > 0 && addClientActions.selectServices && addClientForm.serviceOptions ? (
                                 <View style={styles.pick}>
                                     <Text style={styles.pickTitle} accessibilityRole="header">{t('staff.shiftQuick.pickServices')}</Text>
                                     <ChipGroup
@@ -348,7 +362,7 @@ export function ShiftQuickSections({
                             <FormField
                                 ref={serviceInputRef}
                                 placeholder={t('staff.service')}
-                                editable={!formLocked}
+                                editable={!formLocked && !bookingRow}
                                 value={addClientForm.newServiceName}
                                 onChangeText={addClientActions.setNewServiceName}
                                 returnKeyType="next"
@@ -380,15 +394,25 @@ export function ShiftQuickSections({
                                     value={addClientForm.newConsumablesAmount}
                                     onChangeText={addClientActions.setNewConsumablesAmount}
                                     keyboardType="numeric"
-                                    returnKeyType="done"
+                                    returnKeyType="next"
+                                    blurOnSubmit={false}
                                     onFocus={revealActiveField}
-                                    onSubmitEditing={() => {
-                                        if (!formLocked && addClientForm.newClientName.trim()) {
-                                            addClientActions.submit();
-                                        }
-                                    }}
+                                    onSubmitEditing={() => tipInputRef.current?.focus()}
                                 />
                             </FieldRow>
+                            <PaymentMethodField
+                                value={addClientForm.newPaymentMethod}
+                                onChange={addClientActions.setNewPaymentMethod}
+                                disabled={formLocked}
+                            />
+                            <TipField
+                                ref={tipInputRef}
+                                value={addClientForm.newTipAmount}
+                                onChangeText={addClientActions.setNewTipAmount}
+                                editable={!formLocked}
+                                onFocus={revealActiveField}
+                                onSubmitEditing={() => { if (canSubmit) addClientActions.submit(); }}
+                            />
                             <View style={styles.formActions}>
                                 <Button
                                     title={t('staff.cancel')}
@@ -399,7 +423,7 @@ export function ShiftQuickSections({
                                 <Button
                                     title={t(isEditingClient ? 'staff.shiftQuick.saveChanges' : 'staff.shiftQuick.save')}
                                     onPress={addClientActions.submit}
-                                    disabled={formLocked || !addClientForm.newClientName.trim()}
+                                    disabled={!canSubmit}
                                     loading={isAddingClient}
                                     style={styles.formSave}
                                 />
@@ -515,8 +539,10 @@ function ClientRow({
     onDeleteClient?: (item: ShiftItem) => void;
 }) {
     const { t, locale } = useLanguage();
-    const canEditItem = canEdit && !item.bookingId;
+    // A booking row is edited too (money, payment, tip) but never removed: the server keeps it.
+    const canEditItem = canEdit && !!item.id;
     const fromBooking = !!item.bookingId;
+    const notes = shiftLineNotes(item, (amount) => formatPrice(amount, locale), t);
 
     return (
         <View style={styles.client}>
@@ -548,6 +574,11 @@ function ClientRow({
                     ) : null}
                 </View>
             </View>
+            {notes.length > 0 ? (
+                <View style={styles.clientNotes}>
+                    {notes.map((note) => <Text key={note} style={styles.clientMeta}>{note}</Text>)}
+                </View>
+            ) : null}
             {canEditItem ? (
                 <View style={styles.clientActions}>
                     <Button
@@ -558,7 +589,7 @@ function ClientRow({
                         leadingIcon={<Ionicons name="create-outline" size={16} color={colors.tone.accent.fg} />}
                         accessibilityLabel={t('staff.shiftQuick.edit')}
                     />
-                    {item.id && onDeleteClient ? (
+                    {item.id && onDeleteClient && !fromBooking ? (
                         <Button
                             title={t('staff.shiftQuick.delete')}
                             onPress={() => onDeleteClient(item)}
@@ -634,6 +665,7 @@ const styles = StyleSheet.create({
     pick: { gap: space.sm, marginBottom: space.lg },
     pickTitle: { ...typeScale.overline, color: colors.text.tertiary },
     pickHint: { ...typeScale.caption, color: colors.text.secondary },
+    lockedHint: { marginBottom: space.md },
     formActions: { flexDirection: 'row', gap: space.md },
     formCancel: { flex: 1 },
     formSave: { flex: 2 },
@@ -655,6 +687,7 @@ const styles = StyleSheet.create({
     clientTime: { ...typeScale.caption, color: colors.text.tertiary },
     clientAmounts: { alignItems: 'flex-end', gap: space.xxs },
     clientAmount: { ...typeScale.bodyStrong, color: colors.text.primary },
+    clientNotes: { paddingLeft: 36 + space.md, gap: space.xxs },
     clientActions: { flexDirection: 'row', justifyContent: 'flex-end', gap: space.sm },
     dangerText: { color: colors.tone.danger.fg },
     review: { gap: space.md },

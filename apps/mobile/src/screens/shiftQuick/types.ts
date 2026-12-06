@@ -1,3 +1,5 @@
+import type { ShiftPaymentMethod } from '../../lib/shiftLine';
+
 export type ShiftItem = {
     id?: string;
     clientId?: string;
@@ -8,6 +10,11 @@ export type ShiftItem = {
     bookingId?: string | null;
     createdAt?: string | null;
     note?: string | null;
+    /** Wave 2a (absent in older payloads and caches): how the client paid, the tip, the promotion discount. */
+    paymentMethod?: ShiftPaymentMethod;
+    tipAmount?: number;
+    /** Read-only: the server derives it from the booking's benefit; the salon pays it. */
+    discountAmount?: number;
 };
 
 export type TodayShift = {

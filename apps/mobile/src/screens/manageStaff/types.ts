@@ -3,6 +3,7 @@
  * Shapes follow apps/web/src/lib/dashboardStaffReadService.ts and the finance/schedule services.
  */
 
+import type { ShiftPaymentMethod } from '../../lib/shiftLine';
 import type { PlanLimits } from '../manage/billing/billingData';
 
 export type StaffRow = {
@@ -209,6 +210,10 @@ export type ManagedShiftItem = {
     consumablesAmount: number;
     bookingId?: string | null;
     createdAt?: string | null;
+    /** Wave 2a: how the client paid, the tip (100% to the master), the promotion discount (read-only). */
+    paymentMethod?: ShiftPaymentMethod;
+    tipAmount?: number;
+    discountAmount?: number;
 };
 
 export type FinanceServiceName = { name_ru: string; name_ky?: string | null; name_en?: string | null };

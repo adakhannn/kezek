@@ -12,6 +12,7 @@ import { useConfirm } from '../contexts/ConfirmContext';
 import { useToast } from '../contexts/ToastContext';
 import { translatePlural, useLanguage } from '../i18n';
 import { getErrorMessage } from '../lib/errors';
+import { linePaymentFields, linePaymentMethod, parseTipAmount, type ShiftPaymentMethod } from '../lib/shiftLine';
 import { formatPrice } from '../utils/format';
 import type { RootStackParamList } from '../navigation/types';
 import { readStaffQueueWaiting } from './queue/queueApi';
@@ -37,6 +38,10 @@ export default function ShiftQuickScreen() {
     const [newServiceName, setNewServiceName] = useState('');
     const [newServiceAmount, setNewServiceAmount] = useState('');
     const [newConsumablesAmount, setNewConsumablesAmount] = useState('');
+    const [newPaymentMethod, setNewPaymentMethod] = useState<ShiftPaymentMethod>('cash');
+    const [newTipAmount, setNewTipAmount] = useState('');
+    // The saved booking row being edited: its booking and client stay, the money can change.
+    const [editingBookingId, setEditingBookingId] = useState<string | null>(null);
     const [addClientError, setAddClientError] = useState<string | null>(null);
     // The booking the new row comes from (quick pick); the row is then saved linked to it.
     const [linkedBookingId, setLinkedBookingId] = useState<string | null>(null);
@@ -81,6 +86,9 @@ export default function ShiftQuickScreen() {
         setNewServiceName('');
         setNewServiceAmount('');
         setNewConsumablesAmount('');
+        setNewPaymentMethod('cash');
+        setNewTipAmount('');
+        setEditingBookingId(null);
         setAddClientError(null);
         setLinkedBookingId(null);
         setEditingItemIndex(null);
@@ -100,7 +108,7 @@ export default function ShiftQuickScreen() {
     };
 
     const startEditClient = (item: ShiftItem, itemIndex: number) => {
-        if (item.bookingId || !item.id) {
+        if (!item.id) {
             return;
         }
         try { setEditorBase(captureShiftLedger(financeData, t)); }
@@ -114,6 +122,9 @@ export default function ShiftQuickScreen() {
         setNewServiceName(item.serviceName);
         setNewServiceAmount(item.serviceAmount ? String(item.serviceAmount) : '');
         setNewConsumablesAmount(item.consumablesAmount ? String(item.consumablesAmount) : '');
+        setNewPaymentMethod(linePaymentMethod(item.paymentMethod));
+        setNewTipAmount(item.tipAmount ? String(item.tipAmount) : '');
+        setEditingBookingId(item.bookingId ?? null);
         setAddClientError(null);
     };
 
@@ -191,7 +202,7 @@ export default function ShiftQuickScreen() {
             // stable identity when the user explicitly reviews it, not a duplicate add.
             const itemId = reviewOperation.edit.itemId ?? (item.clientId && base.items.some(entry => entry.id === item.clientId) ? item.clientId : undefined);
             const index = itemId ? base.items.findIndex(entry => entry.id === itemId) : -1;
-            if (itemId && (index < 0 || base.items[index].bookingId)) {
+            if (itemId && index < 0) {
                 throw new Error(t('staff.shiftQuick.draftRowGone'));
             }
             setEditorBase(base);
@@ -203,6 +214,9 @@ export default function ShiftQuickScreen() {
             setNewServiceName(item.serviceName);
             setNewServiceAmount(String(item.serviceAmount));
             setNewConsumablesAmount(String(item.consumablesAmount));
+            setNewPaymentMethod(linePaymentMethod(item.paymentMethod ?? (itemId ? base.items[index].paymentMethod : undefined)));
+            setNewTipAmount(item.tipAmount ? String(item.tipAmount) : '');
+            setEditingBookingId(itemId ? base.items[index].bookingId ?? null : null);
             setLinkedBookingId(itemId ? null : item.bookingId ?? null);
             setShowAddClient(true);
             setAddClientError(t('staff.shiftQuick.draftReviewHint'));
@@ -221,7 +235,8 @@ export default function ShiftQuickScreen() {
     };
 
     const handleSaveClient = () => {
-        if (!newClientName.trim()) {
+        // A booking row keeps the client of its booking, even an unnamed one.
+        if (!newClientName.trim() && !editingBookingId) {
             setAddClientError(t('staff.shiftQuick.clientNameRequired'));
             return;
         }
@@ -229,7 +244,8 @@ export default function ShiftQuickScreen() {
 
         const serviceAmount = newServiceAmount.trim() ? Number(newServiceAmount) : 0;
         const consumablesAmount = newConsumablesAmount.trim() ? Number(newConsumablesAmount) : 0;
-        if (![serviceAmount, consumablesAmount].every(value => Number.isFinite(value) && value >= 0 && value <= 100000000)) {
+        const tipAmount = parseTipAmount(newTipAmount);
+        if (![serviceAmount, consumablesAmount].every(value => Number.isFinite(value) && value >= 0 && value <= 100000000) || tipAmount === null) {
             setAddClientError(t('staff.shiftQuick.amountRange'));
             return;
         }
@@ -239,7 +255,8 @@ export default function ShiftQuickScreen() {
             serviceName: newServiceName.trim(),
             serviceAmount,
             consumablesAmount,
-            bookingId: editingItemIndex == null ? linkedBookingId : null,
+            bookingId: editingItemIndex == null ? linkedBookingId : editingBookingId,
+            ...linePaymentFields(newPaymentMethod, tipAmount),
         };
 
         setAddClientError(null);
@@ -370,6 +387,9 @@ export default function ShiftQuickScreen() {
                 newServiceName,
                 newServiceAmount,
                 newConsumablesAmount,
+                newPaymentMethod,
+                newTipAmount,
+                editingBookingRow: !!editingBookingId,
                 error: addClientError,
                 serviceOptions,
                 selectedServiceIds: selectedServiceIds(newServiceName, services),
@@ -393,6 +413,14 @@ export default function ShiftQuickScreen() {
                 setNewConsumablesAmount: (value) => {
                     setAddClientError(null);
                     setNewConsumablesAmount(value);
+                },
+                setNewPaymentMethod: (value) => {
+                    setAddClientError(null);
+                    setNewPaymentMethod(value);
+                },
+                setNewTipAmount: (value) => {
+                    setAddClientError(null);
+                    setNewTipAmount(value);
                 },
                 selectServices: (ids) => {
                     setAddClientError(null);

@@ -14,6 +14,7 @@ import { useLanguage } from '../../i18n';
 import { apiRequest } from '../../lib/api';
 import { getErrorMessage } from '../../lib/errors';
 import { readShiftPosition, shiftLocationMessage } from '../../lib/shiftPosition';
+import { isBookingRowLockedError } from '../../lib/shiftLine';
 import { STAFF_ID_HEADER } from '../../lib/staffSelectionStorage';
 import { getOfflineQueue, getShiftCache, ownsOperation, saveOfflineQueue, saveShiftCache } from './offlineStorage';
 import type { ShiftOfflineOperation, ShiftOwner } from './offlineStorage';
@@ -164,7 +165,8 @@ export function useShiftQuickScreenData() {
                         const status = errorStatus(error);
                         assertOwner();
                         if ((status !== undefined && status < 500) || error instanceof UnconfirmedShiftCommandError) {
-                            await persistQueue([{ ...operation, state: 'review', reason: reviewMessage }, ...pending.slice(1)]);
+                            const reason = isBookingRowLockedError(error) ? t('finance.bookingRowLocked') : reviewMessage;
+                            await persistQueue([{ ...operation, state: 'review', reason }, ...pending.slice(1)]);
                         }
                         break;
                     }
@@ -201,6 +203,9 @@ export function useShiftQuickScreenData() {
             assertOwner();
             const status = errorStatus(error);
             if (status !== undefined && status >= 400 && status < 500 && status !== 409) throw error;
+            // A saved booking row cannot be removed or relinked: nothing was written and a review would
+            // not help, so the person reads why instead of a queued conflict.
+            if (isBookingRowLockedError(error)) throw new Error(t('finance.bookingRowLocked'));
             const review = status === 409 || error instanceof UnconfirmedShiftCommandError;
             await persistQueue([{ ...operation, state: review ? 'review' : 'pending', reason: review ? reviewMessage : undefined }]);
             if (review) throw new Error(reviewMessage);

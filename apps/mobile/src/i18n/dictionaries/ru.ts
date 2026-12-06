@@ -19,6 +19,7 @@ import { uiRu } from './ui.ru';
 import { billingRu } from './billing.ru';
 import { ratingsRu } from './ratings.ru';
 import { queueRu } from './queue.ru';
+import { financeRu } from './finance.ru';
 
 export const ru = {
     ...authRu,
@@ -38,6 +39,7 @@ export const ru = {
     ...billingRu,
     ...ratingsRu,
     ...queueRu,
+    ...financeRu,
 } as const;
 
 /** Every mobile dictionary key; t() accepts only these. */

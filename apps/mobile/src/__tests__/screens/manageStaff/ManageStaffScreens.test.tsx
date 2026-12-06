@@ -208,4 +208,53 @@ describe('ManageStaffFinanceScreen (/dashboard/staff/[id]/finance)', () => {
         expect(screen.getByText('Мастеру за смену')).toBeTruthy();
         expect(screen.getByText('Салону за смену')).toBeTruthy();
     });
+
+    test('a saved booking row is edited (payment, tip) but neither removed nor relinked; its discount is shown', async () => {
+        mockParams = { bizId: 'biz-1', staffId: 'staff-1', staffName: 'Азамат Касымов' };
+        api.mockImplementation(async (endpoint: string) => {
+            if (endpoint.startsWith('/api/staff/finance')) {
+                return {
+                    ok: true,
+                    data: {
+                        calendar: { date: '2026-12-05', timezone: 'Asia/Bishkek' },
+                        today: {
+                            exists: true,
+                            status: 'open',
+                            shift: {
+                                id: 'shift-1', ledger_revision: 2, shift_date: '2026-12-05', opened_at: '2026-12-05T03:00:00Z', closed_at: null,
+                                status: 'open', total_amount: 0, consumables_amount: 0, master_share: 0, salon_share: 0, percent_master: 60, percent_salon: 40,
+                            },
+                            items: [
+                                { id: 'i1', clientName: 'Айгуль', serviceName: 'Стрижка', serviceAmount: 400, consumablesAmount: 0, bookingId: 'b-1', paymentMethod: 'cash', tipAmount: 0, discountAmount: 100 },
+                                { id: 'i2', clientName: 'Клиент 2', serviceName: 'Борода', serviceAmount: 300, consumablesAmount: 0, bookingId: null },
+                            ],
+                        },
+                        bookings: [{ id: 'b-1', client_name: 'Айгуль', client_phone: null, start_at: '2026-12-05T05:00:00Z', services: { name_ru: 'Стрижка' } }],
+                        staffPercentMaster: 60, staffPercentSalon: 40, hourlyRate: null, currentHoursWorked: null,
+                        currentGuaranteedAmount: null, isDayOff: false,
+                    },
+                };
+            }
+            return { ok: true, data: { shiftId: 'shift-1', revision: 3, items: [] } };
+        });
+        renderWithClient(<ManageStaffFinanceScreen />);
+        fireEvent.press(await screen.findByText('Клиенты (2)', {}, { timeout: 5000 }));
+
+        expect(screen.getByText(/Скидка по акции: 100 сом — оплачивает салон/)).toBeTruthy();
+        // Only the walk-in row can be removed.
+        expect(screen.getAllByText('Удалить')).toHaveLength(1);
+
+        fireEvent.press(screen.getAllByText('Редактировать')[0]);
+        expect(screen.getByTestId('staff-finance-booking-locked')).toBeTruthy();
+        fireEvent.press(screen.getByTestId('staff-finance-payment-transfer'));
+        fireEvent.changeText(screen.getByTestId('shift-line-tip'), '200');
+        fireEvent.press(screen.getByText('Сохранить'));
+
+        await waitFor(() => expect(api).toHaveBeenCalledWith('/api/staff/shift/items', expect.objectContaining({ method: 'POST' })));
+        const call = api.mock.calls.find(([endpoint]) => endpoint === '/api/staff/shift/items');
+        const body = JSON.parse(call?.[1]?.body as string);
+        expect(body.items[0]).toEqual({
+            id: 'i1', clientName: 'Айгуль', serviceName: 'Стрижка', serviceAmount: 400, consumablesAmount: 0, bookingId: 'b-1', paymentMethod: 'transfer', tipAmount: 200,
+        });
+    });
 });

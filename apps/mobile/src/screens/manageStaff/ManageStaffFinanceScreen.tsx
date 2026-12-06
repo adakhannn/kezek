@@ -8,6 +8,7 @@ import { formatInTimeZone } from 'date-fns-tz';
 import { resolveBusinessTimeZone } from '@shared-client/timezone';
 
 import SegmentedTabs from '../../components/SegmentedTabs';
+import { PaymentMethodField, TipField } from '../../components/ShiftLineFields';
 import Avatar from '../../components/ui/Avatar';
 import { StatusPill } from '../../components/ui/Badge';
 import Button from '../../components/ui/Button';
@@ -30,6 +31,7 @@ import { radii, space } from '../../constants/theme';
 import { useConfirm } from '../../contexts/ConfirmContext';
 import { useToast } from '../../contexts/ToastContext';
 import { useLanguage } from '../../i18n';
+import { linePaymentMethod, shiftLineNotes } from '../../lib/shiftLine';
 import type { RootStackParamList } from '../../navigation/types';
 import { businessTodayYmd } from '../../utils/businessWeek';
 import { closeManagedShift, fetchManagedFinance, openManagedShift, saveManagedShiftItems } from './api';
@@ -50,9 +52,13 @@ import type { ManagedFinancePayload, ManagedShiftItem } from './types';
 import { Badge, OptionList, StatTile, ui } from './ui';
 
 type Navigation = NativeStackNavigationProp<RootStackParamList, 'ManageStaffFinance'>;
-type Editor = { index: number | null; draft: ShiftItemDraft };
+/** `bookingLocked`: a saved booking row keeps its booking (the server refuses a relink or a removal, 409). */
+type Editor = { index: number | null; draft: ShiftItemDraft; bookingLocked: boolean };
 
-const emptyDraft: ShiftItemDraft = { clientName: '', serviceName: '', serviceAmount: '', consumablesAmount: '', bookingId: null };
+const emptyDraft: ShiftItemDraft = { clientName: '', serviceName: '', serviceAmount: '', consumablesAmount: '', bookingId: null, paymentMethod: 'cash', tipAmount: '' };
+
+/** A row saved with a booking: it can be edited but not removed or relinked (FINANCE_RULES). */
+const isSavedBookingRow = (item: ManagedShiftItem | undefined) => !!item?.id && !!item.bookingId;
 
 /** "Клиент N" for a walk-in, avoiding the names already used in the shift (ClientEditForm). */
 export function nextAutoClientName(items: ManagedShiftItem[], label: string, exceptIndex: number | null): string {
@@ -197,14 +203,19 @@ export default function ManageStaffFinanceScreen() {
 
     const startEdit = (index: number | null, source?: ManagedShiftItem, copy = false) => {
         setEditorError(null);
+        const method = linePaymentMethod(source?.paymentMethod);
         setEditor({
             index: copy ? null : index,
+            bookingLocked: !copy && isSavedBookingRow(source),
             draft: source ? {
                 clientName: source.clientName,
                 serviceName: source.serviceName,
                 serviceAmount: source.serviceAmount ? String(source.serviceAmount) : '',
                 consumablesAmount: source.consumablesAmount ? String(source.consumablesAmount) : '',
                 bookingId: copy ? null : source.bookingId ?? null,
+                // A copy is a new walk-in line: no package, no tip of the original client.
+                paymentMethod: copy && method === 'package' ? 'cash' : method,
+                tipAmount: !copy && source.tipAmount ? String(source.tipAmount) : '',
             } : emptyDraft,
         });
     };
@@ -234,7 +245,7 @@ export default function ManageStaffFinanceScreen() {
     };
 
     const chooseBooking = (bookingId: string | null) => {
-        if (!editor) return;
+        if (!editor || editor.bookingLocked) return;
         const booking = bookingId ? data?.bookings?.find((item) => item.id === bookingId) : null;
         setEditor({
             ...editor,
@@ -421,7 +432,13 @@ export default function ManageStaffFinanceScreen() {
                         <View style={ui.card}>
                             <Text style={ui.sectionTitle}>{t('manageStaff.staff.finance.clients.editing')}</Text>
                             {editorError ? <FeedbackBanner variant="danger" message={editorError} compact /> : null}
-                            {(data.bookings ?? []).length > 0 ? (
+                            {editor.bookingLocked ? (
+                                <>
+                                    <Text style={ui.label}>{t('manageStaff.staff.finance.clients.client')}</Text>
+                                    <Text style={ui.strong}>{editor.draft.clientName || autoClientLabel}</Text>
+                                    <Text style={ui.muted} testID="staff-finance-booking-locked">{t('finance.bookingLocked')}</Text>
+                                </>
+                            ) : (data.bookings ?? []).length > 0 ? (
                                 <>
                                     <Text style={ui.label}>{t('manageStaff.staff.finance.clients.client')}</Text>
                                     <OptionList
@@ -495,6 +512,17 @@ export default function ManageStaffFinanceScreen() {
                                 />
                             </FieldRow>
                             <Text style={ui.muted}>{t('manageStaff.staff.finance.clients.amountHint')}</Text>
+                            <PaymentMethodField
+                                value={editor.draft.paymentMethod}
+                                onChange={(value) => setEditor({ ...editor, draft: { ...editor.draft, paymentMethod: value } })}
+                                disabled={locked}
+                                testID="staff-finance-payment"
+                            />
+                            <TipField
+                                value={editor.draft.tipAmount}
+                                onChangeText={(value) => setEditor({ ...editor, draft: { ...editor.draft, tipAmount: value } })}
+                                editable={!locked}
+                            />
                             <View style={styles.shiftActions}>
                                 <Button title={t('manageStaff.staff.finance.clients.cancel')} onPress={() => setEditor(null)} disabled={!!busy} variant="ghost" style={styles.secondary} />
                                 <Button
@@ -521,6 +549,7 @@ export default function ManageStaffFinanceScreen() {
                                         subtitle={[
                                             item.serviceName || '—',
                                             item.consumablesAmount ? `${t('manageStaff.staff.finance.details.consumables')}: ${money(item.consumablesAmount)}` : null,
+                                            ...shiftLineNotes(item, money, t),
                                         ].filter(Boolean).join(' · ')}
                                         value={money(item.serviceAmount)}
                                         trailing={item.bookingId ? <Badge label={t('manageStaff.staff.finance.clients.fromBooking')} tone="accent" /> : undefined}
@@ -529,7 +558,9 @@ export default function ManageStaffFinanceScreen() {
                                         <View style={styles.itemActions}>
                                             <Button title={t('manageStaff.staff.finance.clients.edit')} onPress={() => startEdit(index, item)} disabled={locked} variant="ghost" size="sm" />
                                             <Button title={t('manageStaff.staff.finance.clients.duplicate')} onPress={() => startEdit(index, item, true)} disabled={locked} variant="ghost" size="sm" />
-                                            <Button title={t('manageStaff.staff.finance.clients.delete')} onPress={() => void deleteItem(index)} disabled={locked} variant="ghost" size="sm" textStyle={styles.dangerText} />
+                                            {isSavedBookingRow(item) ? null : (
+                                                <Button title={t('manageStaff.staff.finance.clients.delete')} onPress={() => void deleteItem(index)} disabled={locked} variant="ghost" size="sm" textStyle={styles.dangerText} />
+                                            )}
                                         </View>
                                     ) : null}
                                 </View>

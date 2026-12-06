@@ -15,6 +15,7 @@ import { uiKy } from './ui.ky';
 import { billingKy } from './billing.ky';
 import { ratingsKy } from './ratings.ky';
 import { queueKy } from './queue.ky';
+import { financeKy } from './finance.ky';
 import type { Dictionary } from './ru';
 
 export const ky: Dictionary = {
@@ -35,4 +36,5 @@ export const ky: Dictionary = {
     ...billingKy,
     ...ratingsKy,
     ...queueKy,
+    ...financeKy,
 };
