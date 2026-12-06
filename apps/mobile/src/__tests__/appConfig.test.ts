@@ -102,3 +102,23 @@ describe('app.json native strings per language (C6)', () => {
         expect(imagePicker[1].photosPermission).toMatch(/\S/);
     });
 });
+
+describe('app.json Android notification icon', () => {
+    test('expo-notifications has a white-on-transparent small icon and the accent colour', () => {
+        // eslint-disable-next-line @typescript-eslint/no-require-imports
+        const plugins = (require('../../app.json') as { expo: { plugins: (string | [string, Record<string, unknown>])[] } }).expo.plugins;
+        const notifications = plugins.find((plugin) => Array.isArray(plugin) && plugin[0] === 'expo-notifications') as [string, Record<string, unknown>];
+        expect(notifications[1]).toMatchObject({ icon: './assets/notification-icon.png', color: '#4f46e5', defaultChannel: 'default' });
+
+        // A 96x96 RGBA PNG: Android paints the small icon from its alpha, so it must have transparency.
+        // eslint-disable-next-line @typescript-eslint/no-require-imports
+        const fs = require('fs') as typeof import('fs');
+        // eslint-disable-next-line @typescript-eslint/no-require-imports
+        const path = require('path') as typeof import('path');
+        const png = fs.readFileSync(path.join(__dirname, '../../assets/notification-icon.png'));
+        expect(png.subarray(1, 4).toString('ascii')).toBe('PNG');
+        expect(png.readUInt32BE(16)).toBe(96);
+        expect(png.readUInt32BE(20)).toBe(96);
+        expect(png[25]).toBe(6); // colour type 6: truecolour with alpha
+    });
+});
