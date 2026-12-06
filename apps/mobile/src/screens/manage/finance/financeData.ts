@@ -65,11 +65,6 @@ export function shiftFinanceAnchor(period: FinancePeriod, anchor: string, step: 
     return `${nextYear}-${String(nextMonth).padStart(2, '0')}-01`;
 }
 
-/** The total turnover the website shows first: services plus consumables. */
-export function totalWithConsumables(stats: Pick<TotalStats, 'totalAmount' | 'totalConsumables'>): number {
-    return stats.totalAmount + stats.totalConsumables;
-}
-
 type Envelope<T> = { ok?: boolean; data?: T; message?: string; error?: string };
 
 function financeQuery(period: FinancePeriod, anchor: string | null, extra: Record<string, string> = {}): string {

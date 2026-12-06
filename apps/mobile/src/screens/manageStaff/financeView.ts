@@ -96,8 +96,9 @@ export function formatShare(value: number, total: number): string {
 
 /** The period summary of /dashboard/staff/[id]/finance/stats. */
 export function statsSummary(stats: StaffFinanceStatsPayload) {
-    // totalAmount is the API's service-only amount; materials go to the business too.
-    const turnover = stats.totalAmount + stats.totalConsumables;
+    // Turnover is what clients paid for services (docs/FINANCE_RULES.md): the shares are percents of it.
+    // Consumables are paid on top and go to the salon, so they are not part of it.
+    const turnover = stats.totalAmount;
     const topup = stats.totalTopupAmount ?? stats.shifts.reduce((sum, shift) =>
         sum + (shift.topup_amount ?? Math.max(0, shift.guaranteed_amount - (shift.base_master_share ?? shift.master_share))), 0);
     return {

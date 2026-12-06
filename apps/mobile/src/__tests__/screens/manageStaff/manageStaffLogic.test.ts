@@ -219,7 +219,7 @@ describe('finance display (same ledger and domain as the website)', () => {
         expect(guaranteeLine({ ...shift, hourly_rate: null }, false, null, null, null)).toBeNull();
     });
 
-    test('period summary uses the API totals; turnover includes materials', () => {
+    test('period summary uses the API totals; turnover is services only, materials are on top', () => {
         const stats = {
             totalAmount: 10000, totalConsumables: 500, totalLateMinutes: 15, shifts: [
                 { guaranteed_amount: 3000, master_share: 2500, base_master_share: 2500 },
@@ -227,7 +227,7 @@ describe('finance display (same ledger and domain as the website)', () => {
             ],
         } as unknown as StaffFinanceStatsPayload;
         expect(statsSummary(stats)).toEqual({
-            turnover: 10500, topup: 500, guaranteeUsed: true,
+            turnover: 10000, topup: 500, guaranteeUsed: true,
             flags: { lateMinutes: 15, consumables: 500, guarantee: 500 },
         });
         expect(statsSummary({ ...stats, totalTopupAmount: 0 })).toMatchObject({ topup: 0, guaranteeUsed: false });

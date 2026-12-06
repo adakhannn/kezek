@@ -113,7 +113,8 @@ export default function ManageStaffFinanceStatsScreen() {
         body = (
             <>
                 <StatGrid>
-                    <StatTile label={t('manageStaff.finance.staffStats.turnover')} value={money(summary.turnover)} hint={periodLabel} />
+                    <StatTile label={t('manageStaff.finance.staffStats.turnover')} value={money(summary.turnover)}
+                        hint={data.totalConsumables > 0 ? `${periodLabel} · ${t('manageStaff.finance.staffStats.consumables')}: ${money(data.totalConsumables)}` : periodLabel} />
                     <StatTile label={t('manageStaff.finance.staffStats.toEmployee')} value={money(data.totalMaster)} tone="success"
                         hint={`${formatShare(data.totalMaster, summary.turnover)} · ${t('manageStaff.finance.share.split')}`} />
                     <StatTile label={t('manageStaff.finance.staffStats.toBusiness')} value={money(data.totalSalon)} tone="accent"

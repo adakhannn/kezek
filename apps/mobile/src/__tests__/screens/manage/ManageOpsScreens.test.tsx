@@ -169,7 +169,7 @@ describe('business management screens', () => {
             data: {
                 dateFrom: '2026-11-26',
                 branches: [],
-                totalStats: { totalAmount: 10000, totalMaster: 4000, totalSalon: 6000, totalConsumables: 0, totalLateMinutes: 0, totalShifts: 1, totalOpenShifts: 1, totalClosedShifts: 0 },
+                totalStats: { totalAmount: 10000, totalMaster: 4000, totalSalon: 8000, totalConsumables: 2000, totalLateMinutes: 0, totalShifts: 1, totalOpenShifts: 1, totalClosedShifts: 0 },
                 staffStats: [{ staffId: 'st-1', staffName: 'Азамат', isActive: true, shiftsCount: 1, openShiftsCount: 1, closedShiftsCount: 0, totalAmount: 10000, totalMaster: 4000, totalSalon: 6000, totalConsumables: 0, totalLateMinutes: 0 }],
             },
         } : { ok: true });
@@ -178,6 +178,10 @@ describe('business management screens', () => {
         expect(await screen.findByText('Азамат')).toBeTruthy();
         expect(api).toHaveBeenCalledWith('/api/dashboard/finance/all?period=day');
         expect(screen.getAllByText('10 000 сом').length).toBeGreaterThan(0);
+        // Turnover is services only; the shares are percents of it, consumables are on top.
+        expect(screen.getAllByText('Оборот').length).toBeGreaterThan(0);
+        expect(screen.getByText('40.0% от оборота')).toBeTruthy();
+        expect(screen.getByText('80.0% от оборота')).toBeTruthy();
         fireEvent.press(screen.getByTestId('finance-staff-st-1'));
         // One screen for a master's stats (the staff section's), on the period shown here.
         expect(mockNavigate).toHaveBeenCalledWith('ManageStaffFinanceStats', expect.objectContaining({ staffId: 'st-1', bizId: 'biz-1', period: 'day', date: null }));

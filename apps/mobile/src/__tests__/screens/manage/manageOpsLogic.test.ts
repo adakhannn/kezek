@@ -7,7 +7,6 @@ import {
     financeDateAnchor,
     financePeriodDate,
     shiftFinanceAnchor,
-    totalWithConsumables,
 } from '../../../screens/manage/finance/financeData';
 import { csvCell, toCsv } from '../../../screens/manage/opsKit/csv';
 import { addDaysToDate, dayRangeInclusive, hourInTz, isValidDateString, todayInTz } from '../../../screens/manage/opsKit/dates';
@@ -49,7 +48,6 @@ describe('money and numbers', () => {
     test('shares of a total', () => {
         expect(formatShare(250, 1000)).toBe('25.0%');
         expect(formatShare(1, 0)).toBe('0%');
-        expect(totalWithConsumables({ totalAmount: 1000, totalConsumables: 250 })).toBe(1250);
     });
 });
 

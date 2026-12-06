@@ -20,7 +20,7 @@ import type { RootStackParamList } from '../../../navigation/types';
 import { useCurrentBusinessReady } from '../opsKit/format';
 import { formatMoney, formatShare } from '../opsKit/money';
 import { LoadError, ScreenSkeleton } from '../opsKit/ui';
-import { fetchAllStaffFinance, totalWithConsumables, type FinancePeriod, type StaffStat } from './financeData';
+import { fetchAllStaffFinance, type FinancePeriod, type StaffStat } from './financeData';
 import FinancePeriodPicker, { financePeriodLabel } from './FinancePeriodPicker';
 
 /** The state of a master in the report: the day's shift, or (month, year) whether they still work. */
@@ -74,7 +74,9 @@ export default function ManageFinanceScreen() {
     const data = query.data;
     const shownAnchor = anchor ?? data?.dateFrom ?? '';
     const totals = data?.totalStats ?? null;
-    const turnover = totals ? totalWithConsumables(totals) : 0;
+    // Turnover is what clients paid for services (docs/FINANCE_RULES.md); shares are percents of it.
+    // Consumables go to the salon on top, so «Мастерам» + «Салону» = turnover + consumables.
+    const turnover = totals?.totalAmount ?? 0;
     const staffStats = data?.staffStats ?? [];
     const onRefresh = async () => {
         setRefreshing(true);
@@ -117,13 +119,13 @@ export default function ManageFinanceScreen() {
                             <StatTile
                                 icon="cash-outline"
                                 tone="success"
-                                label={t('ops.finance.totalWithConsumables')}
+                                label={t('ops.finance.staffStats.turnover')}
                                 value={formatMoney(turnover, t)}
-                                hint={`${t('ops.finance.servicesRevenue')}: ${formatMoney(totals.totalAmount, t)} · ${t('ops.finance.consumablesRevenue')}: ${formatMoney(totals.totalConsumables, t)} · ${financePeriodLabel(period, shownAnchor, locale)}`}
+                                hint={`${t('ops.finance.consumablesRevenue')}: ${formatMoney(totals.totalConsumables, t)} · ${financePeriodLabel(period, shownAnchor, locale)}`}
                             />
                             <StatGrid>
-                                <StatTile label={t('ops.finance.toEmployees')} value={formatMoney(totals.totalMaster, t)} hint={`${formatShare(totals.totalMaster, turnover)} ${t('ops.finance.ofTotal')}`} />
-                                <StatTile label={t('ops.finance.toBusiness')} value={formatMoney(totals.totalSalon, t)} hint={`${formatShare(totals.totalSalon, turnover)} ${t('ops.finance.ofTotal')}`} />
+                                <StatTile label={t('ops.finance.toEmployees')} value={formatMoney(totals.totalMaster, t)} hint={`${formatShare(totals.totalMaster, turnover)} ${t('ops.finance.share.split')}`} />
+                                <StatTile label={t('ops.finance.toBusiness')} value={formatMoney(totals.totalSalon, t)} hint={`${formatShare(totals.totalSalon, turnover)} ${t('ops.finance.share.split')}`} />
                                 <StatTile
                                     icon="time-outline"
                                     label={t('ops.finance.shifts')}
@@ -162,7 +164,7 @@ export default function ManageFinanceScreen() {
                                         />
                                         <MiniStats
                                             items={[
-                                                { label: t('ops.finance.servicesRevenue'), value: formatMoney(stat.totalAmount, t) },
+                                                { label: t('ops.finance.staffStats.turnover'), value: formatMoney(stat.totalAmount, t) },
                                                 { label: t('ops.finance.staffStats.toEmployee'), value: formatMoney(stat.totalMaster, t) },
                                                 { label: t('ops.finance.staffStats.toBusiness'), value: formatMoney(stat.totalSalon, t) },
                                             ]}

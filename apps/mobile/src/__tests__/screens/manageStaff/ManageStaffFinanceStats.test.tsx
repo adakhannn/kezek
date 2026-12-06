@@ -69,3 +69,16 @@ describe('one master\'s finance stats for the owner: one route', () => {
         await waitFor(() => expect(statsCalls()).toEqual(['/api/dashboard/staff/staff-1/finance/stats?period=day']));
     });
 });
+
+describe('owner period stats: percents of turnover (docs/FINANCE_RULES.md)', () => {
+    test('turnover is services only; «Мастеру» and «Салону» are percents of it, consumables shown on top', async () => {
+        renderWithClient(<ManageStaffFinanceStatsScreen />);
+        // 10 000 services + 2 000 consumables; 6 000 to the master, 6 000 to the salon.
+        expect(await screen.findByText('Оборот')).toBeTruthy();
+        expect(screen.getAllByText(/^10\s000 сом$/).length).toBeGreaterThan(0);
+        expect(screen.getByText('Мастеру')).toBeTruthy();
+        expect(screen.getByText('Салону')).toBeTruthy();
+        expect(screen.getAllByText('60.0% · от оборота')).toHaveLength(2);
+        expect(screen.queryByText('50.0% · от оборота')).toBeNull();
+    });
+});
