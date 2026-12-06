@@ -141,7 +141,7 @@ export function StaffFinanceStatsSummary({
                     <p className="type-metric mt-2 text-[var(--text-primary)]">{formatMoney(turnover, locale, t)}</p>
                     <p className="type-caption mt-1 text-[var(--text-muted)]">
                         {stats.totalConsumables > 0
-                            ? `${t('finance.staffStats.consumables', 'Расходники')}: ${formatMoney(stats.totalConsumables, locale, t)}`
+                            ? t('finance.staffStats.consumables', 'Расходники') + ': ' + formatMoney(stats.totalConsumables, locale, t)
                             : periodLabel}
                     </p>
                 </Card>

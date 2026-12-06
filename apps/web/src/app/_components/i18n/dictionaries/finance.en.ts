@@ -147,6 +147,7 @@ export const financeEn = {
     'finance.cash.title': 'Daily cash',
     'finance.cash.description': 'Per branch: how clients paid and how much cash should be in the register.',
     'finance.cash.branch': 'Branch',
+    'finance.branch': 'Branch',
     'finance.cash.nonCash': 'Non-cash',
     'finance.cash.packages': 'Packages',
     'finance.cash.payouts': 'Cash paid to masters',

@@ -40,12 +40,15 @@ function anchorFromInput(period: FinancePickerPeriod, value: string): string {
     return period === 'month' ? `${value}-01` : period === 'year' ? `${value}-01-01` : value;
 }
 
-const PERIOD_LABEL: Record<FinancePickerPeriod, [string, string]> = {
-    day: ['finance.period.day', 'День'],
-    month: ['finance.period.month', 'Месяц'],
-    year: ['finance.period.year', 'Год'],
-    all: ['finance.period.all', 'Всё время'],
-};
+/** The label of a period button; the Russian fallbacks stay inside t() so the i18n gate sees keyed text. */
+function periodLabel(period: FinancePickerPeriod, t: (key: string, fallback?: string) => string): string {
+    switch (period) {
+        case 'day': return t('finance.period.day', 'День');
+        case 'month': return t('finance.period.month', 'Месяц');
+        case 'year': return t('finance.period.year', 'Год');
+        default: return t('finance.period.all', 'Всё время');
+    }
+}
 
 /**
  * The finance period picker of the site, the same as the app's (FinancePeriodPicker): period tabs,
@@ -91,7 +94,7 @@ export function FinancePeriodPicker<P extends FinancePickerPeriod>({
                                 : 'bg-gray-100 text-gray-700 hover:bg-gray-200 dark:bg-gray-800 dark:text-gray-300 dark:hover:bg-gray-700'
                         }`}
                     >
-                        {t(PERIOD_LABEL[value][0], PERIOD_LABEL[value][1])}
+                        {periodLabel(value, t)}
                     </button>
                 ))}
             </div>

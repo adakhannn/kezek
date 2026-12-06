@@ -175,7 +175,7 @@ export function FinancePackagesSection({ period, date, branchId, locale, t }: {
                                                     onClick={() => openRevert(use)}
                                                     disabled={busyUse !== null}
                                                     className="min-h-[44px]"
-                                                    aria-label={`${t('finance.packages.revert', 'Отменить списание')}: ${use.clientName ?? '—'}, ${when(use.usedAt)}`}
+                                                    aria-label={t('finance.packages.revert', 'Отменить списание') + `: ${use.clientName ?? '—'}, ${when(use.usedAt)}`}
                                                 >
                                                     {t('finance.packages.revert', 'Отменить списание')}
                                                 </Button>

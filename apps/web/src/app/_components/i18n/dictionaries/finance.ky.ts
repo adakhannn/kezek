@@ -147,6 +147,7 @@ export const financeKy = {
     'finance.cash.title': 'Күндүк касса',
     'finance.cash.description': 'Филиалдар боюнча: кардарлар кантип төлөдү жана кассада канча накталай болушу керек.',
     'finance.cash.branch': 'Филиал',
+    'finance.branch': 'Филиал',
     'finance.cash.nonCash': 'Накталай эмес',
     'finance.cash.packages': 'Пакеттер',
     'finance.cash.payouts': 'Чеберлерге накталай төлөндү',

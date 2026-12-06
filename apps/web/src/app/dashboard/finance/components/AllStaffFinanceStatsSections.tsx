@@ -173,7 +173,7 @@ export function AllStaffFinanceStatsTotals({
                 <div className="text-xs text-blue-100 mt-1">
                     {totalStats.totalSalon < 0
                         ? t('finance.salonNegativeHint', 'Минус: доплату до минимума или скидку по акции салон оплатил из своей кассы.')
-                        : `${shareOfTurnover(totalStats.totalSalon)} ${t('finance.share.split', 'от оборота')}`}
+                        : shareOfTurnover(totalStats.totalSalon) + ' ' + t('finance.share.split', 'от оборота')}
                 </div>
             </div>
 

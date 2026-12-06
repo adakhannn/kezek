@@ -147,6 +147,7 @@ export const financeRu = {
     'finance.cash.title': 'Касса за день',
     'finance.cash.description': 'По филиалам: как заплатили клиенты и сколько наличных должно быть в кассе.',
     'finance.cash.branch': 'Филиал',
+    'finance.branch': 'Филиал',
     'finance.cash.nonCash': 'Безналичные',
     'finance.cash.packages': 'Пакеты',
     'finance.cash.payouts': 'Выплачено мастерам наличными',
