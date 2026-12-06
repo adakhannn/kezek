@@ -190,4 +190,10 @@ export const serverStaffKy = {
     'server.staff.linkCardNotFound': 'Карточка табылган жок же аккаунтка байлаштырылган',
     'server.staff.linkCardHasInvitation': 'Бул карточкага чакыруу бар. Башка адамды чакыруу үчүн аны жокко чыгарыңыз.',
     'server.staff.linkPersonInvitedElsewhere': 'Бул адам башка карточкага чакырылган. Аны бул жерге чакыруу үчүн тиги чакырууну жокко чыгарыңыз.',
+    'server.staff.shiftBookingRowLocked': 'Сакталгандан кийин кардардын жазылуусу бар сапты өчүрүүгө же башка жазылууга байлоого болбойт.',
+    'server.staff.cashReportFailed': 'Касса отчетун алуу мүмкүн болгон жок',
+    'server.staff.exportFailed': 'Сменалардын саптарын жүктөп алуу мүмкүн болгон жок',
+    'server.staff.exportOwnerOnly': 'Жүктөп алууну бизнестин ээси гана жасай алат',
+    'server.staff.exportTooLarge': 'Бул мезгилде саптар өтө көп. Кыскараак мезгил тандаңыз.',
+    'server.staff.reportPeriodInvalid': 'Отчеттун мезгили туура эмес: 366 күндөн ашпашы керек.',
 } as const;

@@ -133,7 +133,7 @@ describe('calculateShiftFinancials', () => {
         expect(result.guaranteedAmount).toBe(8000);
         expect(result.topupAmount).toBe(7400); // 8000 - 600
         expect(result.finalMasterShare).toBe(8000);
-        expect(result.finalSalonShare).toBe(0); // 400 - 7400 = -7000, но минимум 0
+        expect(result.finalSalonShare).toBe(-7000); // 400 - 7400: the salon pays the top-up from its cash (FINANCE_RULES), no clamp
     });
 
     test('режим percent_only игнорирует гарантию и не меняет базовые доли', () => {
@@ -193,9 +193,9 @@ describe('calculateShiftFinancials', () => {
         for (const { name, input } of scenarios) {
             const result = calculateShiftFinancials(input);
 
-            // Доли не должны быть отрицательными
+            // The master share is never negative; the salon share may be (the top-up comes from the salon cash)
             expect(result.finalMasterShare).toBeGreaterThanOrEqual(0);
-            expect(result.finalSalonShare).toBeGreaterThanOrEqual(0);
+            expect(result.finalMasterShare + result.finalSalonShare).toBeCloseTo(input.totalAmount + input.totalConsumables, 2);
 
             // Базовые доли в сумме дают выручку + расходники (с точностью до округлений)
             expect(result.baseMasterShare + result.baseSalonShare).toBeCloseTo(

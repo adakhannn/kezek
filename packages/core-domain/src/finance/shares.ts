@@ -4,13 +4,17 @@
 
 import { calculateMasterShareExact, fromMoneyCents, toMoneyCents } from './money';
 
+/**
+ * The master's base share: round((turnover + discount) x percent), half up, exactly as the SQL shift
+ * commands store it. The discount (promotion/package benefit) is paid by the salon, not the master.
+ */
 export function calculateBaseMasterShare(
     totalAmount: number,
     percentMaster: number,
     percentSalon: number,
+    totalDiscount = 0,
 ): number {
-    // Same rounding as the SQL shift commands (round(total * pm / (pm + ps))).
-    return calculateMasterShareExact(totalAmount, percentMaster, percentSalon);
+    return calculateMasterShareExact(fromMoneyCents(toMoneyCents(totalAmount) + toMoneyCents(totalDiscount)), percentMaster, percentSalon);
 }
 
 export function calculateBaseSalonShare(
@@ -18,9 +22,10 @@ export function calculateBaseSalonShare(
     totalConsumables: number,
     percentMaster: number,
     percentSalon: number,
+    totalDiscount = 0,
 ): number {
-    // The salon gets the rounding remainder, as in SQL: total - master + consumables.
-    const master = calculateMasterShareExact(totalAmount, percentMaster, percentSalon);
+    // The salon gets the rest, as in SQL: total - master + consumables (negative when a discount is large).
+    const master = calculateBaseMasterShare(totalAmount, percentMaster, percentSalon, totalDiscount);
     return fromMoneyCents(toMoneyCents(totalAmount) - toMoneyCents(master) + toMoneyCents(totalConsumables));
 }
 
@@ -29,8 +34,9 @@ export function calculateBaseShares(
     totalConsumables: number,
     percentMaster: number,
     percentSalon: number,
+    totalDiscount = 0,
 ): { masterShare: number; salonShare: number } {
-    const masterShare = calculateBaseMasterShare(totalAmount, percentMaster, percentSalon);
+    const masterShare = calculateBaseMasterShare(totalAmount, percentMaster, percentSalon, totalDiscount);
 
     return {
         masterShare,

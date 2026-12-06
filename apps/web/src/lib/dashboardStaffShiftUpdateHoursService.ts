@@ -5,7 +5,9 @@ import type { FinanceCommandClient } from '@/lib/staffShift/financeCommand';
 
 export type DashboardShiftHoursAdminLike = FinanceCommandClient;
 type Shift = { id: string; biz_id: string; status: string; ledger_revision: number; total_amount: number | null;
-    consumables_amount: number | null; percent_master: number | null; percent_salon: number | null; hourly_rate: number | null };
+    consumables_amount: number | null; percent_master: number | null; percent_salon: number | null; hourly_rate: number | null;
+    /** 20261216090000: promotion/package benefits and tips of the lines (absent before it: 0). */
+    discount_amount?: number | null; tips_amount?: number | null };
 export type UpdateShiftHoursResult = { ok: true; data: { shift: Record<string, unknown> } } |
     { ok: false; error: 'validation' | 'forbidden' | 'not_found' | 'internal'; message: string; status: number };
 function failure(error: { code?: string; message?: string }): UpdateShiftHoursResult {
@@ -31,6 +33,7 @@ export async function updateDashboardShiftHours({ admin, bizId, shiftId, actorId
     const amounts = [shift.total_amount, shift.consumables_amount, shift.percent_master, shift.percent_salon, shift.hourly_rate];
     if (amounts.some(value => value !== null && (typeof value !== 'number' || !Number.isFinite(value) || value < 0))) return failure({});
     const financials = calculateShiftFinancials({ totalAmount: Number(shift.total_amount ?? 0), totalConsumables: Number(shift.consumables_amount ?? 0),
+        totalDiscount: Number(shift.discount_amount ?? 0), totalTips: Number(shift.tips_amount ?? 0),
         percentMaster: Number(shift.percent_master ?? 60), percentSalon: Number(shift.percent_salon ?? 40), hoursWorked,
         hourlyRate: shift.hourly_rate === null ? null : Number(shift.hourly_rate) });
     const { data: receipt, error: commitError } = await admin.rpc('adjust_closed_shift_hours_command', {

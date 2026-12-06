@@ -1,3 +1,5 @@
+import { calculateTotalConsumables, calculateTotalDiscount, calculateTotalServiceAmount, calculateTotalTips } from '@core-domain/finance/items';
+
 import { calculateShiftFinancials, type ShiftFinancials } from '@/lib/financeDomain/shift';
 import { logDebug } from '@/lib/log';
 
@@ -17,6 +19,8 @@ export type CloseShiftItemInput = {
     amount?: number | null;
     consumablesAmount?: number | null;
     consumables_amount?: number | null;
+    discountAmount?: number | null;
+    tipAmount?: number | null;
 };
 
 export type StaffFinanceSettings = {
@@ -32,9 +36,6 @@ export type CloseStaffShiftInput = {
     /** The saved shift ledger. Totals come only from it: an empty ledger closes with 0 (R25-01). */
     items: CloseShiftItemInput[];
 };
-
-/** Money is stored as numeric(12,2); summing floats in JS must not leave 0.0000000002 behind (R25-02). */
-const toCents = (value: number) => Math.round(value * 100) / 100;
 
 export type CloseStaffShiftDomainResult =
     | {
@@ -83,20 +84,20 @@ export function closeStaffShiftUseCase(
 
     const safeItems = Array.isArray(items) ? items : [];
 
-    const totalServiceAmount = safeItems.reduce((sum, raw) => {
+    // Money is numeric(12,2): totals are summed in tyiyn, never as floats (R25-02).
+    const lines = safeItems.map((raw) => {
         const it = raw ?? {};
-        const value = Number(it.serviceAmount ?? it.amount ?? 0);
-        return sum + (Number.isFinite(value) && value > 0 ? value : 0);
-    }, 0);
-
-    const totalConsumablesFromItems = safeItems.reduce((sum, raw) => {
-        const it = raw ?? {};
-        const value = Number(it.consumablesAmount ?? it.consumables_amount ?? 0);
-        return sum + (Number.isFinite(value) && value > 0 ? value : 0);
-    }, 0);
-
-    const totalAmount = toCents(totalServiceAmount);
-    const totalConsumables = toCents(totalConsumablesFromItems);
+        return {
+            serviceAmount: Number(it.serviceAmount ?? it.amount ?? 0),
+            consumablesAmount: Number(it.consumablesAmount ?? it.consumables_amount ?? 0),
+            discountAmount: Number(it.discountAmount ?? 0),
+            tipAmount: Number(it.tipAmount ?? 0),
+        };
+    });
+    const totalAmount = calculateTotalServiceAmount(lines);
+    const totalConsumables = calculateTotalConsumables(lines);
+    const totalDiscount = calculateTotalDiscount(lines);
+    const totalTips = calculateTotalTips(lines);
 
     let hoursWorked: number | null = null;
 
@@ -117,6 +118,8 @@ export function closeStaffShiftUseCase(
     const financials = calculateShiftFinancials({
         totalAmount,
         totalConsumables,
+        totalDiscount,
+        totalTips,
         percentMaster,
         percentSalon,
         hoursWorked,

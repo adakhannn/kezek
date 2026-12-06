@@ -19,7 +19,8 @@ export function calculateDisplayShares(
     if (isOpen && guaranteedAmount !== null && guaranteedAmount !== undefined) {
         const topupAmount = calculateTopupAmount(guaranteedAmount, baseMasterShare);
         const finalMasterShare = guaranteedAmount > baseMasterShare ? guaranteedAmount : baseMasterShare;
-        const finalSalonShare = fromMoneyCents(Math.max(0, toMoneyCents(baseSalonShare) - toMoneyCents(topupAmount)));
+        // May be negative: the salon pays the top-up to the hourly minimum (FINANCE_RULES 7).
+        const finalSalonShare = fromMoneyCents(toMoneyCents(baseSalonShare) - toMoneyCents(topupAmount));
 
         return {
             masterShare: Math.round(finalMasterShare * 100) / 100,

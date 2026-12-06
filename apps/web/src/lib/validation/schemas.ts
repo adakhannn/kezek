@@ -129,6 +129,15 @@ export const shiftItemSchema = z.object({
         .default(0),
     bookingId: z.string().uuid().optional().nullable(),
     createdAt: z.string().optional().nullable(),
+    // 20261216090000: how the client paid (a package booking row is always "package", set by the save)
+    // and the tip (100% to the master, outside the turnover and the percentage).
+    paymentMethod: z.enum(['cash', 'card', 'transfer', 'package']).optional(),
+    tipAmount: z.number()
+        .nonnegative('Tip cannot be negative')
+        .max(100000000, 'Tip too large (maximum 100,000,000)')
+        .optional(),
+    // Read-only: the discount is derived by the save from the booking's benefit; an echoed value is ignored.
+    discountAmount: z.number().nonnegative().max(1000000000000).optional().nullable(),
 }).strict();
 
 /**
@@ -225,6 +234,19 @@ export const usersSearchSchema = z.object({
     q: z.string().trim().min(1),
     page: z.number().int().optional().default(1),
     perPage: z.number().int().optional().default(50),
+}).strict();
+
+/** GET /api/dashboard/finance/cash-report: one business day (default: today), one branch or all. */
+export const cashReportQuerySchema = z.object({
+    date: dateStringSchema.optional(),
+    branchId: uuidSchema.optional(),
+}).strict();
+
+/** GET /api/dashboard/finance/lines: shift lines of a period (at most 366 days), one branch or all. */
+export const shiftLinesQuerySchema = z.object({
+    dateFrom: dateStringSchema,
+    dateTo: dateStringSchema,
+    branchId: uuidSchema.optional(),
 }).strict();
 
 /**

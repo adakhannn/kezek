@@ -190,4 +190,10 @@ export const serverStaffEn = {
     'server.staff.linkCardNotFound': 'The card was not found or is already linked to an account',
     'server.staff.linkCardHasInvitation': 'This card already has an invitation. Cancel it to invite someone else.',
     'server.staff.linkPersonInvitedElsewhere': 'This person is already invited to another card. Cancel that invitation to invite them here.',
+    'server.staff.shiftBookingRowLocked': 'A row linked to a client booking cannot be removed or linked to another booking once saved.',
+    'server.staff.cashReportFailed': 'Could not load the cash report',
+    'server.staff.exportFailed': 'Could not export the shift lines',
+    'server.staff.exportOwnerOnly': 'Only the business owner can export',
+    'server.staff.exportTooLarge': 'Too many lines in the period. Choose a shorter period.',
+    'server.staff.reportPeriodInvalid': 'Invalid report period: at most 366 days.',
 } as const;

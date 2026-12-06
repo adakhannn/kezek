@@ -223,13 +223,13 @@ export async function runDashboardStaffShiftClose({
 
     const typedResult = rpcResult as CloseStaffShiftRpcResult | null;
     if (!typedResult?.ok) {
-        const message = typedResult?.error || 'Не удалось закрыть смену';
-        logError('DashboardStaffShiftClose', 'RPC returned error', { error: message, result: rpcResult });
+        // close_staff_shift_safe may return the raw SQL error text: it is logged, never sent to the client.
+        logError('DashboardStaffShiftClose', 'RPC returned error', { error: typedResult?.error ?? null, result: rpcResult });
         return {
             ok: false,
             statusCode: 500,
             errorType: 'internal',
-            message,
+            message: 'Не удалось закрыть смену',
         };
     }
 

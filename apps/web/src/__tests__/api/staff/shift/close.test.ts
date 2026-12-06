@@ -71,7 +71,7 @@ describe('/api/staff/shift/close', () => {
         const response = await POST(request({ totalAmount: 0, consumablesAmount: 0 }));
         expect(response.status).toBe(200);
         expect(admin.rpc).toHaveBeenCalledWith('close_staff_shift_command', expect.objectContaining({
-            p_calculation: expect.objectContaining({ hoursWorked: 8, guaranteedAmount: 800, topupAmount: 800, finalMasterShare: 800, finalSalonShare: 0 }),
+            p_calculation: expect.objectContaining({ hoursWorked: 8, guaranteedAmount: 800, topupAmount: 800, finalMasterShare: 800, finalSalonShare: -800 }),
         }));
     });
 

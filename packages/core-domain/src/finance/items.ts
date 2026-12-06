@@ -4,9 +4,38 @@
 
 import { fromMoneyCents, toMoneyCents } from './money';
 
+/** A shift line. Tips go 100% to the master and are outside the turnover; the discount is the promotion
+ * or package benefit the salon pays for (the master's percent is taken from turnover + discount). */
 export interface ShiftItem {
     serviceAmount?: number | null;
     consumablesAmount?: number | null;
+    discountAmount?: number | null;
+    tipAmount?: number | null;
+}
+
+/** The payment methods of a shift line (staff_shift_items.payment_method). */
+export const SHIFT_PAYMENT_METHODS = ['cash', 'card', 'transfer', 'package'] as const;
+export type ShiftPaymentMethod = (typeof SHIFT_PAYMENT_METHODS)[number];
+
+export function isShiftPaymentMethod(value: unknown): value is ShiftPaymentMethod {
+    return typeof value === 'string' && (SHIFT_PAYMENT_METHODS as readonly string[]).includes(value);
+}
+
+function sumNonNegative(items: ShiftItem[], pick: (item: ShiftItem) => number | null | undefined): number {
+    return fromMoneyCents(items.reduce((sum, it) => {
+        const amount = pick(it ?? {});
+        return sum + (typeof amount === 'number' && Number.isFinite(amount) && amount >= 0 ? toMoneyCents(amount) : 0);
+    }, 0));
+}
+
+/** Sum of the lines' discounts (promotion/package benefits the salon pays for). */
+export function calculateTotalDiscount(items: ShiftItem[]): number {
+    return sumNonNegative(items, (item) => item.discountAmount);
+}
+
+/** Sum of the lines' tips (100% to the master, outside the turnover and the percentage). */
+export function calculateTotalTips(items: ShiftItem[]): number {
+    return sumNonNegative(items, (item) => item.tipAmount);
 }
 
 export interface ShiftAdjustment {

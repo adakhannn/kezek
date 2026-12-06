@@ -164,14 +164,32 @@ test('joined service shapes are normalized without mutating or recreating bookin
             { services: null }, { services: [] }], error: null },
     });
     const result = await getShiftData({ ...options, supabase: client });
+    const noPrice = { service_id: null, price_from: null, price_to: null };
     expect(result.bookings.map(row => [row.id, row.services])).toEqual([
-        ['booking-unit', service], ['extra-only', { name_ru: 'B', name_ky: null, name_en: null }],
-        ['object', { name_ru: 'C', name_ky: null, name_en: null }], ['missing', null],
+        ['booking-unit', { ...service, ...noPrice }], ['extra-only', { name_ru: 'B', name_ky: null, name_en: null, ...noPrice }],
+        ['object', { name_ru: 'C', name_ky: null, name_en: null, ...noPrice }], ['missing', null],
     ]);
     expect(result.services).toEqual([service, { name_ru: 'B', name_ky: null, name_en: null }]);
     expect(reads.find(read => read.table === 'bookings')?.methods).toEqual(expect.arrayContaining([
         ['eq', 'staff_id', 'staff-unit'], ['neq', 'status', 'cancelled'],
     ]));
+});
+
+test('bookings carry the service id, its price range and the catalog price of all services', async () => {
+    const base = { client_name: null, client_phone: null, start_at: today.toISOString() };
+    const cut = { id: 'svc-cut', name_ru: 'Стрижка', price_from: 1000, price_to: 1501 };
+    const color = { id: 'svc-color', name_ru: 'Окрашивание', price_from: 3000, price_to: null };
+    const { client, reads } = makeClient({
+        'bookings:list': { data: [
+            { ...base, id: 'complex', services: cut, booking_services: [{ service: cut }, { service: color }, { service: null }] },
+            { ...base, id: 'single', services: { ...cut, price_from: null }, booking_services: [] },
+            { ...base, id: 'free', services: { id: 'svc-free', name_ru: 'Консультация' }, booking_services: null },
+        ], error: null },
+    });
+    const result = await getShiftData({ ...options, supabase: client });
+    expect(result.bookings.map(row => [row.id, row.catalog_amount, row.services?.service_id, row.services?.price_from, row.services?.price_to]))
+        .toEqual([['complex', 4250.5, 'svc-cut', 1000, 1501], ['single', 1501, 'svc-cut', null, 1501], ['free', 0, 'svc-free', null, null]]);
+    expect(reads.find(read => read.table === 'bookings')?.methods[0]?.[1]).toEqual(expect.stringContaining('price_from, price_to'));
 });
 
 test('open shift hours and joined-item order are read projections; payload preserves item identity', async () => {
@@ -192,7 +210,7 @@ test('open shift hours and joined-item order are read projections; payload prese
     expect(reads.some(read => read.table === 'staff_shift_items')).toBe(false);
     expect(buildFinanceResponsePayload(result).today.items[1]).toEqual({
         id: 'b', clientName: '', serviceName: '', serviceAmount: 0, consumablesAmount: 0,
-        bookingId: null, createdAt: item.created_at,
+        bookingId: null, createdAt: item.created_at, discountAmount: 0, tipAmount: 0, paymentMethod: 'cash',
     });
 });
 

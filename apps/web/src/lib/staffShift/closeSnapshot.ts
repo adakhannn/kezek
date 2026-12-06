@@ -7,6 +7,10 @@ export type ShiftCloseSnapshot = {
     shift: { id: string; staff_id: string; biz_id: string; shift_date: string; status: 'open' | 'closed'; opened_at: string | null; ledger_revision: number };
     staff: { percent_master: number | null; percent_salon: number | null; hourly_rate: number | null };
     items: SavedShiftLedgerRow[]; timezone: string; closeBoundary: string; dayStart: string; dayHours: number;
+    /** Forgotten-shift close time (20261216090000): scheduled end, else the last booking or line, within the day. */
+    autoCloseAt?: string | null;
+    /** The business owner: the cron re-saves the ledger as them to refresh a benefit price. */
+    ownerId?: string | null;
 };
 export function validateCloseSnapshot(value: unknown): ShiftCloseSnapshot {
     const snapshot = value as ShiftCloseSnapshot | null;
@@ -25,7 +29,19 @@ export async function readShiftCloseSnapshot(client: ReportClient, bizId: string
     return snapshot;
 }
 export function shiftCloseTime(snapshot: ShiftCloseSnapshot, now: Date): Date {
-    const closedAt = new Date(Math.min(now.getTime(), Date.parse(snapshot.closeBoundary)));
+    return checkedCloseTime(snapshot, new Date(Math.min(now.getTime(), Date.parse(snapshot.closeBoundary))));
+}
+/**
+ * When the cron closes a forgotten shift: the scheduled end of the day, else the end of the last booking or
+ * line (autoCloseAt, computed by the database), never after the day boundary. Before 20261216090000 the
+ * snapshot has no autoCloseAt and the boundary is used, as before.
+ */
+export function autoShiftCloseTime(snapshot: ShiftCloseSnapshot, now: Date): Date {
+    const auto = snapshot.autoCloseAt ? Date.parse(snapshot.autoCloseAt) : NaN;
+    const limit = Math.min(now.getTime(), Date.parse(snapshot.closeBoundary));
+    return checkedCloseTime(snapshot, new Date(Number.isFinite(auto) ? Math.min(auto, limit) : limit));
+}
+function checkedCloseTime(snapshot: ShiftCloseSnapshot, closedAt: Date): Date {
     if (snapshot.shift.opened_at && (closedAt.getTime() < Date.parse(snapshot.shift.opened_at) || Date.parse(snapshot.shift.opened_at) < Date.parse(snapshot.dayStart))) throw new Error('needs_review: opened_at is outside the shift day');
     return closedAt;
 }

@@ -15,8 +15,42 @@ test('claims a bounded complete batch and closes at the business-local end of th
     const db = setup(); expect(await run(db)).toMatchObject({ ok: true, data: { closed: 1, total: 1, attempted: 1, pending: 0, hasMore: false } });
     expect(db.rpc).toHaveBeenCalledWith('claim_overdue_staff_shifts', expect.objectContaining({ p_limit: CLOSE_SHIFTS_BATCH_SIZE, p_now: '2026-10-20T01:00:00.000Z' }));
     expect(db.rpc).toHaveBeenCalledWith('close_staff_shift_command', expect.objectContaining({ p_actor_id: null, p_expected_revision: 4,
-        p_calculation: expect.objectContaining({ closedAt: '2026-10-12T18:00:00.000Z', hoursWorked: 15, totalAmount: 500, totalConsumables: 100, guaranteedAmount: 1500, finalMasterShare: 1500, finalSalonShare: 0 }) }));
+        p_calculation: expect.objectContaining({ closedAt: '2026-10-12T18:00:00.000Z', hoursWorked: 15, totalAmount: 500, totalConsumables: 100, guaranteedAmount: 1500, finalMasterShare: 1500, finalSalonShare: -900 }) }));
     expect(db.from).not.toHaveBeenCalled();
+});
+test('a forgotten shift closes at autoCloseAt (scheduled end or last activity), not at the end of the day', async () => {
+    const db = setup({ rows: [{ ...snapshot, autoCloseAt: '2026-10-12T11:00:00Z', ownerId: 'owner-1' }] });
+    expect(await run(db)).toMatchObject({ ok: true, data: { closed: 1 } });
+    expect(db.rpc).toHaveBeenCalledWith('close_staff_shift_command', expect.objectContaining({
+        p_calculation: expect.objectContaining({ closedAt: '2026-10-12T11:00:00.000Z', hoursWorked: 8, guaranteedAmount: 800, totalDiscount: 0, totalTips: 0 }) }));
+});
+test('autoCloseAt after the day boundary is capped at the boundary', async () => {
+    const db = setup({ rows: [{ ...snapshot, autoCloseAt: '2026-10-13T11:00:00Z' }] });
+    expect(await run(db)).toMatchObject({ ok: true });
+    expect(db.rpc).toHaveBeenCalledWith('close_staff_shift_command', expect.objectContaining({ p_calculation: expect.objectContaining({ closedAt: '2026-10-12T18:00:00.000Z' }) }));
+});
+test('SHIFT_PRICING_CHANGED: the ledger is re-saved as the owner and the close retried once with the fresh snapshot', async () => {
+    const fresh = { ...snapshot, autoCloseAt: '2026-10-12T11:00:00Z', ownerId: 'owner-1', shift: { ...shift, ledger_revision: 6 },
+        items: [{ ...items[0], service_amount: 1000, discount_amount: 0, tip_amount: 50, payment_method: 'card' }] };
+    let closes = 0;
+    const db = { from: jest.fn(), rpc: jest.fn(async (name: string) => {
+        if (name === 'claim_overdue_staff_shifts') return { data: { rows: [{ ...snapshot, ownerId: 'owner-1', items: [{ ...items[0], tip_amount: 50, payment_method: 'card', client_name: 'A', service_name: 'S' }] }], hasMore: false }, error: null };
+        if (name === 'close_staff_shift_command') return (closes++ === 0) ? { data: null, error: { code: '40001', message: 'SHIFT_PRICING_CHANGED' } } : { data: { ok: true, action: 'closed' }, error: null };
+        if (name === 'save_staff_shift_command') return { data: { ok: true }, error: null };
+        if (name === 'read_staff_shift_close_snapshot') return { data: fresh, error: null };
+        return { data: null, error: null };
+    }) };
+    expect(await run(db as never)).toMatchObject({ ok: true, data: { closed: 1 } });
+    expect(db.rpc).toHaveBeenCalledWith('save_staff_shift_command', expect.objectContaining({ p_actor_id: 'owner-1', p_expected_revision: 4, p_expected_shift_id: 'shift-1',
+        p_items: [{ id: 'item-1', clientName: 'A', serviceName: 'S', serviceAmount: 500, consumablesAmount: 100, tipAmount: 50, paymentMethod: 'card', bookingId: 'booking-1' }] }));
+    const calls = db.rpc.mock.calls.filter(([name]) => name === 'close_staff_shift_command') as unknown as Array<[string, { p_expected_revision: number; p_calculation: { totalAmount: number } }]>;
+    expect(calls).toHaveLength(2);
+    expect(calls[1][1]).toMatchObject({ p_expected_revision: 6, p_calculation: { totalAmount: 1000 } });
+});
+test('SHIFT_PRICING_CHANGED without an owner is reported for review, not retried', async () => {
+    const db = setup({ closeError: { code: '40001', message: 'SHIFT_PRICING_CHANGED' } });
+    expect(await run(db)).toMatchObject({ ok: false, details: { errors: [expect.stringContaining('needs_review')] } });
+    expect(closeCalls(db)).toHaveLength(1);
 });
 test('complete legacy ledger over 1000 items contributes every amount', async () => {
     const rows = Array.from({ length: 1501 }, (_, i) => ({ ...items[0], id: 'item-' + i, booking_id: null, service_amount: i % 11, consumables_amount: 0.5 }));

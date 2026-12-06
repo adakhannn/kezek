@@ -1,7 +1,6 @@
 import { isShiftDurationWithinDay } from '@core-domain/finance/guarantee';
 import type { SupabaseClient } from '@supabase/supabase-js';
 
-import { publicErrorMessage } from '@/lib/apiErrorHandler';
 import { logError } from '@/lib/log';
 import { readNotificationLocales, sendShiftCloseNotification } from '@/lib/notifications/shiftNotifications';
 import { measurePerformance } from '@/lib/performanceServer';
@@ -169,9 +168,8 @@ export async function runStaffShiftClose(params: {
             ok: false,
             statusCode: 500,
             errorType: 'internal',
-            message:
-                loadError.message ||
-                'Не удалось загрузить данные смены. Проверьте подключение к интернету и попробуйте снова.',
+            // The database text stays in the log (Sentry); the client gets a fixed message.
+            message: 'Не удалось загрузить данные смены. Проверьте подключение к интернету и попробуйте снова.',
         };
     }
 
@@ -262,9 +260,9 @@ export async function runStaffShiftClose(params: {
 
     const typedResult = rpcResult as CloseStaffShiftRpcResult | null;
     if (!typedResult || !typedResult.ok) {
-        const errorMessage = typedResult?.error || 'Не удалось закрыть смену';
-        logError('StaffShiftCloseService', 'RPC returned error', { error: errorMessage, result: rpcResult });
-        return { ok: false, statusCode: 500, errorType: 'internal', message: publicErrorMessage(errorMessage, 'Не удалось закрыть смену') };
+        // close_staff_shift_safe may return the raw SQL error text: it is logged, never sent to the client.
+        logError('StaffShiftCloseService', 'RPC returned error', { error: typedResult?.error ?? null, result: rpcResult });
+        return { ok: false, statusCode: 500, errorType: 'internal', message: 'Не удалось закрыть смену' };
     }
 
     const updatedShift = typedResult.shift;

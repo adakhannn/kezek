@@ -10,6 +10,10 @@ import { calculateBaseShares } from './shares';
 export interface ShiftFinancials {
     totalAmount: number;
     totalConsumables: number;
+    /** Promotion/package benefits of the lines; the master's percent is taken from totalAmount + totalDiscount. */
+    totalDiscount: number;
+    /** Tips: 100% to the master, outside the turnover, the percentage and finalMasterShare. */
+    totalTips: number;
     baseMasterShare: number;
     baseSalonShare: number;
     guaranteedAmount: number;
@@ -28,6 +32,8 @@ export interface CalculateShiftFinancialsOptions {
     hoursWorked: number | null;
     hourlyRate: number | null;
     paymentMode?: PaymentMode;
+    totalDiscount?: number | null;
+    totalTips?: number | null;
 }
 
 export function calculateShiftFinancials(
@@ -42,6 +48,8 @@ export function calculateShiftFinancials(
         hourlyRate,
         paymentMode = 'percent_with_guarantee',
     } = options;
+    const totalDiscount = fromMoneyCents(Math.max(0, toMoneyCents(options.totalDiscount ?? 0)));
+    const totalTips = fromMoneyCents(Math.max(0, toMoneyCents(options.totalTips ?? 0)));
 
     const safeMaster = Number.isFinite(percentMaster) && percentMaster >= 0 ? percentMaster : 60;
     const safeSalon = Number.isFinite(percentSalon) && percentSalon >= 0 ? percentSalon : 40;
@@ -54,12 +62,15 @@ export function calculateShiftFinancials(
         totalConsumables,
         percentMaster,
         percentSalon,
+        totalDiscount,
     );
 
     if (paymentMode === 'percent_only') {
         return {
             totalAmount,
             totalConsumables,
+            totalDiscount,
+            totalTips,
             baseMasterShare,
             baseSalonShare,
             guaranteedAmount: 0,
@@ -75,11 +86,15 @@ export function calculateShiftFinancials(
     const topupAmount = calculateTopupAmount(guaranteedAmount, baseMasterShare);
 
     const finalMasterShare = guaranteedAmount > baseMasterShare ? guaranteedAmount : baseMasterShare;
-    const finalSalonShare = fromMoneyCents(Math.max(0, toMoneyCents(baseSalonShare) - toMoneyCents(topupAmount)));
+    // The salon share may be negative: the salon pays the hourly minimum top-up out of its cash
+    // (FINANCE_RULES 7). Master + salon = turnover + consumables.
+    const finalSalonShare = fromMoneyCents(toMoneyCents(baseSalonShare) - toMoneyCents(topupAmount));
 
     return {
         totalAmount,
         totalConsumables,
+        totalDiscount,
+        totalTips,
         baseMasterShare,
         baseSalonShare,
         guaranteedAmount,

@@ -14,6 +14,13 @@ export type SavedShiftLedgerRow = {
     service_amount: number | null;
     consumables_amount: number | null;
     booking_id: string | null;
+    /** 20261216090000; absent before that migration is applied (read as 0 / cash). */
+    discount_amount?: number | null;
+    tip_amount?: number | null;
+    payment_method?: string | null;
+    client_name?: string | null;
+    service_name?: string | null;
+    created_at?: string | null;
 };
 
 export function savedShiftLedgerItems(rows: SavedShiftLedgerRow[]) {
@@ -21,6 +28,8 @@ export function savedShiftLedgerItems(rows: SavedShiftLedgerRow[]) {
         id: row.id,
         serviceAmount: Number(row.service_amount ?? 0),
         consumablesAmount: Number(row.consumables_amount ?? 0),
+        discountAmount: Number(row.discount_amount ?? 0),
+        tipAmount: Number(row.tip_amount ?? 0),
         bookingId: row.booking_id,
     }));
 }

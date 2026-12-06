@@ -190,4 +190,10 @@ export const serverStaffRu = {
     'server.staff.linkCardNotFound': 'Карточка не найдена или уже связана с аккаунтом',
     'server.staff.linkCardHasInvitation': 'Для этой карточки уже есть приглашение. Отмените его, чтобы пригласить другого человека.',
     'server.staff.linkPersonInvitedElsewhere': 'Этого человека уже пригласили в другую карточку. Отмените то приглашение, чтобы пригласить его сюда.',
+    'server.staff.shiftBookingRowLocked': 'Строку с записью клиента нельзя удалить или привязать к другой записи после сохранения.',
+    'server.staff.cashReportFailed': 'Не удалось получить кассовый отчёт',
+    'server.staff.exportFailed': 'Не удалось выгрузить строки смен',
+    'server.staff.exportOwnerOnly': 'Выгрузку может сделать только владелец бизнеса',
+    'server.staff.exportTooLarge': 'Слишком много строк за период. Выберите период короче.',
+    'server.staff.reportPeriodInvalid': 'Неверный период отчёта: не больше 366 дней.',
 } as const;

@@ -3,6 +3,8 @@
  * Унифицированная логика для использования в разных API endpoints
  */
 
+import { isShiftPaymentMethod, type ShiftPaymentMethod } from '@core-domain/finance/items';
+import { fromMoneyCents, sumMoney, toMoneyCents } from '@core-domain/finance/money';
 import type { SupabaseClient } from '@supabase/supabase-js';
 
 import { readFinanceCalendar, type FinanceCalendar } from '@/lib/finance/calendar';
@@ -11,6 +13,25 @@ import { logError, logDebug } from '@/lib/log';
 import { explicitSchedulingEnabled } from '@/lib/scheduling/config';
 import { readScheduledDay } from '@/lib/scheduling/read';
 import { readStaffPrivateFields } from '@/lib/staffPrivateFields';
+
+type BookingServiceRow = {
+    id?: string | null; name_ru: string; name_ky?: string | null; name_en?: string | null;
+    price_from?: number | null; price_to?: number | null;
+};
+
+/**
+ * The catalog price of a booking, the same rule as private.booking_catalog_amount
+ * (20261125140000): every service line counts, the midpoint of price_from..price_to rounded to tyiyn
+ * when both are set, else whichever is set, else 0.
+ */
+export function bookingCatalogAmount(lines: BookingServiceRow[]): number {
+    return sumMoney(lines.map((line) => {
+        const from = line.price_from == null ? null : Number(line.price_from);
+        const to = line.price_to == null ? null : Number(line.price_to);
+        if (from != null && to != null) return fromMoneyCents(Math.round((toMoneyCents(from) + toMoneyCents(to)) / 2));
+        return from ?? to ?? 0;
+    }));
+}
 
 export interface ShiftDataServiceOptions {
     supabase: SupabaseClient;
@@ -45,6 +66,9 @@ export interface ShiftDataServiceResult {
             hourly_rate?: number | null;
             guaranteed_amount?: number;
             topup_amount?: number;
+            discount_amount?: number | null;
+            tips_amount?: number | null;
+            auto_closed?: boolean | null;
         } | null;
         items: Array<{
             id: string;
@@ -55,6 +79,9 @@ export interface ShiftDataServiceResult {
             note: string | null;
             booking_id: string | null;
             created_at: string;
+            discount_amount?: number | null;
+            tip_amount?: number | null;
+            payment_method?: string | null;
         }>;
     };
     bookings: Array<{
@@ -62,10 +89,15 @@ export interface ShiftDataServiceResult {
         client_name: string | null;
         client_phone: string | null;
         start_at: string;
+        /** The booking's catalog price, all its services (the private.booking_catalog_amount rule). */
+        catalog_amount: number;
         services: {
             name_ru: string;
             name_ky: string | null;
             name_en: string | null;
+            service_id: string | null;
+            price_from: number | null;
+            price_to: number | null;
         } | null;
     }>;
     services: Array<{ name_ru: string; name_ky: string | null; name_en: string | null }>;
@@ -165,9 +197,9 @@ export async function getShiftData({
                 client_name,
                 client_phone,
                 start_at,
-                services:services!bookings_service_id_fkey (name_ru, name_ky, name_en),
+                services:services!bookings_service_id_fkey (id, name_ru, name_ky, name_en, price_from, price_to),
                 booking_services (
-                    service:services (name_ru, name_ky, name_en)
+                    service:services (id, name_ru, name_ky, name_en, price_from, price_to)
                 )
             `,
                 )
@@ -243,15 +275,8 @@ export async function getShiftData({
             client_name: string | null;
             client_phone: string | null;
             start_at: string;
-            services:
-                | { name_ru: string; name_ky?: string | null; name_en?: string | null }
-                | { name_ru: string; name_ky?: string | null; name_en?: string | null }[]
-                | null;
-            booking_services?:
-                | {
-                      service?: { name_ru: string; name_ky?: string | null; name_en?: string | null } | null;
-                  }[]
-                | null;
+            services: BookingServiceRow | BookingServiceRow[] | null;
+            booking_services?: { service?: BookingServiceRow | null }[] | null;
         }> | null;
         error: unknown;
     };
@@ -298,6 +323,9 @@ export async function getShiftData({
         hourly_rate?: number | null;
         guaranteed_amount?: number;
         topup_amount?: number;
+        discount_amount?: number | null;
+        tips_amount?: number | null;
+        auto_closed?: boolean | null;
         staff_shift_items?: Array<{
             id: string;
             client_name: string;
@@ -307,6 +335,9 @@ export async function getShiftData({
             note: string | null;
             booking_id: string | null;
             created_at: string;
+            discount_amount?: number | null;
+            tip_amount?: number | null;
+            payment_method?: string | null;
         }> | null;
     };
 
@@ -333,6 +364,9 @@ export async function getShiftData({
         hourly_rate: shiftWithItems.hourly_rate,
         guaranteed_amount: shiftWithItems.guaranteed_amount,
         topup_amount: shiftWithItems.topup_amount,
+        discount_amount: Number(shiftWithItems.discount_amount ?? 0),
+        tips_amount: Number(shiftWithItems.tips_amount ?? 0),
+        auto_closed: shiftWithItems.auto_closed === true,
     } : null;
 
     // Извлекаем items из объединенного запроса
@@ -388,6 +422,9 @@ export async function getShiftData({
         note: string | null;
         booking_id: string | null;
         created_at: string;
+        discount_amount?: number | null;
+        tip_amount?: number | null;
+        payment_method?: string | null;
     }> = [];
     
     if (itemsFromJoin && Array.isArray(itemsFromJoin)) {
@@ -426,15 +463,8 @@ export async function getShiftData({
             client_name: string | null;
             client_phone: string | null;
             start_at: string;
-            services:
-                | { name_ru: string; name_ky?: string | null; name_en?: string | null }
-                | { name_ru: string; name_ky?: string | null; name_en?: string | null }[]
-                | null;
-            booking_services?:
-                | {
-                      service?: { name_ru: string; name_ky?: string | null; name_en?: string | null } | null;
-                  }[]
-                | null;
+            services: BookingServiceRow | BookingServiceRow[] | null;
+            booking_services?: { service?: BookingServiceRow | null }[] | null;
         }) => {
             const baseServices = Array.isArray(booking.services)
                 ? booking.services
@@ -446,14 +476,14 @@ export async function getShiftData({
                     ? booking.booking_services
                           .map((bs) => bs.service)
                           .filter(
-                              (s): s is { name_ru: string; name_ky?: string | null; name_en?: string | null } =>
+                              (s): s is BookingServiceRow =>
                                   !!s && typeof s === 'object' && typeof s.name_ru === 'string',
                           )
                     : [];
 
             // Убираем дубликаты по name_ru: базовая услуга может повторяться в booking_services
             const seenNames = new Set<string>();
-            const allServices: Array<{ name_ru: string; name_ky?: string | null; name_en?: string | null }> = [];
+            const allServices: BookingServiceRow[] = [];
             for (const svc of [...baseServices, ...extraServices]) {
                 const key = (svc.name_ru || '').trim();
                 if (key && !seenNames.has(key)) {
@@ -468,6 +498,7 @@ export async function getShiftData({
                     client_name: booking.client_name,
                     client_phone: booking.client_phone,
                     start_at: booking.start_at,
+                    catalog_amount: bookingCatalogAmount((booking.booking_services?.length ?? 0) > 0 ? extraServices : baseServices),
                     services: null,
                 };
             }
@@ -479,10 +510,15 @@ export async function getShiftData({
                 client_name: booking.client_name,
                 client_phone: booking.client_phone,
                 start_at: booking.start_at,
+                // A complex booking lists every service (the primary one too) in booking_services.
+                catalog_amount: bookingCatalogAmount((booking.booking_services?.length ?? 0) > 0 ? extraServices : baseServices),
                 services: {
                     name_ru: first.name_ru || '',
                     name_ky: first.name_ky ?? null,
                     name_en: first.name_en ?? null,
+                    service_id: first.id ?? null,
+                    price_from: first.price_from ?? null,
+                    price_to: first.price_to ?? null,
                 },
             };
         },
@@ -612,6 +648,11 @@ export type FinanceResponsePayloadItem = {
     serviceName: string;
     serviceAmount: number;
     consumablesAmount: number;
+    /** Promotion/package benefit of the booking (read-only, set by the save). */
+    discountAmount: number;
+    /** Tip: 100% to the master, outside the turnover. */
+    tipAmount: number;
+    paymentMethod: ShiftPaymentMethod;
     bookingId: string | null;
     createdAt: string | null;
 };
@@ -647,6 +688,9 @@ export function buildFinanceResponsePayload(result: ShiftDataServiceResult): Fin
         serviceName: item.service_name || '',
         serviceAmount: item.service_amount || 0,
         consumablesAmount: item.consumables_amount || 0,
+        discountAmount: Number(item.discount_amount ?? 0),
+        tipAmount: Number(item.tip_amount ?? 0),
+        paymentMethod: isShiftPaymentMethod(item.payment_method) ? item.payment_method : 'cash',
         bookingId: item.booking_id || null,
         createdAt: item.created_at ?? null,
     }));

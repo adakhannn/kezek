@@ -2,7 +2,7 @@ import { matchesSavedShiftLedger, savedShiftLedgerItems } from '@/lib/staffShift
 
 test('normalizes null saved amounts without using a client total', () => {
     const saved = savedShiftLedgerItems([{id:'empty',service_amount:null,consumables_amount:null,booking_id:null}]);
-    expect(saved).toEqual([{id:'empty',serviceAmount:0,consumablesAmount:0,bookingId:null}]);
+    expect(saved).toEqual([{id:'empty',serviceAmount:0,consumablesAmount:0,discountAmount:0,tipAmount:0,bookingId:null}]);
     expect(matchesSavedShiftLedger([{}],saved)).toBe(true);
 });
 
