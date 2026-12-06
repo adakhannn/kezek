@@ -17,4 +17,10 @@ export const financeRu = {
     'finance.discountLine': 'Скидка по акции: {amount} — оплачивает салон',
     'finance.bookingLocked': 'Запись уже сохранена в смене — её нельзя заменить',
     'finance.bookingRowLocked': 'Строку с записью клиента нельзя удалить или привязать к другой записи после сохранения.',
+    'finance.topup.master': 'Доплата до минимума',
+    'finance.topup.owner': 'Доплата до минимума (из кассы салона)',
+    'finance.discount': 'Скидки по акциям (оплачивает салон)',
+    'finance.autoClosed': 'Закрыта автоматически — проверьте часы',
+    'finance.autoClosedHint': 'Мастер не закрыл смену, система закрыла её сама по расписанию.',
+    'finance.salonNegativeHint': 'Минус: доплату до минимума или скидку по акции салон оплатил из своей кассы.',
 } as const;

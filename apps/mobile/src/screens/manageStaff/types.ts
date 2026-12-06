@@ -123,6 +123,9 @@ export type StaffFinanceStatsShiftItem = {
     note: string | null;
     booking_id: string | null;
     created_at: string | null;
+    discount_amount?: number | null;
+    tip_amount?: number | null;
+    payment_method?: string | null;
 };
 
 export type StaffFinanceStatsShift = {
@@ -145,6 +148,10 @@ export type StaffFinanceStatsShift = {
     hourly_rate: number | null;
     guaranteed_amount: number;
     topup_amount?: number;
+    /** Wave 2a (absent in older payloads): tips (apart from master_share), discounts, the cron's mark. */
+    tips_amount?: number;
+    discount_amount?: number;
+    auto_closed?: boolean;
     items: StaffFinanceStatsShiftItem[];
 };
 
@@ -199,6 +206,10 @@ export type ManagedShift = {
     guaranteed_amount?: number;
     topup_amount?: number;
     late_minutes?: number;
+    /** Wave 2a (absent in older payloads). */
+    tips_amount?: number | null;
+    discount_amount?: number | null;
+    auto_closed?: boolean | null;
 };
 
 export type ManagedShiftItem = {

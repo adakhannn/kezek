@@ -1,8 +1,11 @@
 import {
     calculateBaseShares,
     calculateDisplayShares,
+    calculateTopupAmount,
     calculateTotalConsumables,
+    calculateTotalDiscount,
     calculateTotalServiceAmount,
+    calculateTotalTips,
 } from '@core-domain/finance';
 
 import type { Locale } from '../../i18n/locale';
@@ -32,6 +35,12 @@ export type ShiftCalculations = {
     masterShare: number;
     salonShare: number;
     displayTotalAmount: number;
+    /** Promotion discounts the salon pays (the master's percent is taken from turnover + discount). */
+    totalDiscount: number;
+    /** Tips: 100% to the master, apart from the share. */
+    totalTips: number;
+    /** «Доплата до минимума (из кассы салона)». */
+    topupAmount: number;
 };
 
 export function shiftCalculations(
@@ -44,6 +53,8 @@ export function shiftCalculations(
 ): ShiftCalculations {
     const totalAmount = calculateTotalServiceAmount(items);
     const totalConsumables = calculateTotalConsumables(items);
+    const totalDiscount = calculateTotalDiscount(items);
+    const totalTips = calculateTotalTips(items);
 
     // A closed shift shows the values stored in the database.
     if (!isOpen && shift) {
@@ -55,12 +66,27 @@ export function shiftCalculations(
             masterShare: Math.round(masterShare * 100) / 100,
             salonShare: Math.round(salonShare * 100) / 100,
             displayTotalAmount: shift.total_amount || 0,
+            totalDiscount: typeof shift.discount_amount === 'number' ? shift.discount_amount : totalDiscount,
+            totalTips: typeof shift.tips_amount === 'number' ? shift.tips_amount : totalTips,
+            topupAmount: Number(shift.topup_amount ?? 0),
         };
     }
 
-    const base = calculateBaseShares(totalAmount, totalConsumables, staffPercentMaster, staffPercentSalon);
+    // Terms frozen at open live on the shift (wave 2a); the staff card is the fallback.
+    const percentMaster = typeof shift?.percent_master === 'number' ? shift.percent_master : staffPercentMaster;
+    const percentSalon = typeof shift?.percent_salon === 'number' ? shift.percent_salon : staffPercentSalon;
+    const base = calculateBaseShares(totalAmount, totalConsumables, percentMaster, percentSalon, totalDiscount);
     const shares = calculateDisplayShares(base.masterShare, base.salonShare, currentGuaranteedAmount, isOpen);
-    return { totalAmount, totalConsumables, masterShare: shares.masterShare, salonShare: shares.salonShare, displayTotalAmount: totalAmount };
+    return {
+        totalAmount,
+        totalConsumables,
+        masterShare: shares.masterShare,
+        salonShare: shares.salonShare,
+        displayTotalAmount: totalAmount,
+        totalDiscount,
+        totalTips,
+        topupAmount: isOpen && currentGuaranteedAmount !== null ? calculateTopupAmount(currentGuaranteedAmount, base.masterShare) : 0,
+    };
 }
 
 /** "Services and materials": the summary card's total and its two parts. */

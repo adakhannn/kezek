@@ -15,7 +15,7 @@ describe('my shift: the live split comes from the shared finance domain (@core-d
     test('the share by percent when there is no hourly minimum', () => {
         expect(computeShiftQuickMetrics(data([item(700, 100), item(300, 0)], null))).toEqual({
             totalAmount: 1000, totalConsumables: 100, baseMasterShare: 600, currentGuaranteed: 0,
-            finalMasterShare: 600, finalSalonShare: 500, topupAmount: 0,
+            finalMasterShare: 600, finalSalonShare: 500, topupAmount: 0, totalTips: 0, totalDiscount: 0,
         });
     });
 
@@ -33,5 +33,23 @@ describe('my shift: the live split comes from the shared finance domain (@core-d
 
     test('no data is an empty shift', () => {
         expect(computeShiftQuickMetrics(undefined)).toMatchObject({ totalAmount: 0, finalMasterShare: 0, finalSalonShare: 0 });
+    });
+
+    test('wave 2a: the percent is taken from turnover + promotion discount, with the terms frozen at open; tips stay apart', () => {
+        const lines: ShiftItem[] = [
+            { ...item(0, 0), discountAmount: 1000, tipAmount: 200 },
+            { ...item(1000, 0), paymentMethod: 'card' },
+        ];
+        const frozen = data(lines, null, [60, 40]);
+        frozen.today.shift = {
+            id: 's', ledger_revision: 1, shift_date: '2026-12-06', status: 'open', opened_at: null, total_amount: 0, consumables_amount: 0,
+            master_share: 0, salon_share: 0, hours_worked: null, hourly_rate: null, guaranteed_amount: 0, percent_master: 50, percent_salon: 50,
+        };
+        // (1000 + 1000) x 50% = 1000 to the master; the salon gets 1000 - 1000 = 0; the 200 tip is the master's on top.
+        expect(computeShiftQuickMetrics(frozen)).toMatchObject({ totalAmount: 1000, totalDiscount: 1000, totalTips: 200, finalMasterShare: 1000, finalSalonShare: 0 });
+    });
+
+    test('the salon share goes below zero when the minimum top-up is larger than it', () => {
+        expect(computeShiftQuickMetrics(data([item(500, 0)], 900))).toMatchObject({ baseMasterShare: 300, topupAmount: 600, finalMasterShare: 900, finalSalonShare: -400 });
     });
 });

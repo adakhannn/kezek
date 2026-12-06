@@ -13,6 +13,7 @@ import { MIN_TOUCH_TARGET } from '../../constants/accessibility';
 import { colors } from '../../constants/colors';
 import { space, typeScale } from '../../constants/theme';
 import { translatePlural, useLanguage } from '../../i18n';
+import { shiftLineNotes } from '../../lib/shiftLine';
 import { formatNumber, formatPrice, formatTime, formatYmd } from '../../utils/format';
 import FinancePeriodPicker from '../manage/finance/FinancePeriodPicker';
 import type { Shift, ShiftStats } from './types';
@@ -154,6 +155,7 @@ function ShiftCard({ shift, timeZone }: { shift: Shift; timeZone?: string | null
                             <Text style={styles.meta}>{translatePlural(t, 'staff.shifts.clientsCount', shift.items.length)}</Text>
                         ) : null}
                     </View>
+                    {shift.auto_closed ? <Text style={styles.warning}>{t('finance.autoClosed')}</Text> : null}
                 </View>
                 <View style={styles.shiftTotal}>
                     <Text style={styles.totalAmount}>{money(shift.master_share)}</Text>
@@ -171,6 +173,12 @@ function ShiftCard({ shift, timeZone }: { shift: Shift; timeZone?: string | null
                 ) : null}
                 {minimumApplied ? (
                     <Text style={[styles.meta, styles.striked]}>{t('staff.shifts.baseShare', { amount: money(shift.base_master_share) })}</Text>
+                ) : null}
+                {(shift.topup_amount ?? 0) > 0 ? (
+                    <Text style={styles.meta}>{`${t('finance.topup.master')}: ${money(shift.topup_amount ?? 0)}`}</Text>
+                ) : null}
+                {(shift.tips_amount ?? 0) > 0 ? (
+                    <Text style={styles.meta}>{t('finance.tipLine', { amount: money(shift.tips_amount ?? 0) })}</Text>
                 ) : null}
                 {shift.hours_worked !== null && shift.hours_worked > 0 ? (
                     <Text style={styles.meta}>{t('staff.shifts.workedHours', { hours: hours(shift.hours_worked) })}</Text>
@@ -197,6 +205,9 @@ function ShiftCard({ shift, timeZone }: { shift: Shift; timeZone?: string | null
                                             {item.client_name || t('staff.shifts.clientNotSpecified')}
                                         </Text>
                                         <Text style={styles.meta} numberOfLines={1}>{item.service_name || '—'}</Text>
+                                        {shiftLineNotes({ paymentMethod: item.payment_method, tipAmount: item.tip_amount, discountAmount: item.discount_amount }, money, t).map((note) => (
+                                            <Text key={note} style={styles.meta}>{note}</Text>
+                                        ))}
                                     </View>
                                     <View style={styles.itemRight}>
                                         <Text style={styles.itemAmount}>{money(item.service_amount)}</Text>
@@ -238,6 +249,7 @@ const styles = StyleSheet.create({
         borderTopColor: colors.border.subtle,
     },
     hint: { ...typeScale.caption, color: colors.text.tertiary },
+    warning: { ...typeScale.caption, color: colors.tone.warning.fg },
     striked: { textDecorationLine: 'line-through', color: colors.text.tertiary },
     items: {
         gap: space.sm,

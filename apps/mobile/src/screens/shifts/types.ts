@@ -7,6 +7,10 @@ export type ShiftItem = {
     note: string | null;
     booking_id: string | null;
     created_at: string | null;
+    /** Wave 2a (absent in older payloads). */
+    discount_amount?: number | null;
+    tip_amount?: number | null;
+    payment_method?: string | null;
 };
 
 export type Shift = {
@@ -25,6 +29,11 @@ export type Shift = {
     hours_worked: number | null;
     hourly_rate: number | null;
     guaranteed_amount: number;
+    /** Wave 2a (absent in older payloads): the salon's top-up to the minimum, tips, discounts, the cron's mark. */
+    topup_amount?: number | null;
+    tips_amount?: number | null;
+    discount_amount?: number | null;
+    auto_closed?: boolean | null;
     items: ShiftItem[];
 };
 

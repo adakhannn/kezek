@@ -207,7 +207,19 @@ describe('finance display (same ledger and domain as the website)', () => {
     test('a closed shift shows the stored shares and total', () => {
         expect(shiftCalculations(items, shift, false, 60, 40, null)).toEqual({
             totalAmount: 1501, totalConsumables: 100, masterShare: 900.6, salonShare: 700.4, displayTotalAmount: 1501,
+            totalDiscount: 0, totalTips: 0, topupAmount: 0,
         });
+        // Wave 2a: the stored top-up, tips and discounts of a closed shift, the salon share as stored (may be negative).
+        expect(shiftCalculations(items, { ...shift, salon_share: -100, topup_amount: 300, tips_amount: 150, discount_amount: 50 }, false, 60, 40, null))
+            .toMatchObject({ salonShare: -100, topupAmount: 300, totalTips: 150, totalDiscount: 50 });
+    });
+
+    test('an open shift takes the terms frozen at open and the percent of turnover + discount', () => {
+        const open = { ...shift, status: 'open' as const, percent_master: 50, percent_salon: 50 };
+        const lines = [{ clientName: 'A', serviceName: '', serviceAmount: 0, consumablesAmount: 0, discountAmount: 1000, tipAmount: 100 }];
+        // Card terms say 60/40, the shift froze 50/50: 1000 x 50% = 500 to the master, the salon pays it (-500).
+        expect(shiftCalculations(lines, open, true, 60, 40, null)).toMatchObject({ masterShare: 500, salonShare: -500, totalDiscount: 1000, totalTips: 100, topupAmount: 0 });
+        expect(shiftCalculations(lines, open, true, 60, 40, 800)).toMatchObject({ masterShare: 800, topupAmount: 300 });
     });
 
     test('an open shift splits live, the rounding remainder and materials go to the business, the guarantee tops up', () => {

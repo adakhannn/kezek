@@ -34,6 +34,14 @@ export type TodayShift = {
         hours_worked: number | null;
         hourly_rate: number | null;
         guaranteed_amount: number;
+        /** Wave 2a (absent in older payloads): terms frozen at open, the closed shift's top-up,
+         * tips and discounts, and the forgotten-shift cron's mark. */
+        percent_master?: number | null;
+        percent_salon?: number | null;
+        topup_amount?: number | null;
+        tips_amount?: number | null;
+        discount_amount?: number | null;
+        auto_closed?: boolean | null;
     } | null;
     items: ShiftItem[];
 };
@@ -90,4 +98,8 @@ export type ShiftQuickMetrics = {
     topupAmount: number;
     baseMasterShare: number;
     currentGuaranteed: number;
+    /** Tips: 100% to the master, apart from the share. */
+    totalTips: number;
+    /** Promotion discounts the salon pays; the master's percent is taken from turnover + discount. */
+    totalDiscount: number;
 };

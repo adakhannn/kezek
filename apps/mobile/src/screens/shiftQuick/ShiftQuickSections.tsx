@@ -258,14 +258,25 @@ export function ShiftQuickSections({
                             value={money(metrics.finalMasterShare)}
                             hint={
                                 metrics.currentGuaranteed > metrics.baseMasterShare
-                                    ? t('staff.shiftQuick.guarantee', { amount: money(metrics.currentGuaranteed) })
+                                    ? [
+                                        t('staff.shiftQuick.guarantee', { amount: money(metrics.currentGuaranteed) }),
+                                        metrics.topupAmount > 0 ? `${t('finance.topup.master')}: ${money(metrics.topupAmount)}` : null,
+                                    ].filter(Boolean).join(' · ')
                                     : undefined
                             }
                             icon="trending-up-outline"
                             tone="success"
                         />
-                        <StatTile label={t('staff.shiftQuick.salon')} value={money(metrics.finalSalonShare)} icon="business-outline" />
+                        <StatTile
+                            label={t('staff.shiftQuick.salon')}
+                            value={money(metrics.finalSalonShare)}
+                            hint={metrics.finalSalonShare < 0 ? t('finance.salonNegativeHint') : undefined}
+                            icon="business-outline"
+                        />
                         <StatTile label={t('staff.shiftQuick.clients')} value={String(items.length)} icon="people-outline" />
+                        {metrics.totalTips > 0 ? (
+                            <StatTile label={t('finance.tips')} value={money(metrics.totalTips)} hint={t('finance.tipHint')} icon="heart-outline" tone="success" />
+                        ) : null}
                     </StatGrid>
                 </Section>
             ) : null}
@@ -274,6 +285,9 @@ export function ShiftQuickSections({
                 // After closing, the master still sees what the day brought: the stored final share.
                 <Section title={t('staff.shiftQuick.summaryTitle')}>
                     <Card variant="plain" padding="md" style={styles.summary} testID="shift-closed-summary">
+                        {shift.auto_closed ? (
+                            <FeedbackBanner variant="warning" compact title={t('finance.autoClosed')} message={t('finance.autoClosedHint')} />
+                        ) : null}
                         <View accessibilityRole="text">
                             {shift.closed_at ? (
                                 <Text style={styles.statusDescription}>
@@ -287,6 +301,12 @@ export function ShiftQuickSections({
                             <KeyValueRow label={t('staff.turnover')} value={money(shift.total_amount)} />
                             {shift.consumables_amount > 0 ? (
                                 <KeyValueRow label={t('staff.consumables')} value={money(shift.consumables_amount)} />
+                            ) : null}
+                            {(shift.topup_amount ?? 0) > 0 ? (
+                                <KeyValueRow label={t('finance.topup.master')} value={money(shift.topup_amount ?? 0)} />
+                            ) : null}
+                            {(shift.tips_amount ?? 0) > 0 ? (
+                                <KeyValueRow label={t('finance.tips')} value={money(shift.tips_amount ?? 0)} />
                             ) : null}
                         </View>
                     </Card>

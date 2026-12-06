@@ -569,4 +569,24 @@ describe('ShiftQuickScreen', () => {
             expect(await getOfflineQueue()).toEqual([]);
         });
     });
+
+    test('a closed shift sums up the top-up, the tips and the forgotten-shift mark (wave 2a)', async () => {
+        mockedApiRequest.mockImplementation(async (endpoint: string) => {
+            if (endpoint === '/api/staff/finance') {
+                return { ok: true, data: financeData({ today: { exists: true, status: 'closed', items: [], shift: {
+                    id: 'shift-1', ledger_revision: 5, shift_date: '2026-06-03', status: 'closed', opened_at: '2026-06-03T03:00:00.000Z',
+                    closed_at: '2026-06-03T13:00:00.000Z', total_amount: 500, consumables_amount: 0, master_share: 900, salon_share: -400,
+                    hours_worked: 9, hourly_rate: 100, guaranteed_amount: 900, topup_amount: 600, tips_amount: 250, auto_closed: true,
+                } } }) };
+            }
+            return { ok: true };
+        });
+        renderWithProviders(<ShiftQuickScreen />);
+
+        expect(await screen.findByText('Закрыта автоматически — проверьте часы')).toBeTruthy();
+        expect(screen.getByText('Доплата до минимума')).toBeTruthy();
+        expect(screen.getByText(/^600\s/)).toBeTruthy();
+        expect(screen.getByText('Чаевые')).toBeTruthy();
+        expect(screen.getByText(/^250\s/)).toBeTruthy();
+    });
 });

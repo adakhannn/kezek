@@ -364,6 +364,9 @@ export default function ManageStaffFinanceScreen() {
 
                     {shift ? (
                         <Section title={t('manageStaff.staff.finance.summary.title')}>
+                            {shift.auto_closed ? (
+                                <FeedbackBanner variant="warning" compact title={t('finance.autoClosed')} message={t('finance.autoClosedHint')} />
+                            ) : null}
                             <StatGrid>
                                 <StatTile
                                     label={t('manageStaff.finance.totalWithConsumables')}
@@ -373,10 +376,19 @@ export default function ManageStaffFinanceScreen() {
                                 <StatTile
                                     label={t('manageStaff.staff.finance.summary.toStaff')}
                                     value={money(calculations.masterShare)}
-                                    hint={guarantee !== null ? `${t('manageStaff.staff.finance.shift.guaranteedPayment')}: ${money(guarantee)}` : undefined}
+                                    hint={[
+                                        guarantee !== null ? `${t('manageStaff.staff.finance.shift.guaranteedPayment')}: ${money(guarantee)}` : null,
+                                        calculations.topupAmount > 0 ? `${t('finance.topup.owner')}: ${money(calculations.topupAmount)}` : null,
+                                        calculations.totalTips > 0 ? t('finance.tipLine', { amount: money(calculations.totalTips) }) : null,
+                                    ].filter(Boolean).join(' · ') || undefined}
                                     tone="success"
                                 />
-                                <StatTile label={t('manageStaff.staff.finance.summary.toBusiness')} value={money(calculations.salonShare)} tone="accent" />
+                                <StatTile
+                                    label={t('manageStaff.staff.finance.summary.toBusiness')}
+                                    value={money(calculations.salonShare)}
+                                    hint={calculations.salonShare < 0 ? t('finance.salonNegativeHint') : undefined}
+                                    tone="accent"
+                                />
                             </StatGrid>
                             {showDetails ? (
                                 <Card variant="plain" padding="md" style={styles.details}>
@@ -384,14 +396,17 @@ export default function ManageStaffFinanceScreen() {
                                     <KeyValueRow label={t('manageStaff.staff.finance.details.serviceAmount')} value={money(calculations.totalAmount)} />
                                     <KeyValueRow label={t('manageStaff.staff.finance.details.consumables')} value={money(calculations.totalConsumables)} />
                                     <KeyValueRow label={t('manageStaff.staff.finance.details.total')} value={money(calculations.totalAmount + calculations.totalConsumables)} emphasis />
+                                    {calculations.totalDiscount > 0 ? <KeyValueRow label={t('finance.discount')} value={money(calculations.totalDiscount)} /> : null}
                                     <View style={ui.divider} />
                                     <Text style={ui.label}>{t('manageStaff.staff.finance.details.distribution')}</Text>
-                                    <KeyValueRow label={t('manageStaff.staff.finance.details.staffShare', { percent: String(data.staffPercentMaster ?? 60) })} value={money(calculations.masterShare)} tone="success" />
+                                    <KeyValueRow label={t('manageStaff.staff.finance.details.staffShare', { percent: String(shift.percent_master ?? data.staffPercentMaster ?? 60) })} value={money(calculations.masterShare)} tone="success" />
+                                    {calculations.topupAmount > 0 ? <KeyValueRow label={t('finance.topup.owner')} value={money(calculations.topupAmount)} /> : null}
                                     <KeyValueRow
-                                        label={t('manageStaff.staff.finance.details.businessShare', { percent: String(data.staffPercentSalon ?? 40) })}
+                                        label={t('manageStaff.staff.finance.details.businessShare', { percent: String(shift.percent_salon ?? data.staffPercentSalon ?? 40) })}
                                         value={money(calculations.salonShare)}
                                         tone="accent"
                                     />
+                                    {calculations.totalTips > 0 ? <KeyValueRow label={t('finance.tips')} value={money(calculations.totalTips)} /> : null}
                                 </Card>
                             ) : null}
                             <Button

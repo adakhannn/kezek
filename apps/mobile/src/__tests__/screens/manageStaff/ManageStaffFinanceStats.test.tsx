@@ -82,3 +82,31 @@ describe('owner period stats: percents of turnover (docs/FINANCE_RULES.md)', () 
         expect(screen.queryByText('50.0% · от оборота')).toBeNull();
     });
 });
+
+describe('a shift card of the owner\'s stats (wave 2a)', () => {
+    test('shows the salon top-up from its cash, the tips, a negative salon share as is, line notes and the auto-close mark', async () => {
+        api.mockImplementation(async (endpoint: string) => {
+            if (endpoint.includes('/finance/stats')) {
+                return { ok: true, data: { stats: stats({ shiftsCount: 1, closedShiftsCount: 1, shifts: [{
+                    ledger_revision: 3, timezone: 'Asia/Bishkek', day_hours: 24, id: 'sh-1', shift_date: '2026-11-10', status: 'closed',
+                    opened_at: '2026-11-10T03:00:00Z', closed_at: '2026-11-10T13:00:00Z', total_amount: 500, consumables_amount: 0,
+                    master_share: 900, salon_share: -400, base_master_share: 300, late_minutes: 0, hours_worked: 9, hourly_rate: 100,
+                    guaranteed_amount: 900, topup_amount: 600, tips_amount: 250, discount_amount: 0, auto_closed: true,
+                    items: [{ id: 'it-1', client_name: 'Айгуль', service_name: 'Стрижка', service_amount: 500, consumables_amount: 0, note: null,
+                        booking_id: null, created_at: null, payment_method: 'transfer', tip_amount: 250, discount_amount: 0 }],
+                }] }) } };
+            }
+            if (endpoint.includes('/finance/audit-log')) return { ok: true, data: { entries: [] } };
+            return { ok: true };
+        });
+        renderWithClient(<ManageStaffFinanceStatsScreen />);
+
+        expect(await screen.findByText('Закрыта автоматически — проверьте часы', {}, { timeout: 5000 })).toBeTruthy();
+        expect(screen.getByText(/Доплата до минимума \(из кассы салона\): 600/)).toBeTruthy();
+        expect(screen.getAllByText(/Чаевые: 250/).length).toBeGreaterThan(0);
+        expect(screen.getByText(/Салону: -400/)).toBeTruthy();
+        // The card opens on a tap to its lines.
+        fireEvent.press(screen.getByText('Закрыта автоматически — проверьте часы'));
+        expect(await screen.findByText('Перевод')).toBeTruthy();
+    });
+});

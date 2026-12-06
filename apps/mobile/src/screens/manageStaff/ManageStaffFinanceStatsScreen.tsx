@@ -22,6 +22,7 @@ import { colors } from '../../constants/colors';
 import { radii, space, typeScale } from '../../constants/theme';
 import { useLanguage, type MobileI18nKey } from '../../i18n';
 import { translatePlural } from '../../i18n/plural';
+import { shiftLineNotes } from '../../lib/shiftLine';
 import type { RootStackParamList } from '../../navigation/types';
 import { formatNumber } from '../../utils/format';
 import { shortDateTime } from '../manage/opsKit/format';
@@ -285,11 +286,18 @@ function ShiftCard({ bizId, shift, onHoursUpdated }: { bizId: string; shift: Sta
                         {opened ? `${t('manageStaff.finance.staffStats.openedAt')}: ${opened}` : t('manageStaff.finance.shift.noOpenTime')}
                         {closed ? ` · ${t('manageStaff.finance.shift.closedAt')}: ${closed}` : ''}
                     </Text>
+                    {shift.auto_closed ? <Text style={styles.warning}>{t('finance.autoClosed')}</Text> : null}
                     <Text style={styles.shiftTotal}>{money(shift.total_amount + shift.consumables_amount)}</Text>
                     <View style={styles.shiftSplit}>
                         <Text style={styles.success}>{t('manageStaff.finance.staffStats.toEmployee')}: {money(shiftEmployeeAmount(shift))}</Text>
                         <Text style={styles.accent}>{t('manageStaff.finance.staffStats.toBusiness')}: {money(shift.salon_share)}</Text>
                         <Text style={ui.muted}>{t('manageStaff.finance.staffStats.consumables')}: {money(shift.consumables_amount)}</Text>
+                        {(shift.topup_amount ?? 0) > 0 ? (
+                            <Text style={ui.muted}>{t('finance.topup.owner')}: {money(shift.topup_amount ?? 0)}</Text>
+                        ) : null}
+                        {(shift.tips_amount ?? 0) > 0 ? (
+                            <Text style={ui.muted}>{t('finance.tipLine', { amount: money(shift.tips_amount ?? 0) })}</Text>
+                        ) : null}
                     </View>
                 </View>
                 <Ionicons name={expanded ? 'chevron-up' : 'chevron-down'} size={18} color={colors.text.tertiary} />
@@ -349,6 +357,9 @@ function ShiftCard({ bizId, shift, onHoursUpdated }: { bizId: string; shift: Sta
                                     <Text style={ui.strong}>{money(item.service_amount)}</Text>
                                 </View>
                                 <Text style={ui.muted}>{item.service_name || '—'}</Text>
+                                {shiftLineNotes({ paymentMethod: item.payment_method, tipAmount: item.tip_amount, discountAmount: item.discount_amount }, money, t).map((note) => (
+                                    <Text key={note} style={ui.muted}>{note}</Text>
+                                ))}
                                 <Text style={ui.muted}>
                                     {t('manageStaff.finance.staffStats.consumables')}: {money(item.consumables_amount)}
                                     {item.created_at ? ` · ${t('manageStaff.finance.staffStats.createdAt')}: ${time(item.created_at)}` : ''}
@@ -377,6 +388,7 @@ const styles = StyleSheet.create({
     success: { ...typeScale.caption, color: colors.tone.success.fg },
     accent: { ...typeScale.caption, color: colors.tone.accent.fg },
     danger: { ...typeScale.caption, color: colors.tone.danger.fg },
+    warning: { ...typeScale.caption, color: colors.tone.warning.fg },
     expanded: { gap: space.sm },
     field: { marginBottom: 0 },
     formActions: { flexDirection: 'row', gap: space.md },
