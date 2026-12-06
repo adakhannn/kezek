@@ -1,7 +1,7 @@
 import type { Locale } from '../../i18n/locale';
 import type { StaffService } from '../staff/useStaffServices';
 import { formatTime } from '../../utils/format';
-import type { FinanceBooking, ServiceNames, ShiftItem } from './types';
+import type { BookingService, FinanceBooking, ServiceNames, ShiftItem } from './types';
 
 /**
  * Quick picks of the master's «add client» form on the shift screen, like the website's staff
@@ -53,6 +53,22 @@ export function applyServiceSelection(ids: readonly string[], services: readonly
     };
 }
 
+/**
+ * The price a booking fills in: the server's catalog price of the whole booking (all its services,
+ * the same rule as the shift save). An older payload without it falls back to the booking's service
+ * found by id among the master's services, then to that service's own prices. Never by name: names
+ * differ by language and repeat across services.
+ */
+export function bookingAmount(booking: Pick<FinanceBooking, 'catalog_amount'>, bookingServices: readonly BookingService[], services: readonly StaffService[]): number | null {
+    if (typeof booking.catalog_amount === 'number' && Number.isFinite(booking.catalog_amount) && booking.catalog_amount > 0) {
+        return booking.catalog_amount;
+    }
+    return sum(bookingServices.map((line) => {
+        const own = line.service_id ? services.find((service) => service.id === line.service_id) : undefined;
+        return own ? servicePrice(own) : servicePrice({ price_from: line.price_from ?? null, price_to: line.price_to ?? null });
+    }).filter((price): price is number => price != null));
+}
+
 export type BookingPick = {
     id: string;
     clientName: string;
@@ -78,9 +94,7 @@ export function bookingPicks(
         .map(booking => {
             const bookingServices = Array.isArray(booking.services) ? booking.services : booking.services ? [booking.services] : [];
             const serviceName = bookingServices.map(names => localizedServiceName(names, locale)).filter(Boolean).join(SERVICE_SEPARATOR);
-            const ruNames = new Set(bookingServices.map(names => names.name_ru?.trim()).filter(Boolean));
-            const amount = sum(services.filter(service => ruNames.has(service.name_ru.trim())).map(servicePrice)
-                .filter((price): price is number => price != null));
+            const amount = bookingAmount(booking, bookingServices, services);
             const clientName = booking.client_name?.trim() || booking.client_phone?.trim() || fallbackClientName;
             const time = formatTime(booking.start_at, timeZone);
             return {

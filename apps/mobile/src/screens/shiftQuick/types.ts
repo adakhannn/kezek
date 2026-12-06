@@ -40,13 +40,18 @@ export type TodayShift = {
 
 export type ServiceNames = { name_ru: string; name_ky?: string | null; name_en?: string | null };
 
+/** A booking's service in GET /api/staff/finance: its names, and (wave 2a) its id and catalog prices. */
+export type BookingService = ServiceNames & { service_id?: string | null; price_from?: number | null; price_to?: number | null };
+
 /** A booking of today from GET /api/staff/finance (not cancelled), for the form's quick pick. */
 export type FinanceBooking = {
     id: string;
     client_name: string | null;
     client_phone: string | null;
     start_at: string;
-    services: ServiceNames | ServiceNames[] | null;
+    /** Wave 2a: the booking's catalog price over all its services (the server's booking_catalog_amount rule). */
+    catalog_amount?: number | null;
+    services: BookingService | BookingService[] | null;
 };
 
 export type FinanceData = {

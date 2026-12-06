@@ -457,7 +457,7 @@ describe('ShiftQuickScreen', () => {
                 return { ok: true, data: financeData({
                     today: { exists: true, status: 'open', shift: openShift, items: [] },
                     bookings: [{ id: '11111111-1111-4111-8111-111111111111', client_name: 'Айгуль', client_phone: null,
-                        start_at: '2026-06-03T09:00:00.000Z', services: { name_ru: 'Стрижка' } }],
+                        start_at: '2026-06-03T09:00:00.000Z', services: { name_ru: 'Стрижка', service_id: 'svc-cut' } }],
                 }) };
             }
             return savedResponse(options);
@@ -480,7 +480,7 @@ describe('ShiftQuickScreen', () => {
         fireEvent.changeText(screen.getByPlaceholderText(TEXT.amount), '350');
         expect(screen.getByPlaceholderText(TEXT.amount).props.value).toBe('350');
 
-        // A booking fills the client, its service and the price of that service.
+        // A booking fills the client, its service and the price of that service (found by id).
         fireEvent.press(screen.getByTestId('shift-quick-booking-pick-11111111-1111-4111-8111-111111111111'));
         expect(screen.getByPlaceholderText(TEXT.clientName).props.value).toBe('Айгуль');
         expect(screen.getByPlaceholderText(TEXT.service).props.value).toBe('Стрижка');

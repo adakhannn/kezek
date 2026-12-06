@@ -1,5 +1,6 @@
 import {
     applyServiceSelection,
+    bookingAmount,
     bookingPicks,
     localizedServiceName,
     selectedServiceIds,
@@ -44,8 +45,10 @@ describe('service chips of the add-client form', () => {
 
 describe('today\'s bookings of the add-client form', () => {
     const bookings = [
-        { id: 'b-late', client_name: null, client_phone: '+996555000111', start_at: '2026-12-06T09:00:00+00:00', services: { name_ru: 'Борода', name_en: 'Beard' } },
-        { id: 'b-early', client_name: 'Айгуль', client_phone: null, start_at: '2026-12-06T04:00:00+00:00', services: [{ name_ru: 'Стрижка', name_en: 'Haircut' }] },
+        // An older payload: no catalog price, the service found by id among the master's services.
+        { id: 'b-late', client_name: null, client_phone: '+996555000111', start_at: '2026-12-06T09:00:00+00:00', services: { name_ru: 'Борода', name_en: 'Beard', service_id: 'beard' } },
+        // The server's catalog price of the whole booking wins over any service price.
+        { id: 'b-early', client_name: 'Айгуль', client_phone: null, start_at: '2026-12-06T04:00:00+00:00', catalog_amount: 650, services: [{ name_ru: 'Стрижка', name_en: 'Haircut', service_id: 'haircut', price_from: 500, price_to: 800 }] },
         { id: 'b-in-shift', client_name: 'Бакыт', client_phone: null, start_at: '2026-12-06T05:00:00+00:00', services: null },
         { id: 'b-unknown', client_name: '', client_phone: null, start_at: '2026-12-06T10:00:00+00:00', services: { name_ru: 'Маникюр' } },
     ];
@@ -54,12 +57,21 @@ describe('today\'s bookings of the add-client form', () => {
     test('bookings already in the shift are left out; the rest come soonest first with the price of the master\'s service', () => {
         const picks = bookingPicks(bookings, items, SERVICES, 'ru', 'Asia/Bishkek', 'Клиент');
         expect(picks.map(pick => pick.id)).toEqual(['b-early', 'b-late', 'b-unknown']);
-        expect(picks[0]).toEqual({ id: 'b-early', clientName: 'Айгуль', serviceName: 'Стрижка', time: '10:00', amount: 500, label: '10:00 · Айгуль · Стрижка' });
+        expect(picks[0]).toEqual({ id: 'b-early', clientName: 'Айгуль', serviceName: 'Стрижка', time: '10:00', amount: 650, label: '10:00 · Айгуль · Стрижка' });
         expect(picks[1]).toEqual(expect.objectContaining({ clientName: '+996555000111', amount: 300, time: '15:00' }));
         expect(picks[2]).toEqual(expect.objectContaining({ clientName: 'Клиент', serviceName: 'Маникюр', amount: null }));
     });
 
     test('an old cached payload without bookings gives no picks', () => {
         expect(bookingPicks(undefined, [], SERVICES, 'en', null, 'Client')).toEqual([]);
+    });
+
+    test('the price never comes from a matching name: same-named services in another language or another master give nothing', () => {
+        // «Стрижка» is the master's service by name, but the booking names a different service id.
+        expect(bookingAmount({}, [{ name_ru: 'Стрижка', service_id: 'other-master-cut' }], SERVICES)).toBeNull();
+        // Without an id the booking's own catalog prices still count (lower bound, or the only one).
+        expect(bookingAmount({}, [{ name_ru: 'Стрижка', price_from: null, price_to: 900 }], SERVICES)).toBe(900);
+        expect(bookingAmount({ catalog_amount: 0 }, [{ name_ru: 'Борода', service_id: 'beard' }], SERVICES)).toBe(300);
+        expect(bookingAmount({ catalog_amount: 1200 }, [], SERVICES)).toBe(1200);
     });
 });
