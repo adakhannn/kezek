@@ -6,6 +6,7 @@ import {
     StaffFinanceStatsShifts,
     StaffFinanceStatsSummary,
 } from './StaffFinanceStatsSections';
+import { StaffPayoutsSection } from './StaffPayoutsSection';
 import { useStaffFinanceStatsData } from './useStaffFinanceStatsData';
 
 import { useLanguage } from '@/app/_components/i18n/LanguageProvider';
@@ -101,6 +102,8 @@ export default function StaffFinanceStats({ staffId }: { staffId: string }) {
                 locale={locale}
                 t={t}
             />
+
+            <StaffPayoutsSection staffId={staffId} period={period} date={date} locale={locale} t={t} />
 
             <StaffFinanceStatsShifts
                 stats={stats}

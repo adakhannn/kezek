@@ -249,6 +249,26 @@ export const shiftLinesQuerySchema = z.object({
     branchId: uuidSchema.optional(),
 }).strict();
 
+/** GET payouts of one master (manager or the master): a period of at most 366 days. */
+export const staffPayoutsQuerySchema = z.object({
+    dateFrom: dateStringSchema,
+    dateTo: dateStringSchema,
+}).strict();
+
+/** GET /api/dashboard/finance/payouts: every master of the business for a period, one branch or all. */
+export const businessPayoutsQuerySchema = shiftLinesQuerySchema;
+
+/** POST /api/dashboard/staff/[id]/payouts: one append-only record (FINANCE_RULES «Выплаты мастерам»). */
+export const recordStaffPayoutSchema = z.object({
+    kind: z.enum(['payout', 'advance', 'correction']),
+    amount: z.number().finite().min(-100000000).max(100000000),
+    method: z.enum(['cash', 'card', 'transfer']),
+    reason: z.string().max(500).nullable().optional(),
+    /** When the money was handed over (ISO with offset); now when omitted. */
+    paidAt: z.string().datetime({ offset: true }).optional(),
+    branchId: uuidSchema.optional(),
+}).strict();
+
 /**
  * Схема для query параметров finance/all (период и дата)
  */

@@ -927,6 +927,46 @@
       "strict": false,
       "volatility": "v"
     },
+    "private.staff_payout_json(public.staff_payouts)": {
+      "arguments": "p public.staff_payouts",
+      "body": "8475c03e140080ec60ef3dbc0f44d45f",
+      "config": [
+        "search_path=pg_catalog, public"
+      ],
+      "definer": true,
+      "execute": {
+        "anon": false,
+        "authenticated": false,
+        "public": false,
+        "service_role": false
+      },
+      "kind": "f",
+      "language": "sql",
+      "owner": "postgres",
+      "result": "jsonb",
+      "strict": false,
+      "volatility": "s"
+    },
+    "private.staff_payouts_append_only()": {
+      "arguments": "",
+      "body": "b241c1bece783bb5aea7890cd477c22d",
+      "config": [
+        "search_path=pg_catalog, public"
+      ],
+      "definer": false,
+      "execute": {
+        "anon": false,
+        "authenticated": false,
+        "public": false,
+        "service_role": false
+      },
+      "kind": "f",
+      "language": "plpgsql",
+      "owner": "postgres",
+      "result": "trigger",
+      "strict": false,
+      "volatility": "v"
+    },
     "private.super_admin_ids()": {
       "arguments": "",
       "body": "b1939ef8a19353c38d2bc19d6821aef8",
@@ -4834,6 +4874,26 @@
       "strict": false,
       "volatility": "s"
     },
+    "public.read_business_payouts_summary(uuid,uuid,date,date,uuid)": {
+      "arguments": "p_biz_id uuid, p_actor_id uuid, p_date_from date, p_date_to date, p_branch_id uuid DEFAULT NULL::uuid",
+      "body": "ae320b8ad46db308482a56a07d2947dd",
+      "config": [
+        "search_path=pg_catalog, public"
+      ],
+      "definer": true,
+      "execute": {
+        "anon": false,
+        "authenticated": false,
+        "public": false,
+        "service_role": true
+      },
+      "kind": "f",
+      "language": "plpgsql",
+      "owner": "postgres",
+      "result": "jsonb",
+      "strict": false,
+      "volatility": "s"
+    },
     "public.read_cron_execution_health()": {
       "arguments": "",
       "body": "04d914de1b2ea8a75a8b4f4dea786283",
@@ -4856,7 +4916,7 @@
     },
     "public.read_daily_cash_report(uuid,uuid,date,uuid)": {
       "arguments": "p_biz_id uuid, p_actor_id uuid, p_date date, p_branch_id uuid DEFAULT NULL::uuid",
-      "body": "a679a05c849a4edeef74341029fc22a2",
+      "body": "94093782d1c16cfe499f62c3a59d8089",
       "config": [
         "search_path=pg_catalog, public"
       ],
@@ -4964,6 +5024,26 @@
       "execute": {
         "anon": false,
         "authenticated": true,
+        "public": false,
+        "service_role": true
+      },
+      "kind": "f",
+      "language": "plpgsql",
+      "owner": "postgres",
+      "result": "jsonb",
+      "strict": false,
+      "volatility": "s"
+    },
+    "public.read_staff_payouts(uuid,uuid,uuid,date,date)": {
+      "arguments": "p_biz_id uuid, p_actor_id uuid, p_staff_id uuid, p_date_from date, p_date_to date",
+      "body": "7c1fc679777f1fffd6109d3a21d31d90",
+      "config": [
+        "search_path=pg_catalog, public"
+      ],
+      "definer": true,
+      "execute": {
+        "anon": false,
+        "authenticated": false,
         "public": false,
         "service_role": true
       },
@@ -5290,6 +5370,27 @@
       "language": "plpgsql",
       "owner": "postgres",
       "result": "integer",
+      "strict": false,
+      "volatility": "v"
+    },
+    "public.record_staff_payout(uuid,uuid,uuid,text,numeric,text,text,timestamp with time zone,uuid,uuid)": {
+      "arguments": "p_biz_id uuid, p_actor_id uuid, p_staff_id uuid, p_kind text, p_amount numeric, p_method text, p_reason text DEFAULT NULL::text, p_paid_at timestamp with time zone DEFAULT NULL::timestamp with time zone, p_branch_id uuid DEFAULT NULL::uuid, p_request_id uuid DEFAULT NULL::uuid",
+      "body": "207bf2596486f53b3ac0647fddb1d47a",
+      "config": [
+        "lock_timeout=5s",
+        "search_path=pg_catalog, public"
+      ],
+      "definer": true,
+      "execute": {
+        "anon": false,
+        "authenticated": false,
+        "public": false,
+        "service_role": true
+      },
+      "kind": "f",
+      "language": "plpgsql",
+      "owner": "postgres",
+      "result": "jsonb",
       "strict": false,
       "volatility": "v"
     },

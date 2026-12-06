@@ -11,7 +11,7 @@
       "description": "Same origin. SDK consumers must configure their own approved base URL."
     }
   ],
-  "x-reviewed-source-sha256": "e8772e255f27a322cc1ae759405fc7c9277943dfa6e5d307017fdb8891e823b6",
+  "x-reviewed-source-sha256": "7409872a9e28618e54b829f22c891d5934c0c3a6460f7fd104cfc876a0d49fdb",
   "x-reviewed-sources": [
     "apps/web/src/app/api/quick-book-guest/route.ts",
     "apps/web/src/app/api/quick-hold/route.ts",
@@ -560,7 +560,7 @@
       }
     }
   },
-  "x-explicit-operation-count": 309,
+  "x-explicit-operation-count": 313,
   "x-reviewed-operation-count": 4,
   "paths": {
     "/.well-known/assetlinks.json": {
@@ -4768,6 +4768,25 @@
         "x-manual-contract": "docs/api/STAFF_AND_FINANCE.md"
       }
     },
+    "/api/dashboard/finance/payouts": {
+      "get": {
+        "tags": [
+          "Inventory only"
+        ],
+        "summary": "Inventory only — see the source-reviewed manual contract",
+        "description": "Authentication, inputs, errors and side effects are described in docs/api/STAFF_AND_FINANCE.md. No typed contract is declared here; absence of a security declaration does not imply public access.",
+        "x-contract-status": "inventory-only",
+        "parameters": [],
+        "responses": {
+          "default": {
+            "description": "Unmodeled response. Consult the linked manual contract and source."
+          }
+        },
+        "x-next-route": "/api/dashboard/finance/payouts",
+        "x-source-file": "apps/web/src/app/api/dashboard/finance/payouts/route.ts",
+        "x-manual-contract": "docs/api/STAFF_AND_FINANCE.md"
+      }
+    },
     "/api/dashboard/overview": {
       "get": {
         "tags": [
@@ -5225,6 +5244,62 @@
         },
         "x-next-route": "/api/dashboard/staff/[id]/finance/stats",
         "x-source-file": "apps/web/src/app/api/dashboard/staff/[id]/finance/stats/route.ts",
+        "x-manual-contract": "docs/api/STAFF_AND_FINANCE.md"
+      }
+    },
+    "/api/dashboard/staff/{id}/payouts": {
+      "get": {
+        "tags": [
+          "Inventory only"
+        ],
+        "summary": "Inventory only — see the source-reviewed manual contract",
+        "description": "Authentication, inputs, errors and side effects are described in docs/api/STAFF_AND_FINANCE.md. No typed contract is declared here; absence of a security declaration does not imply public access.",
+        "x-contract-status": "inventory-only",
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string"
+            },
+            "description": "Route segment only; semantic validation is not modeled."
+          }
+        ],
+        "responses": {
+          "default": {
+            "description": "Unmodeled response. Consult the linked manual contract and source."
+          }
+        },
+        "x-next-route": "/api/dashboard/staff/[id]/payouts",
+        "x-source-file": "apps/web/src/app/api/dashboard/staff/[id]/payouts/route.ts",
+        "x-manual-contract": "docs/api/STAFF_AND_FINANCE.md"
+      },
+      "post": {
+        "tags": [
+          "Inventory only"
+        ],
+        "summary": "Inventory only — see the source-reviewed manual contract",
+        "description": "Authentication, inputs, errors and side effects are described in docs/api/STAFF_AND_FINANCE.md. No typed contract is declared here; absence of a security declaration does not imply public access.",
+        "x-contract-status": "inventory-only",
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string"
+            },
+            "description": "Route segment only; semantic validation is not modeled."
+          }
+        ],
+        "responses": {
+          "default": {
+            "description": "Unmodeled response. Consult the linked manual contract and source."
+          }
+        },
+        "x-next-route": "/api/dashboard/staff/[id]/payouts",
+        "x-source-file": "apps/web/src/app/api/dashboard/staff/[id]/payouts/route.ts",
         "x-manual-contract": "docs/api/STAFF_AND_FINANCE.md"
       }
     },
@@ -6990,6 +7065,25 @@
         "x-next-route": "/api/staff/me/time-off",
         "x-source-file": "apps/web/src/app/api/staff/me/time-off/route.ts",
         "x-manual-contract": "docs/api/BUSINESS_WORKFLOWS.md"
+      }
+    },
+    "/api/staff/payouts": {
+      "get": {
+        "tags": [
+          "Inventory only"
+        ],
+        "summary": "Inventory only — see the source-reviewed manual contract",
+        "description": "Authentication, inputs, errors and side effects are described in docs/api/STAFF_AND_FINANCE.md. No typed contract is declared here; absence of a security declaration does not imply public access.",
+        "x-contract-status": "inventory-only",
+        "parameters": [],
+        "responses": {
+          "default": {
+            "description": "Unmodeled response. Consult the linked manual contract and source."
+          }
+        },
+        "x-next-route": "/api/staff/payouts",
+        "x-source-file": "apps/web/src/app/api/staff/payouts/route.ts",
+        "x-manual-contract": "docs/api/STAFF_AND_FINANCE.md"
       }
     },
     "/api/staff/queue": {

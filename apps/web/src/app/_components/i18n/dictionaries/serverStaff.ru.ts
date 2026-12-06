@@ -196,4 +196,12 @@ export const serverStaffRu = {
     'server.staff.exportOwnerOnly': 'Выгрузку может сделать только владелец бизнеса',
     'server.staff.exportTooLarge': 'Слишком много строк за период. Выберите период короче.',
     'server.staff.reportPeriodInvalid': 'Неверный период отчёта: не больше 366 дней.',
+    'server.staff.payoutInvalid': 'Проверьте выплату: сумма больше нуля (у корректировки — не ноль), способ — наличные, карта или перевод.',
+    'server.staff.payoutReasonRequired': 'Укажите причину корректировки — не короче 3 символов.',
+    'server.staff.payoutDateInvalid': 'Дата выплаты не может быть в будущем или старше 400 дней.',
+    'server.staff.payoutScopeInvalid': 'Мастер или филиал не найден в этом бизнесе.',
+    'server.staff.payoutRequestConflict': 'Этот запрос уже записал другую выплату. Обновите страницу и повторите.',
+    'server.staff.payoutsFailed': 'Не удалось получить выплаты',
+    'server.staff.payoutRecordFailed': 'Не удалось записать выплату',
+    'server.staff.payoutsForbidden': 'Нет доступа к выплатам этого мастера',
 } as const;

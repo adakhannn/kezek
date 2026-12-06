@@ -4,11 +4,27 @@ import { formatInTimeZone } from 'date-fns-tz';
 
 import type { Stats, PeriodKey } from '../types';
 
+import { MyPayoutsSummary } from './MyPayoutsSummary';
+
 import { useLanguage } from '@/app/_components/i18n/LanguageProvider';
 import { useBusinessTimeZone } from '@/components/BusinessTimeZoneContext';
 import DatePickerPopover from '@/components/pickers/DatePickerPopover';
 import MonthPickerPopover from '@/components/pickers/MonthPickerPopover';
 import { Card } from '@/components/ui/Card';
+
+/** The business-local first and last day of the stats period; all time = today only. */
+export function statsPayoutRange(period: PeriodKey, date: Date, month: Date, year: number, tz: string, now = new Date()): { dateFrom: string; dateTo: string } {
+    if (period === 'day') { const day = formatInTimeZone(date, tz, 'yyyy-MM-dd'); return { dateFrom: day, dateTo: day }; }
+    if (period === 'month') {
+        const [y, m] = formatInTimeZone(month, tz, 'yyyy-MM').split('-').map(Number);
+        const last = new Date(Date.UTC(y, m, 0)).getUTCDate();
+        const ym = String(y) + '-' + String(m).padStart(2, '0');
+        return { dateFrom: ym + '-01', dateTo: ym + '-' + String(last).padStart(2, '0') };
+    }
+    if (period === 'year') return { dateFrom: String(year) + '-01-01', dateTo: String(year) + '-12-31' };
+    const today = formatInTimeZone(now, tz, 'yyyy-MM-dd');
+    return { dateFrom: today, dateTo: today };
+}
 
 
 interface StatsViewProps {
@@ -38,6 +54,7 @@ export function StatsView({
 }: StatsViewProps) {
     const tz = useBusinessTimeZone();
     const { t } = useLanguage();
+    const payoutRange = statsPayoutRange(statsPeriod, selectedDate, selectedMonth, selectedYear, tz);
 
     return (
         <Card variant="elevated" className="p-6 space-y-4">
@@ -175,6 +192,7 @@ export function StatsView({
                     </div>
                 </div>
             </div>
+            <MyPayoutsSummary dateFrom={payoutRange.dateFrom} dateTo={payoutRange.dateTo} allTime={statsPeriod === 'all'} />
             <div className="mt-3 text-sm text-gray-600 dark:text-gray-400">
                 {t('staff.finance.stats.totalLate', 'Суммарное опоздание')}: {stats.totalLateMinutes} {t('staff.finance.shift.minutes', 'минут')}
             </div>

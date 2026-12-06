@@ -196,4 +196,12 @@ export const serverStaffKy = {
     'server.staff.exportOwnerOnly': 'Жүктөп алууну бизнестин ээси гана жасай алат',
     'server.staff.exportTooLarge': 'Бул мезгилде саптар өтө көп. Кыскараак мезгил тандаңыз.',
     'server.staff.reportPeriodInvalid': 'Отчеттун мезгили туура эмес: 366 күндөн ашпашы керек.',
+    'server.staff.payoutInvalid': 'Төлөмдү текшериңиз: сумма нөлдөн чоң (оңдоодо — нөл эмес), ыкмасы — накталай, карта же которуу.',
+    'server.staff.payoutReasonRequired': 'Оңдоонун себебин жазыңыз — 3 белгиден кем эмес.',
+    'server.staff.payoutDateInvalid': 'Төлөмдүн датасы келечекте же 400 күндөн эски болбошу керек.',
+    'server.staff.payoutScopeInvalid': 'Бул бизнесте мындай мастер же филиал табылган жок.',
+    'server.staff.payoutRequestConflict': 'Бул суроо башка төлөмдү жазып койгон. Баракты жаңыртып, кайра аракет кылыңыз.',
+    'server.staff.payoutsFailed': 'Төлөмдөрдү алуу мүмкүн болгон жок',
+    'server.staff.payoutRecordFailed': 'Төлөмдү жазуу мүмкүн болгон жок',
+    'server.staff.payoutsForbidden': 'Бул мастердин төлөмдөрүнө кирүү укугу жок',
 } as const;

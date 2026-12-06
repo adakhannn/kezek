@@ -271,6 +271,39 @@ try {
  const lease=lastLine(await sql(`${asActor()} select lease_token from claim_shift_notifications(1,90,'${ids.shift}');`));
  assert.equal(lastLine(await sql(`${asActor()} select finish_shift_notification('${claimed[0]}','${lease}','retry','provider_unavailable','{}');`)),'failed');
  console.log('PASS shift-close letters enqueued by the close, service-only claim, lease, retry and give-up');
+ // 20261218090000: the append-only payouts ledger, its totals and the cash payouts of the cash report.
+ const pay=(args,actor=ids.owner,staff=ids.staff,biz=ids.biz)=>sql(`${asActor()} select record_staff_payout('${biz}','${actor}','${staff}',${args});`).then(v=>JSON.parse(lastLine(v)));
+ const first=await pay(`'payout',1000,'cash',null,null,null,'50000000-0000-4000-8000-000000000001'`);
+ assert.equal(first.replayed,false); assert.equal(first.branchId,ids.branch); assert.equal(first.amount,1000);
+ assert.equal((await pay(`'payout',1000,'cash',null,null,null,'50000000-0000-4000-8000-000000000001'`)).replayed,true);
+ await assert.rejects(pay(`'payout',999,'cash',null,null,null,'50000000-0000-4000-8000-000000000001'`),/PAYOUT_REQUEST_CONFLICT/);
+ await pay(`'advance',300,'card'`);
+ await assert.rejects(pay(`'correction',-100,'cash','  '`),/PAYOUT_REASON_REQUIRED/);
+ await pay(`'correction',-100,'cash','Recorded twice'`);
+ for(const bad of [`'payout',0,'cash'`,`'payout',-5,'cash'`,`'advance',10.005,'cash'`,`'payout',10,'crypto'`,`'bonus',10,'cash'`]) await assert.rejects(pay(bad),/PAYOUT_INVALID/);
+ await assert.rejects(pay(`'payout',10,'cash',null,now()+interval '1 day'`),/PAYOUT_DATE_INVALID/);
+ await assert.rejects(pay(`'payout',10,'cash'`,ids.otherOwner),/FINANCE_FORBIDDEN/);
+ await assert.rejects(pay(`'payout',10,'cash'`,ids.staffUser),/FINANCE_FORBIDDEN/);
+ await assert.rejects(pay(`'payout',10,'cash'`,ids.owner,ids.otherStaff),/PAYOUT_SCOPE_INVALID/);
+ await assert.rejects(pay(`'payout',10,'cash',null,null,'${ids.otherBranch}'`),/PAYOUT_SCOPE_INVALID/);
+ await assert.rejects(sql(`${asActor(ids.owner,'authenticated')} select record_staff_payout('${ids.biz}','${ids.owner}','${ids.staff}','payout',10,'cash');`),/permission denied/);
+ await assert.rejects(sql(`update staff_payouts set amount=1`),/PAYOUT_APPEND_ONLY/);
+ await assert.rejects(sql(`delete from staff_payouts`),/PAYOUT_APPEND_ONLY/);
+ assert.equal(await sql('select count(*) from staff_payouts'),'3');
+ const accrued=Number(await sql(`select coalesce(sum(master_share+tips_amount),0) from staff_shifts where staff_id='${ids.staff}' and status='closed' and shift_date between '${day}' and '${cDate}'`));
+ const own=JSON.parse(lastLine(await sql(`${asActor()} select read_staff_payouts('${ids.biz}','${ids.staffUser}','${ids.staff}','${day}','${cDate}');`)));
+ assert.deepEqual([own.totals.accrued,own.totals.paid,own.totals.toPay,own.totals.outstanding,own.payouts.length],[accrued,1200,accrued-1200,accrued-1200,3]);
+ assert.deepEqual(own.totals.byKind,{payout:1000,advance:300,correction:-100});
+ await assert.rejects(sql(`${asActor()} select read_staff_payouts('${ids.biz}','${ids.otherOwner}','${ids.staff}','${day}','${cDate}');`),/FINANCE_FORBIDDEN/);
+ await assert.rejects(sql(`${asActor()} select read_staff_payouts('${ids.otherBiz}','${ids.otherOwner}','${ids.staff}','${day}','${cDate}');`),/FINANCE_FORBIDDEN/);
+ await assert.rejects(sql(`${asActor()} select read_staff_payouts('${ids.biz}','${ids.owner}','${ids.staff}','2025-01-01','${cDate}');`),/REPORT_SCOPE_OR_RANGE_INVALID/);
+ const summary=JSON.parse(lastLine(await sql(`${asActor()} select read_business_payouts_summary('${ids.biz}','${ids.owner}','${day}','${cDate}',null);`)));
+ assert.deepEqual(summary.staff.map(r=>[r.staffId,r.paid,r.outstanding]),[[ids.staff,1200,accrued-1200]]);
+ await assert.rejects(sql(`${asActor()} select read_business_payouts_summary('${ids.biz}','${ids.staffUser}','${day}','${cDate}',null);`),/FINANCE_FORBIDDEN/);
+ // Cash payouts of the day leave the register (the card advance does not): 1000 - 100.
+ const cashAfter=JSON.parse(await sql(`${asActor()} select read_daily_cash_report('${ids.biz}','${ids.owner}','${cDate}',null);`)).branches[0];
+ assert.deepEqual([cashAfter.cash,cashAfter.cashPayouts,cashAfter.expectedCash],[300,900,-600]);
+ console.log('PASS append-only payouts: validation, idempotency, tenant scope, totals and cash payouts');
  await assertLiveFunctions(sql, { suite: 'test-finance-transactions.mjs' });
  console.log('PASS all isolated finance transaction regressions');
 } finally { if(created) await docker(['rm','--force',container]); }

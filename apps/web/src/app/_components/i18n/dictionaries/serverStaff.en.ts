@@ -196,4 +196,12 @@ export const serverStaffEn = {
     'server.staff.exportOwnerOnly': 'Only the business owner can export',
     'server.staff.exportTooLarge': 'Too many lines in the period. Choose a shorter period.',
     'server.staff.reportPeriodInvalid': 'Invalid report period: at most 366 days.',
+    'server.staff.payoutInvalid': 'Check the payout: the amount must be above zero (a correction must not be zero) and the method cash, card or transfer.',
+    'server.staff.payoutReasonRequired': 'Give the reason for the correction, at least 3 characters.',
+    'server.staff.payoutDateInvalid': 'The payout date cannot be in the future or older than 400 days.',
+    'server.staff.payoutScopeInvalid': 'The master or the branch was not found in this business.',
+    'server.staff.payoutRequestConflict': 'This request already recorded another payout. Refresh the page and try again.',
+    'server.staff.payoutsFailed': 'Could not load the payouts',
+    'server.staff.payoutRecordFailed': 'Could not record the payout',
+    'server.staff.payoutsForbidden': 'No access to this payouts of this master',
 } as const;

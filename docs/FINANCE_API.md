@@ -30,6 +30,10 @@
 | `GET /api/dashboard/finance/all` | Итоги бизнеса за период: закрытые смены + отдельный блок `preliminary` | [service](../apps/web/src/lib/financeAllDashboardService.ts), [предварительный расчёт](../apps/web/src/lib/finance/openShiftPreview.ts) |
 | `GET /api/dashboard/finance/cash-report` | Касса за день по филиалам (менеджеры) | [service](../apps/web/src/lib/finance/cashReportService.ts), [SQL](../supabase/migrations/20261216090100_finance_cash_report_and_export.sql) |
 | `GET /api/dashboard/finance/lines` | Все строки смен за период для CSV (только владелец) | [service](../apps/web/src/lib/finance/cashReportService.ts), [SQL](../supabase/migrations/20261216090100_finance_cash_report_and_export.sql) |
+| `GET /api/dashboard/finance/payouts` | Начислено, выплачено и к выплате по мастерам за период (менеджеры) | [service](../apps/web/src/lib/finance/payoutsService.ts), [SQL](../supabase/migrations/20261218090000_staff_payouts.sql) |
+| `GET /api/dashboard/staff/[id]/payouts` | Выплаты и итоги одного мастера (менеджеры) | [service](../apps/web/src/lib/finance/payoutsService.ts), [SQL](../supabase/migrations/20261218090000_staff_payouts.sql) |
+| `POST /api/dashboard/staff/[id]/payouts` | Записать выплату, аванс или корректировку (менеджеры, журнал только дополняется) | [service](../apps/web/src/lib/finance/payoutsService.ts), [SQL](../supabase/migrations/20261218090000_staff_payouts.sql) |
+| `GET /api/staff/payouts` | Свои «Выплачено» и «К выплате» (мастер) | [service](../apps/web/src/lib/finance/payoutsService.ts), [SQL](../supabase/migrations/20261218090000_staff_payouts.sql) |
 
 ## Волна 2a (2026-12-16): строки смены, условия, касса
 
@@ -43,6 +47,15 @@
 - **Отчёты за период**: итоги — только закрытые смены; открытые — отдельный блок `preliminary` («предварительно»).
 - **Касса за день** и **CSV строк смен** — см. маршруты выше. Деньги в CSV — `formatMoneyPlain` (тыйыны, без `toFixed`), CSV строит общий `toCsv`.
 - **Мобильное приложение**: новые поля строк приходят в `GET /api/staff/finance` (`today.items[]`), отправляются в `POST /api/staff/shift/items` (`paymentMethod`, `tipAmount`) и возвращаются в его ответе; `bookings[]` содержит `catalog_amount`, `bookings[].services` — `service_id`, `price_from`, `price_to`. Все изменения добавочные: старый клиент без новых полей работает, строки сохраняются как `cash` без чаевых.
+
+## Волна 2b (2026-12-18): выплаты мастерам
+
+Миграция [20261218090000_staff_payouts.sql](../supabase/migrations/20261218090000_staff_payouts.sql), контракты — [STAFF_AND_FINANCE.md](api/STAFF_AND_FINANCE.md).
+
+- **Журнал выплат** (`staff_payouts`): вид `payout` | `advance` | `correction`, сумма (у корректировки может быть отрицательной, причина обязательна), способ `cash` | `card` | `transfer`, `paid_at`, кто записал. Записи не изменяются и не удаляются (триггер `PAYOUT_APPEND_ONLY`); ошибку исправляют корректировкой. Пишут только владелец, админ и менеджер через сервер; мастер читает только свои.
+- **Начислено** = доля мастера + чаевые закрытых смен периода; **выплачено** — сумма записей периода; **к выплате за период** = начислено − выплачено; **остаток** (`outstanding`) — всё начисленное минус всё выплаченное по конец периода; сайт показывает его как «К выплате».
+- **Касса за день**: `cashPayouts` — наличные выплаты дня филиала, `expectedCash = cash - cashPayouts`.
+- **Письмо о закрытии смены** идёт через `shift_notification_outbox` с повторами ([20261217090000](../supabase/migrations/20261217090000_shift_notification_outbox.sql)), см. [notifications README](../apps/web/src/lib/notifications/README.md).
 
 ## Уточнения к прежней редакции
 

@@ -106,6 +106,16 @@ Resolver управления учитывает owner/admin/manager, super_admi
 
 ---
 
+### GET `/api/staff/payouts`
+
+<!-- api-contract: GET /api/staff/payouts -->
+
+Собственные выплаты вошедшего мастера за период (с 2026-12-18): «Выплачено» и «К выплате» на сайте и в приложении. Доступ — staff context (cookie или Bearer; карточка мастера выбирается как в других `/api/staff/*`), SQL `read_staff_payouts` дополнительно проверяет, что `staff.user_id` — это вошедший пользователь. Query — строгая `staffPayoutsQuerySchema` (`dateFrom`, `dateTo`, не больше 366 дней); `staffId` в query не принимается.
+
+Успех — `data` той же формы, что у `GET /api/dashboard/staff/[id]/payouts`. «К выплате» — `totals.outstanding` (всё начисленное минус всё выплаченное по `dateTo`); за «всё время» приложение и сайт передают `dateFrom = dateTo = сегодня` и показывают только его. Ошибки: 400; 401/403 от staff context; 500 «Не удалось получить выплаты». Источники: [route](../../apps/web/src/app/api/staff/payouts/route.ts), [service](../../apps/web/src/lib/finance/payoutsService.ts).
+
+---
+
 ### POST `/api/staff/shift/close`
 
 <!-- api-contract: POST /api/staff/shift/close -->
@@ -517,7 +527,7 @@ Service client ставит `status: cancelled` и `decided_at` ожидающе
 | `date` | Необязательно, существующая `YYYY-MM-DD`; по умолчанию today бизнеса из SQL-календаря |
 | `branchId` | Необязательный UUID филиала текущего бизнеса; без него — все филиалы |
 
-Успех — `data`: `{ date, branches: [{ branchId, branchName, cash, card, transfer, nonCash, packageAmount, packageVisits, tips, cashPayouts, expectedCash, linesCount, shiftsCount, openShifts }] }`. Способ оплаты строки относится к услуге и расходникам строки; `nonCash = card + transfer`; `packageAmount` — сумма строк, оплаченных пакетом (обычно 0, `packageVisits` — число таких визитов); `tips` — чаевые (мастеру, в кассу не входят); `cashPayouts` — выплаты мастерам наличными из кассы, 0 до волны 2b; `expectedCash = cash - cashPayouts`. Учитываются открытые и закрытые смены дня, `openShifts` показывает, сколько из них ещё открыты.
+Успех — `data`: `{ date, branches: [{ branchId, branchName, cash, card, transfer, nonCash, packageAmount, packageVisits, tips, cashPayouts, expectedCash, linesCount, shiftsCount, openShifts }] }`. Способ оплаты строки относится к услуге и расходникам строки; `nonCash = card + transfer`; `packageAmount` — сумма строк, оплаченных пакетом (обычно 0, `packageVisits` — число таких визитов); `tips` — чаевые (мастеру, в кассу не входят); `cashPayouts` — выплаты мастерам наличными (записи `staff_payouts` с `method = cash`, бизнес-дата `paid_at` = день, филиал записи; корректировка со знаком), с 2026-12-18 [SQL](../../supabase/migrations/20261218090000_staff_payouts.sql); `expectedCash = cash - cashPayouts`. Учитываются открытые и закрытые смены дня, `openShifts` показывает, сколько из них ещё открыты.
 
 Ошибки: 400 validation; 401/403 от wrapper; 403 forbidden, если филиал чужой или у пользователя нет финансового доступа; 500 с фиксированным текстом «Не удалось получить кассовый отчёт» (текст БД логируется, в ответ не попадает). Источники: [route](../../apps/web/src/app/api/dashboard/finance/cash-report/route.ts), [service](../../apps/web/src/lib/finance/cashReportService.ts), [SQL `read_daily_cash_report`](../../supabase/migrations/20261216090100_finance_cash_report_and_export.sql).
 
@@ -535,6 +545,45 @@ Service client ставит `status: cancelled` и `decided_at` ожидающе
 Успех — `data`: `{ dateFrom, dateTo, lines: [{ shiftDate, branchName, staffName, shiftStatus, autoClosed, clientName, serviceName, serviceAmount, discountAmount, consumablesAmount, tipAmount, paymentMethod, percentMaster, bookingId, createdAt }] }`, по дате, филиалу, мастеру и времени создания строки. Больше 50 000 строк — 400 «Слишком много строк за период». Сайт строит CSV через общий `toCsv` (защита от формул) и `formatMoneyPlain` (копейки-тыйыны с округлением как в core-domain, без `toFixed`).
 
 Ошибки: 400 validation/период/слишком много строк; 401/403 от wrapper; 403 «Выгрузку может сделать только владелец бизнеса»; 500 с фиксированным текстом. Источники: [route](../../apps/web/src/app/api/dashboard/finance/lines/route.ts), [service](../../apps/web/src/lib/finance/cashReportService.ts), [SQL `export_shift_lines`](../../supabase/migrations/20261216090100_finance_cash_report_and_export.sql).
+
+### GET `/api/dashboard/finance/payouts`
+
+<!-- api-contract: GET /api/dashboard/finance/payouts -->
+
+Выплаты мастерам по всему бизнесу за период (с 2026-12-18, [FINANCE_RULES «Выплаты мастерам»](../FINANCE_RULES.md)). Доступ — Manager wrapper (владелец, админ или менеджер текущего бизнеса, Bearer или cookie); SQL проверяет актора ещё раз. Query — строгая `businessPayoutsQuerySchema` (как у `/lines`): обязательные `dateFrom`, `dateTo` (`YYYY-MM-DD`, не больше 366 дней), необязательный `branchId` филиала текущего бизнеса.
+
+Успех — `data`: `{ dateFrom, dateTo, branchId, staff: [{ staffId, staffName, isActive, masterShare, tips, accrued, paid, toPay, outstanding, openShifts }] }` по имени мастера; уволенный мастер без денег за период и без остатка не показывается. `accrued = masterShare + tips` закрытых смен с `shift_date` в периоде; `paid` — сумма записей (выплаты, авансы, корректировки со знаком) с бизнес-датой `paid_at` в периоде; `toPay = accrued - paid` за период; `outstanding` — всё начисленное минус всё выплаченное по конец периода (сайт и приложение показывают его как «К выплате»). Фильтр филиала сужает смены и выплаты периода, `outstanding` остаётся общим остатком мастера. `openShifts` — открытые смены периода (их заработок ещё не начислен).
+
+Ошибки: 400 validation/период; 401/403 от wrapper; 403 «Нет доступа к выплатам этого мастера» (чужой филиал или нет финансового доступа); 500 «Не удалось получить выплаты» (текст БД только в логе). Источники: [route](../../apps/web/src/app/api/dashboard/finance/payouts/route.ts), [service](../../apps/web/src/lib/finance/payoutsService.ts), [SQL `read_business_payouts_summary`](../../supabase/migrations/20261218090000_staff_payouts.sql).
+
+### GET `/api/dashboard/staff/[id]/payouts`
+
+<!-- api-contract: GET /api/dashboard/staff/[id]/payouts -->
+
+Выплаты и итоги одного мастера за период (с 2026-12-18). Доступ — Manager wrapper; мастер должен быть из текущего бизнеса. Query — строгая `staffPayoutsQuerySchema`: обязательные `dateFrom`, `dateTo` (не больше 366 дней).
+
+Успех — `data`: `{ staffId, dateFrom, dateTo, totals: { masterShare, tips, accrued, paid, toPay, outstanding, closedShifts, openShifts, byKind: { payout, advance, correction } }, payouts: [{ id, staffId, branchId, kind, amount, method, reason, paidAt, createdBy, createdByName, createdAt }] }`; записи периода от новых к старым, не больше 500. Смысл итогов — как у `/api/dashboard/finance/payouts`.
+
+Ошибки: 400; 401/403 от wrapper; 403 для мастера чужого бизнеса; 500 с фиксированным текстом. Источники: [route](../../apps/web/src/app/api/dashboard/staff/[id]/payouts/route.ts), [service](../../apps/web/src/lib/finance/payoutsService.ts), [SQL `read_staff_payouts`](../../supabase/migrations/20261218090000_staff_payouts.sql).
+
+### POST `/api/dashboard/staff/[id]/payouts`
+
+<!-- api-contract: POST /api/dashboard/staff/[id]/payouts -->
+
+Записывает выплату, аванс или корректировку мастеру (с 2026-12-18). Журнал только дополняется: записи нельзя изменить или удалить (триггер `PAYOUT_APPEND_ONLY` для любой роли), ошибку исправляют новой корректировкой. Доступ — Manager wrapper, limiter `normal`; SQL `record_staff_payout` пускает владельца, админа и менеджера бизнеса (`finance_can_manage_business`). Заголовок `Idempotency-Key` (UUID, необязательный): повтор с тем же ключом возвращает уже созданную запись с `replayed: true`; тот же ключ с другим мастером, видом или суммой — 409.
+
+Body — строгая `recordStaffPayoutSchema`:
+
+| Поле | Значение |
+| --- | --- |
+| `kind` | `payout` \| `advance` \| `correction` |
+| `amount` | Сом, не больше 2 знаков после запятой, по модулю ≤ 100 000 000; `payout`/`advance` > 0, `correction` ≠ 0 (минус уменьшает выплаченное) |
+| `method` | `cash` \| `card` \| `transfer`; наличные попадают в кассу дня (`cashPayouts`) |
+| `reason` | Строка до 500; для `correction` обязательна, не короче 3 символов |
+| `paidAt` | Необязательно, ISO с часовым поясом; по умолчанию сейчас; не в будущем (5 минут допуска) и не старше 400 дней |
+| `branchId` | Необязательный UUID филиала текущего бизнеса; по умолчанию — домашний филиал мастера |
+
+Успех — `data`: запись в форме элемента `payouts` и `replayed`. Ошибки: 400 «Проверьте выплату…», «Укажите причину корректировки…», «Дата выплаты…», некорректный `Idempotency-Key` или лишние поля; 403 «Мастер или филиал не найден в этом бизнесе» / «Нет доступа к выплатам этого мастера»; 409 повтор ключа с другой записью; 429 limiter; 500 «Не удалось записать выплату». Источники: [route](../../apps/web/src/app/api/dashboard/staff/[id]/payouts/route.ts), [service](../../apps/web/src/lib/finance/payoutsService.ts), [SQL](../../supabase/migrations/20261218090000_staff_payouts.sql).
 
 ### GET `/api/dashboard/staff/[id]/finance`
 

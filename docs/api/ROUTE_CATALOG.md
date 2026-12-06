@@ -2,11 +2,11 @@
 
 Статус: автоматически построенная карта исходников. Генератор читает TypeScript AST и локальные re-export; приложение и handlers не выполняются.
 
-В текущем дереве: **272 route-файлов, 331 явных METHOD/path**. Автоматические HEAD/OPTIONS framework не добавляются; middleware, rewrites и доступность deployment этой картой не проверяются.
+В текущем дереве: **275 route-файлов, 335 явных METHOD/path**. Автоматические HEAD/OPTIONS framework не добавляются; middleware, rewrites и доступность deployment этой картой не проверяются.
 
 Для каждой пары есть один api-contract marker в тематическом справочнике. Это контроль полноты навигации; факты контракта сверены чтением исходников, runtime NOT_RUN.
 
-Контрольная сумма 723 исходных файлов (routes и явно связанные из справочников TS/JS/SQL/config): `0567b517bab8a16f3b3bc1a7da530cf96294f8b005313cdc73a951295f485cdd`. Изменение этих файлов требует повторной сверки затронутого описания перед обновлением каталога. Транзитивные зависимости без прямой ссылки этим fingerprint не охвачены.
+Контрольная сумма 728 исходных файлов (routes и явно связанные из справочников TS/JS/SQL/config): `c720686adcb939daadff7ddb9da5285ed553117ee4bacda14db67d706f1f538f`. Изменение этих файлов требует повторной сверки затронутого описания перед обновлением каталога. Транзитивные зависимости без прямой ссылки этим fingerprint не охвачены.
 
 [Руководство API](../../API_DOCUMENTATION.md) объясняет границы контрактов. Колонка «Делегирование» содержит вызванные из route функции с префиксом run и re-export; это указатель чтения, не полный граф вызовов или доказательство авторизации.
 
@@ -182,6 +182,7 @@
 | `/api/dashboard/finance/all` | GET | [route](../../apps/web/src/app/api/dashboard/finance/all/route.ts) | [re-export](../../apps/web/src/app/api/dashboard/staff/finance/all/route.ts) | [справочник](STAFF_AND_FINANCE.md) |
 | `/api/dashboard/finance/cash-report` | GET | [route](../../apps/web/src/app/api/dashboard/finance/cash-report/route.ts) | [runCashReportHttp](../../apps/web/src/lib/finance/cashReportService.ts) | [справочник](STAFF_AND_FINANCE.md) |
 | `/api/dashboard/finance/lines` | GET | [route](../../apps/web/src/app/api/dashboard/finance/lines/route.ts) | [runShiftLinesHttp](../../apps/web/src/lib/finance/cashReportService.ts) | [справочник](STAFF_AND_FINANCE.md) |
+| `/api/dashboard/finance/payouts` | GET | [route](../../apps/web/src/app/api/dashboard/finance/payouts/route.ts) | [runBusinessPayoutsHttp](../../apps/web/src/lib/finance/payoutsService.ts) | [справочник](STAFF_AND_FINANCE.md) |
 | `/api/dashboard/overview` | GET | [route](../../apps/web/src/app/api/dashboard/overview/route.ts) | Внутри route; читать исходник | [справочник](BUSINESS_WORKFLOWS.md) |
 | `/api/dashboard/queue/[id]/call` | POST | [route](../../apps/web/src/app/api/dashboard/queue/[id]/call/route.ts) | [runReceptionQueueActionHttp](../../apps/web/src/lib/walkInQueue/walkInQueueHttp.ts) | [справочник](BUSINESS_WORKFLOWS.md) |
 | `/api/dashboard/queue/[id]/done` | POST | [route](../../apps/web/src/app/api/dashboard/queue/[id]/done/route.ts) | [runReceptionQueueActionHttp](../../apps/web/src/lib/walkInQueue/walkInQueueHttp.ts) | [справочник](BUSINESS_WORKFLOWS.md) |
@@ -197,6 +198,7 @@
 | `/api/dashboard/staff/[id]/finance/audit-log` | GET | [route](../../apps/web/src/app/api/dashboard/staff/[id]/finance/audit-log/route.ts) | [runStaffFinanceAuditLogHttp](../../apps/web/src/lib/staffFinanceAuditLogHttpService.ts) | [справочник](BUSINESS_WORKFLOWS.md) |
 | `/api/dashboard/staff/[id]/finance` | GET | [route](../../apps/web/src/app/api/dashboard/staff/[id]/finance/route.ts) | [runDeprecatedStaffFinanceHttp](../../apps/web/src/lib/deprecatedStaffFinanceHttpService.ts) | [справочник](STAFF_AND_FINANCE.md) |
 | `/api/dashboard/staff/[id]/finance/stats` | GET | [route](../../apps/web/src/app/api/dashboard/staff/[id]/finance/stats/route.ts) | [runStaffFinanceStatsHttp](../../apps/web/src/lib/staffFinanceStatsHttpService.ts) | [справочник](STAFF_AND_FINANCE.md) |
+| `/api/dashboard/staff/[id]/payouts` | GET, POST | [route](../../apps/web/src/app/api/dashboard/staff/[id]/payouts/route.ts) | [runStaffPayoutCreateHttp, runStaffPayoutsListHttp](../../apps/web/src/lib/finance/payoutsService.ts) | [справочник](STAFF_AND_FINANCE.md) |
 | `/api/dashboard/staff/[id]` | GET | [route](../../apps/web/src/app/api/dashboard/staff/[id]/route.ts) | [runDashboardStaffDetailHttp](../../apps/web/src/lib/dashboardStaffReadHttpService.ts) | [справочник](STAFF_AND_FINANCE.md) |
 | `/api/dashboard/staff/[id]/schedule-context` | GET | [route](../../apps/web/src/app/api/dashboard/staff/[id]/schedule-context/route.ts) | [runDashboardStaffScheduleContextHttp](../../apps/web/src/lib/dashboardStaffReadHttpService.ts) | [справочник](STAFF_AND_FINANCE.md) |
 | `/api/dashboard/staff/[id]/shift/close` | POST | [route](../../apps/web/src/app/api/dashboard/staff/[id]/shift/close/route.ts) | [runDashboardStaffShiftCloseHttp](../../apps/web/src/lib/dashboardStaffShiftCloseHttpService.ts) | [справочник](BUSINESS_WORKFLOWS.md) |
@@ -263,6 +265,7 @@
 | `/api/staff/finance` | GET | [route](../../apps/web/src/app/api/staff/finance/route.ts) | [runStaffFinanceHttp](../../apps/web/src/lib/staffFinanceHttpService.ts) | [справочник](STAFF_AND_FINANCE.md) |
 | `/api/staff/me/schedule` | GET | [route](../../apps/web/src/app/api/staff/me/schedule/route.ts) | Внутри route; читать исходник | [справочник](BUSINESS_WORKFLOWS.md) |
 | `/api/staff/me/time-off` | GET | [route](../../apps/web/src/app/api/staff/me/time-off/route.ts) | Внутри route; читать исходник | [справочник](BUSINESS_WORKFLOWS.md) |
+| `/api/staff/payouts` | GET | [route](../../apps/web/src/app/api/staff/payouts/route.ts) | [runMyPayoutsHttp](../../apps/web/src/lib/finance/payoutsService.ts) | [справочник](STAFF_AND_FINANCE.md) |
 | `/api/staff/queue/[id]/call` | POST | [route](../../apps/web/src/app/api/staff/queue/[id]/call/route.ts) | [runStaffQueueActionHttp](../../apps/web/src/lib/walkInQueue/walkInQueueHttp.ts) | [справочник](STAFF_AND_FINANCE.md) |
 | `/api/staff/queue/[id]/done` | POST | [route](../../apps/web/src/app/api/staff/queue/[id]/done/route.ts) | [runStaffQueueActionHttp](../../apps/web/src/lib/walkInQueue/walkInQueueHttp.ts) | [справочник](STAFF_AND_FINANCE.md) |
 | `/api/staff/queue/[id]/skip` | POST | [route](../../apps/web/src/app/api/staff/queue/[id]/skip/route.ts) | [runStaffQueueActionHttp](../../apps/web/src/lib/walkInQueue/walkInQueueHttp.ts) | [справочник](STAFF_AND_FINANCE.md) |

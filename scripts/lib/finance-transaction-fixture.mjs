@@ -63,7 +63,7 @@ export async function setupFinanceFixture(sql) {
  create table public.user_roles(user_id uuid,role_id uuid,biz_id uuid);
  create table public.user_global_roles(user_id uuid,role_id uuid);
  create table public.super_admins_legacy(user_id uuid);
- create table public.profiles(id uuid primary key);
+ create table public.profiles(id uuid primary key,full_name text);
  create table public.staff(id uuid primary key,biz_id uuid references businesses,branch_id uuid references branches,user_id uuid,
   full_name text,is_active boolean default true,percent_master numeric default 60,percent_salon numeric default 40,hourly_rate numeric);
  -- Catalog prices are integers in production: a range midpoint must not truncate (R25-04).
@@ -122,6 +122,8 @@ export async function setupFinanceFixture(sql) {
  for(const name of ['20261216090000_finance_lines_and_frozen_terms.sql','20261216090100_finance_cash_report_and_export.sql']) await sql(await migration(name));
  // 20261217090000: the shift-close letter is enqueued by the close (finance wave 2b).
  await sql(await migration('20261217090000_shift_notification_outbox.sql'));
+ // 20261218090000: the payouts ledger; the cash report counts cash payouts.
+ await sql(await migration('20261218090000_staff_payouts.sql'));
  await sql(`grant usage on schema public,auth to anon,authenticated,service_role;
  grant execute on function auth.uid(),auth.role() to anon,authenticated,service_role;
  grant all on all tables in schema public,auth to service_role;

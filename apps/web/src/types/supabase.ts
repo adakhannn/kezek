@@ -4051,6 +4051,97 @@ export type Database = {
                     }
                 ];
             };
+            "staff_payouts": {
+                Row: {
+                    "amount": number;
+                    "biz_id": string;
+                    "branch_id": string | null;
+                    "created_at": string;
+                    "created_by": string | null;
+                    "id": string;
+                    "kind": string;
+                    "method": string;
+                    "paid_at": string;
+                    "reason": string | null;
+                    "request_id": string | null;
+                    "staff_id": string;
+                };
+                ComputedFields: never;
+                Insert: {
+                    "amount": number;
+                    "biz_id": string;
+                    "branch_id"?: string | null;
+                    "created_at"?: string;
+                    "created_by"?: string | null;
+                    "id"?: string;
+                    "kind": string;
+                    "method": string;
+                    "paid_at"?: string;
+                    "reason"?: string | null;
+                    "request_id"?: string | null;
+                    "staff_id": string;
+                };
+                Update: {
+                    "amount"?: number;
+                    "biz_id"?: string;
+                    "branch_id"?: string | null;
+                    "created_at"?: string;
+                    "created_by"?: string | null;
+                    "id"?: string;
+                    "kind"?: string;
+                    "method"?: string;
+                    "paid_at"?: string;
+                    "reason"?: string | null;
+                    "request_id"?: string | null;
+                    "staff_id"?: string;
+                };
+                Relationships: [
+                    {
+                        foreignKeyName: "staff_payouts_biz_id_fkey";
+                        columns: [
+                            "biz_id"
+                        ];
+                        isOneToOne: false;
+                        referencedRelation: "businesses";
+                        referencedColumns: [
+                            "id"
+                        ];
+                    },
+                    {
+                        foreignKeyName: "staff_payouts_branch_id_fkey";
+                        columns: [
+                            "branch_id"
+                        ];
+                        isOneToOne: false;
+                        referencedRelation: "branches";
+                        referencedColumns: [
+                            "id"
+                        ];
+                    },
+                    {
+                        foreignKeyName: "staff_payouts_created_by_fkey";
+                        columns: [
+                            "created_by"
+                        ];
+                        isOneToOne: false;
+                        referencedRelation: "auth_users_view";
+                        referencedColumns: [
+                            "id"
+                        ];
+                    },
+                    {
+                        foreignKeyName: "staff_payouts_staff_id_fkey";
+                        columns: [
+                            "staff_id"
+                        ];
+                        isOneToOne: false;
+                        referencedRelation: "staff";
+                        referencedColumns: [
+                            "id"
+                        ];
+                    }
+                ];
+            };
             "staff_ranking_groups": {
                 Row: {
                     "city": string;
@@ -7925,6 +8016,16 @@ export type Database = {
                 };
                 Returns: Json;
             };
+            "read_business_payouts_summary": {
+                Args: {
+                    "p_actor_id": string;
+                    "p_biz_id": string;
+                    "p_branch_id"?: string;
+                    "p_date_from": string;
+                    "p_date_to": string;
+                };
+                Returns: Json;
+            };
             "read_cron_execution_health": {
                 Args: Record<PropertyKey, never>;
                 Returns: Json;
@@ -7979,6 +8080,16 @@ export type Database = {
                     "p_biz_id": string;
                     "p_date_from"?: string;
                     "p_date_to"?: string;
+                    "p_staff_id": string;
+                };
+                Returns: Json;
+            };
+            "read_staff_payouts": {
+                Args: {
+                    "p_actor_id": string;
+                    "p_biz_id": string;
+                    "p_date_from": string;
+                    "p_date_to": string;
                     "p_staff_id": string;
                 };
                 Returns: Json;
@@ -8107,6 +8218,21 @@ export type Database = {
                     "p_failures": Json;
                 };
                 Returns: number;
+            };
+            "record_staff_payout": {
+                Args: {
+                    "p_actor_id": string;
+                    "p_amount": number;
+                    "p_biz_id": string;
+                    "p_branch_id"?: string;
+                    "p_kind": string;
+                    "p_method": string;
+                    "p_paid_at"?: string;
+                    "p_reason"?: string;
+                    "p_request_id"?: string;
+                    "p_staff_id": string;
+                };
+                Returns: Json;
             };
             "record_whatsapp_inbox_reply": {
                 Args: {

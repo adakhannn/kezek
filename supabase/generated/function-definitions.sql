@@ -1204,6 +1204,37 @@ end;
 $function$
 ;
 
+-- signature: private.staff_payout_json(public.staff_payouts)
+CREATE OR REPLACE FUNCTION private.staff_payout_json(p public.staff_payouts)
+ RETURNS jsonb
+ LANGUAGE sql
+ STABLE SECURITY DEFINER
+ SET search_path TO 'pg_catalog', 'public'
+AS $function$
+    select jsonb_build_object('id', p.id, 'staffId', p.staff_id, 'branchId', p.branch_id, 'kind', p.kind,
+        'amount', p.amount, 'method', p.method, 'reason', p.reason, 'paidAt', p.paid_at,
+        'createdBy', p.created_by, 'createdByName', (select nullif(btrim(full_name), '') from public.profiles where id = p.created_by),
+        'createdAt', p.created_at);
+$function$
+;
+
+-- signature: private.staff_payouts_append_only()
+CREATE OR REPLACE FUNCTION private.staff_payouts_append_only()
+ RETURNS trigger
+ LANGUAGE plpgsql
+ SET search_path TO 'pg_catalog', 'public'
+AS $function$
+begin
+    -- The only change allowed: auth.users ON DELETE SET NULL of the author.
+    if tg_op = 'UPDATE' and old.created_by is not null and new.created_by is null
+        and (to_jsonb(new) - 'created_by') = (to_jsonb(old) - 'created_by') then
+        return new;
+    end if;
+    raise exception using errcode = '55000', message = 'PAYOUT_APPEND_ONLY';
+end;
+$function$
+;
+
 -- signature: private.super_admin_ids()
 CREATE OR REPLACE FUNCTION private.super_admin_ids()
  RETURNS SETOF uuid
@@ -9737,6 +9768,64 @@ end;
 $function$
 ;
 
+-- signature: public.read_business_payouts_summary(uuid,uuid,date,date,uuid)
+CREATE OR REPLACE FUNCTION public.read_business_payouts_summary(p_biz_id uuid, p_actor_id uuid, p_date_from date, p_date_to date, p_branch_id uuid DEFAULT NULL::uuid)
+ RETURNS jsonb
+ LANGUAGE plpgsql
+ STABLE SECURITY DEFINER
+ SET search_path TO 'pg_catalog', 'public'
+AS $function$
+declare v_tz text; v_result jsonb;
+begin
+    if coalesce(nullif(current_setting('role', true), 'none'), session_user) not in ('service_role', 'postgres', 'supabase_admin') then
+        raise exception using errcode = '42501', message = 'FINANCE_FORBIDDEN';
+    end if;
+    if p_biz_id is null or p_date_from is null or p_date_to is null or p_date_to - p_date_from not between 0 and 365 then
+        raise exception using errcode = '22023', message = 'REPORT_SCOPE_OR_RANGE_INVALID';
+    end if;
+    if not public.finance_can_manage_business(p_actor_id, p_biz_id) then
+        raise exception using errcode = '42501', message = 'FINANCE_FORBIDDEN';
+    end if;
+    if p_branch_id is not null and not exists (select 1 from public.branches where id = p_branch_id and biz_id = p_biz_id) then
+        raise exception using errcode = '42501', message = 'REPORT_SCOPE_INVALID';
+    end if;
+    v_tz := public.finance_business_timezone(p_biz_id);
+    with shift_totals as (
+        select staff_id,
+            coalesce(sum(master_share) filter (where status = 'closed' and shift_date between p_date_from and p_date_to
+                and (p_branch_id is null or branch_id = p_branch_id)), 0) as master_share,
+            coalesce(sum(tips_amount) filter (where status = 'closed' and shift_date between p_date_from and p_date_to
+                and (p_branch_id is null or branch_id = p_branch_id)), 0) as tips,
+            count(*) filter (where status = 'open' and shift_date between p_date_from and p_date_to
+                and (p_branch_id is null or branch_id = p_branch_id)) as open_shifts,
+            coalesce(sum(coalesce(master_share, 0) + coalesce(tips_amount, 0)) filter (where status = 'closed' and shift_date <= p_date_to), 0) as accrued_to_date
+        from public.staff_shifts where biz_id = p_biz_id group by staff_id
+    ), payout_totals as (
+        select staff_id,
+            coalesce(sum(amount) filter (where (paid_at at time zone v_tz)::date between p_date_from and p_date_to
+                and (p_branch_id is null or branch_id = p_branch_id)), 0) as paid,
+            coalesce(sum(amount) filter (where (paid_at at time zone v_tz)::date <= p_date_to), 0) as paid_to_date
+        from public.staff_payouts where biz_id = p_biz_id group by staff_id
+    ), rows as (
+        select st.id, st.full_name, st.is_active,
+            coalesce(s.master_share, 0) as master_share, coalesce(s.tips, 0) as tips, coalesce(s.open_shifts, 0) as open_shifts,
+            coalesce(p.paid, 0) as paid, coalesce(s.accrued_to_date, 0) - coalesce(p.paid_to_date, 0) as outstanding
+        from public.staff st
+        left join shift_totals s on s.staff_id = st.id
+        left join payout_totals p on p.staff_id = st.id
+        where st.biz_id = p_biz_id
+    )
+    select jsonb_build_object('dateFrom', p_date_from, 'dateTo', p_date_to, 'branchId', p_branch_id,
+        'staff', coalesce(jsonb_agg(jsonb_build_object('staffId', id, 'staffName', full_name, 'isActive', is_active,
+            'masterShare', master_share, 'tips', tips, 'accrued', master_share + tips, 'paid', paid,
+            'toPay', master_share + tips - paid, 'outstanding', outstanding, 'openShifts', open_shifts)
+            order by full_name, id) filter (where is_active or master_share <> 0 or tips <> 0 or paid <> 0 or outstanding <> 0), '[]'::jsonb))
+    into v_result from rows;
+    return v_result;
+end;
+$function$
+;
+
 -- signature: public.read_cron_execution_health()
 CREATE OR REPLACE FUNCTION public.read_cron_execution_health()
  RETURNS jsonb
@@ -9762,7 +9851,7 @@ CREATE OR REPLACE FUNCTION public.read_daily_cash_report(p_biz_id uuid, p_actor_
  STABLE SECURITY DEFINER
  SET search_path TO 'pg_catalog', 'public'
 AS $function$
-declare v_result jsonb;
+declare v_result jsonb; v_tz text;
 begin
     if coalesce(nullif(current_setting('role',true),'none'),session_user) not in ('service_role','postgres','supabase_admin') then
         raise exception using errcode='42501',message='FINANCE_FORBIDDEN';
@@ -9772,6 +9861,7 @@ begin
     if p_branch_id is not null and not exists(select 1 from public.branches where id=p_branch_id and biz_id=p_biz_id) then
         raise exception using errcode='42501',message='REPORT_SCOPE_INVALID';
     end if;
+    v_tz:=public.finance_business_timezone(p_biz_id);
     with shifts as materialized (
         select sh.id,sh.status,coalesce(sh.branch_id,st.branch_id) as branch_id
         from public.staff_shifts sh join public.staff st on st.id=sh.staff_id and st.biz_id=sh.biz_id
@@ -9780,6 +9870,10 @@ begin
         select s.branch_id,i.payment_method,coalesce(i.service_amount,0)+coalesce(i.consumables_amount,0) as amount,
             coalesce(i.tip_amount,0) as tip
         from shifts s join public.staff_shift_items i on i.shift_id=s.id
+    ), payouts as materialized (
+        select coalesce(p.branch_id,st.branch_id) as branch_id,p.amount
+        from public.staff_payouts p join public.staff st on st.id=p.staff_id and st.biz_id=p.biz_id
+        where p.biz_id=p_biz_id and p.method='cash' and (p.paid_at at time zone v_tz)::date=p_date
     ), per_branch as (
         select b.id,b.name,
             coalesce((select sum(amount) from lines l where l.branch_id=b.id and l.payment_method='cash'),0) as cash,
@@ -9788,6 +9882,7 @@ begin
             coalesce((select sum(amount) from lines l where l.branch_id=b.id and l.payment_method='package'),0) as package_amount,
             (select count(*) from lines l where l.branch_id=b.id and l.payment_method='package') as package_visits,
             coalesce((select sum(tip) from lines l where l.branch_id=b.id),0) as tips,
+            coalesce((select sum(amount) from payouts p where p.branch_id=b.id),0) as cash_payouts,
             (select count(*) from lines l where l.branch_id=b.id) as lines_count,
             (select count(*) from shifts s where s.branch_id=b.id) as shifts_count,
             (select count(*) from shifts s where s.branch_id=b.id and s.status='open') as open_shifts
@@ -9798,8 +9893,7 @@ begin
         'branches',coalesce(jsonb_agg(jsonb_build_object('branchId',id,'branchName',name,
             'cash',cash,'card',card,'transfer',transfer,'nonCash',card+transfer,
             'packageAmount',package_amount,'packageVisits',package_visits,'tips',tips,
-            -- The payouts ledger arrives with wave 2b; until then nothing is paid out of the register here.
-            'cashPayouts',0,'expectedCash',cash,
+            'cashPayouts',cash_payouts,'expectedCash',cash-cash_payouts,
             'linesCount',lines_count,'shiftsCount',shifts_count,'openShifts',open_shifts) order by name,id),'[]'::jsonb))
         into v_result from per_branch;
     return v_result;
@@ -9973,6 +10067,60 @@ begin
         from public.staff_shifts where biz_id=p_biz_id and staff_id=p_staff_id
             and (p_date_from is null or shift_date>=p_date_from) and (p_date_to is null or shift_date<=p_date_to)
     ) s),'[]'::jsonb);
+end;
+$function$
+;
+
+-- signature: public.read_staff_payouts(uuid,uuid,uuid,date,date)
+CREATE OR REPLACE FUNCTION public.read_staff_payouts(p_biz_id uuid, p_actor_id uuid, p_staff_id uuid, p_date_from date, p_date_to date)
+ RETURNS jsonb
+ LANGUAGE plpgsql
+ STABLE SECURITY DEFINER
+ SET search_path TO 'pg_catalog', 'public'
+AS $function$
+declare v_tz text; v_result jsonb;
+begin
+    if coalesce(nullif(current_setting('role', true), 'none'), session_user) not in ('service_role', 'postgres', 'supabase_admin') then
+        raise exception using errcode = '42501', message = 'FINANCE_FORBIDDEN';
+    end if;
+    if p_biz_id is null or p_staff_id is null or p_date_from is null or p_date_to is null or p_date_to - p_date_from not between 0 and 365 then
+        raise exception using errcode = '22023', message = 'REPORT_SCOPE_OR_RANGE_INVALID';
+    end if;
+    if not exists (select 1 from public.staff where id = p_staff_id and biz_id = p_biz_id) then
+        raise exception using errcode = '42501', message = 'FINANCE_FORBIDDEN';
+    end if;
+    -- A manager of the business, or the master reading their own payouts.
+    if not public.finance_can_manage_business(p_actor_id, p_biz_id)
+        and not exists (select 1 from public.staff where id = p_staff_id and biz_id = p_biz_id and user_id = p_actor_id and p_actor_id is not null) then
+        raise exception using errcode = '42501', message = 'FINANCE_FORBIDDEN';
+    end if;
+    v_tz := public.finance_business_timezone(p_biz_id);
+    with shifts as (
+        select coalesce(sum(master_share) filter (where status = 'closed' and shift_date between p_date_from and p_date_to), 0) as master_share,
+            coalesce(sum(tips_amount) filter (where status = 'closed' and shift_date between p_date_from and p_date_to), 0) as tips,
+            count(*) filter (where status = 'closed' and shift_date between p_date_from and p_date_to) as closed_shifts,
+            count(*) filter (where status = 'open' and shift_date between p_date_from and p_date_to) as open_shifts,
+            coalesce(sum(coalesce(master_share, 0) + coalesce(tips_amount, 0)) filter (where status = 'closed' and shift_date <= p_date_to), 0) as accrued_to_date
+        from public.staff_shifts where biz_id = p_biz_id and staff_id = p_staff_id
+    ), paid as (
+        select coalesce(sum(amount) filter (where (paid_at at time zone v_tz)::date between p_date_from and p_date_to), 0) as paid,
+            coalesce(sum(amount) filter (where kind = 'payout' and (paid_at at time zone v_tz)::date between p_date_from and p_date_to), 0) as payout,
+            coalesce(sum(amount) filter (where kind = 'advance' and (paid_at at time zone v_tz)::date between p_date_from and p_date_to), 0) as advance,
+            coalesce(sum(amount) filter (where kind = 'correction' and (paid_at at time zone v_tz)::date between p_date_from and p_date_to), 0) as correction,
+            coalesce(sum(amount) filter (where (paid_at at time zone v_tz)::date <= p_date_to), 0) as paid_to_date
+        from public.staff_payouts where biz_id = p_biz_id and staff_id = p_staff_id
+    )
+    select jsonb_build_object('staffId', p_staff_id, 'dateFrom', p_date_from, 'dateTo', p_date_to,
+        'totals', jsonb_build_object('masterShare', s.master_share, 'tips', s.tips, 'accrued', s.master_share + s.tips,
+            'paid', p.paid, 'toPay', s.master_share + s.tips - p.paid, 'outstanding', s.accrued_to_date - p.paid_to_date,
+            'closedShifts', s.closed_shifts, 'openShifts', s.open_shifts,
+            'byKind', jsonb_build_object('payout', p.payout, 'advance', p.advance, 'correction', p.correction)),
+        'payouts', coalesce((select jsonb_agg(private.staff_payout_json(x) order by x.paid_at desc, x.created_at desc, x.id)
+            from (select * from public.staff_payouts where biz_id = p_biz_id and staff_id = p_staff_id
+                and (paid_at at time zone v_tz)::date between p_date_from and p_date_to
+                order by paid_at desc, created_at desc, id limit 500) x), '[]'::jsonb))
+    into v_result from shifts s, paid p;
+    return v_result;
 end;
 $function$
 ;
@@ -10570,6 +10718,59 @@ begin
         where d.channel = 'whatsapp' and d.provider_id = i.provider_id and d.status = 'sent';
     get diagnostics v_count = row_count;
     return v_count;
+end;
+$function$
+;
+
+-- signature: public.record_staff_payout(uuid,uuid,uuid,text,numeric,text,text,timestamp with time zone,uuid,uuid)
+CREATE OR REPLACE FUNCTION public.record_staff_payout(p_biz_id uuid, p_actor_id uuid, p_staff_id uuid, p_kind text, p_amount numeric, p_method text, p_reason text DEFAULT NULL::text, p_paid_at timestamp with time zone DEFAULT NULL::timestamp with time zone, p_branch_id uuid DEFAULT NULL::uuid, p_request_id uuid DEFAULT NULL::uuid)
+ RETURNS jsonb
+ LANGUAGE plpgsql
+ SECURITY DEFINER
+ SET search_path TO 'pg_catalog', 'public'
+ SET lock_timeout TO '5s'
+AS $function$
+declare v_staff record; v_branch uuid; v_reason text; v_paid_at timestamptz; v_row public.staff_payouts%rowtype;
+begin
+    if coalesce(nullif(current_setting('role', true), 'none'), session_user) not in ('service_role', 'postgres', 'supabase_admin') then
+        raise exception using errcode = '42501', message = 'FINANCE_FORBIDDEN';
+    end if;
+    if p_biz_id is null or not public.finance_can_manage_business(p_actor_id, p_biz_id) then
+        raise exception using errcode = '42501', message = 'FINANCE_FORBIDDEN';
+    end if;
+    select id, branch_id into v_staff from public.staff where id = p_staff_id and biz_id = p_biz_id;
+    if not found then raise exception using errcode = '42501', message = 'PAYOUT_SCOPE_INVALID'; end if;
+    v_branch := coalesce(p_branch_id, v_staff.branch_id);
+    if v_branch is not null and not exists (select 1 from public.branches where id = v_branch and biz_id = p_biz_id) then
+        raise exception using errcode = '42501', message = 'PAYOUT_SCOPE_INVALID';
+    end if;
+    v_reason := nullif(btrim(p_reason), '');
+    if p_kind is null or p_kind not in ('payout', 'advance', 'correction') or p_method is null or p_method not in ('cash', 'card', 'transfer')
+        or p_amount is null or p_amount::text in ('NaN', 'Infinity', '-Infinity') or p_amount <> round(p_amount, 2)
+        or abs(p_amount) > 100000000 or (p_kind <> 'correction' and p_amount <= 0) or p_amount = 0
+        or length(v_reason) > 500 then
+        raise exception using errcode = '22023', message = 'PAYOUT_INVALID';
+    end if;
+    if p_kind = 'correction' and length(coalesce(v_reason, '')) < 3 then
+        raise exception using errcode = '22023', message = 'PAYOUT_REASON_REQUIRED';
+    end if;
+    v_paid_at := coalesce(p_paid_at, now());
+    if v_paid_at > now() + interval '5 minutes' or v_paid_at < now() - interval '400 days' then
+        raise exception using errcode = '22023', message = 'PAYOUT_DATE_INVALID';
+    end if;
+    if p_request_id is not null then
+        select * into v_row from public.staff_payouts where request_id = p_request_id;
+        if found then
+            if v_row.biz_id = p_biz_id and v_row.staff_id = p_staff_id and v_row.kind = p_kind and v_row.amount = p_amount then
+                return private.staff_payout_json(v_row) || jsonb_build_object('replayed', true);
+            end if;
+            raise exception using errcode = '40001', message = 'PAYOUT_REQUEST_CONFLICT';
+        end if;
+    end if;
+    insert into public.staff_payouts (biz_id, staff_id, branch_id, kind, amount, method, reason, paid_at, created_by, request_id)
+    values (p_biz_id, p_staff_id, v_branch, p_kind, p_amount, p_method, v_reason, v_paid_at, p_actor_id, p_request_id)
+    returning * into v_row;
+    return private.staff_payout_json(v_row) || jsonb_build_object('replayed', false);
 end;
 $function$
 ;
