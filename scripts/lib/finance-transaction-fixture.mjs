@@ -118,6 +118,8 @@ export async function setupFinanceFixture(sql) {
  await sql(await migration('20261208090000_shift_open_near_branch.sql'));
  // 20261215090000: save no longer settles bookings (close does); a reopened shift keeps its saved split.
  await sql(await migration('20261215090000_shift_settle_on_close.sql'));
+ // 20261216090000/20261216090100: line payment method, tip and discount; terms frozen at open; cash report and export.
+ for(const name of ['20261216090000_finance_lines_and_frozen_terms.sql','20261216090100_finance_cash_report_and_export.sql']) await sql(await migration(name));
  await sql(`grant usage on schema public,auth to anon,authenticated,service_role;
  grant execute on function auth.uid(),auth.role() to anon,authenticated,service_role;
  grant all on all tables in schema public,auth to service_role;

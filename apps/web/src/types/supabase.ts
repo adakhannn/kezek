@@ -4464,11 +4464,14 @@ export type Database = {
                     "client_name": string | null;
                     "consumables_amount": number;
                     "created_at": string;
+                    "discount_amount": number;
                     "id": string;
                     "note": string | null;
+                    "payment_method": string;
                     "service_amount": number;
                     "service_name": string | null;
                     "shift_id": string;
+                    "tip_amount": number;
                 };
                 ComputedFields: never;
                 Insert: {
@@ -4477,11 +4480,14 @@ export type Database = {
                     "client_name"?: string | null;
                     "consumables_amount"?: number;
                     "created_at"?: string;
+                    "discount_amount"?: number;
                     "id"?: string;
                     "note"?: string | null;
+                    "payment_method"?: string;
                     "service_amount"?: number;
                     "service_name"?: string | null;
                     "shift_id": string;
+                    "tip_amount"?: number;
                 };
                 Update: {
                     "benefit_price"?: number | null;
@@ -4489,11 +4495,14 @@ export type Database = {
                     "client_name"?: string | null;
                     "consumables_amount"?: number;
                     "created_at"?: string;
+                    "discount_amount"?: number;
                     "id"?: string;
                     "note"?: string | null;
+                    "payment_method"?: string;
                     "service_amount"?: number;
                     "service_name"?: string | null;
                     "shift_id"?: string;
+                    "tip_amount"?: number;
                 };
                 Relationships: [
                     {
@@ -4522,11 +4531,13 @@ export type Database = {
             };
             "staff_shifts": {
                 Row: {
+                    "auto_closed": boolean;
                     "biz_id": string;
                     "branch_id": string;
                     "closed_at": string | null;
                     "consumables_amount": number;
                     "created_at": string;
+                    "discount_amount": number;
                     "expected_start": string | null;
                     "guaranteed_amount": number;
                     "hourly_rate": number | null;
@@ -4544,17 +4555,21 @@ export type Database = {
                     "shift_date": string;
                     "staff_id": string;
                     "status": string;
+                    "terms_frozen_at": string | null;
+                    "tips_amount": number;
                     "topup_amount": number;
                     "total_amount": number;
                     "updated_at": string;
                 };
                 ComputedFields: never;
                 Insert: {
+                    "auto_closed"?: boolean;
                     "biz_id": string;
                     "branch_id": string;
                     "closed_at"?: string | null;
                     "consumables_amount"?: number;
                     "created_at"?: string;
+                    "discount_amount"?: number;
                     "expected_start"?: string | null;
                     "guaranteed_amount"?: number;
                     "hourly_rate"?: number | null;
@@ -4572,16 +4587,20 @@ export type Database = {
                     "shift_date": string;
                     "staff_id": string;
                     "status"?: string;
+                    "terms_frozen_at"?: string | null;
+                    "tips_amount"?: number;
                     "topup_amount"?: number;
                     "total_amount"?: number;
                     "updated_at"?: string;
                 };
                 Update: {
+                    "auto_closed"?: boolean;
                     "biz_id"?: string;
                     "branch_id"?: string;
                     "closed_at"?: string | null;
                     "consumables_amount"?: number;
                     "created_at"?: string;
+                    "discount_amount"?: number;
                     "expected_start"?: string | null;
                     "guaranteed_amount"?: number;
                     "hourly_rate"?: number | null;
@@ -4599,6 +4618,8 @@ export type Database = {
                     "shift_date"?: string;
                     "staff_id"?: string;
                     "status"?: string;
+                    "terms_frozen_at"?: string | null;
+                    "tips_amount"?: number;
                     "topup_amount"?: number;
                     "total_amount"?: number;
                     "updated_at"?: string;
@@ -6955,6 +6976,16 @@ export type Database = {
                 };
                 Returns: boolean;
             };
+            "export_shift_lines": {
+                Args: {
+                    "p_actor_id": string;
+                    "p_biz_id": string;
+                    "p_branch_id"?: string;
+                    "p_date_from": string;
+                    "p_date_to": string;
+                };
+                Returns: Json;
+            };
             "fail_booking_notification_delivery": {
                 Args: {
                     "p_delivery_key": string;
@@ -7778,6 +7809,15 @@ export type Database = {
             };
             "read_cron_execution_health": {
                 Args: Record<PropertyKey, never>;
+                Returns: Json;
+            };
+            "read_daily_cash_report": {
+                Args: {
+                    "p_actor_id": string;
+                    "p_biz_id": string;
+                    "p_branch_id"?: string;
+                    "p_date": string;
+                };
                 Returns: Json;
             };
             "read_finance_report_snapshot": {

@@ -37,7 +37,9 @@ try{
  await assert.rejects(call(`select read_staff_shift_adjustment_snapshot('${ids.shift}','${ids.biz}','${wrong}');`),/FINANCE_FORBIDDEN/);
  console.log('PASS mandatory actor/tenant/service boundary and all three legitimate platform-admin stores');
  await assert.rejects(call(command(ids.shift,snap.shift.ledger_revision,8,ids.owner,ids.biz,{...calc(8),totalAmount:1002})),/SHIFT_CALCULATION_CHANGED/);
- await assert.rejects(call(command(ids.shift,snap.shift.ledger_revision,8,ids.owner,ids.biz,{...calc(8),finalSalonShare:-1})),/SHIFT_CALCULATION_INVALID/);
+ await assert.rejects(call(command(ids.shift,snap.shift.ledger_revision,8,ids.owner,ids.biz,{...calc(8),finalMasterShare:-1})),/SHIFT_CALCULATION_INVALID/);
+ // The salon share alone may be negative (20261216090000: the salon pays the hourly top-up); a stale discount is refused.
+ await assert.rejects(call(command(ids.shift,snap.shift.ledger_revision,8,ids.owner,ids.biz,{...calc(8),totalDiscount:5})),/SHIFT_CALCULATION_CHANGED/);
  await assert.rejects(call(command(ids.shift,snap.shift.ledger_revision,8).replace(',8,',",'NaN',")),/SHIFT_HOURS_OUTSIDE_LOCAL_DAY/);
  const original=snap.shift.ledger_revision;
  const race=await overlap(command(ids.shift,original),'hours_overlap');

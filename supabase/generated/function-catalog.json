@@ -487,6 +487,46 @@
       "strict": false,
       "volatility": "v"
     },
+    "private.finance_is_business_owner(uuid,uuid)": {
+      "arguments": "p_actor_id uuid, p_biz_id uuid",
+      "body": "fd86f562a311681e63784dea401ebd26",
+      "config": [
+        "search_path=pg_catalog, public"
+      ],
+      "definer": true,
+      "execute": {
+        "anon": false,
+        "authenticated": false,
+        "public": false,
+        "service_role": false
+      },
+      "kind": "f",
+      "language": "sql",
+      "owner": "postgres",
+      "result": "boolean",
+      "strict": false,
+      "volatility": "s"
+    },
+    "private.freeze_shift_terms()": {
+      "arguments": "",
+      "body": "3a900ca5b2cca89bd8e2160013a073b1",
+      "config": [
+        "search_path=pg_catalog, public"
+      ],
+      "definer": true,
+      "execute": {
+        "anon": false,
+        "authenticated": false,
+        "public": false,
+        "service_role": false
+      },
+      "kind": "f",
+      "language": "plpgsql",
+      "owner": "postgres",
+      "result": "trigger",
+      "strict": false,
+      "volatility": "v"
+    },
     "private.guard_business_tz_change()": {
       "arguments": "",
       "body": "2b5d8b1aff38a5af6de2fe7239001591",
@@ -806,6 +846,46 @@
       "result": "trigger",
       "strict": false,
       "volatility": "v"
+    },
+    "private.shift_scheduled_end(uuid,date,text)": {
+      "arguments": "p_staff_id uuid, p_day date, p_tz text",
+      "body": "814e3ec02d9b49df6ce31fd3466cbdd6",
+      "config": [
+        "search_path=pg_catalog, public"
+      ],
+      "definer": true,
+      "execute": {
+        "anon": false,
+        "authenticated": false,
+        "public": false,
+        "service_role": false
+      },
+      "kind": "f",
+      "language": "plpgsql",
+      "owner": "postgres",
+      "result": "timestamp with time zone",
+      "strict": false,
+      "volatility": "s"
+    },
+    "private.shift_uses_own_terms(public.staff_shifts)": {
+      "arguments": "p_shift public.staff_shifts",
+      "body": "8cb9ded35c1d6e4788d175457851ea43",
+      "config": [
+        "search_path=pg_catalog, public"
+      ],
+      "definer": false,
+      "execute": {
+        "anon": false,
+        "authenticated": false,
+        "public": false,
+        "service_role": false
+      },
+      "kind": "f",
+      "language": "sql",
+      "owner": "postgres",
+      "result": "boolean",
+      "strict": false,
+      "volatility": "i"
     },
     "private.staff_guard_online_pinned()": {
       "arguments": "",
@@ -1509,7 +1589,7 @@
     },
     "public.adjust_closed_shift_hours_command(uuid,uuid,uuid,bigint,numeric,jsonb)": {
       "arguments": "p_shift_id uuid, p_biz_id uuid, p_actor_id uuid, p_expected_revision bigint, p_hours_worked numeric, p_calculation jsonb",
-      "body": "a600b6c8fda53d37f84dc5b0d8d56c2b",
+      "body": "5f685bce105f0dfe47cf0c2d83416602",
       "config": [
         "lock_timeout=5s",
         "search_path=pg_catalog, public"
@@ -2659,7 +2739,7 @@
     },
     "public.close_staff_shift_command(uuid,uuid,bigint,jsonb,jsonb)": {
       "arguments": "p_shift_id uuid, p_actor_id uuid, p_expected_revision bigint, p_expected_settings jsonb, p_calculation jsonb",
-      "body": "5ed1c67e103feaabd5f670d7aea66773",
+      "body": "08d76fb5a907131d061d202f4507df57",
       "config": [
         "lock_timeout=2s",
         "search_path=pg_catalog, public",
@@ -3222,6 +3302,26 @@
       "result": "integer",
       "strict": false,
       "volatility": "v"
+    },
+    "public.export_shift_lines(uuid,uuid,date,date,uuid)": {
+      "arguments": "p_biz_id uuid, p_actor_id uuid, p_date_from date, p_date_to date, p_branch_id uuid DEFAULT NULL::uuid",
+      "body": "e4d8f3ea34cbf2bde5895072a55677e2",
+      "config": [
+        "search_path=pg_catalog, public"
+      ],
+      "definer": true,
+      "execute": {
+        "anon": false,
+        "authenticated": false,
+        "public": false,
+        "service_role": true
+      },
+      "kind": "f",
+      "language": "plpgsql",
+      "owner": "postgres",
+      "result": "jsonb",
+      "strict": false,
+      "volatility": "s"
     },
     "public.fail_booking_notification_delivery(uuid,uuid,text,text,text)": {
       "arguments": "p_event_id uuid, p_lease_token uuid, p_delivery_key text, p_outcome text, p_error_code text",
@@ -4694,9 +4794,29 @@
       "strict": false,
       "volatility": "s"
     },
+    "public.read_daily_cash_report(uuid,uuid,date,uuid)": {
+      "arguments": "p_biz_id uuid, p_actor_id uuid, p_date date, p_branch_id uuid DEFAULT NULL::uuid",
+      "body": "a679a05c849a4edeef74341029fc22a2",
+      "config": [
+        "search_path=pg_catalog, public"
+      ],
+      "definer": true,
+      "execute": {
+        "anon": false,
+        "authenticated": false,
+        "public": false,
+        "service_role": true
+      },
+      "kind": "f",
+      "language": "plpgsql",
+      "owner": "postgres",
+      "result": "jsonb",
+      "strict": false,
+      "volatility": "s"
+    },
     "public.read_finance_report_snapshot(uuid,date,date,uuid,uuid)": {
       "arguments": "p_biz_id uuid, p_date_from date, p_date_to date, p_staff_id uuid DEFAULT NULL::uuid, p_branch_id uuid DEFAULT NULL::uuid",
-      "body": "b973c5be14a5f9cb6210a0070e93f841",
+      "body": "5f74baed5b9b1802a9970d55bf9d1add",
       "config": [
         "search_path=pg_catalog, public"
       ],
@@ -4856,7 +4976,7 @@
     },
     "public.read_staff_shift_close_snapshot(uuid,uuid,uuid)": {
       "arguments": "p_biz_id uuid, p_staff_id uuid, p_shift_id uuid",
-      "body": "65463fb6104721df37d42cdcaa58a8c8",
+      "body": "df3b5bf23fab28191770b8c9d5ec38c8",
       "config": [
         "search_path=pg_catalog, public"
       ],
@@ -5598,7 +5718,7 @@
     },
     "public.save_staff_shift_command(uuid,uuid,date,jsonb,uuid,boolean,bigint,uuid)": {
       "arguments": "p_staff_id uuid, p_biz_id uuid, p_shift_date date, p_items jsonb, p_actor_id uuid DEFAULT NULL::uuid, p_allow_create boolean DEFAULT false, p_expected_revision bigint DEFAULT NULL::bigint, p_expected_shift_id uuid DEFAULT NULL::uuid",
-      "body": "a9ced53f1e4d62448224be248928e20d",
+      "body": "112c77a22fb2278556523e9acc712c1e",
       "config": [
         "search_path=pg_catalog, public"
       ],
@@ -5618,7 +5738,7 @@
     },
     "public.save_staff_shift_command_internal_v1(uuid,uuid,date,jsonb,uuid,boolean,bigint)": {
       "arguments": "p_staff_id uuid, p_biz_id uuid, p_shift_date date, p_items jsonb, p_actor_id uuid DEFAULT NULL::uuid, p_allow_create boolean DEFAULT false, p_expected_revision bigint DEFAULT NULL::bigint",
-      "body": "0354e248e0efddb7ffe11880760b5f3d",
+      "body": "8b3e2831891ed0fcbf3f82aa2ac0f8d8",
       "config": [
         "search_path=pg_catalog, public"
       ],

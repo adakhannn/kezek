@@ -83,12 +83,21 @@ try {
  assert.equal(await sql(`select remaining_visits from client_visit_packages where id='${ids.pack}'`),'3');
  assert.equal(await sql(`select status||','||(subscription_applied is null) from bookings where id='${ids.booking}'`),'confirmed,true');
  assert.equal(await sql(`select remaining_visits from client_visit_packages where id='${ids.otherPack}'`),'99');
- assert.equal(await sql(`select total_amount||','||consumables_amount||','||master_share||','||salon_share from staff_shifts where id='${ids.shift}'`),'500.00,100,300,300.00');
+ // The package benefit (catalog 1000 - price 500) is the row's discount: the master's 60% is taken from
+ // 1000, the salon pays for the benefit (20261216090000), and the row is paid by the package.
+ assert.equal(await sql(`select total_amount||','||consumables_amount||','||discount_amount||','||master_share||','||salon_share from staff_shifts where id='${ids.shift}'`),'500.00,100,500.00,600,0.00');
+ assert.equal(await sql(`select payment_method||','||discount_amount from staff_shift_items where id='${ids.item}'`),'package,500.00');
  console.log('PASS tenant guards, package business scope, idempotent save and rollback');
- const walkins=[{...item,bookingId:null},{...item,bookingId:null,clientId:ids.otherItem}];
+ // A saved booking row can be neither removed nor relinked (20261216090000); a walk-in row can.
+ await assert.rejects(sql(`${asActor()} ${save([{...item,bookingId:null}])};`),/SHIFT_BOOKING_ROW_LOCKED/);
+ await assert.rejects(sql(`${asActor()} ${save([])};`),/SHIFT_BOOKING_ROW_LOCKED/);
+ const walkins=[item,{...item,bookingId:null,clientId:ids.otherItem}];
  await sql(`${asActor()} ${save(walkins)};`);
  assert.equal(await sql('select count(*) from staff_shift_items'),'2');
- await sql(`${asActor()} ${save([{clientName:' ',serviceAmount:0,consumablesAmount:0}])};`);
+ await sql(`${asActor()} ${save([item])};`);
+ assert.equal(await sql('select count(*) from staff_shift_items'),'1');
+ // Test-only reset to an empty ledger: no command removes a booking row any more.
+ await sql(`${asActor()} delete from staff_shift_items;`);
  assert.equal(await sql('select count(*) from staff_shift_items'),'0');
  // A cron command must not finalize an empty ledger with confirmed/paid attendance.
  await assert.rejects(sql(`${asActor()} ${close(await rev()).replace(`'${ids.owner}',`,'null,')};`),/SHIFT_NEEDS_REVIEW/);
@@ -137,7 +146,7 @@ try {
  assert.deepEqual(reopenedSnapshot.staff,{percent_master:60,percent_salon:40,hourly_rate:null});
  await assert.rejects(sql(`${asActor()} ${close(await rev(),{percent_master:50,percent_salon:50,hourly_rate:200})};`),/SHIFT_SETTINGS_CHANGED/);
  await sql(`${asActor()} ${save()};`);
- assert.equal(await sql(`select percent_master::numeric(5,2)||','||master_share from staff_shifts where id='${ids.shift}'`),'60.00,300');
+ assert.equal(await sql(`select percent_master::numeric(5,2)||','||master_share from staff_shifts where id='${ids.shift}'`),'60.00,600');
  await sql(`${asActor()} ${close(await rev(),reopenedSnapshot.staff,{hoursWorked:2,hourlyRate:200,guaranteedAmount:400,topupAmount:100,finalMasterShare:400,finalSalonShare:200})};`);
  assert.equal(await sql(`select shifts_count||','||total_master||','||total_salon from staff_shift_aggregates where period_type='day'`),'1,400.00,200.00');
  console.log('PASS manager-only reopen, guarantee aggregation and reclose idempotence');
@@ -182,10 +191,10 @@ try {
  assert.equal(oSaved.items[0].serviceAmount,0);
  assert.equal(await otherState(),'confirmed,true,99,0');
  assert.equal(await sql(`select benefit_price from staff_shift_items where id='${oItem.clientId}'`),'0.00');
- // Removing the row before the close loses nothing: the package visit was never used.
- await oSave([]);
+ // The saved booking row stays (20261216090000); the package visit is still unused.
+ await assert.rejects(oSave([]),/SHIFT_BOOKING_ROW_LOCKED/);
  assert.equal(await otherState(),'confirmed,true,99,0');
- oSaved=await oSave([oItem]);assert.equal(oSaved.items[0].serviceAmount,0);
+ assert.equal(oSaved.items[0].paymentMethod,'package'); assert.equal(oSaved.items[0].discountAmount,1000);
  // The last package visit is used elsewhere between save and close: the close refuses and writes nothing.
  await sql(`update client_visit_packages set remaining_visits=0 where id='${ids.otherPack}'`);
  await assert.rejects(oClose(0),/SHIFT_PRICING_CHANGED/);
@@ -198,7 +207,51 @@ try {
  await oClose(1000);
  assert.equal(await otherState(),'paid,true,0,0');
  assert.equal(await sql(`select status||','||total_amount from staff_shifts where id='${ids.otherShift}'`),'closed,1000');
- console.log('PASS save previews the benefit price without settling; removal before close keeps the visit; a vanished benefit stops the close');
+ console.log('PASS save previews the benefit price without settling; a saved booking row stays; a vanished benefit stops the close');
+ // 20261216090000: terms frozen at open, tips, payment methods, negative salon share, cron flag.
+ const cRev=async()=>Number(await sql(`select ledger_revision from staff_shifts where id='${createdShift}'`));
+ const cDate=await sql(`select shift_date from staff_shifts where id='${createdShift}'`);
+ assert.equal(await sql(`select (terms_frozen_at is not null)||','||percent_master::numeric(5,2)||','||hourly_rate from staff_shifts where id='${createdShift}'`),'true,50.00,200');
+ await sql(`update staff set percent_master=70,percent_salon=30,hourly_rate=500 where id='${ids.staff}'`);
+ const cSave=async items=>JSON.parse((await sql(`${asActor()} select save_staff_shift_command('${ids.staff}','${ids.biz}','${cDate}',${lit(items)},'${ids.owner}',false,${await cRev()},'${createdShift}');`)).split('\n').at(-1));
+ const cItem={clientId:'20000000-0000-4000-8000-000000000099',clientName:'Walk-in',serviceName:'Service',serviceAmount:1000,consumablesAmount:100};
+ await assert.rejects(cSave([{...cItem,paymentMethod:'crypto'}]),/SHIFT_ITEMS_INVALID/);
+ await assert.rejects(cSave([{...cItem,tipAmount:-1}]),/SHIFT_ITEMS_INVALID/);
+ const cSaved=await cSave([{...cItem,paymentMethod:'card',tipAmount:150},{...cItem,clientId:'20000000-0000-4000-8000-0000000000aa',serviceAmount:300,consumablesAmount:0,paymentMethod:'package'}]);
+ assert.deepEqual(cSaved.items.map(i=>i.paymentMethod+':'+i.tipAmount+':'+i.discountAmount).sort(),['card:150:0','cash:0:0']);
+ // An older app re-saves the rows without the wave 2a fields: the saved method and tip stay.
+ const cResaved=await cSave(cSaved.items.map(i=>({id:i.id,clientName:i.clientName,serviceName:i.serviceName,serviceAmount:i.serviceAmount,consumablesAmount:i.consumablesAmount,bookingId:null})));
+ assert.deepEqual(cResaved.items.map(i=>i.paymentMethod+':'+i.tipAmount).sort(),['card:150','cash:0']);
+ // The staff card changed after the open: the shift keeps 50 / 50 and 200 an hour.
+ assert.equal(await sql(`select percent_master::numeric(5,2)||','||master_share||','||salon_share||','||tips_amount from staff_shifts where id='${createdShift}'`),'50.00,650,750,150.00');
+ const cSnapshot=JSON.parse(await sql(`${asActor()} select read_staff_shift_close_snapshot('${ids.biz}','${ids.staff}','${createdShift}');`));
+ assert.deepEqual(cSnapshot.staff,{percent_master:50,percent_salon:50,hourly_rate:200});
+ assert.equal(cSnapshot.ownerId,ids.owner);
+ // No schedule in this fixture: the forgotten shift closes at its last line, not at the end of the day.
+ assert.ok(Date.parse(cSnapshot.autoCloseAt)>=Date.parse(cSnapshot.shift.opened_at) && Date.parse(cSnapshot.autoCloseAt)<=Date.parse(cSnapshot.closeBoundary));
+ assert.equal(Date.parse(cSnapshot.autoCloseAt),Math.max(...cSnapshot.items.map(i=>Date.parse(i.created_at)),Date.parse(cSnapshot.shift.opened_at)));
+ // The cron (no actor) closes with a top-up larger than the salon's part: the salon share is negative.
+ const cClosed=JSON.parse((await sql(`${asActor()} select close_staff_shift_command('${createdShift}',null,${await cRev()},${lit(cSnapshot.staff)},${lit({totalAmount:1300,totalConsumables:100,totalDiscount:0,normalizedPercentMaster:50,normalizedPercentSalon:50,finalMasterShare:1600,finalSalonShare:-200,hoursWorked:8,hourlyRate:200,guaranteedAmount:1600,topupAmount:950,closedAt:cSnapshot.autoCloseAt})});`)).split('\n').at(-1));
+ assert.equal(cClosed.shift.auto_closed,true);
+ assert.equal(await sql(`select status||','||salon_share||','||auto_closed from staff_shifts where id='${createdShift}'`),'closed,-200,true');
+ // An hours adjustment by a manager answers «проверьте часы» and may keep a negative salon share.
+ await sql(`${asActor()} select adjust_closed_shift_hours_command('${createdShift}','${ids.biz}','${ids.owner}',${await cRev()},7.5,${lit({totalAmount:1300,totalConsumables:100,totalDiscount:0,guaranteedAmount:1500,topupAmount:850,finalMasterShare:1500,finalSalonShare:-100})});`);
+ assert.equal(await sql(`select hours_worked||','||salon_share||','||auto_closed from staff_shifts where id='${createdShift}'`),'7.5,-100,false');
+ console.log('PASS frozen shift terms, tips and payment methods, booking rows kept, negative salon share and the auto-closed flag');
+ // 20261216090100: the daily cash report (managers) and the line export (owner only), one business each.
+ const cash=JSON.parse(await sql(`${asActor()} select read_daily_cash_report('${ids.biz}','${ids.owner}','${cDate}',null);`));
+ assert.equal(cash.branches.length,1);
+ assert.deepEqual([cash.branches[0].cash,cash.branches[0].card,cash.branches[0].nonCash,cash.branches[0].tips,cash.branches[0].expectedCash,cash.branches[0].cashPayouts,cash.branches[0].openShifts],[300,1100,1100,150,300,0,0]);
+ await assert.rejects(sql(`${asActor()} select read_daily_cash_report('${ids.biz}','${ids.otherOwner}','${cDate}',null);`),/FINANCE_FORBIDDEN/);
+ await assert.rejects(sql(`${asActor()} select read_daily_cash_report('${ids.biz}','${ids.owner}','${cDate}','${ids.otherBranch}');`),/REPORT_SCOPE_INVALID/);
+ await assert.rejects(sql(`${asActor(ids.owner,'authenticated')} select read_daily_cash_report('${ids.biz}','${ids.owner}','${cDate}',null);`),/permission denied/);
+ const lines=JSON.parse(await sql(`${asActor()} select export_shift_lines('${ids.biz}','${ids.owner}','${day}','${cDate}',null);`));
+ assert.ok(lines.length>=3 && lines.every(line=>line.staffName==='Synthetic staff A'));
+ assert.ok(lines.some(line=>line.paymentMethod==='card' && line.tipAmount===150));
+ await assert.rejects(sql(`${asActor()} select export_shift_lines('${ids.biz}','${ids.staffUser}','${day}','${cDate}',null);`),/FINANCE_FORBIDDEN/);
+ await assert.rejects(sql(`${asActor()} select export_shift_lines('${ids.biz}','${ids.otherOwner}','${day}','${cDate}',null);`),/FINANCE_FORBIDDEN/);
+ await assert.rejects(sql(`${asActor()} select export_shift_lines('${ids.biz}','${ids.owner}','2025-01-01','${cDate}',null);`),/REPORT_SCOPE_OR_RANGE_INVALID/);
+ console.log('PASS daily cash report and owner-only line export stay inside one business');
  await assertLiveFunctions(sql, { suite: 'test-finance-transactions.mjs' });
  console.log('PASS all isolated finance transaction regressions');
 } finally { if(created) await docker(['rm','--force',container]); }
