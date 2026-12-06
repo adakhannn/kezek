@@ -52,6 +52,7 @@ export function ShiftSummary({
             shiftDate,
             undefined, // staff_name не доступен в типе Shift, передается отдельно если нужно
             t,
+            isOwnerView ? 'owner' : 'master',
         );
     };
 

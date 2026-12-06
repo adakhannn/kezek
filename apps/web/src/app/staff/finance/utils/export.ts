@@ -79,8 +79,11 @@ export function exportShiftSummaryToCSV(
     shiftDate: Date,
     staffName?: string,
     t: Translate = keepRussian,
+    /** The master's own export leaves out the salon's share (docs/FINANCE_RULES.md glossary); the owner's keeps it. */
+    audience: 'owner' | 'master' = 'owner',
 ): void {
     const headers = [t('staff.finance.export.parameter', 'Параметр'), t('staff.finance.export.value', 'Значение')];
+    const owner = audience === 'owner';
     const revenue = shiftSummaryAmounts(calculations);
     
     const rows = [
@@ -89,13 +92,16 @@ export function exportShiftSummaryToCSV(
         [t('staff.finance.export.status', 'Статус'), shift?.status === 'closed' ? t('staff.finance.export.statusClosed', 'Закрыта') : shift?.status === 'open' ? t('staff.finance.export.statusOpen', 'Открыта') : t('staff.finance.export.statusNone', 'Не создана')],
         ['', ''],
         [t('staff.finance.export.revenueSection', 'ОБОРОТ'), ''],
-        [t('staff.finance.export.revenueTotal', 'Общий оборот (сом)'), formatMoneyPlain(revenue.total)],
-        [t('staff.finance.export.servicesAmount', 'Сумма услуг (сом)'), formatMoneyPlain(revenue.services)],
+        // «Оборот» is the services only; consumables are paid on top (docs/FINANCE_RULES.md).
+        [t('staff.finance.export.servicesAmount', 'Оборот (сом)'), formatMoneyPlain(revenue.services)],
         [t('staff.finance.export.consumables', 'Расходники (сом)'), formatMoneyPlain(revenue.consumables)],
+        [t('staff.finance.export.revenueTotal', 'Итого с расходниками (сом)'), formatMoneyPlain(revenue.total)],
         ['', ''],
         [t('staff.finance.export.shareSection', 'РАСПРЕДЕЛЕНИЕ'), ''],
-        [t('staff.finance.export.staffShare', 'Сотруднику (сом)'), formatMoneyPlain(calculations.masterShare)],
-        [t('staff.finance.export.businessShare', 'Бизнесу (сом)'), formatMoneyPlain(calculations.salonShare)],
+        owner
+            ? [t('staff.finance.export.staffShare', 'Мастеру (сом)'), formatMoneyPlain(calculations.masterShare)]
+            : [t('staff.finance.export.yourEarnings', 'Ваш заработок (сом)'), formatMoneyPlain(calculations.masterShare)],
+        ...(owner ? [[t('staff.finance.export.businessShare', 'Салону (сом)'), formatMoneyPlain(calculations.salonShare)]] : []),
         ['', ''],
         [t('staff.finance.export.detailsSection', 'ДЕТАЛИ'), ''],
         [t('staff.finance.export.clientCount', 'Количество клиентов'), items.length.toString()],
