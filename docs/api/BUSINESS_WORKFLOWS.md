@@ -296,7 +296,7 @@ Owner или super_admin, без тела. Отмена: оплаченный п
 
 <!-- api-contract: GET /api/dashboard/finance/[id]/stats -->
 
-Локальный re-export `/api/dashboard/staff/[id]/finance/stats`: все входы, две auth-ветки (self Bearer/manager cookie), `data.stats`, ошибки и ограничения периода совпадают с [полным контрактом](STAFF_AND_FINANCE.md#get-apidashboardstaffidfinancestats). Limiter отсутствует. Источники: [alias](../../apps/web/src/app/api/dashboard/finance/[id]/stats/route.ts), [целевой route](../../apps/web/src/app/api/dashboard/staff/[id]/finance/stats/route.ts).
+Локальный re-export `/api/dashboard/staff/[id]/finance/stats`: все входы, две auth-ветки (менеджер — cookie или Bearer владельца/менеджера бизнеса мастера; иначе self Bearer), `data.stats`, ошибки и ограничения периода совпадают с [полным контрактом](STAFF_AND_FINANCE.md#get-apidashboardstaffidfinancestats). Limiter отсутствует. Источники: [alias](../../apps/web/src/app/api/dashboard/finance/[id]/stats/route.ts), [целевой route](../../apps/web/src/app/api/dashboard/staff/[id]/finance/stats/route.ts).
 
 ### GET `/api/dashboard/staff/[id]/finance/audit-log`
 

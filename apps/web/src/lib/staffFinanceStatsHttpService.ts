@@ -1,8 +1,10 @@
 import { NextResponse } from 'next/server';
 
 import { createErrorResponse, createSuccessResponse, DATABASE_FAILURE_MESSAGES, publicErrorMessage, staffAccessErrorResponse } from '@/lib/apiErrorHandler';
-import { getStaffContextForRequest } from '@/lib/authBiz';
+import { getBizContextForManagers, getStaffContextForRequest } from '@/lib/authBiz';
+import { BizAccessError } from '@/lib/authDiagnostics';
 import { logError } from '@/lib/log';
+import { hasBearerAuthorization } from '@/lib/requestAuthContext';
 import { getRouteParamUuid } from '@/lib/routeParams';
 import { runStaffFinanceStats } from '@/lib/staffFinanceStatsService';
 import { getServiceClient } from '@/lib/supabaseService';
@@ -12,7 +14,10 @@ export async function runStaffFinanceStatsHttp(
     req: Request,
     context: unknown,
 ): Promise<NextResponse> {
-    if (req.headers.get('authorization')?.startsWith('Bearer ')) {
+    // The app always sends a Bearer token, for a master reading their own stats and for an owner or a
+    // manager reading a master of their business. Only a caller who manages the master's business takes
+    // the manager path; everyone else is the master themselves, limited to their own card.
+    if (hasBearerAuthorization(req) && !(await callerManagesStaff(context))) {
         return runSelfStaffFinanceStats(req, context);
     }
 
@@ -40,6 +45,37 @@ export async function runStaffFinanceStatsHttp(
             return createSuccessResponse({ stats: result.stats });
         },
     );
+}
+
+/**
+ * The caller has the manager context (owner, admin or manager of their current business, as every
+ * /api/dashboard route checks) and the master in the route belongs to that business. A caller without
+ * manager access, or a manager of another business, is not refused here: the self path decides.
+ */
+async function callerManagesStaff(context: unknown): Promise<boolean> {
+    const staffId = await getRouteParamUuid(context, 'id');
+    if (!staffId) return false;
+    let bizId: string;
+    let client: Awaited<ReturnType<typeof getBizContextForManagers>>['supabase'];
+    try {
+        const manager = await getBizContextForManagers();
+        bizId = manager.bizId;
+        client = manager.supabase;
+    } catch (error) {
+        if (error instanceof BizAccessError) return false;
+        throw error;
+    }
+    if (!bizId) return false;
+    let admin = client;
+    try {
+        admin = getServiceClient();
+    } catch {}
+    const { data, error } = await admin.from('staff').select('id').eq('id', staffId).eq('biz_id', bizId).maybeSingle();
+    if (error) {
+        logError('StaffFinanceStats', 'Manager staff check failed', { code: error.code });
+        return false;
+    }
+    return Boolean(data);
 }
 
 async function runSelfStaffFinanceStats(req: Request, context: unknown): Promise<NextResponse> {

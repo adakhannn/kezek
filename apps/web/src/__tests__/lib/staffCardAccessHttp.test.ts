@@ -8,7 +8,11 @@ import { runStaffShiftCloseHttp } from '@/lib/staffShiftCloseHttpService';
 import { runStaffShiftItemsHttp } from '@/lib/staffShiftItemsHttpService';
 import { runStaffShiftOpenHttp } from '@/lib/staffShiftOpenHttpService';
 
-jest.mock('@/lib/authBiz', () => ({ getStaffContextForRequest: jest.fn() }));
+// The callers here are masters: the manager context refuses them (finance stats asks it first for a Bearer token).
+jest.mock('@/lib/authBiz', () => ({
+    getStaffContextForRequest: jest.fn(),
+    getBizContextForManagers: jest.fn(async () => { throw new (jest.requireActual('@/lib/authDiagnostics').BizAccessError)('NO_BIZ_ACCESS'); }),
+}));
 jest.mock('@/lib/staffShiftOpenService', () => ({ runOpenStaffShift: jest.fn() }));
 jest.mock('@/lib/staffShiftCloseService', () => ({ runStaffShiftClose: jest.fn() }));
 jest.mock('@/lib/staffShiftItemsRouteService', () => ({ runStaffShiftItemsRoute: jest.fn() }));
