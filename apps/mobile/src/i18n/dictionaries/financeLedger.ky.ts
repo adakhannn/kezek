@@ -63,4 +63,7 @@ export const financeLedgerKy: Record<keyof typeof financeLedgerRu, string> = {
     'ops.packages.form.error.price': 'Пакеттин баасы: 0дөн чоң жана 100 000 000дон ашпасын, тыйынга чейин',
     'ops.packages.sell.priceLabel': 'Баасы',
     'ops.packages.sell.paymentMethod': 'Кантип төлөдү',
+    'finance.cash.packageSales': 'Пакеттерди сатуу',
+    'finance.cash.packageSalesValue': '{amount}, накталай {cash}',
+    'finance.cash.unassignedPackageSales': 'Филиалы жок пакет сатуулары: {amount}, анын ичинен накталай {cash}',
 };

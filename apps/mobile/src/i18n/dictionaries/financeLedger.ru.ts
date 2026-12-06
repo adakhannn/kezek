@@ -65,4 +65,7 @@ export const financeLedgerRu = {
     'ops.packages.form.error.price': 'Цена пакета: больше 0 и не больше 100 000 000, до тыйына',
     'ops.packages.sell.priceLabel': 'Цена',
     'ops.packages.sell.paymentMethod': 'Как оплатили',
+    'finance.cash.packageSales': 'Продажи пакетов',
+    'finance.cash.packageSalesValue': '{amount}, наличными {cash}',
+    'finance.cash.unassignedPackageSales': 'Продажи пакетов без филиала: {amount}, из них наличными {cash}',
 } as const;

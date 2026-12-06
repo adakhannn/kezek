@@ -63,4 +63,7 @@ export const financeLedgerEn: Record<keyof typeof financeLedgerRu, string> = {
     'ops.packages.form.error.price': 'Package price: above 0, at most 100,000,000, in whole tyiyn',
     'ops.packages.sell.priceLabel': 'Price',
     'ops.packages.sell.paymentMethod': 'Paid by',
+    'finance.cash.packageSales': 'Package sales',
+    'finance.cash.packageSalesValue': '{amount}, cash {cash}',
+    'finance.cash.unassignedPackageSales': 'Package sales without a branch: {amount}, cash {cash}',
 };

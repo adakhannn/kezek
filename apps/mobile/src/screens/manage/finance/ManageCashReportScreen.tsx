@@ -23,6 +23,9 @@ import { formatMoney } from '../opsKit/money';
 import { LoadError, ScreenSkeleton } from '../opsKit/ui';
 import { fetchCashReport, type CashReportBranch } from './financeData';
 
+/** A branch has a day to show: shift lines, package sales or cash payouts. */
+const hasDay = (branch: CashReportBranch) => branch.linesCount > 0 || branch.packageSales > 0 || branch.cashPayouts !== 0;
+
 /**
  * «Касса за день» (the website's daily cash on /dashboard/finance): per branch, how clients paid a
  * day's shift lines and how much cash should be in the register. Open shifts count too and are marked
@@ -48,7 +51,8 @@ export default function ManageCashReportScreen() {
     const report = query.data;
     const shownDate = date ?? report?.date ?? '';
     const branches = report?.branches ?? [];
-    const hasLines = branches.some((branch) => branch.linesCount > 0);
+    const unassigned = report?.unassignedPackageSales ?? { total: 0, cash: 0, count: 0 };
+    const hasLines = branches.some(hasDay) || unassigned.count > 0;
     const onRefresh = async () => {
         setRefreshing(true);
         try { await query.refetch(); } finally { setRefreshing(false); }
@@ -87,9 +91,14 @@ export default function ManageCashReportScreen() {
                 />
             ) : (
                 <View style={[styles.list, { opacity: query.isPlaceholderData ? 0.6 : 1 }]}>
-                    {branches.filter((branch) => branch.linesCount > 0).map((branch) => (
+                    {branches.filter(hasDay).map((branch) => (
                         <BranchCash key={branch.branchId} branch={branch} />
                     ))}
+                    {unassigned.count > 0 ? (
+                        <Text style={styles.muted} testID="cash-unassigned-package-sales">
+                            {t('finance.cash.unassignedPackageSales', { amount: formatMoney(unassigned.total, t), cash: formatMoney(unassigned.cash, t) })}
+                        </Text>
+                    ) : null}
                 </View>
             )}
 
@@ -118,6 +127,14 @@ function BranchCash({ branch }: { branch: CashReportBranch }) {
                     <KeyValueRow
                         label={t('finance.cash.packages')}
                         value={`${money(branch.packageAmount)} · ${t('finance.cash.packageVisits', { count: String(branch.packageVisits) })}`}
+                    />
+                ) : null}
+                {/* A prepayment sold that day: not service turnover; its cash is in the register. */}
+                {branch.packageSales > 0 ? (
+                    <KeyValueRow
+                        label={t('finance.cash.packageSales')}
+                        value={t('finance.cash.packageSalesValue', { amount: money(branch.packageSales), cash: money(branch.packageSalesCash) })}
+                        testID={`cash-package-sales-${branch.branchId}`}
                     />
                 ) : null}
                 {branch.cashPayouts !== 0 ? (

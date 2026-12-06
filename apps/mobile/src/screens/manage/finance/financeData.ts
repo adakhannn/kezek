@@ -125,20 +125,26 @@ export type CashReportBranch = {
     packageVisits: number;
     tips: number;
     cashPayouts: number;
+    /** Priced packages sold that day in the branch, all and in cash (wave 2b); cash is in expectedCash. */
+    packageSales: number;
+    packageSalesCash: number;
     expectedCash: number;
     linesCount: number;
     shiftsCount: number;
     openShifts: number;
 };
 
-export type CashReport = { date: string; branches: CashReportBranch[] };
+/** Package sales without a branch (only in the all-branches report). */
+export type UnassignedPackageSales = { total: number; cash: number; count: number };
+
+export type CashReport = { date: string; branches: CashReportBranch[]; unassignedPackageSales: UnassignedPackageSales };
 
 const num = (value: unknown) => (typeof value === 'number' && Number.isFinite(value) ? value : Number(value) || 0);
 
 /** The cash of a day per branch (managers); without `date` the server takes today of the business. */
 export async function fetchCashReport(date: string | null): Promise<CashReport> {
     const query = date ? `?date=${encodeURIComponent(date)}` : '';
-    const response = await apiRequest<Envelope<{ date?: string; branches?: Partial<CashReportBranch>[] }>>(`/api/dashboard/finance/cash-report${query}`);
+    const response = await apiRequest<Envelope<{ date?: string; branches?: Partial<CashReportBranch>[]; unassignedPackageSales?: Partial<UnassignedPackageSales> | null }>>(`/api/dashboard/finance/cash-report${query}`);
     if (!response?.ok || !response.data) throw new Error(response?.message || response?.error || 'Cash report response without data');
     return {
         date: response.data.date ?? date ?? '',
@@ -153,10 +159,17 @@ export async function fetchCashReport(date: string | null): Promise<CashReport> 
             packageVisits: num(branch.packageVisits),
             tips: num(branch.tips),
             cashPayouts: num(branch.cashPayouts),
+            packageSales: num(branch.packageSales),
+            packageSalesCash: num(branch.packageSalesCash),
             expectedCash: num(branch.expectedCash),
             linesCount: num(branch.linesCount),
             shiftsCount: num(branch.shiftsCount),
             openShifts: num(branch.openShifts),
         })),
+        unassignedPackageSales: {
+            total: num(response.data.unassignedPackageSales?.total),
+            cash: num(response.data.unassignedPackageSales?.cash),
+            count: num(response.data.unassignedPackageSales?.count),
+        },
     };
 }
