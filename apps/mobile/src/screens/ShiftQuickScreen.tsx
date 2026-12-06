@@ -1,4 +1,4 @@
-import { useState } from 'react';
+import { useMemo, useState } from 'react';
 import { useNavigation } from '@react-navigation/native';
 import type { NativeStackNavigationProp } from '@react-navigation/native-stack';
 
@@ -15,6 +15,8 @@ import { getErrorMessage } from '../lib/errors';
 import { formatPrice } from '../utils/format';
 import type { RootStackParamList } from '../navigation/types';
 import { readStaffQueueWaiting } from './queue/queueApi';
+import { useStaffServices } from './staff/useStaffServices';
+import { applyServiceSelection, bookingPicks, localizedServiceName, selectedServiceIds } from './shiftQuick/addClientPicks';
 import { ShiftQuickSections } from './shiftQuick/ShiftQuickSections';
 import { useShiftQuickScreenData } from './shiftQuick/useShiftQuickScreenData';
 import { captureShiftLedger, createShiftClientId, isShiftLedgerSnapshot } from './shiftQuick/commandProtocol';
@@ -36,6 +38,8 @@ export default function ShiftQuickScreen() {
     const [newServiceAmount, setNewServiceAmount] = useState('');
     const [newConsumablesAmount, setNewConsumablesAmount] = useState('');
     const [addClientError, setAddClientError] = useState<string | null>(null);
+    // The booking the new row comes from (quick pick); the row is then saved linked to it.
+    const [linkedBookingId, setLinkedBookingId] = useState<string | null>(null);
     const { confirm } = useConfirm();
     const { showToast } = useToast();
 
@@ -59,6 +63,18 @@ export default function ShiftQuickScreen() {
         onRefresh,
     } = useShiftQuickScreenData();
 
+    // The master's own services for the chips; without them (loading, offline) the text fields still work.
+    const staffServices = useStaffServices(staffInfo?.id).data;
+    const services = useMemo(() => staffServices ?? [], [staffServices]);
+    const serviceOptions = useMemo(
+        () => services.map(service => ({ key: service.id, label: localizedServiceName(service, locale) })),
+        [services, locale],
+    );
+    const picks = useMemo(
+        () => bookingPicks(financeData?.bookings, financeData?.today.items ?? [], services, locale, staffInfo?.business?.tz ?? null, t('staff.client')),
+        [financeData, services, locale, staffInfo?.business?.tz, t],
+    );
+
     const resetAddClientForm = () => {
         setShowAddClient(false);
         setNewClientName('');
@@ -66,6 +82,7 @@ export default function ShiftQuickScreen() {
         setNewServiceAmount('');
         setNewConsumablesAmount('');
         setAddClientError(null);
+        setLinkedBookingId(null);
         setEditingItemIndex(null);
         setEditingItemId(undefined);
         setDraftClientId(undefined);
@@ -186,6 +203,7 @@ export default function ShiftQuickScreen() {
             setNewServiceName(item.serviceName);
             setNewServiceAmount(String(item.serviceAmount));
             setNewConsumablesAmount(String(item.consumablesAmount));
+            setLinkedBookingId(itemId ? null : item.bookingId ?? null);
             setShowAddClient(true);
             setAddClientError(t('staff.shiftQuick.draftReviewHint'));
         } catch (error) { showToast(getErrorMessage(error, t('staff.shiftQuick.loadCurrentError'), t), 'error'); }
@@ -221,7 +239,7 @@ export default function ShiftQuickScreen() {
             serviceName: newServiceName.trim(),
             serviceAmount,
             consumablesAmount,
-            bookingId: null,
+            bookingId: editingItemIndex == null ? linkedBookingId : null,
         };
 
         setAddClientError(null);
@@ -353,6 +371,10 @@ export default function ShiftQuickScreen() {
                 newServiceAmount,
                 newConsumablesAmount,
                 error: addClientError,
+                serviceOptions,
+                selectedServiceIds: selectedServiceIds(newServiceName, services),
+                bookingOptions: picks.map(pick => ({ key: pick.id, label: pick.label })),
+                linkedBookingId,
             }}
             addClientActions={{
                 setShowAddClient: startAddClient,
@@ -371,6 +393,23 @@ export default function ShiftQuickScreen() {
                 setNewConsumablesAmount: (value) => {
                     setAddClientError(null);
                     setNewConsumablesAmount(value);
+                },
+                selectServices: (ids) => {
+                    setAddClientError(null);
+                    const next = applyServiceSelection(ids, services, locale);
+                    setNewServiceName(next.serviceName);
+                    if (next.amount != null) setNewServiceAmount(String(next.amount));
+                },
+                pickBooking: (bookingId) => {
+                    setAddClientError(null);
+                    // The chosen chip again unlinks the row and keeps what was filled in.
+                    if (bookingId === linkedBookingId) { setLinkedBookingId(null); return; }
+                    const pick = picks.find(entry => entry.id === bookingId);
+                    if (!pick) return;
+                    setLinkedBookingId(pick.id);
+                    setNewClientName(pick.clientName);
+                    if (pick.serviceName) setNewServiceName(pick.serviceName);
+                    if (pick.amount != null) setNewServiceAmount(String(pick.amount));
                 },
                 resetForm: resetAddClientForm,
                 submit: handleSaveClient,

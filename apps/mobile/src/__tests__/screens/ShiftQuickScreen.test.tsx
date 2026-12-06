@@ -8,7 +8,7 @@ import { apiRequest } from '../../lib/api';
 import { supabase } from '../../lib/supabase';
 import { getOfflineQueue } from '../../screens/shiftQuick/offlineStorage';
 import type { StaffInfo } from '../../screens/staff/types';
-import { staffCard, staffCardsQuery } from '../staffCards';
+import { staffCard, staffCardsQuery, supabaseQueryStub } from '../staffCards';
 import { createTestQueryClient } from '../testQueryClient';
 
 jest.mock('../../hooks/useAuth', () => ({
@@ -445,5 +445,53 @@ describe('ShiftQuickScreen', () => {
         });
         expect(mockedApiRequest).toHaveBeenCalledWith('/api/staff/finance', { headers: { 'x-kezek-staff-id': 'staff-2' } });
         expect(mockedApiRequest.mock.calls.some(([, options]) => JSON.stringify(options?.headers ?? {}).includes('staff-1'))).toBe(false);
+    });
+
+    test('the add-client form fills from today bookings and the master services; a booking row is saved linked', async () => {
+        const openShift = {
+            id: 'shift-1', ledger_revision: 3, shift_date: '2026-06-03', status: 'open', opened_at: '2026-06-03T08:00:00.000Z',
+            total_amount: 0, consumables_amount: 0, master_share: 0, salon_share: 0, hours_worked: null, hourly_rate: null, guaranteed_amount: 0,
+        };
+        mockedApiRequest.mockImplementation(async (endpoint: string, options) => {
+            if (endpoint === '/api/staff/finance') {
+                return { ok: true, data: financeData({
+                    today: { exists: true, status: 'open', shift: openShift, items: [] },
+                    bookings: [{ id: '11111111-1111-4111-8111-111111111111', client_name: 'Айгуль', client_phone: null,
+                        start_at: '2026-06-03T09:00:00.000Z', services: { name_ru: 'Стрижка' } }],
+                }) };
+            }
+            return savedResponse(options);
+        });
+        const services = [
+            { is_active: true, services: { id: 'svc-cut', name_ru: 'Стрижка', duration_min: 30, price_from: 500, price_to: 800, active: true } },
+            { is_active: true, services: { id: 'svc-beard', name_ru: 'Борода', duration_min: 20, price_from: 300, price_to: null, active: true } },
+        ];
+        mockedSupabase.from.mockImplementation((table: string) => table === 'service_staff'
+            ? supabaseQueryStub({ data: services, error: null })
+            : staffCardsQuery([staffCard({ id: 'staff-1', full_name: 'Test Staff' })]));
+
+        renderWithProviders(<ShiftQuickScreen />);
+        fireEvent.press(await screen.findByText(TEXT.addClient));
+
+        // A service chip fills the service and its price; the amount stays editable.
+        fireEvent.press(await screen.findByTestId('shift-quick-service-pick-svc-beard', {}, { timeout: 5000 }));
+        expect(screen.getByPlaceholderText(TEXT.service).props.value).toBe('Борода');
+        expect(screen.getByPlaceholderText(TEXT.amount).props.value).toBe('300');
+        fireEvent.changeText(screen.getByPlaceholderText(TEXT.amount), '350');
+        expect(screen.getByPlaceholderText(TEXT.amount).props.value).toBe('350');
+
+        // A booking fills the client, its service and the price of that service.
+        fireEvent.press(screen.getByTestId('shift-quick-booking-pick-11111111-1111-4111-8111-111111111111'));
+        expect(screen.getByPlaceholderText(TEXT.clientName).props.value).toBe('Айгуль');
+        expect(screen.getByPlaceholderText(TEXT.service).props.value).toBe('Стрижка');
+        expect(screen.getByPlaceholderText(TEXT.amount).props.value).toBe('500');
+        fireEvent.press(screen.getByText(TEXT.save));
+
+        await waitFor(() => expect(mockedApiRequest).toHaveBeenCalledWith('/api/staff/shift/items', expect.objectContaining({ method: 'POST' })));
+        const call = mockedApiRequest.mock.calls.find(([endpoint]) => endpoint === '/api/staff/shift/items');
+        const body = JSON.parse(call?.[1]?.body as string);
+        expect(body.items).toEqual([expect.objectContaining({
+            clientName: 'Айгуль', serviceName: 'Стрижка', serviceAmount: 500, bookingId: '11111111-1111-4111-8111-111111111111',
+        })]);
     });
 });

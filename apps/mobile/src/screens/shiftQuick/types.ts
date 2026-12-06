@@ -31,6 +31,17 @@ export type TodayShift = {
     items: ShiftItem[];
 };
 
+export type ServiceNames = { name_ru: string; name_ky?: string | null; name_en?: string | null };
+
+/** A booking of today from GET /api/staff/finance (not cancelled), for the form's quick pick. */
+export type FinanceBooking = {
+    id: string;
+    client_name: string | null;
+    client_phone: string | null;
+    start_at: string;
+    services: ServiceNames | ServiceNames[] | null;
+};
+
 export type FinanceData = {
     today: TodayShift;
     staffPercentMaster: number;
@@ -39,6 +50,8 @@ export type FinanceData = {
     currentHoursWorked: number | null;
     currentGuaranteedAmount: number | null;
     isDayOff: boolean;
+    /** Today's bookings of the master; older cached payloads may not have them. */
+    bookings?: FinanceBooking[];
 };
 
 export type ShiftItemInput = Omit<ShiftItem, 'id' | 'createdAt'>;

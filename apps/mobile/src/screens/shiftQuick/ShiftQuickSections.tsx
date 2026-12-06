@@ -14,6 +14,7 @@ import { Ionicons } from '@expo/vector-icons';
 import Badge, { StatusPill } from '../../components/ui/Badge';
 import Button from '../../components/ui/Button';
 import Card from '../../components/ui/Card';
+import ChipGroup, { type ChipItem } from '../../components/ui/ChipGroup';
 import EmptyState from '../../components/ui/EmptyState';
 import FeedbackBanner from '../../components/ui/FeedbackBanner';
 import FormField, { FieldRow } from '../../components/ui/FormField';
@@ -36,6 +37,12 @@ type AddClientFormState = {
     newServiceAmount: string;
     newConsumablesAmount: string;
     error?: string | null;
+    /** The master's services as chips; choosing fills the service text and the amount. */
+    serviceOptions?: readonly ChipItem<string>[];
+    selectedServiceIds?: readonly string[];
+    /** Today's bookings not in the shift yet (adding only); choosing links the row to the booking. */
+    bookingOptions?: readonly ChipItem<string>[];
+    linkedBookingId?: string | null;
 };
 
 type AddClientFormActions = {
@@ -44,6 +51,8 @@ type AddClientFormActions = {
     setNewServiceName: (value: string) => void;
     setNewServiceAmount: (value: string) => void;
     setNewConsumablesAmount: (value: string) => void;
+    selectServices?: (ids: string[]) => void;
+    pickBooking?: (bookingId: string) => void;
     resetForm: () => void;
     submit: () => void;
 };
@@ -295,6 +304,20 @@ export function ShiftQuickSections({
                                     style={styles.formBanner}
                                 />
                             ) : null}
+                            {!isEditingClient && (addClientForm.bookingOptions?.length ?? 0) > 0 && addClientActions.pickBooking && addClientForm.bookingOptions ? (
+                                <View style={styles.pick}>
+                                    <Text style={styles.pickTitle} accessibilityRole="header">{t('staff.shiftQuick.pickBooking')}</Text>
+                                    <ChipGroup
+                                        layout="wrap"
+                                        options={addClientForm.bookingOptions}
+                                        value={addClientForm.linkedBookingId ?? null}
+                                        onChange={addClientActions.pickBooking}
+                                        accessibilityLabel={t('staff.shiftQuick.pickBooking')}
+                                        disabled={formLocked}
+                                        testID="shift-quick-booking-pick"
+                                    />
+                                </View>
+                            ) : null}
                             <FormField
                                 placeholder={t('staff.shiftQuick.clientNamePlaceholder')}
                                 editable={!formLocked}
@@ -306,6 +329,22 @@ export function ShiftQuickSections({
                                 onFocus={revealActiveField}
                                 onSubmitEditing={() => serviceInputRef.current?.focus()}
                             />
+                            {(addClientForm.serviceOptions?.length ?? 0) > 0 && addClientActions.selectServices && addClientForm.serviceOptions ? (
+                                <View style={styles.pick}>
+                                    <Text style={styles.pickTitle} accessibilityRole="header">{t('staff.shiftQuick.pickServices')}</Text>
+                                    <ChipGroup
+                                        multiple
+                                        layout="wrap"
+                                        options={addClientForm.serviceOptions}
+                                        value={addClientForm.selectedServiceIds ?? []}
+                                        onChange={addClientActions.selectServices}
+                                        accessibilityLabel={t('staff.shiftQuick.pickServices')}
+                                        disabled={formLocked}
+                                        testID="shift-quick-service-pick"
+                                    />
+                                    <Text style={styles.pickHint}>{t('staff.shiftQuick.pickServicesHint')}</Text>
+                                </View>
+                            ) : null}
                             <FormField
                                 ref={serviceInputRef}
                                 placeholder={t('staff.service')}
@@ -592,6 +631,9 @@ const styles = StyleSheet.create({
     summaryEarned: { ...typeScale.title, color: colors.tone.success.fg },
     form: { gap: 0 },
     formBanner: { marginBottom: space.lg },
+    pick: { gap: space.sm, marginBottom: space.lg },
+    pickTitle: { ...typeScale.overline, color: colors.text.tertiary },
+    pickHint: { ...typeScale.caption, color: colors.text.secondary },
     formActions: { flexDirection: 'row', gap: space.md },
     formCancel: { flex: 1 },
     formSave: { flex: 2 },
