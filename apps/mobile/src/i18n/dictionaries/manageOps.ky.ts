@@ -246,7 +246,7 @@ export const manageOpsKy: Record<keyof typeof manageOpsRu, string> = {
     'ops.finance.staffStats.title': 'Кызматкерлер боюнча статистика',
     'ops.finance.staffStats.toBusiness': 'Салонго',
     'ops.finance.staffStats.toEmployee': 'Мастерге',
-    'ops.finance.staffStats.turnover': 'Айлануу',
+    'ops.finance.staffStats.turnover': 'Жүгүртүү',
     'ops.finance.subtitle': 'Бардык кызматкерлердин финансылык көрсөткүчтөрүнүн обзору',
     'ops.finance.title': 'Кызматкерлердин финансылык статистикасы',
     'ops.finance.toBusiness': 'Салонго',
