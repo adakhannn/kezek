@@ -26,6 +26,19 @@ export function formatMoneyAmount(value: number | null | undefined, locale: stri
     }).format(cents / 100);
 }
 
+/**
+ * Money for a CSV file: «1200» or «1200.50», a dot, no grouping and no currency, so a spreadsheet reads
+ * it as a number. Rounded to tyiyn half up like the rest of the finance code (core-domain money.ts).
+ */
+export function formatMoneyPlain(value: number | null | undefined): string {
+    const cents = Math.round(finite(value) * 100);
+    const sign = cents < 0 ? '-' : '';
+    const abs = Math.abs(cents);
+    const whole = Math.floor(abs / 100);
+    const rest = abs % 100;
+    return rest === 0 ? sign + whole : sign + whole + '.' + String(rest).padStart(2, '0');
+}
+
 /** «1 200 сом» / «1,200 som». */
 export function formatMoney(value: number | null | undefined, locale: string | null | undefined, t: Translate): string {
     return t('finance.money', '{amount} сом').replace('{amount}', formatMoneyAmount(value, locale));

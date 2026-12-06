@@ -2,11 +2,11 @@
 
 Статус: автоматически построенная карта исходников. Генератор читает TypeScript AST и локальные re-export; приложение и handlers не выполняются.
 
-В текущем дереве: **270 route-файлов, 329 явных METHOD/path**. Автоматические HEAD/OPTIONS framework не добавляются; middleware, rewrites и доступность deployment этой картой не проверяются.
+В текущем дереве: **272 route-файлов, 331 явных METHOD/path**. Автоматические HEAD/OPTIONS framework не добавляются; middleware, rewrites и доступность deployment этой картой не проверяются.
 
 Для каждой пары есть один api-contract marker в тематическом справочнике. Это контроль полноты навигации; факты контракта сверены чтением исходников, runtime NOT_RUN.
 
-Контрольная сумма 718 исходных файлов (routes и явно связанные из справочников TS/JS/SQL/config): `0858cb51374b93b2c0b62a8419d632fc00044ded8d64330619587c15a8e42f20`. Изменение этих файлов требует повторной сверки затронутого описания перед обновлением каталога. Транзитивные зависимости без прямой ссылки этим fingerprint не охвачены.
+Контрольная сумма 722 исходных файлов (routes и явно связанные из справочников TS/JS/SQL/config): `eb36b4d8928dc41437a5a726c3b3eeac99bb33dc1bf640293d152a3af831d0ab`. Изменение этих файлов требует повторной сверки затронутого описания перед обновлением каталога. Транзитивные зависимости без прямой ссылки этим fingerprint не охвачены.
 
 [Руководство API](../../API_DOCUMENTATION.md) объясняет границы контрактов. Колонка «Делегирование» содержит вызванные из route функции с префиксом run и re-export; это указатель чтения, не полный граф вызовов или доказательство авторизации.
 
@@ -180,6 +180,8 @@
 | `/api/dashboard/contact-settings` | GET, POST | [route](../../apps/web/src/app/api/dashboard/contact-settings/route.ts) | [runBusinessSettingsReadHttp](../../apps/web/src/lib/dashboardCatalogReadHttpService.ts) | [справочник](BUSINESS_WORKFLOWS.md) |
 | `/api/dashboard/finance/[id]/stats` | GET | [route](../../apps/web/src/app/api/dashboard/finance/[id]/stats/route.ts) | [re-export](../../apps/web/src/app/api/dashboard/staff/[id]/finance/stats/route.ts) | [справочник](BUSINESS_WORKFLOWS.md) |
 | `/api/dashboard/finance/all` | GET | [route](../../apps/web/src/app/api/dashboard/finance/all/route.ts) | [re-export](../../apps/web/src/app/api/dashboard/staff/finance/all/route.ts) | [справочник](STAFF_AND_FINANCE.md) |
+| `/api/dashboard/finance/cash-report` | GET | [route](../../apps/web/src/app/api/dashboard/finance/cash-report/route.ts) | [runCashReportHttp](../../apps/web/src/lib/finance/cashReportService.ts) | [справочник](STAFF_AND_FINANCE.md) |
+| `/api/dashboard/finance/lines` | GET | [route](../../apps/web/src/app/api/dashboard/finance/lines/route.ts) | [runShiftLinesHttp](../../apps/web/src/lib/finance/cashReportService.ts) | [справочник](STAFF_AND_FINANCE.md) |
 | `/api/dashboard/overview` | GET | [route](../../apps/web/src/app/api/dashboard/overview/route.ts) | Внутри route; читать исходник | [справочник](BUSINESS_WORKFLOWS.md) |
 | `/api/dashboard/queue/[id]/call` | POST | [route](../../apps/web/src/app/api/dashboard/queue/[id]/call/route.ts) | [runReceptionQueueActionHttp](../../apps/web/src/lib/walkInQueue/walkInQueueHttp.ts) | [справочник](BUSINESS_WORKFLOWS.md) |
 | `/api/dashboard/queue/[id]/done` | POST | [route](../../apps/web/src/app/api/dashboard/queue/[id]/done/route.ts) | [runReceptionQueueActionHttp](../../apps/web/src/lib/walkInQueue/walkInQueueHttp.ts) | [справочник](BUSINESS_WORKFLOWS.md) |

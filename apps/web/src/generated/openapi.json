@@ -11,7 +11,7 @@
       "description": "Same origin. SDK consumers must configure their own approved base URL."
     }
   ],
-  "x-reviewed-source-sha256": "06ee0e91ac13e0515ec76cfc988ab1b62d51a9b61cf201de59b026a7e0bc43f6",
+  "x-reviewed-source-sha256": "b56c9f23d2cba5424d080dd5f2295ac717224c5e681e0ab32af3d059b2bb9d97",
   "x-reviewed-sources": [
     "apps/web/src/app/api/quick-book-guest/route.ts",
     "apps/web/src/app/api/quick-hold/route.ts",
@@ -560,7 +560,7 @@
       }
     }
   },
-  "x-explicit-operation-count": 307,
+  "x-explicit-operation-count": 309,
   "x-reviewed-operation-count": 4,
   "paths": {
     "/.well-known/assetlinks.json": {
@@ -4727,6 +4727,44 @@
         },
         "x-next-route": "/api/dashboard/finance/all",
         "x-source-file": "apps/web/src/app/api/dashboard/finance/all/route.ts",
+        "x-manual-contract": "docs/api/STAFF_AND_FINANCE.md"
+      }
+    },
+    "/api/dashboard/finance/cash-report": {
+      "get": {
+        "tags": [
+          "Inventory only"
+        ],
+        "summary": "Inventory only — see the source-reviewed manual contract",
+        "description": "Authentication, inputs, errors and side effects are described in docs/api/STAFF_AND_FINANCE.md. No typed contract is declared here; absence of a security declaration does not imply public access.",
+        "x-contract-status": "inventory-only",
+        "parameters": [],
+        "responses": {
+          "default": {
+            "description": "Unmodeled response. Consult the linked manual contract and source."
+          }
+        },
+        "x-next-route": "/api/dashboard/finance/cash-report",
+        "x-source-file": "apps/web/src/app/api/dashboard/finance/cash-report/route.ts",
+        "x-manual-contract": "docs/api/STAFF_AND_FINANCE.md"
+      }
+    },
+    "/api/dashboard/finance/lines": {
+      "get": {
+        "tags": [
+          "Inventory only"
+        ],
+        "summary": "Inventory only — see the source-reviewed manual contract",
+        "description": "Authentication, inputs, errors and side effects are described in docs/api/STAFF_AND_FINANCE.md. No typed contract is declared here; absence of a security declaration does not imply public access.",
+        "x-contract-status": "inventory-only",
+        "parameters": [],
+        "responses": {
+          "default": {
+            "description": "Unmodeled response. Consult the linked manual contract and source."
+          }
+        },
+        "x-next-route": "/api/dashboard/finance/lines",
+        "x-source-file": "apps/web/src/app/api/dashboard/finance/lines/route.ts",
         "x-manual-contract": "docs/api/STAFF_AND_FINANCE.md"
       }
     },

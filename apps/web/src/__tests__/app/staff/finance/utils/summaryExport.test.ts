@@ -9,18 +9,18 @@ test('summary CSV uses one full-receipt basis and explicit components', async ()
     URL.revokeObjectURL = jest.fn();
     const click = jest.spyOn(HTMLAnchorElement.prototype,'click').mockImplementation(() => {});
     try {
-        exportShiftSummaryToCSV(null,{displayTotalAmount:251,totalConsumables:49,masterShare:151,salonShare:149},[],new Date('2026-10-12T06:00:00Z'));
+        exportShiftSummaryToCSV(null,{displayTotalAmount:251,totalConsumables:49,masterShare:150.505,salonShare:149.5},[],new Date('2026-10-12T06:00:00Z'));
         const csv = await new Promise<string>((resolve,reject) => {
             const reader = new FileReader();
             reader.onload = () => resolve(String(reader.result));
             reader.onerror = reject;
             reader.readAsText(captured!);
         });
-        expect(csv).toContain('"Общий оборот (сом)","300.00"');
-        expect(csv).toContain('"Сумма услуг (сом)","251.00"');
-        expect(csv).toContain('"Расходники (сом)","49.00"');
-        expect(csv).toContain('"Сотруднику (сом)","151.00"');
-        expect(csv).toContain('"Бизнесу (сом)","149.00"');
+        expect(csv).toContain('"Общий оборот (сом)","300"');
+        expect(csv).toContain('"Сумма услуг (сом)","251"');
+        expect(csv).toContain('"Расходники (сом)","49"');
+        expect(csv).toContain('"Сотруднику (сом)","150.51"');
+        expect(csv).toContain('"Бизнесу (сом)","149.50"');
     } finally {
         URL.createObjectURL = previousCreate;
         URL.revokeObjectURL = previousRevoke;

@@ -27,6 +27,22 @@
 | `GET /api/dashboard/staff/[id]/finance/stats` | Статистика; manager-ветка и отдельная Bearer-ветка для самого сотрудника | [HTTP и выбор ветки](../apps/web/src/lib/staffFinanceStatsHttpService.ts), [период и расчёт](../apps/web/src/lib/staffFinanceStatsService.ts) |
 | `GET /api/dashboard/staff/[id]/finance/audit-log` | Аудит финансовых настроек | [HTTP](../apps/web/src/lib/staffFinanceAuditLogHttpService.ts), [service](../apps/web/src/lib/staffFinanceAuditLogService.ts) |
 | `POST /api/dashboard/staff-shifts/[id]/update-hours` | Изменение часов закрытой смены | [HTTP и диапазон](../apps/web/src/lib/dashboardStaffShiftUpdateHoursHttpService.ts), [service и статус смены](../apps/web/src/lib/dashboardStaffShiftUpdateHoursService.ts) |
+| `GET /api/dashboard/finance/all` | Итоги бизнеса за период: закрытые смены + отдельный блок `preliminary` | [service](../apps/web/src/lib/financeAllDashboardService.ts), [предварительный расчёт](../apps/web/src/lib/finance/openShiftPreview.ts) |
+| `GET /api/dashboard/finance/cash-report` | Касса за день по филиалам (менеджеры) | [service](../apps/web/src/lib/finance/cashReportService.ts), [SQL](../supabase/migrations/20261216090100_finance_cash_report_and_export.sql) |
+| `GET /api/dashboard/finance/lines` | Все строки смен за период для CSV (только владелец) | [service](../apps/web/src/lib/finance/cashReportService.ts), [SQL](../supabase/migrations/20261216090100_finance_cash_report_and_export.sql) |
+
+## Волна 2a (2026-12-16): строки смены, условия, касса
+
+Правила — [FINANCE_RULES.md](FINANCE_RULES.md); контракты маршрутов — [STAFF_AND_FINANCE.md](api/STAFF_AND_FINANCE.md). Миграции: [20261216090000_finance_lines_and_frozen_terms.sql](../supabase/migrations/20261216090000_finance_lines_and_frozen_terms.sql), [20261216090100_finance_cash_report_and_export.sql](../supabase/migrations/20261216090100_finance_cash_report_and_export.sql).
+
+- **Строка смены** (`staff_shift_items`): `payment_method` (`cash` | `card` | `transfer` | `package`, по умолчанию `cash`), `tip_amount` (чаевые, 100% мастеру, вне оборота и процента), `discount_amount` (скидка акции или пакета от каталожной цены записи, её оплачивает салон; считает SQL при сохранении). В API строки — `paymentMethod`, `tipAmount`, `discountAmount`.
+- **Доля мастера** = round((сумма + скидка) × процент мастера / (процент мастера + процент салона)) до тыйына, половина вверх; одинаково в SQL, [core-domain](../packages/core-domain/src/finance/shares.ts) и на сайте. Доля салона = сумма − доля мастера + расходники и **может быть отрицательной** (бесплатный визит по акции, доплата до минимума). Мастер + салон = оборот + расходники. Доплата до минимума показывается отдельной строкой «Доплата до минимума (из кассы салона)».
+- **Условия смены** (процент, ставка) фиксируются при открытии (`staff_shifts.terms_frozen_at`); сохранение, закрытие и повторное закрытие берут их из смены, а не из текущей карточки мастера.
+- **Забытая смена**: cron закрывает её временем окончания по графику, иначе концом последней записи или строки, но не позже конца дня; ставит `staff_shifts.auto_closed = true`. Владелец и мастер видят «Закрыта автоматически — проверьте часы»; исправление часов снимает флаг. Если цена записи изменилась (`SHIFT_PRICING_CHANGED`), cron пересохраняет строки от имени владельца со свежей ценой и повторяет закрытие один раз; без владельца смена пропускается с причиной в логе.
+- **Строка с записью** после сохранения не удаляется и не перепривязывается (SQL `SHIFT_BOOKING_ROW_LOCKED`, HTTP 409); на сайте выбор записи у такой строки заблокирован.
+- **Отчёты за период**: итоги — только закрытые смены; открытые — отдельный блок `preliminary` («предварительно»).
+- **Касса за день** и **CSV строк смен** — см. маршруты выше. Деньги в CSV — `formatMoneyPlain` (тыйыны, без `toFixed`), CSV строит общий `toCsv`.
+- **Мобильное приложение**: новые поля строк приходят в `GET /api/staff/finance` (`today.items[]`), отправляются в `POST /api/staff/shift/items` (`paymentMethod`, `tipAmount`) и возвращаются в его ответе; `bookings[]` содержит `catalog_amount`, `bookings[].services` — `service_id`, `price_from`, `price_to`. Все изменения добавочные: старый клиент без новых полей работает, строки сохраняются как `cash` без чаевых.
 
 ## Уточнения к прежней редакции
 

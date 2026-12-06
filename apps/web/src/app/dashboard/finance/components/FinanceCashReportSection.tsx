@@ -1,0 +1,159 @@
+'use client';
+
+import { useCallback, useEffect, useRef, useState } from 'react';
+
+import type { Period } from './allStaffFinanceStatsTypes';
+import { financePeriodRange } from './financePeriodDate';
+
+import { downloadCsvRows } from '@/lib/csvDownload';
+import type { CashReport, ShiftLineExportRow } from '@/lib/finance/cashReportService';
+import { formatMoney, formatMoneyPlain } from '@/lib/finance/financeFormat';
+
+type Translate = (key: string, fallback?: string) => string;
+type ApiAnswer<T> = { ok?: boolean; data?: T; message?: string };
+
+/** The CSV rows of all shift lines of a period: one row per line, money as plain numbers (formatMoneyPlain). */
+export function shiftLinesCsvRows(lines: ShiftLineExportRow[], t: Translate): string[][] {
+    const tr = (key: string, fallback: string) => t(key, fallback);
+    const yes = tr('finance.export.yes', 'да');
+    const no = tr('finance.export.no', 'нет');
+    const payment: Record<string, string> = {
+        cash: tr('finance.payment.cash', 'Наличные'),
+        card: tr('finance.payment.card', 'Карта'),
+        transfer: tr('finance.payment.transfer', 'Перевод (Mbank, O!Dengi, QR)'),
+        package: tr('finance.payment.package', 'Пакет'),
+    };
+    const closedLabel = tr('finance.staffStats.status.closed', 'Закрыта');
+    const openLabel = tr('finance.staffStats.status.open', 'Открыта');
+    const preliminaryLabel = tr('finance.preliminary', 'предварительно');
+    const header = [
+        tr('finance.export.col.date', 'Дата'), tr('finance.export.col.branch', 'Филиал'), tr('finance.export.col.staff', 'Мастер'),
+        tr('finance.export.col.status', 'Смена'), tr('finance.export.col.client', 'Клиент'), tr('finance.export.col.service', 'Услуга'),
+        tr('finance.export.col.turnover', 'Оборот'), tr('finance.export.col.discount', 'Скидка'),
+        tr('finance.export.col.consumables', 'Расходники'), tr('finance.export.col.tip', 'Чаевые'),
+        tr('finance.export.col.payment', 'Способ оплаты'), tr('finance.export.col.percent', '% мастера'),
+        tr('finance.export.col.autoClosed', 'Закрыта автоматически'),
+    ];
+    const rows = lines.map((line) => [
+        line.shiftDate, line.branchName, line.staffName,
+        line.shiftStatus === 'closed' ? closedLabel : `${openLabel} (${preliminaryLabel})`,
+        line.clientName ?? '', line.serviceName ?? '',
+        formatMoneyPlain(line.serviceAmount), formatMoneyPlain(line.discountAmount),
+        formatMoneyPlain(line.consumablesAmount), formatMoneyPlain(line.tipAmount),
+        payment[line.paymentMethod] ?? line.paymentMethod,
+        line.percentMaster == null ? '' : String(line.percentMaster),
+        line.autoClosed ? yes : no,
+    ]);
+    return [header, ...rows];
+}
+
+export function FinanceCashReportSection({
+    period, date, branchId, locale, t,
+}: {
+    period: Period;
+    /** The business-local day anchor of the page (YYYY-MM-DD); '' until the server answered. */
+    date: string;
+    branchId: string | 'all';
+    locale: string;
+    t: Translate;
+}) {
+    const [report, setReport] = useState<CashReport | null>(null);
+    const [error, setError] = useState<string | null>(null);
+    const [exportError, setExportError] = useState<string | null>(null);
+    const [exporting, setExporting] = useState(false);
+    const sequence = useRef(0);
+    const money = (value: number) => formatMoney(value, locale, (key, fallback) => t(key, fallback));
+
+    const load = useCallback(async () => {
+        if (period !== 'day' || !date) return;
+        const requestId = ++sequence.current;
+        setError(null);
+        const params = new URLSearchParams({ date: date.slice(0, 10) });
+        if (branchId !== 'all') params.set('branchId', branchId);
+        try {
+            const response = await fetch(`/api/dashboard/finance/cash-report?${params.toString()}`, { cache: 'no-store' });
+            const json = (await response.json()) as ApiAnswer<CashReport>;
+            if (requestId !== sequence.current) return;
+            if (!response.ok || !json.ok || !json.data) throw new Error(json.message || t('finance.cash.failed', 'Не удалось загрузить кассу за день'));
+            setReport(json.data);
+        } catch (value) {
+            if (requestId !== sequence.current) return;
+            setReport(null);
+            setError(value instanceof Error ? value.message : t('finance.cash.failed', 'Не удалось загрузить кассу за день'));
+        }
+    }, [period, date, branchId, t]);
+
+    useEffect(() => { void load(); }, [load]);
+
+    const handleExport = async () => {
+        if (!date) return;
+        setExporting(true);
+        setExportError(null);
+        try {
+            const { dateFrom, dateTo } = financePeriodRange(period, date);
+            const params = new URLSearchParams({ dateFrom, dateTo });
+            if (branchId !== 'all') params.set('branchId', branchId);
+            const response = await fetch(`/api/dashboard/finance/lines?${params.toString()}`, { cache: 'no-store' });
+            const json = (await response.json()) as ApiAnswer<{ lines: ShiftLineExportRow[] }>;
+            if (!response.ok || !json.ok || !json.data) throw new Error(json.message || t('finance.export.failed', 'Не удалось выгрузить строки'));
+            downloadCsvRows(`shift_lines_${dateFrom}_${dateTo}.csv`, shiftLinesCsvRows(json.data.lines, t));
+        } catch (value) {
+            setExportError(value instanceof Error ? value.message : t('finance.export.failed', 'Не удалось выгрузить строки'));
+        } finally {
+            setExporting(false);
+        }
+    };
+
+    return (
+        <section className="bg-white dark:bg-gray-900 rounded-xl shadow-sm border border-gray-200 dark:border-gray-800 overflow-hidden">
+            <div className="px-4 sm:px-6 py-3 sm:py-4 border-b border-gray-200 dark:border-gray-800 flex flex-col gap-2 sm:flex-row sm:items-center sm:justify-between">
+                <div>
+                    <h2 className="text-base sm:text-lg font-semibold text-gray-900 dark:text-gray-100">{t('finance.cash.title', 'Касса за день')}</h2>
+                    <p className="text-xs text-gray-500 dark:text-gray-400">{t('finance.cash.description', 'По филиалам: как заплатили клиенты и сколько наличных должно быть в кассе.')}</p>
+                </div>
+                <button
+                    type="button"
+                    onClick={() => { void handleExport(); }}
+                    disabled={exporting || !date}
+                    className="px-4 py-2 rounded-lg border border-gray-300 dark:border-gray-700 text-sm font-medium text-gray-700 dark:text-gray-200 hover:bg-gray-50 dark:hover:bg-gray-800 disabled:opacity-50 whitespace-nowrap"
+                >
+                    {t('finance.export.button', 'Выгрузить строки смен (CSV)')}
+                </button>
+            </div>
+            {exportError && <p role="alert" className="px-4 sm:px-6 pt-3 text-sm text-red-600 dark:text-red-400">{exportError}</p>}
+            <div className="px-4 sm:px-6 py-4">
+                {period !== 'day' ? (
+                    <p className="text-sm text-gray-500 dark:text-gray-400">{t('finance.cash.dayOnly', 'Касса считается за один день: выберите период «День».')}</p>
+                ) : error ? (
+                    <p role="alert" className="text-sm text-red-600 dark:text-red-400">{error}</p>
+                ) : !report ? null : report.branches.every((branch) => branch.linesCount === 0) ? (
+                    <p className="text-sm text-gray-500 dark:text-gray-400">{t('finance.cash.empty', 'За этот день нет строк смен')}</p>
+                ) : (
+                    <div className="space-y-4">
+                        {report.branches.filter((branch) => branch.linesCount > 0).map((branch) => (
+                            <div key={branch.branchId} className="rounded-lg border border-gray-200 dark:border-gray-800 p-3">
+                                <div className="flex items-center justify-between gap-2 mb-2">
+                                    <div className="text-sm font-semibold text-gray-900 dark:text-gray-100">{branch.branchName}</div>
+                                    {branch.openShifts > 0 && (
+                                        <span className="text-xs text-amber-700 dark:text-amber-300">
+                                            {t('finance.shifts.openCount', 'Открытые: {count}').replace('{count}', String(branch.openShifts))} ({t('finance.preliminary', 'предварительно')})
+                                        </span>
+                                    )}
+                                </div>
+                                <dl className="grid grid-cols-2 sm:grid-cols-3 lg:grid-cols-6 gap-3 text-sm">
+                                    <div><dt className="text-xs text-gray-500 dark:text-gray-400">{t('finance.payment.cash', 'Наличные')}</dt><dd className="font-semibold">{money(branch.cash)}</dd></div>
+                                    <div><dt className="text-xs text-gray-500 dark:text-gray-400">{t('finance.cash.nonCash', 'Безналичные')}</dt><dd className="font-semibold">{money(branch.nonCash)}</dd></div>
+                                    <div><dt className="text-xs text-gray-500 dark:text-gray-400">{t('finance.cash.packages', 'Пакеты')}</dt><dd className="font-semibold">{money(branch.packageAmount)}</dd></div>
+                                    <div><dt className="text-xs text-gray-500 dark:text-gray-400">{t('finance.tips', 'Чаевые')}</dt><dd className="font-semibold">{money(branch.tips)}</dd></div>
+                                    <div><dt className="text-xs text-gray-500 dark:text-gray-400">{t('finance.cash.payouts', 'Выплачено мастерам наличными')}</dt><dd className="font-semibold">{money(branch.cashPayouts)}</dd></div>
+                                    <div><dt className="text-xs text-gray-500 dark:text-gray-400">{t('finance.cash.expected', 'Ожидается в кассе')}</dt><dd className="font-bold text-emerald-700 dark:text-emerald-300">{money(branch.expectedCash)}</dd></div>
+                                </dl>
+                            </div>
+                        ))}
+                        <p className="text-xs text-gray-500 dark:text-gray-400">{t('finance.cash.tipsNote', 'Чаевые отдаются мастеру и в кассу не входят.')}</p>
+                    </div>
+                )}
+            </div>
+        </section>
+    );
+}

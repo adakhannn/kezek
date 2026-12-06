@@ -90,6 +90,8 @@ Resolver управления учитывает owner/admin/manager, super_admi
 
 В `data` входят `calendar` (`date`, `todayDate`, `timezone`, UTC `dayStart`/`dayEnd`, `dayHours`), `today`, `bookings`, `services`, `allShifts`, финансовые настройки и текущие расчёты, `isDayOff`, `stats`. Смена и позиции находятся в `data.today`, а не непосредственно в `data.shift`/`data.items`. `today.shift.ledger_revision` и полные items читаются одним invoker SQL JSON-снимком `read_staff_shift_snapshot` под caller RLS, без ограничения REST max_rows; пара shift.id/revision является основой Save/Close. Элементы `today.items` формируются в camelCase: `clientName`, `serviceName`, `serviceAmount`, `consumablesAmount`, `bookingId`, `createdAt` и `id`. Остальные вложенные структуры следует брать из указанного типа, не из старого JSON-примера.
 
+**Строки, записи и смена (волна 2a, 2026-12-16, поля добавлены, старые не менялись):** каждая позиция `today.items[]` дополнительно содержит `discountAmount` (скидка по акции или пакету, её оплачивает салон; доля мастера считается от `serviceAmount + discountAmount`), `tipAmount` (чаевые, 100% мастеру, вне оборота и процента) и `paymentMethod` (`cash` | `card` | `transfer` | `package`, по умолчанию `cash`). `today.shift` дополнительно содержит `discount_amount`, `tips_amount` и `auto_closed` (смену закрыл cron: «Закрыта автоматически — проверьте часы»). Каждая запись `bookings[]` получила `catalog_amount` — каталожную цену всех услуг записи по правилу `private.booking_catalog_amount` (середина `price_from..price_to`, округление до тыйына), а `bookings[].services` — `service_id`, `price_from`, `price_to` первой услуги. Приложению больше не нужно сопоставлять цену по русскому названию услуги. Цена строки с акцией или пакетом всё равно задаётся сервером при сохранении.
+
 **Установленные ветки ошибок:**
 
 - `400 / validation` — query не соответствует schema.
@@ -172,6 +174,8 @@ SQL Save/Close и item-trigger сопоставляют дату booking с shif
 | `expectedRevision` | Обязательное целое 0…Number.MAX_SAFE_INTEGER из исходного `shift.ledger_revision`; null только в паре с null expectedShiftId |
 
 Каждая позиция также проверяется строгой схемой. `id` — необязательный UUID или `null`; `clientId` — необязательный UUID черновика; `bookingId` — необязательный UUID или `null`. `clientName` и `serviceName` необязательны, допускают пустую строку/`null`, максимум 200 символов. `serviceAmount` и `consumablesAmount` — числа от 0 до 100 000 000, значение по умолчанию 0. `createdAt` — необязательная строка или `null`. Полный контракт — [shiftItemSchema и saveShiftItemsSchema](../../apps/web/src/lib/validation/schemas.ts); старые требования «имена обязательны / максимум 255 / суммы до 1 000 000» отменены этой сверкой.
+
+**Поля позиции волны 2a (2026-12-16):** `paymentMethod` — необязательно, `cash` | `card` | `transfer` | `package` (без поля — `cash`; `package` сервер ставит сам строке, оплаченной пакетом, и заменяет на `cash` у других строк); `tipAmount` — необязательное число 0…100 000 000; `discountAmount` принимается и игнорируется (скидку считает SQL от цены записи). В ответе `items` сервер возвращает `tipAmount`, `paymentMethod`, `discountAmount`. Сохранённую строку с `bookingId` нельзя удалить или привязать к другой записи: `409 / validation` с сообщением «Строку с записью клиента нельзя удалить или привязать к другой записи после сохранения.» (SQL `SHIFT_BOOKING_ROW_LOCKED`). Условия оплаты (процент, ставка) берутся из смены, где они зафиксированы при открытии, а не из текущей карточки мастера.
 
 **Успех:** HTTP 200, `{ ok: true, data: { shiftId, revision, items } }`. `revision` — фактическая версия после всей транзакции, не обязательно предыдущая + 1. `items` — сохранённые camelCase-позиции с ID и фактическими суммами после пакетов/скидок; их нужно использовать для следующего черновика. Полная строка shift здесь не возвращается.
 
@@ -492,14 +496,45 @@ Service client ставит `status: cancelled` и `decided_at` ожидающе
 | --- | --- |
 | `period`, `dateFrom`, `dateTo`, `branchId` | Период, включительные границы `YYYY-MM-DD`, фильтр либо null |
 | `branches` | Массив `{ id, name }` филиалов текущего бизнеса |
-| `staffStats` | Для каждого staff: `staffId`, `staffName`, `isActive`, `shiftsCount`, `openShiftsCount`, `closedShiftsCount`, `totalAmount`, `totalMaster`, `totalSalon`, `totalConsumables`, `totalLateMinutes` |
-| `totalStats` | `totalAmount`, `totalMaster`, `totalSalon`, `totalConsumables`, `totalLateMinutes`, `totalShifts`, `totalOpenShifts`, `totalClosedShifts` |
+| `staffStats` | Для каждого staff: `staffId`, `staffName`, `isActive`, `shiftsCount`, `openShiftsCount`, `closedShiftsCount`, `totalAmount`, `totalMaster`, `totalSalon`, `totalConsumables`, `totalLateMinutes`, `totalTips`, `totalTopup` (только **закрытые** смены, с 2026-12-16) и `preliminary` |
+| `totalStats` | `totalAmount`, `totalMaster`, `totalSalon`, `totalConsumables`, `totalLateMinutes`, `totalTips`, `totalTopup` (закрытые смены), `totalShifts`, `totalOpenShifts`, `totalClosedShifts`, `preliminary` |
+| `preliminary` | Открытые смены периода, посчитанные так, будто их закрыли сейчас («предварительно»): `{ shifts, totalAmount, totalMaster, totalSalon, totalConsumables, totalTips, totalTopup, totalLateMinutes }`. В итоги выше не входят: их суммы меняются до закрытия. `totalSalon` может быть отрицательным, когда доплата до минимума больше доли салона |
 
 Пример корректного query: `?period=month&date=2026-10`. Это пример синтаксиса, запрос не выполнялся.
 
-Ошибки: 400 validation для query; 401/403 от manager wrapper; 500 internal при ошибке или неполном RPC-снимке. С 2026-11-10 service-only `read_finance_report_snapshot` возвращает филиалы, staff, агрегаты закрытых смен и полные позиции открытых смен одним SQL-снимком за выбранные день/месяц/год (не более 366 дат). JSON-результат не обрезается PostgREST max_rows. Закрытые суммы берутся из сохранённых итогов; открытые учитываются один раз, включая расходники в доле бизнеса. Фильтр филиала сохраняет закрытые суммы сотрудника после его перевода. [Адаптер](../../apps/web/src/lib/finance/reportSnapshot.ts), [SQL и grants](../../supabase/migrations/20261110110000_reporting_completeness.sql). Проверено в mocked tests и изолированном PostgreSQL на >1000 сущностей; это не замер production-нагрузки.
+Ошибки: 400 validation для query; 401/403 от manager wrapper; 500 internal при ошибке или неполном RPC-снимке. С 2026-11-10 service-only `read_finance_report_snapshot` возвращает филиалы, staff, агрегаты закрытых смен и полные позиции открытых смен одним SQL-снимком за выбранные день/месяц/год (не более 366 дат). JSON-результат не обрезается PostgREST max_rows. Закрытые суммы берутся из сохранённых итогов (это итоги); открытые с 2026-12-16 идут отдельно в `preliminary` по той же формуле core-domain, что и закрытие, с условиями, зафиксированными при открытии смены. Фильтр филиала сохраняет закрытые суммы сотрудника после его перевода. [Адаптер](../../apps/web/src/lib/finance/reportSnapshot.ts), [SQL и grants](../../supabase/migrations/20261110110000_reporting_completeness.sql). Проверено в mocked tests и изолированном PostgreSQL на >1000 сущностей; это не замер production-нагрузки.
 
 Источники: [route](../../apps/web/src/app/api/dashboard/staff/finance/all/route.ts), [HTTP](../../apps/web/src/lib/financeAllDashboardHttpService.ts), [service, полная сборка data и диапазона](../../apps/web/src/lib/financeAllDashboardService.ts), [financeAllQuerySchema](../../apps/web/src/lib/validation/schemas.ts).
+
+### GET `/api/dashboard/finance/cash-report`
+
+<!-- api-contract: GET /api/dashboard/finance/cash-report -->
+
+Касса за день по филиалам (с 2026-12-16). Доступ — Manager wrapper (владелец или менеджер текущего бизнеса, Bearer или cookie); limiter отсутствует. Query проверяется строгой `cashReportQuerySchema`:
+
+| Поле | Допустимое значение |
+| --- | --- |
+| `date` | Необязательно, существующая `YYYY-MM-DD`; по умолчанию today бизнеса из SQL-календаря |
+| `branchId` | Необязательный UUID филиала текущего бизнеса; без него — все филиалы |
+
+Успех — `data`: `{ date, branches: [{ branchId, branchName, cash, card, transfer, nonCash, packageAmount, packageVisits, tips, cashPayouts, expectedCash, linesCount, shiftsCount, openShifts }] }`. Способ оплаты строки относится к услуге и расходникам строки; `nonCash = card + transfer`; `packageAmount` — сумма строк, оплаченных пакетом (обычно 0, `packageVisits` — число таких визитов); `tips` — чаевые (мастеру, в кассу не входят); `cashPayouts` — выплаты мастерам наличными из кассы, 0 до волны 2b; `expectedCash = cash - cashPayouts`. Учитываются открытые и закрытые смены дня, `openShifts` показывает, сколько из них ещё открыты.
+
+Ошибки: 400 validation; 401/403 от wrapper; 403 forbidden, если филиал чужой или у пользователя нет финансового доступа; 500 с фиксированным текстом «Не удалось получить кассовый отчёт» (текст БД логируется, в ответ не попадает). Источники: [route](../../apps/web/src/app/api/dashboard/finance/cash-report/route.ts), [service](../../apps/web/src/lib/finance/cashReportService.ts), [SQL `read_daily_cash_report`](../../supabase/migrations/20261216090100_finance_cash_report_and_export.sql).
+
+### GET `/api/dashboard/finance/lines`
+
+<!-- api-contract: GET /api/dashboard/finance/lines -->
+
+Все строки смен бизнеса за период, для CSV (с 2026-12-16). Доступ — Manager wrapper, но SQL `export_shift_lines` пускает только **владельца** бизнеса (owner_id или роль owner) и супер-админа; менеджер получает 403. Query — строгая `shiftLinesQuerySchema`:
+
+| Поле | Допустимое значение |
+| --- | --- |
+| `dateFrom`, `dateTo` | Обязательные `YYYY-MM-DD`, `dateFrom <= dateTo`, не больше 366 дней |
+| `branchId` | Необязательный UUID филиала текущего бизнеса |
+
+Успех — `data`: `{ dateFrom, dateTo, lines: [{ shiftDate, branchName, staffName, shiftStatus, autoClosed, clientName, serviceName, serviceAmount, discountAmount, consumablesAmount, tipAmount, paymentMethod, percentMaster, bookingId, createdAt }] }`, по дате, филиалу, мастеру и времени создания строки. Больше 50 000 строк — 400 «Слишком много строк за период». Сайт строит CSV через общий `toCsv` (защита от формул) и `formatMoneyPlain` (копейки-тыйыны с округлением как в core-domain, без `toFixed`).
+
+Ошибки: 400 validation/период/слишком много строк; 401/403 от wrapper; 403 «Выгрузку может сделать только владелец бизнеса»; 500 с фиксированным текстом. Источники: [route](../../apps/web/src/app/api/dashboard/finance/lines/route.ts), [service](../../apps/web/src/lib/finance/cashReportService.ts), [SQL `export_shift_lines`](../../supabase/migrations/20261216090100_finance_cash_report_and_export.sql).
 
 ### GET `/api/dashboard/staff/[id]/finance`
 
@@ -539,6 +574,8 @@ Service client ставит `status: cancelled` и `decided_at` ожидающе
 | Прочие поля | Парсер их не читает; строгой query-schema здесь нет |
 
 Успех: `data: { stats: StaffFinanceStatsPayload }`. Полная форма `stats` — тип **StaffFinanceStatsPayload** в [finance/types.ts](../../apps/web/src/lib/finance/types.ts) и объект `stats` в сервисе. Он включает `period`, `dateFrom`, `dateTo`, `staffName`, количества смен/клиентов, финансовые итоги, признаки гарантированной оплаты и `shifts` с snake_case финансовыми полями и `items`. Соседний тип `StaffFinanceStatsResponse` в том же файле описывает плоскую `stats`; фактический HTTP использует **data.stats**, поэтому этот response-тип не служит точным описанием wire-обёртки.
+
+**С 2026-12-16:** `totalAmount`, `totalMaster`, `totalSalon`, `totalConsumables`, `totalTopupAmount`, `totalBaseMasterShare` и другие итоги считаются только по **закрытым** сменам; добавлен `totalTips`. Открытые смены идут отдельно в `preliminary: { shifts, totalAmount, totalMaster, totalSalon, totalConsumables, totalTips, totalTopup }` («предварительно»). У смен в `shifts[]` новые поля `discount_amount`, `tips_amount`, `auto_closed`, у позиций — `discount_amount`, `tip_amount`, `payment_method`. `salon_share` может быть отрицательным: доплату до минимума салон платит из кассы.
 
 Ошибки: 400 validation от парсера даты; 500 internal при ошибке основного запроса смен. В Bearer-ветке id пути — явная карточка (заголовок, если есть, должен совпасть); отказы карточки — 400/403 как в «Карточка сотрудника», `UNAUTHORIZED`/auth-подобные исключения — 401, остальные — 500 (в том числе исключение неверного UUID этой ветки); manager-ветка неверный UUID передаёт в общую обёртку как 400. Дополняются явными 403/404 выше.
 

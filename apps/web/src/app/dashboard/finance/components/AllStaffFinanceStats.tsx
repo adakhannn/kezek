@@ -2,10 +2,12 @@
 
 
 import {
+    AllStaffFinancePreliminary,
     AllStaffFinanceStatsFilters,
     AllStaffFinanceStatsTable,
     AllStaffFinanceStatsTotals,
 } from './AllStaffFinanceStatsSections';
+import { FinanceCashReportSection } from './FinanceCashReportSection';
 import { useAllStaffFinanceStatsData } from './useAllStaffFinanceStatsData';
 
 import { useLanguage } from '@/app/_components/i18n/LanguageProvider';
@@ -121,7 +123,11 @@ export default function AllStaffFinanceStats() {
                 />
             )}
 
+            <AllStaffFinancePreliminary preliminary={totalStats?.preliminary} locale={locale} t={t} />
+
             <AllStaffFinanceStatsTable staffStats={staffStats} period={period} locale={locale} t={t} />
+
+            <FinanceCashReportSection period={period} date={date} branchId={branchId} locale={locale} t={t} />
         </div>
     );
 }

