@@ -1,10 +1,12 @@
 'use client';
 
-import { useCallback, useEffect, useRef, useState } from 'react';
+import { useCallback, useEffect, useId, useRef, useState } from 'react';
 
 import type { Period } from './allStaffFinanceStatsTypes';
 import { financePeriodRange } from './financePeriodDate';
 
+import { Button } from '@/components/ui/Button';
+import { Dialog } from '@/components/ui/Dialog';
 import { formatMoney } from '@/lib/finance/financeFormat';
 import type { VisitPackageFinance, VisitPackageUse } from '@/lib/finance/visitPackageFinanceService';
 
@@ -27,6 +29,11 @@ export function FinancePackagesSection({ period, date, branchId, locale, t }: {
     const [error, setError] = useState<string | null>(null);
     const [notice, setNotice] = useState<string | null>(null);
     const [busyUse, setBusyUse] = useState<string | null>(null);
+    // The visit being returned to its package: a dialog with a required reason (it goes to the journal).
+    const [reverting, setReverting] = useState<VisitPackageUse | null>(null);
+    const [reason, setReason] = useState('');
+    const [revertError, setRevertError] = useState<string | null>(null);
+    const reasonId = useId();
     const sequence = useRef(0);
     const money = (value: number) => formatMoney(value, locale, (key, fallback) => t(key, fallback));
     const failed = t('finance.packages.failed', 'Не удалось загрузить отчёт по пакетам');
@@ -53,23 +60,38 @@ export function FinancePackagesSection({ period, date, branchId, locale, t }: {
 
     useEffect(() => { void load(); }, [load]);
 
-    const revert = async (use: VisitPackageUse) => {
-        const reason = window.prompt(t('finance.packages.revertPrompt', 'Почему отменяете списание визита? Не короче 3 символов.'))?.trim();
-        if (!reason) return;
+    const openRevert = (use: VisitPackageUse) => {
+        setReverting(use);
+        setReason('');
+        setRevertError(null);
+    };
+    const closeRevert = () => {
+        if (busyUse) return;
+        setReverting(null);
+    };
+    const trimmedReason = reason.trim();
+    const reasonValid = trimmedReason.length >= 3;
+
+    const revert = async () => {
+        const use = reverting;
+        if (!use || !reasonValid) return;
         setBusyUse(use.id);
         setNotice(null);
+        setRevertError(null);
         try {
             const response = await fetch(`/api/dashboard/visit-packages/uses/${use.id}/revert`, {
                 method: 'POST',
                 headers: { 'Content-Type': 'application/json' },
-                body: JSON.stringify({ reason }),
+                body: JSON.stringify({ reason: trimmedReason }),
             });
             const json = (await response.json()) as ApiAnswer<unknown>;
             if (!response.ok || !json.ok) throw new Error(json.message || failed);
+            setReverting(null);
             setNotice(t('finance.packages.revertedOk', 'Визит возвращён в пакет'));
             await load();
         } catch (value) {
-            setNotice(value instanceof Error ? value.message : failed);
+            // The dialog stays open with the reason kept, so a retry needs no retyping.
+            setRevertError(value instanceof Error ? value.message : failed);
         } finally {
             setBusyUse(null);
         }
@@ -147,14 +169,16 @@ export function FinancePackagesSection({ period, date, branchId, locale, t }: {
                                                     {use.revertedByName ? ` (${use.revertedByName})` : ''}
                                                 </span>
                                             ) : (
-                                                <button
+                                                <Button
                                                     type="button"
-                                                    onClick={() => { void revert(use); }}
+                                                    variant="secondary"
+                                                    onClick={() => openRevert(use)}
                                                     disabled={busyUse !== null}
-                                                    className="text-xs font-medium text-indigo-600 hover:underline disabled:opacity-50 dark:text-indigo-400"
+                                                    className="min-h-[44px]"
+                                                    aria-label={`${t('finance.packages.revert', 'Отменить списание')}: ${use.clientName ?? '—'}, ${when(use.usedAt)}`}
                                                 >
                                                     {t('finance.packages.revert', 'Отменить списание')}
-                                                </button>
+                                                </Button>
                                             )}
                                         </li>
                                     ))}
@@ -164,6 +188,43 @@ export function FinancePackagesSection({ period, date, branchId, locale, t }: {
                     </>
                 )}
             </div>
+            <Dialog
+                open={reverting !== null}
+                onClose={closeRevert}
+                dismissible={busyUse === null}
+                size="sm"
+                title={t('finance.packages.revertTitle', 'Вернуть визит в пакет?')}
+                description={reverting ? `${when(reverting.usedAt)} · ${reverting.clientName ?? '—'} · ${reverting.planName ?? '—'}` : undefined}
+                footer={
+                    <div className="flex flex-col-reverse gap-2 sm:flex-row sm:justify-end">
+                        <Button type="button" variant="secondary" onClick={closeRevert} disabled={busyUse !== null} className="min-h-[44px]">
+                            {t('finance.packages.revertCancel', 'Не возвращать')}
+                        </Button>
+                        <Button type="button" variant="danger" onClick={() => { void revert(); }} disabled={!reasonValid || busyUse !== null} isLoading={busyUse !== null} className="min-h-[44px]">
+                            {t('finance.packages.revertConfirm', 'Вернуть визит')}
+                        </Button>
+                    </div>
+                }
+            >
+                <div className="space-y-2">
+                    <p className="text-sm text-gray-600 dark:text-gray-300">{t('finance.packages.revertMessage', 'Визит снова будет доступен в пакете клиента. Возврат и причина сохранятся в журнале.')}</p>
+                    <label htmlFor={reasonId} className="block text-sm font-medium text-gray-900 dark:text-gray-100">{t('finance.packages.revertReason', 'Причина')}</label>
+                    <textarea
+                        id={reasonId}
+                        value={reason}
+                        onChange={(event) => setReason(event.target.value)}
+                        required
+                        minLength={3}
+                        rows={3}
+                        disabled={busyUse !== null}
+                        aria-invalid={reason.length > 0 && !reasonValid}
+                        aria-describedby={`${reasonId}-hint`}
+                        className="w-full rounded-lg border border-gray-300 bg-white px-3 py-2 text-sm text-gray-900 dark:border-gray-700 dark:bg-gray-900 dark:text-gray-100"
+                    />
+                    <p id={`${reasonId}-hint`} className="text-xs text-gray-500 dark:text-gray-400">{t('finance.packages.revertReasonHint', 'Обязательно, не короче 3 символов. Например: списали по ошибке.')}</p>
+                    {revertError && <p role="alert" className="text-sm text-red-600 dark:text-red-400">{revertError}</p>}
+                </div>
+            </Dialog>
         </section>
     );
 }

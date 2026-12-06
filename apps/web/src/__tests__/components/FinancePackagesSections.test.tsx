@@ -33,13 +33,19 @@ test('the packages section shows sales, the advance, and undoes a wrong visit wi
         .mockResolvedValueOnce(answer({ useId: 'use-1', packageId: 'pkg-1', remainingVisits: 3, alreadyReverted: false }))
         .mockResolvedValueOnce(answer({ ...report, uses: [{ ...use, revertedAt: '2026-12-06T08:00:00Z', revertReason: 'Ошибка', revertedByName: 'Owner' }] }));
     global.fetch = fetchMock as never;
-    jest.spyOn(window, 'prompt').mockReturnValue('Ошибка');
     render(<FinancePackagesSection period="month" date="2026-12-05" branchId="all" locale="ru" t={t} />);
     expect(await screen.findByText('Продажи пакетов')).toBeTruthy();
     expect(screen.getByText(/666,67 сом|666\.67/)).toBeTruthy();
     expect(fetchMock.mock.calls[0][0]).toBe('/api/dashboard/finance/packages?dateFrom=2026-12-01&dateTo=2026-12-31');
 
-    fireEvent.click(screen.getByRole('button', { name: 'Отменить списание' }));
+    // The row button opens a dialog; the reason is required before the visit is returned.
+    fireEvent.click(screen.getByRole('button', { name: /^Отменить списание: Айжан/ }));
+    expect(screen.getByRole('dialog')).toBeTruthy();
+    const confirm = screen.getByRole('button', { name: 'Вернуть визит' });
+    expect(confirm).toHaveProperty('disabled', true);
+    fireEvent.change(screen.getByLabelText('Причина'), { target: { value: '  Ошибка ' } });
+    expect(confirm).toHaveProperty('disabled', false);
+    fireEvent.click(confirm);
     await waitFor(() => expect(fetchMock).toHaveBeenCalledTimes(3));
     const [url, init] = fetchMock.mock.calls[1];
     expect(url).toBe('/api/dashboard/visit-packages/uses/use-1/revert');
@@ -48,12 +54,15 @@ test('the packages section shows sales, the advance, and undoes a wrong visit wi
     expect(screen.getByText(/Отменено: Ошибка/)).toBeTruthy();
 });
 
-test('an empty prompt sends nothing', async () => {
+test('a blank or too short reason cannot be sent, and «Не возвращать» closes the dialog', async () => {
     const fetchMock = jest.fn().mockResolvedValue(answer(report));
     global.fetch = fetchMock as never;
-    jest.spyOn(window, 'prompt').mockReturnValue('   ');
     render(<FinancePackagesSection period="month" date="2026-12-05" branchId="all" locale="ru" t={t} />);
-    fireEvent.click(await screen.findByRole('button', { name: 'Отменить списание' }));
+    fireEvent.click(await screen.findByRole('button', { name: /^Отменить списание/ }));
+    fireEvent.change(screen.getByLabelText('Причина'), { target: { value: ' ab ' } });
+    expect(screen.getByRole('button', { name: 'Вернуть визит' })).toHaveProperty('disabled', true);
+    fireEvent.click(screen.getByRole('button', { name: 'Не возвращать' }));
+    await waitFor(() => expect(screen.queryByRole('dialog')).toBeNull());
     expect(fetchMock).toHaveBeenCalledTimes(1);
 });
 
