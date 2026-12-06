@@ -47,9 +47,9 @@ export function shiftLinesCsvRows(lines: ShiftLineExportRow[], t: Translate): st
     return [header, ...rows];
 }
 
-/** A branch with anything to show for the day: shift lines, cash payouts or package sales. */
+/** A branch with anything to show for the day: shift lines, cash payouts or corrections, or package sales. */
 function branchHasMoney(branch: CashReport['branches'][number]): boolean {
-    return branch.linesCount > 0 || branch.cashPayouts !== 0 || (branch.packageSales ?? 0) > 0;
+    return branch.linesCount > 0 || branch.cashPayouts !== 0 || (branch.cashCorrections ?? 0) !== 0 || (branch.packageSales ?? 0) > 0;
 }
 
 export function FinanceCashReportSection({
@@ -138,9 +138,9 @@ export function FinanceCashReportSection({
                 ) : (
                     <div className="space-y-4">
                         {report.branches.filter(branchHasMoney).map((branch) => (
-                            <div key={branch.branchId} className="rounded-lg border border-gray-200 dark:border-gray-800 p-3">
+                            <div key={branch.branchId ?? 'no-branch'} className="rounded-lg border border-gray-200 dark:border-gray-800 p-3">
                                 <div className="flex items-center justify-between gap-2 mb-2">
-                                    <div className="text-sm font-semibold text-gray-900 dark:text-gray-100">{branch.branchName}</div>
+                                    <div className="text-sm font-semibold text-gray-900 dark:text-gray-100">{branch.branchName ?? t('finance.cash.noBranch', 'Без филиала')}</div>
                                     {branch.openShifts > 0 && (
                                         <span className="text-xs text-amber-700 dark:text-amber-300">
                                             {t('finance.shifts.openCount', 'Открытые: {count}').replace('{count}', String(branch.openShifts))} ({t('finance.preliminary', 'предварительно')})
@@ -162,12 +162,20 @@ export function FinanceCashReportSection({
                                     )}
                                     <div><dt className="text-xs text-gray-500 dark:text-gray-400">{t('finance.cash.expected', 'Ожидается в кассе')}</dt><dd className={`font-bold ${branch.expectedCash < 0 ? 'text-amber-700 dark:text-amber-300' : 'text-emerald-700 dark:text-emerald-300'}`}>{money(branch.expectedCash)}</dd></div>
                                 </dl>
-                                {branch.tips > 0 && (
-                                    <p className="mt-2 text-xs text-gray-500 dark:text-gray-400">{t('finance.cash.tipsLine', 'Чаевые мастерам: {amount} — в кассу не входят').replace('{amount}', money(branch.tips))}</p>
+                                {/* Cash tips went to the master; card and transfer tips are inside «Безналичные» and accrued to the master. */}
+                                {(branch.tipsCash ?? branch.tips) > 0 && (
+                                    <p className="mt-2 text-xs text-gray-500 dark:text-gray-400">{t('finance.cash.tipsLine', 'Наличные чаевые мастерам: {amount} — отданы мастеру, в кассу не входят').replace('{amount}', money(branch.tipsCash ?? branch.tips))}</p>
+                                )}
+                                {(branch.tipsNonCash ?? 0) > 0 && (
+                                    <p className="mt-1 text-xs text-gray-500 dark:text-gray-400">{t('finance.cash.tipsNonCashLine', 'Чаевые картой и переводом: {amount} — входят в безналичные, начисляются мастеру').replace('{amount}', money(branch.tipsNonCash ?? 0))}</p>
+                                )}
+                                {(branch.cashCorrections ?? 0) !== 0 && (
+                                    <p className="mt-1 text-xs text-gray-500 dark:text-gray-400">{t('finance.cash.correctionsNote', 'Корректировки наличными: {amount} — в «Ожидается в кассе» не входят').replace('{amount}', money(branch.cashCorrections ?? 0))}</p>
                                 )}
                             </div>
                         ))}
-                        {report.unassignedPackageSales && report.unassignedPackageSales.count > 0 && (
+                        {/* Older answers without the «Без филиала» entry list unassigned package sales here. */}
+                        {report.unassignedPackageSales && report.unassignedPackageSales.count > 0 && !report.branches.some((branch) => branch.branchId === null) && (
                             <p className="text-sm text-gray-700 dark:text-gray-200">
                                 {t('finance.cash.unassignedPackageSales', 'Продажи пакетов без филиала: {amount}, из них наличными {cash}')
                                     .replace('{amount}', money(report.unassignedPackageSales.total))

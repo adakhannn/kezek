@@ -25,7 +25,9 @@ export async function runBusinessDelete({
     if (error.message === 'BUSINESS_NOT_FOUND') {
         return { ok: false, error: 'not_found', message: 'Бизнес не найден', status: 404 };
     }
-    if (error.message === 'BUSINESS_HAS_HISTORY') {
+    // A row added after the history check (a payout, a package use) still blocks the delete by its foreign
+    // key: answer with the same history message instead of a raw 23503 (20261220090000).
+    if (error.message === 'BUSINESS_HAS_HISTORY' || error.code === '23503') {
         return { ok: false, error: 'conflict', message: BUSINESS_HAS_HISTORY_MESSAGE, status: 409 };
     }
     logError('BusinessDelete', 'delete_business_without_history failed', { code: error.code, message: error.message });

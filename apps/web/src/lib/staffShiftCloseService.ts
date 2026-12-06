@@ -9,6 +9,7 @@ import { readStaffPrivateFields } from '@/lib/staffPrivateFields';
 import { readShiftCloseSnapshot, shiftCloseTime } from '@/lib/staffShift/closeSnapshot';
 import { closeStaffShiftUseCase } from '@/lib/staffShift/closeUseCase';
 import { commitShiftClose, financeCommandFailure } from '@/lib/staffShift/financeCommand';
+import { isShiftPricingChanged, refreshPricesAfterRefusedClose } from '@/lib/staffShift/refreshShiftPrices';
 import { matchesSavedShiftLedger, savedShiftLedgerItems } from '@/lib/staffShift/savedLedger';
 import { getServiceClient } from '@/lib/supabaseService';
 
@@ -255,6 +256,8 @@ export async function runStaffShiftClose(params: {
     );
 
     if (rpcError) {
+        // A package visit or promotion changed since the last save: re-save to refresh the prices (P2-9).
+        if (isShiftPricingChanged(rpcError)) return refreshPricesAfterRefusedClose(admin, snapshot, actorId, 'StaffShiftCloseService');
         logError('StaffShiftCloseService', 'Atomic close failed', rpcError);
         return financeCommandFailure(rpcError);
     }

@@ -34,7 +34,9 @@ export type VisitPackageFinance = {
     dateFrom: string; dateTo: string; branchId: string | null;
     /** Package sales of the period by the sale date («Продажи пакетов»); not service turnover. */
     sales: { count: number; total: number } & Record<PackagePaymentMethod, number>;
-    /** Sale price not yet used by visits of active packages («Аванс по пакетам (остаток)»). */
+    /** The day the advance balance is computed for: the end of the period, or today for a period running into the future. */
+    asOf?: string;
+    /** Sale price not yet used by visits, as of {@link asOf}: packages sold by then and still valid then (20261220090100). */
     advanceRemaining: number;
     advancePackages: number;
     /** The same for packages that expired with visits left. */
@@ -80,7 +82,7 @@ export async function readVisitPackageFinance(client: DbRpcClient, scope: {
     }
     const report = data as VisitPackageFinance | null;
     if (!report || !report.sales || !Array.isArray(report.salesList) || !Array.isArray(report.uses)) {
-        logError('VisitPackageFinance', 'read_visit_package_finance returned an unexpected shape', { data });
+        logError('VisitPackageFinance', 'read_visit_package_finance returned an unexpected shape', { type: typeof data });
         return { ok: false, status: 500, error: 'internal', message: fallback };
     }
     return { ok: true, data: report };

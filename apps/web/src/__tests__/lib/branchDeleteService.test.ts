@@ -22,6 +22,11 @@ describe('branchDeleteService (DB-14)', () => {
         await expect(run({ message: code }).result).resolves.toEqual(expected);
     });
 
+    test('a history row added after the check (foreign key) is the same history answer', async () => {
+        await expect(run({ message: 'update or delete on table "branches" violates foreign key constraint', code: '23503' }).result)
+            .resolves.toEqual({ ok: false, statusCode: 409, errorType: 'conflict', message: BRANCH_HAS_HISTORY_MESSAGE, details: { code: 'BRANCH_HAS_HISTORY' } });
+    });
+
     test('an unexpected failure is a 500 without database text', async () => {
         const outcome = await run({ message: 'deadlock detected on relation 12345', code: '40P01' }).result;
         expect(outcome).toEqual({ ok: false, statusCode: 500, errorType: 'internal', message: 'Не удалось удалить филиал' });

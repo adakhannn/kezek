@@ -57,7 +57,7 @@ describe('exportShiftLines', () => {
 
     test.each([
         [{ code: '42501', message: 'FINANCE_FORBIDDEN' }, 403, 'Выгрузку может сделать только владелец бизнеса'],
-        [{ code: '22023', message: 'REPORT_TOO_LARGE' }, 400, 'Слишком много строк за период. Выберите период короче.'],
+        [{ code: '22023', message: 'REPORT_TOO_LARGE' }, 400, 'Больше 5 000 строк за период — выберите период короче или один филиал.'],
         [{ code: '22023', message: 'REPORT_SCOPE_OR_RANGE_INVALID' }, 400, 'Неверный период отчёта: не больше 366 дней.'],
     ])('maps %j to %i', async (error, status, message) => {
         const admin = client([{ data: null, error }]);

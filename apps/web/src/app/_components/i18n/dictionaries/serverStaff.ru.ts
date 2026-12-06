@@ -194,7 +194,7 @@ export const serverStaffRu = {
     'server.staff.cashReportFailed': 'Не удалось получить кассовый отчёт',
     'server.staff.exportFailed': 'Не удалось выгрузить строки смен',
     'server.staff.exportOwnerOnly': 'Выгрузку может сделать только владелец бизнеса',
-    'server.staff.exportTooLarge': 'Слишком много строк за период. Выберите период короче.',
+    'server.staff.exportTooLarge': 'Больше 5 000 строк за период — выберите период короче или один филиал.',
     'server.staff.reportPeriodInvalid': 'Неверный период отчёта: не больше 366 дней.',
     'server.staff.payoutInvalid': 'Проверьте выплату: сумма больше нуля (у корректировки — не ноль), способ — наличные, карта или перевод.',
     'server.staff.payoutReasonRequired': 'Укажите причину корректировки — не короче 3 символов.',
@@ -210,4 +210,5 @@ export const serverStaffRu = {
     'server.staff.packageRevertReasonRequired': 'Укажите причину отмены — не короче 3 символов.',
     'server.staff.packageUseShiftClosed': 'Визит уже учтён в закрытой смене — отменить списание нельзя.',
     'server.staff.packageRevertFailed': 'Не удалось отменить списание визита',
+    'server.staff.shiftPricingChanged': 'Цена по записи изменилась — проверьте сумму и закройте снова.',
 } as const;

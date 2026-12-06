@@ -7,6 +7,7 @@ import { logError } from '@/lib/log';
 import { autoShiftCloseTime, validateCloseSnapshot, type ShiftCloseSnapshot } from '@/lib/staffShift/closeSnapshot';
 import { closeStaffShiftUseCase } from '@/lib/staffShift/closeUseCase';
 import { commitShiftClose } from '@/lib/staffShift/financeCommand';
+import { isShiftPricingChanged, resaveShiftLedger } from '@/lib/staffShift/refreshShiftPrices';
 import { deadlineFinanceClient } from '@/lib/staffShift/rpcDeadline';
 import { savedShiftLedgerItems } from '@/lib/staffShift/savedLedger';
 
@@ -65,7 +66,7 @@ async function closeSingleShift(supabase: ReturnType<typeof deadlineFinanceClien
     // A package visit or promotion changed between the master's last save and the close
     // (SHIFT_PRICING_CHANGED, 20261215090000). Saving the same ledger again refreshes the prices; the
     // cron does it as the business owner (the snapshot's ownerId), then retries the close once.
-    if (!String(error.message ?? '').includes('SHIFT_PRICING_CHANGED')) throw closeError(error);
+    if (!isShiftPricingChanged(error)) throw closeError(error);
     const refreshed = await refreshShiftPrices(supabase, snapshot);
     const retry = await attemptClose(supabase, refreshed, now);
     if (retry.error) throw closeError(retry.error, 'after_price_refresh');
@@ -97,18 +98,9 @@ async function attemptClose(supabase: ReturnType<typeof deadlineFinanceClient>, 
 
 /** Re-save the saved ledger unchanged (prices are recomputed by the save) and read the new snapshot. */
 async function refreshShiftPrices(supabase: ReturnType<typeof deadlineFinanceClient>, snapshot: ShiftCloseSnapshot): Promise<ShiftCloseSnapshot> {
-    const { shift, items } = snapshot;
+    const { shift } = snapshot;
     if (!snapshot.ownerId) throw new Error('needs_review: pricing changed and the business has no owner to re-save as');
-    const { error } = await supabase.rpc('save_staff_shift_command', {
-        p_staff_id: shift.staff_id, p_biz_id: shift.biz_id, p_shift_date: shift.shift_date,
-        p_items: items.map((row) => ({
-            id: row.id, clientName: row.client_name ?? null, serviceName: row.service_name ?? null,
-            serviceAmount: Number(row.service_amount ?? 0), consumablesAmount: Number(row.consumables_amount ?? 0),
-            tipAmount: Number(row.tip_amount ?? 0), paymentMethod: row.payment_method ?? 'cash', bookingId: row.booking_id,
-        })),
-        p_actor_id: snapshot.ownerId, p_allow_create: false,
-        p_expected_revision: shift.ledger_revision, p_expected_shift_id: shift.id,
-    });
+    const { error } = await resaveShiftLedger(supabase, snapshot, snapshot.ownerId);
     if (error) throw closeError(error, 'price_refresh');
     const { data, error: readError } = await supabase.rpc('read_staff_shift_close_snapshot', {
         p_biz_id: shift.biz_id, p_staff_id: shift.staff_id, p_shift_id: shift.id,

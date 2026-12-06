@@ -194,7 +194,7 @@ export const serverStaffEn = {
     'server.staff.cashReportFailed': 'Could not load the cash report',
     'server.staff.exportFailed': 'Could not export the shift lines',
     'server.staff.exportOwnerOnly': 'Only the business owner can export',
-    'server.staff.exportTooLarge': 'Too many lines in the period. Choose a shorter period.',
+    'server.staff.exportTooLarge': 'More than 5,000 lines in the period. Choose a shorter period or one branch.',
     'server.staff.reportPeriodInvalid': 'Invalid report period: at most 366 days.',
     'server.staff.payoutInvalid': 'Check the payout: the amount must be above zero (a correction must not be zero) and the method cash, card or transfer.',
     'server.staff.payoutReasonRequired': 'Give the reason for the correction, at least 3 characters.',
@@ -210,4 +210,5 @@ export const serverStaffEn = {
     'server.staff.packageRevertReasonRequired': 'Give a reason for the undo, at least 3 characters.',
     'server.staff.packageUseShiftClosed': 'The visit is already counted in a closed shift and cannot be undone.',
     'server.staff.packageRevertFailed': 'Could not undo the package visit',
+    'server.staff.shiftPricingChanged': 'The booking price has changed. Check the amount and close again.',
 } as const;

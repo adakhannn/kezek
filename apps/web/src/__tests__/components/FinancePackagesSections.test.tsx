@@ -76,6 +76,23 @@ test('the cash report counts a day with only package sales and shows sales witho
     expect(screen.getByText(/Продажи пакетов без филиала/)).toBeTruthy();
 });
 
+test('the cash report shows the «Без филиала» entry, the tips split and cash corrections apart from the register', async () => {
+    const branch = { branchId: 'b', branchName: 'Центр', cash: 1100, card: 620, transfer: 0, nonCash: 620, packageAmount: 0, packageVisits: 0,
+        tips: 150, tipsCash: 80, tipsNonCash: 70, cashPayouts: 210, cashCorrections: -50, packageSales: 0, packageSalesCash: 0,
+        expectedCash: 890, linesCount: 3, shiftsCount: 1, openShifts: 0 };
+    const noBranch = { ...branch, branchId: null, branchName: null, noBranch: true, cash: 400, card: 0, nonCash: 0, tips: 0, tipsCash: 0,
+        tipsNonCash: 0, cashPayouts: 0, cashCorrections: 0, packageSales: 900, expectedCash: 400, linesCount: 1 };
+    global.fetch = jest.fn().mockResolvedValue(answer({ date: '2026-12-05', branches: [branch, noBranch],
+        unassignedPackageSales: { total: 900, cash: 0, count: 1 } })) as never;
+    render(<FinanceCashReportSection period="day" date="2026-12-05" branchId="all" locale="ru" t={t} />);
+    expect(await screen.findByText('Без филиала')).toBeTruthy();
+    expect(screen.getByText(/Наличные чаевые мастерам: 80/)).toBeTruthy();
+    expect(screen.getByText(/Чаевые картой и переводом: 70/)).toBeTruthy();
+    expect(screen.getByText(/Корректировки наличными: -?−?50/)).toBeTruthy();
+    // The unassigned package sales are inside the «Без филиала» entry, not repeated below it.
+    expect(screen.queryByText(/Продажи пакетов без филиала/)).toBeNull();
+});
+
 test('selling a priced package asks how it was paid and sends the method', async () => {
     const plan = { id: 'plan-1', name_ru: '3 визита', visit_count: 3, validity_days: 30, discount_type: 'percent', discount_value: 0, price: 1000, is_active: true };
     const fetchMock = jest.fn()

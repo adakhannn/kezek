@@ -194,7 +194,7 @@ export const serverStaffKy = {
     'server.staff.cashReportFailed': 'Касса отчетун алуу мүмкүн болгон жок',
     'server.staff.exportFailed': 'Сменалардын саптарын жүктөп алуу мүмкүн болгон жок',
     'server.staff.exportOwnerOnly': 'Жүктөп алууну бизнестин ээси гана жасай алат',
-    'server.staff.exportTooLarge': 'Бул мезгилде саптар өтө көп. Кыскараак мезгил тандаңыз.',
+    'server.staff.exportTooLarge': 'Бул мезгилде 5 000ден ашык сап бар — кыскараак мезгил же бир филиал тандаңыз.',
     'server.staff.reportPeriodInvalid': 'Отчеттун мезгили туура эмес: 366 күндөн ашпашы керек.',
     'server.staff.payoutInvalid': 'Төлөмдү текшериңиз: сумма нөлдөн чоң (оңдоодо — нөл эмес), ыкмасы — накталай, карта же которуу.',
     'server.staff.payoutReasonRequired': 'Оңдоонун себебин жазыңыз — 3 белгиден кем эмес.',
@@ -210,4 +210,5 @@ export const serverStaffKy = {
     'server.staff.packageRevertReasonRequired': 'Жокко чыгаруунун себебин жазыңыз — 3 белгиден кем эмес.',
     'server.staff.packageUseShiftClosed': 'Визит жабылган сменада эсепке алынган — эсептен чыгарууну жокко чыгарууга болбойт.',
     'server.staff.packageRevertFailed': 'Визиттин эсептен чыгарылышын жокко чыгаруу мүмкүн болгон жок',
+    'server.staff.shiftPricingChanged': 'Жазылуунун баасы өзгөрдү — сумманы текшерип, кайра жабыңыз.',
 } as const;

@@ -25,9 +25,19 @@ describe('runStaffDeleteService (API-05)', () => {
         expect(result).toMatchObject({ ok: false, error: 'not_found', status: 404 });
     });
 
-    test('other database errors are not passed to the client', async () => {
+    test('a history row added after the check (foreign key) is the same history answer', async () => {
         const result = await runStaffDeleteService({
             admin: adminReturning({ message: 'update or delete on table "staff" violates foreign key constraint', code: '23503' }),
+            bizId: 'biz-1',
+            staffId: 'staff-1',
+        });
+
+        expect(result).toEqual({ ok: false, error: 'conflict', message: STAFF_HAS_HISTORY_MESSAGE, status: 409 });
+    });
+
+    test('other database errors are not passed to the client', async () => {
+        const result = await runStaffDeleteService({
+            admin: adminReturning({ message: 'could not serialize access due to concurrent update', code: '40001' }),
             bizId: 'biz-1',
             staffId: 'staff-1',
         });

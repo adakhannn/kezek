@@ -8,6 +8,7 @@ import { measurePerformance } from '@/lib/performanceServer';
 import { readShiftCloseSnapshot, shiftCloseTime } from '@/lib/staffShift/closeSnapshot';
 import { closeStaffShiftUseCase } from '@/lib/staffShift/closeUseCase';
 import { commitShiftClose, financeCommandFailure } from '@/lib/staffShift/financeCommand';
+import { isShiftPricingChanged, refreshPricesAfterRefusedClose } from '@/lib/staffShift/refreshShiftPrices';
 import { matchesSavedShiftLedger, savedShiftLedgerItems } from '@/lib/staffShift/savedLedger';
 import { validateRequest } from '@/lib/validation/apiValidation';
 import { closeShiftSchema, dateStringSchema } from '@/lib/validation/schemas';
@@ -218,6 +219,8 @@ export async function runDashboardStaffShiftClose({
     );
 
     if (rpcError) {
+        // A package visit or promotion changed since the last save: re-save to refresh the prices (P2-9).
+        if (isShiftPricingChanged(rpcError)) return refreshPricesAfterRefusedClose(admin, snapshot, actorId, 'DashboardStaffShiftClose');
         logError('DashboardStaffShiftClose', 'Atomic close failed', rpcError);
         return financeCommandFailure(rpcError);
     }

@@ -29,7 +29,10 @@ export type StaffPayout = {
 export type StaffPayoutTotals = {
     /** Master share of the closed shifts of the period (after the hourly minimum). */
     masterShare: number;
+    /** Card and transfer tips: they arrived in the salon's account and are owed to the master (20261220090100). */
     tips: number;
+    /** Cash tips (a package line's tip included): handed over on the spot, not accrued. */
+    tipsCash?: number;
     /** masterShare + tips («Начислено»). */
     accrued: number;
     /** Payouts of the period, corrections included («Выплачено»). */
@@ -47,7 +50,7 @@ export type StaffPayoutsReport = { staffId: string; dateFrom: string; dateTo: st
 
 export type BusinessPayoutsRow = {
     staffId: string; staffName: string | null; isActive: boolean;
-    masterShare: number; tips: number; accrued: number; paid: number; toPay: number; outstanding: number; openShifts: number;
+    masterShare: number; tips: number; tipsCash?: number; accrued: number; paid: number; toPay: number; outstanding: number; openShifts: number;
 };
 export type BusinessPayoutsSummary = { dateFrom: string; dateTo: string; branchId: string | null; staff: BusinessPayoutsRow[] };
 

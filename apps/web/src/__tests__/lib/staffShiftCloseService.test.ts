@@ -1,5 +1,6 @@
 jest.mock('@/lib/staffShift/closeSnapshot', () => ({ ...jest.requireActual('@/lib/staffShift/closeSnapshot'), readShiftCloseSnapshot: jest.fn() }));
 const { readShiftCloseSnapshot } = jest.requireMock('@/lib/staffShift/closeSnapshot');
+import { serverStaffRu } from '@/app/_components/i18n/dictionaries/serverStaff.ru';
 import { runStaffShiftClose } from '@/lib/staffShiftCloseService';
 
 jest.mock('@/lib/performanceServer', () => ({ measurePerformance: (_name: string, fn: () => unknown) => fn() }));
@@ -122,4 +123,22 @@ test('the shift-close letter gets the employee and owner preferred_locale; an un
     expect(sendShiftCloseNotification).toHaveBeenCalledWith(expect.objectContaining({
         staffName: 'Aida', staffEmail: 'staff-user@example.invalid', staffLocale: 'en', ownerEmail: 'owner-user@example.invalid', ownerLocale: undefined,
     }));
+});
+
+test('SHIFT_PRICING_CHANGED: the ledger is re-saved at once and the master gets the price-change message (P2-9)', async () => {
+    const { supabase } = setup();
+    sendShiftCloseNotification.mockClear();
+    supabase.rpc.mockImplementation(async (name: string) => name === 'close_staff_shift_command'
+        ? { data: null, error: { code: '40001', message: 'SHIFT_PRICING_CHANGED' } }
+        : { data: { ok: true }, error: null });
+
+    const result = await close(supabase, [submitted]);
+
+    expect(result).toEqual({ ok: false, statusCode: 409, errorType: 'validation', message: serverStaffRu['server.staff.shiftPricingChanged'] });
+    expect(supabase.rpc).toHaveBeenCalledWith('save_staff_shift_command', expect.objectContaining({
+        p_staff_id: 'staff-1', p_biz_id: 'biz-1', p_shift_date: '2026-10-09', p_actor_id: 'actor-1', p_allow_create: false,
+        p_expected_revision: 7, p_expected_shift_id: 'shift-1',
+        p_items: [expect.objectContaining({ id: 'item-1', serviceAmount: 301, consumablesAmount: 49, bookingId: null })],
+    }));
+    expect(sendShiftCloseNotification).not.toHaveBeenCalled();
 });

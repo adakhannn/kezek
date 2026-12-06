@@ -9,13 +9,24 @@ import { validateQuery } from '@/lib/validation/apiValidation';
 import { cashReportQuerySchema, shiftLinesQuerySchema } from '@/lib/validation/schemas';
 import { withManagerContext } from '@/lib/withManagerContext';
 
-/** One branch of the daily cash report (read_daily_cash_report, 20261216090100; payouts 20261218090000; package sales 20261219090000). */
+/**
+ * One branch of the daily cash report (read_daily_cash_report, 20261216090100; payouts 20261218090000;
+ * package sales 20261219090000; review fixes 20261220090100). A line's service goes to its method (a
+ * package line's service to packageAmount); consumables of cash and package lines are cash; a tip has the
+ * method of its line (a package line's tip is cash).
+ */
 export type CashReportBranch = {
-    branchId: string; branchName: string;
+    /** null: the «Без филиала» entry (noBranch) — money with neither a shift nor a staff branch. */
+    branchId: string | null; branchName: string | null; noBranch?: boolean;
+    /** cash: service of cash lines + consumables of cash and package lines. card / transfer include their tips. */
     cash: number; card: number; transfer: number; nonCash: number;
-    packageAmount: number; packageVisits: number; tips: number;
-    /** Cash paid out to masters from the register (staff_payouts, method cash). */
+    packageAmount: number; packageVisits: number;
+    /** All tips; tipsCash were handed to the masters on the spot (not in the register), tipsNonCash arrived in the account. */
+    tips: number; tipsCash?: number; tipsNonCash?: number;
+    /** Payouts and advances paid to masters in cash from the register (staff_payouts, method cash). */
     cashPayouts: number;
+    /** Cash corrections of the day (signed), shown apart and not in expectedCash. */
+    cashCorrections?: number;
     /** Packages sold that day in the branch (all methods) and the cash part of it. */
     packageSales: number;
     packageSalesCash: number;
@@ -75,7 +86,7 @@ export async function readDailyCashReport(client: DbRpcClient, scope: {
     }
     const report = data as CashReport | null;
     if (!report || !Array.isArray(report.branches)) {
-        logError('FinanceCashReport', 'read_daily_cash_report returned an unexpected shape', { data });
+        logError('FinanceCashReport', 'read_daily_cash_report returned an unexpected shape', { type: typeof data });
         return { ok: false, status: 500, error: 'internal', message: serverStaffRu['server.staff.cashReportFailed'] };
     }
     return { ok: true, data: report };
