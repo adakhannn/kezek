@@ -1,4 +1,5 @@
 import type { Translate } from '../../../i18n';
+import type { Locale } from '../../../i18n/locale';
 import { formatNumber } from '../../../utils/format';
 
 export { formatNumber };
@@ -20,7 +21,7 @@ export function formatMoneyRounded(value: number, t: Translate): string {
     return t('ops.finance.money', { amount: formatNumber(Math.round(value), t.locale, 0) });
 }
 
-/** A share in percent with `digits` decimals ('12.5%'); 0% when the total is not positive. */
-export function formatShare(value: number, total: number, digits = 1): string {
-    return total > 0 ? `${((value / total) * 100).toFixed(digits)}%` : '0%';
+/** A share in percent, at most `digits` decimals in the UI language ('12,5%', '25%', en '12.5%'); 0% when the total is not positive. */
+export function formatShare(value: number, total: number, locale: Locale = 'ru', digits = 1): string {
+    return total > 0 ? `${formatNumber((value / total) * 100, locale, digits)}%` : '0%';
 }

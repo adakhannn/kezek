@@ -22,7 +22,7 @@ import { useCurrentBusinessReady } from '../opsKit/format';
 import { formatMoney, formatShare } from '../opsKit/money';
 import { LoadError, ScreenSkeleton } from '../opsKit/ui';
 import { fetchAllStaffFinance, type FinancePeriod, type StaffStat } from './financeData';
-import FinancePeriodPicker, { financePeriodLabel } from './FinancePeriodPicker';
+import FinancePeriodPicker from './FinancePeriodPicker';
 
 /** The state of a master in the report: the day's shift, or (month, year) whether they still work. */
 function staffStatus(period: FinancePeriod, stat: StaffStat): { key: MobileI18nKey; tone: Tone } {
@@ -133,14 +133,15 @@ export default function ManageFinanceScreen() {
                                 tone="success"
                                 label={t('ops.finance.staffStats.turnover')}
                                 value={formatMoney(turnover, t)}
-                                hint={`${t('ops.finance.consumablesRevenue')}: ${formatMoney(totals.totalConsumables, t)} · ${financePeriodLabel(period, shownAnchor, locale)}${totals.preliminary ? ` · ${t('finance.closedOnly')}` : ''}`}
+                                // The period is in the picker above; the hint keeps what the turnover leaves out.
+                                hint={`${t('ops.finance.consumablesRevenue')}: ${formatMoney(totals.totalConsumables, t)}${totals.preliminary ? ` · ${t('finance.closedOnly')}` : ''}`}
                             />
                             <StatGrid>
-                                <StatTile label={t('ops.finance.toEmployees')} value={formatMoney(totals.totalMaster, t)} hint={`${formatShare(totals.totalMaster, turnover)} ${t('ops.finance.share.split')}`} />
+                                <StatTile label={t('ops.finance.toEmployees')} value={formatMoney(totals.totalMaster, t)} hint={`${formatShare(totals.totalMaster, turnover, locale)} ${t('ops.finance.share.split')}`} />
                                 <StatTile
                                     label={t('ops.finance.toBusiness')}
                                     value={formatMoney(totals.totalSalon, t)}
-                                    hint={totals.totalSalon < 0 ? t('finance.salonNegativeHint') : `${formatShare(totals.totalSalon, turnover)} ${t('ops.finance.share.split')}`}
+                                    hint={totals.totalSalon < 0 ? t('finance.salonNegativeHint') : `${formatShare(totals.totalSalon, turnover, locale)} ${t('ops.finance.share.split')}`}
                                 />
                                 <StatTile
                                     icon="time-outline"
@@ -154,8 +155,8 @@ export default function ManageFinanceScreen() {
                                 {totals.totalTips !== undefined ? (
                                     <StatTile icon="heart-outline" label={t('finance.tips')} value={money(totals.totalTips)} hint={t('finance.tipHint')} />
                                 ) : null}
-                                {totals.totalTopup !== undefined ? (
-                                    <StatTile icon="arrow-up-circle-outline" label={t('finance.topup.owner')} value={money(totals.totalTopup)} tone={totals.totalTopup > 0 ? 'warning' : undefined} />
+                                {(totals.totalTopup ?? 0) > 0 ? (
+                                    <StatTile icon="arrow-up-circle-outline" label={t('finance.topup.owner')} value={money(totals.totalTopup ?? 0)} tone="warning" />
                                 ) : null}
                             </StatGrid>
                         </View>

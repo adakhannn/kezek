@@ -84,11 +84,9 @@ export function ShiftsScreenSections({
                     tone="success"
                     testID="shifts-earnings"
                 />
+                {/* The salon's share is the owner's figure, not the master's (docs/FINANCE_RULES.md glossary). */}
                 <StatGrid>
                     <StatTile label={t('staff.turnover')} value={money(stats.totalAmount)} icon="trending-up-outline" />
-                    <StatTile label={t('staff.shifts.businessShare')} value={money(stats.totalSalon)} icon="business-outline" />
-                </StatGrid>
-                <StatGrid>
                     <StatTile label={t('staff.shifts.shiftsCount')} value={String(stats.shiftsCount)} icon="time-outline" />
                     <StatTile label={t('staff.shifts.clients')} value={String(stats.totalClients)} icon="people-outline" />
                     <StatTile label={t('staff.consumables')} value={money(stats.totalConsumables)} icon="flask-outline" />
@@ -111,7 +109,6 @@ export function ShiftsScreenSections({
                 preliminary={stats.preliminary}
                 money={money}
                 masterLabel={t('staff.shifts.staffShare')}
-                salonLabel={t('staff.shifts.businessShare')}
             />
 
             {stats.shifts.length > 0 ? (
@@ -197,8 +194,9 @@ function ShiftCard({ shift, timeZone }: { shift: Shift; timeZone?: string | null
                 {shift.hours_worked !== null && shift.hours_worked > 0 ? (
                     <Text style={styles.meta}>{t('staff.shifts.workedHours', { hours: hours(shift.hours_worked) })}</Text>
                 ) : null}
-                <Text style={styles.meta}>{t('staff.shifts.toBusiness', { amount: money(shift.salon_share) })}</Text>
-                <Text style={styles.meta}>{t('staff.shifts.consumablesAmount', { amount: money(shift.consumables_amount) })}</Text>
+                {shift.consumables_amount > 0 ? (
+                    <Text style={styles.meta}>{t('staff.shifts.consumablesAmount', { amount: money(shift.consumables_amount) })}</Text>
+                ) : null}
             </View>
 
             {expanded ? (

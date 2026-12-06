@@ -40,12 +40,12 @@ const TEXT = {
     activeStatus: '\u0421\u043c\u0435\u043d\u0430 \u0430\u043a\u0442\u0438\u0432\u043d\u0430',
     addClient: '\u0414\u043e\u0431\u0430\u0432\u0438\u0442\u044c \u043a\u043b\u0438\u0435\u043d\u0442\u0430',
     clientName: '\u0418\u043c\u044f \u043a\u043b\u0438\u0435\u043d\u0442\u0430',
-    service: '\u0423\u0441\u043b\u0443\u0433\u0430',
-    amount: '\u0421\u0443\u043c\u043c\u0430',
+    service: '\u041d\u0430\u043f\u0440\u0438\u043c\u0435\u0440, \u0441\u0442\u0440\u0438\u0436\u043a\u0430',
+    amount: '\u0426\u0435\u043d\u0430 \u0437\u0430 \u0443\u0441\u043b\u0443\u0433\u0443, \u0441\u043e\u043c',
     save: '\u0421\u043e\u0445\u0440\u0430\u043d\u0438\u0442\u044c',
     edit: '\u0420\u0435\u0434\u0430\u043a\u0442\u0438\u0440\u043e\u0432\u0430\u0442\u044c',
     saveChanges: '\u0421\u043e\u0445\u0440\u0430\u043d\u0438\u0442\u044c \u0438\u0437\u043c\u0435\u043d\u0435\u043d\u0438\u044f',
-    errorTitle: '\u041e\u0448\u0438\u0431\u043a\u0430 \u0437\u0430\u0433\u0440\u0443\u0437\u043a\u0438',
+    errorTitle: '\u041d\u0435 \u0443\u0434\u0430\u043b\u043e\u0441\u044c \u0437\u0430\u0433\u0440\u0443\u0437\u0438\u0442\u044c \u0441\u043c\u0435\u043d\u0443',
     retry: '\u041e\u0431\u043d\u043e\u0432\u0438\u0442\u044c',
     nonStaff: '\u0412\u044b \u043d\u0435 \u044f\u0432\u043b\u044f\u0435\u0442\u0435\u0441\u044c \u0441\u043e\u0442\u0440\u0443\u0434\u043d\u0438\u043a\u043e\u043c',
 };
@@ -182,7 +182,7 @@ describe('ShiftQuickScreen', () => {
         fireEvent.press(await screen.findByText(TEXT.addClient));
         fireEvent.changeText(await screen.findByPlaceholderText(TEXT.clientName), 'Client One');
         fireEvent.changeText(await screen.findByPlaceholderText(TEXT.service), 'Haircut');
-        fireEvent.changeText(await screen.findByPlaceholderText(TEXT.amount), '500');
+        fireEvent.changeText(await screen.findByLabelText(TEXT.amount), '500');
         fireEvent.press(await screen.findByText(TEXT.save));
 
         await waitFor(() => {
@@ -238,7 +238,7 @@ describe('ShiftQuickScreen', () => {
         renderWithProviders(<ShiftQuickScreen />);
 
         fireEvent.press(await screen.findByText(TEXT.edit));
-        fireEvent.changeText(await screen.findByPlaceholderText(TEXT.amount), '650');
+        fireEvent.changeText(await screen.findByLabelText(TEXT.amount), '650');
         fireEvent.press(await screen.findByText(TEXT.saveChanges));
 
         await waitFor(() => {
@@ -308,7 +308,7 @@ describe('ShiftQuickScreen', () => {
         fireEvent.press(await screen.findByText(TEXT.addClient));
         fireEvent.changeText(await screen.findByPlaceholderText(TEXT.clientName), 'Offline Client');
         fireEvent.changeText(await screen.findByPlaceholderText(TEXT.service), 'Offline Cut');
-        fireEvent.changeText(await screen.findByPlaceholderText(TEXT.amount), '700');
+        fireEvent.changeText(await screen.findByLabelText(TEXT.amount), '700');
         fireEvent.press(await screen.findByText(TEXT.save));
 
         await waitFor(async () => {
@@ -476,15 +476,15 @@ describe('ShiftQuickScreen', () => {
         // A service chip fills the service and its price; the amount stays editable.
         fireEvent.press(await screen.findByTestId('shift-quick-service-pick-svc-beard', {}, { timeout: 5000 }));
         expect(screen.getByPlaceholderText(TEXT.service).props.value).toBe('Борода');
-        expect(screen.getByPlaceholderText(TEXT.amount).props.value).toBe('300');
-        fireEvent.changeText(screen.getByPlaceholderText(TEXT.amount), '350');
-        expect(screen.getByPlaceholderText(TEXT.amount).props.value).toBe('350');
+        expect(screen.getByLabelText(TEXT.amount).props.value).toBe('300');
+        fireEvent.changeText(screen.getByLabelText(TEXT.amount), '350');
+        expect(screen.getByLabelText(TEXT.amount).props.value).toBe('350');
 
         // A booking fills the client, its service and the price of that service (found by id).
         fireEvent.press(screen.getByTestId('shift-quick-booking-pick-11111111-1111-4111-8111-111111111111'));
         expect(screen.getByPlaceholderText(TEXT.clientName).props.value).toBe('Айгуль');
         expect(screen.getByPlaceholderText(TEXT.service).props.value).toBe('Стрижка');
-        expect(screen.getByPlaceholderText(TEXT.amount).props.value).toBe('500');
+        expect(screen.getByLabelText(TEXT.amount).props.value).toBe('500');
         fireEvent.press(screen.getByText(TEXT.save));
 
         await waitFor(() => expect(mockedApiRequest).toHaveBeenCalledWith('/api/staff/shift/items', expect.objectContaining({ method: 'POST' })));

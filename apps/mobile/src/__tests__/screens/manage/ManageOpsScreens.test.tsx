@@ -181,8 +181,8 @@ describe('business management screens', () => {
         expect(screen.getAllByText('10 000 сом').length).toBeGreaterThan(0);
         // Turnover is services only; the shares are percents of it, consumables are on top.
         expect(screen.getAllByText('Оборот').length).toBeGreaterThan(0);
-        expect(screen.getByText('40.0% от оборота')).toBeTruthy();
-        expect(screen.getByText('80.0% от оборота')).toBeTruthy();
+        expect(screen.getByText('40% от оборота')).toBeTruthy();
+        expect(screen.getByText('80% от оборота')).toBeTruthy();
         fireEvent.press(screen.getByTestId('finance-staff-st-1'));
         // One screen for a master's stats (the staff section's), on the period shown here.
         expect(mockNavigate).toHaveBeenCalledWith('ManageStaffFinanceStats', expect.objectContaining({ staffId: 'st-1', bizId: 'biz-1', period: 'day', date: null }));
@@ -236,7 +236,7 @@ describe('business management screens', () => {
         expect(screen.getByText('Ожидается в кассе')).toBeTruthy();
         expect(screen.getAllByText('3 000 сом').length).toBe(2);
         expect(screen.getByText('Открытых смен: 1 — суммы предварительные')).toBeTruthy();
-        expect(screen.getByText('Чаевые отдаются мастеру и в кассу не входят.')).toBeTruthy();
+        expect(screen.getByText('Чаевые мастерам: 400 сом — в кассу не входят')).toBeTruthy();
         expect(screen.getByTestId('cash-report-export-hint')).toBeTruthy();
     });
 

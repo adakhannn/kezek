@@ -116,7 +116,7 @@ describe('ShiftsScreen in Kyrgyz', () => {
         expect(screen.getByText('1 кардар')).toBeTruthy();
         expect(screen.getByText('Жабык')).toBeTruthy();
         expect(screen.getByText('Иштеген: 1 саат')).toBeTruthy();
-        expect(screen.getByText('Салонго: 440 сом')).toBeTruthy();
+        expect(screen.queryByText('Салонго: 440 сом')).toBeNull();
         expect(screen.queryByText('Смены и статистика')).toBeNull();
 
         fireEvent.press(screen.getByText('2026-ж., 6-июнь'));

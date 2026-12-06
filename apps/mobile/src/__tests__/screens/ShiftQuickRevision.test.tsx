@@ -314,11 +314,11 @@ test('invalid money text is retained in the editor and never converted to a zero
     render(<ShiftQuickScreen />, { wrapper });
     fireEvent.press(await screen.findByText('Добавить клиента', {}, { timeout: 15000 }));
     fireEvent.changeText(await screen.findByPlaceholderText('Имя клиента'), 'Draft');
-    fireEvent.changeText(screen.getByPlaceholderText('Сумма'), 'not a number');
+    fireEvent.changeText(screen.getByLabelText('Цена за услугу, сом'), 'not a number');
     fireEvent.press(screen.getByText('Сохранить'));
     expect(screen.getAllByText('Введите суммы от 0 до 100 000 000.').length).toBeGreaterThan(0);
     expect(payloads()).toHaveLength(0);
-    expect(screen.getByPlaceholderText('Сумма').props.value).toBe('not a number');
+    expect(screen.getByLabelText('Цена за услугу, сом').props.value).toBe('not a number');
 });
 
 test('explicit review cannot silently transfer yesterday\'s draft into a different shift', async () => {
@@ -467,6 +467,6 @@ test('after closing, the master still sees the summary of the shift with the sto
     // The stored final share, not a share recomputed on the phone (300 by percent).
     expect(screen.getByText('Вы заработали 320 сом')).toBeTruthy();
     expect(screen.getByText('Оборот')).toBeTruthy();
-    expect(screen.getByText('Рабочий день завершён. Данные доступны для просмотра.')).toBeTruthy();
+    expect(screen.getByText('Рабочий день завершён. Итоги — ниже.')).toBeTruthy();
     expect(screen.queryByText('Закрыть смену')).toBeNull();
 });

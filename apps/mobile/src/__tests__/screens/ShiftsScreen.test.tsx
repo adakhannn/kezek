@@ -171,9 +171,10 @@ describe('ShiftsScreen', () => {
         // The percent is that same amount over the services turnover.
         expect(screen.getByText('60% от оборота услуг')).toBeTruthy();
         expect(screen.getByText('800 сом')).toBeTruthy();
-        expect(screen.getByText('440 сом')).toBeTruthy();
+        // The salon's share is the owner's figure: the master does not see it (FINANCE_RULES glossary).
+        expect(screen.queryByText('440 сом')).toBeNull();
         expect(screen.getByText('Оборот: 800 сом')).toBeTruthy();
-        expect(screen.getByText('Салону: 440 сом')).toBeTruthy();
+        expect(screen.queryByText('Салону: 440 сом')).toBeNull();
         expect(screen.getByText('Отработано: 1 ч')).toBeTruthy();
         expect(screen.queryByText(/За выход/)).toBeNull();
         expect(await screen.findByText('1 клиент')).toBeTruthy();
@@ -237,7 +238,7 @@ describe('ShiftsScreen', () => {
         expect(await screen.findAllByText('800 сом')).toHaveLength(2);
         expect(screen.getByText('80% от оборота услуг')).toBeTruthy();
         expect(screen.getByText('Минимум за часы: 800 сом')).toBeTruthy();
-        expect(screen.getByText('если доля меньше — доплачиваем до минимума')).toBeTruthy();
+        expect(screen.getByText('если доля меньше, салон доплатит до минимума')).toBeTruthy();
         expect(screen.getByText('По проценту: 600 сом')).toBeTruthy();
         // Hours and money have their own labels: never «За выход: 8 ч».
         expect(screen.getByText('Отработано: 8 ч')).toBeTruthy();

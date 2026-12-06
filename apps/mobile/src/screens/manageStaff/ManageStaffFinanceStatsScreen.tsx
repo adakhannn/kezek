@@ -27,7 +27,7 @@ import { shiftLineNotes } from '../../lib/shiftLine';
 import type { RootStackParamList } from '../../navigation/types';
 import { formatNumber } from '../../utils/format';
 import { shortDateTime } from '../manage/opsKit/format';
-import FinancePeriodPicker, { financePeriodLabel } from '../manage/finance/FinancePeriodPicker';
+import FinancePeriodPicker from '../manage/finance/FinancePeriodPicker';
 import { fetchFinanceAuditLog, fetchFinanceStats, updateShiftHours } from './api';
 import { usePlanErrorPrompt } from '../manage/billing/planErrors';
 import { staffErrorMessage } from './errors';
@@ -70,7 +70,6 @@ export default function ManageStaffFinanceStatsScreen() {
 
     const money = (value: number) => t('manageStaff.finance.money', { amount: formatAmount(value, locale) });
     const shownDate = date ?? stats.data?.dateFrom ?? '';
-    const periodLabel = financePeriodLabel(period, shownDate, locale);
     const stepping = stats.isFetching;
 
     const refresh = async () => {
@@ -109,22 +108,21 @@ export default function ManageStaffFinanceStatsScreen() {
         const summary = statsSummary(data);
         const flags = [
             summary.flags.lateMinutes !== null ? `${t('manageStaff.finance.flags.late')}: ${summary.flags.lateMinutes}` : null,
-            summary.flags.consumables !== null ? `${t('manageStaff.finance.flags.consumables')}: ${money(summary.flags.consumables)}` : null,
             summary.flags.guarantee !== null ? `${t('manageStaff.finance.flags.guarantee')}: ${money(summary.flags.guarantee)}` : null,
         ].filter((flag): flag is string => !!flag);
         body = (
             <>
                 <StatGrid>
                     <StatTile label={t('manageStaff.finance.staffStats.turnover')} value={money(summary.turnover)}
-                        hint={data.totalConsumables > 0 ? `${periodLabel} · ${t('manageStaff.finance.staffStats.consumables')}: ${money(data.totalConsumables)}` : periodLabel} />
+                        hint={data.totalConsumables > 0 ? `${t('manageStaff.finance.staffStats.consumables')}: ${money(data.totalConsumables)}` : undefined} />
                     <StatTile label={t('manageStaff.finance.staffStats.toEmployee')} value={money(data.totalMaster)} tone="success"
-                        hint={`${formatShare(data.totalMaster, summary.turnover)} · ${t('manageStaff.finance.share.split')}`} />
+                        hint={`${formatShare(data.totalMaster, summary.turnover, locale)} · ${t('manageStaff.finance.share.split')}`} />
                     <StatTile label={t('manageStaff.finance.staffStats.toBusiness')} value={money(data.totalSalon)} tone="accent"
-                        hint={`${formatShare(data.totalSalon, summary.turnover)} · ${t('manageStaff.finance.share.split')}`} />
-                    <StatTile label={t('finance.topup.owner')} value={money(summary.guaranteeUsed ? summary.topup : 0)} tone="warning"
-                        hint={summary.guaranteeUsed
-                            ? `${t('manageStaff.finance.guarantees.baseShare')}: ${money(data.totalBaseMasterShare)}`
-                            : t('manageStaff.finance.guarantees.notUsed')} />
+                        hint={`${formatShare(data.totalSalon, summary.turnover, locale)} · ${t('manageStaff.finance.share.split')}`} />
+                    {summary.guaranteeUsed ? (
+                        <StatTile label={t('finance.topup.owner')} value={money(summary.topup)} tone="warning"
+                            hint={`${t('manageStaff.finance.guarantees.baseShare')}: ${money(data.totalBaseMasterShare)}`} />
+                    ) : null}
                     {data.totalTips !== undefined ? (
                         <StatTile label={t('finance.tips')} value={money(data.totalTips)} hint={t('finance.tipHint')} />
                     ) : null}
@@ -151,7 +149,6 @@ export default function ManageStaffFinanceStatsScreen() {
                         <KeyValueRow label={t('manageStaff.finance.staffStats.clients')} value={String(data.totalClients)} />
                         <KeyValueRow label={t('manageStaff.finance.staffStats.consumables')} value={money(data.totalConsumables)} />
                         <KeyValueRow label={t('manageStaff.finance.staffStats.late')} value={`${data.totalLateMinutes} ${t('manageStaff.finance.minutes')}`} />
-                        <KeyValueRow label={t('manageStaff.finance.period.label')} value={`${periodLabel} · ${t(`manageStaff.finance.period.${period}`)}`} />
                         {flags.length > 0 ? (
                             <View style={ui.wrap}>{flags.map((flag) => <Badge key={flag} label={flag} tone="warning" />)}</View>
                         ) : null}
@@ -247,7 +244,8 @@ function ShiftCard({ bizId, shift, onHoursUpdated }: { bizId: string; shift: Sta
 
     const startEdit = () => {
         const current = shift.hours_worked ?? 0;
-        setHours(Number.isFinite(current) ? current.toFixed(2) : '0.00');
+        // «7,5» as the person writes it (parseShiftHours takes a comma or a dot).
+        setHours(formatNumber(Number.isFinite(current) ? current : 0, locale, 2).replace(/\s/g, ''));
         setVersion({ id: shift.id, revision: shift.ledger_revision });
         setRequiresReview(false);
         setError(null);
@@ -281,7 +279,7 @@ function ShiftCard({ bizId, shift, onHoursUpdated }: { bizId: string; shift: Sta
                 onPress={() => setExpanded((value) => !value)}
                 accessibilityRole="button"
                 accessibilityState={{ expanded }}
-                accessibilityLabel={`${dmy(shift.shift_date)}, ${money(shift.total_amount + shift.consumables_amount)}`}
+                accessibilityLabel={`${dmy(shift.shift_date)}, ${t('manageStaff.finance.staffStats.turnover')} ${money(shift.total_amount)}`}
                 style={styles.shiftHeader}
             >
                 <View style={styles.flex}>
@@ -299,11 +297,15 @@ function ShiftCard({ bizId, shift, onHoursUpdated }: { bizId: string; shift: Sta
                         {closed ? ` · ${t('manageStaff.finance.shift.closedAt')}: ${closed}` : ''}
                     </Text>
                     {shift.auto_closed ? <Text style={styles.warning}>{t('finance.autoClosed')}</Text> : null}
-                    <Text style={styles.shiftTotal}>{money(shift.total_amount + shift.consumables_amount)}</Text>
+                    {/* The big figure is the turnover (services only, docs/FINANCE_RULES.md); consumables are a line below. */}
+                    <Text style={ui.muted}>{t('manageStaff.finance.staffStats.turnover')}</Text>
+                    <Text style={styles.shiftTotal}>{money(shift.total_amount)}</Text>
                     <View style={styles.shiftSplit}>
                         <Text style={styles.success}>{t('manageStaff.finance.staffStats.toEmployee')}: {money(shiftEmployeeAmount(shift))}</Text>
                         <Text style={styles.accent}>{t('manageStaff.finance.staffStats.toBusiness')}: {money(shift.salon_share)}</Text>
-                        <Text style={ui.muted}>{t('manageStaff.finance.staffStats.consumables')}: {money(shift.consumables_amount)}</Text>
+                        {shift.consumables_amount > 0 ? (
+                            <Text style={ui.muted}>{t('manageStaff.finance.staffStats.consumables')}: {money(shift.consumables_amount)}</Text>
+                        ) : null}
                         {(shift.topup_amount ?? 0) > 0 ? (
                             <Text style={ui.muted}>{t('finance.topup.owner')}: {money(shift.topup_amount ?? 0)}</Text>
                         ) : null}
@@ -318,7 +320,9 @@ function ShiftCard({ bizId, shift, onHoursUpdated }: { bizId: string; shift: Sta
                 <View style={styles.expanded}>
                     <View style={ui.hairline} />
                     <KeyValueRow label={t('manageStaff.finance.staffStats.baseShare')} value={money(shift.base_master_share ?? shift.master_share)} />
-                    <KeyValueRow label={t('manageStaff.finance.staffStats.guaranteedAmount')} value={money(shift.guaranteed_amount)} />
+                    {shift.guaranteed_amount > 0 ? (
+                        <KeyValueRow label={t('manageStaff.finance.staffStats.guaranteedAmount')} value={money(shift.guaranteed_amount)} />
+                    ) : null}
                     <KeyValueRow label={t('manageStaff.finance.staffStats.hours')} value={shift.hours_worked !== null ? t('staff.hours', { hours: formatNumber(shift.hours_worked, locale, 1) }) : '—'} />
                     {shift.status === 'closed' || editing ? (
                         <View style={ui.gap}>

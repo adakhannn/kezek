@@ -16,7 +16,8 @@ type Props = {
     money: (value: number) => string;
     /** «Мастеру» / «Мастерам» / «Вам»: the screen's own word for the master's part. */
     masterLabel: string;
-    salonLabel: string;
+    /** Left out on the master's own screens: the salon's share is the owner's figure (FINANCE_RULES glossary). */
+    salonLabel?: string;
     /** The owner sees the top-up as paid from the salon cash; the master as «Доплата до минимума». */
     owner?: boolean;
     testID?: string;
@@ -49,12 +50,14 @@ export default function PreliminaryStatsBlock({ preliminary, money, masterLabel,
                     ].filter(Boolean).join(' · ') || undefined}
                     tone="success"
                 />
-                <StatTile
-                    label={salonLabel}
-                    value={money(preliminary.totalSalon)}
-                    hint={preliminary.totalSalon < 0 ? t('finance.salonNegativeHint') : undefined}
-                    tone="accent"
-                />
+                {salonLabel ? (
+                    <StatTile
+                        label={salonLabel}
+                        value={money(preliminary.totalSalon)}
+                        hint={preliminary.totalSalon < 0 ? t('finance.salonNegativeHint') : undefined}
+                        tone="accent"
+                    />
+                ) : null}
             </StatGrid>
         </Section>
     );

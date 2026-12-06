@@ -78,8 +78,8 @@ describe('owner period stats: percents of turnover (docs/FINANCE_RULES.md)', () 
         expect(screen.getAllByText(/^10\s000 сом$/).length).toBeGreaterThan(0);
         expect(screen.getByText('Мастеру')).toBeTruthy();
         expect(screen.getByText('Салону')).toBeTruthy();
-        expect(screen.getAllByText('60.0% · от оборота')).toHaveLength(2);
-        expect(screen.queryByText('50.0% · от оборота')).toBeNull();
+        expect(screen.getAllByText('60% · от оборота')).toHaveLength(2);
+        expect(screen.queryByText('50% · от оборота')).toBeNull();
     });
 });
 

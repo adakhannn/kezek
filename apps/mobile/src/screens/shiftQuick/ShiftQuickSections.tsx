@@ -250,9 +250,10 @@ export function ShiftQuickSections({
             </Card>
 
             {isOpen ? (
+                // The master's own money comes first; the salon's share is not the master's figure
+                // (docs/FINANCE_RULES.md glossary), the owner sees it in Finance.
                 <Section title={t('staff.shiftQuick.metrics')}>
-                    <StatGrid>
-                        <StatTile label={t('staff.turnover')} value={money(metrics.totalAmount)} icon="wallet-outline" />
+                    <View style={styles.kpis}>
                         <StatTile
                             label={t('staff.shiftQuick.master')}
                             value={money(metrics.finalMasterShare)}
@@ -264,20 +265,23 @@ export function ShiftQuickSections({
                                     ].filter(Boolean).join(' · ')
                                     : undefined
                             }
-                            icon="trending-up-outline"
+                            icon="wallet-outline"
                             tone="success"
+                            testID="shift-quick-earnings"
                         />
-                        <StatTile
-                            label={t('staff.shiftQuick.salon')}
-                            value={money(metrics.finalSalonShare)}
-                            hint={metrics.finalSalonShare < 0 ? t('finance.salonNegativeHint') : undefined}
-                            icon="business-outline"
-                        />
-                        <StatTile label={t('staff.shiftQuick.clients')} value={String(items.length)} icon="people-outline" />
-                        {metrics.totalTips > 0 ? (
-                            <StatTile label={t('finance.tips')} value={money(metrics.totalTips)} hint={t('finance.tipHint')} icon="heart-outline" tone="success" />
-                        ) : null}
-                    </StatGrid>
+                        <StatGrid>
+                            <StatTile
+                                label={t('staff.turnover')}
+                                value={money(metrics.totalAmount)}
+                                hint={metrics.totalConsumables > 0 ? t('staff.shifts.consumablesAmount', { amount: money(metrics.totalConsumables) }) : undefined}
+                                icon="trending-up-outline"
+                            />
+                            <StatTile label={t('staff.shiftQuick.clients')} value={String(items.length)} icon="people-outline" />
+                            {metrics.totalTips > 0 ? (
+                                <StatTile label={t('finance.tips')} value={money(metrics.totalTips)} hint={t('finance.tipHint')} icon="heart-outline" tone="success" />
+                            ) : null}
+                        </StatGrid>
+                    </View>
                 </Section>
             ) : null}
 
@@ -286,7 +290,7 @@ export function ShiftQuickSections({
                 <Section title={t('staff.shiftQuick.summaryTitle')}>
                     <Card variant="plain" padding="md" style={styles.summary} testID="shift-closed-summary">
                         {shift.auto_closed ? (
-                            <FeedbackBanner variant="warning" compact title={t('finance.autoClosed')} message={t('finance.autoClosedHint')} />
+                            <FeedbackBanner variant="warning" compact title={t('finance.autoClosed')} message={t('finance.autoClosedHintMaster')} />
                         ) : null}
                         <View accessibilityRole="text">
                             {shift.closed_at ? (
@@ -299,6 +303,9 @@ export function ShiftQuickSections({
                         <View style={styles.timeline}>
                             <KeyValueRow label={t('staff.shiftQuick.clients')} value={String(items.length)} />
                             <KeyValueRow label={t('staff.turnover')} value={money(shift.total_amount)} />
+                            {shift.hours_worked != null && shift.hours_worked > 0 ? (
+                                <KeyValueRow label={t('staff.shiftQuick.worked')} value={t('staff.hours', { hours: formatNumber(shift.hours_worked, locale, 1) })} />
+                            ) : null}
                             {shift.consumables_amount > 0 ? (
                                 <KeyValueRow label={t('staff.consumables')} value={money(shift.consumables_amount)} />
                             ) : null}
@@ -353,6 +360,7 @@ export function ShiftQuickSections({
                                 <Text style={[styles.pickHint, styles.lockedHint]} testID="shift-quick-booking-locked">{t('finance.bookingLocked')}</Text>
                             ) : null}
                             <FormField
+                                label={t('staff.client')}
                                 placeholder={t('staff.shiftQuick.clientNamePlaceholder')}
                                 editable={!formLocked && !bookingRow}
                                 value={addClientForm.newClientName}
@@ -381,7 +389,8 @@ export function ShiftQuickSections({
                             ) : null}
                             <FormField
                                 ref={serviceInputRef}
-                                placeholder={t('staff.service')}
+                                label={t('staff.service')}
+                                placeholder={t('staff.shiftQuick.servicePlaceholder')}
                                 editable={!formLocked && !bookingRow}
                                 value={addClientForm.newServiceName}
                                 onChangeText={addClientActions.setNewServiceName}
@@ -393,7 +402,8 @@ export function ShiftQuickSections({
                             <FieldRow>
                                 <FormField
                                     ref={amountInputRef}
-                                    placeholder={t('staff.shiftQuick.amountPlaceholder')}
+                                    label={t('staff.shiftQuick.amountPlaceholder')}
+                                    placeholder="0"
                                     accessibilityLabel={`${t('staff.shiftQuick.amountPlaceholder')}, ${som}`}
                                     suffix={som}
                                     editable={!formLocked}
@@ -407,7 +417,8 @@ export function ShiftQuickSections({
                                 />
                                 <FormField
                                     ref={consumablesInputRef}
-                                    placeholder={t('staff.consumables')}
+                                    label={t('staff.consumables')}
+                                    placeholder="0"
                                     accessibilityLabel={`${t('staff.consumables')}, ${som}`}
                                     suffix={som}
                                     editable={!formLocked}
@@ -678,6 +689,7 @@ const styles = StyleSheet.create({
         borderTopWidth: StyleSheet.hairlineWidth,
         borderTopColor: colors.border.subtle,
     },
+    kpis: { gap: space.sm },
     summary: { gap: space.md },
     summaryEarned: { ...typeScale.title, color: colors.tone.success.fg },
     form: { gap: 0 },

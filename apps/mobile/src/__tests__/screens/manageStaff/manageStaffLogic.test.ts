@@ -243,7 +243,8 @@ describe('finance display (same ledger and domain as the website)', () => {
             flags: { lateMinutes: 15, consumables: 500, guarantee: 500 },
         });
         expect(statsSummary({ ...stats, totalTopupAmount: 0 })).toMatchObject({ topup: 0, guaranteeUsed: false });
-        expect(formatShare(2500, 10000)).toBe('25.0%');
+        expect(formatShare(2500, 10000)).toBe('25%');
+        expect(formatShare(1250, 10000, 'ru')).toBe('12,5%');
         expect(formatShare(1, 0)).toBe('0%');
         // master_share is the stored final share: the hourly minimum is already in it, never re-picked here.
         expect(shiftEmployeeAmount({ guaranteed_amount: 3000, base_master_share: 2500, master_share: 3000 } as StaffFinanceStatsShift)).toBe(3000);

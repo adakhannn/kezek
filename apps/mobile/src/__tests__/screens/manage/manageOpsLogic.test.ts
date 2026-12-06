@@ -46,7 +46,9 @@ describe('money and numbers', () => {
     });
 
     test('shares of a total', () => {
-        expect(formatShare(250, 1000)).toBe('25.0%');
+        expect(formatShare(250, 1000)).toBe('25%');
+        expect(formatShare(125, 1000, 'ru')).toBe('12,5%');
+        expect(formatShare(125, 1000, 'en')).toBe('12.5%');
         expect(formatShare(1, 0)).toBe('0%');
     });
 });

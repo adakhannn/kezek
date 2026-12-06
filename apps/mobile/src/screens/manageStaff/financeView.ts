@@ -116,9 +116,10 @@ export function formatAmount(value: number, locale: Locale): string {
     return formatNumber(value, locale);
 }
 
-export function formatShare(value: number, total: number): string {
+/** '12,5%' / '25%' (en '12.5%'): one decimal at most, in the UI language; 0% without a turnover. */
+export function formatShare(value: number, total: number, locale: Locale = 'ru'): string {
     if (total <= 0) return '0%';
-    return `${((value / total) * 100).toFixed(1)}%`;
+    return `${formatNumber((value / total) * 100, locale, 1)}%`;
 }
 
 /** The period summary of /dashboard/staff/[id]/finance/stats. */

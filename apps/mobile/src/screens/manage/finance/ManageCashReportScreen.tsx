@@ -90,7 +90,6 @@ export default function ManageCashReportScreen() {
                     {branches.filter((branch) => branch.linesCount > 0).map((branch) => (
                         <BranchCash key={branch.branchId} branch={branch} />
                     ))}
-                    <Text style={styles.note}>{t('finance.cash.tipsNote')}</Text>
                 </View>
             )}
 
@@ -121,10 +120,15 @@ function BranchCash({ branch }: { branch: CashReportBranch }) {
                         value={`${money(branch.packageAmount)} · ${t('finance.cash.packageVisits', { count: String(branch.packageVisits) })}`}
                     />
                 ) : null}
-                <KeyValueRow label={t('finance.tips')} value={money(branch.tips)} />
-                <KeyValueRow label={t('finance.cash.payouts')} value={money(branch.cashPayouts)} />
-                <KeyValueRow label={t('finance.cash.expected')} value={money(branch.expectedCash)} emphasis tone="success" />
+                {branch.cashPayouts !== 0 ? (
+                    <KeyValueRow label={t('finance.cash.payouts')} value={money(branch.cashPayouts)} />
+                ) : null}
+                <KeyValueRow label={t('finance.cash.expected')} value={money(branch.expectedCash)} emphasis tone={branch.expectedCash < 0 ? 'warning' : 'success'} />
             </View>
+            {/* Tips go to the master and are not part of the register: shown apart, under the total. */}
+            {branch.tips > 0 ? (
+                <Text style={styles.muted}>{t('finance.cash.tipsLine', { amount: money(branch.tips) })}</Text>
+            ) : null}
         </Card>
     );
 }
