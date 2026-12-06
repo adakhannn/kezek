@@ -67,5 +67,9 @@ export const financeLedgerRu = {
     'ops.packages.sell.paymentMethod': 'Как оплатили',
     'finance.cash.packageSales': 'Продажи пакетов',
     'finance.cash.packageSalesValue': '{amount}, наличными {cash}',
+    'finance.cash.tipsCashLine': 'Чаевые наличными: {amount} — мастер забрал сам',
+    'finance.cash.tipsNonCash': 'в т. ч. чаевые картой и переводом (начисляются мастеру)',
+    'finance.cash.correctionsLine': 'Корректировки выплат наличными: {amount} — в «Ожидается в кассе» не входят',
+    'finance.cash.noBranch': 'Без филиала',
     'finance.cash.unassignedPackageSales': 'Продажи пакетов без филиала: {amount}, из них наличными {cash}',
 } as const;

@@ -115,16 +115,29 @@ export async function fetchAllStaffFinance(period: FinancePeriod, anchor: string
 
 /** One branch of the daily cash report (GET /api/dashboard/finance/cash-report, wave 2a). */
 export type CashReportBranch = {
-    branchId: string;
-    branchName: string;
+    /** null: the «Без филиала» entry (money with neither a shift nor a staff branch, 2026-12-20). */
+    branchId: string | null;
+    branchName: string | null;
     cash: number;
     card: number;
     transfer: number;
+    /** card + transfer; from 2026-12-20 it includes card and transfer tips (tipsNonCash). */
     nonCash: number;
     packageAmount: number;
     packageVisits: number;
+    /** All tips of the day. */
     tips: number;
+    /**
+     * Tips by how they were paid (2026-12-20, docs/FINANCE_RULES.md): cash tips (a package line's tip
+     * too) were handed to the master and are neither in the register nor accrued; card and transfer
+     * tips are inside nonCash and accrued to the master. Both null from an older server that only
+     * sends `tips`.
+     */
+    tipsCash: number | null;
+    tipsNonCash: number | null;
     cashPayouts: number;
+    /** Signed cash payout corrections of the day: a line of their own, not in expectedCash (0 from an older server). */
+    cashCorrections: number;
     /** Priced packages sold that day in the branch, all and in cash (wave 2b); cash is in expectedCash. */
     packageSales: number;
     packageSalesCash: number;
@@ -149,8 +162,8 @@ export async function fetchCashReport(date: string | null): Promise<CashReport> 
     return {
         date: response.data.date ?? date ?? '',
         branches: (response.data.branches ?? []).map((branch) => ({
-            branchId: String(branch.branchId ?? ''),
-            branchName: String(branch.branchName ?? ''),
+            branchId: typeof branch.branchId === 'string' && branch.branchId ? branch.branchId : null,
+            branchName: typeof branch.branchName === 'string' && branch.branchName ? branch.branchName : null,
             cash: num(branch.cash),
             card: num(branch.card),
             transfer: num(branch.transfer),
@@ -158,7 +171,10 @@ export async function fetchCashReport(date: string | null): Promise<CashReport> 
             packageAmount: num(branch.packageAmount),
             packageVisits: num(branch.packageVisits),
             tips: num(branch.tips),
+            tipsCash: branch.tipsCash == null ? null : num(branch.tipsCash),
+            tipsNonCash: branch.tipsNonCash == null ? null : num(branch.tipsNonCash),
             cashPayouts: num(branch.cashPayouts),
+            cashCorrections: num(branch.cashCorrections),
             packageSales: num(branch.packageSales),
             packageSalesCash: num(branch.packageSalesCash),
             expectedCash: num(branch.expectedCash),

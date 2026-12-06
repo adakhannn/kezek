@@ -236,7 +236,8 @@ describe('business management screens', () => {
         expect(screen.getByText('Ожидается в кассе')).toBeTruthy();
         expect(screen.getAllByText('3 000 сом').length).toBe(2);
         expect(screen.getByText('Открытых смен: 1 — суммы предварительные')).toBeTruthy();
-        expect(screen.getByText('Чаевые мастерам: 400 сом — в кассу не входят')).toBeTruthy();
+        // An older answer without tipsCash/tipsNonCash: the total, with no claim about the register.
+        expect(screen.getByText('Чаевые мастерам: 400 сом')).toBeTruthy();
         expect(screen.getByTestId('cash-report-export-hint')).toBeTruthy();
     });
 

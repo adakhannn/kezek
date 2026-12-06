@@ -65,5 +65,9 @@ export const financeLedgerEn: Record<keyof typeof financeLedgerRu, string> = {
     'ops.packages.sell.paymentMethod': 'Paid by',
     'finance.cash.packageSales': 'Package sales',
     'finance.cash.packageSalesValue': '{amount}, cash {cash}',
+    'finance.cash.tipsCashLine': 'Cash tips: {amount}, kept by the master',
+    'finance.cash.tipsNonCash': 'incl. card and transfer tips (accrued to the master)',
+    'finance.cash.correctionsLine': 'Cash payout corrections: {amount}, not part of "Expected in the register"',
+    'finance.cash.noBranch': 'No branch',
     'finance.cash.unassignedPackageSales': 'Package sales without a branch: {amount}, cash {cash}',
 };

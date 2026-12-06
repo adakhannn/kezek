@@ -39,7 +39,7 @@ export const financeEn: Record<keyof typeof financeRu, string> = {
     'finance.cash.previousDay': 'Previous day',
     'finance.cash.failed': 'Could not load the daily cash',
     'finance.cash.tipsNote': 'Tips go to the master and are not counted in the register.',
-    'finance.cash.tipsLine': 'Tips for masters: {amount}, not part of the register',
+    'finance.cash.tipsLine': 'Tips for masters: {amount}',
     'finance.cash.openShifts': 'Open shifts: {count} — the sums are preliminary',
     'finance.cash.lines': 'Shift lines: {count}',
     'finance.cash.exportHint': 'Export of all shift lines to CSV is on the website: Finance → Daily cash.',

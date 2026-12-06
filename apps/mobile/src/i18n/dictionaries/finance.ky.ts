@@ -39,7 +39,7 @@ export const financeKy: Record<keyof typeof financeRu, string> = {
     'finance.cash.previousDay': 'Мурунку күн',
     'finance.cash.failed': 'Күндүк кассаны жүктөө мүмкүн болгон жок',
     'finance.cash.tipsNote': 'Чайпулдар чеберге берилет жана кассага кирбейт.',
-    'finance.cash.tipsLine': 'Чеберлерге чайпулдар: {amount} — кассага кирбейт',
+    'finance.cash.tipsLine': 'Чеберлерге чайпулдар: {amount}',
     'finance.cash.openShifts': 'Ачык сменалар: {count} — суммалар алдын ала',
     'finance.cash.lines': 'Смена саптары: {count}',
     'finance.cash.exportHint': 'Сменалардын бардык саптарын CSV форматында жүктөп алуу — сайтта: Каржы → Күндүк касса.',

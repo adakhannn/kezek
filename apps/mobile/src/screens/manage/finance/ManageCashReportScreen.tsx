@@ -23,8 +23,8 @@ import { formatMoney } from '../opsKit/money';
 import { LoadError, ScreenSkeleton } from '../opsKit/ui';
 import { fetchCashReport, type CashReportBranch } from './financeData';
 
-/** A branch has a day to show: shift lines, package sales or cash payouts. */
-const hasDay = (branch: CashReportBranch) => branch.linesCount > 0 || branch.packageSales > 0 || branch.cashPayouts !== 0;
+/** A branch has a day to show: shift lines, package sales, cash payouts or payout corrections. */
+const hasDay = (branch: CashReportBranch) => branch.linesCount > 0 || branch.packageSales > 0 || branch.cashPayouts !== 0 || branch.cashCorrections !== 0;
 
 /**
  * «Касса за день» (the website's daily cash on /dashboard/finance): per branch, how clients paid a
@@ -52,7 +52,9 @@ export default function ManageCashReportScreen() {
     const shownDate = date ?? report?.date ?? '';
     const branches = report?.branches ?? [];
     const unassigned = report?.unassignedPackageSales ?? { total: 0, cash: 0, count: 0 };
-    const hasLines = branches.some(hasDay) || unassigned.count > 0;
+    // A newer server lists sales without a branch inside the «Без филиала» entry; the old line is for older answers.
+    const showUnassigned = unassigned.count > 0 && !branches.some((branch) => branch.branchId === null);
+    const hasLines = branches.some(hasDay) || showUnassigned;
     const onRefresh = async () => {
         setRefreshing(true);
         try { await query.refetch(); } finally { setRefreshing(false); }
@@ -92,9 +94,9 @@ export default function ManageCashReportScreen() {
             ) : (
                 <View style={[styles.list, { opacity: query.isPlaceholderData ? 0.6 : 1 }]}>
                     {branches.filter(hasDay).map((branch) => (
-                        <BranchCash key={branch.branchId} branch={branch} />
+                        <BranchCash key={branch.branchId ?? 'no-branch'} branch={branch} />
                     ))}
-                    {unassigned.count > 0 ? (
+                    {showUnassigned ? (
                         <Text style={styles.muted} testID="cash-unassigned-package-sales">
                             {t('finance.cash.unassignedPackageSales', { amount: formatMoney(unassigned.total, t), cash: formatMoney(unassigned.cash, t) })}
                         </Text>
@@ -110,10 +112,14 @@ export default function ManageCashReportScreen() {
 function BranchCash({ branch }: { branch: CashReportBranch }) {
     const { t } = useLanguage();
     const money = (value: number) => formatMoney(value, t);
+    // A newer server splits tips by how they were paid (docs/FINANCE_RULES.md); an older one sends the total only.
+    const splitTips = branch.tipsCash !== null || branch.tipsNonCash !== null;
+    const tipsCash = branch.tipsCash ?? 0;
+    const tipsNonCash = branch.tipsNonCash ?? 0;
     return (
-        <Card variant="plain" padding="md" style={styles.card} testID={`cash-branch-${branch.branchId}`}>
+        <Card variant="plain" padding="md" style={styles.card} testID={`cash-branch-${branch.branchId ?? 'none'}`}>
             <View style={styles.head}>
-                <Text style={styles.branch} accessibilityRole="header" numberOfLines={2}>{branch.branchName}</Text>
+                <Text style={styles.branch} accessibilityRole="header" numberOfLines={2}>{branch.branchName ?? t('finance.cash.noBranch')}</Text>
                 {branch.openShifts > 0 ? <StatusPill label={t('finance.preliminary')} tone="warning" /> : null}
             </View>
             {branch.openShifts > 0 ? (
@@ -123,6 +129,10 @@ function BranchCash({ branch }: { branch: CashReportBranch }) {
             <View>
                 <KeyValueRow label={t('finance.payment.cash')} value={money(branch.cash)} />
                 <KeyValueRow label={t('finance.cash.nonCash')} value={money(branch.nonCash)} />
+                {/* Card and transfer tips came in with their line: inside «Безналичные», accrued to the master. */}
+                {tipsNonCash > 0 ? (
+                    <KeyValueRow label={t('finance.cash.tipsNonCash')} value={money(tipsNonCash)} testID={`cash-tips-non-cash-${branch.branchId ?? 'none'}`} />
+                ) : null}
                 {branch.packageVisits > 0 || branch.packageAmount > 0 ? (
                     <KeyValueRow
                         label={t('finance.cash.packages')}
@@ -134,7 +144,7 @@ function BranchCash({ branch }: { branch: CashReportBranch }) {
                     <KeyValueRow
                         label={t('finance.cash.packageSales')}
                         value={t('finance.cash.packageSalesValue', { amount: money(branch.packageSales), cash: money(branch.packageSalesCash) })}
-                        testID={`cash-package-sales-${branch.branchId}`}
+                        testID={`cash-package-sales-${branch.branchId ?? 'none'}`}
                     />
                 ) : null}
                 {branch.cashPayouts !== 0 ? (
@@ -142,9 +152,17 @@ function BranchCash({ branch }: { branch: CashReportBranch }) {
                 ) : null}
                 <KeyValueRow label={t('finance.cash.expected')} value={money(branch.expectedCash)} emphasis tone={branch.expectedCash < 0 ? 'warning' : 'success'} />
             </View>
-            {/* Tips go to the master and are not part of the register: shown apart, under the total. */}
-            {branch.tips > 0 ? (
+            {/* Cash tips the master took on the spot: neither in the register nor accrued. */}
+            {splitTips && tipsCash > 0 ? (
+                <Text style={styles.muted} testID={`cash-tips-cash-${branch.branchId ?? 'none'}`}>{t('finance.cash.tipsCashLine', { amount: money(tipsCash) })}</Text>
+            ) : null}
+            {/* An older server sends only the total: no claim about the register, that depends on how each tip was paid. */}
+            {!splitTips && branch.tips > 0 ? (
                 <Text style={styles.muted}>{t('finance.cash.tipsLine', { amount: money(branch.tips) })}</Text>
+            ) : null}
+            {/* Cash payout corrections: their own line, outside «Ожидается в кассе». */}
+            {branch.cashCorrections !== 0 ? (
+                <Text style={styles.muted} testID={`cash-corrections-${branch.branchId ?? 'none'}`}>{t('finance.cash.correctionsLine', { amount: money(branch.cashCorrections) })}</Text>
             ) : null}
         </Card>
     );

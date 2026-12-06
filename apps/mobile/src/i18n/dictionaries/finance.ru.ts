@@ -42,7 +42,7 @@ export const financeRu = {
     'finance.cash.previousDay': 'Предыдущий день',
     'finance.cash.failed': 'Не удалось загрузить кассу за день',
     'finance.cash.tipsNote': 'Чаевые отдаются мастеру и в кассу не входят.',
-    'finance.cash.tipsLine': 'Чаевые мастерам: {amount} — в кассу не входят',
+    'finance.cash.tipsLine': 'Чаевые мастерам: {amount}',
     'finance.cash.openShifts': 'Открытых смен: {count} — суммы предварительные',
     'finance.cash.lines': 'Строк смен: {count}',
     'finance.cash.exportHint': 'Выгрузка всех строк смен в CSV — на сайте: Финансы → Касса за день.',

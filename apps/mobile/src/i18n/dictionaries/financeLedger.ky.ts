@@ -65,5 +65,9 @@ export const financeLedgerKy: Record<keyof typeof financeLedgerRu, string> = {
     'ops.packages.sell.paymentMethod': 'Кантип төлөдү',
     'finance.cash.packageSales': 'Пакеттерди сатуу',
     'finance.cash.packageSalesValue': '{amount}, накталай {cash}',
+    'finance.cash.tipsCashLine': 'Накталай чайпулдар: {amount} — чебер өзү алды',
+    'finance.cash.tipsNonCash': 'анын ичинде карта жана которуу менен чайпулдар (чеберге эсептелет)',
+    'finance.cash.correctionsLine': 'Накталай төлөмдөрдү оңдоо: {amount} — «Кассада күтүлөт» дегенге кирбейт',
+    'finance.cash.noBranch': 'Филиалсыз',
     'finance.cash.unassignedPackageSales': 'Филиалы жок пакет сатуулары: {amount}, анын ичинен накталай {cash}',
 };
