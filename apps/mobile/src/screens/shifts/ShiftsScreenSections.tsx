@@ -2,6 +2,7 @@ import { useState } from 'react';
 import { Ionicons } from '@expo/vector-icons';
 import { Pressable, StyleSheet, Text, View } from 'react-native';
 
+import PreliminaryStatsBlock from '../../components/PreliminaryStatsBlock';
 import { StatusPill } from '../../components/ui/Badge';
 import Card from '../../components/ui/Card';
 import EmptyState from '../../components/ui/EmptyState';
@@ -97,8 +98,21 @@ export function ShiftsScreenSections({
                         icon="alarm-outline"
                         tone={stats.totalLateMinutes > 0 ? 'warning' : undefined}
                     />
+                    {(stats.totalTips ?? 0) > 0 ? (
+                        <StatTile label={t('finance.tips')} value={money(stats.totalTips ?? 0)} hint={t('finance.tipHint')} icon="heart-outline" tone="success" />
+                    ) : null}
+                    {(stats.totalTopupAmount ?? 0) > 0 ? (
+                        <StatTile label={t('finance.topup.master')} value={money(stats.totalTopupAmount ?? 0)} icon="arrow-up-circle-outline" />
+                    ) : null}
                 </StatGrid>
             </View>
+
+            <PreliminaryStatsBlock
+                preliminary={stats.preliminary}
+                money={money}
+                masterLabel={t('staff.shifts.staffShare')}
+                salonLabel={t('staff.shifts.businessShare')}
+            />
 
             {stats.shifts.length > 0 ? (
                 <Section title={t('staff.shifts.periodTitle')}>

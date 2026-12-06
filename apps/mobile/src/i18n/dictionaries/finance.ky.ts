@@ -20,4 +20,10 @@ export const financeKy: Record<keyof typeof financeRu, string> = {
     'finance.autoClosed': 'Автоматтык түрдө жабылды — сааттарды текшериңиз',
     'finance.autoClosedHint': 'Чебер сменаны жапкан жок, система аны графиги боюнча өзү жапты.',
     'finance.salonNegativeHint': 'Минус: минимумга чейин кошумча төлөмдү же акциялык арзандатууну салон өз кассасынан төлөдү.',
+    'finance.preliminary': 'алдын ала',
+    'finance.preliminaryTitle': 'Ачык сменалар (алдын ала)',
+    'finance.preliminaryHint': 'Сменалар али жабыла элек: суммалар өзгөрүшү мүмкүн. Жогорудагы жыйынтыктарга кирбейт.',
+    'finance.preliminaryShifts': 'Ачык сменалар: {count}',
+    'finance.preliminaryAmount': 'Алдын ала: {amount}',
+    'finance.closedOnly': 'Жабылган сменалар гана',
 };

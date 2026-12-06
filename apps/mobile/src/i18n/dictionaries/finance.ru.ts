@@ -23,4 +23,10 @@ export const financeRu = {
     'finance.autoClosed': 'Закрыта автоматически — проверьте часы',
     'finance.autoClosedHint': 'Мастер не закрыл смену, система закрыла её сама по расписанию.',
     'finance.salonNegativeHint': 'Минус: доплату до минимума или скидку по акции салон оплатил из своей кассы.',
+    'finance.preliminary': 'предварительно',
+    'finance.preliminaryTitle': 'Открытые смены (предварительно)',
+    'finance.preliminaryHint': 'Смены ещё не закрыты: суммы могут измениться. В итоги выше они не входят.',
+    'finance.preliminaryShifts': 'Открытых смен: {count}',
+    'finance.preliminaryAmount': 'Предварительно: {amount}',
+    'finance.closedOnly': 'Только закрытые смены',
 } as const;

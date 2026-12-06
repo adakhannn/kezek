@@ -110,3 +110,23 @@ describe('a shift card of the owner\'s stats (wave 2a)', () => {
         expect(await screen.findByText('Перевод')).toBeTruthy();
     });
 });
+
+describe('owner period stats of one master (wave 2a)', () => {
+    test('closed-shift totals with tips and the salon top-up; the open shift apart as preliminary', async () => {
+        api.mockImplementation(async (endpoint: string) => {
+            if (endpoint.includes('/finance/stats')) {
+                return { ok: true, data: { stats: stats({ totalTips: 450, totalTopupAmount: 200,
+                    preliminary: { shifts: 1, totalAmount: 800, totalMaster: 480, totalSalon: 320, totalConsumables: 0, totalTips: 0, totalTopup: 0 } }) } };
+            }
+            if (endpoint.includes('/finance/audit-log')) return { ok: true, data: { entries: [] } };
+            return { ok: true };
+        });
+        renderWithClient(<ManageStaffFinanceStatsScreen />);
+
+        expect(await screen.findByText('Открытые смены (предварительно)', {}, { timeout: 5000 })).toBeTruthy();
+        expect(screen.getByText(/^800\s/)).toBeTruthy();
+        expect(screen.getByText('Чаевые')).toBeTruthy();
+        expect(screen.getByText(/^450\s/)).toBeTruthy();
+        expect(screen.getByText('Доплата до минимума (из кассы салона)')).toBeTruthy();
+    });
+});

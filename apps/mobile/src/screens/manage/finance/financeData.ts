@@ -10,6 +10,20 @@ import { addDaysToDate } from '../opsKit/dates';
 export type FinancePeriod = 'day' | 'month' | 'year';
 export const FINANCE_PERIODS: FinancePeriod[] = ['day', 'month', 'year'];
 
+/**
+ * Open shifts of the period computed as if closed now (wave 2a, «предварительно»): kept apart from
+ * the totals, which count closed shifts only. The salon share may be negative.
+ */
+export type PreliminaryStats = {
+    shifts: number;
+    totalAmount: number;
+    totalMaster: number;
+    totalSalon: number;
+    totalConsumables: number;
+    totalTips: number;
+    totalTopup: number;
+};
+
 export type StaffStat = {
     staffId: string;
     staffName: string;
@@ -22,6 +36,10 @@ export type StaffStat = {
     totalSalon: number;
     totalConsumables: number;
     totalLateMinutes: number;
+    /** Wave 2a (absent from an older server): closed shifts' tips and top-up, and the open shifts apart. */
+    totalTips?: number;
+    totalTopup?: number;
+    preliminary?: PreliminaryStats | null;
 };
 
 export type TotalStats = {
@@ -33,6 +51,9 @@ export type TotalStats = {
     totalShifts: number;
     totalOpenShifts: number;
     totalClosedShifts: number;
+    totalTips?: number;
+    totalTopup?: number;
+    preliminary?: PreliminaryStats | null;
 };
 
 export type AllStaffFinance = {
@@ -40,6 +61,8 @@ export type AllStaffFinance = {
     branches: { id: string; name: string }[];
     staffStats: StaffStat[];
     totalStats: TotalStats | null;
+    /** The open shifts of the period (also in totalStats.preliminary). */
+    preliminary: PreliminaryStats | null;
 };
 
 /** The date of the request at the period's precision: 2026-11-26, 2026-11 or 2026 (web financePeriodDate). */
@@ -86,5 +109,6 @@ export async function fetchAllStaffFinance(period: FinancePeriod, anchor: string
             : [],
         staffStats: response.data.staffStats ?? [],
         totalStats: response.data.totalStats ?? null,
+        preliminary: response.data.preliminary ?? response.data.totalStats?.preliminary ?? null,
     };
 }

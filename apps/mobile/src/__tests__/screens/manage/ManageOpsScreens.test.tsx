@@ -187,6 +187,32 @@ describe('business management screens', () => {
         expect(mockNavigate).toHaveBeenCalledWith('ManageStaffFinanceStats', expect.objectContaining({ staffId: 'st-1', bizId: 'biz-1', period: 'day', date: null }));
     });
 
+    test('finance totals count closed shifts; open shifts come apart as preliminary with tips and the salon top-up', async () => {
+        const preliminary = { shifts: 1, totalAmount: 500, totalMaster: 900, totalSalon: -400, totalConsumables: 0, totalTips: 100, totalTopup: 600 };
+        mockApi((endpoint) => endpoint.startsWith('/api/dashboard/finance/all') ? {
+            ok: true,
+            data: {
+                dateFrom: '2026-11-26',
+                branches: [],
+                totalStats: { totalAmount: 10000, totalMaster: 6000, totalSalon: 4000, totalConsumables: 0, totalLateMinutes: 0, totalShifts: 2, totalOpenShifts: 1, totalClosedShifts: 1,
+                    totalTips: 300, totalTopup: 0, preliminary },
+                preliminary,
+                staffStats: [{ staffId: 'st-1', staffName: 'Азамат', isActive: true, shiftsCount: 2, openShiftsCount: 1, closedShiftsCount: 1, totalAmount: 10000, totalMaster: 6000, totalSalon: 4000,
+                    totalConsumables: 0, totalLateMinutes: 0, totalTips: 300, totalTopup: 0, preliminary }],
+            },
+        } : { ok: true });
+        renderScreen(ManageFinanceScreen);
+
+        expect(await screen.findByText('Открытые смены (предварительно)')).toBeTruthy();
+        expect(screen.getByText('Открытых смен: 1')).toBeTruthy();
+        // A negative salon share is shown as is.
+        expect(screen.getByText('-400 сом')).toBeTruthy();
+        expect(screen.getByText(/Доплата до минимума \(из кассы салона\): 600 сом/)).toBeTruthy();
+        expect(screen.getByText('Чаевые')).toBeTruthy();
+        expect(screen.getByText('300 сом')).toBeTruthy();
+        expect(screen.getByText(/Предварительно: 500 сом/)).toBeTruthy();
+    });
+
     test('staff applications: approve into a branch with the website body', async () => {
         const application = {
             id: 'app-1', applicant_user_id: 'u-1', requested_role: 'staff', status: 'pending', applicant_name: 'Нурлан',

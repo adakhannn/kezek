@@ -6,6 +6,7 @@ import { useQuery } from '@tanstack/react-query';
 import { formatInTimeZone } from 'date-fns-tz';
 import { resolveBusinessTimeZone } from '@shared-client/timezone';
 
+import PreliminaryStatsBlock from '../../components/PreliminaryStatsBlock';
 import { StatusPill } from '../../components/ui/Badge';
 import Button from '../../components/ui/Button';
 import EmptyState from '../../components/ui/EmptyState';
@@ -120,11 +121,22 @@ export default function ManageStaffFinanceStatsScreen() {
                         hint={`${formatShare(data.totalMaster, summary.turnover)} · ${t('manageStaff.finance.share.split')}`} />
                     <StatTile label={t('manageStaff.finance.staffStats.toBusiness')} value={money(data.totalSalon)} tone="accent"
                         hint={`${formatShare(data.totalSalon, summary.turnover)} · ${t('manageStaff.finance.share.split')}`} />
-                    <StatTile label={t('manageStaff.finance.guarantees.title')} value={money(summary.guaranteeUsed ? summary.topup : 0)} tone="warning"
+                    <StatTile label={t('finance.topup.owner')} value={money(summary.guaranteeUsed ? summary.topup : 0)} tone="warning"
                         hint={summary.guaranteeUsed
                             ? `${t('manageStaff.finance.guarantees.baseShare')}: ${money(data.totalBaseMasterShare)}`
                             : t('manageStaff.finance.guarantees.notUsed')} />
+                    {data.totalTips !== undefined ? (
+                        <StatTile label={t('finance.tips')} value={money(data.totalTips)} hint={t('finance.tipHint')} />
+                    ) : null}
                 </StatGrid>
+
+                <PreliminaryStatsBlock
+                    preliminary={data.preliminary}
+                    money={money}
+                    masterLabel={t('manageStaff.finance.staffStats.toEmployee')}
+                    salonLabel={t('manageStaff.finance.staffStats.toBusiness')}
+                    owner
+                />
 
                 <Section
                     title={t('manageStaff.finance.operational.readout')}

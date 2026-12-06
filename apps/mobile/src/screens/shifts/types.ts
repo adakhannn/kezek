@@ -1,3 +1,5 @@
+import type { PreliminaryFigures } from '../../components/PreliminaryStatsBlock';
+
 export type ShiftItem = {
     id: string;
     client_name: string;
@@ -55,6 +57,10 @@ export type ShiftStats = {
     totalBaseSalonShare?: number;
     totalGuaranteedAmount?: number;
     hasGuaranteedPayment?: boolean;
+    /** Wave 2a (absent from an older server): totals count closed shifts only; open ones come apart. */
+    totalTips?: number;
+    totalTopupAmount?: number;
+    preliminary?: PreliminaryFigures | null;
     shifts: Shift[];
 };
 

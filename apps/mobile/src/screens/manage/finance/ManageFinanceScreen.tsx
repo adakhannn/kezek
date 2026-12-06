@@ -4,6 +4,7 @@ import { useNavigation, useRoute, type RouteProp } from '@react-navigation/nativ
 import type { NativeStackNavigationProp } from '@react-navigation/native-stack';
 import { keepPreviousData, useQuery } from '@tanstack/react-query';
 
+import PreliminaryStatsBlock from '../../../components/PreliminaryStatsBlock';
 import Avatar from '../../../components/ui/Avatar';
 import { StatusPill } from '../../../components/ui/Badge';
 import ChipGroup from '../../../components/ui/ChipGroup';
@@ -78,6 +79,7 @@ export default function ManageFinanceScreen() {
     // Consumables go to the salon on top, so «Мастерам» + «Салону» = turnover + consumables.
     const turnover = totals?.totalAmount ?? 0;
     const staffStats = data?.staffStats ?? [];
+    const money = (value: number) => formatMoney(value, t);
     const onRefresh = async () => {
         setRefreshing(true);
         try { await query.refetch(); } finally { setRefreshing(false); }
@@ -121,11 +123,15 @@ export default function ManageFinanceScreen() {
                                 tone="success"
                                 label={t('ops.finance.staffStats.turnover')}
                                 value={formatMoney(turnover, t)}
-                                hint={`${t('ops.finance.consumablesRevenue')}: ${formatMoney(totals.totalConsumables, t)} · ${financePeriodLabel(period, shownAnchor, locale)}`}
+                                hint={`${t('ops.finance.consumablesRevenue')}: ${formatMoney(totals.totalConsumables, t)} · ${financePeriodLabel(period, shownAnchor, locale)}${totals.preliminary ? ` · ${t('finance.closedOnly')}` : ''}`}
                             />
                             <StatGrid>
                                 <StatTile label={t('ops.finance.toEmployees')} value={formatMoney(totals.totalMaster, t)} hint={`${formatShare(totals.totalMaster, turnover)} ${t('ops.finance.share.split')}`} />
-                                <StatTile label={t('ops.finance.toBusiness')} value={formatMoney(totals.totalSalon, t)} hint={`${formatShare(totals.totalSalon, turnover)} ${t('ops.finance.share.split')}`} />
+                                <StatTile
+                                    label={t('ops.finance.toBusiness')}
+                                    value={formatMoney(totals.totalSalon, t)}
+                                    hint={totals.totalSalon < 0 ? t('finance.salonNegativeHint') : `${formatShare(totals.totalSalon, turnover)} ${t('ops.finance.share.split')}`}
+                                />
                                 <StatTile
                                     icon="time-outline"
                                     label={t('ops.finance.shifts')}
@@ -135,9 +141,23 @@ export default function ManageFinanceScreen() {
                                         totals.totalClosedShifts > 0 ? t('ops.finance.shifts.closedCount', { count: totals.totalClosedShifts }) : null,
                                     ].filter(Boolean).join(' • ') || undefined}
                                 />
+                                {totals.totalTips !== undefined ? (
+                                    <StatTile icon="heart-outline" label={t('finance.tips')} value={money(totals.totalTips)} hint={t('finance.tipHint')} />
+                                ) : null}
+                                {totals.totalTopup !== undefined ? (
+                                    <StatTile icon="arrow-up-circle-outline" label={t('finance.topup.owner')} value={money(totals.totalTopup)} tone={totals.totalTopup > 0 ? 'warning' : undefined} />
+                                ) : null}
                             </StatGrid>
                         </View>
                     ) : null}
+
+                    <PreliminaryStatsBlock
+                        preliminary={data?.preliminary}
+                        money={money}
+                        masterLabel={t('ops.finance.toEmployees')}
+                        salonLabel={t('ops.finance.toBusiness')}
+                        owner
+                    />
 
                     <Section title={t('ops.finance.staffStats.title')}>
                         {staffStats.length === 0 ? (
@@ -153,6 +173,7 @@ export default function ManageFinanceScreen() {
                                             subtitle={[
                                                 `${t('ops.finance.staffStats.shifts')}: ${stat.shiftsCount}`,
                                                 stat.openShiftsCount > 0 ? t('ops.finance.shifts.openCount', { count: stat.openShiftsCount }) : null,
+                                                stat.preliminary && stat.preliminary.shifts > 0 ? t('finance.preliminaryAmount', { amount: money(stat.preliminary.totalAmount) }) : null,
                                             ].filter(Boolean).join(' · ')}
                                             trailing={<StatusPill label={t(status.key)} tone={status.tone} />}
                                             onPress={() => navigation.navigate('ManageStaffFinanceStats', {

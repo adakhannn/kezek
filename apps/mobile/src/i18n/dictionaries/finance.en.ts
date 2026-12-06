@@ -20,4 +20,10 @@ export const financeEn: Record<keyof typeof financeRu, string> = {
     'finance.autoClosed': 'Closed automatically — check the hours',
     'finance.autoClosedHint': 'The master did not close the shift; the system closed it by the schedule.',
     'finance.salonNegativeHint': 'Negative: the salon paid the top-up to the minimum or a promotion discount from its cash.',
+    'finance.preliminary': 'preliminary',
+    'finance.preliminaryTitle': 'Open shifts (preliminary)',
+    'finance.preliminaryHint': 'These shifts are not closed yet: the amounts may change. They are not in the totals above.',
+    'finance.preliminaryShifts': 'Open shifts: {count}',
+    'finance.preliminaryAmount': 'Preliminary: {amount}',
+    'finance.closedOnly': 'Closed shifts only',
 };

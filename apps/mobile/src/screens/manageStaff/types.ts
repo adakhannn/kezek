@@ -3,6 +3,7 @@
  * Shapes follow apps/web/src/lib/dashboardStaffReadService.ts and the finance/schedule services.
  */
 
+import type { PreliminaryFigures } from '../../components/PreliminaryStatsBlock';
 import type { ShiftPaymentMethod } from '../../lib/shiftLine';
 import type { PlanLimits } from '../manage/billing/billingData';
 
@@ -173,6 +174,9 @@ export type StaffFinanceStatsPayload = {
     totalBaseSalonShare: number;
     totalGuaranteedAmount: number;
     totalTopupAmount?: number;
+    /** Wave 2a (absent from an older server): totals count closed shifts only; open ones come apart. */
+    totalTips?: number;
+    preliminary?: PreliminaryFigures | null;
     hasGuaranteedPayment: boolean;
     shifts: StaffFinanceStatsShift[];
 };
