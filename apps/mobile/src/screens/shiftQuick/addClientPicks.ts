@@ -18,10 +18,23 @@ export function localizedServiceName(names: ServiceNames | null | undefined, loc
     return value?.trim() || names.name_ru?.trim() || '';
 }
 
-/** The price a service fills in: its lower bound, or the only bound it has. */
+const toPrice = (value: unknown): number | null => {
+    if (value == null || value === '') return null;
+    const price = Number(value);
+    return Number.isFinite(price) ? price : null;
+};
+
+/**
+ * The price a service fills in, by the server's one catalog price rule (private.booking_catalog_amount,
+ * the same price a booking of this service gets): the midpoint of price_from..price_to when both are set,
+ * rounded to tyiyn, else whichever is set. A range «от 0 до 300» is a real range (150), not «no price»:
+ * the old «lower bound» rule gave 0 for it and left the field empty. Null when the price is 0 or unknown.
+ */
 export function servicePrice(service: Pick<StaffService, 'price_from' | 'price_to'>): number | null {
-    const price = service.price_from ?? service.price_to;
-    return typeof price === 'number' && price > 0 ? price : null;
+    const from = toPrice(service.price_from);
+    const to = toPrice(service.price_to);
+    const price = from != null && to != null ? Math.round(((from + to) / 2) * 100) / 100 : from ?? to;
+    return price != null && price > 0 ? price : null;
 }
 
 export function splitServiceNames(value: string): string[] {

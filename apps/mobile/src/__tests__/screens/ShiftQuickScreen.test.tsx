@@ -480,18 +480,18 @@ describe('ShiftQuickScreen', () => {
         fireEvent.changeText(screen.getByLabelText(TEXT.amount), '350');
         expect(screen.getByLabelText(TEXT.amount).props.value).toBe('350');
 
-        // A booking fills the client, its service and the price of that service (found by id).
+        // A booking fills the client, its service and the catalog price of that service (found by id): 500..800 → 650.
         fireEvent.press(screen.getByTestId('shift-quick-booking-pick-11111111-1111-4111-8111-111111111111'));
         expect(screen.getByPlaceholderText(TEXT.clientName).props.value).toBe('Айгуль');
         expect(screen.getByPlaceholderText(TEXT.service).props.value).toBe('Стрижка');
-        expect(screen.getByLabelText(TEXT.amount).props.value).toBe('500');
+        expect(screen.getByLabelText(TEXT.amount).props.value).toBe('650');
         fireEvent.press(screen.getByText(TEXT.save));
 
         await waitFor(() => expect(mockedApiRequest).toHaveBeenCalledWith('/api/staff/shift/items', expect.objectContaining({ method: 'POST' })));
         const call = mockedApiRequest.mock.calls.find(([endpoint]) => endpoint === '/api/staff/shift/items');
         const body = JSON.parse(call?.[1]?.body as string);
         expect(body.items).toEqual([expect.objectContaining({
-            clientName: 'Айгуль', serviceName: 'Стрижка', serviceAmount: 500, bookingId: '11111111-1111-4111-8111-111111111111',
+            clientName: 'Айгуль', serviceName: 'Стрижка', serviceAmount: 650, bookingId: '11111111-1111-4111-8111-111111111111',
         })]);
     });
 
