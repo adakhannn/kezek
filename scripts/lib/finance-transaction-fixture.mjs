@@ -126,6 +126,9 @@ export async function setupFinanceFixture(sql) {
  await sql(await migration('20261218090000_staff_payouts.sql'));
  // 20261219090000: packages sold at a price are a prepayment; package history outlives bookings and accounts.
  await sql(await migration('20261219090000_visit_package_prepayment.sql'));
+ // 20261220090000/20261220090100: the architect's review fixes (prepaid-only "package" lines, one price
+ // preview per save, benefits valid on the visit day, tips by method, payouts by recorded branch).
+ for(const name of ['20261220090000_finance_review_fixes.sql','20261220090100_finance_review_reports.sql']) await sql(await migration(name));
  await sql(`grant usage on schema public,auth to anon,authenticated,service_role;
  grant execute on function auth.uid(),auth.role() to anon,authenticated,service_role;
  grant all on all tables in schema public,auth to service_role;

@@ -3,13 +3,14 @@
 // NO ACTION, per-master rows CASCADE) and the user_roles guards, applies the real migration and
 // checks that a master with history is refused untouched, a master without history disappears
 // in one transaction with only the staff role removed, and that only the service role may call it.
+// The live definition (20261220090000) also counts payouts to the master as history.
 const assert = require('node:assert/strict');
 const fs = require('node:fs');
 const path = require('node:path');
 const { spawn } = require('node:child_process');
 const { randomUUID } = require('node:crypto');
 const { POSTGRES_IMAGE } = require('./lib/isolated-postgres.cjs');
-const { assertLiveFunctions, liveFunctionSql, SUPABASE_DEFAULT_PRIVILEGES } = require('./lib/live-schema.cjs');
+const { assertLiveFunctions, installLiveFunction, liveFunctionSql, SUPABASE_DEFAULT_PRIVILEGES } = require('./lib/live-schema.cjs');
 
 const container = `kezek-staff-delete-${randomUUID()}`;
 const docker = (args, input = '') => new Promise((resolve, reject) => {
@@ -28,7 +29,7 @@ const remove = (biz, staff) => sql(`select public.delete_staff_without_history('
 
 const [biz, otherBiz] = [randomUUID(), randomUUID()];
 const [ownerUser, suspendedUser] = [randomUUID(), randomUUID()];
-const [withBooking, withShift, withVersion, clean, suspendedClean] = Array.from({ length: 5 }, () => randomUUID());
+const [withBooking, withShift, withVersion, clean, suspendedClean, withPayout] = Array.from({ length: 6 }, () => randomUUID());
 let created = false;
 
 (async () => {
@@ -59,6 +60,8 @@ let created = false;
             create table public.staff_schedule_versions(id uuid primary key default gen_random_uuid(), staff_id uuid not null references public.staff(id));
             create table public.staff_home_branch_changes(id uuid primary key default gen_random_uuid(), staff_id uuid not null references public.staff(id));
             create table public.staff_finance_operation_logs(id uuid primary key default gen_random_uuid(), staff_id uuid not null references public.staff(id) on delete cascade);
+            create table public.staff_payouts(id uuid primary key default gen_random_uuid(), biz_id uuid not null, branch_id uuid,
+                staff_id uuid not null references public.staff(id));
             create table public.staff_branch_assignments(id uuid primary key default gen_random_uuid(), biz_id uuid not null, staff_id uuid not null);
             create table public.working_hours(id uuid primary key default gen_random_uuid(), staff_id uuid not null references public.staff(id) on delete cascade);
             create table public.service_staff(service_id uuid not null, staff_id uuid not null references public.staff(id) on delete cascade);
@@ -75,7 +78,8 @@ let created = false;
             insert into public.businesses values ('${biz}'), ('${otherBiz}');
             insert into public.roles(key) values ('owner'), ('staff'), ('client');
             insert into public.staff values ('${withBooking}', '${biz}', null), ('${withShift}', '${biz}', null), ('${withVersion}', '${biz}', null),
-                ('${clean}', '${biz}', '${ownerUser}'), ('${suspendedClean}', '${biz}', '${suspendedUser}');
+                ('${clean}', '${biz}', '${ownerUser}'), ('${suspendedClean}', '${biz}', '${suspendedUser}'), ('${withPayout}', '${biz}', null);
+            insert into public.staff_payouts(biz_id, staff_id) values ('${biz}', '${withPayout}');
             insert into public.bookings(staff_id) values ('${withBooking}');
             insert into public.staff_shifts(staff_id) values ('${withShift}');
             insert into public.staff_schedule_versions(staff_id) values ('${withVersion}');
@@ -88,9 +92,11 @@ let created = false;
             insert into public.user_suspensions values ('${suspendedUser}');`);
 
         await sql(fs.readFileSync(path.join(__dirname, '..', 'supabase', 'migrations', '20261118120000_staff_delete_without_history.sql'), 'utf8'));
+        // The command as it is today (payouts are history, 20261220090000), with its live grants.
+        await installLiveFunction(sql, 'public.delete_staff_without_history(uuid,uuid)');
 
         // Masters with history are refused and nothing of theirs changes.
-        for (const staff of [withBooking, withShift, withVersion]) {
+        for (const staff of [withBooking, withShift, withVersion, withPayout]) {
             await assert.rejects(remove(biz, staff), /STAFF_HAS_HISTORY/);
         }
         assert.equal(await sql(`select (select count(*) from public.staff where id in ('${withBooking}', '${withShift}', '${withVersion}'))

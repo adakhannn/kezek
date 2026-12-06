@@ -2,14 +2,15 @@
 // business, branch, staff, booking, shift and promotion tables and their production foreign keys
 // shows a branch delete wiping its bookings, applies the real migration and checks that history
 // can no longer be deleted by any path, that a branch or business without history is still
-// deleted completely in one call, and who may call the functions.
+// deleted completely in one call, and who may call the functions. The live commands
+// (20261220090000) also count payouts to masters and packages sold in a branch as history.
 const assert = require('node:assert/strict');
 const fs = require('node:fs');
 const path = require('node:path');
 const { spawn } = require('node:child_process');
 const { randomUUID } = require('node:crypto');
 const { POSTGRES_IMAGE } = require('./lib/isolated-postgres.cjs');
-const { assertLiveFunctions, liveFunctionSql, SUPABASE_DEFAULT_PRIVILEGES } = require('./lib/live-schema.cjs');
+const { assertLiveFunctions, installLiveFunction, liveFunctionSql, SUPABASE_DEFAULT_PRIVILEGES } = require('./lib/live-schema.cjs');
 
 const migrations = path.join(__dirname, '..', 'supabase', 'migrations');
 const read = (file) => fs.readFileSync(path.join(migrations, file), 'utf8').replace(/\r/g, '');
@@ -114,7 +115,10 @@ async function seedBusiness() {
                 biz_id uuid constraint client_referrals_biz_id_fkey references public.businesses(id) on delete cascade,
                 branch_id uuid constraint client_referrals_branch_id_fkey references public.branches(id) on delete cascade);
             create table public.visit_package_plans(id uuid primary key, biz_id uuid references public.businesses(id) on delete cascade, service_id uuid references public.services(id) on delete set null);
-            create table public.client_visit_packages(id uuid primary key default gen_random_uuid(), plan_id uuid references public.visit_package_plans(id) on delete restrict);
+            create table public.client_visit_packages(id uuid primary key default gen_random_uuid(), plan_id uuid references public.visit_package_plans(id) on delete restrict,
+                branch_id uuid constraint client_visit_packages_branch_id_fkey references public.branches(id) on delete set null);
+            create table public.staff_payouts(id uuid primary key default gen_random_uuid(), biz_id uuid not null references public.businesses(id),
+                staff_id uuid not null references public.staff(id), branch_id uuid references public.branches(id));
             grant all on all tables in schema public to anon, authenticated, service_role;`);
         await sql(liveFunctionSql('public.delete_staff_without_history(uuid,uuid)'));
 
@@ -130,6 +134,9 @@ async function seedBusiness() {
         assert.equal(await count('staff_shifts', `biz_id = '${before.biz}'`), '0', 'DB-14: and the shift');
 
         await sql(read('20261118230000_keep_history_on_delete.sql'));
+        // The commands as they are today (payouts and branch packages are history, 20261220090000).
+        await installLiveFunction(sql, 'public.delete_branch_without_history(uuid,uuid)');
+        await installLiveFunction(sql, 'public.delete_business_without_history(uuid)');
 
         // History can no longer be deleted through a parent, by any path.
         const b = await seedBusiness();
@@ -177,6 +184,20 @@ async function seedBusiness() {
         await sql(`delete from public.client_promotion_usage where biz_id = '${sold.biz}'; delete from public.staff_shifts where biz_id = '${sold.biz}';
             delete from public.bookings where biz_id = '${sold.biz}'; insert into public.client_visit_packages(plan_id) values ('${sold.plan}');`);
         await assert.rejects(sql(`set role service_role; select public.delete_business_without_history('${sold.biz}')`), /BUSINESS_HAS_HISTORY/, 'a sold package');
+
+        // Payouts to a master are history for the business and for the master's branch; so is a package sold in a branch.
+        const paid = await seedBusiness();
+        await sql(`delete from public.client_promotion_usage where biz_id = '${paid.biz}'; delete from public.staff_shifts where biz_id = '${paid.biz}';
+            delete from public.bookings where biz_id = '${paid.biz}';
+            insert into public.staff_payouts(biz_id, staff_id, branch_id) values ('${paid.biz}', '${paid.inactiveStaff}', null);`);
+        await assert.rejects(sql(`set role service_role; select public.delete_branch_without_history('${paid.biz}', '${paid.empty}')`), /BRANCH_HAS_HISTORY/, 'a payout to its master');
+        await assert.rejects(sql(`set role service_role; select public.delete_business_without_history('${paid.biz}')`), /BUSINESS_HAS_HISTORY/, 'a payout');
+        const shop = await seedBusiness();
+        await sql(`update public.staff set is_active = false where biz_id = '${shop.biz}'; update public.services set active = false where biz_id = '${shop.biz}';
+            delete from public.client_promotion_usage where biz_id = '${shop.biz}'; delete from public.staff_shifts where biz_id = '${shop.biz}';
+            delete from public.bookings where biz_id = '${shop.biz}';
+            insert into public.client_visit_packages(plan_id, branch_id) values ('${shop.plan}', '${shop.empty}');`);
+        await assert.rejects(sql(`set role service_role; select public.delete_branch_without_history('${shop.biz}', '${shop.empty}')`), /BRANCH_HAS_HISTORY/, 'a package sold there');
 
         // Access: the commands are service-only; client roles cannot delete branches or packages.
         for (const role of ['authenticated', 'anon']) {

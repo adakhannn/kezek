@@ -3,14 +3,15 @@
 // stored a second package; then applies it and checks that a sale request key is unique (a
 // retry cannot sell twice, sales without a key still work), and that the visit lookup counts a
 // package's last day in the business's own time zone - for a business far ahead of UTC and one
-// far behind it - while keeping the function's grants.
+// far behind it - while keeping the function's grants. The live lookup (20261220090000) checks the
+// package on the local date of the visit, so a package ending on the visit day still prices it later.
 const assert = require('node:assert/strict');
 const fs = require('node:fs');
 const path = require('node:path');
 const { spawn } = require('node:child_process');
 const { randomUUID } = require('node:crypto');
 const { POSTGRES_IMAGE } = require('./lib/isolated-postgres.cjs');
-const { assertLiveFunctions, liveFunctionSql, SUPABASE_DEFAULT_PRIVILEGES } = require('./lib/live-schema.cjs');
+const { assertLiveFunctions, installLiveFunction, liveFunctionSql, SUPABASE_DEFAULT_PRIVILEGES } = require('./lib/live-schema.cjs');
 
 const migration = fs.readFileSync(
     path.join(__dirname, '..', 'supabase', 'migrations', '20261119000000_visit_package_sale_identity.sql'),
@@ -48,7 +49,7 @@ create table public.roles (id uuid primary key default gen_random_uuid(), key te
 create table public.user_roles (user_id uuid, biz_id uuid, role_id uuid references public.roles(id));
 create table public.user_global_roles (user_id uuid, role_id uuid references public.roles(id));
 create table public.super_admins_legacy (user_id uuid primary key);
-create table public.bookings (id uuid primary key, biz_id uuid not null, client_id uuid, branch_id uuid, service_id uuid, status text not null, staff_id uuid);
+create table public.bookings (id uuid primary key, biz_id uuid not null, client_id uuid, branch_id uuid, service_id uuid, status text not null, staff_id uuid, start_at timestamptz);
 create table public.visit_package_plans (id uuid primary key, biz_id uuid not null, service_id uuid, branch_ids uuid[], is_active boolean not null default true);
 create table public.client_visit_packages (id uuid primary key default gen_random_uuid(), client_id uuid not null, plan_id uuid not null,
     remaining_visits integer not null, valid_until date not null, purchased_at timestamptz not null default now(), created_at timestamptz not null default now());
@@ -99,6 +100,7 @@ let created = false;
         await sql('delete from public.client_visit_packages');
 
         await sql(migration);
+        await installLiveFunction(sql, 'public.get_applicable_visit_package_for_booking(uuid)');
 
         // A sale request key is unique; sales without a key are unaffected.
         const key = randomUUID();
@@ -122,6 +124,13 @@ let created = false;
         assert.equal(await lookup(ids.bookingBehind), packageId);
         await packageFor(ids.planBehind, `${behindToday} - 1`);
         assert.equal(await lookup(ids.bookingBehind), 'none');
+        // A visit of yesterday (local) is priced by a package whose last day was yesterday.
+        await sql(`update public.bookings set start_at = now() - interval '1 day' where id = '${ids.bookingBehind}'`);
+        packageId = await packageFor(ids.planBehind, `${behindToday} - 1`);
+        assert.equal(await lookup(ids.bookingBehind), packageId, 'valid on the visit day');
+        await packageFor(ids.planBehind, `${behindToday} - 2`);
+        assert.equal(await lookup(ids.bookingBehind), 'none', 'expired before the visit day');
+        await sql(`update public.bookings set start_at = null where id = '${ids.bookingBehind}'`);
 
         // A business without a stored time zone uses Asia/Bishkek.
         await sql(`update public.businesses set tz = null where id = '${ids.behind}'`);

@@ -79,7 +79,7 @@ let created = false;
             create table frontend_metrics(id integer);
             alter table frontend_metrics enable row level security;
             create policy "Allow read access to frontend metrics" on frontend_metrics for select using (true);
-            create table bookings(client_id uuid, branch_id uuid, status text, end_at timestamptz, id uuid primary key default gen_random_uuid());
+            create table bookings(client_id uuid, branch_id uuid, status text, end_at timestamptz, id uuid primary key default gen_random_uuid(), start_at timestamptz);
             create table businesses(id uuid primary key, tz text);
             create table branch_promotions(id uuid primary key, branch_id uuid, biz_id uuid, promotion_type text, params jsonb default '{}',
                 is_active boolean default true, valid_from date, valid_to date);
@@ -157,6 +157,8 @@ let created = false;
         // R25-04: the price of a booking comes from all its services (20261125140000).
         // The suite never runs it; install its live body (it calls private.booking_catalog_amount).
         await installLiveFunction(sql, 'public.apply_promotion_to_booking(uuid)');
+        // 20261220090000: validity is checked on the business-local day of the booking being priced.
+        await installLiveFunction(sql, 'public.can_use_promotion(uuid,uuid,uuid,uuid)');
         for (const sig of ['get_client_visit_count(uuid,uuid)', 'can_use_promotion(uuid,uuid,uuid)']) {
             assert.equal(await sql(`select to_regprocedure('public.${sig}') is null`), 't', `${sig} is dropped`);
         }
@@ -172,6 +174,12 @@ let created = false;
         // That paid visit being priced itself: it is the first visit, not the second.
         assert.equal(await asRole('service_role', user, `select get_client_visit_count('${client}','${branch}','${paidVisit}')`), '0');
         assert.equal(await asRole('service_role', user, `select can_use_promotion('${client}','${branch}','${promo}','${paidVisit}')`), 'f');
+        // A promotion that ended yesterday still prices a booking of yesterday, not a booking of today.
+        const yesterdayVisit = await sql(`insert into bookings(client_id, branch_id, status, end_at, start_at)
+            values ('${client}', '${branch}', 'cancelled', now() - interval '1 day', now() - interval '1 day') returning id`);
+        await sql(`update branch_promotions set valid_to = (now() at time zone 'Asia/Bishkek')::date - 1 where id = '${promo}'`);
+        assert.equal(await asRole('service_role', user, `select can_use_promotion('${client}','${branch}','${promo}','${yesterdayVisit}')`), 't');
+        assert.equal(await asRole('service_role', user, `select can_use_promotion('${client}','${branch}','${promo}',gen_random_uuid())`), 'f');
 
         // 4. Frontend metrics are no longer world-readable.
         for (const role of ['anon', 'authenticated']) {

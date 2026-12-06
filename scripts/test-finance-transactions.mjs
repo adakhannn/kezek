@@ -2,7 +2,7 @@
 import assert from 'node:assert/strict';
 import { randomUUID } from 'node:crypto';
 import { spawn } from 'node:child_process';
-import { setupFinanceFixture, ids, day, asActor } from './lib/finance-transaction-fixture.mjs';
+import { setupFinanceFixture, ids, day, asActor, migration } from './lib/finance-transaction-fixture.mjs';
 import { race as raceSessions } from './lib/finance-race.mjs';
 import { POSTGRES_IMAGE } from './lib/isolated-postgres.cjs';
 import { assertLiveFunctions } from './lib/live-schema.cjs';
@@ -84,9 +84,10 @@ try {
  assert.equal(await sql(`select status||','||(subscription_applied is null) from bookings where id='${ids.booking}'`),'confirmed,true');
  assert.equal(await sql(`select remaining_visits from client_visit_packages where id='${ids.otherPack}'`),'99');
  // The package benefit (catalog 1000 - price 500) is the row's discount: the master's 60% is taken from
- // 1000, the salon pays for the benefit (20261216090000), and the row is paid by the package.
+ // 1000, the salon pays for the benefit (20261216090000). A discount card (a package without a price) is not a
+ // prepayment: the row keeps the client's method, cash (20261220090000).
  assert.equal(await sql(`select total_amount||','||consumables_amount||','||discount_amount||','||master_share||','||salon_share from staff_shifts where id='${ids.shift}'`),'500.00,100,500.00,600,0.00');
- assert.equal(await sql(`select payment_method||','||discount_amount from staff_shift_items where id='${ids.item}'`),'package,500.00');
+ assert.equal(await sql(`select payment_method||','||discount_amount from staff_shift_items where id='${ids.item}'`),'cash,500.00');
  console.log('PASS tenant guards, package business scope, idempotent save and rollback');
  // A saved booking row can be neither removed nor relinked (20261216090000); a walk-in row can.
  await assert.rejects(sql(`${asActor()} ${save([{...item,bookingId:null}])};`),/SHIFT_BOOKING_ROW_LOCKED/);
@@ -194,7 +195,7 @@ try {
  // The saved booking row stays (20261216090000); the package visit is still unused.
  await assert.rejects(oSave([]),/SHIFT_BOOKING_ROW_LOCKED/);
  assert.equal(await otherState(),'confirmed,true,99,0');
- assert.equal(oSaved.items[0].paymentMethod,'package'); assert.equal(oSaved.items[0].discountAmount,1000);
+ assert.equal(oSaved.items[0].paymentMethod,'cash'); assert.equal(oSaved.items[0].discountAmount,1000);
  // The last package visit is used elsewhere between save and close: the close refuses and writes nothing.
  await sql(`update client_visit_packages set remaining_visits=0 where id='${ids.otherPack}'`);
  await assert.rejects(oClose(0),/SHIFT_PRICING_CHANGED/);
@@ -241,7 +242,7 @@ try {
  // 20261216090100: the daily cash report (managers) and the line export (owner only), one business each.
  const cash=JSON.parse(await sql(`${asActor()} select read_daily_cash_report('${ids.biz}','${ids.owner}','${cDate}',null);`));
  assert.equal(cash.branches.length,1);
- assert.deepEqual([cash.branches[0].cash,cash.branches[0].card,cash.branches[0].nonCash,cash.branches[0].tips,cash.branches[0].expectedCash,cash.branches[0].cashPayouts,cash.branches[0].openShifts],[300,1100,1100,150,300,0,0]);
+ assert.deepEqual([cash.branches[0].cash,cash.branches[0].card,cash.branches[0].nonCash,cash.branches[0].tips,cash.branches[0].expectedCash,cash.branches[0].cashPayouts,cash.branches[0].openShifts],[300,1250,1250,150,300,0,0]);
  await assert.rejects(sql(`${asActor()} select read_daily_cash_report('${ids.biz}','${ids.otherOwner}','${cDate}',null);`),/FINANCE_FORBIDDEN/);
  await assert.rejects(sql(`${asActor()} select read_daily_cash_report('${ids.biz}','${ids.owner}','${cDate}','${ids.otherBranch}');`),/REPORT_SCOPE_INVALID/);
  await assert.rejects(sql(`${asActor(ids.owner,'authenticated')} select read_daily_cash_report('${ids.biz}','${ids.owner}','${cDate}',null);`),/permission denied/);
@@ -300,9 +301,10 @@ try {
  const summary=JSON.parse(lastLine(await sql(`${asActor()} select read_business_payouts_summary('${ids.biz}','${ids.owner}','${day}','${cDate}',null);`)));
  assert.deepEqual(summary.staff.map(r=>[r.staffId,r.paid,r.outstanding]),[[ids.staff,1200,accrued-1200]]);
  await assert.rejects(sql(`${asActor()} select read_business_payouts_summary('${ids.biz}','${ids.staffUser}','${day}','${cDate}',null);`),/FINANCE_FORBIDDEN/);
- // Cash payouts of the day leave the register (the card advance does not): 1000 - 100.
+ // Cash payouts and advances of the day leave the register (the card advance does not); the cash correction is a
+ // separate line and leaves expectedCash alone (20261220090100).
  const cashAfter=JSON.parse(await sql(`${asActor()} select read_daily_cash_report('${ids.biz}','${ids.owner}','${cDate}',null);`)).branches[0];
- assert.deepEqual([cashAfter.cash,cashAfter.cashPayouts,cashAfter.expectedCash],[300,900,-600]);
+ assert.deepEqual([cashAfter.cash,cashAfter.cashPayouts,cashAfter.cashCorrections,cashAfter.expectedCash],[300,1000,-100,-700]);
  console.log('PASS append-only payouts: validation, idempotency, tenant scope, totals and cash payouts');
  // 20261219090000: a package sold for 1000 som for 3 visits. Each visit is 333.33 of turnover with payment
  // "package" and no discount; the last one takes the remainder; the sale counts in the cash report of its day.
@@ -374,6 +376,133 @@ try {
  assert.deepEqual([pCash.branches[0].cash,pCash.branches[0].packageAmount,pCash.branches[0].packageVisits,pCash.branches[0].packageSales,pCash.branches[0].packageSalesCash,pCash.branches[0].expectedCash],[0,333.33,1,1000,1000,1000]);
  assert.deepEqual(pCash.unassignedPackageSales,{total:900,cash:0,count:1});
  console.log('PASS prepaid packages: visit price, no discount, last-visit remainder, undo with a reason, kept history, owner report and cash');
+ // 20261220090000/20261220090100: the architect's review fixes of the finance overhaul.
+ // A settled discount-card visit of a closed shift stays cash (P1-1).
+ assert.equal(await sql(`select payment_method from staff_shift_items where id='${ids.item}'`),'cash');
+ // Two bookings of one client compete for the last visit of a prepaid package (P1-2): the save previews them
+ // together in the close's order (booking id), so only the first gets the visit and the close does not refuse.
+ const rDay='2026-10-21', rShift='e1000000-0000-4000-8000-0000000000f1', rPack='e1000000-0000-4000-8000-0000000000f3', rClient='e1000000-0000-4000-8000-0000000000c1';
+ const [rbA,rbB]=['e1000000-0000-4000-8000-0000000000b1','e1000000-0000-4000-8000-0000000000b2'];
+ const [rA,rB,rW]=['e1000000-0000-4000-8000-0000000000a1','e1000000-0000-4000-8000-0000000000a2','e1000000-0000-4000-8000-0000000000a3'];
+ await sql(`insert into auth.users values('${rClient}');
+  insert into staff_shifts(id,staff_id,biz_id,branch_id,shift_date,opened_at) values('${rShift}','${ids.staff}','${ids.biz}','${ids.branch}','${rDay}','${rDay} 09:00+06');
+  insert into client_visit_packages(id,client_id,plan_id,remaining_visits,valid_until,purchased_at,sale_price,payment_method,branch_id,visits_total,client_name)
+   values('${rPack}','${rClient}','${pPlan}',1,'2050-01-01','${rDay} 08:00+06',900,'card','${ids.branch}',3,'Review client');
+  insert into bookings(id,biz_id,branch_id,staff_id,service_id,client_id,start_at,end_at) values
+   ('${rbA}','${ids.biz}','${ids.branch}','${ids.staff}','${ids.service}','${rClient}','${rDay} 10:00+06','${rDay} 10:30+06'),
+   ('${rbB}','${ids.biz}','${ids.branch}','${ids.staff}','${ids.service}','${rClient}','${rDay} 11:00+06','${rDay} 11:30+06');`);
+ const shiftRev=async shiftId=>Number(await sql(`select ledger_revision from staff_shifts where id='${shiftId}'`));
+ const saveOn=async(shiftId,shiftDay,items,staff=ids.staff)=>JSON.parse(lastLine(await sql(`${asActor()} select save_staff_shift_command('${staff}','${ids.biz}','${shiftDay}',${lit(items)},'${ids.owner}',false,${await shiftRev(shiftId)},'${shiftId}');`)));
+ const closeOn=async(shiftId,actor,closedAt)=>{
+  const snap=JSON.parse(await sql(`${asActor()} select read_staff_shift_close_snapshot('${ids.biz}','${ids.staff}','${shiftId}');`));
+  const t=JSON.parse(await sql(`select row_to_json(s) from (select total_amount,consumables_amount,discount_amount,master_share,salon_share from staff_shifts where id='${shiftId}') s`));
+  return sql(`${asActor()} select close_staff_shift_command('${shiftId}',${actor?`'${actor}'`:'null'},${await shiftRev(shiftId)},${lit(snap.staff)},${lit({totalAmount:t.total_amount,totalConsumables:t.consumables_amount,totalDiscount:t.discount_amount,normalizedPercentMaster:70,normalizedPercentSalon:30,finalMasterShare:t.master_share,finalSalonShare:t.salon_share,hoursWorked:null,hourlyRate:null,guaranteedAmount:0,topupAmount:0,closedAt:closedAt??snap.autoCloseAt})});`);
+ };
+ const rSaved=await saveOn(rShift,rDay,[
+  {clientId:rA,bookingId:rbA,clientName:'Review client',serviceName:'Service',serviceAmount:1000,consumablesAmount:100,tipAmount:50,paymentMethod:'cash'},
+  {clientId:rB,bookingId:rbB,clientName:'Review client',serviceName:'Service',serviceAmount:1000,consumablesAmount:0,tipAmount:30,paymentMethod:'cash'},
+  {clientId:rW,clientName:'Walk-in',serviceName:'Service',serviceAmount:500,consumablesAmount:50,tipAmount:70,paymentMethod:'card'}]);
+ const rItem=Object.fromEntries(rSaved.items.map(i=>[i.id,i]));
+ assert.deepEqual([rItem[rA].serviceAmount,rItem[rA].paymentMethod,rItem[rA].discountAmount],[900,'package',0]);
+ assert.deepEqual([rItem[rB].serviceAmount,rItem[rB].paymentMethod,rItem[rB].discountAmount],[1000,'cash',0]);
+ assert.equal(await sql(`select remaining_visits from client_visit_packages where id='${rPack}'`),'1');
+ assert.equal(await sql(`select total_amount||','||consumables_amount||','||master_share||','||salon_share||','||tips_amount from staff_shifts where id='${rShift}'`),'2400.00,150,1680,870.00,150.00');
+ await closeOn(rShift,ids.owner,`${rDay}T18:00:00+06:00`);
+ assert.equal(await sql(`select string_agg(b.status||':'||coalesce(b.subscription_applied->>'prepaid','none'),',' order by b.id) from bookings b where b.id in ('${rbA}','${rbB}')`),'paid:true,paid:none');
+ assert.equal(await sql(`select status||','||(select remaining_visits from client_visit_packages where id='${rPack}') from staff_shifts where id='${rShift}'`),'closed,0');
+ console.log('PASS two bookings share the last package visit: one preview per save, in the close order; a discount card stays cash');
+ // A payout of a master without a home branch keeps the business's only branch (P2-6); payouts and a cash
+ // correction of the day in the cash report (P2-2); tips by the method of their line (P1-4).
+ const payOn=(args,actor=ids.owner)=>sql(`${asActor()} select record_staff_payout('${ids.biz}','${actor}','${ids.staff}',${args});`).then(v=>JSON.parse(lastLine(v)));
+ await sql(`update staff set branch_id=null where id='${ids.staff}'`);
+ assert.equal((await payOn(`'payout',10,'cash',null,'${rDay} 17:00+06'`)).branchId,ids.branch);
+ await sql(`update staff set branch_id='${ids.branch}' where id='${ids.staff}'`);
+ await payOn(`'payout',200,'cash',null,'${rDay} 18:00+06'`);
+ await payOn(`'correction',-50,'cash','Counted twice','${rDay} 18:05+06'`);
+ await payOn(`'advance',100,'card',null,'${rDay} 18:10+06'`);
+ const rCash=JSON.parse(await sql(`${asActor()} select read_daily_cash_report('${ids.biz}','${ids.owner}','${rDay}',null);`));
+ assert.equal(rCash.branches.length,1);
+ const rb=rCash.branches[0];
+ // Cash: the cash line 1000 + the consumables of the package line 100; card: 500 + 50 + the card tip 70.
+ assert.deepEqual([rb.cash,rb.card,rb.nonCash,rb.packageAmount,rb.packageVisits,rb.tips,rb.tipsCash,rb.tipsNonCash],[1100,620,620,900,1,150,80,70]);
+ assert.deepEqual([rb.cashPayouts,rb.cashCorrections,rb.packageSales,rb.packageSalesCash,rb.expectedCash],[210,-50,900,0,890]);
+ // Accrued: master share + the card tip; the cash tips were handed over on the spot.
+ const rOwn=JSON.parse(lastLine(await sql(`${asActor()} select read_staff_payouts('${ids.biz}','${ids.owner}','${ids.staff}','${rDay}','${rDay}');`)));
+ assert.deepEqual([rOwn.totals.masterShare,rOwn.totals.tips,rOwn.totals.tipsCash,rOwn.totals.accrued,rOwn.totals.paid,rOwn.totals.toPay],[1680,70,80,1750,260,1490]);
+ const rSummary=JSON.parse(lastLine(await sql(`${asActor()} select read_business_payouts_summary('${ids.biz}','${ids.owner}','${rDay}','${rDay}','${ids.branch}');`)));
+ assert.deepEqual(rSummary.staff.filter(r=>r.staffId===ids.staff).map(r=>[r.masterShare,r.tips,r.tipsCash,r.accrued,r.paid]),[[1680,70,80,1750,260]]);
+ console.log('PASS tips by line method in the cash report and payouts, cash corrections apart, payouts keep the recorded branch');
+ // Payout idempotency (P2-5): a concurrent request with the same id waits for the first and returns its record.
+ const reqId='e1000000-0000-4000-8000-0000000000d1';
+ const payCall=`record_staff_payout('${ids.biz}','${ids.owner}','${ids.staff}','advance',40,'card',null,'${rDay} 19:00+06',null,'${reqId}')`;
+ await race(`select ${payCall}`,`do $race_loser$ declare r jsonb; begin r:=${payCall}; if r->>'replayed'='true' then raise exception 'PAYOUT_REPLAYED_AFTER_WAIT'; end if; end $race_loser$`,/PAYOUT_REPLAYED_AFTER_WAIT/);
+ assert.equal(await sql(`select count(*) from staff_payouts where request_id='${reqId}'`),'1');
+ // A replay must state the same payout: another method, reason or time is a conflict, not a replay.
+ for(const other of [`'advance',40,'cash',null,'${rDay} 19:00+06',null,'${reqId}'`,`'advance',40,'card','Other reason','${rDay} 19:00+06',null,'${reqId}'`,`'advance',40,'card',null,'${rDay} 19:01+06',null,'${reqId}'`])
+  await assert.rejects(payOn(other),/PAYOUT_REQUEST_CONFLICT/);
+ assert.equal((await payOn(`'advance',40,'card',null,'${rDay} 19:00+06',null,'${reqId}'`)).replayed,true);
+ console.log('PASS payout idempotency race and strict replay');
+ // A package and a promotion valid only on the shift day, closed by the cron the next day or later (P1-3).
+ const xDay='2026-10-22', xShift='e2000000-0000-4000-8000-0000000000f1', xPack='e2000000-0000-4000-8000-0000000000f3', xPromo='e2000000-0000-4000-8000-0000000000e1';
+ const [xClient,xClient2]=['e2000000-0000-4000-8000-0000000000c1','e2000000-0000-4000-8000-0000000000c2'];
+ const [xb1,xb2]=['e2000000-0000-4000-8000-0000000000b1','e2000000-0000-4000-8000-0000000000b2'];
+ await sql(`insert into auth.users values('${xClient}'),('${xClient2}');
+  insert into staff_shifts(id,staff_id,biz_id,branch_id,shift_date,opened_at) values('${xShift}','${ids.staff}','${ids.biz}','${ids.branch}','${xDay}','${xDay} 09:00+06');
+  insert into client_visit_packages(id,client_id,plan_id,remaining_visits,valid_until,purchased_at,sale_price,payment_method,branch_id,visits_total,client_name)
+   values('${xPack}','${xClient}','${pPlan}',3,'${xDay}','${xDay} 08:00+06',600,'cash','${ids.branch}',3,'Expiring client');
+  insert into branch_promotions(id,biz_id,branch_id,promotion_type,title_ru,params,valid_from,valid_to) values('${xPromo}','${ids.biz}','${ids.branch}','first_visit_discount','Synthetic first visit','{"discount_percent":10}','${xDay}','${xDay}');
+  insert into bookings(id,biz_id,branch_id,staff_id,service_id,client_id,start_at,end_at) values
+   ('${xb1}','${ids.biz}','${ids.branch}','${ids.staff}','${ids.service}','${xClient}','${xDay} 10:00+06','${xDay} 10:30+06'),
+   ('${xb2}','${ids.biz}','${ids.branch}','${ids.staff}','${ids.service}','${xClient2}','${xDay} 11:00+06','${xDay} 11:30+06');`);
+ const xSaved=await saveOn(xShift,xDay,[
+  {clientId:'e2000000-0000-4000-8000-0000000000a1',bookingId:xb1,clientName:'Expiring client',serviceName:'Service',serviceAmount:1000,consumablesAmount:0},
+  {clientId:'e2000000-0000-4000-8000-0000000000a2',bookingId:xb2,clientName:'First visit',serviceName:'Service',serviceAmount:1000,consumablesAmount:0}]);
+ assert.deepEqual(xSaved.items.map(i=>`${i.bookingId===xb1?'package':'promo'}:${i.serviceAmount}:${i.paymentMethod}:${i.discountAmount}`).sort(),['package:200:package:0','promo:900:cash:100']);
+ await closeOn(xShift,null);
+ assert.equal(await sql(`select auto_closed||','||status from staff_shifts where id='${xShift}'`),'true,closed');
+ assert.equal(await sql(`select (select (subscription_applied->>'final_amount')::numeric::int from bookings where id='${xb1}')||','||(select (promotion_applied->>'final_amount')::numeric::int from bookings where id='${xb2}')`),'200,900');
+ // The promotion is valid on its booking's day, not today; without a booking, today decides.
+ assert.equal(await sql(`select can_use_promotion('${xClient2}','${ids.branch}','${xPromo}','${xb2}')||','||can_use_promotion('${xClient2}','${ids.branch}','${xPromo}',null)`),'true,false');
+ await sql(`update branch_promotions set is_active=false where id='${xPromo}'`);
+ console.log('PASS a package and a promotion valid on the visit day survive the cron close after midnight');
+ // The data fix of 20261220090000 (re-run): a discount-card line the old save marked "package" becomes cash;
+ // a prepaid visit stays "package".
+ await sql(`alter table staff_shift_items disable trigger staff_shift_items_lock_parent; update staff_shift_items set payment_method='package' where id='${ids.item}'; alter table staff_shift_items enable trigger staff_shift_items_lock_parent;`);
+ await sql(await migration('20261220090000_finance_review_fixes.sql'));
+ assert.equal(await sql(`select string_agg(payment_method,',' order by id) from staff_shift_items where id in ('${ids.item}','${rA}')`),'cash,package');
+ console.log('PASS data fix: discount-card lines are cash, prepaid visits stay package');
+ // The outbox gives up on a row whose worker crashed during the last attempt (P2-3).
+ const crashed=await sql(`select id from shift_notification_outbox where shift_id='${createdShift}'`);
+ await sql(`update shift_notification_outbox set status='processing',attempts=8,lease_token=gen_random_uuid(),lease_expires_at=now()-interval '1 minute',last_error=null where id='${crashed}'`);
+ assert.equal(lastLine(await sql(`${asActor()} select count(*) from claim_shift_notifications(10,90,'${createdShift}');`)),'0');
+ assert.equal(await sql(`select status||','||last_error||','||(lease_token is null) from shift_notification_outbox where id='${crashed}'`),'failed,worker_lease_expired,true');
+ // With attempts left, the expired lease is simply claimed again.
+ await sql(`update shift_notification_outbox set status='processing',attempts=3,lease_token=gen_random_uuid(),lease_expires_at=now()-interval '1 minute' where id='${crashed}'`);
+ assert.equal(lastLine(await sql(`${asActor()} select attempts from claim_shift_notifications(10,90,'${createdShift}');`)),'4');
+ console.log('PASS outbox fails a crashed last attempt');
+ // The package advance as of the end of the period (P2-8): on the sale day nothing was debited yet.
+ const asOfPkg=JSON.parse(lastLine(await sql(`${asActor()} select read_visit_package_finance('${ids.biz}','${ids.owner}','${pDay}','${pDay}',null);`)));
+ assert.deepEqual([asOfPkg.asOf,asOfPkg.advanceRemaining,asOfPkg.advancePackages,asOfPkg.expiredUnused],[pDay,1000,1,900]);
+ await assert.rejects(sql(`${asActor()} select read_visit_package_finance('${ids.biz}','${ids.owner}','2025-10-19','${pDay}',null);`),/REPORT_SCOPE_OR_RANGE_INVALID/);
+ // A shift with neither a shift nor a staff branch is in the «Без филиала» entry (P2-13).
+ const nDay='2026-10-23', nStaff='e3000000-0000-4000-8000-000000000001', nShift='e3000000-0000-4000-8000-0000000000f1';
+ await sql(`insert into staff(id,biz_id,branch_id,user_id,full_name) values('${nStaff}','${ids.biz}',null,null,'No-branch staff');
+  insert into staff_shifts(id,staff_id,biz_id,branch_id,shift_date,opened_at) values('${nShift}','${nStaff}','${ids.biz}',null,'${nDay}','${nDay} 09:00+06');`);
+ await saveOn(nShift,nDay,[{clientId:'e3000000-0000-4000-8000-0000000000a1',clientName:'Walk-in',serviceName:'Service',serviceAmount:400,consumablesAmount:0,paymentMethod:'cash'}],nStaff);
+ const nCash=JSON.parse(await sql(`${asActor()} select read_daily_cash_report('${ids.biz}','${ids.owner}','${nDay}',null);`));
+ assert.deepEqual(nCash.branches.map(b=>[b.branchId,b.branchName,b.noBranch,b.cash,b.shiftsCount,b.expectedCash]),[[ids.branch,'A',false,0,0,0],[null,null,true,400,1,400]]);
+ assert.equal(JSON.parse(await sql(`${asActor()} select read_daily_cash_report('${ids.biz}','${ids.owner}','${nDay}','${ids.branch}');`)).branches.length,1);
+ // The export filters and names a branch like the cash report and stops at 5 000 lines (P2-7).
+ const eDay='2026-10-24', eShift='e4000000-0000-4000-8000-0000000000f1';
+ await sql(`insert into staff_shifts(id,staff_id,biz_id,branch_id,shift_date,opened_at) values('${eShift}','${ids.staff}','${ids.biz}',null,'${eDay}','${eDay} 09:00+06');
+  alter table staff_shift_items disable trigger user;
+  insert into staff_shift_items(shift_id,client_name,service_amount) select '${eShift}','Line '||g,10 from generate_series(1,5000) g;
+  alter table staff_shift_items enable trigger user;`);
+ const eLines=JSON.parse(lastLine(await sql(`${asActor()} select export_shift_lines('${ids.biz}','${ids.owner}','${eDay}','${eDay}','${ids.branch}');`)));
+ assert.equal(eLines.length,5000); assert.ok(eLines.every(line=>line.branchName==='A'));
+ await sql(`alter table staff_shift_items disable trigger user; insert into staff_shift_items(shift_id,client_name,service_amount) values('${eShift}','Line 5001',10); alter table staff_shift_items enable trigger user;`);
+ await assert.rejects(sql(`${asActor()} select export_shift_lines('${ids.biz}','${ids.owner}','${eDay}','${eDay}','${ids.branch}');`),/REPORT_TOO_LARGE/);
+ console.log('PASS package advance as of the period end, the no-branch cash entry and the 5 000-line export');
  await assertLiveFunctions(sql, { suite: 'test-finance-transactions.mjs' });
  console.log('PASS all isolated finance transaction regressions');
 } finally { if(created) await docker(['rm','--force',container]); }

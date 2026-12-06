@@ -2733,6 +2733,8 @@ declare
     v_usage_data jsonb;
     v_has_referral boolean;
     v_referral_id uuid;
+    v_tz text;
+    v_day date;
 begin
     perform 1 from public.bookings where id=p_booking_id for update;
     perform public.assert_booking_finance_access(p_booking_id);
@@ -2740,49 +2742,53 @@ begin
         return (select jsonb_build_object('applied',true)||promotion_applied from public.bookings where id=p_booking_id);
     end if;
     -- Получаем данные бронирования
-    select b.id, b.client_id, b.branch_id, b.biz_id, b.service_id, b.status
+    select b.id, b.client_id, b.branch_id, b.biz_id, b.service_id, b.status, b.start_at
     into v_booking
     from public.bookings b
     where b.id = p_booking_id;
-    
+
     if v_booking is null then
         raise exception 'Booking not found';
     end if;
-    
+
     -- Проверяем, что статус = 'paid' (услуга выполнена)
     if v_booking.status != 'paid' then
         return jsonb_build_object('applied', false, 'reason', 'Booking status is not paid');
     end if;
-    
+
     -- Проверяем, что есть client_id (только для авторизованных клиентов)
     if v_booking.client_id is null then
         return jsonb_build_object('applied', false, 'reason', 'No client_id (guest booking)');
     end if;
-    
+
     v_client_id := v_booking.client_id;
     v_branch_id := v_booking.branch_id;
     v_biz_id := v_booking.biz_id;
     v_service_id := v_booking.service_id;
-    
+    -- 20261220090000: a promotion valid on the visit's business-local date applies, even when the
+    -- forgotten-shift cron settles the visit after midnight; without a visit time, the business's today.
+    v_tz := coalesce((select nullif(btrim(z.tz),'') from public.businesses z where z.id=v_biz_id),'Asia/Bishkek');
+    v_day := coalesce((v_booking.start_at at time zone v_tz)::date, (now() at time zone v_tz)::date);
+
     -- Получаем все активные и допустимые по условиям использования акции для этого филиала
     select array_agg(p order by case p.promotion_type
         when 'first_visit_discount' then 1 when 'birthday_discount' then 2
         when 'referral_free' then 3 when 'referral_discount_50' then 4 when 'free_after_n_visits' then 5 else 99 end,p.id)
     into v_promotions from public.branch_promotions p
     where p.branch_id=v_branch_id and p.biz_id=v_biz_id and p.is_active=true
-        and (p.valid_from is null or p.valid_from<=(now() at time zone coalesce((select nullif(btrim(z.tz),'') from public.businesses z where z.id=v_biz_id),'Asia/Bishkek'))::date)
-        and (p.valid_to is null or p.valid_to>=(now() at time zone coalesce((select nullif(btrim(z.tz),'') from public.businesses z where z.id=v_biz_id),'Asia/Bishkek'))::date)
+        and (p.valid_from is null or p.valid_from<=v_day)
+        and (p.valid_to is null or p.valid_to>=v_day)
         and public.can_use_promotion(v_client_id,v_branch_id,p.id,p_booking_id);
-    
+
     -- Если нет доступных акций, возвращаем без изменений
     if v_promotions is null or array_length(v_promotions, 1) = 0 then
         return jsonb_build_object('applied', false, 'reason', 'No applicable promotions');
     end if;
-    
+
     -- Берем первую подходящую акцию (с наивысшим приоритетом)
     v_applied_promotion := v_promotions[1];
     v_promotion_type := v_applied_promotion.promotion_type;
-    
+
     -- Проверяем, не использована ли уже эта акция для этого бронирования
     if exists (
         select 1 from public.client_promotion_usage
@@ -2790,23 +2796,23 @@ begin
     ) then
         return jsonb_build_object('applied', false, 'reason', 'Promotion already applied to this booking');
     end if;
-    
+
     -- R25-04: the catalog price of every service of the booking (booking_services), not only the
     -- primary one; a range price counts at its exact midpoint.
         v_base_price := private.booking_catalog_amount(p_booking_id);
-        
+
         -- Применяем акцию
         case v_promotion_type
             when 'free_after_n_visits', 'referral_free' then
                 -- Бесплатная услуга
                 v_final_amount := 0;
                 v_discount_percent := 100;
-                
+
             when 'referral_discount_50' then
                 -- Скидка 50%
                 v_final_amount := round(v_base_price * 0.5, 2);
                 v_discount_percent := 50;
-                
+
             when 'first_visit_discount', 'birthday_discount' then
                 -- Скидка в процентах из параметров
                 v_discount_percent := (v_applied_promotion.params->>'discount_percent')::numeric;
@@ -2814,12 +2820,12 @@ begin
                     v_discount_percent := 0;
                 end if;
                 v_final_amount := round(v_base_price * (1 - v_discount_percent / 100), 2);
-                
+
             else
                 v_final_amount := v_base_price;
                 v_discount_percent := 0;
         end case;
-    
+
     -- Записываем использование акции
     v_usage_data := jsonb_build_object(
         'original_amount', v_base_price,
@@ -2827,13 +2833,13 @@ begin
         'discount_percent', v_discount_percent,
         'applied_at', now()
     );
-    
+
     -- Для free_after_n_visits добавляем счетчик посещений
     if v_promotion_type = 'free_after_n_visits' then
         v_visit_count := public.get_client_visit_count(v_client_id, v_branch_id, p_booking_id);
         v_usage_data := v_usage_data || jsonb_build_object('visit_count', v_visit_count + 1);
     end if;
-    
+
     -- Для реферальных акций - отмечаем реферальную связь как использованную
     if v_promotion_type in ('referral_free', 'referral_discount_50') then
         -- Находим неиспользованную реферальную связь
@@ -2843,7 +2849,7 @@ begin
           and branch_id = v_branch_id
           and referrer_bonus_used = false
         order by id limit 1 for update;
-        
+
         if v_referral_id is null then raise exception using errcode='40001',message='PROMOTION_CHANGED'; end if;
         if v_referral_id is not null then
             -- Отмечаем реферальную связь как использованную
@@ -2852,7 +2858,7 @@ begin
             where id = v_referral_id;
         end if;
     end if;
-    
+
     -- Сохраняем факт использования акции
     insert into public.client_promotion_usage (
         client_id, branch_id, biz_id, promotion_id, promotion_type,
@@ -2861,7 +2867,7 @@ begin
         v_client_id, v_branch_id, v_biz_id, v_applied_promotion.id, v_applied_promotion.promotion_type,
         p_booking_id, v_usage_data
     );
-    
+
     -- Формируем результат
     v_result := jsonb_build_object(
         'applied', true,
@@ -2873,7 +2879,7 @@ begin
         'discount_percent', v_discount_percent,
         'discount_amount', v_base_price - v_final_amount
     );
-    
+
     update public.bookings set promotion_applied=(v_result-'applied')||jsonb_build_object('applied_at',now()) where id=p_booking_id;
     return v_result;
 end;
@@ -4366,20 +4372,29 @@ declare
     v_has_referral boolean;
     v_is_first_visit boolean;
     v_today_birthday boolean;
+    v_tz text;
+    v_day date;
 begin
+    -- 20261220090000: valid on the business-local date of the booking being priced, else today.
+    select coalesce((select nullif(btrim(z.tz),'') from public.businesses z where z.id=p.biz_id),'Asia/Bishkek')
+      into v_tz from public.branch_promotions p where p.id = p_promotion_id;
+    v_tz := coalesce(v_tz, 'Asia/Bishkek');
+    select (b.start_at at time zone v_tz)::date into v_day from public.bookings b where b.id = p_booking_id;
+    v_day := coalesce(v_day, (now() at time zone v_tz)::date);
+
     -- Получаем акцию
     select * into v_promotion
     from public.branch_promotions
     where id = p_promotion_id
       and branch_id = p_branch_id
       and is_active = true
-      and (valid_from is null or valid_from <= (now() at time zone coalesce((select nullif(btrim(z.tz),'') from public.businesses z where z.id=branch_promotions.biz_id),'Asia/Bishkek'))::date)
-      and (valid_to is null or valid_to >= (now() at time zone coalesce((select nullif(btrim(z.tz),'') from public.businesses z where z.id=branch_promotions.biz_id),'Asia/Bishkek'))::date);
-    
+      and (valid_from is null or valid_from <= v_day)
+      and (valid_to is null or valid_to >= v_day);
+
     if v_promotion is null then
         return false; -- Акция не найдена или неактивна
     end if;
-    
+
     -- Проверяем по типу акции
     case v_promotion.promotion_type
         when 'free_after_n_visits' then
@@ -4395,7 +4410,7 @@ begin
                 -- Проверяем, что следующее посещение будет N-м (например, 7-м)
                 return (v_visit_count + 1) % v_n = 0;
             end;
-            
+
         when 'referral_free', 'referral_discount_50' then
             -- Для реферальных акций: проверяем, что у клиента есть неиспользованный бонус
             select exists (
@@ -4406,18 +4421,18 @@ begin
                   and referrer_bonus_used = false
             ) into v_has_referral;
             return v_has_referral;
-            
+
         when 'first_visit_discount' then
             -- Для скидки за первый визит: проверяем, что это первый визит в этот филиал
             v_visit_count := public.get_client_visit_count(p_client_id, p_branch_id, p_booking_id);
             return v_visit_count = 0;
-            
+
         when 'birthday_discount' then
             -- Для скидки в день рождения: проверяем, что сегодня день рождения клиента
             -- TODO: Нужно добавить поле birthday в profiles или clients
             -- Пока возвращаем false
             return false;
-            
+
         else
             return false;
     end case;
@@ -4787,6 +4802,13 @@ begin
     if p_limit is null or p_limit not between 1 and 100 or p_lease_seconds is null or p_lease_seconds not between 10 and 600 then
         raise exception using errcode = '22023', message = 'OUTBOX_ARGUMENT_INVALID';
     end if;
+    -- 20261220090000: the worker of the eighth attempt crashed (the lease expired without a finish):
+    -- the row is failed, as finish_shift_notification would have made it, instead of being retried for ever.
+    update public.shift_notification_outbox o set
+        status = 'failed', lease_token = null, lease_expires_at = null,
+        last_error = coalesce(o.last_error, 'worker_lease_expired'), updated_at = now()
+    where o.status = 'processing' and o.lease_expires_at < now() and o.attempts >= 8
+      and (p_shift_id is null or o.shift_id = p_shift_id);
     return query
     update public.shift_notification_outbox o set
         status = 'processing', lease_token = gen_random_uuid(),
@@ -6264,7 +6286,8 @@ begin
         raise exception using errcode = 'P0001', message = 'BRANCH_IN_USE';
     end if;
 
-    -- History of the branch, or of an inactive master homed there (ENG-69's definition).
+    -- History of the branch, or of an inactive master homed there (ENG-69's definition);
+    -- 20261220090000: payouts and package sales recorded in the branch, and payouts to such a master.
     if exists (select 1 from public.bookings where branch_id = p_branch_id)
        or exists (select 1 from public.bookings b join public.services s on s.id = b.service_id where s.branch_id = p_branch_id)
        or exists (select 1 from public.booking_services bs join public.services s on s.id = bs.service_id where s.branch_id = p_branch_id)
@@ -6273,13 +6296,16 @@ begin
        or exists (select 1 from public.staff_home_branch_changes where from_branch_id = p_branch_id or to_branch_id = p_branch_id)
        or exists (select 1 from public.client_promotion_usage where branch_id = p_branch_id)
        or exists (select 1 from public.client_referrals where branch_id = p_branch_id)
+       or exists (select 1 from public.staff_payouts where branch_id = p_branch_id)
+       or exists (select 1 from public.client_visit_packages where branch_id = p_branch_id)
        or exists (select 1 from public.staff st
                    where st.branch_id = p_branch_id
                      and (exists (select 1 from public.bookings where staff_id = st.id)
                           or exists (select 1 from public.staff_shifts where staff_id = st.id)
                           or exists (select 1 from public.staff_schedule_versions where staff_id = st.id)
                           or exists (select 1 from public.staff_home_branch_changes where staff_id = st.id)
-                          or exists (select 1 from public.staff_finance_operation_logs where staff_id = st.id))) then
+                          or exists (select 1 from public.staff_finance_operation_logs where staff_id = st.id)
+                          or exists (select 1 from public.staff_payouts where staff_id = st.id))) then
         raise exception using errcode = 'P0001', message = 'BRANCH_HAS_HISTORY';
     end if;
 
@@ -6308,6 +6334,7 @@ begin
         raise exception using errcode = 'P0002', message = 'BUSINESS_NOT_FOUND';
     end if;
 
+    -- 20261220090000: payouts to masters are history too.
     if exists (select 1 from public.bookings where biz_id = p_biz_id)
        or exists (select 1 from public.staff_shifts where biz_id = p_biz_id)
        or exists (select 1 from public.staff_finance_operation_logs where biz_id = p_biz_id)
@@ -6315,6 +6342,7 @@ begin
        or exists (select 1 from public.staff_home_branch_changes where biz_id = p_biz_id)
        or exists (select 1 from public.client_promotion_usage where biz_id = p_biz_id)
        or exists (select 1 from public.client_referrals where biz_id = p_biz_id)
+       or exists (select 1 from public.staff_payouts where biz_id = p_biz_id)
        or exists (select 1 from public.client_visit_packages cvp join public.visit_package_plans p on p.id = cvp.plan_id
                    where p.biz_id = p_biz_id) then
         raise exception using errcode = 'P0001', message = 'BUSINESS_HAS_HISTORY';
@@ -6348,11 +6376,13 @@ begin
         raise exception using errcode = 'P0002', message = 'STAFF_NOT_FOUND';
     end if;
 
+    -- 20261220090000: payouts to the master are history too (staff_payouts keeps the staff id).
     if exists (select 1 from public.bookings where staff_id = p_staff_id)
        or exists (select 1 from public.staff_shifts where staff_id = p_staff_id)
        or exists (select 1 from public.staff_schedule_versions where staff_id = p_staff_id)
        or exists (select 1 from public.staff_home_branch_changes where staff_id = p_staff_id)
-       or exists (select 1 from public.staff_finance_operation_logs where staff_id = p_staff_id) then
+       or exists (select 1 from public.staff_finance_operation_logs where staff_id = p_staff_id)
+       or exists (select 1 from public.staff_payouts where staff_id = p_staff_id) then
         raise exception using errcode = 'P0001', message = 'STAFF_HAS_HISTORY';
     end if;
 
@@ -6723,9 +6753,13 @@ begin
     if p_branch_id is not null and not exists(select 1 from public.branches where id=p_branch_id and biz_id=p_biz_id) then
         raise exception using errcode='42501',message='REPORT_SCOPE_INVALID';
     end if;
+    -- 20261220090100: 5 000 lines keep the website's JSON answer under the 4.5 MB response limit; the
+    -- branch of a line is coalesce(shift branch, staff branch), as in the cash report.
     select count(*) into v_count from public.staff_shift_items i join public.staff_shifts sh on sh.id=i.shift_id
-        where sh.biz_id=p_biz_id and sh.shift_date between p_date_from and p_date_to and (p_branch_id is null or sh.branch_id=p_branch_id);
-    if v_count>50000 then raise exception using errcode='22023',message='REPORT_TOO_LARGE'; end if;
+        join public.staff st on st.id=sh.staff_id and st.biz_id=sh.biz_id
+        where sh.biz_id=p_biz_id and sh.shift_date between p_date_from and p_date_to
+          and (p_branch_id is null or coalesce(sh.branch_id,st.branch_id)=p_branch_id);
+    if v_count>5000 then raise exception using errcode='22023',message='REPORT_TOO_LARGE'; end if;
     select coalesce(jsonb_agg(jsonb_build_object(
         'shiftDate',sh.shift_date,'branchName',br.name,'staffName',st.full_name,'shiftStatus',sh.status,'autoClosed',sh.auto_closed,
         'clientName',i.client_name,'serviceName',i.service_name,'serviceAmount',i.service_amount,'discountAmount',i.discount_amount,
@@ -6735,8 +6769,9 @@ begin
     from public.staff_shift_items i
     join public.staff_shifts sh on sh.id=i.shift_id
     join public.staff st on st.id=sh.staff_id and st.biz_id=sh.biz_id
-    left join public.branches br on br.id=sh.branch_id and br.biz_id=sh.biz_id
-    where sh.biz_id=p_biz_id and sh.shift_date between p_date_from and p_date_to and (p_branch_id is null or sh.branch_id=p_branch_id);
+    left join public.branches br on br.id=coalesce(sh.branch_id,st.branch_id) and br.biz_id=sh.biz_id
+    where sh.biz_id=p_biz_id and sh.shift_date between p_date_from and p_date_to
+      and (p_branch_id is null or coalesce(sh.branch_id,st.branch_id)=p_branch_id);
     return v_result;
 end;
 $function$
@@ -7079,22 +7114,23 @@ CREATE OR REPLACE FUNCTION public.get_applicable_visit_package_for_booking(p_boo
  STABLE SECURITY DEFINER
  SET search_path TO 'pg_catalog', 'public'
 AS $function$
-declare v_booking record; v_package_id uuid; v_today date;
+declare v_booking record; v_package_id uuid; v_day date;
 begin
     perform public.assert_booking_finance_access(p_booking_id);
-    select b.id, b.biz_id, b.client_id, b.branch_id, b.service_id, b.status, coalesce(z.tz, 'Asia/Bishkek') as tz
+    select b.id, b.biz_id, b.client_id, b.branch_id, b.service_id, b.status, b.start_at, coalesce(z.tz, 'Asia/Bishkek') as tz
       into v_booking
       from public.bookings b
       join public.businesses z on z.id = b.biz_id
      where b.id = p_booking_id;
     if v_booking.client_id is null or v_booking.status<>'paid'
         or exists(select 1 from public.client_visit_package_uses where booking_id=p_booking_id) then return null; end if;
-    -- The package is valid through valid_until in the business's own calendar.
-    v_today := (now() at time zone v_booking.tz)::date;
+    -- 20261220090000: the package must be valid on the visit's business-local date (the cron settles a
+    -- forgotten shift after midnight), else, without a visit time, on the business's today.
+    v_day := coalesce((v_booking.start_at at time zone v_booking.tz)::date, (now() at time zone v_booking.tz)::date);
     select cvp.id into v_package_id
     from public.client_visit_packages cvp join public.visit_package_plans p on p.id=cvp.plan_id
     where cvp.client_id=v_booking.client_id and p.biz_id=v_booking.biz_id
-        and cvp.remaining_visits>0 and cvp.valid_until>=v_today and p.is_active=true
+        and cvp.remaining_visits>0 and cvp.valid_until>=v_day and p.is_active=true
         and (p.service_id is null or p.service_id=v_booking.service_id)
         and (p.branch_ids is null or array_length(p.branch_ids,1) is null or v_booking.branch_id=any(p.branch_ids))
     order by cvp.valid_until,cvp.id limit 1;
@@ -9814,16 +9850,29 @@ begin
         raise exception using errcode = '42501', message = 'REPORT_SCOPE_INVALID';
     end if;
     v_tz := public.finance_business_timezone(p_biz_id);
-    with shift_totals as (
+    with shift_rows as (
+        select sh.staff_id, sh.status, sh.shift_date, coalesce(sh.branch_id, st.branch_id) as branch_id,
+            coalesce(sh.master_share, 0) as master_share,
+            coalesce(t.tips_non_cash, 0) as tips_non_cash, coalesce(t.tips_cash, 0) as tips_cash
+        from public.staff_shifts sh
+        join public.staff st on st.id = sh.staff_id and st.biz_id = sh.biz_id
+        left join lateral (
+            select sum(i.tip_amount) filter (where i.payment_method in ('card', 'transfer')) as tips_non_cash,
+                sum(i.tip_amount) filter (where i.payment_method in ('cash', 'package')) as tips_cash
+            from public.staff_shift_items i where i.shift_id = sh.id) t on true
+        where sh.biz_id = p_biz_id
+    ), shift_totals as (
         select staff_id,
             coalesce(sum(master_share) filter (where status = 'closed' and shift_date between p_date_from and p_date_to
                 and (p_branch_id is null or branch_id = p_branch_id)), 0) as master_share,
-            coalesce(sum(tips_amount) filter (where status = 'closed' and shift_date between p_date_from and p_date_to
+            coalesce(sum(tips_non_cash) filter (where status = 'closed' and shift_date between p_date_from and p_date_to
                 and (p_branch_id is null or branch_id = p_branch_id)), 0) as tips,
+            coalesce(sum(tips_cash) filter (where status = 'closed' and shift_date between p_date_from and p_date_to
+                and (p_branch_id is null or branch_id = p_branch_id)), 0) as tips_cash,
             count(*) filter (where status = 'open' and shift_date between p_date_from and p_date_to
                 and (p_branch_id is null or branch_id = p_branch_id)) as open_shifts,
-            coalesce(sum(coalesce(master_share, 0) + coalesce(tips_amount, 0)) filter (where status = 'closed' and shift_date <= p_date_to), 0) as accrued_to_date
-        from public.staff_shifts where biz_id = p_biz_id group by staff_id
+            coalesce(sum(master_share + tips_non_cash) filter (where status = 'closed' and shift_date <= p_date_to), 0) as accrued_to_date
+        from shift_rows group by staff_id
     ), payout_totals as (
         select staff_id,
             coalesce(sum(amount) filter (where (paid_at at time zone v_tz)::date between p_date_from and p_date_to
@@ -9832,7 +9881,8 @@ begin
         from public.staff_payouts where biz_id = p_biz_id group by staff_id
     ), rows as (
         select st.id, st.full_name, st.is_active,
-            coalesce(s.master_share, 0) as master_share, coalesce(s.tips, 0) as tips, coalesce(s.open_shifts, 0) as open_shifts,
+            coalesce(s.master_share, 0) as master_share, coalesce(s.tips, 0) as tips, coalesce(s.tips_cash, 0) as tips_cash,
+            coalesce(s.open_shifts, 0) as open_shifts,
             coalesce(p.paid, 0) as paid, coalesce(s.accrued_to_date, 0) - coalesce(p.paid_to_date, 0) as outstanding
         from public.staff st
         left join shift_totals s on s.staff_id = st.id
@@ -9841,9 +9891,9 @@ begin
     )
     select jsonb_build_object('dateFrom', p_date_from, 'dateTo', p_date_to, 'branchId', p_branch_id,
         'staff', coalesce(jsonb_agg(jsonb_build_object('staffId', id, 'staffName', full_name, 'isActive', is_active,
-            'masterShare', master_share, 'tips', tips, 'accrued', master_share + tips, 'paid', paid,
+            'masterShare', master_share, 'tips', tips, 'tipsCash', tips_cash, 'accrued', master_share + tips, 'paid', paid,
             'toPay', master_share + tips - paid, 'outstanding', outstanding, 'openShifts', open_shifts)
-            order by full_name, id) filter (where is_active or master_share <> 0 or tips <> 0 or paid <> 0 or outstanding <> 0), '[]'::jsonb))
+            order by full_name, id) filter (where is_active or master_share <> 0 or tips <> 0 or tips_cash <> 0 or paid <> 0 or outstanding <> 0), '[]'::jsonb))
     into v_result from rows;
     return v_result;
 end;
@@ -9890,44 +9940,65 @@ begin
         select sh.id,sh.status,coalesce(sh.branch_id,st.branch_id) as branch_id
         from public.staff_shifts sh join public.staff st on st.id=sh.staff_id and st.biz_id=sh.biz_id
         where sh.biz_id=p_biz_id and sh.shift_date=p_date
-    ), lines as (
-        select s.branch_id,i.payment_method,coalesce(i.service_amount,0)+coalesce(i.consumables_amount,0) as amount,
-            coalesce(i.tip_amount,0) as tip
+    ), lines as materialized (
+        -- Where each part of a line's money went (FINANCE_RULES «Способ оплаты и касса»).
+        select s.branch_id,
+            case when i.payment_method='cash' then coalesce(i.service_amount,0) else 0 end
+                + case when i.payment_method in ('cash','package') then coalesce(i.consumables_amount,0) else 0 end as cash,
+            case when i.payment_method='card' then coalesce(i.service_amount,0)+coalesce(i.consumables_amount,0)+coalesce(i.tip_amount,0) else 0 end as card,
+            case when i.payment_method='transfer' then coalesce(i.service_amount,0)+coalesce(i.consumables_amount,0)+coalesce(i.tip_amount,0) else 0 end as transfer,
+            case when i.payment_method='package' then coalesce(i.service_amount,0) else 0 end as package_amount,
+            (i.payment_method='package') as package_visit,
+            coalesce(i.tip_amount,0) as tip,
+            case when i.payment_method in ('cash','package') then coalesce(i.tip_amount,0) else 0 end as tip_cash,
+            case when i.payment_method in ('card','transfer') then coalesce(i.tip_amount,0) else 0 end as tip_non_cash
         from shifts s join public.staff_shift_items i on i.shift_id=s.id
     ), payouts as materialized (
-        select coalesce(p.branch_id,st.branch_id) as branch_id,p.amount
-        from public.staff_payouts p join public.staff st on st.id=p.staff_id and st.biz_id=p.biz_id
+        select p.branch_id,p.kind,p.amount
+        from public.staff_payouts p
         where p.biz_id=p_biz_id and p.method='cash' and (p.paid_at at time zone v_tz)::date=p_date
     ), package_sales as materialized (
         select cvp.branch_id,cvp.sale_price,cvp.payment_method
         from public.client_visit_packages cvp join public.visit_package_plans pl on pl.id=cvp.plan_id
         where pl.biz_id=p_biz_id and cvp.sale_price is not null and (cvp.purchased_at at time zone v_tz)::date=p_date
-    ), per_branch as (
-        select b.id,b.name,
-            coalesce((select sum(amount) from lines l where l.branch_id=b.id and l.payment_method='cash'),0) as cash,
-            coalesce((select sum(amount) from lines l where l.branch_id=b.id and l.payment_method='card'),0) as card,
-            coalesce((select sum(amount) from lines l where l.branch_id=b.id and l.payment_method='transfer'),0) as transfer,
-            coalesce((select sum(amount) from lines l where l.branch_id=b.id and l.payment_method='package'),0) as package_amount,
-            (select count(*) from lines l where l.branch_id=b.id and l.payment_method='package') as package_visits,
-            coalesce((select sum(tip) from lines l where l.branch_id=b.id),0) as tips,
-            coalesce((select sum(amount) from payouts p where p.branch_id=b.id),0) as cash_payouts,
-            coalesce((select sum(sale_price) from package_sales s where s.branch_id=b.id),0) as package_sales,
-            coalesce((select sum(sale_price) from package_sales s where s.branch_id=b.id and s.payment_method='cash'),0) as package_sales_cash,
-            (select count(*) from lines l where l.branch_id=b.id) as lines_count,
-            (select count(*) from shifts s where s.branch_id=b.id) as shifts_count,
-            (select count(*) from shifts s where s.branch_id=b.id and s.status='open') as open_shifts
-        from public.branches b
+    ), buckets as (
+        select b.id,b.name from public.branches b
         where b.biz_id=p_biz_id and (p_branch_id is null or b.id=p_branch_id)
+        union all
+        -- «Без филиала»: money that has no branch, listed only when there is some and no filter is set.
+        select null::uuid,null::text
+        where p_branch_id is null and (exists(select 1 from shifts where branch_id is null)
+            or exists(select 1 from payouts where branch_id is null) or exists(select 1 from package_sales where branch_id is null))
+    ), per_branch as (
+        select k.id,k.name,
+            coalesce((select sum(cash) from lines l where l.branch_id is not distinct from k.id),0) as cash,
+            coalesce((select sum(card) from lines l where l.branch_id is not distinct from k.id),0) as card,
+            coalesce((select sum(transfer) from lines l where l.branch_id is not distinct from k.id),0) as transfer,
+            coalesce((select sum(package_amount) from lines l where l.branch_id is not distinct from k.id),0) as package_amount,
+            (select count(*) from lines l where l.branch_id is not distinct from k.id and l.package_visit) as package_visits,
+            coalesce((select sum(tip) from lines l where l.branch_id is not distinct from k.id),0) as tips,
+            coalesce((select sum(tip_cash) from lines l where l.branch_id is not distinct from k.id),0) as tips_cash,
+            coalesce((select sum(tip_non_cash) from lines l where l.branch_id is not distinct from k.id),0) as tips_non_cash,
+            coalesce((select sum(amount) from payouts p where p.branch_id is not distinct from k.id and p.kind in ('payout','advance')),0) as cash_payouts,
+            coalesce((select sum(amount) from payouts p where p.branch_id is not distinct from k.id and p.kind='correction'),0) as cash_corrections,
+            coalesce((select sum(sale_price) from package_sales s where s.branch_id is not distinct from k.id),0) as package_sales,
+            coalesce((select sum(sale_price) from package_sales s where s.branch_id is not distinct from k.id and s.payment_method='cash'),0) as package_sales_cash,
+            (select count(*) from lines l where l.branch_id is not distinct from k.id) as lines_count,
+            (select count(*) from shifts s where s.branch_id is not distinct from k.id) as shifts_count,
+            (select count(*) from shifts s where s.branch_id is not distinct from k.id and s.status='open') as open_shifts
+        from buckets k
     )
     select jsonb_build_object('date',p_date,
-        'branches',coalesce(jsonb_agg(jsonb_build_object('branchId',id,'branchName',name,
+        'branches',coalesce(jsonb_agg(jsonb_build_object('branchId',id,'branchName',name,'noBranch',id is null,
             'cash',cash,'card',card,'transfer',transfer,'nonCash',card+transfer,
-            'packageAmount',package_amount,'packageVisits',package_visits,'tips',tips,
-            'cashPayouts',cash_payouts,'packageSales',package_sales,'packageSalesCash',package_sales_cash,
+            'packageAmount',package_amount,'packageVisits',package_visits,
+            'tips',tips,'tipsCash',tips_cash,'tipsNonCash',tips_non_cash,
+            'cashPayouts',cash_payouts,'cashCorrections',cash_corrections,
+            'packageSales',package_sales,'packageSalesCash',package_sales_cash,
             'expectedCash',cash+package_sales_cash-cash_payouts,
-            'linesCount',lines_count,'shiftsCount',shifts_count,'openShifts',open_shifts) order by name,id),'[]'::jsonb))
+            'linesCount',lines_count,'shiftsCount',shifts_count,'openShifts',open_shifts) order by id is null,name,id),'[]'::jsonb))
         into v_result from per_branch;
-    -- Package sales recorded without a branch (a business with several branches and a plan for all of them).
+    -- Package sales recorded without a branch (also inside the «Без филиала» entry); kept for older clients.
     if p_branch_id is null then
         select jsonb_build_object('total',coalesce(sum(cvp.sale_price),0),
                 'cash',coalesce(sum(cvp.sale_price) filter (where cvp.payment_method='cash'),0),'count',count(*))
@@ -10135,13 +10206,25 @@ begin
         raise exception using errcode = '42501', message = 'FINANCE_FORBIDDEN';
     end if;
     v_tz := public.finance_business_timezone(p_biz_id);
-    with shifts as (
+    with shift_rows as (
+        -- Card and transfer tips arrive in the salon's account and are owed to the master; cash tips
+        -- (a package line's tip included) were handed over on the spot (20261220090100).
+        select sh.status, sh.shift_date, coalesce(sh.master_share, 0) as master_share,
+            coalesce(t.tips_non_cash, 0) as tips_non_cash, coalesce(t.tips_cash, 0) as tips_cash
+        from public.staff_shifts sh
+        left join lateral (
+            select sum(i.tip_amount) filter (where i.payment_method in ('card', 'transfer')) as tips_non_cash,
+                sum(i.tip_amount) filter (where i.payment_method in ('cash', 'package')) as tips_cash
+            from public.staff_shift_items i where i.shift_id = sh.id) t on true
+        where sh.biz_id = p_biz_id and sh.staff_id = p_staff_id
+    ), shifts as (
         select coalesce(sum(master_share) filter (where status = 'closed' and shift_date between p_date_from and p_date_to), 0) as master_share,
-            coalesce(sum(tips_amount) filter (where status = 'closed' and shift_date between p_date_from and p_date_to), 0) as tips,
+            coalesce(sum(tips_non_cash) filter (where status = 'closed' and shift_date between p_date_from and p_date_to), 0) as tips,
+            coalesce(sum(tips_cash) filter (where status = 'closed' and shift_date between p_date_from and p_date_to), 0) as tips_cash,
             count(*) filter (where status = 'closed' and shift_date between p_date_from and p_date_to) as closed_shifts,
             count(*) filter (where status = 'open' and shift_date between p_date_from and p_date_to) as open_shifts,
-            coalesce(sum(coalesce(master_share, 0) + coalesce(tips_amount, 0)) filter (where status = 'closed' and shift_date <= p_date_to), 0) as accrued_to_date
-        from public.staff_shifts where biz_id = p_biz_id and staff_id = p_staff_id
+            coalesce(sum(master_share + tips_non_cash) filter (where status = 'closed' and shift_date <= p_date_to), 0) as accrued_to_date
+        from shift_rows
     ), paid as (
         select coalesce(sum(amount) filter (where (paid_at at time zone v_tz)::date between p_date_from and p_date_to), 0) as paid,
             coalesce(sum(amount) filter (where kind = 'payout' and (paid_at at time zone v_tz)::date between p_date_from and p_date_to), 0) as payout,
@@ -10151,7 +10234,7 @@ begin
         from public.staff_payouts where biz_id = p_biz_id and staff_id = p_staff_id
     )
     select jsonb_build_object('staffId', p_staff_id, 'dateFrom', p_date_from, 'dateTo', p_date_to,
-        'totals', jsonb_build_object('masterShare', s.master_share, 'tips', s.tips, 'accrued', s.master_share + s.tips,
+        'totals', jsonb_build_object('masterShare', s.master_share, 'tips', s.tips, 'tipsCash', s.tips_cash, 'accrued', s.master_share + s.tips,
             'paid', p.paid, 'toPay', s.master_share + s.tips - p.paid, 'outstanding', s.accrued_to_date - p.paid_to_date,
             'closedShifts', s.closed_shifts, 'openShifts', s.open_shifts,
             'byKind', jsonb_build_object('payout', p.payout, 'advance', p.advance, 'correction', p.correction)),
@@ -10263,15 +10346,15 @@ begin
     -- The close is never later than the end of the shift day, nor than the original close of a
     -- reopened past day (R25-03).
     v_boundary:=least(v_day_end,coalesce(v_shift.reopen_close_cap,v_day_end));
-    -- Forgotten shift (cron): the scheduled end, else the end of the last booking or line of the day;
-    -- never before the opening, never after the boundary.
+    -- Forgotten shift (cron, 20261220090000): the later of the scheduled end and the end of the last
+    -- booking or line of the day; never before the opening, never after the boundary.
     v_scheduled:=private.shift_scheduled_end(v_shift.staff_id,v_shift.shift_date,v_tz);
     select greatest(
         (select max(b.end_at) from public.bookings b where b.biz_id=v_shift.biz_id and b.staff_id=v_shift.staff_id
             and b.status<>'cancelled' and b.start_at>=v_day_start and b.start_at<v_day_end),
         (select max(b.end_at) from public.staff_shift_items i join public.bookings b on b.id=i.booking_id where i.shift_id=v_shift.id),
         (select max(i.created_at) from public.staff_shift_items i where i.shift_id=v_shift.id)) into v_activity;
-    v_auto:=least(v_boundary,greatest(coalesce(v_shift.opened_at,v_day_start),coalesce(v_scheduled,v_activity,v_shift.opened_at,v_day_start)));
+    v_auto:=least(v_boundary,greatest(coalesce(v_shift.opened_at,v_day_start),v_scheduled,v_activity));
     select jsonb_build_object('shift',to_jsonb(v_shift),
         -- Frozen or reopened terms are reported rounded so they survive a JSON round trip through the
         -- web exactly; close_staff_shift_command compares the same value.
@@ -10349,12 +10432,12 @@ CREATE OR REPLACE FUNCTION public.read_visit_package_finance(p_biz_id uuid, p_ac
  STABLE SECURITY DEFINER
  SET search_path TO 'pg_catalog', 'public'
 AS $function$
-declare v_result jsonb; v_tz text; v_today date;
+declare v_result jsonb; v_tz text; v_as_of date;
 begin
     if coalesce(nullif(current_setting('role',true),'none'),session_user) not in ('service_role','postgres','supabase_admin') then
         raise exception using errcode='42501',message='FINANCE_FORBIDDEN';
     end if;
-    if p_biz_id is null or p_date_from is null or p_date_to is null or p_date_to<p_date_from or p_date_to-p_date_from>366 then
+    if p_biz_id is null or p_date_from is null or p_date_to is null or p_date_to-p_date_from not between 0 and 365 then
         raise exception using errcode='22023',message='REPORT_SCOPE_OR_RANGE_INVALID';
     end if;
     if not public.finance_can_manage_business(p_actor_id,p_biz_id) then raise exception using errcode='42501',message='FINANCE_FORBIDDEN'; end if;
@@ -10362,22 +10445,27 @@ begin
         raise exception using errcode='42501',message='REPORT_SCOPE_INVALID';
     end if;
     v_tz:=public.finance_business_timezone(p_biz_id);
-    v_today:=(statement_timestamp() at time zone v_tz)::date;
+    -- 20261220090100: the advance is the state at the end of the period (not later than today).
+    v_as_of:=least(p_date_to,(statement_timestamp() at time zone v_tz)::date);
     with pk as materialized (
         select cvp.id,cvp.client_id,cvp.client_name,cvp.sale_price,cvp.payment_method,cvp.branch_id,cvp.visits_total,
             cvp.remaining_visits,cvp.valid_until,cvp.purchased_at,cvp.sold_by,p.name_ru as plan_name
         from public.client_visit_packages cvp join public.visit_package_plans p on p.id=cvp.plan_id
         where p.biz_id=p_biz_id and (p_branch_id is null or cvp.branch_id=p_branch_id)
-    ), used as (
-        select u.client_visit_package_id as package_id,coalesce(sum(u.visit_amount) filter (where u.reverted_at is null),0) as amount
-        from public.client_visit_package_uses u join pk on pk.id=u.client_visit_package_id
-        group by u.client_visit_package_id
     ), sales as (
         select pk.* from pk where pk.sale_price is not null and (pk.purchased_at at time zone v_tz)::date between p_date_from and p_date_to
     ), balance as (
-        select pk.id,pk.remaining_visits,pk.valid_until,greatest(0,pk.sale_price-coalesce(used.amount,0)) as left_amount
-        from pk left join used on used.package_id=pk.id
-        where pk.sale_price is not null and pk.remaining_visits>0
+        -- Visits debited by the as-of day and not reverted by then.
+        select pk.id,pk.valid_until,pk.visits_total,
+            greatest(0,pk.sale_price-coalesce(sum(u.visit_amount),0)) as left_amount,
+            count(u.id) as used_visits
+        from pk left join public.client_visit_package_uses u on u.client_visit_package_id=pk.id
+            and (u.used_at at time zone v_tz)::date<=v_as_of
+            and (u.reverted_at is null or (u.reverted_at at time zone v_tz)::date>v_as_of)
+        where pk.sale_price is not null and (pk.purchased_at at time zone v_tz)::date<=v_as_of
+        group by pk.id,pk.valid_until,pk.visits_total,pk.sale_price
+    ), open_balance as (
+        select * from balance where used_visits<coalesce(visits_total,used_visits+1)
     ), period_uses as (
         select u.id,u.client_visit_package_id as package_id,u.booking_id,u.used_at,u.visit_amount,u.reverted_at,u.revert_reason,
             u.reverted_by,pk.client_id,pk.client_name,pk.plan_name,pk.sale_price is not null as prepaid
@@ -10385,16 +10473,16 @@ begin
         where (u.used_at at time zone v_tz)::date between p_date_from and p_date_to
         order by u.used_at desc,u.id limit 500
     )
-    select jsonb_build_object('dateFrom',p_date_from,'dateTo',p_date_to,'branchId',p_branch_id,
+    select jsonb_build_object('dateFrom',p_date_from,'dateTo',p_date_to,'branchId',p_branch_id,'asOf',v_as_of,
         'sales',jsonb_build_object(
             'count',(select count(*) from sales),
             'total',coalesce((select sum(sale_price) from sales),0),
             'cash',coalesce((select sum(sale_price) from sales where payment_method='cash'),0),
             'card',coalesce((select sum(sale_price) from sales where payment_method='card'),0),
             'transfer',coalesce((select sum(sale_price) from sales where payment_method='transfer'),0)),
-        'advanceRemaining',coalesce((select sum(left_amount) from balance where valid_until>=v_today),0),
-        'advancePackages',(select count(*) from balance where valid_until>=v_today),
-        'expiredUnused',coalesce((select sum(left_amount) from balance where valid_until<v_today),0),
+        'advanceRemaining',coalesce((select sum(left_amount) from open_balance where valid_until>=v_as_of),0),
+        'advancePackages',(select count(*) from open_balance where valid_until>=v_as_of),
+        'expiredUnused',coalesce((select sum(left_amount) from open_balance where valid_until<v_as_of),0),
         'salesList',coalesce((select jsonb_agg(jsonb_build_object('id',s.id,'soldAt',s.purchased_at,
                 'clientName',coalesce(nullif(btrim(pr.full_name),''),s.client_name),'planName',s.plan_name,
                 'salePrice',s.sale_price,'paymentMethod',s.payment_method,'branchId',s.branch_id,
@@ -10854,7 +10942,12 @@ begin
     end if;
     select id, branch_id into v_staff from public.staff where id = p_staff_id and biz_id = p_biz_id;
     if not found then raise exception using errcode = '42501', message = 'PAYOUT_SCOPE_INVALID'; end if;
+    -- 20261220090000: the branch is fixed when the payout is recorded (the master's home branch may
+    -- change later): the request's branch, else the home branch, else the business's only branch.
     v_branch := coalesce(p_branch_id, v_staff.branch_id);
+    if v_branch is null then
+        select case when count(*) = 1 then (array_agg(id))[1] end into v_branch from public.branches where biz_id = p_biz_id;
+    end if;
     if v_branch is not null and not exists (select 1 from public.branches where id = v_branch and biz_id = p_biz_id) then
         raise exception using errcode = '42501', message = 'PAYOUT_SCOPE_INVALID';
     end if;
@@ -10872,19 +10965,23 @@ begin
     if v_paid_at > now() + interval '5 minutes' or v_paid_at < now() - interval '400 days' then
         raise exception using errcode = '22023', message = 'PAYOUT_DATE_INVALID';
     end if;
-    if p_request_id is not null then
-        select * into v_row from public.staff_payouts where request_id = p_request_id;
-        if found then
-            if v_row.biz_id = p_biz_id and v_row.staff_id = p_staff_id and v_row.kind = p_kind and v_row.amount = p_amount then
-                return private.staff_payout_json(v_row) || jsonb_build_object('replayed', true);
-            end if;
-            raise exception using errcode = '40001', message = 'PAYOUT_REQUEST_CONFLICT';
-        end if;
-    end if;
+    -- 20261220090000: a concurrent request with the same id waits for the first one and reads its record
+    -- (no 23505); a replay is the same payout only if everything the request states matches.
     insert into public.staff_payouts (biz_id, staff_id, branch_id, kind, amount, method, reason, paid_at, created_by, request_id)
     values (p_biz_id, p_staff_id, v_branch, p_kind, p_amount, p_method, v_reason, v_paid_at, p_actor_id, p_request_id)
+    on conflict (request_id) do nothing
     returning * into v_row;
-    return private.staff_payout_json(v_row) || jsonb_build_object('replayed', false);
+    if found then
+        return private.staff_payout_json(v_row) || jsonb_build_object('replayed', false);
+    end if;
+    select * into v_row from public.staff_payouts where request_id = p_request_id;
+    if found and v_row.biz_id = p_biz_id and v_row.staff_id = p_staff_id and v_row.kind = p_kind and v_row.amount = p_amount
+        and v_row.method = p_method and v_row.reason is not distinct from v_reason
+        and (p_paid_at is null or v_row.paid_at = p_paid_at)
+        and (p_branch_id is null or v_row.branch_id is not distinct from p_branch_id) then
+        return private.staff_payout_json(v_row) || jsonb_build_object('replayed', true);
+    end if;
+    raise exception using errcode = '40001', message = 'PAYOUT_REQUEST_CONFLICT';
 end;
 $function$
 ;
@@ -11779,7 +11876,8 @@ declare
     v_total_discount numeric; v_total_tips numeric;
     v_pm numeric; v_ps numeric; v_sum numeric; v_master numeric; v_name text; v_service text;
     v_ids uuid[]:='{}'; v_booking_ids uuid[]:='{}'; v_position integer:=0; v_existing_count integer; v_written integer;
-    v_prices jsonb:='{}'; v_price numeric; v_discounts jsonb:='{}'; v_packages jsonb:='{}'; v_is_package boolean; v_prepaid boolean;
+    v_prices jsonb:='{}'; v_price numeric; v_discounts jsonb:='{}'; v_packages jsonb:='{}'; v_prepaid boolean;
+    v_pending uuid[]:='{}'; v_settled boolean;
 begin
     v_actor:=case when auth.role()='service_role' then p_actor_id else auth.uid() end;
     if v_actor is null then raise exception using errcode='42501',message='FINANCE_FORBIDDEN'; end if;
@@ -11863,37 +11961,55 @@ begin
     end if;
     -- Save never settles a booking (20261215090000): the price the close will charge is the benefit price
     -- of an already settled booking, otherwise the result of settling it in a subtransaction that is
-    -- always rolled back. The benefit (catalog - price) is the row's discount; a package benefit makes
-    -- the row's payment method "package".
+    -- always rolled back. The benefit (catalog - price) is the row's discount; only a prepaid package
+    -- visit makes the row's payment method "package" (20261220090000: a discount card keeps the
+    -- client's method).
     for v_booking_id in select unnest(v_booking_ids) order by 1 loop
         select * into v_booking from public.bookings where id=v_booking_id;
         v_price:=(coalesce(v_booking.subscription_applied,v_booking.promotion_applied)->>'final_amount')::numeric;
-        v_is_package:=v_booking.subscription_applied is not null;
         v_prepaid:=coalesce((v_booking.subscription_applied->>'prepaid')::boolean,false);
-        if v_price is null and v_booking.status not in ('paid','no_show') then
-            begin
-                perform public.update_booking_status_with_promotion(v_booking_id,'paid');
-                select (coalesce(subscription_applied,promotion_applied)->>'final_amount')::numeric,subscription_applied is not null,
-                        coalesce((subscription_applied->>'prepaid')::boolean,false)
-                    into v_price,v_is_package,v_prepaid from public.bookings where id=v_booking_id;
-                raise exception using errcode='P0001',message='SHIFT_PRICE_PREVIEW_ROLLBACK';
-            exception when others then
-                if sqlerrm<>'SHIFT_PRICE_PREVIEW_ROLLBACK' then
-                    -- A race on the package or a lock wait is retryable; any other failure leaves the
-                    -- entered amount, and the close (which settles for real) reports it.
-                    if sqlstate in ('40001','40P01','55P03','57014') then raise; end if;
-                    v_price:=null; v_is_package:=false; v_prepaid:=false;
-                end if;
-            end;
-        end if;
         if v_price is not null then
             v_prices:=v_prices||jsonb_build_object(v_booking_id::text,v_price);
             v_discounts:=v_discounts||jsonb_build_object(v_booking_id::text,
                 -- A prepaid package visit is paid in full by the sale: no discount for the salon to cover.
                 case when v_prepaid then 0 else greatest(coalesce(private.booking_catalog_amount(v_booking_id),0)-v_price,0) end);
-            if v_is_package then v_packages:=v_packages||jsonb_build_object(v_booking_id::text,true); end if;
+            if v_prepaid then v_packages:=v_packages||jsonb_build_object(v_booking_id::text,true); end if;
+        elsif v_booking.status not in ('paid','no_show') then
+            v_pending:=array_append(v_pending,v_booking_id);
         end if;
     end loop;
+    -- 20261220090000: every unsettled booking of the ledger is settled in ONE subtransaction, in the
+    -- close's order (booking id), and rolled back once: a booking sees the package visits and promotion
+    -- uses the bookings before it take, exactly as the close will. A booking whose settlement fails keeps
+    -- the entered amount (the close, which settles for real, reports it); a race on a package or a lock
+    -- wait is retryable and fails the save.
+    if cardinality(v_pending)>0 then
+        begin
+            foreach v_booking_id in array v_pending loop
+                v_settled:=true;
+                begin
+                    perform public.update_booking_status_with_promotion(v_booking_id,'paid');
+                exception when others then
+                    if sqlstate in ('40001','40P01','55P03','57014') then raise; end if;
+                    v_settled:=false;
+                end;
+                if v_settled then
+                    select (coalesce(subscription_applied,promotion_applied)->>'final_amount')::numeric,
+                            coalesce((subscription_applied->>'prepaid')::boolean,false)
+                        into v_price,v_prepaid from public.bookings where id=v_booking_id;
+                    if v_price is not null then
+                        v_prices:=v_prices||jsonb_build_object(v_booking_id::text,v_price);
+                        v_discounts:=v_discounts||jsonb_build_object(v_booking_id::text,
+                            case when v_prepaid then 0 else greatest(coalesce(private.booking_catalog_amount(v_booking_id),0)-v_price,0) end);
+                        if v_prepaid then v_packages:=v_packages||jsonb_build_object(v_booking_id::text,true); end if;
+                    end if;
+                end if;
+            end loop;
+            raise exception using errcode='P0001',message='SHIFT_PRICE_PREVIEW_ROLLBACK';
+        exception when others then
+            if sqlerrm<>'SHIFT_PRICE_PREVIEW_ROLLBACK' then raise; end if;
+        end;
+    end if;
 
     delete from public.staff_shift_items s where s.shift_id=v_shift.id
         and not exists(select 1 from jsonb_array_elements(v_items) i where (i->>'id')::uuid=s.id);
