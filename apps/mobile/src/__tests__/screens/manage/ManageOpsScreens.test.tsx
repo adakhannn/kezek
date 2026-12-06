@@ -179,7 +179,8 @@ describe('business management screens', () => {
         expect(api).toHaveBeenCalledWith('/api/dashboard/finance/all?period=day');
         expect(screen.getAllByText('10 000 сом').length).toBeGreaterThan(0);
         fireEvent.press(screen.getByTestId('finance-staff-st-1'));
-        expect(mockNavigate).toHaveBeenCalledWith('ManageFinanceStaff', expect.objectContaining({ staffId: 'st-1', bizId: 'biz-1' }));
+        // One screen for a master's stats (the staff section's), on the period shown here.
+        expect(mockNavigate).toHaveBeenCalledWith('ManageStaffFinanceStats', expect.objectContaining({ staffId: 'st-1', bizId: 'biz-1', period: 'day', date: null }));
     });
 
     test('staff applications: approve into a branch with the website body', async () => {

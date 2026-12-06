@@ -1,12 +1,11 @@
 import { Fragment, useState } from 'react';
-import { Pressable, StyleSheet, Text, View } from 'react-native';
+import { StyleSheet, Text, View } from 'react-native';
 import { Ionicons } from '@expo/vector-icons';
 import { useRoute, type RouteProp } from '@react-navigation/native';
 import { useQuery } from '@tanstack/react-query';
 import { formatInTimeZone } from 'date-fns-tz';
 import { resolveBusinessTimeZone } from '@shared-client/timezone';
 
-import SegmentedTabs from '../../components/SegmentedTabs';
 import { StatusPill } from '../../components/ui/Badge';
 import Button from '../../components/ui/Button';
 import EmptyState from '../../components/ui/EmptyState';
@@ -19,14 +18,14 @@ import ScreenIntro from '../../components/ui/ScreenIntro';
 import Section from '../../components/ui/Section';
 import { SkeletonCard, SkeletonList } from '../../components/ui/Skeleton';
 import { StatGrid } from '../../components/ui/StatTile';
-import { MIN_TOUCH_TARGET } from '../../constants/accessibility';
 import { colors } from '../../constants/colors';
 import { radii, space, typeScale } from '../../constants/theme';
 import { useLanguage, type MobileI18nKey } from '../../i18n';
 import { translatePlural } from '../../i18n/plural';
 import type { RootStackParamList } from '../../navigation/types';
 import { formatNumber } from '../../utils/format';
-import { monthLabel, shortDateTime } from '../manage/opsKit/format';
+import { shortDateTime } from '../manage/opsKit/format';
+import FinancePeriodPicker, { financePeriodLabel } from '../manage/finance/FinancePeriodPicker';
 import { fetchFinanceAuditLog, fetchFinanceStats, updateShiftHours } from './api';
 import { usePlanErrorPrompt } from '../manage/billing/planErrors';
 import { staffErrorMessage } from './errors';
@@ -35,7 +34,6 @@ import {
     formatShare,
     parseShiftHours,
     shiftEmployeeAmount,
-    shiftStatsDate,
     statsDateParam,
     statsSummary,
 } from './financeView';
@@ -54,8 +52,9 @@ export default function ManageStaffFinanceStatsScreen() {
     const { params } = useRoute<RouteProp<RootStackParamList, 'ManageStaffFinanceStats'>>();
     const { t, locale } = useLanguage();
     const tz = resolveBusinessTimeZone(params.tz);
-    const [period, setPeriod] = useState<StaffFinanceStatsPeriod>('day');
-    const [date, setDate] = useState<string | null>(null);
+    // Opened from Finance, the report starts on the period shown there.
+    const [period, setPeriod] = useState<StaffFinanceStatsPeriod>(params.period ?? 'day');
+    const [date, setDate] = useState<string | null>(params.date ?? null);
     const [refreshing, setRefreshing] = useState(false);
 
     const stats = useQuery({
@@ -69,7 +68,7 @@ export default function ManageStaffFinanceStatsScreen() {
 
     const money = (value: number) => t('manageStaff.finance.money', { amount: formatAmount(value, locale) });
     const shownDate = date ?? stats.data?.dateFrom ?? '';
-    const periodLabel = !shownDate ? '' : period === 'day' ? dmy(shownDate) : period === 'month' ? monthLabel(shownDate, locale) : shownDate.slice(0, 4);
+    const periodLabel = financePeriodLabel(period, shownDate, locale);
     const stepping = stats.isFetching;
 
     const refresh = async () => {
@@ -164,44 +163,15 @@ export default function ManageStaffFinanceStatsScreen() {
             {/* The header says "Статистика": one muted line names the person. */}
             {params.staffName ? <ScreenIntro>{params.staffName}</ScreenIntro> : null}
 
-            <View style={styles.filters}>
-                <SegmentedTabs
-                    tabs={(['day', 'month', 'year'] as const).map((value) => ({ key: value, label: t(`manageStaff.finance.period.${value}`) }))}
-                    value={period}
-                    onChange={(value) => { if (!stepping) setPeriod(value); }}
-                />
-                <View style={styles.pager}>
-                    <Pressable
-                        onPress={() => setDate(shiftStatsDate(period, shownDate, -1))}
-                        disabled={stepping || !shownDate}
-                        accessibilityRole="button"
-                        accessibilityLabel={t('manageStaff.date.previous')}
-                        style={({ pressed }) => [styles.pagerButton, pressed ? ui.pressed : null, stepping || !shownDate ? ui.disabled : null]}
-                    >
-                        <Ionicons name="chevron-back" size={20} color={colors.text.primary} />
-                    </Pressable>
-                    <Text style={styles.pagerLabel} numberOfLines={1} accessibilityLiveRegion="polite">{periodLabel || '—'}</Text>
-                    {date !== null ? (
-                        <Pressable
-                            onPress={() => setDate(null)}
-                            disabled={stepping}
-                            accessibilityRole="button"
-                            style={({ pressed }) => [styles.pagerToday, pressed ? ui.pressed : null, stepping ? ui.disabled : null]}
-                        >
-                            <Text style={styles.pagerTodayText}>{t('manageStaff.date.today')}</Text>
-                        </Pressable>
-                    ) : null}
-                    <Pressable
-                        onPress={() => setDate(shiftStatsDate(period, shownDate, 1))}
-                        disabled={stepping || !shownDate}
-                        accessibilityRole="button"
-                        accessibilityLabel={t('manageStaff.date.next')}
-                        style={({ pressed }) => [styles.pagerButton, pressed ? ui.pressed : null, stepping || !shownDate ? ui.disabled : null]}
-                    >
-                        <Ionicons name="chevron-forward" size={20} color={colors.text.primary} />
-                    </Pressable>
-                </View>
-            </View>
+            {/* The same period picker as the master's own statistics: tabs, arrows, the calendar and a reload. */}
+            <FinancePeriodPicker
+                period={period}
+                anchor={shownDate}
+                loading={stepping}
+                onPeriodChange={setPeriod}
+                onAnchorChange={setDate}
+                onRefresh={() => void stats.refetch()}
+            />
 
             {body}
 
@@ -392,25 +362,6 @@ function ShiftCard({ bizId, shift, onHoursUpdated }: { bizId: string; shift: Sta
 }
 
 const styles = StyleSheet.create({
-    filters: { gap: space.md },
-    pager: { flexDirection: 'row', alignItems: 'center', gap: space.sm },
-    pagerButton: {
-        width: MIN_TOUCH_TARGET,
-        height: MIN_TOUCH_TARGET,
-        alignItems: 'center',
-        justifyContent: 'center',
-        borderRadius: radii.md,
-        backgroundColor: colors.fill.input,
-    },
-    pagerLabel: { ...typeScale.headline, color: colors.text.primary, flex: 1, textAlign: 'center' },
-    pagerToday: {
-        minHeight: MIN_TOUCH_TARGET,
-        justifyContent: 'center',
-        paddingHorizontal: space.md,
-        borderRadius: radii.md,
-        backgroundColor: colors.tone.accent.bg,
-    },
-    pagerTodayText: { ...typeScale.callout, fontWeight: '600', color: colors.tone.accent.fg },
     subtle: { ...typeScale.caption, color: colors.text.tertiary, marginTop: -space.xs },
     flex: { flex: 1, gap: space.xs },
     list: { backgroundColor: colors.surface.card, borderRadius: radii.lg, paddingHorizontal: space.lg },

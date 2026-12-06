@@ -4,10 +4,8 @@ import { apiRequest } from '../../../lib/api';
 import { fetchAnalytics, loadByHour, presetStart, promoShare, rangeError } from '../../../screens/manage/analytics/analyticsData';
 import {
     fetchAllStaffFinance,
-    fetchStaffFinanceStats,
     financeDateAnchor,
     financePeriodDate,
-    guaranteeTopup,
     shiftFinanceAnchor,
     totalWithConsumables,
 } from '../../../screens/manage/finance/financeData';
@@ -138,17 +136,6 @@ describe('finance', () => {
         api.mockResolvedValueOnce({ ok: true, data: { staffStats: [] } });
         await fetchAllStaffFinance('day', null, 'all');
         expect(api).toHaveBeenLastCalledWith('/api/dashboard/finance/all?period=day');
-    });
-
-    test('one master\'s stats and the guarantee top-up', async () => {
-        api.mockResolvedValueOnce({ ok: true, data: { stats: { dateFrom: '2026-11-26', shifts: [] } } });
-        await fetchStaffFinanceStats('st 1', 'year', '2026-11-26');
-        expect(api).toHaveBeenCalledWith('/api/dashboard/finance/st%201/stats?period=year&date=2026');
-        expect(guaranteeTopup({ totalTopupAmount: 700, shifts: [] })).toBe(700);
-        expect(guaranteeTopup({ shifts: [
-            { guaranteed_amount: 1000, master_share: 600, base_master_share: 600 },
-            { guaranteed_amount: 500, master_share: 800, topup_amount: undefined },
-        ] as never })).toBe(400);
     });
 });
 

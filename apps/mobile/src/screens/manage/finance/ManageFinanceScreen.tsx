@@ -153,8 +153,9 @@ export default function ManageFinanceScreen() {
                                                 stat.openShiftsCount > 0 ? t('ops.finance.shifts.openCount', { count: stat.openShiftsCount }) : null,
                                             ].filter(Boolean).join(' · ')}
                                             trailing={<StatusPill label={t(status.key)} tone={status.tone} />}
-                                            onPress={() => navigation.navigate('ManageFinanceStaff', {
+                                            onPress={() => navigation.navigate('ManageStaffFinanceStats', {
                                                 bizId: params.bizId, bizName: params.bizName, tz: params.tz ?? null, staffId: stat.staffId, staffName: stat.staffName,
+                                                period, date: anchor,
                                             })}
                                             accessibilityHint={t('ops.finance.staffStats.details')}
                                             testID={`finance-staff-${stat.staffId}`}

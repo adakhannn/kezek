@@ -49,7 +49,8 @@ export type RootStackParamList = {
     ManageStaffSchedule: ManageStaffRouteParams;
     ManageStaffSlots: ManageStaffRouteParams;
     ManageStaffFinance: ManageStaffRouteParams;
-    ManageStaffFinanceStats: ManageStaffRouteParams;
+    /** One master's money of a period; opened from Finance it starts on the period shown there. */
+    ManageStaffFinanceStats: ManageStaffRouteParams & { period?: 'day' | 'month' | 'year'; date?: string | null };
     /** The master books a client who calls or walks in (web /staff/bookings "Создать запись"). */
     StaffCreateBooking: undefined;
     /** Every active promotion of a business by branch (web /b/<slug>/promotions). */
@@ -79,6 +80,7 @@ export type RootStackParamList = {
     ManageAnalytics: ManageRouteParams;
     ManageFinance: ManageRouteParams;
     /** One master's finance stats of the period (the website's /api/dashboard/finance/[id]/stats). */
+    /** Old route: replaces itself with ManageStaffFinanceStats. */
     ManageFinanceStaff: ManageRouteParams & { staffId: string; staffName?: string | null };
     ManageVisitPackages: ManageRouteParams;
     /** A visit package type: new without planId, else edited. */
