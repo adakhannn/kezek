@@ -467,6 +467,26 @@
       "strict": false,
       "volatility": "v"
     },
+    "private.enqueue_shift_close_notification()": {
+      "arguments": "",
+      "body": "4cd3ba97c9c5a6e0008b703ae1ce550d",
+      "config": [
+        "search_path=pg_catalog, public"
+      ],
+      "definer": true,
+      "execute": {
+        "anon": false,
+        "authenticated": false,
+        "public": false,
+        "service_role": false
+      },
+      "kind": "f",
+      "language": "plpgsql",
+      "owner": "postgres",
+      "result": "trigger",
+      "strict": false,
+      "volatility": "v"
+    },
     "private.ensure_staff_role()": {
       "arguments": "",
       "body": "cdf93a53bfe3a66fda9e88451326be4e",
@@ -2596,6 +2616,26 @@
       "strict": false,
       "volatility": "v"
     },
+    "public.claim_shift_notifications(integer,integer,uuid)": {
+      "arguments": "p_limit integer DEFAULT 20, p_lease_seconds integer DEFAULT 90, p_shift_id uuid DEFAULT NULL::uuid",
+      "body": "dcc97700c0ba249910cc99a05c4f68e3",
+      "config": [
+        "search_path=pg_catalog, public"
+      ],
+      "definer": true,
+      "execute": {
+        "anon": false,
+        "authenticated": false,
+        "public": false,
+        "service_role": true
+      },
+      "kind": "f",
+      "language": "plpgsql",
+      "owner": "postgres",
+      "result": "SETOF public.shift_notification_outbox",
+      "strict": false,
+      "volatility": "v"
+    },
     "public.claim_whatsapp_inbox(text,integer)": {
       "arguments": "p_receiver text, p_limit integer DEFAULT 4",
       "body": "69e8cd4e1681d2062525d59a3c0c06dd",
@@ -3501,6 +3541,26 @@
       "language": "plpgsql",
       "owner": "postgres",
       "result": "void",
+      "strict": false,
+      "volatility": "v"
+    },
+    "public.finish_shift_notification(uuid,uuid,text,text,uuid[])": {
+      "arguments": "p_id uuid, p_lease_token uuid, p_outcome text, p_error text DEFAULT NULL::text, p_sent_user_ids uuid[] DEFAULT '{}'::uuid[]",
+      "body": "bb39924c9022203ec9c736bcb62553de",
+      "config": [
+        "search_path=pg_catalog, public"
+      ],
+      "definer": true,
+      "execute": {
+        "anon": false,
+        "authenticated": false,
+        "public": false,
+        "service_role": true
+      },
+      "kind": "f",
+      "language": "plpgsql",
+      "owner": "postgres",
+      "result": "text",
       "strict": false,
       "volatility": "v"
     },

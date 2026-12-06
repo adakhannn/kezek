@@ -4,6 +4,8 @@ import { runStaffShiftClose } from '@/lib/staffShiftCloseService';
 
 jest.mock('@/lib/performanceServer', () => ({ measurePerformance: (_name: string, fn: () => unknown) => fn() }));
 jest.mock('@/lib/log', () => ({ logError: jest.fn(), logDebug: jest.fn() }));
+// The outbox is not in this database: the close sends the letter directly (legacy path).
+jest.mock('@/lib/notifications/shiftNotificationOutbox', () => ({ scheduleShiftCloseNotification: jest.fn((_admin: unknown, _shiftId: string, legacy: () => Promise<void>) => legacy()) }));
 jest.mock('@/lib/notifications/shiftNotifications', () => ({ sendShiftCloseNotification: jest.fn(), readNotificationLocales: jest.fn() }));
 const { readNotificationLocales, sendShiftCloseNotification } = jest.requireMock('@/lib/notifications/shiftNotifications');
 jest.mock('@/lib/supabaseService', () => ({ getServiceClient: jest.fn() }));
@@ -115,6 +117,7 @@ test('the shift-close letter gets the employee and owner preferred_locale; an un
     readNotificationLocales.mockResolvedValue(new Map([['staff-user', 'en']]));
     sendShiftCloseNotification.mockResolvedValue(undefined);
     expect(await close(supabase, [submitted])).toMatchObject({ ok: true });
+    expect(jest.requireMock('@/lib/notifications/shiftNotificationOutbox').scheduleShiftCloseNotification).toHaveBeenCalledWith(admin, 'shift-1', expect.any(Function));
     expect(readNotificationLocales).toHaveBeenCalledWith(admin, ['staff-user', 'owner-user']);
     expect(sendShiftCloseNotification).toHaveBeenCalledWith(expect.objectContaining({
         staffName: 'Aida', staffEmail: 'staff-user@example.invalid', staffLocale: 'en', ownerEmail: 'owner-user@example.invalid', ownerLocale: undefined,

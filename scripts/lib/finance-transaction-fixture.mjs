@@ -120,6 +120,8 @@ export async function setupFinanceFixture(sql) {
  await sql(await migration('20261215090000_shift_settle_on_close.sql'));
  // 20261216090000/20261216090100: line payment method, tip and discount; terms frozen at open; cash report and export.
  for(const name of ['20261216090000_finance_lines_and_frozen_terms.sql','20261216090100_finance_cash_report_and_export.sql']) await sql(await migration(name));
+ // 20261217090000: the shift-close letter is enqueued by the close (finance wave 2b).
+ await sql(await migration('20261217090000_shift_notification_outbox.sql'));
  await sql(`grant usage on schema public,auth to anon,authenticated,service_role;
  grant execute on function auth.uid(),auth.role() to anon,authenticated,service_role;
  grant all on all tables in schema public,auth to service_role;

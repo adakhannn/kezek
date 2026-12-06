@@ -2,6 +2,7 @@ import { isShiftDurationWithinDay } from '@core-domain/finance/guarantee';
 import type { SupabaseClient } from '@supabase/supabase-js';
 
 import { logError } from '@/lib/log';
+import { scheduleShiftCloseNotification } from '@/lib/notifications/shiftNotificationOutbox';
 import { readNotificationLocales, sendShiftCloseNotification } from '@/lib/notifications/shiftNotifications';
 import { measurePerformance } from '@/lib/performanceServer';
 import { readStaffPrivateFields } from '@/lib/staffPrivateFields';
@@ -277,7 +278,8 @@ export async function runStaffShiftClose(params: {
         };
     }
 
-    if (typedResult.action !== 'already_closed') await queueShiftCloseNotification({
+    // The close enqueued the letter in its transaction (20261217090000); it goes out after the response.
+    if (typedResult.action !== 'already_closed') await scheduleShiftCloseNotification(admin, existing.id, () => queueShiftCloseNotification({
         admin,
         bizId,
         ymd: existing.shift_date,
@@ -285,7 +287,7 @@ export async function runStaffShiftClose(params: {
         financials,
         itemsCount: items.length,
         hoursWorked: hoursWorked ?? 0,
-    }).catch((error) => logError('StaffShiftCloseService', 'Notification failed after committed close', error));
+    })).catch((error) => logError('StaffShiftCloseService', 'Notification failed after committed close', error));
 
     return {
         ok: true,

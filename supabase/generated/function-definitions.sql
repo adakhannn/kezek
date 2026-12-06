@@ -524,6 +524,32 @@ end;
 $function$
 ;
 
+-- signature: private.enqueue_shift_close_notification()
+CREATE OR REPLACE FUNCTION private.enqueue_shift_close_notification()
+ RETURNS trigger
+ LANGUAGE plpgsql
+ SECURITY DEFINER
+ SET search_path TO 'pg_catalog', 'public'
+AS $function$
+declare v_recipients uuid[];
+begin
+    select coalesce(array_agg(distinct u) filter (where u is not null), '{}') into v_recipients
+    from (
+        select st.user_id as u from public.staff st where st.id = new.staff_id and st.biz_id = new.biz_id
+        union all
+        select b.owner_id from public.businesses b where b.id = new.biz_id
+    ) r;
+    insert into public.shift_notification_outbox (shift_id, biz_id, event, recipient_user_ids)
+    values (new.id, new.biz_id, 'shift_closed', v_recipients)
+    on conflict (shift_id, event) do update set
+        status = 'pending', attempts = 0, next_attempt_at = now(), recipient_user_ids = excluded.recipient_user_ids,
+        sent_user_ids = '{}', lease_token = null, lease_expires_at = null, last_error = null, sent_at = null,
+        updated_at = now();
+    return null;
+end;
+$function$
+;
+
 -- signature: private.ensure_staff_role()
 CREATE OR REPLACE FUNCTION private.ensure_staff_role()
  RETURNS trigger
@@ -4692,6 +4718,38 @@ end;
 $function$
 ;
 
+-- signature: public.claim_shift_notifications(integer,integer,uuid)
+CREATE OR REPLACE FUNCTION public.claim_shift_notifications(p_limit integer DEFAULT 20, p_lease_seconds integer DEFAULT 90, p_shift_id uuid DEFAULT NULL::uuid)
+ RETURNS SETOF public.shift_notification_outbox
+ LANGUAGE plpgsql
+ SECURITY DEFINER
+ SET search_path TO 'pg_catalog', 'public'
+AS $function$
+begin
+    if coalesce(nullif(current_setting('role', true), 'none'), session_user) not in ('service_role', 'postgres', 'supabase_admin') then
+        raise exception using errcode = '42501', message = 'OUTBOX_FORBIDDEN';
+    end if;
+    if p_limit is null or p_limit not between 1 and 100 or p_lease_seconds is null or p_lease_seconds not between 10 and 600 then
+        raise exception using errcode = '22023', message = 'OUTBOX_ARGUMENT_INVALID';
+    end if;
+    return query
+    update public.shift_notification_outbox o set
+        status = 'processing', lease_token = gen_random_uuid(),
+        lease_expires_at = now() + make_interval(secs => p_lease_seconds),
+        attempts = least(o.attempts + 1, 100), updated_at = now()
+    where o.id in (
+        select c.id from public.shift_notification_outbox c
+        where (p_shift_id is null or c.shift_id = p_shift_id)
+          and ((c.status = 'pending' and c.next_attempt_at <= now())
+            or (c.status = 'processing' and c.lease_expires_at < now()))
+        order by c.next_attempt_at, c.id
+        limit p_limit
+        for update skip locked)
+    returning o.*;
+end;
+$function$
+;
+
 -- signature: public.claim_whatsapp_inbox(text,integer)
 CREATE OR REPLACE FUNCTION public.claim_whatsapp_inbox(p_receiver text, p_limit integer DEFAULT 4)
  RETURNS TABLE(id uuid, lease_token uuid, attempts integer)
@@ -6862,6 +6920,43 @@ begin
     update public.cron_executions set outcome=p_outcome,http_status=p_http_status,error_code=p_error_code,
         completed_at=clock_timestamp() where id=p_id;
 end $function$
+;
+
+-- signature: public.finish_shift_notification(uuid,uuid,text,text,uuid[])
+CREATE OR REPLACE FUNCTION public.finish_shift_notification(p_id uuid, p_lease_token uuid, p_outcome text, p_error text DEFAULT NULL::text, p_sent_user_ids uuid[] DEFAULT '{}'::uuid[])
+ RETURNS text
+ LANGUAGE plpgsql
+ SECURITY DEFINER
+ SET search_path TO 'pg_catalog', 'public'
+AS $function$
+declare v_row public.shift_notification_outbox%rowtype; v_status text;
+begin
+    if coalesce(nullif(current_setting('role', true), 'none'), session_user) not in ('service_role', 'postgres', 'supabase_admin') then
+        raise exception using errcode = '42501', message = 'OUTBOX_FORBIDDEN';
+    end if;
+    if p_outcome is null or p_outcome not in ('sent', 'skipped', 'retry', 'failed') then
+        raise exception using errcode = '22023', message = 'OUTBOX_ARGUMENT_INVALID';
+    end if;
+    select * into v_row from public.shift_notification_outbox where id = p_id for update;
+    if not found or v_row.status <> 'processing' or v_row.lease_token is distinct from p_lease_token then
+        raise exception using errcode = '40001', message = 'OUTBOX_LEASE_LOST';
+    end if;
+    v_status := case when p_outcome = 'retry' and v_row.attempts >= 8 then 'failed'
+        when p_outcome = 'retry' then 'pending' else p_outcome end;
+    update public.shift_notification_outbox set
+        status = v_status,
+        sent_user_ids = (select coalesce(array_agg(distinct u), '{}') from unnest(sent_user_ids || coalesce(p_sent_user_ids, '{}')) u
+            where u = any(recipient_user_ids)),
+        next_attempt_at = case when v_status = 'pending'
+            then now() + least(interval '12 hours', interval '5 minutes' * power(2, greatest(v_row.attempts - 1, 0))) else next_attempt_at end,
+        lease_token = null, lease_expires_at = null,
+        last_error = case when v_status in ('sent', 'skipped') then null else left(p_error, 200) end,
+        sent_at = case when v_status = 'sent' then now() else sent_at end,
+        updated_at = now()
+    where id = p_id;
+    return v_status;
+end;
+$function$
 ;
 
 -- signature: public.get_api_metrics_stats(text,integer,text)

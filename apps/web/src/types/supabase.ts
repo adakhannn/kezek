@@ -3431,6 +3431,84 @@ export type Database = {
                     }
                 ];
             };
+            "shift_notification_outbox": {
+                Row: {
+                    "attempts": number;
+                    "biz_id": string;
+                    "created_at": string;
+                    "event": string;
+                    "id": string;
+                    "last_error": string | null;
+                    "lease_expires_at": string | null;
+                    "lease_token": string | null;
+                    "next_attempt_at": string;
+                    "recipient_user_ids": (string)[];
+                    "sent_at": string | null;
+                    "sent_user_ids": (string)[];
+                    "shift_id": string;
+                    "status": string;
+                    "updated_at": string;
+                };
+                ComputedFields: never;
+                Insert: {
+                    "attempts"?: number;
+                    "biz_id": string;
+                    "created_at"?: string;
+                    "event": string;
+                    "id"?: string;
+                    "last_error"?: string | null;
+                    "lease_expires_at"?: string | null;
+                    "lease_token"?: string | null;
+                    "next_attempt_at"?: string;
+                    "recipient_user_ids"?: (string)[];
+                    "sent_at"?: string | null;
+                    "sent_user_ids"?: (string)[];
+                    "shift_id": string;
+                    "status"?: string;
+                    "updated_at"?: string;
+                };
+                Update: {
+                    "attempts"?: number;
+                    "biz_id"?: string;
+                    "created_at"?: string;
+                    "event"?: string;
+                    "id"?: string;
+                    "last_error"?: string | null;
+                    "lease_expires_at"?: string | null;
+                    "lease_token"?: string | null;
+                    "next_attempt_at"?: string;
+                    "recipient_user_ids"?: (string)[];
+                    "sent_at"?: string | null;
+                    "sent_user_ids"?: (string)[];
+                    "shift_id"?: string;
+                    "status"?: string;
+                    "updated_at"?: string;
+                };
+                Relationships: [
+                    {
+                        foreignKeyName: "shift_notification_outbox_biz_id_fkey";
+                        columns: [
+                            "biz_id"
+                        ];
+                        isOneToOne: false;
+                        referencedRelation: "businesses";
+                        referencedColumns: [
+                            "id"
+                        ];
+                    },
+                    {
+                        foreignKeyName: "shift_notification_outbox_shift_id_fkey";
+                        columns: [
+                            "shift_id"
+                        ];
+                        isOneToOne: false;
+                        referencedRelation: "staff_shifts";
+                        referencedColumns: [
+                            "id"
+                        ];
+                    }
+                ];
+            };
             "spatial_ref_sys": {
                 Row: {
                     "auth_name": string | null;
@@ -6661,6 +6739,36 @@ export type Database = {
                 };
                 Returns: Json;
             };
+            "claim_shift_notifications": {
+                Args: {
+                    "p_lease_seconds"?: number;
+                    "p_limit"?: number;
+                    "p_shift_id"?: string;
+                };
+                Returns: {
+                    "attempts": number;
+                    "biz_id": string;
+                    "created_at": string;
+                    "event": string;
+                    "id": string;
+                    "last_error": string | null;
+                    "lease_expires_at": string | null;
+                    "lease_token": string | null;
+                    "next_attempt_at": string;
+                    "recipient_user_ids": (string)[];
+                    "sent_at": string | null;
+                    "sent_user_ids": (string)[];
+                    "shift_id": string;
+                    "status": string;
+                    "updated_at": string;
+                }[];
+                SetofOptions: {
+                    from: "*";
+                    to: "shift_notification_outbox";
+                    isOneToOne: false;
+                    isSetofReturn: true;
+                };
+            };
             "claim_whatsapp_inbox": {
                 Args: {
                     "p_limit"?: number;
@@ -7061,6 +7169,16 @@ export type Database = {
                     "p_outcome": string;
                 };
                 Returns: undefined;
+            };
+            "finish_shift_notification": {
+                Args: {
+                    "p_error"?: string;
+                    "p_id": string;
+                    "p_lease_token": string;
+                    "p_outcome": string;
+                    "p_sent_user_ids"?: (string)[];
+                };
+                Returns: string;
             };
             "geometry": {
                 Args: {

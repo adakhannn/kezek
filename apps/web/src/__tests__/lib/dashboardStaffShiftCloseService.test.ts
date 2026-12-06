@@ -4,6 +4,8 @@ jest.mock('@/lib/performanceServer', () => ({
     measurePerformance: jest.fn((_operation, fn) => fn()),
 }));
 
+// The outbox is not in this database: the close sends the letter directly (legacy path).
+jest.mock('@/lib/notifications/shiftNotificationOutbox', () => ({ scheduleShiftCloseNotification: jest.fn((_admin: unknown, _shiftId: string, legacy: () => Promise<void>) => legacy()) }));
 jest.mock('@/lib/notifications/shiftNotifications', () => ({
     sendShiftCloseNotification: jest.fn(() => Promise.resolve()),
 }));

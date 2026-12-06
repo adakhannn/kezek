@@ -4,6 +4,8 @@ import { runDashboardStaffShiftClose } from '@/lib/dashboardStaffShiftCloseServi
 
 jest.mock('@/lib/performanceServer', () => ({ measurePerformance: (_name: string, fn: () => unknown) => fn() }));
 jest.mock('@/lib/log', () => ({ logError: jest.fn(), logDebug: jest.fn() }));
+// The outbox is not in this database: the close sends the letter directly (legacy path).
+jest.mock('@/lib/notifications/shiftNotificationOutbox', () => ({ scheduleShiftCloseNotification: jest.fn((_admin: unknown, _shiftId: string, legacy: () => Promise<void>) => legacy()) }));
 jest.mock('@/lib/notifications/shiftNotifications', () => ({ sendShiftCloseNotification: jest.fn(), readNotificationLocales: jest.fn() }));
 const { readNotificationLocales, sendShiftCloseNotification } = jest.requireMock('@/lib/notifications/shiftNotifications');
 

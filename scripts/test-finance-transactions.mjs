@@ -252,6 +252,25 @@ try {
  await assert.rejects(sql(`${asActor()} select export_shift_lines('${ids.biz}','${ids.otherOwner}','${day}','${cDate}',null);`),/FINANCE_FORBIDDEN/);
  await assert.rejects(sql(`${asActor()} select export_shift_lines('${ids.biz}','${ids.owner}','2025-01-01','${cDate}',null);`),/REPORT_SCOPE_OR_RANGE_INVALID/);
  console.log('PASS daily cash report and owner-only line export stay inside one business');
+ // 20261217090000: every close enqueued the letter once per shift (the re-close put it back to pending),
+ // for the master and the owner; the worker claims under a lease and retries with a growing delay.
+ const lastLine=text=>text.split('\n').at(-1);
+ assert.equal(await sql(`select count(*)||','||bool_and(status='pending')||','||bool_and(recipient_user_ids@>array['${ids.staffUser}','${ids.owner}']::uuid[]) from shift_notification_outbox where shift_id in ('${ids.shift}','${createdShift}')`),'2,true,true');
+ assert.equal(await sql(`select count(*) from shift_notification_outbox where shift_id='${ids.otherShift}' and recipient_user_ids=array['${ids.otherOwner}']::uuid[]`),'1');
+ // RLS without policies: even the fixture's blanket SELECT grant shows a user nothing.
+ assert.equal(lastLine(await sql(`${asActor(ids.owner,'authenticated')} select count(*) from shift_notification_outbox;`)),'0');
+ await assert.rejects(sql(`${asActor(ids.owner,'authenticated')} select * from claim_shift_notifications(10,90,null);`),/permission denied/);
+ const claimed=lastLine(await sql(`${asActor()} select id||' '||lease_token||' '||attempts from claim_shift_notifications(1,90,'${ids.shift}');`)).split(' ');
+ assert.equal(claimed[2],'1');
+ assert.equal(lastLine(await sql(`${asActor()} select count(*) from claim_shift_notifications(10,90,'${ids.shift}');`)),'0');
+ await assert.rejects(sql(`${asActor()} select finish_shift_notification('${claimed[0]}',gen_random_uuid(),'sent',null,'{}');`),/OUTBOX_LEASE_LOST/);
+ assert.equal(lastLine(await sql(`${asActor()} select finish_shift_notification('${claimed[0]}','${claimed[1]}','retry','provider_unavailable',array['${ids.staffUser}','${ids.client}']::uuid[]);`)),'pending');
+ assert.equal(await sql(`select sent_user_ids=array['${ids.staffUser}']::uuid[] and next_attempt_at>now()+interval '4 minutes' and last_error='provider_unavailable' from shift_notification_outbox where id='${claimed[0]}'`),'t');
+ // Eight attempts end in failed.
+ await sql(`update shift_notification_outbox set attempts=7,next_attempt_at=now()-interval '1 minute' where id='${claimed[0]}'`);
+ const lease=lastLine(await sql(`${asActor()} select lease_token from claim_shift_notifications(1,90,'${ids.shift}');`));
+ assert.equal(lastLine(await sql(`${asActor()} select finish_shift_notification('${claimed[0]}','${lease}','retry','provider_unavailable','{}');`)),'failed');
+ console.log('PASS shift-close letters enqueued by the close, service-only claim, lease, retry and give-up');
  await assertLiveFunctions(sql, { suite: 'test-finance-transactions.mjs' });
  console.log('PASS all isolated finance transaction regressions');
 } finally { if(created) await docker(['rm','--force',container]); }

@@ -10,6 +10,8 @@ jest.mock('@/lib/staffPrivateFields', () => ({ readStaffPrivateFields: jest.fn()
 jest.mock('@/lib/rateLimit', () => ({
     checkVerifiedPrincipalRateLimit: jest.fn(async () => ({success: true})), withRateLimit: jest.fn((_req, _config, handler) => handler()), RateLimitConfigs: { critical: {} } }));
 jest.mock('@/lib/performanceServer', () => ({ measurePerformance: jest.fn((_operation, fn) => fn()) }));
+// The outbox is not in this database: the close sends the letter directly (legacy path).
+jest.mock('@/lib/notifications/shiftNotificationOutbox', () => ({ scheduleShiftCloseNotification: jest.fn((_admin: unknown, _shiftId: string, legacy: () => Promise<void>) => legacy()) }));
 jest.mock('@/lib/notifications/shiftNotifications', () => ({ sendShiftCloseNotification: jest.fn(() => Promise.resolve()) }));
 jest.mock('@/lib/time', () => ({ TZ: 'Asia/Bishkek', formatDateInTz: jest.fn(() => '2024-01-15') }));
 

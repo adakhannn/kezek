@@ -6,7 +6,7 @@
 
 Для каждой пары есть один api-contract marker в тематическом справочнике. Это контроль полноты навигации; факты контракта сверены чтением исходников, runtime NOT_RUN.
 
-Контрольная сумма 722 исходных файлов (routes и явно связанные из справочников TS/JS/SQL/config): `eb36b4d8928dc41437a5a726c3b3eeac99bb33dc1bf640293d152a3af831d0ab`. Изменение этих файлов требует повторной сверки затронутого описания перед обновлением каталога. Транзитивные зависимости без прямой ссылки этим fingerprint не охвачены.
+Контрольная сумма 723 исходных файлов (routes и явно связанные из справочников TS/JS/SQL/config): `0567b517bab8a16f3b3bc1a7da530cf96294f8b005313cdc73a951295f485cdd`. Изменение этих файлов требует повторной сверки затронутого описания перед обновлением каталога. Транзитивные зависимости без прямой ссылки этим fingerprint не охвачены.
 
 [Руководство API](../../API_DOCUMENTATION.md) объясняет границы контрактов. Колонка «Делегирование» содержит вызванные из route функции с префиксом run и re-export; это указатель чтения, не полный граф вызовов или доказательство авторизации.
 
@@ -151,7 +151,7 @@
 | `/api/cron/analytics/daily` | GET, POST | [route](../../apps/web/src/app/api/cron/analytics/daily/route.ts) | [runAnalyticsDailyCronHttp](../../apps/web/src/lib/analyticsDailyCronHttpService.ts) | [справочник](OPERATIONS_AND_TELEMETRY.md) |
 | `/api/cron/analytics/hourly-load` | GET, POST | [route](../../apps/web/src/app/api/cron/analytics/hourly-load/route.ts) | [runAnalyticsHourlyLoadCronHttp](../../apps/web/src/lib/analyticsHourlyLoadCronHttpService.ts) | [справочник](OPERATIONS_AND_TELEMETRY.md) |
 | `/api/cron/billing-daily` | GET | [route](../../apps/web/src/app/api/cron/billing-daily/route.ts) | [runBillingDailyCronHttp](../../apps/web/src/lib/billing/billingCronService.ts) | [справочник](AUTH_AND_INTEGRATIONS.md) |
-| `/api/cron/booking-notifications` | GET | [route](../../apps/web/src/app/api/cron/booking-notifications/route.ts) | [runBookingNotificationWorker](../../apps/web/src/lib/notifications/outboxWorker.ts) | [справочник](AUTH_AND_INTEGRATIONS.md) |
+| `/api/cron/booking-notifications` | GET | [route](../../apps/web/src/app/api/cron/booking-notifications/route.ts) | [runBookingNotificationWorker](../../apps/web/src/lib/notifications/outboxWorker.ts)<br>[runShiftNotificationWorker](../../apps/web/src/lib/notifications/shiftNotificationOutbox.ts) | [справочник](AUTH_AND_INTEGRATIONS.md) |
 | `/api/cron/close-shifts` | GET | [route](../../apps/web/src/app/api/cron/close-shifts/route.ts) | [runCloseShiftsCronHttp](../../apps/web/src/lib/closeShiftsCronHttpService.ts) | [справочник](AUTH_AND_INTEGRATIONS.md) |
 | `/api/cron/data-retention` | GET | [route](../../apps/web/src/app/api/cron/data-retention/route.ts) | [runDataRetentionCronHttp](../../apps/web/src/lib/dataRetentionCronHttpService.ts) | [справочник](OPERATIONS_AND_TELEMETRY.md) |
 | `/api/cron/health-check-alerts` | GET | [route](../../apps/web/src/app/api/cron/health-check-alerts/route.ts) | [runHealthCheckAlertsCronHttp](../../apps/web/src/lib/healthCheckAlertsCronHttpService.ts) | [справочник](AUTH_AND_INTEGRATIONS.md) |
