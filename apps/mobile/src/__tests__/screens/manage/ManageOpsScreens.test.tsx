@@ -8,6 +8,7 @@ import ManageAnalyticsScreen from '../../../screens/manage/analytics/ManageAnaly
 import ManageBookingDetailsScreen from '../../../screens/manage/bookings/ManageBookingDetailsScreen';
 import ManageBookingsScreen from '../../../screens/manage/bookings/ManageBookingsScreen';
 import { resetCurrentBusiness } from '../../../screens/manage/currentBusiness';
+import ManageCashReportScreen from '../../../screens/manage/finance/ManageCashReportScreen';
 import ManageFinanceScreen from '../../../screens/manage/finance/ManageFinanceScreen';
 import ManageOverviewScreen from '../../../screens/manage/overview/ManageOverviewScreen';
 import ManageRoleApplicationsScreen from '../../../screens/manage/roleApplications/ManageRoleApplicationsScreen';
@@ -211,6 +212,45 @@ describe('business management screens', () => {
         expect(screen.getByText('Чаевые')).toBeTruthy();
         expect(screen.getByText('300 сом')).toBeTruthy();
         expect(screen.getByText(/Предварительно: 500 сом/)).toBeTruthy();
+        fireEvent.press(screen.getByTestId('finance-cash-report'));
+        expect(mockNavigate).toHaveBeenCalledWith('ManageCashReport', { bizId: 'biz-1', bizName: 'Low Fade', tz: 'Asia/Bishkek' });
+    });
+
+    test('daily cash per branch: payment split, tips apart, cash expected, open shifts preliminary, CSV on the website', async () => {
+        const branch = (overrides: Record<string, unknown>) => ({
+            branchId: 'br-1', branchName: 'Центр', cash: 3000, card: 1000, transfer: 500, nonCash: 1500, packageAmount: 0, packageVisits: 0,
+            tips: 400, cashPayouts: 0, expectedCash: 3000, linesCount: 6, shiftsCount: 2, openShifts: 1, ...overrides,
+        });
+        mockApi((endpoint) => endpoint.startsWith('/api/dashboard/finance/cash-report') ? {
+            ok: true,
+            data: { date: '2026-12-06', branches: [branch({}), branch({ branchId: 'br-2', branchName: 'Пустой', linesCount: 0, cash: 0, nonCash: 0, tips: 0, expectedCash: 0, openShifts: 0 })] },
+        } : { ok: true });
+        renderScreen(ManageCashReportScreen);
+
+        expect(await screen.findByText('Центр')).toBeTruthy();
+        expect(api).toHaveBeenCalledWith('/api/dashboard/finance/cash-report');
+        // A branch without lines is left out.
+        expect(screen.queryByText('Пустой')).toBeNull();
+        expect(screen.getByText('Безналичные (карта и перевод)')).toBeTruthy();
+        expect(screen.getByText('1 500 сом')).toBeTruthy();
+        expect(screen.getByText('Ожидается в кассе')).toBeTruthy();
+        expect(screen.getAllByText('3 000 сом').length).toBe(2);
+        expect(screen.getByText('Открытых смен: 1 — суммы предварительные')).toBeTruthy();
+        expect(screen.getByText('Чаевые отдаются мастеру и в кассу не входят.')).toBeTruthy();
+        expect(screen.getByTestId('cash-report-export-hint')).toBeTruthy();
+    });
+
+    test('daily cash without lines offers the previous day; a failure is an error with retry', async () => {
+        mockApi((endpoint) => endpoint.startsWith('/api/dashboard/finance/cash-report')
+            ? { ok: true, data: { date: '2026-12-06', branches: [] } }
+            : { ok: true });
+        renderScreen(ManageCashReportScreen);
+        fireEvent.press(await screen.findByText('Предыдущий день'));
+        await waitFor(() => expect(api).toHaveBeenCalledWith('/api/dashboard/finance/cash-report?date=2026-12-05'));
+
+        mockApi(() => { throw Object.assign(new Error('boom'), { status: 500 }); });
+        fireEvent.press(await screen.findByText('Предыдущий день'));
+        expect(await screen.findByText('Не удалось загрузить кассу за день')).toBeTruthy();
     });
 
     test('staff applications: approve into a branch with the website body', async () => {

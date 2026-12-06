@@ -112,3 +112,51 @@ export async function fetchAllStaffFinance(period: FinancePeriod, anchor: string
         preliminary: response.data.preliminary ?? response.data.totalStats?.preliminary ?? null,
     };
 }
+
+/** One branch of the daily cash report (GET /api/dashboard/finance/cash-report, wave 2a). */
+export type CashReportBranch = {
+    branchId: string;
+    branchName: string;
+    cash: number;
+    card: number;
+    transfer: number;
+    nonCash: number;
+    packageAmount: number;
+    packageVisits: number;
+    tips: number;
+    cashPayouts: number;
+    expectedCash: number;
+    linesCount: number;
+    shiftsCount: number;
+    openShifts: number;
+};
+
+export type CashReport = { date: string; branches: CashReportBranch[] };
+
+const num = (value: unknown) => (typeof value === 'number' && Number.isFinite(value) ? value : Number(value) || 0);
+
+/** The cash of a day per branch (managers); without `date` the server takes today of the business. */
+export async function fetchCashReport(date: string | null): Promise<CashReport> {
+    const query = date ? `?date=${encodeURIComponent(date)}` : '';
+    const response = await apiRequest<Envelope<{ date?: string; branches?: Partial<CashReportBranch>[] }>>(`/api/dashboard/finance/cash-report${query}`);
+    if (!response?.ok || !response.data) throw new Error(response?.message || response?.error || 'Cash report response without data');
+    return {
+        date: response.data.date ?? date ?? '',
+        branches: (response.data.branches ?? []).map((branch) => ({
+            branchId: String(branch.branchId ?? ''),
+            branchName: String(branch.branchName ?? ''),
+            cash: num(branch.cash),
+            card: num(branch.card),
+            transfer: num(branch.transfer),
+            nonCash: num(branch.nonCash),
+            packageAmount: num(branch.packageAmount),
+            packageVisits: num(branch.packageVisits),
+            tips: num(branch.tips),
+            cashPayouts: num(branch.cashPayouts),
+            expectedCash: num(branch.expectedCash),
+            linesCount: num(branch.linesCount),
+            shiftsCount: num(branch.shiftsCount),
+            openShifts: num(branch.openShifts),
+        })),
+    };
+}

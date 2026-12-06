@@ -50,6 +50,7 @@ import ManageBookingDetailsScreen from '../screens/manage/bookings/ManageBooking
 import ManageBookingsScreen from '../screens/manage/bookings/ManageBookingsScreen';
 import ManageFinanceScreen from '../screens/manage/finance/ManageFinanceScreen';
 import ManageFinanceStaffScreen from '../screens/manage/finance/ManageFinanceStaffScreen';
+import ManageCashReportScreen from '../screens/manage/finance/ManageCashReportScreen';
 import ManageOverviewScreen from '../screens/manage/overview/ManageOverviewScreen';
 import ManageRoleApplicationsScreen from '../screens/manage/roleApplications/ManageRoleApplicationsScreen';
 import ManageVisitPackagePlanScreen from '../screens/manage/visitPackages/ManageVisitPackagePlanScreen';
@@ -173,6 +174,7 @@ const MANAGE_OPS_SCREENS = [
     { name: 'ManageBookingDetails', component: withSessionGate(ManageBookingDetailsScreen, 'workspace'), title: 'ops.bookings.details.title' },
     { name: 'ManageAnalytics', component: withSessionGate(ManageAnalyticsScreen, 'workspace'), title: 'ops.menu.analytics' },
     { name: 'ManageFinance', component: withSessionGate(ManageFinanceScreen, 'workspace'), title: 'ops.menu.finance' },
+    { name: 'ManageCashReport', component: withSessionGate(ManageCashReportScreen, 'workspace'), title: 'finance.cash.title' },
     { name: 'ManageFinanceStaff', component: withSessionGate(ManageFinanceStaffScreen, 'workspace'), title: 'ops.menu.financeStaff' },
     { name: 'ManageVisitPackages', component: withSessionGate(ManageVisitPackagesScreen, 'workspace'), title: 'ops.menu.visitPackages' },
     { name: 'ManageVisitPackagePlan', component: withSessionGate(ManageVisitPackagePlanScreen, 'workspace'), title: 'ops.menu.visitPackagePlan' },

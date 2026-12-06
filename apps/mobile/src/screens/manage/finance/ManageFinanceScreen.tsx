@@ -9,7 +9,7 @@ import Avatar from '../../../components/ui/Avatar';
 import { StatusPill } from '../../../components/ui/Badge';
 import ChipGroup from '../../../components/ui/ChipGroup';
 import EmptyState from '../../../components/ui/EmptyState';
-import ListRow from '../../../components/ui/ListRow';
+import ListRow, { ListGroup } from '../../../components/ui/ListRow';
 import Screen from '../../../components/ui/Screen';
 import ScreenIntro from '../../../components/ui/ScreenIntro';
 import Section from '../../../components/ui/Section';
@@ -99,6 +99,16 @@ export default function ManageFinanceScreen() {
                     onAnchorChange={setAnchor}
                     onRefresh={() => void query.refetch()}
                 />
+                <ListGroup>
+                    <ListRow
+                        icon="cash-outline"
+                        iconTone="success"
+                        title={t('finance.cash.title')}
+                        subtitle={t('finance.cash.open')}
+                        onPress={() => navigation.navigate('ManageCashReport', { bizId: params.bizId, bizName: params.bizName, tz: params.tz ?? null })}
+                        testID="finance-cash-report"
+                    />
+                </ListGroup>
                 {(data?.branches ?? []).length > 0 ? (
                     <ChipGroup
                         options={[{ key: 'all', label: t('ops.finance.branch.all') }, ...(data?.branches ?? []).map((branch) => ({ key: branch.id, label: branch.name }))]}

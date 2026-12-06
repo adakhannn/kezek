@@ -79,6 +79,7 @@ export type RootStackParamList = {
     ManageBookingDetails: ManageRouteParams & { bookingId: string };
     ManageAnalytics: ManageRouteParams;
     ManageFinance: ManageRouteParams;
+    ManageCashReport: ManageRouteParams;
     /** One master's finance stats of the period (the website's /api/dashboard/finance/[id]/stats). */
     /** Old route: replaces itself with ManageStaffFinanceStats. */
     ManageFinanceStaff: ManageRouteParams & { staffId: string; staffName?: string | null };
