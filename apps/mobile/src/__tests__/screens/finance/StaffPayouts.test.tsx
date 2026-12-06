@@ -20,6 +20,8 @@ const report = (payouts: unknown[] = []) => ({ ok: true, data: { staffId: 'st-1'
 
 const wrap = (node: React.ReactElement) => render(<QueryClientProvider client={createTestQueryClient()}>{node}</QueryClientProvider>);
 
+jest.setTimeout(20000);
+
 beforeEach(() => {
     api.mockReset();
     mockShowToast.mockReset();

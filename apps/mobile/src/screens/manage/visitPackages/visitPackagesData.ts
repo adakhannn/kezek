@@ -25,6 +25,8 @@ export type VisitPackagePlan = {
     service_id: string | null;
     branch_ids: string[] | null;
     is_active: boolean;
+    /** Sale price (wave 2b): the package is a prepayment; null: a discount card. Absent on an older server. */
+    price?: number | null;
 };
 
 export type SoldPackage = {
@@ -54,6 +56,8 @@ export type PlanForm = {
     service_id: string | null;
     branch_ids: string[] | null;
     is_active?: boolean;
+    /** The sale price; null keeps the plan a discount card. */
+    price: number | null;
 };
 
 /** A new package type starts as on the website: 5 visits, 30 days, 10 % off, any service, all branches. */
@@ -67,6 +71,7 @@ export const NEW_PLAN_FORM: PlanForm = {
     discount_value: 10,
     service_id: null,
     branch_ids: null,
+    price: null,
 };
 
 /** The first problem of the form, in the website's order and wording; null when it can be saved. */
@@ -76,7 +81,20 @@ export function planFormError(form: PlanForm, t: Translate): string | null {
     if (!Number.isFinite(form.validity_days) || form.validity_days < 1 || form.validity_days > 3650) return t('ops.packages.form.error.validityDays');
     if (form.discount_type === 'percent' && form.discount_value > 100) return t('ops.packages.form.error.percentMax');
     if (!Number.isFinite(form.discount_value) || form.discount_value < 0 || form.discount_value > 100000) return t('ops.packages.form.error.discountRange');
+    if (form.price !== null && !isValidPlanPrice(form.price)) return t('ops.packages.form.error.price');
     return null;
+}
+
+/** A sale price: above 0, at most 100 000 000, whole tyiyn (the server's rule). */
+export function isValidPlanPrice(price: number): boolean {
+    return Number.isFinite(price) && price > 0 && price <= 100_000_000 && Math.abs(Math.round(price * 100) - price * 100) < 1e-6;
+}
+
+/** The price field: empty is a discount card (null); a comma is the decimal mark; NaN when unreadable. */
+export function parsePlanPrice(value: string): number | null {
+    const normalized = value.replace(/\s/g, '').replace(',', '.');
+    if (!normalized) return null;
+    return /^\d+(\.\d+)?$/.test(normalized) ? Number(normalized) : Number.NaN;
 }
 
 /** The body of POST (create) or PATCH (edit) /api/dashboard/visit-package-plans. */
@@ -91,6 +109,8 @@ export function planPayload(form: PlanForm, isEdit: boolean) {
         discount_value: form.discount_value,
         service_id: form.service_id || null,
         branch_ids: form.branch_ids && form.branch_ids.length > 0 ? form.branch_ids : null,
+        // Sent on create and edit, as on the website: null turns the plan back into a discount card.
+        price: form.price,
         ...(isEdit && form.is_active !== undefined ? { is_active: form.is_active } : {}),
     };
 }
@@ -119,11 +139,14 @@ export function formatBinding(plan: Pick<VisitPackagePlan, 'service_id' | 'branc
 }
 
 /** "Visits: 5, Validity (days): 30, Discount: 10%" as the sale dialog describes a plan. */
-export function planTerms(plan: Pick<VisitPackagePlan, 'visit_count' | 'validity_days' | 'discount_type' | 'discount_value'>, t: Translate): string {
+export function planTerms(plan: Pick<VisitPackagePlan, 'visit_count' | 'validity_days' | 'discount_type' | 'discount_value' | 'price'>, t: Translate): string {
+    // A priced plan is a prepayment: its price is the term; a priceless plan shows its discount.
     return [
         `${t('ops.packages.sell.visitsLabel')}: ${plan.visit_count}`,
         `${t('ops.packages.sell.validityDaysLabel')}: ${plan.validity_days}`,
-        plan.discount_type === 'percent'
+        plan.price != null
+            ? `${t('ops.packages.sell.priceLabel')}: ${formatMoney(plan.price, t)}`
+            : plan.discount_type === 'percent'
             ? `${t('ops.packages.sell.discountLabel')}: ${plan.discount_value}%`
             : `${t('ops.packages.sell.pricePerVisitLabel')}: ${formatMoney(plan.discount_value, t)}`,
     ].join(', ');
@@ -139,7 +162,7 @@ type Envelope<T> = { ok?: boolean; data?: T; message?: string };
 export async function fetchPlans(): Promise<VisitPackagePlan[]> {
     const response = await apiRequest<Envelope<{ plans?: VisitPackagePlan[] }>>('/api/dashboard/visit-package-plans');
     if (!response?.ok || !Array.isArray(response.data?.plans)) throw new Error('Unexpected plans response');
-    return response.data.plans.map((plan) => ({ ...plan, discount_value: Number(plan.discount_value) }));
+    return response.data.plans.map((plan) => ({ ...plan, discount_value: Number(plan.discount_value), price: plan.price == null ? null : Number(plan.price) }));
 }
 
 export async function fetchSoldPackages(status: SoldStatusFilter, branchId: string): Promise<SoldPackage[]> {
@@ -186,7 +209,7 @@ export async function fetchPlanFormOptions(bizId: string, planId?: string): Prom
         planId
             ? supabase
                   .from('visit_package_plans')
-                  .select('id,name_ru,name_ky,name_en,visit_count,validity_days,discount_type,discount_value,service_id,branch_ids,is_active')
+                  .select('id,name_ru,name_ky,name_en,visit_count,validity_days,discount_type,discount_value,service_id,branch_ids,is_active,price')
                   .eq('id', planId)
                   .eq('biz_id', bizId)
                   .maybeSingle()
@@ -200,7 +223,7 @@ export async function fetchPlanFormOptions(bizId: string, planId?: string): Prom
     return {
         branches: (branches.data ?? []) as PlanFormOptions['branches'],
         services: (services.data ?? []) as PlanFormOptions['services'],
-        plan: row ? { ...row, discount_value: Number(row.discount_value) } : null,
+        plan: row ? { ...row, discount_value: Number(row.discount_value), price: row.price == null ? null : Number(row.price) } : null,
     };
 }
 
@@ -209,11 +232,17 @@ export function newSaleKey(): string {
     return Crypto.randomUUID();
 }
 
-export async function sellPackage(clientId: string, planId: string, idempotencyKey: string): Promise<void> {
+export type SalePaymentMethod = 'cash' | 'card' | 'transfer';
+
+/**
+ * The sale; `paymentMethod` is sent only for a priced plan (a prepayment), as on the website — a
+ * discount card takes no money at the sale.
+ */
+export async function sellPackage(clientId: string, planId: string, idempotencyKey: string, paymentMethod?: SalePaymentMethod): Promise<void> {
     const response = await apiRequest<Envelope<unknown>>(`/api/dashboard/clients/${encodeURIComponent(clientId)}/visit-packages`, {
         method: 'POST',
         headers: { 'Content-Type': 'application/json', 'Idempotency-Key': idempotencyKey },
-        body: JSON.stringify({ plan_id: planId }),
+        body: JSON.stringify(paymentMethod ? { plan_id: planId, payment_method: paymentMethod } : { plan_id: planId }),
     });
     if (!response?.ok) throw new Error(response?.message || 'Sale failed');
 }

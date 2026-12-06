@@ -4,6 +4,7 @@ import { SafeAreaInsetsContext } from 'react-native-safe-area-context';
 import { useQuery } from '@tanstack/react-query';
 
 import Button from '../../../components/ui/Button';
+import ChipGroup from '../../../components/ui/ChipGroup';
 import EmptyState from '../../../components/ui/EmptyState';
 import FeedbackBanner from '../../../components/ui/FeedbackBanner';
 import { RadioRow } from '../../../components/ui/SelectionRow';
@@ -15,7 +16,13 @@ import { useLanguage } from '../../../i18n';
 import { getErrorMessage } from '../../../lib/errors';
 import { planErrorMessage } from '../billing/planErrors';
 import { ui } from '../opsKit/ui';
-import { fetchPlans, newSaleKey, planName, planTerms, sellPackage } from './visitPackagesData';
+import { fetchPlans, newSaleKey, planName, planTerms, sellPackage, type SalePaymentMethod } from './visitPackagesData';
+
+const SALE_METHODS: { key: SalePaymentMethod; label: 'finance.payment.cash' | 'finance.payment.card' | 'finance.payment.transfer' }[] = [
+    { key: 'cash', label: 'finance.payment.cash' },
+    { key: 'card', label: 'finance.payment.card' },
+    { key: 'transfer', label: 'finance.payment.transfer' },
+];
 
 
 /** The website's "Sell a package" dialog (QuickDesk, an existing client): one active package type for this client. */
@@ -35,6 +42,8 @@ export default function SellPackageModal({
     const { t, locale } = useLanguage();
     const { showToast } = useToast();
     const [planId, setPlanId] = useState('');
+    // How the client paid for a priced plan (a prepayment); a discount card takes no money.
+    const [paymentMethod, setPaymentMethod] = useState<SalePaymentMethod>('cash');
     const [selling, setSelling] = useState(false);
     const [error, setError] = useState<string | null>(null);
     // One key per sale attempt (API-11): a retry after a lost answer cannot sell a second package.
@@ -45,11 +54,14 @@ export default function SellPackageModal({
         enabled: visible,
     });
     const active = (plans.data ?? []).filter((plan) => plan.is_active);
+    const selectedPlan = active.find((plan) => plan.id === planId) ?? null;
+    const priced = selectedPlan?.price != null;
 
     useEffect(() => {
         if (!visible) return;
         setError(null);
         setSelling(false);
+        setPaymentMethod('cash');
         saleKey.current = null;
     }, [visible]);
     useEffect(() => {
@@ -61,11 +73,13 @@ export default function SellPackageModal({
             showToast(t('ops.packages.sell.selectPlan'), 'error');
             return;
         }
-        if (saleKey.current?.planId !== planId) saleKey.current = { planId, key: newSaleKey() };
+        // A new key when the plan or the payment method changes: the server would replay the first sale otherwise.
+        const attempt = priced ? `${planId}:${paymentMethod}` : planId;
+        if (saleKey.current?.planId !== attempt) saleKey.current = { planId: attempt, key: newSaleKey() };
         setSelling(true);
         setError(null);
         try {
-            await sellPackage(clientId, planId, saleKey.current.key);
+            await sellPackage(clientId, planId, saleKey.current.key, priced ? paymentMethod : undefined);
             saleKey.current = null;
             showToast(t('ops.packages.sell.success'), 'success');
             onClose();
@@ -110,6 +124,21 @@ export default function SellPackageModal({
                                         testID={`sell-plan-${plan.id}`}
                                     />
                                 ))}
+                            </View>
+                        ) : null}
+                        {priced ? (
+                            <View style={styles.choices}>
+                                <Text style={ui.overline}>{t('ops.packages.sell.paymentMethod')}</Text>
+                                <ChipGroup
+                                    layout="wrap"
+                                    options={SALE_METHODS.map((method) => ({ key: method.key, label: t(method.label) }))}
+                                    value={paymentMethod}
+                                    onChange={setPaymentMethod}
+                                    accessibilityLabel={t('ops.packages.sell.paymentMethod')}
+                                    disabled={selling}
+                                    testID="sell-payment"
+                                />
+                                {paymentMethod === 'transfer' ? <Text style={ui.muted}>{t('finance.payment.transferHint')}</Text> : null}
                             </View>
                         ) : null}
                     </ScrollView>

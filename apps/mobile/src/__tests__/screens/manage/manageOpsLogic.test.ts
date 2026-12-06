@@ -153,7 +153,7 @@ describe('visit packages', () => {
         const form = { ...NEW_PLAN_FORM, name_ru: ' 5 визитов ', name_ky: ' ', branch_ids: [], is_active: false };
         expect(planPayload(form, false)).toEqual({
             name_ru: '5 визитов', name_ky: null, name_en: null, visit_count: 5, validity_days: 30,
-            discount_type: 'percent', discount_value: 10, service_id: null, branch_ids: null,
+            discount_type: 'percent', discount_value: 10, service_id: null, branch_ids: null, price: null,
         });
         expect(planPayload(form, true)).toMatchObject({ is_active: false });
         expect(toggleBranch(null, 'a')).toEqual(['a']);

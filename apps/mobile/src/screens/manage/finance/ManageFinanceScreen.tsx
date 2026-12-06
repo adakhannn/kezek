@@ -22,6 +22,7 @@ import { useCurrentBusinessReady } from '../opsKit/format';
 import { formatMoney, formatShare } from '../opsKit/money';
 import { LoadError, ScreenSkeleton } from '../opsKit/ui';
 import { fetchAllStaffFinance, type FinancePeriod, type StaffStat } from './financeData';
+import FinancePackagesSection from './FinancePackagesSection';
 import FinancePayoutsSection from './FinancePayoutsSection';
 import FinancePeriodPicker from './FinancePeriodPicker';
 
@@ -221,6 +222,9 @@ export default function ManageFinanceScreen() {
                     period, date: anchor,
                 })}
             />
+
+            {/* «Продажи пакетов», «Аванс по пакетам (остаток)» and the visits with «Отменить списание». */}
+            <FinancePackagesSection bizId={params.bizId} period={period} anchor={shownAnchor} branchId={branchId} timeZone={params.tz} />
         </Screen>
     );
 }

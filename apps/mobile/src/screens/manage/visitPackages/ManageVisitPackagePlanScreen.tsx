@@ -24,7 +24,7 @@ import type { RootStackParamList } from '../../../navigation/types';
 import { planErrorMessage, usePlanErrorPrompt } from '../billing/planErrors';
 import { useCurrentBusinessReady } from '../opsKit/format';
 import { Field, LoadError, ui } from '../opsKit/ui';
-import { fetchPlanFormOptions, NEW_PLAN_FORM, planFormError, savePlan, toggleBranch, type PlanForm } from './visitPackagesData';
+import { fetchPlanFormOptions, NEW_PLAN_FORM, parsePlanPrice, planFormError, savePlan, toggleBranch, type PlanForm } from './visitPackagesData';
 
 /** A number typed in a field: digits only (and one decimal mark when allowed); empty is 0, as on the website. */
 export function parseFormNumber(value: string, decimal: boolean): number {
@@ -59,7 +59,7 @@ export default function ManageVisitPackagePlanScreen() {
         enabled: business.ready,
     });
     const [form, setForm] = useState<PlanForm | null>(isEdit ? null : NEW_PLAN_FORM);
-    const [texts, setTexts] = useState({ visit_count: '5', validity_days: '30', discount_value: '10' });
+    const [texts, setTexts] = useState({ visit_count: '5', validity_days: '30', discount_value: '10', price: '' });
     const [saving, setSaving] = useState(false);
     const [error, setError] = useState<string | null>(null);
 
@@ -77,8 +77,14 @@ export default function ManageVisitPackagePlanScreen() {
             service_id: plan.service_id,
             branch_ids: plan.branch_ids,
             is_active: plan.is_active,
+            price: plan.price ?? null,
         });
-        setTexts({ visit_count: String(plan.visit_count), validity_days: String(plan.validity_days), discount_value: String(plan.discount_value) });
+        setTexts({
+            visit_count: String(plan.visit_count),
+            validity_days: String(plan.validity_days),
+            discount_value: String(plan.discount_value),
+            price: plan.price != null ? String(plan.price) : '',
+        });
     }, [isEdit, options.data, form]);
 
     if (business.error) return <LoadError screen title={t('manager.manage.selectError')} onRetry={business.retry} />;
@@ -176,6 +182,18 @@ export default function ManageVisitPackagePlanScreen() {
                         testID="visit-plan-days"
                     />
                 </FieldRow>
+                {/* With a price the package is a prepayment (wave 2b); empty keeps it a discount card. */}
+                <FormField
+                    label={t('ops.packages.form.price')}
+                    suffix={t('ops.packages.form.unitSom')}
+                    value={texts.price}
+                    onChangeText={(value) => { setTexts((current) => ({ ...current, price: value })); update({ price: parsePlanPrice(value) }); }}
+                    keyboardType="decimal-pad"
+                    placeholder={t('ops.packages.form.pricePlaceholder')}
+                    hint={t('ops.packages.form.priceHint')}
+                    containerStyle={styles.flush}
+                    testID="visit-plan-price"
+                />
             </FieldGroup>
 
             <Section title={t('ops.packages.discount')} gap={space.md}>

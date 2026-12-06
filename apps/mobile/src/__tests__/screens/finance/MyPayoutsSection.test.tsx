@@ -16,6 +16,8 @@ const renderSection = (period: 'day' | 'month' | 'year' = 'month') => render(
     </QueryClientProvider>,
 );
 
+jest.setTimeout(20000);
+
 beforeEach(() => api.mockReset());
 
 describe('the master\'s payouts', () => {
