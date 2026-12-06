@@ -57,6 +57,10 @@ export type Shift = {
     hourly_rate?: number | null;
     guaranteed_amount?: number;
     topup_amount?: number;
+    discount_amount?: number;
+    tips_amount?: number;
+    /** Closed by the forgotten-shift cron: «Закрыта автоматически — проверьте часы». */
+    auto_closed?: boolean;
 };
 
 export type Stats = {

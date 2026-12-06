@@ -9,6 +9,9 @@ import {
     calculateTotalConsumables,
     calculateBaseShares,
     calculateDisplayShares,
+    calculateTopupAmount,
+    calculateTotalDiscount,
+    calculateTotalTips,
 } from '@/lib/financeDomain';
 
 export interface ShiftCalculations {
@@ -17,6 +20,12 @@ export interface ShiftCalculations {
     masterShare: number;
     salonShare: number;
     displayTotalAmount: number;
+    /** Promotion/package benefits: the master's percent is taken from turnover + discount. */
+    totalDiscount: number;
+    /** Tips: 100% to the master, shown apart from the share. */
+    totalTips: number;
+    /** «Доплата до минимума»: what the salon adds so the master gets the hourly minimum. */
+    topupAmount: number;
 }
 
 /**
@@ -36,6 +45,8 @@ export function useShiftCalculations(
         // Вычисляем суммы
         const totalAmount = calculateTotalServiceAmount(items);
         const totalConsumables = calculateTotalConsumables(items);
+        const totalDiscount = calculateTotalDiscount(items);
+        const totalTips = calculateTotalTips(items);
 
         // Для закрытой смены используем сохранённые значения из БД
         if (!isOpen && shift) {
@@ -52,15 +63,21 @@ export function useShiftCalculations(
                 masterShare: Math.round(masterShare * 100) / 100,
                 salonShare: Math.round(salonShare * 100) / 100,
                 displayTotalAmount: isOpen ? totalAmount : (shift.total_amount || 0),
+                totalDiscount: typeof shift.discount_amount === 'number' ? shift.discount_amount : totalDiscount,
+                totalTips: typeof shift.tips_amount === 'number' ? shift.tips_amount : totalTips,
+                topupAmount: Number(shift.topup_amount ?? 0),
             };
         }
 
-        // Вычисляем базовые доли
+        // Terms frozen at open live on the shift (20261216090000); the staff card is the fallback.
+        const percentMaster = typeof shift?.percent_master === 'number' ? shift.percent_master : staffPercentMaster;
+        const percentSalon = typeof shift?.percent_salon === 'number' ? shift.percent_salon : staffPercentSalon;
         const { masterShare: baseMasterShare, salonShare: baseSalonShare } = calculateBaseShares(
             totalAmount,
             totalConsumables,
-            staffPercentMaster,
-            staffPercentSalon
+            percentMaster,
+            percentSalon,
+            totalDiscount,
         );
 
         // Для открытой смены вычисляем с учетом гарантий
@@ -77,6 +94,9 @@ export function useShiftCalculations(
             masterShare,
             salonShare,
             displayTotalAmount: totalAmount,
+            totalDiscount,
+            totalTips,
+            topupAmount: isOpen && currentGuaranteedAmount !== null ? calculateTopupAmount(currentGuaranteedAmount, baseMasterShare) : 0,
         };
     }, [
         items,

@@ -16,6 +16,10 @@ export type StaffFinanceStatsShiftItem = {
     note: string | null;
     booking_id: string | null;
     created_at: string | null;
+    /** 20261216090000: promotion/package benefit, tip (100% to the master) and payment method. */
+    discount_amount?: number | null;
+    tip_amount?: number | null;
+    payment_method?: string | null;
 };
 
 export type StaffFinanceStatsShift = {
@@ -36,6 +40,11 @@ export type StaffFinanceStatsShift = {
     hourly_rate: number | null;
     guaranteed_amount: number;
     topup_amount?: number;
+    /** Tips of the lines: 100% to the master, apart from master_share. */
+    tips_amount?: number;
+    discount_amount?: number;
+    /** Closed by the forgotten-shift cron: «Закрыта автоматически — проверьте часы». */
+    auto_closed?: boolean;
     items: StaffFinanceStatsShiftItem[];
 };
 
@@ -57,6 +66,13 @@ export type StaffFinanceStatsPayload = {
     totalBaseSalonShare: number;
     totalGuaranteedAmount: number;
     totalTopupAmount?: number;
+    /** Tips of the closed shifts: 100% to the master, outside the turnover. */
+    totalTips?: number;
+    /** Open shifts computed as if closed now («предварительно»): not in the totals above. */
+    preliminary?: {
+        shifts: number; totalAmount: number; totalMaster: number; totalSalon: number;
+        totalConsumables: number; totalTips: number; totalTopup: number;
+    };
     hasGuaranteedPayment: boolean;
     shifts: StaffFinanceStatsShift[];
 };

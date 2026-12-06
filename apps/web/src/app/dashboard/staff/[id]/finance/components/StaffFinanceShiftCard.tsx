@@ -108,6 +108,14 @@ export function StaffFinanceShiftCard({
                                 ? t('finance.staffStats.status.open', 'Open')
                                 : t('finance.staffStats.status.closed', 'Closed')}
                         </span>
+                        {shift.status === 'open' ? (
+                            <span className="type-caption text-amber-700 dark:text-amber-300">{t('finance.preliminary', 'предварительно')}</span>
+                        ) : null}
+                        {shift.auto_closed ? (
+                            <span className="inline-flex rounded-full bg-amber-100 px-2 py-0.5 text-[10px] font-semibold text-amber-800 dark:bg-amber-900/40 dark:text-amber-200">
+                                {t('finance.autoClosed', 'Закрыта автоматически — проверьте часы')}
+                            </span>
+                        ) : null}
                         <span className="type-caption text-[var(--text-muted)]">
                             {shift.items.length} {t(`finance.staffStats.clientCount.${bookingCountForm(shift.items.length, locale === 'en' || locale === 'ky' ? locale : 'ru')}`, 'clients')}
                         </span>

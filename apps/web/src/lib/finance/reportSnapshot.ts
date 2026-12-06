@@ -15,6 +15,7 @@ export type ReportShift = {
     master_share?: number | null; salon_share?: number | null; late_minutes?: number | null;
     total_amount?: number | null; consumables_amount?: number | null; topup_amount?: number | null;
     hours_worked?: number | null; guaranteed_amount?: number | null;
+    discount_amount?: number | null; tips_amount?: number | null; terms_frozen_at?: string | null; auto_closed?: boolean | null;
     staff?: Pick<ReportStaff, 'hourly_rate' | 'percent_master' | 'percent_salon'>;
     items: StaffFinanceStatsShiftItem[];
 };
@@ -23,7 +24,9 @@ export type FinanceReport = {
     staff: ReportStaff[];
     shifts: ReportShift[];
     closedStats: Array<{ staff_id: string; closed_shifts: number; total_amount: number; total_master: number;
-        total_salon: number; total_consumables: number; total_late_minutes: number }>;
+        total_salon: number; total_consumables: number; total_late_minutes: number;
+        /** 20261216090000; absent before it is applied. */
+        total_tips?: number; total_topup?: number }>;
 };
 
 /** Service-only RPC: one tenant and at most 366 inclusive dates, no REST row-set cap. */

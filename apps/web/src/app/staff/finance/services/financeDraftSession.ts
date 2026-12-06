@@ -21,7 +21,7 @@ type DraftState = FinanceLedgerSnapshot & {
     error: string | null;
 };
 const identity = (item: ShiftItem) => item.id ?? item.clientId;
-const fields = ['clientName', 'serviceName', 'serviceAmount', 'consumablesAmount', 'bookingId'] as const;
+const fields = ['clientName', 'serviceName', 'serviceAmount', 'consumablesAmount', 'tipAmount', 'paymentMethod', 'discountAmount', 'bookingId'] as const;
 
 /** Apply acknowledged IDs/discounts only to fields the user has not edited since submission. */
 export function acknowledgeFinanceItems(current: ShiftItem[], submitted: ShiftItem[], persisted: ShiftItem[]): ShiftItem[] {

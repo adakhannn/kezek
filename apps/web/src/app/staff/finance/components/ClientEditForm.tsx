@@ -10,6 +10,10 @@ import { validateShiftItem } from '../utils/validation';
 import { useLanguage } from '@/app/_components/i18n/LanguageProvider';
 import { useBusinessTimeZone } from '@/components/BusinessTimeZoneContext';
 import { AlertBanner } from '@/components/ui/AlertBanner';
+import { formatMoney } from '@/lib/finance/financeFormat';
+
+/** A line paid by a visit package is set by the server (the benefit), never chosen by hand. */
+const MANUAL_PAYMENT_METHODS = ['cash', 'card', 'transfer'] as const;
 
 interface ClientEditFormProps {
     item: ShiftItem;
@@ -40,6 +44,12 @@ function ClientEditFormInner({
 }: ClientEditFormProps) {
     const tz = useBusinessTimeZone();
     const { t, locale } = useLanguage();
+    const tr = t as (key: string, fallback: string) => string;
+    // FINANCE_RULES: once saved, a booking row keeps its booking (the server rejects a relink or a
+    // removal with SHIFT_BOOKING_ROW_LOCKED). The booking the row had when the form opened is the saved one.
+    const [savedBookingId] = useState<string | null>(() => (item.id ? item.bookingId ?? null : null));
+    const bookingLocked = Boolean(savedBookingId);
+    const paymentMethod = item.paymentMethod ?? 'cash';
     
     // Валидация item с debounce для избежания лишних проверок
     const [validationErrors, setValidationErrors] = useState<{
@@ -255,7 +265,8 @@ function ClientEditFormInner({
                             }`}
                             value={item.bookingId ?? ''}
                             onChange={(e) => handleBookingChange(e.target.value || null)}
-                            disabled={!isOpen || isReadOnly}
+                            disabled={!isOpen || isReadOnly || bookingLocked}
+                            title={bookingLocked ? t('finance.bookingLocked', 'Запись уже сохранена в смене — её нельзя заменить') : undefined}
                         >
                             <option value="">{t('staff.finance.clients.selectFromBookings', 'Выберите клиента из записей...')}</option>
                             {bookings.map((b) => {
@@ -277,6 +288,11 @@ function ClientEditFormInner({
                                 );
                             })}
                         </select>
+                        {bookingLocked && (
+                            <p className="mt-1 text-xs text-gray-500 dark:text-gray-400">
+                                {t('finance.bookingLocked', 'Запись уже сохранена в смене — её нельзя заменить')}
+                            </p>
+                        )}
                         {!item.bookingId && (
                             <div className="mt-2">
                                 <input
@@ -436,6 +452,56 @@ function ClientEditFormInner({
                             </p>
                         )}
                     </div>
+
+                    <div>
+                        <label htmlFor={`shift-item-payment-${idx}`} className="block text-xs font-semibold text-gray-700 dark:text-gray-300 mb-2">
+                            {t('finance.payment.method', 'Способ оплаты')}
+                        </label>
+                        {paymentMethod === 'package' ? (
+                            <p id={`shift-item-payment-${idx}`} className="rounded-lg border-2 border-gray-200 dark:border-gray-700 px-3 py-2.5 text-sm font-medium text-gray-700 dark:text-gray-200">
+                                {t('finance.payment.package', 'Пакет')}
+                            </p>
+                        ) : (
+                            <select
+                                id={`shift-item-payment-${idx}`}
+                                className="w-full rounded-lg border-2 border-gray-300 dark:border-gray-600 bg-white dark:bg-gray-800 px-3 py-2.5 text-sm font-medium text-gray-900 dark:text-gray-100 focus:outline-none focus:ring-2 focus:border-indigo-500 focus:ring-indigo-500/20"
+                                value={paymentMethod}
+                                onChange={(e) => onUpdate(idx, { ...item, paymentMethod: e.target.value as typeof MANUAL_PAYMENT_METHODS[number] })}
+                                disabled={!isOpen || isReadOnly}
+                            >
+                                {MANUAL_PAYMENT_METHODS.map((method) => (
+                                    <option key={method} value={method}>{tr(`finance.payment.${method}`, method)}</option>
+                                ))}
+                            </select>
+                        )}
+                    </div>
+
+                    <div>
+                        <label htmlFor={`shift-item-tip-${idx}`} className="block text-xs font-semibold text-gray-700 dark:text-gray-300 mb-2">
+                            {t('finance.tips', 'Чаевые')}
+                            <span className="ml-2 text-xs font-normal text-gray-500 dark:text-gray-400">
+                                ({t('finance.tipHint', '100% мастеру, не входит в оборот')})
+                            </span>
+                        </label>
+                        <input
+                            id={`shift-item-tip-${idx}`}
+                            type="number"
+                            min={0}
+                            max={100000000}
+                            step="10"
+                            placeholder="0"
+                            className="w-full rounded-lg border-2 border-gray-300 dark:border-gray-600 bg-white dark:bg-gray-800 px-3 py-2.5 text-sm text-right font-bold text-gray-900 dark:text-gray-100 focus:outline-none focus:ring-2 focus:border-emerald-500 focus:ring-emerald-500/20"
+                            value={item.tipAmount || ''}
+                            onChange={(e) => onUpdate(idx, { ...item, tipAmount: Math.max(0, Number(e.target.value || 0)) })}
+                            disabled={!isOpen || isReadOnly}
+                        />
+                    </div>
+
+                    {Number(item.discountAmount ?? 0) > 0 && (
+                        <p className="text-xs text-gray-600 dark:text-gray-300">
+                            {t('finance.discountLine', 'Скидка по акции: {amount} — оплачивает салон').replace('{amount}', formatMoney(Number(item.discountAmount), locale, tr))}
+                        </p>
+                    )}
                 </div>
             </div>
             
@@ -503,6 +569,9 @@ export const ClientEditForm = memo(ClientEditFormInner, (prevProps: ClientEditFo
         prevProps.item.serviceAmount === nextProps.item.serviceAmount &&
         prevProps.item.consumablesAmount === nextProps.item.consumablesAmount &&
         prevProps.item.bookingId === nextProps.item.bookingId &&
+        prevProps.item.paymentMethod === nextProps.item.paymentMethod &&
+        prevProps.item.tipAmount === nextProps.item.tipAmount &&
+        prevProps.item.discountAmount === nextProps.item.discountAmount &&
         prevProps.item.createdAt === nextProps.item.createdAt &&
         prevProps.idx === nextProps.idx &&
         prevProps.isOpen === nextProps.isOpen &&

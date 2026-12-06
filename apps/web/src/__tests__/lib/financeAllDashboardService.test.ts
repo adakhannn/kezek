@@ -26,8 +26,8 @@ test('one scoped scalar report retains >1000 staff and ledger entries with a RES
     expect((result.data.staffStats as unknown[]).length).toBe(1205);
     let amount = 0, master = 0;
     for (let index = 0; index < 1205; index++) { amount += index % 7 + 0.25; master += Math.round((index % 7 + 0.25) * 0.6); }
-    expect(result.data.totalStats).toMatchObject({ totalAmount: amount, totalMaster: master,
-        totalSalon: amount - master + 1205 * 2.5, totalConsumables: 1205 * 2.5, totalOpenShifts: 1205 });
+    expect(result.data.totalStats).toMatchObject({ totalAmount: 0, totalMaster: 0, totalOpenShifts: 1205, preliminary: {
+        shifts: 1205, totalAmount: amount, totalMaster: master, totalSalon: amount - master + 1205 * 2.5, totalConsumables: 1205 * 2.5 } });
     expect(admin.rpc).toHaveBeenCalledTimes(1); expect(admin.from).not.toHaveBeenCalled();
     expect(admin.rpc).toHaveBeenCalledWith('read_finance_report_snapshot', {
         p_biz_id: 'biz-a', p_date_from: '2026-11-01', p_date_to: '2026-11-01', p_staff_id: null, p_branch_id: null,
@@ -42,7 +42,9 @@ test('closed snapshots and open ledger are counted once, including consumables a
                 items: [{ service_amount: 500, consumables_amount: 70 }] }],
         });
         expect(await run()).toMatchObject({ ok: true, data: { totalStats: {
-            totalAmount: 1500, totalMaster: 1000, totalSalon: 670, totalConsumables: 170,
+            // Closed shifts are the totals; the open one is «предварительно» (2 h x 200 = 400 minimum).
+            totalAmount: 1000, totalMaster: 600, totalSalon: 500, totalConsumables: 100,
+            preliminary: { shifts: 1, totalAmount: 500, totalMaster: 400, totalSalon: 170, totalConsumables: 70, totalTopup: 100 },
             totalShifts: 3, totalOpenShifts: 1, totalClosedShifts: 2,
         } } });
     } finally { jest.useRealTimers(); }
@@ -68,6 +70,6 @@ test('old open shift cannot accumulate guarantee past its 25h local day', async(
     jest.useFakeTimers().setSystemTime(new Date('2026-11-10T00:30Z'));
     try {
         const {run}=setup({...empty(),staff:[{id:'staff',is_active:true,hourly_rate:100}],shifts:[{id:'shift',staff_id:'staff',status:'open',opened_at:'2026-11-01T04:00Z',day_start:'2026-11-01T04:00Z',day_end:'2026-11-02T05:00Z',day_hours:25,timezone:'America/New_York',items:[]}]});
-        expect(await run()).toMatchObject({ok:true,data:{totalStats:{totalMaster:2500,totalSalon:0}}});
+        expect(await run()).toMatchObject({ok:true,data:{totalStats:{totalMaster:0,preliminary:{totalMaster:2500,totalSalon:-2500,totalTopup:2500}}}});
     } finally {jest.useRealTimers();}
 });

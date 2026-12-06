@@ -75,6 +75,11 @@ export function ShiftSummary({
                     </Button>
                 )}
             </div>
+            {shift?.auto_closed && (
+                <div role="status" className="rounded-lg border border-amber-300 bg-amber-50 px-4 py-3 text-sm font-medium text-amber-800 dark:border-amber-700/60 dark:bg-amber-900/20 dark:text-amber-200">
+                    {t('finance.autoClosed', 'Закрыта автоматически — проверьте часы')}
+                </div>
+            )}
             <div className="grid grid-cols-1 sm:grid-cols-3 gap-4">
             {/* Общий оборот */}
             <div className="bg-gradient-to-br from-gray-50 to-gray-100 dark:from-gray-800/50 dark:to-gray-900/50 rounded-lg border border-gray-200 dark:border-gray-700 p-4">
@@ -87,6 +92,11 @@ export function ShiftSummary({
                 <p className="mt-2 text-xs text-gray-500 dark:text-gray-400">
                     {t('finance.consumablesRevenue', 'Расходники')}: {money(revenue.consumables)}
                 </p>
+                {calculations.totalDiscount > 0 && (
+                    <p className="mt-1 text-xs text-gray-500 dark:text-gray-400">
+                        {t('finance.discount', 'Скидки по акциям (оплачивает салон)')}: {money(calculations.totalDiscount)}
+                    </p>
+                )}
             </div>
             
             {/* Сотруднику */}
@@ -97,6 +107,16 @@ export function ShiftSummary({
                 <div className="text-2xl font-bold text-emerald-600 dark:text-emerald-400">
                     {formatMoneyAmount(calculations.masterShare, locale)} <span className="text-base text-emerald-500">{currency}</span>
                 </div>
+                {calculations.topupAmount > 0 && (
+                    <div className="mt-1 text-xs text-emerald-700 dark:text-emerald-300">
+                        {isOwnerView ? t('finance.topup.owner', 'Доплата до минимума (из кассы салона)') : t('finance.topup.master', 'Доплата до минимума')}: <span className="font-semibold">{money(calculations.topupAmount)}</span>
+                    </div>
+                )}
+                {calculations.totalTips > 0 && (
+                    <div className="mt-1 text-xs text-emerald-700 dark:text-emerald-300" title={t('finance.tipHint', '100% мастеру, не входит в оборот')}>
+                        {t('finance.tips', 'Чаевые')}: <span className="font-semibold">{money(calculations.totalTips)}</span>
+                    </div>
+                )}
                 {/* Показываем оплату за выход компактно */}
                 {((isOpen && hourlyRate && currentHoursWorked !== null && currentGuaranteedAmount !== null) ||
                     (!isOpen && shift?.hourly_rate && shift.hours_worked !== null && shift.hours_worked !== undefined && shift.guaranteed_amount !== null && shift.guaranteed_amount !== undefined)) && (

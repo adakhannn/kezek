@@ -1,10 +1,38 @@
-﻿import { publicErrorMessage } from '@/lib/apiErrorHandler';
-import { readFinanceReport, readFinanceReportToday, financeReportWorkedHours, type FinanceReport, type ReportClient } from '@/lib/finance/reportSnapshot';
+﻿import { addMoney, sumMoney } from '@core-domain/finance/money';
+
+import { publicErrorMessage } from '@/lib/apiErrorHandler';
+import { previewOpenShift } from '@/lib/finance/openShiftPreview';
+import { readFinanceReport, readFinanceReportToday, type FinanceReport, type ReportClient } from '@/lib/finance/reportSnapshot';
 import { logError } from '@/lib/log';
 import { validateQuery } from '@/lib/validation/apiValidation';
 import { financeAllQuerySchema } from '@/lib/validation/schemas';
 
 type Period = 'day' | 'month' | 'year';
+
+/** Open shifts of the period, computed as if closed now: «предварительно», never in the totals. */
+export type FinancePreliminary = {
+    shifts: number; totalAmount: number; totalMaster: number; totalSalon: number; totalConsumables: number;
+    totalTips: number; totalTopup: number; totalLateMinutes: number;
+};
+type StaffFinanceRow = {
+    staffId: string; staffName: string | null; isActive: boolean;
+    shiftsCount: number; openShiftsCount: number; closedShiftsCount: number;
+    /** Closed shifts only. */
+    totalAmount: number; totalMaster: number; totalSalon: number; totalConsumables: number; totalLateMinutes: number;
+    totalTips: number; totalTopup: number;
+    preliminary: FinancePreliminary;
+};
+const emptyPreliminary = (): FinancePreliminary => ({ shifts: 0, totalAmount: 0, totalMaster: 0, totalSalon: 0, totalConsumables: 0, totalTips: 0, totalTopup: 0, totalLateMinutes: 0 });
+function addPreliminary(target: FinancePreliminary, shift: ReturnType<typeof previewOpenShift>, lateMinutes: number) {
+    target.shifts += 1;
+    target.totalAmount = addMoney(target.totalAmount, shift.totalAmount);
+    target.totalMaster = addMoney(target.totalMaster, shift.finalMasterShare);
+    target.totalSalon = addMoney(target.totalSalon, shift.finalSalonShare);
+    target.totalConsumables = addMoney(target.totalConsumables, shift.totalConsumables);
+    target.totalTips = addMoney(target.totalTips, shift.totalTips);
+    target.totalTopup = addMoney(target.totalTopup, shift.topupAmount);
+    target.totalLateMinutes += lateMinutes;
+}
 
 type FinanceAllResult =
     | {
@@ -69,62 +97,14 @@ export async function runFinanceAllDashboard({
         rows.push(shift); shiftsByStaff.set(shift.staff_id, rows);
     }
 
-    const staffStats: Array<{
-        staffId: string;
-        staffName: string | null;
-        isActive: boolean;
-        shiftsCount: number;
-        openShiftsCount: number;
-        closedShiftsCount: number;
-        totalAmount: number;
-        totalMaster: number;
-        totalSalon: number;
-        totalConsumables: number;
-        totalLateMinutes: number;
-    }> = staffList.map((staff) => {
+    // Closed shifts are the totals; open shifts are shown apart as «предварительно» (FINANCE_RULES):
+    // their amounts change until the close.
+    const staffStats: StaffFinanceRow[] = staffList.map((staff) => {
         const sqlStats = closedByStaff.get(staff.id);
-        let totalAmount = sqlStats?.total_amount || 0;
-        let totalMaster = sqlStats?.total_master || 0;
-        let totalSalon = sqlStats?.total_salon || 0;
-        let totalConsumables = sqlStats?.total_consumables || 0;
-        let totalLateMinutes = sqlStats?.total_late_minutes || 0;
         const closedShiftsCount = sqlStats?.closed_shifts || 0;
-
         const staffOpenShifts = shiftsByStaff.get(staff.id) ?? [];
-        for (const shift of staffOpenShifts) {
-            const shiftItems = shift.items;
-            const shiftTotalAmount = shiftItems.reduce((sum, item) => sum + item.service_amount, 0);
-            const shiftConsumables = shiftItems.reduce((sum, item) => sum + item.consumables_amount, 0);
-            const shiftPercentMaster = Number(shift.percent_master ?? staff.percent_master ?? 60);
-            const shiftPercentSalon = Number(shift.percent_salon ?? staff.percent_salon ?? 40);
-            const percentSum = shiftPercentMaster + shiftPercentSalon || 100;
-            const normalizedMaster = (shiftPercentMaster / percentSum) * 100;
-            const baseMasterShare = Math.round((shiftTotalAmount * normalizedMaster) / 100);
-            const baseSalonShare = shiftTotalAmount - baseMasterShare + shiftConsumables;
-
-            const hourlyRate = shift.hourly_rate != null
-                ? Number(shift.hourly_rate)
-                : staff.hourly_rate != null
-                  ? Number(staff.hourly_rate)
-                  : null;
-            let guaranteedAmount = 0;
-
-            const hoursWorked = financeReportWorkedHours(shift);
-            if (hourlyRate && hoursWorked !== null) {
-                guaranteedAmount = Math.round(hoursWorked * hourlyRate * 100) / 100;
-            }
-
-            const finalMasterShare = guaranteedAmount > baseMasterShare ? guaranteedAmount : baseMasterShare;
-            const topupAmount = guaranteedAmount > baseMasterShare ? guaranteedAmount - baseMasterShare : 0;
-            const finalSalonShare = baseSalonShare - topupAmount;
-
-            totalAmount += shiftTotalAmount;
-            totalMaster += finalMasterShare;
-            totalSalon += Math.max(0, finalSalonShare);
-            totalConsumables += shiftConsumables;
-            totalLateMinutes += Number(shift.late_minutes ?? 0);
-        }
-
+        const preliminary = emptyPreliminary();
+        for (const shift of staffOpenShifts) addPreliminary(preliminary, previewOpenShift(shift, staff), Number(shift.late_minutes ?? 0));
         return {
             staffId: staff.id,
             staffName: staff.full_name,
@@ -132,23 +112,41 @@ export async function runFinanceAllDashboard({
             shiftsCount: closedShiftsCount + staffOpenShifts.length,
             openShiftsCount: staffOpenShifts.length,
             closedShiftsCount,
-            totalAmount,
-            totalMaster,
-            totalSalon,
-            totalConsumables,
-            totalLateMinutes,
+            totalAmount: Number(sqlStats?.total_amount ?? 0),
+            totalMaster: Number(sqlStats?.total_master ?? 0),
+            totalSalon: Number(sqlStats?.total_salon ?? 0),
+            totalConsumables: Number(sqlStats?.total_consumables ?? 0),
+            totalLateMinutes: Number(sqlStats?.total_late_minutes ?? 0),
+            totalTips: Number(sqlStats?.total_tips ?? 0),
+            totalTopup: Number(sqlStats?.total_topup ?? 0),
+            preliminary,
         };
     });
 
+    const sum = (pick: (entry: StaffFinanceRow) => number) => sumMoney(staffStats.map(pick));
+    const preliminary = emptyPreliminary();
+    for (const entry of staffStats) {
+        preliminary.shifts += entry.preliminary.shifts;
+        preliminary.totalAmount = addMoney(preliminary.totalAmount, entry.preliminary.totalAmount);
+        preliminary.totalMaster = addMoney(preliminary.totalMaster, entry.preliminary.totalMaster);
+        preliminary.totalSalon = addMoney(preliminary.totalSalon, entry.preliminary.totalSalon);
+        preliminary.totalConsumables = addMoney(preliminary.totalConsumables, entry.preliminary.totalConsumables);
+        preliminary.totalTips = addMoney(preliminary.totalTips, entry.preliminary.totalTips);
+        preliminary.totalTopup = addMoney(preliminary.totalTopup, entry.preliminary.totalTopup);
+        preliminary.totalLateMinutes += entry.preliminary.totalLateMinutes;
+    }
     const totalStats = {
-        totalAmount: staffStats.reduce((sum: number, entry) => sum + entry.totalAmount, 0),
-        totalMaster: staffStats.reduce((sum: number, entry) => sum + entry.totalMaster, 0),
-        totalSalon: staffStats.reduce((sum: number, entry) => sum + entry.totalSalon, 0),
-        totalConsumables: staffStats.reduce((sum: number, entry) => sum + entry.totalConsumables, 0),
-        totalLateMinutes: staffStats.reduce((sum: number, entry) => sum + entry.totalLateMinutes, 0),
-        totalShifts: staffStats.reduce((sum: number, entry) => sum + entry.shiftsCount, 0),
-        totalOpenShifts: staffStats.reduce((sum: number, entry) => sum + entry.openShiftsCount, 0),
-        totalClosedShifts: staffStats.reduce((sum: number, entry) => sum + entry.closedShiftsCount, 0),
+        totalAmount: sum(entry => entry.totalAmount),
+        totalMaster: sum(entry => entry.totalMaster),
+        totalSalon: sum(entry => entry.totalSalon),
+        totalConsumables: sum(entry => entry.totalConsumables),
+        totalTips: sum(entry => entry.totalTips),
+        totalTopup: sum(entry => entry.totalTopup),
+        totalLateMinutes: staffStats.reduce((total, entry) => total + entry.totalLateMinutes, 0),
+        totalShifts: staffStats.reduce((total, entry) => total + entry.shiftsCount, 0),
+        totalOpenShifts: staffStats.reduce((total, entry) => total + entry.openShiftsCount, 0),
+        totalClosedShifts: staffStats.reduce((total, entry) => total + entry.closedShiftsCount, 0),
+        preliminary,
     };
 
     return {

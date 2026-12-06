@@ -3,7 +3,7 @@
 import Link from 'next/link';
 
 
-import type { BranchOption, Period, StaffStat, TotalStats } from './allStaffFinanceStatsTypes';
+import type { BranchOption, FinancePreliminary, Period, StaffStat, TotalStats } from './allStaffFinanceStatsTypes';
 import { financeDateAnchor, financePeriodDate } from './financePeriodDate';
 
 import { formatMoney } from '@/lib/finance/financeFormat';
@@ -177,6 +177,16 @@ export function AllStaffFinanceStatsTotals({
                 <div className="text-xs text-emerald-100 mt-1">
                     {shareOfTotal(totalStats.totalMaster)} {t('finance.ofTotal', 'от общей суммы')}
                 </div>
+                {(totalStats.totalTopup ?? 0) > 0 && (
+                    <div className="text-xs text-emerald-100 mt-1">
+                        {t('finance.topup.owner', 'Доплата до минимума (из кассы салона)')}: {formatMoney(totalStats.totalTopup, locale, t)}
+                    </div>
+                )}
+                {(totalStats.totalTips ?? 0) > 0 && (
+                    <div className="text-xs text-emerald-100 mt-1">
+                        {t('finance.tips', 'Чаевые')}: {formatMoney(totalStats.totalTips, locale, t)}
+                    </div>
+                )}
             </div>
 
             <div className="bg-gradient-to-br from-blue-600 to-blue-700 rounded-xl p-4 sm:p-6 text-white shadow-lg">
@@ -400,5 +410,37 @@ export function AllStaffFinanceStatsTable({
                 </table>
             </div>
         </div>
+    );
+}
+
+/** Open shifts of the period, apart from the totals: their amounts change until the close. */
+export function AllStaffFinancePreliminary({
+    preliminary,
+    locale,
+    t,
+}: {
+    preliminary: FinancePreliminary | undefined;
+    locale: string;
+    t: (key: string, fallback?: string) => string;
+}) {
+    if (!preliminary || preliminary.shifts === 0) return null;
+    return (
+        <section className="rounded-xl border border-dashed border-amber-300 dark:border-amber-700/60 bg-amber-50/60 dark:bg-amber-900/10 p-4 sm:p-5">
+            <h2 className="text-sm sm:text-base font-semibold text-amber-900 dark:text-amber-200">
+                {t('finance.preliminaryTitle', 'Открытые смены (предварительно)')}
+                <span className="ml-2 text-xs font-normal">
+                    {t('finance.shifts.openCount', 'Открытые: {count}').replace('{count}', String(preliminary.shifts))}
+                </span>
+            </h2>
+            <p className="mt-1 text-xs text-amber-800/80 dark:text-amber-200/80">
+                {t('finance.preliminaryHint', 'Смены ещё не закрыты: суммы могут измениться. В итоги выше они не входят.')}
+            </p>
+            <dl className="mt-3 grid grid-cols-2 sm:grid-cols-4 gap-3 text-sm text-amber-950 dark:text-amber-100">
+                <div><dt className="text-xs opacity-80">{t('finance.servicesRevenue', 'Услуги')}</dt><dd className="font-semibold">{formatMoney(preliminary.totalAmount, locale, t)}</dd></div>
+                <div><dt className="text-xs opacity-80">{t('finance.toEmployees', 'Сотрудникам')}</dt><dd className="font-semibold">{formatMoney(preliminary.totalMaster, locale, t)}</dd></div>
+                <div><dt className="text-xs opacity-80">{t('finance.toBusiness', 'Бизнесу')}</dt><dd className="font-semibold">{formatMoney(preliminary.totalSalon, locale, t)}</dd></div>
+                <div><dt className="text-xs opacity-80">{t('finance.tips', 'Чаевые')}</dt><dd className="font-semibold">{formatMoney(preliminary.totalTips, locale, t)}</dd></div>
+            </dl>
+        </section>
     );
 }

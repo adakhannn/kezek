@@ -31,7 +31,7 @@ describe('staffFinanceStatsService', () => {
     test('includes an open shift selected by the period query exactly once', async () => {
         const { run } = setup([{ id: 'open-shift', shift_date: '2024-01-15', status: 'open',
             opened_at: '2024-01-15T09:00:00.000Z', closed_at: null, hourly_rate: 500 }]);
-        expect(await run('period=month&date=2024-01')).toMatchObject({ ok: true, stats: { shiftsCount: 1, openShiftsCount: 1, totalMaster: 500 } });
+        expect(await run('period=month&date=2024-01')).toMatchObject({ ok: true, stats: { shiftsCount: 1, openShiftsCount: 1, totalMaster: 0, preliminary: { shifts: 1, totalMaster: 500, totalTopup: 500 } } });
     });
     test('normalizes percentages, rounds base shares, and retains the saved guarantee', async () => {
         const { run } = setup([{ id: 'closed-shift', shift_date: '2024-01-15', status: 'closed',
@@ -53,7 +53,7 @@ describe('staffFinanceStatsService', () => {
         const { run, admin } = setup([{ id: 'shift', status: 'open', percent_master: 60, percent_salon: 40 }], items);
         const expected = items.reduce((sum, item) => sum + item.service_amount, 0);
         const result = await run('period=day&date=2024-01-15');
-        expect(result).toMatchObject({ ok: true, stats: { totalAmount: expected, totalConsumables: 750.5, totalClients: 1501 } });
+        expect(result).toMatchObject({ ok: true, stats: { totalAmount: 0, totalClients: 1501, preliminary: { shifts: 1, totalAmount: expected, totalConsumables: 750.5 } } });
         expect(admin.rpc).toHaveBeenCalledTimes(1); expect(admin.from).not.toHaveBeenCalled();
     });
     test('historical open preview stops at the business day boundary, including 25h DST', async () => {

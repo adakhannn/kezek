@@ -2,6 +2,7 @@
 import type { ReactNode } from 'react';
 
 import type { FinanceData } from '../hooks/useFinanceData';
+import type { ShiftCalculations } from '../hooks/useShiftCalculations';
 import type { Shift, ShiftItem, TabKey } from '../types';
 
 
@@ -16,14 +17,6 @@ import { useLanguage } from '@/app/_components/i18n/LanguageProvider';
 import { AlertBanner } from '@/components/ui/AlertBanner';
 import { Button } from '@/components/ui/Button';
 import { formatMoney } from '@/lib/finance/financeFormat';
-
-type ShiftCalculations = {
-    totalAmount: number;
-    totalConsumables: number;
-    masterShare: number;
-    salonShare: number;
-    displayTotalAmount: number;
-};
 
 type FinanceLoadState = {
     isError: boolean;

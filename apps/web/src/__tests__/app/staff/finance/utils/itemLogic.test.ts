@@ -23,7 +23,7 @@ describe('finance itemLogic', () => {
     test('empty generated draft stays unsaved and missing values serialize consistently', () => {
         const draft = createNewClientShiftItem([], 'Client');
         expect(prepareShiftItemsForSave([draft],{autoClientLabel:'Client'})).toEqual([]);
-        expect(serializeShiftItems([{}])).toBe('[{"id":null,"clientName":"","serviceName":"","serviceAmount":0,"consumablesAmount":0,"bookingId":null}]');
+        expect(serializeShiftItems([{}])).toBe('[{"id":null,"clientName":"","serviceName":"","serviceAmount":0,"consumablesAmount":0,"tipAmount":0,"paymentMethod":"cash","bookingId":null}]');
     });
 
     test('unacknowledged stable draft is not merged into a different matching row', () => {
@@ -76,7 +76,7 @@ describe('finance itemLogic', () => {
         ];
 
         expect(serializeShiftItems(items)).toBe(
-            '[{"id":"item-1","clientName":"A","serviceName":"Cut","serviceAmount":100,"consumablesAmount":5,"bookingId":"booking-1"}]',
+            '[{"id":"item-1","clientName":"A","serviceName":"Cut","serviceAmount":100,"consumablesAmount":5,"tipAmount":0,"paymentMethod":"cash","bookingId":"booking-1"}]',
         );
     });
 

@@ -175,8 +175,34 @@ export function StaffFinanceStatsSummary({
                             ? `${t('finance.guarantees.baseShare', 'Base share')}: ${formatMoney(stats.totalBaseMasterShare, locale, t)}`
                             : t('finance.guarantees.notUsed', 'No guarantee top-up in this period')}
                     </p>
+                    {guaranteeUsed ? (
+                        <p className="type-caption mt-1 text-[var(--text-muted)]">{t('finance.topup.owner', 'Доплата до минимума (из кассы салона)')}</p>
+                    ) : null}
                 </Card>
             </div>
+
+            {(stats.totalTips ?? 0) > 0 ? (
+                <p className="type-caption text-[var(--text-secondary)]">
+                    {t('finance.tips', 'Чаевые')}: {formatMoney(stats.totalTips ?? 0, locale, t)} ({t('finance.tipHint', '100% мастеру, не входит в оборот')})
+                </p>
+            ) : null}
+
+            {stats.preliminary && stats.preliminary.shifts > 0 ? (
+                <Card variant="default" padding="md">
+                    <p className="type-label text-[var(--text-secondary)]">
+                        {t('finance.preliminaryTitle', 'Открытые смены (предварительно)')}
+                    </p>
+                    <p className="type-caption mt-1 text-[var(--text-muted)]">
+                        {t('finance.preliminaryHint', 'Смены ещё не закрыты: суммы могут измениться. В итоги выше они не входят.')}
+                    </p>
+                    <div className="mt-3 grid gap-3 sm:grid-cols-4">
+                        <p className="type-caption">{t('finance.staffStats.turnover', 'Turnover')}: <span className="font-semibold">{formatMoney(stats.preliminary.totalAmount + stats.preliminary.totalConsumables, locale, t)}</span></p>
+                        <p className="type-caption text-emerald-600 dark:text-emerald-400">{t('finance.staffStats.toEmployee', 'Employee share')}: <span className="font-semibold">{formatMoney(stats.preliminary.totalMaster, locale, t)}</span></p>
+                        <p className="type-caption text-indigo-600 dark:text-indigo-400">{t('finance.staffStats.toBusiness', 'Business share')}: <span className="font-semibold">{formatMoney(stats.preliminary.totalSalon, locale, t)}</span></p>
+                        <p className="type-caption">{t('finance.tips', 'Чаевые')}: <span className="font-semibold">{formatMoney(stats.preliminary.totalTips, locale, t)}</span></p>
+                    </div>
+                </Card>
+            ) : null}
 
             <Card variant="elevated" padding="md">
                 <SectionHeader

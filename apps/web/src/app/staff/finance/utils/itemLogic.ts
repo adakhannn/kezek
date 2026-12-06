@@ -8,6 +8,8 @@ export function serializeShiftItems(items: ShiftItem[]): string {
             serviceName: it.serviceName ?? '',
             serviceAmount: it.serviceAmount ?? 0,
             consumablesAmount: it.consumablesAmount ?? 0,
+            tipAmount: it.tipAmount ?? 0,
+            paymentMethod: it.paymentMethod ?? 'cash',
             bookingId: it.bookingId ?? null,
         })),
     );

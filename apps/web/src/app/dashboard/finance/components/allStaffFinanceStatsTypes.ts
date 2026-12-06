@@ -1,5 +1,17 @@
 export type Period = 'day' | 'month' | 'year';
 
+/** Open shifts computed as if closed now («предварительно»): never part of the totals. */
+export type FinancePreliminary = {
+    shifts: number;
+    totalAmount: number;
+    totalMaster: number;
+    totalSalon: number;
+    totalConsumables: number;
+    totalTips: number;
+    totalTopup: number;
+    totalLateMinutes?: number;
+};
+
 export type StaffStat = {
     staffId: string;
     staffName: string;
@@ -12,6 +24,9 @@ export type StaffStat = {
     totalSalon: number;
     totalConsumables: number;
     totalLateMinutes: number;
+    totalTips?: number;
+    totalTopup?: number;
+    preliminary?: FinancePreliminary;
 };
 
 export type TotalStats = {
@@ -23,6 +38,9 @@ export type TotalStats = {
     totalShifts: number;
     totalOpenShifts: number;
     totalClosedShifts: number;
+    totalTips?: number;
+    totalTopup?: number;
+    preliminary?: FinancePreliminary;
 };
 
 export type BranchOption = {

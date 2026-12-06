@@ -1,7 +1,11 @@
-﻿import { sumMoney } from '@core-domain/finance/money';
+﻿import { calculateTopupAmount } from '@core-domain/finance/guarantee';
+import { isShiftPaymentMethod } from '@core-domain/finance/items';
+import { sumMoney } from '@core-domain/finance/money';
+import { calculateBaseShares } from '@core-domain/finance/shares';
 
 import { publicErrorMessage } from '@/lib/apiErrorHandler';
-import { readFinanceReport, readFinanceReportToday, financeReportWorkedHours, type FinanceReport, type ReportClient } from '@/lib/finance/reportSnapshot';
+import { previewOpenShift } from '@/lib/finance/openShiftPreview';
+import { readFinanceReport, readFinanceReportToday, type FinanceReport, type ReportClient } from '@/lib/finance/reportSnapshot';
 import type { StaffFinanceStatsPeriod, StaffFinanceStatsShiftItem } from '@/lib/finance/types';
 import { logDebug, logError } from '@/lib/log';
 
@@ -25,6 +29,10 @@ type StaffFinanceStatsShiftRow = {
     total_amount?: number | null;
     consumables_amount?: number | null;
     topup_amount?: number | null;
+    discount_amount?: number | null;
+    tips_amount?: number | null;
+    terms_frozen_at?: string | null;
+    auto_closed?: boolean | null;
     staff?: {
         hourly_rate?: number | null;
         percent_master?: number | null;
@@ -120,23 +128,38 @@ export async function runStaffFinanceStats({
         totalBaseSalonShare: 0,
         totalGuaranteedAmount: 0,
         totalTopupAmount: 0,
+        totalTips: 0,
+        preliminary: { shifts: 0, totalAmount: 0, totalMaster: 0, totalSalon: 0, totalConsumables: 0, totalTips: 0, totalTopup: 0 },
         hasGuaranteedPayment: false,
         shifts: mappedShifts,
     };
 
-    // Money is summed in tyiyn: float sums left 1898.1999999999998 on the page.
-    stats.totalAmount = sumMoney(mappedShifts.map((shift) => shift.total_amount));
-    stats.totalMaster = sumMoney(mappedShifts.map((shift) => shift.master_share));
-    stats.totalSalon = sumMoney(mappedShifts.map((shift) => shift.salon_share));
-    stats.totalConsumables = sumMoney(mappedShifts.map((shift) => shift.consumables_amount));
-    stats.totalBaseMasterShare = sumMoney(mappedShifts.map((shift) => shift.base_master_share));
-    stats.totalBaseSalonShare = sumMoney(mappedShifts.map((shift) => shift.base_salon_share));
-    stats.totalGuaranteedAmount = sumMoney(mappedShifts.map((shift) => shift.guaranteed_amount));
-    stats.totalTopupAmount = sumMoney(mappedShifts.map((shift) => shift.topup_amount));
-    for (const shift of mappedShifts) {
+    // Money is summed in tyiyn: float sums left 1898.1999999999998 on the page. The totals are the closed
+    // shifts; open ones are «предварительно» (FINANCE_RULES), summed apart in stats.preliminary.
+    const closed = mappedShifts.filter((shift) => shift.status === 'closed');
+    const open = mappedShifts.filter((shift) => shift.status === 'open');
+    stats.totalAmount = sumMoney(closed.map((shift) => shift.total_amount));
+    stats.totalMaster = sumMoney(closed.map((shift) => shift.master_share));
+    stats.totalSalon = sumMoney(closed.map((shift) => shift.salon_share));
+    stats.totalConsumables = sumMoney(closed.map((shift) => shift.consumables_amount));
+    stats.totalTips = sumMoney(closed.map((shift) => shift.tips_amount));
+    stats.totalBaseMasterShare = sumMoney(closed.map((shift) => shift.base_master_share));
+    stats.totalBaseSalonShare = sumMoney(closed.map((shift) => shift.base_salon_share));
+    stats.totalGuaranteedAmount = sumMoney(closed.map((shift) => shift.guaranteed_amount));
+    stats.totalTopupAmount = sumMoney(closed.map((shift) => shift.topup_amount));
+    for (const shift of closed) {
         stats.totalLateMinutes += shift.late_minutes;
         stats.hasGuaranteedPayment ||= shift.topup_amount > 0;
     }
+    stats.preliminary = {
+        shifts: open.length,
+        totalAmount: sumMoney(open.map((shift) => shift.total_amount)),
+        totalMaster: sumMoney(open.map((shift) => shift.master_share)),
+        totalSalon: sumMoney(open.map((shift) => shift.salon_share)),
+        totalConsumables: sumMoney(open.map((shift) => shift.consumables_amount)),
+        totalTips: sumMoney(open.map((shift) => shift.tips_amount)),
+        totalTopup: sumMoney(open.map((shift) => shift.topup_amount)),
+    };
 
     return {
         ok: true,
@@ -272,50 +295,17 @@ function mapShiftForStats({
     shiftItemsMap: Record<string, StaffFinanceStatsShiftItem[]>;
 }) {
     const shiftItems = shiftItemsMap[shift.id] || [];
-    const ledgerAmount = shiftItems.reduce((sum, item) => sum + item.service_amount, 0);
-    const ledgerConsumables = shiftItems.reduce((sum, item) => sum + item.consumables_amount, 0);
-    const shiftTotalAmount = shift.status === 'closed' ? Number(shift.total_amount ?? ledgerAmount) : ledgerAmount;
-    const shiftConsumables = shift.status === 'closed' ? Number(shift.consumables_amount ?? ledgerConsumables) : ledgerConsumables;
-    const staffData = (shift as {
-        staff?: { hourly_rate?: number | null; percent_master?: number | null; percent_salon?: number | null } | null;
-    }).staff;
-    const hourlyRate = shift.status === 'closed' ? (shift.hourly_rate == null ? null : Number(shift.hourly_rate))
-        : shift.hourly_rate != null ? Number(shift.hourly_rate) : staffData?.hourly_rate != null ? Number(staffData.hourly_rate) : null;
-    const staffPercentMaster = shift.status === 'open' && staffData?.percent_master != null ? Number(staffData.percent_master) : null;
-    const staffPercentSalon = shift.status === 'open' && staffData?.percent_salon != null ? Number(staffData.percent_salon) : null;
-    const shiftPercentMaster = Number(shift.percent_master ?? staffPercentMaster ?? 60);
-    const shiftPercentSalon = Number(shift.percent_salon ?? staffPercentSalon ?? 40);
-    const percentSum = shiftPercentMaster + shiftPercentSalon || 100;
-    const normalizedMaster = (shiftPercentMaster / percentSum) * 100;
-    const baseMasterShare = Math.round((shiftTotalAmount * normalizedMaster) / 100);
-    const baseSalonShare = shiftTotalAmount - baseMasterShare + shiftConsumables;
-
-    const workedHours = financeReportWorkedHours({ opened_at: shift.opened_at, day_start: shift.day_start, day_end: shift.day_end });
-    let displayMasterShare = Number(shift.master_share ?? 0);
-    let displaySalonShare = Number(shift.salon_share ?? 0);
-
-    if (shift.status === 'open') {
-        if (hourlyRate && workedHours !== null) {
-            const guaranteedAmount = Math.round(workedHours * hourlyRate * 100) / 100;
-            if (guaranteedAmount > baseMasterShare) {
-                displayMasterShare = guaranteedAmount;
-                displaySalonShare = Math.max(0, baseSalonShare - (displayMasterShare - baseMasterShare));
-            } else {
-                displayMasterShare = baseMasterShare;
-                displaySalonShare = baseSalonShare;
-            }
-        } else {
-            displayMasterShare = baseMasterShare;
-            displaySalonShare = baseSalonShare;
-        }
-    }
-
-    let displayGuaranteedAmount = Number(shift.guaranteed_amount ?? 0);
-    let displayHoursWorked: number | null = shift.hours_worked == null ? null : Number(shift.hours_worked);
-    if (shift.status === 'open' && hourlyRate) {
-        displayHoursWorked = workedHours;
-        displayGuaranteedAmount = workedHours === null ? 0 : Math.round(workedHours * hourlyRate * 100) / 100;
-    }
+    const isOpen = shift.status === 'open';
+    // An open shift is computed as if closed now, with the same core-domain formula as the close and the
+    // shift's own terms (frozen at open); a closed shift shows what the close stored.
+    const preview = isOpen ? previewOpenShift({ ...shift, items: shiftItems }, shift.staff) : null;
+    const totalAmount = preview ? preview.totalAmount : Number(shift.total_amount ?? sumMoney(shiftItems.map((item) => item.service_amount)));
+    const consumables = preview ? preview.totalConsumables : Number(shift.consumables_amount ?? sumMoney(shiftItems.map((item) => item.consumables_amount)));
+    const discount = preview ? preview.totalDiscount : Number(shift.discount_amount ?? sumMoney(shiftItems.map((item) => item.discount_amount)));
+    const base = preview
+        ? { masterShare: preview.baseMasterShare, salonShare: preview.baseSalonShare }
+        : calculateBaseShares(totalAmount, consumables, Number(shift.percent_master ?? 60), Number(shift.percent_salon ?? 40), discount);
+    const hourlyRate = shift.hourly_rate == null ? (preview && shift.staff?.hourly_rate != null && !shift.terms_frozen_at ? Number(shift.staff.hourly_rate) : null) : Number(shift.hourly_rate);
 
     return {
         id: shift.id,
@@ -324,28 +314,34 @@ function mapShiftForStats({
         status: shift.status,
         opened_at: shift.opened_at,
         closed_at: shift.closed_at,
-        total_amount: shiftTotalAmount,
-        consumables_amount: shiftConsumables,
-        base_master_share: baseMasterShare,
-        base_salon_share: baseSalonShare,
-        master_share: displayMasterShare,
-        salon_share: displaySalonShare,
+        total_amount: totalAmount,
+        consumables_amount: consumables,
+        discount_amount: discount,
+        tips_amount: preview ? preview.totalTips : Number(shift.tips_amount ?? sumMoney(shiftItems.map((item) => item.tip_amount))),
+        base_master_share: base.masterShare,
+        base_salon_share: base.salonShare,
+        master_share: preview ? preview.finalMasterShare : Number(shift.master_share ?? 0),
+        salon_share: preview ? preview.finalSalonShare : Number(shift.salon_share ?? 0),
         late_minutes: Number(shift.late_minutes ?? 0),
-        hours_worked: displayHoursWorked,
+        hours_worked: preview ? preview.hoursWorked : shift.hours_worked == null ? null : Number(shift.hours_worked),
         hourly_rate: hourlyRate,
-        guaranteed_amount: displayGuaranteedAmount,
-        topup_amount: shift.status === 'closed' && shift.topup_amount != null ? Number(shift.topup_amount)
-            : Math.max(0, Math.round((displayGuaranteedAmount - baseMasterShare) * 100) / 100),
+        guaranteed_amount: preview ? preview.guaranteedAmount : Number(shift.guaranteed_amount ?? 0),
+        // An old closed shift without a stored top-up: the guarantee above the base share.
+        topup_amount: preview ? preview.topupAmount : shift.topup_amount != null ? Number(shift.topup_amount)
+            : calculateTopupAmount(Number(shift.guaranteed_amount ?? 0), base.masterShare),
+        auto_closed: shift.auto_closed === true,
         items: shiftItems.map((item) => ({
             id: item.id,
             client_name: item.client_name || '',
             service_name: item.service_name || '',
             service_amount: item.service_amount,
             consumables_amount: item.consumables_amount,
+            discount_amount: Number(item.discount_amount ?? 0),
+            tip_amount: Number(item.tip_amount ?? 0),
+            payment_method: isShiftPaymentMethod(item.payment_method) ? item.payment_method : 'cash',
             note: item.note || null,
             booking_id: item.booking_id || null,
             created_at: item.created_at ?? null,
         })),
     };
 }
-
