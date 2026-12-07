@@ -166,7 +166,7 @@ export default function VerifyScreen() {
             <Button
                 title={t('auth.verify.back')}
                 onPress={() => navigation.goBack()}
-                variant="secondary"
+                variant="ghost"
                 style={styles.backButton}
                 disabled={loading}
                 accessibilityHint={t('auth.verify.backHint')}
@@ -180,7 +180,7 @@ export default function VerifyScreen() {
 const styles = StyleSheet.create({
     container: {
         flex: 1,
-        backgroundColor: colors.surface.page,
+        backgroundColor: colors.surface.canvas,
     },
     content: {
         flexGrow: 1,
@@ -203,11 +203,12 @@ const styles = StyleSheet.create({
         fontSize: 24,
         letterSpacing: 8,
         textAlign: 'center',
+        fontVariant: ['tabular-nums'],
     },
     resendButton: {
         marginTop: space.md,
     },
     backButton: {
-        marginTop: space.sm,
+        marginTop: 0,
     },
 });

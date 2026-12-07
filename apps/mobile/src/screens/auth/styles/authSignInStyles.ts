@@ -1,9 +1,12 @@
 import { StyleSheet } from 'react-native';
 
 import { colors } from '../../../constants/colors';
-import { space, typeScale } from '../../../constants/theme';
-import { typography } from '../../../constants/typography';
+import { layout, radii, space, typeScale } from '../../../constants/theme';
 
+/*
+ * Sign-in (client design §4.8): the canvas, no gradient and no card on a phone; the mark and the
+ * wordmark, «Вход в Kezek», one lead line, full-width 52-high outline methods, the legal caption.
+ */
 export const authSignInStyles = StyleSheet.create({
   screenReaderStatus: {
     position: 'absolute',
@@ -13,116 +16,105 @@ export const authSignInStyles = StyleSheet.create({
   },
   page: {
     flex: 1,
-    backgroundColor: colors.auth.shellBackground,
-  },
-  pageGradient: {
-    flex: 1,
+    backgroundColor: colors.surface.canvas,
   },
   scroll: {
     flex: 1,
   },
   scrollContent: {
     flexGrow: 1,
-    justifyContent: 'center',
-    paddingHorizontal: colors.layout.space4,
-    paddingVertical: colors.layout.space6,
-  },
-  card: {
     width: '100%',
-    maxWidth: 520,
+    maxWidth: 480,
     alignSelf: 'center',
-    backgroundColor: colors.auth.shellCardBackground,
-    borderRadius: colors.layout.radiusXl,
-    borderWidth: 1,
-    borderColor: colors.auth.shellCardBorder,
-    padding: colors.layout.space5,
-    ...colors.shadow.lg,
+    paddingHorizontal: layout.gutter,
+    paddingTop: space.md,
+    paddingBottom: space.xxxl,
   },
   languageSwitcher: {
     alignSelf: 'flex-end',
-    marginBottom: colors.layout.space3,
   },
   header: {
     alignItems: 'center',
-    marginBottom: colors.layout.space5,
+    marginTop: space.xl,
+    marginBottom: space.xxl,
+    gap: space.sm,
   },
-  subtitle: {
-    ...typeScale.headline,
+  title: {
+    ...typeScale.title,
     color: colors.text.primary,
     textAlign: 'center',
     marginTop: space.md,
-    marginBottom: space.sm,
   },
-  helper: {
-    ...typography.caption,
-    color: colors.text.tertiary,
-    textAlign: 'center',
-    maxWidth: 320,
-    alignSelf: 'center',
-  },
-  methodsSection: {
-    marginTop: colors.layout.space2,
-  },
-  methodsCaptionWrap: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    marginBottom: colors.layout.space4,
-  },
-  methodsCaptionLine: {
-    flex: 1,
-    height: 1,
-    backgroundColor: colors.auth.methodsDivider,
-  },
-  methodsCaptionText: {
-    ...typography.label,
+  lead: {
+    ...typeScale.body,
     color: colors.text.secondary,
-    textTransform: 'uppercase',
-    marginHorizontal: colors.layout.space3,
+    textAlign: 'center',
+    maxWidth: 340,
+  },
+  errorBanner: {
+    flexDirection: 'row',
+    alignItems: 'flex-start',
+    gap: space.sm,
+    padding: space.md,
+    marginBottom: space.lg,
+    borderRadius: radii.md,
+    borderWidth: 1,
+    borderColor: colors.tone.danger.border,
+    backgroundColor: colors.tone.danger.bg,
+  },
+  errorText: {
+    ...typeScale.callout,
+    fontWeight: '400',
+    color: colors.text.primary,
+    flex: 1,
   },
   methodsButtons: {
-    gap: colors.layout.space3,
+    gap: space.md,
+  },
+  methodButton: {
+    minHeight: 52,
   },
 
-  googleButton: {
-    marginBottom: 0,
-  },
-
-  // Apple draws its own colours and title; only the size is ours (the md Button height).
+  // Apple draws its own colours and title; only the size is ours (the method button height).
   appleButton: {
     width: '100%',
-    height: 48,
+    height: 52,
   },
   appleButtonDisabled: {
     opacity: colors.interactive.disabledOpacity,
   },
 
-  telegramButton: {
-    marginBottom: 0,
-  },
-
-  telegramStateCard: {
-    marginTop: colors.layout.space1,
-    marginBottom: colors.layout.space1,
-    padding: colors.layout.space3,
-    borderRadius: colors.layout.radiusLg,
-    borderWidth: 1,
-    borderColor: colors.auth.telegramStateCardBorder,
-    backgroundColor: colors.auth.telegramStateCardBackground,
-    gap: colors.layout.space2,
+  telegramPending: {
+    alignItems: 'center',
+    gap: space.xs,
   },
   telegramStatusText: {
+    ...typeScale.callout,
+    fontWeight: '400',
     color: colors.text.secondary,
-    fontSize: 14,
-    lineHeight: 20,
+    textAlign: 'center',
   },
   telegramFlowActions: {
-    gap: colors.layout.space2,
-  },
-  telegramActionButton: {
-    marginBottom: 0,
+    flexDirection: 'row',
+    flexWrap: 'wrap',
+    justifyContent: 'center',
+    gap: space.sm,
   },
 
-  whatsAppButton: {
-    marginBottom: 0,
+  legal: {
+    marginTop: space.xxl,
+    alignItems: 'center',
+    gap: space.xs,
+  },
+  legalText: {
+    ...typeScale.caption,
+    color: colors.text.secondary,
+    textAlign: 'center',
+  },
+  legalLinks: {
+    flexDirection: 'row',
+    flexWrap: 'wrap',
+    justifyContent: 'center',
+    gap: space.sm,
   },
 });

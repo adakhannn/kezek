@@ -50,7 +50,8 @@ export default function AuthNavigator() {
         <Stack.Navigator
             screenOptions={{
                 headerStyle: {
-                    backgroundColor: colors.background.secondary,
+                    // The sign-in canvas (client design §4.8) runs under the header.
+                    backgroundColor: colors.surface.canvas,
                 },
                 headerShadowVisible: false,
                 headerTintColor: colors.text.primary,
@@ -65,7 +66,8 @@ export default function AuthNavigator() {
             <Stack.Screen
                 name="SignIn"
                 component={SignInScreen}
-                options={{ title: t('nav.signIn'), headerLeft: () => <AuthCloseButton /> }}
+                // «Вход в Kezek» is the page title: the header keeps only the close button.
+                options={{ title: t('nav.signIn'), headerTitle: '', headerLeft: () => <AuthCloseButton /> }}
             />
             <Stack.Screen name="Verify" component={VerifyScreen} options={{ title: t('nav.verify') }} />
             <Stack.Screen name="WhatsApp" component={WhatsAppScreen} options={{ title: t('auth.whatsapp.title') }} />

@@ -163,21 +163,20 @@ describe('SignInScreen', () => {
 
     test('рендерится без ошибок', () => {
         render(<SignInScreen />);
-        expect(screen.getByText('Быстрый вход без пароля')).toBeTruthy();
+        expect(screen.getByText('Вход в Kezek')).toBeTruthy();
     });
 
-    test('ui-level: отображает новую иерархию auth-хедера и секции быстрых способов', () => {
+    test('ui-level: client design §4.8 — title, one lead line, outline methods, the legal caption', () => {
         render(<SignInScreen />);
 
-        // The header says "Вход": no second title in the card.
-        expect(screen.queryByText('Вход в Kezek')).toBeNull();
-        expect(screen.getByText('Быстрый вход без пароля')).toBeTruthy();
-        expect(
-            screen.getByText(
-                /Выберите удобный способ авторизации\. Мы восстановим сессию автоматически/i,
-            ),
-        ).toBeTruthy();
-        expect(screen.getByText('Быстрые способы входа')).toBeTruthy();
+        expect(screen.getByRole('header', { name: 'Вход в Kezek' })).toBeTruthy();
+        expect(screen.getByText('Без пароля — через аккаунт, который у вас уже есть.')).toBeTruthy();
+        // The divider and the session helper are gone.
+        expect(screen.queryByText('Быстрые способы входа')).toBeNull();
+        expect(screen.queryByText(/Мы восстановим сессию/i)).toBeNull();
+        expect(screen.getByText('Продолжить с Google')).toBeTruthy();
+        expect(screen.getByText('Продолжить с Telegram')).toBeTruthy();
+        expect(screen.getByText('Продолжая, вы соглашаетесь с условиями и политикой конфиденциальности.')).toBeTruthy();
     });
 
     test('mobile smoke: успешный вход через Telegram', async () => {
@@ -253,7 +252,11 @@ describe('SignInScreen', () => {
         });
 
         expect(screen.queryByText(/Открыть Telegram снова/i)).toBeNull();
-        expect(screen.queryByText(/Отменить вход/i)).toBeNull();
+        expect(screen.queryByText(/^Отмена$/)).toBeNull();
+        // A failed Telegram flow is one danger banner above the methods; the buttons stay usable (§4.8).
+        const banner = await screen.findByTestId('sign-in-error');
+        expect(banner).toBeTruthy();
+        expect(screen.getByTestId('sign-in-google').props.accessibilityState).toMatchObject({ disabled: false });
     });
 
     test('mobile smoke: после возврата из фона flow корректно завершается по timeout', async () => {
@@ -467,11 +470,18 @@ describe('SignInScreen', () => {
         fireEvent.press(screen.getByText(/Telegram/i));
 
         await waitFor(() => {
-            const status = screen.getByText('Ожидаем подтверждение');
+            const status = screen.getByText('Ждём подтверждения в Telegram…');
             expect(status.props.accessibilityLiveRegion).toBe('polite');
             expect(status.props.accessibilityRole).toBe('text');
         });
     });
+
+    test('the legal caption opens the terms and the privacy pages of the website', async () => {
+        render(<SignInScreen />);
+
+        fireEvent.press(screen.getByTestId('sign-in-terms'));
+        await waitFor(() => expect(mockOpenURL).toHaveBeenCalledWith(expect.stringMatching(/\/terms$/)));
+        fireEvent.press(screen.getByTestId('sign-in-privacy'));
+        await waitFor(() => expect(mockOpenURL).toHaveBeenCalledWith(expect.stringMatching(/\/privacy$/)));
+    });
 });
-
-

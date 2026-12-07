@@ -12,11 +12,12 @@ import {
 import { useNavigation } from '@react-navigation/native';
 import type { NativeStackNavigationProp } from '@react-navigation/native-stack';
 import * as SecureStore from 'expo-secure-store';
+import { Ionicons } from '@expo/vector-icons';
 
 import Button from '../../components/ui/Button';
 import Input from '../../components/ui/Input';
 import { colors } from '../../constants/colors';
-import { layout, space, typeScale } from '../../constants/theme';
+import { layout, radii, space, typeScale } from '../../constants/theme';
 import { useToast } from '../../contexts/ToastContext';
 import { useLanguage, type Translate } from '../../i18n';
 import { getMobileApiUrl } from '../../lib/apiUrl';
@@ -351,7 +352,24 @@ export default function WhatsAppScreen() {
             automaticallyAdjustKeyboardInsets
         >
             {/* The header says "Вход через WhatsApp": the screen opens with the step. */}
-            <Text style={styles.subtitle}>{step === 'phone' ? t('auth.whatsapp.phoneStepSubtitle') : t('auth.whatsapp.otpStepSubtitle')}</Text>
+            <View style={styles.lead}>
+                <Ionicons name="logo-whatsapp" size={28} color={colors.auth.whatsAppButtonBorder} />
+                <Text style={styles.subtitle}>{step === 'phone' ? t('auth.whatsapp.phoneStepSubtitle') : t('auth.whatsapp.otpStepSubtitle')}</Text>
+            </View>
+
+            {/* Errors: one danger banner above the form (client design §4.8); the controls stay enabled. */}
+            {errorText ? (
+                <View style={styles.errorBanner} testID="whatsapp-error">
+                    <Ionicons name="alert-circle-outline" size={20} color={colors.tone.danger.fg} />
+                    <Text
+                        accessibilityLiveRegion="assertive"
+                        accessibilityRole="alert"
+                        style={styles.errorText}
+                    >
+                        {errorText}
+                    </Text>
+                </View>
+            ) : null}
 
             {step === 'phone' ? (
                 <>
@@ -421,6 +439,7 @@ export default function WhatsAppScreen() {
                     </View>
 
                     <View style={styles.otpActions}>
+                        <View style={styles.otpActionCell}>
                         <Button
                             title={t('auth.whatsapp.changePhone')}
                             onPress={() => {
@@ -433,19 +452,22 @@ export default function WhatsAppScreen() {
                             }}
                             variant="ghost"
                             size="sm"
-                            style={styles.otpActionButton}
                             disabled={sending || verifying}
                             accessibilityHint={t('auth.whatsapp.changePhoneHint')}
+                            fullWidth
                         />
+                        </View>
+                        <View style={styles.otpActionCell}>
                         <Button
                             title={countdown > 0 ? t('auth.whatsapp.resendIn', { seconds: countdown }) : t('auth.code.resend')}
                             onPress={handleResendOtp}
                             disabled={countdown > 0 || sending}
                             variant="ghost"
                             size="sm"
-                            style={styles.otpActionButton}
                             accessibilityHint={t('auth.whatsapp.resendHint')}
+                            fullWidth
                         />
+                        </View>
                     </View>
 
                     <Button
@@ -459,15 +481,6 @@ export default function WhatsAppScreen() {
                 </>
             )}
 
-            {errorText ? (
-                <Text
-                    accessibilityLiveRegion="assertive"
-                    accessibilityRole="alert"
-                    style={styles.errorText}
-                >
-                    {errorText}
-                </Text>
-            ) : null}
 
             <Button
                 title={t('auth.whatsapp.back')}
@@ -486,7 +499,7 @@ export default function WhatsAppScreen() {
 const styles = StyleSheet.create({
     container: {
         flex: 1,
-        backgroundColor: colors.surface.page,
+        backgroundColor: colors.surface.canvas,
     },
     content: {
         flexGrow: 1,
@@ -494,10 +507,26 @@ const styles = StyleSheet.create({
         paddingTop: space.lg,
         paddingBottom: space.xxxl,
     },
+    lead: {
+        alignItems: 'center',
+        gap: space.md,
+        marginBottom: space.xxl,
+    },
     subtitle: {
         ...typeScale.body,
         color: colors.text.secondary,
-        marginBottom: space.xxl,
+        textAlign: 'center',
+    },
+    errorBanner: {
+        flexDirection: 'row',
+        alignItems: 'flex-start',
+        gap: space.sm,
+        padding: space.md,
+        marginBottom: space.lg,
+        borderRadius: radii.md,
+        borderWidth: 1,
+        borderColor: colors.tone.danger.border,
+        backgroundColor: colors.tone.danger.bg,
     },
     field: {
         marginBottom: colors.layout.space5,
@@ -512,6 +541,7 @@ const styles = StyleSheet.create({
         fontSize: 32,
         letterSpacing: 8,
         textAlign: 'center',
+        fontVariant: ['tabular-nums'],
     },
     otpHint: {
         fontSize: 14,
@@ -525,14 +555,14 @@ const styles = StyleSheet.create({
         gap: colors.layout.space3,
         marginBottom: colors.layout.space6,
     },
-    otpActionButton: {
+    otpActionCell: {
         flex: 1,
     },
     errorText: {
-        marginTop: colors.layout.space4,
-        color: colors.status.danger,
-        fontSize: 14,
-        lineHeight: 20,
+        ...typeScale.callout,
+        fontWeight: '400',
+        color: colors.text.primary,
+        flex: 1,
     },
     backButton: {
         marginTop: colors.layout.space5,

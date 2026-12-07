@@ -54,12 +54,12 @@ describe('auth screens in Kyrgyz', () => {
             </LanguageProvider>,
         );
 
-        expect(await screen.findByText('Сыр сөзсүз тез кирүү', {}, { timeout: 5000 })).toBeTruthy();
-        expect(screen.getByText('Google аркылуу улантуу')).toBeTruthy();
+        expect(await screen.findByText("Kezek'ке кирүү", {}, { timeout: 5000 })).toBeTruthy();
+        expect(screen.getByText('Google менен улантуу')).toBeTruthy();
         expect(screen.getByLabelText('Кыргызча').props.accessibilityState).toMatchObject({ selected: true });
 
         fireEvent.press(screen.getByText('RU'));
-        expect(screen.getByText('Быстрый вход без пароля')).toBeTruthy();
+        expect(screen.getByText('Вход в Kezek')).toBeTruthy();
         expect(screen.getByText('Продолжить с Google')).toBeTruthy();
         expect(SecureStore.setItemAsync).toHaveBeenCalledWith(LOCALE_STORAGE_KEY, 'ru');
     });
