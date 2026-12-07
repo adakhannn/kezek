@@ -1,9 +1,11 @@
 'use client';
 
-import { useId } from 'react';
+import { formatInTimeZone } from 'date-fns-tz';
 
 import { StaffFinanceShiftCard } from './StaffFinanceShiftCard';
 
+import { useBusinessTimeZone } from '@/components/BusinessTimeZoneContext';
+import { FinancePeriodPicker } from '@/components/finance/FinancePeriodPicker';
 import { Badge } from '@/components/ui/Badge';
 import { Card } from '@/components/ui/Card';
 import { SectionHeader } from '@/components/ui/SectionHeader';
@@ -13,6 +15,12 @@ import type { StaffFinanceStatsPayload, StaffFinanceStatsPeriod } from '@/lib/fi
 
 
 
+const STATS_PERIODS = ['day', 'month', 'year'] as const satisfies readonly StaffFinanceStatsPeriod[];
+
+/**
+ * The owner's period choice on one master's stats: the site's shared picker (tabs, ‹ day / month / year ›,
+ * a calendar and a reload), the same as the owner's finance page, the master's own page and the app.
+ */
 export function StaffFinanceStatsFilters({
     period,
     date,
@@ -30,64 +38,27 @@ export function StaffFinanceStatsFilters({
     onRefresh: () => void;
     t: (key: string, fallback: string) => string;
 }) {
-    const dateInputId = useId();
+    const tz = useBusinessTimeZone();
+    const today = formatInTimeZone(new Date(), tz, 'yyyy-MM-dd');
     return (
         <Card variant="elevated" padding="md">
             <SectionHeader
                 title={t('finance.filters.title', 'Finance filters')}
                 description={t('finance.filters.description', 'Switch period and refresh the workspace without leaving the screen.')}
-                action={
-                    <button
-                        type="button"
-                        onClick={onRefresh}
-                        disabled={loading}
-                        className="rounded-[var(--radius-md)] border border-[var(--border-default)] px-3 py-2 text-sm font-medium text-[var(--text-primary)] transition hover:border-[var(--border-strong)] hover:bg-[var(--surface-card)] disabled:opacity-50"
-                    >
-                        {loading ? t('finance.loading', 'Loading...') : t('finance.update', 'Refresh')}
-                    </button>
-                }
             />
-
-            <div className="mt-4 grid gap-3 sm:grid-cols-[auto_auto_auto_1fr] sm:items-end">
-                <div className="flex items-center gap-2">
-                    {(['day', 'month', 'year'] as StaffFinanceStatsPeriod[]).map((value) => (
-                        <button
-                            key={value}
-                            type="button"
-                            onClick={() => onPeriodChange(value)}
-                            disabled={loading}
-                            className={`rounded-[var(--radius-md)] px-3 py-2 text-xs font-semibold transition ${
-                                period === value
-                                    ? 'bg-[var(--accent-primary)] text-[var(--text-inverse)]'
-                                    : 'border border-[var(--border-default)] bg-[var(--surface-card)] text-[var(--text-secondary)] hover:border-[var(--border-strong)] hover:text-[var(--text-primary)]'
-                            } disabled:opacity-50`}
-                        >
-                            {value === 'day' ? t('finance.period.day', 'Day') : value === 'month' ? t('finance.period.month', 'Month') : t('finance.period.year', 'Year')}
-                        </button>
-                    ))}
-                </div>
-
-                <div className="sm:col-span-2">
-                    <label htmlFor={dateInputId} className="type-caption mb-1 block text-[var(--text-secondary)]">
-                        {t('finance.filters.dateLabel', 'Reference date')}
-                    </label>
-                    <input
-                        id={dateInputId}
-                        type={period === 'year' ? 'number' : period === 'month' ? 'month' : 'date'}
-                        value={period === 'year' ? date.split('-')[0] : period === 'month' ? (date.substring(0, 7) || date) : date}
-                        disabled={loading}
-                        onChange={(event) => {
-                            if (period === 'year') {
-                                onDateChange(`${event.target.value}-01-01`);
-                            } else if (period === 'month') {
-                                onDateChange(event.target.value.length === 7 ? `${event.target.value}-01` : event.target.value);
-                            } else {
-                                onDateChange(event.target.value);
-                            }
-                        }}
-                        className="min-h-[42px] w-full rounded-[var(--radius-md)] border border-[var(--border-default)] bg-[var(--surface-card)] px-3 py-2 text-sm text-[var(--text-primary)] disabled:opacity-60"
-                    />
-                </div>
+            <div className="mt-4">
+                <FinancePeriodPicker
+                    period={period}
+                    periods={STATS_PERIODS}
+                    anchor={date}
+                    maxDate={today}
+                    loading={loading}
+                    onPeriodChange={onPeriodChange}
+                    onAnchorChange={onDateChange}
+                    onRefresh={onRefresh}
+                    t={(key, fallback) => t(key, fallback ?? key)}
+                    testId="owner-staff-stats-period"
+                />
             </div>
         </Card>
     );

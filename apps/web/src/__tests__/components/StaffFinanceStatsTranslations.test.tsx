@@ -45,7 +45,10 @@ test.each(locales)('localizes the observed finance statistics and editor in %s w
     expect(screen.getByText(dictionary['finance.meta.guaranteesTitle'])).toBeTruthy();
     expect(screen.getByText(dictionary['finance.meta.auditTitle'])).toBeTruthy();
     expect(screen.getByRole('heading',{name:dictionary['finance.filters.title']})).toBeTruthy();
-    expect(screen.getByLabelText(dictionary['finance.filters.dateLabel'])).toBeTruthy();
+    // The shared period picker: its calendar field, period tabs and arrows are localized too.
+    expect(screen.getByLabelText(dictionary['finance.period.pick'])).toBeTruthy();
+    expect(screen.getByRole('button',{name:dictionary['finance.period.month']})).toBeTruthy();
+    expect(screen.getByRole('button',{name:dictionary['finance.period.previous']})).toBeTruthy();
     expect(screen.getByText(dictionary['finance.guarantees.notUsed'])).toBeTruthy();
     expect(screen.getByRole('heading',{name:dictionary['finance.operational.readout']})).toBeTruthy();
     expect(screen.queryByText('day',{exact:true})).toBeNull();
