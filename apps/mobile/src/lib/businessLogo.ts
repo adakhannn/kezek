@@ -33,17 +33,30 @@ export class LogoUploadError extends Error {
 
 /** Uploads with progress 0..1 (XMLHttpRequest: only it reports upload progress in React Native). */
 export async function uploadBusinessLogo(bizId: string, file: LogoFile, onProgress?: (fraction: number) => void): Promise<string> {
+    return uploadBusinessImage(bizId, { endpoint: '/api/dashboard/business-logo', field: 'logo_url', name: 'logo' }, file, onProgress);
+}
+
+/**
+ * One image of the current business sent as multipart `file` to a dashboard route that answers
+ * `{ ok: true, data: { [field]: url } }` (the logo; the cover in businessCover.ts).
+ */
+export async function uploadBusinessImage(
+    bizId: string,
+    target: { endpoint: string; field: string; name: string },
+    file: LogoFile,
+    onProgress?: (fraction: number) => void,
+): Promise<string> {
     await ensureCurrentBusiness(bizId);
     const { data } = await supabase.auth.getSession();
     const token = data.session?.access_token;
     const mimeType = file.mimeType && LOGO_TYPES[file.mimeType.toLowerCase()] ? file.mimeType.toLowerCase().replace('image/jpg', 'image/jpeg') : 'image/jpeg';
     const form = new FormData();
     // React Native's FormData takes a file as { uri, name, type }.
-    form.append('file', { uri: file.uri, name: `logo.${LOGO_TYPES[mimeType]}`, type: mimeType } as unknown as Blob);
+    form.append('file', { uri: file.uri, name: `${target.name}.${LOGO_TYPES[mimeType]}`, type: mimeType } as unknown as Blob);
 
     return new Promise<string>((resolve, reject) => {
         const xhr = new XMLHttpRequest();
-        xhr.open('POST', `${getMobileApiUrl()}/api/dashboard/business-logo`);
+        xhr.open('POST', `${getMobileApiUrl()}${target.endpoint}`);
         const headers = withLocaleHeader({ Accept: 'application/json' });
         if (token) headers.Authorization = `Bearer ${token}`;
         for (const [key, value] of Object.entries(headers)) xhr.setRequestHeader(key, value);
@@ -54,13 +67,14 @@ export async function uploadBusinessLogo(bizId: string, file: LogoFile, onProgre
             };
         }
         xhr.onload = () => {
-            let body: { ok?: boolean; data?: { logo_url?: string | null }; message?: string; error?: string } | null = null;
+            let body: { ok?: boolean; data?: Record<string, unknown>; message?: string; error?: string } | null = null;
             try {
                 body = JSON.parse(xhr.responseText);
             } catch {
                 body = null;
             }
-            const url = body?.data?.logo_url;
+            const value = body?.data?.[target.field];
+            const url = typeof value === 'string' && value ? value : null;
             if (xhr.status >= 200 && xhr.status < 300 && body?.ok !== false && url) {
                 onProgress?.(1);
                 resolve(url);

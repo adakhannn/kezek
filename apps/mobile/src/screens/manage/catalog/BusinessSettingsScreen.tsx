@@ -22,6 +22,7 @@ import type { RootStackParamList } from '../../../navigation/types';
 import WalkInQueueSettingsForm from '../../queue/WalkInQueueSettingsForm';
 import { catalogApi, catalogKeys, type BusinessSettings, type ContactFields } from './catalogApi';
 import { BusinessProfileForm } from './BusinessProfileForm';
+import { BusinessCoverForm } from './BusinessCoverForm';
 import { apiErrorBody, catalogErrorText } from './catalogErrors';
 import { QueryState } from './catalogUi';
 import { timeZoneLabel, timeZoneOptions } from './settings';
@@ -55,6 +56,7 @@ export default function BusinessSettingsScreen({ route }: Props) {
                     {/* The header says "Настройки": one muted line names the business. */}
                     <ScreenIntro>{bizName || t('catalog.business.contactSettings.selectedBusiness')}</ScreenIntro>
                     <BusinessProfileForm bizId={bizId} bizName={bizName ?? null} initial={query.data!} />
+                    <BusinessCoverForm bizId={bizId} initial={query.data!} />
                     <ContactsForm bizId={bizId} initial={query.data!} />
                     {query.data!.audience ? <AudienceForm bizId={bizId} initial={query.data!.audience} /> : null}
                     <TimeZoneForm bizId={bizId} initial={query.data!.tz} />

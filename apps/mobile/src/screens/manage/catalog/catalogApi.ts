@@ -114,6 +114,8 @@ export type BusinessSettings = ContactFields & {
     tz: string;
     description?: string | null;
     logo_url?: string | null;
+    /** The salon cover photo (POST/DELETE /api/dashboard/business-cover); missing on an older server. */
+    cover_url?: string | null;
     /** Masters open the day's shift within this many metres of the branch; null: not checked. */
     shift_open_radius_m?: number | null;
     /** Who the salon is for (docs/AUDIENCE_SPLIT.md); missing on an older server. */
