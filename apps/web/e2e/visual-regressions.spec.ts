@@ -99,6 +99,8 @@ test.describe('Visual regressions: workspace pages', () => {
     test('cabinet bookings page stays stable', async ({ page }) => {
         await page.goto('/cabinet');
         await expect(page.getByRole('heading').first()).toBeVisible();
+        // The packages block loads on its own; capture the settled page, not its loading line.
+        await expect(page.getByText('Загрузка пакетов...')).toHaveCount(0, { timeout: 20_000 });
         await takeStablePageScreenshot(page, 'workspace-cabinet-bookings.png');
     });
 
