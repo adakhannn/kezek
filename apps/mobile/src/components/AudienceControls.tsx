@@ -22,7 +22,7 @@ const OPTION_KEYS: Record<ClientAudience, MobileI18nKey> = {
 };
 
 /** The two sides as segments; none is selected while the client has not chosen. */
-export function AudienceSwitch({ testID = 'audience-switch' }: { testID?: string }) {
+export function AudienceSwitch({ testID = 'audience-switch', compact = false }: { testID?: string; compact?: boolean }) {
     const { t } = useLanguage();
     const { audience, choose, saveFailed } = useAudience();
     return (
@@ -32,6 +32,7 @@ export function AudienceSwitch({ testID = 'audience-switch' }: { testID?: string
                 value={audience}
                 onChange={choose}
                 scrollable={false}
+                compact={compact}
                 testID={testID}
             />
             <SaveFailedNote failed={saveFailed} />
@@ -53,10 +54,10 @@ function SaveFailedNote({ failed }: { failed: boolean }) {
  * Above the catalog: the card «Кому подбираем салоны?» until the client picks a side (the catalog
  * shows everything meanwhile), then the switch.
  */
-export function AudienceCatalogBar() {
+export function AudienceCatalogBar({ compact = false }: { compact?: boolean }) {
     const { t } = useLanguage();
     const { audience, choose, saveFailed } = useAudience();
-    if (audience) return <AudienceSwitch />;
+    if (audience) return <AudienceSwitch compact={compact} />;
     return (
         <Card variant="plain" padding="md" style={styles.prompt} testID="audience-prompt">
             <Text style={styles.title} accessibilityRole="header">{t('audience.prompt.title')}</Text>

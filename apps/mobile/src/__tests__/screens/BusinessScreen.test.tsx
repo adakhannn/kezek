@@ -111,26 +111,27 @@ describe('BusinessPageContent', () => {
 
     afterEach(() => jest.restoreAllMocks());
 
-    test('shows the review rating («4.3 ★ · 12 отзывов», «Новый»), branches, services, staff and promotions', () => {
+    test('a storefront: identity, services, masters, branches with route and call, promotions', () => {
         const onBook = jest.fn();
-        render(<BusinessPageContent data={data} onBook={onBook} onOpenMap={jest.fn()} />);
+        const onBookWith = jest.fn();
+        render(<BusinessPageContent data={data} onBook={onBook} onBookWith={onBookWith} onOpenMap={jest.fn()} />);
 
         expect(screen.getByText('Salon Aru')).toBeTruthy();
-        // The badge is hidden from screen readers (the card label carries the rating).
-        const hidden = { includeHiddenElements: true };
-        expect(screen.getByText('4.3', hidden)).toBeTruthy();
-        expect(screen.getByText('4.8', hidden)).toBeTruthy();
-        expect(screen.getByText('· 37 отзывов', hidden)).toBeTruthy();
-        // The master has one review: «Новый», never a number.
-        expect(screen.getByText('Новый', hidden)).toBeTruthy();
-        expect(screen.queryByText('2.5', hidden)).toBeNull();
-        expect(screen.getByText('1 акция')).toBeTruthy();
+        // One quiet rating line, no pill; the master with one review shows no rating at all.
+        expect(screen.getByText('★ 4.3 · 12 отзывов')).toBeTruthy();
+        expect(screen.queryByText('Новый')).toBeNull();
+        // No owner metrics and no badges that every salon has.
+        expect(screen.queryByText('Проверенный бизнес')).toBeNull();
+        expect(screen.queryByText('Онлайн-запись доступна')).toBeNull();
+        expect(screen.queryByText('Команда')).toBeNull();
+
         expect(screen.getByText('Стрижка')).toBeTruthy();
         expect(screen.getByText('45 мин')).toBeTruthy();
+        expect(screen.getByText('Мастера')).toBeTruthy();
         expect(screen.getByText('Айгуль')).toBeTruthy();
         expect(screen.getByText('Скидка 20% на первый визит')).toBeTruthy();
         expect(screen.getByText('Для новых клиентов на любую услугу')).toBeTruthy();
-        expect(screen.getByText('Центр · до 31.12.2026')).toBeTruthy();
+        expect(screen.getByText('до 31.12.2026')).toBeTruthy();
 
         // Only the links of their own services; 2GIS pointed elsewhere and is hidden.
         expect(screen.getByLabelText('Instagram')).toBeTruthy();
@@ -138,9 +139,45 @@ describe('BusinessPageContent', () => {
         expect(screen.queryByLabelText('2ГИС')).toBeNull();
         fireEvent.press(screen.getByLabelText('Instagram'));
         expect(Linking.openURL).toHaveBeenCalledWith('https://instagram.com/salon');
+        // The route uses the branch's own valid map link; the call its phone.
+        fireEvent.press(screen.getByLabelText('Маршрут до филиала «Центр»'));
+        expect(Linking.openURL).toHaveBeenCalledWith('https://maps.google.com/?q=1');
+        fireEvent.press(screen.getByLabelText('Позвонить в филиал «Центр»'));
+        expect(Linking.openURL).toHaveBeenCalledWith('tel:+996555000111');
+        // WhatsApp stays reachable in «Контакты».
+        expect(screen.getByText('Контакты')).toBeTruthy();
+
+        // A service row and a master card start booking with what the flow accepts.
+        fireEvent.press(screen.getByTestId('business-service-s-1'));
+        expect(onBookWith).toHaveBeenCalledWith({ branch: 'br-1' });
+        fireEvent.press(screen.getByTestId('business-master-st-1'));
+        expect(onBookWith).toHaveBeenCalledWith({ branch: 'br-1', staff: 'st-1' });
 
         fireEvent.press(screen.getAllByText('Записаться')[0]);
         expect(onBook).toHaveBeenCalled();
+    });
+
+    test('a salon without reviews says «Новый салон» once; one service in two branches is one row', () => {
+        const twoBranches: BusinessPageData = {
+            ...data,
+            business: { ...data.business, review_avg: null, review_count: 0 },
+            branches: [data.branches[0], { id: 'br-2', name: 'Юг', address: 'Кыргызстан, Ош, улица Масалиева, 44' }],
+            services: [data.services[0], { ...data.services[0], id: 's-3', branch_id: 'br-2' }],
+            promotions: [],
+        };
+        const onBookWith = jest.fn();
+        render(<BusinessPageContent data={twoBranches} onBook={jest.fn()} onBookWith={onBookWith} onOpenMap={jest.fn()} />);
+
+        expect(screen.getAllByText('Новый салон')).toHaveLength(1);
+        expect(screen.getByText('2 филиала')).toBeTruthy();
+        expect(screen.getAllByText('Стрижка')).toHaveLength(1);
+        expect(screen.getByText('45 мин · в 2 филиалах')).toBeTruthy();
+        // The list shows the short address line.
+        expect(screen.getByText('улица Масалиева, 44')).toBeTruthy();
+        // No «Акции 0» anywhere.
+        expect(screen.queryByTestId('business-promotions')).toBeNull();
+        fireEvent.press(screen.getByTestId('business-service-s-1'));
+        expect(onBookWith).toHaveBeenCalledWith({});
     });
 
     test('a business without branches cannot be booked', () => {
@@ -179,10 +216,14 @@ describe('BusinessPageContent', () => {
         expect(JSON.stringify(screen.toJSON())).toContain(logo);
     });
 
-    test('the verified badge stays on a bookable business', () => {
-        render(<BusinessPageContent data={{ ...data, bookable: true }} onBook={jest.fn()} onOpenMap={jest.fn()} />);
-
-        expect(screen.getByText('Проверенный бизнес')).toBeTruthy();
+    test('a cover photo shows above the identity; without one the logo layout stays', () => {
+        const cover = 'https://db.test/storage/v1/object/public/covers/biz-1.jpg';
+        const { rerender } = render(<BusinessPageContent data={data} onBook={jest.fn()} onOpenMap={jest.fn()} />);
+        expect(screen.queryByTestId('business-cover', { includeHiddenElements: true })).toBeNull();
+        expect(screen.getByTestId('business-logo', { includeHiddenElements: true })).toBeTruthy();
+        rerender(<BusinessPageContent data={{ ...data, business: { ...data.business, cover_url: cover } }} onBook={jest.fn()} onOpenMap={jest.fn()} />);
+        expect(screen.getByTestId('business-cover', { includeHiddenElements: true })).toBeTruthy();
+        expect(JSON.stringify(screen.toJSON())).toContain(cover);
     });
 });
 

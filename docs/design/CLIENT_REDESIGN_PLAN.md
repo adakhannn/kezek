@@ -148,19 +148,30 @@ App and website pairs (A1↔W1/W2, A2↔W3, A3↔W4, A4↔W5) should be reviewed
 
 Lead decisions already made: **D1 = yes** (one 5-step order on both platforms, the review step is the confirmation, then «Вы записаны»), **D2 = yes** (the shared primary `Button` is solid accent `#4f46e5` with white text everywhere, staff and owner screens included).
 
-**Owner rule (2026-12-08): no EAS builds until the whole app redesign is done** (monthly build quota). Packages are verified with tests only; the lead makes one build at the end and works through «Проверка на устройстве» below.
+**Owner rules (2026-12-08):** no EAS builds until the whole app redesign is done (monthly build quota): packages are verified with tests only, and the lead makes one build at the end and works through «Проверка на устройстве» below. Every screen a client sees gets the new design (package A5 below). Salon cover photos are coming (another engineer adds the column, storage and owner upload, and documents the field in «Обложка салона»); client screens leave room for a 16:9 cover and fall back to the logo/monogram.
+
+**Order:** A0 → A1 → A2a/A2b → A3 → A4 (+ auth Verify/WhatsApp) → A5 → sweep → A9.
 
 **A0 — done** (slice 1 `d798087e`, slice 2 `f2f62544`).
 
 - Slice 1: `react-native-reanimated` ~4.1.7 + `react-native-worklets` 0.5.1, `expo-haptics`, `expo-font` with static Geist 400–700 (one family `Geist`), `assets/logo-wordmark*.png` and `logo-mark*.png`.
 - Slice 2: Jest mocks for Reanimated (hand-written, `useReducedMotion` is a `jest.fn`) and expo-haptics in `jest.setup.js`; `src/lib/haptics.ts` (guarded lazy require: a no-op on a build without the module); tokens `colors.brand.ribbon`, `colors.accent.fill/fillPressed/onFill/text`, `colors.selected`, `colors.tone.promo`, `colors.monogram` (all pairs in `themeContrast.test.ts`); `typeScale` per direction §2.3 with `fontFamily: 'Geist'` and a `tabular` helper; `typography.ts` and the components with raw sizes (Button, Badge, ChipGroup, EmptyState, FeedbackBanner, Input, ConfirmDialog, SegmentedTabs, navigation header/tab labels) use Geist; `motion.ts` tokens + `reEasing` / `cssEasing`. Primitives: `Button` primary solid (pressed `#4338ca`, loading keeps its label and width, disabled grey, no shadow); `MotionPressable` on Reanimated (0.97 / 120 ms, opacity-only with reduced motion, `animateColors`); `Skeleton` on Reanimated (still with reduced motion); `ChipGroup` select motion + haptic; `RadioRow`/`CheckboxRow` one accent selection style + haptic; new `OptionRow`; `Avatar` muted palette + image fade-in; new `EnterView`, `RibbonProgress`, `SuccessCheck`, `SalonLogo`, `DayStrip`, `SlotGrid`, `motionPresets.ts`, `monogram.ts`; `Logo` `variant` `full | wordmark | mark`. Tests: `src/__tests__/components/clientDesignPrimitives.test.tsx`; `docs/mobile/UI_GUIDE.md` §2, §3, §3a.
-- Visible after the build: every primary button in the app (client, staff, owner) is solid indigo instead of the indigo→pink gradient; Geist replaces the system font where the type scale or the listed components set the size; chips fade their colour and tick on selection.
 
-**Next:** A1 (Home, business page, promotions) → A2a/A2b (booking flow, D1 order) → A3 → A4 → A9.
+**A1 — done** (commit «feat(mobile): A1 client discovery …»).
+
+- Home: the header is the wordmark (no «Главная», no «CRM СИСТЕМА»), «Войти» on the right while signed out; hero «Запишитесь в салон» + «Ош · онлайн, без звонков»; search «Салон, услуга или адрес»; compact audience toggle (`SegmentedTabs compact`); category chips without a section title; a signed-in client's queue ticket, next visits and «Вы недавно смотрели» (small cards with a monogram); «Салоны» (with the count only when filtered); salon cards per §4.1 (`SalonLogo`, name, `SalonRating` or «Новый салон», ≤ 2 categories, short address, promotions in the promo tone, outline «Записаться», no phone, first six `enter`); card-shaped skeletons; after the list one group «Рядом со мной» / «Салоны на карте» / «Лучшие мастера» (nearby results under it) and one neutral row «Вы владелец салона? Подключить Kezek». The B2B gradient card, the geolocation card and `TopMastersEntry` are gone.
+- Business page: the salon's name is the header title (no overline); identity on the page (cover when present, logo 72 or monogram, rating line or «Новый салон», «2 филиала», description with «Ещё»); «Услуги» first (a service in several branches is one row «в 2 филиалах»; a row starts booking with its branch when it is offered in one); «Мастера» as a scrolling row of cards (a card starts booking with that master and branch); «Филиалы» as one group with «Маршрут» (the branch's own 2ГИС/Google/Яндекс link, else the app map) and «Позвонить» icon buttons and the directory links; «Акции» only when there are any (two rows + «Все акции»); «Контакты» for WhatsApp/e-mail/site; one «Записаться». Stat tiles, «Проверенный бизнес», «Онлайн-запись доступна» and the counters are gone. Service preselect is not passed yet: the flow has no plain `service` preset (only rebook) — A2b adds it.
+- Promotions: name + rating header, one promo-tone card per promotion (grouped by branch only with several branches), one «Записаться», new empty state «Сейчас акций нет».
+- New: `SalonCover` (16:9, cover crop, fade-in, renders nothing without a URL or on error), `SalonRating`, `utils/address.ts` `shortAddress`; client screens Business and Promotions lose the header overline (`clientDetail`). Dictionary keys in `discovery.*` (ru/ky/en), plurals `discovery.business.branchCount` / `inBranches` registered. Tests: `src/__tests__/screens/clientDiscoveryDesign.test.tsx`, updated Home, Business, Parity and Kyrgyz tests.
+- **Cover photo — wired to a provisional field `cover_url`** (types `HomeBusiness.cover_url`, `BusinessPageBusiness.cover_url`; rendering done). Not yet read from the server: `useHomeScreenData` maps fields explicitly and `useBusinessPageData` selects named columns, so the field is added there once «Обложка салона» names it (selecting a column that does not exist yet would break the page).
+
+**A5 — «Остальные клиентские экраны» (planned, after A4, before A9).** MapScreen; rankings/TopMastersScreen; queue/QueueJoinScreen, MyQueueScreen, QueueLinkScreen; reviewRequest/ReviewRequestScreen; auth/VerifyScreen and WhatsAppScreen (done together with A4); apply/BusinessApplyScreen, RoleApplyScreen, RoleApplicationScreen; DashboardScreen if a client can reach it (to check); every client-facing empty, error and not-found state and any client modal or sheet not covered by A1–A4. Same tokens and primitives; where the direction has no spec, the skill's rules, consistent with the redesigned screens. Then a **sweep** of client screens for leftover gradient buttons, old card styles, hard-coded colours and system fonts; its result is written here («осталось по-старому: …»).
+
+**Next:** A2a/A2b (booking flow, D1 order).
 
 ### Проверка на устройстве
 
-One build at the end of the redesign; tick each line. «RM» = Android Settings → Accessibility → «Remove animations» (reduced motion).
+One build at the end of the redesign; tick each line. «RM» = Android Settings → Accessibility → «Remove animations» (reduced motion). Check every client screen in ru and in ky (Kyrgyz runs 20–40 % longer) and at 130 % font size where a line says so.
 
 - [ ] A0 — The app starts without a red screen: Reanimated 4 + worklets native modules load (New Architecture). A crash here blocks everything below.
 - [ ] A0 — Geist is the font: compare a section title and a button label with the system font (Geist has a flat-topped «t», round «е»); Kyrgyz «ң ө ү» and «ё» render in Geist, not in a fallback face.
@@ -174,6 +185,19 @@ One build at the end of the redesign; tick each line. «RM» = Android Settings 
 - [ ] A0 — Avatars without a photo: muted fill with light initials (no saturated teal/orange discs); with a photo it fades in without a jump.
 - [ ] A0 — Staff/owner checkbox and radio rows (e.g. booking create, settings): selected = filled indigo with a check.
 - [ ] A0 — Risk: screens that put `flex` on a `Button` or `MotionPressable` style (inner view) still lay out as before.
+- [ ] A1 — Home header: wordmark left (sharp, not stretched), «Войти» right when signed out and gone when signed in; no «Главная» title.
+- [ ] A1 — Home first screen at 1080×2400: hero, search, audience toggle, chips and the top of the first salon card are visible without scrolling (signed out). Signed in: the next visit card does not push salons more than one card down.
+- [ ] A1 — Audience toggle is a small inline control; the selected side is filled; tapping the other side switches the list. First visit: the «Кому подбираем салоны?» card still appears.
+- [ ] A1 — Salon card: monogram (first letter, muted colour) when no logo; logo fades in when there is one; «Новый салон» in grey text, or «★ 4.8 · N отзывов»; no phone; address one line; «Записаться» opens the flow, the rest of the card the salon page.
+- [ ] A1 — Cover: a salon **with** a cover shows a 16:9 photo at the top of its card and above the salon page identity (cropped, not stretched, fades in); a salon **without** a cover looks finished (logo/monogram layout, no empty box). Needs the server field wired (see A1 note above).
+- [ ] A1 — First load: cards rise in one after another (first six); pull-to-refresh does not replay it. RM on: they only fade.
+- [ ] A1 — Loading (slow network): three card-shaped skeletons. Offline: the error with «Повторить», not an empty list. Filter with no result: «Ничего не нашли» + «Сбросить фильтры».
+- [ ] A1 — After the list: «Рядом со мной» asks for location on tap; denied shows the warning line; allowed lists branches with distance under the group. «Салоны на карте» opens the map, «Лучшие мастера» the top. «Вы владелец салона?» opens the application.
+- [ ] A1 — Kyrgyz: Home hero, card lines, «Салондор картада», «Салондун ээсисизби?» do not clip; at 130 % font the card button and the chips still fit.
+- [ ] A1 — Salon page: header title = salon name (long name truncates in the header, wraps to two lines in the identity); no stat tiles; «Ещё» under a long description expands it; services first with prices aligned right in tabular digits.
+- [ ] A1 — Salon page taps: a service offered in one branch opens the flow at that branch; a master card opens the flow with that master; «Маршрут» opens 2ГИС/Google/Яндекс (or the app map without a link); «Позвонить» opens the dialler; «Все акции» opens Promotions.
+- [ ] A1 — Salon page in ky at 130 %: «Маршрут»/«Позвонить» buttons stay 44×44 and do not squeeze the branch name into one letter per line; master cards keep names on two lines.
+- [ ] A1 — Promotions: warm orange icons and benefit line; empty salon shows «Сейчас акций нет» with «Записаться»; one footer button only.
 
 ## Status — website packages (paused 2026-12-07)
 

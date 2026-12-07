@@ -2,28 +2,27 @@ import { StyleSheet } from 'react-native';
 
 import { MIN_TOUCH_TARGET } from '../../constants/accessibility';
 import { colors } from '../../constants/colors';
-import { layout, radii, space, typeScale } from '../../constants/theme';
+import { layout, radii, space, tabular, typeScale } from '../../constants/theme';
 
 /*
- * The public business page (docs/mobile/UI_GUIDE.md): a hero card, KPI tiles, then titled
- * sections on the page with one card level each, and the sticky "Записаться" bar.
+ * The public business page as a storefront (docs/design/CLIENT_DESIGN_DIRECTION.md §4.2): the
+ * identity on the page (no card), then titled sections with one card level each, and the sticky
+ * «Записаться» bar. No counters, no badges besides a master's ranking.
  */
 export const styles = StyleSheet.create({
-    loading: { gap: layout.itemGap },
+    loading: { gap: space.xxl },
     flex: { flex: 1, minWidth: 0 },
     pressed: { opacity: colors.interactive.pressedOpacity },
-    ratingWrap: { alignSelf: 'flex-start' },
 
-    hero: { gap: space.md },
-    heroTop: { flexDirection: 'row', alignItems: 'center', gap: space.lg },
-    heroText: { flex: 1, minWidth: 0, gap: space.xs },
+    identity: { gap: space.lg },
+    identityTop: { flexDirection: 'row', alignItems: 'center', gap: space.lg },
+    identityText: { flex: 1, minWidth: 0, gap: space.xs },
     title: { ...typeScale.title, color: colors.text.primary },
-    badges: { flexDirection: 'row', flexWrap: 'wrap', gap: space.xs },
-    metaRow: { flexDirection: 'row', alignItems: 'flex-start', gap: space.xs },
-    metaText: { ...typeScale.callout, fontWeight: '400', color: colors.text.secondary, flex: 1 },
+    description: { gap: space.xs, alignItems: 'flex-start' },
+    metaText: { ...typeScale.body, color: colors.text.secondary },
     notice: { ...typeScale.callout, fontWeight: '400', color: colors.tone.warning.fg },
 
-    // Contact and directory links: pills that wrap inside their card.
+    // Contact and directory links: pills that wrap.
     chips: { flexDirection: 'row', flexWrap: 'wrap', gap: space.sm },
     chip: {
         minHeight: MIN_TOUCH_TARGET,
@@ -33,14 +32,14 @@ export const styles = StyleSheet.create({
         gap: space.sm,
         paddingHorizontal: space.md,
         borderRadius: radii.pill,
-        backgroundColor: colors.fill.input,
+        backgroundColor: colors.surface.elevated,
     },
     chipText: { ...typeScale.callout, color: colors.text.primary, flexShrink: 1 },
 
     sectionLink: { minHeight: MIN_TOUCH_TARGET, justifyContent: 'center', paddingHorizontal: space.xs },
-    sectionLinkText: { ...typeScale.callout, fontWeight: '600', color: colors.tone.accent.fg },
+    sectionLinkText: { ...typeScale.callout, fontWeight: '600', color: colors.accent.text },
 
-    // Rows inside one ListGroup (promotions, services).
+    // Rows inside one ListGroup (services, promotions).
     row: {
         minHeight: 56,
         flexDirection: 'row',
@@ -48,22 +47,42 @@ export const styles = StyleSheet.create({
         gap: space.md,
         paddingVertical: space.md,
     },
-    rowEnd: { alignItems: 'flex-end', gap: space.xxs, maxWidth: '45%' },
     itemTitle: { ...typeScale.bodyStrong, color: colors.text.primary },
     itemText: { ...typeScale.callout, fontWeight: '400', color: colors.text.secondary },
-    itemMeta: { ...typeScale.caption, color: colors.text.tertiary },
-    price: { ...typeScale.bodyStrong, color: colors.text.primary, textAlign: 'right' },
-    more: { ...typeScale.caption, color: colors.text.secondary, textAlign: 'center', paddingVertical: space.md },
+    itemMeta: { ...typeScale.caption, color: colors.text.secondary },
+    price: { ...typeScale.bodyStrong, ...tabular, color: colors.text.primary, textAlign: 'right', maxWidth: '45%' },
     promotionIcon: {
-        width: 36,
-        height: 36,
+        width: 40,
+        height: 40,
         borderRadius: radii.md,
         alignItems: 'center',
         justifyContent: 'center',
-        backgroundColor: colors.tone.success.bg,
+        backgroundColor: colors.tone.promo.bg,
     },
 
-    // One card per branch: name and rating, address, contacts, links.
-    branch: { gap: space.md },
-    stack: { flex: 1, minWidth: 0, gap: space.xs, alignItems: 'flex-start' },
+    // Masters: one line of cards that scrolls to the screen edges.
+    bleed: { marginHorizontal: -layout.gutter, flexGrow: 0 },
+    bleedContent: { paddingHorizontal: layout.gutter, gap: space.md },
+    masterCard: {
+        width: 132,
+        minHeight: 156,
+        alignItems: 'center',
+        gap: space.xs,
+        padding: space.md,
+        borderRadius: radii.lg,
+        backgroundColor: colors.surface.card,
+    },
+    masterName: { ...typeScale.callout, fontWeight: '600', color: colors.text.primary, textAlign: 'center' },
+
+    // Branches: rows of one group with route and call buttons on the right.
+    branchRow: { gap: space.sm, paddingVertical: space.md },
+    branchTop: { flexDirection: 'row', alignItems: 'center', gap: space.sm },
+    iconAction: {
+        width: MIN_TOUCH_TARGET,
+        height: MIN_TOUCH_TARGET,
+        borderRadius: radii.md,
+        alignItems: 'center',
+        justifyContent: 'center',
+        backgroundColor: colors.surface.elevated,
+    },
 });

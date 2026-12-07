@@ -37,6 +37,8 @@ describe('plural forms', () => {
             'catalog.branches.new.limit.description',
             'catalog.branches.promotions.usageCount',
             'common.days',
+            'discovery.business.branchCount',
+            'discovery.business.inBranches',
             'discovery.home.promotions',
             'manageStaff.clientCount',
             'manageStaff.shiftCount',

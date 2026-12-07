@@ -26,6 +26,8 @@ export type BusinessPageBusiness = {
     /** The salon description and photo (package 3). */
     description?: string | null;
     logo_url?: string | null;
+    /** The salon cover photo (16:9); null/missing: the page header shows the logo or monogram only. */
+    cover_url?: string | null;
     /** Who the salon is for (docs/AUDIENCE_SPLIT.md); missing on an older server: everyone. */
     audience?: BusinessAudience;
 };

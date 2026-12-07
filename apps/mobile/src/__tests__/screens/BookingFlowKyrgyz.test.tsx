@@ -14,7 +14,7 @@ import { supabase } from '../../lib/supabase';
 import BookingStep1Branch from '../../screens/booking/BookingStep1Branch';
 import BookingStep4Date from '../../screens/booking/BookingStep4Date';
 import { formatBookingDateLabel, formatBookingPrice } from '../../screens/booking/bookingFormat';
-import { BusinessListSection, NearbySection } from '../../screens/home/DiscoverySections';
+import { BusinessListSection, DiscoveryEntries } from '../../screens/home/DiscoverySections';
 import { createTestQueryClient } from '../testQueryClient';
 
 jest.mock('@react-navigation/native', () => ({
@@ -81,12 +81,13 @@ describe('booking flow in Kyrgyz', () => {
     test('home lists speak Kyrgyz', async () => {
         render(
             <LanguageProvider>
-                <NearbySection
+                <DiscoveryEntries
                     branches={[]}
                     status="idle"
                     error={null}
                     onRequestNearby={jest.fn()}
                     onOpenMap={jest.fn()}
+                    onOpenTopMasters={jest.fn()}
                     onOpenBusiness={jest.fn()}
                 />
                 <BusinessListSection
@@ -103,8 +104,8 @@ describe('booking flow in Kyrgyz', () => {
             </LanguageProvider>,
         );
 
-        expect(await screen.findByText('Жакынкы филиалдар', {}, { timeout: 15000 })).toBeTruthy();
-        expect(screen.getByText('Жакындан табуу')).toBeTruthy();
+        expect(await screen.findByText('Жанымда', {}, { timeout: 15000 })).toBeTruthy();
+        expect(screen.getByText('Салондор картада')).toBeTruthy();
         expect(screen.getByText('Эч нерсе табылган жок')).toBeTruthy();
         expect(screen.getByText('Чыпкаларды тазалоо')).toBeTruthy();
     });

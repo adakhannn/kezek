@@ -26,13 +26,13 @@ export function SearchSection({
         <Input
             testID="home-search-input"
             containerStyle={{ marginBottom: 0 }}
-            placeholder={t('booking.home.searchPlaceholder')}
+            placeholder={t('discovery.home.searchPlaceholder')}
             value={search}
             onChangeText={onSearchChange}
             returnKeyType="search"
             blurOnSubmit
             onSubmitEditing={Keyboard.dismiss}
-            accessibilityLabel={t('booking.home.searchPlaceholder')}
+            accessibilityLabel={t('discovery.home.searchPlaceholder')}
             leadingIcon={<Ionicons name="search" size={18} color={colors.text.secondary} />}
             trailingIcon={
                 search ? (

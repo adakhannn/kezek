@@ -1,25 +1,24 @@
 import React from 'react';
 import { Text, View } from 'react-native';
-import { Ionicons } from '@expo/vector-icons';
 
 import { AudienceEmptyState } from '../../components/AudienceControls';
-import Avatar from '../../components/ui/Avatar';
-import Badge from '../../components/ui/Badge';
 import Button from '../../components/ui/Button';
-import Card from '../../components/ui/Card';
 import ChipGroup from '../../components/ui/ChipGroup';
 import EmptyState from '../../components/ui/EmptyState';
+import EnterView from '../../components/ui/EnterView';
 import ErrorState from '../../components/ui/ErrorState';
-import ListRow from '../../components/ui/ListRow';
+import ListRow, { ListGroup } from '../../components/ui/ListRow';
 import MotionPressable from '../../components/ui/MotionPressable';
-import RatingBadge, { reviewRatingA11yLabel } from '../../components/ui/RatingBadge';
-import Section from '../../components/ui/Section';
-import { SkeletonCard } from '../../components/ui/Skeleton';
-import { colors } from '../../constants/colors';
+import { reviewRatingA11yLabel } from '../../components/ui/RatingBadge';
+import SalonCover from '../../components/ui/SalonCover';
+import SalonLogo from '../../components/ui/SalonLogo';
+import SalonRating from '../../components/ui/SalonRating';
+import { SkeletonBlock } from '../../components/ui/Skeleton';
 import { layout } from '../../constants/theme';
 import { useAudience } from '../../contexts/AudienceContext';
 import { translatePlural, useLanguage, type MobileI18nKey, type Translate } from '../../i18n';
-import { formatNumber, formatPhone } from '../../utils/format';
+import { shortAddress } from '../../utils/address';
+import { formatNumber } from '../../utils/format';
 
 import { namedCategories } from './homeDiscovery';
 import { styles } from './homeScreenStyles';
@@ -56,19 +55,22 @@ type BusinessCardProps = {
   categoryLabels?: Record<string, string>;
 };
 
-type NearbySectionProps = {
+type DiscoveryEntriesProps = {
   branches: NearbyBranch[];
   status: NearbyStatus;
   error: unknown;
   onRequestNearby: () => void;
   onOpenMap: () => void;
+  onOpenTopMasters: () => void;
   onOpenBusiness: (slug: string, previewName?: string) => void;
 };
 
 /** "All" has no slug; the chip key must not collide with a real category. */
 const ALL_CATEGORIES = '__all__';
+/** At most two categories on a card (client design §4.1). */
+const CARD_CATEGORIES = 2;
 
-/** The category filter: one line of chips that scrolls sideways (never ragged rows). */
+/** The category filter: one line of chips that scrolls sideways, without a section title. */
 export function CategoriesSection({
   categories,
   categoryLabels = NO_LABELS,
@@ -87,88 +89,80 @@ export function CategoriesSection({
   ];
 
   return (
-    <Section title={t('booking.home.categoriesTitle')}>
-      <ChipGroup
-        options={options}
-        value={selectedCategory ?? ALL_CATEGORIES}
-        onChange={(key) => onSelectCategory(key === ALL_CATEGORIES ? null : key)}
-        accessibilityLabel={t('booking.home.categoryHint')}
-        testID="home-categories"
-      />
-    </Section>
+    <ChipGroup
+      options={options}
+      value={selectedCategory ?? ALL_CATEGORIES}
+      onChange={(key) => onSelectCategory(key === ALL_CATEGORIES ? null : key)}
+      accessibilityLabel={t('booking.home.categoryHint')}
+      testID="home-categories"
+    />
   );
 }
 
-/** Branches near the person: a status line, the found rows, "find" and the map. */
-export function NearbySection({
+/**
+ * The secondary ways in, after the salon list (client design §4.1): «Рядом со мной» (asks for the
+ * location on tap, then lists the nearest branches under it), «Салоны на карте», «Лучшие мастера».
+ */
+export function DiscoveryEntries({
   branches,
   status,
   error,
   onRequestNearby,
   onOpenMap,
+  onOpenTopMasters,
   onOpenBusiness,
-}: NearbySectionProps) {
+}: DiscoveryEntriesProps) {
   const { t } = useLanguage();
   const isBusy = status === 'locating' || status === 'loading';
   const hasError = status === 'denied' || status === 'unavailable' || status === 'error';
   const hasBranches = status === 'ready' && branches.length > 0;
-  const statusCopy = t(getNearbyStatusKey(status, error));
+  const statusLine = status === 'idle'
+    ? null
+    : status === 'ready' && branches.length === 0
+      ? t('booking.home.nearbyEmpty')
+      : status === 'ready'
+        ? null
+        : t(getNearbyStatusKey(status, error));
 
   return (
-    <Section title={t('booking.home.nearbyTitle')}>
-      <Card variant="plain" padding="md" style={styles.nearbyCard}>
-        <View style={styles.nearbyStatus}>
-          <View style={[styles.nearbyIcon, hasError && styles.nearbyIconWarning]}>
-            <Ionicons
-              name={hasError ? 'alert-circle-outline' : 'navigate-outline'}
-              size={18}
-              color={hasError ? colors.tone.warning.fg : colors.tone.accent.fg}
-              accessible={false}
-              importantForAccessibility="no"
-            />
-          </View>
-          <Text style={styles.nearbyText}>
-            {status === 'ready' && branches.length === 0 ? t('booking.home.nearbyEmpty') : statusCopy}
-          </Text>
-        </View>
-
-        {hasBranches ? (
-          <View style={styles.nearbyRows}>
-            {branches.map((branch) => (
-              <NearbyBranchRow
-                key={branch.id}
-                branch={branch}
-                onOpenBusiness={onOpenBusiness}
-              />
-            ))}
-          </View>
-        ) : null}
-
-        <Button
-          title={t(
-            isBusy
-              ? 'booking.home.nearbySearching'
-              : status === 'idle'
-                ? 'booking.home.nearbyFind'
-                : 'booking.home.nearbyRefresh',
-          )}
-          onPress={onRequestNearby}
-          variant="secondary"
-          loading={isBusy}
-          fullWidth
-          leadingIcon={isBusy ? undefined : <Ionicons name="locate-outline" size={18} color={colors.text.primary} />}
-          accessibilityLabel={t('booking.home.nearbyFindLabel')}
-          accessibilityHint={t('booking.home.nearbyFindHint')}
+    <View style={styles.entries} testID="home-discovery-entries">
+      <ListGroup inset>
+        <ListRow
+          icon="navigate-outline"
+          title={t('discovery.home.nearMe')}
+          subtitle={statusLine ?? undefined}
+          subtitleNumberOfLines={3}
+          onPress={isBusy ? undefined : onRequestNearby}
+          disabled={isBusy}
+          chevron={!isBusy}
+          iconTone={hasError ? 'warning' : 'accent'}
+          accessibilityHint={t('discovery.home.nearMeHint')}
+          testID="home-nearby"
         />
         <ListRow
           icon="map-outline"
-          title={t('booking.home.openMap')}
+          title={t('discovery.home.map')}
           onPress={onOpenMap}
           accessibilityHint={t('booking.home.openMapHint')}
-          style={styles.nearbyMapRow}
+          testID="home-map"
         />
-      </Card>
-    </Section>
+        <ListRow
+          icon="trophy-outline"
+          title={t('ratings.nav.top')}
+          subtitle={t('ratings.top.entryHint')}
+          onPress={onOpenTopMasters}
+          testID="home-top-masters"
+        />
+      </ListGroup>
+
+      {hasBranches ? (
+        <ListGroup>
+          {branches.map((branch) => (
+            <NearbyBranchRow key={branch.id} branch={branch} onOpenBusiness={onOpenBusiness} />
+          ))}
+        </ListGroup>
+      ) : null}
+    </View>
   );
 }
 
@@ -186,6 +180,7 @@ function NearbyBranchRow({
       onOpenBusiness(branch.businessSlug, branch.businessName);
     }
   };
+  const address = shortAddress(branch.address);
 
   return (
     <MotionPressable
@@ -193,14 +188,13 @@ function NearbyBranchRow({
       disabled={!canOpen}
       style={[styles.nearbyRow, !canOpen && styles.nearbyRowDisabled]}
       accessibilityRole="button"
-      accessibilityLabel={`${branch.businessName}, ${branch.branchName}`}
+      accessibilityLabel={[branch.businessName, branch.branchName, branch.address].filter(Boolean).join(', ')}
       accessibilityHint={t(canOpen ? 'booking.home.nearbyOpenHint' : 'booking.home.nearbyUnavailableHint')}
     >
       <View style={styles.nearbyRowMain}>
         <Text style={styles.nearbyRowName} numberOfLines={1}>{branch.businessName}</Text>
-        <Text style={styles.nearbyRowMeta} numberOfLines={2}>
-          {branch.branchName}
-          {branch.address ? ` · ${branch.address}` : ''}
+        <Text style={styles.nearbyRowMeta} numberOfLines={1}>
+          {address ? `${branch.branchName} · ${address}` : branch.branchName}
         </Text>
       </View>
       <Text style={styles.nearbyDistance}>
@@ -232,6 +226,23 @@ function getNearbyStatusKey(status: NearbyStatus, error: unknown): MobileI18nKey
   }
 }
 
+/** Three placeholders in the exact shape of a salon card: logo square, two lines, a button. */
+export function BusinessCardSkeleton() {
+  return (
+    <View style={styles.businessCard}>
+      <View style={styles.businessTop}>
+        <SkeletonBlock width={56} height={56} radius={14} />
+        <View style={styles.businessMain}>
+          <SkeletonBlock width="60%" height={16} />
+          <SkeletonBlock width="40%" height={12} />
+          <SkeletonBlock width="70%" height={12} />
+        </View>
+      </View>
+      <SkeletonBlock width={120} height={36} radius={12} />
+    </View>
+  );
+}
+
 /** The list states: skeleton cards, a failure with retry, or an empty result with an action. */
 export function BusinessListSection({
   businesses,
@@ -251,10 +262,16 @@ export function BusinessListSection({
 
   if (isLoading && !isRefreshing) {
     return (
-      <View style={{ gap: layout.itemGap }} accessibilityLabel={t('booking.home.loadingData')}>
-        <SkeletonCard lines={2} />
-        <SkeletonCard lines={2} />
-        <SkeletonCard lines={2} />
+      <View
+        style={{ gap: layout.itemGap }}
+        accessible
+        accessibilityRole="progressbar"
+        accessibilityLabel={t('booking.home.loadingData')}
+        testID="home-salons-loading"
+      >
+        <BusinessCardSkeleton />
+        <BusinessCardSkeleton />
+        <BusinessCardSkeleton />
       </View>
     );
   }
@@ -281,12 +298,12 @@ export function BusinessListSection({
     return (
       <EmptyState
         icon="search"
-        title={t(hasFilters ? 'booking.home.emptyFilteredTitle' : 'booking.home.emptyTitle')}
-        message={t(hasFilters ? 'booking.home.emptyFilteredMessage' : 'booking.home.emptyMessage')}
+        title={t(hasFilters ? 'discovery.home.emptyFilteredTitle' : 'booking.home.emptyTitle')}
+        message={t(hasFilters ? 'discovery.home.emptyFilteredMessage' : 'booking.home.emptyMessage')}
         action={
           hasFilters ? (
             <Button
-              title={t('booking.home.resetFilters')}
+              title={t('discovery.home.clearFilters')}
               onPress={onClearFilters}
               variant="outline"
               fullWidth
@@ -299,9 +316,10 @@ export function BusinessListSection({
 
   return (
     <View style={{ gap: layout.itemGap }}>
-      {businesses.map((business) => (
+      {businesses.map((business, index) => (
         <BusinessCard
           key={business.id}
+          index={index}
           business={business}
           onOpenBusiness={onOpenBusiness}
           onBookBusiness={onBookBusiness}
@@ -313,96 +331,72 @@ export function BusinessListSection({
 }
 
 /**
- * One business in a list: initials tile, name, rating and promotions, address and phone, the
- * category tags and the booking button. The whole card opens the business page.
+ * One salon in the catalog (client design §4.1): logo or monogram, name, rating or «Новый салон»,
+ * at most two categories, the short address, and «Записаться». The whole card opens the salon
+ * page; the button is a shortcut to the booking flow. No phone on a card. The first six cards
+ * `enter` on first load.
  */
 export const BusinessCard = React.memo(function BusinessCard({
   business,
+  index = 0,
   onOpenBusiness,
   onBookBusiness,
   categoryLabels = NO_LABELS,
-}: BusinessCardProps) {
+}: BusinessCardProps & { index?: number }) {
   const { t } = useLanguage();
   const openBusiness = () => onOpenBusiness(business.slug, business.name);
   const bookBusiness = () => (onBookBusiness ?? onOpenBusiness)(business.slug, business.name);
   const businessAccessibilityLabel = buildBusinessAccessibilityLabel(business, t, categoryLabels);
+  const categories = namedCategories(categoryLabels, business.categories ?? []).slice(0, CARD_CATEGORIES);
+  const address = shortAddress(business.address);
+  const promotions = business.promotions_count ?? 0;
 
-  return (
+  const card = (
     <MotionPressable
       onPress={openBusiness}
-      scale="firm"
       accessibilityRole="button"
       accessibilityLabel={businessAccessibilityLabel}
       accessibilityHint={t('discovery.home.openBusinessHint')}
+      style={styles.businessCard}
     >
-      <Card variant="plain" padding="md" style={styles.businessCard}>
-        <View style={styles.businessTop}>
-          <Avatar name={business.name} uri={business.logo_url} size={48} />
-          <View style={styles.businessMain}>
-            <Text style={styles.businessName} numberOfLines={2}>{business.name}</Text>
-            <View style={styles.businessRating}>
-              <RatingBadge review_avg={business.review_avg} review_count={business.review_count} size="small" />
-              {business.promotions_count ? (
-                <Badge
-                  icon="pricetag-outline"
-                  tone="accent"
-                  label={translatePlural(t, 'discovery.home.promotions', business.promotions_count)}
-                />
-              ) : null}
-            </View>
-          </View>
+      <SalonCover uri={business.cover_url} radius={12} testID={`home-cover-${business.id}`} />
+      <View style={styles.businessTop}>
+        <SalonLogo name={business.name} uri={business.logo_url} size={56} />
+        <View style={styles.businessMain}>
+          <Text style={styles.businessName} numberOfLines={2}>{business.name}</Text>
+          <SalonRating
+            review_avg={business.review_avg}
+            review_count={business.review_count}
+            newLabel={t('discovery.home.newSalon')}
+          />
+          {categories.length > 0 ? (
+            <Text style={styles.businessMeta} numberOfLines={1}>
+              {categories.map(({ label }) => label).join(' · ')}
+            </Text>
+          ) : null}
+          {address ? <Text style={styles.businessMeta} numberOfLines={1}>{address}</Text> : null}
+          {promotions > 0 ? (
+            <Text style={styles.businessPromo} numberOfLines={1}>
+              {translatePlural(t, 'discovery.home.promotions', promotions)}
+            </Text>
+          ) : null}
         </View>
+      </View>
 
-        {business.address || business.phones?.length ? (
-          <View style={styles.businessMetaGroup}>
-            {business.address ? (
-              <View style={styles.businessMetaRow}>
-                <Ionicons
-                  name="location-outline"
-                  size={14}
-                  color={colors.text.secondary}
-                  accessible={false}
-                  importantForAccessibility="no"
-                />
-                <Text style={styles.businessMeta} numberOfLines={2}>{business.address}</Text>
-              </View>
-            ) : null}
-            {business.phones?.length ? (
-              <View style={styles.businessMetaRow}>
-                <Ionicons
-                  name="call-outline"
-                  size={14}
-                  color={colors.text.secondary}
-                  accessible={false}
-                  importantForAccessibility="no"
-                />
-                <Text style={styles.businessMeta}>{formatPhone(business.phones[0])}</Text>
-              </View>
-            ) : null}
-          </View>
-        ) : null}
-
-        {namedCategories(categoryLabels, business.categories ?? []).length > 0 ? (
-          <View style={styles.businessTags}>
-            {namedCategories(categoryLabels, business.categories ?? []).map(({ slug, label }) => (
-              <Badge key={slug} label={label} />
-            ))}
-          </View>
-        ) : null}
-
+      <View style={styles.businessAction}>
         <Button
           title={t('booking.book')}
           onPress={bookBusiness}
-          variant="secondary"
+          variant="outline"
           size="sm"
-          trailingIcon={<Ionicons name="arrow-forward" size={16} color={colors.tone.accent.fg} />}
-          fullWidth
           accessibilityLabel={t('booking.home.bookAt', { name: business.name })}
           accessibilityHint={t('discovery.home.bookHint')}
         />
-      </Card>
+      </View>
     </MotionPressable>
   );
+
+  return index < 6 ? <EnterView index={index}>{card}</EnterView> : card;
 });
 
 const NO_LABELS: Record<string, string> = {};
@@ -425,8 +419,8 @@ function buildBusinessAccessibilityLabel(
     parts.push(t('booking.home.a11y.address', { address: business.address }));
   }
 
-  if (business.phones?.length) {
-    parts.push(t('booking.home.a11y.phone', { phone: formatPhone(business.phones[0]) }));
+  if (business.promotions_count) {
+    parts.push(translatePlural(t, 'discovery.home.promotions', business.promotions_count));
   }
 
   parts.push(reviewRatingA11yLabel(t, business));

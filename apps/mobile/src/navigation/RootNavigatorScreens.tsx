@@ -108,12 +108,18 @@ function ParityStackScreens(Stack: RootStack, t: Translate) {
         title,
         headerTitle: createNavigationHeaderTitle(title, eyebrow),
     });
+    // Client screens carry a plain title, no overline above it (client design §4).
+    const clientDetail = (title: string): NativeStackNavigationOptions => ({
+        ...detailStackScreenOptions,
+        title,
+        headerTitle: createNavigationHeaderTitle(title),
+    });
     return (
         <>
             <Stack.Screen
                 name="Promotions"
                 component={PromotionsScreen}
-                options={detail(t('parity.nav.promotions'), t('nav.eyebrow.discovery'))}
+                options={clientDetail(t('parity.nav.promotions'))}
             />
             <Stack.Screen
                 name="TopMasters"
@@ -248,7 +254,8 @@ export function AppStackScreens(Stack: RootStack, t: Translate) {
                 options={{
                     ...detailStackScreenOptions,
                     title: t('nav.businessPage'),
-                    headerTitle: createNavigationHeaderTitle(t('nav.businessPage'), t('nav.eyebrow.discovery')),
+                    // Client design §4.2: no overline; the screen sets the salon's name as the title.
+                    headerTitle: createNavigationHeaderTitle(t('nav.businessPage')),
                 }}
             />
             <Stack.Screen

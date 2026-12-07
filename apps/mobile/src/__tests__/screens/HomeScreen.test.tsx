@@ -169,22 +169,22 @@ describe('HomeScreen', () => {
         expect(await screen.findByText('Test Salon')).toBeTruthy();
     });
 
-    test('renders nearby discovery entry point', async () => {
+    test('after the list: «Рядом со мной», the map and «Лучшие мастера», then the business row', async () => {
         renderWithProviders(<HomeScreen />);
 
-        expect(await screen.findByText('Ближайшие филиалы')).toBeTruthy();
-        expect(
-            await screen.findByText(
-                'Разрешите геолокацию, и мы покажем ближайшие филиалы с учётом расстояния.',
-            ),
-        ).toBeTruthy();
-        expect(await screen.findByText('Найти рядом')).toBeTruthy();
+        expect(await screen.findByText('Рядом со мной')).toBeTruthy();
+        expect(screen.getByText('Салоны на карте')).toBeTruthy();
+        expect(screen.getByTestId('home-top-masters')).toBeTruthy();
+        expect(screen.getByText('Вы владелец салона?')).toBeTruthy();
+        // No B2B card, no gradient block and no «CRM» tagline on the client home.
+        expect(screen.queryByText('Найдите свой сервис')).toBeNull();
+        expect(screen.getByText('Запишитесь в салон')).toBeTruthy();
     });
 
     test('opens the mobile branch map from nearby discovery', async () => {
         renderWithProviders(<HomeScreen />);
 
-        fireEvent.press(await screen.findByText('Открыть карту филиалов'));
+        fireEvent.press(await screen.findByText('Салоны на карте'));
 
         expect(mockNavigate).toHaveBeenCalledWith('Map');
     });
@@ -225,7 +225,7 @@ describe('HomeScreen', () => {
 
         renderWithProviders(<HomeScreen />);
 
-        fireEvent.press(await screen.findByText('Найти рядом'));
+        fireEvent.press(await screen.findByText('Рядом со мной'));
 
         await waitFor(() => {
             expect(mockedLocation.requestForegroundPermissionsAsync).toHaveBeenCalled();
@@ -263,7 +263,7 @@ describe('HomeScreen', () => {
 
         renderWithProviders(<HomeScreen />);
 
-        fireEvent.press(await screen.findByText('Найти рядом'));
+        fireEvent.press(await screen.findByText('Рядом со мной'));
 
         await waitFor(() => {
             expect(mockedLocation.getLastKnownPositionAsync).toHaveBeenCalled();
@@ -284,7 +284,7 @@ describe('HomeScreen', () => {
 
         renderWithProviders(<HomeScreen />);
 
-        fireEvent.press(await screen.findByText('Найти рядом'));
+        fireEvent.press(await screen.findByText('Рядом со мной'));
 
         expect(await screen.findByText(
             'Доступ к геолокации не разрешён. Можно попробовать ещё раз или выбрать бизнес из списка ниже.',

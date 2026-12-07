@@ -5,6 +5,7 @@ import { Pressable, ScrollView, Text, View } from 'react-native';
 import { StatusPill } from '../../components/ui/Badge';
 import { ListGroup } from '../../components/ui/ListRow';
 import MotionPressable from '../../components/ui/MotionPressable';
+import SalonLogo from '../../components/ui/SalonLogo';
 import Section from '../../components/ui/Section';
 import { colors } from '../../constants/colors';
 import type { Tone } from '../../constants/theme';
@@ -125,7 +126,7 @@ export function RecentPlacesSection({
     }
 
     return (
-        <Section title={t('booking.home.recentTitle')}>
+        <Section title={t('discovery.home.recentTitle')}>
             <ScrollView
                 horizontal
                 showsHorizontalScrollIndicator={false}
@@ -141,13 +142,7 @@ export function RecentPlacesSection({
                         accessibilityLabel={t('booking.home.recentPlaceLabel', { name: place.name })}
                         accessibilityHint={t('booking.home.openBusinessHint')}
                     >
-                        <Ionicons
-                            name="time-outline"
-                            size={16}
-                            color={colors.text.secondary}
-                            accessible={false}
-                            importantForAccessibility="no"
-                        />
+                        <SalonLogo name={place.name} size={32} />
                         <Text style={styles.placeChipText} numberOfLines={1}>{place.name}</Text>
                     </MotionPressable>
                 ))}

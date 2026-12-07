@@ -5,25 +5,37 @@ import { colors } from '../../constants/colors';
 import { layout, radii, space, typeScale } from '../../constants/theme';
 
 /*
- * Home (docs/mobile/UI_GUIDE.md): the page background, the 16dp gutter, sections 24 apart, one
- * card level. The navigation header says "Главная"; the hero is one welcome line under it.
+ * Home (docs/design/CLIENT_DESIGN_DIRECTION.md §4.1): the header bar carries only the wordmark;
+ * then the hero line, search, the audience toggle, category chips, and the salon list right away.
+ * Client screens breathe more: 32 between sections, 12 between items, 16 inside cards.
  */
+const CLIENT_SECTION_GAP = space.xxxl;
+
 export const styles = StyleSheet.create({
     list: { flex: 1, backgroundColor: colors.surface.page },
     listContent: {
         paddingHorizontal: layout.gutter,
-        paddingTop: space.lg,
+        paddingTop: space.sm,
         paddingBottom: layout.tabBarClearance,
     },
-    header: { gap: layout.sectionGap, marginBottom: space.md },
+    header: { gap: space.lg, marginBottom: space.md },
+    headerBlock: { gap: CLIENT_SECTION_GAP },
+    filters: { gap: space.md },
     itemGap: { height: layout.itemGap },
     listFooter: { paddingVertical: space.xxl },
-    footerBlock: { marginTop: layout.sectionGap },
+    footerBlock: { marginTop: CLIENT_SECTION_GAP, gap: CLIENT_SECTION_GAP },
 
     hero: { gap: space.xs },
-    logo: { alignSelf: 'flex-start', marginLeft: -space.md, marginBottom: space.sm },
-    heroTitle: { ...typeScale.title, color: colors.text.primary },
+    heroTitle: { ...typeScale.display, color: colors.text.primary },
     heroSubtitle: { ...typeScale.body, color: colors.text.secondary },
+
+    headerSignIn: {
+        minHeight: MIN_TOUCH_TARGET,
+        minWidth: MIN_TOUCH_TARGET,
+        justifyContent: 'center',
+        paddingHorizontal: space.md,
+    },
+    headerSignInText: { ...typeScale.callout, fontWeight: '600', color: colors.accent.text },
 
     clearButton: {
         minWidth: MIN_TOUCH_TARGET,
@@ -33,8 +45,10 @@ export const styles = StyleSheet.create({
         marginRight: -space.sm,
     },
 
+    salonsTitle: { ...typeScale.headline, color: colors.text.primary, marginTop: space.lg },
+
     sectionAction: { minHeight: MIN_TOUCH_TARGET, justifyContent: 'center', paddingHorizontal: space.xs },
-    sectionActionText: { ...typeScale.callout, fontWeight: '600', color: colors.tone.accent.fg },
+    sectionActionText: { ...typeScale.callout, fontWeight: '600', color: colors.accent.text },
 
     // Upcoming bookings: rows of one ListGroup.
     bookingRow: {
@@ -59,64 +73,48 @@ export const styles = StyleSheet.create({
     bookingSide: { alignItems: 'flex-end', gap: space.xs, maxWidth: '42%' },
     pressed: { opacity: colors.interactive.pressedOpacity },
 
-    // Recent places: one line of pills that scrolls sideways to the screen edges.
+    // Recent places: one line of small cards (logo 32 + name) that scrolls to the screen edges.
     bleedRow: { marginHorizontal: -layout.gutter, flexGrow: 0 },
     bleedContent: { paddingHorizontal: layout.gutter, gap: space.sm },
     placeChip: {
-        minHeight: MIN_TOUCH_TARGET,
-        maxWidth: 240,
+        minHeight: 48,
+        maxWidth: 220,
         flexDirection: 'row',
         alignItems: 'center',
         gap: space.sm,
-        paddingHorizontal: space.lg,
-        borderRadius: radii.pill,
+        paddingLeft: space.sm,
+        paddingRight: space.lg,
+        borderRadius: radii.md,
         backgroundColor: colors.surface.card,
     },
     placeChipText: { ...typeScale.callout, color: colors.text.primary, flexShrink: 1 },
 
-    // Nearby branches: one card with the status line, the rows and the actions.
-    nearbyCard: { gap: space.md },
-    nearbyStatus: { flexDirection: 'row', gap: space.md, alignItems: 'flex-start' },
-    nearbyIcon: {
-        width: 36,
-        height: 36,
-        borderRadius: radii.md,
-        backgroundColor: colors.tone.accent.bg,
-        alignItems: 'center',
-        justifyContent: 'center',
-    },
-    nearbyIconWarning: { backgroundColor: colors.tone.warning.bg },
-    nearbyText: { ...typeScale.callout, fontWeight: '400', color: colors.text.secondary, flex: 1 },
-    nearbyRows: { borderTopWidth: StyleSheet.hairlineWidth, borderTopColor: colors.border.subtle },
+    // Secondary entries after the list, and the branches «Рядом со мной» found.
+    entries: { gap: space.md },
     nearbyRow: {
         minHeight: 56,
         flexDirection: 'row',
         alignItems: 'center',
         gap: space.md,
         paddingVertical: space.sm,
-        borderBottomWidth: StyleSheet.hairlineWidth,
-        borderBottomColor: colors.border.subtle,
     },
     nearbyRowDisabled: { opacity: colors.interactive.disabledOpacity },
     nearbyRowMain: { flex: 1, minWidth: 0, gap: space.xxs },
     nearbyRowName: { ...typeScale.bodyStrong, color: colors.text.primary },
     nearbyRowMeta: { ...typeScale.caption, color: colors.text.secondary },
-    nearbyDistance: { ...typeScale.callout, color: colors.tone.accent.fg },
-    nearbyMapRow: {
-        borderTopWidth: StyleSheet.hairlineWidth,
-        borderTopColor: colors.border.subtle,
-        marginBottom: -space.sm,
-    },
+    nearbyDistance: { ...typeScale.callout, color: colors.accent.text, fontVariant: ['tabular-nums'] },
 
-    // Business card: one plain card with the initials tile, name, rating, address and tags.
-    businessCard: { gap: space.md },
+    // Salon card: one flat card (no border, no shadow), the whole card pressable.
+    businessCard: {
+        gap: space.md,
+        padding: space.lg,
+        borderRadius: radii.lg,
+        backgroundColor: colors.surface.card,
+    },
     businessTop: { flexDirection: 'row', gap: space.md, alignItems: 'flex-start' },
-    businessLogo: { borderRadius: radii.md },
-    businessMain: { flex: 1, minWidth: 0, gap: space.xs },
+    businessMain: { flex: 1, minWidth: 0, gap: space.xxs },
     businessName: { ...typeScale.headline, color: colors.text.primary },
-    businessRating: { flexDirection: 'row', alignItems: 'center', gap: space.sm, flexWrap: 'wrap' },
-    businessMetaGroup: { gap: space.xs },
-    businessMetaRow:{ flexDirection: 'row', alignItems: 'center', gap: space.xs },
-    businessMeta: { ...typeScale.caption, color: colors.text.secondary, flexShrink: 1 },
-    businessTags: { flexDirection: 'row', flexWrap: 'wrap', gap: space.xs },
+    businessMeta: { ...typeScale.caption, color: colors.text.secondary },
+    businessPromo: { ...typeScale.caption, fontWeight: '600', color: colors.tone.promo.fg },
+    businessAction: { flexDirection: 'row' },
 });

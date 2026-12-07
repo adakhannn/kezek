@@ -84,7 +84,7 @@ describe('PromotionsScreen', () => {
         expect(screen.getByText('Действует: с начала — 31.12.2026')).toBeTruthy();
         expect(screen.getByTestId('promotions-branch-br-1')).toBeTruthy();
 
-        fireEvent.press(screen.getByText('Записаться сейчас'));
+        fireEvent.press(screen.getByText('Записаться'));
         expect(mockNavigate).toHaveBeenCalledWith('Booking', { slug: 'salon', previewName: 'Salon Aru' });
     });
 
@@ -94,7 +94,8 @@ describe('PromotionsScreen', () => {
             branches: [], services: [], staff: [], promotions: [],
         });
         render(<QueryClientProvider client={createTestQueryClient()}><PromotionsScreen /></QueryClientProvider>);
-        expect(await screen.findByText('На данный момент нет активных акций')).toBeTruthy();
+        expect(await screen.findByText('Сейчас акций нет')).toBeTruthy();
+        expect(screen.getByText('Загляните позже или запишитесь по обычной цене.')).toBeTruthy();
     });
 });
 

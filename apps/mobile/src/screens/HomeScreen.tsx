@@ -1,5 +1,5 @@
 import React, { useCallback, useMemo } from 'react';
-import { FlatList, RefreshControl, View } from 'react-native';
+import { FlatList, RefreshControl, Text, View } from 'react-native';
 import { useNavigation } from '@react-navigation/native';
 import type { NativeStackNavigationProp } from '@react-navigation/native-stack';
 
@@ -13,15 +13,14 @@ import {
     BusinessCard,
     BusinessListSection,
     CategoriesSection,
+    DiscoveryEntries,
     HomeScreenHeader,
-    NearbySection,
     RecentPlacesSection,
     SearchSection,
     UpcomingBookingsSection,
 } from './home/HomeScreenSections';
-import { HomeForBusinessCard } from './home/HomeForBusinessCard';
+import { HomeForBusinessRow } from './home/HomeForBusinessCard';
 import ActiveQueueCard from './queue/ActiveQueueCard';
-import { TopMastersEntry } from './rankings/TopMastersEntry';
 import { styles } from './home/homeScreenStyles';
 import { useHomeScreenData } from './home/useHomeScreenData';
 import type { HomeBusiness } from './home/types';
@@ -64,6 +63,7 @@ export default function HomeScreen() {
         nearbyError,
         requestNearbyBranches,
     } = useHomeScreenData();
+    const isFiltered = Boolean(search || selectedCategory);
 
     const rootNavigation = navigation as unknown as RootNavigation;
 
@@ -89,77 +89,105 @@ export default function HomeScreen() {
         rootNavigation.navigate('Map');
     }, [rootNavigation]);
 
+    const handleOpenTopMasters = useCallback(() => {
+        rootNavigation.navigate('TopMasters');
+    }, [rootNavigation]);
+
+    // Client design §4.1: hero, search, audience toggle and category chips, then the salons right away.
+    // A signed-in client's live queue ticket, next visits and recent places sit between them.
+    const showSalonsTitle = businesses.length > 0 || isBusinessesLoading;
     const listHeader = useMemo(() => (
         <View style={styles.header}>
-            <HomeScreenHeader showOfflineBanner={showOfflineBanner} />
+            <View style={styles.headerBlock}>
+                <HomeScreenHeader showOfflineBanner={showOfflineBanner} />
 
-            {user ? (
-                <>
-                    {/* The active live queue ticket before the visits (docs/WALK_IN_QUEUE.md §11). */}
-                    <ActiveQueueCard testID="home-active-queue" />
-                    <UpcomingBookingsSection
-                        bookings={upcomingBookings}
-                        onOpenAll={handleOpenAllBookings}
-                        onOpenBooking={handleOpenBookingDetails}
+                <View style={styles.filters}>
+                    <SearchSection
+                        search={search}
+                        onSearchChange={setSearch}
+                        onClear={clearSearch}
                     />
-                </>
+                    {/* «Для кого» (docs/AUDIENCE_SPLIT.md): the first-visit card, then a compact switch. */}
+                    <AudienceCatalogBar compact />
+                    <CategoriesSection
+                        categories={availableCategories}
+                        categoryLabels={categoryLabels}
+                        selectedCategory={selectedCategory}
+                        onSelectCategory={setSelectedCategory}
+                    />
+                </View>
+
+                {user ? (
+                    <>
+                        {/* The active live queue ticket before the visits (docs/WALK_IN_QUEUE.md §11). */}
+                        <ActiveQueueCard testID="home-active-queue" />
+                        <UpcomingBookingsSection
+                            bookings={upcomingBookings}
+                            onOpenAll={handleOpenAllBookings}
+                            onOpenBooking={handleOpenBookingDetails}
+                        />
+                        <RecentPlacesSection
+                            places={recentPlaces}
+                            onOpenPlace={handleBusinessPress}
+                        />
+                    </>
+                ) : null}
+            </View>
+
+            {showSalonsTitle ? (
+                <Text style={styles.salonsTitle} accessibilityRole="header" testID="home-salons-title">
+                    {isFiltered && !hasMoreBusinesses && businesses.length > 0
+                        ? t('discovery.home.salonsCount', { count: businesses.length })
+                        : t('discovery.home.salonsTitle')}
+                </Text>
             ) : null}
-
-            {/* «Для кого» (docs/AUDIENCE_SPLIT.md): the first-visit card, then the switch. */}
-            <AudienceCatalogBar />
-
-            <SearchSection
-                search={search}
-                onSearchChange={setSearch}
-                onClear={clearSearch}
-            />
-
-            {user ? (
-                <RecentPlacesSection
-                    places={recentPlaces}
-                    onOpenPlace={handleBusinessPress}
-                />
-            ) : null}
-
-            <NearbySection
-                branches={nearbyBranches}
-                status={nearbyStatus}
-                error={nearbyError}
-                onRequestNearby={requestNearbyBranches}
-                onOpenMap={handleOpenMap}
-                onOpenBusiness={handleBusinessPress}
-            />
-
-            <TopMastersEntry />
-
-            <CategoriesSection
-                categories={availableCategories}
-                categoryLabels={categoryLabels}
-                selectedCategory={selectedCategory}
-                onSelectCategory={setSelectedCategory}
-            />
         </View>
     ), [
         availableCategories,
+        businesses.length,
         categoryLabels,
         clearSearch,
         handleBusinessPress,
         handleOpenAllBookings,
         handleOpenBookingDetails,
-        handleOpenMap,
-        nearbyBranches,
-        nearbyError,
-        nearbyStatus,
-        requestNearbyBranches,
+        hasMoreBusinesses,
+        isFiltered,
         recentPlaces,
         search,
         selectedCategory,
         setSearch,
         setSelectedCategory,
         showOfflineBanner,
+        showSalonsTitle,
+        t,
         upcomingBookings,
         user,
     ]);
+
+    // After the list: «Рядом со мной», the map and «Лучшие мастера», then the one neutral business row.
+    const listFooter = (
+        <>
+            {isLoadingMoreBusinesses ? (
+                <View style={styles.listFooter}>
+                    <LoadingSpinner message={t('booking.home.loadingMore')} />
+                </View>
+            ) : null}
+            {hasMoreBusinesses ? null : (
+                <View style={styles.footerBlock}>
+                    <DiscoveryEntries
+                        branches={nearbyBranches}
+                        status={nearbyStatus}
+                        error={nearbyError}
+                        onRequestNearby={requestNearbyBranches}
+                        onOpenMap={handleOpenMap}
+                        onOpenTopMasters={handleOpenTopMasters}
+                        onOpenBusiness={handleBusinessPress}
+                    />
+                    <HomeForBusinessRow />
+                </View>
+            )}
+        </>
+    );
 
     const listEmpty = (
         <BusinessListSection
@@ -183,8 +211,9 @@ export default function HomeScreen() {
             contentContainerStyle={styles.listContent}
             data={businesses}
             keyExtractor={(business) => business.id}
-            renderItem={({ item }) => (
+            renderItem={({ item, index }) => (
                 <BusinessCard
+                    index={index}
                     business={item}
                     onOpenBusiness={handleBusinessPress}
                     onBookBusiness={handleBookPress}
@@ -194,17 +223,7 @@ export default function HomeScreen() {
             ItemSeparatorComponent={ItemGap}
             ListHeaderComponent={listHeader}
             ListEmptyComponent={listEmpty}
-            ListFooterComponent={
-                isLoadingMoreBusinesses ? (
-                    <View style={styles.listFooter}>
-                        <LoadingSpinner message={t('booking.home.loadingMore')} />
-                    </View>
-                ) : hasMoreBusinesses ? null : (
-                    <View style={styles.footerBlock}>
-                        <HomeForBusinessCard />
-                    </View>
-                )
-            }
+            ListFooterComponent={listFooter}
             onEndReached={hasMoreBusinesses ? loadMoreBusinesses : undefined}
             onEndReachedThreshold={0.5}
             initialNumToRender={6}
@@ -218,8 +237,8 @@ export default function HomeScreen() {
                 <RefreshControl
                     refreshing={refreshing}
                     onRefresh={onRefresh}
-                    tintColor={colors.accent.indigo}
-                    colors={[colors.accent.indigo]}
+                    tintColor={colors.accent.text}
+                    colors={[colors.accent.fill]}
                     progressBackgroundColor={colors.surface.card}
                 />
             }

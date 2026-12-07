@@ -8,5 +8,6 @@ export {
     BusinessCard,
     BusinessListSection,
     CategoriesSection,
-    NearbySection,
+    BusinessCardSkeleton,
+    DiscoveryEntries,
 } from './DiscoverySections';
