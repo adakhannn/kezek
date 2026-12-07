@@ -286,7 +286,10 @@ on conflict (id) do update
        promotion_applied = null, subscription_applied = null;
 
 -- Visit packages sold to the client account by earlier runs are removed (the spec sells one and
--- expects that one to pay the next visit).
+-- expects that one to pay the next visit). Their uses go first: the foreign key no longer cascades
+-- (20261219090000_visit_package_prepayment keeps the money history).
+delete from public.client_visit_package_uses
+ where client_visit_package_id in (select id from public.client_visit_packages where client_id = '${u.client}');
 delete from public.client_visit_packages where client_id = '${u.client}';
 
 -- Future bookings left by earlier runs free their slots again (local re-runs on one stack).
