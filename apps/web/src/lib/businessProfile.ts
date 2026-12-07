@@ -49,6 +49,26 @@ export function logoBytesMatchType(bytes: Uint8Array, type: BusinessLogoType): b
     }
 }
 
+/**
+ * The salon cover (20261221090000_business_cover): one wide photo, 16:9 recommended, stored uncropped
+ * (clients show it with object-fit: cover around the centre). Same types and size as the logo; at
+ * least 640 × 360 so a card header is not blurry.
+ */
+export const BUSINESS_COVER_MAX_BYTES = 5 * 1024 * 1024;
+export const BUSINESS_COVER_MIN_WIDTH = 640;
+export const BUSINESS_COVER_MIN_HEIGHT = 360;
+export const BUSINESS_COVER_BUCKET = 'business-covers';
+
+/** The storage path of a cover of this business inside the business-covers bucket, or null for any other URL. */
+export function businessCoverPath(url: string | null | undefined, bizId: string): string | null {
+    if (!url) return null;
+    const marker = `/object/public/${BUSINESS_COVER_BUCKET}/`;
+    const at = url.indexOf(marker);
+    if (at < 0) return null;
+    const path = decodeURIComponent(url.slice(at + marker.length).split('?')[0]);
+    return path.startsWith(`${bizId}/`) && !path.includes('..') ? path : null;
+}
+
 /** The storage path of a logo of this business inside the avatars bucket, or null for any other URL. */
 export function businessLogoPath(url: string | null | undefined, bizId: string): string | null {
     if (!url) return null;

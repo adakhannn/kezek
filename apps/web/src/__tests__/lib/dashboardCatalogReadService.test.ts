@@ -145,7 +145,7 @@ describe('loaders', () => {
     test('business settings resolve the time zone', async () => {
         const db = database({ businesses: [{ id: 'biz-1', contact_phone: null, contact_whatsapp: null, contact_email: 'a@b.kg', website_url: null, tz: null }] });
         expect(await loadBusinessSettings({ admin: db, bizId: 'biz-1' }))
-            .toEqual({ ok: true, data: { contact_phone: null, contact_whatsapp: null, contact_email: 'a@b.kg', website_url: null, tz: 'Asia/Bishkek', description: null, logo_url: null, shift_open_radius_m: null, audience: 'all', ranking_opt_out: false, review_requests_enabled: true, walk_in_queue: { mode: 'off', max_waiting: 5, max_wait_min: 120, call_timeout_min: 5, join_radius_m: 500, requires_shift: true } } });
+            .toEqual({ ok: true, data: { contact_phone: null, contact_whatsapp: null, contact_email: 'a@b.kg', website_url: null, tz: 'Asia/Bishkek', description: null, logo_url: null, cover_url: null, shift_open_radius_m: null, audience: 'all', ranking_opt_out: false, review_requests_enabled: true, walk_in_queue: { mode: 'off', max_waiting: 5, max_wait_min: 120, call_timeout_min: 5, join_radius_m: 500, requires_shift: true } } });
     });
     test('a database without the walk_in_* columns still reads the settings, with the queue off', async () => {
         // Prod before migration 20261213090000: PostgREST refuses a select that names a missing column.

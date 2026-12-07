@@ -17,6 +17,7 @@ type BusinessRow = {
     review_avg: number | string | null;
     review_count: number | null;
     logo_url?: string | null;
+    cover_url?: string | null;
     audience?: string | null;
 };
 
@@ -70,7 +71,7 @@ export async function listMobileBusinesses({
 
     let query = supabase
         .from('businesses')
-        .select('id,name,slug,address,phones,categories,review_avg,review_count,logo_url,audience')
+        .select('id,name,slug,address,phones,categories,review_avg,review_count,logo_url,cover_url,audience')
         .eq('is_approved', true)
         .in('id', bookable.ids);
 
@@ -113,6 +114,7 @@ export async function listMobileBusinesses({
             review_avg: business.review_avg === null || business.review_avg === undefined ? null : Number(business.review_avg),
             review_count: business.review_count ?? 0,
             logo_url: business.logo_url ?? null,
+            cover_url: business.cover_url ?? null,
             audience: toBusinessAudience(business.audience),
         })),
     };

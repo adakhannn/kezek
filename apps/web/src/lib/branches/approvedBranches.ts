@@ -14,7 +14,7 @@ import type { DbQueryClient } from '@/lib/supabaseTypes';
 
 // `businesses` alone is ambiguous from branches (business_hourly_load is a
 // second path), so the owning foreign key is named explicitly.
-const SELECT = 'id,name,address,biz_id,lat,lon,businesses!branches_biz_id_fkey!inner(id,name,slug,categories)';
+const SELECT = 'id,name,address,biz_id,lat,lon,businesses!branches_biz_id_fkey!inner(id,name,slug,categories,cover_url)';
 
 /** Requested page size. The server may cap it lower (max_rows), so paging stops only on an empty page. */
 const PAGE_SIZE = 1000;
@@ -25,6 +25,8 @@ export type ApprovedBusiness = {
     name: string | null;
     slug: string | null;
     categories: string[] | null;
+    /** Salon cover photo (20261221090000_business_cover); absent on an older database. */
+    cover_url?: string | null;
 };
 
 export type ApprovedBranchRow = {

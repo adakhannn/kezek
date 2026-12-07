@@ -102,5 +102,8 @@ export const serverBusinessRu = {
     'server.business.logoFileType': 'Подойдёт фото в формате JPEG, PNG или WebP',
     'server.business.logoFileTooLarge': 'Фото должно быть не больше 5 МБ',
     'server.business.logoSaveFailed': 'Не удалось сохранить фото. Попробуйте ещё раз.',
+    'server.business.coverFileMissing': 'Выберите фото для обложки',
+    'server.business.coverTooSmall': 'Обложка слишком маленькая: нужно хотя бы 640 × 360 пикселей',
+    'server.business.coverSaveFailed': 'Не удалось сохранить обложку. Попробуйте ещё раз.',
     'server.business.onlyOwnerEditsProfile': 'Только владелец бизнеса может менять описание и фото',
 } as const;

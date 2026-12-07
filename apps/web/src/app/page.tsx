@@ -51,6 +51,8 @@ type Business = {
     review_avg: number | null;
     review_count: number;
     logo_url?: string | null;
+    /** Salon cover photo, 16:9, uncropped; null = none (docs/design/CLIENT_REDESIGN_PLAN.md «Обложка салона»). */
+    cover_url?: string | null;
     promotions_count?: number;
     has_active_branches?: boolean;
 };
@@ -92,7 +94,7 @@ export default async function Home({
 
         let query = supabase
             .from('businesses')
-            .select('id,slug,name,address,phones,contact_phone,categories,review_avg,review_count,logo_url', { count: 'exact' })
+            .select('id,slug,name,address,phones,contact_phone,categories,review_avg,review_count,logo_url,cover_url', { count: 'exact' })
             .eq('is_approved', true)
             .in('id', bookable.ids);
 

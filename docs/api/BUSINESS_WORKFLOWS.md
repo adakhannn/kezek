@@ -131,7 +131,7 @@ Limiter normal/critical означает вызванный preset. С 2026-11-1
 | Часть | Контракт |
 | --- | --- |
 | Доступ | Как у POST: `is_super_admin` либо owner_id/owner-роль текущего бизнеса, иначе 403 `forbidden` |
-| Успех | `data: { contact_phone, contact_whatsapp, contact_email, website_url, tz, description, logo_url, shift_open_radius_m, audience, ranking_opt_out, review_requests_enabled, walk_in_queue: { mode, max_waiting, max_wait_min, call_timeout_min, join_radius_m, requires_shift } }`; `walk_in_queue` — живая очередь ([WALK_IN_QUEUE](../WALK_IN_QUEUE.md) §6), `mode` `off` по умолчанию; `ranking_opt_out` — бизнес не участвует в рейтинге мастеров ([RATINGS_V2](../RATINGS_V2.md)); `review_requests_enabled` — «Просить клиентов оставить отзыв» (по умолчанию `true`, [REVIEW_REQUESTS](../REVIEW_REQUESTS.md)); `audience` — для кого салон: `women`, `men` или `all` ([AUDIENCE_SPLIT](../AUDIENCE_SPLIT.md)); `tz` уже разрешён (`getBusinessTimezone`: пустой/неизвестный → Asia/Bishkek); `description` и `logo_url` — описание и фото салона (пакет 3, 30 ноября 2026), `null`, если их нет |
+| Успех | `data: { contact_phone, contact_whatsapp, contact_email, website_url, tz, description, logo_url, cover_url, shift_open_radius_m, audience, ranking_opt_out, review_requests_enabled, walk_in_queue: { mode, max_waiting, max_wait_min, call_timeout_min, join_radius_m, requires_shift } }`; `walk_in_queue` — живая очередь ([WALK_IN_QUEUE](../WALK_IN_QUEUE.md) §6), `mode` `off` по умолчанию; `ranking_opt_out` — бизнес не участвует в рейтинге мастеров ([RATINGS_V2](../RATINGS_V2.md)); `review_requests_enabled` — «Просить клиентов оставить отзыв» (по умолчанию `true`, [REVIEW_REQUESTS](../REVIEW_REQUESTS.md)); `audience` — для кого салон: `women`, `men` или `all` ([AUDIENCE_SPLIT](../AUDIENCE_SPLIT.md)); `tz` уже разрешён (`getBusinessTimezone`: пустой/неизвестный → Asia/Bishkek); `description` и `logo_url` — описание и фото салона (пакет 3, 30 ноября 2026), `null`, если их нет; `cover_url` — обложка салона (8 декабря 2026), `null`, если её нет |
 | Ошибки | 401/403; 404, если бизнеса нет; 500 при сбое чтения |
 ### GET `/api/dashboard/overview`
 
@@ -206,6 +206,23 @@ Limiter normal/critical означает вызванный preset. С 2026-11-1
 | Успех | `data: { logo_url }` — новый публичный URL (POST) или `null` (DELETE и DELETE без фото) |
 | Ошибки | 400 `validation`: нет файла («Выберите фото или логотип»), не тот тип или содержимое («Подойдёт фото в формате JPEG, PNG или WebP»), больше 5 МБ («Фото должно быть не больше 5 МБ»), больше 10 000 px по стороне («Фото слишком большое: не больше 10 000 пикселей по каждой стороне.»); 403; 404, если бизнеса нет; 500 `internal` «Не удалось сохранить фото…» при сбое storage или записи (текст ошибки — только в серверном логе); 429 |
 | Limiter | `authenticatedIngress` по адресу (600/мин, общий адрес CGNAT), затем после проверки владельца — на пользователя и бизнес 10 за 10 минут (`checkVerifiedPrincipalRateLimit`, бизнес целиком — 600) |
+
+### POST, DELETE `/api/dashboard/business-cover`
+
+<!-- api-contract: POST /api/dashboard/business-cover -->
+<!-- api-contract: DELETE /api/dashboard/business-cover -->
+
+Обложка салона (редизайн клиентских экранов, 8 декабря 2026): одно широкое фото вверху `/b/{slug}`, в карточке каталога и в приложении. Как её показывать клиентам — [CLIENT_REDESIGN_PLAN](../design/CLIENT_REDESIGN_PLAN.md) «Обложка салона». Источники: [route](../../apps/web/src/app/api/dashboard/business-cover/route.ts), [service](../../apps/web/src/lib/businessCoverService.ts), [правила](../../apps/web/src/lib/businessProfile.ts), [миграция](../../supabase/migrations/20261221090000_business_cover.sql).
+
+| Часть | Контракт |
+| --- | --- |
+| Доступ | Как у `business-logo`: `getBizContextForManagers` (cookie сайта или Bearer приложения), текущий бизнес; затем `is_super_admin` либо владелец, иначе 403 `forbidden` «Только владелец бизнеса может менять описание и фото». Менеджер витрину салона не меняет (как логотип и описание) |
+| Вход POST | `multipart/form-data`, поле `file`: JPEG, PNG или WebP (`file.type` и тип по первым байтам должны совпасть), не больше 5 МБ, не больше 10 000 px по стороне и 60 Мпикс, не меньше 640 px по длинной стороне и 360 px по короткой. Рекомендуется 16:9; файл хранится как есть, без обрезки (вертикальное фото тоже принимается). Сайт перед отправкой уменьшает большое фото до 2560 px по длинной стороне ([coverImage](../../apps/web/src/lib/coverImage.ts)) |
+| Вход DELETE | Без тела |
+| Эффекты | Service client пишет файл в публичный bucket `business-covers` (5 МБ и JPEG/PNG/WebP ограничены и на уровне storage; клиентские сессии не видят список и не пишут, restrictive-политика `business_covers_server_only`) по пути `{biz_id}/{время}-{8 hex}.{jpg,png,webp}` с `Cache-Control: max-age=31536000` (путь каждый раз новый), сохраняет публичный URL в `businesses.cover_url`, затем удаляет прежний файл этого бизнеса. Если URL не сохранился, новый файл удаляется. DELETE очищает `cover_url` и удаляет файл. Удаляются только файлы под `{biz_id}/` этого bucket |
+| Успех | `data: { cover_url }` — новый публичный URL (POST) или `null` (DELETE и DELETE без обложки) |
+| Ошибки | 400 `validation`: нет файла («Выберите фото для обложки»), не тот тип («Подойдёт фото в формате JPEG, PNG или WebP»), больше 5 МБ («Фото должно быть не больше 5 МБ»), больше 10 000 px, меньше 640 × 360 («Обложка слишком маленькая: нужно хотя бы 640 × 360 пикселей»); 403; 404, если бизнеса нет; 500 `internal` «Не удалось сохранить обложку…» (текст ошибки — только в серверном логе); 429 |
+| Limiter | `authenticatedIngress` по адресу, затем на пользователя и бизнес 10 за 10 минут (`checkVerifiedPrincipalRateLimit`) |
 
 ### POST `/api/bookings/client-identities`
 

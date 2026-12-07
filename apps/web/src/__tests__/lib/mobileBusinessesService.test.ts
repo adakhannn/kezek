@@ -64,7 +64,10 @@ describe('mobileBusinessesService', () => {
                     review_avg: '4.80',
                     review_count: 37,
                     logo_url: 'https://storage.test/object/public/avatars/business-logos/1/logo.png',
+                    cover_url: 'https://storage.test/object/public/business-covers/1/cover.jpg',
                 },
+                // A salon without a cover (or an older row without the column): null, never undefined.
+                { id: 2, name: 'Bare', slug: 'bare', address: null, phones: null, categories: null, review_avg: null, review_count: 0 },
             ],
             error: null,
         });
@@ -86,7 +89,12 @@ describe('mobileBusinessesService', () => {
                     review_avg: 4.8,
                     review_count: 37,
                     logo_url: 'https://storage.test/object/public/avatars/business-logos/1/logo.png',
+                    cover_url: 'https://storage.test/object/public/business-covers/1/cover.jpg',
                     audience: 'all',
+                },
+                {
+                    id: '2', name: 'Bare', slug: 'bare', address: null, phones: null, categories: null,
+                    rating_score: null, review_avg: null, review_count: 0, logo_url: null, cover_url: null, audience: 'all',
                 },
             ],
         });

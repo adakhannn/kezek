@@ -102,5 +102,8 @@ export const serverBusinessKy = {
     'server.business.logoFileType': 'JPEG, PNG же WebP форматындагы сүрөт туура келет',
     'server.business.logoFileTooLarge': 'Сүрөт 5 МБдан ашпашы керек',
     'server.business.logoSaveFailed': 'Сүрөт сакталган жок. Кайра аракет кылыңыз.',
+    'server.business.coverFileMissing': 'Мукаба үчүн сүрөт тандаңыз',
+    'server.business.coverTooSmall': 'Мукаба өтө кичинекей: жок дегенде 640 × 360 пиксел болушу керек',
+    'server.business.coverSaveFailed': 'Мукаба сакталган жок. Кайра аракет кылыңыз.',
     'server.business.onlyOwnerEditsProfile': 'Сүрөттөмөнү жана сүрөттү бизнестин ээси гана өзгөртө алат',
 } as const;

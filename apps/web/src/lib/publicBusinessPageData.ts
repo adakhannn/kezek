@@ -10,7 +10,7 @@ import { createSupabaseAnonClient } from '@/lib/supabaseHelpers';
 type AnonClient = ReturnType<typeof createSupabaseAnonClient>;
 
 const BUSINESS_COLUMNS =
-    'id,slug,name,address,phones,contact_phone,contact_whatsapp,contact_email,website_url,review_avg,review_count,tz,description,logo_url,audience';
+    'id,slug,name,address,phones,contact_phone,contact_whatsapp,contact_email,website_url,review_avg,review_count,tz,description,logo_url,cover_url,audience';
 const BRANCH_COLUMNS =
     'id,name,address,review_avg,review_count,directory_links,contact_phone,contact_whatsapp,contact_email,website_url,inherit_business_contacts';
 const SERVICE_COLUMNS = 'id,name_ru,name_ky,name_en,duration_min,price_from,price_to,branch_id,audience';
@@ -38,6 +38,8 @@ export type PublicBusiness = {
     tz?: string | null;
     description?: string | null;
     logo_url?: string | null;
+    /** Salon cover photo (20261221090000_business_cover), 16:9 recommended, stored uncropped; null = none. */
+    cover_url: string | null;
     /** Who the salon is for (docs/AUDIENCE_SPLIT.md). */
     audience?: BusinessAudience;
 };
@@ -132,7 +134,7 @@ export async function readPublicBusinessPage(supabase: AnonClient, slug: string)
     if (business.error) throw new PublicBusinessReadError('business', business.error);
     const row = business.data as unknown as PublicBusiness | null;
     if (!row) return null;
-    const biz: PublicBusiness = { ...row, audience: toBusinessAudience(row.audience) };
+    const biz: PublicBusiness = { ...row, cover_url: row.cover_url ?? null, audience: toBusinessAudience(row.audience) };
 
     const [branchResult, serviceResult, staffResult, promotionResult, bookable, hiddenResult] = await Promise.all([
         supabase

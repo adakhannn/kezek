@@ -9,6 +9,8 @@ export type BranchMapItem = {
     businessId: string;
     businessName: string;
     businessSlug: string | null;
+    /** The salon cover photo URL (businesses.cover_url, 16:9 recommended, uncropped); null = no cover. */
+    businessCoverUrl: string | null;
     branchName: string;
     address: string | null;
     lat: number;
@@ -76,6 +78,7 @@ export async function listBranchesMap({
                 businessId: String(branch.biz_id),
                 businessName: String(business?.name ?? ''),
                 businessSlug: business?.slug ? String(business.slug) : null,
+                businessCoverUrl: business?.cover_url ?? null,
                 branchName: String(branch.name ?? ''),
                 address: branch.address ?? null,
                 lat: coordinate(branch.lat),

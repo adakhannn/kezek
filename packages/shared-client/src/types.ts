@@ -158,6 +158,12 @@ export type PublicBusinessDto = {
     review_count?: number;
     /** The salon photo or logo (package 3); missing from an older server. */
     logo_url?: string | null;
+    /**
+     * The salon cover photo (20261221090000_business_cover): public URL, recommended 16:9, stored uncropped;
+     * show it with object-fit: cover around the centre. null = no cover (fall back to the logo or the
+     * monogram); missing from an older server.
+     */
+    cover_url?: string | null;
     /** Who the salon is for: women, men or all (docs/AUDIENCE_SPLIT.md); missing from an older server = all. */
     audience?: 'women' | 'men' | 'all';
 };

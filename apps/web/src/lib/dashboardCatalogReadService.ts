@@ -382,10 +382,10 @@ export async function loadWalkInQueueSettings(admin: DbClient, bizId: string): P
 export async function loadBusinessSettings(params: {
     admin: DbClient;
     bizId: string;
-}): Promise<Result<ContactFields & { tz: string; description: string | null; logo_url: string | null; shift_open_radius_m: number | null; audience: BusinessAudience; ranking_opt_out: boolean; review_requests_enabled: boolean; walk_in_queue: WalkInQueueSettings }>> {
+}): Promise<Result<ContactFields & { tz: string; description: string | null; logo_url: string | null; cover_url: string | null; shift_open_radius_m: number | null; audience: BusinessAudience; ranking_opt_out: boolean; review_requests_enabled: boolean; walk_in_queue: WalkInQueueSettings }>> {
     const { data, error } = await params.admin
         .from('businesses')
-        .select('contact_phone,contact_whatsapp,contact_email,website_url,tz,description,logo_url,shift_open_radius_m,audience,ranking_opt_out,review_requests_enabled')
+        .select('contact_phone,contact_whatsapp,contact_email,website_url,tz,description,logo_url,cover_url,shift_open_radius_m,audience,ranking_opt_out,review_requests_enabled')
         .eq('id', params.bizId)
         .maybeSingle();
     // FE-08: a blank form after a failed read would erase the real contacts on save.
@@ -399,6 +399,8 @@ export async function loadBusinessSettings(params: {
             // Package 3: the salon description and photo the owner edits on the same page.
             description: data.description ?? null,
             logo_url: data.logo_url ?? null,
+            // The salon cover (20261221090000_business_cover), edited on the same page.
+            cover_url: data.cover_url ?? null,
             shift_open_radius_m: data.shift_open_radius_m ?? null,
             // «Для кого» (docs/AUDIENCE_SPLIT.md).
             audience: toBusinessAudience(data.audience),

@@ -102,5 +102,8 @@ export const serverBusinessEn = {
     'server.business.logoFileType': 'Use a JPEG, PNG or WebP image',
     'server.business.logoFileTooLarge': 'The image must be at most 5 MB',
     'server.business.logoSaveFailed': 'Could not save the image. Please try again.',
+    'server.business.coverFileMissing': 'Choose a photo for the cover',
+    'server.business.coverTooSmall': 'The cover is too small: it needs at least 640 × 360 pixels',
+    'server.business.coverSaveFailed': 'Could not save the cover. Please try again.',
     'server.business.onlyOwnerEditsProfile': 'Only the business owner can change the description and photo',
 } as const;

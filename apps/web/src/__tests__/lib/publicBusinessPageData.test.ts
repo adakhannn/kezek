@@ -109,6 +109,18 @@ describe('readPublicBusinessPage', () => {
         expect(business.calls).toContainEqual({ method: 'eq', args: ['is_approved', true] });
     });
 
+    it('reads the salon cover with the business and answers null when there is none', async () => {
+        const cover = 'https://db.test/storage/v1/object/public/business-covers/biz-1/1.jpg';
+        const withCover = fakeSupabase(full({ businesses: { data: { ...BIZ, cover_url: cover }, error: null } }));
+        const page = await readPublicBusinessPage(withCover.client, 'salon');
+
+        const select = withCover.queries.find((q) => q.table === 'businesses')!.calls.find((c) => c.method === 'select')!;
+        expect(String(select.args[0]).split(',')).toContain('cover_url');
+        expect(page?.biz.cover_url).toBe(cover);
+        // A row without the column (an older database) still reads as «no cover».
+        expect((await readPublicBusinessPage(fakeSupabase(full()).client, 'salon'))?.biz.cover_url).toBeNull();
+    });
+
     it('reads promotions of the business with a visible branch, newest first', async () => {
         const { client, queries } = fakeSupabase(full());
         await readPublicBusinessPage(client, 'salon');

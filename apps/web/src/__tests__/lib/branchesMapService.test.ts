@@ -51,7 +51,17 @@ describe('branchesMapService', () => {
         expect(fake.calls).toContainEqual(['contains', 'businesses.categories', ['wellness']]);
         expect(result).toEqual({ ok: true, data: [{
             id: '1', businessId: 'biz-1', businessName: 'Business 1', businessSlug: 'business-1', branchName: 'Branch 1',
-            address: null, lat: 42.8, lon: 74.6, categoryId: 'wellness', categoryName: 'Wellness',
+            address: null, lat: 42.8, lon: 74.6, categoryId: 'wellness', categoryName: 'Wellness', businessCoverUrl: null,
         }] });
+    });
+
+    test('each branch carries its salon cover (businesses.cover_url), read in the same query', async () => {
+        const cover = 'https://db.test/storage/v1/object/public/business-covers/biz-1/1.jpg';
+        const fake = fakeBranchClient([{ data: [branch('1', 40, 72, { cover_url: cover }), branch('2', 40, 72, { cover_url: null })], error: null }]);
+
+        const result = await listBranchesMap({ supabase: fake.client });
+
+        expect(fake.selects[0]).toContain('businesses!branches_biz_id_fkey!inner(id,name,slug,categories,cover_url)');
+        expect(result.ok && result.data.map((item) => item.businessCoverUrl)).toEqual([cover, null]);
     });
 });
