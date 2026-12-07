@@ -1,0 +1,103 @@
+import { useContext, useEffect } from 'react';
+import { StyleSheet, Text, View } from 'react-native';
+import Animated, { FadeIn, useReducedMotion } from 'react-native-reanimated';
+import { SafeAreaInsetsContext } from 'react-native-safe-area-context';
+import { useNavigation, useRoute, type RouteProp } from '@react-navigation/native';
+import type { NativeStackNavigationProp } from '@react-navigation/native-stack';
+import { useQuery } from '@tanstack/react-query';
+
+import { StatusPill } from '../../components/ui/Badge';
+import Button from '../../components/ui/Button';
+import Screen from '../../components/ui/Screen';
+import SuccessCheck from '../../components/ui/SuccessCheck';
+import { colors } from '../../constants/colors';
+import { motion } from '../../constants/motion';
+import { layout, space, typeScale } from '../../constants/theme';
+import { useLanguage } from '../../i18n';
+import { successHaptic } from '../../lib/haptics';
+import type { RootStackParamList } from '../../navigation/types';
+import { getStatusText } from '../../utils/i18n';
+import { loadBookingDetails } from '../bookingDetails/bookingDetailsLoad';
+import { bookingStatusTone } from '../cabinet/CabinetScreenSections';
+
+type NavigationProp = NativeStackNavigationProp<RootStackParamList>;
+
+/**
+ * «Вы записаны» (client design §4.4): the moment that says the booking exists, between «Записаться»
+ * and the booking details. The check with the ribbon ring and one success haptic, the visit in one
+ * line, the salon and master, the status the salon gave it (with a line when it still has to
+ * confirm), then «Открыть запись» or «На главную». The flow is gone from the stack under it.
+ */
+export default function BookingDoneScreen() {
+    const navigation = useNavigation<NavigationProp>();
+    const { params } = useRoute<RouteProp<RootStackParamList, 'BookingDone'>>();
+    const { t, locale } = useLanguage();
+    const reduceMotion = useReducedMotion();
+    const insets = useContext(SafeAreaInsetsContext);
+    // The details screen reads the same query: opening the booking next shows it at once.
+    const booking = useQuery({
+        queryKey: ['booking', params.id],
+        queryFn: () => loadBookingDetails({ bookingId: params.id, userId: null }),
+        enabled: !!params.id,
+    });
+    const status = booking.data?.booking.status ?? null;
+
+    useEffect(() => {
+        successHaptic();
+    }, []);
+
+    const titleEnter = reduceMotion
+        ? FadeIn.duration(motion.enter.duration)
+        : FadeIn.delay(motion.success.titleDelay).duration(motion.enter.duration);
+
+    return (
+        <Screen
+            testID="booking-done"
+            contentStyle={styles.content}
+            footer={(
+                <View style={[styles.actions, { paddingBottom: space.md + (insets?.bottom ?? 0) }]}>
+                    <Button
+                        title={t('booking.done.open')}
+                        onPress={() => navigation.replace('BookingDetails', { id: params.id })}
+                        fullWidth
+                        testID="booking-done-open"
+                    />
+                    <Button
+                        title={t('booking.done.home')}
+                        onPress={() => navigation.reset({ index: 0, routes: [{ name: 'Main', params: { screen: 'Home' } }] })}
+                        variant="ghost"
+                        fullWidth
+                        testID="booking-done-home"
+                    />
+                </View>
+            )}
+        >
+            <SuccessCheck accessibilityLabel={t('booking.done.check')} testID="booking-done-check" />
+            <Animated.View entering={titleEnter} style={styles.text}>
+                <Text style={styles.title} accessibilityRole="header">{t('booking.done.title')}</Text>
+                {params.when ? <Text style={styles.when}>{params.when}</Text> : null}
+                <Text style={styles.meta}>{[params.salon, params.master].filter(Boolean).join(' · ')}</Text>
+                {status ? (
+                    <StatusPill
+                        label={getStatusText(status, locale)}
+                        tone={bookingStatusTone(status)}
+                        style={styles.pill}
+                        testID="booking-done-status"
+                    />
+                ) : null}
+                {status === 'hold' ? <Text style={styles.note}>{t('booking.done.pending')}</Text> : null}
+            </Animated.View>
+        </Screen>
+    );
+}
+
+const styles = StyleSheet.create({
+    content: { flexGrow: 1, alignItems: 'center', justifyContent: 'center', paddingTop: space.xxxl },
+    text: { alignItems: 'center', gap: space.sm, maxWidth: '100%' },
+    title: { ...typeScale.display, color: colors.text.primary, textAlign: 'center' },
+    when: { ...typeScale.headline, color: colors.text.primary, textAlign: 'center', fontVariant: ['tabular-nums'] },
+    meta: { ...typeScale.body, color: colors.text.secondary, textAlign: 'center' },
+    pill: { alignSelf: 'center', marginTop: space.xs },
+    note: { ...typeScale.caption, color: colors.text.secondary, textAlign: 'center' },
+    actions: { gap: space.sm, paddingHorizontal: layout.gutter, paddingTop: space.md },
+});

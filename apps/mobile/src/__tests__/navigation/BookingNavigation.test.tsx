@@ -6,7 +6,6 @@ import { createTestQueryClient } from '../testQueryClient';
 import BookingStep1Branch from '../../screens/booking/BookingStep1Branch';
 import BookingStep2Service from '../../screens/booking/BookingStep2Service';
 import BookingStep3Staff from '../../screens/booking/BookingStep3Staff';
-import BookingStep4Date from '../../screens/booking/BookingStep4Date';
 import BookingStep5Time from '../../screens/booking/BookingStep5Time';
 import BookingStep6Confirm from '../../screens/booking/BookingStep6Confirm';
 import { BookingProvider, useBooking } from '../../contexts/BookingContext';
@@ -14,10 +13,12 @@ import { supabase } from '../../lib/supabase';
 
 const mockNavigate = jest.fn();
 const mockDispatch = jest.fn();
+const mockReplace = jest.fn();
 jest.mock('@react-navigation/native', () => ({
     useNavigation: () => ({
         navigate: mockNavigate,
         dispatch: mockDispatch,
+        replace: mockReplace,
         goBack: jest.fn(),
         setOptions: jest.fn(),
     }),
@@ -62,15 +63,15 @@ jest.mock('../../hooks/useConfirmBooking', () => ({
     },
 }));
 
-/** Step 4 after the earlier steps chose business, branch and master. */
-function Step4WithSelection() {
+/** «Время» after the earlier steps chose business, branch and master. */
+function TimeWithSelection() {
     const { setBusiness, setBranchId, setStaffId, bookingData } = useBooking();
     React.useEffect(() => {
         setBusiness({ id: 'test-business-id', name: 'Test Salon', slug: 'test-business-slug', tz: 'Asia/Bishkek' } as never);
         setBranchId('branch-1');
         setStaffId('staff-1');
     }, [setBusiness, setBranchId, setStaffId]);
-    return bookingData.staffId === 'staff-1' ? <BookingStep4Date /> : null;
+    return bookingData.staffId === 'staff-1' ? <BookingStep5Time /> : null;
 }
 
 describe('Booking Navigation', () => {
@@ -103,13 +104,13 @@ describe('Booking Navigation', () => {
         expect(await screen.findByText('Нет доступных мастеров')).toBeTruthy();
     });
 
-    test('renders booking step 4 date screen', async () => {
-        renderWithProviders(<BookingStep4Date />);
+    test('«Время» opens with the day strip, today first', async () => {
+        renderWithProviders(<BookingStep5Time />);
 
-        expect(await screen.findByText(/Сегодня/i)).toBeTruthy();
+        expect(await screen.findByLabelText(/^Сегодня, /)).toBeTruthy();
     });
 
-    test('step 4 marks the days off of a complete schedule and does not let them be picked', async () => {
+    test('«Время» marks the days off of a complete schedule and does not let them be picked', async () => {
         const { apiRequest } = jest.requireMock('../../lib/api') as { apiRequest: jest.Mock };
         const today = new Date();
         const ymd = (offset: number) => {
@@ -123,23 +124,23 @@ describe('Booking Navigation', () => {
             render(
                 <QueryClientProvider client={createTestQueryClient()}>
                     <BookingProvider>
-                        <Step4WithSelection />
+                        <TimeWithSelection />
                     </BookingProvider>
                 </QueryClientProvider>,
             );
             await waitFor(() => expect(screen.getByTestId(`booking-day-${ymd(2)}`).props.accessibilityState)
                 .toEqual(expect.objectContaining({ disabled: true })));
             expect(screen.getByTestId(`booking-day-${ymd(1)}`).props.accessibilityState).toEqual(expect.objectContaining({ disabled: false }));
-            expect(screen.getAllByText('Выходной').length).toBeGreaterThan(0);
+            expect(screen.getByTestId(`booking-day-${ymd(2)}`).props.accessibilityLabel).toMatch(/нет свободного времени$/);
         } finally {
             apiRequest.mockImplementation(async () => ({ ok: true, data: [] }));
         }
     });
 
-    test('renders booking step 5 time screen', async () => {
+    test('«Время» without free times says so inline', async () => {
         renderWithProviders(<BookingStep5Time />);
 
-        expect(await screen.findByText('Нет доступного времени')).toBeTruthy();
+        expect(await screen.findByText('На этот день мест нет')).toBeTruthy();
     });
 
     test('renders booking step 6 confirm screen', async () => {
@@ -165,7 +166,7 @@ describe('Booking Navigation', () => {
         expect(mockNavigate).toHaveBeenCalledWith('Auth');
     });
 
-    test('a created booking replaces the wizard with its details', async () => {
+    test('a created booking replaces the wizard with «Вы записаны»', async () => {
         jest.mocked(supabase.auth.getSession).mockResolvedValueOnce({
             data: { session: { user: { id: 'user-1' } } },
             error: null,

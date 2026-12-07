@@ -160,6 +160,10 @@ Reference: `screens/manage/catalog/ServiceEditScreen.tsx`.
 
 Hero (the entity with an `accent` card), then the sections as an even grid of equal tiles (2 columns, icon in a tinted square + label), then the live list, then secondary links as a `ListGroup`. Reference: `screens/dashboard/DashboardScreenSections.tsx`. Use `Screen tabBar`.
 
+### A client flow step (booking)
+
+`screens/booking/BookingStepLayout.tsx` (client design §4.4): `BookingStepScreen step="service"` draws the 3 dp `RibbonProgress` («Шаг 2 из 5: Услуга»), the context line (salon · branch) and the content; the header holds back and «×» (`BookingCancelButton`, which asks only when something was chosen). No footer «Назад». A single-choice step (branch, master) has no footer: `useAutoAdvance` moves on 180 ms after the tap. A step that needs one (services, time, review) passes `next` and a one-line `BookingSummary`. Options are `BookingOptionRow` in a `ListGroup` (accent check for one, filled checkbox for several). After «Записаться», `BookingDoneScreen` («Вы записаны») replaces the flow.
+
 ### A settings / profile screen
 
 Hero (Avatar + name), then `Section` + `Card variant="plain"` per topic, links as `ListGroup` with `ListRow`s, sign out as a `destructive` row. Reference: `screens/profile/ProfileScreenSections.tsx`.
@@ -169,7 +173,7 @@ Hero (Avatar + name), then `Section` + `Card variant="plain"` per topic, links a
 - A business date is `YYYY-MM-DD` on the business calendar (`businesses.tz`, default Asia/Bishkek), a time is `HH:MM` on the business clock ([Модель дат](../DATE_HANDLING_MODEL.md)).
 - The pickers carry the value as a device-local `Date` with the same calendar fields (`utils/pickerValues.ts`) and read it back field by field, so the phone's own zone never shifts the day.
 - "Today" for an empty field and the "Сегодня" shortcut come from the business time zone: pass `timeZone`.
-- Booking day strips (client booking step 4, staff create booking) stay as horizontal day chips: the booking window is a short fixed list, as on the website.
+- Booking day strips stay as horizontal day chips (the booking window is a short fixed list, as on the website): the client flow uses `DayStrip` on its «Время» step, the staff create booking its own chips.
 
 ## 6. Photos
 

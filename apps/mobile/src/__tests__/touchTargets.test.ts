@@ -16,7 +16,6 @@ describe('critical touch target contracts', () => {
 
     test.each([
         'components/BookingCancelButton.tsx',
-        'components/BookingProgressIndicator.tsx',
         'components/ui/FeedbackBanner.tsx',
         'screens/home/homeScreenStyles.ts',
         // The option rows of the booking steps live in their shared layout.
@@ -30,7 +29,7 @@ describe('critical touch target contracts', () => {
 
     test('compact icon actions expose accessible labels', () => {
         expect(readSource('components/BookingCancelButton.tsx')).toContain(
-            "accessibilityLabel={t('cabinet.flowCancel.label')}",
+            "accessibilityLabel={t('booking.exit.label')}",
         );
         expect(readSource('screens/home/SearchSection.tsx')).toContain(
             "accessibilityLabel={t('booking.home.clearSearch')}",

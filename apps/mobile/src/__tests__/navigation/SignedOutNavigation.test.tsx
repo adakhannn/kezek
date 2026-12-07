@@ -58,7 +58,6 @@ jest.mock('../../screens/auth/WhatsAppScreen', () => mockScreen('whatsapp-screen
 jest.mock('../../screens/booking/BookingStep1Branch', () => mockScreen('step1'));
 jest.mock('../../screens/booking/BookingStep2Service', () => mockScreen('step2'));
 jest.mock('../../screens/booking/BookingStep3Staff', () => mockScreen('step3'));
-jest.mock('../../screens/booking/BookingStep4Date', () => mockScreen('step4'));
 jest.mock('../../screens/booking/BookingStep5Time', () => mockScreen('step5'));
 jest.mock('../../screens/booking/BookingStep6Confirm', () => mockScreen('step6'));
 jest.mock('../../components/BookingCancelButton', () => () => null);

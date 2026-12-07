@@ -33,6 +33,7 @@ describe('plural forms', () => {
         expect(bases).toEqual([
             'billing.current.trialDaysLeft',
             'booking.duration.minutesLong',
+            'booking.step2.serviceCount',
             'cabinet.signOut.pending.message',
             'catalog.branches.new.limit.description',
             'catalog.branches.promotions.usageCount',

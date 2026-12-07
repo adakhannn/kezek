@@ -147,9 +147,9 @@ describe('BusinessPageContent', () => {
         // WhatsApp stays reachable in «Контакты».
         expect(screen.getByText('Контакты')).toBeTruthy();
 
-        // A service row and a master card start booking with what the flow accepts.
+        // A service row starts booking at its branch with that service preselected; a master card with that master.
         fireEvent.press(screen.getByTestId('business-service-s-1'));
-        expect(onBookWith).toHaveBeenCalledWith({ branch: 'br-1' });
+        expect(onBookWith).toHaveBeenCalledWith({ branch: 'br-1', service: 's-1' });
         fireEvent.press(screen.getByTestId('business-master-st-1'));
         expect(onBookWith).toHaveBeenCalledWith({ branch: 'br-1', staff: 'st-1' });
 

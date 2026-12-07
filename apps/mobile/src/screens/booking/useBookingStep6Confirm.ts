@@ -8,8 +8,10 @@ import { useLanguage } from '../../i18n';
 import { getBookingLimitMessage, getErrorMessage, getGuestCaptchaMessage, isNetworkError } from '../../lib/errors';
 import { logError } from '../../lib/log';
 import { RootStackParamList } from '../../navigation/types';
-import { formatBookingDateLabel, formatBookingPrice } from './bookingFormat';
-import { showBookingDetailsAfterBooking } from './bookingFlowNavigation';
+import { resolveBusinessTimeZone } from '@shared-client/timezone';
+import { errorHaptic } from '../../lib/haptics';
+import { formatBookingDateLabel, formatBookingPrice, formatBookingWhen } from './bookingFormat';
+import { showBookingDone } from './bookingFlowNavigation';
 import {
     ANY_STAFF,
     buildBookingPayload,
@@ -50,6 +52,7 @@ export function useBookingStep6Confirm(navigation: NavigationProp) {
         .map((promotion) => describePromotion(promotion, t));
 
     const handleFailure = (error: Error) => {
+        errorHaptic();
         // A booking limit (60-day horizon …): the site's text in the app language.
         const limitMessage = getBookingLimitMessage(error, t);
         if (limitMessage) {
@@ -80,10 +83,16 @@ export function useBookingStep6Confirm(navigation: NavigationProp) {
 
     const { createBooking, isPending } = useConfirmBooking({
         onSuccess: (bookingId) => {
-            showToast(t('booking.confirm.created'), 'success');
-            // The details replace the wizard: Back returns to where the booking started, and the
-            // emptied steps are never shown again.
-            navigation.dispatch(showBookingDetailsAfterBooking(bookingId));
+            // «Вы записаны» replaces the wizard (client design §4.4): Back returns to where the booking
+            // started, and the emptied steps are never shown again.
+            navigation.dispatch(showBookingDone({
+                id: bookingId,
+                when: bookingData.selectedDate
+                    ? formatBookingWhen(bookingData.selectedDate, bookingData.selectedSlot, resolveBusinessTimeZone(bookingData.business?.tz), locale)
+                    : '',
+                salon: bookingData.business?.name ?? '',
+                master: selectedStaff?.full_name ?? null,
+            }));
             reset();
         },
         onError: handleFailure,

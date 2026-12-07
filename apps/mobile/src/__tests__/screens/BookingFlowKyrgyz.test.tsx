@@ -12,13 +12,13 @@ import { setRequestLocale } from '../../i18n/locale';
 import { LOCALE_STORAGE_KEY } from '../../i18n/localeStorage';
 import { supabase } from '../../lib/supabase';
 import BookingStep1Branch from '../../screens/booking/BookingStep1Branch';
-import BookingStep4Date from '../../screens/booking/BookingStep4Date';
-import { formatBookingDateLabel, formatBookingPrice } from '../../screens/booking/bookingFormat';
+import BookingStep5Time from '../../screens/booking/BookingStep5Time';
+import { formatBookingDateLabel, formatBookingPrice, formatShortMonth } from '../../screens/booking/bookingFormat';
 import { BusinessListSection, DiscoveryEntries } from '../../screens/home/DiscoverySections';
 import { createTestQueryClient } from '../testQueryClient';
 
 jest.mock('@react-navigation/native', () => ({
-    useNavigation: () => ({ navigate: jest.fn(), goBack: jest.fn(), setOptions: jest.fn() }),
+    useNavigation: () => ({ navigate: jest.fn(), replace: jest.fn(), dispatch: jest.fn(), goBack: jest.fn(), setOptions: jest.fn() }),
     useRoute: () => ({ params: { slug: 'test-business-slug' } }),
 }));
 
@@ -60,21 +60,21 @@ describe('booking flow in Kyrgyz', () => {
         setRequestLocale('ru');
     });
 
-    test('step 1 shows the progress and the button in Kyrgyz', async () => {
+    test('the branch step names its progress in Kyrgyz and has no footer (a tap moves on)', async () => {
         renderInKyrgyz(<BookingStep1Branch />);
 
-        expect(await screen.findByLabelText('Кадам 1 / 6, Филиал', {}, { timeout: 15000 })).toBeTruthy();
-        expect(screen.getByText('Филиал')).toBeTruthy();
-        expect(screen.getByText('Улантуу')).toBeTruthy();
+        expect(await screen.findByLabelText('1-кадам, бардыгы 4: Филиал', {}, { timeout: 15000 })).toBeTruthy();
         expect(screen.getByText('Main Branch')).toBeTruthy();
+        expect(screen.queryByText('Улантуу')).toBeNull();
         expect(screen.queryByText('Дальше')).toBeNull();
     });
 
-    test('step 4 marks today in Kyrgyz', async () => {
-        renderInKyrgyz(<BookingStep4Date />);
+    test('«Убакыт» names today and an empty day in Kyrgyz, with no footer «Артка»', async () => {
+        renderInKyrgyz(<BookingStep5Time />);
 
-        expect(await screen.findByText('Бүгүн', {}, { timeout: 15000 })).toBeTruthy();
-        expect(screen.getByText('Артка')).toBeTruthy();
+        expect(await screen.findByLabelText(/^Бүгүн, /, {}, { timeout: 15000 })).toBeTruthy();
+        expect(await screen.findByText('Бул күнгө орун жок')).toBeTruthy();
+        expect(screen.queryByText('Артка')).toBeNull();
         expect(screen.queryByText('Сегодня')).toBeNull();
     });
 
@@ -120,6 +120,11 @@ describe('booking formatters', () => {
             dayMonth: '23-ноябрь',
         });
         expect(formatBookingDateLabel('2026-11-23', 'en').dayMonth).toBe('November 23');
+        // The month under a day chip: short, a short name kept whole.
+        expect(formatShortMonth('2026-12-01', 'ky')).toBe('дек.');
+        expect(formatShortMonth('2026-05-01', 'ky')).toBe('май');
+        expect(formatShortMonth('2026-12-01', 'ru')).toBe('дек.');
+        expect(formatShortMonth('2026-12-01', 'en')).toBe('Dec');
 
         const ky = createTranslate('ky');
         expect(formatBookingPrice({ price_from: 500, price_to: null }, ky)).toBe('500 сомдон');

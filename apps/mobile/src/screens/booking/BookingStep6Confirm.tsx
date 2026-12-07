@@ -4,24 +4,30 @@ import { useNavigation } from '@react-navigation/native';
 import type { NativeStackNavigationProp } from '@react-navigation/native-stack';
 import { Ionicons } from '@expo/vector-icons';
 
-import { formatTimeSlot } from '@shared-client/formatters';
 import { resolveBusinessTimeZone } from '@shared-client/timezone';
+import Avatar from '../../components/ui/Avatar';
+import FeedbackBanner from '../../components/ui/FeedbackBanner';
+import MotionPressable from '../../components/ui/MotionPressable';
+import OfflineBanner from '../../components/ui/OfflineBanner';
+import { MIN_TOUCH_TARGET } from '../../constants/accessibility';
 import { colors } from '../../constants/colors';
 import { radii, space, typeScale } from '../../constants/theme';
-import FeedbackBanner from '../../components/ui/FeedbackBanner';
-import { ListGroup } from '../../components/ui/ListRow';
-import OfflineBanner from '../../components/ui/OfflineBanner';
-import RatingBadge from '../../components/ui/RatingBadge';
 import { translatePlural, useLanguage } from '../../i18n';
 import { RootStackParamList } from '../../navigation/types';
+import { shortAddress } from '../../utils/address';
 import { getServiceName } from '../../utils/i18n';
+import { formatBookingWhen } from './bookingFormat';
 import { BookingStepScreen, bookingStepStyles } from './BookingStepLayout';
 import { useBookingStep6Confirm } from './useBookingStep6Confirm';
 
 type NavigationProp = NativeStackNavigationProp<RootStackParamList>;
 
-/** Slot times are shown in the business's own zone (businesses.tz, ARCH-11). */
-
+/**
+ * «Проверка» (client design §4.4): the summary is the confirmation — when, services, master, where,
+ * each with «Изменить» back to its step (the other choices are kept), the price and how it is paid.
+ * «Записаться» creates the booking; «Вы записаны» follows (BookingDoneScreen). Times are in the
+ * business's own zone (businesses.tz, ARCH-11).
+ */
 export default function BookingStep6Confirm() {
     const navigation = useNavigation<NavigationProp>();
     const {
@@ -30,7 +36,6 @@ export default function BookingStep6Confirm() {
         totalDurationMin,
         selectedStaff,
         isAnyStaff,
-        dateLabel,
         priceLabel,
         promotionNotes,
         handleCreateBooking,
@@ -39,9 +44,10 @@ export default function BookingStep6Confirm() {
         isSignedOut,
         signIn,
     } = useBookingStep6Confirm(navigation);
-    const selectedBranch = bookingData.branches.find((branch) => branch.id === bookingData.branchId);
     const { t } = useLanguage();
     const tz = resolveBusinessTimeZone(bookingData.business?.tz);
+    const selectedBranch = bookingData.branches.find((branch) => branch.id === bookingData.branchId);
+    const severalBranches = bookingData.branches.length > 1;
     const isMultiple = selectedServices.length > 1;
     const blocked = isPending || !bookingData.selectedSlot || isOffline;
 
@@ -50,62 +56,84 @@ export default function BookingStep6Confirm() {
     const next = isSignedOut === true
         ? { title: t('booking.signIn.cta'), onPress: signIn, testID: 'booking-sign-in' }
         : isSignedOut === false
-            ? { title: t('booking.book'), onPress: handleCreateBooking, loading: isPending, disabled: blocked }
+            ? { title: t('booking.book'), onPress: handleCreateBooking, loading: isPending, disabled: blocked, testID: 'booking-book' }
             : undefined;
+
+    const when = bookingData.selectedDate
+        ? formatBookingWhen(bookingData.selectedDate, bookingData.selectedSlot, tz, t.locale)
+        : null;
+    const where = [
+        [bookingData.business?.name, severalBranches ? selectedBranch?.name : null].filter(Boolean).join(' · '),
+        shortAddress(selectedBranch?.address),
+    ];
 
     return (
         // A new account state starts the step at the top (the sign-in note above the button goes away).
-        <BookingStepScreen key={isSignedOut ? 'signed-out' : 'signed-in'} step={6} back={() => navigation.goBack()} next={next}>
+        <BookingStepScreen key={isSignedOut ? 'signed-out' : 'signed-in'} step="review" next={next} contextDetail={null}>
             {isOffline ? (
                 <OfflineBanner message={t('booking.step6.offline')} style={bookingStepStyles.banner} />
             ) : null}
 
-            <ListGroup inset>
-                <SummaryRow icon="business-outline" label={t('booking.step6.business')}>
-                    <View style={styles.inline}>
-                        <Text style={styles.value} numberOfLines={2}>{bookingData.business?.name}</Text>
-                        <RatingBadge review_avg={bookingData.business?.review_avg} review_count={bookingData.business?.review_count} size="small" compact />
-                    </View>
-                    {/* Which branch and where: a business can have several. */}
-                    {selectedBranch ? (
-                        <Text style={styles.hint}>
-                            {[selectedBranch.name, selectedBranch.address?.trim()].filter(Boolean).join(' · ')}
-                        </Text>
-                    ) : null}
-                </SummaryRow>
-                <SummaryRow
+            <View style={styles.card} testID="booking-review">
+                <ReviewRow
+                    icon="calendar-outline"
+                    label={t('booking.review.when')}
+                    onChange={() => navigation.popTo('BookingStep5Time')}
+                    testID="booking-review-when"
+                >
+                    {when ? <Text style={styles.when}>{when}</Text> : null}
+                </ReviewRow>
+                <ReviewRow
                     icon="cut-outline"
-                    label={isMultiple ? t('booking.step6.services') : t('booking.step6.service')}
+                    label={isMultiple ? t('booking.review.services') : t('booking.review.service')}
+                    onChange={() => navigation.popTo('BookingStep2Service')}
+                    testID="booking-review-service"
                 >
                     {selectedServices.map((service) => (
-                        <Text key={service.id} style={styles.value}>
-                            {getServiceName(service, t.locale)}
-                        </Text>
+                        <Text key={service.id} style={styles.value}>{getServiceName(service, t.locale)}</Text>
                     ))}
-                    {totalDurationMin > 0 || priceLabel ? (
-                        <View style={styles.inline}>
-                            {totalDurationMin > 0 ? (
-                                <Text style={styles.hint}>
-                                    {translatePlural(t, 'booking.duration.minutesLong', totalDurationMin)}
-                                </Text>
-                            ) : null}
-                            {priceLabel ? <Text style={styles.price}>{priceLabel}</Text> : null}
+                    {totalDurationMin > 0 ? (
+                        <Text style={styles.hint}>{translatePlural(t, 'booking.duration.minutesLong', totalDurationMin)}</Text>
+                    ) : null}
+                </ReviewRow>
+                <ReviewRow
+                    icon="person-outline"
+                    label={t('booking.review.master')}
+                    onChange={() => navigation.popTo('BookingStep3Staff')}
+                    testID="booking-review-master"
+                >
+                    {selectedStaff ? (
+                        <View style={styles.master}>
+                            <Avatar name={selectedStaff.full_name} uri={selectedStaff.avatar_url} size={32} />
+                            <Text style={[styles.value, styles.flex]}>{selectedStaff.full_name}</Text>
                         </View>
                     ) : null}
-                </SummaryRow>
-                <SummaryRow icon="person-outline" label={t('booking.step6.staff')}>
-                    <Text style={styles.value}>{selectedStaff?.full_name}</Text>
                     {isAnyStaff ? <Text style={styles.hint}>{t('booking.step6.anyMasterAssigned')}</Text> : null}
-                </SummaryRow>
-                <SummaryRow icon="calendar-outline" label={t('booking.step6.dateTime')}>
-                    {dateLabel ? <Text style={styles.value}>{`${dateLabel.weekday}, ${dateLabel.dayMonth}`}</Text> : null}
-                    {bookingData.selectedSlot ? (
-                        <Text style={styles.time}>
-                            {`${formatTimeSlot(bookingData.selectedSlot.start_at, tz)}–${formatTimeSlot(bookingData.selectedSlot.end_at, tz)}`}
-                        </Text>
-                    ) : null}
-                </SummaryRow>
-            </ListGroup>
+                </ReviewRow>
+                <ReviewRow
+                    icon="location-outline"
+                    label={t('booking.review.where')}
+                    // One branch: nothing to change here (the branch step is skipped).
+                    onChange={severalBranches && bookingData.business?.slug
+                        ? () => navigation.popTo('Booking', { slug: bookingData.business!.slug })
+                        : undefined}
+                    last
+                    testID="booking-review-where"
+                >
+                    {where[0] ? <Text style={styles.value}>{where[0]}</Text> : null}
+                    {where[1] ? <Text style={styles.hint}>{where[1]}</Text> : null}
+                </ReviewRow>
+            </View>
+
+            <View style={styles.price}>
+                {priceLabel ? (
+                    <View style={styles.priceRow} accessible accessibilityLabel={`${t('booking.review.price')}: ${priceLabel}`}>
+                        <Text style={styles.priceLabel}>{t('booking.review.price')}</Text>
+                        <Text style={styles.priceValue}>{priceLabel}</Text>
+                    </View>
+                ) : null}
+                <Text style={styles.hint}>{t('booking.review.payAtSalon')}</Text>
+            </View>
 
             {promotionNotes.length > 0 ? (
                 <FeedbackBanner
@@ -128,35 +156,66 @@ export default function BookingStep6Confirm() {
     );
 }
 
-function SummaryRow({ icon, label, children }: { icon: keyof typeof Ionicons.glyphMap; label: string; children: ReactNode }) {
+function ReviewRow({ icon, label, onChange, last = false, children, testID }: {
+    icon: keyof typeof Ionicons.glyphMap;
+    label: string;
+    onChange?: () => void;
+    last?: boolean;
+    children: ReactNode;
+    testID?: string;
+}) {
+    const { t } = useLanguage();
     return (
-        <View style={styles.row}>
-            <View style={styles.icon}>
-                <Ionicons name={icon} size={18} color={colors.tone.accent.fg} />
-            </View>
+        <View style={[styles.row, last ? null : styles.rowDivider]} testID={testID}>
+            <Ionicons name={icon} size={20} color={colors.text.secondary} style={styles.icon} accessible={false} importantForAccessibility="no" />
             <View style={styles.body}>
                 <Text style={styles.label}>{label}</Text>
                 {children}
             </View>
+            {onChange ? (
+                <MotionPressable
+                    onPress={onChange}
+                    scale="subtle"
+                    accessibilityRole="button"
+                    accessibilityLabel={t('booking.review.changeLabel', { item: label })}
+                    style={styles.change}
+                    testID={testID ? `${testID}-change` : undefined}
+                >
+                    <Text style={styles.changeText}>{t('booking.review.change')}</Text>
+                </MotionPressable>
+            ) : null}
         </View>
     );
 }
 
 const styles = StyleSheet.create({
-    row: { flexDirection: 'row', alignItems: 'flex-start', gap: space.md, paddingVertical: space.md },
-    icon: {
-        width: 36,
-        height: 36,
-        borderRadius: radii.md,
-        alignItems: 'center',
-        justifyContent: 'center',
-        backgroundColor: colors.tone.accent.bg,
+    card: {
+        borderRadius: radii.lg,
+        backgroundColor: colors.surface.card,
+        paddingHorizontal: space.lg,
     },
+    row: { flexDirection: 'row', alignItems: 'flex-start', gap: space.md, paddingVertical: space.md },
+    rowDivider: { borderBottomWidth: StyleSheet.hairlineWidth, borderBottomColor: colors.border.subtle },
+    icon: { marginTop: 2 },
     body: { flex: 1, minWidth: 0, gap: space.xxs },
     label: { ...typeScale.caption, color: colors.text.secondary },
+    when: { ...typeScale.headline, color: colors.text.primary, fontVariant: ['tabular-nums'] },
     value: { ...typeScale.bodyStrong, color: colors.text.primary },
-    inline: { flexDirection: 'row', flexWrap: 'wrap', alignItems: 'center', gap: space.sm },
     hint: { ...typeScale.caption, color: colors.text.secondary },
-    price: { ...typeScale.bodyStrong, color: colors.tone.accent.fg },
-    time: { ...typeScale.headline, color: colors.tone.accent.fg },
+    master: { flexDirection: 'row', alignItems: 'center', gap: space.sm },
+    flex: { flex: 1, minWidth: 0 },
+    change: {
+        minHeight: MIN_TOUCH_TARGET,
+        minWidth: MIN_TOUCH_TARGET,
+        marginVertical: -space.sm,
+        marginRight: -space.sm,
+        paddingHorizontal: space.sm,
+        alignItems: 'center',
+        justifyContent: 'center',
+    },
+    changeText: { ...typeScale.callout, fontWeight: '600', color: colors.accent.text },
+    price: { gap: space.xs },
+    priceRow: { flexDirection: 'row', justifyContent: 'space-between', alignItems: 'baseline', gap: space.md },
+    priceLabel: { ...typeScale.body, color: colors.text.secondary },
+    priceValue: { ...typeScale.bodyStrong, color: colors.text.primary, fontVariant: ['tabular-nums'], flexShrink: 1, textAlign: 'right' },
 });

@@ -156,7 +156,7 @@ export default function BusinessScreen() {
 
     const openBooking = () =>
         navigation.navigate('Booking', { slug: query.data!.business.slug, previewName: query.data!.business.name });
-    const openBookingWith = (preset: { branch?: string; staff?: string }) =>
+    const openBookingWith = (preset: { branch?: string; staff?: string; service?: string }) =>
         navigation.navigate('Booking', { slug: query.data!.business.slug, previewName: query.data!.business.name, ...preset });
 
     return (
@@ -193,10 +193,10 @@ export function BusinessPageContent({
     onRefresh?: () => void;
     onBook: () => void;
     /**
-     * A service row or a master card starts the flow with what the flow already accepts: the branch
-     * (a service offered in one branch only, a master's branch) and the master.
+     * A service row or a master card starts the flow with what it knows: the branch (a service offered
+     * in one branch only, a master's branch), that service preselected on «Услуга», and the master.
      */
-    onBookWith?: (preset: { branch?: string; staff?: string }) => void;
+    onBookWith?: (preset: { branch?: string; staff?: string; service?: string }) => void;
     /** «Встать в очередь» of the live queue block (shown only when the salon takes clients in its queue). */
     onJoinQueue?: (branchId: string | null) => void;
     onOpenMap: () => void;
@@ -216,7 +216,7 @@ export function BusinessPageContent({
     const businessContacts = resolvePublicContacts(business);
     const businessPhone = businessContacts.phone ?? business.phones?.[0] ?? null;
     const contacts = { ...businessContacts, phone: businessPhone };
-    const bookWith = (preset: { branch?: string; staff?: string }) => (onBookWith ? onBookWith(preset) : onBook());
+    const bookWith = (preset: { branch?: string; staff?: string; service?: string }) => (onBookWith ? onBookWith(preset) : onBook());
 
     // Package 3, as the website: nobody can book this business yet. A calm «getting ready» state
     // instead of empty sections and zero counters.
@@ -287,7 +287,7 @@ export function BusinessPageContent({
                                 return (
                                     <MotionPressable
                                         key={row.key}
-                                        onPress={hasBranches ? () => bookWith(row.branchIds.length === 1 ? { branch: row.branchIds[0] } : {}) : undefined}
+                                        onPress={hasBranches ? () => bookWith(row.branchIds.length === 1 ? { branch: row.branchIds[0], service: row.service.id } : {}) : undefined}
                                         disabled={!hasBranches}
                                         accessibilityLabel={[name, meta, price].join(', ')}
                                         accessibilityHint={t('discovery.business.serviceBookHint')}

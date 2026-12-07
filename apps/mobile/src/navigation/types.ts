@@ -19,14 +19,19 @@ export type RootStackParamList = {
      * «Записаться снова» (docs/REBOOK.md, the website's ?rebook=1&service=…): rebook '1' with the visit's
      * branch, services and (while they take online bookings) master opens the time step at the master's
      * nearest free day, or the master step when there is no master.
+     * service without rebook: the service to start with (a row on the salon page), preselected on «Услуга».
      */
     Booking: { slug: string; previewName?: string; branch?: string; staff?: string; service?: string | string[]; rebook?: string };
     BookingStep1Branch: { slug: string };
     BookingStep2Service: undefined;
-    BookingStep3Staff: undefined;
-    BookingStep4Date: undefined;
+    /** skipIfChosen: a master chosen before (the salon page) who does the services moves straight on to «Время». */
+    BookingStep3Staff: { skipIfChosen?: boolean } | undefined;
+    /** «Время»: the day strip and the free times on one screen (client design D1). */
     BookingStep5Time: undefined;
+    /** «Проверка»: the summary is the confirmation; «Записаться» creates the booking. */
     BookingStep6Confirm: undefined;
+    /** «Вы записаны» after a booking was created; the flow is gone from the stack under it. */
+    BookingDone: { id: string; when: string; salon: string; master?: string | null };
     Shifts: undefined;
     ShiftQuick: undefined;
     /** The master's own working hours, this week and next (S3). */

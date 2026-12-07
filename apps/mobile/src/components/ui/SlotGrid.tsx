@@ -6,7 +6,8 @@ import { FONT_FAMILY, radii, space, tabular, typeScale } from '../../constants/t
 import { selectionHaptic } from '../../lib/haptics';
 import MotionPressable from './MotionPressable';
 
-export type SlotGridItem = { key: string; label: string; accessibilityLabel?: string };
+/** `caption`: a second line under the time (the master's name when any master is offered). */
+export type SlotGridItem = { key: string; label: string; caption?: string | null; accessibilityLabel?: string };
 export type SlotGridGroup = { key: string; label: string; slots: readonly SlotGridItem[] };
 
 /**
@@ -47,6 +48,11 @@ export default function SlotGrid({ groups, value, onChange, columns = 4, style, 
                                         <Text style={[styles.slotText, selected ? styles.slotTextSelected : null]} numberOfLines={1}>
                                             {slot.label}
                                         </Text>
+                                        {slot.caption ? (
+                                            <Text style={[styles.caption, selected ? styles.slotTextSelected : null]} numberOfLines={1}>
+                                                {slot.caption}
+                                            </Text>
+                                        ) : null}
                                     </MotionPressable>
                                 </View>
                             );
@@ -76,5 +82,6 @@ const styles = StyleSheet.create({
     },
     slotSelected: { backgroundColor: colors.accent.fill, borderColor: colors.accent.fill },
     slotText: { fontFamily: FONT_FAMILY, fontSize: 15, lineHeight: 20, fontWeight: '500', color: colors.text.primary, ...tabular },
+    caption: { fontFamily: FONT_FAMILY, fontSize: 12, lineHeight: 16, fontWeight: '400', color: colors.text.secondary, maxWidth: '100%' },
     slotTextSelected: { color: colors.accent.onFill, fontWeight: '700' },
 });

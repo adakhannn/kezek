@@ -155,7 +155,7 @@ describe('the booking flow preset', () => {
         expect(mockDispatch).toHaveBeenCalledTimes(1);
         const action = mockDispatch.mock.calls[0][0]({ routes: [{ name: 'Main', key: 'm' }, { name: 'Booking', key: 'b' }] });
         expect(action.payload.routes.map((route: { name: string }) => route.name)).toEqual([
-            'Main', 'Booking', 'BookingStep2Service', 'BookingStep3Staff', 'BookingStep4Date', 'BookingStep5Time',
+            'Main', 'Booking', 'BookingStep2Service', 'BookingStep3Staff', 'BookingStep5Time',
         ]);
     });
 

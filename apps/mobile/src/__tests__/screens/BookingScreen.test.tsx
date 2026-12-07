@@ -35,6 +35,8 @@ jest.mock('../../contexts/BookingContext', () => ({
                 name: 'Test Salon',
                 slug: 'test-salon',
             },
+            branches: [],
+            branchId: '',
         },
         hydrateInitialData: jest.fn(),
         setBusiness: jest.fn(),

@@ -1,7 +1,7 @@
 import { format } from 'date-fns';
 import { enUS, ru as ruLocale } from 'date-fns/locale';
 
-import { formatDateLabel as formatDateLabelShared, type PriceRange } from '@shared-client/formatters';
+import { formatDateLabel as formatDateLabelShared, formatTimeSlot, type PriceRange } from '@shared-client/formatters';
 import type { Locale, Translate } from '../../i18n';
 import { kyMonthName, kyWeekdayShort } from '../../i18n/kyDate';
 
@@ -45,6 +45,14 @@ export function formatBookingDateLabel(dateString: string, locale: Locale): Book
     };
 }
 
+/** The short month under a day chip: «дек.», «дек.», «Dec» (a short name is kept whole: «май»). */
+export function formatShortMonth(dateString: string, locale: Locale): string {
+    const date = new Date(`${dateString}T12:00:00`);
+    if (locale === 'en') return format(date, 'MMM', { locale: enUS });
+    const name = locale === 'ky' ? kyMonthName(date.getMonth() + 1) : format(date, 'LLL', { locale: ruLocale });
+    return name.length <= 4 || name.endsWith('.') ? name : `${name.slice(0, 3)}.`;
+}
+
 /**
  * A service price in the app language: "X - Y сом", "от X сом", "до Y сом", "X сом" or null.
  * `compact` gives the service list form: "X–Y сом", and "X сом" for a price "from X".
@@ -65,4 +73,17 @@ export function formatBookingPrice(
     }
     if (to != null) return t('booking.price.upTo', { price: to });
     return null;
+}
+
+/** The chosen visit in one line: «Пн, 7 декабря • 15:00–16:00» (times in the business zone). */
+export function formatBookingWhen(
+    day: string,
+    slot: { start_at: string; end_at: string } | null | undefined,
+    timeZone: string,
+    locale: Locale,
+): string {
+    const label = formatBookingDateLabel(day, locale);
+    const date = `${label.weekday}, ${label.dayMonth}`;
+    if (!slot) return date;
+    return `${date} • ${formatTimeSlot(slot.start_at, timeZone)}–${formatTimeSlot(slot.end_at, timeZone)}`;
 }

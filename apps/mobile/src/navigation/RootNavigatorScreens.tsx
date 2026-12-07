@@ -8,9 +8,9 @@ import BookingScreen from '../screens/BookingScreen';
 import BookingStep1Branch from '../screens/booking/BookingStep1Branch';
 import BookingStep2Service from '../screens/booking/BookingStep2Service';
 import BookingStep3Staff from '../screens/booking/BookingStep3Staff';
-import BookingStep4Date from '../screens/booking/BookingStep4Date';
 import BookingStep5Time from '../screens/booking/BookingStep5Time';
 import BookingStep6Confirm from '../screens/booking/BookingStep6Confirm';
+import BookingDoneScreen from '../screens/booking/BookingDoneScreen';
 import BusinessScreen from '../screens/business/BusinessScreen';
 import BranchEditScreen from '../screens/manage/catalog/BranchEditScreen';
 import BranchesScreen from '../screens/manage/catalog/BranchesScreen';
@@ -196,11 +196,9 @@ const MANAGE_OPS_SCREENS = [
 export const rootStackScreenOptions: NativeStackNavigationOptions =
     detailStackScreenOptions;
 
-const bookingStepOptions = (
-    title: string,
-    stepLabel: string,
-): NativeStackNavigationOptions =>
-    createFlowScreenOptions(title, stepLabel, {
+/** A booking step (client design §4.4): back, the step's title (no «1 / 6» overline) and «×». */
+const bookingStepOptions = (title: string): NativeStackNavigationOptions =>
+    createFlowScreenOptions(title, undefined, {
         headerRight: () => <BookingCancelButton />,
     });
 
@@ -263,37 +261,38 @@ export function AppStackScreens(Stack: RootStack, t: Translate) {
                 component={BookingScreen}
                 // The first step is drawn here (BookingStep1Branch inside BookingScreen): it gets the
                 // same header as the other steps, with back and cancel.
-                options={bookingStepOptions(t('nav.booking.branch'), '1 / 6')}
+                options={bookingStepOptions(t('booking.step.branch'))}
             />
             <Stack.Screen
                 name="BookingStep1Branch"
                 component={BookingStep1Branch}
-                options={bookingStepOptions(t('nav.booking.branch'), '1 / 6')}
+                options={bookingStepOptions(t('booking.step.branch'))}
             />
             <Stack.Screen
                 name="BookingStep2Service"
                 component={BookingStep2Service}
-                options={bookingStepOptions(t('nav.booking.service'), '2 / 6')}
+                options={bookingStepOptions(t('booking.step.service'))}
             />
             <Stack.Screen
                 name="BookingStep3Staff"
                 component={BookingStep3Staff}
-                options={bookingStepOptions(t('nav.booking.staff'), '3 / 6')}
-            />
-            <Stack.Screen
-                name="BookingStep4Date"
-                component={BookingStep4Date}
-                options={bookingStepOptions(t('nav.booking.date'), '4 / 6')}
+                options={bookingStepOptions(t('booking.step.staff'))}
             />
             <Stack.Screen
                 name="BookingStep5Time"
                 component={BookingStep5Time}
-                options={bookingStepOptions(t('nav.booking.time'), '5 / 6')}
+                options={bookingStepOptions(t('booking.step.time'))}
             />
             <Stack.Screen
                 name="BookingStep6Confirm"
                 component={BookingStep6Confirm}
-                options={bookingStepOptions(t('nav.booking.confirm'), '6 / 6')}
+                options={bookingStepOptions(t('booking.step.review'))}
+            />
+            <Stack.Screen
+                name="BookingDone"
+                component={BookingDoneScreen}
+                // «Вы записаны»: no back arrow and no swipe back into the emptied flow.
+                options={{ ...detailStackScreenOptions, title: '', headerBackVisible: false, gestureEnabled: false }}
             />
             <Stack.Screen
                 name="Shifts"

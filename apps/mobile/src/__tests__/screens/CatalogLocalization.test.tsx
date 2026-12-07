@@ -32,6 +32,7 @@ const mockBooking = {
         branchId: 'branch-1',
         serviceIds: ['s-1'],
         services: [],
+        branches: [],
         promotions: [],
     },
     setServices: jest.fn(),
