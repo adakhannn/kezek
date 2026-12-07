@@ -233,8 +233,9 @@ export function AppStackScreens(Stack: RootStack, t: Translate) {
                 component={GuardedBookingDetailsScreen}
                 options={{
                     ...detailStackScreenOptions,
-                    title: t('nav.bookingDetails'),
-                    headerTitle: createNavigationHeaderTitle(t('nav.bookingDetails'), t('nav.eyebrow.booking')),
+                    // Client design §4.5: «Запись», no overline.
+                    title: t('cabinet.details.title'),
+                    headerTitle: createNavigationHeaderTitle(t('cabinet.details.title')),
                 }}
             />
             <Stack.Screen

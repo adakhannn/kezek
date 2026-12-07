@@ -12,12 +12,15 @@ export type TimelineStep = {
 };
 
 /**
+ * The status track (client design §4.5): «В ожидании → Подтверждено → Выполнено». A cancelled or
+ * no-show booking shows one line instead (`trackEndOf`).
+ *
  * B6: the "promo applied" step was always shown and never done. It is shown only for a booking
  * with a promotion, done once the visit is paid (when the discount is charged), as on the web card.
  */
 export function buildTimelineSteps(status: string, promotionApplied = false): TimelineStep[] {
     const steps: TimelineStep[] = [
-        { key: 'created', labelKey: 'cabinet.details.timeline.created', done: true },
+        { key: 'pending', labelKey: 'cabinet.details.timeline.pending', done: true },
         {
             key: 'confirmed',
             labelKey: 'cabinet.details.timeline.confirmed',
@@ -33,4 +36,9 @@ export function buildTimelineSteps(status: string, promotionApplied = false): Ti
         steps.push({ key: 'promo', labelKey: 'cabinet.details.timeline.promo', done: status === 'paid' });
     }
     return steps;
+}
+
+/** A booking that left the track: cancelled or not attended. */
+export function trackEndOf(status: string): 'cancelled' | 'no_show' | null {
+    return status === 'cancelled' || status === 'no_show' ? status : null;
 }

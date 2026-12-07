@@ -1,16 +1,19 @@
 import { useState } from 'react';
+import { View } from 'react-native';
 import { useNavigation, useRoute, type RouteProp } from '@react-navigation/native';
 import type { NativeStackNavigationProp } from '@react-navigation/native-stack';
 
 import Button from '../components/ui/Button';
 import EmptyState from '../components/ui/EmptyState';
+import ErrorState from '../components/ui/ErrorState';
 import { useConfirm } from '../contexts/ConfirmContext';
 import Screen from '../components/ui/Screen';
-import { SkeletonCard, SkeletonList } from '../components/ui/Skeleton';
+import { SkeletonBlock, SkeletonList } from '../components/ui/Skeleton';
 import { useToast } from '../contexts/ToastContext';
 import { useLanguage } from '../i18n';
 import { RootStackParamList } from '../navigation/types';
 import { BookingDetailsSections } from './bookingDetails/BookingDetailsSections';
+import { styles as detailStyles } from './bookingDetails/bookingDetailsStyles';
 import { RescheduleSheet } from './bookingDetails/RescheduleSheet';
 import { useBookingDetailsData } from './bookingDetails/useBookingDetailsData';
 import { ReviewSheet } from './cabinet/ReviewSheet';
@@ -117,8 +120,20 @@ export default function BookingDetailsScreen() {
     if (isLoading) {
         return (
             <Screen testID="booking-details-loading">
-                <SkeletonCard lines={3} />
-                <SkeletonList rows={4} avatar={false} />
+                <View style={detailStyles.hero}>
+                    <SkeletonBlock width={96} height={24} radius={12} />
+                    <SkeletonBlock width="70%" height={32} />
+                    <SkeletonBlock width="45%" height={24} />
+                    <SkeletonBlock width="80%" height={18} />
+                </View>
+                <View style={detailStyles.skeletonTiles}>
+                    {[0, 1, 2].map((index) => (
+                        <View key={index} style={detailStyles.quickCell}>
+                            <SkeletonBlock height={64} radius={16} />
+                        </View>
+                    ))}
+                </View>
+                <SkeletonList rows={3} avatar={false} />
             </Screen>
         );
     }
@@ -147,12 +162,12 @@ export default function BookingDetailsScreen() {
         }
         return (
             <Screen>
-                <EmptyState
-                    icon="cloud-offline-outline"
-                    tone="danger"
+                <ErrorState
                     title={t('cabinet.details.loadError.title')}
-                    message={t('cabinet.details.loadError.message')}
-                    action={<Button title={t('cabinet.ui.retry')} onPress={retry} variant="outline" loading={isRetrying} fullWidth />}
+                    message={isRetrying ? t('cabinet.details.loading') : t('cabinet.details.loadError.message')}
+                    retryLabel={t('cabinet.ui.retry')}
+                    onRetry={retry}
+                    testID="booking-details-error"
                 />
             </Screen>
         );

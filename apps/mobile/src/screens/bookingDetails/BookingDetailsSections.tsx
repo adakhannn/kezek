@@ -1,20 +1,29 @@
 import { Ionicons } from '@expo/vector-icons';
 import { Text, View } from 'react-native';
 
-import ActionBar from '../../components/ui/ActionBar';
+import Avatar from '../../components/ui/Avatar';
 import { StatusPill } from '../../components/ui/Badge';
+import Button from '../../components/ui/Button';
 import Card from '../../components/ui/Card';
 import ListRow, { KeyValueRow, ListGroup } from '../../components/ui/ListRow';
+import MotionPressable from '../../components/ui/MotionPressable';
 import OfflineBanner from '../../components/ui/OfflineBanner';
 import Screen from '../../components/ui/Screen';
 import Section from '../../components/ui/Section';
 import { colors } from '../../constants/colors';
 import { useLanguage } from '../../i18n';
-import { formatDate, formatPhone, formatTime } from '../../utils/format';
+import { shortAddress } from '../../utils/address';
+import { businessTodayYmd } from '../../utils/businessWeek';
+import { formatDate, formatTime } from '../../utils/format';
 import { getLocalizedText, getServiceName, getStatusText } from '../../utils/i18n';
+import { formatBookingWhen } from '../booking/bookingFormat';
 import { bookingStatusTone } from '../cabinet/CabinetScreenSections';
 import { styles } from './bookingDetailsStyles';
-import type { BookingDetails, TimelineStep } from './types';
+import { trackEndOf, type BookingDetails, type TimelineStep } from './types';
+
+type IconName = keyof typeof Ionicons.glyphMap;
+
+const DEFAULT_TZ = 'Asia/Bishkek';
 
 type Props = {
     booking: BookingDetails;
@@ -48,9 +57,9 @@ type Props = {
 };
 
 /**
- * One booking under the "Запись" header: the visit (service, state, time) in the accent card, its
- * progress, the details as label – value rows, the place with the map, then the actions as rows;
- * "Повторить запись" is the sticky primary action of the client.
+ * One booking under the «Запись» header (client design §4.5): the visit on the page (status, date,
+ * time, services, duration · price), quick actions (directions, call, WhatsApp), the status track,
+ * the details (salon, master, branch → map), then the manage buttons at the end.
  */
 export function BookingDetailsSections({
     booking,
@@ -78,17 +87,16 @@ export function BookingDetailsSections({
     onManage,
 }: Props) {
     const { t, locale } = useLanguage();
-    const tz = booking.business?.tz;
+    const tz = booking.business?.tz || DEFAULT_TZ;
     const services = booking.services ?? [];
     const promotion = booking.promotion ?? null;
     const promotionTitle = promotion
         ? getLocalizedText({ ru: promotion.title, ky: promotion.title_ky, en: promotion.title_en }, locale)
-        : "";
+        : '';
     const visitPackage = booking.package ?? null;
     const finalAmount = promotion?.final_amount ?? visitPackage?.final_amount ?? null;
     const review = booking.review ?? null;
     const isOffline = !!offlineSavedAt;
-    const businessPhone = booking.business?.phones?.[0] ?? null;
     const price = booking.service && (booking.service.price_from || booking.service.price_to)
         ? booking.service.price_from && booking.service.price_to
             ? t('cabinet.details.priceRange', { from: booking.service.price_from, to: booking.service.price_to })
@@ -96,18 +104,27 @@ export function BookingDetailsSections({
               ? t('cabinet.details.priceFrom', { from: booking.service.price_from })
               : t('cabinet.details.priceTo', { to: booking.service.price_to ?? '' })
         : null;
+    const servicesTitle = services.length > 1
+        ? services.map((item) => getServiceName(item, locale)).join(' + ')
+        : getServiceName(booking.service, locale) || t('cabinet.ui.serviceFallback');
+    const minutes = services.length > 1
+        ? services.reduce((sum, item) => sum + (item.duration_min ?? 0), 0)
+        : booking.service?.duration_min ?? 0;
+    const heroMeta = [minutes > 0 ? t('booking.duration.minutes', { minutes }) : null, price].filter(Boolean).join(' · ');
+    const dateLine = formatBookingWhen(businessTodayYmd(tz, new Date(booking.start_at)), null, tz, locale);
+    const timeLine = `${formatTime(booking.start_at, tz)}–${formatTime(booking.end_at, tz)}`;
+    const trackEnd = trackEndOf(booking.status);
+
+    const clientActions = !isStaffView && !isOffline;
+    const showDirections = clientActions && canShowMap && !!onDirections;
+    const showContacts = clientActions && !!primaryPhone;
     const showReview = canReview && !!onReview;
-    const showContacts = !!primaryPhone && !isStaffView;
-    const hasActions = showReview || canReschedule || canCancel || showContacts;
+    // A visit that is over (or cancelled) is repeated; an upcoming one is managed instead.
+    const showRepeat = clientActions && !canCancel && !canReschedule;
+    const branchAddress = shortAddress(booking.branch?.address);
 
     return (
-        <Screen
-            testID="booking-details-screen"
-            // "Повторить запись" belongs to a visit that is over; an upcoming one is managed by its own actions.
-            footer={isStaffView || canCancel || canReschedule ? undefined : (
-                <ActionBar primary={{ title: repeatLabel ?? t('cabinet.details.repeat'), onPress: onRepeat, testID: 'booking-details-repeat' }} />
-            )}
-        >
+        <Screen testID="booking-details-screen">
             {isOffline ? (
                 <OfflineBanner
                     title={t('cabinet.details.offline.title')}
@@ -119,33 +136,69 @@ export function BookingDetailsSections({
                 />
             ) : null}
 
-            <Card variant="accent" padding="md" style={styles.hero}>
-                <View style={styles.heroTop}>
-                    <Text style={styles.serviceName}>
-                        {services.length > 1
-                            ? services.map((item) => getServiceName(item, locale)).join(' + ')
-                            : getServiceName(booking.service, locale) || t('cabinet.ui.serviceFallback')}
-                    </Text>
-                    <StatusPill label={getStatusText(booking.status, locale)} tone={bookingStatusTone(booking.status)} />
-                </View>
-                <View style={styles.when}>
-                    <Ionicons name="calendar-outline" size={18} color={colors.tone.accent.fg} />
-                    <Text style={styles.date}>{formatDate(booking.start_at, locale, tz)}</Text>
-                </View>
-                <Text style={styles.time}>
-                    {formatTime(booking.start_at, tz)}–{formatTime(booking.end_at, tz)}
-                </Text>
-                {booking.service?.duration_min ? (
-                    <Text style={styles.duration}>
-                        {t('cabinet.details.duration', { minutes: booking.service.duration_min })}
-                    </Text>
-                ) : null}
-            </Card>
+            <View style={styles.hero} testID="booking-details-hero">
+                <StatusPill
+                    label={getStatusText(booking.status, locale)}
+                    tone={bookingStatusTone(booking.status)}
+                    style={styles.heroPill}
+                />
+                <Text style={styles.date} accessibilityRole="header">{dateLine}</Text>
+                <Text style={styles.time}>{timeLine}</Text>
+                <Text style={styles.serviceName} numberOfLines={2}>{servicesTitle}</Text>
+                {heroMeta ? <Text style={styles.heroMeta}>{heroMeta}</Text> : null}
+            </View>
 
-            <Section title={t('cabinet.details.status')}>
-                <View style={styles.timelineRow}>
+            {showDirections || showContacts ? (
+                <View style={styles.quickRow} testID="booking-details-quick">
+                    {showDirections ? (
+                        <QuickAction icon="navigate-outline" label={t('cabinet.details.directions')} onPress={onDirections} testID="booking-quick-directions" />
+                    ) : null}
+                    {showContacts ? (
+                        <QuickAction
+                            icon="call-outline"
+                            label={t('cabinet.details.quick.call')}
+                            accessibilityLabel={t('cabinet.details.call')}
+                            onPress={onCall}
+                            testID="booking-quick-call"
+                        />
+                    ) : null}
+                    {showContacts ? (
+                        <QuickAction
+                            icon="logo-whatsapp"
+                            label={t('cabinet.details.quick.whatsapp')}
+                            accessibilityLabel={t('cabinet.details.whatsapp')}
+                            onPress={onWhatsApp}
+                            testID="booking-quick-whatsapp"
+                        />
+                    ) : null}
+                </View>
+            ) : null}
+
+            {trackEnd ? (
+                <View
+                    style={[styles.trackEnd, trackEnd === 'cancelled' ? styles.trackEndDanger : null]}
+                    testID="booking-details-track-end"
+                    accessible
+                >
+                    <Ionicons
+                        name={trackEnd === 'cancelled' ? 'close-circle' : 'remove-circle-outline'}
+                        size={20}
+                        color={trackEnd === 'cancelled' ? colors.tone.danger.fg : colors.text.secondary}
+                    />
+                    <Text style={styles.trackEndText}>
+                        {trackEnd === 'cancelled' ? t('cabinet.details.cancelled') : t('cabinet.details.track.noShow')}
+                    </Text>
+                </View>
+            ) : (
+                <View style={styles.timelineRow} testID="booking-details-track">
                     {timelineSteps.map((step, index) => (
-                        <View key={step.key} style={styles.timelineStep}>
+                        <View
+                            key={step.key}
+                            style={styles.timelineStep}
+                            accessible
+                            accessibilityLabel={t(step.labelKey)}
+                            accessibilityState={{ checked: step.done }}
+                        >
                             {index > 0 ? (
                                 <View style={[styles.timelineConnector, step.done && styles.timelineConnectorDone]} />
                             ) : null}
@@ -156,7 +209,7 @@ export function BookingDetailsSections({
                         </View>
                     ))}
                 </View>
-            </Section>
+            )}
 
             <ListGroup>
                 {isStaffView ? (
@@ -165,37 +218,26 @@ export function BookingDetailsSections({
                     </View>
                 ) : null}
                 {booking.business ? (
-                    <KeyValueRow label={t('cabinet.details.business')} value={booking.business.name} />
-                ) : null}
-                {businessPhone ? (
-                    <KeyValueRow label={t('cabinet.profile.phone.label')} value={formatPhone(businessPhone)} />
+                    <KeyValueRow label={t('cabinet.details.salon')} value={booking.business.name} />
                 ) : null}
                 {booking.staff ? (
-                    <KeyValueRow label={t('cabinet.details.staff')} value={booking.staff.full_name} />
+                    <KeyValueRow
+                        label={t('cabinet.details.staff')}
+                        value={booking.staff.full_name}
+                        leading={<Avatar name={booking.staff.full_name} size={32} />}
+                    />
                 ) : null}
-                {price ? (
-                    <KeyValueRow label={t('cabinet.details.price')} value={price} emphasis />
+                {booking.branch ? (
+                    <KeyValueRow
+                        label={t('cabinet.details.branch')}
+                        value={booking.branch.name}
+                        detail={branchAddress}
+                        onPress={canShowMap && onShowMap ? onShowMap : undefined}
+                        accessibilityHint={canShowMap && onShowMap ? t('cabinet.details.showOnMap') : undefined}
+                        testID="booking-details-branch"
+                    />
                 ) : null}
             </ListGroup>
-
-            {booking.branch ? (
-                <Section title={t('cabinet.details.branch')}>
-                    <ListGroup inset>
-                        <ListRow
-                            icon="location-outline"
-                            title={booking.branch.name}
-                            subtitle={booking.branch.address ?? undefined}
-                            numberOfLines={2}
-                        />
-                        {canShowMap && onShowMap ? (
-                            <ListRow icon="map-outline" iconTone="neutral" title={t('cabinet.details.showOnMap')} onPress={onShowMap} />
-                        ) : null}
-                        {canShowMap && onDirections ? (
-                            <ListRow icon="navigate-outline" iconTone="neutral" title={t('cabinet.details.directions')} onPress={onDirections} />
-                        ) : null}
-                    </ListGroup>
-                </Section>
-            ) : null}
 
             {services.length > 1 ? (
                 <Section title={t('cabinet.details.services')} testID="booking-details-services">
@@ -271,43 +313,74 @@ export function BookingDetailsSections({
             ) : null}
             {benefitRescheduleNotice ? <Notice text={t('cabinet.details.benefitRescheduleNotice')} /> : null}
 
-            {hasActions ? (
-                <ListGroup inset>
-                    {showReview ? (
-                        <ListRow
-                            icon="star-outline"
-                            iconTone="warning"
-                            title={t(review ? 'cabinet.review.edit' : 'cabinet.review.create')}
-                            onPress={onReview}
+            {canReschedule || canCancel || showReview || showRepeat ? (
+                <View style={styles.manage} testID="booking-details-manage">
+                    {showReview && !review ? (
+                        <Button title={t('cabinet.review.create')} onPress={onReview as () => void} size="lg" fullWidth testID="booking-details-review-action" />
+                    ) : null}
+                    {showRepeat ? (
+                        <Button
+                            title={repeatLabel ?? t('cabinet.details.repeat')}
+                            onPress={onRepeat}
+                            variant={showReview && !review ? 'outline' : 'primary'}
+                            size="lg"
+                            fullWidth
+                            testID="booking-details-repeat"
                         />
+                    ) : null}
+                    {showReview && review ? (
+                        <Button title={t('cabinet.review.edit')} onPress={onReview as () => void} variant="outline" fullWidth testID="booking-details-review-action" />
                     ) : null}
                     {canReschedule ? (
-                        <ListRow
-                            icon="calendar-outline"
+                        <Button
                             title={t('cabinet.details.reschedule')}
                             onPress={onReschedule}
+                            variant="outline"
+                            size="lg"
+                            fullWidth
                             disabled={isCancelling}
+                            testID="booking-details-reschedule"
                         />
-                    ) : null}
-                    {showContacts ? (
-                        <ListRow icon="call-outline" iconTone="success" title={t('cabinet.details.call')} onPress={onCall} />
-                    ) : null}
-                    {showContacts ? (
-                        <ListRow icon="logo-whatsapp" iconTone="success" title={t('cabinet.details.whatsapp')} onPress={onWhatsApp} />
                     ) : null}
                     {canCancel ? (
-                        <ListRow
-                            icon="close-circle-outline"
+                        <Button
                             title={t('cabinet.details.cancel')}
                             onPress={onCancel}
-                            disabled={isCancelling}
-                            destructive
-                            chevron={false}
+                            variant="ghost"
+                            fullWidth
+                            loading={isCancelling}
+                            textStyle={styles.cancelText}
+                            testID="booking-details-cancel"
                         />
                     ) : null}
-                </ListGroup>
+                </View>
             ) : null}
         </Screen>
+    );
+}
+
+/** A 64-high tile under the hero: icon over a short label, on the raised fill (no colour per tile). */
+function QuickAction({ icon, label, accessibilityLabel, onPress, testID }: {
+    icon: IconName;
+    label: string;
+    accessibilityLabel?: string;
+    onPress?: () => void;
+    testID?: string;
+}) {
+    return (
+        <View style={styles.quickCell}>
+            <MotionPressable
+                onPress={onPress}
+                scale="firm"
+                style={styles.quickTile}
+                accessibilityRole="button"
+                accessibilityLabel={accessibilityLabel ?? label}
+                testID={testID}
+            >
+                <Ionicons name={icon} size={22} color={colors.text.primary} />
+                <Text style={styles.quickLabel} numberOfLines={1} adjustsFontSizeToFit minimumFontScale={0.85}>{label}</Text>
+            </MotionPressable>
+        </View>
     );
 }
 

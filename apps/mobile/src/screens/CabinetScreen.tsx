@@ -75,8 +75,10 @@ export default function CabinetScreen() {
     if (accountLoading || (isLoading && !bookings)) {
         return (
             <Screen tabBar testID="cabinet-loading">
-                <SkeletonBlock width="60%" height={20} />
-                <SkeletonCard lines={2} />
+                {/* The person, the next-visit card and three rows (client design §4.6). */}
+                <SkeletonList rows={1} />
+                <SkeletonCard lines={3} />
+                <SkeletonBlock height={52} radius={10} />
                 <SkeletonList rows={3} avatar={false} />
             </Screen>
         );

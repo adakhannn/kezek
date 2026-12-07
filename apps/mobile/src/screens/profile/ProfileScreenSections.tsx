@@ -11,6 +11,7 @@ import Section from '../../components/ui/Section';
 import { colors } from '../../constants/colors';
 import { radii, space, typeScale } from '../../constants/theme';
 import { LanguageSwitcher, useLanguage } from '../../i18n';
+import { CabinetWorkspacesBlock } from '../cabinet/CabinetWorkspacesBlock';
 import { AccountDeletionCard } from './AccountDeletionCard';
 import { LoginConnectionsCard } from './MessengerConnections';
 import { notificationEmailSourceLabel } from './profileConnections';
@@ -222,6 +223,9 @@ export function ProfileScreenSections({ data }: Props) {
                     </ListGroup>
                     <AccountDeletionCard userId={data.user?.id} />
                 </Section>
+
+                {/* Staff/owner access and the B2B applications: one group at the end (client design §4.6). */}
+                {data.user ? <CabinetWorkspacesBlock /> : null}
             </Screen>
             <TelegramLinkSheet
                 visible={data.telegramSheetOpen}

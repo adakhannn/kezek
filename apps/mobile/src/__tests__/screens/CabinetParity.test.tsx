@@ -97,7 +97,7 @@ describe('CabinetScreen parity with the web cabinet', () => {
 
         renderScreen();
 
-        fireEvent.press(await screen.findByRole('tab', { name: 'История записей' }));
+        fireEvent.press(await screen.findByRole('tab', { name: 'Прошедшие записи' }));
         expect(await screen.findByText('Услуга a')).toBeTruthy();
         fireEvent.press(screen.getByText('Показать ещё'));
 
@@ -126,7 +126,7 @@ describe('CabinetScreen parity with the web cabinet', () => {
 
         renderScreen();
 
-        fireEvent.press(await screen.findByRole('tab', { name: 'История записей' }));
+        fireEvent.press(await screen.findByRole('tab', { name: 'Прошедшие записи' }));
         fireEvent.press(await screen.findByText('Показать ещё'));
         expect(await screen.findByText('Не удалось загрузить ещё записи')).toBeTruthy();
         expect(screen.getByText('Услуга a')).toBeTruthy();
@@ -146,7 +146,7 @@ describe('CabinetScreen parity with the web cabinet', () => {
     });
 
     // C11 + C9: card shows the benefit and the review button of a past paid visit.
-    test('a past paid card shows the package and leaves a review', async () => {
+    test('a past paid row leaves a review (the package shows on the details)', async () => {
         route({
             '/mobile/bookings': () => ({
                 ok: true,
@@ -165,9 +165,8 @@ describe('CabinetScreen parity with the web cabinet', () => {
 
         renderScreen();
 
-        fireEvent.press(await screen.findByRole('tab', { name: 'История записей' }));
+        fireEvent.press(await screen.findByRole('tab', { name: 'Прошедшие записи' }));
         expect(await screen.findByText('Стрижка + Борода')).toBeTruthy();
-        expect(screen.getByText('Пакет · 0 сом')).toBeTruthy();
 
         fireEvent.press(screen.getByText('Оставить отзыв'));
         fireEvent.press(await screen.findByText('Отправить отзыв'));

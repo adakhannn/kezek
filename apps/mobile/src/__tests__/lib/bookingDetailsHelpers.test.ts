@@ -1,6 +1,6 @@
 import { branchDirectionsUrl, branchMapUrl, canShowOnMap } from '../../lib/branchMap';
 import { classifyBookingDetailsError, offlineBookingToDetails } from '../../screens/bookingDetails/bookingDetailsLoad';
-import { buildTimelineSteps } from '../../screens/bookingDetails/types';
+import { buildTimelineSteps, trackEndOf } from '../../screens/bookingDetails/types';
 
 describe('branchMap', () => {
     const place = { lat: 42.87, lon: 74.59, address: 'Чуй 1', name: 'Центр' };
@@ -49,9 +49,16 @@ describe('booking details load (B4)', () => {
 
 describe('timeline (B6)', () => {
     test('the promo step appears only with a promotion and is done once paid', () => {
-        expect(buildTimelineSteps('confirmed').map((step) => step.key)).toEqual(['created', 'confirmed', 'completed']);
+        expect(buildTimelineSteps('confirmed').map((step) => step.key)).toEqual(['pending', 'confirmed', 'completed']);
         expect(buildTimelineSteps('confirmed', true).find((step) => step.key === 'promo')).toMatchObject({ done: false });
         expect(buildTimelineSteps('paid', true).find((step) => step.key === 'promo')).toMatchObject({ done: true });
         expect(buildTimelineSteps('cancelled', true).some((step) => step.key === 'promo')).toBe(false);
+    });
+
+    test('a cancelled or no-show booking leaves the track for one line (client design §4.5)', () => {
+        expect(trackEndOf('cancelled')).toBe('cancelled');
+        expect(trackEndOf('no_show')).toBe('no_show');
+        expect(trackEndOf('hold')).toBeNull();
+        expect(trackEndOf('paid')).toBeNull();
     });
 });

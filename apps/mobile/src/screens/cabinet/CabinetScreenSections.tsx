@@ -20,15 +20,15 @@ import ListRow, { ListGroup } from '../../components/ui/ListRow';
 import MotionPressable from '../../components/ui/MotionPressable';
 import OfflineBanner from '../../components/ui/OfflineBanner';
 import Screen from '../../components/ui/Screen';
-import Section from '../../components/ui/Section';
 import { colors } from '../../constants/colors';
 import type { Tone } from '../../constants/theme';
-import { useLanguage } from '../../i18n';
+import { useLanguage, type Locale } from '../../i18n';
 import type { RootStackParamList } from '../../navigation/types';
+import { businessTodayYmd } from '../../utils/businessWeek';
 import { formatDate, formatTime } from '../../utils/format';
-import { getServiceName, getStatusText } from '../../utils/i18n';
+import { getStatusText } from '../../utils/i18n';
+import { formatBookingDateLabel, formatShortMonth } from '../booking/bookingFormat';
 import { styles } from './cabinetScreenStyles';
-import { CabinetWorkspacesBlock } from './CabinetWorkspacesBlock';
 import { StaffInvitationsBlock } from './StaffInvitationsBlock';
 import { bookingTitle, type Booking } from './types';
 import { VisitPackagesBlock } from './VisitPackagesBlock';
@@ -40,6 +40,8 @@ export const CABINET_STACKED_HEADER_MAX_WIDTH = 420;
 
 /** Distance from the bottom (px) at which the next history page starts loading (B11). */
 const LOAD_MORE_THRESHOLD = 320;
+
+const DEFAULT_TZ = 'Asia/Bishkek';
 
 export function shouldStackCabinetHeader(width: number) {
     return width <= CABINET_STACKED_HEADER_MAX_WIDTH;
@@ -63,6 +65,22 @@ export function bookingStatusTone(status: string): Tone {
         default:
             return 'neutral';
     }
+}
+
+/**
+ * A row's status pill shows only when the status is not the tab's default (client design §4.6):
+ * upcoming — «Подтверждено» is the default, so «В ожидании» shows; past — «Выполнено» is the default,
+ * so «Отменено» / «Не пришёл» show.
+ */
+export function rowStatusVisible(status: string, isHistory: boolean): boolean {
+    return isHistory ? status !== 'paid' : status !== 'confirmed';
+}
+
+/** The visit day of a booking in its business zone, as the date block shows it. */
+function visitDay(booking: Booking, locale: Locale) {
+    const tz = booking.business?.tz || DEFAULT_TZ;
+    const ymd = businessTodayYmd(tz, new Date(booking.start_at));
+    return { ymd, tz, label: formatBookingDateLabel(ymd, locale) };
 }
 
 type Props = {
@@ -90,8 +108,9 @@ type Props = {
 };
 
 /**
- * The client cabinet under the "Личный кабинет" header: the person (opens the profile), the next
- * visit, invitations and packages, the bookings with Upcoming / History, then account links.
+ * «Мои записи» (client design §4.6): the person (opens the profile), the next visit with its date
+ * block, invitations, «Предстоящие | Прошедшие» with compact rows, then «Записаться снова» and the
+ * packages, then account links. Business entry points live at the end of Profile («Для бизнеса»).
  * The data state shows only when it matters: an offline copy or a failed refresh.
  */
 export function CabinetScreenSections({
@@ -122,7 +141,7 @@ export function CabinetScreenSections({
     const visibleBookings = isHistory ? pastBookings : upcomingBookings;
     const featuredBooking = upcomingBookings[0] ?? null;
     // «Записаться снова» of a completed visit (docs/REBOOK.md): the visit's own `rebook`, or on an older
-    // server the candidates (shared with the block above). Not on an offline copy.
+    // server the candidates (shared with the block below). Not on an offline copy.
     const rebookQuery = useRebookCandidates(isOfflineData ? null : userId);
     const syncLabel = lastSyncAt ? `${formatDate(lastSyncAt, locale)} • ${formatTime(lastSyncAt)}` : t('cabinet.sync.pending');
 
@@ -182,46 +201,12 @@ export function CabinetScreenSections({
             {!isOfflineData ? <ActiveQueueCard testID="cabinet-active-queue" /> : null}
 
             {featuredBooking ? (
-                <MotionPressable
-                    onPress={() => onBookingPress(featuredBooking.id)}
-                    scale="firm"
-                    accessibilityRole="button"
-                    accessibilityHint={t('cabinet.bookings.itemHint')}
-                >
-                    <Card variant="accent" padding="md" style={styles.nextCard}>
-                        <View style={styles.nextTop}>
-                            <View style={styles.nextIcon}>
-                                <Ionicons name="calendar" size={20} color={colors.text.light} />
-                            </View>
-                            <View style={styles.nextText}>
-                                <Text style={styles.nextLabel}>{t('cabinet.card.nextVisit')}</Text>
-                                <Text style={styles.nextTitle} numberOfLines={2}>
-                                    {getServiceName(featuredBooking.service, locale) || t('cabinet.overview.upcomingFallback')}
-                                </Text>
-                            </View>
-                        </View>
-                        <Text style={styles.nextWhen}>
-                            {t('cabinet.overview.when', {
-                                date: formatDate(featuredBooking.start_at, locale, featuredBooking.business?.tz),
-                                time: formatTime(featuredBooking.start_at, featuredBooking.business?.tz),
-                            })}
-                        </Text>
-                        {featuredBooking.business?.name ? (
-                            <Text style={styles.nextMeta} numberOfLines={1}>{featuredBooking.business.name}</Text>
-                        ) : null}
-                    </Card>
-                </MotionPressable>
+                <NextVisitCard booking={featuredBooking} onPress={() => onBookingPress(featuredBooking.id)} />
             ) : null}
 
-            {userId ? (
-                <>
-                    <StaffInvitationsBlock userId={userId} />
-                    <VisitPackagesBlock userId={userId} />
-                    {!isOfflineData ? <RebookBlock userId={userId} /> : null}
-                </>
-            ) : null}
+            {userId ? <StaffInvitationsBlock userId={userId} /> : null}
 
-            <Section title={t('cabinet.bookings.title')}>
+            <View style={styles.listBlock}>
                 <View style={styles.tabs} accessibilityRole="tablist">
                     <CabinetTab
                         label={t('cabinet.stats.upcoming')}
@@ -250,27 +235,17 @@ export function CabinetScreenSections({
                 ) : visibleBookings.length > 0 ? (
                     <View style={styles.bookingsList}>
                         {visibleBookings.map((booking) => (
-                            <MotionPressable
+                            <BookingRow
                                 key={booking.id}
+                                booking={booking}
+                                isHistory={isHistory}
                                 onPress={() => onBookingPress(booking.id)}
-                                scale="firm"
-                                accessibilityLabel={t('cabinet.bookings.itemLabel', {
-                                    service: bookingTitle(booking, locale) || t('cabinet.ui.serviceFallback'),
-                                    date: formatDate(booking.start_at, locale, booking.business?.tz),
-                                    time: formatTime(booking.start_at, booking.business?.tz),
-                                })}
-                                accessibilityHint={t('cabinet.bookings.itemHint')}
-                            >
-                                <BookingCard
-                                    booking={booking}
-                                    isHistory={isHistory}
-                                    onReview={!isOfflineData && onReview ? () => onReview(booking) : undefined}
-                                    onRebook={(() => {
-                                        const target = isOfflineData ? null : rebookTargetForVisit(booking, rebookQuery.data);
-                                        return target ? () => openRebook(navigation, target) : undefined;
-                                    })()}
-                                />
-                            </MotionPressable>
+                                onReview={!isOfflineData && onReview ? () => onReview(booking) : undefined}
+                                onRebook={(() => {
+                                    const target = isOfflineData ? null : rebookTargetForVisit(booking, rebookQuery.data);
+                                    return target ? () => openRebook(navigation, target) : undefined;
+                                })()}
+                            />
                         ))}
                     </View>
                 ) : (
@@ -307,9 +282,14 @@ export function CabinetScreenSections({
                         )}
                     </View>
                 ) : null}
-            </Section>
+            </View>
 
-            {userId ? <CabinetWorkspacesBlock /> : null}
+            {userId ? (
+                <>
+                    {!isOfflineData ? <RebookBlock userId={userId} /> : null}
+                    <VisitPackagesBlock userId={userId} />
+                </>
+            ) : null}
 
             <ListGroup inset>
                 <ListRow
@@ -354,90 +334,133 @@ function CabinetTab({ label, accessibilityLabel, count, selected, onPress }: {
             accessibilityLabel={accessibilityLabel}
         >
             <Text style={[styles.tabLabel, selected ? styles.tabLabelSelected : null]} numberOfLines={1}>{label}</Text>
-            <View style={[styles.tabCount, selected ? styles.tabCountSelected : null]}>
-                <Text style={[styles.tabCountText, selected ? styles.tabLabelSelected : null]}>{count}</Text>
-            </View>
+            {/* A count only when there is something to count (§4.6). */}
+            {count > 0 ? (
+                <View style={[styles.tabCount, selected ? styles.tabCountSelected : null]}>
+                    <Text style={[styles.tabCountText, selected ? styles.tabLabelSelected : null]}>{count}</Text>
+                </View>
+            ) : null}
         </Pressable>
     );
 }
 
-/** One booking: service and state, the time, the master and the place, benefits and the review. */
-function BookingCard({ booking, isHistory, onReview, onRebook }: { booking: Booking; isHistory: boolean; onReview?: () => void; onRebook?: () => void }) {
+/** The next visit: a date block (day over the month), then time, service and salon; the whole card opens it. */
+function NextVisitCard({ booking, onPress }: { booking: Booking; onPress: () => void }) {
     const { t, locale } = useLanguage();
-    const statusText = getStatusText(booking.status, locale);
-    const benefitAmount = booking.promotion?.final_amount ?? booking.package?.final_amount ?? null;
-
+    const { tz, label } = visitDay(booking, locale);
+    const service = bookingTitle(booking, locale) || t('cabinet.overview.upcomingFallback');
+    const time = `${label.weekday}, ${formatTime(booking.start_at, tz)}–${formatTime(booking.end_at, tz)}`;
+    const pending = booking.status === 'hold';
     return (
-        <Card variant="plain" padding="md" style={styles.bookingCard}>
-            <View style={styles.bookingHeader}>
-                <View style={styles.bookingTitleWrap}>
-                    <Text style={styles.bookingService}>{bookingTitle(booking, locale) || t('cabinet.ui.serviceFallback')}</Text>
-                    <Text style={styles.bookingBusiness} numberOfLines={1}>{booking.business?.name || t('cabinet.card.noBusiness')}</Text>
+        <MotionPressable
+            onPress={onPress}
+            scale="subtle"
+            accessibilityRole="button"
+            accessibilityLabel={[
+                t('cabinet.card.nextVisit'),
+                `${label.weekday}, ${label.dayMonth}`,
+                `${formatTime(booking.start_at, tz)}–${formatTime(booking.end_at, tz)}`,
+                service,
+                booking.business?.name,
+                pending ? getStatusText(booking.status, locale) : null,
+            ].filter(Boolean).join(', ')}
+            accessibilityHint={t('cabinet.bookings.itemHint')}
+            testID="cabinet-next-visit"
+        >
+            <Card variant="plain" padding="md" style={styles.nextCard}>
+                <View style={styles.nextDate}>
+                    <Text style={styles.nextDay}>{label.day}</Text>
+                    <Text style={styles.nextMonth} numberOfLines={1} adjustsFontSizeToFit minimumFontScale={0.8}>{label.month}</Text>
                 </View>
-                <StatusPill label={statusText} tone={bookingStatusTone(booking.status)} />
-            </View>
-
-            <View style={styles.whenRow}>
-                <Ionicons name={isHistory ? 'time-outline' : 'calendar-clear-outline'} size={16} color={colors.tone.accent.fg} />
-                <Text style={styles.whenText}>
-                    {formatDate(booking.start_at, locale, booking.business?.tz)} • {formatTime(booking.start_at, booking.business?.tz)}–{formatTime(booking.end_at, booking.business?.tz)}
-                </Text>
-            </View>
-
-            <View style={styles.metaGroup}>
-                <View style={styles.metaItem}>
-                    <Ionicons name="person-outline" size={14} color={colors.text.secondary} />
-                    <Text style={styles.metaText} numberOfLines={1}>{booking.staff?.full_name || t('cabinet.card.staffPending')}</Text>
-                </View>
-                <View style={styles.metaItem}>
-                    <Ionicons name="location-outline" size={14} color={colors.text.secondary} />
-                    <Text style={styles.metaText} numberOfLines={2}>
-                        {booking.branch?.address || booking.branch?.name || t('cabinet.card.addressPending')}
-                    </Text>
-                </View>
-                {booking.promotion || booking.package ? (
-                    <View style={styles.metaItem} testID={`booking-benefit-${booking.id}`}>
-                        <Ionicons
-                            name={booking.package ? 'ticket-outline' : 'pricetag-outline'}
-                            size={14}
-                            color={colors.tone.success.fg}
-                        />
-                        <Text style={[styles.metaText, styles.benefitText]}>
-                            {booking.package ? t('cabinet.card.paidWithPackage') : t('cabinet.card.promotion')}
-                            {benefitAmount != null ? ` · ${t('cabinet.card.finalAmount', { amount: benefitAmount })}` : ''}
-                        </Text>
-                    </View>
-                ) : null}
-            </View>
-
-            {booking.review || (onReview && (booking.canReview || (booking.review && booking.status === 'paid'))) ? (
-                <View style={styles.bookingFooter}>
-                    {booking.review ? (
-                        <Text style={styles.footerHint}>{t('cabinet.card.reviewed', { rating: booking.review.rating })}</Text>
-                    ) : <View />}
-                    {onReview && (booking.canReview || (booking.review && booking.status === 'paid')) ? (
-                        <Button
-                            title={t(booking.review ? 'cabinet.review.edit' : 'cabinet.review.create')}
-                            onPress={onReview}
-                            variant="outline"
-                            size="sm"
-                            leadingIcon={<Ionicons name="star-outline" size={16} color={colors.text.primary} />}
-                        />
+                <View style={styles.nextText}>
+                    <Text style={styles.nextLabel}>{t('cabinet.card.nextVisit')}</Text>
+                    <Text style={styles.nextWhen}>{time}</Text>
+                    <Text style={styles.nextTitle} numberOfLines={2}>{service}</Text>
+                    {booking.business?.name ? (
+                        <Text style={styles.nextMeta} numberOfLines={1}>{booking.business.name}</Text>
+                    ) : null}
+                    {pending ? (
+                        <StatusPill label={getStatusText(booking.status, locale)} tone={bookingStatusTone(booking.status)} style={styles.nextPill} />
                     ) : null}
                 </View>
-            ) : null}
-            {onRebook ? (
-                <View style={styles.bookingFooter}>
-                    <View />
-                    <Button
-                        title={t('cabinet.bookings.card.actions.bookAgain')}
-                        onPress={onRebook}
-                        size="sm"
-                        leadingIcon={<Ionicons name="refresh" size={16} color={colors.text.light} />}
-                        testID={`booking-book-again-${booking.id}`}
-                    />
+            </Card>
+        </MotionPressable>
+    );
+}
+
+/** One booking row: a 48 date block, the service, salon · time, a pill only when it is not the tab's default. */
+function BookingRow({ booking, isHistory, onPress, onReview, onRebook }: {
+    booking: Booking;
+    isHistory: boolean;
+    onPress: () => void;
+    onReview?: () => void;
+    onRebook?: () => void;
+}) {
+    const { t, locale } = useLanguage();
+    const { ymd, tz, label } = visitDay(booking, locale);
+    const service = bookingTitle(booking, locale) || t('cabinet.ui.serviceFallback');
+    const time = `${formatTime(booking.start_at, tz)}–${formatTime(booking.end_at, tz)}`;
+    const salon = booking.business?.name || t('cabinet.card.noBusiness');
+    const showPill = rowStatusVisible(booking.status, isHistory);
+    const canReview = !!onReview && (booking.canReview || (!!booking.review && booking.status === 'paid'));
+    const showRebook = isHistory && booking.status === 'paid' && !!onRebook;
+
+    return (
+        <MotionPressable
+            onPress={onPress}
+            scale="firm"
+            accessibilityRole="button"
+            accessibilityLabel={t('cabinet.bookings.itemLabel', {
+                service,
+                date: `${label.weekday}, ${label.dayMonth}`,
+                time: showPill ? `${time}, ${getStatusText(booking.status, locale)}` : time,
+            })}
+            accessibilityHint={t('cabinet.bookings.itemHint')}
+            testID={`cabinet-booking-${booking.id}`}
+        >
+            <Card variant="plain" padding="md" style={styles.row}>
+                <View style={styles.rowMain}>
+                    <View style={styles.rowDate}>
+                        <Text style={styles.rowDay}>{label.day}</Text>
+                        <Text style={styles.rowMonth} numberOfLines={1}>{formatShortMonth(ymd, locale)}</Text>
+                    </View>
+                    <View style={styles.rowText}>
+                        <Text style={styles.rowService} numberOfLines={1}>{service}</Text>
+                        <Text style={styles.rowMeta} numberOfLines={1}>{`${salon} · ${time}`}</Text>
+                    </View>
+                    {showPill ? (
+                        <StatusPill label={getStatusText(booking.status, locale)} tone={bookingStatusTone(booking.status)} />
+                    ) : null}
                 </View>
-            ) : null}
-        </Card>
+                {booking.review || canReview || showRebook ? (
+                    <View style={styles.rowActions}>
+                        {booking.review ? (
+                            <Text style={styles.footerHint}>{t('cabinet.card.reviewed', { rating: booking.review.rating })}</Text>
+                        ) : null}
+                        <View style={styles.rowActionsEnd}>
+                            {canReview ? (
+                                <Button
+                                    title={t(booking.review ? 'cabinet.review.edit' : 'cabinet.review.create')}
+                                    onPress={onReview as () => void}
+                                    variant="ghost"
+                                    size="sm"
+                                    testID={`booking-review-${booking.id}`}
+                                />
+                            ) : null}
+                            {showRebook ? (
+                                <Button
+                                    title={t('cabinet.row.rebook')}
+                                    onPress={onRebook as () => void}
+                                    variant="ghost"
+                                    size="sm"
+                                    accessibilityLabel={`${t('cabinet.bookings.card.actions.bookAgain')}: ${service}`}
+                                    testID={`booking-book-again-${booking.id}`}
+                                />
+                            ) : null}
+                        </View>
+                    </View>
+                ) : null}
+            </Card>
+        </MotionPressable>
     );
 }

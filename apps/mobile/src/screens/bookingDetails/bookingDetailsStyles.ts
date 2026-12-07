@@ -1,19 +1,33 @@
 import { StyleSheet } from 'react-native';
 
+import { MIN_TOUCH_TARGET } from '../../constants/accessibility';
 import { colors } from '../../constants/colors';
-import { radii, space, typeScale } from '../../constants/theme';
+import { radii, space, surface, typeScale } from '../../constants/theme';
 
-/* One booking (docs/mobile/UI_GUIDE.md): an accent hero, then sections with one card level. */
+/* One booking (client design §4.5): the visit on the page, quick tiles, the track, details, manage. */
 export const styles = StyleSheet.create({
     banner: { marginBottom: 0 },
 
-    hero: { gap: space.sm },
-    heroTop: { flexDirection: 'row', alignItems: 'flex-start', justifyContent: 'space-between', gap: space.md },
-    serviceName: { ...typeScale.title, color: colors.text.primary, flex: 1, minWidth: 0 },
-    when: { flexDirection: 'row', alignItems: 'center', gap: space.sm, marginTop: space.xs },
-    date: { ...typeScale.bodyStrong, color: colors.text.primary },
-    time: { ...typeScale.display, color: colors.text.primary, fontVariant: ['tabular-nums'] },
-    duration: { ...typeScale.caption, color: colors.text.secondary },
+    hero: { gap: space.xs },
+    heroPill: { alignSelf: 'flex-start', marginBottom: space.xs },
+    date: { ...typeScale.display, color: colors.text.primary },
+    time: { ...typeScale.title, color: colors.text.primary, fontVariant: ['tabular-nums'] },
+    serviceName: { ...typeScale.headline, color: colors.text.primary, marginTop: space.sm },
+    heroMeta: { ...typeScale.callout, fontWeight: '400', color: colors.text.secondary },
+
+    quickRow: { flexDirection: 'row', gap: space.sm },
+    quickCell: { flex: 1 },
+    quickTile: {
+        minHeight: 64,
+        borderRadius: radii.lg,
+        backgroundColor: surface.raised,
+        alignItems: 'center',
+        justifyContent: 'center',
+        gap: space.xs,
+        paddingHorizontal: space.xs,
+        paddingVertical: space.sm,
+    },
+    quickLabel: { ...typeScale.caption, fontWeight: '600', color: colors.text.primary },
 
     timelineRow: {
         flexDirection: 'row',
@@ -45,6 +59,17 @@ export const styles = StyleSheet.create({
     timelineLabel: { ...typeScale.caption, color: colors.text.tertiary, textAlign: 'center' },
     timelineLabelDone: { color: colors.text.primary },
 
+    trackEnd: {
+        flexDirection: 'row',
+        alignItems: 'center',
+        gap: space.sm,
+        padding: space.lg,
+        borderRadius: radii.lg,
+        backgroundColor: colors.surface.card,
+    },
+    trackEndDanger: { backgroundColor: colors.tone.danger.bg },
+    trackEndText: { ...typeScale.bodyStrong, color: colors.text.primary, flex: 1 },
+
     serviceRow: { minHeight: 48, justifyContent: 'center', paddingVertical: space.md },
     serviceLine: { ...typeScale.body, color: colors.text.primary },
 
@@ -66,4 +91,10 @@ export const styles = StyleSheet.create({
         backgroundColor: colors.tone.info.bg,
     },
     noticeText: { ...typeScale.callout, fontWeight: '400', color: colors.text.primary, flex: 1 },
+
+    manage: { gap: space.sm },
+    cancelText: { color: colors.tone.danger.fg },
+
+    skeletonTiles: { flexDirection: 'row', gap: space.sm },
+    skeletonTile: { flex: 1, minHeight: MIN_TOUCH_TARGET },
 });

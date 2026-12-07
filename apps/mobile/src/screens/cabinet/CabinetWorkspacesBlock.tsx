@@ -8,64 +8,53 @@ import { useLanguage } from '../../i18n';
 import type { RootStackParamList } from '../../navigation/types';
 
 /**
- * The website's cabinet banner "У вас также есть доступ к" (CabinetOtherRolesBanner) and its
- * /select-cabinet: the other cabinets of the account open here (the Business and Staff tabs), and
- * the footer's "Подключить бизнес" / "Присоединиться к команде" applications.
+ * «Для бизнеса» at the end of Profile (client design §4.6): one group with the account's other
+ * cabinets (the website's «У вас также есть доступ к…» banner) and the «Подключить бизнес» /
+ * «Присоединиться к команде» applications. The client's «Мои записи» no longer carries them.
  */
 export function CabinetWorkspacesBlock() {
     const { t } = useLanguage();
     const navigation = useNavigation<NativeStackNavigationProp<RootStackParamList>>();
     const { isBusinessManager, isStaff, isSuperAdmin } = useUserRole();
-    const hasOther = isBusinessManager || isStaff;
 
     return (
-        <>
-            {hasOther || isSuperAdmin ? (
-                <Section
-                    title={t('parity.workspaces.alsoHasAccess')}
-                    caption={isSuperAdmin ? t('parity.workspaces.adminOnWeb') : undefined}
-                    testID="cabinet-workspaces"
-                >
-                    {hasOther ? (
-                        <ListGroup inset>
-                            {isBusinessManager ? (
-                                <ListRow
-                                    icon="briefcase-outline"
-                                    title={t('parity.workspaces.dashboard')}
-                                    onPress={() => navigation.navigate('Main', { screen: 'Dashboard' })}
-                                />
-                            ) : null}
-                            {isStaff ? (
-                                <ListRow
-                                    icon="person-outline"
-                                    title={t('parity.workspaces.staff')}
-                                    onPress={() => navigation.navigate('Main', { screen: 'Staff' })}
-                                />
-                            ) : null}
-                        </ListGroup>
-                    ) : null}
-                </Section>
-            ) : null}
-
-            <Section
-                title={t('parity.workspaces.forBusiness')}
-                caption={t('parity.workspaces.forBusinessHint')}
-                testID={hasOther || isSuperAdmin ? undefined : 'cabinet-workspaces'}
-            >
-                <ListGroup inset>
+        <Section
+            title={t('cabinet.forBusiness.title')}
+            caption={isSuperAdmin ? t('parity.workspaces.adminOnWeb') : undefined}
+            testID="profile-for-business"
+        >
+            <ListGroup inset>
+                {isBusinessManager ? (
                     <ListRow
-                        icon="add-circle-outline"
-                        title={t('parity.workspaces.connectBusiness')}
-                        onPress={() => navigation.navigate('BusinessApply')}
+                        icon="briefcase-outline"
+                        title={t('parity.workspaces.dashboard')}
+                        onPress={() => navigation.navigate('Main', { screen: 'Dashboard' })}
+                        testID="profile-for-business-dashboard"
                     />
+                ) : null}
+                {isStaff ? (
                     <ListRow
-                        icon="people-outline"
-                        iconTone="neutral"
-                        title={t('parity.workspaces.joinBusiness')}
-                        onPress={() => navigation.navigate('RoleApply')}
+                        icon="person-outline"
+                        title={t('parity.workspaces.staff')}
+                        onPress={() => navigation.navigate('Main', { screen: 'Staff' })}
+                        testID="profile-for-business-staff"
                     />
-                </ListGroup>
-            </Section>
-        </>
+                ) : null}
+                <ListRow
+                    icon="add-circle-outline"
+                    iconTone="neutral"
+                    title={t('parity.workspaces.connectBusiness')}
+                    onPress={() => navigation.navigate('BusinessApply')}
+                    testID="profile-for-business-connect"
+                />
+                <ListRow
+                    icon="people-outline"
+                    iconTone="neutral"
+                    title={t('parity.workspaces.joinBusiness')}
+                    onPress={() => navigation.navigate('RoleApply')}
+                    testID="profile-for-business-join"
+                />
+            </ListGroup>
+        </Section>
     );
 }

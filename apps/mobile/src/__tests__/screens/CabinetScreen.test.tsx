@@ -118,7 +118,7 @@ describe('CabinetScreen', () => {
         renderWithProviders(<CabinetScreen />);
 
         expect(await screen.findByRole('tab', { name: 'Предстоящие записи' })).toBeTruthy();
-        expect(await screen.findByRole('tab', { name: 'История записей' })).toBeTruthy();
+        expect(await screen.findByRole('tab', { name: 'Прошедшие записи' })).toBeTruthy();
     });
 
     test('offers sign-out recovery when the session has no user', async () => {
@@ -139,15 +139,15 @@ describe('CabinetScreen', () => {
         renderWithProviders(<CabinetScreen />);
 
         fireEvent.press(await screen.findByText('Повторить'));
-        expect(await screen.findByText('Пока нет предстоящих записей')).toBeTruthy();
+        expect(await screen.findByText('Записей пока нет')).toBeTruthy();
         expect(screen.queryByText('Пользователь не найден')).toBeNull();
     });
 
     test('renders empty upcoming bookings state', async () => {
         renderWithProviders(<CabinetScreen />);
 
-        expect(await screen.findByText('Пока нет предстоящих записей')).toBeTruthy();
-        expect(await screen.findByText('Запишитесь на услугу, и ближайший визит сразу появится в кабинете.')).toBeTruthy();
+        expect(await screen.findByText('Записей пока нет')).toBeTruthy();
+        expect(await screen.findByText('Выберите салон — ближайший визит появится здесь.')).toBeTruthy();
     });
 
     test('renders bookings from API envelope', async () => {
@@ -179,7 +179,8 @@ describe('CabinetScreen', () => {
         renderWithProviders(<CabinetScreen />);
 
         expect(await screen.findAllByText('Adult Cut')).toHaveLength(2);
-        expect(await screen.findByText('Adakhan')).toBeTruthy();
+        // A row: salon · time (the master is on the details).
+        expect(screen.getByText('Low Fade · 20:00–20:30')).toBeTruthy();
     });
 
     test('shows booking times in the business time zone (ARCH-11)', async () => {
@@ -202,7 +203,7 @@ describe('CabinetScreen', () => {
         renderWithProviders(<CabinetScreen />);
 
         // 14:00Z is 19:00 in Almaty (UTC+5); the Bishkek default would show 20:00.
-        expect(await screen.findByText(/19:00–19:30/)).toBeTruthy();
+        expect((await screen.findAllByText(/19:00–19:30/)).length).toBeGreaterThan(0);
         expect(screen.queryByText(/20:00/)).toBeNull();
     });
 

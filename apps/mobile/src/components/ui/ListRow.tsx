@@ -144,23 +144,57 @@ export function ListGroup({ children, inset = false, style, testID }: {
 }
 
 /** A label and its value on one line (details of a booking, a payout, a card). */
-export function KeyValueRow({ label, value, emphasis, tone, testID }: {
+export function KeyValueRow({ label, value, detail, leading, onPress, accessibilityHint, emphasis, tone, testID }: {
     label: string;
     value: string;
+    /** A secondary line under the value (a short address). */
+    detail?: string | null;
+    /** An element before the value (an Avatar 32). */
+    leading?: ReactNode;
+    /** The row opens something (the branch on the map): it gets a chevron and a 44 dp target. */
+    onPress?: () => void;
+    accessibilityHint?: string;
     /** Bold value (a total). */
     emphasis?: boolean;
     tone?: Tone;
     testID?: string;
 }) {
-    return (
-        <View style={styles.kv} accessible accessibilityLabel={`${label}: ${value}`} testID={testID}>
+    const a11yLabel = detail ? `${label}: ${value}, ${detail}` : `${label}: ${value}`;
+    const content = (
+        <>
             <Text style={styles.kvLabel} numberOfLines={2}>{label}</Text>
-            <Text
-                style={[styles.kvValue, emphasis ? styles.kvValueStrong : null, tone ? { color: colors.tone[tone].fg } : null]}
-                numberOfLines={2}
+            <View style={styles.kvValueBox}>
+                {leading}
+                <View style={styles.kvValueText}>
+                    <Text
+                        style={[styles.kvValue, emphasis ? styles.kvValueStrong : null, tone ? { color: colors.tone[tone].fg } : null]}
+                        numberOfLines={2}
+                    >
+                        {value}
+                    </Text>
+                    {detail ? <Text style={styles.kvDetail} numberOfLines={2}>{detail}</Text> : null}
+                </View>
+                {onPress ? <Ionicons name="chevron-forward" size={18} color={colors.text.tertiary} /> : null}
+            </View>
+        </>
+    );
+    if (onPress) {
+        return (
+            <Pressable
+                onPress={onPress}
+                style={({ pressed }) => [styles.kv, styles.kvPressable, pressed ? styles.pressed : null]}
+                accessibilityRole="button"
+                accessibilityLabel={a11yLabel}
+                accessibilityHint={accessibilityHint}
+                testID={testID}
             >
-                {value}
-            </Text>
+                {content}
+            </Pressable>
+        );
+    }
+    return (
+        <View style={styles.kv} accessible accessibilityLabel={a11yLabel} testID={testID}>
+            {content}
         </View>
     );
 }
@@ -204,6 +238,10 @@ const styles = StyleSheet.create({
         paddingVertical: space.sm,
     },
     kvLabel: { ...typeScale.body, color: colors.text.secondary, flexShrink: 1 },
+    kvPressable: { minHeight: MIN_TOUCH_TARGET },
+    kvValueBox: { flexDirection: 'row', alignItems: 'center', justifyContent: 'flex-end', gap: space.sm, flexShrink: 1 },
+    kvValueText: { flexShrink: 1, alignItems: 'flex-end' },
     kvValue: { ...typeScale.body, color: colors.text.primary, textAlign: 'right', flexShrink: 1 },
+    kvDetail: { ...typeScale.caption, color: colors.text.secondary, textAlign: 'right' },
     kvValueStrong: { fontWeight: '700' },
 });
