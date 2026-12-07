@@ -144,6 +144,32 @@ App and website pairs (A1↔W1/W2, A2↔W3, A3↔W4, A4↔W5) should be reviewed
 
 ---
 
+## Обложка салона
+
+**Status:** on `main` and on prod since 2026-12-08 (migration `20261221090000_business_cover` applied; the API and the owner upload on the website and in the app are live). One cover per **business** (not per branch): the catalog card, the salon page and the map pin are business entities.
+
+**Field per payload** (all additive; `null` = no cover; an older server or an old app build simply has no field):
+
+| Where the client screen reads | Field | Notes |
+| --- | --- | --- |
+| App Home list: `GET /api/mobile/businesses` (`PublicBusinessDto`) | `cover_url: string \| null` | Map it in `useHomeScreenData.mapBusinessDto` (it maps fields explicitly). |
+| App salon page: direct Supabase select in `useBusinessPageData` | `businesses.cover_url` | Add `cover_url` to the select list; anon and authenticated have column SELECT on prod now. |
+| Website home: the `businesses` query in `apps/web/src/app/page.tsx` | `cover_url` (on `Business`) | Already selected. |
+| Website salon page: `loadPublicBusinessPage` → `biz` (`PublicBusiness`) | `biz.cover_url: string \| null` | Always present, normalised to `null`. |
+| Map and «Рядом со мной», app and site: `GET /api/branches/map`, `GET /api/branches/nearby` | `businessCoverUrl: string \| null` | The salon's cover on each branch item (camelCase like the other fields there). |
+| Direct Supabase reads anywhere else | `businesses.cover_url` | Public URL in the public `business-covers` bucket. |
+
+**Rendering (app and site the same):**
+
+- Box 16:9 (`aspectRatio: 16/9` / `aspect-video`), `resizeMode="cover"` / `object-fit: cover; object-position: center`. The file is stored **uncropped** in any orientation (a portrait photo is accepted), so the centre is what survives the crop; the owner is told to keep the main subject in the centre.
+- `null` or a load error → no box at all: the existing `SalonLogo` / monogram layout (never an empty grey rectangle). The logo stays in the identity block when there is a cover.
+- Lazy: web `<img loading="lazy" decoding="async">` (or `next/image` with the storage host) below the first viewport; the first card / the salon page hero may load eagerly. App: fade in over 180 ms with the monogram/fill underneath (`SalonCover` already does), no layout jump because the 16:9 box is sized before the image loads.
+- Alt / accessibility label: the salon name («Тестовый бизнес 2»), or hide the image from screen readers when the name is right next to it.
+- Web URLs go through `displayAvatarUrl(url)` (the optional same-origin proxy), app URLs through `displayStorageUrl(url)`, like logos and avatars.
+- Image limits (server): JPEG/PNG/WebP, ≤ 5 MB, ≥ 640 × 360, ≤ 10 000 px per side; the website scales a large photo to 2560 px on its long side before the upload. Recommended upload: 1920 × 1080.
+
+**Test data:** «Тестовый бизнес 2» (`/b/testovyy-biznes-2`) has a cover on prod: «Hair salon - Arlington, MA» by Daderot, [Wikimedia Commons](https://commons.wikimedia.org/wiki/File:Hair_salon_-_Arlington,_MA.jpg), **CC0 1.0** (public domain dedication, no attribution required), the 1920 × 1080 Commons thumbnail (592 499 bytes) uploaded as `business-covers/c28c8109-bedc-4f9e-bbc2-30f4b549131e/1765150000000-cc0demo1.jpg`. Remove it with «Удалить обложку» in that salon's settings.
+
 ## Status — app packages (resumed 2026-12-08)
 
 Lead decisions already made: **D1 = yes** (one 5-step order on both platforms, the review step is the confirmation, then «Вы записаны»), **D2 = yes** (the shared primary `Button` is solid accent `#4f46e5` with white text everywhere, staff and owner screens included).
@@ -198,6 +224,13 @@ One build at the end of the redesign; tick each line. «RM» = Android Settings 
 - [ ] A1 — Salon page taps: a service offered in one branch opens the flow at that branch; a master card opens the flow with that master; «Маршрут» opens 2ГИС/Google/Яндекс (or the app map without a link); «Позвонить» opens the dialler; «Все акции» opens Promotions.
 - [ ] A1 — Salon page in ky at 130 %: «Маршрут»/«Позвонить» buttons stay 44×44 and do not squeeze the branch name into one letter per line; master cards keep names on two lines.
 - [ ] A1 — Promotions: warm orange icons and benefit line; empty salon shows «Сейчас акций нет» with «Записаться»; one footer button only.
+- [ ] Cover (owner) — Owner → «Настройки»: the «Обложка салона» block is under «Описание и фото салона»; without a cover a 16:9 frame says «Обложки пока нет», with one it shows the photo cropped around the centre (not stretched).
+- [ ] Cover (owner) — «Загрузить обложку» opens the photo library **without** a crop screen (Android and iOS); a camera photo uploads with «Загружаем N%» under the hint and then «Обложка сохранена»; the preview updates without leaving the screen.
+- [ ] Cover (owner) — Android 13+/iOS photo permission: the system picker opens on first use (no crash when the user picks nothing or denies); a HEIC photo on iPhone arrives as JPEG (expo-image-picker converts it) and is accepted.
+- [ ] Cover (owner) — A very large photo (> 5 MB after quality 0.8, e.g. a 50 MP camera) shows «Фото должно быть не больше 5 МБ» before any upload; a small screenshot-size image (< 640 × 360) shows «Обложка слишком маленькая…».
+- [ ] Cover (owner) — «Заменить обложку» swaps the photo; «Удалить обложку» clears it back to the empty frame; reopening «Настройки» shows the saved state. A manager (not the owner) does not reach the block (the screen answers «нет доступа»).
+- [ ] Cover (owner) — Kyrgyz at 130 %: «Мукабаны алмаштыруу» / «Мукабаны өчүрүү» wrap on one row or two without clipping; the hint is readable.
+- [ ] Cover (owner → client) — After the owner uploads, the salon's card on Home and the salon page show the new cover after a pull-to-refresh; after removal they fall back to the logo layout.
 
 ## Status — website packages (paused 2026-12-07)
 

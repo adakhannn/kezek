@@ -165,7 +165,7 @@ The website's dark accent changes from `#7c78ff` (fill) with dark text to `#4f46
 - Masters: round avatars (40 in rows, 56 on cards); initials fallback as today, using the same muted palette.
 - Images fade in over 180 ms on load; the monogram stays underneath as the placeholder, so nothing jumps.
 - No stock photos, no AI-generated illustrations, no emoji. Empty states use one outline icon in a tinted circle (existing `EmptyState`).
-- Proposal for later (needs a schema change, out of scope here): a salon cover photo (16:9) shown on the salon page and as the card header in the catalog. The layouts in §4 reserve a place for it.
+- Salon cover photo (16:9), shown on the salon page and as the card header in the catalog: available since 2026-12-08 (`businesses.cover_url`, the owner uploads it in settings). Fields per payload and rendering rules: [plan, «Обложка салона»](CLIENT_REDESIGN_PLAN.md#обложка-салона). The layouts in §4 reserve a place for it.
 
 ### 2.6 Iconography
 
