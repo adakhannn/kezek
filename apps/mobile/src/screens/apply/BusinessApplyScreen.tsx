@@ -14,6 +14,7 @@ import Screen from '../../components/ui/Screen';
 import { SkeletonCard } from '../../components/ui/Skeleton';
 import MotionPressable from '../../components/ui/MotionPressable';
 import { colors } from '../../constants/colors';
+import { selectionHaptic } from '../../lib/haptics';
 import { useLanguage, type MobileI18nKey } from '../../i18n';
 import { useNavigationSession } from '../../navigation/NavigationSessionContext';
 import type { RootStackParamList } from '../../navigation/types';
@@ -276,21 +277,24 @@ export default function BusinessApplyScreen() {
                                         <MotionPressable
                                             key={option.value}
                                             onPress={() => {
+                                                selectionHaptic();
                                                 setCategoryChoice(option.value);
                                                 setErrorKey(null);
                                             }}
+                                            animateColors
                                             style={[styles.option, selected ? styles.optionSelected : null]}
                                             accessibilityRole="radio"
                                             accessibilityState={{ selected }}
                                             accessibilityLabel={option.label}
                                             testID={`category-${option.value}`}
                                         >
-                                            <Ionicons
-                                                name={selected ? 'radio-button-on' : 'radio-button-off'}
-                                                size={20}
-                                                color={selected ? colors.accent.indigo : colors.text.tertiary}
-                                            />
                                             <Text style={styles.optionText}>{option.label}</Text>
+                                            {/* One selection style with the booking flow: the accent check on the right. */}
+                                            <Ionicons
+                                                name={selected ? 'checkmark-circle' : 'ellipse-outline'}
+                                                size={22}
+                                                color={selected ? colors.accent.text : colors.text.tertiary}
+                                            />
                                         </MotionPressable>
                                     );
                                 })}

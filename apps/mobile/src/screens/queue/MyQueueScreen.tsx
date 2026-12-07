@@ -7,7 +7,6 @@ import { useQuery } from '@tanstack/react-query';
 
 import Badge from '../../components/ui/Badge';
 import Button from '../../components/ui/Button';
-import Card from '../../components/ui/Card';
 import EmptyState from '../../components/ui/EmptyState';
 import ErrorState from '../../components/ui/ErrorState';
 import FeedbackBanner from '../../components/ui/FeedbackBanner';
@@ -15,7 +14,7 @@ import { KeyValueRow, ListGroup } from '../../components/ui/ListRow';
 import Screen from '../../components/ui/Screen';
 import { SkeletonCard, SkeletonList } from '../../components/ui/Skeleton';
 import { colors } from '../../constants/colors';
-import { space, typeScale } from '../../constants/theme';
+import { radii, space, typeScale } from '../../constants/theme';
 import { useConfirm } from '../../contexts/ConfirmContext';
 import { useToast } from '../../contexts/ToastContext';
 import { useAuth } from '../../hooks/useAuth';
@@ -23,6 +22,7 @@ import { useScreenFocused } from '../../hooks/useScreenFocused';
 import { useLanguage } from '../../i18n';
 import { subscribeToQueuePushes } from '../../lib/pushNotifications';
 import type { RootStackParamList } from '../../navigation/types';
+import { shortAddress } from '../../utils/address';
 import { formatStaffName, getServiceName } from '../../utils/i18n';
 import {
     closedText,
@@ -63,7 +63,7 @@ export function useMyQueue({ onlyWhileActive = false }: { onlyWhileActive?: bool
 /**
  * «Моя очередь» (docs/WALK_IN_QUEUE.md §11): the place in big letters («Вы следующий», «Перед вами 2 человека»),
  * the expected time in the salon's zone, the master, the branch with its address and the services; «Мастер
- * готов — подходите» on the accent background; «Выйти из очереди» after a confirmation. A ticket closed in the
+ * готов — подходите» on the success tint; «Выйти из очереди» after a confirmation. A ticket closed in the
  * last 30 minutes says why. Opened from the join, a client queue push (kezek://my-queue/<entryId>) and «Мои записи».
  */
 export default function MyQueueScreen() {
@@ -154,7 +154,7 @@ export function QueueTicket({ entry, onChanged }: { entry: ClientQueueEntry; onC
 
     return (
         <View style={styles.stack}>
-            <Card variant={called ? 'accent' : 'plain'} padding="lg" style={[styles.hero, called ? styles.heroCalled : null]} testID="my-queue-ticket">
+            <View style={[styles.hero, called ? styles.heroCalled : null]} testID="my-queue-ticket">
                 <Badge label={t('queue.desk.queue')} icon="people-outline" tone={active ? 'accent' : 'neutral'} />
                 {active ? (
                     <Text style={styles.headline} accessibilityRole="header" accessibilityLiveRegion="polite" testID="my-queue-headline">
@@ -173,7 +173,7 @@ export function QueueTicket({ entry, onChanged }: { entry: ClientQueueEntry; onC
                         </Text>
                     </View>
                 ) : null}
-            </Card>
+            </View>
 
             <ListGroup>
                 {entry.staff?.name ? <KeyValueRow label={t('queue.addSheet.master')} value={formatStaffName(entry.staff.name, locale)} /> : null}
@@ -181,7 +181,8 @@ export function QueueTicket({ entry, onChanged }: { entry: ClientQueueEntry; onC
                 {entry.branch?.name ? (
                     <KeyValueRow
                         label={t('queue.branch')}
-                        value={[formatStaffName(entry.branch.name, locale), entry.branch.address].filter(Boolean).join(', ')}
+                        value={formatStaffName(entry.branch.name, locale)}
+                        detail={shortAddress(entry.branch.address)}
                     />
                 ) : null}
                 {services ? <KeyValueRow label={t('queue.addSheet.services')} value={services} /> : null}
@@ -191,10 +192,11 @@ export function QueueTicket({ entry, onChanged }: { entry: ClientQueueEntry; onC
                 <Button
                     title={t('queue.client.leave.button')}
                     onPress={() => void leave()}
-                    variant="outline"
+                    variant="ghost"
                     loading={leaving}
                     disabled={leaving}
                     fullWidth
+                    textStyle={styles.leaveText}
                     testID="my-queue-leave"
                 />
             ) : null}
@@ -214,8 +216,15 @@ export function QueueTicket({ entry, onChanged }: { entry: ClientQueueEntry; onC
 const styles = StyleSheet.create({
     stack: { gap: space.lg },
     hero: { gap: space.md, alignItems: 'flex-start' },
-    heroCalled: { borderWidth: 2 },
-    headline: { ...typeScale.display, color: colors.text.primary },
+    heroCalled: {
+        padding: space.lg,
+        borderRadius: radii.lg,
+        borderWidth: 1,
+        borderColor: colors.tone.success.border,
+        backgroundColor: colors.tone.success.bg,
+    },
+    headline: { ...typeScale.display, color: colors.text.primary, fontVariant: ['tabular-nums'] },
+    leaveText: { color: colors.tone.danger.fg },
     closed: { ...typeScale.title, color: colors.text.primary },
     timeRow: { flexDirection: 'row', alignItems: 'center', gap: space.sm },
     time: { ...typeScale.headline, color: colors.text.secondary },

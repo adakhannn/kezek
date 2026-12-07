@@ -202,6 +202,7 @@ function TopItem({ item, onBook }: { item: RankingItem; onBook: () => void }) {
                         title={t('ratings.top.book')}
                         onPress={onBook}
                         size="sm"
+                        variant="outline"
                         accessibilityLabel={t('ratings.top.bookA11y', { name })}
                         testID={`top-book-${item.staff_id}`}
                     />
@@ -215,7 +216,7 @@ const styles = StyleSheet.create({
     item: { flexDirection: 'row', alignItems: 'center', gap: space.md },
     itemInfo: { flex: 1, flexDirection: 'row', alignItems: 'center', gap: space.md },
     itemText: { flex: 1, gap: space.xxs },
-    place: { ...typeScale.title, minWidth: 28, textAlign: 'center', color: colors.tone.accent.fg },
+    place: { ...typeScale.title, minWidth: 28, textAlign: 'center', color: colors.tone.accent.fg, fontVariant: ['tabular-nums'] },
     name: { ...typeScale.headline, color: colors.text.primary },
     meta: { ...typeScale.caption, color: colors.text.secondary },
     score: { ...typeScale.caption, fontWeight: '600', color: colors.tone.warning.fg },

@@ -19,6 +19,7 @@ import ErrorState from '../components/ui/ErrorState';
 import FeedbackBanner, { type FeedbackBannerVariant } from '../components/ui/FeedbackBanner';
 import ListRow, { ListGroup } from '../components/ui/ListRow';
 import MotionPressable from '../components/ui/MotionPressable';
+import SalonCover from '../components/ui/SalonCover';
 import { SkeletonList } from '../components/ui/Skeleton';
 import { MIN_TOUCH_TARGET } from '../constants/accessibility';
 import { colors } from '../constants/colors';
@@ -31,6 +32,7 @@ import { apiRequest } from '../lib/api';
 import { mapPageMayLoad, yandexMapsLang, type LatLon } from '../lib/yandexMaps/shared';
 import { useYandexMapsSetup } from '../lib/yandexMaps/useYandexMapsSetup';
 import type { RootStackParamList } from '../navigation/types';
+import { shortAddress } from '../utils/address';
 import {
     ALL_CATEGORIES,
     branchCardActions,
@@ -519,7 +521,7 @@ function BranchList({ loading, entries, nearby, busy, bottomPadding, onFindNearb
                                 key={branch.id}
                                 icon="location-outline"
                                 title={branch.businessName || branch.branchName}
-                                subtitle={[branch.categoryName, branch.businessName ? branch.branchName : null, branch.address].filter(Boolean).join(' · ')}
+                                subtitle={[branch.categoryName, branch.businessName ? branch.branchName : null, shortAddress(branch.address)].filter(Boolean).join(' · ')}
                                 value={distance ? t(distance.key, { value: distance.value }) : undefined}
                                 onPress={() => onOpen(branch)}
                                 testID={`map-list-row-${branch.id}`}
@@ -564,6 +566,8 @@ function BranchCard({ branch, bottomInset, onLayout, onClose, onBook, onOpenBusi
             onLayout={(event) => onLayout(event.nativeEvent.layout.height)}
             testID="map-branch-card"
         >
+            {/* The salon cover as a wide strip (cropped around the centre) so the sheet leaves the map in view; none without a cover. */}
+            <SalonCover uri={branch.businessCoverUrl} radius={radii.md} style={styles.cardCover} testID="map-card-cover" />
             <View style={styles.cardHeader}>
                 <View style={styles.cardTitle}>
                     {branch.categoryName ? <Badge label={branch.categoryName} tone="accent" testID="map-card-category" /> : null}
@@ -692,6 +696,7 @@ const styles = StyleSheet.create({
         backgroundColor: colors.surface.card,
         ...elevation.floating,
     },
+    cardCover: { aspectRatio: 2.4 },
     cardHeader: { flexDirection: 'row', alignItems: 'flex-start', gap: space.md },
     cardTitle: { flex: 1, gap: space.xs, alignItems: 'flex-start' },
     businessName: { ...typeScale.headline, color: colors.text.primary },

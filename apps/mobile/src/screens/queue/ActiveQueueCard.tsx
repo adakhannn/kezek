@@ -37,7 +37,7 @@ export default function ActiveQueueCard({ testID = 'active-queue-card' }: { test
             accessibilityHint={t('queue.client.card.hint')}
             testID={testID}
         >
-            <Card variant="accent" padding="md" style={styles.card}>
+            <Card variant="plain" padding="md" style={styles.card}>
                 <View style={styles.top}>
                     <Badge label={t('queue.desk.queue')} icon="people-outline" tone="accent" />
                     <Ionicons name="chevron-forward" size={20} color={colors.text.tertiary} accessible={false} importantForAccessibility="no" />
@@ -53,7 +53,7 @@ export default function ActiveQueueCard({ testID = 'active-queue-card' }: { test
 const styles = StyleSheet.create({
     card: { gap: space.xs },
     top: { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between' },
-    headline: { ...typeScale.title, color: colors.text.primary },
+    headline: { ...typeScale.title, color: colors.text.primary, fontVariant: ['tabular-nums'] },
     time: { ...typeScale.callout, color: colors.text.secondary },
     meta: { ...typeScale.caption, color: colors.text.secondary },
 });

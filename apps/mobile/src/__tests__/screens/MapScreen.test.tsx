@@ -44,6 +44,7 @@ const BRANCHES = [
     {
         id: 'br-1', businessId: 'biz-1', businessName: 'Low Fade', businessSlug: 'low-fade', branchName: 'Центр',
         address: 'Ош, Ленина 1', lat: 40.513, lon: 72.816, categoryId: 'cat-hair', categoryName: 'Парикмахерские',
+        businessCoverUrl: 'https://cdn.example/cover.jpg',
     },
     {
         id: 'br-2', businessId: 'biz-2', businessName: 'Nail Room', businessSlug: 'nail-room', branchName: 'Юг',
@@ -143,6 +144,8 @@ describe('MapScreen', () => {
         expect(screen.getByText('Центр')).toBeTruthy();
         expect(screen.getByText('Ош, Ленина 1')).toBeTruthy();
         expect(screen.getByTestId('map-card-category')).toBeTruthy();
+        // The salon cover tops the card when the salon has one.
+        expect(screen.getByTestId('map-card-cover-image', { includeHiddenElements: true }).props.source).toEqual({ uri: 'https://cdn.example/cover.jpg' });
 
         fireEvent.press(screen.getByTestId('map-card-book'));
         expect(mockNavigate).toHaveBeenCalledWith('Booking', { slug: 'low-fade', branch: 'br-1', previewName: 'Low Fade' });
@@ -156,6 +159,8 @@ describe('MapScreen', () => {
         const webView = await readyMap();
         act(() => { webView.props.onMessage(post({ type: 'select', id: 'br-3' })); });
         expect(screen.getByText('Онлайн-запись в этот салон пока недоступна')).toBeTruthy();
+        // Without a cover there is no empty frame.
+        expect(screen.queryByTestId('map-card-cover', { includeHiddenElements: true })).toBeNull();
         expect(screen.queryByTestId('map-card-book')).toBeNull();
         expect(screen.queryByTestId('map-card-business')).toBeNull();
         expect(screen.getByTestId('map-card-route')).toBeTruthy();

@@ -20,6 +20,7 @@ import { MIN_TOUCH_TARGET } from '../../constants/accessibility';
 import { colors } from '../../constants/colors';
 import { space, typeScale } from '../../constants/theme';
 import { useLanguage } from '../../i18n';
+import { selectionHaptic } from '../../lib/haptics';
 import type { RootStackParamList } from '../../navigation/types';
 import { REVIEW_COMMENT_MAX, reviewRequestApi, reviewServiceName, type ReviewRequestView } from './reviewRequestApi';
 
@@ -152,6 +153,7 @@ function ReviewRequestContent({ token, view }: { token: string; view: ReviewRequ
                                     <MotionPressable
                                         key={value}
                                         onPress={() => {
+                                            selectionHaptic();
                                             setRating(value);
                                             setError(null);
                                         }}

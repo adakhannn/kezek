@@ -25,6 +25,8 @@ export type BranchMapItem = {
     lon: number;
     categoryId: string | null;
     categoryName: string | null;
+    /** The salon cover (businesses.cover_url via /branches/map `businessCoverUrl`); missing on older servers. */
+    businessCoverUrl?: string | null;
 };
 
 function text(value: unknown): string | null {
@@ -63,6 +65,7 @@ export function normalizeBranchMapRows(payload: unknown): BranchMapItem[] {
             lon: lon as number,
             categoryId: text(row.categoryId),
             categoryName: text(row.categoryName),
+            businessCoverUrl: text(row.businessCoverUrl),
         });
     }
     return items;

@@ -7,6 +7,7 @@ import Card from '../../components/ui/Card';
 import FeedbackBanner from '../../components/ui/FeedbackBanner';
 import FormField from '../../components/ui/FormField';
 import Section from '../../components/ui/Section';
+import { SkeletonBlock } from '../../components/ui/Skeleton';
 import { colors } from '../../constants/colors';
 import { radii, space, typeScale } from '../../constants/theme';
 import { useConfirm } from '../../contexts/ConfirmContext';
@@ -153,7 +154,9 @@ export function AccountDeletionCard({ userId }: { userId?: string }) {
                         ) : null}
                     </View>
                 ) : stateQuery.isLoading ? (
-                    <Text style={styles.muted}>{t('common.loading')}</Text>
+                    <View accessibilityLabel={t('common.loading')} testID="account-deletion-loading">
+                        <SkeletonBlock height={14} width="80%" />
+                    </View>
                 ) : null}
             </Card>
         </Section>

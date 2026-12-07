@@ -7,14 +7,17 @@ import { formatTimeSlot } from '@shared-client/formatters';
 import { resolveBusinessTimeZone } from '@shared-client/timezone';
 
 import Button from '../../components/ui/Button';
-import MotionPressable from '../../components/ui/MotionPressable';
-import { MIN_TOUCH_TARGET } from '../../constants/accessibility';
+import DayStrip, { type DayStripItem } from '../../components/ui/DayStrip';
+import ErrorState from '../../components/ui/ErrorState';
+import { SkeletonBlock } from '../../components/ui/Skeleton';
+import SlotGrid, { type SlotGridGroup } from '../../components/ui/SlotGrid';
 import { colors } from '../../constants/colors';
 import { elevation, layout, radii, space, typeScale } from '../../constants/theme';
 import { useLanguage } from '../../i18n';
 import { loadRescheduleSlots, rescheduleDays, rescheduleInitialDay, type RescheduleTarget } from '../../lib/bookingReschedule';
 import { usePublicWorkLocations, workingDaysOf } from '../../lib/workingDays';
-import { formatBookingDateLabel } from '../booking/bookingFormat';
+import { formatBookingDateLabel, formatShortMonth } from '../booking/bookingFormat';
+import { groupSlotsByPartOfDay } from '../booking/BookingStep5Time';
 
 type Props = {
     visible: boolean;
@@ -52,6 +55,29 @@ export function RescheduleSheet({ visible, target, timeZone, isSubmitting, onClo
     });
     const slots = slotsQuery.data ?? [];
 
+    // The booking flow's day strip and slot grid (client design §4.4): days off struck through, times by part of day.
+    const dayItems: DayStripItem[] = useMemo(() => days.map((value, index) => {
+        const label = formatBookingDateLabel(value, locale);
+        const available = !workingDays || workingDays.has(value);
+        const name = `${label.weekday}, ${label.dayMonth}`;
+        return {
+            key: value,
+            weekday: label.weekday,
+            day: String(label.day),
+            month: index === 0 || label.day === 1 ? formatShortMonth(value, locale) : undefined,
+            available,
+            accessibilityLabel: available ? name : t('booking.time.dayUnavailable', { day: name }),
+        };
+    }), [days, workingDays, locale, t]);
+    const parts = groupSlotsByPartOfDay(slots, tz);
+    const groups: SlotGridGroup[] = (['morning', 'afternoon', 'evening'] as const)
+        .filter((part) => parts[part].length > 0)
+        .map((part) => ({
+            key: part,
+            label: t(`booking.time.${part}`),
+            slots: parts[part].map((slot) => ({ key: slot.start_at, label: formatTimeSlot(slot.start_at, tz) })),
+        }));
+
     return (
         <Modal visible={visible} animationType="slide" transparent onRequestClose={() => { if (!isSubmitting) onClose(); }}>
             <View style={styles.backdrop}>
@@ -61,77 +87,58 @@ export function RescheduleSheet({ visible, target, timeZone, isSubmitting, onClo
                     <Text style={styles.hint}>{t('cabinet.details.rescheduleHint')}</Text>
 
                     <Text style={styles.label}>{t('cabinet.details.rescheduleDay')}</Text>
-                    <ScrollView horizontal showsHorizontalScrollIndicator={false} contentContainerStyle={styles.daysRow}>
-                        {days.map((value) => {
-                            const label = formatBookingDateLabel(value, locale);
-                            const active = value === day;
-                            const dayOff = !!workingDays && !workingDays.has(value);
-                            return (
-                                <MotionPressable
-                                    key={value}
-                                    style={[styles.dayChip, active && styles.chipSelected, dayOff && styles.dayOff]}
-                                    onPress={() => { setDay(value); setSelected(null); }}
-                                    disabled={dayOff}
-                                    accessibilityState={{ selected: active, disabled: dayOff }}
-                                    accessibilityLabel={[label.weekday, label.dayMonth, dayOff ? t('booking.step4.dayOff') : null].filter(Boolean).join(', ')}
-                                    testID={`reschedule-day-${value}`}
-                                >
-                                    <Text style={[styles.dayWeekday, active && styles.chipTextSelected]}>{label.weekday}</Text>
-                                    <Text style={[styles.dayNumber, active && styles.chipTextSelected]}>{label.day}</Text>
-                                    {/* The two weeks can cross a month: the chip names it. */}
-                                    <Text style={[styles.dayMonth, active && styles.chipTextSelected]} numberOfLines={1}>
-                                        {dayOff ? t('booking.step4.dayOff') : label.month}
-                                    </Text>
-                                </MotionPressable>
-                            );
-                        })}
-                    </ScrollView>
+                    <DayStrip
+                        days={dayItems}
+                        value={day}
+                        onChange={(value) => { setDay(value); setSelected(null); }}
+                        accessibilityLabel={t('cabinet.details.rescheduleDay')}
+                        testID="reschedule-day"
+                    />
 
                     <Text style={styles.label}>{t('cabinet.details.rescheduleTime')}</Text>
-                    <ScrollView style={styles.slotsScroll} contentContainerStyle={styles.slotsGrid}>
+                    <ScrollView style={styles.slotsScroll} contentContainerStyle={styles.slotsContent}>
                         {slotsQuery.isLoading ? (
-                            <Text style={styles.muted}>{t('cabinet.details.rescheduleLoading')}</Text>
-                        ) : slotsQuery.isError ? (
-                            <View style={styles.errorRow}>
-                                <Text style={styles.error}>{t('cabinet.details.rescheduleLoadError')}</Text>
-                                <Button title={t('cabinet.ui.retry')} size="sm" variant="outline" onPress={() => void slotsQuery.refetch()} />
+                            <View style={styles.skeletonGrid} accessibilityLabel={t('cabinet.details.rescheduleLoading')} testID="reschedule-loading">
+                                {[0, 1, 2, 3, 4, 5, 6, 7].map((index) => (
+                                    <View key={index} style={styles.skeletonCell}>
+                                        <SkeletonBlock height={44} radius={radii.md} />
+                                    </View>
+                                ))}
                             </View>
+                        ) : slotsQuery.isError ? (
+                            <ErrorState
+                                compact
+                                title={t('cabinet.details.rescheduleLoadError')}
+                                retryLabel={t('cabinet.ui.retry')}
+                                onRetry={() => void slotsQuery.refetch()}
+                                testID="reschedule-error"
+                            />
                         ) : slots.length === 0 ? (
                             <Text style={styles.muted}>{t('cabinet.details.rescheduleEmpty')}</Text>
                         ) : (
-                            slots.map((slot) => {
-                                const active = selected === slot.start_at;
-                                return (
-                                    <MotionPressable
-                                        key={slot.start_at}
-                                        style={[styles.slotChip, active && styles.chipSelected]}
-                                        onPress={() => setSelected(slot.start_at)}
-                                        accessibilityState={{ selected: active }}
-                                    >
-                                        <Text style={[styles.slotText, active && styles.chipTextSelected]}>
-                                            {formatTimeSlot(slot.start_at, tz)}
-                                        </Text>
-                                    </MotionPressable>
-                                );
-                            })
+                            <SlotGrid groups={groups} value={selected} onChange={setSelected} testID="reschedule-slot" />
                         )}
                     </ScrollView>
 
                     <View style={styles.actions}>
-                        <Button
-                            title={t('cabinet.details.rescheduleKeep')}
-                            variant="outline"
-                            onPress={onClose}
-                            disabled={isSubmitting}
-                            style={styles.action}
-                        />
-                        <Button
-                            title={t('cabinet.details.rescheduleConfirm')}
-                            onPress={() => { if (selected) onConfirm(selected); }}
-                            disabled={!selected || isSubmitting}
-                            loading={isSubmitting}
-                            style={styles.action}
-                        />
+                        <View style={styles.action}>
+                            <Button
+                                title={t('cabinet.details.rescheduleKeep')}
+                                variant="outline"
+                                onPress={onClose}
+                                disabled={isSubmitting}
+                                fullWidth
+                            />
+                        </View>
+                        <View style={styles.action}>
+                            <Button
+                                title={t('cabinet.details.rescheduleConfirm')}
+                                onPress={() => { if (selected) onConfirm(selected); }}
+                                disabled={!selected || isSubmitting}
+                                loading={isSubmitting}
+                                fullWidth
+                            />
+                        </View>
                     </View>
                 </View>
             </View>
@@ -163,41 +170,11 @@ const styles = StyleSheet.create({
     title: { ...typeScale.title, color: colors.text.primary },
     hint: { ...typeScale.callout, fontWeight: '400', color: colors.text.secondary, marginBottom: space.xs },
     label: { ...typeScale.overline, color: colors.text.tertiary, marginTop: space.md },
-    daysRow: { gap: space.sm, paddingVertical: space.xs },
-    dayChip: {
-        minHeight: MIN_TOUCH_TARGET,
-        minWidth: 60,
-        paddingHorizontal: space.sm,
-        paddingVertical: space.sm,
-        borderRadius: radii.md,
-        backgroundColor: colors.surface.elevated,
-        borderWidth: 1,
-        borderColor: colors.surface.elevated,
-        alignItems: 'center',
-    },
-    dayWeekday: { ...typeScale.caption, color: colors.text.secondary },
-    dayNumber: { ...typeScale.headline, color: colors.text.primary },
-    dayMonth: { fontSize: 11, lineHeight: 14, color: colors.text.secondary },
-    slotsScroll: { maxHeight: 260 },
-    slotsGrid: { flexDirection: 'row', flexWrap: 'wrap', gap: space.sm, paddingVertical: space.xs },
-    slotChip: {
-        minHeight: MIN_TOUCH_TARGET,
-        minWidth: 76,
-        paddingHorizontal: space.lg,
-        paddingVertical: space.md,
-        borderRadius: radii.md,
-        backgroundColor: colors.surface.elevated,
-        borderWidth: 1,
-        borderColor: colors.surface.elevated,
-        alignItems: 'center',
-    },
-    slotText: { ...typeScale.bodyStrong, color: colors.text.primary },
-    chipSelected: { backgroundColor: colors.accent.primary, borderColor: colors.accent.primary },
-    dayOff: { opacity: 0.45 },
-    chipTextSelected: { color: colors.text.light },
+    slotsScroll: { maxHeight: 300 },
+    slotsContent: { paddingVertical: space.xs },
+    skeletonGrid: { flexDirection: 'row', flexWrap: 'wrap', rowGap: space.sm },
+    skeletonCell: { width: '25%', paddingRight: space.sm },
     muted: { ...typeScale.callout, fontWeight: '400', color: colors.text.secondary },
-    errorRow: { gap: space.sm },
-    error: { ...typeScale.callout, fontWeight: '400', color: colors.tone.danger.fg },
     actions: { flexDirection: 'row', gap: space.md, marginTop: space.lg },
     action: { flex: 1 },
 });

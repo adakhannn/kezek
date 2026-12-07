@@ -240,7 +240,8 @@ describe('«Моя очередь»', () => {
         expect(await screen.findByText('Перед вами 2 человека', undefined, WAIT)).toBeTruthy();
         expect(screen.getByText('Ожидаемое время — 14:40')).toBeTruthy();
         expect(screen.getByText('Азамат')).toBeTruthy();
-        expect(screen.getByText('Центр, Ленина 1')).toBeTruthy();
+        // The branch name, its short address under it (client design: one KeyValueRow with a detail line).
+        expect(screen.getByLabelText('Филиал: Центр, Ленина 1')).toBeTruthy();
         expect(screen.getByText('Стрижка')).toBeTruthy();
         expect(api).toHaveBeenCalledWith('/api/queue/my');
     });

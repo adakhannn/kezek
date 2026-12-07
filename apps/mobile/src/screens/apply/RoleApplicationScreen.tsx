@@ -11,6 +11,8 @@ import FeedbackBanner from '../../components/ui/FeedbackBanner';
 import Input from '../../components/ui/Input';
 import MotionPressable from '../../components/ui/MotionPressable';
 import { colors } from '../../constants/colors';
+import ErrorState from '../../components/ui/ErrorState';
+import { SkeletonList } from '../../components/ui/Skeleton';
 import { useLanguage } from '../../i18n';
 import { getErrorMessage } from '../../lib/errors';
 import { useNavigationSession } from '../../navigation/NavigationSessionContext';
@@ -224,9 +226,16 @@ export default function RoleApplicationScreen() {
                     ) : searching ? (
                         <View style={styles.optionsList} accessibilityRole="list">
                             {searchQuery.isLoading ? (
-                                <Text style={styles.hint}>{t('parity.roleApply.form.business.loading')}</Text>
+                                <View accessibilityLabel={t('parity.roleApply.form.business.loading')} testID="business-search-loading">
+                                    <SkeletonList rows={3} avatar={false} />
+                                </View>
                             ) : searchQuery.isError ? (
-                                <Text style={styles.hint}>{t('parity.roleApply.form.errors.loadBusinesses')}</Text>
+                                <ErrorState
+                                    compact
+                                    title={t('parity.roleApply.form.errors.loadBusinesses')}
+                                    onRetry={() => void searchQuery.refetch()}
+                                    testID="business-search-error"
+                                />
                             ) : (searchQuery.data ?? []).length ? (
                                 (searchQuery.data ?? []).map((business) => (
                                     <MotionPressable

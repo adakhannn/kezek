@@ -229,9 +229,20 @@ Lead decisions already made: **D1 = yes** (one 5-step order on both platforms, t
 - Tests: SignInScreen (new hierarchy, banner on a failed Telegram flow with the buttons enabled, legal links), AuthScreensKyrgyz updated; Apple, WhatsApp and Verify tests unchanged and green.
 - Left for A9: `auth.signIn.subtitle`, `auth.signIn.helper`, `auth.signIn.methodsCaption`, `colors.auth.shellCardBackground/shellCardBorder/methodsDivider/telegramStateCard*` and the `authNeutral/authTelegram/authWhatsApp` Button variants if nothing else uses them, `nav.signIn` header title (still the screen title for accessibility).
 
-**A5 — «Остальные клиентские экраны» (planned, after A4, before A9).** MapScreen; rankings/TopMastersScreen; queue/QueueJoinScreen, MyQueueScreen, QueueLinkScreen; reviewRequest/ReviewRequestScreen; auth/VerifyScreen and WhatsAppScreen (done together with A4); apply/BusinessApplyScreen, RoleApplyScreen, RoleApplicationScreen; DashboardScreen if a client can reach it (to check); every client-facing empty, error and not-found state and any client modal or sheet not covered by A1–A4. Same tokens and primitives; where the direction has no spec, the skill's rules, consistent with the redesigned screens. Then a **sweep** of client screens for leftover gradient buttons, old card styles, hard-coded colours and system fonts; its result is written here («осталось по-старому: …»).
+**A5 — done** (commit «feat(mobile): A5 the remaining client screens in the client design»). Scope: MapScreen; TopMasters; QueueJoin, MyQueue, QueueLink; ReviewRequest; Verify and WhatsApp (with A4); BusinessApply, RoleApply, RoleApplication; client empty/error/not-found states and sheets.
 
-**Next:** A5 (the remaining client screens), then the sweep.
+- Map: the branch card shows the salon cover (`SalonCover`, 2.4 : 1 inside the card, from `/branches/map` `businessCoverUrl`; nothing without one); the list under the map shows the short address.
+- Queue: the active-queue card on Home and the join confirmation are plain cards (no accent fill); «Моя очередь» shows the ticket on the page like the booking details hero, «Мастер готов — подходите» on the success tint; the branch row is name + short address; «Выйти из очереди» is a red text button; numbers tabular.
+- «Лучшие мастера»: «Записаться» per master is outline (one filled button per screen rule), place numbers tabular.
+- «Как прошёл визит?»: a selection tick on each star tap.
+- «Подключить бизнес»: the category choice uses the booking flow's selection style (accent check on the right, colour fade, tick). «Присоединиться к команде»: the salon search shows skeleton rows while loading and a compact error with «Повторить» on failure (was grey text).
+- Profile «Удалить аккаунт»: the status loads as a skeleton line (was text).
+- Reschedule sheet (booking details): the booking flow's `DayStrip` (days off struck through) and `SlotGrid` (Утро / День / Вечер), skeleton grid while loading, compact `ErrorState` with «Повторить»; the two buttons share the row evenly.
+- Checked, unchanged: QueueLink (skeleton then redirect), the booking not-found/load error (`BookingLoadError`), the review sheet, RoleApply, Verify/WhatsApp (A4). DashboardScreen is a workspace tab only (owner/manager), a client cannot reach it — not in scope.
+- Tests: MapScreen (cover on the card, none without one), ClientQueueScreens (branch row label); BookingDetails reschedule, apply, rankings, review request, profile suites unchanged and green.
+- Left for A9: `booking.step4.dayOff` (the reschedule sheet no longer uses it).
+
+**Next:** the sweep of client screens, then A9.
 
 ### Проверка на устройстве
 
@@ -299,6 +310,13 @@ One build at the end of the redesign; tick each line. «RM» = Android Settings 
 - [ ] A4 — Bottom caption «Продолжая, вы соглашаетесь…» with «Условия» and «Конфиденциальность»: each opens the website page in the browser.
 - [ ] A4 — WhatsApp screen: canvas, the WhatsApp icon over «Введите номер…»; a wrong number or a rate limit shows the red banner at the top (not text at the bottom); on the code step «Изменить номер» and «Отправить снова (N)» share the row evenly; the code digits do not jump.
 - [ ] A4 — Email/phone Verify (if reachable): canvas background, one filled «Подтвердить», «Отправить снова» and «Назад» as text buttons.
+- [ ] A5 — Map: tap a marker of a salon **with** a cover («Тестовый бизнес 2»): the photo tops the card (cropped, fades in); a salon **without** a cover shows no empty box. The list under the map shows short addresses (no «Кыргызстан, …»).
+- [ ] A5 — Queue: join a live queue at a **test** salon: the confirmation card is grey (no indigo fill); «Моя очередь» shows the number large on the page; when called, a green-tinted block «Мастер готов — подходите»; «Филиал» row = name + short address; «Выйти из очереди» is red text and asks before leaving. Home's queue card is grey with even digits.
+- [ ] A5 — «Лучшие мастера»: each «Записаться» is an outline button that fits in ky at 130 % («Жазылуу»), place numbers aligned.
+- [ ] A5 — «Как прошёл визит?» (a review link): each star tap ticks (physical phone); the stars stay 44 dp.
+- [ ] A5 — «Подключить бизнес»: the category rows show an indigo check on the right when chosen (grey circle otherwise), colour fades, tick on tap. «Присоединиться к команде»: typing a salon name shows skeleton rows, then results; offline shows «Повторить».
+- [ ] A5 — Booking details → «Перенести запись»: the sheet has the same day strip as the booking flow (days off struck through) and times grouped Утро / День / Вечер; skeleton cells while loading; offline shows the error with «Повторить»; «Не переносить» / «Перенести» share the row; moving a **test** booking works as before.
+- [ ] A5 — Profile → «Удалить аккаунт»: a grey skeleton line while the status loads, then the usual block.
 - [ ] Cover (owner) — Owner → «Настройки»: the «Обложка салона» block is under «Описание и фото салона»; without a cover a 16:9 frame says «Обложки пока нет», with one it shows the photo cropped around the centre (not stretched).
 - [ ] Cover (owner) — «Загрузить обложку» opens the photo library **without** a crop screen (Android and iOS); a camera photo uploads with «Загружаем N%» under the hint and then «Обложка сохранена»; the preview updates without leaving the screen.
 - [ ] Cover (owner) — Android 13+/iOS photo permission: the system picker opens on first use (no crash when the user picks nothing or denies); a HEIC photo on iPhone arrives as JPEG (expo-image-picker converts it) and is accepted.

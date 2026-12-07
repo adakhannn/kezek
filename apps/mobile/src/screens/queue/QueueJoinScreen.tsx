@@ -22,6 +22,7 @@ import { useNow } from '../../hooks/useNow';
 import { useLanguage, type Translate } from '../../i18n';
 import { getApiErrorCode } from '../../lib/errors';
 import type { RootStackParamList } from '../../navigation/types';
+import { shortAddress } from '../../utils/address';
 import { formatStaffName, getServiceName } from '../../utils/i18n';
 import { BookingOptionRow } from '../booking/BookingStepLayout';
 import { businessAudienceView } from '../business/businessPageModel';
@@ -239,7 +240,7 @@ export default function QueueJoinScreen() {
                                 <BookingOptionRow
                                     key={item.branch_id}
                                     title={info ? formatStaffName(info.name, locale) : t('queue.branch')}
-                                    subtitle={info?.address ?? null}
+                                    subtitle={shortAddress(info?.address)}
                                     selected={branchId === item.branch_id}
                                     onPress={() => { setChosenBranch(item.branch_id); setServiceIds([]); setMaster(ANY); setProblem(null); }}
                                     testID={`queue-join-branch-${item.branch_id}`}
@@ -321,7 +322,7 @@ export default function QueueJoinScreen() {
 
             {selected && !wholeRefusal && chosenServices.length > 0 ? (
                 selected.available ? (
-                    <Card variant="accent" padding="md" style={styles.confirm} testID="queue-join-confirm">
+                    <Card variant="plain" padding="md" style={styles.confirm} testID="queue-join-confirm">
                         <Text style={styles.confirmText} accessibilityLiveRegion="polite">
                             {confirmationLine(selected, masterName, t, timezone, now)}
                         </Text>
