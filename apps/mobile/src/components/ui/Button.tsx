@@ -14,9 +14,7 @@ type ButtonProps = {
         | 'outline'
         | 'ghost'
         | 'danger'
-        | 'authNeutral'
-        | 'authTelegram'
-        | 'authWhatsApp';
+        | 'authTelegram';
     size?: 'sm' | 'md' | 'lg';
     loading?: boolean;
     disabled?: boolean;
@@ -60,9 +58,7 @@ export default function Button({
         variant === 'outline' && styles.outlineText,
         variant === 'ghost' && styles.ghostText,
         variant === 'danger' && styles.dangerText,
-        variant === 'authNeutral' && styles.authNeutralText,
         variant === 'authTelegram' && styles.authTelegramText,
-        variant === 'authWhatsApp' && styles.authWhatsAppText,
         textStyle,
     ];
 
@@ -71,11 +67,9 @@ export default function Button({
             ? colors.accent.onFill
             : variant === 'danger'
               ? colors.text.dangerButton
-              : variant === 'authWhatsApp'
-                ? colors.auth.whatsAppButtonText
-                : variant === 'authTelegram'
-                  ? colors.auth.telegramButtonText
-                  : colors.accent.text;
+              : variant === 'authTelegram'
+                ? colors.auth.telegramButtonText
+                : colors.accent.text;
 
     const content = (
         <View style={styles.content}>
@@ -149,9 +143,7 @@ export default function Button({
         variant === 'outline' && styles.outline,
         variant === 'ghost' && styles.ghost,
         variant === 'danger' && styles.danger,
-        variant === 'authNeutral' && styles.authNeutral,
         variant === 'authTelegram' && styles.authTelegram,
-        variant === 'authWhatsApp' && styles.authWhatsApp,
         isDisabled && styles.disabled,
         style,
     ];
@@ -220,21 +212,10 @@ const styles = StyleSheet.create({
         backgroundColor: colors.status.danger,
         ...colors.shadow.sm,
     },
-    authNeutral: {
-        backgroundColor: colors.auth.googleButtonBackground,
-        borderWidth: 1,
-        borderColor: colors.auth.googleButtonBorder,
-    },
     authTelegram: {
         backgroundColor: colors.auth.telegramButtonBackground,
         borderWidth: 1,
         borderColor: colors.auth.telegramButtonBorder,
-    },
-    authWhatsApp: {
-        backgroundColor: colors.auth.whatsAppButtonBackground,
-        borderWidth: 1,
-        borderColor: colors.auth.whatsAppButtonBorder,
-        ...colors.shadow.md,
     },
     disabled: {
         opacity: colors.interactive.disabledOpacity,
@@ -289,13 +270,7 @@ const styles = StyleSheet.create({
     dangerText: {
         color: colors.text.dangerButton,
     },
-    authNeutralText: {
-        color: colors.text.primary,
-    },
     authTelegramText: {
         color: colors.auth.telegramButtonText,
-    },
-    authWhatsAppText: {
-        color: colors.auth.whatsAppButtonText,
     },
 });

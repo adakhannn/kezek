@@ -248,7 +248,14 @@ Lead decisions already made: **D1 = yes** (one 5-step order on both platforms, t
 - Осталось по-старому (deliberately): the map's «Загружаем карту…» pill keeps a spinner (it waits for the WebView, there is no layout to skeleton); the queue entry in the booking flow (`WalkInQueueEntry`) stays an outlined card (a secondary block next to the steps); the review stars on the booking details are ★ glyphs in the system face (Geist has no ★); the sign-in keeps the Telegram/WhatsApp brand colours on their icons only (`colors.auth.*Border`). No gradients, accent/elevated cards, shadows or literal colours remain on client screens.
 - Owner/staff screens were not swept (not client-facing; `Card variant="accent"` and gradients remain in Dashboard, billing, manage booking and staff detail).
 
-**Next:** A9 (dead keys and styles).
+**A9 — done** (commit «chore(mobile): A9 remove dictionary keys, styles and colours the redesign left unused»).
+
+- Dictionary keys removed in ru/ky/en (64 each, every one checked for literal, template and concatenated use first): the A2 list (`nav.booking.*`, `booking.progress.*` except `label`, `booking.step1.promotions/promotionFallback`, `booking.step4.dayOff`, `booking.step5.emptyTitle/emptyMessage/chooseOtherDate`, `booking.step2.selectedCount`, `booking.confirm.created`, `booking.step6.business/dateTime`, `cabinet.flowCancel.*`), the A3 list (`cabinet.details.business/status/when/duration/price`, `cabinet.card.staffPending/addressPending/paidWithPackage/finalAmount`, `cabinet.overview.when`, `nav.bookingDetails`, `parity.workspaces.alsoHasAccess/forBusiness/forBusinessHint`), the A4 list (`auth.signIn.subtitle/helper/methodsCaption`) and the old Home copy (`booking.home.heroTitle/heroSubtitle/searchPlaceholder/categoriesTitle/categoryLabel/emptyFiltered*/resetFilters/recentTitle/openMap/nearbyTitle/nearbyFind*/nearbyRefresh/nearbySearching`, `booking.home.a11y.phone`).
+- Kept: `nav.signIn` (the screen's accessible title), the `booking.home.*` keys Home still reads, the `authTelegram` Button variant (Profile «Подключить Telegram» and the Telegram link sheet still use it).
+- Removed: Button variants `authNeutral` and `authWhatsApp`; `colors.auth` shell/card/divider/Google/state-card/WhatsApp-fill tokens (only the Telegram button colours and the WhatsApp icon colour remain); unused styles `muted` (account deletion) and `skeletonTile` (booking details). `themeContrast.test.ts` checks the Telegram button over `surface.card` (same value as the old shell card).
+- Not removed: `gradient`/accent-card uses on owner and staff screens (Dashboard, billing, manage booking, staff detail) — outside the client redesign.
+
+**Status: the client redesign of the app (A0–A5, sweep, A9) is complete in code; everything above is verified with tests only.** Next: the lead's single EAS build and the «Проверка на устройстве» list below.
 
 ### Проверка на устройстве
 
@@ -323,6 +330,8 @@ One build at the end of the redesign; tick each line. «RM» = Android Settings 
 - [ ] A5 — «Подключить бизнес»: the category rows show an indigo check on the right when chosen (grey circle otherwise), colour fades, tick on tap. «Присоединиться к команде»: typing a salon name shows skeleton rows, then results; offline shows «Повторить».
 - [ ] A5 — Booking details → «Перенести запись»: the sheet has the same day strip as the booking flow (days off struck through) and times grouped Утро / День / Вечер; skeleton cells while loading; offline shows the error with «Повторить»; «Не переносить» / «Перенести» share the row; moving a **test** booking works as before.
 - [ ] A5 — Profile → «Удалить аккаунт»: a grey skeleton line while the status loads, then the usual block.
+- [ ] Sweep — «Мои записи» tab count and the small month under a row date, Profile's e-mail address line and the WhatsApp code hint are in Geist like the text around them (not the system font).
+- [ ] A9 — Profile → «Подключить Telegram» still shows the blue-tinted Telegram button with light-blue text; the Telegram link sheet's button too. No missing-text keys (raw `booking.…` strings) anywhere in the client screens in ru, ky and en.
 - [ ] Cover (owner) — Owner → «Настройки»: the «Обложка салона» block is under «Описание и фото салона»; without a cover a 16:9 frame says «Обложки пока нет», with one it shows the photo cropped around the centre (not stretched).
 - [ ] Cover (owner) — «Загрузить обложку» opens the photo library **without** a crop screen (Android and iOS); a camera photo uploads with «Загружаем N%» under the hint and then «Обложка сохранена»; the preview updates without leaving the screen.
 - [ ] Cover (owner) — Android 13+/iOS photo permission: the system picker opens on first use (no crash when the user picks nothing or denies); a HEIC photo on iPhone arrives as JPEG (expo-image-picker converts it) and is accepted.

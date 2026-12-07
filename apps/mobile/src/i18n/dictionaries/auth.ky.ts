@@ -2,9 +2,6 @@ import type { authRu } from './auth.ru';
 
 export const authKy: Record<keyof typeof authRu, string> = {
     // SignInScreen
-    'auth.signIn.subtitle': 'Сыр сөзсүз тез кирүү',
-    'auth.signIn.helper': 'Ыңгайлуу кирүү ыкмасын тандаңыз. Ырастагандан кийин сессияңызды автоматтык түрдө калыбына келтиребиз.',
-    'auth.signIn.methodsCaption': 'Тез кирүү ыкмалары',
     'auth.signIn.google': 'Google менен улантуу',
     'auth.signIn.googleHint': 'Google аркылуу кирүүнү ачат.',
     'auth.signIn.apple': 'Apple аркылуу улантуу',

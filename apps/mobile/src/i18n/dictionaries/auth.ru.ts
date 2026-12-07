@@ -1,9 +1,6 @@
 /** Sign-in screens (screens/auth): SignIn, Verify, WhatsApp and their hooks. */
 export const authRu = {
     // SignInScreen
-    'auth.signIn.subtitle': 'Быстрый вход без пароля',
-    'auth.signIn.helper': 'Выберите удобный способ авторизации. Мы восстановим сессию автоматически после подтверждения.',
-    'auth.signIn.methodsCaption': 'Быстрые способы входа',
     'auth.signIn.google': 'Продолжить с Google',
     'auth.signIn.googleHint': 'Открывает авторизацию Google.',
     'auth.signIn.apple': 'Продолжить с Apple',

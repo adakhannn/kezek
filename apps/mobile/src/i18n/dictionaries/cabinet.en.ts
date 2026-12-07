@@ -83,7 +83,6 @@ export const cabinetEn: Record<keyof typeof cabinetRu, string> = {
     'cabinet.sync.pending': 'Waiting for sync',
     'cabinet.overview.upcomingFallback': 'Upcoming booking',
     'cabinet.overview.empty': 'No bookings yet',
-    'cabinet.overview.when': '{date} at {time}',
     'cabinet.overview.emptyHint': 'When you have a new booking, a quick overview of your next visit will appear here.',
     'cabinet.stats.upcoming': 'Upcoming',
     'cabinet.stats.history': 'Past',
@@ -110,8 +109,6 @@ export const cabinetEn: Record<keyof typeof cabinetRu, string> = {
     'cabinet.card.noBusiness': 'Business not specified',
     'cabinet.card.visitDate': 'Visit date',
     'cabinet.card.nextVisit': 'Next visit',
-    'cabinet.card.staffPending': 'Master to be confirmed',
-    'cabinet.card.addressPending': 'The address will appear in the details',
     'cabinet.card.historyHint': 'Open to see the visit details and status.',
     'cabinet.card.upcomingHint': 'Open the card to see the details and prepare for your visit.',
 
@@ -123,13 +120,8 @@ export const cabinetEn: Record<keyof typeof cabinetRu, string> = {
     'cabinet.details.cancelMessage': 'The salon will be notified.',
     'cabinet.details.cancelConfirm': 'Cancel booking',
     'cabinet.details.cancelKeep': 'Keep',
-    'cabinet.details.business': 'Business',
     'cabinet.details.staff': 'Master',
     'cabinet.details.branch': 'Branch',
-    'cabinet.details.status': 'Status',
-    'cabinet.details.when': 'Date and time',
-    'cabinet.details.duration': 'Duration: {minutes} min',
-    'cabinet.details.price': 'Price',
     'cabinet.details.priceRange': '{from}–{to} som',
     'cabinet.details.priceFrom': 'from {from} som',
     'cabinet.details.priceTo': 'up to {to} som',
@@ -161,12 +153,6 @@ export const cabinetEn: Record<keyof typeof cabinetRu, string> = {
     'cabinet.details.whatsappError': 'Could not open WhatsApp',
 
     // components/BookingCancelButton.tsx (leaving the booking flow)
-    'cabinet.flowCancel.title': 'Cancel booking?',
-    'cabinet.flowCancel.message': 'All selected details will be lost.',
-    'cabinet.flowCancel.confirm': 'Cancel',
-    'cabinet.flowCancel.keep': 'Continue',
-    'cabinet.flowCancel.label': 'Close booking',
-    'cabinet.flowCancel.hint': 'Opens the booking cancellation confirmation',
 
     // screens/ProfileScreen.tsx, screens/profile
     'cabinet.profile.loading': 'Loading data...',
@@ -266,8 +252,6 @@ export const cabinetEn: Record<keyof typeof cabinetRu, string> = {
     'cabinet.invitations.error': 'Could not process the invitation',
     // Cabinet cards and history paging (C11, B11)
     'cabinet.card.promotion': 'Promotion',
-    'cabinet.card.paidWithPackage': 'Package',
-    'cabinet.card.finalAmount': '{amount} som',
     'cabinet.card.reviewed': 'Review: {rating} of 5',
     'cabinet.bookings.loadingMore': 'Loading more bookings...',
     'cabinet.bookings.loadMore': 'Show more',

@@ -26,14 +26,6 @@ export const bookingRu = {
     'booking.error.guestCaptchaSignIn': 'Запись без входа сейчас доступна только на сайте. Войдите в приложение, чтобы записаться здесь.',
 
     // BookingProgressIndicator
-    'booking.progress.stepOf': 'Шаг {current} из {total}',
-    'booking.progress.stepHint': 'Возвращает к этому шагу бронирования',
-    'booking.progress.branch': 'Филиал',
-    'booking.progress.service': 'Услуга',
-    'booking.progress.staff': 'Мастер',
-    'booking.progress.date': 'Дата',
-    'booking.progress.time': 'Время',
-    'booking.progress.confirm': 'Подтверждение',
 
     // BookingScreen
     'booking.screen.title': 'Запись',
@@ -42,8 +34,6 @@ export const bookingRu = {
 
     // Step 1: branch
     'booking.step1.notFoundMessage': 'Попробуйте вернуться к списку и выбрать другой бизнес.',
-    'booking.step1.promotions': 'Акции',
-    'booking.step1.promotionFallback': 'Акция',
     'booking.step1.emptyTitle': 'Нет доступных филиалов',
     'booking.step1.emptyMessage': 'После выбора бизнеса здесь появятся филиалы для записи.',
 
@@ -59,14 +49,10 @@ export const bookingRu = {
 
     // Step 4: date
     'booking.step4.today': 'Сегодня',
-    'booking.step4.dayOff': 'Выходной',
 
     // Step 5: time
     'booking.step5.loading': 'Загрузка доступного времени...',
     'booking.step5.errorHint': 'Попробуйте выбрать другую дату или обновить список.',
-    'booking.step5.emptyTitle': 'Нет доступного времени',
-    'booking.step5.emptyMessage': 'Попробуйте выбрать другую дату.',
-    'booking.step5.chooseOtherDate': 'Выбрать другую дату',
     'booking.slots.error.unknown': 'Не удалось загрузить свободное время. Попробуйте выбрать другой день или мастера.',
     'booking.slots.error.masterNotAssigned': 'На выбранную дату мастер не прикреплён к этому филиалу. Попробуйте выбрать другой день или мастера.',
     'booking.slots.error.noSchedule': 'У выбранного мастера нет расписания на выбранный день. Выберите другой день.',
@@ -75,11 +61,8 @@ export const bookingRu = {
 
     // Step 6: confirmation
     'booking.step6.offline': 'Создание записи недоступно без сети. Дождитесь восстановления соединения.',
-    'booking.step6.business': 'Бизнес',
     'booking.step6.service': 'Услуга',
     'booking.step6.staff': 'Мастер',
-    'booking.step6.dateTime': 'Дата и время',
-    'booking.confirm.created': 'Запись создана!',
     'booking.confirm.offlineError': 'Нет подключения к интернету. Запись не создана. Проверьте соединение и попробуйте снова.',
     'booking.confirm.failed': 'Не удалось создать запись. Попробуйте снова.',
     'booking.confirm.selectTime': 'Выберите время',
@@ -90,7 +73,6 @@ export const bookingRu = {
     'booking.error.loadServices': 'Не удалось загрузить услуги',
     'booking.error.loadStaff': 'Не удалось загрузить мастеров',
     'booking.step2.multiHint': 'Можно выбрать несколько услуг: они пройдут подряд у одного мастера.',
-    'booking.step2.selectedCount': 'Выбрано: {count}',
     'booking.step3.anyMaster': 'Любой мастер',
     'booking.step3.anyMasterHint': 'Покажем всё свободное время',
     'booking.step5.otherBranchTitle': 'В этот день мастер работает в другом филиале',
@@ -114,9 +96,6 @@ export const bookingRu = {
     'booking.signIn.cta': 'Войти и записаться',
 
     // Home: header, search and list
-    'booking.home.heroTitle': 'Найдите свой сервис',
-    'booking.home.heroSubtitle': 'Запись в салоны и студии города Ош за пару кликов — без звонков и переписок',
-    'booking.home.searchPlaceholder': 'Поиск по названию или адресу...',
     'booking.home.clearSearch': 'Очистить поиск',
     'booking.home.loadingMore': 'Загружаем ещё...',
 
@@ -130,7 +109,6 @@ export const bookingRu = {
     'booking.home.openAllLabel': 'Открыть все записи',
     'booking.home.openAllHint': 'Открывает кабинет со списком записей',
     'booking.home.openBookingHint': 'Открывает детали записи',
-    'booking.home.recentTitle': 'Недавние места',
     'booking.home.recentPlaceLabel': 'Недавнее место: {name}',
     'booking.home.openBusinessHint': 'Открывает запись в этот бизнес',
     'booking.home.a11y.branch': 'Филиал: {name}',
@@ -139,18 +117,9 @@ export const bookingRu = {
     'booking.home.a11y.status': 'Статус: {status}',
 
     // Home: categories, nearby branches and businesses
-    'booking.home.categoriesTitle': 'Популярные категории',
     'booking.home.categoryAll': 'Все',
-    'booking.home.categoryLabel': 'Категория {label}',
     'booking.home.categoryHint': 'Фильтрует список бизнесов по категории',
-    'booking.home.nearbyTitle': 'Ближайшие филиалы',
     'booking.home.nearbyEmpty': 'В радиусе 20 км ничего не нашли. Можно выбрать бизнес из общего списка ниже.',
-    'booking.home.nearbySearching': 'Ищем рядом...',
-    'booking.home.nearbyFind': 'Найти рядом',
-    'booking.home.nearbyRefresh': 'Обновить геолокацию',
-    'booking.home.nearbyFindLabel': 'Найти ближайшие филиалы',
-    'booking.home.nearbyFindHint': 'Запрашивает разрешение на геолокацию и показывает ближайшие филиалы',
-    'booking.home.openMap': 'Открыть карту филиалов',
     'booking.home.openMapHint': 'Открывает карту филиалов',
     'booking.home.nearbyOpenHint': 'Открыть запись в этот бизнес',
     'booking.home.nearbyUnavailableHint': 'Бизнес пока недоступен для записи',
@@ -165,15 +134,11 @@ export const bookingRu = {
     'booking.home.nearby.idle': 'Разрешите геолокацию, и мы покажем ближайшие филиалы с учётом расстояния.',
     'booking.home.loadingData': 'Загружаем данные...',
     'booking.home.loadErrorTitle': 'Не удалось загрузить список',
-    'booking.home.emptyFilteredTitle': 'Ничего не найдено',
-    'booking.home.emptyFilteredMessage': 'Измените параметры поиска или сбросьте фильтры.',
     'booking.home.emptyTitle': 'Пока нет доступных бизнесов',
     'booking.home.emptyMessage': 'Список появится здесь, как только будут доступные варианты.',
-    'booking.home.resetFilters': 'Сбросить фильтры',
     'booking.home.bookAt': 'Записаться в {name}',
     'booking.home.a11y.categories': 'Категории: {list}',
     'booking.home.a11y.address': 'Адрес: {address}',
-    'booking.home.a11y.phone': 'Телефон: {phone}',
 
     // MapScreen
     'booking.map.unavailableTitle': 'Карта недоступна',

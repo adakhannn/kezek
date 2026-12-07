@@ -26,14 +26,6 @@ export const bookingKy: Record<keyof typeof bookingRu, string> = {
     'booking.error.guestCaptchaSignIn': 'Аккаунтсуз жазылуу азыр сайтта гана жеткиликтүү. Бул жерден жазылуу үчүн тиркемеге кириңиз.',
 
     // BookingProgressIndicator
-    'booking.progress.stepOf': 'Кадам {current} / {total}',
-    'booking.progress.stepHint': 'Брондоонун ушул кадамына кайтарат',
-    'booking.progress.branch': 'Филиал',
-    'booking.progress.service': 'Кызмат',
-    'booking.progress.staff': 'Кызматкер',
-    'booking.progress.date': 'Күн',
-    'booking.progress.time': 'Убакыт',
-    'booking.progress.confirm': 'Ырастоо',
 
     // BookingScreen
     'booking.screen.title': 'Жазылуу',
@@ -42,8 +34,6 @@ export const bookingKy: Record<keyof typeof bookingRu, string> = {
 
     // Step 1: branch
     'booking.step1.notFoundMessage': 'Тизмеге кайтып, башка бизнести тандап көрүңүз.',
-    'booking.step1.promotions': 'Акциялар',
-    'booking.step1.promotionFallback': 'Акция',
     'booking.step1.emptyTitle': 'Жеткиликтүү филиалдар жок',
     'booking.step1.emptyMessage': 'Бизнес тандалгандан кийин бул жерде жазылуу үчүн филиалдар пайда болот.',
 
@@ -59,14 +49,10 @@ export const bookingKy: Record<keyof typeof bookingRu, string> = {
 
     // Step 4: date
     'booking.step4.today': 'Бүгүн',
-    'booking.step4.dayOff': 'Дем алыш',
 
     // Step 5: time
     'booking.step5.loading': 'Бош убакыт жүктөлүүдө...',
     'booking.step5.errorHint': 'Башка күндү тандап же тизмени жаңылап көрүңүз.',
-    'booking.step5.emptyTitle': 'Бош убакыт жок',
-    'booking.step5.emptyMessage': 'Башка күндү тандап көрүңүз.',
-    'booking.step5.chooseOtherDate': 'Башка күндү тандоо',
     'booking.slots.error.unknown': 'Бош убакытты жүктөө мүмкүн болгон жок. Башка күндү же кызматкерди тандаңыз.',
     'booking.slots.error.masterNotAssigned': 'Тандалган күнгө кызматкер бул филиалга байланышкан эмес. Башка күндү же кызматкерди тандаңыз.',
     'booking.slots.error.noSchedule': 'Тандалган күнгө кызматкердин графиги жок. Башка күндү тандаңыз.',
@@ -75,11 +61,8 @@ export const bookingKy: Record<keyof typeof bookingRu, string> = {
 
     // Step 6: confirmation
     'booking.step6.offline': 'Интернет жок кезде жазылуу түзүүгө болбойт. Байланыш калыбына келишин күтө туруңуз.',
-    'booking.step6.business': 'Бизнес',
     'booking.step6.service': 'Кызмат',
     'booking.step6.staff': 'Кызматкер',
-    'booking.step6.dateTime': 'Дата жана убакыт',
-    'booking.confirm.created': 'Жазылуу түзүлдү!',
     'booking.confirm.offlineError': 'Интернет байланышы жок. Жазылуу түзүлгөн жок. Байланышты текшерип, кайра аракет кылыңыз.',
     'booking.confirm.failed': 'Жазылууну түзүү мүмкүн болгон жок. Кайра аракет кылыңыз.',
     'booking.confirm.selectTime': 'Убакытты тандаңыз',
@@ -90,7 +73,6 @@ export const bookingKy: Record<keyof typeof bookingRu, string> = {
     'booking.error.loadServices': 'Кызматтарды жүктөө мүмкүн болгон жок',
     'booking.error.loadStaff': 'Кызматкерлерди жүктөө мүмкүн болгон жок',
     'booking.step2.multiHint': 'Бир нече кызматты тандасаңыз болот: алар бир кызматкерде катары менен өтөт.',
-    'booking.step2.selectedCount': 'Тандалды: {count}',
     'booking.step3.anyMaster': 'Каалаган чебер',
     'booking.step3.anyMasterHint': 'Бардык бош убакытты көрсөтөбүз',
     'booking.step5.otherBranchTitle': 'Бул күнү кызматкер башка филиалда иштейт',
@@ -114,9 +96,6 @@ export const bookingKy: Record<keyof typeof bookingRu, string> = {
     'booking.signIn.cta': 'Кирип жазылуу',
 
     // Home: header, search and list
-    'booking.home.heroTitle': 'Өзүңүзгө ылайыктуу кызматты табыңыз',
-    'booking.home.heroSubtitle': 'Ош шаарындагы салондорго жана студияларга бир нече басуу менен жазылыңыз — чалуусуз жана кат алышуусуз',
-    'booking.home.searchPlaceholder': 'Аталышы же дареги боюнча издөө...',
     'booking.home.clearSearch': 'Издөөнү тазалоо',
     'booking.home.loadingMore': 'Дагы жүктөп жатабыз...',
 
@@ -130,7 +109,6 @@ export const bookingKy: Record<keyof typeof bookingRu, string> = {
     'booking.home.openAllLabel': 'Бардык жазылууларды ачуу',
     'booking.home.openAllHint': 'Жазылуулар тизмеси бар кабинетти ачат',
     'booking.home.openBookingHint': 'Жазылуунун деталдарын ачат',
-    'booking.home.recentTitle': 'Акыркы жерлер',
     'booking.home.recentPlaceLabel': 'Акыркы жер: {name}',
     'booking.home.openBusinessHint': 'Бул бизнеске жазылууну ачат',
     'booking.home.a11y.branch': 'Филиал: {name}',
@@ -139,18 +117,9 @@ export const bookingKy: Record<keyof typeof bookingRu, string> = {
     'booking.home.a11y.status': 'Статус: {status}',
 
     // Home: categories, nearby branches and businesses
-    'booking.home.categoriesTitle': 'Популярдуу категориялар',
     'booking.home.categoryAll': 'Баары',
-    'booking.home.categoryLabel': 'Категория {label}',
     'booking.home.categoryHint': 'Бизнестер тизмесин категория боюнча чыпкалайт',
-    'booking.home.nearbyTitle': 'Жакынкы филиалдар',
     'booking.home.nearbyEmpty': '20 км аралыкта эч нерсе табылган жок. Төмөнкү жалпы тизмеден бизнести тандасаңыз болот.',
-    'booking.home.nearbySearching': 'Жакындан издеп жатабыз...',
-    'booking.home.nearbyFind': 'Жакындан табуу',
-    'booking.home.nearbyRefresh': 'Жайгашкан жерди жаңылоо',
-    'booking.home.nearbyFindLabel': 'Жакынкы филиалдарды табуу',
-    'booking.home.nearbyFindHint': 'Жайгашкан жерге уруксат сурап, жакынкы филиалдарды көрсөтөт',
-    'booking.home.openMap': 'Филиалдар картасын ачуу',
     'booking.home.openMapHint': 'Филиалдардын картасын ачат',
     'booking.home.nearbyOpenHint': 'Бул бизнеске жазылууну ачуу',
     'booking.home.nearbyUnavailableHint': 'Бул бизнеске азырынча жазылууга болбойт',
@@ -165,15 +134,11 @@ export const bookingKy: Record<keyof typeof bookingRu, string> = {
     'booking.home.nearby.idle': 'Геолокацияга уруксат бериңиз, ошондо жакынкы филиалдарды аралыгы менен көрсөтөбүз.',
     'booking.home.loadingData': 'Маалыматтарды жүктөп жатабыз...',
     'booking.home.loadErrorTitle': 'Тизмени жүктөө мүмкүн болгон жок',
-    'booking.home.emptyFilteredTitle': 'Эч нерсе табылган жок',
-    'booking.home.emptyFilteredMessage': 'Издөө параметрлерин өзгөртүңүз же чыпкаларды тазалаңыз.',
     'booking.home.emptyTitle': 'Азырынча жеткиликтүү бизнестер жок',
     'booking.home.emptyMessage': 'Жеткиликтүү варианттар пайда болгондо тизме ушул жерде көрүнөт.',
-    'booking.home.resetFilters': 'Чыпкаларды тазалоо',
     'booking.home.bookAt': '{name} бизнесине жазылуу',
     'booking.home.a11y.categories': 'Категориялар: {list}',
     'booking.home.a11y.address': 'Дарек: {address}',
-    'booking.home.a11y.phone': 'Телефон: {phone}',
 
     // MapScreen
     'booking.map.unavailableTitle': 'Карта жеткиликсиз',

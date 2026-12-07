@@ -26,14 +26,6 @@ export const bookingEn: Record<keyof typeof bookingRu, string> = {
     'booking.error.guestCaptchaSignIn': 'Booking without an account is currently available on the website only. Sign in to the app to book here.',
 
     // BookingProgressIndicator
-    'booking.progress.stepOf': 'Step {current} of {total}',
-    'booking.progress.stepHint': 'Returns to this booking step',
-    'booking.progress.branch': 'Branch',
-    'booking.progress.service': 'Service',
-    'booking.progress.staff': 'Master',
-    'booking.progress.date': 'Date',
-    'booking.progress.time': 'Time',
-    'booking.progress.confirm': 'Confirmation',
 
     // BookingScreen
     'booking.screen.title': 'Booking',
@@ -42,8 +34,6 @@ export const bookingEn: Record<keyof typeof bookingRu, string> = {
 
     // Step 1: branch
     'booking.step1.notFoundMessage': 'Go back to the list and choose another business.',
-    'booking.step1.promotions': 'Promotions',
-    'booking.step1.promotionFallback': 'Promotion',
     'booking.step1.emptyTitle': 'No branches available',
     'booking.step1.emptyMessage': 'Once a business is chosen, its branches for booking appear here.',
 
@@ -59,14 +49,10 @@ export const bookingEn: Record<keyof typeof bookingRu, string> = {
 
     // Step 4: date
     'booking.step4.today': 'Today',
-    'booking.step4.dayOff': 'Day off',
 
     // Step 5: time
     'booking.step5.loading': 'Loading available times...',
     'booking.step5.errorHint': 'Try another date or refresh the list.',
-    'booking.step5.emptyTitle': 'No available times',
-    'booking.step5.emptyMessage': 'Try another date.',
-    'booking.step5.chooseOtherDate': 'Choose another date',
     'booking.slots.error.unknown': 'Could not load the free times. Try another day or master.',
     'booking.slots.error.masterNotAssigned': 'On the selected date, the master is not assigned to this branch. Try selecting another day or master.',
     'booking.slots.error.noSchedule': 'The selected master has no schedule for the selected day. Choose another day.',
@@ -75,11 +61,8 @@ export const bookingEn: Record<keyof typeof bookingRu, string> = {
 
     // Step 6: confirmation
     'booking.step6.offline': 'You cannot create a booking while offline. Wait until the connection is back.',
-    'booking.step6.business': 'Business',
     'booking.step6.service': 'Service',
     'booking.step6.staff': 'Master',
-    'booking.step6.dateTime': 'Date and time',
-    'booking.confirm.created': 'Booking created!',
     'booking.confirm.offlineError': 'No internet connection. The booking was not created. Check the connection and try again.',
     'booking.confirm.failed': 'Could not create the booking. Please try again.',
     'booking.confirm.selectTime': 'Choose a time',
@@ -90,7 +73,6 @@ export const bookingEn: Record<keyof typeof bookingRu, string> = {
     'booking.error.loadServices': 'Could not load the services',
     'booking.error.loadStaff': 'Could not load the masters',
     'booking.step2.multiHint': 'You can choose several services: one master does them one after another.',
-    'booking.step2.selectedCount': 'Selected: {count}',
     'booking.step3.anyMaster': 'Any master',
     'booking.step3.anyMasterHint': "We'll show every free time",
     'booking.step5.otherBranchTitle': 'On this day the master works at another branch',
@@ -114,9 +96,6 @@ export const bookingEn: Record<keyof typeof bookingRu, string> = {
     'booking.signIn.cta': 'Sign in and book',
 
     // Home: header, search and list
-    'booking.home.heroTitle': 'Find your service',
-    'booking.home.heroSubtitle': 'Book salons and studios in Osh in a couple of taps — no calls or messages',
-    'booking.home.searchPlaceholder': 'Search by name or address...',
     'booking.home.clearSearch': 'Clear search',
     'booking.home.loadingMore': 'Loading more...',
 
@@ -130,7 +109,6 @@ export const bookingEn: Record<keyof typeof bookingRu, string> = {
     'booking.home.openAllLabel': 'Open all bookings',
     'booking.home.openAllHint': 'Opens your account with the list of bookings',
     'booking.home.openBookingHint': 'Opens the booking details',
-    'booking.home.recentTitle': 'Recent places',
     'booking.home.recentPlaceLabel': 'Recent place: {name}',
     'booking.home.openBusinessHint': 'Opens booking at this business',
     'booking.home.a11y.branch': 'Branch: {name}',
@@ -139,18 +117,9 @@ export const bookingEn: Record<keyof typeof bookingRu, string> = {
     'booking.home.a11y.status': 'Status: {status}',
 
     // Home: categories, nearby branches and businesses
-    'booking.home.categoriesTitle': 'Popular categories',
     'booking.home.categoryAll': 'All',
-    'booking.home.categoryLabel': 'Category {label}',
     'booking.home.categoryHint': 'Filters the business list by category',
-    'booking.home.nearbyTitle': 'Nearest branches',
     'booking.home.nearbyEmpty': 'Nothing found within 20 km. You can choose a business from the list below.',
-    'booking.home.nearbySearching': 'Searching nearby...',
-    'booking.home.nearbyFind': 'Find nearby',
-    'booking.home.nearbyRefresh': 'Update location',
-    'booking.home.nearbyFindLabel': 'Find the nearest branches',
-    'booking.home.nearbyFindHint': 'Asks for location permission and shows the nearest branches',
-    'booking.home.openMap': 'Open the branches map',
     'booking.home.openMapHint': 'Opens the map of branches',
     'booking.home.nearbyOpenHint': 'Open booking at this business',
     'booking.home.nearbyUnavailableHint': 'This business is not open for booking yet',
@@ -165,15 +134,11 @@ export const bookingEn: Record<keyof typeof bookingRu, string> = {
     'booking.home.nearby.idle': 'Allow location access and we will show the nearest branches by distance.',
     'booking.home.loadingData': 'Loading data...',
     'booking.home.loadErrorTitle': 'Could not load the list',
-    'booking.home.emptyFilteredTitle': 'Nothing found',
-    'booking.home.emptyFilteredMessage': 'Change the search or reset the filters.',
     'booking.home.emptyTitle': 'No businesses available yet',
     'booking.home.emptyMessage': 'The list appears here as soon as options are available.',
-    'booking.home.resetFilters': 'Reset filters',
     'booking.home.bookAt': 'Book at {name}',
     'booking.home.a11y.categories': 'Categories: {list}',
     'booking.home.a11y.address': 'Address: {address}',
-    'booking.home.a11y.phone': 'Phone: {phone}',
 
     // MapScreen
     'booking.map.unavailableTitle': 'The map is unavailable',

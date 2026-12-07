@@ -44,7 +44,6 @@ describe('semantic theme contrast', () => {
         ['primary gradient start', colors.text.light, colors.brand.primaryFrom],
         ['primary gradient end', colors.text.light, colors.brand.primaryTo],
         ['danger CTA', colors.text.dangerButton, colors.status.danger],
-        ['WhatsApp CTA', colors.auth.whatsAppButtonText, colors.auth.whatsAppButtonBackground],
     ])('%s is at least WCAG AA for normal text', (_name, foreground, background) => {
         expect(contrastRatio(foreground, background)).toBeGreaterThanOrEqual(4.5);
     });
@@ -74,8 +73,8 @@ describe('semantic theme contrast', () => {
         },
     );
 
-    test('Telegram CTA remains readable over its translucent auth surface', () => {
-        const telegramSurface = composite('#60a5fa', colors.auth.shellCardBackground, 0.16);
+    test('Telegram CTA remains readable over its translucent surface on a card', () => {
+        const telegramSurface = composite('#60a5fa', colors.surface.card, 0.16);
         expect(contrastRatio(colors.auth.telegramButtonText, telegramSurface)).toBeGreaterThanOrEqual(4.5);
     });
 

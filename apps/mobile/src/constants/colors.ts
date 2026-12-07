@@ -9,21 +9,12 @@ export const colors = {
         /** The logo gradient. ONLY the logo, the booking progress line, the success ring, the sign-in mark. */
         ribbon: ['#fc9619', '#e32790', '#6d35d0'] as const,
     },
+    /** Messenger brand colours: Telegram (the Profile «Подключить Telegram» button, sign-in icon) and the WhatsApp icon. */
     auth: {
-        shellBackground: '#030712',
-        shellCardBackground: '#111827',
-        shellCardBorder: '#243047',
-        methodsDivider: '#243047',
-        googleButtonBackground: '#1a2235',
-        googleButtonBorder: '#374151',
         telegramButtonBackground: 'rgba(96, 165, 250, 0.16)',
         telegramButtonBorder: '#229ED9',
         telegramButtonText: '#38bdf8',
-        telegramStateCardBackground: '#1a2235',
-        telegramStateCardBorder: '#243047',
-        whatsAppButtonBackground: '#25D366',
         whatsAppButtonBorder: '#25D366',
-        whatsAppButtonText: '#0f1522',
     },
     accent: {
         primary: '#4f46e5',

@@ -1,6 +1,5 @@
 import { StyleSheet } from 'react-native';
 
-import { MIN_TOUCH_TARGET } from '../../constants/accessibility';
 import { colors } from '../../constants/colors';
 import { radii, space, surface, typeScale } from '../../constants/theme';
 
@@ -96,5 +95,4 @@ export const styles = StyleSheet.create({
     cancelText: { color: colors.tone.danger.fg },
 
     skeletonTiles: { flexDirection: 'row', gap: space.sm },
-    skeletonTile: { flex: 1, minHeight: MIN_TOUCH_TARGET },
 });

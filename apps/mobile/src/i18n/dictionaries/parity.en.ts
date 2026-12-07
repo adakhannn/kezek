@@ -279,12 +279,9 @@ export const parityEn: Record<keyof typeof parityRu, string> = {
     'parity.staffServices.priceToValue': 'up to {price} som',
 
     // Workspaces (web cabinet banner, /select-cabinet, /select-business)
-    'parity.workspaces.alsoHasAccess': 'You also have access to:',
     'parity.workspaces.dashboard': 'Business dashboard',
     'parity.workspaces.staff': 'Staff workspace',
     'parity.workspaces.adminOnWeb': 'The Kezek admin panel opens on the website.',
-    'parity.workspaces.forBusiness': 'For businesses and teams',
-    'parity.workspaces.forBusinessHint': 'Create your business page, set up services, and free your team from manual booking in messengers.',
     'parity.workspaces.connectBusiness': 'Add your business',
     'parity.workspaces.joinBusiness': 'Join a team',
     'parity.home.businessTitle': 'Manage bookings and schedules in one place',

@@ -282,12 +282,9 @@ export const parityRu = {
     'parity.staffServices.priceToValue': 'до {price} сом',
 
     // Workspaces (web cabinet banner, /select-cabinet, /select-business)
-    'parity.workspaces.alsoHasAccess': 'У вас также есть доступ к:',
     'parity.workspaces.dashboard': 'Кабинет бизнеса',
     'parity.workspaces.staff': 'Кабинет сотрудника',
     'parity.workspaces.adminOnWeb': 'Админ-панель Kezek открывается на сайте.',
-    'parity.workspaces.forBusiness': 'Для бизнеса и команды',
-    'parity.workspaces.forBusinessHint': 'Создайте страницу бизнеса, настройте услуги и освободите команду от ручной записи в мессенджерах.',
     'parity.workspaces.connectBusiness': 'Подключить бизнес',
     'parity.workspaces.joinBusiness': 'Присоединиться к команде',
     'parity.home.businessTitle': 'Принимайте записи и управляйте расписанием в одном месте',

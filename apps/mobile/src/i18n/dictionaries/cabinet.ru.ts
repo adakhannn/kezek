@@ -87,7 +87,6 @@ export const cabinetRu = {
     'cabinet.sync.pending': 'Синхронизация ожидается',
     'cabinet.overview.upcomingFallback': 'Предстоящая запись',
     'cabinet.overview.empty': 'Записей пока нет',
-    'cabinet.overview.when': '{date} в {time}',
     'cabinet.overview.emptyHint': 'Когда появится новая запись, здесь будет быстрый ориентир по следующему визиту.',
     'cabinet.stats.upcoming': 'Предстоящие',
     'cabinet.stats.history': 'Прошедшие',
@@ -114,8 +113,6 @@ export const cabinetRu = {
     'cabinet.card.noBusiness': 'Бизнес не указан',
     'cabinet.card.visitDate': 'Дата визита',
     'cabinet.card.nextVisit': 'Следующий визит',
-    'cabinet.card.staffPending': 'Мастер уточняется',
-    'cabinet.card.addressPending': 'Адрес появится в деталях',
     'cabinet.card.historyHint': 'Откройте, чтобы посмотреть детали и статус визита.',
     'cabinet.card.upcomingHint': 'Откройте карточку, чтобы посмотреть детали и подготовиться к визиту.',
 
@@ -127,13 +124,8 @@ export const cabinetRu = {
     'cabinet.details.cancelMessage': 'Салон получит уведомление.',
     'cabinet.details.cancelConfirm': 'Отменить запись',
     'cabinet.details.cancelKeep': 'Не отменять',
-    'cabinet.details.business': 'Бизнес',
     'cabinet.details.staff': 'Мастер',
     'cabinet.details.branch': 'Филиал',
-    'cabinet.details.status': 'Статус',
-    'cabinet.details.when': 'Дата и время',
-    'cabinet.details.duration': 'Продолжительность: {minutes} мин',
-    'cabinet.details.price': 'Стоимость',
     'cabinet.details.priceRange': '{from}–{to} сом',
     'cabinet.details.priceFrom': 'от {from} сом',
     'cabinet.details.priceTo': 'до {to} сом',
@@ -165,12 +157,6 @@ export const cabinetRu = {
     'cabinet.details.whatsappError': 'Не удалось открыть WhatsApp',
 
     // components/BookingCancelButton.tsx (leaving the booking flow)
-    'cabinet.flowCancel.title': 'Отменить бронирование?',
-    'cabinet.flowCancel.message': 'Все выбранные данные будут потеряны.',
-    'cabinet.flowCancel.confirm': 'Отменить',
-    'cabinet.flowCancel.keep': 'Продолжить',
-    'cabinet.flowCancel.label': 'Закрыть бронирование',
-    'cabinet.flowCancel.hint': 'Открывает подтверждение отмены бронирования',
 
     // screens/ProfileScreen.tsx, screens/profile
     'cabinet.profile.loading': 'Загружаем данные...',
@@ -270,8 +256,6 @@ export const cabinetRu = {
     'cabinet.invitations.error': 'Не удалось обработать приглашение',
     // Cabinet cards and history paging (C11, B11)
     'cabinet.card.promotion': 'Акция',
-    'cabinet.card.paidWithPackage': 'Пакет',
-    'cabinet.card.finalAmount': '{amount} сом',
     'cabinet.card.reviewed': 'Отзыв: {rating} из 5',
     'cabinet.bookings.loadingMore': 'Загружаем ещё записи...',
     'cabinet.bookings.loadMore': 'Показать ещё',

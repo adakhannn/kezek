@@ -176,5 +176,4 @@ const styles = StyleSheet.create({
     },
     blockersTitle: { ...typeScale.callout, color: colors.tone.warning.fg },
     blocker: { ...typeScale.caption, color: colors.text.secondary },
-    muted: { ...typeScale.caption, color: colors.text.secondary },
 });

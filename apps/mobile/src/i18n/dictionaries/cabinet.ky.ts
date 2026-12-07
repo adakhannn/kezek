@@ -83,7 +83,6 @@ export const cabinetKy: Record<keyof typeof cabinetRu, string> = {
     'cabinet.sync.pending': 'Шайкештирүү күтүлүүдө',
     'cabinet.overview.upcomingFallback': 'Алдыдагы жазылуу',
     'cabinet.overview.empty': 'Азырынча жазылуулар жок',
-    'cabinet.overview.when': '{date}, саат {time}',
     'cabinet.overview.emptyHint': 'Жаңы жазылуу пайда болгондо, бул жерде кийинки визитиңиз тууралуу кыскача маалымат көрүнөт.',
     'cabinet.stats.upcoming': 'Алдыда тургандар',
     'cabinet.stats.history': 'Өткөндөр',
@@ -110,8 +109,6 @@ export const cabinetKy: Record<keyof typeof cabinetRu, string> = {
     'cabinet.card.noBusiness': 'Бизнес көрсөтүлгөн эмес',
     'cabinet.card.visitDate': 'Визиттин күнү',
     'cabinet.card.nextVisit': 'Кийинки визит',
-    'cabinet.card.staffPending': 'Мастер такталууда',
-    'cabinet.card.addressPending': 'Дарек деталдарда көрүнөт',
     'cabinet.card.historyHint': 'Визиттин деталдарын жана абалын көрүү үчүн ачыңыз.',
     'cabinet.card.upcomingHint': 'Деталдарды көрүп, визитке даярдануу үчүн карточканы ачыңыз.',
 
@@ -123,13 +120,8 @@ export const cabinetKy: Record<keyof typeof cabinetRu, string> = {
     'cabinet.details.cancelMessage': 'Салонго билдирүү барат.',
     'cabinet.details.cancelConfirm': 'Жазылууну жокко чыгаруу',
     'cabinet.details.cancelKeep': 'Жокко чыгарбоо',
-    'cabinet.details.business': 'Бизнес',
     'cabinet.details.staff': 'Мастер',
     'cabinet.details.branch': 'Филиал',
-    'cabinet.details.status': 'Статус',
-    'cabinet.details.when': 'Күнү жана убактысы',
-    'cabinet.details.duration': 'Узактыгы: {minutes} мүн',
-    'cabinet.details.price': 'Баасы',
     'cabinet.details.priceRange': '{from}–{to} сом',
     'cabinet.details.priceFrom': '{from} сомдон баштап',
     'cabinet.details.priceTo': '{to} сомго чейин',
@@ -161,12 +153,6 @@ export const cabinetKy: Record<keyof typeof cabinetRu, string> = {
     'cabinet.details.whatsappError': 'WhatsApp\'ты ачуу мүмкүн болгон жок',
 
     // components/BookingCancelButton.tsx (leaving the booking flow)
-    'cabinet.flowCancel.title': 'Брондоону жокко чыгарасызбы?',
-    'cabinet.flowCancel.message': 'Тандалган бардык маалыматтар жоголот.',
-    'cabinet.flowCancel.confirm': 'Жокко чыгаруу',
-    'cabinet.flowCancel.keep': 'Улантуу',
-    'cabinet.flowCancel.label': 'Брондоону жабуу',
-    'cabinet.flowCancel.hint': 'Брондоону жокко чыгарууну ырастоо терезесин ачат',
 
     // screens/ProfileScreen.tsx, screens/profile
     'cabinet.profile.loading': 'Маалыматтар жүктөлүүдө...',
@@ -266,8 +252,6 @@ export const cabinetKy: Record<keyof typeof cabinetRu, string> = {
     'cabinet.invitations.error': 'Чакырууну иштетүү мүмкүн болгон жок',
     // Cabinet cards and history paging (C11, B11)
     'cabinet.card.promotion': 'Акция',
-    'cabinet.card.paidWithPackage': 'Пакет',
-    'cabinet.card.finalAmount': '{amount} сом',
     'cabinet.card.reviewed': 'Пикир: 5тен {rating}',
     'cabinet.bookings.loadingMore': 'Дагы жазылуулар жүктөлүүдө...',
     'cabinet.bookings.loadMore': 'Дагы көрсөтүү',
