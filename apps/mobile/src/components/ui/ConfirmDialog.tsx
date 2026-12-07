@@ -4,6 +4,7 @@ import { colors } from '../../constants/colors';
 import { useLanguage } from '../../i18n';
 import Button from './Button';
 import MotionPressable from './MotionPressable';
+import { FONT_FAMILY } from '../../constants/theme';
 
 type ConfirmDialogProps = {
     visible: boolean;
@@ -82,12 +83,14 @@ const styles = StyleSheet.create({
         ...colors.shadow.lg,
     },
     title: {
+        fontFamily: FONT_FAMILY,
         fontSize: 20,
         fontWeight: '700',
         color: colors.text.primary,
     },
     message: {
         marginTop: colors.layout.space3,
+        fontFamily: FONT_FAMILY,
         fontSize: 14,
         lineHeight: 20,
         color: colors.text.secondary,

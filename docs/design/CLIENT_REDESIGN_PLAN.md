@@ -144,26 +144,17 @@ App and website pairs (A1↔W1/W2, A2↔W3, A3↔W4, A4↔W5) should be reviewed
 
 ---
 
-## Status — app packages (paused 2026-12-07)
+## Status — app packages (resumed 2026-12-08)
 
-The owner asked for a stopping point on 2026-12-07; the app work resumes from here. Lead decisions already made: **D1 = yes** (one 5-step order on both platforms, the review step is the confirmation, then «Вы записаны»), **D2 = yes** (the shared primary `Button` becomes solid accent `#4f46e5` with white text everywhere, staff and owner screens included).
+Lead decisions already made: **D1 = yes** (one 5-step order on both platforms, the review step is the confirmation, then «Вы записаны»), **D2 = yes** (the shared primary `Button` is solid accent `#4f46e5` with white text everywhere, staff and owner screens included).
 
-**Done:** nothing user-visible yet.
+**A0 — done** (slice 1 `d798087e`, slice 2 `feat(mobile): A0 slice 2 …`). Needs an EAS build to be seen: Reanimated, worklets and expo-haptics are native.
 
-**In progress: A0, slice 1 of 2 shipped** (`d798087e`, `chore(mobile): A0 slice 1 …`):
+- Slice 1: `react-native-reanimated` ~4.1.7 + `react-native-worklets` 0.5.1, `expo-haptics`, `expo-font` with static Geist 400–700 (one family `Geist`), `assets/logo-wordmark*.png` and `logo-mark*.png`.
+- Slice 2: Jest mocks for Reanimated (hand-written, `useReducedMotion` is a `jest.fn`) and expo-haptics in `jest.setup.js`; `src/lib/haptics.ts` (guarded lazy require: a no-op on a build without the module); tokens `colors.brand.ribbon`, `colors.accent.fill/fillPressed/onFill/text`, `colors.selected`, `colors.tone.promo`, `colors.monogram` (all pairs in `themeContrast.test.ts`); `typeScale` per direction §2.3 with `fontFamily: 'Geist'` and a `tabular` helper; `typography.ts` and the components with raw sizes (Button, Badge, ChipGroup, EmptyState, FeedbackBanner, Input, ConfirmDialog, SegmentedTabs, navigation header/tab labels) use Geist; `motion.ts` tokens + `reEasing` / `cssEasing`. Primitives: `Button` primary solid (pressed `#4338ca`, loading keeps its label and width, disabled grey, no shadow); `MotionPressable` on Reanimated (0.97 / 120 ms, opacity-only with reduced motion, `animateColors`); `Skeleton` on Reanimated (still with reduced motion); `ChipGroup` select motion + haptic; `RadioRow`/`CheckboxRow` one accent selection style + haptic; new `OptionRow`; `Avatar` muted palette + image fade-in; new `EnterView`, `RibbonProgress`, `SuccessCheck`, `SalonLogo`, `DayStrip`, `SlotGrid`, `motionPresets.ts`, `monogram.ts`; `Logo` `variant` `full | wordmark | mark`. Tests: `src/__tests__/components/clientDesignPrimitives.test.tsx`; `docs/mobile/UI_GUIDE.md` §2, §3, §3a.
+- Visible after the build: every primary button in the app (client, staff, owner) is solid indigo instead of the indigo→pink gradient; Geist replaces the system font where the type scale or the listed components set the size; chips fade their colour and tick on selection.
 
-- `react-native-reanimated` ~4.1.7 + `react-native-worklets` 0.5.1, `expo-haptics`, `expo-font` in `apps/mobile/package.json`. `babel-preset-expo` adds the worklets Babel plugin by itself, so `babel.config.js` stays unchanged.
-- Geist Regular/Medium/SemiBold/Bold static TTFs in `apps/mobile/assets/fonts/` (OFL, v1.800, Kyrgyz letters covered; `provenance.json`), embedded by the `expo-font` plugin in `app.json` as one Android XML family `Geist` with weights 400–700 and as iOS fonts. Code then uses `fontFamily: 'Geist'` + `fontWeight`.
-- `assets/logo-wordmark{,@2x,@3x}.png` (logo without «CRM СИСТЕМА») and `assets/logo-mark{,@2x,@3x}.png` (people mark only).
-- No code imports any of this yet: the app looks the same. The next EAS build carries the native modules. Gates: tsc, jest (134 suites), the pre-commit catalog/OpenAPI/i18n/encoding checks, `expo export --platform android` all pass. expo-doctor reports only the two problems that were there before (patch-version drift of expo/expo-constants/expo-dev-client/expo-web-browser/babel-preset-expo, and metro `watchFolders`).
-
-**Next steps (A0 slice 2, then A1 → A2a/A2b → A3 → A4 → A9):**
-
-1. Jest mocks in `apps/mobile/jest.setup.js`: a small hand-written `react-native-reanimated` mock (the package's own `mock.js` imports the full library), covering `Animated.View/Text`, `useSharedValue`, `useAnimatedStyle`, `withTiming/withSpring/withDelay/withSequence/withRepeat`, `Easing.bezier`, `useReducedMotion` (a `jest.fn`), and layout-animation builders. Also an `expo-haptics` mock.
-2. `src/lib/haptics.ts`: a guarded `require('expo-haptics')`, so a dev client built before this slice does not crash on import.
-3. Tokens: `colors.brand.ribbon` `#fc9619 → #e32790 → #6d35d0`, `colors.tone.promo`, `accent.text #a5b4fc`, `selected` fill/border, a six-hue muted monogram palette (add every pair to `themeContrast.test.ts`). `theme.ts` type scale per direction §2.3 with `fontFamily: 'Geist'`, plus a `tabular` helper. `typography.ts` and the components that set raw `fontSize` (`Button`, `Badge`, `ChipGroup`, `EmptyState`, `FeedbackBanner`, `Input`, `ConfirmDialog`, `SegmentedTabs`, nav header/tab styles) get the family too. `motion.ts` gets the §2.7 tokens with Reanimated easings.
-4. Primitives: `Button` primary solid (pressed `#4338ca`, the loading spinner placed absolutely so the width stays the same, disabled stays grey); `MotionPressable` and `Skeleton` on Reanimated with reduced motion; `ChipGroup` and `SelectionRow` with one selection style + selection haptic; `Avatar` with the muted palette and an image fade-in. New: `EnterView`, `RibbonProgress` (an animated width with `LinearGradient` fill, role `progressbar`), `SuccessCheck` (no SVG dependency: a ribbon ring with fade+scale, a check spring), `SalonLogo`, `DayStrip` (56×64 chips with no words; an unavailable day shows its number struck through), `SlotGrid`. `Logo` with `variant` `full | wordmark | mark`. Export them from `ui/index.ts`, add tests in `designSystem.test.tsx`, and update `docs/mobile/UI_GUIDE.md`.
-5. After slice 2: the lead makes an EAS preview build and checks it on the device (press scale, chip selection, skeleton with Android «Remove animations» on/off, primary buttons on staff/owner screens).
+**Next:** A1 (Home, business page, promotions) → A2a/A2b (booking flow, D1 order) → A3 → A4 → A9.
 
 ## Status — website packages (paused 2026-12-07)
 

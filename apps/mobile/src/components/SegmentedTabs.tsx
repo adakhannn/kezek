@@ -2,7 +2,7 @@ import { Pressable, ScrollView, StyleSheet, Text, View } from 'react-native';
 
 import { MIN_TOUCH_TARGET } from '../constants/accessibility';
 import { colors } from '../constants/colors';
-import { layout, radii, space } from '../constants/theme';
+import { FONT_FAMILY, layout, radii, space } from '../constants/theme';
 
 type Tab<T extends string> = { key: T; label: string };
 
@@ -92,6 +92,7 @@ const styles = StyleSheet.create({
         ...colors.shadow.sm,
     },
     label: {
+        fontFamily: FONT_FAMILY,
         fontSize: 15,
         fontWeight: '600',
         color: colors.text.secondary,

@@ -1,9 +1,14 @@
 import { Ionicons } from '@expo/vector-icons';
-import { Pressable, ScrollView, StyleSheet, Text, View, useWindowDimensions, type StyleProp, type ViewStyle } from 'react-native';
+import { ScrollView, StyleSheet, Text, View, useWindowDimensions, type StyleProp, type ViewStyle } from 'react-native';
+
+import Animated, { useReducedMotion } from 'react-native-reanimated';
 
 import { MIN_TOUCH_TARGET } from '../../constants/accessibility';
 import { colors } from '../../constants/colors';
-import { layout, radii, space } from '../../constants/theme';
+import { FONT_FAMILY, layout, radii, space } from '../../constants/theme';
+import { selectionHaptic } from '../../lib/haptics';
+import MotionPressable from './MotionPressable';
+import { selectCheckAnimation } from './motionPresets';
 
 export type ChipItem<T extends string> = { key: T; label: string; count?: number };
 
@@ -32,16 +37,18 @@ type MultiProps<T extends string> = CommonProps<T> & {
 /**
  * Filters and small choices as chips. One line that scrolls sideways (bleeding to the screen
  * edges) so chips never wrap into ragged rows; the selected chip is filled with the accent and
- * carries a check mark.
+ * carries a check mark (`select` motion: 160 ms colour, the check pops in, a selection tick).
  */
 export default function ChipGroup<T extends string>(props: SingleProps<T> | MultiProps<T>) {
     const { options, accessibilityLabel, disabled, style, testID } = props;
     const { width } = useWindowDimensions();
+    const reduceMotion = useReducedMotion();
     // A chip is never wider than the visible row: a long label (a service with its duration)
     // wraps to a second line instead of being cut at the screen edge.
     const chipMaxWidth = props.layout === 'wrap' ? '100%' : Math.max(120, width - 2 * layout.gutter);
     const isSelected = (key: T) => props.multiple ? props.value.includes(key) : props.value === key;
     const toggle = (key: T) => {
+        selectionHaptic();
         if (props.multiple) {
             const next = props.value.includes(key) ? props.value.filter((v) => v !== key) : [...props.value, key];
             props.onChange(next);
@@ -53,30 +60,34 @@ export default function ChipGroup<T extends string>(props: SingleProps<T> | Mult
     const chips = options.map((option) => {
         const selected = isSelected(option.key);
         return (
-            <Pressable
+            <MotionPressable
                 key={option.key}
                 onPress={() => toggle(option.key)}
+                animateColors
                 disabled={disabled}
                 accessibilityRole={props.multiple ? 'checkbox' : 'radio'}
                 accessibilityState={props.multiple ? { checked: selected, disabled: !!disabled } : { selected, checked: selected, disabled: !!disabled }}
                 accessibilityLabel={option.count != null ? `${option.label}, ${option.count}` : option.label}
-                style={({ pressed }) => [
+                style={[
                     styles.chip,
                     { maxWidth: chipMaxWidth },
                     selected ? styles.chipSelected : null,
-                    pressed ? styles.pressed : null,
                     disabled ? styles.disabled : null,
                 ]}
                 testID={testID ? `${testID}-${option.key}` : undefined}
             >
-                {selected ? <Ionicons name="checkmark" size={16} color={colors.text.light} /> : null}
+                {selected ? (
+                    <Animated.View entering={selectCheckAnimation(reduceMotion)}>
+                        <Ionicons name="checkmark" size={16} color={colors.accent.onFill} />
+                    </Animated.View>
+                ) : null}
                 <Text style={[styles.text, selected ? styles.textSelected : null]} numberOfLines={2}>{option.label}</Text>
                 {option.count != null ? (
                     <View style={[styles.count, selected ? styles.countSelected : null]}>
                         <Text style={[styles.countText, selected ? styles.textSelected : null]}>{option.count}</Text>
                     </View>
                 ) : null}
-            </Pressable>
+            </MotionPressable>
         );
     });
 
@@ -118,12 +129,11 @@ const styles = StyleSheet.create({
         borderColor: colors.border.subtle,
         backgroundColor: colors.surface.card,
     },
-    chipSelected: { backgroundColor: colors.accent.primary, borderColor: colors.accent.primary },
-    pressed: { opacity: colors.interactive.pressedOpacity },
+    chipSelected: { backgroundColor: colors.accent.fill, borderColor: colors.accent.fill },
     disabled: { opacity: colors.interactive.disabledOpacity },
-    text: { fontSize: 14, fontWeight: '500', color: colors.text.secondary, flexShrink: 1 },
-    textSelected: { color: colors.text.light, fontWeight: '600' },
+    text: { fontFamily: FONT_FAMILY, fontSize: 14, fontWeight: '500', color: colors.text.secondary, flexShrink: 1 },
+    textSelected: { color: colors.accent.onFill, fontWeight: '600' },
     count: { minWidth: 20, paddingHorizontal: 6, borderRadius: radii.pill, backgroundColor: colors.fill.track, alignItems: 'center' },
     countSelected: { backgroundColor: colors.fill.onAccent },
-    countText: { fontSize: 12, lineHeight: 18, fontWeight: '600', color: colors.text.secondary },
+    countText: { fontFamily: FONT_FAMILY, fontSize: 12, lineHeight: 18, fontWeight: '600', color: colors.text.secondary },
 });

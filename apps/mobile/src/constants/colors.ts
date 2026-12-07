@@ -6,6 +6,8 @@ export const colors = {
         primaryToStrong: '#be185d',
         telegram: '#229ED9',
         whatsapp: '#25D366',
+        /** The logo gradient. ONLY the logo, the booking progress line, the success ring, the sign-in mark. */
+        ribbon: ['#fc9619', '#e32790', '#6d35d0'] as const,
     },
     auth: {
         shellBackground: '#030712',
@@ -30,7 +32,32 @@ export const colors = {
         secondaryStrong: '#be185d',
         indigo: '#6366f1',
         pink: '#ec4899',
+        /** The solid primary action (D2): fill, pressed fill and the text on it. */
+        fill: '#4f46e5',
+        fillPressed: '#4338ca',
+        onFill: '#ffffff',
+        /** Accent as text, links and tap icons on dark surfaces. */
+        text: '#a5b4fc',
     },
+
+    /** A selected row or card (single and multi choice). */
+    selected: {
+        fill: 'rgba(99, 102, 241, 0.16)',
+        border: '#818cf8',
+    },
+
+    /**
+     * Muted fills for a salon monogram and a person's initials, with the text colour on each
+     * (every pair >= 4.5:1, see themeContrast.test.ts). Picked deterministically from the name.
+     */
+    monogram: [
+        { bg: '#272f52', fg: '#c7d2fe' },
+        { bg: '#3b2433', fg: '#fecdd3' },
+        { bg: '#3a2f22', fg: '#fde68a' },
+        { bg: '#1d3a3c', fg: '#99f6e4' },
+        { bg: '#302a4d', fg: '#ddd6fe' },
+        { bg: '#243047', fg: '#e2e8f0' },
+    ] as const,
 
     surface: {
         canvas: '#030712',
@@ -94,6 +121,8 @@ export const colors = {
         danger: { fg: '#f87171', bg: 'rgba(239, 68, 68, 0.14)', border: 'rgba(248, 113, 113, 0.45)' },
         info: { fg: '#7dd3fc', bg: 'rgba(56, 189, 248, 0.14)', border: 'rgba(125, 211, 252, 0.4)' },
         neutral: { fg: '#cbd5e1', bg: 'rgba(148, 163, 184, 0.12)', border: 'rgba(148, 163, 184, 0.3)' },
+        /** Promotions only («-20%», gift). */
+        promo: { fg: '#fdba74', bg: 'rgba(249, 115, 22, 0.14)', border: 'rgba(253, 186, 116, 0.4)' },
     },
 
     /** The brand gradient (primary CTA, active avatar ring, hero accents): [from, to]. */

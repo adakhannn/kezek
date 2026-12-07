@@ -1,35 +1,44 @@
-import { useEffect, useRef } from 'react';
-import { AccessibilityInfo, Animated, StyleSheet, View, type DimensionValue, type StyleProp, type ViewStyle } from 'react-native';
+import { useEffect } from 'react';
+import { StyleSheet, View, type DimensionValue, type StyleProp, type ViewStyle } from 'react-native';
+import Animated, {
+    cancelAnimation,
+    useAnimatedStyle,
+    useReducedMotion,
+    useSharedValue,
+    withRepeat,
+    withSequence,
+    withTiming,
+} from 'react-native-reanimated';
 
 import { colors } from '../../constants/colors';
 import { radii, space } from '../../constants/theme';
 import { useLanguage } from '../../i18n';
 
-/** One pulsing placeholder block. Respects "reduce motion" (no pulse). */
+const PULSE_MS = 650;
+
+/** One pulsing placeholder block. With reduced motion it stays still. */
 export function SkeletonBlock({ width = '100%', height = 14, radius = radii.sm, style }: {
     width?: DimensionValue;
     height?: number;
     radius?: number;
     style?: StyleProp<ViewStyle>;
 }) {
-    const opacity = useRef(new Animated.Value(0.55)).current;
+    const reduceMotion = useReducedMotion();
+    const opacity = useSharedValue(0.55);
     useEffect(() => {
-        let loop: Animated.CompositeAnimation | null = null;
-        let cancelled = false;
-        void AccessibilityInfo.isReduceMotionEnabled?.().then((reduce) => {
-            if (cancelled || reduce) return;
-            loop = Animated.loop(Animated.sequence([
-                Animated.timing(opacity, { toValue: 1, duration: 650, useNativeDriver: true }),
-                Animated.timing(opacity, { toValue: 0.55, duration: 650, useNativeDriver: true }),
-            ]));
-            loop.start();
-        }).catch(() => undefined);
-        return () => {
-            cancelled = true;
-            loop?.stop();
-        };
-    }, [opacity]);
-    return <Animated.View style={[{ width, height, borderRadius: radius, backgroundColor: colors.fill.skeleton, opacity }, style]} />;
+        if (reduceMotion) return undefined;
+        opacity.value = withRepeat(
+            withSequence(withTiming(1, { duration: PULSE_MS }), withTiming(0.55, { duration: PULSE_MS })),
+            -1,
+        );
+        return () => cancelAnimation(opacity);
+    }, [opacity, reduceMotion]);
+    const pulse = useAnimatedStyle(() => ({ opacity: opacity.value }));
+    return (
+        <Animated.View
+            style={[{ width, height, borderRadius: radius, backgroundColor: colors.fill.skeleton }, pulse, style]}
+        />
+    );
 }
 
 /** Placeholder of a list while it loads: `rows` lines with an avatar and two text lines. */

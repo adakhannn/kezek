@@ -11,6 +11,7 @@ import {
 } from 'react-native';
 
 import { colors } from '../../constants/colors';
+import { FONT_FAMILY } from '../../constants/theme';
 
 type InputProps = TextInputProps & {
     label?: string;
@@ -99,6 +100,7 @@ const styles = StyleSheet.create({
         width: '100%',
     },
     label: {
+        fontFamily: FONT_FAMILY,
         fontSize: 14,
         fontWeight: '500',
         color: colors.text.secondary,
@@ -144,6 +146,7 @@ const styles = StyleSheet.create({
         textAlignVertical: 'top',
     },
     affix: {
+        fontFamily: FONT_FAMILY,
         fontSize: 15,
         fontWeight: '500',
         color: colors.text.tertiary,
@@ -154,16 +157,19 @@ const styles = StyleSheet.create({
     },
     input: {
         flex: 1,
+        fontFamily: FONT_FAMILY,
         fontSize: 16,
         color: colors.text.primary,
         paddingVertical: 0,
     },
     error: {
+        fontFamily: FONT_FAMILY,
         fontSize: 12,
         color: colors.status.danger,
         marginTop: 6,
     },
     helperText: {
+        fontFamily: FONT_FAMILY,
         fontSize: 12,
         color: colors.text.secondary,
         marginTop: 6,

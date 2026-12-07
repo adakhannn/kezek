@@ -3,6 +3,7 @@ import { Ionicons } from '@expo/vector-icons';
 import { StyleSheet, Text, View, type StyleProp, type ViewStyle } from 'react-native';
 
 import { colors } from '../../constants/colors';
+import { FONT_FAMILY } from '../../constants/theme';
 
 type EmptyStateProps = {
     icon?: keyof typeof Ionicons.glyphMap;
@@ -79,6 +80,7 @@ const styles = StyleSheet.create({
     },
     title: {
         marginTop: colors.layout.space4,
+        fontFamily: FONT_FAMILY,
         fontSize: 17,
         lineHeight: 22,
         fontWeight: '600',
@@ -86,11 +88,13 @@ const styles = StyleSheet.create({
         textAlign: 'center',
     },
     titleCompact: {
+        fontFamily: FONT_FAMILY,
         fontSize: 16,
     },
     message: {
         maxWidth: 320,
         marginTop: colors.layout.space2,
+        fontFamily: FONT_FAMILY,
         fontSize: 14,
         lineHeight: 20,
         color: colors.text.secondary,

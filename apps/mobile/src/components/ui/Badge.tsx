@@ -2,7 +2,7 @@ import { Ionicons } from '@expo/vector-icons';
 import { StyleSheet, Text, View, type StyleProp, type ViewStyle } from 'react-native';
 
 import { colors } from '../../constants/colors';
-import { radii, space, type Tone } from '../../constants/theme';
+import { FONT_FAMILY, radii, space, type Tone } from '../../constants/theme';
 
 type BadgeProps = {
     label: string;
@@ -54,6 +54,6 @@ const styles = StyleSheet.create({
     badgeMd: { paddingHorizontal: space.md, paddingVertical: 5 },
     pill: { borderWidth: 1, paddingVertical: 2 },
     dot: { width: 6, height: 6, borderRadius: 3 },
-    text: { fontSize: 12, lineHeight: 16, fontWeight: '600' },
-    textMd: { fontSize: 13, lineHeight: 17 },
+    text: { fontFamily: FONT_FAMILY, fontSize: 12, lineHeight: 16, fontWeight: '600' },
+    textMd: { fontFamily: FONT_FAMILY, fontSize: 13, lineHeight: 17 },
 });

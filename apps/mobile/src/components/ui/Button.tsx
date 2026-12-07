@@ -1,8 +1,8 @@
-import type { ReactNode } from 'react';
+import { useState, type ReactNode } from 'react';
 import { ActivityIndicator, StyleSheet, Text, View, type TextStyle, type ViewStyle } from 'react-native';
-import { LinearGradient } from 'expo-linear-gradient';
 
 import { colors } from '../../constants/colors';
+import { FONT_FAMILY } from '../../constants/theme';
 import MotionPressable from './MotionPressable';
 
 type ButtonProps = {
@@ -46,14 +46,9 @@ export default function Button({
     accessibilityHint,
     testID,
 }: ButtonProps) {
+    const [pressed, setPressed] = useState(false);
     const isDisabled = disabled || loading;
     const sizeStyle = size === 'sm' ? styles.buttonSm : size === 'lg' ? styles.buttonLg : styles.buttonMd;
-    const primarySizeStyle =
-        size === 'sm'
-            ? styles.primaryButtonSm
-            : size === 'lg'
-              ? styles.primaryButtonLg
-              : styles.primaryButtonMd;
     const textSizeStyle = size === 'sm' ? styles.textSm : size === 'lg' ? styles.textLg : styles.textMd;
 
     const textStyles = [
@@ -71,23 +66,20 @@ export default function Button({
         textStyle,
     ];
 
+    const spinnerColor =
+        variant === 'primary'
+            ? colors.accent.onFill
+            : variant === 'danger'
+              ? colors.text.dangerButton
+              : variant === 'authWhatsApp'
+                ? colors.auth.whatsAppButtonText
+                : variant === 'authTelegram'
+                  ? colors.auth.telegramButtonText
+                  : colors.accent.text;
+
     const content = (
         <View style={styles.content}>
-            {loading ? (
-                <ActivityIndicator
-                    color={
-                        variant === 'primary'
-                            ? colors.text.light
-                            : variant === 'danger'
-                              ? colors.text.dangerButton
-                              : variant === 'authWhatsApp'
-                                ? colors.auth.whatsAppButtonText
-                                : variant === 'authTelegram'
-                                  ? colors.auth.telegramButtonText
-                                  : colors.accent.primary
-                    }
-                />
-            ) : leadingIcon ? (
+            {leadingIcon && !loading ? (
                 <View
                     style={styles.iconWrap}
                     accessible={false}
@@ -96,8 +88,19 @@ export default function Button({
                     {leadingIcon}
                 </View>
             ) : null}
-            {/* A label never breaks mid-word: it stays on one line and shrinks a little if it must. */}
-            <Text style={textStyles} numberOfLines={1} adjustsFontSizeToFit minimumFontScale={0.8}>{title}</Text>
+            {/* The label stays while loading; the spinner sits in front of it without changing the width. */}
+            <View style={styles.labelWrap}>
+                {loading ? (
+                    <ActivityIndicator
+                        size="small"
+                        color={spinnerColor}
+                        style={styles.spinner}
+                        testID={testID ? `${testID}-spinner` : undefined}
+                    />
+                ) : null}
+                {/* A label never breaks mid-word: it stays on one line and shrinks a little if it must. */}
+                <Text style={textStyles} numberOfLines={1} adjustsFontSizeToFit minimumFontScale={0.8}>{title}</Text>
+            </View>
             {!loading && trailingIcon ? (
                 <View
                     style={styles.iconWrap}
@@ -111,31 +114,29 @@ export default function Button({
     );
 
     if (variant === 'primary') {
+        // D2: one solid accent primary everywhere (no gradient). A disabled one is plainly grey.
+        const greyedOut = disabled && !loading;
         return (
             <MotionPressable
                 onPress={onPress}
+                onPressIn={() => setPressed(true)}
+                onPressOut={() => setPressed(false)}
                 disabled={isDisabled}
                 accessibilityLabel={accessibilityLabel ?? title}
                 accessibilityHint={accessibilityHint}
                 testID={testID}
                 accessibilityState={{ disabled: isDisabled, busy: loading }}
                 style={[
-                    styles.primaryContainer,
-                    primarySizeStyle,
+                    styles.button,
+                    sizeStyle,
+                    styles.primary,
+                    pressed && !isDisabled ? styles.primaryPressed : null,
+                    greyedOut ? styles.primaryDisabled : null,
                     fullWidth && styles.fullWidth,
-                    isDisabled && !(disabled && !loading) && styles.disabled,
                     style,
                 ]}
             >
-                {/* A disabled primary action is plainly grey: a dimmed gradient still read as tappable. */}
-                <LinearGradient
-                    colors={disabled && !loading ? [colors.surface.elevated, colors.surface.elevated] : [colors.brand.primaryFrom, colors.brand.primaryTo]}
-                    start={{ x: 0, y: 0 }}
-                    end={{ x: 1, y: 0 }}
-                    style={[styles.gradient, sizeStyle]}
-                >
-                    {content}
-                </LinearGradient>
+                {content}
             </MotionPressable>
         );
     }
@@ -193,25 +194,14 @@ const styles = StyleSheet.create({
     fullWidth: {
         width: '100%',
     },
-    primaryContainer: {
-        borderRadius: colors.layout.radiusMd,
-        overflow: 'hidden',
-        ...colors.shadow.md,
+    primary: {
+        backgroundColor: colors.accent.fill,
     },
-    primaryButtonSm: {
-        minHeight: 44,
+    primaryPressed: {
+        backgroundColor: colors.accent.fillPressed,
     },
-    primaryButtonMd: {
-        minHeight: 48,
-    },
-    primaryButtonLg: {
-        minHeight: 54,
-    },
-    gradient: {
-        width: '100%',
-        alignItems: 'center',
-        justifyContent: 'center',
-        paddingHorizontal: colors.layout.space6,
+    primaryDisabled: {
+        backgroundColor: colors.surface.elevated,
     },
     secondary: {
         backgroundColor: colors.surface.emphasis,
@@ -259,7 +249,17 @@ const styles = StyleSheet.create({
         alignItems: 'center',
         justifyContent: 'center',
     },
+    labelWrap: {
+        flexShrink: 1,
+        justifyContent: 'center',
+    },
+    spinner: {
+        position: 'absolute',
+        right: '100%',
+        marginRight: colors.layout.space2,
+    },
     text: {
+        fontFamily: FONT_FAMILY,
         fontWeight: '600',
     },
     textSm: {
@@ -275,7 +275,7 @@ const styles = StyleSheet.create({
         color: colors.text.tertiary,
     },
     primaryText: {
-        color: colors.text.light,
+        color: colors.accent.onFill,
     },
     secondaryText: {
         color: colors.text.primary,

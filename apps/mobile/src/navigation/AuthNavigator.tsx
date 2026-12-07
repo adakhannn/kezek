@@ -9,6 +9,7 @@ import { useLanguage } from '../i18n';
 import SignInScreen from '../screens/auth/SignInScreen';
 import VerifyScreen from '../screens/auth/VerifyScreen';
 import WhatsAppScreen from '../screens/auth/WhatsAppScreen';
+import { FONT_FAMILY } from '../constants/theme';
 
 const Stack = createNativeStackNavigator<AuthStackParamList>();
 
@@ -55,6 +56,7 @@ export default function AuthNavigator() {
                 headerTintColor: colors.text.primary,
                 headerTitleStyle: {
                     fontWeight: '600',
+                    fontFamily: FONT_FAMILY,
                     fontSize: 18,
                     color: colors.text.primary,
                 },

@@ -1,8 +1,12 @@
 import { useEffect, useState } from 'react';
-import { Image, StyleSheet, Text, View, type StyleProp, type ViewStyle } from 'react-native';
+import { StyleSheet, Text, View, type StyleProp, type ViewStyle } from 'react-native';
+import Animated, { useAnimatedStyle, useSharedValue, withTiming } from 'react-native-reanimated';
 
 import { colors } from '../../constants/colors';
+import { motion } from '../../constants/motion';
+import { FONT_FAMILY } from '../../constants/theme';
 import { displayStorageUrl } from '../../lib/supabaseProxy';
+import { monogramColors } from './monogram';
 
 /** Two letters of a name: "Айгерим Касымова" -> "АК", "Bolot" -> "BO". */
 export function initialsOf(name: string | null | undefined): string {
@@ -10,15 +14,6 @@ export function initialsOf(name: string | null | undefined): string {
     if (words.length === 0) return '?';
     if (words.length === 1) return words[0].slice(0, 2).toUpperCase();
     return `${words[0][0]}${words[1][0]}`.toUpperCase();
-}
-
-/* A stable color per name, so the same person keeps one color across lists. */
-// Every fill keeps white initials at WCAG AA (>= 4.5:1).
-const FILLS = ['#4f46e5', '#7c3aed', '#be185d', '#0e7490', '#047857', '#b45309', '#2563eb', '#9333ea'];
-function fillFor(name: string): string {
-    let hash = 0;
-    for (let i = 0; i < name.length; i += 1) hash = (hash * 31 + name.charCodeAt(i)) | 0;
-    return FILLS[Math.abs(hash) % FILLS.length];
 }
 
 type AvatarProps = {
@@ -32,33 +27,44 @@ type AvatarProps = {
     testID?: string;
 };
 
-/** A person's photo, or their initials on a stable color when there is no photo or it fails to load. */
+/**
+ * A person's photo, or their initials on a stable muted colour. The initials stay underneath as the
+ * placeholder and the photo fades in over them (180 ms), so nothing jumps; a failed photo leaves them.
+ */
 export default function Avatar({ name, uri, size = 40, ring = false, style, testID }: AvatarProps) {
     const [failed, setFailed] = useState(false);
     useEffect(() => setFailed(false), [uri]);
     const label = name ?? '';
     const box = { width: size, height: size, borderRadius: size / 2 };
     const showImage = Boolean(uri) && !failed;
+    const tint = monogramColors(label);
+    const imageOpacity = useSharedValue(0);
+    useEffect(() => {
+        imageOpacity.value = 0;
+    }, [uri, imageOpacity]);
+    const fade = useAnimatedStyle(() => ({ opacity: imageOpacity.value }));
     return (
         <View
-            style={[styles.wrap, box, !showImage ? { backgroundColor: fillFor(label) } : null, ring ? styles.ring : null, style]}
+            style={[styles.wrap, box, { backgroundColor: tint.bg }, ring ? styles.ring : null, style]}
             accessibilityElementsHidden
             importantForAccessibility="no-hide-descendants"
             testID={testID}
         >
+            <Text style={[styles.initials, { color: tint.fg, fontSize: Math.max(11, Math.round(size * 0.38)) }]} allowFontScaling={false}>
+                {initialsOf(label)}
+            </Text>
             {showImage ? (
-                <Image
+                <Animated.Image
                     source={{ uri: displayStorageUrl(uri!) }}
-                    style={[StyleSheet.absoluteFill, box]}
+                    style={[StyleSheet.absoluteFill, box, fade]}
+                    onLoad={() => {
+                        imageOpacity.value = withTiming(1, { duration: motion.imageFade.duration });
+                    }}
                     onError={() => setFailed(true)}
                     accessibilityIgnoresInvertColors
                     testID={testID ? `${testID}-image` : undefined}
                 />
-            ) : (
-                <Text style={[styles.initials, { fontSize: Math.max(11, Math.round(size * 0.38)) }]} allowFontScaling={false}>
-                    {initialsOf(label)}
-                </Text>
-            )}
+            ) : null}
         </View>
     );
 }
@@ -70,6 +76,6 @@ const styles = StyleSheet.create({
         overflow: 'hidden',
         backgroundColor: colors.surface.elevated,
     },
-    ring: { borderWidth: 2, borderColor: colors.accent.indigo },
-    initials: { color: colors.text.light, fontWeight: '700', letterSpacing: 0.3 },
+    ring: { borderWidth: 2, borderColor: colors.selected.border },
+    initials: { fontFamily: FONT_FAMILY, fontWeight: '600', letterSpacing: 0.3 },
 });

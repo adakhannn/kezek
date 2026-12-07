@@ -127,7 +127,9 @@ describe('layout and selection components', () => {
     test('ChipGroup: a long label wraps inside a chip no wider than the row', () => {
         const long = 'Окрашивание волос в технике шатуш с тонированием · 180 мин';
         render(<ChipGroup options={[{ key: 'x', label: long }]} value={null} onChange={jest.fn()} testID="c" />);
-        const style = StyleSheet.flatten(screen.getByTestId('c-x').props.style);
+        // The chip's look lives on the inner animated view of its MotionPressable.
+        const inner = screen.getByTestId('c-x').children[0] as unknown as { props: { style: object } };
+        const style = StyleSheet.flatten(inner.props.style as never) as { maxWidth?: unknown };
         expect(typeof style.maxWidth).toBe('number');
         expect(screen.getByText(long).props.numberOfLines).toBe(2);
     });

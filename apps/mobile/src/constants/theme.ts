@@ -54,19 +54,29 @@ export const radii = {
 } as const;
 
 /**
- * Type scale. `display` is for a hero number or a welcome line only; screen titles live in the
- * navigation header, so screens start with `headline` sections, never with a second title.
+ * The app's typeface: static Geist 400-700, embedded by the expo-font plugin as one family
+ * (app.json). Use it with fontWeight; a build without the font falls back to the system face.
+ */
+export const FONT_FAMILY = 'Geist';
+
+/** Times, prices and day numbers line up when digits are monospaced. */
+export const tabular = { fontVariant: ['tabular-nums'] } as const satisfies TextStyle;
+
+/**
+ * Type scale (docs/design/CLIENT_DESIGN_DIRECTION.md §2.3). `display` is for a hero line, the
+ * success title or the date on booking details; screen titles live in the navigation header.
+ * At most three sizes on one card.
  */
 export const typeScale = {
-    display: { fontSize: 32, lineHeight: 38, fontWeight: '700', letterSpacing: -0.6 },
-    title: { fontSize: 22, lineHeight: 28, fontWeight: '700', letterSpacing: -0.3 },
-    headline: { fontSize: 17, lineHeight: 22, fontWeight: '600', letterSpacing: -0.1 },
-    body: { fontSize: 15, lineHeight: 21, fontWeight: '400' },
-    bodyStrong: { fontSize: 15, lineHeight: 21, fontWeight: '600' },
-    callout: { fontSize: 14, lineHeight: 19, fontWeight: '500' },
-    caption: { fontSize: 13, lineHeight: 17, fontWeight: '400' },
-    overline: { fontSize: 12, lineHeight: 16, fontWeight: '600', letterSpacing: 0.6, textTransform: 'uppercase' },
-    metric: { fontSize: 24, lineHeight: 30, fontWeight: '700', letterSpacing: -0.4 },
+    display: { fontFamily: FONT_FAMILY, fontSize: 30, lineHeight: 36, fontWeight: '700', letterSpacing: -0.6 },
+    title: { fontFamily: FONT_FAMILY, fontSize: 22, lineHeight: 28, fontWeight: '700', letterSpacing: -0.2 },
+    headline: { fontFamily: FONT_FAMILY, fontSize: 17, lineHeight: 22, fontWeight: '600', letterSpacing: -0.1 },
+    body: { fontFamily: FONT_FAMILY, fontSize: 15, lineHeight: 22, fontWeight: '400' },
+    bodyStrong: { fontFamily: FONT_FAMILY, fontSize: 15, lineHeight: 22, fontWeight: '600' },
+    callout: { fontFamily: FONT_FAMILY, fontSize: 14, lineHeight: 20, fontWeight: '500' },
+    caption: { fontFamily: FONT_FAMILY, fontSize: 13, lineHeight: 18, fontWeight: '400' },
+    overline: { fontFamily: FONT_FAMILY, fontSize: 12, lineHeight: 16, fontWeight: '600', letterSpacing: 0.5, textTransform: 'uppercase' },
+    metric: { fontFamily: FONT_FAMILY, fontSize: 24, lineHeight: 30, fontWeight: '700', letterSpacing: -0.4 },
 } as const satisfies Record<string, TextStyle>;
 
 /** Text colors by importance. `tertiary` only for meta under something that is already readable. */
@@ -75,7 +85,7 @@ export const text = {
     secondary: colors.text.secondary,
     tertiary: colors.text.tertiary,
     onAccent: colors.text.light,
-    accent: colors.tone.accent.fg,
+    accent: colors.accent.text,
     danger: colors.tone.danger.fg,
     success: colors.tone.success.fg,
     warning: colors.tone.warning.fg,

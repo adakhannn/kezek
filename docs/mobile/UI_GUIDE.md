@@ -1,8 +1,8 @@
 # Mobile UI guide
 
-**Status:** current engineering guidance, reviewed 2026-12-02.
+**Status:** current engineering guidance, reviewed 2026-12-08 (client redesign foundation A0).
 **Audience:** anyone (people or agents) building or polishing a screen of `apps/mobile`.
-**Prerequisites:** [CONTRIBUTING.md](../../CONTRIBUTING.md); the product-wide visual direction is in [UI_SYSTEM_FOUNDATION.md](../UI_SYSTEM_FOUNDATION.md), and this guide is its concrete mobile implementation.
+**Prerequisites:** [CONTRIBUTING.md](../../CONTRIBUTING.md); the product-wide visual direction is in [UI_SYSTEM_FOUNDATION.md](../UI_SYSTEM_FOUNDATION.md), and this guide is its concrete mobile implementation. Client screens additionally follow [CLIENT_DESIGN_DIRECTION.md](../design/CLIENT_DESIGN_DIRECTION.md) (it wins there).
 **Source of claims:** the code in `apps/mobile/src/constants/theme.ts`, `apps/mobile/src/constants/colors.ts` and `apps/mobile/src/components/ui/*`, checked by `apps/mobile/src/__tests__/components/designSystem.test.tsx` and `themeContrast.test.ts`.
 **Outcome:** every screen uses the same gutter, rhythm, surfaces, type and controls, so the app reads as one product.
 
@@ -12,7 +12,7 @@
 2. **One gutter: 16dp.** `Screen` applies it. Never add `padding: 20/24/26` to a screen container.
 3. **Vertical rhythm:** 24 between sections (`layout.sectionGap`, the `Screen` default), 12 between items of a section, 16 between form fields.
 4. **One card level.** A card never contains a card. Inside a card use rows, separators, `KeyValueRow`, fields. A section title sits on the page, above its card, not inside it.
-5. **At most one primary (gradient) button per screen.** Other actions are `outline`, `ghost`, a `ListRow`, or a `Section` text action.
+5. **At most one primary button per screen** (solid accent `#4f46e5`, white text — no gradient anywhere on buttons). Other actions are `outline`, `ghost`, a `ListRow`, or a `Section` text action.
 6. **Copy:** short labels (1–2 words for tabs and chips, nouns for section titles). Helper text only when it prevents a mistake ("Квадратное фото до 5 МБ"), never a sentence under every heading. No developer words on client screens ("Live", "Режим данных", "синхронизирован").
 7. **Dates and times are picked, never typed.** `DateField`, `TimeField`, `DateRangeField`, `DateNavigator`. No `YYYY-MM-DD` / `HH:MM` placeholders.
 8. **Units live in the field:** `suffix="сом"`, `suffix="мин"`, `suffix="%"`. Paired values (price from/to, start/end) go side by side in a `FieldRow`.
@@ -28,11 +28,16 @@ Import from `src/constants/theme.ts` (scales) and `src/constants/colors.ts` (pal
 | `space` | `xxs 2 · xs 4 · sm 8 · md 12 · lg 16 · xl 20 · xxl 24 · xxxl 32 · huge 48` | All paddings, margins and gaps. No other numbers. |
 | `layout` | `gutter 16`, `sectionGap 24`, `itemGap 12`, `fieldGap 16`, `tabBarClearance`, `actionBarHeight` | Page structure; `Screen` applies most of it. |
 | `radii` | `xs 6 · sm 8 · md 12 · lg 16 · xl 20 · xxl 28 · pill 999` | Cards `lg`, controls `md`, chips and badges `pill`. |
-| `typeScale` | `display 32 · title 22 · headline 17 · body 15 · bodyStrong 15/600 · callout 14 · caption 13 · overline 12 caps · metric 24` | `title` for a hero name, `headline` for section titles, `body` for content, `caption` for meta. `display` only for one hero number. |
+| `typeScale` | `display 30/36 · title 22/28 · headline 17/22 · body 15/22 · bodyStrong 15/600 · callout 14/20 · caption 13/18 · overline 12 caps · metric 24`, all in Geist (`FONT_FAMILY`) | `tabular` (`fontVariant: ['tabular-nums']`) for times, prices and day numbers. |
 | `surface` | `canvas < page < card < raised < emphasis`, `overlay` | Depth comes from a lighter fill, not from borders. Page = `surface.page`; a card = `surface.card`; a control inside a card = `colors.fill.input`/`raised`. |
 | `text` | `primary · secondary · tertiary · onAccent · accent · success · warning · danger` | `tertiary` only for meta next to readable text. |
 | `colors.tone.<accent/success/warning/danger/info/neutral>` | `{ fg, bg, border }` | Badges, status pills, tinted icons, error text. Each `fg` is AA on a card and on its own `bg` (tested). |
-| `colors.gradient.accent` / `accentSoft` | `[from, to]` | The primary button (built in) and the one `accent` card of a screen. |
+| `colors.accent.fill` / `fillPressed` / `onFill` / `text` | `#4f46e5` / `#4338ca` / `#fff` / `#a5b4fc` | The primary button and selected chips, slots and days; `text` for links and text actions on dark. |
+| `colors.selected` | `fill rgba(99,102,241,.16)` · `border #818cf8` | A selected row or card (`OptionRow`). |
+| `colors.brand.ribbon` | `#fc9619 → #e32790 → #6d35d0` | **Only** the logo, the booking progress line, the success ring and the sign-in mark. Never buttons, cards, borders, text or backgrounds. |
+| `colors.tone.promo` | `{ fg #fdba74, bg, border }` | Promotions only. |
+| `colors.monogram` | six muted `{ bg, fg }` pairs | Salon monograms and avatar initials (`monogramColors(name)`). |
+| `colors.gradient.accent` / `accentSoft` | `[from, to]` | Legacy; not used on client screens. Do not add new uses. |
 | `colors.fill` | `input · track · skeleton · pressed · selected` | Control fills. |
 | `elevation` | `none · card · raised · floating` | Shadows only for floating things (sheet, tab bar, toast). |
 
@@ -72,12 +77,31 @@ All live in `src/components/ui/` and are re-exported from `src/components/ui/ind
 | `DateRangeField` | A period | Two DateFields side by side; the end follows the start. |
 | `DateNavigator` | Day-by-day stepping **where the website also steps** | ‹ date › + "Сегодня" (its slot stays laid out on today, so the arrows never move); the date label opens the calendar. `step={7}` for weeks, `format` for a custom label. The opsKit `Stepper` (`pickDate` prop) and manageStaff `DateStepper` now open the calendar the same way. |
 | `useNativePicker` | A custom control that needs the picker | `const picker = useNativePicker(); picker.open({ mode, value, onPick })` and render `{picker.sheet}`. |
-| `Avatar` | A person | Photo (`uri`) or initials on a stable AA-contrast color; falls back to initials if the photo fails. Sizes: 32 dense, 40 list, 44 cards, 56–64 headers, 88 profile. `ring` for selected / "you". |
-| `SkeletonList` / `SkeletonCard` / `SkeletonBlock` | Loading | Respect "reduce motion". |
+| `Avatar` | A person | Photo (`uri`) fading in (180 ms) over initials on a stable muted colour; falls back to initials if the photo fails. Sizes: 32 dense, 40 list, 44 cards, 56–64 headers, 88 profile. `ring` for selected / "you". |
+| `SkeletonList` / `SkeletonCard` / `SkeletonBlock` | Loading | Reanimated pulse; still with reduced motion. |
+| `MotionPressable` | Anything pressable | Scales to 0.97 on press-in (120 ms ease-out), dims instead with reduced motion. `style` styles the inner view — flex on it does nothing to the outer pressable, wrap it in a `View`. `animateColors` fades bg/border changes over 160 ms. |
+| `OptionRow` | A choice in a list of cards (branch, master, service) | Title, `meta`, `detail` (price), `leading` (Avatar). Single choice shows a check, `multiple` a checkbox; selected = `colors.selected` fill + border; selection haptic. |
+| `SalonLogo` | A salon | Logo in a soft square (radius = size/4) or the first-letter monogram on a muted fill; 32 recent, 56 cards, 72 salon page. |
+| `EnterView` | First appearance of a list item or step content | Fade + 8 dp rise, 220 ms, stagger 30 ms for the first six (`index`). Mount-only, so refreshes do not replay it. Reduced motion: fade only. |
+| `RibbonProgress` | The booking flow progress | 3 dp line, ribbon fill, 280 ms; a `progressbar` named «Шаг 2 из 5: Услуга». |
+| `DayStrip` | Picking a day | 56×64 chips, no words inside (weekday, number, month only where it changes); a day without free time is disabled with a struck-through tertiary number and a full screen-reader label. |
+| `SlotGrid` | Picking a time | Groups (Утро / День / Вечер), 44 dp slots, `columns` per row, tabular digits. |
+| `SuccessCheck` | The booking-created moment | Ribbon ring + check (ring 420 ms, check spring); fade only with reduced motion. The caller plays `successHaptic()`. |
+| `Logo` | The brand | `variant`: `wordmark` (clients, no «CRM СИСТЕМА»), `mark` (sign-in), `full` (legacy). |
 | `EmptyState` | Nothing here yet | Tinted icon, short title, one line of message, optional action. `compact` inside sections. |
 | `ErrorState` | A failed read | Defaults to "Не удалось загрузить / Проверьте соединение / Повторить" in the app language; pass `onRetry`. |
 | Toast (`useToast().showToast`) | A short result of an action ("Запись перенесена") | Opaque raised surface with a tone edge, below the navigation header (`layout.headerHeight`), stays for the time its text needs (min 3 s, errors and warnings min 5 s, max 10 s), closes on tap. A form error belongs under its field (`FormField error`), not in a toast. |
 | `ActionBar` | Sticky bottom actions of a stack form or a flow step | One primary + optional secondary (left). Pass as `footer` of `Screen`. **Not on tab screens** (the floating tab bar covers it) — put the save button at the end of the content there. |
+
+## 3a. Motion and haptics
+
+Tokens in `src/constants/motion.ts` (`press`, `select`, `enter`, `swap`, `progress`, `autoAdvance`, `sheet`, `success`), Reanimated easings `reEasing.out` / `reEasing.inOut` and CSS-transition curves `cssEasing`. New work animates with Reanimated 4 (`react-native-reanimated`): CSS transitions for state changes, layout animations (`motionPresets.ts`) for enter, shared values only for press and gestures. Never animate tab switches, scrolling, refreshes or text; never ease-in.
+
+Reduced motion (`useReducedMotion()`): keep opacity and colour, drop translate, scale, stagger and overshoot. Every primitive above already does this.
+
+Haptics go through `src/lib/haptics.ts` (`selectionHaptic`, `successHaptic`, `errorHaptic`), never `expo-haptics` directly: the helper is a no-op on a build without the native module. Selection on a chosen chip/day/slot/row, success when a booking is created, error when creation fails.
+
+Tests: `jest.setup.js` mocks Reanimated (animations jump to their target; `useReducedMotion` is a `jest.fn`) and `expo-haptics`.
 
 ## 4. Layout recipes
 

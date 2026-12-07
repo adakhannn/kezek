@@ -130,6 +130,104 @@ jest.mock('expo-linear-gradient', () => {
     };
 });
 
+// Reanimated 4: a small hand-written stand-in (the package's own mock imports the native library).
+// Animations jump straight to their target; `useReducedMotion` is a jest.fn tests can flip.
+jest.mock('react-native-reanimated', () => {
+    const React = require('react');
+    const { View, Text, ScrollView, Image, FlatList, Pressable } = require('react-native');
+
+    // A layout-animation builder: every modifier (.duration(), .delay(), .easing() ...) chains.
+    const builder = (name) => {
+        const target = { __layoutAnimation: name };
+        const proxy = new Proxy(target, {
+            get: (obj, prop) => (prop in obj ? obj[prop] : () => proxy),
+        });
+        return proxy;
+    };
+    const strip = ({ entering, exiting, layout, ...rest }) => rest;
+    const animated = (Component) => {
+        const Wrapped = React.forwardRef((props, ref) => React.createElement(Component, { ...strip(props), ref }));
+        Wrapped.displayName = `Animated(${Component.displayName ?? Component.name ?? 'Component'})`;
+        return Wrapped;
+    };
+    const identity = (value) => value;
+    const Easing = {
+        linear: identity,
+        ease: identity,
+        quad: identity,
+        cubic: identity,
+        bezier: () => identity,
+        in: () => identity,
+        out: () => identity,
+        inOut: () => identity,
+    };
+    class Keyframe {
+        constructor(definition) { this.definition = definition; }
+        duration() { return this; }
+        delay() { return this; }
+        reduceMotion() { return this; }
+        withCallback() { return this; }
+    }
+    const Animated = {
+        View: animated(View),
+        Text: animated(Text),
+        ScrollView: animated(ScrollView),
+        Image: animated(Image),
+        FlatList: animated(FlatList),
+        createAnimatedComponent: animated,
+    };
+    const layoutNames = [
+        'FadeIn', 'FadeOut', 'FadeInDown', 'FadeInUp', 'FadeOutDown', 'FadeOutUp',
+        'ZoomIn', 'ZoomOut', 'SlideInDown', 'SlideOutDown', 'LinearTransition', 'Layout',
+    ];
+    const layout = Object.fromEntries(layoutNames.map((name) => [name, builder(name)]));
+    return {
+        __esModule: true,
+        default: Animated,
+        ...Animated,
+        ...layout,
+        Keyframe,
+        Easing,
+        ReduceMotion: { System: 'system', Always: 'always', Never: 'never' },
+        useReducedMotion: jest.fn(() => false),
+        useSharedValue: (initial) => React.useRef({ value: initial }).current,
+        useDerivedValue: (fn) => ({ value: fn() }),
+        useAnimatedStyle: (fn) => fn(),
+        useAnimatedProps: (fn) => fn(),
+        withTiming: (toValue, _config, callback) => { callback?.(true); return toValue; },
+        withSpring: (toValue, _config, callback) => { callback?.(true); return toValue; },
+        withDelay: (_ms, animation) => animation,
+        withSequence: (...animations) => animations[animations.length - 1],
+        withRepeat: (animation) => animation,
+        cancelAnimation: jest.fn(),
+        runOnJS: (fn) => fn,
+        runOnUI: (fn) => fn,
+        interpolate: (value, input, output) => {
+            if (value <= input[0]) return output[0];
+            if (value >= input[input.length - 1]) return output[output.length - 1];
+            return output[0] + ((value - input[0]) / (input[1] - input[0])) * (output[1] - output[0]);
+        },
+        Extrapolation: { CLAMP: 'clamp', EXTEND: 'extend', IDENTITY: 'identity' },
+        cubicBezier: (x1, y1, x2, y2) => `cubic-bezier(${x1}, ${y1}, ${x2}, ${y2})`,
+        ReducedMotionConfig: () => null,
+        // Pressable is re-exported so `createAnimatedComponent(Pressable)` users keep working.
+        __Pressable: Pressable,
+    };
+});
+
+jest.mock('react-native-worklets', () => ({
+    scheduleOnRN: (fn, ...args) => fn(...args),
+    scheduleOnUI: (fn, ...args) => fn(...args),
+}));
+
+jest.mock('expo-haptics', () => ({
+    selectionAsync: jest.fn(async () => undefined),
+    notificationAsync: jest.fn(async () => undefined),
+    impactAsync: jest.fn(async () => undefined),
+    NotificationFeedbackType: { Success: 'success', Warning: 'warning', Error: 'error' },
+    ImpactFeedbackStyle: { Light: 'light', Medium: 'medium', Heavy: 'heavy' },
+}));
+
 // Native date/time picker: the Android dialog is imperative; tests drive `open` through
 // DateTimePickerAndroid.open.mock.calls[n][0].onChange({ type: 'set' }, date).
 jest.mock('@react-native-community/datetimepicker', () => {

@@ -1,43 +1,56 @@
-import { Image, View, Text, StyleSheet, type ViewStyle, type StyleProp } from 'react-native';
 import { useState } from 'react';
-import { LinearGradient } from 'expo-linear-gradient';
+import { Image, StyleSheet, Text, View, type StyleProp, type ViewStyle } from 'react-native';
+
 import { colors } from '../constants/colors';
+import { FONT_FAMILY } from '../constants/theme';
 import { logDebug } from '../lib/log';
 
-/**
- * Компонент логотипа Kezek для мобильного приложения
- * Поддерживает как изображение, так и текстовый вариант
+/*
+ * The Kezek logo. `wordmark` (people mark + «Kezek», no «CRM СИСТЕМА» tagline) is what clients see;
+ * `mark` is the people icon alone (sign-in, splash); `full` is the original artwork with the tagline,
+ * kept for business-facing places. Heights follow the asset proportions (wordmark 187x48, mark 82x56).
  */
-export default function Logo({ style }: { style?: StyleProp<ViewStyle> }) {
-    const [imageError, setImageError] = useState(false);
+const ASSETS = {
+    full: { source: require('../../assets/logo.png'), ratio: 1001 / 271 },
+    wordmark: { source: require('../../assets/logo-wordmark.png'), ratio: 187 / 48 },
+    mark: { source: require('../../assets/logo-mark.png'), ratio: 82 / 56 },
+} as const;
 
-    const handleImageError = (error: unknown) => {
-        logDebug('Logo', 'Image load error', error);
-        setImageError(true);
-    };
+export type LogoVariant = keyof typeof ASSETS;
+
+export default function Logo({ variant = 'full', height, style, accessibilityLabel = 'Kezek' }: {
+    variant?: LogoVariant;
+    /** Image height in dp; defaults: full 48, wordmark 24, mark 56. */
+    height?: number;
+    style?: StyleProp<ViewStyle>;
+    accessibilityLabel?: string;
+}) {
+    const [imageError, setImageError] = useState(false);
+    const asset = ASSETS[variant];
+    const h = height ?? (variant === 'wordmark' ? 24 : variant === 'mark' ? 56 : 48);
+    const w = Math.round(h * asset.ratio);
 
     return (
-        <View style={[styles.container, style]}>
+        <View
+            style={[styles.container, style]}
+            accessible
+            accessibilityRole="image"
+            accessibilityLabel={accessibilityLabel}
+        >
             {!imageError ? (
                 <Image
-                    source={require('../../assets/logo.png')}
-                    style={styles.image}
+                    source={asset.source}
+                    style={{ height: h, width: variant === 'full' ? Math.min(w, 200) : w }}
                     resizeMode="contain"
-                    onError={handleImageError}
-                    onLoad={() => logDebug('Logo', 'Image loaded successfully')}
+                    onError={(error) => {
+                        logDebug('Logo', 'Image load error', error);
+                        setImageError(true);
+                    }}
+                    testID={`logo-${variant}`}
                 />
             ) : (
-                // Текстовый вариант (показывается если изображение не загрузилось)
-                <View style={styles.textContainer}>
-                    <LinearGradient
-                        colors={[colors.primary.from, colors.primary.to]}
-                        start={{ x: 0, y: 0 }}
-                        end={{ x: 1, y: 0 }}
-                        style={styles.gradient}
-                    >
-                        <Text style={styles.text}>Kezek</Text>
-                    </LinearGradient>
-                </View>
+                // A text fallback if the image cannot load: plain, no gradient.
+                <Text style={[styles.text, { fontSize: Math.max(18, Math.round(h * 0.7)) }]}>Kezek</Text>
             )}
         </View>
     );
@@ -47,27 +60,10 @@ const styles = StyleSheet.create({
     container: {
         alignItems: 'center',
         justifyContent: 'center',
-        minHeight: 48,
-        minWidth: 100,
-    },
-    image: {
-        height: 48,
-        width: 200,
-        maxWidth: 200,
-        backgroundColor: 'transparent',
-    },
-    textContainer: {
-        borderRadius: 8,
-        overflow: 'hidden',
-    },
-    gradient: {
-        paddingHorizontal: 16,
-        paddingVertical: 8,
     },
     text: {
-        fontSize: 24,
-        fontWeight: 'bold',
-        color: colors.text.light,
+        fontFamily: FONT_FAMILY,
+        fontWeight: '700',
+        color: colors.text.primary,
     },
 });
-

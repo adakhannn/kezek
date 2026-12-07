@@ -1,10 +1,14 @@
 import type { ReactNode } from 'react';
 import { Ionicons } from '@expo/vector-icons';
 import { Pressable, StyleSheet, Switch, Text, View, type StyleProp, type ViewStyle } from 'react-native';
+import Animated, { useReducedMotion } from 'react-native-reanimated';
 
 import { MIN_TOUCH_TARGET } from '../../constants/accessibility';
 import { colors } from '../../constants/colors';
 import { radii, space, typeScale } from '../../constants/theme';
+import { selectionHaptic } from '../../lib/haptics';
+import MotionPressable from './MotionPressable';
+import { selectCheckAnimation } from './motionPresets';
 
 type BaseProps = {
     label: string;
@@ -24,7 +28,10 @@ export function CheckboxRow({ label, hint, checked, onChange, disabled, leading,
 }) {
     return (
         <Pressable
-            onPress={() => onChange(!checked)}
+            onPress={() => {
+                selectionHaptic();
+                onChange(!checked);
+            }}
             disabled={disabled}
             accessibilityRole="checkbox"
             accessibilityLabel={label}
@@ -52,7 +59,10 @@ export function RadioRow({ label, hint, selected, onSelect, disabled, style, tes
 }) {
     return (
         <Pressable
-            onPress={onSelect}
+            onPress={() => {
+                selectionHaptic();
+                onSelect();
+            }}
             disabled={disabled}
             accessibilityRole="radio"
             accessibilityLabel={label}
@@ -62,7 +72,7 @@ export function RadioRow({ label, hint, selected, onSelect, disabled, style, tes
             testID={testID}
         >
             <View style={[styles.radio, selected ? styles.radioSelected : null]}>
-                {selected ? <View style={styles.radioDot} /> : null}
+                {selected ? <Ionicons name="checkmark" size={14} color={colors.accent.onFill} /> : null}
             </View>
             <View style={styles.text}>
                 <Text style={styles.label}>{label}</Text>
@@ -105,7 +115,86 @@ export function SwitchRow({ label, hint, value, onChange, disabled, style, testI
     );
 }
 
+/**
+ * A choice in a list of cards (branch, master, service): leading content, a title, up to two meta
+ * lines and the state on the right — a check when chosen (single) or a checkbox (multi). The
+ * chosen card fills with the selected tint and an accent border; colours fade over 160 ms, the
+ * check pops in, and a selection tick plays.
+ */
+export function OptionRow({ title, meta, detail, leading, trailing, selected, onPress, multiple = false, disabled, accessibilityLabel, accessibilityHint, style, testID }: {
+    title: string;
+    /** A muted line under the title (duration, address). */
+    meta?: string;
+    /** A second muted line (a price, a rating) shown right-aligned with the state. */
+    detail?: string;
+    leading?: ReactNode;
+    /** Replaces the default check / checkbox (rarely needed). */
+    trailing?: ReactNode;
+    selected: boolean;
+    onPress: () => void;
+    multiple?: boolean;
+    disabled?: boolean;
+    accessibilityLabel?: string;
+    accessibilityHint?: string;
+    style?: StyleProp<ViewStyle>;
+    testID?: string;
+}) {
+    const reduceMotion = useReducedMotion();
+    return (
+        <MotionPressable
+            onPress={() => {
+                selectionHaptic();
+                onPress();
+            }}
+            disabled={disabled}
+            animateColors
+            accessibilityRole={multiple ? 'checkbox' : 'radio'}
+            accessibilityLabel={accessibilityLabel ?? [title, meta, detail].filter(Boolean).join(', ')}
+            accessibilityHint={accessibilityHint}
+            accessibilityState={multiple ? { checked: selected, disabled: !!disabled } : { selected, checked: selected, disabled: !!disabled }}
+            style={[styles.option, selected ? styles.optionSelected : null, disabled ? styles.disabled : null, style]}
+            testID={testID}
+        >
+            {leading}
+            <View style={styles.text}>
+                <Text style={styles.optionTitle} numberOfLines={2}>{title}</Text>
+                {meta ? <Text style={styles.hint} numberOfLines={2}>{meta}</Text> : null}
+            </View>
+            {detail ? <Text style={styles.optionDetail}>{detail}</Text> : null}
+            {trailing ?? (multiple ? (
+                <View style={[styles.box, selected ? styles.boxChecked : null]}>
+                    {selected ? <Ionicons name="checkmark" size={16} color={colors.accent.onFill} /> : null}
+                </View>
+            ) : (
+                <View style={styles.optionCheck}>
+                    {selected ? (
+                        <Animated.View entering={selectCheckAnimation(reduceMotion)}>
+                            <Ionicons name="checkmark-circle" size={24} color={colors.accent.text} />
+                        </Animated.View>
+                    ) : null}
+                </View>
+            ))}
+        </MotionPressable>
+    );
+}
+
 const styles = StyleSheet.create({
+    option: {
+        minHeight: MIN_TOUCH_TARGET + 12,
+        flexDirection: 'row',
+        alignItems: 'center',
+        gap: space.md,
+        paddingHorizontal: space.lg,
+        paddingVertical: space.md,
+        borderRadius: radii.lg,
+        borderWidth: 1,
+        borderColor: 'transparent',
+        backgroundColor: colors.surface.card,
+    },
+    optionSelected: { backgroundColor: colors.selected.fill, borderColor: colors.selected.border },
+    optionTitle: { ...typeScale.bodyStrong, color: colors.text.primary },
+    optionDetail: { ...typeScale.callout, color: colors.text.primary, fontVariant: ['tabular-nums'] },
+    optionCheck: { width: 24, height: 24, alignItems: 'center', justifyContent: 'center' },
     row: {
         minHeight: MIN_TOUCH_TARGET + 4,
         flexDirection: 'row',
@@ -127,7 +216,7 @@ const styles = StyleSheet.create({
         alignItems: 'center',
         justifyContent: 'center',
     },
-    boxChecked: { backgroundColor: colors.accent.primary, borderColor: colors.accent.primary },
+    boxChecked: { backgroundColor: colors.accent.fill, borderColor: colors.accent.fill },
     radio: {
         width: 22,
         height: 22,
@@ -137,6 +226,5 @@ const styles = StyleSheet.create({
         alignItems: 'center',
         justifyContent: 'center',
     },
-    radioSelected: { borderColor: colors.accent.indigo },
-    radioDot: { width: 10, height: 10, borderRadius: 5, backgroundColor: colors.accent.indigo },
+    radioSelected: { borderColor: colors.accent.fill, backgroundColor: colors.accent.fill },
 });

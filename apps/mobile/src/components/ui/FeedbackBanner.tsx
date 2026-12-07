@@ -6,6 +6,7 @@ import { colors } from '../../constants/colors';
 import { MIN_TOUCH_TARGET } from '../../constants/accessibility';
 import { useLanguage } from '../../i18n';
 import MotionPressable from './MotionPressable';
+import { FONT_FAMILY } from '../../constants/theme';
 
 export type FeedbackBannerVariant = 'info' | 'success' | 'warning' | 'danger';
 
@@ -132,11 +133,13 @@ const styles = StyleSheet.create({
         flex: 1,
     },
     title: {
+        fontFamily: FONT_FAMILY,
         fontSize: 13,
         fontWeight: '700',
         color: colors.text.primary,
     },
     message: {
+        fontFamily: FONT_FAMILY,
         fontSize: 13,
         lineHeight: 18,
         color: colors.text.secondary,

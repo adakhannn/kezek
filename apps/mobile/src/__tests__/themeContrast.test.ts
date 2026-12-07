@@ -49,6 +49,31 @@ describe('semantic theme contrast', () => {
         expect(contrastRatio(foreground, background)).toBeGreaterThanOrEqual(4.5);
     });
 
+    test.each([
+        ['solid primary', colors.accent.onFill, colors.accent.fill],
+        ['pressed primary', colors.accent.onFill, colors.accent.fillPressed],
+        ['accent text on card', colors.accent.text, colors.surface.card],
+        ['accent text on page', colors.accent.text, colors.surface.page],
+        ['disabled primary label', colors.text.tertiary, colors.surface.elevated],
+        ['unavailable day number', colors.text.tertiary, colors.surface.card],
+    ])('client design: %s is at least WCAG AA', (_name, foreground, background) => {
+        expect(contrastRatio(foreground, background)).toBeGreaterThanOrEqual(4.5);
+    });
+
+    test('a selected row keeps primary text readable and its border visible (non-text >= 3:1)', () => {
+        const selectedFill = composite('#6366f1', colors.surface.card, 0.16);
+        expect(contrastRatio(colors.text.primary, selectedFill)).toBeGreaterThanOrEqual(4.5);
+        expect(contrastRatio(colors.text.secondary, selectedFill)).toBeGreaterThanOrEqual(4.5);
+        expect(contrastRatio(colors.selected.border, colors.surface.card)).toBeGreaterThanOrEqual(3);
+    });
+
+    test.each(colors.monogram.map((pair, index) => [index, pair.fg, pair.bg]))(
+        'monogram pair %s is readable',
+        (_index, foreground, background) => {
+            expect(contrastRatio(foreground, background)).toBeGreaterThanOrEqual(4.5);
+        },
+    );
+
     test('Telegram CTA remains readable over its translucent auth surface', () => {
         const telegramSurface = composite('#60a5fa', colors.auth.shellCardBackground, 0.16);
         expect(contrastRatio(colors.auth.telegramButtonText, telegramSurface)).toBeGreaterThanOrEqual(4.5);

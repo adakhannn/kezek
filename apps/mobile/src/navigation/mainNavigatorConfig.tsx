@@ -6,6 +6,7 @@ import { Platform, StyleSheet, Text, View } from 'react-native';
 
 import { colors } from '../constants/colors';
 import { typography } from '../constants/typography';
+import { FONT_FAMILY } from '../constants/theme';
 
 const TAB_BAR_HEIGHT = Platform.select({
     ios: 84,
@@ -76,6 +77,7 @@ export const mainTabScreenOptions: BottomTabNavigationOptions = {
     },
     tabBarLabelStyle: {
         ...typography.label,
+        fontFamily: FONT_FAMILY,
         fontSize: 11,
         lineHeight: 14,
         marginTop: 1,
@@ -144,6 +146,7 @@ const styles = StyleSheet.create({
     },
     headerEyebrow: {
         ...typography.label,
+        fontFamily: FONT_FAMILY,
         fontSize: 11,
         lineHeight: 13,
         color: colors.text.tertiary,
