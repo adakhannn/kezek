@@ -141,3 +141,26 @@ Dead keys, unused CSS utilities, the old gradient classes on client pages; files
 | A9 / W9 | both | all above | no | — |
 
 App and website pairs (A1↔W1/W2, A2↔W3, A3↔W4, A4↔W5) should be reviewed side by side before each pair is called done: same order, same copy, same component shapes.
+
+---
+
+## Status — app packages (paused 2026-12-07)
+
+The owner asked for a stopping point on 2026-12-07; the app work resumes from here. Lead decisions already made: **D1 = yes** (one 5-step order on both platforms, the review step is the confirmation, then «Вы записаны»), **D2 = yes** (the shared primary `Button` becomes solid accent `#4f46e5` with white text everywhere, staff and owner screens included).
+
+**Done:** nothing user-visible yet.
+
+**In progress: A0, slice 1 of 2 shipped** (`d798087e`, `chore(mobile): A0 slice 1 …`):
+
+- `react-native-reanimated` ~4.1.7 + `react-native-worklets` 0.5.1, `expo-haptics`, `expo-font` in `apps/mobile/package.json`. `babel-preset-expo` adds the worklets Babel plugin by itself, so `babel.config.js` stays unchanged.
+- Geist Regular/Medium/SemiBold/Bold static TTFs in `apps/mobile/assets/fonts/` (OFL, v1.800, Kyrgyz letters covered; `provenance.json`), embedded by the `expo-font` plugin in `app.json` as one Android XML family `Geist` with weights 400–700 and as iOS fonts. Code then uses `fontFamily: 'Geist'` + `fontWeight`.
+- `assets/logo-wordmark{,@2x,@3x}.png` (logo without «CRM СИСТЕМА») and `assets/logo-mark{,@2x,@3x}.png` (people mark only).
+- No code imports any of this yet: the app looks the same. The next EAS build carries the native modules. Gates: tsc, jest (134 suites), the pre-commit catalog/OpenAPI/i18n/encoding checks, `expo export --platform android` all pass. expo-doctor reports only the two problems that were there before (patch-version drift of expo/expo-constants/expo-dev-client/expo-web-browser/babel-preset-expo, and metro `watchFolders`).
+
+**Next steps (A0 slice 2, then A1 → A2a/A2b → A3 → A4 → A9):**
+
+1. Jest mocks in `apps/mobile/jest.setup.js`: a small hand-written `react-native-reanimated` mock (the package's own `mock.js` imports the full library), covering `Animated.View/Text`, `useSharedValue`, `useAnimatedStyle`, `withTiming/withSpring/withDelay/withSequence/withRepeat`, `Easing.bezier`, `useReducedMotion` (a `jest.fn`), and layout-animation builders. Also an `expo-haptics` mock.
+2. `src/lib/haptics.ts`: a guarded `require('expo-haptics')`, so a dev client built before this slice does not crash on import.
+3. Tokens: `colors.brand.ribbon` `#fc9619 → #e32790 → #6d35d0`, `colors.tone.promo`, `accent.text #a5b4fc`, `selected` fill/border, a six-hue muted monogram palette (add every pair to `themeContrast.test.ts`). `theme.ts` type scale per direction §2.3 with `fontFamily: 'Geist'`, plus a `tabular` helper. `typography.ts` and the components that set raw `fontSize` (`Button`, `Badge`, `ChipGroup`, `EmptyState`, `FeedbackBanner`, `Input`, `ConfirmDialog`, `SegmentedTabs`, nav header/tab styles) get the family too. `motion.ts` gets the §2.7 tokens with Reanimated easings.
+4. Primitives: `Button` primary solid (pressed `#4338ca`, the loading spinner placed absolutely so the width stays the same, disabled stays grey); `MotionPressable` and `Skeleton` on Reanimated with reduced motion; `ChipGroup` and `SelectionRow` with one selection style + selection haptic; `Avatar` with the muted palette and an image fade-in. New: `EnterView`, `RibbonProgress` (an animated width with `LinearGradient` fill, role `progressbar`), `SuccessCheck` (no SVG dependency: a ribbon ring with fade+scale, a check spring), `SalonLogo`, `DayStrip` (56×64 chips with no words; an unavailable day shows its number struck through), `SlotGrid`. `Logo` with `variant` `full | wordmark | mark`. Export them from `ui/index.ts`, add tests in `designSystem.test.tsx`, and update `docs/mobile/UI_GUIDE.md`.
+5. After slice 2: the lead makes an EAS preview build and checks it on the device (press scale, chip selection, skeleton with Android «Remove animations» on/off, primary buttons on staff/owner screens).
