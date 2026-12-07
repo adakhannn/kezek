@@ -4,7 +4,8 @@ import { fireEvent, render, screen } from '@testing-library/react';
 import { TelegramReminderBanner } from '@/app/_components/TelegramReminderBanner';
 
 const mockPush = jest.fn();
-jest.mock('next/navigation', () => ({ useRouter: () => ({ push: mockPush }) }));
+let mockPathname = '/cabinet';
+jest.mock('next/navigation', () => ({ useRouter: () => ({ push: mockPush }), usePathname: () => mockPathname }));
 // The server decides whether the reminder is due (ReminderBanners); the banner never queries.
 jest.mock('@/lib/supabaseClient', () => ({
     get supabase() { throw new Error('TelegramReminderBanner must not use the Supabase client'); },
@@ -13,6 +14,7 @@ jest.mock('@/lib/supabaseClient', () => ({
 const KEY = 'kezek:telegram-reminder:snoozed-until:user-1';
 
 beforeEach(() => {
+    mockPathname = '/cabinet';
     window.localStorage.clear();
     mockPush.mockClear();
 });
@@ -42,4 +44,19 @@ test('an expired snooze shows the reminder again', () => {
     window.localStorage.setItem(KEY, String(Date.now() - 1));
     render(<TelegramReminderBanner userId="user-1" />);
     expect(screen.getByText('Не пропускайте изменения записи')).toBeTruthy();
+});
+
+test('shows only on the cabinet and on booking details, not on the catalog or the salon page', () => {
+    for (const path of ['/', '/b/salon', '/b/salon/booking', '/dashboard']) {
+        mockPathname = path;
+        const { unmount } = render(<TelegramReminderBanner userId="user-1" />);
+        expect(screen.queryByText('Не пропускайте изменения записи')).toBeNull();
+        unmount();
+    }
+    for (const path of ['/cabinet', '/cabinet/bookings', '/booking/abc']) {
+        mockPathname = path;
+        const { unmount } = render(<TelegramReminderBanner userId="user-1" />);
+        expect(screen.getByText('Не пропускайте изменения записи')).toBeTruthy();
+        unmount();
+    }
 });

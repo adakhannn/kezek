@@ -36,7 +36,7 @@ export function LanguageSwitcher({ onLanguageChange }: { onLanguageChange?: () =
         <div
             role="group"
             aria-label={t('header.language', 'Язык')}
-            className="inline-flex items-center gap-1 rounded-full border border-[var(--border-subtle)] bg-[color:color-mix(in_srgb,var(--surface-emphasis)_78%,transparent)] p-1 text-[11px] font-semibold text-[var(--text-secondary)] shadow-[var(--shadow-xs)]"
+            className="inline-flex items-center gap-0.5 rounded-full bg-[var(--surface-raised)] p-1 text-xs font-semibold text-[var(--text-secondary)]"
         >
             {(['ky', 'ru', 'en'] as const).map((code) => {
                 const active = locale === code;
@@ -49,10 +49,11 @@ export function LanguageSwitcher({ onLanguageChange }: { onLanguageChange?: () =
                         aria-pressed={active}
                         title={ACCESSIBLE_LABELS[code]}
                         className={clsx(
-                            'rounded-full px-2.5 py-1 transition-all duration-200',
+                            // 32 px chips; the transparent band keeps a 44 px target.
+                            "kz-select relative inline-flex min-h-8 min-w-10 items-center justify-center rounded-full px-2.5 before:absolute before:inset-x-0 before:-inset-y-1.5 before:content-[''] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[var(--focus-ring)]",
                             active
-                                ? 'bg-[var(--surface-card)] text-[var(--text-primary)] shadow-[var(--shadow-xs)]'
-                                : 'text-[var(--text-muted)] hover:bg-[var(--surface-card)] hover:text-[var(--text-primary)]',
+                                ? 'bg-[var(--accent-fill)] text-[var(--accent-on-fill)]'
+                                : 'text-[var(--text-secondary)] hover:text-[var(--text-primary)]',
                         )}
                     >
                         {LABELS[code]}

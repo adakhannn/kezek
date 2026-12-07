@@ -48,7 +48,9 @@ it.each(['ru', 'en', 'ky'] as const)('offers booking only for a business with ac
     expect(within(empty).getByText(dictionary['booking.step1.noBranches'])).toBeTruthy();
     expect(empty.querySelector('a[href="/b/empty"]')).toBeTruthy();
     expect(ready.querySelector('a[href="/b/ready/booking"]')).toBeTruthy();
-    expect(within(ready).getByText(dictionary['home.card.onlineBooking'])).toBeTruthy();
+    expect(within(ready).getByRole('link', { name: dictionary['home.card.book'] }).getAttribute('href')).toBe('/b/ready/booking');
+    // The card shows no phone and no «verified» badge (client design §4.1).
+    expect(within(ready).queryByText(dictionary['home.card.badge'])).toBeNull();
 });
 
 it('lists only businesses a client can book and narrows the query on the server', async () => {
@@ -71,8 +73,8 @@ it('lists only businesses a client can book and narrows the query on the server'
     expect(rpc).toHaveBeenCalledWith('public_bookable_business_ids');
     expect(inCalls).toContainEqual(['id', ['ready']]);
     expect(screen.getAllByRole('article')).toHaveLength(1);
-    // Package 3: the salon photo replaces the initial on the card.
-    expect(screen.getByTestId('business-card-logo').getAttribute('src')).toContain('business-logos/ready/1.png');
+    // Package 3: the salon photo replaces the initial on the card (SalonLogo keeps the letter underneath).
+    expect(screen.getByTestId('salon-logo-image').getAttribute('src')).toContain('business-logos/ready/1.png');
 });
 
 it('shows the unavailable notice instead of empty salons when the rule cannot be read', async () => {

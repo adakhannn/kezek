@@ -27,4 +27,5 @@ export const headerKy = {
     'header.menu': 'Меню',
     'header.auth.serviceUnavailable': 'Кызмат убактылуу жеткиликсиз',
     'header.logo.alt': 'Kezek CRM системасы',
+    'header.logo.home': 'Kezek — башкы бетке',
 } as const;

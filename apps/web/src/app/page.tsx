@@ -1,28 +1,24 @@
 import { publicReviewRating, reviewCountForm } from '@shared-client/reviewRating';
 import type { Metadata } from 'next';
 import Link from 'next/link';
+import type { CSSProperties } from 'react';
 
 import { AudienceCatalogBar, AudienceCatalogEmpty } from './_components/AudienceControls';
-import {
-    HomeAboutButtonText,
-    HomeBookButtonText,
-    HomeEmptyState,
-    HomeHeader,
-    HomeHero,
-    HomeResultsHeader,
-} from './_components/HomeClientComponents';
+import { HomeEmptyState, HomeHeader, HomeIntro } from './_components/HomeClientComponents';
 import { getT, getServerLocale, type I18nKey } from './_components/i18n/server';
 
-import { Badge } from '@/components/ui/Badge';
+import { SalonLogo } from '@/components/ui/SalonLogo';
+import { buttonStyles } from '@/components/ui/buttonStyles';
 import { HomeViewTracker } from '@/lib/analyticsTrackEvent';
+import { bookingCountForm } from '@/lib/bookingCountForm';
 import { resolveViewerAudience } from '@/lib/clientAudience';
 import { logWarn } from '@/lib/log';
 import { publicBusinessSearchFilter } from '@/lib/publicBusinessSearchFilter';
 import { loadBookableBusinessIds } from '@/lib/publicCatalog';
 import { loadPublicCategoryLabels, publicCategoryLabel } from '@/lib/publicCategoryLabels';
 import { generateAlternates } from '@/lib/seo';
+import { shortAddress } from '@/lib/shortAddress';
 import { createSupabaseServerClient } from '@/lib/supabaseHelpers';
-import { displayAvatarUrl } from '@/lib/supabaseProxyClient';
 
 const PAGE_SIZE = 9;
 
@@ -44,17 +40,12 @@ type Business = {
     slug: string;
     name: string;
     address: string | null;
-    phones: string[] | null;
-    contact_phone: string | null;
     categories: string[] | null;
     /** Public review rating (docs/RATINGS_V2.md §1); NULL below three reviews. */
     review_avg: number | null;
     review_count: number;
     logo_url?: string | null;
-    /** Salon cover photo, 16:9, uncropped; null = none (docs/design/CLIENT_REDESIGN_PLAN.md «Обложка салона»). */
-    cover_url?: string | null;
-    promotions_count?: number;
-    has_active_branches?: boolean;
+    branch_count?: number;
 };
 
 type BranchSummary = {
@@ -62,8 +53,13 @@ type BranchSummary = {
     biz_id: string;
 };
 
+type Locale = 'ru' | 'ky' | 'en';
 type Translator = <K extends I18nKey>(key: K, fallback?: string) => string;
 
+/**
+ * Home (client design §4.1): the hero line, search, the audience switch and categories, then the
+ * salon list right away; secondary entry points and the business row after it.
+ */
 export default async function Home({
     searchParams,
 }: {
@@ -94,7 +90,7 @@ export default async function Home({
 
         let query = supabase
             .from('businesses')
-            .select('id,slug,name,address,phones,contact_phone,categories,review_avg,review_count,logo_url,cover_url', { count: 'exact' })
+            .select('id,slug,name,address,categories,review_avg,review_count,logo_url,cover_url', { count: 'exact' })
             .eq('is_approved', true)
             .in('id', bookable.ids);
 
@@ -138,45 +134,13 @@ export default async function Home({
                 throw branchesError;
             }
 
-            const branches = (branchesData ?? []) as BranchSummary[];
-            const businessesWithBranches = new Set(branches.map(branch => branch.biz_id));
-            typedBusinesses.forEach(business => {
-                business.has_active_branches = businessesWithBranches.has(business.id);
-            });
-
-            if (branches.length > 0) {
-                const branchIds = branches.map((branch) => branch.id);
-
-                const { data: promotionsCounts, error: promotionsError } = await supabase
-                    .from('branch_promotions')
-                    .select('branch_id')
-                    .eq('is_active', true)
-                    .in('branch_id', branchIds);
-
-                if (promotionsError) {
-                    throw promotionsError;
-                }
-
-                const promoCountMap = new Map<string, number>();
-                const branchToBizMap = new Map<string, string>();
-
-                branches.forEach((branch) => {
-                    branchToBizMap.set(branch.id, branch.biz_id);
-                });
-
-                if (promotionsCounts) {
-                    for (const promo of promotionsCounts) {
-                        const bizId = branchToBizMap.get(promo.branch_id);
-                        if (bizId) {
-                            promoCountMap.set(bizId, (promoCountMap.get(bizId) || 0) + 1);
-                        }
-                    }
-                }
-
-                typedBusinesses.forEach((business) => {
-                    business.promotions_count = promoCountMap.get(business.id) || 0;
-                });
+            const branchCounts = new Map<string, number>();
+            for (const branch of (branchesData ?? []) as BranchSummary[]) {
+                branchCounts.set(branch.biz_id, (branchCounts.get(branch.biz_id) ?? 0) + 1);
             }
+            typedBusinesses.forEach((business) => {
+                business.branch_count = branchCounts.get(business.id) ?? 0;
+            });
         }
 
         categoriesAvailable = Array.from(
@@ -193,11 +157,14 @@ export default async function Home({
         logWarn('Home', 'Marketplace data is unavailable', error);
     }
 
+    const filtered = Boolean(q || cat);
+
     return (
-        <main className="min-h-screen bg-[radial-gradient(circle_at_top_left,rgba(99,102,241,0.08),transparent_28%),radial-gradient(circle_at_top_right,rgba(244,114,182,0.07),transparent_26%),linear-gradient(180deg,var(--surface-canvas),color-mix(in_srgb,var(--surface-muted)_72%,var(--surface-canvas)))]">
+        <div className="min-h-screen">
             <HomeViewTracker />
-            <div className="mx-auto flex w-full max-w-[var(--container-xl)] flex-col gap-7 px-4 py-5 sm:px-6 sm:py-8 lg:px-8 lg:py-10">
-                <HomeHero totalBusinesses={total}>
+            <div className="mx-auto flex w-full max-w-[70rem] flex-col gap-8 px-4 pb-12 pt-6 sm:px-6 sm:pt-10 lg:px-8">
+                <section className="space-y-5">
+                    <HomeIntro />
                     <HomeHeader
                         q={q}
                         cat={cat}
@@ -205,246 +172,168 @@ export default async function Home({
                         categoryLabels={categoryLabels}
                         totalResults={total}
                     />
-                </HomeHero>
-
-                <section className="space-y-6">
                     <AudienceCatalogBar initial={viewer.audience} signedIn={viewer.signedIn} />
-                    <div className="space-y-5">
-                        <HomeResultsHeader totalResults={total} q={q} cat={cat} categoryLabels={categoryLabels} />
+                </section>
 
-                        {typedBusinesses.length > 0 ? (
-                            <section className="grid gap-4 sm:grid-cols-2 xl:grid-cols-3">
-                                {typedBusinesses.map((business, index) => (
-                                    <MarketplaceBusinessCard
-                                        key={business.id}
-                                        business={business}
-                                        activeCategory={cat}
-                                        query={q}
-                                        index={index}
-                                        t={t}
-                                        locale={locale}
-                                        categoryLabels={categoryLabels}
-                                    />
-                                ))}
-                            </section>
-                        ) : serviceUnavailable ? (
-                            <section
-                                role="alert"
-                                data-testid="marketplace-service-unavailable"
-                                className="rounded-[24px] border border-amber-300 bg-amber-50 px-5 py-5 text-amber-900 shadow-[var(--shadow-sm)] dark:border-amber-700 dark:bg-amber-950/40 dark:text-amber-200"
-                            >
-                                <h3 className="type-section-title">{t('home.unavailable.title', 'Каталог временно недоступен')}</h3>
-                                <p className="type-body mt-2">
-                                    {t('home.unavailable.description', 'Не удалось загрузить данные. Обновите страницу или попробуйте ещё раз позже.')}
-                                </p>
-                            </section>
-                        ) : viewer.audience && !q && !cat ? (
-                            <AudienceCatalogEmpty audience={viewer.audience} signedIn={viewer.signedIn} />
-                        ) : (
-                            <HomeEmptyState q={q} cat={cat} />
-                        )}
-                    </div>
+                <section aria-labelledby="home-salons-title" className="space-y-4">
+                    <h2 id="home-salons-title" className="text-[1.0625rem] font-semibold leading-[1.375rem] text-[var(--text-primary)]">
+                        {filtered && typedBusinesses.length > 0
+                            ? t('home.list.titleCount', 'Салоны · {count}').replace('{count}', String(total))
+                            : t('home.list.title', 'Салоны')}
+                    </h2>
+
+                    {typedBusinesses.length > 0 ? (
+                        <div className="grid gap-3 sm:grid-cols-2 lg:grid-cols-3">
+                            {typedBusinesses.map((business, index) => (
+                                <SalonCard
+                                    key={business.id}
+                                    business={business}
+                                    index={index}
+                                    t={t}
+                                    locale={locale}
+                                    categoryLabels={categoryLabels}
+                                />
+                            ))}
+                        </div>
+                    ) : serviceUnavailable ? (
+                        <section
+                            role="alert"
+                            data-testid="marketplace-service-unavailable"
+                            className="rounded-[var(--radius-card)] border border-[var(--border-subtle)] bg-[var(--surface-card)] px-5 py-8 text-center"
+                        >
+                            <h3 className="text-[1.0625rem] font-semibold text-[var(--text-primary)]">{t('home.unavailable.title', 'Каталог временно недоступен')}</h3>
+                            <p className="mx-auto mt-2 max-w-md text-[15px] leading-[22px] text-[var(--text-secondary)]">
+                                {t('home.unavailable.description', 'Не удалось загрузить данные. Обновите страницу или попробуйте ещё раз позже.')}
+                            </p>
+                            <a href={filtered ? `/?${new URLSearchParams({ ...(q ? { q } : {}), ...(cat ? { cat } : {}) }).toString()}` : '/'} className={buttonStyles({ variant: 'outline', className: 'mt-5' })}>
+                                {t('home.unavailable.retry', 'Обновить')}
+                            </a>
+                        </section>
+                    ) : viewer.audience && !filtered ? (
+                        <AudienceCatalogEmpty audience={viewer.audience} signedIn={viewer.signedIn} />
+                    ) : (
+                        <HomeEmptyState q={q} cat={cat} />
+                    )}
 
                     <Pagination q={q} cat={cat} page={pageNum} pages={pages} t={t} />
                 </section>
 
-                <BusinessAudienceSection t={t} />
+                <nav aria-label={t('home.more.map', 'Салоны на карте')} className="overflow-hidden rounded-[var(--radius-card)] border border-[var(--border-subtle)] bg-[var(--surface-card)]">
+                    <RowLink href="/map" label={t('home.more.map', 'Салоны на карте')} />
+                    <RowLink href="/top" label={t('ratings.nav.top', 'Лучшие мастера')} divided />
+                </nav>
+
+                <p className="flex flex-wrap items-center gap-x-2 text-[15px] text-[var(--text-secondary)]">
+                    <span>{t('home.business.row', 'Вы владелец салона?')}</span>
+                    <Link
+                        href="/business/apply"
+                        className="inline-flex min-h-11 items-center font-medium text-[var(--accent-text)] underline-offset-4 hover:underline focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[var(--focus-ring)]"
+                    >
+                        {t('home.business.rowAction', 'Подключить Kezek')}
+                    </Link>
+                </p>
             </div>
-        </main>
+        </div>
     );
 }
 
-function MarketplaceBusinessCard({
+function RowLink({ href, label, divided = false }: { href: string; label: string; divided?: boolean }) {
+    return (
+        <Link
+            href={href}
+            className={`kz-select flex min-h-14 items-center justify-between gap-3 px-4 text-[15px] font-medium text-[var(--text-primary)] hover:bg-[var(--surface-raised)] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-[var(--focus-ring)] ${divided ? 'border-t border-[var(--border-subtle)]' : ''}`}
+        >
+            <span>{label}</span>
+            <svg className="h-5 w-5 shrink-0 text-[var(--text-secondary)]" aria-hidden="true" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={1.75} d="M9 5l7 7-7 7" />
+            </svg>
+        </Link>
+    );
+}
+
+/**
+ * A salon card (client design §4.1): logo, name, rating or «Новый салон», categories and branch
+ * count, the short address; the whole card opens the salon, «Записаться» opens the flow. No phone.
+ */
+function SalonCard({
     business,
-    activeCategory,
-    query,
     index,
     t,
     locale,
     categoryLabels,
 }: {
-    locale: 'ru' | 'ky' | 'en';
+    locale: Locale;
     business: Business;
-    activeCategory: string;
-    query: string;
     index: number;
     t: Translator;
     categoryLabels: Record<string, string>;
 }) {
     const rating = publicReviewRating(business);
-    const hasRating = rating.kind === 'rated';
     const reviews = t(`ratings.reviews.${reviewCountForm(rating.count, locale)}` as I18nKey, '{count}').replace('{count}', String(rating.count));
-    const initial = business.name.trim().charAt(0).toUpperCase() || 'K';
+    const branchCount = business.branch_count ?? 0;
+    const bookable = branchCount > 0;
+    const categories = (business.categories ?? []).slice(0, 2).map((category) => publicCategoryLabel(categoryLabels, category));
+    const meta = [
+        ...categories,
+        branchCount > 1
+            ? t(`home.card.branches.${bookingCountForm(branchCount, locale)}` as I18nKey, '{count}').replace('{count}', String(branchCount))
+            : null,
+    ].filter(Boolean).join(' · ');
+    const address = shortAddress(business.address);
 
     return (
         <article
-            className="group flex h-full min-w-0 flex-col overflow-hidden rounded-[24px] border border-[var(--border-subtle)] bg-[color:color-mix(in_srgb,var(--surface-card)_96%,transparent)] p-4 shadow-[var(--shadow-sm)] transition-all duration-[var(--motion-base)] hover:-translate-y-0.5 hover:border-[color:color-mix(in_srgb,var(--accent-primary)_28%,var(--border-subtle))] hover:shadow-[var(--shadow-md)] sm:p-5"
-            style={{ animationDelay: `${index * 40}ms` }}
+            className="kz-enter group relative flex min-w-0 flex-col gap-4 rounded-[var(--radius-card)] border border-[var(--border-subtle)] bg-[var(--surface-card)] p-4 transition-[border-color] duration-[var(--motion-select)] hover:border-[var(--selected-border)]"
+            style={{ '--kz-i': Math.min(index, 5) } as CSSProperties}
+            data-testid="salon-card"
         >
             <div className="flex min-w-0 items-start gap-3">
-                {business.logo_url ? (
-                    // eslint-disable-next-line @next/next/no-img-element -- the salon photo from public storage (package 3)
-                    <img
-                        src={displayAvatarUrl(business.logo_url)}
-                        alt=""
-                        loading="lazy"
-                        className="h-12 w-12 shrink-0 rounded-[16px] border border-[var(--border-subtle)] object-cover"
-                        data-testid="business-card-logo"
-                    />
-                ) : (
-                    <div className="flex h-12 w-12 shrink-0 items-center justify-center rounded-[16px] border border-[color:color-mix(in_srgb,var(--accent-primary)_18%,transparent)] bg-[radial-gradient(circle_at_top_left,rgba(99,102,241,0.24),transparent_58%),var(--surface-emphasis)] text-lg font-bold text-[var(--accent-primary)]">
-                        {initial}
-                    </div>
-                )}
+                <SalonLogo name={business.name} logoUrl={business.logo_url} size="lg" />
                 <div className="min-w-0 flex-1">
                     <div className="flex min-w-0 items-start justify-between gap-2">
-                        <h2 className="min-w-0 break-words text-lg font-semibold leading-snug text-[var(--text-primary)]">
-                            <Link href={`/b/${business.slug}`} className="transition-colors hover:text-[var(--accent-primary)]">
+                        <h3 className="line-clamp-2 min-w-0 break-words text-[1.0625rem] font-semibold leading-[1.375rem] text-[var(--text-primary)]">
+                            {/* The name link covers the whole card; «Записаться» sits above it. */}
+                            <Link
+                                href={`/b/${business.slug}`}
+                                className="after:absolute after:inset-0 after:rounded-[var(--radius-card)] after:content-[''] focus-visible:outline-none focus-visible:after:ring-2 focus-visible:after:ring-[var(--focus-ring)]"
+                            >
                                 {business.name}
                             </Link>
-                        </h2>
-                        <div
-                            className={`inline-flex shrink-0 items-center gap-1 rounded-full border px-2.5 py-1 text-xs font-semibold ${
-                                hasRating
-                                    ? 'border-[color:color-mix(in_srgb,var(--status-warning)_35%,transparent)] bg-[color:color-mix(in_srgb,var(--status-warning)_14%,transparent)] text-[var(--status-warning)]'
-                                    : 'border-[var(--border-subtle)] bg-[var(--surface-emphasis)] text-[var(--text-muted)]'
-                            }`}
-                            aria-label={rating.kind === 'rated'
-                                ? t('ratings.a11y.rated', 'Оценка {value} из 5, {reviews}').replace('{value}', rating.label).replace('{reviews}', reviews)
-                                : t('ratings.a11y.new', 'Новый: пока меньше трёх отзывов')}
-                        >
-                            {rating.kind === 'rated' ? (
-                                <>
-                                    <span>{rating.label}</span>
-                                    <span aria-hidden="true">★</span>
-                                    <span aria-hidden="true" className="font-normal">· {reviews}</span>
-                                </>
-                            ) : (
-                                <span>{t('ratings.new', 'Новый')}</span>
-                            )}
-                        </div>
+                        </h3>
+                        {rating.kind === 'rated' ? (
+                            <span
+                                className="kz-tabular inline-flex shrink-0 items-center gap-1 text-sm font-semibold text-[var(--text-primary)]"
+                                aria-label={t('ratings.a11y.rated', 'Оценка {value} из 5, {reviews}').replace('{value}', rating.label).replace('{reviews}', reviews)}
+                            >
+                                <span aria-hidden="true" className="text-[var(--status-warning)]">★</span>
+                                {rating.label}
+                            </span>
+                        ) : null}
                     </div>
-
-                    {business.address ? (
-                        <p className="mt-1.5 flex min-w-0 items-start gap-1.5 text-sm text-[var(--text-secondary)]">
-                            <svg className="mt-0.5 h-4 w-4 shrink-0 text-[var(--text-muted)]" aria-hidden="true" fill="none" stroke="currentColor" viewBox="0 0 24 24">
-                                <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M17.657 16.657L13.414 20.9a2 2 0 01-2.828 0l-4.243-4.243a8 8 0 1111.314 0z" />
-                                <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M15 11a3 3 0 11-6 0 3 3 0 016 0z" />
-                            </svg>
-                            <span className="break-words">{business.address}</span>
+                    {rating.kind !== 'rated' ? (
+                        <p className="mt-0.5 text-[13px] leading-[18px] text-[var(--text-muted)]">{t('home.card.newSalon', 'Новый салон')}</p>
+                    ) : null}
+                    {meta ? <p className="mt-0.5 truncate text-sm text-[var(--text-secondary)]">{meta}</p> : null}
+                    {address ? (
+                        <p className="mt-0.5 truncate text-sm text-[var(--text-secondary)]" title={business.address ?? undefined}>
+                            {address}
                         </p>
                     ) : null}
                 </div>
             </div>
 
-            <div className="mt-4 flex min-w-0 flex-wrap items-center gap-2">
-                <Badge variant="accent">{t('home.card.badge', 'Проверенный')}</Badge>
-                {business.promotions_count ? (
-                    <Badge variant="success">
-                        {business.promotions_count} {t('home.card.promotions', 'акции')}
-                    </Badge>
-                ) : null}
-            </div>
-
-            <div className="mt-4 flex flex-wrap gap-2">
-                {(business.categories ?? []).slice(0, 4).map((category) => (
-                    <Link
-                        key={category}
-                        href={`/?cat=${encodeURIComponent(category)}${query ? `&q=${encodeURIComponent(query)}` : ''}`}
-                        className={`rounded-full border px-3 py-1.5 text-xs font-medium transition-all ${
-                            activeCategory === category
-                                ? 'border-transparent bg-[var(--text-primary)] text-[var(--text-inverse)] shadow-[var(--shadow-xs)]'
-                                : 'border-[var(--border-default)] bg-[var(--surface-base)] text-[var(--text-secondary)] hover:border-[var(--accent-primary)] hover:text-[var(--accent-primary)]'
-                        }`}
-                    >
-                        {publicCategoryLabel(categoryLabels, category)}
+            {bookable ? (
+                <div className="relative z-10 mt-auto">
+                    <Link href={`/b/${business.slug}/booking`} className={buttonStyles({ variant: 'outline', size: 'md' })}>
+                        {t('home.card.book', 'Записаться')}
                     </Link>
-                ))}
-            </div>
-
-            <div className="mt-4 flex flex-wrap items-center gap-x-4 gap-y-2 rounded-[16px] bg-[var(--surface-emphasis)] px-3 py-2.5 text-xs text-[var(--text-secondary)]">
-                <span className="inline-flex items-center gap-1.5">
-                    <span className={`h-2 w-2 rounded-full ${business.has_active_branches ? 'bg-[var(--status-success)]' : 'bg-[var(--text-muted)]'}`} aria-hidden="true" />
-                    {business.has_active_branches
-                        ? t('home.card.onlineBooking', 'Онлайн-запись')
-                        : t('booking.step1.noBranches', 'Онлайн-запись пока недоступна.')}
-                </span>
-                {business.contact_phone ? (
-                    <span className="min-w-0 truncate">{business.contact_phone}</span>
-                ) : null}
-            </div>
-
-            <div className="mt-4 flex flex-1 items-end">
-                <div className="flex w-full gap-2 border-t border-[var(--border-subtle)] pt-4">
-                    <Link
-                        href={`/b/${business.slug}`}
-                        className="inline-flex min-h-[44px] items-center justify-center rounded-[var(--radius-md)] border border-[var(--border-default)] bg-[var(--surface-base)] px-4 py-3 text-sm font-medium text-[var(--text-primary)] transition-all duration-[var(--motion-base)] hover:border-[var(--accent-primary)] hover:text-[var(--accent-primary)]"
-                    >
-                        <HomeAboutButtonText />
-                    </Link>
-                    {business.has_active_branches ? <Link
-                        href={`/b/${business.slug}/booking`}
-                        className="inline-flex min-h-[44px] flex-1 items-center justify-center rounded-[var(--radius-md)] bg-gradient-to-r from-[var(--accent-primary)] to-[var(--accent-secondary)] px-4 py-3 text-sm font-medium text-[var(--text-inverse)] shadow-[var(--shadow-sm)] transition-all duration-[var(--motion-base)] hover:from-[var(--accent-primary-strong)] hover:to-[var(--accent-secondary-strong)] hover:shadow-[var(--shadow-md)]"
-                    >
-                        <HomeBookButtonText />
-                        <span className="ml-1.5" aria-hidden="true">→</span>
-                    </Link> : null}
                 </div>
-            </div>
+            ) : (
+                <p className="mt-auto text-sm text-[var(--text-muted)]">
+                    {t('booking.step1.noBranches', 'Онлайн-запись пока недоступна.')}
+                </p>
+            )}
         </article>
-    );
-}
-
-function BusinessAudienceSection({ t }: { t: Translator }) {
-    const benefits = [
-        t('home.business.feature1', 'Онлайн-расписание'),
-        t('home.business.feature2', 'Клиентская база'),
-        t('home.business.feature3', 'Команда и финансы'),
-    ];
-
-    return (
-        <section className="relative overflow-hidden rounded-[28px] border border-[var(--border-subtle)] bg-[linear-gradient(135deg,color-mix(in_srgb,var(--surface-card)_96%,transparent),color-mix(in_srgb,var(--surface-emphasis)_78%,var(--surface-card)))] p-6 shadow-[var(--shadow-md)] sm:p-8">
-            <div className="pointer-events-none absolute -bottom-24 -right-16 h-56 w-56 rounded-full bg-[color:color-mix(in_srgb,var(--accent-secondary)_10%,transparent)] blur-2xl" />
-            <div className="relative grid gap-6 lg:grid-cols-[minmax(0,1.25fr)_minmax(18rem,0.75fr)] lg:items-center">
-                <div className="max-w-2xl">
-                    <div className="inline-flex items-center gap-2 rounded-full bg-[var(--surface-emphasis)] px-3 py-1.5 text-xs font-semibold text-[var(--accent-primary)]">
-                        <span className="h-2 w-2 rounded-full bg-[var(--accent-secondary)]" aria-hidden="true" />
-                        {t('home.business.badge', 'Для бизнеса и команды')}
-                    </div>
-                    <h2 className="type-page-title mt-4 text-[var(--text-primary)]">
-                        {t('home.business.title', 'Принимайте записи и управляйте расписанием в одном месте')}
-                    </h2>
-                    <p className="type-body mt-3 max-w-xl text-[var(--text-secondary)]">
-                        {t('home.business.description', 'Создайте страницу бизнеса, настройте услуги и освободите команду от ручной записи в мессенджерах.')}
-                    </p>
-                    <div className="mt-5 flex flex-col gap-3 sm:flex-row">
-                        <Link
-                            href="/business/apply"
-                            className="inline-flex min-h-[46px] items-center justify-center rounded-[var(--radius-md)] bg-gradient-to-r from-[var(--accent-primary)] to-[var(--accent-secondary)] px-5 py-3 text-sm font-semibold text-[var(--text-inverse)] shadow-[var(--shadow-sm)] transition-all hover:shadow-[var(--shadow-md)]"
-                        >
-                            {t('home.business.connect', 'Подключить бизнес')}
-                        </Link>
-                        <Link
-                            href="/business/role-apply"
-                            className="inline-flex min-h-[46px] items-center justify-center rounded-[var(--radius-md)] border border-[var(--border-default)] bg-[var(--surface-card)] px-5 py-3 text-sm font-medium text-[var(--text-primary)] transition-colors hover:border-[var(--accent-primary)] hover:text-[var(--accent-primary)]"
-                        >
-                            {t('home.business.join', 'Присоединиться к команде')}
-                        </Link>
-                    </div>
-                </div>
-
-                <div className="grid gap-2 sm:grid-cols-3 lg:grid-cols-1">
-                    {benefits.map((benefit, index) => (
-                        <div key={benefit} className="flex items-center gap-3 rounded-[16px] border border-[var(--border-subtle)] bg-[color:color-mix(in_srgb,var(--surface-card)_90%,transparent)] px-4 py-3.5">
-                            <span className="flex h-7 w-7 shrink-0 items-center justify-center rounded-full bg-[var(--surface-emphasis)] text-xs font-bold text-[var(--accent-primary)]">
-                                {index + 1}
-                            </span>
-                            <span className="text-sm font-medium text-[var(--text-primary)]">{benefit}</span>
-                        </div>
-                    ))}
-                </div>
-            </div>
-        </section>
     );
 }
 
@@ -468,42 +357,29 @@ function Pagination({
     const mk = (nextPage: number) =>
         `/?page=${nextPage}${q ? `&q=${encodeURIComponent(q)}` : ''}${cat ? `&cat=${encodeURIComponent(cat)}` : ''}`;
 
+    const disabledClass = 'pointer-events-none opacity-50';
+
     return (
-        <nav className="mx-auto w-full max-w-xl rounded-[28px] border border-[var(--border-subtle)] bg-[color:color-mix(in_srgb,var(--surface-card)_92%,transparent)] p-5 shadow-[var(--shadow-md)]">
-            <div className="flex items-center justify-between gap-3">
-                <Link
-                    href={page <= 1 ? '#' : mk(page - 1)}
-                    aria-disabled={page <= 1}
-                    className={`inline-flex min-h-[44px] items-center justify-center rounded-[var(--radius-md)] px-4 py-2 text-sm font-medium transition-all ${
-                        page <= 1
-                            ? 'cursor-not-allowed border border-[var(--border-subtle)] bg-[var(--surface-emphasis)] text-[var(--text-muted)]'
-                            : 'border border-[var(--border-default)] bg-[var(--surface-base)] text-[var(--text-primary)] hover:border-[var(--accent-primary)] hover:text-[var(--accent-primary)]'
-                    }`}
-                >
-                    {t('home.pagination.prev', '← Назад')}
-                </Link>
+        <nav className="flex items-center justify-between gap-3 pt-2">
+            <Link
+                href={page <= 1 ? '#' : mk(page - 1)}
+                aria-disabled={page <= 1}
+                className={buttonStyles({ variant: 'outline', className: page <= 1 ? disabledClass : undefined })}
+            >
+                {t('home.pagination.prev', '← Назад')}
+            </Link>
 
-                <div className="rounded-full border border-[var(--border-subtle)] bg-[var(--surface-emphasis)] px-4 py-2 text-center">
-                    <div className="type-label text-[var(--text-primary)]">
-                        {t('home.pagination.page', 'Страница {page}').replace('{page}', String(page))}
-                    </div>
-                    <div className="type-caption text-[var(--text-muted)]">
-                        {t('home.pagination.of', 'из {pages}').replace('{pages}', String(pages))}
-                    </div>
-                </div>
+            <span className="kz-tabular text-sm text-[var(--text-secondary)]">
+                {t('home.pagination.page', 'Страница {page}').replace('{page}', String(page))} {t('home.pagination.of', 'из {pages}').replace('{pages}', String(pages))}
+            </span>
 
-                <Link
-                    href={page >= pages ? '#' : mk(page + 1)}
-                    aria-disabled={page >= pages}
-                    className={`inline-flex min-h-[44px] items-center justify-center rounded-[var(--radius-md)] px-4 py-2 text-sm font-medium transition-all ${
-                        page >= pages
-                            ? 'cursor-not-allowed border border-[var(--border-subtle)] bg-[var(--surface-emphasis)] text-[var(--text-muted)]'
-                            : 'border border-[var(--border-default)] bg-[var(--surface-base)] text-[var(--text-primary)] hover:border-[var(--accent-primary)] hover:text-[var(--accent-primary)]'
-                    }`}
-                >
-                    {t('home.pagination.next', 'Вперёд →')}
-                </Link>
-            </div>
+            <Link
+                href={page >= pages ? '#' : mk(page + 1)}
+                aria-disabled={page >= pages}
+                className={buttonStyles({ variant: 'outline', className: page >= pages ? disabledClass : undefined })}
+            >
+                {t('home.pagination.next', 'Вперёд →')}
+            </Link>
         </nav>
     );
 }

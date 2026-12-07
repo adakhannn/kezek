@@ -16,13 +16,16 @@ jest.mock('next/navigation', () => ({
     }),
 }));
 
-jest.mock('@/app/_components/RoleAndBusinessSwitcher', () => ({
-    RoleAndBusinessSwitcher: () => null,
-}));
-
 // The account comes from the server (lib/shellViewer); opening the menu must not query identity.
 jest.mock('@/lib/supabaseClient', () => ({
-    supabase: { auth: { getUser: jest.fn(), signOut: jest.fn(), onAuthStateChange: jest.fn() }, from: jest.fn() },
+    supabase: {
+        auth: {
+            getUser: jest.fn(),
+            signOut: jest.fn(),
+            onAuthStateChange: jest.fn(() => ({ data: { subscription: { unsubscribe: jest.fn() } } })),
+        },
+        from: jest.fn(),
+    },
 }));
 
 const staffAccount: ShellAccount = {
@@ -66,16 +69,20 @@ describe('MobileHeaderMenu', () => {
         expect(screen.getByRole('button', { name: 'Меню' }).getAttribute('aria-expanded')).toBe('false');
     });
 
-    test('shows the server account with its staff cabinet, and a generic label without a name', () => {
+    test('lists the server account with its cabinets as plain links, and a generic label without a name', () => {
+        mockPathname = '/cabinet/bookings';
         const { rerender } = render(<MobileHeaderMenu account={staffAccount} />);
         fireEvent.click(screen.getByRole('button', { name: 'Меню' }));
         expect(screen.getByText('Synthetic Master')).toBeTruthy();
         expect(screen.queryByRole('link', { name: 'Войти' })).toBeNull();
-        expect(document.body.textContent).toContain('Кабинет сотрудника');
+        expect(screen.getByRole('link', { name: 'Кабинет сотрудника' }).getAttribute('href')).toBe('/staff');
+        expect(screen.getByRole('link', { name: 'Мои записи' }).getAttribute('aria-current')).toBe('page');
+        expect(screen.getByRole('button', { name: 'Выйти' })).toBeTruthy();
+        // No nested dropdown inside the burger.
+        expect(document.querySelector('[aria-haspopup="menu"]')).toBeNull();
 
         rerender(<MobileHeaderMenu account={{ ...staffAccount, label: null, roles: { ...staffAccount.roles, hasStaff: false } }} />);
-        // The section heading and the nameless account label both read «Аккаунт»; the label is the bold one.
-        expect(screen.getAllByText('Аккаунт').some(element => element.className.includes('font-medium'))).toBe(true);
-        expect(document.body.textContent).not.toContain('Кабинет сотрудника');
+        expect(screen.getByText('Аккаунт')).toBeTruthy();
+        expect(screen.queryByRole('link', { name: 'Кабинет сотрудника' })).toBeNull();
     });
 });

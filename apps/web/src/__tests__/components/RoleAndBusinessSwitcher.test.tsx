@@ -75,14 +75,16 @@ describe('RoleAndBusinessSwitcher', () => {
         expect(trigger.getAttribute('aria-haspopup')).toBe('menu');
         fireEvent.click(trigger);
 
+        expect(screen.getByText('Owner Name')).toBeTruthy();
         expect(screen.getByText('Switch workspace')).toBeTruthy();
-        expect(screen.getByText('Workspaces')).toBeTruthy();
         expect(screen.queryByText('Businesses')).toBeNull();
         expect(screen.queryByText('Owner / manager')).toBeNull();
 
         const current = screen.getByRole('menuitem', { name: 'Business dashboard' });
         expect(current.getAttribute('aria-current')).toBe('page');
         expect(screen.getByRole('menuitem', { name: 'My bookings' })).toBeTruthy();
+        // «Выйти» lives in the same account menu (client design §4.7).
+        expect(screen.getByRole('menuitem', { name: 'Sign out' })).toBeTruthy();
 
         fireEvent.keyDown(document, { key: 'Escape' });
         await waitFor(() => expect(screen.queryByRole('menu')).toBeNull());
@@ -111,7 +113,8 @@ describe('RoleAndBusinessSwitcher', () => {
                 <RoleAndBusinessSwitcher key={client.userId} account={client} />
             </LanguageProvider>,
         );
-        fireEvent.click(await screen.findByRole('button', { name: 'Client' }));
+        // A client-only account without a name: the trigger reads «Account».
+        fireEvent.click(await screen.findByRole('button', { name: 'Account' }));
         expect(screen.queryByRole('menuitem', { name: 'Business dashboard' })).toBeNull();
         expect(screen.getByRole('menuitem', { name: 'My bookings' })).toBeTruthy();
     });

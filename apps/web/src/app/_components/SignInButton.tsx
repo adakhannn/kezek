@@ -5,6 +5,8 @@ import type { MouseEventHandler } from 'react';
 
 import { useLanguage } from './i18n/LanguageProvider';
 
+import { buttonStyles } from '@/components/ui/buttonStyles';
+
 /**
  * Клиентский компонент кнопки "Войти" с поддержкой переводов
  */
@@ -21,7 +23,7 @@ export function SignInButton({
         <Link 
             href="/auth/sign-in" 
             onClick={onClick}
-            className={className ?? "px-4 py-2 bg-gradient-to-r from-indigo-600 to-pink-600 text-white font-medium rounded-lg hover:from-indigo-700 hover:to-pink-700 shadow-md hover:shadow-lg transition-all duration-200 text-sm"}
+            className={className ?? buttonStyles({ variant: 'primary', size: 'md' })}
         >
             {t('header.signIn', 'Войти')}
         </Link>

@@ -100,7 +100,7 @@ export function AudienceSwitch({
             role="group"
             aria-label={t('audience.switch.label')}
             data-testid="audience-switch"
-            className={clsx('inline-flex max-w-full gap-1 rounded-[var(--radius-lg)] bg-[var(--surface-emphasis)] p-1', className)}
+            className={clsx('inline-flex max-w-full items-center gap-1 rounded-full bg-[var(--surface-raised)] p-1', className)}
         >
             {CLIENT_AUDIENCES.map((option) => {
                 const active = option === value;
@@ -113,9 +113,10 @@ export function AudienceSwitch({
                         data-audience={option}
                         onClick={() => { if (!active) onChange(option); }}
                         className={clsx(
-                            'motion-interactive inline-flex min-h-[40px] flex-1 items-center justify-center rounded-[var(--radius-md)] px-4 py-2 text-sm font-medium disabled:opacity-60',
+                            // 36 px segments (client design §4.1); the transparent band keeps a 44 px target.
+                            "kz-select relative inline-flex min-h-9 flex-1 items-center justify-center whitespace-nowrap rounded-full px-4 text-sm font-medium before:absolute before:inset-x-0 before:-inset-y-1 before:content-[''] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[var(--focus-ring)] disabled:opacity-60",
                             active
-                                ? 'bg-[var(--surface-card)] text-[var(--accent-primary)] shadow-[var(--shadow-sm)]'
+                                ? 'bg-[var(--accent-fill)] text-[var(--accent-on-fill)]'
                                 : 'text-[var(--text-secondary)] hover:text-[var(--text-primary)]',
                         )}
                     >
@@ -142,33 +143,19 @@ export function AudienceCatalogBar({ initial, signedIn }: { initial: ClientAudie
     const { audience, choose, saving, failed } = useRefreshingAudienceChoice(initial, signedIn);
 
     if (!audience) {
+        // The first visit: a question and the same compact switch with nothing selected yet.
         return (
-            <Card variant="default" padding="md" data-testid="audience-prompt" className="space-y-3">
-                <div>
-                    <h2 className="type-section-title text-[var(--text-primary)]">{t('audience.prompt.title')}</h2>
-                    <p className="type-body mt-1 text-[var(--text-secondary)]">{t('audience.prompt.description')}</p>
-                </div>
-                <div className="grid grid-cols-2 gap-2 sm:flex">
-                    {CLIENT_AUDIENCES.map((option) => (
-                        <Button
-                            key={option}
-                            variant="outline"
-                            disabled={saving}
-                            data-audience={option}
-                            onClick={() => void choose(option)}
-                        >
-                            {t(option === 'women' ? 'audience.option.women' : 'audience.option.men')}
-                        </Button>
-                    ))}
-                </div>
+            <div data-testid="audience-prompt" className="flex flex-wrap items-center gap-x-3 gap-y-2">
+                <p className="text-sm font-medium text-[var(--text-primary)]">{t('audience.prompt.title')}</p>
+                <AudienceSwitch value={null} onChange={(value) => void choose(value)} disabled={saving} />
                 <SaveFailedNote failed={failed} />
-            </Card>
+            </div>
         );
     }
 
     return (
         <div className="space-y-1">
-            <AudienceSwitch value={audience} onChange={(value) => void choose(value)} disabled={saving} className="w-full sm:w-auto" />
+            <AudienceSwitch value={audience} onChange={(value) => void choose(value)} disabled={saving} />
             <SaveFailedNote failed={failed} />
         </div>
     );

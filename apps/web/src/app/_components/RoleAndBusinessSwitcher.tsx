@@ -5,53 +5,75 @@ import Link from 'next/link';
 import { usePathname } from 'next/navigation';
 import { useEffect, useRef, useState } from 'react';
 
+import { SignOutButton } from './SignOutButton';
 import { useLanguage } from './i18n/LanguageProvider';
 
-import type { ShellAccount } from '@/lib/shellAccount';
+import type { ShellAccount, ShellRoles } from '@/lib/shellAccount';
 import { supabase } from '@/lib/supabaseClient';
 
 type RoleAndBusinessSwitcherProps = {
     /** The signed-in account as the server rendered it; null when signed out. */
     account: ShellAccount | null;
-    mode?: 'desktop' | 'mobile';
+    /** Close the surrounding menu (the burger) after a navigation. */
     onNavigate?: () => void;
 };
 
-type CabinetLink = {
+export type CabinetLink = {
     href: '/dashboard' | '/staff' | '/cabinet' | '/admin';
     label: string;
 };
 
-function matchesCabinet(pathname: string, href: CabinetLink['href']) {
+type Translate = ReturnType<typeof useLanguage>['t'];
+
+export function matchesCabinet(pathname: string, href: CabinetLink['href']) {
     return pathname === href || pathname.startsWith(`${href}/`);
 }
 
-export function RoleAndBusinessSwitcher({
-    account,
-    mode = 'desktop',
-    onNavigate,
-}: RoleAndBusinessSwitcherProps) {
-    const { t } = useLanguage();
-    const pathname = usePathname();
-    const [isOpen, setIsOpen] = useState(false);
-    const [sessionChanged, setSessionChanged] = useState(false);
-    const containerRef = useRef<HTMLDivElement | null>(null);
-    const triggerRef = useRef<HTMLButtonElement | null>(null);
-    const isMobile = mode === 'mobile';
-    const accountId = account?.userId ?? null;
+/** The cabinets an account can open, in the header's order. */
+export function cabinetLinksFor(roles: ShellRoles, t: Translate): CabinetLink[] {
+    const links: CabinetLink[] = [];
+    if (roles.hasDashboard) links.push({ href: '/dashboard', label: t('header.businessCabinet', 'Кабинет бизнеса') });
+    if (roles.hasStaff) links.push({ href: '/staff', label: t('header.staffCabinet', 'Кабинет сотрудника') });
+    if (roles.hasCabinet) links.push({ href: '/cabinet', label: t('header.myBookings', 'Мои записи') });
+    if (roles.hasAdmin) links.push({ href: '/admin', label: t('header.adminPanel', 'Админ-панель') });
+    return links;
+}
 
+/**
+ * Hides the account's cabinets as soon as another account signs in or this one signs out. The server
+ * renders the header for one account (it remounts per account after AuthStatusUpdater refreshes).
+ */
+function useSessionChanged(accountId: string | null, onChange: () => void) {
+    const [changed, setChanged] = useState(false);
+    const onChangeRef = useRef(onChange);
+    useEffect(() => {
+        onChangeRef.current = onChange;
+    });
     useEffect(() => {
         if (!accountId) return;
-        // The server renders the switcher for one account (the header remounts it per account after
-        // AuthStatusUpdater refreshes). Until then, a sign-out or another account must not see these cabinets.
         const { data: { subscription } } = supabase.auth.onAuthStateChange((event, session) => {
             if (event === 'INITIAL_SESSION' || event === 'TOKEN_REFRESHED') return;
             if ((session?.user?.id ?? null) === accountId) return;
-            setIsOpen(false);
-            setSessionChanged(true);
+            onChangeRef.current();
+            setChanged(true);
         });
         return () => subscription.unsubscribe();
     }, [accountId]);
+    return changed;
+}
+
+/**
+ * The desktop account menu (client design §4.7): the trigger names the cabinet the visitor is in
+ * (or the account), the menu lists the account's cabinets and «Выйти». Staff and owner entries live
+ * here as plain items, not as buttons in the header.
+ */
+export function RoleAndBusinessSwitcher({ account, onNavigate }: RoleAndBusinessSwitcherProps) {
+    const { t } = useLanguage();
+    const pathname = usePathname();
+    const [isOpen, setIsOpen] = useState(false);
+    const containerRef = useRef<HTMLDivElement | null>(null);
+    const triggerRef = useRef<HTMLButtonElement | null>(null);
+    const sessionChanged = useSessionChanged(account?.userId ?? null, () => setIsOpen(false));
 
     useEffect(() => {
         if (!isOpen) return;
@@ -84,14 +106,9 @@ export function RoleAndBusinessSwitcher({
     if (!account || sessionChanged) return null;
 
     const { roles } = account;
-    const cabinetLinks: CabinetLink[] = [];
-    if (roles.hasDashboard) cabinetLinks.push({ href: '/dashboard', label: t('header.businessCabinet') });
-    if (roles.hasStaff) cabinetLinks.push({ href: '/staff', label: t('header.staffCabinet') });
-    if (roles.hasCabinet) cabinetLinks.push({ href: '/cabinet', label: t('header.myBookings') });
-    if (roles.hasAdmin) cabinetLinks.push({ href: '/admin', label: t('header.adminPanel') });
-
+    const cabinetLinks = cabinetLinksFor(roles, t);
     const currentCabinet = cabinetLinks.find((link) => matchesCabinet(pathname, link.href));
-    let controlLabel = currentCabinet?.label ?? t('header.roleBusiness.client');
+    let controlLabel = currentCabinet?.label ?? account.label ?? t('header.account');
     if (!currentCabinet) {
         if (roles.hasAdmin) controlLabel = t('header.roleBusiness.admin');
         else if (roles.hasDashboard) controlLabel = t('header.roleBusiness.owner');
@@ -104,77 +121,118 @@ export function RoleAndBusinessSwitcher({
     };
 
     return (
-        <div className={clsx(isMobile ? 'w-full' : 'hidden md:block')} ref={containerRef}>
-            <div className="relative">
-                <button
-                    ref={triggerRef}
-                    type="button"
-                    onClick={() => setIsOpen((previous) => !previous)}
-                    className={clsx(
-                        'inline-flex items-center gap-2 rounded-full border border-[var(--border-subtle)] bg-[var(--surface-card)] text-sm font-medium text-[var(--text-secondary)] shadow-[var(--shadow-xs)] transition-all duration-200 hover:border-[var(--border-default)] hover:bg-[var(--surface-emphasis)] hover:text-[var(--text-primary)] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[var(--accent-primary)]',
-                        isMobile ? 'w-full justify-between px-3.5 py-3' : 'px-3.5 py-2',
-                    )}
-                    aria-expanded={isOpen}
-                    aria-haspopup="menu"
+        <div className="relative" ref={containerRef}>
+            <button
+                ref={triggerRef}
+                type="button"
+                onClick={() => setIsOpen((previous) => !previous)}
+                className="kz-select inline-flex min-h-11 max-w-[14rem] items-center gap-2 rounded-[var(--radius-control)] px-3 text-sm font-medium text-[var(--text-primary)] hover:bg-[var(--surface-raised)] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[var(--focus-ring)]"
+                aria-expanded={isOpen}
+                aria-haspopup="menu"
+            >
+                <span className="truncate">{controlLabel}</span>
+                <svg
+                    aria-hidden="true"
+                    className={clsx('h-4 w-4 shrink-0 text-[var(--text-secondary)] transition-transform duration-[var(--motion-base)]', isOpen && 'rotate-180')}
+                    viewBox="0 0 20 20"
+                    fill="none"
+                    stroke="currentColor"
                 >
-                    <span className="inline-flex min-w-0 items-center gap-2">
-                        <span className="inline-flex h-2 w-2 shrink-0 rounded-full bg-emerald-500" />
-                        <span className="truncate">{controlLabel}</span>
-                    </span>
-                    <svg
-                        aria-hidden="true"
-                        className={clsx('h-4 w-4 shrink-0 transition-transform', isOpen && 'rotate-180')}
-                        viewBox="0 0 20 20"
-                        fill="none"
-                        stroke="currentColor"
-                    >
-                        <path d="M6 8l4 4 4-4" strokeWidth={2} strokeLinecap="round" strokeLinejoin="round" />
-                    </svg>
-                </button>
+                    <path d="M6 8l4 4 4-4" strokeWidth={2} strokeLinecap="round" strokeLinejoin="round" />
+                </svg>
+            </button>
 
-                {isOpen ? (
-                    <div
-                        role="menu"
-                        className={clsx(
-                            'z-[120] overflow-hidden rounded-[var(--radius-lg)] border border-[var(--border-subtle)] bg-[color:color-mix(in_srgb,var(--surface-card)_94%,transparent)] shadow-[var(--shadow-lg)] backdrop-blur-xl',
-                            isMobile ? 'mt-2 w-full' : 'absolute right-0 mt-3 w-72',
-                        )}
-                    >
-                        <div className="border-b border-[var(--border-subtle)] px-4 py-3">
-                            <p className="type-label text-[var(--text-primary)]">
+            {isOpen ? (
+                <div
+                    role="menu"
+                    className="kz-sheet-in absolute right-0 z-[120] mt-2 w-72 overflow-hidden rounded-[var(--radius-card)] border border-[var(--border-subtle)] bg-[var(--surface-card)] shadow-[var(--shadow-lg)]"
+                >
+                    <div className="border-b border-[var(--border-subtle)] px-4 py-3">
+                        <p className="truncate text-sm font-semibold text-[var(--text-primary)]">
+                            {account.label ?? t('header.account')}
+                        </p>
+                        {cabinetLinks.length > 1 ? (
+                            <p className="type-caption mt-0.5 text-[var(--text-secondary)]">
                                 {t('header.roleBusiness.captionRoles')}
                             </p>
-                            <p className="type-caption mt-1 text-[var(--text-muted)]">
-                                {t('header.roleBusiness.sections.cabinets')}
-                            </p>
-                        </div>
-
-                        <div className="space-y-1 p-2">
-                            {cabinetLinks.map((link) => {
-                                const active = matchesCabinet(pathname, link.href);
-                                return (
-                                    <Link
-                                        key={link.href}
-                                        href={link.href}
-                                        role="menuitem"
-                                        aria-current={active ? 'page' : undefined}
-                                        onClick={handleNavigate}
-                                        className={clsx(
-                                            'flex items-center justify-between gap-3 rounded-[var(--radius-md)] px-3 py-2.5 text-sm transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[var(--accent-primary)]',
-                                            active
-                                                ? 'bg-[var(--surface-emphasis)] font-semibold text-[var(--text-primary)]'
-                                                : 'text-[var(--text-secondary)] hover:bg-[var(--surface-emphasis)] hover:text-[var(--text-primary)]',
-                                        )}
-                                    >
-                                        <span>{link.label}</span>
-                                        {active ? <span className="h-2 w-2 shrink-0 rounded-full bg-emerald-500" /> : null}
-                                    </Link>
-                                );
-                            })}
-                        </div>
+                        ) : null}
                     </div>
-                ) : null}
-            </div>
+
+                    <div className="p-1.5">
+                        {cabinetLinks.map((link) => {
+                            const active = matchesCabinet(pathname, link.href);
+                            return (
+                                <Link
+                                    key={link.href}
+                                    href={link.href}
+                                    role="menuitem"
+                                    aria-current={active ? 'page' : undefined}
+                                    onClick={handleNavigate}
+                                    className={clsx(
+                                        'kz-select flex min-h-11 items-center justify-between gap-3 rounded-[var(--radius-control)] px-3 text-sm focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[var(--focus-ring)]',
+                                        active
+                                            ? 'bg-[var(--selected-fill)] font-semibold text-[var(--text-primary)]'
+                                            : 'text-[var(--text-secondary)] hover:bg-[var(--surface-raised)] hover:text-[var(--text-primary)]',
+                                    )}
+                                >
+                                    <span>{link.label}</span>
+                                    {active ? <CheckIcon /> : null}
+                                </Link>
+                            );
+                        })}
+                    </div>
+
+                    <div className="border-t border-[var(--border-subtle)] p-1.5">
+                        <SignOutButton
+                            role="menuitem"
+                            onAction={() => setIsOpen(false)}
+                            className="kz-select flex min-h-11 w-full items-center gap-2 rounded-[var(--radius-control)] px-3 text-sm text-[var(--text-secondary)] hover:bg-[var(--surface-raised)] hover:text-[var(--text-primary)] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[var(--focus-ring)]"
+                        />
+                    </div>
+                </div>
+            ) : null}
         </div>
+    );
+}
+
+/** The same cabinets as a plain list, for the burger menu below 1024 px. */
+export function CabinetLinkList({ account, onNavigate }: { account: ShellAccount; onNavigate?: () => void }) {
+    const { t } = useLanguage();
+    const pathname = usePathname();
+    const sessionChanged = useSessionChanged(account.userId, () => undefined);
+    if (sessionChanged) return null;
+
+    return (
+        <ul className="space-y-1">
+            {cabinetLinksFor(account.roles, t).map((link) => {
+                const active = matchesCabinet(pathname, link.href);
+                return (
+                    <li key={link.href}>
+                        <Link
+                            href={link.href}
+                            aria-current={active ? 'page' : undefined}
+                            onClick={onNavigate}
+                            className={clsx(
+                                'kz-select flex min-h-12 items-center justify-between gap-3 rounded-[var(--radius-control)] px-3 text-[15px] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[var(--focus-ring)]',
+                                active
+                                    ? 'bg-[var(--selected-fill)] font-semibold text-[var(--text-primary)]'
+                                    : 'text-[var(--text-primary)] hover:bg-[var(--surface-raised)]',
+                            )}
+                        >
+                            <span>{link.label}</span>
+                            {active ? <CheckIcon /> : null}
+                        </Link>
+                    </li>
+                );
+            })}
+        </ul>
+    );
+}
+
+function CheckIcon() {
+    return (
+        <svg className="h-4 w-4 shrink-0 text-[var(--accent-text)]" aria-hidden="true" viewBox="0 0 20 20" fill="none" stroke="currentColor">
+            <path d="M5 10.5l3.2 3.2L15 7" strokeWidth={2} strokeLinecap="round" strokeLinejoin="round" />
+        </svg>
     );
 }

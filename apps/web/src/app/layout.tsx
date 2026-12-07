@@ -54,12 +54,12 @@ export default async function RootLayout({
 
     return (
         <html lang={locale}>
-            <body className={`${geistSans.variable} ${geistMono.variable} bg-[var(--surface-base)] text-[var(--text-primary)] antialiased`}>
+            <body className={`${geistSans.variable} ${geistMono.variable} bg-[var(--surface-canvas)] text-[var(--text-primary)] antialiased`}>
                 <ErrorBoundary>
                     <PerformanceTracking />
                     <ReactQueryProvider>
                         <LanguageProvider initialLocale={locale} initialDictionary={pageDictionary(locale)}>
-                            <div className="relative flex min-h-screen flex-col bg-[radial-gradient(circle_at_top,rgba(99,102,241,0.1),transparent_30%),linear-gradient(180deg,color-mix(in_srgb,var(--surface-base)_92%,white)_0%,var(--surface-base)_42%,var(--surface-base)_100%)]">
+                            <div className="relative flex min-h-screen flex-col bg-[var(--surface-canvas)]">
                                 <AppShellHeader />
                                 <AuthStatusUpdater />
 

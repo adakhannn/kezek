@@ -27,4 +27,5 @@ export const headerEn = {
     'header.menu': 'Menu',
     'header.auth.serviceUnavailable': 'Service temporarily unavailable',
     'header.logo.alt': 'Kezek CRM system',
+    'header.logo.home': 'Kezek — home',
 } as const;
