@@ -2050,6 +2050,7 @@ export type Database = {
                     "contact_phone": string | null;
                     "contact_whatsapp": string | null;
                     "coords": unknown;
+                    "cover_url": string | null;
                     "created_at": string | null;
                     "created_by_user_id": string | null;
                     "creation_source": string;
@@ -2092,6 +2093,7 @@ export type Database = {
                     "contact_phone"?: string | null;
                     "contact_whatsapp"?: string | null;
                     "coords"?: unknown;
+                    "cover_url"?: string | null;
                     "created_at"?: string | null;
                     "created_by_user_id"?: string | null;
                     "creation_source"?: string;
@@ -2133,6 +2135,7 @@ export type Database = {
                     "contact_phone"?: string | null;
                     "contact_whatsapp"?: string | null;
                     "coords"?: unknown;
+                    "cover_url"?: string | null;
                     "created_at"?: string | null;
                     "created_by_user_id"?: string | null;
                     "creation_source"?: string;
