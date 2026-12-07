@@ -24,6 +24,9 @@ describe('finance money and hours format', () => {
         expect(nbsp(formatMoneyAmount(1200.5, 'ky'))).toBe('1 200,50');
         expect(formatMoneyAmount(1200.5, 'en')).toBe('1,200.50');
         expect(formatMoneyAmount(Number.NaN, 'ru')).toBe('0');
+        // A negative amount takes the typographic minus (U+2212), as in the app.
+        expect(nbsp(formatMoneyAmount(-100, 'ru'))).toBe('−100');
+        expect(formatMoneyAmount(-1200.5, 'en')).toBe('−1,200.50');
     });
 
     test('hours keep at most one decimal', () => {

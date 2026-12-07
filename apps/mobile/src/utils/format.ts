@@ -95,6 +95,8 @@ export function formatPhone(phone: string | null | undefined): string {
 }
 
 const NBSP = '\u00a0';
+/** The typographic minus «−» (U+2212) of negative amounts, as on the website: a hyphen reads as a dash. */
+const MINUS = '−';
 
 /**
  * A number with grouped thousands, the website's ru-RU / en-US toLocaleString: 12 345,5 (ru/ky,
@@ -110,7 +112,7 @@ export function formatNumber(value: number, locale: Locale, maxFractionDigits = 
     const separator = locale === 'en' ? ',' : NBSP;
     const grouped = whole.replace(/\B(?=(\d{3})+(?!\d))/g, separator);
     const decimalMark = locale === 'en' ? '.' : ',';
-    return `${negative && rounded !== 0 ? '-' : ''}${grouped}${fraction ? decimalMark + fraction : ''}`;
+    return `${negative && rounded !== 0 ? MINUS : ''}${grouped}${fraction ? decimalMark + fraction : ''}`;
 }
 
 /**

@@ -16,14 +16,15 @@ function finite(value: number | null | undefined): number {
     return typeof value === 'number' && Number.isFinite(value) ? value : 0;
 }
 
-/** «1 200» or «1 200,50» (en «1,200» / «1,200.50»): two decimals only when there are tyiyn. */
+/** «1 200» or «1 200,50» (en «1,200» / «1,200.50»): two decimals only when there are tyiyn. A negative amount takes the
+ * typographic minus «−1 200» (U+2212), as in the app, not the hyphen Intl writes. */
 export function formatMoneyAmount(value: number | null | undefined, locale: string | null | undefined): string {
     const cents = Math.round(finite(value) * 100);
     const fraction = cents % 100 === 0 ? 0 : 2;
     return new Intl.NumberFormat(financeIntlLocale(locale), {
         minimumFractionDigits: fraction,
         maximumFractionDigits: fraction,
-    }).format(cents / 100);
+    }).format(cents / 100).replace(/^[-−]/, '−');
 }
 
 /**

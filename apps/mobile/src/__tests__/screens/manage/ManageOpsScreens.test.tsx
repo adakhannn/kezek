@@ -209,7 +209,7 @@ describe('business management screens', () => {
         expect(await screen.findByText('Открытые смены (предварительно)')).toBeTruthy();
         expect(screen.getByText('Открытых смен: 1')).toBeTruthy();
         // A negative salon share is shown as is.
-        expect(screen.getByText('-400 сом')).toBeTruthy();
+        expect(screen.getByText('−400 сом')).toBeTruthy();
         expect(screen.getByText(/Доплата до минимума \(из кассы салона\): 600 сом/)).toBeTruthy();
         expect(screen.getByText('Чаевые')).toBeTruthy();
         expect(screen.getByText('300 сом')).toBeTruthy();

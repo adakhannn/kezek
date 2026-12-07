@@ -40,7 +40,7 @@ describe('the master\'s payouts', () => {
         expect(await screen.findByText('4 000 сом')).toBeTruthy();
         expect(screen.getByText('7 200 сом')).toBeTruthy();
         expect(screen.getByText('Аванс')).toBeTruthy();
-        expect(screen.getByText('-500 сом')).toBeTruthy();
+        expect(screen.getByText('−500 сом')).toBeTruthy();
         expect(screen.getByText('Лишний аванс')).toBeTruthy();
         expect(screen.getByText('Есть открытые смены: их заработок войдёт после закрытия.')).toBeTruthy();
         // A master does not see who recorded the payout.

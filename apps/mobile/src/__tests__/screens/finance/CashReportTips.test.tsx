@@ -46,7 +46,7 @@ describe('«Касса за день»: tips follow the payment method of their 
         expect(screen.getByTestId('cash-tips-non-cash-br-1')).toBeTruthy();
         expect(screen.getByText('в т. ч. чаевые картой и переводом (начисляются мастеру)')).toBeTruthy();
         expect(screen.getByText('50 сом')).toBeTruthy();
-        expect(screen.getByText('Корректировки выплат наличными: -100 сом — в «Ожидается в кассе» не входят')).toBeTruthy();
+        expect(screen.getByText('Корректировки выплат наличными: −100 сом — в «Ожидается в кассе» не входят')).toBeTruthy();
         // The old claim «в кассу не входят» for all tips is gone.
         expect(screen.queryByText(/Чаевые мастерам/)).toBeNull();
         expect(screen.getByText('2 500 сом')).toBeTruthy();

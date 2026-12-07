@@ -158,7 +158,7 @@ describe('a shift card of the owner\'s stats (wave 2a)', () => {
         expect(await screen.findByText('Закрыта автоматически — проверьте часы', {}, { timeout: 5000 })).toBeTruthy();
         expect(screen.getByText(/Доплата до минимума \(из кассы салона\): 600/)).toBeTruthy();
         expect(screen.getAllByText(/Чаевые: 250/).length).toBeGreaterThan(0);
-        expect(screen.getByText(/Салону: -400/)).toBeTruthy();
+        expect(screen.getByText(/Салону: −400/)).toBeTruthy();
         // The card opens on a tap to its lines.
         fireEvent.press(screen.getByText('Закрыта автоматически — проверьте часы'));
         expect(await screen.findByText('Перевод')).toBeTruthy();

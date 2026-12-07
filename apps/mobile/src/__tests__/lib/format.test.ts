@@ -46,6 +46,9 @@ describe('utils/format', () => {
         expect(formatNumber(7.5, 'en', 1)).toBe('7.5');
         expect(formatNumber(60, 'ru', 1)).toBe('60');
         expect(formatNumber(Number.NaN, 'ru')).toBe('0');
+        // A negative amount takes the typographic minus (U+2212), not a hyphen; minus zero reads 0.
+        expect(formatNumber(-1500, 'ru')).toBe(`−1${NBSP}500`);
+        expect(formatNumber(-0.001, 'ru')).toBe('0');
         // opsKit and the finance view reuse it rather than their own toLocaleString.
         expect(opsFormatNumber).toBe(formatNumber);
         expect(formatAmount(12345, 'ru')).toBe(`12${NBSP}345`);

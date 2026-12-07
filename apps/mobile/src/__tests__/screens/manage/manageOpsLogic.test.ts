@@ -37,7 +37,7 @@ describe('money and numbers', () => {
     test('grouped as the website writes them, with the dictionary unit', () => {
         expect(formatNumber(1234567, 'ru')).toBe('1 234 567');
         expect(formatNumber(1234567.5, 'en')).toBe('1,234,567.5');
-        expect(formatNumber(-1500.256, 'ru')).toBe('-1 500,26');
+        expect(formatNumber(-1500.256, 'ru')).toBe('−1 500,26');
         expect(formatNumber(Number.NaN, 'en')).toBe('0');
         expect(formatMoney(15000, ru)).toBe('15 000 сом');
         expect(formatMoney(15000, en)).toBe('15,000 som');
