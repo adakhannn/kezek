@@ -8,7 +8,7 @@
 
 ## Руководства и справочники
 
-Документов: 121.
+Документов: 123.
 
 | Документ | Путь |
 | --- | --- |
@@ -119,6 +119,8 @@
 | [Kezek: рынок и тарифная модель для бизнеса](billing/research/01_market_and_tariffs.md) | `docs/billing/research/01_market_and_tariffs.md` |
 | [Юридическая записка: платные тарифы Kezek для бизнеса](billing/research/02_legal_memo.md) | `docs/billing/research/02_legal_memo.md` |
 | [Kezek: подписки (тарифы) — налоги, документы, учёт, спецификация данных](billing/research/03_accounting.md) | `docs/billing/research/03_accounting.md` |
+| [Client design direction (app and website)](design/CLIENT_DESIGN_DIRECTION.md) | `docs/design/CLIENT_DESIGN_DIRECTION.md` |
+| [Client redesign plan — work packages](design/CLIENT_REDESIGN_PLAN.md) | `docs/design/CLIENT_REDESIGN_PLAN.md` |
 | [Публичная оферта для бизнесов (тарифы Kezek) — черновик](legal/BUSINESS_OFFER_DRAFT.md) | `docs/legal/BUSINESS_OFFER_DRAFT.md` |
 | [Правила тарифов и оплаты Kezek — черновик](legal/TARIFF_RULES_DRAFT.md) | `docs/legal/TARIFF_RULES_DRAFT.md` |
 | [Kezek: store listings and launch copy](marketing/STORE_LISTINGS.md) | `docs/marketing/STORE_LISTINGS.md` |
