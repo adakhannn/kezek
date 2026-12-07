@@ -111,13 +111,13 @@ describe('the public page shows the salon description and photo', () => {
         render(<BusinessInfo data={data} />);
 
         expect(screen.getByText('Уютный салон в центре')).toBeTruthy();
-        expect(screen.getByTestId('business-logo').getAttribute('src')).toContain('business-logos/biz-1/1.png');
+        expect(screen.getByTestId('salon-logo-image').getAttribute('src')).toContain('business-logos/biz-1/1.png');
     });
 
     it('without them', () => {
         render(<BusinessInfo data={{ ...data, biz: { ...data.biz, description: null, logo_url: null } }} />);
 
-        expect(screen.queryByTestId('business-logo')).toBeNull();
+        expect(screen.queryByTestId('salon-logo-image')).toBeNull();
         expect(screen.queryByText('Уютный салон в центре')).toBeNull();
     });
 });

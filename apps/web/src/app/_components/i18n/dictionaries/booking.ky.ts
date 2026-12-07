@@ -198,4 +198,5 @@ export const bookingKy = {
     'booking.rebook.searching': 'Эң жакын бош убакытты издеп жатабыз…',
     'booking.rebook.nothingSoon': 'Жакынкы эки жумада кызматкердин бош убактысы жок. Башка күндү же башка кызматкерди тандаңыз.',
     'booking.rebook.foundDay': 'Эң жакын бош убакыт — {day}',
+    'booking.promotions.branchTitle': 'Бул филиалдагы акциялар',
 } as const;

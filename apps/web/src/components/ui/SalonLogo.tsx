@@ -28,6 +28,11 @@ export function monogramToneIndex(name: string): number {
     return hash % MONOGRAM_TONES.length;
 }
 
+/** The muted fill and letter colour for a name (salons and people share the palette). */
+export function monogramToneClass(name: string): string {
+    return MONOGRAM_TONES[monogramToneIndex(name)];
+}
+
 export function monogramLetter(name: string): string {
     const first = Array.from(name.trim())[0];
     return first ? first.toLocaleUpperCase('ru') : 'K';

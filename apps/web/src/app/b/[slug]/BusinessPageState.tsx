@@ -6,6 +6,7 @@ import { startTransition, useCallback, useEffect, useRef, useState } from 'react
 
 import { useLanguage } from '@/app/_components/i18n/LanguageProvider';
 import { Button } from '@/components/ui/Button';
+import { buttonStyles } from '@/components/ui/buttonStyles';
 
 type BusinessPageStateProps = {
     kind: 'not-found' | 'unavailable';
@@ -68,10 +69,10 @@ export default function BusinessPageState({ kind, onRetry }: BusinessPageStatePr
     return (
         <main className="mx-auto flex min-h-[60vh] w-full max-w-[var(--container-lg)] items-center justify-center px-4 py-10">
             <div
-                className="w-full max-w-xl rounded-[28px] border border-[var(--border-subtle)] bg-[var(--surface-card)] p-8 text-center shadow-[var(--shadow-md)]"
+                className="w-full max-w-xl rounded-[var(--radius-card)] border border-[var(--border-subtle)] bg-[var(--surface-card)] p-8 text-center"
                 role={unavailable ? 'alert' : undefined}
             >
-                <h1 className="type-page-title text-[var(--text-primary)]">{title}</h1>
+                <h1 className="text-[1.375rem] font-bold leading-7 text-[var(--text-primary)]">{title}</h1>
                 <p className="type-body mt-3 text-[var(--text-secondary)]">{description}</p>
                 <div className="mt-6 flex flex-wrap justify-center gap-3">
                     <Button type="button" onClick={retry}>
@@ -79,7 +80,7 @@ export default function BusinessPageState({ kind, onRetry }: BusinessPageStatePr
                     </Button>
                     <Link
                         href="/"
-                        className="inline-flex min-h-10 items-center rounded-lg border border-[var(--border-default)] px-4 py-2 text-sm font-semibold text-[var(--text-primary)] transition-colors hover:bg-[var(--surface-emphasis)]"
+                        className={buttonStyles({ variant: 'outline' })}
                     >
                         {t('business.unavailable.catalog')}
                     </Link>

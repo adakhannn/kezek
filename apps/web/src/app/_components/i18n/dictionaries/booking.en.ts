@@ -198,4 +198,5 @@ export const bookingEn = {
     'booking.rebook.searching': 'Looking for the nearest free time…',
     'booking.rebook.nothingSoon': 'The master has no free time in the next two weeks. Choose another day or another master.',
     'booking.rebook.foundDay': 'Nearest free time — {day}',
+    'booking.promotions.branchTitle': 'Promotions at this branch',
 } as const;

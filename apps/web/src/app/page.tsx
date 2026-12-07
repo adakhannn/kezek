@@ -7,6 +7,7 @@ import { AudienceCatalogBar, AudienceCatalogEmpty } from './_components/Audience
 import { HomeEmptyState, HomeHeader, HomeIntro } from './_components/HomeClientComponents';
 import { getT, getServerLocale, type I18nKey } from './_components/i18n/server';
 
+import { SalonCover } from '@/components/ui/SalonCover';
 import { SalonLogo } from '@/components/ui/SalonLogo';
 import { buttonStyles } from '@/components/ui/buttonStyles';
 import { HomeViewTracker } from '@/lib/analyticsTrackEvent';
@@ -45,6 +46,8 @@ type Business = {
     review_avg: number | null;
     review_count: number;
     logo_url?: string | null;
+    /** 16:9 cover photo; wired once the cover column ships (see «Обложка салона» in the redesign plan). */
+    cover_url?: string | null;
     branch_count?: number;
 };
 
@@ -283,56 +286,59 @@ function SalonCard({
 
     return (
         <article
-            className="kz-enter group relative flex min-w-0 flex-col gap-4 rounded-[var(--radius-card)] border border-[var(--border-subtle)] bg-[var(--surface-card)] p-4 transition-[border-color] duration-[var(--motion-select)] hover:border-[var(--selected-border)]"
+            className="kz-enter group relative flex min-w-0 flex-col overflow-hidden rounded-[var(--radius-card)] border border-[var(--border-subtle)] bg-[var(--surface-card)] transition-[border-color] duration-[var(--motion-select)] hover:border-[var(--selected-border)]"
             style={{ '--kz-i': Math.min(index, 5) } as CSSProperties}
             data-testid="salon-card"
         >
-            <div className="flex min-w-0 items-start gap-3">
-                <SalonLogo name={business.name} logoUrl={business.logo_url} size="lg" />
-                <div className="min-w-0 flex-1">
-                    <div className="flex min-w-0 items-start justify-between gap-2">
-                        <h3 className="line-clamp-2 min-w-0 break-words text-[1.0625rem] font-semibold leading-[1.375rem] text-[var(--text-primary)]">
-                            {/* The name link covers the whole card; «Записаться» sits above it. */}
-                            <Link
-                                href={`/b/${business.slug}`}
-                                className="after:absolute after:inset-0 after:rounded-[var(--radius-card)] after:content-[''] focus-visible:outline-none focus-visible:after:ring-2 focus-visible:after:ring-[var(--focus-ring)]"
-                            >
-                                {business.name}
-                            </Link>
-                        </h3>
-                        {rating.kind === 'rated' ? (
-                            <span
-                                className="kz-tabular inline-flex shrink-0 items-center gap-1 text-sm font-semibold text-[var(--text-primary)]"
-                                aria-label={t('ratings.a11y.rated', 'Оценка {value} из 5, {reviews}').replace('{value}', rating.label).replace('{reviews}', reviews)}
-                            >
-                                <span aria-hidden="true" className="text-[var(--status-warning)]">★</span>
-                                {rating.label}
-                            </span>
+            <SalonCover name={business.name} coverUrl={business.cover_url} logoUrl={business.logo_url} />
+            <div className="flex flex-1 flex-col gap-4 p-4">
+                <div className="flex min-w-0 items-start gap-3">
+                    {business.cover_url ? <SalonLogo name={business.name} logoUrl={business.logo_url} size="md" /> : null}
+                    <div className="min-w-0 flex-1">
+                        <div className="flex min-w-0 items-start justify-between gap-2">
+                            <h3 className="line-clamp-2 min-w-0 break-words text-[1.0625rem] font-semibold leading-[1.375rem] text-[var(--text-primary)]">
+                                {/* The name link covers the whole card; «Записаться» sits above it. */}
+                                <Link
+                                    href={`/b/${business.slug}`}
+                                    className="after:absolute after:inset-0 after:rounded-[var(--radius-card)] after:content-[''] focus-visible:outline-none focus-visible:after:ring-2 focus-visible:after:ring-[var(--focus-ring)]"
+                                >
+                                    {business.name}
+                                </Link>
+                            </h3>
+                            {rating.kind === 'rated' ? (
+                                <span
+                                    className="kz-tabular inline-flex shrink-0 items-center gap-1 text-sm font-semibold text-[var(--text-primary)]"
+                                    aria-label={t('ratings.a11y.rated', 'Оценка {value} из 5, {reviews}').replace('{value}', rating.label).replace('{reviews}', reviews)}
+                                >
+                                    <span aria-hidden="true" className="text-[var(--status-warning)]">★</span>
+                                    {rating.label}
+                                </span>
+                            ) : null}
+                        </div>
+                        {rating.kind !== 'rated' ? (
+                            <p className="mt-0.5 text-[13px] leading-[18px] text-[var(--text-muted)]">{t('home.card.newSalon', 'Новый салон')}</p>
+                        ) : null}
+                        {meta ? <p className="mt-0.5 truncate text-sm text-[var(--text-secondary)]">{meta}</p> : null}
+                        {address ? (
+                            <p className="mt-0.5 truncate text-sm text-[var(--text-secondary)]" title={business.address ?? undefined}>
+                                {address}
+                            </p>
                         ) : null}
                     </div>
-                    {rating.kind !== 'rated' ? (
-                        <p className="mt-0.5 text-[13px] leading-[18px] text-[var(--text-muted)]">{t('home.card.newSalon', 'Новый салон')}</p>
-                    ) : null}
-                    {meta ? <p className="mt-0.5 truncate text-sm text-[var(--text-secondary)]">{meta}</p> : null}
-                    {address ? (
-                        <p className="mt-0.5 truncate text-sm text-[var(--text-secondary)]" title={business.address ?? undefined}>
-                            {address}
-                        </p>
-                    ) : null}
                 </div>
-            </div>
 
-            {bookable ? (
-                <div className="relative z-10 mt-auto">
-                    <Link href={`/b/${business.slug}/booking`} className={buttonStyles({ variant: 'outline', size: 'md' })}>
-                        {t('home.card.book', 'Записаться')}
-                    </Link>
-                </div>
-            ) : (
-                <p className="mt-auto text-sm text-[var(--text-muted)]">
-                    {t('booking.step1.noBranches', 'Онлайн-запись пока недоступна.')}
-                </p>
-            )}
+                {bookable ? (
+                    <div className="relative z-10 mt-auto">
+                        <Link href={`/b/${business.slug}/booking`} className={buttonStyles({ variant: 'outline', size: 'md' })}>
+                            {t('home.card.book', 'Записаться')}
+                        </Link>
+                    </div>
+                ) : (
+                    <p className="mt-auto text-sm text-[var(--text-muted)]">
+                        {t('booking.step1.noBranches', 'Онлайн-запись пока недоступна.')}
+                    </p>
+                )}
+            </div>
         </article>
     );
 }

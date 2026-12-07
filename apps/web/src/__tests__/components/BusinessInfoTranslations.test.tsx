@@ -1,10 +1,10 @@
 /** @jest-environment jsdom */
 
-import { render, screen } from '@testing-library/react';
+import { render, screen, within } from '@testing-library/react';
 
 import { en, ky, ru } from '@/app/_components/i18n/dictionaries';
 import { useLanguage } from '@/app/_components/i18n/LanguageProvider';
-import BusinessInfo from '@/app/b/[slug]/BusinessInfo';
+import BusinessInfo, { branchRouteHref } from '@/app/b/[slug]/BusinessInfo';
 
 jest.mock('@/app/_components/i18n/LanguageProvider', () => ({ useLanguage: jest.fn() }));
 jest.mock('@tanstack/react-query', () => ({ useQueryClient: () => ({ prefetchQuery: jest.fn() }) }));
@@ -27,17 +27,15 @@ function setLanguage(locale: keyof typeof dictionaries) {
     return t;
 }
 
-describe('BusinessInfo visible landing localization', () => {
+describe('BusinessInfo salon storefront', () => {
     it.each(['ru', 'ky', 'en'] as const)('does not invite booking without active branches in %s', locale => {
         setLanguage(locale);
         const dictionary = dictionaries[locale];
         const { container } = render(<BusinessInfo data={{ ...fixture, branches: [], services: [], staff: [] }} />);
-        expect(screen.queryByText(dictionary['business.hero.bookable'])).toBeNull();
         expect(screen.queryByRole('link', { name: dictionary['business.info.bookButton'], exact: true })).toBeNull();
         expect(container.querySelectorAll('a[href*="/booking"]')).toHaveLength(0);
-        expect(screen.getAllByText(dictionary['booking.empty.noBranches']).length).toBeGreaterThan(0);
-        expect(screen.getByRole('link', { name: dictionary['business.cta.backToCatalog'] }).getAttribute('href')).toBe('/');
-        expect(screen.getByRole('heading', { name: fixture.biz.name, exact: true })).toBeTruthy();
+        expect(screen.getByRole('status').textContent).toBe(dictionary['booking.empty.noBranches']);
+        expect(screen.getByRole('heading', { level: 1, name: fixture.biz.name })).toBeTruthy();
     });
 
     it('restores booking actions when active branches become available', () => {
@@ -45,93 +43,104 @@ describe('BusinessInfo visible landing localization', () => {
         const view = render(<BusinessInfo data={{ ...fixture, branches: [], services: [], staff: [] }} />);
         expect(screen.queryByRole('link', { name: 'Записаться', exact: true })).toBeNull();
         view.rerender(<BusinessInfo data={fixture} />);
-        expect(screen.getByText('Онлайн-запись доступна')).toBeTruthy();
-        expect(screen.getAllByRole('link', { name: 'Записаться', exact: true })).toHaveLength(2);
+        // One primary action: the desktop side card and the phone sticky bar (one of them is hidden by CSS).
+        const bookLinks = screen.getAllByRole('link', { name: 'Записаться', exact: true });
+        expect(bookLinks).toHaveLength(2);
+        bookLinks.forEach(link => expect(link.getAttribute('href')).toBe('/b/fixture-business/booking'));
         expect(screen.queryByText(ru['booking.empty.noBranches'])).toBeNull();
     });
 
     it.each([
-        ['ru', 1, 'локация', 'услуга', 'специалист'],
-        ['ru', 2, 'локации', 'услуги', 'специалиста'],
-        ['ru', 5, 'локаций', 'услуг', 'специалистов'],
-        ['ru', 11, 'локаций', 'услуг', 'специалистов'],
-        ['ru', 21, 'локация', 'услуга', 'специалист'],
-        ['en', 1, 'location', 'service', 'specialist'],
-        ['en', 2, 'locations', 'services', 'specialists'],
-        ['en', 5, 'locations', 'services', 'specialists'],
-        ['en', 11, 'locations', 'services', 'specialists'],
-        ['en', 21, 'locations', 'services', 'specialists'],
-        ['ky', 1, 'жайгашкан жер', 'кызмат', 'адис'],
-        ['ky', 2, 'жайгашкан жер', 'кызмат', 'адис'],
-        ['ky', 5, 'жайгашкан жер', 'кызмат', 'адис'],
-        ['ky', 11, 'жайгашкан жер', 'кызмат', 'адис'],
-        ['ky', 21, 'жайгашкан жер', 'кызмат', 'адис'],
-    ] as const)('uses correct section count forms for %s/%i', (locale, count, branchNoun, serviceNoun, staffNoun) => {
+        ['ru', 'Записаться: Fixture RU', '30 мин'],
+        ['ky', 'Жазылуу: Fixture KY', '30 мүн'],
+        ['en', 'Book: Fixture EN', '30 min'],
+    ] as const)('links each service row straight into booking with branch and service in %s', (locale, label, minutes) => {
+        setLanguage(locale);
+        render(<BusinessInfo data={fixture} />);
+        const row = screen.getByRole('link', { name: new RegExp(`^${label}`) });
+        expect(row.getAttribute('href')).toBe('/b/fixture-business/booking?branch=branch-1&service=service-1');
+        expect(row.textContent).toContain(minutes);
+    });
+
+    it('groups one service offered in several branches into one row with a branch count', () => {
+        setLanguage('ru');
+        const data = {
+            ...fixture,
+            branches: [fixture.branches[0], { ...fixture.branches[0], id: 'branch-2', name: 'Second branch' }],
+            services: [fixture.services[0], { ...fixture.services[0], id: 'service-2', branch_id: 'branch-2' }],
+        };
+        render(<BusinessInfo data={data} />);
+        const rows = within(screen.getByTestId('services-section')).getAllByRole('link');
+        expect(rows).toHaveLength(1);
+        expect(rows[0].getAttribute('href')).toBe('/b/fixture-business/booking');
+        expect(rows[0].textContent).toContain('в 2 филиалах');
+        expect(screen.getByText('2 филиала')).toBeTruthy();
+    });
+
+    it.each([
+        ['ru', 1, '1 филиал'], ['ru', 2, '2 филиала'], ['ru', 5, '5 филиалов'], ['ru', 21, '21 филиал'],
+        ['ky', 2, '2 филиал'], ['en', 2, '2 branches'],
+    ] as const)('uses the right branch count form for %s/%i', (locale, count, expected) => {
         setLanguage(locale);
         const data = {
             ...fixture,
             branches: Array.from({ length: count }, (_, i) => ({ ...fixture.branches[0], id: `branch-${i}` })),
-            services: Array.from({ length: count }, (_, i) => ({ ...fixture.services[0], id: `service-${i}`, branch_id: 'branch-0' })),
-            staff: Array.from({ length: count }, (_, i) => ({ ...fixture.staff[0], id: `staff-${i}`, branch_id: 'branch-0' })),
         };
         render(<BusinessInfo data={data} />);
-        for (const noun of [branchNoun, serviceNoun, staffNoun]) {
-            expect(screen.getByText(`${count} ${noun}`, { exact: true })).toBeTruthy();
+        if (count === 1) {
+            expect(screen.getByText('Fixture address', { selector: 'h1 ~ p' })).toBeTruthy();
+        } else {
+            expect(screen.getByText(expected, { exact: true })).toBeTruthy();
         }
-    });
-
-    it.each(['ru', 'ky', 'en'] as const)('provides dictionary entries for every visible product label in %s', locale => {
-        const t = setLanguage(locale);
-        render(<BusinessInfo data={fixture} />);
-        const productKeys = t.mock.calls.map(([key]) => key).filter(key => /^business\.(hero|info|metrics|cta)\./.test(key));
-        expect(productKeys.length).toBeGreaterThan(10);
-        for (const key of productKeys) expect(dictionaries[locale][key]).toEqual(expect.any(String));
     });
 
     it.each([
-        ['en', 'Branches', 'Services', 'Team', 'Book now', 'Back to catalog', 'Google Maps', 'Yandex Maps', 'Fixture EN'],
-        ['ky', 'Филиалдар', 'Кызматтар', 'Команда', 'Жазылуу', 'Каталогго кайтуу', 'Google Карталар', 'Яндекс Карталар', 'Fixture KY'],
-    ] as const)('renders translated actions and headings in %s without changing user data or destinations', (locale, branches, services, staff, book, back, google, yandex, serviceName) => {
+        ['en', 'Branches', 'Services', 'Masters', 'Book now', 'Book with Fixture staff', 'Directions: Fixture branch'],
+        ['ky', 'Филиалдар', 'Кызматтар', 'Чеберлер', 'Жазылуу', 'Fixture staff чеберге жазылуу', 'Маршрут: Fixture branch'],
+    ] as const)('renders translated headings and actions in %s without changing user data or destinations', (locale, branches, services, masters, book, master, route) => {
         setLanguage(locale);
-        const { container } = render(<BusinessInfo data={fixture} />);
-        for (const title of [branches, services, staff]) expect(screen.getByRole('heading', { name: title, exact: true })).toBeTruthy();
-        const bookingLinks = screen.getAllByRole('link', { name: book, exact: true });
-        expect(bookingLinks).toHaveLength(2);
-        bookingLinks.forEach(link => expect(link.getAttribute('href')).toBe('/b/fixture-business/booking'));
-        expect(screen.getByRole('link', { name: back }).getAttribute('href')).toBe('/');
-        expect(screen.getByRole('link', { name: google }).getAttribute('href')).toBe('https://example.test/google');
-        expect(screen.getByRole('link', { name: yandex }).getAttribute('href')).toBe('https://example.test/yandex');
-        expect(screen.getByRole('heading', { name: 'Fixture business' })).toBeTruthy();
-        expect(screen.getByText('Fixture address')).toBeTruthy();
-        expect(screen.getByRole('heading', { name: serviceName })).toBeTruthy();
-        for (const oldCopy of ['Почему можно идти дальше к записи', 'Онлайн-запись доступна', 'Вернуться в каталог', 'Будет доступен в выборе специалиста']) {
-            expect(container.textContent).not.toContain(oldCopy);
-        }
+        render(<BusinessInfo data={fixture} />);
+        for (const title of [branches, services, masters]) expect(screen.getByRole('heading', { name: title, exact: true })).toBeTruthy();
+        screen.getAllByRole('link', { name: book, exact: true }).forEach(link => expect(link.getAttribute('href')).toBe('/b/fixture-business/booking'));
+        expect(screen.getByRole('link', { name: master }).getAttribute('href')).toBe('/b/fixture-business/booking?branch=branch-1&staff=staff-1');
+        expect(screen.getByRole('link', { name: route }).getAttribute('href')).toBe('https://example.test/google');
+        expect(screen.getByRole('heading', { level: 1, name: 'Fixture business' })).toBeTruthy();
     });
 
-    it.each(['ru', 'ky', 'en'] as const)('shows client copy only: no design notes, empty ratings or zero promotions in %s', locale => {
+    it.each(['ru', 'ky', 'en'] as const)('provides dictionary entries for every product label in %s', locale => {
+        const t = setLanguage(locale);
+        render(<BusinessInfo data={fixture} />);
+        const productKeys = t.mock.calls.map(([key]) => key).filter(key => /^business\.(page|info)\./.test(key));
+        expect(productKeys.length).toBeGreaterThan(5);
+        for (const key of productKeys) expect(dictionaries[locale][key]).toEqual(expect.any(String));
+    });
+
+    it.each(['ru', 'ky', 'en'] as const)('shows client copy only: no metric tiles, empty ratings or zero promotions in %s', locale => {
         setLanguage(locale);
         const { container } = render(<BusinessInfo data={fixture} />);
         const text = container.textContent ?? '';
-        for (const note of ['booking flow', 'Почему можно идти дальше', 'Страница заранее показывает', 'с рейтингом', 'rated', 'рейтинги бар',
-            'Будет доступен', 'Филиал будет доступен', 'Недостаточно данных', 'Нет рейтинга']) {
+        for (const note of ['booking flow', 'Почему можно идти дальше', 'Страница заранее показывает', 'Недостаточно данных', 'Нет рейтинга']) {
             expect(text).not.toContain(note);
         }
-        // Branches, services and team tiles; the promotions tile appears only when there are promotions.
-        const metrics = screen.getByTestId('business-metrics');
-        expect(metrics.children).toHaveLength(3);
+        expect(screen.queryByTestId('business-metrics')).toBeNull();
+        expect(screen.queryByTestId('promotions-section')).toBeNull();
+        expect(screen.queryByTestId('review-rating')).toBeNull();
+        expect(screen.getByText(dictionaries[locale]['business.page.newSalon'])).toBeTruthy();
     });
 
-    it('shows the promotions tile and the review rating when the business has them', () => {
+    it('shows promotions and the review rating when the business has them', () => {
         setLanguage('ru');
         render(<BusinessInfo data={{
             ...fixture,
-            branches: [{ ...fixture.branches[0], review_avg: 4.52, review_count: 12 }],
+            biz: { ...fixture.biz, review_avg: 4.52, review_count: 12 },
             promotions: [{ id: 'promo-1', branch_id: 'branch-1', promotion_type: 'birthday_discount', title_ru: null, params: { discount_percent: 10 } }],
         }} />);
-        expect(screen.getByTestId('business-metrics').children).toHaveLength(4);
-        expect(screen.getAllByText('4.5').length).toBeGreaterThan(0);
-        expect(screen.getAllByTestId('review-rating')[0].textContent).toContain('12 отзывов');
+        const promotions = screen.getByTestId('promotions-section');
+        expect(promotions.textContent).toContain('Скидка 10%');
+        expect(within(promotions).getByRole('link', { name: 'Все акции' }).getAttribute('href')).toBe('/b/fixture-business/promotions');
+        const rating = screen.getByTestId('review-rating').textContent ?? '';
+        expect(rating).toContain('4.5');
+        expect(rating).toContain('12 отзывов');
     });
 
     it('updates public product copy when the active language changes', () => {
@@ -143,5 +152,12 @@ describe('BusinessInfo visible landing localization', () => {
         expect(screen.queryByRole('heading', { name: 'Услуги', exact: true })).toBeNull();
         setLanguage('ky'); view.rerender(<BusinessInfo data={fixture} />);
         expect(screen.getByRole('heading', { name: 'Кызматтар', exact: true })).toBeTruthy();
+    });
+});
+
+describe('branchRouteHref', () => {
+    it('prefers the salon directory link and falls back to a map search', () => {
+        expect(branchRouteHref({ name: 'B', address: 'Addr', directory_links: { two_gis: 'https://2gis.test/x', google_maps: 'https://g.test' } } as never)).toBe('https://2gis.test/x');
+        expect(branchRouteHref({ name: 'B', address: 'Osh, Lenina 1', directory_links: null } as never)).toContain(encodeURIComponent('Osh, Lenina 1'));
     });
 });

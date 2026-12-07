@@ -25,14 +25,14 @@ export function BusinessNotReady({ biz, isManager = false }: Props) {
     const contacts = resolvePublicContacts(biz);
 
     return (
-        <main className="min-h-screen bg-[linear-gradient(180deg,var(--surface-canvas),color-mix(in_srgb,var(--surface-muted)_72%,var(--surface-canvas)))]">
+        <div className="min-h-[60vh]">
             <div className="mx-auto flex w-full max-w-2xl flex-col gap-6 px-4 py-10 sm:px-6">
                 <Card variant="elevated" padding="lg" data-testid="business-not-ready">
                     <div className="space-y-4">
                         <Badge variant="neutral">{t('business.notReady.badge', 'Готовится к записи')}</Badge>
-                        <h1 className="type-page-title break-words text-[var(--text-primary)]">{biz.name}</h1>
+                        <h1 className="break-words text-[1.375rem] font-bold leading-7 tracking-[-0.01em] text-[var(--text-primary)]">{biz.name}</h1>
                         <div className="space-y-2">
-                            <h2 className="type-section-title text-[var(--text-primary)]">
+                            <h2 className="text-[1.0625rem] font-semibold leading-[1.375rem] text-[var(--text-primary)]">
                                 {t('business.notReady.title', 'Салон ещё готовится к онлайн-записи')}
                             </h2>
                             <p className="type-body text-[var(--text-secondary)]">
@@ -69,6 +69,6 @@ export function BusinessNotReady({ biz, isManager = false }: Props) {
                     </Card>
                 ) : null}
             </div>
-        </main>
+        </div>
     );
 }

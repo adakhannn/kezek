@@ -1,30 +1,43 @@
 'use client';
 
 import { audienceVisibleTo, salonSideFor, type ClientAudience } from '@shared-client/audience';
+import { publicReviewRating, reviewCountForm } from '@shared-client/reviewRating';
 import { useQueryClient } from '@tanstack/react-query';
-import Image from 'next/image';
 import Link from 'next/link';
+import { type CSSProperties, useState } from 'react';
 
 import { WalkInQueueBlock } from './queue/WalkInQueueBlock';
 
 import { AudienceSalonHint, AudienceSwitch, useAudienceChoice } from '@/app/_components/AudienceControls';
 import { useLanguage } from '@/app/_components/i18n/LanguageProvider';
-import { RankingBadgeChip, ReviewRating } from '@/components/ReviewRating';
-import { PublicContactActions } from '@/components/business/PublicContactActions';
-import { Badge } from '@/components/ui/Badge';
-import { Card, cardStyles } from '@/components/ui/Card';
-import { PageHeader } from '@/components/ui/PageHeader';
-import { SectionHeader } from '@/components/ui/SectionHeader';
+import { RankingBadgeChip } from '@/components/ReviewRating';
+import { PersonAvatar } from '@/components/ui/PersonAvatar';
+import { SalonCover } from '@/components/ui/SalonCover';
+import { SalonLogo } from '@/components/ui/SalonLogo';
 import { buttonStyles } from '@/components/ui/buttonStyles';
 import { bookingCountForm } from '@/lib/bookingCountForm';
-import { resolvePublicContacts } from '@/lib/businessContacts';
+import { phoneHref, resolvePublicContacts } from '@/lib/businessContacts';
 import { formatStaffName, getServiceName } from '@/lib/i18nHelpers';
-import type { PublicBusinessPageView, PublicBusinessPromotion, PublicService } from '@/lib/publicBusinessPageData';
+import type { PublicBranch, PublicBusinessPageView, PublicBusinessPromotion, PublicService } from '@/lib/publicBusinessPageData';
+import { shortAddress } from '@/lib/shortAddress';
 import { supabase } from '@/lib/supabaseClient';
-import { displayAvatarUrl } from '@/lib/supabaseProxyClient';
 
 type Data = Omit<PublicBusinessPageView, 'promotions'> & { promotions?: PublicBusinessPageView['promotions'] };
+type Translate = (key: string, fallback?: string) => string;
+type Locale = 'ru' | 'ky' | 'en';
 
+/** One visible service row; the same service in several branches is shown once (client design §4.2). */
+type ServiceRow = {
+    key: string;
+    service: PublicService;
+    branchIds: string[];
+};
+
+/**
+ * The salon page as a storefront (client design §4.2): identity, services (each row starts booking
+ * with it), masters, branches with route and call, promotions only when there are any, and one
+ * «Записаться» — a sticky bar on phones, a side card on desktop.
+ */
 export default function BusinessInfo({
     data,
     viewerAudience = null,
@@ -45,6 +58,7 @@ export default function BusinessInfo({
     const queryClient = useQueryClient();
     const hasActiveBranches = branches.length > 0;
     const noBranchesMessage = t('booking.empty.noBranches', 'Здесь пока нельзя записаться онлайн. Загляните позже.');
+    const bookingHref = `/b/${biz.slug}/booking`;
 
     const handlePrefetchBookingData = () => {
         const branchIds = branches.map((branch) => branch.id);
@@ -92,434 +106,361 @@ export default function BusinessInfo({
     };
 
     const formatName = (name: string): string => formatStaffName(name, locale);
-    // `label` is the key's own translation, shown when a plural form is missing.
-    const countLabel = (count: number, key: string, label: string): string =>
-        t(`${key}.${bookingCountForm(count, locale)}`, label);
+    const plural = (key: string, count: number, fallback: string): string =>
+        t(`${key}.${bookingCountForm(count, locale)}`, fallback).replace('{count}', String(count));
+
+    const rating = publicReviewRating(biz);
+    const reviews = t(`ratings.reviews.${reviewCountForm(rating.count, locale)}`, '{count}').replace('{count}', String(rating.count));
+    const serviceRows = groupServiceRows(visibleServices, locale);
+    // The cover column ships separately («Обложка салона» in the redesign plan); until then there is none.
+    const coverUrl = biz.cover_url ?? null;
 
     return (
-        <main className="min-h-screen bg-[radial-gradient(circle_at_top_left,rgba(99,102,241,0.08),transparent_26%),radial-gradient(circle_at_top_right,rgba(244,114,182,0.07),transparent_24%),linear-gradient(180deg,var(--surface-canvas),color-mix(in_srgb,var(--surface-muted)_72%,var(--surface-canvas)))]">
-            <div className="mx-auto flex w-full max-w-[var(--container-xl)] flex-col gap-6 px-4 py-6 sm:px-6 sm:py-8 lg:px-8 lg:py-10">
-                <section className="overflow-hidden rounded-[32px] border border-[var(--border-subtle)] bg-[radial-gradient(circle_at_top_left,rgba(99,102,241,0.14),transparent_26%),linear-gradient(180deg,color-mix(in_srgb,var(--surface-card)_96%,transparent),color-mix(in_srgb,var(--surface-elevated)_98%,transparent))] p-6 shadow-[var(--shadow-lg)] sm:p-8">
-                    <div className="grid gap-6">
-                        <div className="space-y-5">
-                            {biz.logo_url ? (
-                                <Image
-                                    unoptimized
-                                    width={80}
-                                    height={80}
-                                    src={displayAvatarUrl(biz.logo_url)}
-                                    alt={biz.name}
-                                    className="h-20 w-20 rounded-[22px] border border-[var(--border-subtle)] object-cover shadow-[var(--shadow-sm)]"
-                                    data-testid="business-logo"
-                                />
+        <div className="pb-28 lg:pb-12">
+            <div className="mx-auto grid w-full max-w-[70rem] gap-8 px-4 pt-6 sm:px-6 sm:pt-10 lg:grid-cols-[minmax(0,1fr)_20rem] lg:px-8">
+                <div className="min-w-0 space-y-8">
+                    {coverUrl ? (
+                        <SalonCover name={biz.name} coverUrl={coverUrl} logoUrl={biz.logo_url} className="-mx-4 w-[calc(100%+2rem)] sm:mx-0 sm:w-full sm:rounded-[var(--radius-card)]" />
+                    ) : null}
+                    {/* Identity */}
+                    <section className="flex items-start gap-4">
+                        <SalonLogo name={biz.name} logoUrl={biz.logo_url} size="xl" />
+                        <div className="min-w-0 flex-1 space-y-1">
+                            <h1 className="line-clamp-2 break-words text-[1.375rem] font-bold leading-7 tracking-[-0.01em] text-[var(--text-primary)] sm:text-[1.75rem] sm:leading-9">
+                                {biz.name}
+                            </h1>
+                            {rating.kind === 'rated' ? (
+                                <p className="kz-tabular text-[15px] text-[var(--text-secondary)]" data-testid="review-rating">
+                                    <span aria-hidden="true" className="text-[var(--status-warning)]">★ </span>
+                                    <span className="font-semibold text-[var(--text-primary)]">{rating.label}</span>
+                                    {' · '}
+                                    {reviews}
+                                </p>
+                            ) : (
+                                <p className="text-[15px] text-[var(--text-muted)]">{t('business.page.newSalon', 'Новый салон')}</p>
+                            )}
+                            {branches.length > 1 ? (
+                                <p className="text-[15px] text-[var(--text-secondary)]">
+                                    {plural('business.page.branches', branches.length, '{count}')}
+                                </p>
+                            ) : branches[0]?.address || biz.address ? (
+                                <p className="truncate text-[15px] text-[var(--text-secondary)]" title={branches[0]?.address || biz.address}>
+                                    {shortAddress(branches[0]?.address || biz.address)}
+                                </p>
                             ) : null}
-                            <PageHeader
-                                eyebrow={
-                                    <div className="flex flex-wrap items-center gap-2">
-                                        <Badge variant="accent">
-                                            {t('business.hero.badge', 'Проверенный бизнес')}
-                                        </Badge>
-                                        {promotions.length > 0 ? (
-                                            <Badge variant="success">
-                                                {promotions.length} {t('business.hero.promotions', 'акции')}
-                                            </Badge>
-                                        ) : null}
-                                        <Badge variant={hasActiveBranches ? 'info' : 'neutral'}>
-                                            {hasActiveBranches
-                                                ? t('business.hero.bookable', 'Онлайн-запись доступна')
-                                                : t('booking.step1.noBranches', 'Онлайн-запись пока недоступна.')}
-                                        </Badge>
-                                    </div>
-                                }
-                                title={biz.name}
-                                description={biz.description ?? undefined}
-                                meta={
-                                    <div className="flex flex-wrap items-center gap-3">
-                                        <ReviewRating review_avg={biz.review_avg} review_count={biz.review_count} className="px-3 py-1" />
-                                        {biz.address ? (
-                                            <span className="type-caption rounded-full border border-[var(--border-subtle)] bg-[var(--surface-emphasis)] px-3 py-1.5 text-[var(--text-secondary)]">
-                                                {biz.address}
-                                            </span>
-                                        ) : null}
-                                        <PublicContactActions contacts={resolvePublicContacts(biz)} compact />
-                                    </div>
-                                }
-                                actions={hasActiveBranches ? (
-                                    <div className="flex flex-col gap-2 sm:items-end">
-                                        <Link
-                                            href={`/b/${biz.slug}/booking`}
-                                            onMouseEnter={handlePrefetchBookingData}
-                                            onFocus={handlePrefetchBookingData}
-                                            className={buttonStyles({
-                                                variant: 'primary',
-                                                size: 'lg',
-                                                className: 'min-w-[15rem] shadow-[var(--shadow-md)]',
-                                            })}
-                                        >
-                                            {t('business.info.bookButton', 'Записаться')}
-                                        </Link>
-                                        <Link
-                                            href={promotions.length > 0 ? `/b/${biz.slug}/promotions` : `/b/${biz.slug}/booking`}
-                                            className={buttonStyles({
-                                                variant: 'outline',
-                                                size: 'md',
-                                                className: 'min-w-[15rem]',
-                                            })}
-                                        >
-                                            {promotions.length > 0
-                                                ? t('business.hero.secondaryCta', 'Смотреть акции')
-                                                : t('business.hero.secondaryFallback', 'Выбрать филиал')}
-                                        </Link>
-                                    </div>
-                                ) : (
-                                    <p role="status" className="type-body max-w-sm text-[var(--text-secondary)]">
-                                        {noBranchesMessage}
-                                    </p>
-                                )}
-                            />
+                        </div>
+                    </section>
 
-                            <div
-                                className={`grid gap-3 ${promotions.length > 0 ? 'grid-cols-2 sm:grid-cols-4' : 'grid-cols-3'}`}
-                                data-testid="business-metrics"
-                            >
-                                <BusinessMetric
-                                    value={branches.length}
-                                    label={t('business.metrics.branches', 'Филиалы')}
-                                />
-                                <BusinessMetric
-                                    value={salonSide ? services.length : visibleServices.length}
-                                    label={t('business.metrics.services', 'Услуги')}
-                                />
-                                <BusinessMetric
-                                    value={staff.length}
-                                    label={t('business.metrics.staff', 'Команда')}
-                                />
-                                {promotions.length > 0 ? (
-                                    <BusinessMetric
-                                        value={promotions.length}
-                                        label={t('business.metrics.promotions', 'Акции')}
-                                    />
+                    {biz.description ? <Description text={biz.description} t={t} /> : null}
+
+                    {!hasActiveBranches ? (
+                        <p role="status" className="rounded-[var(--radius-card)] bg-[var(--surface-raised)] px-4 py-3 text-[15px] text-[var(--text-secondary)]">
+                            {noBranchesMessage}
+                        </p>
+                    ) : null}
+
+                    {/* Services */}
+                    {services.length > 0 ? (
+                        <section aria-labelledby="salon-services" data-testid="services-section" className="space-y-3">
+                            <div className="flex flex-wrap items-center justify-between gap-3">
+                                <h2 id="salon-services" className="text-[1.0625rem] font-semibold leading-[1.375rem] text-[var(--text-primary)]">
+                                    {t('business.info.services', 'Услуги')}
+                                </h2>
+                                {showAudienceSwitch ? (
+                                    <AudienceSwitch value={audience} onChange={(value) => void chooseAudience(value)} disabled={audienceSaving} />
                                 ) : null}
                             </div>
-                        </div>
-                    </div>
-                </section>
+                            {salonSide ? (
+                                <AudienceSalonHint side={salonSide} onSwitch={(value) => void chooseAudience(value)} />
+                            ) : (
+                                <ul className="overflow-hidden rounded-[var(--radius-card)] border border-[var(--border-subtle)] bg-[var(--surface-card)]">
+                                    {serviceRows.map((row, index) => {
+                                        const name = getServiceName(row.service, locale);
+                                        const href = !hasActiveBranches
+                                            ? null
+                                            : row.branchIds.length === 1
+                                                ? `${bookingHref}?branch=${encodeURIComponent(row.branchIds[0])}&service=${encodeURIComponent(row.service.id)}`
+                                                : bookingHref;
+                                        const caption = [
+                                            t('business.page.minutes', '{count} мин').replace('{count}', String(row.service.duration_min)),
+                                            row.branchIds.length > 1
+                                                ? plural('business.page.inBranches', row.branchIds.length, '{count}')
+                                                : null,
+                                        ].filter(Boolean).join(' · ');
+                                        const content = (
+                                            <>
+                                                <span className="min-w-0 flex-1">
+                                                    <span className="line-clamp-2 block text-[15px] font-semibold leading-[22px] text-[var(--text-primary)]">{name}</span>
+                                                    <span className="kz-tabular mt-0.5 block text-[13px] leading-[18px] text-[var(--text-secondary)]">{caption}</span>
+                                                </span>
+                                                <span className="kz-tabular shrink-0 text-right text-[15px] font-semibold text-[var(--text-primary)]">
+                                                    {formatServicePrice(row.service, locale, t)}
+                                                </span>
+                                            </>
+                                        );
+                                        const rowClass = `flex min-h-14 items-center gap-4 px-4 py-3 ${index > 0 ? 'border-t border-[var(--border-subtle)]' : ''}`;
+                                        return (
+                                            <li key={row.key}>
+                                                {href ? (
+                                                    <Link
+                                                        href={href}
+                                                        onMouseEnter={handlePrefetchBookingData}
+                                                        onFocus={handlePrefetchBookingData}
+                                                        aria-label={`${t('business.page.bookService', 'Записаться: {service}').replace('{service}', name)}, ${caption}, ${formatServicePrice(row.service, locale, t)}`}
+                                                        className={`kz-press ${rowClass} hover:bg-[var(--surface-raised)] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-[var(--focus-ring)]`}
+                                                    >
+                                                        {content}
+                                                    </Link>
+                                                ) : (
+                                                    <div className={rowClass}>{content}</div>
+                                                )}
+                                            </li>
+                                        );
+                                    })}
+                                </ul>
+                            )}
+                        </section>
+                    ) : null}
 
-                <section className="grid gap-6 lg:grid-cols-[minmax(0,1fr)_22rem]">
-                    <div className="space-y-6">
-                        <WalkInQueueBlock
-                            bizId={biz.id}
-                            slug={biz.slug}
-                            timezone={biz.tz}
-                            branches={branches}
-                            services={visibleServices}
-                            staff={staff}
-                            signedIn={signedIn}
-                        />
-                        {branches.length > 0 ? (
-                            <Card variant="elevated" padding="lg">
-                                <SectionHeader
-                                    title={t('business.info.branches', 'Филиалы')}
-                                    action={
-                                        <span className="rounded-full border border-[var(--border-subtle)] bg-[var(--surface-emphasis)] px-3 py-2 text-xs font-medium text-[var(--text-secondary)]">
-                                            {branches.length} {countLabel(branches.length, 'business.info.branchesCount', t('business.info.branchesCount', 'локаций'))}
-                                        </span>
-                                    }
-                                />
-                                <div className="mt-5 grid gap-3 sm:grid-cols-2">
-                                    {branches.map((branch) => (
-                                        <div
-                                            key={branch.id}
-                                            className={cardStyles({
-                                                variant: 'default',
-                                                padding: 'md',
-                                                className:
-                                                    'rounded-[24px] border-[var(--border-subtle)] bg-[var(--surface-base)] shadow-[var(--shadow-xs)]',
-                                            })}
-                                        >
-                                            <div className="flex items-start justify-between gap-3">
-                                                <div>
-                                                    <h3 className="type-label text-[var(--text-primary)]">{formatName(branch.name)}</h3>
-                                                    {branch.address ? (
-                                                        <p className="type-caption mt-2 text-[var(--text-secondary)]">{branch.address}</p>
-                                                    ) : null}
-                                                </div>
-                                                <ReviewRating review_avg={branch.review_avg} review_count={branch.review_count} className="shrink-0" />
-                                            </div>
-                                            <PublicContactActions contacts={resolvePublicContacts(biz, branch)} compact className="mt-4" />
-                                            {branch.directory_links && Object.values(branch.directory_links).some(Boolean) ? (
-                                                <div className="mt-4 flex flex-wrap gap-2">
-                                                    {([
-                                                        ['instagram', 'Instagram'],
-                                                        ['two_gis', '2ГИС'],
-                                                        ['google_maps', t('business.apply.links.googleMaps', 'Google Карты')],
-                                                        ['yandex_maps', t('business.apply.links.yandexMaps', 'Яндекс Карты')],
-                                                    ] as const).map(([key, label]) => branch.directory_links?.[key] ? (
-                                                        <a key={key} href={branch.directory_links[key] ?? '#'} target="_blank" rel="noreferrer" className="rounded-full border border-[var(--border-subtle)] px-3 py-1 text-xs text-[var(--accent-primary)] hover:bg-[var(--surface-emphasis)]">
-                                                            {label}
-                                                        </a>
-                                                    ) : null)}
-                                                </div>
+                    <WalkInQueueBlock
+                        bizId={biz.id}
+                        slug={biz.slug}
+                        timezone={biz.tz}
+                        branches={branches}
+                        services={visibleServices}
+                        staff={staff}
+                        signedIn={signedIn}
+                    />
+
+                    {/* Masters */}
+                    {staff.length > 0 ? (
+                        <section aria-labelledby="salon-masters" className="space-y-3">
+                            <h2 id="salon-masters" className="text-[1.0625rem] font-semibold leading-[1.375rem] text-[var(--text-primary)]">
+                                {t('business.page.masters', 'Мастера')}
+                            </h2>
+                            <ul className="-mx-4 flex snap-x gap-3 overflow-x-auto px-4 pb-1 [scrollbar-width:thin] sm:mx-0 sm:px-0">
+                                {staff.map((person, index) => {
+                                    const personName = formatName(person.full_name);
+                                    const personRating = publicReviewRating(person);
+                                    const inner = (
+                                        <>
+                                            <PersonAvatar name={personName} avatarUrl={person.avatar_url} size="lg" />
+                                            <span className="line-clamp-2 text-center text-sm font-medium leading-5 text-[var(--text-primary)]">{personName}</span>
+                                            {personRating.kind === 'rated' ? (
+                                                <span className="kz-tabular text-[13px] text-[var(--text-secondary)]">
+                                                    <span aria-hidden="true" className="text-[var(--status-warning)]">★ </span>
+                                                    {personRating.label}
+                                                </span>
                                             ) : null}
-                                        </div>
-                                    ))}
-                                </div>
-                            </Card>
-                        ) : null}
+                                            <RankingBadgeChip badge={person.badge} />
+                                        </>
+                                    );
+                                    const cardClass = 'flex w-32 shrink-0 snap-start flex-col items-center gap-2 rounded-[var(--radius-card)] border border-[var(--border-subtle)] bg-[var(--surface-card)] px-3 py-4';
+                                    return (
+                                        <li key={person.id} className="kz-enter" style={{ '--kz-i': Math.min(index, 5) } as CSSProperties}>
+                                            {hasActiveBranches ? (
+                                                <Link
+                                                    href={`${bookingHref}?branch=${encodeURIComponent(person.branch_id)}&staff=${encodeURIComponent(person.id)}`}
+                                                    aria-label={t('business.page.bookMaster', 'Записаться к мастеру {name}').replace('{name}', personName)}
+                                                    className={`kz-press ${cardClass} hover:border-[var(--selected-border)] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[var(--focus-ring)]`}
+                                                >
+                                                    {inner}
+                                                </Link>
+                                            ) : (
+                                                <div className={cardClass}>{inner}</div>
+                                            )}
+                                        </li>
+                                    );
+                                })}
+                            </ul>
+                        </section>
+                    ) : null}
 
-                        {services.length > 0 ? (
-                            <Card variant="elevated" padding="lg" data-testid="services-section">
-                                <SectionHeader
-                                    title={t('business.info.services', 'Услуги')}
-                                    action={
-                                        <span className="rounded-full border border-[var(--border-subtle)] bg-[var(--surface-emphasis)] px-3 py-2 text-xs font-medium text-[var(--text-secondary)]">
-                                            {visibleServices.length} {countLabel(visibleServices.length, 'business.info.servicesCount', t('business.info.servicesCount', 'услуг'))}
-                                        </span>
-                                    }
-                                />
-                                {showAudienceSwitch ? (
-                                    <AudienceSwitch
-                                        value={audience}
-                                        onChange={(value) => void chooseAudience(value)}
-                                        disabled={audienceSaving}
-                                        className="mt-4 w-full sm:w-auto"
-                                    />
-                                ) : null}
-                                {salonSide ? (
-                                    <div className="mt-5">
-                                        <AudienceSalonHint side={salonSide} onSwitch={(value) => void chooseAudience(value)} />
-                                    </div>
-                                ) : (
-                                <div className="mt-5 grid gap-3 sm:grid-cols-2">
-                                    {visibleServices.slice(0, 8).map((service) => {
-                                        const branch = branches.find((branchItem) => branchItem.id === service.branch_id);
+                    {/* Branches */}
+                    {branches.length > 0 ? (
+                        <section aria-labelledby="salon-branches" className="space-y-3">
+                            <h2 id="salon-branches" className="text-[1.0625rem] font-semibold leading-[1.375rem] text-[var(--text-primary)]">
+                                {t('business.info.branches', 'Филиалы')}
+                            </h2>
+                            <ul className="overflow-hidden rounded-[var(--radius-card)] border border-[var(--border-subtle)] bg-[var(--surface-card)]">
+                                {branches.map((branch, index) => (
+                                    <BranchRow key={branch.id} branch={branch} biz={biz} divided={index > 0} t={t} formatName={formatName} />
+                                ))}
+                            </ul>
+                        </section>
+                    ) : null}
 
-                                        return (
-                                            <div
-                                                key={service.id}
-                                                className={cardStyles({
-                                                    variant: 'outlined',
-                                                    padding: 'md',
-                                                    className: 'rounded-[24px] bg-[var(--surface-card)]',
-                                                })}
-                                            >
-                                                <div className="flex items-start justify-between gap-3">
-                                                    <div className="min-w-0">
-                                                        <h3 className="type-label text-[var(--text-primary)]">
-                                                            {getServiceName(service, locale)}
-                                                        </h3>
-                                                        {branch ? (
-                                                            <p className="type-caption mt-1 text-[var(--text-secondary)]">
-                                                                {formatName(branch.name)}
-                                                            </p>
-                                                        ) : null}
-                                                    </div>
-                                                    <span className="type-caption shrink-0 rounded-full bg-[var(--surface-emphasis)] px-2.5 py-1 text-[var(--text-secondary)]">
-                                                        {service.duration_min} {t('booking.duration.min', 'мин')}
-                                                    </span>
-                                                </div>
-                                                <p className="type-body mt-4 font-semibold text-[var(--text-primary)]">
-                                                    {formatServicePrice(service, locale, t)}
-                                                </p>
-                                            </div>
-                                        );
-                                    })}
-                                    {visibleServices.length > 8 ? (
-                                        <div
-                                            className={cardStyles({
-                                                variant: 'outlined',
-                                                padding: 'md',
-                                                className: 'flex min-h-[7rem] items-center justify-center rounded-[24px] border-dashed text-center text-[var(--text-muted)]',
-                                            })}
-                                        >
-                                            <span className="type-caption">
-                                                +{visibleServices.length - 8} {t('business.info.more', 'ещё')}
-                                            </span>
-                                        </div>
-                                    ) : null}
-                                </div>
-                                )}
-                            </Card>
-                        ) : null}
-
-                        {staff.length > 0 ? (
-                            <Card variant="elevated" padding="lg">
-                                <SectionHeader
-                                    title={t('business.info.staff', 'Команда')}
-                                    action={
-                                        <span className="rounded-full border border-[var(--border-subtle)] bg-[var(--surface-emphasis)] px-3 py-2 text-xs font-medium text-[var(--text-secondary)]">
-                                            {staff.length} {countLabel(staff.length, 'business.info.staffCount', t('business.info.staffCount', 'специалистов'))}
-                                        </span>
-                                    }
-                                />
-                                <div className="mt-5 grid gap-3 sm:grid-cols-2 xl:grid-cols-3">
-                                    {staff.slice(0, 9).map((person) => {
-                                        const branch = branches.find((branchItem) => branchItem.id === person.branch_id);
-
-                                        return (
-                                            <div
-                                                key={person.id}
-                                                className={cardStyles({
-                                                    variant: 'default',
-                                                    padding: 'md',
-                                                    className: 'rounded-[24px] border-[var(--border-subtle)] bg-[var(--surface-base)] shadow-[var(--shadow-xs)]',
-                                                })}
-                                            >
-                                                <div className="flex items-center gap-3">
-                                                    {person.avatar_url ? (
-                                                        <Image
-                                                            unoptimized
-                                                            width={48}
-                                                            height={48}
-                                                            src={displayAvatarUrl(person.avatar_url)}
-                                                            alt={formatName(person.full_name)}
-                                                            className="h-12 w-12 rounded-full object-cover"
-                                                        />
-                                                    ) : (
-                                                        <div className="type-label flex h-12 w-12 items-center justify-center rounded-full bg-[var(--surface-emphasis)] text-[var(--text-muted)]">
-                                                            {formatName(person.full_name).charAt(0).toUpperCase()}
-                                                        </div>
-                                                    )}
-                                                    <div className="min-w-0">
-                                                        <div className="type-label truncate text-[var(--text-primary)]">
-                                                            {formatName(person.full_name)}
-                                                        </div>
-                                                        {branch ? (
-                                                            <p className="type-caption truncate text-[var(--text-secondary)]">
-                                                                {formatName(branch.name)}
-                                                            </p>
-                                                        ) : null}
-                                                    </div>
-                                                </div>
-
-                                                <div className="mt-3 flex flex-wrap items-center gap-2">
-                                                    <ReviewRating review_avg={person.review_avg} review_count={person.review_count} />
-                                                    <RankingBadgeChip badge={person.badge} />
-                                                </div>
-                                            </div>
-                                        );
-                                    })}
-                                    {staff.length > 9 ? (
-                                        <div
-                                            className={cardStyles({
-                                                variant: 'outlined',
-                                                padding: 'md',
-                                                className:
-                                                    'flex min-h-[9rem] items-center justify-center rounded-[24px] border-dashed text-center text-[var(--text-muted)]',
-                                            })}
-                                        >
-                                            <span className="type-caption">
-                                                +{staff.length - 9} {t('business.info.more', 'ещё')}
-                                            </span>
-                                        </div>
-                                    ) : null}
-                                </div>
-                            </Card>
-                        ) : null}
-
-                        {promotions.length > 0 ? (
-                            <Card variant="elevated" padding="lg" data-testid="promotions-section">
-                                <SectionHeader
-                                    title={t('business.info.promotions', 'Акции')}
-                                    description={t(
-                                        'business.info.promotionsDescription',
-                                        'Действующие скидки и специальные предложения',
-                                    )}
-                                    action={
-                                        <Link
-                                            href={`/b/${biz.slug}/promotions`}
-                                            className={buttonStyles({ variant: 'outline', size: 'sm' })}
-                                        >
-                                            {t('business.info.viewAllPromotions', 'Все акции')}
-                                        </Link>
-                                    }
-                                />
-                                <div className="mt-5 grid gap-3">
-                                    {promotions.slice(0, 4).map((promotion) => {
-                                        const branch = branches.find((branchItem) => branchItem.id === promotion.branch_id);
-                                        const description = getPromotionDescription(promotion, t);
-
-                                        return (
-                                            <div
-                                                key={promotion.id}
-                                                className={cardStyles({
-                                                    variant: 'glass',
-                                                    padding: 'md',
-                                                    className:
-                                                        'rounded-[24px] border-[color:color-mix(in_srgb,var(--status-success)_24%,transparent)] bg-[color:color-mix(in_srgb,var(--status-success)_8%,transparent)]',
-                                                })}
-                                            >
-                                                <div className="flex items-start gap-3">
-                                                    <div className="mt-1 inline-flex h-10 w-10 items-center justify-center rounded-full bg-[var(--status-success-soft)] text-[var(--status-success)]">
-                                                        %
-                                                    </div>
-                                                    <div className="min-w-0">
-                                                        <p className="type-body font-semibold text-[var(--text-primary)]">{description}</p>
-                                                        {branch ? (
-                                                            <p className="type-caption mt-2 text-[var(--text-secondary)]">
-                                                                {formatName(branch.name)}
-                                                            </p>
-                                                        ) : null}
-                                                    </div>
-                                                </div>
-                                            </div>
-                                        );
-                                    })}
-                                </div>
-                            </Card>
-                        ) : null}
-                    </div>
-
-                    <aside className="space-y-4 lg:sticky lg:top-28 lg:self-start">
-                        <Card variant="elevated" padding="lg">
-                            <SectionHeader
-                                title={hasActiveBranches
-                                    ? t('business.cta.title', 'Записаться онлайн')
-                                    : t('booking.step1.noBranches', 'Онлайн-запись пока недоступна.')}
-                                description={hasActiveBranches ? undefined : noBranchesMessage}
-                            />
-                            <div className="mt-5 flex flex-col gap-2">
-                                {hasActiveBranches ? <Link
-                                    href={`/b/${biz.slug}/booking`}
-                                    onMouseEnter={handlePrefetchBookingData}
-                                    onFocus={handlePrefetchBookingData}
-                                    className={buttonStyles({
-                                        variant: 'primary',
-                                        size: 'lg',
-                                        fullWidth: true,
-                                    })}
-                                >
-                                    {t('business.info.bookButton', 'Записаться')}
-                                </Link> : null}
+                    {/* Promotions, only when there are any */}
+                    {promotions.length > 0 ? (
+                        <section aria-labelledby="salon-promotions" data-testid="promotions-section" className="space-y-3">
+                            <div className="flex items-center justify-between gap-3">
+                                <h2 id="salon-promotions" className="text-[1.0625rem] font-semibold leading-[1.375rem] text-[var(--text-primary)]">
+                                    {t('business.info.promotions', 'Акции')}
+                                </h2>
                                 <Link
-                                    href="/"
-                                    className={buttonStyles({
-                                        variant: 'ghost',
-                                        size: 'md',
-                                        fullWidth: true,
-                                    })}
+                                    href={`/b/${biz.slug}/promotions`}
+                                    className="inline-flex min-h-11 items-center text-sm font-medium text-[var(--accent-text)] hover:underline focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[var(--focus-ring)]"
                                 >
-                                    {t('business.cta.backToCatalog', 'Вернуться в каталог')}
+                                    {t('business.info.viewAllPromotions', 'Все акции')}
                                 </Link>
                             </div>
-                        </Card>
-                    </aside>
-                </section>
-            </div>
-        </main>
-    );
-}
+                            <ul className="space-y-2">
+                                {promotions.slice(0, 2).map((promotion) => {
+                                    const branch = branches.find((branchItem) => branchItem.id === promotion.branch_id);
+                                    return (
+                                        <li key={promotion.id} className="flex items-start gap-3 rounded-[var(--radius-card)] border border-[var(--border-subtle)] bg-[var(--surface-card)] p-4">
+                                            <PromoIcon />
+                                            <div className="min-w-0">
+                                                <p className="text-[15px] font-semibold leading-[22px] text-[var(--promo-fg)]">{getPromotionDescription(promotion, t)}</p>
+                                                {branch ? (
+                                                    <p className="mt-0.5 text-[13px] leading-[18px] text-[var(--text-secondary)]">{formatName(branch.name)}</p>
+                                                ) : null}
+                                            </div>
+                                        </li>
+                                    );
+                                })}
+                            </ul>
+                        </section>
+                    ) : null}
+                </div>
 
-function BusinessMetric({ value, label }: { value: number; label: string }) {
-    return (
-        <div className="rounded-[22px] border border-[var(--border-subtle)] bg-[color:color-mix(in_srgb,var(--surface-card)_88%,transparent)] p-4 shadow-[var(--shadow-xs)]">
-            <div className="type-metric text-[var(--text-primary)]">{value}</div>
-            <p className="type-caption mt-2 text-[var(--text-muted)]">{label}</p>
+                {/* Desktop side card with the one primary action */}
+                {hasActiveBranches ? (
+                    <aside className="hidden lg:block">
+                        <div className="sticky top-24 space-y-4 rounded-[var(--radius-card)] border border-[var(--border-subtle)] bg-[var(--surface-card)] p-5">
+                            <p className="line-clamp-2 text-[1.0625rem] font-semibold leading-[1.375rem] text-[var(--text-primary)]">{biz.name}</p>
+                            <Link
+                                href={bookingHref}
+                                onMouseEnter={handlePrefetchBookingData}
+                                onFocus={handlePrefetchBookingData}
+                                className={buttonStyles({ variant: 'primary', size: 'lg', fullWidth: true })}
+                            >
+                                {t('business.info.bookButton', 'Записаться')}
+                            </Link>
+                        </div>
+                    </aside>
+                ) : null}
+            </div>
+
+            {/* Phone sticky bar */}
+            {hasActiveBranches ? (
+                <div className="fixed inset-x-0 bottom-0 z-40 border-t border-[var(--border-subtle)] bg-[var(--surface-page)] px-4 pb-[max(0.75rem,env(safe-area-inset-bottom))] pt-3 shadow-[var(--shadow-lg)] lg:hidden">
+                    <Link
+                        href={bookingHref}
+                        onTouchStart={handlePrefetchBookingData}
+                        className={buttonStyles({ variant: 'primary', size: 'lg', fullWidth: true })}
+                    >
+                        {t('business.info.bookButton', 'Записаться')}
+                    </Link>
+                </div>
+            ) : null}
         </div>
     );
 }
 
-function getPromotionDescription(
+function Description({ text, t }: { text: string; t: Translate }) {
+    const [expanded, setExpanded] = useState(false);
+    const long = text.length > 180 || text.split('\n').length > 3;
+    return (
+        <div>
+            <p className={`whitespace-pre-line text-[15px] leading-[22px] text-[var(--text-secondary)] ${!expanded && long ? 'line-clamp-3' : ''}`}>{text}</p>
+            {long ? (
+                <button
+                    type="button"
+                    onClick={() => setExpanded((value) => !value)}
+                    aria-expanded={expanded}
+                    className="mt-1 inline-flex min-h-11 items-center text-sm font-medium text-[var(--accent-text)] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[var(--focus-ring)]"
+                >
+                    {expanded ? t('business.page.less', 'Свернуть') : t('business.page.more', 'Ещё')}
+                </button>
+            ) : null}
+        </div>
+    );
+}
+
+const DIRECTORY_ORDER = ['two_gis', 'google_maps', 'yandex_maps'] as const;
+
+/** A link that opens the route: the branch's own map link, else a map search by its address. */
+export function branchRouteHref(branch: Pick<PublicBranch, 'address' | 'directory_links'>): string | null {
+    for (const key of DIRECTORY_ORDER) {
+        const link = branch.directory_links?.[key];
+        if (link) return link;
+    }
+    return branch.address ? `https://www.google.com/maps/search/?api=1&query=${encodeURIComponent(branch.address)}` : null;
+}
+
+function BranchRow({
+    branch,
+    biz,
+    divided,
+    t,
+    formatName,
+}: {
+    branch: PublicBranch;
+    biz: Data['biz'];
+    divided: boolean;
+    t: Translate;
+    formatName: (name: string) => string;
+}) {
+    const name = formatName(branch.name);
+    const route = branchRouteHref(branch);
+    const phone = resolvePublicContacts(biz, branch).phone;
+    const iconButton =
+        'kz-press inline-flex h-11 w-11 shrink-0 items-center justify-center rounded-full bg-[var(--surface-raised)] text-[var(--text-primary)] hover:text-[var(--accent-text)] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[var(--focus-ring)]';
+    return (
+        <li className={`flex items-center gap-3 px-4 py-3 ${divided ? 'border-t border-[var(--border-subtle)]' : ''}`}>
+            <div className="min-w-0 flex-1">
+                <p className="truncate text-[15px] font-semibold text-[var(--text-primary)]">{name}</p>
+                {branch.address ? (
+                    <p className="truncate text-[13px] leading-[18px] text-[var(--text-secondary)]" title={branch.address}>
+                        {shortAddress(branch.address)}
+                    </p>
+                ) : null}
+            </div>
+            {route ? (
+                <a href={route} target="_blank" rel="noreferrer noopener" aria-label={t('business.page.routeTo', 'Маршрут: {branch}').replace('{branch}', name)} className={iconButton}>
+                    <svg className="h-5 w-5" aria-hidden="true" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                        <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={1.5} d="M12 21s-7-6.2-7-11.5A7 7 0 0119 9.5C19 14.8 12 21 12 21z" />
+                        <circle cx="12" cy="9.5" r="2.5" strokeWidth={1.5} />
+                    </svg>
+                </a>
+            ) : null}
+            {phone ? (
+                <a href={phoneHref(phone)} aria-label={t('business.page.callTo', 'Позвонить: {branch}').replace('{branch}', name)} className={iconButton}>
+                    <svg className="h-5 w-5" aria-hidden="true" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                        <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={1.5} d="M5 4h3.5l1.6 4.2-2.2 1.4a11 11 0 006.5 6.5l1.4-2.2L20 15.5V19a1 1 0 01-1 1A16 16 0 014 5a1 1 0 011-1z" />
+                    </svg>
+                </a>
+            ) : null}
+        </li>
+    );
+}
+
+function PromoIcon() {
+    return (
+        <span className="inline-flex h-10 w-10 shrink-0 items-center justify-center rounded-[var(--radius-control)] bg-[var(--promo-bg)] text-[var(--promo-fg)]" aria-hidden="true">
+            <svg className="h-5 w-5" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={1.5} d="M20 12v8H4v-8M2 7h20v5H2zM12 20V7M12 7H8.5a2.5 2.5 0 110-5C11 2 12 7 12 7zM12 7h3.5a2.5 2.5 0 100-5C13 2 12 7 12 7z" />
+            </svg>
+        </span>
+    );
+}
+
+function groupServiceRows(services: PublicService[], locale: Locale): ServiceRow[] {
+    const rows = new Map<string, ServiceRow>();
+    for (const service of services) {
+        const key = [getServiceName(service, locale).trim().toLowerCase(), service.duration_min, service.price_from ?? '', service.price_to ?? ''].join('|');
+        const existing = rows.get(key);
+        if (existing) {
+            if (!existing.branchIds.includes(service.branch_id)) existing.branchIds.push(service.branch_id);
+        } else {
+            rows.set(key, { key: service.id, service, branchIds: [service.branch_id] });
+        }
+    }
+    return [...rows.values()];
+}
+
+export function getPromotionDescription(
     promotion: PublicBusinessPromotion,
     t: (key: string, fallback?: string) => string,
 ) {

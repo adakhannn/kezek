@@ -198,4 +198,5 @@ export const bookingRu = {
     'booking.rebook.searching': 'Ищем ближайшее свободное время…',
     'booking.rebook.nothingSoon': 'В ближайшие две недели у мастера нет свободного времени. Выберите другой день или другого мастера.',
     'booking.rebook.foundDay': 'Ближайшее свободное время — {day}',
+    'booking.promotions.branchTitle': 'Акции в этом филиале',
 } as const;

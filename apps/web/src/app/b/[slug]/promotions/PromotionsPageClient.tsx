@@ -1,9 +1,11 @@
 'use client';
 
+import { publicReviewRating } from '@shared-client/reviewRating';
 import Link from 'next/link';
 
 import { useLanguage } from '@/app/_components/i18n/LanguageProvider';
-import { ReviewRating } from '@/components/ReviewRating';
+import { EmptyState } from '@/components/ui/EmptyState';
+import { buttonStyles } from '@/components/ui/buttonStyles';
 import { formatStaffName } from '@/lib/i18nHelpers';
 import { formatLocalizedDate } from '@/lib/kyDateFormat';
 
@@ -73,200 +75,97 @@ export default function PromotionsPageClient({ data }: { data: Data }) {
         return text;
     };
 
-    const getPromotionIcon = (type: string) => {
-        switch (type) {
-            case 'free_after_n_visits':
-                return (
-                    <svg className="w-6 h-6" fill="none" stroke="currentColor" viewBox="0 0 24 24">
-                        <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M12 8v13m0-13V6a2 2 0 112 2h-2zm0 0V5.5A2.5 2.5 0 109.5 8H12zm-7 4h14M5 12a2 2 0 110-4h14a2 2 0 110 4M5 12v7a2 2 0 002 2h10a2 2 0 002-2v-7" />
-                    </svg>
-                );
-            case 'referral_free':
-            case 'referral_discount_50':
-                return (
-                    <svg className="w-6 h-6" fill="none" stroke="currentColor" viewBox="0 0 24 24">
-                        <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M12 4.354a4 4 0 110 5.292M15 21H3v-1a6 6 0 0112 0v1zm0 0h6v-1a6 6 0 00-9-5.197M13 7a4 4 0 11-8 0 4 4 0 018 0z" />
-                    </svg>
-                );
-            case 'first_visit_discount':
-            case 'birthday_discount':
-                return (
-                    <svg className="w-6 h-6" fill="none" stroke="currentColor" viewBox="0 0 24 24">
-                        <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M12 8c-1.657 0-3 .895-3 2s1.343 2 3 2 3 .895 3 2-1.343 2-3 2m0-8c1.11 0 2.08.402 2.599 1M12 8V7m0 1v8m0 0v1m0-1c-1.11 0-2.08-.402-2.599-1M21 12a9 9 0 11-18 0 9 9 0 0118 0z" />
-                    </svg>
-                );
-            default:
-                return (
-                    <svg className="w-6 h-6" fill="none" stroke="currentColor" viewBox="0 0 24 24">
-                        <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M12 8v13m0-13V6a2 2 0 112 2h-2zm0 0V5.5A2.5 2.5 0 109.5 8H12zm-7 4h14M5 12a2 2 0 110-4h14a2 2 0 110 4M5 12v7a2 2 0 002 2h10a2 2 0 002-2v-7" />
-                    </svg>
-                );
-        }
+    const formatDate = (value: string) => formatLocalizedDate(new Date(value), locale, { day: 'numeric', month: 'long' });
+    const period = (promo: Promotion): string | null => {
+        if (promo.valid_to) return t('business.promotions.until', 'до {date}').replace('{date}', formatDate(promo.valid_to));
+        return null;
     };
-
-    const getPromotionColor = (type: string) => {
-        switch (type) {
-            case 'free_after_n_visits':
-                return 'from-emerald-500 to-teal-600';
-            case 'referral_free':
-            case 'referral_discount_50':
-                return 'from-purple-500 to-pink-600';
-            case 'first_visit_discount':
-            case 'birthday_discount':
-                return 'from-amber-500 to-orange-600';
-            default:
-                return 'from-indigo-500 to-blue-600';
+    const benefit = (promo: Promotion): string | null => {
+        const params = promo.params || {};
+        if (promo.promotion_type === 'free_after_n_visits' && typeof params.visit_count === 'number') {
+            return t('promotions.details.freeAfterN', 'Каждая {n}-я услуга бесплатно').replace('{n}', String(params.visit_count));
         }
+        if (typeof params.discount_percent === 'number') {
+            return `−${params.discount_percent}%`;
+        }
+        return null;
     };
-
-    // Группируем акции по филиалам
-    const promotionsByBranch = new Map<string, Promotion[]>();
-    promotions.forEach((promo) => {
-        const branchId = promo.branch_id;
-        if (!promotionsByBranch.has(branchId)) {
-            promotionsByBranch.set(branchId, []);
-        }
-        promotionsByBranch.get(branchId)!.push(promo);
-    });
+    const multipleBranches = branches.length > 1;
+    const rating = publicReviewRating(biz);
 
     return (
-        <main className="min-h-screen bg-gradient-to-b from-gray-50 via-white to-gray-100 dark:from-gray-950 dark:via-gray-900 dark:to-gray-950">
-            <div className="mx-auto max-w-6xl px-4 py-8 space-y-8">
-                {/* Заголовок */}
-                <div className="text-center space-y-4">
-                    <div className="flex items-center justify-center gap-3">
-                        <h1 className="text-3xl sm:text-4xl font-bold text-gray-900 dark:text-gray-100">
-                            {t('promotions.page.title', 'Акции и специальные предложения')}
-                        </h1>
-                        <ReviewRating review_avg={biz.review_avg} review_count={biz.review_count} className="px-3 py-1" />
-                    </div>
-                    <h2 className="text-xl sm:text-2xl font-semibold text-gray-700 dark:text-gray-300">{biz.name}</h2>
-                    {biz.address && <p className="text-sm text-gray-600 dark:text-gray-400">{biz.address}</p>}
-                </div>
+        <div className="pb-28 lg:pb-12">
+            <div className="mx-auto w-full max-w-[44rem] space-y-6 px-4 pt-6 sm:px-6 sm:pt-10">
+                <header className="space-y-1">
+                    <h1 className="text-[1.375rem] font-bold leading-7 tracking-[-0.01em] text-[var(--text-primary)] sm:text-[1.75rem] sm:leading-9">
+                        {t('business.info.promotions', 'Акции')}
+                    </h1>
+                    <p className="text-[15px] text-[var(--text-secondary)]">
+                        <Link href={`/b/${biz.slug}`} className="font-semibold text-[var(--text-primary)] hover:underline">{biz.name}</Link>
+                        {rating.kind === 'rated' ? (
+                            <span className="kz-tabular"> · <span aria-hidden="true" className="text-[var(--status-warning)]">★ </span>{rating.label}</span>
+                        ) : null}
+                    </p>
+                </header>
 
-                {/* Акции */}
                 {promotions.length === 0 ? (
-                    <div className="text-center py-12 rounded-xl border border-gray-200 bg-white dark:border-gray-800 dark:bg-gray-900">
-                        <svg className="mx-auto h-12 w-12 text-gray-400" fill="none" stroke="currentColor" viewBox="0 0 24 24">
-                            <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M20 13V6a2 2 0 00-2-2H6a2 2 0 00-2 2v7m16 0v5a2 2 0 01-2 2H6a2 2 0 01-2-2v-5m16 0h-2.586a1 1 0 00-.707.293l-2.414 2.414a1 1 0 01-.707.293h-3.172a1 1 0 01-.707-.293l-2.414-2.414A1 1 0 006.586 13H4" />
-                        </svg>
-                        <p className="mt-4 text-lg font-medium text-gray-900 dark:text-gray-100">
-                            {t('promotions.page.noPromotions', 'На данный момент нет активных акций')}
-                        </p>
-                        <p className="mt-2 text-sm text-gray-500 dark:text-gray-400">
-                            {t('promotions.page.noPromotionsHint', 'Следите за обновлениями!')}
-                        </p>
-                    </div>
+                    <EmptyState
+                        title={t('business.promotions.emptyTitle', 'Сейчас акций нет')}
+                        description={t('business.promotions.emptyText', 'Загляните позже или запишитесь по обычной цене.')}
+                        action={
+                            <Link href={`/b/${biz.slug}/booking`} className={buttonStyles({ variant: 'primary' })}>
+                                {t('business.info.bookButton', 'Записаться')}
+                            </Link>
+                        }
+                    />
                 ) : (
-                    <div className="space-y-8">
-                        {Array.from(promotionsByBranch.entries()).map(([branchId, branchPromotions]) => {
-                            const branch = branches.find((b) => b.id === branchId);
+                    <ul className="space-y-3">
+                        {promotions.map((promo) => {
+                            const branch = branches.find((b) => b.id === promo.branch_id);
+                            const title = getPromotionDisplayText(promo);
+                            const promoBenefit = benefit(promo);
+                            const description = getPromotionDescription(promo);
+                            const until = period(promo);
                             return (
-                                <div key={branchId} className="space-y-4">
-                                    {branch && (
-                                        <h3 className="text-xl font-semibold text-gray-900 dark:text-gray-100">
-                                            {formatBranchName(branch.name)}
-                                            {branch.address && (
-                                                <span className="ml-2 text-sm font-normal text-gray-600 dark:text-gray-400">
-                                                    — {branch.address}
-                                                </span>
-                                            )}
-                                        </h3>
-                                    )}
-                                    <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
-                                        {branchPromotions.map((promo) => {
-                                            const colorClass = getPromotionColor(promo.promotion_type);
-                                            const displayText = getPromotionDisplayText(promo);
-                                            const description = getPromotionDescription(promo);
-                                            const params = promo.params || {};
-
-                                            return (
-                                                <div
-                                                    key={promo.id}
-                                                    className={`relative overflow-hidden rounded-2xl bg-gradient-to-br ${colorClass} p-6 text-white shadow-lg hover:shadow-xl transition-all duration-300`}
-                                                >
-                                                    <div className="relative z-10 space-y-3">
-                                                        <div className="flex items-start justify-between">
-                                                            <div className="flex items-center gap-3">
-                                                                <div className="rounded-full bg-white/20 p-2 backdrop-blur-sm">
-                                                                    {getPromotionIcon(promo.promotion_type)}
-                                                                </div>
-                                                                <div>
-                                                                    <h4 className="text-lg font-bold">{displayText}</h4>
-                                                                    {promo.promotion_type === 'free_after_n_visits' &&
-                                                                        typeof params.visit_count === 'number' && (
-                                                                        <p className="text-sm text-white/90 mt-1">
-                                                                            {t(
-                                                                                'promotions.details.freeAfterN',
-                                                                                'Каждая {n}-я услуга бесплатно',
-                                                                            ).replace('{n}', String(params.visit_count))}
-                                                                        </p>
-                                                                    )}
-                                                                    {(promo.promotion_type === 'first_visit_discount' ||
-                                                                        promo.promotion_type === 'birthday_discount') &&
-                                                                        typeof params.discount_percent === 'number' && (
-                                                                            <p className="text-sm text-white/90 mt-1">
-                                                                                {t(
-                                                                                    'promotions.details.discount',
-                                                                                    'Скидка {percent}%',
-                                                                                ).replace(
-                                                                                    '{percent}',
-                                                                                    String(params.discount_percent),
-                                                                                )}
-                                                                            </p>
-                                                                        )}
-                                                                </div>
-                                                            </div>
-                                                        </div>
-
-                                                        {description && (
-                                                            <p className="text-sm text-white/90 leading-relaxed">{description}</p>
-                                                        )}
-
-                                                        {(promo.valid_from || promo.valid_to) && (
-                                                            <div className="pt-2 border-t border-white/20">
-                                                                <p className="text-xs text-white/80">
-                                                                    {String(t('promotions.validPeriod', 'Действует: {from} — {to}')
-                                                                        .replace('{from}', promo.valid_from ? formatLocalizedDate(new Date(promo.valid_from), locale) : t('promotions.validPeriod.from', 'с начала'))
-                                                                        .replace('{to}', promo.valid_to ? formatLocalizedDate(new Date(promo.valid_to), locale) : t('promotions.validPeriod.to', 'без ограничений')))}
-                                                                </p>
-                                                            </div>
-                                                        )}
-                                                    </div>
-
-                                                    {/* Декоративные элементы */}
-                                                    <div className="absolute top-0 right-0 w-32 h-32 bg-white/10 rounded-full -mr-16 -mt-16 blur-2xl"></div>
-                                                    <div className="absolute bottom-0 left-0 w-24 h-24 bg-white/10 rounded-full -ml-12 -mb-12 blur-xl"></div>
-                                                </div>
-                                            );
-                                        })}
+                                <li key={promo.id} className="flex items-start gap-3 rounded-[var(--radius-card)] border border-[var(--border-subtle)] bg-[var(--surface-card)] p-4">
+                                    <span className="inline-flex h-10 w-10 shrink-0 items-center justify-center rounded-[var(--radius-control)] bg-[var(--promo-bg)] text-[var(--promo-fg)]" aria-hidden="true">
+                                        <svg className="h-5 w-5" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                                            <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={1.5} d="M20 12v8H4v-8M2 7h20v5H2zM12 20V7M12 7H8.5a2.5 2.5 0 110-5C11 2 12 7 12 7zM12 7h3.5a2.5 2.5 0 100-5C13 2 12 7 12 7z" />
+                                        </svg>
+                                    </span>
+                                    <div className="min-w-0 space-y-1">
+                                        <h2 className="text-[1.0625rem] font-semibold leading-[1.375rem] text-[var(--text-primary)]">{title}</h2>
+                                        {promoBenefit && promoBenefit !== title ? (
+                                            <p className="kz-tabular text-[15px] font-semibold text-[var(--promo-fg)]">{promoBenefit}</p>
+                                        ) : null}
+                                        {description ? <p className="text-[15px] leading-[22px] text-[var(--text-secondary)]">{description}</p> : null}
+                                        {multipleBranches && branch ? (
+                                            <p className="text-[13px] leading-[18px] text-[var(--text-secondary)]">{formatBranchName(branch.name)}</p>
+                                        ) : null}
+                                        {until ? <p className="text-[13px] leading-[18px] text-[var(--text-muted)]">{until}</p> : null}
                                     </div>
-                                </div>
+                                </li>
                             );
                         })}
-                    </div>
+                    </ul>
                 )}
 
-                {/* Кнопки действий */}
-                <div className="flex flex-col sm:flex-row gap-4 justify-center items-center pt-8">
-                    <Link
-                        href={`/b/${biz.slug}/booking`}
-                        className="inline-flex items-center justify-center px-8 py-4 bg-gradient-to-r from-indigo-600 to-pink-600 text-white font-semibold rounded-xl hover:from-indigo-700 hover:to-pink-700 shadow-lg hover:shadow-xl transition-all duration-200 text-lg"
-                    >
-                        {t('promotions.page.bookButton', 'Записаться сейчас')}
-                        <svg className="ml-2 w-5 h-5" fill="none" stroke="currentColor" viewBox="0 0 24 24">
-                            <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M9 5l7 7-7 7" />
-                        </svg>
-                    </Link>
-                    <Link
-                        href={`/b/${biz.slug}`}
-                        className="inline-flex items-center justify-center px-8 py-4 bg-white dark:bg-gray-900 text-gray-900 dark:text-gray-100 font-semibold rounded-xl border-2 border-gray-300 dark:border-gray-700 hover:border-indigo-500 dark:hover:border-indigo-500 transition-all duration-200 text-lg"
-                    >
-                        {t('promotions.page.backToBusiness', 'О бизнесе')}
+                {promotions.length > 0 ? (
+                    <div className="hidden lg:block">
+                        <Link href={`/b/${biz.slug}/booking`} className={buttonStyles({ variant: 'primary', size: 'lg' })}>
+                            {t('business.info.bookButton', 'Записаться')}
+                        </Link>
+                    </div>
+                ) : null}
+            </div>
+
+            {promotions.length > 0 ? (
+                <div className="fixed inset-x-0 bottom-0 z-40 border-t border-[var(--border-subtle)] bg-[var(--surface-page)] px-4 pb-[max(0.75rem,env(safe-area-inset-bottom))] pt-3 shadow-[var(--shadow-lg)] lg:hidden">
+                    <Link href={`/b/${biz.slug}/booking`} className={buttonStyles({ variant: 'primary', size: 'lg', fullWidth: true })}>
+                        {t('business.info.bookButton', 'Записаться')}
                     </Link>
                 </div>
-            </div>
-        </main>
+            ) : null}
+        </div>
     );
 }
-
