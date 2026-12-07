@@ -2,7 +2,7 @@ import { StyleSheet } from 'react-native';
 
 import { MIN_TOUCH_TARGET } from '../../constants/accessibility';
 import { colors } from '../../constants/colors';
-import { layout, radii, space, surface, typeScale } from '../../constants/theme';
+import { FONT_FAMILY, layout, radii, space, surface, typeScale } from '../../constants/theme';
 
 /*
  * «Мои записи» (client design §4.6, docs/mobile/UI_GUIDE.md): `Screen` gives the page background,
@@ -65,7 +65,7 @@ export const styles = StyleSheet.create({
         backgroundColor: colors.fill.track,
     },
     tabCountSelected: { backgroundColor: colors.fill.onAccent },
-    tabCountText: { fontSize: 12, lineHeight: 18, fontWeight: '600', color: colors.text.secondary },
+    tabCountText: { fontFamily: FONT_FAMILY, fontSize: 12, lineHeight: 18, fontWeight: '600', color: colors.text.secondary },
 
     bookingsList: { gap: layout.itemGap },
     row: { gap: space.sm },
@@ -79,7 +79,7 @@ export const styles = StyleSheet.create({
         justifyContent: 'center',
     },
     rowDay: { ...typeScale.headline, color: colors.text.primary, fontVariant: ['tabular-nums'] },
-    rowMonth: { fontSize: 11, lineHeight: 14, fontWeight: '500', color: colors.text.secondary },
+    rowMonth: { fontFamily: FONT_FAMILY, fontSize: 11, lineHeight: 14, fontWeight: '500', color: colors.text.secondary },
     rowText: { flex: 1, minWidth: 0, gap: space.xxs },
     rowService: { ...typeScale.bodyStrong, color: colors.text.primary },
     rowMeta: { ...typeScale.caption, color: colors.text.secondary },

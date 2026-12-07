@@ -242,7 +242,13 @@ Lead decisions already made: **D1 = yes** (one 5-step order on both platforms, t
 - Tests: MapScreen (cover on the card, none without one), ClientQueueScreens (branch row label); BookingDetails reschedule, apply, rankings, review request, profile suites unchanged and green.
 - Left for A9: `booking.step4.dayOff` (the reschedule sheet no longer uses it).
 
-**Next:** the sweep of client screens, then A9.
+**Sweep — done** (commit «fix(mobile): client sweep — Geist on the last raw text styles»). Searched every client screen (Home, salon, promotions, booking flow, booking details + sheets, «Мои записи», Profile, sign-in/Verify/WhatsApp, map, top, queue, review request, applications) for `LinearGradient` / `gradient.*`, accent or elevated cards, shadows, hex/rgba colours, `ActivityIndicator` page loaders and text styles with a raw size but no `FONT_FAMILY`.
+
+- Fixed: five text styles that drew in the system font — «Мои записи» tab count and the month under the row date, Profile's e-mail address and its warning line, the WhatsApp code hint — now Geist.
+- Осталось по-старому (deliberately): the map's «Загружаем карту…» pill keeps a spinner (it waits for the WebView, there is no layout to skeleton); the queue entry in the booking flow (`WalkInQueueEntry`) stays an outlined card (a secondary block next to the steps); the review stars on the booking details are ★ glyphs in the system face (Geist has no ★); the sign-in keeps the Telegram/WhatsApp brand colours on their icons only (`colors.auth.*Border`). No gradients, accent/elevated cards, shadows or literal colours remain on client screens.
+- Owner/staff screens were not swept (not client-facing; `Card variant="accent"` and gradients remain in Dashboard, billing, manage booking and staff detail).
+
+**Next:** A9 (dead keys and styles).
 
 ### Проверка на устройстве
 

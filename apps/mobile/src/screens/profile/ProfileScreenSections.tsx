@@ -256,7 +256,7 @@ const local = StyleSheet.create({
     // A switch that cannot be turned on yet: its title is dimmed, its hint (the reason) stays readable.
     disabledLabel: { color: colors.text.tertiary },
     emailRow: { flexDirection: 'row', alignItems: 'center', minHeight: 44 },
-    emailAddress: { fontSize: 14, fontWeight: '500', color: colors.text.primary },
+    emailAddress: { ...typeScale.callout, color: colors.text.primary },
     emailError: { gap: 4 },
-    warning: { fontSize: 13, color: colors.status.warning },
+    warning: { ...typeScale.caption, color: colors.status.warning },
 });

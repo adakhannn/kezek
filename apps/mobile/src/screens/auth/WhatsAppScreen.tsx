@@ -544,8 +544,8 @@ const styles = StyleSheet.create({
         fontVariant: ['tabular-nums'],
     },
     otpHint: {
-        fontSize: 14,
-        lineHeight: 20,
+        ...typeScale.callout,
+        fontWeight: '400',
         color: colors.text.secondary,
         textAlign: 'center',
     },
