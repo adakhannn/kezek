@@ -125,7 +125,7 @@ export function Dialog({
                 tabIndex={-1}
                 onClick={(event) => event.stopPropagation()}
                 className={clsx(
-                    'max-h-[calc(100dvh-2rem)] w-full overflow-y-auto rounded-[var(--radius-xl)] border border-[var(--border-subtle)] bg-[var(--surface-elevated)] shadow-[var(--shadow-lg)]',
+                    'kz-sheet-in max-h-[calc(100dvh-2rem)] w-full overflow-y-auto rounded-[var(--radius-xl)] border border-[var(--border-subtle)] bg-[var(--surface-elevated)] shadow-[var(--shadow-lg)]',
                     sizeStyles[size],
                     className,
                 )}
@@ -145,7 +145,7 @@ export function Dialog({
                         <button
                             type="button"
                             onClick={onClose}
-                            className="motion-interactive rounded-[var(--radius-sm)] p-1 text-[var(--text-muted)] hover:bg-[var(--surface-emphasis)] hover:text-[var(--text-primary)]"
+                            className="motion-interactive -m-2.5 inline-flex h-11 w-11 shrink-0 items-center justify-center rounded-[var(--radius-md)] text-[var(--text-muted)] hover:bg-[var(--surface-emphasis)] hover:text-[var(--text-primary)]"
                             aria-label={t('common.closeDialog', 'Закрыть окно')}
                         >
                             <svg className="h-4 w-4" fill="currentColor" viewBox="0 0 20 20">

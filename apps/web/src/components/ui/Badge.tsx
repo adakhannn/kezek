@@ -41,7 +41,7 @@ const variantStyles: Record<BadgeTone, Record<BadgeVariant, string>> = {
     solid: {
         neutral: 'border-transparent bg-[var(--text-primary)] text-[var(--text-inverse)]',
         accent:
-            'border-transparent bg-gradient-to-r from-[var(--accent-primary)] to-[var(--accent-secondary)] text-[var(--text-inverse)]',
+            'border-transparent bg-[var(--accent-fill)] text-[var(--accent-on-fill)]',
         success: 'border-transparent bg-[var(--status-success)] text-[var(--text-inverse)]',
         warning: 'border-transparent bg-[var(--status-warning)] text-[var(--text-inverse)]',
         danger: 'border-transparent bg-[var(--status-danger)] text-[var(--text-inverse)]',

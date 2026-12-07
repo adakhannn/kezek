@@ -26,7 +26,7 @@ export function ProgressBar({ progress, label, showPercentage = true, className 
             )}
             <div className="w-full bg-gray-200 dark:bg-gray-700 rounded-full h-2.5 overflow-hidden">
                 <div
-                    className="h-full bg-gradient-to-r from-indigo-600 to-pink-600 transition-all duration-300 ease-out rounded-full"
+                    className="h-full bg-[var(--accent-fill)] transition-all duration-300 ease-out rounded-full"
                     style={{ width: `${clampedProgress}%` }}
                 />
             </div>

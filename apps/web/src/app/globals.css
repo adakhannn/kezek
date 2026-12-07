@@ -29,6 +29,18 @@
   --accent-primary-strong: #4338ca;
   --accent-secondary: #db2777;
   --accent-secondary-strong: #be185d;
+  /* solid action colour: same fill and text in light and dark (client design §2.2) */
+  --accent-fill: #4f46e5;
+  --accent-fill-pressed: #4338ca;
+  --accent-on-fill: #ffffff;
+  --accent-text: #4338ca;
+  --selected-fill: #eef2ff;
+  --selected-border: #6366f1;
+  --surface-raised: #f3f4f8;
+  --promo-fg: #c2410c;
+  --promo-bg: #fff7ed;
+  /* logo gradient: only the logo, the booking progress line, the success ring, the sign-in mark */
+  --brand-ribbon: linear-gradient(90deg, #fc9619 0%, #e32790 55%, #6d35d0 100%);
   --status-success: #0f9f6e;
   --status-success-soft: #ecfdf5;
   --status-warning: #d97706;
@@ -50,6 +62,10 @@
   --radius-md: 0.75rem;
   --radius-lg: 1rem;
   --radius-xl: 1.5rem;
+  --radius-card: 1rem;
+  --radius-control: 0.75rem;
+  --radius-logo: 0.875rem;
+  --radius-sheet: 1.5rem;
 
   /* layout */
   --space-1: 0.25rem;
@@ -72,7 +88,16 @@
   --motion-slow: 280ms;
   --ease-standard: cubic-bezier(0.22, 1, 0.36, 1);
   --ease-emphasized: cubic-bezier(0.2, 0.8, 0.2, 1);
-  --motion-press-scale: 0.985;
+  /* client motion tokens (design direction §2.7) */
+  --motion-select: 160ms;
+  --motion-enter: 220ms;
+  --motion-sheet: 240ms;
+  --motion-success: 420ms;
+  --motion-enter-distance: 0.5rem;
+  --motion-stagger: 30ms;
+  --ease-out-strong: cubic-bezier(0.23, 1, 0.32, 1);
+  --ease-in-out-strong: cubic-bezier(0.77, 0, 0.175, 1);
+  --motion-press-scale: 0.98;
   --motion-lift-distance: 0.18rem;
   --motion-toast-distance: 0.75rem;
 
@@ -104,13 +129,14 @@
   :root {
     color-scheme: dark;
 
-    --background: #080b13;
+    --background: #030712;
     --foreground: #f5f7fb;
-    --surface-canvas: #080b13;
-    --surface-page: #0f1522;
-    --surface-card: #131b2c;
-    --surface-elevated: #1a2438;
-    --surface-overlay: rgba(15, 21, 34, 0.88);
+    --surface-canvas: #030712;
+    --surface-page: #0b1220;
+    --surface-card: #111827;
+    --surface-elevated: #1a2235;
+    --surface-raised: #1a2235;
+    --surface-overlay: rgba(11, 18, 32, 0.9);
     --surface-emphasis: rgba(79, 70, 229, 0.14);
 
     --text-primary: #f5f7fb;
@@ -126,6 +152,11 @@
     --accent-primary-strong: #9894ff;
     --accent-secondary: #f15ca8;
     --accent-secondary-strong: #ff83be;
+    --accent-text: #a5b4fc;
+    --selected-fill: rgba(99, 102, 241, 0.16);
+    --selected-border: #818cf8;
+    --promo-fg: #fdba74;
+    --promo-bg: rgba(249, 115, 22, 0.14);
     --status-success: #34d399;
     --status-success-soft: rgba(16, 185, 129, 0.16);
     --status-warning: #f59e0b;
@@ -195,6 +226,12 @@ textarea {
     --motion-press-scale: 1;
     --motion-lift-distance: 0rem;
     --motion-toast-distance: 0rem;
+    --motion-select: 1ms;
+    --motion-enter: 1ms;
+    --motion-sheet: 1ms;
+    --motion-success: 1ms;
+    --motion-enter-distance: 0rem;
+    --motion-stagger: 0ms;
   }
 
   *,
@@ -332,5 +369,103 @@ select:disabled {
   to {
     opacity: 1;
     transform: translateY(0);
+  }
+}
+
+/* ---- Client design: motion primitives (CLIENT_DESIGN_DIRECTION §2.7) ---- */
+/* Every duration comes from a --motion-* token, so prefers-reduced-motion shortens them to 1ms
+   and drops the travel distance and stagger (opacity and colour still change). */
+
+@keyframes kz-enter {
+  from {
+    opacity: 0;
+    transform: translateY(var(--motion-enter-distance));
+  }
+  to {
+    opacity: 1;
+    transform: translateY(0);
+  }
+}
+
+@keyframes kz-fade {
+  from {
+    opacity: 0;
+  }
+  to {
+    opacity: 1;
+  }
+}
+
+@keyframes kz-pop {
+  from {
+    opacity: 0;
+    transform: scale(var(--kz-pop-from, 0.9));
+  }
+  60% {
+    opacity: 1;
+    transform: scale(1.04);
+  }
+  to {
+    opacity: 1;
+    transform: scale(1);
+  }
+}
+
+@keyframes kz-check-draw {
+  from {
+    stroke-dashoffset: var(--kz-dash, 160);
+  }
+  to {
+    stroke-dashoffset: 0;
+  }
+}
+
+@keyframes kz-sheet-in {
+  from {
+    opacity: 0;
+    transform: translateY(1rem);
+  }
+  to {
+    opacity: 1;
+    transform: translateY(0);
+  }
+}
+
+.kz-enter {
+  animation: kz-enter var(--motion-enter) var(--ease-out-strong) both;
+  animation-delay: calc(var(--kz-i, 0) * var(--motion-stagger));
+}
+
+.kz-fade-in {
+  animation: kz-fade var(--motion-base) var(--ease-out-strong) both;
+}
+
+.kz-sheet-in {
+  animation: kz-sheet-in var(--motion-sheet) var(--ease-out-strong) both;
+}
+
+.kz-select {
+  transition-property: color, background-color, border-color, box-shadow, opacity;
+  transition-duration: var(--motion-select);
+  transition-timing-function: var(--ease-out-strong);
+}
+
+.kz-press {
+  transition-property: transform, color, background-color, border-color, box-shadow, opacity;
+  transition-duration: var(--motion-fast), var(--motion-select), var(--motion-select), var(--motion-select), var(--motion-select), var(--motion-select);
+  transition-timing-function: var(--ease-out-strong);
+}
+
+.kz-press:active:not(:disabled) {
+  transform: scale(var(--motion-press-scale));
+}
+
+.kz-tabular {
+  font-variant-numeric: tabular-nums;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .kz-pop-motion {
+    --kz-pop-from: 1;
   }
 }

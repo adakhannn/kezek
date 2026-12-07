@@ -16,8 +16,8 @@ const baseStyles =
 
 const variants: Record<ButtonVariant, string> = {
     primary:
-        'bg-gradient-to-r from-[var(--accent-primary)] to-[var(--accent-secondary)] text-[var(--text-inverse)] ' +
-        'shadow-[var(--shadow-md)] hover:from-[var(--accent-primary-strong)] hover:to-[var(--accent-secondary-strong)] hover:shadow-[var(--shadow-lg)]',
+        'bg-[var(--accent-fill)] text-[var(--accent-on-fill)] shadow-[var(--shadow-sm)] ' +
+        'hover:bg-[var(--accent-fill-pressed)] active:bg-[var(--accent-fill-pressed)]',
     secondary:
         'border border-[var(--border-subtle)] bg-[var(--surface-emphasis)] text-[var(--text-primary)] ' +
         'hover:border-[var(--border-default)] hover:bg-[color:color-mix(in_srgb,var(--surface-emphasis)_72%,white)]',
