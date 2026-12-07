@@ -148,13 +148,32 @@ App and website pairs (A1↔W1/W2, A2↔W3, A3↔W4, A4↔W5) should be reviewed
 
 Lead decisions already made: **D1 = yes** (one 5-step order on both platforms, the review step is the confirmation, then «Вы записаны»), **D2 = yes** (the shared primary `Button` is solid accent `#4f46e5` with white text everywhere, staff and owner screens included).
 
-**A0 — done** (slice 1 `d798087e`, slice 2 `feat(mobile): A0 slice 2 …`). Needs an EAS build to be seen: Reanimated, worklets and expo-haptics are native.
+**Owner rule (2026-12-08): no EAS builds until the whole app redesign is done** (monthly build quota). Packages are verified with tests only; the lead makes one build at the end and works through «Проверка на устройстве» below.
+
+**A0 — done** (slice 1 `d798087e`, slice 2 `f2f62544`).
 
 - Slice 1: `react-native-reanimated` ~4.1.7 + `react-native-worklets` 0.5.1, `expo-haptics`, `expo-font` with static Geist 400–700 (one family `Geist`), `assets/logo-wordmark*.png` and `logo-mark*.png`.
 - Slice 2: Jest mocks for Reanimated (hand-written, `useReducedMotion` is a `jest.fn`) and expo-haptics in `jest.setup.js`; `src/lib/haptics.ts` (guarded lazy require: a no-op on a build without the module); tokens `colors.brand.ribbon`, `colors.accent.fill/fillPressed/onFill/text`, `colors.selected`, `colors.tone.promo`, `colors.monogram` (all pairs in `themeContrast.test.ts`); `typeScale` per direction §2.3 with `fontFamily: 'Geist'` and a `tabular` helper; `typography.ts` and the components with raw sizes (Button, Badge, ChipGroup, EmptyState, FeedbackBanner, Input, ConfirmDialog, SegmentedTabs, navigation header/tab labels) use Geist; `motion.ts` tokens + `reEasing` / `cssEasing`. Primitives: `Button` primary solid (pressed `#4338ca`, loading keeps its label and width, disabled grey, no shadow); `MotionPressable` on Reanimated (0.97 / 120 ms, opacity-only with reduced motion, `animateColors`); `Skeleton` on Reanimated (still with reduced motion); `ChipGroup` select motion + haptic; `RadioRow`/`CheckboxRow` one accent selection style + haptic; new `OptionRow`; `Avatar` muted palette + image fade-in; new `EnterView`, `RibbonProgress`, `SuccessCheck`, `SalonLogo`, `DayStrip`, `SlotGrid`, `motionPresets.ts`, `monogram.ts`; `Logo` `variant` `full | wordmark | mark`. Tests: `src/__tests__/components/clientDesignPrimitives.test.tsx`; `docs/mobile/UI_GUIDE.md` §2, §3, §3a.
 - Visible after the build: every primary button in the app (client, staff, owner) is solid indigo instead of the indigo→pink gradient; Geist replaces the system font where the type scale or the listed components set the size; chips fade their colour and tick on selection.
 
 **Next:** A1 (Home, business page, promotions) → A2a/A2b (booking flow, D1 order) → A3 → A4 → A9.
+
+### Проверка на устройстве
+
+One build at the end of the redesign; tick each line. «RM» = Android Settings → Accessibility → «Remove animations» (reduced motion).
+
+- [ ] A0 — The app starts without a red screen: Reanimated 4 + worklets native modules load (New Architecture). A crash here blocks everything below.
+- [ ] A0 — Geist is the font: compare a section title and a button label with the system font (Geist has a flat-topped «t», round «е»); Kyrgyz «ң ө ү» and «ё» render in Geist, not in a fallback face.
+- [ ] A0 — Weights: headline 600, body 400, buttons 600, display 700 look different from each other (one XML family with 400–700).
+- [ ] A0 — Primary buttons are solid indigo with white text on client, staff and owner screens (e.g. Home actions, staff «Создать запись», owner forms); pressed = darker indigo; disabled = grey.
+- [ ] A0 — A loading primary button (sign-in, save) keeps its width; the spinner sits left of the label and is not clipped on a small button.
+- [ ] A0 — Press feedback: buttons, rows and cards shrink slightly on press-in. RM on: no shrink, a light dim instead.
+- [ ] A0 — Chips (Home categories, staff filters): selecting fades the fill, the check pops in, a light haptic tick. RM on: colour change only, still the tick.
+- [ ] A0 — Haptics: the tick is felt on a physical phone (emulator only logs it). No crash on a device with haptics disabled in system settings.
+- [ ] A0 — Skeletons pulse while loading; RM on: they stay still.
+- [ ] A0 — Avatars without a photo: muted fill with light initials (no saturated teal/orange discs); with a photo it fades in without a jump.
+- [ ] A0 — Staff/owner checkbox and radio rows (e.g. booking create, settings): selected = filled indigo with a check.
+- [ ] A0 — Risk: screens that put `flex` on a `Button` or `MotionPressable` style (inner view) still lay out as before.
 
 ## Status — website packages (paused 2026-12-07)
 
