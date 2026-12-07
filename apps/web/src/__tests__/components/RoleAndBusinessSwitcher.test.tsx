@@ -91,9 +91,16 @@ describe('RoleAndBusinessSwitcher', () => {
     });
 
     it('shows the actual current cabinet instead of the highest available role', async () => {
+        pathname = '/dashboard/bookings';
+        renderSwitcher(owner);
+        expect(await screen.findByRole('button', { name: 'Business dashboard' })).toBeTruthy();
+    });
+
+    it('does not repeat «My bookings» in the trigger inside the client cabinet', async () => {
         pathname = '/cabinet/bookings';
         renderSwitcher(owner);
-        expect(await screen.findByRole('button', { name: 'My bookings' })).toBeTruthy();
+        expect(await screen.findByRole('button', { name: 'Owner' })).toBeTruthy();
+        expect(screen.queryByRole('button', { name: 'My bookings' })).toBeNull();
     });
 
     it('hides the owner cabinets and closes an open menu as soon as another account signs in', async () => {

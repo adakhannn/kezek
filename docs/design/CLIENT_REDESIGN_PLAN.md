@@ -116,6 +116,13 @@ Remove dead dictionary keys and unused styles left by A1–A4 (e.g. `booking.hom
 - **Files:** `apps/web/src/app/auth/sign-in/*`, `apps/web/src/app/auth/_components/*`, `apps/web/src/app/auth/layout.tsx`, `apps/web/src/components/auth/*` (visual only), dictionary `auth.{ru,ky,en}.ts`, tests.
 - **Spec:** direction §4.8.
 - **Verify:** tsc, jest, lint; `/auth/sign-in` in a signed-out browser tab (a private tab of the built-in browser, never typing credentials).
+- **Also (owner, 2026-12-08):** the other auth pages with W5: `/auth/verify`, `/auth/verify-otp`, `/auth/verify-email`, `/auth/whatsapp`, `/auth/reset-password`, `/auth/update-password`, `/auth/post-signup`.
+
+### W6 — Остальные клиентские страницы (owner, 2026-12-08)
+
+Every client page in the new design. `/map`, `/top`; `/cabinet/queue` and `/cabinet/profile` (unless W4 covers them); `/r/[token]`; `/pricing`, `/legal/*`, `/privacy`, `/terms`, `/data-deletion`; `/business/apply`, `/business/owner-apply`, `/business/role-apply`, `/business/staff-apply`; `/select-business`, `/select-cabinet`; `/network-check`; `not-found.tsx`, `error.tsx` and loading states on client routes; footer and the cookie/Telegram banners. W0 tokens and primitives; where the direction has no spec, the `kezek-client-design` rules. Salon cards on `/map` use `SalonCover` like home.
+
+**Sweep before W9:** grep client routes for gradients (`bg-gradient`, `radial-gradient`), old card styles and hard-coded colours, fix them, then check every client route at 375 px and desktop, light and dark. The status below records «осталось по-старому: ничего» or the list.
 
 ### W9 — Web clean-up (last)
 
@@ -138,6 +145,7 @@ Dead keys, unused CSS utilities, the old gradient classes on client pages; files
 | W3 | web | W0 (W3b: D1) | no | Step reorder touches hook order (W3b) |
 | W4 | web | W0 | no | — |
 | W5 | web | W0 | no | — |
+| W6 | web | W0 | no | Many small pages; the sweep finds what is left |
 | A9 / W9 | both | all above | no | — |
 
 App and website pairs (A1↔W1/W2, A2↔W3, A3↔W4, A4↔W5) should be reviewed side by side before each pair is called done: same order, same copy, same component shapes.
@@ -285,10 +293,13 @@ One build at the end of the redesign; tick each line. «RM» = Android Settings 
 - [ ] Cover (owner) — Kyrgyz at 130 %: «Мукабаны алмаштыруу» / «Мукабаны өчүрүү» wrap on one row or two without clipping; the hint is readable.
 - [ ] Cover (owner → client) — After the owner uploads, the salon's card on Home and the salon page show the new cover after a pull-to-refresh; after removal they fall back to the logo layout.
 
-## Status — website packages (paused 2026-12-07)
+## Status — website packages (resumed 2026-12-08)
 
-Stopped at a logical point on the owner's request; work continues later from here.
+Order: W1 → W2 → W3a/W3b → W4 → W5 (+ auth pages) → W6 → sweep → W9. Each push deploys to kezek.vercel.app, so each pushed package is complete on its own.
 
 - **W0 web foundation — done** (commit «feat(web): client design foundation (W0)»). The shared primary button is solid `#4f46e5` with white text in light and dark (D2), on every page including dashboard and staff; a loading button keeps its label. `globals.css` has the client tokens (`--accent-fill`, `--accent-on-fill`, `--accent-text`, `--selected-*`, `--promo-*`, `--surface-raised`, `--brand-ribbon`, `--radius-card/control/logo/sheet`), the direction's dark surfaces, and CSS-only motion (`kz-enter` with `--kz-i` stagger, `kz-fade-in`, `kz-sheet-in`, `kz-press`, `kz-select`, `kz-tabular`, keyframes `kz-pop` / `kz-check-draw`) on `--motion-*` tokens that `prefers-reduced-motion` collapses. New primitives in `apps/web/src/components/ui/`: `SalonLogo`, `RibbonProgress`, `SuccessCheck`, `SegmentedControl`, `DayStrip`, `SlotGrid` (tests: `apps/web/src/__tests__/components/ClientDesignPrimitives.test.tsx`). No page uses the primitives yet. All 11 visual baselines pass unchanged (Playwright v1.58.0 container, own local stack).
-- **W1 shell and home — not started.** Nothing of W1–W5 or W9 is on `main`.
-- **Next steps:** W1 (header burger below 1024 px fixes the ~800 px overflow; home without template blocks; salon cards with `SalonLogo`; replace the remaining hand-written gradient buttons in `HomeClientComponents`, `app/page.tsx`, `MobileHeaderMenu`, `StaffCabinetButton`, `AuthStatusServer`, `FullScreenStatus` with `buttonStyles`) → W2 → W3a/W3b (D1 = yes: Филиал → Услуга → Мастер → Время → Проверка, remove `BookingConfirmModal`, success state «Вы записаны»; read `app/b/[slug]/view.tsx` and `hooks/useBookingSteps.ts` first) → W4 → W5 → W9. Each package re-shoots the baselines it changes; the full e2e runs locally before W3b is pushed.
+- **W1 shell and home — done.** Flat header with the wordmark (`public/logo-wordmark.png`); below 1024 px a burger panel (account, cabinets, language, sign-in/out), so nothing overflows at ~800 px; from 1024 px language switch, «Мои записи» and one account menu (`RoleAndBusinessSwitcher`) with the cabinets and «Выйти». `StaffCabinetButton` / `PersonalCabinetButton` removed. Home: title, search, category chips, audience row, then «Салоны» right away (salon visible on the first phone screen); template blocks and the promotions query gone; `SalonCard` = 16:9 `SalonCover` (logo/monogram fallback), name, rating or «Новый салон», categories · branch count, short address (`lib/shortAddress.ts`), outline «Записаться»; «Салоны на карте» / «Лучшие мастера» rows and the business row at the end. Footer flat; Telegram reminder a one-line row only on `/cabinet*` and `/booking/*`.
+- **W2 salon page and promotions — done.** `/b/[slug]`: identity (logo, name, «★ 4.8 · 12 отзывов» or «Новый салон», short address or «N филиалов»), description with «Ещё», grouped service rows opening booking with `?branch&service`, masters (`PersonAvatar`) opening booking with `?branch&staff`, branches with route and call icons, up to two promotions + «Все акции», one primary «Записаться» (desktop side card / phone sticky bar). `/b/[slug]/promotions`: promo cards (benefit in promo tone, conditions, branch, «до …»), empty state, one primary action.
+- **Salon covers (owner, 2026-12-08):** `components/ui/SalonCover.tsx` renders a lazy 16:9 `object-cover` cover with the logo/monogram fallback on a raised surface. Home cards always show the frame; the salon page shows the cover above the identity only when there is one. Both read `cover_url` (typed as optional until the field ships); wire the real field from «Обложка салона» when it is on `main`. `/map` cards get the same frame in W6.
+- **W3a/W3b booking flow — next.** D1 = yes: Филиал → Услуга → Мастер → Время (day strip + slots) → Проверка; remove `BookingConfirmModal`; success state «Вы записаны». Read `app/b/[slug]/view.tsx` and `hooks/useBookingSteps.ts` first. The full functional e2e runs locally before W3b is pushed.
+- **Then:** W4 → W5 (+ auth pages) → W6 → sweep → W9.

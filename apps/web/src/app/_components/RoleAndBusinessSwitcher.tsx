@@ -107,7 +107,8 @@ export function RoleAndBusinessSwitcher({ account, onNavigate }: RoleAndBusiness
 
     const { roles } = account;
     const cabinetLinks = cabinetLinksFor(roles, t);
-    const currentCabinet = cabinetLinks.find((link) => matchesCabinet(pathname, link.href));
+    // «Мои записи» has its own header link, so inside it the trigger names the account, not the cabinet again.
+    const currentCabinet = cabinetLinks.find((link) => link.href !== '/cabinet' && matchesCabinet(pathname, link.href));
     let controlLabel = currentCabinet?.label ?? account.label ?? t('header.account');
     if (!currentCabinet) {
         if (roles.hasAdmin) controlLabel = t('header.roleBusiness.admin');

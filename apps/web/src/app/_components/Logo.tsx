@@ -21,8 +21,8 @@ export function Logo() {
             <Image
                 src="/logo-wordmark.png"
                 alt=""
-                width={561}
-                height={144}
+                width={125}
+                height={32}
                 priority
                 className="h-7 w-auto sm:h-8"
                 data-testid="header-wordmark"
