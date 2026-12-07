@@ -21,7 +21,8 @@ describe.each([['ru',ru],['en',en],['ky',ky]] as const)('cabinet menu focus %s',
 
     async function openMenu() {
         render(<><RoleAndBusinessSwitcher account={clientAccount} /><input aria-label="Outside fixture" /></>);
-        const trigger=await screen.findByRole('button',{name:dictionary['header.myBookings'],exact:true});
+        // Inside /cabinet the trigger names the account; «Мои записи» stays a menu item (and a header link).
+        const trigger=await screen.findByRole('button',{name:dictionary['header.account'],exact:true});
         trigger.focus(); fireEvent.click(trigger);
         return {trigger,item:screen.getByRole('menuitem',{name:dictionary['header.myBookings'],exact:true}),outside:screen.getByRole('textbox',{name:'Outside fixture'})};
     }

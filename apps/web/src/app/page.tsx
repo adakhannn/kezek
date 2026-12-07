@@ -46,7 +46,7 @@ type Business = {
     review_avg: number | null;
     review_count: number;
     logo_url?: string | null;
-    /** 16:9 cover photo; wired once the cover column ships (see «Обложка салона» in the redesign plan). */
+    /** 16:9 cover photo, `null` without one («Обложка салона» in the redesign plan). */
     cover_url?: string | null;
     branch_count?: number;
 };
@@ -290,10 +290,10 @@ function SalonCard({
             style={{ '--kz-i': Math.min(index, 5) } as CSSProperties}
             data-testid="salon-card"
         >
-            <SalonCover name={business.name} coverUrl={business.cover_url} logoUrl={business.logo_url} />
+            <SalonCover coverUrl={business.cover_url} eager={index === 0} />
             <div className="flex flex-1 flex-col gap-4 p-4">
                 <div className="flex min-w-0 items-start gap-3">
-                    {business.cover_url ? <SalonLogo name={business.name} logoUrl={business.logo_url} size="md" /> : null}
+                    <SalonLogo name={business.name} logoUrl={business.logo_url} size="md" />
                     <div className="min-w-0 flex-1">
                         <div className="flex min-w-0 items-start justify-between gap-2">
                             <h3 className="line-clamp-2 min-w-0 break-words text-[1.0625rem] font-semibold leading-[1.375rem] text-[var(--text-primary)]">

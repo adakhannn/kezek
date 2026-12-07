@@ -112,16 +112,14 @@ export default function BusinessInfo({
     const rating = publicReviewRating(biz);
     const reviews = t(`ratings.reviews.${reviewCountForm(rating.count, locale)}`, '{count}').replace('{count}', String(rating.count));
     const serviceRows = groupServiceRows(visibleServices, locale);
-    // The cover column ships separately («Обложка салона» in the redesign plan); until then there is none.
-    const coverUrl = biz.cover_url ?? null;
 
     return (
         <div className="pb-28 lg:pb-12">
             <div className="mx-auto grid w-full max-w-[70rem] gap-8 px-4 pt-6 sm:px-6 sm:pt-10 lg:grid-cols-[minmax(0,1fr)_20rem] lg:px-8">
                 <div className="min-w-0 space-y-8">
-                    {coverUrl ? (
-                        <SalonCover name={biz.name} coverUrl={coverUrl} logoUrl={biz.logo_url} className="-mx-4 w-[calc(100%+2rem)] sm:mx-0 sm:w-full sm:rounded-[var(--radius-card)]" />
-                    ) : null}
+                    {/* Full-bleed on a phone, a rounded card from sm; nothing at all without a cover. */}
+                    <SalonCover coverUrl={biz.cover_url} eager className="-mx-4 sm:mx-0 sm:rounded-[var(--radius-card)]" />
+
                     {/* Identity */}
                     <section className="flex items-start gap-4">
                         <SalonLogo name={biz.name} logoUrl={biz.logo_url} size="xl" />

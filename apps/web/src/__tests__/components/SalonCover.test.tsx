@@ -5,28 +5,30 @@ import { fireEvent, render, screen } from '@testing-library/react';
 import { SalonCover } from '@/components/ui/SalonCover';
 
 describe('SalonCover', () => {
-    it('shows the logo or monogram in the 16:9 frame when there is no cover', () => {
-        render(<SalonCover name="Ару" coverUrl={null} logoUrl={null} />);
-        const frame = screen.getByTestId('salon-cover');
-        expect(frame.className).toContain('aspect-video');
-        expect(screen.queryByTestId('salon-cover-image')).toBeNull();
-        expect(screen.getByTestId('salon-logo').textContent).toBe('А');
+    it('renders no box when the salon has no cover', () => {
+        const { container } = render(<SalonCover coverUrl={null} />);
+        expect(container.firstChild).toBeNull();
     });
 
-    it('lazy-loads the cover and drops the fallback once it has loaded', () => {
-        render(<SalonCover name="Ару" coverUrl="https://example.test/cover.jpg" />);
+    it('lazy-loads the cover in a 16:9 object-cover frame and fades it in', () => {
+        render(<SalonCover coverUrl="https://example.test/cover.jpg" />);
+        expect(screen.getByTestId('salon-cover').className).toContain('aspect-video');
         const image = screen.getByTestId('salon-cover-image');
         expect(image.getAttribute('loading')).toBe('lazy');
         expect(image.className).toContain('object-cover');
-        expect(screen.getByTestId('salon-logo')).toBeTruthy();
+        expect(image.className).toContain('opacity-0');
         fireEvent.load(image);
-        expect(screen.queryByTestId('salon-logo')).toBeNull();
+        expect(image.className).toContain('opacity-100');
     });
 
-    it('falls back to the monogram when the cover fails', () => {
-        render(<SalonCover name="Ару" coverUrl="https://example.test/broken.jpg" />);
+    it('loads eagerly when asked (the first card, the salon page hero)', () => {
+        render(<SalonCover coverUrl="https://example.test/cover.jpg" eager />);
+        expect(screen.getByTestId('salon-cover-image').getAttribute('loading')).toBe('eager');
+    });
+
+    it('disappears when the cover fails to load', () => {
+        render(<SalonCover coverUrl="https://example.test/broken.jpg" />);
         fireEvent.error(screen.getByTestId('salon-cover-image'));
-        expect(screen.queryByTestId('salon-cover-image')).toBeNull();
-        expect(screen.getByTestId('salon-logo')).toBeTruthy();
+        expect(screen.queryByTestId('salon-cover')).toBeNull();
     });
 });
