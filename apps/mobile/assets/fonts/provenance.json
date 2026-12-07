@@ -1,0 +1,16 @@
+{
+  "license": "OFL-1.1",
+  "licenseFile": "OFL.txt",
+  "upstream": "https://github.com/vercel/geist-font",
+  "distribution": "npm @expo-google-fonts/geist@0.4.2 (static instances served by Google Fonts, geist v5)",
+  "retrievedUtc": "2026-12-07T09:30:00Z",
+  "unmodifiedBinaries": true,
+  "why": "Android ignores the weight axis of a variable font, so the app embeds four static weights (expo-font config plugin, app.json). Same family and version as apps/web/src/app/fonts/Geist.ttf.",
+  "coverage": "Latin, Cyrillic incl. Kyrgyz (U+04A2/04A3, 04AE/04AF, 04E8/04E9), ё, en dash, bullet, minus sign. No U+2605 star: it falls back to the system font.",
+  "fonts": [
+    { "file": "Geist-Regular.ttf", "weight": 400, "postscriptName": "Geist-Regular", "version": "1.800", "sha256": "cf1737280af17d036786e06d0eb49b2ce83fc303169a0a438c3f4b2f80ee8e06" },
+    { "file": "Geist-Medium.ttf", "weight": 500, "postscriptName": "Geist-Medium", "version": "1.800", "sha256": "c9a02ce9f88729623f91fec9c3bb57b26ca02fa115116d25b44dd98921bba192" },
+    { "file": "Geist-SemiBold.ttf", "weight": 600, "postscriptName": "Geist-SemiBold", "version": "1.800", "sha256": "dabe7a1eb584ae744d2d284228c5065e28b0381ef11185f6e7a406e08f85fa0f" },
+    { "file": "Geist-Bold.ttf", "weight": 700, "postscriptName": "Geist-Bold", "version": "1.800", "sha256": "1c768ac51cc75a93fefcf3e54031e510192f3c55a9e22b4e2536b66a35ed9fed" }
+  ]
+}
