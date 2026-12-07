@@ -68,14 +68,25 @@ test.describe('Проверка совпадения сумм между UI и �
             await expect(page.getByRole('button', { name: 'Закрыть смену' })).toHaveCount(0);
 
             uiToStaff = await shiftSummaryAmount(page, 'Ваш заработок');
-            uiToBusiness = await shiftSummaryAmount(page, 'Салону');
             expect(uiToStaff).toBeGreaterThan(0);
+            // The salon's share is the owner's figure (docs/FINANCE_RULES.md glossary), not on the master's page.
+            await expect(page.getByText('Салону', { exact: true })).toHaveCount(0);
+        });
+
+        await test.step('Владелец видит ту же смену: мастеру и салону', async () => {
+            await page.context().clearCookies();
+            await applyStorageStateCookies(page, managerAuthState);
+            await page.goto(`/dashboard/staff/${staffId}/finance`);
+            // The owner's copy opens on the clients of the shift.
+            await page.getByRole('button', { name: /^Текущая смена/ }).first().click();
+            await expect(page.getByText('Закрыта', { exact: true })).toBeVisible({ timeout: 20_000 });
+
+            expect(await shiftSummaryAmount(page, 'Мастеру')).toBeCloseTo(uiToStaff, 2);
+            uiToBusiness = await shiftSummaryAmount(page, 'Салону');
             expect(uiToBusiness).toBeGreaterThan(0);
         });
 
         await test.step('Суммы закрытой смены в БД совпадают с UI', async () => {
-            await page.context().clearCookies();
-            await applyStorageStateCookies(page, managerAuthState);
             const shift = await shiftOfDay(page, staffId, businessDate(0));
 
             expect(shift.status).toBe('closed');
