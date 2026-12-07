@@ -141,7 +141,7 @@ test.describe('Visual regressions: workspace pages', () => {
         await page.getByRole('button', { name: 'День', exact: true }).click();
         const loaded = page.waitForResponse((r) => r.url().includes(`/api/dashboard/staff/${staffId}/finance/stats`));
         // Yesterday holds the fixture's closed shift, whatever the day of the month.
-        await page.getByLabel('Дата периода').fill(businessDate(-1));
+        await page.getByLabel('Выбрать дату').fill(businessDate(-1));
         await loaded;
         await expect(page.getByText('Закрыта').first()).toBeVisible();
         await takeStablePageScreenshot(page, 'workspace-staff-finance-stats.png');

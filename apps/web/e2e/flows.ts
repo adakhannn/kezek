@@ -197,7 +197,7 @@ export async function openStaffShiftOfDay(page: Page, staffId: string, ymd: stri
     const dayButton = page.getByRole('button', { name: 'День', exact: true });
     await expect(dayButton).toBeEnabled({ timeout: 20_000 });
     await dayButton.click();
-    const dateInput = page.getByLabel('Дата периода');
+    const dateInput = page.getByLabel('Выбрать дату');
     if ((await dateInput.inputValue()) !== ymd) {
         const statsResponse = page.waitForResponse(
             (response) => response.url().includes(`/api/dashboard/staff/${staffId}/finance/stats`) && response.url().includes(ymd),
