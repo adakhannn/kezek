@@ -2,6 +2,7 @@ import { toBusinessAudience } from '@shared-client/audience';
 
 import { BusinessAudienceSettingsForm } from './BusinessAudienceSettingsForm';
 import { BusinessContactSettingsForm } from './BusinessContactSettingsForm';
+import { BusinessCoverSettingsForm } from './BusinessCoverSettingsForm';
 import { BusinessProfileSettingsForm } from './BusinessProfileSettingsForm';
 import { BusinessTimeZoneSettingsForm } from './BusinessTimeZoneSettingsForm';
 import { RankingOptOutSettingsForm } from './RankingOptOutSettingsForm';
@@ -48,7 +49,7 @@ export default async function BusinessSettingsPage() {
     const walkInQueue = await loadWalkInQueueSettings(admin, bizId);
     const { data, error } = await admin
         .from('businesses')
-        .select('contact_phone,contact_whatsapp,contact_email,website_url,tz,description,logo_url,shift_open_radius_m,audience,ranking_opt_out,review_requests_enabled')
+        .select('contact_phone,contact_whatsapp,contact_email,website_url,tz,description,logo_url,cover_url,shift_open_radius_m,audience,ranking_opt_out,review_requests_enabled')
         .eq('id', bizId)
         .maybeSingle();
 
@@ -67,6 +68,7 @@ export default async function BusinessSettingsPage() {
             <BusinessProfileSettingsForm
                 initial={{ description: data?.description ?? null, logo_url: data?.logo_url ?? null }}
             />
+            <BusinessCoverSettingsForm initial={data?.cover_url ?? null} />
             <BusinessAudienceSettingsForm initial={toBusinessAudience(data?.audience)} />
             <RankingOptOutSettingsForm initial={data?.ranking_opt_out === true} />
             <ReviewRequestSettingsForm initial={data?.review_requests_enabled !== false} />
