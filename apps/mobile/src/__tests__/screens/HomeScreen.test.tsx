@@ -167,6 +167,17 @@ describe('HomeScreen', () => {
         renderWithProviders(<HomeScreen />);
 
         expect(await screen.findByText('Test Salon')).toBeTruthy();
+        // No cover in the payload: the card keeps its logo layout.
+        expect(screen.queryByTestId('home-cover-biz-1', { includeHiddenElements: true })).toBeNull();
+    });
+
+    test('a salon cover from the list payload (cover_url, «Обложка салона») tops its card', async () => {
+        mockedApiRequest.mockImplementation(async (endpoint: string) => (endpoint.startsWith('/mobile/businesses')
+            ? [{ id: 'biz-1', name: 'Test Salon', slug: 'test-salon', address: null, phones: null, categories: null, rating_score: null, cover_url: 'https://cdn.test/cover.jpg' }]
+            : []));
+        renderWithProviders(<HomeScreen />);
+
+        expect(await screen.findByTestId('home-cover-biz-1', { includeHiddenElements: true })).toBeTruthy();
     });
 
     test('after the list: «Рядом со мной», the map and «Лучшие мастера», then the business row', async () => {

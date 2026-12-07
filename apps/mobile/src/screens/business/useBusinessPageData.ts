@@ -19,7 +19,7 @@ import type {
 export async function fetchBusinessPage(slug: string): Promise<BusinessPageData | null> {
     const { data: business, error } = await supabase
         .from('businesses')
-        .select('id,slug,name,address,phones,contact_phone,contact_whatsapp,contact_email,website_url,review_avg,review_count,tz,description,logo_url,audience')
+        .select('id,slug,name,address,phones,contact_phone,contact_whatsapp,contact_email,website_url,review_avg,review_count,tz,description,logo_url,cover_url,audience')
         .eq('slug', slug)
         .eq('is_approved', true)
         .limit(1)

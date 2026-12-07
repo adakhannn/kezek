@@ -10,7 +10,7 @@ export type HomeBusiness = {
     review_count?: number | null;
     /** The salon photo or logo (package 3). */
     logo_url?: string | null;
-    /** The salon cover photo (16:9); null/missing: the card keeps its logo layout. Field name per the plan's «Обложка салона». */
+    /** The salon cover photo (16:9, `cover_url` of GET /api/mobile/businesses); null/missing: the card keeps its logo layout. */
     cover_url?: string | null;
     /** Active promotions of the business, as the web card badge; missing until counted. */
     promotions_count?: number;

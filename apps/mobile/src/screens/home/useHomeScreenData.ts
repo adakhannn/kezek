@@ -46,6 +46,8 @@ function mapBusinessDto(business: PublicBusinessDto): HomeBusiness {
         review_avg: business.review_avg ?? null,
         review_count: business.review_count ?? 0,
         logo_url: business.logo_url ?? null,
+        // «Обложка салона» (docs/design/CLIENT_REDESIGN_PLAN.md): null or missing = the logo layout.
+        cover_url: business.cover_url ?? null,
     };
 }
 

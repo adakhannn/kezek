@@ -275,6 +275,8 @@ describe('BusinessScreen', () => {
             'staff',
             'branch_promotions',
         ]);
+        // The salon cover («Обложка салона») is read with the salon.
+        expect(mockedFrom.mock.results[0].value.select).toHaveBeenCalledWith(expect.stringContaining('logo_url,cover_url'));
 
         render(
             <QueryClientProvider client={createTestQueryClient()}>
