@@ -1,6 +1,6 @@
 # Client redesign plan — work packages
 
-**Status:** current plan, written 2026-12-07.
+**Status:** current plan, written 2026-12-07. **Since 2026-12-08 the work to do is [«Направление C — «Ритм»»](#направление-c--ритм) at the end of this file**; the packages A0–A9 / W0–W9 above it are done and stay as the record of the first redesign (indigo direction).
 **Audience:** the lead and the engineers (agents) who build the client redesign.
 **Prerequisites:** [Client design direction](CLIENT_DESIGN_DIRECTION.md) (the what and why), the skill `.claude/skills/kezek-client-design/SKILL.md` (the rules while coding), `kezek-engineering` (repo rules).
 **Outcome:** the client screens of the app and the website are redesigned in parallel packages that never edit the same file.
@@ -359,3 +359,265 @@ Order: W1 → W2 → W3a/W3b → W4 → W5 (+ auth pages) → W6 → sweep → W
 - **Sweep — done.** Client routes grepped for `bg-gradient`, `radial-gradient`, gray/indigo/pink utility colours and nested `<main>`; fixed: the booking form error button (gradient → solid primary), `/booking/[id]` not-found text, `ReviewRating` / `RankingBadgeChip` badges, `LegalMarkdown` (legal drafts), `BusinessNotReady` / `BusinessPageState` widths, nested `<main>` in the booking flow frame, `/booking/[id]`, `/b/[slug]/booking`, `/b/[slug]/promotions` and `/auth/callback-mobile`. **Осталось по-старому:** HTML of the Yandex map balloon on `/map` (inline styles inside the map widget); components used only in the workspace, dashboard, staff or admin (`components/ErrorDisplay`, `ProgressBar`, `DatePickerPopover`, `RankingCards`, `QRCodeGenerator`, `WorkspaceNavigation`, `InvoiceDocument`) and `/api-docs` — out of the client scope.
 - **W9 web clean-up — done.** 250 dictionary keys that no web source, test, script or server message mentions (literal, template-prefix or plural base) removed from ru/ky/en in the client groups: `booking` 72 (old step/summary/nav/calendar copy, `booking.details.manageHint` / `cancelHint`), `cabinet` 53 (`cabinet.bookings.card.*`, old tabs/subtitles/timeline, `cabinet.map.*`), `home` 44 (old hero, search, results and business blocks), `business` 45, `header` 14, `auth` 10, `clientQueue` 5, `common` 4, `ratings` 3. Unused `.type-display` utility and its variables removed from `globals.css`. Gradient classes on client pages were removed in W6d and the sweep. **The website redesign (W1–W9) is complete.**
 - **Design review fixes (2026-12-08).** `/booking/[id]` not found: «Запись не найдена» + one line + «Мои записи» / «На главную» in the 404 shape (was red «Бронь не найдена» with the raw id). Desktop header «Войти» is outline, so the page keeps one filled button. Booking flow: branch and master rows no longer repeat «Новый» on every row (`hideWhenNew`, app `RatingBadge` the same); the ribbon progress no longer runs past the content edge. `/top`: no empty «Период» select before the first results. `/map`: title «Салоны на карте» (as on home), no «● N мест для записи» pill, list counter or position numbers, short addresses, card «Записаться» outline («На карте» ghost), 16 px gutter. `/business/apply` (signed out): title, one sentence, «Войти и продолжить» — no lock tile or checkmark tiles, no «Авторизация». Footer: client links first, «Салоны на карте», «Присоединиться к команде» (was «Заявка в бизнес»), the copyright no longer wraps on desktop.
+
+---
+
+## Направление C — «Ритм»
+
+**Status:** to build, written 2026-12-08. The owner chose direction C from the phase-1 prototypes and accepted its flow change (services are chosen on the salon page, then «Выбрать время»). **Spec:** [Client design direction](CLIENT_DESIGN_DIRECTION.md) (C version; section numbers below refer to it). **Rules while coding:** `.claude/skills/kezek-client-design/SKILL.md`; **quality bar:** `.claude/skills/kezek-award-design/SKILL.md` (every package reports the rubric table for its screens, any score below 8 is not done).
+
+### Order and owners
+
+```text
+S  server data (web engineer) ──────────────┐
+W1 web tokens+primitives ─┐                  ├─► W2 home ─► W3 salon ─► W4 flow ─► W5 visit+cabinet ─► W6 rest ─► W9
+M1 app tokens+primitives ─┘                  └─► M2 home ─► M3 salon ─► M4 flow ─► M5 visit+cabinet ─► M6 rest ─► M9
+```
+
+- **S first** (web engineer), in parallel with W1 and M1, which need nothing from S. W2/M2 need S1–S5; W3/M3 need S3; W4/M4 need S4.
+- **Shared rule: app and site ship the same screen in the same package number.** W*n* and M*n* implement the same direction sections with the same copy and shapes; a pair is done only when both are on `main` and were compared side by side (screenshots at 375 px web vs the app render/emulator shot), ru and ky. Neither engineer starts package *n*+1 before their own package *n* is on `main`; they may run ahead of each other by at most one package.
+- Owner rules still apply: no EAS builds mid-batch (the app is verified by tests until the lead's one build at the end, then «Проверка на устройстве — направление C» below); every web push deploys to prod, so each W package must be complete on its own; no e2e or create-booking tests against prod except on the test salons; never create bookings on real salons.
+- File ownership: a package edits only its listed files; tokens and `components/ui/*` belong to W1/M1; dictionary keys go to the namespace files named per package; dead keys are removed in W9/M9 only.
+
+### Decision gates (lead, before W1/M1 merge)
+
+- **DC1 — ink primary and graphite surfaces everywhere.** C replaces the shared primary `Button` (indigo since D2) with ink and the app's blue-black surfaces with graphite (direction §2.1). That restyles staff and owner screens too. **Recommendation: yes** — one button language and one dark palette per app; two palettes side by side read as a bug. Fallback: a `variant="ink"` and C surfaces scoped to client screens (more code, visible seams on shared components like `Toast`, `ConfirmDialog`).
+- **DC2 — app light theme.** C is designed light-first on the web; the app stays dark-only in these packages. A light app needs theme-aware styles on every screen (today `StyleSheet`s read static `colors`). **Recommendation:** a separate project after M9, with the light column of direction §2.1 as its target. Not part of this plan.
+- **DC3 — package S migration on prod.** S adds SQL functions (schema), which needs the owner's go-ahead before it is applied to prod (memory: prod data is test data, schema is not). Locally and in CI it runs freely.
+
+### Package S — server data for C (web engineer, first)
+
+**Goal:** the data C shows (nearest free time, the day strip, free-slot counts per day, specialty tiles, open/closed, promo flag) from one source that **never shows a time the booking flow would not offer**.
+
+**The one rule that keeps home, the salon page and the time step in agreement.** Every start time S returns comes from the **same slot resolvers the time step calls**, with the same inputs, step and lead time:
+
+| Time-step input | Resolver the flow calls (`useSlotsLoader.ts`, `useBookingStep5Slots.ts`) | S must call |
+| --- | --- | --- |
+| one service | `get_free_slots_service_day_v2(biz, service, day, per_staff, 15, staff)` (via `get_free_slots_page_v1` for «Любой мастер») | the same, per master |
+| several services | `get_free_slots_complex_day_v1(biz, branch, staff, day, Σ duration_min, 15, per_staff)`; masters limited to those who do every service (`_staff_performs_service`, as `get_free_slots_page_v1` with `p_service_ids`) | the same, per master |
+| no service yet (home, salon panel) | — | per master *m*: `get_free_slots_complex_day_v1(biz, branch, m, day, D_m, 15, …)` where `D_m` = the shortest `duration_min` among the eligible services *m* performs at the branch (`_staff_performs_service`). Then every start shown is a real start of that shortest service with master *m*, so the time step for that service shows it too. |
+
+Common to all: step 15 min; `businesses.tz` (default `Asia/Bishkek`); masters `is_active`, not in `private.online_hidden_staff(biz, null)` (S computes **as an anonymous visitor**, so a cached answer is the same for everyone); only starts with `start_at > now() + 30 min` (`filterSlotsByContext` `minStart`; put the 30 into one exported constant `BOOKING_MIN_LEAD_MIN` in `packages/core-domain/src/schedule` and use it in both clients and S); only slots whose branch is the requested branch. «Eligible services»: `active`, at that branch, matching `specialty` (`services.specialty_id` → `specialties.slug`) and `audience` (`services.audience in (<audience>, 'all')`) when given. **Guarantee:** no false positives — a time S shows is a time the flow offers at that moment. S may show *fewer* times than the flow only when a branch has more than 12 bookable masters (the per-branch cap below); document that in the contract.
+
+#### S1 — SQL: `public.get_public_branch_starts_v1`
+
+New migration `supabase/migrations/<ts>_public_availability.sql`:
+
+```text
+public.get_public_branch_starts_v1(
+    p_branch_id      uuid,
+    p_from           date,               -- business-local date
+    p_days           integer,            -- 1..14
+    p_service_ids    uuid[]  default null,  -- 1..20 exact services (time-step semantics); wins over specialty
+    p_specialty      text    default null,  -- specialties.slug
+    p_audience       text    default null,  -- 'women' | 'men' | null
+    p_staff_id       uuid    default null,  -- one master; null = every eligible master (cap 12, ordered by staff.id)
+    p_stop_at_first  boolean default false  -- stop after the first day that has a start (nearest-time lookahead)
+) returns table(day date, start_at timestamptz, staff_id uuid)
+```
+
+- `security definer`, `set search_path = public, pg_temp`, `stable`; grants to `anon, authenticated, service_role` like the slot functions; `statement_timeout` guard 3 s inside the API call.
+- Calls the resolvers per master with `p_staff_id` set (they raise `USE_PAGED_SLOTS` without it for non-service roles), so no resolver change is needed.
+- Additionally emits one row `(day, null, null)` for every day on which at least one eligible master has working intervals at the branch (`resolve_staff_day` with intervals and that branch) — this lets the API tell «выходной» (no row at all) from «всё занято» (only the null row).
+- Validation errors raise `INVALID_AVAILABILITY_INPUT` (unknown branch, `p_days` outside 1..14, more than 20 services, services of another branch, unknown specialty).
+- Tests: a SQL scenario in the CI `db_bootstrap` job (`pnpm test:sql`, next to `supabase/tests_critical_scenarios.sql`) that seeds one branch with two masters, bookings and a break, and asserts that for (a) one service, (b) two services, (c) a specialty, the set of `start_at` equals what `get_free_slots_page_v1` returns over all its pages after the 30-minute filter (for (c): equals the page set of the shortest service of that specialty).
+
+#### S2 — shared helpers: `packages/shared-client/src/availability.ts`
+
+Types and pure functions used by S3/S4 **and** by both clients (so the time step builds its own strip from live slots with the same code):
+
+- `AVAILABILITY_CELL_MIN = 30`, `AVAILABILITY_LOOKAHEAD_DAYS = 14`, `AVAILABILITY_DEFAULT_WINDOW = { start: '09:00', end: '21:00' }`.
+- `buildAvailabilityMask(startsUtc: string[], window, day, tz): string` — one char per 30-min cell, `'1'` when at least one start falls in `[cell start, cell end)` local.
+- `freeRanges(mask, window): Array<{ start: 'HH:MM'; end: 'HH:MM' }>` — consecutive `'1'` cells merged, end = end of the last cell.
+- `formatFreeRanges(ranges, t, max = 3)` — «Свободно 14:00–16:00, 17:00–19:00», «и ещё N», «Свободного времени нет» (direction §3.3; keys `availability.free`, `availability.more`, `availability.none` added to both apps' dictionaries in ru/ky/en by S).
+- `nowTickPosition(window, day, tz, now): number | null` (0..1 or null when not today / outside).
+- Jest tests in `packages/shared-client` (or the web suite, wherever shared-client is tested today): masks at window edges, a start at exactly a cell boundary, DST-free `Asia/Bishkek`, 8 and 32 cells, merge and «и ещё».
+
+#### S3 — `GET /api/public/availability` (home rows, salon panel, map card)
+
+Request (query):
+
+| Param | Required | Notes |
+| --- | --- | --- |
+| `day` | yes | `YYYY-MM-DD`, business-local; allowed today … today+13 in Asia/Bishkek, else 400 |
+| `biz` | one of `biz`/`slug` | comma-separated business ids, 1–20 (home page, map) |
+| `slug` | one of `biz`/`slug` | one business (salon page) |
+| `branch` | no | limit to one branch of that business |
+| `specialty` | no | `specialties.slug` (home tile) |
+| `audience` | no | `women` \| `men` |
+| `service` | no, repeatable 1–20 | exact services (salon panel after services are ticked); requires `slug` + `branch` |
+| `staff` | no | one master (salon page with a master filter) |
+
+Response (`createSuccessResponse` envelope, `{ ok: true, data }`):
+
+```json
+{
+  "ok": true,
+  "data": {
+    "day": "2026-12-09",
+    "generatedAt": "2026-12-09T08:01:12Z",
+    "businesses": [
+      {
+        "bizId": "6c1f…",
+        "tz": "Asia/Bishkek",
+        "hasPromotion": true,
+        "nearest": { "branchId": "b1…", "day": "2026-12-09", "startAt": "2026-12-09T08:00:00Z" },
+        "branches": [
+          {
+            "branchId": "b1…",
+            "status": "ok",
+            "hours": [{ "start": "09:00", "end": "20:00" }],
+            "window": { "start": "09:00", "end": "20:00" },
+            "cellMin": 30,
+            "mask": "0000000011011011001101",
+            "freeCount": 12,
+            "nearest": { "day": "2026-12-09", "startAt": "2026-12-09T08:00:00Z" }
+          }
+        ]
+      }
+    ]
+  }
+}
+```
+
+- `nearest` (branch): the first start on `day`; if none, the first start in the following days up to `day`+13 (one S1 call with `p_stop_at_first`); `null` when nothing in 14 days. `nearest` (business) = the earliest branch nearest; its `branchId` is the branch the home row shows.
+- `hours`: that day's `branch_working_hours` intervals (weekday per the existing `extract(isodow …) % 7` convention), `[]` = closed that day; `window` = hours rounded out to whole hours (no hours row → 09:00–21:00), clamped to 4–16 h. `mask` covers `window` for `day` only; `freeCount` = distinct start times on `day` (the same number the day ribbon shows).
+- `status: "unavailable"` with no `mask`/`nearest` when that branch's computation failed or timed out — the rest of the answer still returns (partial results, never a 500 for one slow branch).
+- `hasPromotion`: an active promotion of the business today (the query the promotions page uses).
+- Review counts: **no new field** — rows already read `review_avg` / `review_count` from the catalogue (`PublicBusinessDto`, web home `businesses` query). S checks both still carry them and adds a test.
+- Branch cap: 5 branches per business on `biz` requests (first 5 by name; the salon page asks per branch); 12 masters per branch (by `staff.id`).
+- **Limits and caching:** route `apps/web/src/app/api/public/availability/route.ts`, `runtime = 'nodejs'`, `withRateLimit(RateLimitConfigs.publicRead)`, `withErrorHandler`. It ignores the `Authorization` header and queries with the anon client (or service role with the anonymous hidden-staff rule) so the answer is viewer-independent; header `Cache-Control: public, s-maxage=60, stale-while-revalidate=120`. Budget: p95 ≤ 500 ms uncached for 20 businesses on prod-sized data (measure once on the load-test project or locally with a seeded 20-salon catalogue and record the number in `docs/api`), ≤ 50 ms from the CDN. Clients: app React Query `staleTime: 60_000`, refetch on focus and pull-to-refresh; web fetch on mount and on day/tile change, no polling.
+
+#### S4 — `GET /api/public/availability/days` (day ribbon, reschedule sheet)
+
+Request: `branch` (required), `service` (repeatable 1–20, required), `staff` (optional; absent = «Любой мастер»), `from` (`YYYY-MM-DD`, default today Asia/Bishkek, not in the past), `days` (1–14, default 14).
+
+```json
+{
+  "ok": true,
+  "data": {
+    "branchId": "b1…",
+    "tz": "Asia/Bishkek",
+    "generatedAt": "2026-12-09T08:01:12Z",
+    "days": [
+      { "day": "2026-12-09", "state": "open", "count": 12, "firstStartAt": "2026-12-09T03:00:00Z", "window": { "start": "09:00", "end": "20:00" } },
+      { "day": "2026-12-10", "state": "full", "count": 0, "firstStartAt": null, "window": { "start": "09:00", "end": "20:00" } },
+      { "day": "2026-12-13", "state": "off", "count": 0, "firstStartAt": null, "window": null }
+    ]
+  }
+}
+```
+
+- `count` = distinct start times that day = the number of slot buttons the time step renders (one per time for «Любой мастер», the website's `slotsForGrid` rule that M4 adopts). `state`: `open` (count > 0), `full` (someone works, nothing free), `off` (nobody eligible works).
+- One S1 call (`p_days` = `days`). Budget p95 ≤ 800 ms uncached; `Cache-Control: public, s-maxage=30, stale-while-revalidate=60`; same rate limit and anonymous rule as S3.
+- The client overrides the selected day's `count` with its live slot count (direction §3.6), so a 30-second-old count never contradicts the grid.
+
+#### S5 — specialty tiles and the catalogue filter
+
+- `GET /api/public/specialties?audience=women|men` → `{ ok, data: [{ slug, salonCount }] }`: specialties (except `other`) with at least one bookable business (`loadBookableBusinessIds`) that has an active service of that specialty for the audience, ordered by `specialties.sort`. Names come from the clients' dictionaries (direction §3.1), not from the table. `Cache-Control: public, s-maxage=300, stale-while-revalidate=600`.
+- `specialty=<slug>` filter on `GET /api/mobile/businesses` and in the website home query (`apps/web/src/app/page.tsx` and its helper): only businesses with an active service of that specialty (and audience). Existing `category` filter unchanged.
+
+#### S6 — contracts, catalogue and checks
+
+- `docs/api/BOOKING_AND_CATALOG.md`: `<!-- api-contract: GET /api/public/availability -->`, `… /availability/days`, `… /specialties` sections with the tables above, the guarantee, the caps and the cache headers; `node scripts/generate-api-catalog.mjs --write`, `pnpm -s generate:openapi`.
+- Jest: route tests (validation 400s, envelope, cache header, partial `unavailable`, anonymous result for a signed-in manager), service tests with a mocked RPC, S2 helper tests. SQL scenario from S1 in CI.
+- Server messages for the 400s in `server*.ru/ky/en.ts`.
+- **Done:** three routes on `main` with contracts; S1 green in CI; the migration applied to prod only after DC3; a note in this section with the measured p95.
+
+### Website packages (W) and app packages (M)
+
+Each pair implements the same direction sections. Files are the main ones; tests and dictionaries of the touched screens come with them. Visual baselines that change are re-shot by the W package (Linux container or CI `*-actual.png`, looked at before committing).
+
+#### W1 / M1 — tokens and primitives (no dependency on S)
+
+- **Spec:** direction §2 (all), §3.8, §3.9, §6.
+- **W1 files:** `apps/web/src/app/globals.css` (light and dark values of §2.1, new `--ink-*`, `--on-ink`, `--on-selected`, `--free*`, `--busy`, `--now*`, `--radius-chip`, `--focus-ring`; `--accent-fill*` alias the ink ones; motion variables for §6 incl. a spring easing token), `components/ui/{Button,buttonStyles,SegmentedControl,DayStrip,SlotGrid,SalonCover,SalonLogo,Skeleton,EmptyState,Dialog,StatusChip,Badge}.tsx`, new `components/ui/{SalonThumb,AvailabilityStrip,ChoiceChips,SummaryBar,ServiceToggleRow}.tsx`, web contrast test (new) and `apps/web/src/__tests__/components/ClientDesignPrimitives.test.tsx`.
+- **M1 files:** `src/constants/colors.ts` (dark column of §2.1, new `availability`, `selected.onFill`, promo tone), `src/constants/theme.ts` (type scale §2.3, `radii.card/chip/sheet`), `src/constants/motion.ts`, `src/components/ui/motionPresets.ts`, `ui/{Button,MotionPressable,SegmentedTabs→the C segmented look,DayStrip,SlotGrid,SalonCover,SalonLogo,Skeleton,EmptyState,ErrorState,Badge,ChipGroup}.tsx`, new `ui/{Sheet,SalonThumb,AvailabilityStrip,ChoiceChips,SummaryBar,ServiceToggleRow}.tsx`, `ui/index.ts`, `monogram.ts` (one-letter rule of §3.8), `src/__tests__/themeContrast.test.ts` (all dark pairs of §2.2), `src/__tests__/components/clientDesignPrimitives.test.tsx`, `docs/mobile/UI_GUIDE.md` §2–3a.
+- **Done:** primitives with tests (strip mask rendering via S2 helpers can be stubbed until S2 lands; switch to the real helper when it does), contrast tests green, reduced motion honoured, existing screens still render (DC1 decides whether staff/owner pick up ink).
+
+#### W2 / M2 — home (needs S3, S5)
+
+- **Spec:** direction §3.1–§3.4, §5.1, §4.2/§4.3 (`/` params; `Business` params).
+- **W2 files:** `apps/web/src/app/page.tsx`, `app/_components/{HomeClientComponents,AudienceControls}.tsx`, new `app/_components/home/*` (tiles, day switch, sections, dock, search sheet), dictionary `home.{ru,ky,en}.ts`.
+- **M2 files:** `src/screens/HomeScreen.tsx`, `src/screens/home/*` (new `ServiceTilesSection`, `DaySwitchSection`, `SalonSections`, `SearchDock`, `SearchSheet`; `useHomeScreenData` adds the S3/S5 queries), `src/navigation/types.ts` (`Business` params only), dictionary `discovery.{ru,ky,en}.ts`.
+- **Done:** first phone screen = question, tiles, switch and at least one salon row; rows with nearest time and strip; sections by day; dock opens search; all states of §5.1; ru/ky at 375 px and 130 %.
+
+#### W3 / M3 — salon page with the service picker (needs S3)
+
+- **Spec:** direction §3.5, §3.8, §5.2, §4.4 (master card, entries).
+- **W3 files:** `apps/web/src/app/b/[slug]/{page,BusinessInfo,BusinessPageState}.tsx`, new `app/b/[slug]/salon/*` (identity, branch switch, availability panel, anchor tabs, service picker, masters, branches, summary bar/aside), dictionary `business.{ru,ky,en}.ts`.
+- **M3 files:** `src/screens/business/{BusinessScreen,businessPageModel,businessScreenStyles,useBusinessPageData}.ts(x)`, new `src/screens/business/salon/*`, dictionary `discovery.{ru,ky,en}.ts` (business keys).
+- **Done:** services selectable with the summary bar; non-combinable rows disabled with the caption; «Выбрать время» passes branch/services/master/day to the flow route (which still runs the old steps until W4/M4 — acceptable for one package only; W3 and M3 land together with W4/M4 if the lead prefers no intermediate state on prod).
+
+#### W4 / M4 — booking flow «Время» and «Проверка» (needs S4)
+
+- **Spec:** direction §3.6, §3.7, §4 (all), §5.3, §5.4.
+- **W4 files:** `apps/web/src/app/b/[slug]/{view.tsx,booking/*}`, `app/b/[slug]/flow/{BookingFlowFrame,TimeStep,ReviewStep,ChoiceSteps}.tsx` (ChoiceSteps becomes the master/branch sheets), `app/b/[slug]/hooks/{useBookingSteps,useBookingSelectionState,useBookingFlowDerived,useNearestSlotDay}.ts`, dictionary `booking.{ru,ky,en}.ts`, `apps/web/e2e/booking-flow.spec.ts` selectors.
+- **M4 files:** `src/screens/BookingScreen.tsx`, `src/screens/booking/{BookingStep5Time,BookingStep6Confirm,BookingStepLayout,bookingFlowNavigation,useBookingStep5Slots,useNearestSlotDay,useBookingStep3Staff,useBookingStep1Business}.ts(x)`, new `src/screens/booking/{MasterSheet,BranchSheet,useDayCounts}.ts(x)`, `src/navigation/{types,RootNavigatorScreens}.tsx` (`Booking` without services → `Business`), dictionary `booking.{ru,ky,en}.ts`.
+- **Behaviour changes to make deliberately:** «Любой мастер» = one button per time on the app (adopt `slotsForGrid`); the flow without services redirects to the salon page; progress 3 steps; «Изменить» targets per §4.3. Booking RPCs, holds and create calls unchanged.
+- **Done:** entry → «Время» with chips/ribbon/strip/grid/summary bar → «Проверка» → «Вы записаны» on test salons; rebook lands on «Время»; tests cover the redirect, the sheets, counts override, any-master dedupe.
+
+#### W5 / M5 — «Вы записаны», booking details, «Мои записи», reschedule
+
+- **Spec:** direction §5.5–§5.7.
+- **W5 files:** `apps/web/src/app/booking/[id]/*`, `app/cabinet/{page,ClientCabinet}.tsx`, `app/cabinet/bookings/*`, `app/cabinet/components/*` (incl. `RescheduleDialog` with `DayRibbon` + S4), dictionaries `cabinet`, `bookings`.
+- **M5 files:** `src/screens/booking/BookingDoneScreen.tsx`, `src/screens/BookingDetailsScreen.tsx`, `src/screens/bookingDetails/*` (reschedule sheet with S4 counts), `src/screens/CabinetScreen.tsx`, `src/screens/cabinet/*`, dictionary `cabinet`.
+- **Done:** C tokens and type on all three; «Записаться снова»/«Повторить» → «Время».
+
+#### W6 / M6 — the rest: map, top, promotions, sign-in and auth, 404/error, states sweep
+
+- **Spec:** direction §5.8–§5.13.
+- **W6 files:** `app/map/*` (nearest block from S3 on cards), `app/top/*`, `app/b/[slug]/promotions/*` + `components/PromotionsList.tsx`, `app/auth/**` (visual), `app/not-found.tsx`, `app/_components/ErrorDisplay.tsx`, header/footer (`AppShellHeader*`, `MobileHeaderMenu`, `Footer`), legal/pricing/business-apply pages only for tokens.
+- **M6 files:** `src/screens/map/*`, `TopMasters*`, `src/screens/business/PromotionsScreen.tsx`, `src/screens/auth/*` (visual), queue/review/apply screens (tokens only).
+- **Sweep:** grep client routes/screens for indigo (`#4f46e5`, `#a5b4fc`, `accent.primary`, `tone.accent`, `gradient`), the orange promo tone, radius 16 on client cards, the old surfaces; fix or list as «осталось по-старому».
+
+#### W9 / M9 — clean-up
+
+Dead dictionary keys (old flow steps, old home sections, `BookingStep1Branch/2Service/3Staff` and their hooks if nothing else imports them, old promo tone), unused styles and tokens; i18n gate; UI_GUIDE screenshot list.
+
+### Summary table — C
+
+| Package | Owner | Depends on | Main risk |
+| --- | --- | --- | --- |
+| S | web engineer | DC3 for prod | Resolver cost on home (cap 20 businesses × 5 branches × 12 masters; partial results) |
+| W1 / M1 | web / mobile | DC1 | Shared Button and surfaces restyle staff/owner screens |
+| W2 / M2 | web / mobile | W1/M1, S3, S5 | Sorting only within the loaded page (≤ 20 salons); revisit when the catalogue passes ~40 bookable salons |
+| W3 / M3 | web / mobile | W2/M2, S3 | Branch × service-group mapping with several branches |
+| W4 / M4 | web / mobile | W3/M3, S4 | Removing three app steps; app any-master grid changes |
+| W5 / M5 | web / mobile | W4/M4 | Reschedule sheet counts (S4) |
+| W6 / M6 | web / mobile | W5/M5 | Many small screens; the sweep finds the rest |
+| W9 / M9 | web / mobile | all | Removing keys still used by staff screens — grep first |
+
+### Проверка на устройстве — направление C
+
+One build at the end (owner rule); tick each line in ru and ky; «RM» = Android «Remove animations».
+
+- [ ] M1 — Graphite surfaces (no blue tint) and near-white primary buttons with dark text on client screens; staff/owner screens per DC1. Pressed primary darkens slightly.
+- [ ] M1 — Geist weights: the salon name (600, 24) and «Что сделаем?» (600, 28) look like the web prototypes; digits in times and prices do not jump between rows.
+- [ ] M1 — Violet appears only on free time (strip cells, slot text, day bars); orange only on the «now» tick and the word «сегодня»; magenta only on promotions.
+- [ ] M2 — Home first screen (1080×2400, signed out): «Что сделаем?», the tiles, Сегодня / Завтра / Другой день and at least one salon row are visible; the search dock sits above the tab bar and does not cover the last row.
+- [ ] M2 — Tiles: only specialties with salons; tap fills it ink and filters the list; tap again shows all; ky labels («Каш жана кирпик») fit on two lines at 130 %.
+- [ ] M2 — Day switch: «Завтра» re-sorts into «Свободно завтра» / «Позже»; «Другой день» opens the 14-day sheet and the segment then shows the date.
+- [ ] M2 — Salon row: 48 thumb (photo crop, logo or one-letter monogram), name, ★ or «Новый салон», short address, «Акция» in magenta when there is one; the nearest time large on the right with «сегодня» in orange; the strip under it with tall violet bars for free time and a thin line for busy, the orange tick at the current time.
+- [ ] M2 — Strip animation on first load: bars grow left to right, the tick appears after; pull-to-refresh does not replay it. RM on: strips appear filled.
+- [ ] M2 — TalkBack on a row reads the name, rating, address, «ближайшее время сегодня 14:00» and «Свободно 14:00–16:00, …».
+- [ ] M2 — Search dock → the sheet opens with the keyboard, recent searches, tiles; a query applies to the list with «×» to clear. Map button opens the map.
+- [ ] M2 — Airplane mode on Home: the catalogue error with «Повторить»; with the catalogue cached but availability failing, rows show without times (no error per row).
+- [ ] M3 — Salon page: 72 thumb, name, «★ 4,8 · 37 отзывов», «Открыто до 20:00» (or closed text) correct for the test salon's hours; with two branches the switch changes the services and the panel.
+- [ ] M3 — Availability panel: the big strip and the visible line «Свободно 14:00–16:00, …»; after ticking a service the right label becomes «для выбранных услуг» and the strip updates.
+- [ ] M3 — Service rows: tap anywhere on the row ticks it (ink ring, ✓ pops, haptic tick); the summary bar slides up «1 услуга · 600–900 сом» with «Выбрать время»; unticking the last one slides it away. A non-combinable row is dimmed with «Нельзя совместить с выбранным».
+- [ ] M3 — Master card → «Мастер: … ×» chip over the services, only their services listed; «×» clears it. Anchor tabs scroll to their sections and follow the scroll.
+- [ ] M3 — ky at 130 %: the summary bar keeps «Убакыт тандоо» on one line, the left text truncates instead.
+- [ ] M4 — «Выбрать время» opens «Время» directly (no Филиал/Услуга/Мастер steps); progress «Шаг 2 из 3: Время»; chips show the service, «Любой мастер ▾» and (two branches) the branch.
+- [ ] M4 — Master chip → sheet with «Любой мастер» and the masters who do the services; choosing one closes the sheet and reloads days and times. Branch chip → only branches with those services.
+- [ ] M4 — Day ribbon: 14 days, month caption above, count bars; days off and full days struck through and not tappable; TalkBack «Ср, 9 декабря, 12 свободных окон» / «…, выходной» / «…, нет свободного времени».
+- [ ] M4 — Selected day: heading, «12 окон» equals the number of time buttons below; strip and its text match the buttons; groups Утро / День / Вечер with labels on the left (ky «Эртең менен» fits).
+- [ ] M4 — «Любой мастер» shows one button per time (no duplicates with master names); after choosing, the summary bar names the assigned master.
+- [ ] M4 — Slot tap: ink fill, haptic; the summary bar slides up «9 дек. • 14:00–15:00 · 600–900 сом» with «Дальше». Empty day: «На этот день мест нет» + «Ближайшее: …» selects that day.
+- [ ] M4 — «Проверка»: «Изменить» on Услуга returns to the salon page with the services ticked; on Мастер / Где opens «Время» with the sheet open. «Записаться» on a **test salon** → «Вы записаны» (ring, success vibration). Cancel that booking afterwards.
+- [ ] M4 — An old deep link / promotions «Записаться» without services lands on the salon page, not on an empty flow.
+- [ ] M5 — Booking details and «Мои записи» in graphite with ink buttons; «Повторить» / «Записаться снова» opens «Время» with the same services and master at the nearest free day.
+- [ ] M5 — «Перенести запись»: the sheet shows the day ribbon with counts and the C slot grid; moving a **test** booking works.
+- [ ] M6 — Map card: nearest time on the right for a salon with free time today; list rows like home without strips. Promotions: magenta cards, «Выбрать услуги» opens the salon page services. Sign-in: outline method buttons on graphite, no indigo anywhere.
+- [ ] M6 — Search the client screens for leftover indigo, blue-black cards or orange promotions; none remain (or they are listed in the status note).
+- [ ] RM on overall: no scale on press, sheets fade instead of sliding, strips and day bars appear at their final size; haptics still fire.
