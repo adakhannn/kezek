@@ -1,8 +1,9 @@
 'use client';
 
+import Image from 'next/image';
 import Link from 'next/link';
 
-import { Logo } from './Logo';
+import { buttonStyles } from '@/components/ui/buttonStyles';
 
 type FullScreenStatusProps = {
     title: string;
@@ -14,6 +15,10 @@ type FullScreenStatusProps = {
     loading?: boolean;
 };
 
+/**
+ * A transient status between screens (auth callbacks, sign-out, business pick): the auth column
+ * of client design §4.8 — mark, spinner, one title — on the canvas, no card or gradient.
+ */
 export function FullScreenStatus({
     title,
     subtitle,
@@ -23,45 +28,27 @@ export function FullScreenStatus({
     loading = true,
 }: FullScreenStatusProps) {
     return (
-        <main className="min-h-screen bg-gradient-to-br from-gray-50 via-white to-indigo-50/40 dark:from-gray-950 dark:via-gray-900 dark:to-indigo-950/60 flex items-center justify-center px-4 py-8">
-            <div className="w-full max-w-md">
-                <div className="mb-6 flex justify-center">
-                    <Logo />
-                </div>
-
-                <div className="rounded-2xl bg-white/80 dark:bg-gray-900/80 border border-indigo-500/20 shadow-xl px-6 py-8 sm:px-8 sm:py-9 space-y-5 backdrop-blur">
-                    <div className="flex flex-col items-center text-center space-y-4">
-                        {loading && (
-                            <div className="inline-block h-9 w-9 rounded-full border-[3px] border-indigo-500 border-t-transparent animate-spin shadow-sm" />
-                        )}
-                        <div className="space-y-1.5">
-                            <h1 className="text-lg sm:text-xl font-semibold text-gray-900 dark:text-gray-50">
-                                {title}
-                            </h1>
-                            {subtitle && (
-                                <p className="text-sm text-gray-600 dark:text-gray-400">
-                                    {subtitle}
-                                </p>
-                            )}
-                        </div>
-                        {message && (
-                            <p className="text-xs text-gray-500 dark:text-gray-500 max-w-sm">
-                                {message}
-                            </p>
-                        )}
-                        {actionHref && actionLabel && (
-                            <Link
-                                href={actionHref}
-                                className="inline-flex items-center justify-center rounded-[var(--radius-md)] bg-gradient-to-r from-[var(--accent-primary)] to-[var(--accent-secondary)] px-4 py-2 text-sm font-medium text-[var(--text-inverse)] shadow-[var(--shadow-sm)] transition-all duration-200 hover:from-[var(--accent-primary-strong)] hover:to-[var(--accent-secondary-strong)]"
-                            >
-                                {actionLabel}
-                            </Link>
-                        )}
-                    </div>
-                </div>
-            </div>
-        </main>
+        <div
+            className="mx-auto flex min-h-[60vh] w-full max-w-[25rem] flex-col items-center justify-center px-4 py-10 text-center"
+            role="status"
+            aria-live="polite"
+            aria-busy={loading}
+        >
+            <Image src="/logo-mark.png" alt="" width={82} height={56} priority className="h-14 w-auto" />
+            {loading && (
+                <span
+                    aria-hidden="true"
+                    className="mt-6 inline-block h-8 w-8 animate-spin rounded-full border-[3px] border-[var(--border-default)] border-t-[var(--accent-fill)] motion-reduce:animate-none"
+                />
+            )}
+            <h1 className="mt-5 text-xl font-semibold leading-7 text-[var(--text-primary)]">{title}</h1>
+            {subtitle && <p className="mt-1.5 text-[15px] leading-6 text-[var(--text-secondary)]">{subtitle}</p>}
+            {message && <p className="mt-3 text-xs leading-5 text-[var(--text-secondary)]">{message}</p>}
+            {actionHref && actionLabel && (
+                <Link href={actionHref} className={buttonStyles({ variant: 'primary', className: 'mt-6' })}>
+                    {actionLabel}
+                </Link>
+            )}
+        </div>
     );
 }
-
-

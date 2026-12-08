@@ -4,6 +4,8 @@
 import { useSearchParams, useRouter } from 'next/navigation';
 import { useState, useCallback, useEffect } from 'react';
 
+import { AuthShell } from '../_components/AuthShell';
+
 import { useLanguage } from '@/app/_components/i18n/LanguageProvider';
 import { AlertBanner } from '@/components/ui/AlertBanner';
 import { Button } from '@/components/ui/Button';
@@ -188,112 +190,93 @@ export default function VerifyPage() {
     const [codeSentBefore, codeSentAfter] = t('auth.verify.codeSentTo', 'Мы отправили код на {contact}').split('{contact}');
 
     return (
-        <main className="min-h-screen bg-gradient-to-br from-indigo-50 via-white to-pink-50 dark:from-indigo-950 dark:via-gray-900 dark:to-pink-950 flex items-center justify-center p-4">
-            <div className="w-full max-w-md bg-white dark:bg-gray-900 rounded-2xl shadow-2xl border border-gray-200 dark:border-gray-800 p-8 space-y-6">
-                <div className="text-center">
-                    <h1 className="text-3xl font-bold text-gray-900 dark:text-gray-100 mb-2">{t('auth.verify.title', 'Подтверждение')}</h1>
-                    {!editingContact ? (
-                        <div className="text-sm text-gray-600 dark:text-gray-400">
-                            {codeSentBefore}<b className="text-gray-900 dark:text-gray-100">{currentContact}</b>{codeSentAfter}
-                        </div>
-                    ) : (
-                        <div className="text-sm text-gray-600 dark:text-gray-400 mb-4">
-                            {mode === 'phone'
-                                ? t('auth.verify.newPhone', 'Введите новый номер телефона')
-                                : t('auth.verify.newEmail', 'Введите новый e-mail')}
-                        </div>
-                    )}
-                </div>
-
-                {editingContact && (
-                    <div className="space-y-2">
-                        <Input
-                            type={mode === 'phone' ? 'tel' : 'email'}
-                            placeholder={mode === 'phone' ? '+996555123456' : 'you@example.com'}
-                            value={newContact}
-                            onChange={(e) => setNewContact(e.target.value)}
-                            required
-                        />
-                        <div className="flex gap-2">
-                            <Button
-                                type="button"
-                                variant="outline"
-                                onClick={handleCancelEdit}
-                                className="flex-1"
-                            >
-                                {t('common.cancel', 'Отмена')}
-                            </Button>
-                            <Button
-                                type="button"
-                                onClick={handleChangeContact}
-                                disabled={resending || !newContact.trim()}
-                                isLoading={resending}
-                                className="flex-1"
-                            >
-                                {t('auth.verify.sendCode', 'Отправить код')}
-                            </Button>
-                        </div>
-                    </div>
-                )}
-
-                {!editingContact && (
-                    <form onSubmit={verify} className="space-y-4">
-                        <Input
-                            placeholder="000000"
-                            value={code}
-                            onChange={(e) => setCode(e.target.value)}
-                            inputMode="numeric"
-                            required
-                            className="text-center text-2xl tracking-widest"
-                            maxLength={6}
-                        />
-                        {error ? <AlertBanner variant="danger" message={error} compact /> : null}
-                        <Button
-                            type="submit"
-                            disabled={verifying || !code.trim()}
-                            isLoading={verifying}
-                            className="w-full"
-                        >
-                            {t('auth.verify.submit', 'Подтвердить')}
-                        </Button>
-                    </form>
-                )}
-
-                {!editingContact && (
-                    <div className="space-y-3 pt-4 border-t border-gray-200 dark:border-gray-700">
-                        <Button
-                            type="button"
-                            variant="outline"
-                            onClick={resendCode}
-                            disabled={resending || resendCooldown > 0}
-                            isLoading={resending}
-                            className="w-full"
-                        >
-                            {resendCooldown > 0
-                                ? t('auth.verify.resendIn', 'Повторно отправить код ({seconds}с)').replace('{seconds}', String(resendCooldown))
-                                : t('auth.verify.resend', 'Повторно отправить код')}
+        <AuthShell
+            testId="auth-verify"
+            title={t('auth.verify.title', 'Подтверждение')}
+            lead={
+                !editingContact ? (
+                    <>
+                        {codeSentBefore}
+                        <b className="font-semibold text-[var(--text-primary)]">{currentContact}</b>
+                        {codeSentAfter}
+                    </>
+                ) : mode === 'phone' ? (
+                    t('auth.verify.newPhone', 'Введите новый номер телефона')
+                ) : (
+                    t('auth.verify.newEmail', 'Введите новый e-mail')
+                )
+            }
+        >
+            {editingContact && (
+                <div className="space-y-3">
+                    <Input
+                        type={mode === 'phone' ? 'tel' : 'email'}
+                        placeholder={mode === 'phone' ? '+996555123456' : 'you@example.com'}
+                        value={newContact}
+                        onChange={(e) => setNewContact(e.target.value)}
+                        required
+                    />
+                    <div className="flex gap-2">
+                        <Button type="button" variant="outline" onClick={handleCancelEdit} className="flex-1">
+                            {t('common.cancel', 'Отмена')}
                         </Button>
                         <Button
                             type="button"
-                            variant="ghost"
                             onClick={handleChangeContact}
-                            className="w-full text-sm"
+                            disabled={resending || !newContact.trim()}
+                            isLoading={resending}
+                            className="flex-1"
                         >
-                            {mode === 'phone'
-                                ? t('auth.verify.changePhone', 'Изменить номер')
-                                : t('auth.verify.changeEmail', 'Изменить e-mail')}
-                        </Button>
-                        <Button
-                            type="button"
-                            variant="ghost"
-                            onClick={() => router.push('/auth/sign-in')}
-                            className="w-full text-sm text-gray-500 dark:text-gray-400"
-                        >
-                            {t('auth.verify.back', '← Назад')}
+                            {t('auth.verify.sendCode', 'Отправить код')}
                         </Button>
                     </div>
-                )}
-            </div>
-        </main>
+                </div>
+            )}
+
+            {!editingContact && (
+                <form onSubmit={verify} className="space-y-3">
+                    <Input
+                        placeholder="000000"
+                        value={code}
+                        onChange={(e) => setCode(e.target.value)}
+                        inputMode="numeric"
+                        autoComplete="one-time-code"
+                        aria-label={t('auth.verifyOtp.codeLabel', 'Код подтверждения')}
+                        required
+                        className="kz-tabular text-center text-2xl tracking-widest"
+                        maxLength={6}
+                    />
+                    {error ? <AlertBanner variant="danger" message={error} compact /> : null}
+                    <Button type="submit" size="lg" disabled={verifying || !code.trim()} isLoading={verifying} className="w-full">
+                        {t('auth.verify.submit', 'Подтвердить')}
+                    </Button>
+                </form>
+            )}
+
+            {!editingContact && (
+                <div className="space-y-1 border-t border-[var(--border-subtle)] pt-3">
+                    <Button
+                        type="button"
+                        variant="outline"
+                        onClick={resendCode}
+                        disabled={resending || resendCooldown > 0}
+                        isLoading={resending}
+                        className="w-full"
+                    >
+                        {resendCooldown > 0
+                            ? t('auth.verify.resendIn', 'Повторно отправить код ({seconds}с)').replace('{seconds}', String(resendCooldown))
+                            : t('auth.verify.resend', 'Повторно отправить код')}
+                    </Button>
+                    <Button type="button" variant="ghost" onClick={handleChangeContact} className="w-full">
+                        {mode === 'phone'
+                            ? t('auth.verify.changePhone', 'Изменить номер')
+                            : t('auth.verify.changeEmail', 'Изменить e-mail')}
+                    </Button>
+                    <Button type="button" variant="ghost" onClick={() => router.push('/auth/sign-in')} className="w-full">
+                        {t('auth.verify.back', '← Назад')}
+                    </Button>
+                </div>
+            )}
+        </AuthShell>
     );
 }

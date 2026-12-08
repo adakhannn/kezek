@@ -18,7 +18,7 @@ describe('Telegram bot browser login', () => {
     afterEach(() => { jest.useRealTimers(); });
     test('shows a bot link and comparison code, then requires browser confirmation', async () => {
         render(<TelegramBotLogin />);
-        await act(async () => { fireEvent.click(screen.getByRole('button', { name: 'auth.botLogin.title' })); });
+        await act(async () => { fireEvent.click(screen.getByRole('button', { name: 'auth.signIn.telegram' })); });
         expect(screen.getByRole('dialog')).toBeTruthy();
         expect(screen.getByText('ABC123')).toBeTruthy();
         expect(screen.getByRole('link', { name: 'auth.botLogin.open' }).getAttribute('href')).toContain('https://t.me/');

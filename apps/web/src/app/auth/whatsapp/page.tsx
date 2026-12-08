@@ -3,6 +3,8 @@
 import { useRouter, useSearchParams } from 'next/navigation';
 import { Suspense, useEffect, useState } from 'react';
 
+import { AuthShell } from '../_components/AuthShell';
+
 import {
   exchangeWhatsAppWebSession,
   startWhatsAppWebAuth,
@@ -13,6 +15,8 @@ import {
 import { useLanguage } from '@/app/_components/i18n/LanguageProvider';
 import { ErrorBoundary } from '@/components/ErrorBoundary';
 import { AlertBanner } from '@/components/ui/AlertBanner';
+import { Button } from '@/components/ui/Button';
+import { Input } from '@/components/ui/Input';
 import { createAuthProof } from '@/lib/authPkceClient';
 import { sanitizeAuthReturnPath } from '@/lib/authReturnUrl';
 import { supabase } from '@/lib/supabaseClient';
@@ -110,116 +114,88 @@ function WhatsAppAuthContent() {
   }
 
   return (
-    <main className="min-h-screen flex items-center justify-center bg-gray-50 dark:bg-gray-900 px-4">
-      <div className="max-w-md w-full space-y-8 bg-white dark:bg-gray-800 p-8 rounded-lg shadow-lg">
-        <div>
-          <h2 className="mt-6 text-center text-3xl font-extrabold text-gray-900 dark:text-white">
-            {t('auth.whatsapp.title', 'Вход через WhatsApp')}
-          </h2>
-          <p className="mt-2 text-center text-sm text-gray-600 dark:text-gray-400">
-            {step === 'phone'
-              ? t('auth.whatsapp.phoneHint', 'Введите номер телефона, на него придёт код в WhatsApp.')
-              : t('auth.whatsapp.codeHint', 'Введите код, который пришёл вам в WhatsApp.')}
-          </p>
-        </div>
-
-        {error ? <AlertBanner variant="danger" message={error} compact /> : null}
-
-        {step === 'phone' ? (
-          <form onSubmit={handleSendOtp} className="mt-8 space-y-6">
-            <div>
-              <label htmlFor="phone" className="block text-sm font-medium text-gray-700 dark:text-gray-300">
-                {t('auth.phone.label', 'Номер телефона')}
-              </label>
-              <input
-                id="phone"
-                type="tel"
-                required
-                value={phone}
-                onChange={(e) => setPhone(e.target.value)}
-                placeholder="+996500574029"
-                className="mt-1 appearance-none relative block w-full px-3 py-2 border border-gray-300 dark:border-gray-600 placeholder-gray-500 dark:placeholder-gray-400 text-gray-900 dark:text-white rounded-md focus:outline-none focus:ring-indigo-500 focus:border-indigo-500 focus:z-10 sm:text-sm bg-white dark:bg-gray-700"
-              />
-            </div>
-
-            <div>
-              <button
-                type="submit"
-                disabled={sending}
-                className="group relative w-full flex justify-center py-2 px-4 border border-transparent text-sm font-medium rounded-md text-white bg-indigo-600 hover:bg-indigo-700 focus:outline-none focus:ring-2 focus:ring-offset-2 focus:ring-indigo-500 disabled:opacity-50 disabled:cursor-not-allowed"
-              >
-                {sending ? t('auth.whatsapp.sending', 'Отправка...') : t('auth.whatsapp.sendCode', 'Отправить код')}
-              </button>
-            </div>
-          </form>
-        ) : (
-          <form onSubmit={handleVerifyOtp} className="mt-8 space-y-6">
-            <div>
-              <label htmlFor="otp" className="block text-sm font-medium text-gray-700 dark:text-gray-300">
-                {t('auth.whatsapp.codeLabel', 'Код подтверждения')}
-              </label>
-              <input
-                id="otp"
-                type="text"
-                required
-                maxLength={6}
-                value={otp}
-                onChange={(e) => setOtp(e.target.value.replace(/\D/g, ''))}
-                placeholder="000000"
-                className="mt-1 appearance-none relative block w-full px-3 py-2 border border-gray-300 dark:border-gray-600 placeholder-gray-500 dark:placeholder-gray-400 text-gray-900 dark:text-white rounded-md focus:outline-none focus:ring-indigo-500 focus:border-indigo-500 focus:z-10 sm:text-sm bg-white dark:bg-gray-700 text-center text-2xl tracking-widest"
-              />
-              <p className="mt-2 text-sm text-gray-500 dark:text-gray-400">
-                {t('auth.whatsapp.codeSentTo', 'Код отправлен на {destination}').replace('{destination}', () => maskedDestination || phone)}
-              </p>
-            </div>
-
-            <div className="flex items-center justify-between">
-              <button
-                type="button"
-                onClick={() => {
-                  setStep('phone');
-                  setOtp('');
-                  setAttemptId(null);
-                  setMaskedDestination(null);
-                }}
-                className="text-sm text-indigo-600 hover:text-indigo-500 dark:text-indigo-400"
-              >
-                {t('auth.whatsapp.changePhone', 'Изменить номер')}
-              </button>
-              <button
-                type="button"
-                onClick={handleResendOtp}
-                disabled={countdown > 0 || sending}
-                className="text-sm text-indigo-600 hover:text-indigo-500 dark:text-indigo-400 disabled:opacity-50 disabled:cursor-not-allowed"
-              >
-                {countdown > 0
-                  ? t('auth.whatsapp.resendIn', 'Отправить снова ({seconds}с)').replace('{seconds}', String(countdown))
-                  : t('auth.whatsapp.resend', 'Отправить код снова')}
-              </button>
-            </div>
-
-            <div>
-              <button
-                type="submit"
-                disabled={verifying || otp.length !== 6}
-                className="group relative w-full flex justify-center py-2 px-4 border border-transparent text-sm font-medium rounded-md text-white bg-indigo-600 hover:bg-indigo-700 focus:outline-none focus:ring-2 focus:ring-offset-2 focus:ring-indigo-500 disabled:opacity-50 disabled:cursor-not-allowed"
-              >
-                {verifying ? t('auth.whatsapp.verifying', 'Проверка...') : t('auth.whatsapp.submit', 'Войти')}
-              </button>
-            </div>
-          </form>
-        )}
-
+    <AuthShell
+      testId="auth-whatsapp"
+      title={t('auth.whatsapp.title', 'Вход через WhatsApp')}
+      lead={
+        step === 'phone'
+          ? t('auth.whatsapp.phoneHint', 'Введите номер телефона, на него придёт код в WhatsApp.')
+          : t('auth.whatsapp.codeHint', 'Введите код, который пришёл вам в WhatsApp.')
+      }
+      footer={
         <div className="text-center">
-          <button
-            onClick={() => router.push('/auth/sign-in')}
-            className="text-sm text-gray-600 hover:text-gray-500 dark:text-gray-400 dark:hover:text-gray-300"
-          >
+          <Button type="button" variant="ghost" onClick={() => router.push('/auth/sign-in')}>
             {t('auth.whatsapp.back', 'Вернуться к другим способам входа')}
-          </button>
+          </Button>
         </div>
-      </div>
-    </main>
+      }
+    >
+      {error ? <AlertBanner variant="danger" message={error} compact /> : null}
+
+      {step === 'phone' ? (
+        <form onSubmit={handleSendOtp} className="space-y-4">
+          <Input
+            id="phone"
+            type="tel"
+            required
+            autoComplete="tel"
+            label={t('auth.phone.label', 'Номер телефона')}
+            value={phone}
+            onChange={(e) => setPhone(e.target.value)}
+            placeholder="+996500574029"
+          />
+          <Button type="submit" size="lg" disabled={sending} className="w-full">
+            {sending ? t('auth.whatsapp.sending', 'Отправка...') : t('auth.whatsapp.sendCode', 'Отправить код')}
+          </Button>
+        </form>
+      ) : (
+        <form onSubmit={handleVerifyOtp} className="space-y-4">
+          <div>
+            <Input
+              id="otp"
+              type="text"
+              required
+              maxLength={6}
+              inputMode="numeric"
+              autoComplete="one-time-code"
+              label={t('auth.whatsapp.codeLabel', 'Код подтверждения')}
+              value={otp}
+              onChange={(e) => setOtp(e.target.value.replace(/\D/g, ''))}
+              placeholder="000000"
+              className="kz-tabular text-center text-2xl tracking-widest"
+            />
+            <p className="mt-2 text-sm text-[var(--text-secondary)]">
+              {t('auth.whatsapp.codeSentTo', 'Код отправлен на {destination}').replace('{destination}', () => maskedDestination || phone)}
+            </p>
+          </div>
+
+          <div className="flex flex-wrap items-center justify-between gap-2">
+            <Button
+              type="button"
+              variant="ghost"
+              className="-ml-3"
+              onClick={() => {
+                setStep('phone');
+                setOtp('');
+                setAttemptId(null);
+                setMaskedDestination(null);
+              }}
+            >
+              {t('auth.whatsapp.changePhone', 'Изменить номер')}
+            </Button>
+            <Button type="button" variant="ghost" className="-mr-3" onClick={handleResendOtp} disabled={countdown > 0 || sending}>
+              {countdown > 0
+                ? t('auth.whatsapp.resendIn', 'Отправить снова ({seconds}с)').replace('{seconds}', String(countdown))
+                : t('auth.whatsapp.resend', 'Отправить код снова')}
+            </Button>
+          </div>
+
+          <Button type="submit" size="lg" disabled={verifying || otp.length !== 6} className="w-full">
+            {verifying ? t('auth.whatsapp.verifying', 'Проверка...') : t('auth.whatsapp.submit', 'Войти')}
+          </Button>
+        </form>
+      )}
+    </AuthShell>
   );
 }
 
@@ -230,14 +206,10 @@ export default function WhatsAppAuthPage() {
     <ErrorBoundary>
       <Suspense
         fallback={
-          <main className="min-h-screen flex items-center justify-center bg-gray-50 dark:bg-gray-900 px-4">
-            <div className="max-w-md w-full space-y-8 bg-white dark:bg-gray-800 p-8 rounded-lg shadow-lg">
-              <div className="text-center">
-                <div className="animate-spin rounded-full h-12 w-12 border-b-2 border-indigo-600 mx-auto"></div>
-                <p className="mt-4 text-gray-600 dark:text-gray-400">{t('common.loading', 'Загрузка...')}</p>
-              </div>
-            </div>
-          </main>
+          <div className="flex min-h-[50vh] items-center justify-center gap-3 px-4 text-[var(--text-secondary)]" role="status">
+            <span aria-hidden="true" className="h-5 w-5 animate-spin rounded-full border-2 border-[var(--border-default)] border-t-[var(--accent-fill)] motion-reduce:animate-none" />
+            {t('common.loading', 'Загрузка...')}
+          </div>
         }
       >
         <WhatsAppAuthContent />

@@ -4,8 +4,12 @@ import { QRCodeSVG } from 'qrcode.react';
 import { useEffect, useRef, useState } from 'react';
 import { createPortal } from 'react-dom';
 
+import { TelegramIcon } from './AuthBrandIcons';
+import { authMethodClass } from './authMethodStyles';
+
 import { useLanguage } from '@/app/_components/i18n/LanguageProvider';
 import { Dialog } from '@/components/ui/Dialog';
+import { buttonStyles } from '@/components/ui/buttonStyles';
 
 type Attempt = { token: string; botDeepLink: string; code: string; expiresAt: string };
 type LoginState = { status: string; account?: { id: number; name: string | null } | null };
@@ -42,7 +46,7 @@ export function TelegramBotLogin({ redirectTo = '/' }: { redirectTo?: string }) 
     const busyRef = useRef(false);
     const alive = useRef(true);
     useEffect(() => { alive.current = true; return () => { alive.current = false; }; }, []);
-    const buttonClass = 'min-h-12 w-full rounded-xl bg-[#229ED9] px-4 py-3 text-center font-semibold text-white disabled:opacity-50';
+    const buttonClass = buttonStyles({ variant: 'primary', size: 'lg', fullWidth: true });
     async function start() {
         if (busyRef.current) return;
         busyRef.current = true; setBusy(true); setOpen(true); setError('');
@@ -93,18 +97,22 @@ export function TelegramBotLogin({ redirectTo = '/' }: { redirectTo?: string }) 
         } finally { busyRef.current = false; if (alive.current) setBusy(false); }
     }
     return <>
-        <button type="button" className={buttonClass} onClick={start} disabled={busy}>{t('auth.botLogin.title')}</button>
+        <button type="button" className={authMethodClass} onClick={start} disabled={busy}><TelegramIcon />{t('auth.signIn.telegram', 'Продолжить с Telegram')}</button>
         {open && createPortal(<div className="fixed inset-0 z-[130]">
             <Dialog open onClose={close} title={t('auth.botLogin.title')} dismissible={!busy}>
                 <div className="space-y-4">
-                    {error && <p role="alert" className="text-sm text-red-400">{error}</p>}
+                    {error && <p role="alert" className="text-sm text-[var(--status-danger)]">{error}</p>}
                     {busy && <p role="status">{t('auth.botLogin.loading')}</p>}
                     {attempt && state.status === 'pending' && <>
                         <p>{t('auth.botLogin.instructions')}</p>
                         <p className="text-center font-mono text-2xl">{attempt.code}</p>
                         <div className="mx-auto w-fit rounded-xl bg-white p-3"><QRCodeSVG value={attempt.botDeepLink} size={160} title={t('auth.botLogin.open')} /></div>
                         <a className={`${buttonClass} block`} href={attempt.botDeepLink} target="_blank" rel="noopener noreferrer">{t('auth.botLogin.open')}</a>
-                        <p role="status" className="text-sm text-[var(--text-secondary)]">{t('auth.botLogin.waiting')}</p>
+                        <p role="status" className="flex items-center justify-center gap-2 text-sm text-[var(--text-secondary)]">
+                            <svg aria-hidden="true" className="h-4 w-4 shrink-0 animate-spin motion-reduce:animate-none" viewBox="0 0 24 24" fill="none"><path d="M20 12a8 8 0 1 1-2.34-5.66" stroke="currentColor" strokeWidth="2.5" strokeLinecap="round" /></svg>
+                            {t('auth.botLogin.waiting')}
+                        </p>
+                        <button type="button" className="min-h-11 w-full rounded-[var(--radius-control)] text-sm font-medium text-[var(--text-secondary)] hover:text-[var(--text-primary)] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[var(--focus-ring)]" onClick={close}>{t('auth.signIn.telegramCancel', 'Отмена')}</button>
                     </>}
                     {state.status === 'approved' && state.account && <>
                         <p>{t('auth.botLogin.account')}</p>
@@ -112,7 +120,7 @@ export function TelegramBotLogin({ redirectTo = '/' }: { redirectTo?: string }) 
                         <button type="button" className={buttonClass} disabled={busy} onClick={finish}>{t('auth.botLogin.finish')}</button>
                     </>}
                     {['expired', 'cancelled', 'consumed'].includes(state.status) && <p role="status">{t('auth.botLogin.closed')}</p>}
-                    {!busy && <button type="button" className="min-h-11 w-full text-[var(--accent-primary)] underline" onClick={start}>{t('auth.botLogin.new')}</button>}
+                    {!busy && <button type="button" className="min-h-11 w-full rounded-[var(--radius-control)] text-sm font-medium text-[var(--accent-text)] underline underline-offset-2 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[var(--focus-ring)]" onClick={start}>{t('auth.botLogin.new')}</button>}
                 </div>
             </Dialog>
         </div>, document.body)}
