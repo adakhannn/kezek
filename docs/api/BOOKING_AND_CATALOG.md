@@ -507,7 +507,7 @@ Browser сохраняет только request ID под хешем actor/actio
 
 Успех: `{"ok":true,"data":{"audience":"men"}}`. Ошибки: `401 / auth` без сессии или с неверным Bearer-токеном; `400 / invalid_audience` при неверном JSON, отсутствии поля или другом значении; `500 / internal` при ошибке update; `429`.
 
-Вызывающие: переключатель «Женщинам / Мужчинам» сайта ([AudienceControls](../../apps/web/src/app/_components/AudienceControls.tsx)) для вошедшего клиента, вместе с cookie `kezek_audience`. Гостевой выбор из cookie переносится в пустой профиль при первом серверном рендере каталога после входа ([clientAudience.ts](../../apps/web/src/lib/clientAudience.ts)); выбор в профиле главнее cookie.
+Вызывающие: выбор «Женщинам / Мужчинам / Всем» на главной сайта ([AudienceControls](../../apps/web/src/app/_components/AudienceControls.tsx), [AudienceMenu](../../apps/web/src/app/_components/home/AudienceMenu.tsx)) для вошедшего клиента, вместе с cookie `kezek_audience`; «Всем» отправляет `null`, а в cookie пишет `all`, чтобы вопрос первого визита больше не показывался. Гостевой выбор из cookie переносится в пустой профиль при первом серверном рендере каталога после входа ([clientAudience.ts](../../apps/web/src/lib/clientAudience.ts)); выбор в профиле главнее cookie.
 
 ## Рейтинг лучших мастеров
 
