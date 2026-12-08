@@ -48,6 +48,7 @@
   "test-explicit-schedules-db.mjs",
   "test-explicit-schedules-concurrency.mjs",
   "test-schedule-absence.mjs",
+  "test-schedule-planned-day.mjs",
   "test-schedule-reset.mjs",
   "test-simple-schedule-booking-writer.mjs",
   "test-guest-schedule-booking-writer.mjs",

@@ -5641,7 +5641,7 @@
     },
     "public.replace_branch_schedule(uuid,uuid,uuid,jsonb)": {
       "arguments": "p_biz uuid, p_branch uuid, p_actor uuid, p_days jsonb",
-      "body": "8b7179aa018b6f2306daf78eb0b03b65",
+      "body": "03a56b93cff5673eeb579ba0c7cef900",
       "config": [
         "search_path=public"
       ],
@@ -6040,7 +6040,27 @@
     },
     "public.schedule_effective_day(uuid,date)": {
       "arguments": "p_staff uuid, p_day date",
-      "body": "8ab9edd0cd5029dbea2efa69215ab674",
+      "body": "2f5e47054ff525c7f73ba95fa021d815",
+      "config": [
+        "search_path=public"
+      ],
+      "definer": true,
+      "execute": {
+        "anon": false,
+        "authenticated": false,
+        "public": false,
+        "service_role": true
+      },
+      "kind": "f",
+      "language": "plpgsql",
+      "owner": "postgres",
+      "result": "jsonb",
+      "strict": false,
+      "volatility": "s"
+    },
+    "public.schedule_planned_day(uuid,date)": {
+      "arguments": "p_staff uuid, p_day date",
+      "body": "4a77915c2a5651fc85327fdb0d086fba",
       "config": [
         "search_path=public"
       ],
@@ -6439,7 +6459,7 @@
     },
     "public.transfer_staff_home(uuid,uuid,uuid,uuid,uuid)": {
       "arguments": "p_staff uuid, p_biz uuid, p_actor uuid, p_expected_branch uuid, p_target uuid",
-      "body": "32150f0d065434f75048e8e8edcea8c0",
+      "body": "62f079ec6a7e6a7cf6aabe23f470b1d9",
       "config": [
         "search_path=public"
       ],

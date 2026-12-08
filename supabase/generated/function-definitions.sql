@@ -11481,7 +11481,8 @@ AS $function$
 declare item jsonb;
 begin
     if not public.schedule_actor_can_manage(p_actor,p_biz) then raise exception 'SCHEDULE_FORBIDDEN'; end if;
-    perform 1 from public.branches where id=p_branch and biz_id=p_biz and is_active for update;
+    -- NO KEY UPDATE: a booking holding a staff row still takes KEY SHARE on the branch (20261223100000).
+    perform 1 from public.branches where id=p_branch and biz_id=p_biz and is_active for no key update;
     if not found then raise exception 'SCHEDULE_INVALID_BRANCH'; end if;
     if p_days is null or jsonb_typeof(p_days)<>'array' then raise exception 'SCHEDULE_INVALID'; end if;
     if jsonb_array_length(p_days)<>7 or (select count(distinct x->>'day_of_week') from jsonb_array_elements(p_days) x)<>7
@@ -12364,34 +12365,61 @@ CREATE OR REPLACE FUNCTION public.schedule_effective_day(p_staff uuid, p_day dat
  STABLE SECURITY DEFINER
  SET search_path TO 'public'
 AS $function$
-declare st record; v record; legacy record; regular_day boolean := false; result jsonb; business_tz text;
+declare st record;
 begin
- select s.*,coalesce(b.tz,'Asia/Bishkek') as business_tz into st from public.staff s join public.businesses b on b.id=s.biz_id where s.id=p_staff;
-  if not found then raise exception 'SCHEDULE_NOT_FOUND'; end if;
-   business_tz:=st.business_tz;
-    result:=jsonb_build_object('date',p_day,'branch_id',st.branch_id,'tz',business_tz,'source','unconfigured','intervals','[]'::jsonb,'breaks','[]'::jsonb);
-     if not st.is_active then return result; end if;
-      if exists(select 1 from public.staff_time_off t where t.staff_id=p_staff and t.biz_id=st.biz_id and t.cancelled_at is null and p_day between t.date_from and t.date_to) then return result||jsonb_build_object('source','absence'); end if;
-       select * into v from public.staff_schedule_versions where staff_id=p_staff and kind='day' and effective_from=p_day order by revision desc limit 1;
-        regular_day:=found and coalesce(v.days->'day'->>'use_regular','false')='true';
-         if found and not regular_day then return public.schedule_bound_to_branch(result||(v.days->'day')||jsonb_build_object('branch_id',v.branch_id,'source','day'),st.biz_id,p_day); end if;
-          if not regular_day and exists(select 1 from public.staff_schedule_rules r where r.staff_id=p_staff and r.is_active and ((r.kind='date' and r.date_on=p_day) or (r.kind='range' and p_day between r.date_from and r.date_to))) then
-             select * into legacy from public.resolve_staff_day_legacy(p_staff,p_day);
-                if found then return result||to_jsonb(legacy)||jsonb_build_object('source','legacy'); end if;
-                 end if;
-                  select * into v from public.staff_schedule_versions where staff_id=p_staff and kind='week' and effective_from<=p_day order by effective_from desc,revision desc limit 1;
-                   if found then return public.schedule_bound_to_branch(result||(v.days->extract(isodow from p_day)::int::text)||jsonb_build_object('branch_id',v.branch_id,'source','week'),st.biz_id,p_day); end if;
-                    select * into legacy from public.resolve_staff_day_legacy(p_staff,p_day);
-                     if found then
-                        if not exists(select 1 from public.staff_schedule_rules r where r.staff_id=p_staff and r.is_active and r.kind='weekly' and r.day_of_week=extract(dow from p_day)::int)
-                             and exists(select 1 from public.staff_home_branch_changes c where c.staff_id=p_staff) then
-                                  legacy.branch_id:=coalesce((select c.to_branch_id from public.staff_home_branch_changes c where c.staff_id=p_staff and c.effective_on<=p_day order by c.effective_on desc,c.id desc limit 1),(select c.from_branch_id from public.staff_home_branch_changes c where c.staff_id=p_staff order by c.effective_on,c.id limit 1));
-                                     end if;
-                                        return result||to_jsonb(legacy)||jsonb_build_object('source','legacy');
-                                         end if;
-                                          return result;
-                                          end;
-                                          $function$
+    select s.biz_id, s.branch_id, s.is_active, coalesce(b.tz,'Asia/Bishkek') as business_tz into st
+        from public.staff s join public.businesses b on b.id=s.biz_id where s.id=p_staff;
+    if not found then raise exception 'SCHEDULE_NOT_FOUND'; end if;
+    if not st.is_active or exists(select 1 from public.staff_time_off t where t.staff_id=p_staff and t.biz_id=st.biz_id
+        and t.cancelled_at is null and p_day between t.date_from and t.date_to) then
+        return jsonb_build_object('date',p_day,'branch_id',st.branch_id,'tz',st.business_tz,
+            'source',case when st.is_active then 'absence' else 'unconfigured' end,'intervals','[]'::jsonb,'breaks','[]'::jsonb);
+    end if;
+    return public.schedule_planned_day(p_staff,p_day);
+end;
+$function$
+;
+
+-- signature: public.schedule_planned_day(uuid,date)
+CREATE OR REPLACE FUNCTION public.schedule_planned_day(p_staff uuid, p_day date)
+ RETURNS jsonb
+ LANGUAGE plpgsql
+ STABLE SECURITY DEFINER
+ SET search_path TO 'public'
+AS $function$
+declare st record; v record; legacy record; regular_day boolean := false; result jsonb;
+begin
+    select s.*, coalesce(b.tz,'Asia/Bishkek') as business_tz into st
+        from public.staff s join public.businesses b on b.id=s.biz_id where s.id=p_staff;
+    if not found then raise exception 'SCHEDULE_NOT_FOUND'; end if;
+    result:=jsonb_build_object('date',p_day,'branch_id',st.branch_id,'tz',st.business_tz,'source','unconfigured','intervals','[]'::jsonb,'breaks','[]'::jsonb);
+    select * into v from public.staff_schedule_versions where staff_id=p_staff and kind='day' and effective_from=p_day order by revision desc limit 1;
+    regular_day:=found and coalesce(v.days->'day'->>'use_regular','false')='true';
+    if found and not regular_day then
+        return public.schedule_bound_to_branch(result||(v.days->'day')||jsonb_build_object('branch_id',v.branch_id,'source','day'),st.biz_id,p_day);
+    end if;
+    if not regular_day and exists(select 1 from public.staff_schedule_rules r where r.staff_id=p_staff and r.is_active
+        and ((r.kind='date' and r.date_on=p_day) or (r.kind='range' and p_day between r.date_from and r.date_to))) then
+        select * into legacy from public.resolve_staff_day_legacy(p_staff,p_day);
+        if found then return result||to_jsonb(legacy)||jsonb_build_object('source','legacy'); end if;
+    end if;
+    select * into v from public.staff_schedule_versions where staff_id=p_staff and kind='week' and effective_from<=p_day order by effective_from desc,revision desc limit 1;
+    if found then
+        return public.schedule_bound_to_branch(result||(v.days->extract(isodow from p_day)::int::text)||jsonb_build_object('branch_id',v.branch_id,'source','week'),st.biz_id,p_day);
+    end if;
+    select * into legacy from public.resolve_staff_day_legacy(p_staff,p_day);
+    if found then
+        if not exists(select 1 from public.staff_schedule_rules r where r.staff_id=p_staff and r.is_active and r.kind='weekly' and r.day_of_week=extract(dow from p_day)::int)
+            and exists(select 1 from public.staff_home_branch_changes c where c.staff_id=p_staff) then
+            legacy.branch_id:=coalesce(
+                (select c.to_branch_id from public.staff_home_branch_changes c where c.staff_id=p_staff and c.effective_on<=p_day order by c.effective_on desc,c.id desc limit 1),
+                (select c.from_branch_id from public.staff_home_branch_changes c where c.staff_id=p_staff order by c.effective_on,c.id limit 1));
+        end if;
+        return result||to_jsonb(legacy)||jsonb_build_object('source','legacy');
+    end if;
+    return result;
+end;
+$function$
 ;
 
 -- signature: public.schedule_validate_day(jsonb)
@@ -13022,8 +13050,9 @@ AS $function$
 declare st record; today date; tz text;
 begin
     if not public.schedule_actor_can_manage(p_actor,p_biz) then raise exception 'SCHEDULE_FORBIDDEN'; end if;
-    -- Same branch -> staff lock order as replacement of branch opening hours.
-    perform 1 from public.branches where id=p_target and biz_id=p_biz and is_active for update;
+    -- Same branch -> staff lock order as replacement of branch opening hours. NO KEY UPDATE: a booking
+    -- holding the staff row still takes KEY SHARE on the branch (20261223100000).
+    perform 1 from public.branches where id=p_target and biz_id=p_biz and is_active for no key update;
     if not found then raise exception 'SCHEDULE_INVALID_BRANCH'; end if;
     select * into st from public.staff where id=p_staff and biz_id=p_biz for update;
     if not found or not st.is_active then raise exception 'SCHEDULE_NOT_FOUND'; end if;

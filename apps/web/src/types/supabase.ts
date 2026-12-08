@@ -8581,6 +8581,13 @@ export type Database = {
                 };
                 Returns: Json;
             };
+            "schedule_planned_day": {
+                Args: {
+                    "p_day": string;
+                    "p_staff": string;
+                };
+                Returns: Json;
+            };
             "schedule_validate_day": {
                 Args: {
                     "p_day": Json;
