@@ -79,10 +79,10 @@ describe('«Вы записаны» and «×» (client design §4.4)', () => {
         expect(fromNothing.payload).toEqual(expect.objectContaining({ index: 0, routes: [{ name: 'Main' }] }));
     });
 
-    test('the progress counts five steps, four when the salon has one branch', () => {
-        expect(bookingStepPosition('branch', false)).toEqual({ current: 1, total: 5 });
-        expect(bookingStepPosition('time', false)).toEqual({ current: 4, total: 5 });
-        expect(bookingStepPosition('service', true)).toEqual({ current: 1, total: 4 });
-        expect(bookingStepPosition('review', true)).toEqual({ current: 4, total: 4 });
+    test('the progress has three steps: Услуги (the salon page), Время 2/3, Проверка 3/3', () => {
+        expect(bookingStepPosition('service')).toEqual({ current: 1, total: 3 });
+        expect(bookingStepPosition('branch')).toEqual({ current: 1, total: 3 });
+        expect(bookingStepPosition('time')).toEqual({ current: 2, total: 3 });
+        expect(bookingStepPosition('review')).toEqual({ current: 3, total: 3 });
     });
 });

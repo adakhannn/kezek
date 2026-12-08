@@ -6,8 +6,8 @@ import { colors } from '../../constants/colors';
 import { cssEasing, motion } from '../../constants/motion';
 
 /**
- * The 3 dp progress line of the booking flow: the filled part carries the logo ribbon, the rest is a
- * hairline. The fill grows over 280 ms ease-in-out (instant with reduced motion). Screen readers
+ * The 3 dp progress line of the booking flow: the filled part uncovers the logo ribbon laid across
+ * the whole track (so the colours keep their place on every step), the rest is a hairline. The fill grows over 280 ms ease-in-out (instant with reduced motion). Screen readers
  * hear a progress bar named by `label` («Шаг 2 из 5: Услуга»).
  */
 export default function RibbonProgress({ step, total, label, style, testID }: {
@@ -43,12 +43,17 @@ export default function RibbonProgress({ step, total, label, style, testID }: {
                 ]}
                 testID={testID ? `${testID}-fill` : undefined}
             >
-                <LinearGradient
-                    colors={colors.brand.ribbon}
-                    start={{ x: 0, y: 0 }}
-                    end={{ x: 1, y: 0 }}
-                    style={StyleSheet.absoluteFill}
-                />
+                {/* The ribbon spans the whole track and the fill only uncovers it, so 2 of 3 shows
+                    orange → magenta, not the whole gradient squeezed into two thirds. */}
+                {current > 0 ? (
+                    <LinearGradient
+                        colors={colors.brand.ribbon}
+                        start={{ x: 0, y: 0 }}
+                        end={{ x: 1, y: 0 }}
+                        style={[styles.ribbon, { width: `${(safeTotal / current) * 100}%` }]}
+                        testID={testID ? `${testID}-ribbon` : undefined}
+                    />
+                ) : null}
             </Animated.View>
         </View>
     );
@@ -57,4 +62,5 @@ export default function RibbonProgress({ step, total, label, style, testID }: {
 const styles = StyleSheet.create({
     track: { height: 3, borderRadius: 2, backgroundColor: colors.border.subtle, overflow: 'hidden' },
     fill: { height: 3, borderRadius: 2, overflow: 'hidden' },
+    ribbon: { position: 'absolute', left: 0, top: 0, bottom: 0 },
 });

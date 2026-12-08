@@ -19,21 +19,26 @@ export type RootStackParamList = {
      */
     Business: { slug: string; previewName?: string; branch?: string; specialty?: string; day?: string; staff?: string; service?: string[] };
     /**
-     * branch: the branch to start with (the website's /b/<slug>/booking?branch=<id>, the map card);
-     * staff: the master to book with (?staff=<id>, «Лучшие мастера»), kept while they do the chosen services.
+     * The flow entry (direction C §4.3, /b/<slug>/booking). With services it replaces itself with «Время»
+     * (BookingStep5Time); without services (old links, promotions, the map, «Лучшие мастера») it
+     * replaces itself with the salon page, keeping branch and staff.
+     * branch: the branch (else the only one; several branches and none given → the salon page, which
+     * picks the branch of the first service); staff: the master (absent = «Любой мастер»);
+     * service: the services ticked on the salon page («Выбрать время»); day: the salon page's panel day.
      * «Записаться снова» (docs/REBOOK.md, the website's ?rebook=1&service=…): rebook '1' with the visit's
-     * branch, services and (while they take online bookings) master opens the time step at the master's
-     * nearest free day, or the master step when there is no master.
-     * service without rebook: the services ticked on the salon page («Выбрать время»), preselected on «Услуга».
-     * day: the salon page's panel day (direction C §4.3); the time step reads it from M4 on.
+     * branch, services and (while they take online bookings) master opens «Время» at the master's
+     * nearest free day; without a master «Любой мастер» with a notice.
      */
     Booking: { slug: string; previewName?: string; branch?: string; staff?: string; service?: string | string[]; rebook?: string; day?: string };
     BookingStep1Branch: { slug: string };
     BookingStep2Service: undefined;
     /** skipIfChosen: a master chosen before (the salon page) who does the services moves straight on to «Время». */
     BookingStep3Staff: { skipIfChosen?: boolean } | undefined;
-    /** «Время»: the day strip and the free times on one screen (client design D1). */
-    BookingStep5Time: undefined;
+    /**
+     * «Время» (direction C §5.3): choice chips, day ribbon with counts, strip, slots. sheet: open the
+     * master or branch sheet on arrival («Изменить» on «Проверка»).
+     */
+    BookingStep5Time: { sheet?: 'master' | 'branch' } | undefined;
     /** «Проверка»: the summary is the confirmation; «Записаться» creates the booking. */
     BookingStep6Confirm: undefined;
     /** «Вы записаны» after a booking was created; the flow is gone from the stack under it. */

@@ -1,7 +1,7 @@
 import type { manageCatalogRu } from './manageCatalog.ru';
 
 export const manageCatalogEn: Record<keyof typeof manageCatalogRu, string> = {
-    'catalog.booking.currency': 'KGS',
+    'catalog.booking.currency': 'som',
     'catalog.branch.rating.advice.high': 'Excellent result. Keep service quality high and maintain consistent team performance.',
     'catalog.branch.rating.advice.low': 'Focus on service quality, client feedback, and keeping to the schedule.',
     'catalog.branch.rating.advice.medium': 'Good progress. Improve client retention while maintaining consistent service quality.',

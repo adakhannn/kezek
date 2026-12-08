@@ -131,7 +131,7 @@ describe('Booking Navigation', () => {
             await waitFor(() => expect(screen.getByTestId(`booking-day-${ymd(2)}`).props.accessibilityState)
                 .toEqual(expect.objectContaining({ disabled: true })));
             expect(screen.getByTestId(`booking-day-${ymd(1)}`).props.accessibilityState).toEqual(expect.objectContaining({ disabled: false }));
-            expect(screen.getByTestId(`booking-day-${ymd(2)}`).props.accessibilityLabel).toMatch(/нет свободного времени$/);
+            expect(screen.getByTestId(`booking-day-${ymd(2)}`).props.accessibilityLabel).toMatch(/, выходной$/);
         } finally {
             apiRequest.mockImplementation(async () => ({ ok: true, data: [] }));
         }

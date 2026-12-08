@@ -64,7 +64,7 @@ describe('booking flow in Kyrgyz', () => {
     test('the branch step names its progress in Kyrgyz and has no footer (a tap moves on)', async () => {
         renderInKyrgyz(<BookingStep1Branch />);
 
-        expect(await screen.findByLabelText('1-кадам, бардыгы 4: Филиал', {}, { timeout: 15000 })).toBeTruthy();
+        expect(await screen.findByLabelText('1-кадам, бардыгы 3: Филиал', {}, { timeout: 15000 })).toBeTruthy();
         expect(screen.getByText('Main Branch')).toBeTruthy();
         expect(screen.queryByText('Улантуу')).toBeNull();
         expect(screen.queryByText('Дальше')).toBeNull();
@@ -74,6 +74,7 @@ describe('booking flow in Kyrgyz', () => {
         renderInKyrgyz(<BookingStep5Time />);
 
         expect(await screen.findByLabelText(/^Бүгүн, /, {}, { timeout: 15000 })).toBeTruthy();
+        expect(screen.getByLabelText('2-кадам, бардыгы 3: Убакыт')).toBeTruthy();
         expect(await screen.findByText('Бул күнгө орун жок')).toBeTruthy();
         expect(screen.queryByText('Артка')).toBeNull();
         expect(screen.queryByText('Сегодня')).toBeNull();

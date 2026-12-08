@@ -30,15 +30,51 @@ export type BookingInitialData = {
     }[];
 };
 
+/**
+ * The salon's active promotions for «Проверка» (read-only notes), loaded after the first interactions.
+ * Used by the flow entry and by «Время» (the entry replaces itself before they may arrive).
+ */
+export function useBookingPromotions(bizId: string | null | undefined, branchIds: readonly string[]) {
+    const { setPromotions } = useBooking();
+    const [canLoad, setCanLoad] = useState(false);
+    const branchKey = branchIds.join(',');
+
+    useEffect(() => {
+        setCanLoad(false);
+        if (!bizId) return;
+        const task = InteractionManager.runAfterInteractions(() => setCanLoad(true));
+        return () => task.cancel();
+    }, [bizId]);
+
+    const query = useQuery({
+        queryKey: ['booking-promotions', bizId, branchKey.split(',')],
+        queryFn: async () => {
+            const ids = branchKey ? branchKey.split(',') : [];
+            if (ids.length === 0) return [];
+            const { data, error } = await supabase
+                .from('branch_promotions')
+                .select('id, branch_id, promotion_type, title_ru, title_ky, title_en, params')
+                .in('branch_id', ids)
+                .eq('is_active', true)
+                .order('created_at', { ascending: false });
+            if (error) throw error;
+            return data || [];
+        },
+        enabled: canLoad && !!bizId && branchKey.length > 0,
+    });
+
+    useEffect(() => {
+        if (query.data) setPromotions(query.data);
+    }, [query.data, setPromotions]);
+}
+
 export function useBookingScreenData({ slug }: Options) {
     const {
         bookingData,
         hydrateInitialData,
-        setPromotions,
         reset,
     } = useBooking();
     const { t } = useLanguage();
-    const [canLoadPromotions, setCanLoadPromotions] = useState(false);
     const activeBusinessSlug = bookingData.business?.slug;
 
     useEffect(() => {
@@ -94,39 +130,7 @@ export function useBookingScreenData({ slug }: Options) {
         enabled: !!slug && activeBusinessSlug !== slug,
     });
 
-    const branchIds = businessQuery.data?.branches.map((branch) => branch.id) ?? [];
-
-    useEffect(() => {
-        setCanLoadPromotions(false);
-
-        if (!businessQuery.data?.business.id) {
-            return;
-        }
-
-        const task = InteractionManager.runAfterInteractions(() => {
-            setCanLoadPromotions(true);
-        });
-
-        return () => task.cancel();
-    }, [businessQuery.data?.business.id]);
-
-    const promotionsQuery = useQuery({
-        queryKey: ['booking-promotions', businessQuery.data?.business.id, branchIds],
-        queryFn: async () => {
-            if (branchIds.length === 0) return [];
-
-            const { data, error } = await supabase
-                .from('branch_promotions')
-                .select('id, branch_id, promotion_type, title_ru, title_ky, title_en, params')
-                .in('branch_id', branchIds)
-                .eq('is_active', true)
-                .order('created_at', { ascending: false });
-
-            if (error) throw error;
-            return data || [];
-        },
-        enabled: canLoadPromotions && branchIds.length > 0,
-    });
+    useBookingPromotions(businessQuery.data?.business.id, businessQuery.data?.branches.map((branch) => branch.id) ?? []);
 
     useEffect(() => {
         if (businessQuery.isError) {
@@ -140,12 +144,6 @@ export function useBookingScreenData({ slug }: Options) {
         hydrateInitialData(businessQuery.data);
     }, [businessQuery.data, hydrateInitialData]);
 
-    useEffect(() => {
-        if (promotionsQuery.data) {
-            setPromotions(promotionsQuery.data);
-        }
-    }, [promotionsQuery.data, setPromotions]);
-
     const cachedInitialData: BookingInitialData | undefined =
         bookingData.business && bookingData.business.slug === slug
             ? {
@@ -154,8 +152,19 @@ export function useBookingScreenData({ slug }: Options) {
               }
             : undefined;
 
+    const failed = !cachedInitialData && !businessQuery.data && businessQuery.isError;
+    // `.single()` answers PGRST116 when no approved business has this slug.
+    const notFound = failed && (businessQuery.error as { code?: string } | null)?.code === 'PGRST116';
     return {
         isLoading: businessQuery.isLoading,
         initialData: businessQuery.data ?? cachedInitialData,
+        /** The business does not exist or is not approved. */
+        isNotFound: notFound,
+        /** Loading failed for another reason (network, server): shown with a retry (B4). */
+        hasError: failed && !notFound,
+        isRetrying: failed && businessQuery.isFetching,
+        retry: () => {
+            void businessQuery.refetch();
+        },
     };
 }

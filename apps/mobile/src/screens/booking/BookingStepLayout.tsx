@@ -19,8 +19,8 @@ import { selectionHaptic } from '../../lib/haptics';
 import { BOOKING_STEP_TITLES, bookingStepPosition, type BookingStepKey } from './bookingFlowNavigation';
 
 /*
- * The frame of every booking step (client design §4.4): the header (back, step title, «×») is the
- * navigator's; under it the 3 dp ribbon progress line, then one context line (salon · branch), the
+ * The frame of every booking step (direction C §5.3): the header (back, step title, «×») is the
+ * navigator's; under it the 3 dp ribbon progress line (3 steps), then one context line (salon · branch), the
  * step's content, and — only on steps that need it — a footer with the summary and one primary
  * button. There is no footer «Назад»: the header back is the one way back.
  */
@@ -42,12 +42,15 @@ export function BookingStepScreen({
     keyboard,
     contextName,
     contextDetail,
+    footer,
     testID,
 }: {
     step: BookingStepKey;
     children: ReactNode;
     /** The primary action of the step (Дальше / Записаться); no footer without it. */
     next?: StepAction;
+    /** A footer of its own instead of `next` (the time step's SummaryBar). */
+    footer?: ReactNode;
     /** The line above the button (the chosen services, the chosen time). */
     summary?: ReactNode;
     keyboard?: boolean;
@@ -60,7 +63,7 @@ export function BookingStepScreen({
     const { t } = useLanguage();
     const { bookingData } = useBooking();
     const singleBranch = bookingData.branches.length === 1;
-    const { current, total } = bookingStepPosition(step, singleBranch);
+    const { current, total } = bookingStepPosition(step);
     const title = t(BOOKING_STEP_TITLES[step]);
     const branch = bookingData.branches.find((item) => item.id === bookingData.branchId);
     const detail = contextDetail !== undefined
@@ -76,7 +79,7 @@ export function BookingStepScreen({
             />
             <Screen
                 keyboard={keyboard}
-                footer={next ? <ActionBar primary={next}>{summary}</ActionBar> : undefined}
+                footer={footer ?? (next ? <ActionBar primary={next}>{summary}</ActionBar> : undefined)}
             >
                 <BookingContextLine name={contextName ?? bookingData.business?.name} detail={detail} />
                 <EnterView style={styles.content}>{children}</EnterView>

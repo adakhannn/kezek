@@ -23,8 +23,9 @@ import { useBookingStep6Confirm } from './useBookingStep6Confirm';
 type NavigationProp = NativeStackNavigationProp<RootStackParamList>;
 
 /**
- * «Проверка» (client design §4.4): the summary is the confirmation — when, services, master, where,
- * each with «Изменить» back to its step (the other choices are kept), the price and how it is paid.
+ * «Проверка» (direction C §5.4): the summary is the confirmation — when, services, master, where,
+ * each with «Изменить» (§4.3): Когда → «Время»; Услуга → the salon page with the services ticked;
+ * Мастер / Где → «Время» with the master / branch sheet open. Then the price and how it is paid.
  * «Записаться» creates the booking; «Вы записаны» follows (BookingDoneScreen). Times are in the
  * business's own zone (businesses.tz, ARCH-11).
  */
@@ -50,6 +51,18 @@ export default function BookingStep6Confirm() {
     const severalBranches = bookingData.branches.length > 1;
     const isMultiple = selectedServices.length > 1;
     const blocked = isPending || !bookingData.selectedSlot || isOffline;
+    const slug = bookingData.business?.slug;
+    const changeServices = () => {
+        if (!slug) return;
+        navigation.popTo('Business', {
+            slug,
+            previewName: bookingData.business?.name,
+            ...(bookingData.branchId ? { branch: bookingData.branchId } : {}),
+            service: bookingData.serviceIds,
+            ...(selectedStaff && !isAnyStaff ? { staff: selectedStaff.id } : {}),
+            ...(bookingData.selectedDate ? { day: bookingData.selectedDate } : {}),
+        });
+    };
 
     // The account state decides the action: book (signed in) or sign in first (C1). A guest booking
     // needs the website's captcha, which the app cannot show.
@@ -86,7 +99,7 @@ export default function BookingStep6Confirm() {
                 <ReviewRow
                     icon="cut-outline"
                     label={isMultiple ? t('booking.review.services') : t('booking.review.service')}
-                    onChange={() => navigation.popTo('BookingStep2Service')}
+                    onChange={changeServices}
                     testID="booking-review-service"
                 >
                     {selectedServices.map((service) => (
@@ -99,7 +112,7 @@ export default function BookingStep6Confirm() {
                 <ReviewRow
                     icon="person-outline"
                     label={t('booking.review.master')}
-                    onChange={() => navigation.popTo('BookingStep3Staff')}
+                    onChange={() => navigation.popTo('BookingStep5Time', { sheet: 'master' })}
                     testID="booking-review-master"
                 >
                     {selectedStaff ? (
@@ -113,10 +126,8 @@ export default function BookingStep6Confirm() {
                 <ReviewRow
                     icon="location-outline"
                     label={t('booking.review.where')}
-                    // One branch: nothing to change here (the branch step is skipped).
-                    onChange={severalBranches && bookingData.business?.slug
-                        ? () => navigation.popTo('Booking', { slug: bookingData.business!.slug })
-                        : undefined}
+                    // One branch: nothing to change here.
+                    onChange={severalBranches ? () => navigation.popTo('BookingStep5Time', { sheet: 'branch' }) : undefined}
                     last
                     testID="booking-review-where"
                 >
@@ -190,7 +201,7 @@ function ReviewRow({ icon, label, onChange, last = false, children, testID }: {
 
 const styles = StyleSheet.create({
     card: {
-        borderRadius: radii.lg,
+        borderRadius: radii.card,
         backgroundColor: colors.surface.card,
         paddingHorizontal: space.lg,
     },
@@ -199,7 +210,7 @@ const styles = StyleSheet.create({
     icon: { marginTop: 2 },
     body: { flex: 1, minWidth: 0, gap: space.xxs },
     label: { ...typeScale.caption, color: colors.text.secondary },
-    when: { ...typeScale.headline, color: colors.text.primary, fontVariant: ['tabular-nums'] },
+    when: { ...typeScale.time, color: colors.text.primary },
     value: { ...typeScale.bodyStrong, color: colors.text.primary },
     hint: { ...typeScale.caption, color: colors.text.secondary },
     master: { flexDirection: 'row', alignItems: 'center', gap: space.sm },

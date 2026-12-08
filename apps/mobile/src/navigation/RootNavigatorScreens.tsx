@@ -260,9 +260,9 @@ export function AppStackScreens(Stack: RootStack, t: Translate) {
             <Stack.Screen
                 name="Booking"
                 component={BookingScreen}
-                // The first step is drawn here (BookingStep1Branch inside BookingScreen): it gets the
-                // same header as the other steps, with back and cancel.
-                options={bookingStepOptions(t('booking.step.branch'))}
+                // The flow entry: it loads the salon and replaces itself with «Время» (or the salon
+                // page without services); while it loads it shows the «Время» frame.
+                options={bookingStepOptions(t('booking.step.time'))}
             />
             <Stack.Screen
                 name="BookingStep1Branch"

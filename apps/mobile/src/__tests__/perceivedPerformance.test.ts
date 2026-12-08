@@ -12,7 +12,7 @@ describe('perceived performance contracts', () => {
         const source = read('src/screens/bookingFlow/useBookingScreenData.ts');
         const criticalQuery = source.slice(
             source.indexOf("queryKey: ['business-init', slug]"),
-            source.indexOf('const branchIds ='),
+            source.indexOf('enabled: !!slug && activeBusinessSlug !== slug'),
         );
 
         expect(criticalQuery).toContain(".from('businesses')");
@@ -22,12 +22,12 @@ describe('perceived performance contracts', () => {
         expect(criticalQuery).not.toContain(".from('branch_promotions')");
     });
 
-    test('booking screen passes prepared data into step one to avoid a duplicate query', () => {
+    test('the flow entry loads the salon once (no second query, no second hydrate)', () => {
         const bookingScreen = read('src/screens/BookingScreen.tsx');
-        const stepOne = read('src/screens/booking/BookingStep1Branch.tsx');
 
-        expect(bookingScreen).toContain('<BookingStep1Branch initialData={initialData} />');
-        expect(stepOne).toContain('slug: preparedData ? undefined : slug');
+        expect(bookingScreen).toContain('useBookingScreenData({ slug: noServices ? undefined : slug })');
+        expect(bookingScreen).not.toContain('useBookingStep1Business');
+        expect(bookingScreen).not.toContain('useBusinessWithBranches');
     });
 
     test('promotion loading remains outside the first meaningful paint path', () => {
@@ -35,7 +35,7 @@ describe('perceived performance contracts', () => {
 
         expect(source).toContain("queryKey: ['booking-promotions'");
         expect(source).toContain('InteractionManager.runAfterInteractions');
-        expect(source).toContain('enabled: canLoadPromotions && branchIds.length > 0');
+        expect(source).toContain('enabled: canLoad && !!bizId && branchKey.length > 0');
         expect(source).toContain('isLoading: businessQuery.isLoading');
     });
 
@@ -55,8 +55,8 @@ describe('perceived performance contracts', () => {
 
         // Home rows open the salon page with the name to paint at once (direction C: no card button).
         expect(home).toContain('previewName: row.business.name');
-        expect(booking).toContain("previewName || t('booking.screen.title')");
-        // The step frame draws the progress line of the branch step around the skeleton.
-        expect(booking).toContain('<BookingStepScreen step="branch"');
+        expect(booking).toContain('contextName={businessData?.business.name ?? previewName ?? null}');
+        // The entry draws the «Время» frame (progress 2/3) around the skeleton.
+        expect(booking).toContain('<BookingStepScreen step="time"');
     });
 });

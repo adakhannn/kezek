@@ -133,18 +133,18 @@ beforeEach(() => {
 });
 
 describe('the frame of a step', () => {
-    test('ribbon progress «Шаг 2 из 5: Услуга», the salon · branch line, no footer «Назад»', async () => {
-        renderStep(<BookingStep2Service />, { branchId: 'br-1' });
-        expect(await screen.findByLabelText('Шаг 2 из 5: Услуга')).toBeTruthy();
+    test('ribbon progress «Шаг 2 из 3: Время», the salon · branch line, no footer «Назад»', async () => {
+        renderStep(<BookingStep5Time />, { branchId: 'br-1', serviceIds: ['sv-1'], staffId: 'st-1' });
+        expect(await screen.findByLabelText('Шаг 2 из 3: Время')).toBeTruthy();
         expect(screen.getByTestId('booking-context')).toBeTruthy();
         expect(screen.getByText(/Low Fade/)).toBeTruthy();
         expect(screen.getByText(' · Центр')).toBeTruthy();
         expect(screen.queryByText('Назад')).toBeNull();
     });
 
-    test('one branch: the flow has four steps and the context line has no branch', async () => {
-        renderStep(<BookingStep2Service />, { branches: [TWO_BRANCHES[0]] });
-        expect(await screen.findByLabelText('Шаг 1 из 4: Услуга')).toBeTruthy();
+    test('one branch: «Проверка» is 3 of 3 and the context line has no branch', async () => {
+        renderStep(<BookingStep6Confirm />, { branches: [TWO_BRANCHES[0]], branchId: 'br-1', serviceIds: ['sv-1'], staffId: 'st-1', date: '2026-12-09', slot: SLOT_MORNING });
+        expect(await screen.findByLabelText('Шаг 3 из 3: Проверка')).toBeTruthy();
         expect(screen.queryByText(' · Центр')).toBeNull();
     });
 });
@@ -241,23 +241,25 @@ describe('«Время»', () => {
         await waitFor(() => expect(today.props.accessibilityState).toEqual(expect.objectContaining({ selected: true })));
     });
 
-    test('grouped slots; choosing one shows «Ср, 9 декабря • 10:00–11:00» and enables «Дальше»', async () => {
+    test('grouped slots; choosing one slides up the summary bar «9 дек. • 10:00–11:00» with «Дальше»', async () => {
         mockSlots = [SLOT_MORNING, SLOT_EVENING];
         renderStep(<BookingStep5Time />, { branchId: 'br-1', serviceIds: ['sv-1'], staffId: 'st-1', date: '2026-12-09' });
         expect(await screen.findByText('Утро')).toBeTruthy();
         expect(screen.getByText('Вечер')).toBeTruthy();
         expect(screen.queryByText('День')).toBeNull();
-        expect(screen.getByTestId('booking-next').props.accessibilityState).toEqual(expect.objectContaining({ disabled: true }));
+        expect(screen.queryByTestId('booking-time-summary')).toBeNull();
         fireEvent.press(screen.getByTestId('booking-slot-st-1:2026-12-09T04:00:00Z'));
-        expect(screen.getByTestId('booking-time-summary').props.children).toBe('Ср, 9 декабря • 10:00–11:00');
-        fireEvent.press(screen.getByTestId('booking-next'));
+        expect(screen.getByText(/^9 дек.( 2026)? • 10:00–11:00$/)).toBeTruthy();
+        expect(screen.getByText('Стрижка · Айгуль')).toBeTruthy();
+        expect(screen.getByText('от 400 сом')).toBeTruthy();
+        fireEvent.press(screen.getByTestId('booking-time-summary-action'));
         expect(mockNav.navigate).toHaveBeenCalledWith('BookingStep6Confirm');
     });
 
     test('a day without free time says so inline; any master offers the next day', async () => {
         renderStep(<BookingStep5Time />, { branchId: 'br-1', serviceIds: ['sv-1'], staffId: 'any', date: '2026-12-09' });
         expect(await screen.findByText('На этот день мест нет')).toBeTruthy();
-        expect(screen.queryByTestId('booking-next')).toBeNull();
+        expect(screen.queryByTestId('booking-time-summary')).toBeNull();
     });
 });
 
@@ -277,9 +279,14 @@ describe('«Проверка»', () => {
         fireEvent.press(screen.getByLabelText('Изменить: Когда'));
         expect(mockNav.popTo).toHaveBeenCalledWith('BookingStep5Time');
         fireEvent.press(screen.getByLabelText('Изменить: Мастер'));
-        expect(mockNav.popTo).toHaveBeenCalledWith('BookingStep3Staff');
+        expect(mockNav.popTo).toHaveBeenCalledWith('BookingStep5Time', { sheet: 'master' });
         fireEvent.press(screen.getByLabelText('Изменить: Где'));
-        expect(mockNav.popTo).toHaveBeenCalledWith('Booking', { slug: 'low-fade' });
+        expect(mockNav.popTo).toHaveBeenCalledWith('BookingStep5Time', { sheet: 'branch' });
+        // Услуга: back to the salon page with the services, master and day.
+        fireEvent.press(screen.getByLabelText('Изменить: Услуга'));
+        expect(mockNav.popTo).toHaveBeenCalledWith('Business', {
+            slug: 'low-fade', previewName: 'Low Fade', branch: 'br-1', service: ['sv-1'], staff: 'st-1', day: '2026-12-09',
+        });
     });
 
     test('«Записаться» calls the create mock; success opens «Вы записаны» in place of the flow', async () => {

@@ -4,14 +4,16 @@ import type { MobileI18nKey } from '../../i18n';
 import type { RootStackParamList } from '../../navigation/types';
 
 /**
- * The booking flow (client design D1, docs/design/CLIENT_DESIGN_DIRECTION.md §4.4): Филиал → Услуга →
- * Мастер → Время → Проверка. The branch step is skipped when the salon has one branch. Route names are
- * kept from the six-step flow: `BookingStep5Time` is the «Время» step (day strip and slots on one
- * screen) and `BookingStep6Confirm` the «Проверка» step.
+ * The booking flow of direction C (docs/design/CLIENT_DESIGN_DIRECTION.md §4.1, §4.3): services are
+ * chosen on the salon page, then «Время» (master and branch as chips) → «Проверка» → «Вы записаны».
+ * The progress line has three steps — Услуги (done on the salon page) → Время → Проверка. Route names
+ * are kept from the six-step flow: `BookingStep5Time` is «Время», `BookingStep6Confirm` «Проверка».
+ * The old branch, service and master steps stay registered (no client entry opens them) until M9.
  */
 export type BookingStepKey = 'branch' | 'service' | 'staff' | 'time' | 'review';
 
-export const BOOKING_STEPS: readonly BookingStepKey[] = ['branch', 'service', 'staff', 'time', 'review'];
+/** The three progress steps; the old choice steps count as the first («Услуги»). */
+export const BOOKING_STEPS: readonly BookingStepKey[] = ['service', 'time', 'review'];
 
 export const BOOKING_STEP_TITLES: Record<BookingStepKey, MobileI18nKey> = {
     branch: 'booking.step.branch',
@@ -21,11 +23,10 @@ export const BOOKING_STEP_TITLES: Record<BookingStepKey, MobileI18nKey> = {
     review: 'booking.step.review',
 };
 
-/** The 1-based position of a step and the number of steps; without a branch choice the flow has four. */
-export function bookingStepPosition(step: BookingStepKey, singleBranch: boolean): { current: number; total: number } {
-    const steps = singleBranch ? BOOKING_STEPS.filter((key) => key !== 'branch') : BOOKING_STEPS;
-    const index = steps.indexOf(step);
-    return { current: index < 0 ? 1 : index + 1, total: steps.length };
+/** The 1-based position of a step of three: «Время» 2/3, «Проверка» 3/3 (a11y «Шаг 2 из 3: Время»). */
+export function bookingStepPosition(step: BookingStepKey): { current: number; total: number } {
+    const index = BOOKING_STEPS.indexOf(step);
+    return { current: index < 0 ? 1 : index + 1, total: BOOKING_STEPS.length };
 }
 
 /** The screens of the booking wizard (and the sign-in it may open): none of them outlives a booking. */

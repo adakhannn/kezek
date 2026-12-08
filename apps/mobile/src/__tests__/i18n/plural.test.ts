@@ -34,6 +34,8 @@ describe('plural forms', () => {
             'billing.current.trialDaysLeft',
             'booking.duration.minutesLong',
             'booking.step2.serviceCount',
+            'booking.time.dayFree',
+            'booking.time.freeCount',
             'cabinet.signOut.pending.message',
             'catalog.branches.new.limit.description',
             'catalog.branches.promotions.usageCount',
@@ -91,6 +93,11 @@ describe('plural forms', () => {
         expect(counted(tRu, 'booking.duration.minutesLong', [1, 3, 30])).toEqual(['1 минута', '3 минуты', '30 минут']);
         expect(counted(tEn, 'booking.duration.minutesLong', [1, 45])).toEqual(['1 minute', '45 minutes']);
         expect(counted(tKy, 'booking.duration.minutesLong', [45])).toEqual(['45 мүнөт']);
+
+        // «Время» (direction C §3.6): the count next to the day heading.
+        expect(counted(tRu, 'booking.time.freeCount', [1, 3, 12, 21])).toEqual(['1 окно', '3 окна', '12 окон', '21 окно']);
+        expect(counted(tKy, 'booking.time.freeCount', [12])).toEqual(['12 бош орун']);
+        expect(counted(tEn, 'booking.time.freeCount', [1, 12])).toEqual(['1 free time', '12 free times']);
 
         // The live queue: the master's line and the shift close warning (docs/WALK_IN_QUEUE.md §4.8).
         expect(counted(tRu, 'queue.peopleWaiting', [1, 2, 5, 21])).toEqual(['Ждёт 1 человек', 'Ждут 2 человека', 'Ждут 5 человек', 'Ждёт 21 человек']);
