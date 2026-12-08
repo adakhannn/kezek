@@ -62,5 +62,5 @@ export default function SalonLogo({ name, uri, size = 56, style, testID }: {
 
 const styles = StyleSheet.create({
     wrap: { alignItems: 'center', justifyContent: 'center', overflow: 'hidden' },
-    letter: { fontFamily: FONT_FAMILY, fontWeight: '700' },
+    letter: { fontFamily: FONT_FAMILY, fontWeight: '600' },
 });

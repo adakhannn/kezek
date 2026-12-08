@@ -80,8 +80,8 @@ export default function Screen({
                 <RefreshControl
                     refreshing={!!refreshing}
                     onRefresh={() => void onRefresh()}
-                    tintColor={colors.accent.indigo}
-                    colors={[colors.accent.indigo]}
+                    tintColor={colors.accent.fill}
+                    colors={[colors.accent.fill]}
                     progressBackgroundColor={colors.surface.card}
                 />
             ) : undefined}

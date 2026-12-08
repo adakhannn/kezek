@@ -42,7 +42,11 @@ export const layout = {
     maxContentWidth: 640,
 } as const;
 
-/** Corner radii. Cards `lg`, controls `md`, chips and pills `pill`. */
+/**
+ * Corner radii. Direction C (client screens and every new component): `card` 12 for cards, rows,
+ * panels, tiles, buttons and inputs; `chip` 8 for chips, slots, 48 thumbs and status pills;
+ * `sheet` 16 for the top corners of a sheet. `lg` (16) stays for staff/owner cards.
+ */
 export const radii = {
     xs: 6,
     sm: 8,
@@ -51,6 +55,9 @@ export const radii = {
     xl: 20,
     xxl: 28,
     pill: 999,
+    card: 12,
+    chip: 8,
+    sheet: 16,
 } as const;
 
 /**
@@ -63,18 +70,24 @@ export const FONT_FAMILY = 'Geist';
 export const tabular = { fontVariant: ['tabular-nums'] } as const satisfies TextStyle;
 
 /**
- * Type scale (docs/design/CLIENT_DESIGN_DIRECTION.md §2.3). `display` is for a hero line, the
- * success title or the date on booking details; screen titles live in the navigation header.
- * At most three sizes on one card.
+ * Type scale (docs/design/CLIENT_DESIGN_DIRECTION.md §2.3, direction C). `display` is for
+ * «Что сделаем?», «Вы записаны» and the date on booking details; `title` for the salon name on its
+ * page; `time` for a chosen or booked time. Weights 400–600; at most three sizes on one card.
+ * `overline` and `metric` stay for staff/owner screens.
  */
 export const typeScale = {
-    display: { fontFamily: FONT_FAMILY, fontSize: 30, lineHeight: 36, fontWeight: '700', letterSpacing: -0.6 },
-    title: { fontFamily: FONT_FAMILY, fontSize: 22, lineHeight: 28, fontWeight: '700', letterSpacing: -0.2 },
-    headline: { fontFamily: FONT_FAMILY, fontSize: 17, lineHeight: 22, fontWeight: '600', letterSpacing: -0.1 },
+    display: { fontFamily: FONT_FAMILY, fontSize: 28, lineHeight: 34, fontWeight: '600', letterSpacing: -1 },
+    title: { fontFamily: FONT_FAMILY, fontSize: 24, lineHeight: 28, fontWeight: '600', letterSpacing: -0.7 },
+    time: { fontFamily: FONT_FAMILY, fontSize: 20, lineHeight: 24, fontWeight: '600', letterSpacing: -0.4, fontVariant: ['tabular-nums'] },
+    headline: { fontFamily: FONT_FAMILY, fontSize: 17, lineHeight: 22, fontWeight: '600', letterSpacing: -0.17 },
     body: { fontFamily: FONT_FAMILY, fontSize: 15, lineHeight: 22, fontWeight: '400' },
+    bodyMedium: { fontFamily: FONT_FAMILY, fontSize: 15, lineHeight: 22, fontWeight: '500' },
     bodyStrong: { fontFamily: FONT_FAMILY, fontSize: 15, lineHeight: 22, fontWeight: '600' },
+    button: { fontFamily: FONT_FAMILY, fontSize: 15, lineHeight: 20, fontWeight: '600' },
     callout: { fontFamily: FONT_FAMILY, fontSize: 14, lineHeight: 20, fontWeight: '500' },
     caption: { fontFamily: FONT_FAMILY, fontSize: 13, lineHeight: 18, fontWeight: '400' },
+    label: { fontFamily: FONT_FAMILY, fontSize: 12, lineHeight: 16, fontWeight: '500' },
+    micro: { fontFamily: FONT_FAMILY, fontSize: 11, lineHeight: 14, fontWeight: '400', fontVariant: ['tabular-nums'] },
     overline: { fontFamily: FONT_FAMILY, fontSize: 12, lineHeight: 16, fontWeight: '600', letterSpacing: 0.5, textTransform: 'uppercase' },
     metric: { fontFamily: FONT_FAMILY, fontSize: 24, lineHeight: 30, fontWeight: '700', letterSpacing: -0.4 },
 } as const satisfies Record<string, TextStyle>;
@@ -84,7 +97,7 @@ export const text = {
     primary: colors.text.primary,
     secondary: colors.text.secondary,
     tertiary: colors.text.tertiary,
-    onAccent: colors.text.light,
+    onAccent: colors.accent.onFill,
     accent: colors.accent.text,
     danger: colors.tone.danger.fg,
     success: colors.tone.success.fg,

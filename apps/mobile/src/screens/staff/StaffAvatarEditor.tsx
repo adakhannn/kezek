@@ -135,7 +135,7 @@ export function StaffAvatarEditor({ staffId, name, avatarUrl, subtitle }: Props)
                     </View>
                 ) : (
                     <View style={styles.cameraBadge}>
-                        <Ionicons name="camera" size={14} color={colors.text.light} />
+                        <Ionicons name="camera" size={14} color={colors.accent.onFill} />
                     </View>
                 )}
             </Pressable>
@@ -206,7 +206,7 @@ const styles = StyleSheet.create({
     progressWrap: { gap: space.xs, paddingVertical: space.sm },
     status: { ...typeScale.caption, color: colors.text.secondary },
     track: { height: 4, borderRadius: radii.pill, backgroundColor: colors.fill.track, overflow: 'hidden' },
-    fill: { height: 4, borderRadius: radii.pill, backgroundColor: colors.accent.indigo },
+    fill: { height: 4, borderRadius: radii.pill, backgroundColor: colors.accent.fill },
     error: { ...typeScale.caption, color: colors.tone.danger.fg },
     hint: { ...typeScale.caption, color: colors.text.tertiary },
 });

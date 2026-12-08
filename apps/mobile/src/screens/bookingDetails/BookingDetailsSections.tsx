@@ -203,7 +203,7 @@ export function BookingDetailsSections({
                                 <View style={[styles.timelineConnector, step.done && styles.timelineConnectorDone]} />
                             ) : null}
                             <View style={[styles.timelineDot, step.done && styles.timelineDotDone]}>
-                                {step.done ? <Ionicons name="checkmark" size={14} color={colors.text.light} /> : null}
+                                {step.done ? <Ionicons name="checkmark" size={14} color={colors.accent.onFill} /> : null}
                             </View>
                             <Text style={[styles.timelineLabel, step.done && styles.timelineLabelDone]}>{t(step.labelKey)}</Text>
                         </View>

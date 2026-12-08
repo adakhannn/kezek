@@ -82,8 +82,8 @@ export default function ListRow({
                     value={switchValue}
                     onValueChange={onSwitchChange}
                     disabled={disabled}
-                    trackColor={{ true: colors.accent.primary, false: colors.fill.track }}
-                    thumbColor={colors.text.light}
+                    trackColor={{ true: colors.switch.trackOn, false: colors.switch.trackOff }}
+                    thumbColor={switchValue ? colors.switch.thumbOn : colors.switch.thumbOff}
                     accessibilityElementsHidden
                     importantForAccessibility="no"
                 />

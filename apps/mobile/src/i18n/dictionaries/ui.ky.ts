@@ -29,4 +29,9 @@ export const uiKy: Record<keyof typeof uiRu, string> = {
     'ui.avatar.removeFailed': 'Сүрөттү өчүрүү мүмкүн болгон жок. Кайра аракет кылыңыз.',
     'ui.avatar.removeConfirmTitle': 'Сүрөттү өчүрөсүзбү?',
     'ui.avatar.removeConfirmMessage': 'Кардарлар сүрөттүн ордуна баш тамгаларыңызды көрүшөт.',
+    'ui.sheet.close': 'Жабуу',
+    'ui.availability.free': 'Бош: {ranges}',
+    'ui.availability.more': 'жана дагы {count}',
+    'ui.availability.none': 'Бош убакыт жок',
+    'ui.serviceRow.notCombinable': 'Тандалган менен айкалышпайт',
 };

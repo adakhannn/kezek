@@ -10,8 +10,23 @@ export function monogramColors(name: string | null | undefined): MonogramColors 
     return colors.monogram[Math.abs(hash) % colors.monogram.length];
 }
 
-/** The first letter of a salon name for its monogram: «Тестовый бизнес 2» -> «Т». */
+/** Generic words a salon name often starts with; the monogram skips them (direction C §3.8). */
+const GENERIC_WORDS = new Set(['салон', 'красоты', 'барбершоп', 'студия']);
+const QUOTES = /[«»"“”„‟'`’]/g;
+
+function firstLetter(value: string): string | null {
+    const match = value.match(/[\p{L}\p{N}]/u);
+    return match ? match[0].toLocaleUpperCase() : null;
+}
+
+/**
+ * The one letter of a salon's monogram: the first letter of the name after quotes and the words
+ * «салон», «красоты», «барбершоп», «студия» are dropped — «Барбершоп «Тамерлан»» -> «Т»,
+ * «Тестовый бизнес 2» -> «Т». A name made only of those words keeps its own first letter.
+ */
 export function monogramLetter(name: string | null | undefined): string {
-    const match = (name ?? '').trim().match(/[\p{L}\p{N}]/u);
-    return match ? match[0].toLocaleUpperCase() : '?';
+    const raw = (name ?? '').trim();
+    const words = raw.replace(QUOTES, ' ').split(/\s+/).filter(Boolean);
+    const meaningful = words.filter((word) => !GENERIC_WORDS.has(word.toLocaleLowerCase('ru')));
+    return firstLetter(meaningful.join(' ')) ?? firstLetter(raw) ?? '?';
 }

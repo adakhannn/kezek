@@ -1,9 +1,9 @@
 # Mobile UI guide
 
-**Status:** current engineering guidance, reviewed 2026-12-08 (client redesign foundation A0).
+**Status:** current engineering guidance, reviewed 2026-12-08 (direction C «Ритм», package M1: tokens and primitives).
 **Audience:** anyone (people or agents) building or polishing a screen of `apps/mobile`.
 **Prerequisites:** [CONTRIBUTING.md](../../CONTRIBUTING.md); the product-wide visual direction is in [UI_SYSTEM_FOUNDATION.md](../UI_SYSTEM_FOUNDATION.md), and this guide is its concrete mobile implementation. Client screens additionally follow [CLIENT_DESIGN_DIRECTION.md](../design/CLIENT_DESIGN_DIRECTION.md) (it wins there).
-**Source of claims:** the code in `apps/mobile/src/constants/theme.ts`, `apps/mobile/src/constants/colors.ts` and `apps/mobile/src/components/ui/*`, checked by `apps/mobile/src/__tests__/components/designSystem.test.tsx` and `themeContrast.test.ts`.
+**Source of claims:** the code in `apps/mobile/src/constants/theme.ts`, `apps/mobile/src/constants/colors.ts` and `apps/mobile/src/components/ui/*`, checked by `apps/mobile/src/__tests__/components/designSystem.test.tsx`, `clientDesignPrimitives.test.tsx`, `rhythmPrimitives.test.tsx` and `themeContrast.test.ts`.
 **Outcome:** every screen uses the same gutter, rhythm, surfaces, type and controls, so the app reads as one product.
 
 ## 1. The rules in one screen
@@ -12,7 +12,7 @@
 2. **One gutter: 16dp.** `Screen` applies it. Never add `padding: 20/24/26` to a screen container.
 3. **Vertical rhythm:** 24 between sections (`layout.sectionGap`, the `Screen` default), 12 between items of a section, 16 between form fields.
 4. **One card level.** A card never contains a card. Inside a card use rows, separators, `KeyValueRow`, fields. A section title sits on the page, above its card, not inside it.
-5. **At most one primary button per screen** (solid accent `#4f46e5`, white text — no gradient anywhere on buttons). Other actions are `outline`, `ghost`, a `ListRow`, or a `Section` text action.
+5. **At most one primary button per screen** (ink: `#f1f3f6` fill, `#0b0c0f` text — no gradient anywhere on buttons; gate DC1 made this the primary on staff and owner screens too). Other actions are `outline`, `secondary`, `ghost`, `dangerText`, a `ListRow`, or a `Section` text action. An icon inside a primary button uses `colors.accent.onFill`.
 6. **Copy:** short labels (1–2 words for tabs and chips, nouns for section titles). Helper text only when it prevents a mistake ("Квадратное фото до 5 МБ"), never a sentence under every heading. No developer words on client screens ("Live", "Режим данных", "синхронизирован").
 7. **Dates and times are picked, never typed.** `DateField`, `TimeField`, `DateRangeField`, `DateNavigator`. No `YYYY-MM-DD` / `HH:MM` placeholders.
 8. **Units live in the field:** `suffix="сом"`, `suffix="мин"`, `suffix="%"`. Paired values (price from/to, start/end) go side by side in a `FieldRow`.
@@ -27,19 +27,21 @@ Import from `src/constants/theme.ts` (scales) and `src/constants/colors.ts` (pal
 | --- | --- | --- |
 | `space` | `xxs 2 · xs 4 · sm 8 · md 12 · lg 16 · xl 20 · xxl 24 · xxxl 32 · huge 48` | All paddings, margins and gaps. No other numbers. |
 | `layout` | `gutter 16`, `sectionGap 24`, `itemGap 12`, `fieldGap 16`, `tabBarClearance`, `actionBarHeight` | Page structure; `Screen` applies most of it. |
-| `radii` | `xs 6 · sm 8 · md 12 · lg 16 · xl 20 · xxl 28 · pill 999` | Cards `lg`, controls `md`, chips and badges `pill`. |
-| `typeScale` | `display 30/36 · title 22/28 · headline 17/22 · body 15/22 · bodyStrong 15/600 · callout 14/20 · caption 13/18 · overline 12 caps · metric 24`, all in Geist (`FONT_FAMILY`) | `tabular` (`fontVariant: ['tabular-nums']`) for times, prices and day numbers. |
-| `surface` | `canvas < page < card < raised < emphasis`, `overlay` | Depth comes from a lighter fill, not from borders. Page = `surface.page`; a card = `surface.card`; a control inside a card = `colors.fill.input`/`raised`. |
-| `text` | `primary · secondary · tertiary · onAccent · accent · success · warning · danger` | `tertiary` only for meta next to readable text. |
+| `radii` | `card 12 · chip 8 · sheet 16`; legacy `xs 6 · sm 8 · md 12 · lg 16 · xl 20 · xxl 28 · pill 999` | Direction C: cards, rows, panels, tiles, buttons, inputs `card`; chips, slots, 48 thumbs, status pills `chip`; sheet top corners `sheet`. `lg` stays on staff/owner cards. |
+| `typeScale` | `display 28/34 · title 24/28 · time 20/24 tabular · headline 17/22 · bodyStrong 15/600 · bodyMedium 15/500 · body 15/22 · button 15/20 · callout 14/20 · caption 13/18 · label 12/16 · micro 11/14 tabular`, weights 400–600, all in Geist (`FONT_FAMILY`); `overline` and `metric` stay for staff/owner | `tabular` (`fontVariant: ['tabular-nums']`) for times, prices, day numbers and counts. At most three sizes on one card. |
+| `surface` | graphite `canvas #0b0c0f = page < card #15171c < raised #1d2026 = emphasis`, `overlay rgba(0,0,0,.6)` | Depth comes from a lighter fill, not from borders or shadows. Page = `surface.page`; a card = `surface.card`; a pressed row, segmented track, sheet content block or skeleton = `raised`. |
+| `text` | ink `primary #f1f3f6` · ink2 `secondary #a6acb8` · ink3 `tertiary #878d99` · `onAccent` (= on-ink) · `accent` · `success · warning · danger` | `tertiary` only for meta next to readable text. Hairlines: `border.subtle #262a31` (separators, bar tops), `border.light #343943` (hairline strong: outline controls). |
 | `colors.tone.<accent/success/warning/danger/info/neutral>` | `{ fg, bg, border }` | Badges, status pills, tinted icons, error text. Each `fg` is AA on a card and on its own `bg` (tested). |
-| `colors.accent.fill` / `fillPressed` / `onFill` / `text` | `#4f46e5` / `#4338ca` / `#fff` / `#a5b4fc` | The primary button and selected chips, slots and days; `text` for links and text actions on dark. |
-| `colors.selected` | `fill rgba(99,102,241,.16)` · `border #818cf8` | A selected row or card (`OptionRow`). |
+| `colors.accent.fill` / `fillPressed` / `onFill` / `text` | ink `#f1f3f6` / `#d4d8df` / `#0b0c0f` / `#f1f3f6` | The primary button; `text` (weight 600) for text actions («Изменить», «Все акции»). `accent.primary` is the same ink for switches, the tab bar and timelines. |
+| `colors.selected` | `fill #f1f3f6` · `border #f1f3f6` · `onFill #0b0c0f` · `track` | Selection is ink: a chosen chip, segment, day or slot fills with `fill` and its text turns `onFill`; a chosen row (`OptionRow`, `ServiceToggleRow`) keeps its surface and gets a 1.5 dp `border` ring. Never put `text.primary` on `selected.fill`. |
+| `colors.availability` | `free #a888f2 · freeSoft #221b33 · busy #2a2e36 · now #fc9619 · nowText #ffb457` | The logo's colours on a time axis and nowhere else: violet = free time (strip cells, slot text, day bars), orange = now (the strip tick, the word «сегодня»). Violet never means selected. |
+| `colors.switch` | `trackOn · trackOff · thumbOn · thumbOff` | Switches: ink track with a dark thumb when on (pass `thumbColor={on ? thumbOn : thumbOff}`). |
 | `colors.brand.ribbon` | `#fc9619 → #e32790 → #6d35d0` | **Only** the logo, the booking progress line, the success ring and the sign-in mark. Never buttons, cards, borders, text or backgrounds. |
-| `colors.tone.promo` | `{ fg #fdba74, bg, border }` | Promotions only. |
+| `colors.tone.promo` | `{ fg #ff7db8, bg #3a1627, border }` | Magenta = offer: promotions only («Акция», benefit lines, the tag icon). |
 | `colors.monogram` | six muted `{ bg, fg }` pairs | Salon monograms and avatar initials (`monogramColors(name)`). |
-| `colors.gradient.accent` / `accentSoft` | `[from, to]` | Legacy; not used on client screens. Do not add new uses. |
+| `colors.gradient.accent` / `accentSoft`, `tone.accent`, `accent.indigo` | indigo | Legacy; retired on client screens (M6 sweeps the rest). Do not add new uses. |
 | `colors.fill` | `input · track · skeleton · pressed · selected` | Control fills. |
-| `elevation` | `none · card · raised · floating` | Shadows only for floating things (sheet, tab bar, toast). |
+| `elevation` | `none · card · raised · floating` | No shadows on cards (direction C). Shadows only for floating things (tab bar, toast); sheets and bottom bars use a surface fill and a hairline. |
 
 ```tsx
 import { colors } from '../../constants/colors';
@@ -66,8 +68,9 @@ All live in `src/components/ui/` and are re-exported from `src/components/ui/ind
 | `KeyValueRow` | Label – value lines (booking details, payouts) | `emphasis` for a total, `tone` for a colored value; `leading` puts an element before the value (Avatar 32 for «Мастер»), `detail` a grey second line (short address), `onPress` makes the row a 44 dp button with a chevron (branch → map). |
 | `StatTile` + `StatGrid` | KPIs | `StatGrid columns={2|3}`. Value colored by `tone`. Optional `onPress` to drill down. |
 | `Badge` / `StatusPill` | A short label / a record state with a dot | Tones from `colors.tone`. Do not invent new pill styles. |
-| `ChipGroup` | Filters and small single/multi choices | One line that scrolls sideways (bleeds to the screen edges) — chips never wrap into ragged rows. A chip is never wider than the row: a long label wraps to two lines inside it. `layout="wrap"` only for a short fixed set inside a form. Selected chip = filled accent + check. `count` shows a number. |
-| `SegmentedTabs` | 2–4 views of one screen | Labels never wrap (one line, scales down slightly). More than three tabs scroll. Keep labels to one word ("Календарь", "Ресепшен", "Список"). |
+| `ChipGroup` | Filters and small single/multi choices | One line that scrolls sideways (bleeds to the screen edges) — chips never wrap into ragged rows. A chip is never wider than the row: a long label wraps to two lines inside it. `layout="wrap"` only for a short fixed set inside a form. Radius 8, surface + hairline; selected chip = ink fill + on-ink check. `count` shows a number. |
+| `ChoiceChips` | The current choice of the time step that opens its editor | «**Женская стрижка** 1 ч», «Любой мастер ▾»: wrap row, 36 visual / 44 touch, radius 8; each chip is a button. |
+| `SegmentedTabs` | 2–4 views of one screen; the C day switch | Surface track with a hairline, 44 high; the chosen segment sits on the canvas with a hairline-strong ring and ink text (`callout`). No sliding pill. Labels never wrap (one line, scales down slightly). More than three tabs scroll. Keep labels to one word ("Календарь", "Ресепшен", "Список"). |
 | `FormField` | A text field | `label`, `required`, `hint`, `error`, `prefix`/`suffix` units, `multiline`. Built on `Input` (which also gained these props). |
 | `FieldRow` | Two or three short fields side by side | Price from/to, percent master/salon, lat/lon. |
 | `FieldGroup` | A titled block of fields inside a form | Overline title ("НАЗВАНИЕ", "ВРЕМЯ И ЦЕНА"); use several groups instead of one long flat stack. |
@@ -78,24 +81,29 @@ All live in `src/components/ui/` and are re-exported from `src/components/ui/ind
 | `DateNavigator` | Day-by-day stepping **where the website also steps** | ‹ date › + "Сегодня" (its slot stays laid out on today, so the arrows never move); the date label opens the calendar. `step={7}` for weeks, `format` for a custom label. The opsKit `Stepper` (`pickDate` prop) and manageStaff `DateStepper` now open the calendar the same way. |
 | `useNativePicker` | A custom control that needs the picker | `const picker = useNativePicker(); picker.open({ mode, value, onPick })` and render `{picker.sheet}`. |
 | `Avatar` | A person | Photo (`uri`) fading in (180 ms) over initials on a stable muted colour; falls back to initials if the photo fails. Sizes: 32 dense, 40 list, 44 cards, 56–64 headers, 88 profile. `ring` for selected / "you". |
-| `SkeletonList` / `SkeletonCard` / `SkeletonBlock` | Loading | Reanimated pulse; still with reduced motion. |
-| `MotionPressable` | Anything pressable | Scales to 0.97 on press-in (120 ms ease-out), dims instead with reduced motion. `style` styles the inner view — flex on it does nothing to the outer pressable, wrap it in a `View`. `animateColors` fades bg/border changes over 160 ms. |
-| `OptionRow` | A choice in a list of cards (branch, master, service) | Title, `meta`, `detail` (price), `leading` (Avatar). Single choice shows a check, `multiple` a checkbox; selected = `colors.selected` fill + border; selection haptic. |
-| `SalonLogo` | A salon | Logo in a soft square (radius = size/4) or the first-letter monogram on a muted fill; 32 recent, 56 cards, 72 salon page. |
+| `SkeletonList` / `SkeletonCard` / `SkeletonBlock` | Loading | Blocks on `raised`, pulse 1.2 s opacity 0.6 ↔ 1; the pulse stays with reduced motion (it is opacity only). |
+| `MotionPressable` | Anything pressable | Press-in 100 ms ease-out to `scale`: `firm` 0.97 (buttons), `subtle` 0.98 (rows, cards), `small` 0.95 (tiles, slots, day chips, +/✓); springs back on release (220 ms, 0.7). Reduced motion: dims to 0.85 instead. `style` styles the inner view — flex on it does nothing to the outer pressable, wrap it in a `View`; its opacity is the press feedback, so put a dim on an inner view. `animateColors` fades bg/border changes over 160 ms. |
+| `OptionRow` | A choice in a list of cards (branch, master, service) | Title, `meta`, `detail` (price), `leading` (Avatar). Single choice shows a check, `multiple` a checkbox; selected = surface with a 1.5 dp ink ring; selection haptic. |
+| `ServiceToggleRow` | A service on the salon page | Name (2 lines), duration, price, a 40 dp +/✓ toggle; the whole row is a checkbox. Chosen: ink ring + ink ✓ (pop). `notCombinable`: dimmed, no toggle, «Нельзя совместить с выбранным», not tappable. |
+| `SalonThumb` | A salon's square visual (rows 48, salon page 72) | Cover (centre crop) → logo (contained, 6 dp inside) → one-letter monogram; never an empty box; a failed image falls to the next source. Radius 8 at 48, 12 at 72. `onPress` + label for the salon page photo. |
+| `SalonLogo` | A salon (older screens) | Logo in a soft square (radius = size/4) or the first-letter monogram on a muted fill; 32 recent, 56 cards. The monogram skips quotes and «салон», «красоты», «барбершоп», «студия» (`monogramLetter`). |
+| `AvailabilityStrip` | A branch's day rhythm (rows `small`, salon panel and time step `big`) | 30-min cells over the working window: free = tall violet bar, busy = thin line, the orange now tick (today), axis «9 12 15 18 21» (hidden below 280 dp). Data from props (package S / live slots). Reads as «Свободно 14:00–16:00, …» (`formatFreeRanges`); `decorative` inside a row, `showText` on the salon page. `animateOnMount` fills it once (≤ 600 ms). |
+| `SummaryBar` | The bottom action bar of the salon page and the time step | Render only while there is a choice; slides up / down. `inline`: summary + ink button on the right; `stacked`: time + price, caption, full-width button. A region with a polite live summary. |
+| `Sheet` | Master, branch, day and search sheets | Bottom sheet on `Modal`: surface, 16 top corners, scrim, `headline` title, «×» 44, scrolling content; spring up, 180 ms down, drag down to close. Keep it mounted and drive `visible`. |
 | `EnterView` | First appearance of a list item or step content | Fade + 8 dp rise, 220 ms, stagger 30 ms for the first six (`index`). Mount-only, so refreshes do not replay it. Reduced motion: fade only. |
 | `RibbonProgress` | The booking flow progress | 3 dp line, ribbon fill, 280 ms; a `progressbar` named «Шаг 2 из 5: Услуга». |
-| `DayStrip` | Picking a day | 56×64 chips, no words inside (weekday, number, month only where it changes); a day without free time is disabled with a struck-through tertiary number and a full screen-reader label. |
-| `SlotGrid` | Picking a time | Groups (Утро / День / Вечер), 44 dp slots, `columns` per row, tabular digits. |
+| `DayStrip` | Picking a day (the C day ribbon) | 56×72 chips radius 12, no words inside (weekday, number, month only where it changes); `count` draws the free-time bar (violet, min(count/12, 1); `null` = loading skeleton). Chosen day = ink. A day without free time is transparent with a hairline, disabled, its number struck through in ink3, with a full screen-reader label. |
+| `SlotGrid` | Picking a time | Groups (Утро / День / Вечер), 44 dp slots radius 8, violet time on free-soft, chosen = ink; `columns` per row, tabular digits. `layout="rows"` puts the group label in an 86 dp column with hairlines between groups (the C time step). |
 | `SuccessCheck` | The booking-created moment | Ribbon ring + check (ring 420 ms, check spring); fade only with reduced motion. The caller plays `successHaptic()`. |
 | `Logo` | The brand | `variant`: `wordmark` (clients, no «CRM СИСТЕМА»), `mark` (sign-in), `full` (legacy). |
-| `EmptyState` | Nothing here yet | Tinted icon, short title, one line of message, optional action. `compact` inside sections. |
+| `EmptyState` | Nothing here yet | Ink icon 24 in a 48 raised circle, `headline` title, one ink2 `body` line, one action (ink primary when it is the only action on the screen, else outline). `compact` inside sections. |
 | `ErrorState` | A failed read | Defaults to "Не удалось загрузить / Проверьте соединение / Повторить" in the app language; pass `onRetry`. |
 | Toast (`useToast().showToast`) | A short result of an action ("Запись перенесена") | Opaque raised surface with a tone edge, below the navigation header (`layout.headerHeight`), stays for the time its text needs (min 3 s, errors and warnings min 5 s, max 10 s), closes on tap. A form error belongs under its field (`FormField error`), not in a toast. |
 | `ActionBar` | Sticky bottom actions of a stack form or a flow step | One primary + optional secondary (left). Pass as `footer` of `Screen`. **Not on tab screens** (the floating tab bar covers it) — put the save button at the end of the content there. |
 
 ## 3a. Motion and haptics
 
-Tokens in `src/constants/motion.ts` (`press`, `select`, `enter`, `swap`, `progress`, `autoAdvance`, `sheet`, `success`), Reanimated easings `reEasing.out` / `reEasing.inOut` and CSS-transition curves `cssEasing`. New work animates with Reanimated 4 (`react-native-reanimated`): CSS transitions for state changes, layout animations (`motionPresets.ts`) for enter, shared values only for press and gestures. Never animate tab switches, scrolling, refreshes or text; never ease-in.
+Tokens in `src/constants/motion.ts` (direction C §6: `press` with its `release` spring, `pressScale`, `select`, `check`, `strip`, `dayBar`, `enter`, `swap`, `progress`, `autoAdvance`, `sheet`, `headerTitle`, `skeleton`, `success`), Reanimated easings `reEasing.out` / `reEasing.inOut` / `reEasing.strip` and CSS-transition curves `cssEasing`. New work animates with Reanimated 4 (`react-native-reanimated`): CSS transitions for state changes, layout animations (`motionPresets.ts`) for enter, shared values only for press and gestures. Never animate tab switches, scrolling, refreshes or text; never ease-in.
 
 Reduced motion (`useReducedMotion()`): keep opacity and colour, drop translate, scale, stagger and overshoot. Every primitive above already does this.
 

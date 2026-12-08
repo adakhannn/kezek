@@ -42,7 +42,7 @@ export function Chip({ label, selected, onPress, disabled, testID, tone }: {
                 disabled ? ui.disabled : null,
             ]}
         >
-            {selected ? <Ionicons name="checkmark" size={16} color={colors.text.light} /> : null}
+            {selected ? <Ionicons name="checkmark" size={16} color={colors.accent.onFill} /> : null}
             <Text style={[ui.chipText, selected ? ui.chipTextSelected : null]} numberOfLines={1}>{label}</Text>
         </Pressable>
     );
@@ -250,7 +250,7 @@ export const ui = StyleSheet.create({
     chipSelected: { backgroundColor: colors.accent.primary, borderColor: colors.accent.primary },
     chipDanger: { borderColor: colors.tone.danger.border },
     chipText: { fontSize: 14, fontWeight: '500', color: colors.text.secondary },
-    chipTextSelected: { color: colors.text.light, fontWeight: '600' },
+    chipTextSelected: { color: colors.accent.onFill, fontWeight: '600' },
     optionCard: { backgroundColor: colors.surface.card, borderRadius: radii.lg, paddingHorizontal: space.lg, paddingVertical: space.xs },
     stepper: { gap: space.sm },
     stepperRow: { flexDirection: 'row', alignItems: 'center', gap: space.sm },

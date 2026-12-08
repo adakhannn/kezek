@@ -130,7 +130,7 @@ export function renderTabIcon(name: React.ComponentProps<typeof Ionicons>['name'
                 <Ionicons
                     name={name}
                     size={focused ? 20 : 19}
-                    color={focused ? colors.text.light : color}
+                    color={focused ? colors.accent.onFill : color}
                     accessible={false}
                     importantForAccessibility="no"
                 />
@@ -165,7 +165,6 @@ const styles = StyleSheet.create({
         justifyContent: 'center',
     },
     tabIconWrapActive: {
-        backgroundColor: colors.accent.primary,
-        ...colors.shadow.sm,
+        backgroundColor: colors.accent.fill,
     },
 });

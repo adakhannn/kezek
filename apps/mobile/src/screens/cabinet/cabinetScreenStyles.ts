@@ -56,7 +56,7 @@ export const styles = StyleSheet.create({
     },
     tabSelected: { backgroundColor: colors.accent.primary },
     tabLabel: { ...typeScale.callout, color: colors.text.secondary, flexShrink: 1 },
-    tabLabelSelected: { color: colors.text.light, fontWeight: '600' },
+    tabLabelSelected: { color: colors.accent.onFill, fontWeight: '600' },
     tabCount: {
         minWidth: 22,
         paddingHorizontal: space.xs,

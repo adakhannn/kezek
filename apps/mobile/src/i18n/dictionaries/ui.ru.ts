@@ -28,4 +28,9 @@ export const uiRu = {
     'ui.avatar.removeFailed': 'Не удалось удалить фото. Попробуйте ещё раз.',
     'ui.avatar.removeConfirmTitle': 'Удалить фото?',
     'ui.avatar.removeConfirmMessage': 'Клиенты будут видеть инициалы вместо фото.',
+    'ui.sheet.close': 'Закрыть',
+    'ui.availability.free': 'Свободно {ranges}',
+    'ui.availability.more': 'и ещё {count}',
+    'ui.availability.none': 'Свободного времени нет',
+    'ui.serviceRow.notCombinable': 'Нельзя совместить с выбранным',
 } as const;

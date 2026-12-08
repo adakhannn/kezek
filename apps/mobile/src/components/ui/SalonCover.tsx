@@ -12,7 +12,7 @@ import { displayStorageUrl } from '../../lib/supabaseProxy';
  * or after the image fails, so the screen falls back to its logo/monogram layout and still looks
  * finished. The photo fades in over a raised placeholder (180 ms). Decorative for screen readers.
  */
-export default function SalonCover({ uri, radius = radii.lg, style, testID }: {
+export default function SalonCover({ uri, radius = radii.card, style, testID }: {
     uri: string | null | undefined;
     radius?: number;
     style?: StyleProp<ViewStyle>;

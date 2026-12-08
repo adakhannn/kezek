@@ -66,8 +66,8 @@ export function PushNotificationsSwitch({ userId }: { userId: string | undefined
                 value={enabled}
                 disabled={!userId || busy}
                 onValueChange={value => { void onChange(value); }}
-                trackColor={{ false: colors.fill.track, true: colors.accent.primary }}
-                thumbColor={colors.text.light}
+                trackColor={{ false: colors.switch.trackOff, true: colors.switch.trackOn }}
+                thumbColor={enabled ? colors.switch.thumbOn : colors.switch.thumbOff}
             />
         </View>
     );

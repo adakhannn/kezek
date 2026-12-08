@@ -16,25 +16,53 @@ export const colors = {
         telegramButtonText: '#38bdf8',
         whatsAppButtonBorder: '#25D366',
     },
+    /*
+     * Direction C «Ритм» (docs/design/CLIENT_DESIGN_DIRECTION.md §2.1, dark column). Actions and
+     * selection are ink: near-white on graphite. Gate DC1: the same ink primary on staff and owner
+     * screens. `primary` is kept as an alias of the ink fill for switches, the tab bar and timelines.
+     */
     accent: {
-        primary: '#4f46e5',
-        primaryStrong: '#4338ca',
+        primary: '#f1f3f6',
+        primaryStrong: '#d4d8df',
         secondary: '#db2777',
         secondaryStrong: '#be185d',
         indigo: '#6366f1',
         pink: '#ec4899',
-        /** The solid primary action (D2): fill, pressed fill and the text on it. */
-        fill: '#4f46e5',
-        fillPressed: '#4338ca',
-        onFill: '#ffffff',
-        /** Accent as text, links and tap icons on dark surfaces. */
-        text: '#a5b4fc',
+        /** The one primary action: ink fill, pressed fill and the text/icons on it. */
+        fill: '#f1f3f6',
+        fillPressed: '#d4d8df',
+        onFill: '#0b0c0f',
+        /** Text actions («Изменить», «Все акции»): ink, weight 600. */
+        text: '#f1f3f6',
     },
 
-    /** A selected row or card (single and multi choice). */
+    /**
+     * Selection is ink: a single choice fills with `fill` and its text turns `onFill`; a chosen
+     * service row gets a 1.5 dp `border` ring and an ink check.
+     */
     selected: {
-        fill: 'rgba(99, 102, 241, 0.16)',
-        border: '#818cf8',
+        fill: '#f1f3f6',
+        border: '#f1f3f6',
+        onFill: '#0b0c0f',
+        /** A track (day count bar) inside a selected chip: on-ink at 30 %. */
+        track: 'rgba(11, 12, 15, 0.3)',
+    },
+
+    /**
+     * The logo's three colours on a time axis, and only there: violet = free time, orange = now.
+     * (Magenta = offer lives in `tone.promo`.) Never "selected", never decoration.
+     */
+    availability: {
+        /** Free cells of a strip, slot text, the day count bar. */
+        free: '#a888f2',
+        /** Slot fill. */
+        freeSoft: '#221b33',
+        /** Busy and past cells, the empty part of a day bar: the track, not information. */
+        busy: '#2a2e36',
+        /** The «now» tick on a strip (non-text only). */
+        now: '#fc9619',
+        /** «сегодня» under the nearest time. */
+        nowText: '#ffb457',
     },
 
     /**
@@ -50,37 +78,43 @@ export const colors = {
         { bg: '#243047', fg: '#e2e8f0' },
     ] as const,
 
+    /** Neutral graphite, darkest first. Depth = a lighter surface on the canvas, no shadows on cards. */
     surface: {
-        canvas: '#030712',
-        page: '#0b1220',
-        card: '#111827',
-        elevated: '#1a2235',
-        emphasis: '#18213a',
-        overlay: 'rgba(3, 7, 18, 0.74)',
+        canvas: '#0b0c0f',
+        page: '#0b0c0f',
+        card: '#15171c',
+        elevated: '#1d2026',
+        emphasis: '#1d2026',
+        overlay: 'rgba(0, 0, 0, 0.6)',
     },
 
     text: {
-        primary: '#f3f4f6',
-        secondary: '#9ca3af',
-        tertiary: '#8692a6',
-        muted: '#8692a6',
+        /** ink: names, times, prices, headings. */
+        primary: '#f1f3f6',
+        /** ink2: meta lines, durations. */
+        secondary: '#a6acb8',
+        /** ink3: axis labels, captions next to readable text. */
+        tertiary: '#878d99',
+        muted: '#878d99',
         light: '#ffffff',
-        dark: '#111827',
-        inverse: '#0f1522',
-        dangerButton: '#111827',
+        dark: '#0b0c0f',
+        inverse: '#0b0c0f',
+        dangerButton: '#0b0c0f',
     },
 
     border: {
-        subtle: '#243047',
-        light: '#374151',
-        dark: '#1f2937',
-        strong: '#4b5563',
+        /** hairline: separators, the top line of a dock or bar. */
+        subtle: '#262a31',
+        /** hairline strong: outline controls (outline button, +, segmented). */
+        light: '#343943',
+        dark: '#1d2026',
+        strong: '#4a505b',
     },
 
     separator: {
-        subtle: '#243047',
-        default: '#374151',
-        strong: '#4b5563',
+        subtle: '#262a31',
+        default: '#343943',
+        strong: '#4a505b',
     },
 
     status: {
@@ -112,11 +146,11 @@ export const colors = {
         danger: { fg: '#f87171', bg: 'rgba(239, 68, 68, 0.14)', border: 'rgba(248, 113, 113, 0.45)' },
         info: { fg: '#7dd3fc', bg: 'rgba(56, 189, 248, 0.14)', border: 'rgba(125, 211, 252, 0.4)' },
         neutral: { fg: '#cbd5e1', bg: 'rgba(148, 163, 184, 0.12)', border: 'rgba(148, 163, 184, 0.3)' },
-        /** Promotions only («-20%», gift). */
-        promo: { fg: '#fdba74', bg: 'rgba(249, 115, 22, 0.14)', border: 'rgba(253, 186, 116, 0.4)' },
+        /** Promotions only («Акция», «-20%», gift): magenta = offer. */
+        promo: { fg: '#ff7db8', bg: '#3a1627', border: 'rgba(255, 125, 184, 0.4)' },
     },
 
-    /** The brand gradient (primary CTA, active avatar ring, hero accents): [from, to]. */
+    /** Legacy indigo-pink gradient (`Card variant="accent"` only). Not on client screens (direction C). */
     gradient: {
         accent: ['#4f46e5', '#db2777'] as const,
         accentSoft: ['rgba(79, 70, 229, 0.22)', 'rgba(219, 39, 119, 0.14)'] as const,
@@ -124,18 +158,28 @@ export const colors = {
 
     /** Fills of controls inside a surface (inputs, tracks, skeleton blocks, pressed rows). */
     fill: {
-        input: '#0f1729',
-        track: '#1f2937',
-        skeleton: '#1a2235',
-        skeletonHighlight: '#243047',
-        pressed: 'rgba(148, 163, 184, 0.08)',
-        selected: 'rgba(99, 102, 241, 0.14)',
-        /** A count pill on a selected (accent-filled) chip or tab. */
-        onAccent: 'rgba(255, 255, 255, 0.22)',
+        input: '#101216',
+        track: '#262a31',
+        /** Skeleton blocks sit on `raised`. */
+        skeleton: '#1d2026',
+        skeletonHighlight: '#262a31',
+        pressed: 'rgba(241, 243, 246, 0.06)',
+        /** A quiet selected tint for legacy option cards; client selection is ink (`selected`). */
+        selected: 'rgba(241, 243, 246, 0.08)',
+        /** A count pill on a selected (ink-filled) chip or tab. */
+        onAccent: 'rgba(11, 12, 15, 0.16)',
+    },
+
+    /** Switches: an ink track when on carries a dark thumb; the off track a light one. */
+    switch: {
+        trackOn: '#f1f3f6',
+        trackOff: '#262a31',
+        thumbOn: '#0b0c0f',
+        thumbOff: '#f1f3f6',
     },
 
     interactive: {
-        focusRing: '#7c78ff',
+        focusRing: '#f1f3f6',
         disabledOpacity: 0.7,
         pressedOpacity: 0.85,
     },
@@ -196,15 +240,15 @@ export const colors = {
         hoverTo: '#be185d',
     },
     background: {
-        primary: '#030712',
-        secondary: '#111827',
-        tertiary: '#1f2937',
-        dark: '#111827',
-        darkSecondary: '#1f2937',
+        primary: '#0b0c0f',
+        secondary: '#15171c',
+        tertiary: '#1d2026',
+        dark: '#15171c',
+        darkSecondary: '#1d2026',
         gradient: {
-            from: '#030712',
-            via: '#111827',
-            to: 'rgba(30, 27, 75, 0.3)',
+            from: '#0b0c0f',
+            via: '#15171c',
+            to: 'rgba(29, 32, 38, 0.3)',
         },
     },
 };

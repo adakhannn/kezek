@@ -220,7 +220,7 @@ export default function RoleApplicationScreen() {
                     />
                     {selected ? (
                         <View style={[styles.option, styles.optionSelected]} accessibilityLabel={selected.name}>
-                            <Ionicons name="checkmark-circle" size={20} color={colors.accent.indigo} />
+                            <Ionicons name="checkmark-circle" size={20} color={colors.accent.fill} />
                             <Text style={styles.optionText} numberOfLines={2}>{selected.name}</Text>
                         </View>
                     ) : searching ? (

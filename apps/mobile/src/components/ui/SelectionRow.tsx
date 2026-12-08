@@ -41,7 +41,7 @@ export function CheckboxRow({ label, hint, checked, onChange, disabled, leading,
             testID={testID}
         >
             <View style={[styles.box, checked ? styles.boxChecked : null]}>
-                {checked ? <Ionicons name="checkmark" size={16} color={colors.text.light} /> : null}
+                {checked ? <Ionicons name="checkmark" size={16} color={colors.accent.onFill} /> : null}
             </View>
             {leading}
             <View style={styles.text}>
@@ -106,8 +106,8 @@ export function SwitchRow({ label, hint, value, onChange, disabled, style, testI
                 value={value}
                 onValueChange={onChange}
                 disabled={disabled}
-                trackColor={{ true: colors.accent.primary, false: colors.fill.track }}
-                thumbColor={colors.text.light}
+                trackColor={{ true: colors.switch.trackOn, false: colors.switch.trackOff }}
+                thumbColor={value ? colors.switch.thumbOn : colors.switch.thumbOff}
                 accessibilityElementsHidden
                 importantForAccessibility="no"
             />
@@ -186,12 +186,13 @@ const styles = StyleSheet.create({
         gap: space.md,
         paddingHorizontal: space.lg,
         paddingVertical: space.md,
-        borderRadius: radii.lg,
-        borderWidth: 1,
+        borderRadius: radii.card,
+        borderWidth: 1.5,
         borderColor: 'transparent',
         backgroundColor: colors.surface.card,
     },
-    optionSelected: { backgroundColor: colors.selected.fill, borderColor: colors.selected.border },
+    // Direction C: a chosen row keeps its surface and gets an ink ring (1.5 dp) and an ink check.
+    optionSelected: { borderWidth: 1.5, borderColor: colors.selected.border },
     optionTitle: { ...typeScale.bodyStrong, color: colors.text.primary },
     optionDetail: { ...typeScale.callout, color: colors.text.primary, fontVariant: ['tabular-nums'] },
     optionCheck: { width: 24, height: 24, alignItems: 'center', justifyContent: 'center' },

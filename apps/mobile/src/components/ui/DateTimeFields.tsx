@@ -92,7 +92,7 @@ export function useNativePicker(): { open: (options: OpenOptions) => void; sheet
                     minuteInterval={request.minuteInterval}
                     locale={PICKER_LOCALE[locale]}
                     themeVariant="dark"
-                    accentColor={colors.accent.indigo}
+                    accentColor={colors.accent.fill}
                     textColor={colors.text.primary}
                     is24Hour
                 />

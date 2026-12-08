@@ -2,7 +2,7 @@ import { StyleSheet, Text, View, type StyleProp, type ViewStyle } from 'react-na
 
 import { MIN_TOUCH_TARGET } from '../../constants/accessibility';
 import { colors } from '../../constants/colors';
-import { FONT_FAMILY, radii, space, tabular, typeScale } from '../../constants/theme';
+import { radii, space, tabular, typeScale } from '../../constants/theme';
 import { selectionHaptic } from '../../lib/haptics';
 import MotionPressable from './MotionPressable';
 
@@ -10,25 +10,36 @@ import MotionPressable from './MotionPressable';
 export type SlotGridItem = { key: string; label: string; caption?: string | null; accessibilityLabel?: string };
 export type SlotGridGroup = { key: string; label: string; slots: readonly SlotGridItem[] };
 
+/** Width of the part-of-day label column in the `rows` layout. */
+const LABEL_COLUMN = 86;
+const GAP = 6;
+
 /**
- * Free times grouped by part of day (only non-empty groups are passed). Slots are 44 dp high,
- * `columns` per row, with monospaced digits; the chosen one fills with the accent.
+ * Free times grouped by part of day (only non-empty groups are passed) — direction C §3.6. A slot
+ * is 44 dp, radius 8, violet text on the free-soft fill (violet = free time); the chosen one fills
+ * with ink. `stacked` (default) puts each group label above its grid; `rows` puts it in an 86 dp
+ * column on the left with hairlines between groups (the C time step). Digits are tabular.
  */
-export default function SlotGrid({ groups, value, onChange, columns = 4, style, testID }: {
+export default function SlotGrid({ groups, value, onChange, columns = 4, layout = 'stacked', style, testID }: {
     groups: readonly SlotGridGroup[];
     value: string | null;
     onChange: (key: string) => void;
     columns?: number;
+    layout?: 'stacked' | 'rows';
     style?: StyleProp<ViewStyle>;
     testID?: string;
 }) {
     const basis = `${100 / columns}%` as const;
+    const rows = layout === 'rows';
     return (
-        <View style={[styles.groups, style]} testID={testID}>
-            {groups.map((group) => (
-                <View key={group.key} style={styles.group}>
-                    <Text style={styles.groupLabel} accessibilityRole="header">{group.label}</Text>
-                    <View style={styles.grid} accessibilityRole="radiogroup" accessibilityLabel={group.label}>
+        <View style={[rows ? null : styles.groups, style]} testID={testID}>
+            {groups.map((group, groupIndex) => (
+                <View
+                    key={group.key}
+                    style={rows ? [styles.groupRow, groupIndex > 0 ? styles.groupRowDivider : null] : styles.group}
+                >
+                    <Text style={[styles.groupLabel, rows ? styles.groupLabelSide : null]} accessibilityRole="header">{group.label}</Text>
+                    <View style={[styles.grid, rows ? styles.gridSide : null]} accessibilityRole="radiogroup" accessibilityLabel={group.label}>
                         {group.slots.map((slot) => {
                             const selected = slot.key === value;
                             return (
@@ -39,6 +50,7 @@ export default function SlotGrid({ groups, value, onChange, columns = 4, style, 
                                             onChange(slot.key);
                                         }}
                                         animateColors
+                                        scale="small"
                                         accessibilityRole="radio"
                                         accessibilityLabel={slot.accessibilityLabel ?? slot.label}
                                         accessibilityState={{ selected, checked: selected }}
@@ -67,21 +79,25 @@ export default function SlotGrid({ groups, value, onChange, columns = 4, style, 
 const styles = StyleSheet.create({
     groups: { gap: space.xl },
     group: { gap: space.sm },
-    groupLabel: { ...typeScale.caption, color: colors.text.secondary },
-    grid: { flexDirection: 'row', flexWrap: 'wrap', marginHorizontal: -space.xs },
-    cell: { paddingHorizontal: space.xs, paddingBottom: space.sm },
+    groupRow: { flexDirection: 'row', paddingVertical: 10 },
+    groupRowDivider: { borderTopWidth: StyleSheet.hairlineWidth, borderTopColor: colors.border.subtle },
+    groupLabel: { ...typeScale.caption, fontWeight: '500', color: colors.text.tertiary },
+    groupLabelSide: { width: LABEL_COLUMN, paddingTop: space.md, paddingRight: space.sm },
+    grid: { flexDirection: 'row', flexWrap: 'wrap', marginHorizontal: -GAP / 2 },
+    gridSide: { flex: 1 },
+    cell: { paddingHorizontal: GAP / 2, paddingBottom: GAP },
     slot: {
         minHeight: MIN_TOUCH_TARGET,
-        borderRadius: radii.md,
-        backgroundColor: colors.surface.card,
+        borderRadius: radii.chip,
+        backgroundColor: colors.availability.freeSoft,
         borderWidth: 1,
-        borderColor: colors.border.subtle,
+        borderColor: colors.availability.freeSoft,
         alignItems: 'center',
         justifyContent: 'center',
         paddingHorizontal: space.xs,
     },
-    slotSelected: { backgroundColor: colors.accent.fill, borderColor: colors.accent.fill },
-    slotText: { fontFamily: FONT_FAMILY, fontSize: 15, lineHeight: 20, fontWeight: '500', color: colors.text.primary, ...tabular },
-    caption: { fontFamily: FONT_FAMILY, fontSize: 12, lineHeight: 16, fontWeight: '400', color: colors.text.secondary, maxWidth: '100%' },
-    slotTextSelected: { color: colors.accent.onFill, fontWeight: '700' },
+    slotSelected: { backgroundColor: colors.selected.fill, borderColor: colors.selected.border },
+    slotText: { ...typeScale.bodyStrong, lineHeight: 20, color: colors.availability.free, ...tabular },
+    caption: { ...typeScale.label, fontWeight: '400', color: colors.text.secondary, maxWidth: '100%' },
+    slotTextSelected: { color: colors.selected.onFill },
 });

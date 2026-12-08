@@ -438,7 +438,7 @@ export default function ManageStaffFinanceScreen() {
                             title={t('manageStaff.staff.finance.clients.add')}
                             onPress={() => startEdit(null)}
                             disabled={locked}
-                            leadingIcon={<Ionicons name="add" size={18} color={colors.text.light} />}
+                            leadingIcon={<Ionicons name="add" size={18} color={colors.accent.onFill} />}
                             fullWidth
                         />
                     ) : null}

@@ -36,6 +36,15 @@ function composite(foreground: string, background: string, alpha: number): strin
     return `#${channels.map((channel) => channel.toString(16).padStart(2, '0')).join('')}`;
 }
 
+/** A fill as it shows on a card: a hex as is, an rgba composited over the card surface. */
+function onCard(fill: string): string {
+    const rgba = /rgba\((\d+),\s*(\d+),\s*(\d+),\s*([\d.]+)\)/.exec(fill);
+    if (!rgba) return fill;
+    const [r, g, b, alpha] = rgba.slice(1).map(Number);
+    const hex = `#${[r, g, b].map((c) => c.toString(16).padStart(2, '0')).join('')}`;
+    return composite(hex, colors.surface.card, alpha);
+}
+
 describe('semantic theme contrast', () => {
     test.each([
         ['primary on page', colors.text.primary, colors.surface.canvas],
@@ -59,11 +68,12 @@ describe('semantic theme contrast', () => {
         expect(contrastRatio(foreground, background)).toBeGreaterThanOrEqual(4.5);
     });
 
-    test('a selected row keeps primary text readable and its border visible (non-text >= 3:1)', () => {
-        const selectedFill = composite('#6366f1', colors.surface.card, 0.16);
-        expect(contrastRatio(colors.text.primary, selectedFill)).toBeGreaterThanOrEqual(4.5);
-        expect(contrastRatio(colors.text.secondary, selectedFill)).toBeGreaterThanOrEqual(4.5);
+    test('a selected row keeps its surface and shows an ink ring (non-text >= 3:1)', () => {
         expect(contrastRatio(colors.selected.border, colors.surface.card)).toBeGreaterThanOrEqual(3);
+        expect(contrastRatio(colors.selected.border, colors.surface.canvas)).toBeGreaterThanOrEqual(3);
+        // Legacy option cards (role application) use the quiet translucent tint.
+        expect(contrastRatio(colors.text.primary, onCard(colors.fill.selected))).toBeGreaterThanOrEqual(4.5);
+        expect(contrastRatio(colors.text.secondary, onCard(colors.fill.selected))).toBeGreaterThanOrEqual(4.5);
     });
 
     test.each(colors.monogram.map((pair, index) => [index, pair.fg, pair.bg]))(
@@ -84,9 +94,77 @@ describe('semantic theme contrast', () => {
 
     test.each(Object.entries(colors.tone))('%s tone text is readable on cards and on its own fill', (_name, tone) => {
         expect(contrastRatio(tone.fg, colors.surface.card)).toBeGreaterThanOrEqual(4.5);
-        const alpha = Number(/,\s*([\d.]+)\)$/.exec(tone.bg)?.[1] ?? 0);
-        const rgb = /rgba\((\d+),\s*(\d+),\s*(\d+)/.exec(tone.bg)!.slice(1).map(Number);
-        const hex = `#${rgb.map((c) => c.toString(16).padStart(2, '0')).join('')}`;
-        expect(contrastRatio(tone.fg, composite(hex, colors.surface.card, alpha))).toBeGreaterThanOrEqual(4.5);
+        expect(contrastRatio(tone.fg, onCard(tone.bg))).toBeGreaterThanOrEqual(4.5);
+    });
+});
+
+/** Direction C «Ритм», the dark column of docs/design/CLIENT_DESIGN_DIRECTION.md §2.1–§2.2. */
+describe('direction C tokens (dark, app)', () => {
+    test('the palette is the spec: graphite surfaces, ink actions, the three logo colours on time', () => {
+        expect(colors.surface).toMatchObject({ canvas: '#0b0c0f', page: '#0b0c0f', card: '#15171c', elevated: '#1d2026', emphasis: '#1d2026' });
+        expect(colors.text).toMatchObject({ primary: '#f1f3f6', secondary: '#a6acb8', tertiary: '#878d99', muted: '#878d99' });
+        expect(colors.border).toMatchObject({ subtle: '#262a31', light: '#343943' });
+        expect(colors.accent).toMatchObject({ fill: '#f1f3f6', fillPressed: '#d4d8df', onFill: '#0b0c0f', text: '#f1f3f6' });
+        expect(colors.selected).toMatchObject({ fill: '#f1f3f6', border: '#f1f3f6', onFill: '#0b0c0f' });
+        expect(colors.availability).toEqual({ free: '#a888f2', freeSoft: '#221b33', busy: '#2a2e36', now: '#fc9619', nowText: '#ffb457' });
+        expect(colors.tone.promo).toMatchObject({ fg: '#ff7db8', bg: '#3a1627' });
+        expect(colors.brand.ribbon).toEqual(['#fc9619', '#e32790', '#6d35d0']);
+    });
+
+    test('no blue-black surface or indigo action is left in the shared tokens', () => {
+        const shared = [colors.surface.canvas, colors.surface.page, colors.surface.card, colors.surface.elevated, colors.accent.fill, colors.accent.primary, colors.accent.text, colors.selected.fill, colors.interactive.focusRing];
+        for (const value of shared) {
+            expect(['#030712', '#0b1220', '#111827', '#1a2235', '#4f46e5', '#4338ca', '#a5b4fc', '#818cf8']).not.toContain(value);
+        }
+    });
+
+    test.each([
+        ['ink on surface', colors.text.primary, colors.surface.card],
+        ['ink on canvas', colors.text.primary, colors.surface.canvas],
+        ['ink on raised', colors.text.primary, colors.surface.elevated],
+        ['ink2 on surface', colors.text.secondary, colors.surface.card],
+        ['ink2 on canvas', colors.text.secondary, colors.surface.canvas],
+        ['ink2 on raised', colors.text.secondary, colors.surface.elevated],
+        ['ink3 on surface', colors.text.tertiary, colors.surface.card],
+        ['ink3 on canvas', colors.text.tertiary, colors.surface.canvas],
+        ['ink3 on raised', colors.text.tertiary, colors.surface.elevated],
+        ['on-ink on ink button', colors.accent.onFill, colors.accent.fill],
+        ['on-ink on pressed ink button', colors.accent.onFill, colors.accent.fillPressed],
+        ['on-selected on ink (selected slot, chip, day)', colors.selected.onFill, colors.selected.fill],
+        ['free on free-soft (slot text)', colors.availability.free, colors.availability.freeSoft],
+        ['ink2 on free-soft (slot caption)', colors.text.secondary, colors.availability.freeSoft],
+        ['now text on surface («сегодня»)', colors.availability.nowText, colors.surface.card],
+        ['promo on surface', colors.tone.promo.fg, colors.surface.card],
+        ['promo on promo-soft', colors.tone.promo.fg, colors.tone.promo.bg],
+        ['text action on surface', colors.accent.text, colors.surface.card],
+        ['outline / secondary button label on raised', colors.text.primary, colors.surface.elevated],
+        ['danger text action on surface', colors.tone.danger.fg, colors.surface.card],
+    ])('text: %s is at least 4.5:1', (_name, foreground, background) => {
+        expect(contrastRatio(foreground, background)).toBeGreaterThanOrEqual(4.5);
+    });
+
+    test.each([
+        ['free cell vs surface', colors.availability.free, colors.surface.card],
+        ['free cell vs busy cell', colors.availability.free, colors.availability.busy],
+        ['now tick vs surface', colors.availability.now, colors.surface.card],
+        ['day bar fill vs its track', colors.availability.free, colors.availability.busy],
+        ['ink ring of a selected row vs surface', colors.selected.border, colors.surface.card],
+        ['switch thumb on its ink track', colors.switch.thumbOn, colors.switch.trackOn],
+        ['switch thumb on its off track', colors.switch.thumbOff, colors.switch.trackOff],
+        ['primary (ink) vs a secondary button (raised)', colors.accent.fill, colors.surface.elevated],
+        ['primary (ink) vs an outline button (surface)', colors.accent.fill, colors.surface.card],
+        ['active tab icon wrap vs the tab bar', colors.accent.fill, colors.surface.card],
+    ])('non-text: %s is at least 3:1', (_name, foreground, background) => {
+        expect(contrastRatio(foreground, background)).toBeGreaterThanOrEqual(3);
+    });
+
+    test('the busy cell is a quiet track on purpose (meaning is carried by height, not colour)', () => {
+        expect(contrastRatio(colors.availability.busy, colors.surface.card)).toBeLessThan(1.5);
+    });
+
+    test('on a selected day chip the count bar still reads: on-ink fill over its 30 % track', () => {
+        const track = composite('#0b0c0f', colors.selected.fill, 0.3);
+        expect(colors.selected.track).toBe('rgba(11, 12, 15, 0.3)');
+        expect(contrastRatio(colors.selected.onFill, track)).toBeGreaterThanOrEqual(3);
     });
 });

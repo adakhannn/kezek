@@ -97,7 +97,7 @@ export default function ManageVisitPackagesScreen() {
         <Button
             title={t('ops.packages.create')}
             onPress={() => { if (!planGate('visit_packages')) navigation.navigate('ManageVisitPackagePlan', routeParams); }}
-            leadingIcon={<Ionicons name="add" size={18} color={colors.text.light} />}
+            leadingIcon={<Ionicons name="add" size={18} color={colors.accent.onFill} />}
             fullWidth
         />
     );

@@ -123,7 +123,7 @@ export default function BranchPromotionsScreen({ route }: Props) {
                     <Button
                         title={t('catalog.branches.promotions.add')}
                         onPress={startCreate}
-                        leadingIcon={<Ionicons name="add" size={18} color={colors.text.light} />}
+                        leadingIcon={<Ionicons name="add" size={18} color={colors.accent.onFill} />}
                         fullWidth
                     />
                     {bizSlug ? (

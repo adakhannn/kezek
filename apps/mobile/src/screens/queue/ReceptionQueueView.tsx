@@ -158,7 +158,7 @@ export default function ReceptionQueueView({
                         title={t('queue.add')}
                         onPress={() => setAdding(true)}
                         fullWidth
-                        leadingIcon={<Ionicons name="person-add-outline" size={20} color={colors.text.light} />}
+                        leadingIcon={<Ionicons name="person-add-outline" size={20} color={colors.accent.onFill} />}
                         testID="queue-add"
                     />
                 ) : null}

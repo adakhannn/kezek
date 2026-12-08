@@ -29,4 +29,9 @@ export const uiEn: Record<keyof typeof uiRu, string> = {
     'ui.avatar.removeFailed': "Couldn't remove the photo. Try again.",
     'ui.avatar.removeConfirmTitle': 'Remove the photo?',
     'ui.avatar.removeConfirmMessage': 'Clients will see your initials instead.',
+    'ui.sheet.close': 'Close',
+    'ui.availability.free': 'Free {ranges}',
+    'ui.availability.more': 'and {count} more',
+    'ui.availability.none': 'No free time',
+    'ui.serviceRow.notCombinable': "Can't be combined with your choice",
 };

@@ -3,7 +3,6 @@ import { StyleSheet, View, type DimensionValue, type StyleProp, type ViewStyle }
 import Animated, {
     cancelAnimation,
     useAnimatedStyle,
-    useReducedMotion,
     useSharedValue,
     withRepeat,
     withSequence,
@@ -11,28 +10,33 @@ import Animated, {
 } from 'react-native-reanimated';
 
 import { colors } from '../../constants/colors';
+import { motion } from '../../constants/motion';
 import { radii, space } from '../../constants/theme';
 import { useLanguage } from '../../i18n';
 
-const PULSE_MS = 650;
+const HALF_PULSE_MS = motion.skeleton.period / 2;
 
-/** One pulsing placeholder block. With reduced motion it stays still. */
+/**
+ * One pulsing placeholder block on `raised`: opacity 0.6 <-> 1 over 1.2 s. The pulse is opacity
+ * only, so it stays with reduced motion (direction C §3.9).
+ */
 export function SkeletonBlock({ width = '100%', height = 14, radius = radii.sm, style }: {
     width?: DimensionValue;
     height?: number;
     radius?: number;
     style?: StyleProp<ViewStyle>;
 }) {
-    const reduceMotion = useReducedMotion();
-    const opacity = useSharedValue(0.55);
+    const opacity = useSharedValue<number>(motion.skeleton.minOpacity);
     useEffect(() => {
-        if (reduceMotion) return undefined;
         opacity.value = withRepeat(
-            withSequence(withTiming(1, { duration: PULSE_MS }), withTiming(0.55, { duration: PULSE_MS })),
+            withSequence(
+                withTiming(1, { duration: HALF_PULSE_MS }),
+                withTiming(motion.skeleton.minOpacity, { duration: HALF_PULSE_MS }),
+            ),
             -1,
         );
         return () => cancelAnimation(opacity);
-    }, [opacity, reduceMotion]);
+    }, [opacity]);
     const pulse = useAnimatedStyle(() => ({ opacity: opacity.value }));
     return (
         <Animated.View

@@ -78,7 +78,7 @@ export default function ChipGroup<T extends string>(props: SingleProps<T> | Mult
             >
                 {selected ? (
                     <Animated.View entering={selectCheckAnimation(reduceMotion)}>
-                        <Ionicons name="checkmark" size={16} color={colors.accent.onFill} />
+                        <Ionicons name="checkmark" size={16} color={colors.selected.onFill} />
                     </Animated.View>
                 ) : null}
                 <Text style={[styles.text, selected ? styles.textSelected : null]} numberOfLines={2}>{option.label}</Text>
@@ -124,15 +124,15 @@ const styles = StyleSheet.create({
         gap: space.xs,
         paddingHorizontal: space.lg,
         paddingVertical: space.xs,
-        borderRadius: radii.pill,
+        borderRadius: radii.chip,
         borderWidth: 1,
         borderColor: colors.border.subtle,
         backgroundColor: colors.surface.card,
     },
-    chipSelected: { backgroundColor: colors.accent.fill, borderColor: colors.accent.fill },
+    chipSelected: { backgroundColor: colors.selected.fill, borderColor: colors.selected.border },
     disabled: { opacity: colors.interactive.disabledOpacity },
     text: { fontFamily: FONT_FAMILY, fontSize: 14, fontWeight: '500', color: colors.text.secondary, flexShrink: 1 },
-    textSelected: { color: colors.accent.onFill, fontWeight: '600' },
+    textSelected: { color: colors.selected.onFill, fontWeight: '600' },
     count: { minWidth: 20, paddingHorizontal: 6, borderRadius: radii.pill, backgroundColor: colors.fill.track, alignItems: 'center' },
     countSelected: { backgroundColor: colors.fill.onAccent },
     countText: { fontFamily: FONT_FAMILY, fontSize: 12, lineHeight: 18, fontWeight: '600', color: colors.text.secondary },

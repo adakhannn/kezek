@@ -1,5 +1,5 @@
 import { Pressable, PressableProps, StyleProp, ViewStyle } from 'react-native';
-import Animated, { type CSSTransitionProperties, useAnimatedStyle, useReducedMotion, useSharedValue, withTiming } from 'react-native-reanimated';
+import Animated, { type CSSTransitionProperties, useAnimatedStyle, useReducedMotion, useSharedValue, withSpring, withTiming } from 'react-native-reanimated';
 
 import { motion, reEasing } from '../../constants/motion';
 
@@ -7,8 +7,8 @@ type MotionPressableProps = PressableProps & {
     children: React.ReactNode;
     /** Styles the inner (animated) view: layout props like `flex` on the pressable itself do nothing. */
     style?: StyleProp<ViewStyle>;
-    /** `firm` (0.97) for buttons, rows and cards; `subtle` (0.985) for large surfaces. */
-    scale?: 'subtle' | 'firm';
+    /** `firm` (0.97) buttons; `subtle` (0.98) rows and cards; `small` (0.95) tiles, slots, day chips, +/✓. */
+    scale?: 'subtle' | 'firm' | 'small';
     /** Fade background and border colour changes over 160 ms (`select`): chips, slots, option rows. */
     animateColors?: boolean;
 };
@@ -19,8 +19,8 @@ const COLOR_TRANSITION: CSSTransitionProperties = {
 };
 
 /**
- * A pressable that answers on press-in: it scales down 120 ms ease-out and commits on press-out.
- * With reduced motion it dims instead of scaling (opacity only).
+ * A pressable that answers on press-in: it scales down 100 ms ease-out and springs back on release
+ * (direction C §6). With reduced motion it dims to 0.85 instead of scaling (opacity only).
  */
 export default function MotionPressable({
     children,
@@ -51,7 +51,9 @@ export default function MotionPressable({
             pressOpacity.value = withTiming(pressed ? motion.press.reducedOpacity : 1, timing);
             return;
         }
-        pressScale.value = withTiming(pressed ? motion.pressScale[scale] : 1, timing);
+        pressScale.value = pressed
+            ? withTiming(motion.pressScale[scale], timing)
+            : withSpring(1, motion.press.release);
     };
 
     return (

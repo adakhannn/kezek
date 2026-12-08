@@ -86,7 +86,7 @@ export function StaffScreenSections({
                     onPress={onOpenShiftQuick}
                     size="lg"
                     fullWidth
-                    leadingIcon={<Ionicons name="time-outline" size={20} color={colors.text.light} />}
+                    leadingIcon={<Ionicons name="time-outline" size={20} color={colors.accent.onFill} />}
                 />
                 <ListGroup inset>
                     {onCreateBooking ? (

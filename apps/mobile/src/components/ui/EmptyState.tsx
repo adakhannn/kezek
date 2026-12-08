@@ -3,7 +3,7 @@ import { Ionicons } from '@expo/vector-icons';
 import { StyleSheet, Text, View, type StyleProp, type ViewStyle } from 'react-native';
 
 import { colors } from '../../constants/colors';
-import { FONT_FAMILY } from '../../constants/theme';
+import { typeScale } from '../../constants/theme';
 
 type EmptyStateProps = {
     icon?: keyof typeof Ionicons.glyphMap;
@@ -11,11 +11,15 @@ type EmptyStateProps = {
     message?: string;
     action?: ReactNode;
     compact?: boolean;
-    /** danger: a failure (ErrorState); accent (default): nothing here yet. */
+    /** danger: a failure (ErrorState); accent (default): nothing here yet (an ink icon on raised). */
     tone?: 'accent' | 'danger';
     style?: StyleProp<ViewStyle>;
 };
 
+/**
+ * Direction C (§3.9): an icon 24 in a 48 raised circle, a `headline` title, one ink2 line and one
+ * action — ink primary when it is the only action on the screen, otherwise outline.
+ */
 export default function EmptyState({
     icon = 'document-text',
     title,
@@ -37,7 +41,7 @@ export default function EmptyState({
                     importantForAccessibility="no"
                     style={[styles.iconWrap, compact && styles.iconWrapCompact, tone === 'danger' && styles.iconWrapDanger]}
                 >
-                    <Ionicons name={icon} size={compact ? 28 : 32} color={tone === 'danger' ? colors.tone.danger.fg : colors.tone.accent.fg} />
+                    <Ionicons name={icon} size={24} color={tone === 'danger' ? colors.tone.danger.fg : colors.text.primary} />
                 </View>
                 <Text importantForAccessibility="no" style={[styles.title, compact && styles.titleCompact]}>
                     {title}
@@ -63,40 +67,28 @@ const styles = StyleSheet.create({
         alignItems: 'center',
     },
     iconWrap: {
-        width: 72,
-        height: 72,
-        borderRadius: 36,
+        width: 48,
+        height: 48,
+        borderRadius: 24,
         alignItems: 'center',
         justifyContent: 'center',
-        backgroundColor: colors.tone.accent.bg,
+        backgroundColor: colors.surface.elevated,
     },
     iconWrapDanger: {
         backgroundColor: colors.tone.danger.bg,
     },
-    iconWrapCompact: {
-        width: 64,
-        height: 64,
-        borderRadius: 32,
-    },
+    iconWrapCompact: {},
     title: {
-        marginTop: colors.layout.space4,
-        fontFamily: FONT_FAMILY,
-        fontSize: 17,
-        lineHeight: 22,
-        fontWeight: '600',
+        marginTop: colors.layout.space3,
+        ...typeScale.headline,
         color: colors.text.primary,
         textAlign: 'center',
     },
-    titleCompact: {
-        fontFamily: FONT_FAMILY,
-        fontSize: 16,
-    },
+    titleCompact: {},
     message: {
         maxWidth: 320,
-        marginTop: colors.layout.space2,
-        fontFamily: FONT_FAMILY,
-        fontSize: 14,
-        lineHeight: 20,
+        marginTop: colors.layout.space1,
+        ...typeScale.body,
         color: colors.text.secondary,
         textAlign: 'center',
     },

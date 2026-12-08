@@ -84,7 +84,7 @@ export default function ServicesScreen({ navigation, route }: Props) {
                         <Button
                             title={t('catalog.services.addService')}
                             onPress={() => openEditor()}
-                            leadingIcon={<Ionicons name="add" size={18} color={colors.text.light} />}
+                            leadingIcon={<Ionicons name="add" size={18} color={colors.accent.onFill} />}
                             fullWidth
                         />
 

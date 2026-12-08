@@ -70,7 +70,7 @@ export default function BranchesScreen({ navigation, route }: Props) {
                             <Button
                                 title={t('catalog.branches.addBranch')}
                                 onPress={add}
-                                leadingIcon={<Ionicons name="add" size={18} color={colors.text.light} />}
+                                leadingIcon={<Ionicons name="add" size={18} color={colors.accent.onFill} />}
                                 fullWidth
                             />
                         ) : null}

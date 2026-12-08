@@ -22,10 +22,11 @@ import type { ProfileScreenData } from './useProfileScreenData';
 
 type Props = { data: ProfileScreenData };
 
-const switchColors = {
-    trackColor: { false: colors.fill.track, true: colors.accent.primary },
-    thumbColor: colors.text.light,
-};
+/** Ink track with a dark thumb when on, a light thumb on the graphite track when off. */
+const switchColors = (on: boolean) => ({
+    trackColor: { false: colors.switch.trackOff, true: colors.switch.trackOn },
+    thumbColor: on ? colors.switch.thumbOn : colors.switch.thumbOff,
+});
 
 /**
  * The header says "Профиль": the screen opens with the person (initials, name, email), then
@@ -115,7 +116,7 @@ export function ProfileScreenSections({ data }: Props) {
                                 value={data.notifyEmail}
                                 onValueChange={data.setNotifyEmail}
                                 accessibilityLabel={t('cabinet.profile.notifications.email')}
-                                {...switchColors}
+                                {...switchColors(data.notifyEmail)}
                             />
                         </View>
 
@@ -142,7 +143,7 @@ export function ProfileScreenSections({ data }: Props) {
                                             disabled={!data.notifyEmail || !item.verified}
                                             accessibilityLabel={item.email}
                                             accessibilityState={{ disabled: !data.notifyEmail || !item.verified }}
-                                            {...switchColors}
+                                            {...switchColors(item.enabled)}
                                         />
                                     </View>
                                 ))
@@ -165,7 +166,7 @@ export function ProfileScreenSections({ data }: Props) {
                                 accessibilityLabel={t('cabinet.profile.notifications.whatsapp')}
                                 accessibilityState={{ disabled: !data.whatsappVerified }}
                                 testID="profile-whatsapp-switch"
-                                {...switchColors}
+                                {...switchColors(data.whatsappVerified && data.notifyWhatsApp)}
                             />
                         </View>
 
@@ -187,7 +188,7 @@ export function ProfileScreenSections({ data }: Props) {
                                 accessibilityLabel={t('parity.notifications.telegram')}
                                 accessibilityState={{ disabled: !data.telegramLinked }}
                                 testID="profile-telegram-switch"
-                                {...switchColors}
+                                {...switchColors(data.telegramLinked && data.notifyTelegram)}
                             />
                         </View>
 

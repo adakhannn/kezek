@@ -169,7 +169,7 @@ export default function ManageStaffListScreen() {
             <Button
                 title={t('manageStaff.staff.addStaff')}
                 onPress={() => navigation.navigate('ManageStaffNew', { bizId: params.bizId, bizName: params.bizName, tz: params.tz })}
-                leadingIcon={<Ionicons name="add" size={18} color={colors.text.light} />}
+                leadingIcon={<Ionicons name="add" size={18} color={colors.accent.onFill} />}
                 fullWidth
             />
 

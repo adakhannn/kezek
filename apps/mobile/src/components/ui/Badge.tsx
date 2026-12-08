@@ -52,7 +52,8 @@ const styles = StyleSheet.create({
         borderRadius: radii.pill,
     },
     badgeMd: { paddingHorizontal: space.md, paddingVertical: 5 },
-    pill: { borderWidth: 1, paddingVertical: 2 },
+    // Direction C: status pills are radius 8, not full (§3.9).
+    pill: { borderWidth: 1, paddingVertical: 2, borderRadius: radii.chip },
     dot: { width: 6, height: 6, borderRadius: 3 },
     text: { fontFamily: FONT_FAMILY, fontSize: 12, lineHeight: 16, fontWeight: '600' },
     textMd: { fontFamily: FONT_FAMILY, fontSize: 13, lineHeight: 17 },

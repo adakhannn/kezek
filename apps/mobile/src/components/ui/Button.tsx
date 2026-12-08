@@ -2,9 +2,17 @@ import { useState, type ReactNode } from 'react';
 import { ActivityIndicator, StyleSheet, Text, View, type TextStyle, type ViewStyle } from 'react-native';
 
 import { colors } from '../../constants/colors';
-import { FONT_FAMILY } from '../../constants/theme';
+import { radii, typeScale } from '../../constants/theme';
 import MotionPressable from './MotionPressable';
 
+/**
+ * Direction C buttons (docs/design/CLIENT_DESIGN_DIRECTION.md §3.9). `primary` is ink — the one
+ * filled action of a screen (DC1: on staff and owner screens too). `outline` = surface with a
+ * hairline-strong ring and ink text; `secondary` = raised fill with a hairline (staff/owner forms);
+ * `ghost` = ink text only; `dangerText` = a destructive text action («Отменить запись»);
+ * `danger` = a filled destructive confirm (dialogs only). Icons passed in should use
+ * `colors.accent.onFill` on a primary button and `colors.text.primary` elsewhere.
+ */
 type ButtonProps = {
     title: string;
     onPress: () => void;
@@ -14,6 +22,7 @@ type ButtonProps = {
         | 'outline'
         | 'ghost'
         | 'danger'
+        | 'dangerText'
         | 'authTelegram';
     size?: 'sm' | 'md' | 'lg';
     loading?: boolean;
@@ -58,6 +67,7 @@ export default function Button({
         variant === 'outline' && styles.outlineText,
         variant === 'ghost' && styles.ghostText,
         variant === 'danger' && styles.dangerText,
+        variant === 'dangerText' && styles.dangerTextOnly,
         variant === 'authTelegram' && styles.authTelegramText,
         textStyle,
     ];
@@ -67,9 +77,11 @@ export default function Button({
             ? colors.accent.onFill
             : variant === 'danger'
               ? colors.text.dangerButton
-              : variant === 'authTelegram'
-                ? colors.auth.telegramButtonText
-                : colors.accent.text;
+              : variant === 'dangerText'
+                ? colors.tone.danger.fg
+                : variant === 'authTelegram'
+                  ? colors.auth.telegramButtonText
+                  : colors.text.primary;
 
     const content = (
         <View style={styles.content}>
@@ -108,7 +120,7 @@ export default function Button({
     );
 
     if (variant === 'primary') {
-        // D2: one solid accent primary everywhere (no gradient). A disabled one is plainly grey.
+        // Direction C: one ink primary everywhere (no gradient). A disabled one is plainly grey.
         const greyedOut = disabled && !loading;
         return (
             <MotionPressable
@@ -143,6 +155,7 @@ export default function Button({
         variant === 'outline' && styles.outline,
         variant === 'ghost' && styles.ghost,
         variant === 'danger' && styles.danger,
+        variant === 'dangerText' && styles.ghost,
         variant === 'authTelegram' && styles.authTelegram,
         isDisabled && styles.disabled,
         style,
@@ -165,7 +178,7 @@ export default function Button({
 
 const styles = StyleSheet.create({
     button: {
-        borderRadius: colors.layout.radiusMd,
+        borderRadius: radii.card,
         alignItems: 'center',
         justifyContent: 'center',
         paddingHorizontal: colors.layout.space6,
@@ -196,12 +209,12 @@ const styles = StyleSheet.create({
         backgroundColor: colors.surface.elevated,
     },
     secondary: {
-        backgroundColor: colors.surface.emphasis,
+        backgroundColor: colors.surface.elevated,
         borderWidth: 1,
         borderColor: colors.border.subtle,
     },
     outline: {
-        backgroundColor: 'transparent',
+        backgroundColor: colors.surface.card,
         borderWidth: 1,
         borderColor: colors.border.light,
     },
@@ -210,7 +223,6 @@ const styles = StyleSheet.create({
     },
     danger: {
         backgroundColor: colors.status.danger,
-        ...colors.shadow.sm,
     },
     authTelegram: {
         backgroundColor: colors.auth.telegramButtonBackground,
@@ -240,17 +252,15 @@ const styles = StyleSheet.create({
         marginRight: colors.layout.space2,
     },
     text: {
-        fontFamily: FONT_FAMILY,
-        fontWeight: '600',
+        ...typeScale.button,
     },
     textSm: {
         fontSize: 14,
     },
-    textMd: {
-        fontSize: 16,
-    },
+    textMd: {},
     textLg: {
-        fontSize: 17,
+        fontSize: 16,
+        lineHeight: 22,
     },
     primaryTextDisabled: {
         color: colors.text.tertiary,
@@ -265,10 +275,13 @@ const styles = StyleSheet.create({
         color: colors.text.primary,
     },
     ghostText: {
-        color: colors.text.secondary,
+        color: colors.accent.text,
     },
     dangerText: {
         color: colors.text.dangerButton,
+    },
+    dangerTextOnly: {
+        color: colors.tone.danger.fg,
     },
     authTelegramText: {
         color: colors.auth.telegramButtonText,

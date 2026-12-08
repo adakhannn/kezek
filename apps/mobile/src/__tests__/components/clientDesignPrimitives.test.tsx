@@ -20,7 +20,7 @@ import SlotGrid from '../../components/ui/SlotGrid';
 import SuccessCheck from '../../components/ui/SuccessCheck';
 import { colors } from '../../constants/colors';
 import { motion } from '../../constants/motion';
-import { FONT_FAMILY, typeScale } from '../../constants/theme';
+import { FONT_FAMILY, radii, typeScale } from '../../constants/theme';
 import { errorHaptic, selectionHaptic, successHaptic } from '../../lib/haptics';
 
 const reducedMotion = useReducedMotion as jest.Mock;
@@ -37,24 +37,70 @@ beforeEach(() => {
 });
 
 describe('tokens', () => {
-    test('the type scale uses Geist and the direction sizes', () => {
-        expect(typeScale.display).toMatchObject({ fontFamily: FONT_FAMILY, fontSize: 30, lineHeight: 36 });
+    test('the type scale uses Geist and the direction C sizes (§2.3), weights 400–600', () => {
+        expect(typeScale.display).toMatchObject({ fontFamily: FONT_FAMILY, fontSize: 28, lineHeight: 34, fontWeight: '600' });
+        expect(typeScale.title).toMatchObject({ fontSize: 24, lineHeight: 28, fontWeight: '600' });
+        expect(typeScale.time).toMatchObject({ fontSize: 20, lineHeight: 24, fontWeight: '600', fontVariant: ['tabular-nums'] });
+        expect(typeScale.headline).toMatchObject({ fontSize: 17, lineHeight: 22, fontWeight: '600' });
+        expect(typeScale.bodyMedium).toMatchObject({ fontSize: 15, lineHeight: 22, fontWeight: '500' });
+        expect(typeScale.button).toMatchObject({ fontSize: 15, lineHeight: 20, fontWeight: '600' });
+        expect(typeScale.callout).toMatchObject({ fontSize: 14, lineHeight: 20, fontWeight: '500' });
+        expect(typeScale.label).toMatchObject({ fontSize: 12, lineHeight: 16, fontWeight: '500' });
+        expect(typeScale.micro).toMatchObject({ fontSize: 11, lineHeight: 14, fontVariant: ['tabular-nums'] });
         expect(typeScale.body).toMatchObject({ fontFamily: 'Geist', fontSize: 15, lineHeight: 22 });
         expect(typeScale.caption).toMatchObject({ fontSize: 13, lineHeight: 18 });
     });
 
-    test('the ribbon is the logo gradient and the primary fill is solid indigo', () => {
+    test('the ribbon is the logo gradient and the primary fill is ink', () => {
         expect(colors.brand.ribbon).toEqual(['#fc9619', '#e32790', '#6d35d0']);
-        expect(colors.accent.fill).toBe('#4f46e5');
-        expect(colors.accent.fillPressed).toBe('#4338ca');
+        expect(colors.accent.fill).toBe('#f1f3f6');
+        expect(colors.accent.fillPressed).toBe('#d4d8df');
+        expect(colors.accent.onFill).toBe('#0b0c0f');
+    });
+
+    test('radii and motion tokens of direction C', () => {
+        expect(radii).toMatchObject({ card: 12, chip: 8, sheet: 16, lg: 16 });
+        expect(motion.pressScale).toEqual({ subtle: 0.98, firm: 0.97, small: 0.95 });
+        expect(motion.press).toMatchObject({ duration: 100, reducedOpacity: 0.85, release: { duration: 220, dampingRatio: 0.7 } });
+        expect(motion.sheet).toMatchObject({ duration: 300, dampingRatio: 0.8, leaveDuration: 180 });
+        expect(motion.strip).toMatchObject({ cellDuration: 320, stagger: 10, maxTotal: 600 });
+        expect(motion.skeleton).toEqual({ period: 1200, minOpacity: 0.6 });
     });
 });
 
-describe('Button (D2: solid primary)', () => {
-    test('the primary button is one solid accent fill with white text, no gradient', () => {
+describe('Button (direction C: ink primary)', () => {
+    test('the primary button is one solid ink fill with dark text, radius 12, no gradient', () => {
         render(<Button title="Записаться" onPress={jest.fn()} testID="cta" />);
-        expect(innerStyle('cta')).toMatchObject({ backgroundColor: colors.accent.fill });
-        expect(StyleSheet.flatten(screen.getByText('Записаться').props.style)).toMatchObject({ color: '#ffffff' });
+        expect(innerStyle('cta')).toMatchObject({ backgroundColor: colors.accent.fill, borderRadius: 12, minHeight: 48 });
+        expect(StyleSheet.flatten(screen.getByText('Записаться').props.style)).toMatchObject({ color: '#0b0c0f', fontSize: 15, fontWeight: '600' });
+    });
+
+    test('outline, secondary, ghost and danger text read as clearly not primary', () => {
+        render(
+            <>
+                <Button title="Перенести" variant="outline" onPress={jest.fn()} testID="outline" />
+                <Button title="Сохранить черновик" variant="secondary" onPress={jest.fn()} testID="secondary" />
+                <Button title="На главную" variant="ghost" onPress={jest.fn()} testID="ghost" />
+                <Button title="Отменить запись" variant="dangerText" onPress={jest.fn()} testID="danger" />
+            </>,
+        );
+        expect(innerStyle('outline')).toMatchObject({ backgroundColor: colors.surface.card, borderWidth: 1, borderColor: colors.border.light });
+        expect(innerStyle('secondary')).toMatchObject({ backgroundColor: colors.surface.elevated, borderColor: colors.border.subtle });
+        expect(innerStyle('ghost').backgroundColor).toBe('transparent');
+        expect(innerStyle('danger').backgroundColor).toBe('transparent');
+        for (const id of ['outline', 'secondary', 'ghost', 'danger']) {
+            expect(innerStyle(id).backgroundColor).not.toBe(colors.accent.fill);
+        }
+        expect(StyleSheet.flatten(screen.getByText('Перенести').props.style).color).toBe(colors.text.primary);
+        expect(StyleSheet.flatten(screen.getByText('На главную').props.style).color).toBe(colors.accent.text);
+        expect(StyleSheet.flatten(screen.getByText('Отменить запись').props.style).color).toBe(colors.tone.danger.fg);
+    });
+
+    test('a pressed primary darkens slightly', () => {
+        const view = render(<Button title="Дальше" onPress={jest.fn()} testID="cta" />);
+        fireEvent(screen.getByTestId('cta'), 'pressIn');
+        view.rerender(<Button title="Дальше" onPress={jest.fn()} testID="cta" />);
+        expect(innerStyle('cta').backgroundColor).toBe(colors.accent.fillPressed);
     });
 
     test('a loading button keeps its label (and so its width) and shows a spinner', () => {
@@ -247,7 +293,8 @@ describe('OptionRow', () => {
         const row = screen.getByRole('radio');
         expect(row.props.accessibilityState).toMatchObject({ selected: true });
         expect(row.props.accessibilityLabel).toBe('Филиал 1, ул. Ленина, 1');
-        expect(innerStyle('opt')).toMatchObject({ backgroundColor: colors.selected.fill, borderColor: colors.selected.border });
+        // A chosen row keeps its surface (text stays readable) and gets the ink ring.
+        expect(innerStyle('opt')).toMatchObject({ backgroundColor: colors.surface.card, borderColor: colors.selected.border, borderWidth: 1.5 });
         fireEvent.press(row);
         expect(onPress).toHaveBeenCalled();
         rerender(<OptionRow title="Стрижка" detail="300 сом" multiple selected={false} onPress={onPress} />);

@@ -2,7 +2,7 @@ import { Pressable, ScrollView, StyleSheet, Text, View } from 'react-native';
 
 import { MIN_TOUCH_TARGET } from '../constants/accessibility';
 import { colors } from '../constants/colors';
-import { FONT_FAMILY, layout, radii, space } from '../constants/theme';
+import { layout, radii, space, typeScale } from '../constants/theme';
 
 type Tab<T extends string> = { key: T; label: string };
 
@@ -21,7 +21,15 @@ type Props<T extends string> = {
     compact?: boolean;
 };
 
-/** Two to four mutually exclusive views of one screen (upcoming / past, today / upcoming). */
+/** Segment padding inside the track; with it a 38 dp segment is a 44 dp control and touch target. */
+const TRACK_PADDING = 3;
+const SEGMENT_HEIGHT = MIN_TOUCH_TARGET - TRACK_PADDING * 2;
+
+/**
+ * Two to four mutually exclusive views of one screen (upcoming / past, today / upcoming).
+ * Direction C segmented look (§3.2): a surface track with a hairline, the chosen segment lifts to
+ * the canvas with a hairline-strong ring and ink text. Selection changes colour only — no sliding.
+ */
 export default function SegmentedTabs<T extends string>({ tabs, value, onChange, testID, scrollable, compact = false }: Props<T>) {
     const scroll = !compact && (scrollable ?? tabs.length > 3);
     const items = tabs.map((tab) => {
@@ -33,7 +41,7 @@ export default function SegmentedTabs<T extends string>({ tabs, value, onChange,
                 accessibilityRole="tab"
                 accessibilityState={{ selected }}
                 accessibilityLabel={tab.label}
-                hitSlop={compact ? { top: 4, bottom: 4 } : undefined}
+                hitSlop={compact ? { top: 4, bottom: 4 } : { top: TRACK_PADDING, bottom: TRACK_PADDING }}
                 style={[styles.tab, compact ? styles.tabCompact : scroll ? styles.tabScroll : styles.tabFill, selected ? styles.tabSelected : null]}
                 testID={testID ? `${testID}-${tab.key}` : undefined}
             >
@@ -73,36 +81,39 @@ export default function SegmentedTabs<T extends string>({ tabs, value, onChange,
 const styles = StyleSheet.create({
     wrap: {
         flexDirection: 'row',
-        padding: space.xs,
-        gap: space.xs,
-        borderRadius: radii.lg,
+        padding: TRACK_PADDING - 1,
+        gap: 0,
+        borderRadius: radii.card,
+        borderWidth: 1,
+        borderColor: colors.border.subtle,
         backgroundColor: colors.surface.card,
     },
     wrapSpaced: { marginBottom: space.lg },
-    wrapCompact: { alignSelf: 'flex-start', padding: 2, gap: 2, borderRadius: radii.md },
+    wrapCompact: { alignSelf: 'flex-start', padding: 1, borderRadius: radii.chip },
     scrollBleed: { flexGrow: 0, marginHorizontal: -layout.gutter, marginBottom: space.lg },
     scrollContent: { paddingHorizontal: layout.gutter },
     tab: {
-        minHeight: MIN_TOUCH_TARGET,
+        minHeight: SEGMENT_HEIGHT,
         alignItems: 'center',
         justifyContent: 'center',
-        borderRadius: radii.md,
+        borderRadius: radii.card - TRACK_PADDING,
+        borderWidth: 1,
+        borderColor: 'transparent',
         paddingHorizontal: space.md,
     },
     tabFill: { flex: 1 },
-    tabCompact: { minHeight: 36, paddingHorizontal: space.lg, borderRadius: radii.sm },
+    tabCompact: { minHeight: 34, paddingHorizontal: space.lg, borderRadius: radii.chip - 1 },
     tabScroll: { paddingHorizontal: space.lg },
     tabSelected: {
-        backgroundColor: colors.accent.fill,
+        backgroundColor: colors.surface.canvas,
+        borderColor: colors.border.light,
     },
     label: {
-        fontFamily: FONT_FAMILY,
-        fontSize: 15,
-        fontWeight: '600',
+        ...typeScale.callout,
         color: colors.text.secondary,
     },
-    labelCompact: { fontSize: 14, fontWeight: '500' },
+    labelCompact: {},
     labelSelected: {
-        color: colors.accent.onFill,
+        color: colors.text.primary,
     },
 });

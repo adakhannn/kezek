@@ -158,8 +158,8 @@ export function ShiftQuickSections({
                 <RefreshControl
                     refreshing={refreshing}
                     onRefresh={() => void onRefresh()}
-                    tintColor={colors.accent.indigo}
-                    colors={[colors.accent.indigo]}
+                    tintColor={colors.accent.fill}
+                    colors={[colors.accent.fill]}
                     progressBackgroundColor={colors.surface.card}
                 />
             )}
@@ -244,7 +244,7 @@ export function ShiftQuickSections({
                         loading={isOpening}
                         size="lg"
                         fullWidth
-                        leadingIcon={<Ionicons name="play" size={18} color={colors.text.light} />}
+                        leadingIcon={<Ionicons name="play" size={18} color={colors.accent.onFill} />}
                     />
                 ) : null}
             </Card>
@@ -329,7 +329,7 @@ export function ShiftQuickSections({
                         onPress={() => addClientActions.setShowAddClient(true)}
                         size="lg"
                         fullWidth
-                        leadingIcon={<Ionicons name="add" size={20} color={colors.text.light} />}
+                        leadingIcon={<Ionicons name="add" size={20} color={colors.accent.onFill} />}
                     />
                 ) : (
                     <Section title={t(isEditingClient ? 'staff.shiftQuick.editTitle' : 'staff.shiftQuick.addTitle')}>
@@ -545,7 +545,7 @@ export function ShiftQuickSections({
                         loading={isClosing}
                         variant="danger"
                         fullWidth
-                        leadingIcon={<Ionicons name="stop" size={18} color={colors.text.light} />}
+                        leadingIcon={<Ionicons name="stop" size={18} color={colors.text.dangerButton} />}
                     />
                 </View>
             ) : null}

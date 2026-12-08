@@ -156,6 +156,6 @@ const styles = StyleSheet.create({
         borderRadius: 20,
         alignItems: 'center',
         justifyContent: 'center',
-        backgroundColor: colors.selected.fill,
+        backgroundColor: colors.surface.elevated,
     },
 });
