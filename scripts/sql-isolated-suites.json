@@ -62,5 +62,6 @@
   "test-audience-split-isolated.cjs",
   "test-ratings-v2-isolated.cjs",
   "test-review-requests-isolated.cjs",
-  "test-business-cover-isolated.cjs"
+  "test-business-cover-isolated.cjs",
+  "test-booking-absence-guard.mjs"
 ]

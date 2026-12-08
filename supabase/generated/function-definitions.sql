@@ -4645,8 +4645,20 @@ CREATE OR REPLACE FUNCTION public.check_explicit_schedule_booking()
  SECURITY DEFINER
  SET search_path TO 'public'
 AS $function$
+declare business_tz text;
 begin
     perform 1 from public.staff where id=new.staff_id for update;
+    if new.status::text in ('hold','confirmed','paid')
+        and (TG_OP='INSERT' or new.start_at is distinct from old.start_at or new.end_at is distinct from old.end_at
+             or new.staff_id is distinct from old.staff_id
+             or old.status::text not in ('hold','confirmed','paid'))
+    then
+        business_tz:=coalesce((select nullif(btrim(b.tz),'') from public.businesses b where b.id=new.biz_id),'Asia/Bishkek');
+        if exists(select 1 from public.staff_time_off t where t.staff_id=new.staff_id and t.cancelled_at is null
+            and new.start_at<((t.date_to+1)::timestamp at time zone business_tz)
+            and new.end_at>(t.date_from::timestamp at time zone business_tz))
+            then raise exception 'SCHEDULE_OUTSIDE_WORKING_HOURS'; end if;
+    end if;
     if new.status::text in ('hold','confirmed','paid')
         and exists(select 1 from public.staff_schedule_versions where staff_id=new.staff_id)
         and (TG_OP='INSERT' or new.start_at is distinct from old.start_at or new.end_at is distinct from old.end_at

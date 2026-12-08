@@ -487,6 +487,7 @@ jobs:
           - test-ratings-v2-isolated.cjs
           - test-review-requests-isolated.cjs
           - test-business-cover-isolated.cjs
+          - test-booking-absence-guard.mjs
     steps:
       - name: Checkout
         uses: actions/checkout@v4

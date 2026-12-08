@@ -47,7 +47,8 @@ function baselineTrigger(baseline, name, table) {
 }
 
 // Explicit schedules (publication, versions, absences, home transfers, branch hours) and the guards
-// on bookings and legacy rules. None changed after the prod baseline except grants (20261119050000).
+// on bookings and legacy rules. None changed after the prod baseline except grants (20261119050000) and
+// check_explicit_schedule_booking, redefined by 20261223090000_booking_absence_guard (applied below).
 const SCHEDULE_FUNCTIONS = [
     'schedule_validate_day', 'schedule_actor_can_manage', 'schedule_bound_to_branch', 'resolve_staff_day_legacy',
     'schedule_effective_day', 'resolve_staff_day', 'schedule_contains_booking', 'publish_staff_schedule',
@@ -168,6 +169,8 @@ create table public.booking_services(id uuid primary key default gen_random_uuid
     const baseline = await migration('20261009110000_prod_baseline.sql');
     await sql(SCHEDULE_FUNCTIONS.map((name) => baselineFunction(baseline, name)).join('\n'));
     await sql(SCHEDULE_TRIGGERS.map(([name, table]) => baselineTrigger(baseline, name, table)).join('\n'));
+    // 20261223090000: the booking trigger refuses absence days for every master.
+    await sql(await migration('20261223090000_booking_absence_guard.sql'));
     if (bookingWriters) await installBookingWriters(sql, baseline);
     await applyMigrationWhereObjectsExist(sql, '20261119050000_privilege_parity_with_prod.sql');
     await applyMigrationWhereObjectsExist(sql, '20261119060000_definer_function_hardening.sql');

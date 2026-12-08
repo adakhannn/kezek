@@ -64,6 +64,15 @@ test('internal RPC binds verified actor separately from the requested client and
     expect(rpc).toHaveBeenCalledWith('create_internal_booking_request', { p_request_id: requestId, p_payload: input, p_actor_id: 'verified-staff' });
 });
 
+// 20261223090000: the booking trigger refuses a master's absence day with SCHEDULE_OUTSIDE_WORKING_HOURS.
+test('internal booking on an absence day is a validation error, not an outage', async () => {
+    const rpc = jest.fn().mockReturnValue(bookingRpcResult({ data: null, error: { message: 'SCHEDULE_OUTSIDE_WORKING_HOURS', code: 'P0001' } }));
+    const response = await createInternalBookingRequest({ rpc }, { requestId }, { staff_id: 'absent-master' }, 'verified-staff');
+    expect(response).toBeInstanceOf(NextResponse);
+    expect((response as NextResponse).status).toBe(400);
+    expect((await (response as NextResponse).json()).error).toBe('validation');
+});
+
 test.each([null, 'booking-id', { booking_id: 'id', confirmed: false }, { confirmed: true }])('rejects an incomplete command receipt (%j)', async data => {
     const rpc = jest.fn().mockReturnValue(bookingRpcResult({ data, error: null }));
     const response = await createConfirmedBooking({ rpc }, { requestId }, {}, 'verified-user');

@@ -2538,7 +2538,7 @@
     },
     "public.check_explicit_schedule_booking()": {
       "arguments": "",
-      "body": "43e67959d18e68205bd25cff01e7c962",
+      "body": "19058dce512bc72de3533dad9cfa0149",
       "config": [
         "search_path=public"
       ],
