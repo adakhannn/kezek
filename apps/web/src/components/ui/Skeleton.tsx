@@ -11,8 +11,9 @@ export function Skeleton({ className, circle = false, ...props }: SkeletonProps)
     return (
         <div
             className={clsx(
-                'animate-pulse bg-[color:color-mix(in_srgb,var(--surface-emphasis)_86%,var(--surface-card))]',
-                circle ? 'rounded-full' : 'rounded-[var(--radius-md)]',
+                // Raised blocks in the final shape; 1.2 s opacity pulse that stays with reduced motion (§3.9).
+                'kz-skeleton bg-[var(--surface-raised)]',
+                circle ? 'rounded-full' : 'rounded-[var(--radius-control)]',
                 className,
             )}
             {...props}

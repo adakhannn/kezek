@@ -26,7 +26,7 @@ export function DashboardHomeHero({
     badgeLabel,
 }: DashboardHomeHeroProps) {
     return (
-        <section className="rounded-2xl bg-gradient-to-r from-indigo-600 via-violet-600 to-sky-500 text-white shadow-lg">
+        <section className="rounded-2xl bg-[#15171c] ring-1 ring-inset ring-white/10 text-white shadow-lg">
             <div className="flex flex-col gap-4 px-6 py-6 lg:flex-row lg:items-center lg:justify-between lg:px-8 lg:py-7">
                 <div className="space-y-2">
                     <Badge tone="outline" className="border-white/20 bg-white/10 text-white/95">

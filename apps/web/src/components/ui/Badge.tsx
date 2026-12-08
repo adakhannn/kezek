@@ -16,8 +16,9 @@ type BadgeStyleOptions = {
 
 type BadgeProps = HTMLAttributes<HTMLSpanElement> & BadgeStyleOptions;
 
+// Status pills keep their tones; direction C squares them to the chip radius (8), not full (§3.9).
 const baseStyles =
-    'inline-flex items-center gap-1 rounded-full border font-medium tracking-[0.01em] align-middle';
+    'inline-flex items-center gap-1 rounded-[var(--radius-chip)] border font-medium align-middle';
 
 const sizeStyles: Record<BadgeSize, string> = {
     sm: 'px-2 py-0.5 text-[11px]',

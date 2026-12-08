@@ -3,8 +3,10 @@
 import { clsx } from 'clsx';
 
 /**
- * Free times grouped «Утро / День / Вечер» (only non-empty groups): 4 per row on phones, 6 on
- * desktop, 44 px high, tabular numbers. A chosen slot fills with the accent.
+ * Free times grouped «Утро / День / Вечер» (client design §3.6; only non-empty groups). Each group is a
+ * row: the label in an 86 px column, then a grid of 3 columns on phones and 6 from 700 px, gap 6;
+ * groups are separated by a hairline. A slot is 44 px high, radius 8, free time in violet on its soft
+ * fill with tabular digits; the chosen slot fills with ink (violet never means "selected").
  */
 export type SlotGridSlot = {
     key: string;
@@ -29,11 +31,11 @@ type SlotGridProps = {
 export function SlotGrid({ groups, selectedKey, onSelect, className }: SlotGridProps) {
     const visible = groups.filter((group) => group.slots.length > 0);
     return (
-        <div className={clsx('space-y-4', className)} data-testid="slot-grid">
+        <div className={clsx('divide-y divide-[var(--border-subtle)]', className)} data-testid="slot-grid">
             {visible.map((group) => (
-                <section key={group.key} aria-label={group.label}>
-                    <h4 className="mb-2 text-[13px] font-medium leading-[18px] text-[var(--text-secondary)]">{group.label}</h4>
-                    <div role="radiogroup" aria-label={group.label} className="grid grid-cols-4 gap-2 lg:grid-cols-6">
+                <section key={group.key} aria-label={group.label} className="grid grid-cols-[86px_minmax(0,1fr)] py-2.5">
+                    <h4 className="kz-type-caption pt-3 font-medium text-[var(--text-muted)]">{group.label}</h4>
+                    <div role="radiogroup" aria-label={group.label} className="grid grid-cols-3 gap-1.5 min-[700px]:grid-cols-6">
                         {group.slots.map((slot) => {
                             const selected = slot.key === selectedKey;
                             return (
@@ -47,10 +49,10 @@ export function SlotGrid({ groups, selectedKey, onSelect, className }: SlotGridP
                                     onClick={() => onSelect(slot.key)}
                                     data-testid="time-slot"
                                     className={clsx(
-                                        'kz-press kz-tabular inline-flex min-h-11 items-center justify-center rounded-[var(--radius-control)] border px-1 text-sm',
+                                        'kz-press kz-press-sm kz-type-body-strong kz-tabular inline-flex h-11 items-center justify-center rounded-[var(--radius-chip)] px-1',
                                         selected
-                                            ? 'border-transparent bg-[var(--accent-fill)] font-semibold text-[var(--accent-on-fill)]'
-                                            : 'border-[var(--border-subtle)] bg-[var(--surface-card)] font-medium text-[var(--text-primary)] hover:border-[var(--selected-border)]',
+                                            ? 'bg-[var(--ink-fill)] text-[var(--on-selected)]'
+                                            : 'bg-[var(--free-soft)] text-[var(--free)] hover:shadow-[inset_0_0_0_1px_var(--free)]',
                                     )}
                                 >
                                     {slot.label}

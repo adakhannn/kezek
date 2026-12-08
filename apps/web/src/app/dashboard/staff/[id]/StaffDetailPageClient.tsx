@@ -108,7 +108,7 @@ export default function StaffDetailPageClient({
 
     return (
         <div className="mx-auto max-w-[var(--container-2xl)] space-y-6 px-4 py-6 sm:px-6 lg:px-8 lg:py-8">
-            <section className="rounded-[30px] border border-[var(--border-subtle)] bg-gradient-to-r from-[var(--accent-primary)]/95 via-indigo-600 to-sky-600 p-5 text-white shadow-[var(--shadow-lg)] sm:p-6">
+            <section className="rounded-[30px] border border-[var(--border-subtle)] bg-[#15171c] p-5 text-white shadow-[var(--shadow-lg)] sm:p-6">
                 <div className="flex flex-col gap-5">
                     <div className="flex flex-col gap-4 lg:flex-row lg:items-start lg:justify-between">
                         <div className="space-y-3">

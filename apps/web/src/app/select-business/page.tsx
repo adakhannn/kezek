@@ -220,7 +220,7 @@ export default function SelectBusinessPage() {
                                         <div
                                             className={`flex h-11 w-11 shrink-0 items-center justify-center rounded-xl ${
                                                 isActive
-                                                    ? 'bg-[var(--accent-primary)] text-white'
+                                                    ? 'bg-[var(--ink-fill)] text-[var(--on-ink)]'
                                                     : 'bg-[var(--surface-emphasis)] text-[var(--text-secondary)] group-hover:text-[var(--accent-primary)]'
                                             }`}
                                         >

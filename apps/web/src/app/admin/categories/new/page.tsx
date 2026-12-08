@@ -39,7 +39,7 @@ export default async function CategoryNewPage({ searchParams }: { searchParams: 
                 </Link>
 
                 <header className="mb-6 flex items-start gap-4">
-                    <div className="flex h-12 w-12 shrink-0 items-center justify-center rounded-2xl bg-gradient-to-br from-[var(--accent-primary)] to-[var(--accent-secondary)] text-white shadow-[var(--shadow-md)]">
+                    <div className="flex h-12 w-12 shrink-0 items-center justify-center rounded-2xl bg-[var(--ink-fill)] text-[var(--on-ink)] shadow-[var(--shadow-md)]">
                         <FolderPlus className="h-6 w-6" aria-hidden="true" />
                     </div>
                     <div className="min-w-0 pt-0.5">

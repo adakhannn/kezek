@@ -3,44 +3,67 @@
 :root {
   color-scheme: light;
 
-  /* semantic surfaces */
-  --background: #f7f8fc;
-  --foreground: #141826;
-  --surface-canvas: #f7f8fc;
-  --surface-page: #ffffff;
-  --surface-card: #ffffff;
-  --surface-elevated: #ffffff;
-  --surface-overlay: rgba(255, 255, 255, 0.9);
-  --surface-emphasis: #eef2ff;
+  /* ---- Direction C «Ритм» (docs/design/CLIENT_DESIGN_DIRECTION.md §2.1). One palette for every
+     screen of the site, client, staff, owner and admin alike (lead decision DC1). ---- */
 
-  /* semantic text */
-  --text-primary: #141826;
-  --text-secondary: #4b5567;
-  --text-muted: #6b7280;
+  /* surfaces: canvas behind everything, surface for rows/cards/bars, raised for pressed rows,
+     tracks, skeletons */
+  --background: #f4f5f7;
+  --foreground: #0e1014;
+  --surface-canvas: #f4f5f7;
+  --surface-page: #f4f5f7;
+  --surface-card: #ffffff;
+  /* Dialogs, inputs and elevated cards stay on the surface in light (the spec maps this name to
+     raised; a grey dialog or input on staff screens reads as disabled). */
+  --surface-elevated: #ffffff;
+  --surface-raised: #eef0f3;
+  --surface-emphasis: #eef0f3;
+  --surface-overlay: rgba(14, 16, 20, 0.48);
+
+  /* text: ink, ink2, ink3 */
+  --text-primary: #0e1014;
+  --text-secondary: #535965;
+  --text-muted: #676d7a;
   --text-inverse: #ffffff;
 
-  /* semantic borders */
-  --border-subtle: #e7eaf3;
-  --border-default: #d6dbe8;
-  --border-strong: #b9c1d4;
+  /* hairlines */
+  --border-subtle: #e2e5ea;
+  --border-default: #cfd4dc;
+  --border-strong: #aab0bb;
 
-  /* brand and status */
-  --accent-primary: #4f46e5;
-  --accent-primary-strong: #4338ca;
-  --accent-secondary: #db2777;
-  --accent-secondary-strong: #be185d;
-  /* solid action colour: same fill and text in light and dark (client design §2.2) */
-  --accent-fill: #4f46e5;
-  --accent-fill-pressed: #4338ca;
-  --accent-on-fill: #ffffff;
-  --accent-text: #4338ca;
-  --selected-fill: #eef2ff;
-  --selected-border: #6366f1;
-  --surface-raised: #f3f4f8;
-  --promo-fg: #c2410c;
-  --promo-bg: #fff7ed;
+  /* ink: the one primary button and every filled selection */
+  --ink-fill: #0e1014;
+  --ink-fill-pressed: #2a2e36;
+  --on-ink: #ffffff;
+  --accent-fill: var(--ink-fill);
+  --accent-fill-pressed: var(--ink-fill-pressed);
+  --accent-on-fill: var(--on-ink);
+  /* text actions («Изменить», «Все акции») are ink, weight 600 */
+  --accent-text: var(--ink-fill);
+  /* legacy names: links, icons and active marks on staff/owner/admin screens follow the ink */
+  --accent-primary: var(--ink-fill);
+  --accent-primary-strong: var(--ink-fill-pressed);
+  --accent-secondary: #b8135f;
+  --accent-secondary-strong: #8f0f4a;
+  /* single choice: filled with ink; a chosen service row gets an ink ring. --selected-fill stays a
+     soft tint for list rows that keep ink text on it (role switcher, old flow steps). */
+  --selected-ink: var(--ink-fill);
+  --on-selected: var(--on-ink);
+  --selected-fill: #eef0f3;
+  --selected-border: var(--ink-fill);
+
+  /* the logo's three colours, each with one meaning */
+  --free: #6d35d0;
+  --free-soft: #efe9fb;
+  --busy: #e2e5ea;
+  --now: #d46f00;
+  --now-text: #a45a06;
+  --promo-fg: #b8135f;
+  --promo-bg: #fbe7f0;
   /* logo gradient: only the logo, the booking progress line, the success ring, the sign-in mark */
   --brand-ribbon: linear-gradient(90deg, #fc9619 0%, #e32790 55%, #6d35d0 100%);
+
+  /* status pills keep their tones */
   --status-success: #0f9f6e;
   --status-success-soft: #ecfdf5;
   --status-warning: #d97706;
@@ -50,24 +73,26 @@
   --status-info: #2563eb;
   --status-info-soft: #eff6ff;
 
-  /* focus and effects */
-  --focus-ring: #4f46e5;
+  /* focus: ink ring 2 px, offset 2 px */
+  --focus-ring: var(--ink-fill);
   --focus-ring-offset: #ffffff;
-  --shadow-sm: 0 1px 2px rgba(15, 23, 42, 0.05);
-  --shadow-md: 0 10px 30px rgba(15, 23, 42, 0.08);
-  --shadow-lg: 0 18px 48px rgba(15, 23, 42, 0.14);
+  /* no elevation on cards in C; the old shadow names stay for screens that still use them */
+  --shadow-sm: 0 1px 2px rgba(14, 16, 20, 0.04);
+  --shadow-md: 0 8px 24px rgba(14, 16, 20, 0.06);
+  --shadow-lg: 0 16px 40px rgba(14, 16, 20, 0.12);
 
-  /* geometry */
+  /* geometry: cards, rows, buttons, inputs 12; chips, slots, 48 thumbs 8; sheets 16 */
   --radius-sm: 0.5rem;
   --radius-md: 0.75rem;
   --radius-lg: 1rem;
   --radius-xl: 1.5rem;
-  --radius-card: 1rem;
+  --radius-card: 0.75rem;
   --radius-control: 0.75rem;
-  --radius-logo: 0.875rem;
-  --radius-sheet: 1.5rem;
+  --radius-chip: 0.5rem;
+  --radius-logo: 0.75rem;
+  --radius-sheet: 1rem;
 
-  /* layout */
+  /* layout: 4-pt scale, compact density (§2.4) */
   --space-1: 0.25rem;
   --space-2: 0.5rem;
   --space-3: 0.75rem;
@@ -77,31 +102,50 @@
   --space-8: 2rem;
   --space-10: 2.5rem;
   --space-12: 3rem;
+  --density-row-gap: 0.5rem;
+  --density-row-padding: 0.75rem;
+  --density-section-gap: 1.5rem;
+  --density-header-gap: 0.5rem;
+  --gutter: 1rem;
+  --content-max: 73.75rem;
   --container-lg: 72rem;
   --container-xl: 88rem;
   --container-2xl: 96rem;
   --container-max: var(--container-xl);
 
-  /* motion */
+  /* motion (§6) */
   --motion-fast: 120ms;
   --motion-base: 180ms;
   --motion-slow: 280ms;
   --ease-standard: cubic-bezier(0.22, 1, 0.36, 1);
   --ease-emphasized: cubic-bezier(0.2, 0.8, 0.2, 1);
-  /* client motion tokens (design direction §2.7) */
   --motion-select: 160ms;
   --motion-enter: 220ms;
   --motion-sheet: 240ms;
+  --motion-leave: 180ms;
   --motion-success: 420ms;
+  --motion-press-in: 100ms;
+  --motion-release: 220ms;
+  --motion-bar: 240ms;
+  --motion-strip-cell: 320ms;
+  --motion-tick: 160ms;
+  --motion-progress: 280ms;
   --motion-enter-distance: 0.5rem;
+  --motion-sheet-distance: 100%;
   --motion-stagger: 30ms;
   --ease-out-strong: cubic-bezier(0.23, 1, 0.32, 1);
   --ease-in-out-strong: cubic-bezier(0.77, 0, 0.175, 1);
+  /* the release overshoots a little, like the app's spring { duration 220, dampingRatio 0.7 } */
+  --ease-spring: cubic-bezier(0.34, 1.4, 0.64, 1);
+  --ease-strip: cubic-bezier(0.2, 0.8, 0.2, 1);
   --motion-press-scale: 0.98;
+  --motion-press-scale-button: 0.97;
+  --motion-press-scale-small: 0.95;
+  --motion-press-opacity: 1;
   --motion-lift-distance: 0.18rem;
   --motion-toast-distance: 0.75rem;
 
-  /* typography */
+  /* typography: the old page scale (staff/owner) and the C client scale (§2.3) */
   --type-page-title-size: clamp(1.875rem, 2.4vw, 2.75rem);
   --type-page-title-line: 1.08;
   --type-section-title-size: clamp(1.125rem, 1.4vw, 1.5rem);
@@ -116,6 +160,43 @@
   --type-metric-line: 1;
 }
 
+/* Hard-coded Tailwind indigo on staff, owner and admin screens (the old primary) maps to a fixed
+   graphite ramp, so the site shows one palette (DC1). Fixed, not theme-aware: those classes come
+   in light/dark pairs (text-indigo-600 dark:text-indigo-400) and often sit under text-white. */
+@theme {
+  --color-indigo-50: #f4f5f7;
+  --color-indigo-100: #eef0f3;
+  --color-indigo-200: #e2e5ea;
+  --color-indigo-300: #cfd4dc;
+  --color-indigo-400: #a6acb8;
+  --color-indigo-500: #676d7a;
+  --color-indigo-600: #2a2e36;
+  --color-indigo-700: #0e1014;
+  --color-indigo-800: #343943;
+  --color-indigo-900: #2a2e36;
+  --color-indigo-950: #15171c;
+  /* pink only ever ends those old indigo gradients (from-indigo-600 to-pink-600): the pair becomes one
+     graphite fill, not a gradient */
+  --color-pink-50: #f4f5f7;
+  --color-pink-500: #676d7a;
+  --color-pink-600: #2a2e36;
+  --color-pink-700: #0e1014;
+  --color-pink-900: #2a2e36;
+  /* Tailwind gray (3k+ uses on staff/owner/admin screens) is blue-tinted; the same lightness steps
+     in neutral graphite, so dark screens are graphite, not blue-black (§2.1, DC1) */
+  --color-gray-50: #f7f8f9;
+  --color-gray-100: #f1f2f4;
+  --color-gray-200: #e2e5ea;
+  --color-gray-300: #cfd4dc;
+  --color-gray-400: #9ba1ac;
+  --color-gray-500: #676d7a;
+  --color-gray-600: #535965;
+  --color-gray-700: #3d424c;
+  --color-gray-800: #1d2026;
+  --color-gray-900: #15171c;
+  --color-gray-950: #0b0c0f;
+}
+
 @theme inline {
   --color-background: var(--surface-canvas);
   --color-foreground: var(--text-primary);
@@ -127,34 +208,41 @@
   :root {
     color-scheme: dark;
 
-    --background: #030712;
-    --foreground: #f5f7fb;
-    --surface-canvas: #030712;
-    --surface-page: #0b1220;
-    --surface-card: #111827;
-    --surface-elevated: #1a2235;
-    --surface-raised: #1a2235;
-    --surface-overlay: rgba(11, 18, 32, 0.9);
-    --surface-emphasis: rgba(79, 70, 229, 0.14);
+    /* neutral graphite, no blue tint */
+    --background: #0b0c0f;
+    --foreground: #f1f3f6;
+    --surface-canvas: #0b0c0f;
+    --surface-page: #0b0c0f;
+    --surface-card: #15171c;
+    --surface-elevated: #1d2026;
+    --surface-raised: #1d2026;
+    --surface-emphasis: #1d2026;
+    --surface-overlay: rgba(0, 0, 0, 0.6);
 
-    --text-primary: #f5f7fb;
-    --text-secondary: #d5dced;
-    --text-muted: #9aa7bd;
-    --text-inverse: #0f1522;
+    --text-primary: #f1f3f6;
+    --text-secondary: #a6acb8;
+    --text-muted: #878d99;
+    --text-inverse: #0b0c0f;
 
-    --border-subtle: #243047;
-    --border-default: #32415f;
-    --border-strong: #4a5f87;
+    --border-subtle: #262a31;
+    --border-default: #343943;
+    --border-strong: #4a505b;
 
-    --accent-primary: #7c78ff;
-    --accent-primary-strong: #9894ff;
-    --accent-secondary: #f15ca8;
-    --accent-secondary-strong: #ff83be;
-    --accent-text: #a5b4fc;
-    --selected-fill: rgba(99, 102, 241, 0.16);
-    --selected-border: #818cf8;
-    --promo-fg: #fdba74;
-    --promo-bg: rgba(249, 115, 22, 0.14);
+    --ink-fill: #f1f3f6;
+    --ink-fill-pressed: #d4d8df;
+    --on-ink: #0b0c0f;
+    --accent-secondary: #ff7db8;
+    --accent-secondary-strong: #ff9ccb;
+    --selected-fill: #1d2026;
+
+    --free: #a888f2;
+    --free-soft: #221b33;
+    --busy: #2a2e36;
+    --now: #fc9619;
+    --now-text: #ffb457;
+    --promo-fg: #ff7db8;
+    --promo-bg: #3a1627;
+
     --status-success: #34d399;
     --status-success-soft: rgba(16, 185, 129, 0.16);
     --status-warning: #f59e0b;
@@ -164,11 +252,10 @@
     --status-info: #60a5fa;
     --status-info-soft: rgba(96, 165, 250, 0.16);
 
-    --focus-ring: #7c78ff;
-    --focus-ring-offset: #0f1522;
-    --shadow-sm: 0 1px 2px rgba(2, 6, 23, 0.25);
-    --shadow-md: 0 12px 30px rgba(2, 6, 23, 0.3);
-    --shadow-lg: 0 20px 52px rgba(2, 6, 23, 0.45);
+    --focus-ring-offset: #0b0c0f;
+    --shadow-sm: none;
+    --shadow-md: 0 0 0 1px rgba(255, 255, 255, 0.02);
+    --shadow-lg: 0 20px 52px rgba(0, 0, 0, 0.5);
   }
 }
 
@@ -185,7 +272,7 @@ body {
 }
 
 ::selection {
-  background: color-mix(in srgb, var(--accent-primary) 22%, transparent);
+  background: color-mix(in srgb, var(--free) 22%, transparent);
   color: var(--text-primary);
 }
 
@@ -222,13 +309,21 @@ textarea {
     --motion-base: 1ms;
     --motion-slow: 1ms;
     --motion-press-scale: 1;
+    --motion-press-scale-button: 1;
+    --motion-press-scale-small: 1;
+    --motion-press-opacity: 0.85;
     --motion-lift-distance: 0rem;
     --motion-toast-distance: 0rem;
-    --motion-select: 1ms;
+    /* selection keeps its 160 ms colour change: colour is not movement (§6) */
     --motion-enter: 1ms;
-    --motion-sheet: 1ms;
+    --motion-sheet: 120ms;
+    --motion-leave: 120ms;
     --motion-success: 1ms;
+    --motion-bar: 1ms;
+    --motion-strip-cell: 1ms;
+    --motion-progress: 1ms;
     --motion-enter-distance: 0rem;
+    --motion-sheet-distance: 0%;
     --motion-stagger: 0ms;
   }
 
@@ -256,7 +351,6 @@ select {
 *:focus-visible {
   outline: 2px solid var(--focus-ring);
   outline-offset: 2px;
-  box-shadow: 0 0 0 3px color-mix(in srgb, var(--focus-ring) 18%, transparent);
 }
 
 /* Улучшение контрастности для WCAG AA */
@@ -441,13 +535,25 @@ select:disabled {
 }
 
 .kz-press {
+  --kz-press-scale: var(--motion-press-scale);
   transition-property: transform, color, background-color, border-color, box-shadow, opacity;
-  transition-duration: var(--motion-fast), var(--motion-select), var(--motion-select), var(--motion-select), var(--motion-select), var(--motion-select);
-  transition-timing-function: var(--ease-out-strong);
+  transition-duration: var(--motion-release), var(--motion-select), var(--motion-select), var(--motion-select), var(--motion-select), var(--motion-select);
+  transition-timing-function: var(--ease-spring), var(--ease-out-strong), var(--ease-out-strong), var(--ease-out-strong), var(--ease-out-strong), var(--ease-out-strong);
+}
+
+.kz-press-button {
+  --kz-press-scale: var(--motion-press-scale-button);
+}
+
+.kz-press-sm {
+  --kz-press-scale: var(--motion-press-scale-small);
 }
 
 .kz-press:active:not(:disabled) {
-  transform: scale(var(--motion-press-scale));
+  transform: scale(var(--kz-press-scale));
+  opacity: var(--motion-press-opacity);
+  transition-duration: var(--motion-press-in), var(--motion-select), var(--motion-select), var(--motion-select), var(--motion-select), var(--motion-select);
+  transition-timing-function: var(--ease-out-strong);
 }
 
 .kz-tabular {
@@ -457,5 +563,191 @@ select:disabled {
 @media (prefers-reduced-motion: reduce) {
   .kz-pop-motion {
     --kz-pop-from: 1;
+  }
+}
+
+/* ---- Direction C «Ритм»: type scale (§2.3). Geist; tabular digits where numbers line up. ---- */
+
+.kz-type-display {
+  font-size: 1.75rem;
+  line-height: 2.125rem;
+  font-weight: 600;
+  letter-spacing: -0.035em;
+}
+
+.kz-type-title {
+  font-size: 1.5rem;
+  line-height: 1.75rem;
+  font-weight: 600;
+  letter-spacing: -0.03em;
+}
+
+.kz-type-time {
+  font-size: 1.25rem;
+  line-height: 1.5rem;
+  font-weight: 600;
+  letter-spacing: -0.02em;
+  font-variant-numeric: tabular-nums;
+}
+
+.kz-type-headline {
+  font-size: 1.0625rem;
+  line-height: 1.375rem;
+  font-weight: 600;
+  letter-spacing: -0.01em;
+}
+
+.kz-type-body-strong {
+  font-size: 0.9375rem;
+  line-height: 1.375rem;
+  font-weight: 600;
+}
+
+.kz-type-body-medium {
+  font-size: 0.9375rem;
+  line-height: 1.375rem;
+  font-weight: 500;
+}
+
+.kz-type-body {
+  font-size: 0.9375rem;
+  line-height: 1.45;
+  font-weight: 400;
+}
+
+.kz-type-button {
+  font-size: 0.9375rem;
+  line-height: 1.25rem;
+  font-weight: 600;
+}
+
+.kz-type-callout {
+  font-size: 0.875rem;
+  line-height: 1.25rem;
+  font-weight: 500;
+}
+
+.kz-type-caption {
+  font-size: 0.8125rem;
+  line-height: 1.125rem;
+  font-weight: 400;
+}
+
+.kz-type-label {
+  font-size: 0.75rem;
+  line-height: 1rem;
+  font-weight: 500;
+}
+
+.kz-type-micro {
+  font-size: 0.6875rem;
+  line-height: 0.875rem;
+  font-weight: 400;
+  font-variant-numeric: tabular-nums;
+}
+
+/* ---- Direction C motion (§6) ---- */
+
+@keyframes kz-sheet-up {
+  from {
+    opacity: 0;
+    transform: translateY(var(--motion-sheet-distance));
+  }
+  to {
+    opacity: 1;
+    transform: translateY(0);
+  }
+}
+
+@keyframes kz-sheet-down {
+  from {
+    opacity: 1;
+    transform: translateY(0);
+  }
+  to {
+    opacity: 0;
+    transform: translateY(var(--motion-sheet-distance));
+  }
+}
+
+@keyframes kz-strip-cell {
+  from {
+    transform: scaleX(0);
+  }
+  to {
+    transform: scaleX(1);
+  }
+}
+
+@keyframes kz-check-pop {
+  from {
+    opacity: 0;
+    transform: scale(0.8);
+  }
+  to {
+    opacity: 1;
+    transform: scale(1);
+  }
+}
+
+@keyframes kz-skeleton-pulse {
+  0%,
+  100% {
+    opacity: 1;
+  }
+  50% {
+    opacity: 0.6;
+  }
+}
+
+/* Sheets and bottom bars slide up 240 ms and leave 180 ms, never with ease-in. */
+.kz-sheet-up {
+  animation: kz-sheet-up var(--motion-sheet) var(--ease-out-strong) both;
+}
+
+.kz-sheet-down {
+  animation: kz-sheet-down var(--motion-leave) var(--ease-out-strong) both;
+}
+
+/* A sheet below 900 px, a centred dialog above (Dialog variant="sheet"). */
+@media (min-width: 900px) {
+  .kz-sheet-responsive {
+    animation-name: kz-sheet-in;
+  }
+}
+
+/* Strip fill on first appearance: each cell grows from the left; the tick fades in after. */
+.kz-strip-cell-in {
+  transform-origin: left center;
+  animation: kz-strip-cell var(--motion-strip-cell) var(--ease-strip) both;
+}
+
+.kz-strip-tick-in {
+  animation: kz-fade var(--motion-tick) var(--ease-out-strong) both;
+}
+
+/* + → ✓: cross-fade with a small spring pop */
+.kz-check-pop {
+  animation: kz-check-pop 240ms var(--ease-spring) both;
+}
+
+/* Day count bars grow to their value when counts arrive. */
+.kz-bar-grow {
+  transition: width var(--motion-bar) var(--ease-out-strong);
+}
+
+/* Skeleton pulse: 1.2 s, opacity 0.6 ↔ 1. It is not movement, so it stays with reduced motion. */
+.kz-skeleton {
+  animation: kz-skeleton-pulse 1.2s ease-in-out infinite;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .kz-skeleton {
+    animation-duration: 1.2s !important;
+    animation-iteration-count: infinite !important;
+  }
+
+  .kz-check-pop {
+    animation-name: kz-fade;
   }
 }

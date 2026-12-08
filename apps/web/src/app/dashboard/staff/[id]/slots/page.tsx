@@ -101,7 +101,7 @@ export default async function StaffSlotsPage({
     return (
         <main className="mx-auto max-w-6xl px-4 sm:px-6 lg:px-8 py-6 lg:py-8 space-y-6">
             {/* Заголовок */}
-            <div className="rounded-2xl bg-gradient-to-r from-indigo-600 via-violet-600 to-sky-500 text-white shadow-lg">
+            <div className="rounded-2xl bg-[#15171c] ring-1 ring-inset ring-white/10 text-white shadow-lg">
                 <div className="px-6 py-6 lg:px-8 lg:py-7">
                     <div className="flex flex-col lg:flex-row lg:items-center lg:justify-between gap-4">
                         <div className="space-y-2">

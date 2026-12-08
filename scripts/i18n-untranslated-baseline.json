@@ -12,6 +12,7 @@
   "src/app/b/[slug]/BusinessInfo.tsx": 1,
   "src/app/b/[slug]/hooks/useSlotsLoader.ts": 3,
   "src/app/cabinet/components/ProfileForm.tsx": 1,
+  "src/components/ui/SalonLogo.tsx": 4,
   "src/lib/accountDeletionService.ts": 7,
   "src/lib/adminGlobalOverviewReadService.ts": 1,
   "src/lib/adminHealthCheckService.ts": 6,

@@ -22,7 +22,7 @@ export default function StaffSchedulePageClient({
     const displayBizName = bizName || t('staff.schedule.biz.defaultName', 'Ваш бизнес в Kezek');
 
     return (
-        <div className="rounded-xl sm:rounded-2xl bg-gradient-to-r from-indigo-600 via-violet-600 to-sky-500 text-white shadow-lg">
+        <div className="rounded-xl sm:rounded-2xl bg-[#15171c] ring-1 ring-inset ring-white/10 text-white shadow-lg">
             <div className="px-4 py-4 sm:px-6 sm:py-6 lg:px-8 lg:py-7">
                 <div className="flex flex-col lg:flex-row lg:items-center lg:justify-between gap-3 sm:gap-4">
                     <div className="space-y-1 sm:space-y-2">

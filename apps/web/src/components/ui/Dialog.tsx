@@ -13,6 +13,11 @@ type DialogProps = {
     children: ReactNode;
     footer?: ReactNode;
     size?: 'sm' | 'md' | 'lg';
+    /**
+     * 'sheet' (client design §3.9): below 900 px it rises from the bottom edge, full width, radius 16 on
+     * top; from 900 px it is the centred dialog. 'dialog' is always centred.
+     */
+    variant?: 'dialog' | 'sheet';
     dismissible?: boolean;
     className?: string;
 };
@@ -33,6 +38,7 @@ export function Dialog({
     children,
     footer,
     size = 'md',
+    variant = 'dialog',
     dismissible = true,
     className,
 }: DialogProps) {
@@ -111,7 +117,11 @@ export function Dialog({
 
     return (
         <div
-            className="fixed inset-0 z-[130] flex items-center justify-center bg-black/55 p-4 backdrop-blur-[2px]"
+            className={clsx(
+                'kz-fade-in fixed inset-0 z-[130] flex justify-center bg-[var(--surface-overlay)]',
+                variant === 'sheet' ? 'items-end min-[900px]:items-center min-[900px]:p-4' : 'items-center p-4',
+            )}
+            data-testid="dialog-scrim"
             onClick={() => {
                 if (dismissible) onClose();
             }}
@@ -125,14 +135,17 @@ export function Dialog({
                 tabIndex={-1}
                 onClick={(event) => event.stopPropagation()}
                 className={clsx(
-                    'kz-sheet-in max-h-[calc(100dvh-2rem)] w-full overflow-y-auto rounded-[var(--radius-xl)] border border-[var(--border-subtle)] bg-[var(--surface-elevated)] shadow-[var(--shadow-lg)]',
-                    sizeStyles[size],
+                    'w-full overflow-y-auto border border-[var(--border-subtle)] bg-[var(--surface-card)] focus:outline-none',
+                    variant === 'sheet'
+                        ? 'kz-sheet-up max-h-[calc(100dvh-1.5rem)] rounded-t-[var(--radius-sheet)] border-b-0 pb-[env(safe-area-inset-bottom)] kz-sheet-responsive min-[900px]:max-h-[calc(100dvh-2rem)] min-[900px]:rounded-[var(--radius-sheet)] min-[900px]:border-b min-[900px]:pb-0'
+                        : 'kz-sheet-in max-h-[calc(100dvh-2rem)] rounded-[var(--radius-sheet)]',
+                    variant === 'sheet' ? clsx('min-[900px]:max-w-lg', size === 'lg' && 'min-[900px]:max-w-2xl', size === 'sm' && 'min-[900px]:max-w-md') : sizeStyles[size],
                     className,
                 )}
             >
                 <div className="flex items-start justify-between gap-4 border-b border-[var(--border-subtle)] px-5 py-4">
                     <div className="min-w-0">
-                        <h3 id={titleId} className="type-section-title text-[var(--text-primary)]">
+                        <h3 id={titleId} className="kz-type-headline text-[var(--text-primary)]">
                             {title}
                         </h3>
                         {description ? (
@@ -145,7 +158,7 @@ export function Dialog({
                         <button
                             type="button"
                             onClick={onClose}
-                            className="motion-interactive -m-2.5 inline-flex h-11 w-11 shrink-0 items-center justify-center rounded-[var(--radius-md)] text-[var(--text-muted)] hover:bg-[var(--surface-emphasis)] hover:text-[var(--text-primary)]"
+                            className="kz-press kz-press-sm -m-2.5 inline-flex h-11 w-11 shrink-0 items-center justify-center rounded-[var(--radius-control)] text-[var(--text-secondary)] hover:bg-[var(--surface-raised)] hover:text-[var(--text-primary)]"
                             aria-label={t('common.closeDialog', 'Закрыть окно')}
                         >
                             <svg className="h-4 w-4" fill="currentColor" viewBox="0 0 20 20">
