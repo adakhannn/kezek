@@ -35,7 +35,6 @@ export const ratingsKy = {
     'ratings.period.year': '{year}-жыл',
     'ratings.kind.month': 'Ай',
     'ratings.kind.year': 'Жыл',
-    'ratings.place': '{place}-орун',
 
     'ratings.nav.top': 'Мыкты чеберлер',
     'ratings.top.title': 'Мыкты чеберлер',
@@ -47,10 +46,8 @@ export const ratingsKy = {
     'ratings.top.notReady': 'Бул мезгилдин жыйынтыгы али чыгарыла элек',
     'ratings.top.noPeriods': 'Жыйынтык али чыгарыла элек. Биринчи рейтинг кийинки айдын 1-күнү чыгат.',
     'ratings.top.book': 'Жазылуу',
-    'ratings.top.score': 'Баа {value}',
     'ratings.top.returning': 'Кардарлардын {percent}% кайра келет',
     'ratings.top.howItWorks': 'Кантип эсептелет: мезгилдеги пикирлердин орточо баасы, алардын санына жараша оңдолот. Бир кардардан бир чеберге айына бир пикир эсептелет, салон кызматкерлеринин пикирлери эсептелбейт. Жыйынтык ар айдын 1-күнү чыгарылат жана өзгөрбөйт.',
-    'ratings.top.error': 'Рейтингди жүктөө мүмкүн болгон жок. Баракты жаңылаңыз.',
 
     'ratings.staff.title': 'Мыкты чеберлердин рейтинги',
     'ratings.staff.consent': 'Kezek мыкты чеберлеринин рейтингине катышуу: атыңыз, сүрөтүңүз жана салонуңуз баарына көрүнөт',

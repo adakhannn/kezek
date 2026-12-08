@@ -37,7 +37,6 @@ export const ratingsRu = {
     'ratings.period.year': '{year} год',
     'ratings.kind.month': 'Месяц',
     'ratings.kind.year': 'Год',
-    'ratings.place': '{place} место',
 
     'ratings.nav.top': 'Лучшие мастера',
     'ratings.top.title': 'Лучшие мастера',
@@ -49,10 +48,8 @@ export const ratingsRu = {
     'ratings.top.notReady': 'Итоги этого периода ещё не подведены',
     'ratings.top.noPeriods': 'Итоги ещё не подводились. Первый рейтинг появится 1-го числа следующего месяца.',
     'ratings.top.book': 'Записаться',
-    'ratings.top.score': 'Оценка {value}',
     'ratings.top.returning': '{percent}% клиентов возвращаются',
     'ratings.top.howItWorks': 'Как считается: средняя оценка отзывов за период с поправкой на их число. От одного клиента засчитывается один отзыв мастеру за месяц, отзывы сотрудников салона не учитываются. Итоги подводятся 1-го числа и больше не меняются.',
-    'ratings.top.error': 'Не удалось загрузить рейтинг. Обновите страницу.',
 
     'ratings.staff.title': 'Рейтинг лучших мастеров',
     'ratings.staff.consent': 'Участвовать в рейтинге лучших мастеров Kezek: имя, фото и салон будут видны всем',
