@@ -11,9 +11,9 @@ export default async function OwnerApplicationPage() {
     const { data: { user } } = await supabase.auth.getUser();
 
     return (
-        <main className="mx-auto w-full max-w-3xl px-4 py-10 sm:px-6">
+        <div className="mx-auto w-full max-w-3xl px-4 py-10 sm:px-6">
             <RoleApplicationPageHeader mode="owner" />
             <RoleApplicationForm isAuthenticated={!!user} mode="owner" />
-        </main>
+        </div>
     );
 }

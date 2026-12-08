@@ -47,7 +47,7 @@ export function ErrorDisplay({
                     title: t('error.unauthorized.title', 'Требуется авторизация'),
                     description: t('error.unauthorized.description', 'Для доступа к этой странице необходимо войти в систему.'),
                     icon: (
-                        <svg className="w-8 h-8 text-red-600 dark:text-red-400" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                        <svg aria-hidden="true" className="w-8 h-8 text-[var(--status-danger)]" fill="none" stroke="currentColor" viewBox="0 0 24 24">
                             <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M12 15v2m-6 4h12a2 2 0 002-2v-6a2 2 0 00-2-2H6a2 2 0 00-2 2v6a2 2 0 002 2zm10-10V7a4 4 0 00-8 0v4h8z" />
                         </svg>
                     ),
@@ -62,7 +62,7 @@ export function ErrorDisplay({
                     title: t('error.noStaffRecord.title', 'Нет доступа к кабинету сотрудника'),
                     description: t('error.noStaffRecord.description', 'Ваша учётная запись не связана с активным сотрудником. Обратитесь к администратору для получения доступа.'),
                     icon: (
-                        <svg className="w-8 h-8 text-amber-600 dark:text-amber-400" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                        <svg aria-hidden="true" className="w-8 h-8 text-[var(--status-warning)]" fill="none" stroke="currentColor" viewBox="0 0 24 24">
                             <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M12 9v2m0 4h.01m-6.938 4h13.856c1.54 0 2.502-1.667 1.732-3L13.732 4c-.77-1.333-2.694-1.333-3.464 0L3.34 16c-.77 1.333.192 3 1.732 3z" />
                         </svg>
                     ),
@@ -79,7 +79,7 @@ export function ErrorDisplay({
                     title: t('error.noBizAccess.title', 'Нет доступа к кабинету управления'),
                     description: t('error.noBizAccess.description', 'Этот кабинет доступен владельцам и сотрудникам с правами управления бизнесом. Вы можете перейти к своим записям или войти под другой учётной записью.'),
                     icon: (
-                        <svg className="w-8 h-8 text-red-600 dark:text-red-400" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                        <svg aria-hidden="true" className="w-8 h-8 text-[var(--status-danger)]" fill="none" stroke="currentColor" viewBox="0 0 24 24">
                             <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M12 9v2m0 4h.01m-6.938 4h13.856c1.54 0 2.502-1.667 1.732-3L13.732 4c-.77-1.333-2.694-1.333-3.464 0L3.34 16c-.77 1.333.192 3 1.732 3z" />
                         </svg>
                     ),
@@ -96,7 +96,7 @@ export function ErrorDisplay({
                     title: t('error.serviceUnavailable.title', 'Нет соединения с сервисом'),
                     description: t('error.serviceUnavailable.description', 'Проверьте интернет-соединение и попробуйте ещё раз. Ваша сессия и данные не изменены.'),
                     icon: (
-                        <svg className="w-8 h-8 text-amber-600 dark:text-amber-400" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                        <svg aria-hidden="true" className="w-8 h-8 text-[var(--status-warning)]" fill="none" stroke="currentColor" viewBox="0 0 24 24">
                             <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M8.5 16.5h7m-9.5-3a9 9 0 0112 0M3.5 10a13 13 0 0117 0M12 20h.01" />
                         </svg>
                     ),
@@ -111,7 +111,7 @@ export function ErrorDisplay({
                     title: t('error.general.title', 'Произошла ошибка'),
                     description: errorMessage || t('error.general.description', 'Произошла неожиданная ошибка. Попробуйте обновить страницу или обратитесь в поддержку.'),
                     icon: (
-                        <svg className="w-8 h-8 text-red-600 dark:text-red-400" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                        <svg aria-hidden="true" className="w-8 h-8 text-[var(--status-danger)]" fill="none" stroke="currentColor" viewBox="0 0 24 24">
                             <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M12 8v4m0 4h.01M21 12a9 9 0 11-18 0 9 9 0 0118 0z" />
                         </svg>
                     ),
@@ -126,19 +126,19 @@ export function ErrorDisplay({
     const config = getErrorConfig();
 
     return (
-        <main className="min-h-screen flex items-center justify-center p-4 bg-gradient-to-br from-gray-50 via-white to-indigo-50/30 dark:from-gray-950 dark:via-gray-900 dark:to-indigo-950/30">
-            <div className="max-w-2xl w-full">
-                <div className="bg-white dark:bg-gray-900 rounded-lg shadow-lg border border-gray-200 dark:border-gray-800 p-6 md:p-8">
+        <div className="flex min-h-[60vh] items-center justify-center px-4 py-10">
+            <div className="w-full max-w-[36rem]">
+                <div className="sm:rounded-[var(--radius-card)] sm:border sm:border-[var(--border-subtle)] sm:bg-[var(--surface-card)] sm:p-8">
                     {/* Заголовок и иконка */}
                     <div className="flex items-start gap-4 mb-6">
                         <div className="flex-shrink-0">
                             {config.icon}
                         </div>
                         <div className="flex-1">
-                            <h1 className="text-2xl font-bold mb-2 text-gray-900 dark:text-gray-100">
+                            <h1 className="mb-2 text-[22px] font-semibold leading-7 text-[var(--text-primary)]">
                                 {config.title}
                             </h1>
-                            <p className="text-sm text-gray-600 dark:text-gray-400">
+                            <p className="text-[15px] leading-6 text-[var(--text-secondary)]">
                                 {config.description}
                             </p>
                         </div>
@@ -147,11 +147,11 @@ export function ErrorDisplay({
                     {/* Дополнительная информация для NO_BIZ_ACCESS */}
                     {errorType === 'NO_BIZ_ACCESS' && (
                         <div className="space-y-4 mb-6">
-                            <div className="bg-yellow-50 dark:bg-yellow-900/20 border border-yellow-200 dark:border-yellow-800 rounded-lg p-4">
-                                <p className="font-medium text-yellow-800 dark:text-yellow-200 mb-3">
+                            <div className="rounded-[var(--radius-control)] bg-[var(--status-warning-soft)] p-4">
+                                <p className="mb-3 font-semibold text-[var(--text-primary)]">
                                     {t('error.noBizAccess.troubleshooting', 'Что делать:')}
                                 </p>
-                                <ol className="list-decimal list-inside space-y-2 text-sm text-yellow-700 dark:text-yellow-300">
+                                <ol className="list-decimal list-inside space-y-2 text-sm text-[var(--text-primary)]">
                                     <li>
                                         {t('error.noBizAccess.troubleshooting.1', 'Убедитесь, что вы авторизованы под правильной учётной записью. Выйдите и войдите снова, если необходимо.')}
                                     </li>
@@ -165,11 +165,11 @@ export function ErrorDisplay({
 
                     {/* Дополнительная информация для NO_STAFF_RECORD */}
                     {errorType === 'NO_STAFF_RECORD' && (
-                        <div className="bg-yellow-50 dark:bg-yellow-900/20 border border-yellow-200 dark:border-yellow-800 rounded-lg p-4 mb-6">
-                            <p className="font-medium text-yellow-800 dark:text-yellow-200 mb-3">
+                        <div className="rounded-[var(--radius-control)] bg-[var(--status-warning-soft)] p-4 mb-6">
+                            <p className="mb-3 font-semibold text-[var(--text-primary)]">
                                 {t('error.noStaffRecord.troubleshooting', 'Что делать:')}
                             </p>
-                            <ol className="list-decimal list-inside space-y-2 text-sm text-yellow-700 dark:text-yellow-300">
+                            <ol className="list-decimal list-inside space-y-2 text-sm text-[var(--text-primary)]">
                                 <li>
                                     {t('error.noStaffRecord.troubleshooting.1', 'Убедитесь, что вы авторизованы под правильной учётной записью.')}
                                 </li>
@@ -185,7 +185,7 @@ export function ErrorDisplay({
 
                     {/* Диагностическая информация (только в dev режиме) */}
                     {isDev && diagnostics && errorType !== 'NO_BIZ_ACCESS' && (
-                        <div className="mt-6 p-4 bg-gray-100 dark:bg-gray-800 rounded-lg text-xs text-gray-700 dark:text-gray-300">
+                        <div className="mt-6 rounded-[var(--radius-control)] bg-[var(--surface-raised)] p-4 text-xs text-[var(--text-primary)]">
                             <p className="font-semibold mb-2">
                                 {t('error.diagnostics', 'Диагностическая информация (только для разработчиков)')}
                             </p>
@@ -201,7 +201,7 @@ export function ErrorDisplay({
                             <Link
                                 key={index}
                                 href={action.href}
-                                className="inline-flex items-center gap-2 px-4 py-2 text-sm font-medium text-indigo-600 dark:text-indigo-400 hover:text-indigo-700 dark:hover:text-indigo-300 bg-indigo-50 dark:bg-indigo-900/20 rounded-lg hover:bg-indigo-100 dark:hover:bg-indigo-900/30 transition-colors"
+                                className={index === 0 ? 'inline-flex min-h-11 items-center gap-2 rounded-[var(--radius-control)] bg-[var(--accent-fill)] px-4 text-sm font-semibold text-[var(--accent-on-fill)] hover:bg-[var(--accent-fill-pressed)] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[var(--focus-ring)]' : 'inline-flex min-h-11 items-center gap-2 rounded-[var(--radius-control)] border border-[var(--border-default)] px-4 text-sm font-semibold text-[var(--text-primary)] hover:border-[var(--border-strong)] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[var(--focus-ring)]'}
                             >
                                 {action.label}
                             </Link>
@@ -209,14 +209,14 @@ export function ErrorDisplay({
                         <button
                             type="button"
                             onClick={() => window.location.reload()}
-                            className="inline-flex items-center gap-2 px-4 py-2 text-sm font-medium text-gray-600 dark:text-gray-400 hover:text-gray-700 dark:hover:text-gray-300 bg-gray-50 dark:bg-gray-800 rounded-lg hover:bg-gray-100 dark:hover:bg-gray-700 transition-colors"
+                            className="inline-flex min-h-11 items-center gap-2 rounded-[var(--radius-control)] border border-[var(--border-default)] px-4 text-sm font-semibold text-[var(--text-primary)] hover:border-[var(--border-strong)] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[var(--focus-ring)]"
                         >
                             {t('error.action.reload', 'Обновить страницу')}
                         </button>
                     </div>
                 </div>
             </div>
-        </main>
+        </div>
     );
 }
 

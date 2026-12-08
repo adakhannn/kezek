@@ -53,7 +53,7 @@ export default async function Page({
     const data = await loadPublicBusinessPage(slug);
     if (!data) {
         const t = await getT();
-        return <main className="p-6">{t('business.notFound.title', 'Бизнес не найден')}</main>;
+        return <div className="p-6">{t('business.notFound.title', 'Бизнес не найден')}</div>;
     }
     // Package 3: the shared booking link of a business nobody can book yet opens a calm state, not
     // an empty booking form.

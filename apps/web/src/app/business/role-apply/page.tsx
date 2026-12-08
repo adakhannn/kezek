@@ -37,7 +37,7 @@ export default async function BusinessRoleApplicationChooserPage() {
     ];
 
     return (
-        <main className="mx-auto w-full max-w-5xl px-4 py-10 sm:px-6">
+        <div className="mx-auto w-full max-w-5xl px-4 py-10 sm:px-6">
             <div className="mb-8 text-center">
                 <p className="mb-3 text-sm font-semibold uppercase tracking-[0.2em] text-[var(--accent-primary)]">
                     {t('business.roleApply.eyebrow')}
@@ -45,7 +45,7 @@ export default async function BusinessRoleApplicationChooserPage() {
                 <h1 className="text-3xl font-bold text-[var(--text-primary)]">
                     {t('business.roleApply.title')}
                 </h1>
-                <p className="mx-auto mt-2 max-w-2xl text-[var(--text-secondary)]">
+                <p className="mx-auto mt-2 max-w-[42rem] text-[var(--text-secondary)]">
                     {t('business.roleApply.description')}
                 </p>
             </div>
@@ -56,7 +56,7 @@ export default async function BusinessRoleApplicationChooserPage() {
                         <Card
                             variant="elevated"
                             padding="lg"
-                            className="h-full transition group-hover:-translate-y-0.5 group-hover:border-indigo-500/60 group-hover:shadow-xl"
+                            className="h-full transition group-hover:border-[var(--border-strong)]"
                         >
                             <div className="mb-4 flex items-center justify-between gap-3">
                                 <span className="text-sm font-semibold uppercase tracking-[0.16em] text-[var(--accent-primary)]">
@@ -83,6 +83,6 @@ export default async function BusinessRoleApplicationChooserPage() {
                     {t('business.roleApply.newBusiness.link')}
                 </Link>.
             </div>
-        </main>
+        </div>
     );
 }

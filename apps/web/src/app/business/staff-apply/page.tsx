@@ -15,9 +15,9 @@ export default async function StaffApplicationPage() {
     const needsProfileName = !!user && !profileError && !profile?.full_name?.trim();
 
     return (
-        <main className="mx-auto w-full max-w-3xl px-4 py-10 sm:px-6">
+        <div className="mx-auto w-full max-w-3xl px-4 py-10 sm:px-6">
             <RoleApplicationPageHeader mode="staff" />
             <RoleApplicationForm isAuthenticated={!!user} mode="staff" needsProfileName={needsProfileName} />
-        </main>
+        </div>
     );
 }

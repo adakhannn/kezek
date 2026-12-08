@@ -26,7 +26,7 @@ export function BusinessNotReady({ biz, isManager = false }: Props) {
 
     return (
         <div className="min-h-[60vh]">
-            <div className="mx-auto flex w-full max-w-2xl flex-col gap-6 px-4 py-10 sm:px-6">
+            <div className="mx-auto flex w-full max-w-[42rem] flex-col gap-6 px-4 py-10 sm:px-6">
                 <Card variant="elevated" padding="lg" data-testid="business-not-ready">
                     <div className="space-y-4">
                         <Badge variant="neutral">{t('business.notReady.badge', 'Готовится к записи')}</Badge>

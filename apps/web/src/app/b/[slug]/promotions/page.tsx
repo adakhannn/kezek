@@ -64,7 +64,7 @@ export default async function PromotionsPage({
     const data = await getData(slug);
     if (!data) {
         const t = await getT();
-        return <main className="p-6">{t('business.notFound.title', 'Бизнес не найден')}</main>;
+        return <div className="p-6">{t('business.notFound.title', 'Бизнес не найден')}</div>;
     }
     return <PromotionsPageClient data={data} />;
 }

@@ -136,7 +136,7 @@ export default function NetworkCheckClient() {
         : '';
 
     return (
-        <main className="mx-auto w-full max-w-md space-y-3 px-4 py-4 text-[var(--text-primary)]">
+        <div className="mx-auto w-full max-w-md space-y-3 px-4 py-4 text-[var(--text-primary)]">
             <div>
                 <h1 className="text-lg font-semibold">{t('networkCheck.title', 'Проверка связи Kezek')}</h1>
                 <p className="text-xs text-[var(--text-secondary)]">
@@ -218,6 +218,6 @@ export default function NetworkCheckClient() {
             <p className="text-[11px] text-[var(--text-muted)]">
                 {t('networkCheck.privacy', 'Страница ничего не сохраняет и никуда не отправляет, кроме самих проверок.')}
             </p>
-        </main>
+        </div>
     );
 }

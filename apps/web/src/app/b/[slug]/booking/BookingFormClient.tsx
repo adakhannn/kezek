@@ -19,7 +19,7 @@ export function BookingFormClient(props: BookingFormProps): JSX.Element {
         <ErrorBoundary
             fallback={
                 <div className="flex min-h-screen items-center justify-center px-4 [background:var(--surface-canvas)]">
-                    <div className="w-full max-w-xl rounded-[28px] border border-[var(--border-subtle)] bg-[var(--surface-card)] p-8 text-center shadow-[var(--shadow-lg)]">
+                    <div className="w-full max-w-[36rem] rounded-[var(--radius-card)] border border-[var(--border-subtle)] bg-[var(--surface-card)] p-8 text-center">
                         <p className="type-label text-[var(--status-danger)]">
                             {t('booking.error.badge', 'Запись временно недоступна')}
                         </p>
@@ -32,7 +32,7 @@ export function BookingFormClient(props: BookingFormProps): JSX.Element {
                         <button
                             type="button"
                             onClick={() => window.location.reload()}
-                            className="mt-6 inline-flex min-h-[44px] items-center justify-center rounded-[var(--radius-md)] bg-gradient-to-r from-[var(--accent-primary)] to-[var(--accent-secondary)] px-5 py-3 text-sm font-medium text-[var(--text-inverse)] shadow-[var(--shadow-md)] transition-all duration-[var(--motion-base)] hover:from-[var(--accent-primary-strong)] hover:to-[var(--accent-secondary-strong)]"
+                            className="mt-6 inline-flex min-h-[44px] items-center justify-center rounded-[var(--radius-control)] bg-[var(--accent-fill)] px-5 py-3 text-sm font-semibold text-[var(--accent-on-fill)] hover:bg-[var(--accent-fill-pressed)] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[var(--focus-ring)]"
                         >
                             {t('booking.error.reload', 'Обновить страницу')}
                         </button>

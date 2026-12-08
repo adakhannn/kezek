@@ -21,7 +21,7 @@ test.each(['/cabinet', '/cabinet/profile'])('stays hidden inside the cabinet (%s
 
 test('shows on other pages, hides when dismissed and shows again on the next page', () => {
     const { rerender } = render(<NameReminderBanner />);
-    expect(screen.getByRole('link', { name: 'Заполнить профиль' }).getAttribute('href')).toBe('/cabinet');
+    expect(screen.getByRole('link', { name: 'Заполнить профиль' }).getAttribute('href')).toBe('/cabinet/profile');
 
     fireEvent.click(screen.getByRole('button', { name: 'Закрыть' }));
     expect(screen.queryByText('Заполнить профиль')).toBeNull();

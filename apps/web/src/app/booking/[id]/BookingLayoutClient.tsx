@@ -242,7 +242,7 @@ export default function BookingLayoutClient({
         : { href: '/', label: t('booking.goHome', 'Go to home') };
 
     return (
-        <main className="flex justify-center px-4">
+        <div className="flex justify-center px-4">
             <div className="w-full max-w-[36rem] space-y-6 py-6 sm:py-10">
                 {created ? (
                     <BookingSuccess
@@ -466,6 +466,6 @@ export default function BookingLayoutClient({
                     }}
                 />
             ) : null}
-        </main>
+        </div>
     );
 }

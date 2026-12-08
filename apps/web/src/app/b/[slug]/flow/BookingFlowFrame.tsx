@@ -43,7 +43,7 @@ export function BookingFlowFrame({ title, position, total, context, onBack, onCl
         .replace('{label}', title);
 
     return (
-        <main className="min-h-screen bg-[var(--surface-canvas)]" data-testid="booking-flow">
+        <div className="min-h-screen bg-[var(--surface-canvas)]" data-testid="booking-flow">
             <div className="mx-auto flex min-h-screen w-full max-w-[42rem] flex-col">
                 {/* Sticks under the site header (64 px + its border). */}
                 <header className="sticky top-16 z-20 bg-[var(--surface-canvas)] px-2 pt-2 sm:px-4">
@@ -90,7 +90,7 @@ export function BookingFlowFrame({ title, position, total, context, onBack, onCl
                     </div>
                 ) : null}
             </div>
-        </main>
+        </div>
     );
 }
 

@@ -67,9 +67,9 @@ export default function BusinessPageState({ kind, onRetry }: BusinessPageStatePr
         : t('business.notFound.description');
 
     return (
-        <main className="mx-auto flex min-h-[60vh] w-full max-w-[var(--container-lg)] items-center justify-center px-4 py-10">
+        <div className="mx-auto flex min-h-[60vh] w-full max-w-[var(--container-lg)] items-center justify-center px-4 py-10">
             <div
-                className="w-full max-w-xl rounded-[var(--radius-card)] border border-[var(--border-subtle)] bg-[var(--surface-card)] p-8 text-center"
+                className="w-full max-w-[36rem] rounded-[var(--radius-card)] border border-[var(--border-subtle)] bg-[var(--surface-card)] p-8 text-center"
                 role={unavailable ? 'alert' : undefined}
             >
                 <h1 className="text-[1.375rem] font-bold leading-7 text-[var(--text-primary)]">{title}</h1>
@@ -86,6 +86,6 @@ export default function BusinessPageState({ kind, onRetry }: BusinessPageStatePr
                     </Link>
                 </div>
             </div>
-        </main>
+        </div>
     );
 }

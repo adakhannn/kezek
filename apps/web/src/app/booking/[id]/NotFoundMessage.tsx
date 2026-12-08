@@ -9,13 +9,13 @@ export default function NotFoundMessage({ id }: { id: string }) {
 
     return (
         <>
-            <div className="text-red-500">
+            <div className="text-[var(--status-danger)]">
                 {t('booking.notFound', 'Booking not found')}
             </div>
-            <div className="text-sm text-gray-500">
+            <div className="text-sm text-[var(--text-secondary)]">
                 ID: {id}
             </div>
-            <Link href="/" className="underline">
+            <Link href="/" className="inline-flex min-h-11 items-center text-[var(--accent-text)] underline">
                 {t('booking.goHome', 'Go to home')}
             </Link>
         </>

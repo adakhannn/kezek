@@ -22,37 +22,35 @@ function DismissibleNameReminderBanner() {
     if (!show) return null;
 
     return (
-        <div className="sticky top-14 sm:top-16 z-[99] bg-gradient-to-r from-indigo-600 to-pink-600 text-white shadow-lg">
-            <div className="mx-auto max-w-7xl px-4 sm:px-6 lg:px-8 py-3">
-                <div className="flex items-center justify-between gap-4">
-                    <div className="flex items-center gap-2 flex-1">
-                        <svg className="w-5 h-5 flex-shrink-0" fill="none" stroke="currentColor" viewBox="0 0 24 24">
-                            <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M13 16h-1v-4h-1m1-4h.01M21 12a9 9 0 11-18 0 9 9 0 0118 0z" />
-                        </svg>
-                        <p className="text-sm font-medium">
-                            {t('common.nameReminder.message', 'Пожалуйста, заполните ваше имя в профиле для лучшего опыта использования сервиса.')}
-                        </p>
-                    </div>
-                    <div className="flex items-center gap-3">
-                        <Link
-                            href="/cabinet"
-                            className="px-4 py-2 bg-white text-indigo-600 font-medium rounded-lg hover:bg-gray-100 transition-colors text-sm whitespace-nowrap"
-                        >
-                            {t('common.nameReminder.action', 'Заполнить профиль')}
-                        </Link>
-                        <button
-                            onClick={() => setShow(false)}
-                            className="text-white/80 hover:text-white transition-colors"
-                            aria-label={t('common.close', 'Закрыть')}
-                        >
-                            <svg className="w-5 h-5" fill="none" stroke="currentColor" viewBox="0 0 24 24">
-                                <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M6 18L18 6M6 6l12 12" />
-                            </svg>
-                        </button>
-                    </div>
-                </div>
+        <section className="border-b border-[var(--border-subtle)] bg-[var(--surface-page)]" aria-labelledby="name-reminder-title">
+            <div className="mx-auto flex w-full max-w-7xl items-center gap-3 px-4 py-2 sm:px-6 lg:px-8">
+                <svg className="h-5 w-5 shrink-0 text-[var(--accent-text)]" aria-hidden="true" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                    <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M16 7a4 4 0 1 1-8 0 4 4 0 0 1 8 0ZM12 14a7 7 0 0 0-7 7h14a7 7 0 0 0-7-7Z" />
+                </svg>
+                <h2
+                    id="name-reminder-title"
+                    className="min-w-0 flex-1 truncate text-sm text-[var(--text-primary)]"
+                    title={t('common.nameReminder.message', 'Пожалуйста, заполните ваше имя в профиле для лучшего опыта использования сервиса.')}
+                >
+                    {t('common.nameReminder.message', 'Пожалуйста, заполните ваше имя в профиле для лучшего опыта использования сервиса.')}
+                </h2>
+                <Link
+                    href="/cabinet/profile"
+                    className="inline-flex min-h-11 shrink-0 items-center rounded-[var(--radius-control)] px-3 text-sm font-semibold text-[var(--accent-text)] hover:bg-[var(--surface-raised)] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[var(--focus-ring)]"
+                >
+                    {t('common.nameReminder.action', 'Заполнить профиль')}
+                </Link>
+                <button
+                    type="button"
+                    onClick={() => setShow(false)}
+                    className="inline-flex h-11 w-11 shrink-0 items-center justify-center rounded-[var(--radius-control)] text-[var(--text-secondary)] hover:bg-[var(--surface-raised)] hover:text-[var(--text-primary)] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[var(--focus-ring)]"
+                    aria-label={t('common.close', 'Закрыть')}
+                >
+                    <svg className="h-5 w-5" aria-hidden="true" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                        <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M6 18L18 6M6 6l12 12" />
+                    </svg>
+                </button>
             </div>
-        </div>
+        </section>
     );
 }
-

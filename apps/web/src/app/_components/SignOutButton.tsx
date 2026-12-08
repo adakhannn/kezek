@@ -41,7 +41,7 @@ export function SignOutButton({ className, onAction, role }: { className?: strin
         <button
             type="button"
             role={role}
-            className={className ?? 'flex items-center justify-center gap-2 px-3 sm:px-4 py-2 text-gray-600 dark:text-gray-400 hover:text-gray-900 dark:hover:text-gray-100 font-medium rounded-lg hover:bg-gray-100 dark:hover:bg-gray-800 transition-all duration-200 text-sm'}
+            className={className ?? 'flex min-h-11 items-center justify-center gap-2 rounded-[var(--radius-control)] px-3 text-sm font-medium text-[var(--text-secondary)] hover:bg-[var(--surface-raised)] hover:text-[var(--text-primary)] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[var(--focus-ring)] sm:px-4'}
             onClick={handleSignOut}
             // Below sm the label is hidden and only the icon shows: the button still needs a name (H6).
             aria-label={t('header.signOut', 'Выйти')}

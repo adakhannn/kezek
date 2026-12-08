@@ -28,7 +28,7 @@ export function ReviewRating({ review_avg, review_count, variant = 'badge', comp
     if (rating.kind === 'new') {
         return (
             <span
-                className={frame + (variant === 'badge' ? 'border-gray-200 bg-gray-50 text-gray-600 dark:border-gray-700 dark:bg-gray-800 dark:text-gray-300 ' : 'text-gray-500 dark:text-gray-400 ') + className}
+                className={frame + (variant === 'badge' ? 'border-[var(--border-subtle)] bg-[var(--surface-raised)] text-[var(--text-secondary)] ' : 'text-[var(--text-secondary)] ') + className}
                 title={t('ratings.a11y.new', 'Новый: пока меньше трёх отзывов')}
                 data-testid="review-rating-new"
             >
@@ -40,13 +40,13 @@ export function ReviewRating({ review_avg, review_count, variant = 'badge', comp
     const reviews = reviewCountText(rating.count, locale, t);
     return (
         <span
-            className={frame + (variant === 'badge' ? 'border-amber-200 bg-amber-50 text-amber-800 dark:border-amber-800 dark:bg-amber-900/20 dark:text-amber-200 ' : 'text-gray-700 dark:text-gray-200 ') + className}
+            className={frame + (variant === 'badge' ? 'border-transparent bg-[var(--status-warning-soft)] text-[var(--text-primary)] ' : 'text-[var(--text-primary)] ') + className}
             aria-label={t('ratings.a11y.rated', 'Оценка {value} из 5, {reviews}').replace('{value}', rating.label).replace('{reviews}', reviews)}
             data-testid="review-rating"
         >
             <span className="font-semibold">{rating.label}</span>
             <span aria-hidden="true" className="text-amber-500">★</span>
-            {!compact && <span aria-hidden="true" className="text-gray-500 dark:text-gray-400">· {reviews}</span>}
+            {!compact && <span aria-hidden="true" className="text-[var(--text-secondary)]">· {reviews}</span>}
         </span>
     );
 }
@@ -58,7 +58,7 @@ export function RankingBadgeChip({ badge, className = '' }: { badge: RankingBadg
     const text = rankingBadgeText(badge, locale, t);
     return (
         <span
-            className={'inline-flex items-center gap-1 rounded-full bg-indigo-50 px-2 py-0.5 text-[11px] font-medium text-indigo-700 dark:bg-indigo-900/30 dark:text-indigo-200 ' + className}
+            className={'inline-flex items-center gap-1 rounded-full bg-[var(--surface-raised)] px-2 py-0.5 text-[11px] font-medium text-[var(--text-primary)]' + className}
             data-testid="ranking-badge"
         >
             <span aria-hidden="true">🏆</span>
