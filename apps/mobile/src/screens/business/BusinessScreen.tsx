@@ -1,97 +1,121 @@
-import { Ionicons } from '@expo/vector-icons';
 import { useNavigation, useRoute, type RouteProp } from '@react-navigation/native';
 import type { NativeStackNavigationProp } from '@react-navigation/native-stack';
-import { useEffect, useLayoutEffect, useState } from 'react';
+import { localDayAndMinutes } from '@shared-client/availability';
 import type { RankingBadge } from '@shared-client/rankings';
-import { Linking, Pressable, ScrollView, Text, View } from 'react-native';
+import { resolveBusinessTimeZone } from '@shared-client/timezone';
+import { useEffect, useLayoutEffect, useMemo, useRef, useState, type ReactNode } from 'react';
+import {
+    RefreshControl,
+    ScrollView,
+    Text,
+    View,
+    type LayoutChangeEvent,
+    type NativeScrollEvent,
+    type NativeSyntheticEvent,
+} from 'react-native';
+import Animated, { FadeIn, useReducedMotion } from 'react-native-reanimated';
 
 import { AudienceSalonHint, AudienceSwitch } from '../../components/AudienceControls';
-import ActionBar from '../../components/ui/ActionBar';
-import Avatar from '../../components/ui/Avatar';
 import Button from '../../components/ui/Button';
 import EmptyState from '../../components/ui/EmptyState';
-import EnterView from '../../components/ui/EnterView';
 import ErrorState from '../../components/ui/ErrorState';
-import { ListGroup } from '../../components/ui/ListRow';
-import MotionPressable from '../../components/ui/MotionPressable';
-import RankingBadgeChip from '../../components/ui/RankingBadgeChip';
-import { reviewRatingA11yLabel } from '../../components/ui/RatingBadge';
-import SalonCover from '../../components/ui/SalonCover';
-import SalonLogo from '../../components/ui/SalonLogo';
-import SalonRating from '../../components/ui/SalonRating';
 import Screen from '../../components/ui/Screen';
-import Section from '../../components/ui/Section';
-import { SkeletonBlock, SkeletonList } from '../../components/ui/Skeleton';
+import { SkeletonBlock } from '../../components/ui/Skeleton';
+import SummaryBar from '../../components/ui/SummaryBar';
 import { colors } from '../../constants/colors';
-import { space } from '../../constants/theme';
+import { motion } from '../../constants/motion';
 import { useAudience } from '../../contexts/AudienceContext';
 import { useStaffRankingBadges } from '../../hooks/useStaffRankingBadges';
-import { translatePlural, useLanguage, type MobileI18nKey } from '../../i18n';
+import { useLanguage } from '../../i18n';
 import { trackMobileEvent } from '../../lib/analytics';
 import { createNavigationHeaderTitle } from '../../navigation/mainNavigatorConfig';
 import type { RootStackParamList } from '../../navigation/types';
-import WalkInQueueEntry from '../queue/WalkInQueueEntry';
-import { shortAddress } from '../../utils/address';
-import { formatPhone } from '../../utils/format';
 import { formatStaffName, getServiceName } from '../../utils/i18n';
+import { staffForBranch } from '../booking/bookingSelection';
+import { useStaffCatalogue } from '../booking/useBookingStep3Staff';
+import { useBookingWorkLocations } from '../booking/useBookingWorkLocations';
+import { homeToday } from '../home/homeAvailability';
+import WalkInQueueEntry from '../queue/WalkInQueueEntry';
 import {
     businessAudienceView,
-    DIRECTORY_LINK_KEYS,
-    emailHref,
-    formatPromotionDate,
-    formatServicePrice,
-    phoneHref,
-    promotionDescription,
     promotionTitle,
     resolvePublicContacts,
-    sanitizeDirectoryLinks,
-    whatsAppHref,
-    type BusinessPageBranch,
     type BusinessPageData,
-    type BusinessPageService,
-    type DirectoryLinkKey,
-    type PublicContacts,
 } from './businessPageModel';
-import { styles } from './businessScreenStyles';
+import { useSalonAvailability, type SalonAvailabilityInput } from './salon/salonAvailability';
+import {
+    groupBySpecialty,
+    initialBranchId,
+    initialPanelDay,
+    listedServices,
+    mapSelectionToBranch,
+    notCombinableIds,
+    openingStateOf,
+    preferredSpecialty,
+    selectionForMaster,
+    summaryTitle,
+    type SalonRules,
+} from './salon/salonModel';
+import {
+    AboutText,
+    AnchorTabs,
+    BranchRow,
+    ContactActions,
+    MasterCards,
+    ServicePicker,
+    type SalonTabKey,
+} from './salon/SalonSections';
+import { salonStyles as styles } from './salon/salonStyles';
+import { AvailabilityPanel, BranchSwitch, PromotionLine, SalonIdentity } from './salon/SalonTop';
 import { useBusinessPageData } from './useBusinessPageData';
 
 type BusinessRoute = RouteProp<RootStackParamList, 'Business'>;
 type RootNavigation = NativeStackNavigationProp<RootStackParamList>;
 
-/** Promotions shown on the page; «Все акции» opens the rest. */
-const PROMOTIONS_PREVIEW = 2;
-/** Client screens breathe more than workspace screens: 32 between sections. */
-const CLIENT_SECTION_GAP = space.xxxl;
-
-const DIRECTORY_LINK_LABELS: Record<DirectoryLinkKey, MobileI18nKey> = {
-    instagram: 'discovery.business.link.instagram',
-    two_gis: 'discovery.business.link.twoGis',
-    google_maps: 'discovery.business.link.googleMaps',
-    yandex_maps: 'discovery.business.link.yandexMaps',
+/** What the page opens with (home row, map, «Лучшие мастера», back from «Время»): direction C §4.3. */
+export type SalonPageParams = {
+    branch?: string;
+    specialty?: string;
+    day?: string;
+    staff?: string;
+    service?: string[];
 };
 
+/** «Выбрать время»: the flow entry with the branch, the ticked services, the master and the panel day. */
+export type ChooseTimePreset = { branch: string; service: string[]; staff?: string; day?: string };
+
 /**
- * The public business page (C2, C7), as the web /b/<slug>, laid out as a storefront (client design
- * §4.2): identity, services with prices (a row starts booking), masters (a card starts booking with
- * them), branches with route and call, promotions only when there are any, and one «Записаться».
- * Needs no account.
+ * The salon page of direction C «Ритм» (docs/design/CLIENT_DESIGN_DIRECTION.md §5.2), the same page
+ * as the website's /b/<slug>: identity, branch switch, the free-time panel from package S, the
+ * service picker with the summary bar «1 услуга · 600–900 сом · Выбрать время», masters (a card sets
+ * the master filter), branches, about. Needs no account.
  */
 export default function BusinessScreen() {
     const route = useRoute<BusinessRoute>();
     const navigation = useNavigation<RootNavigation>();
-    const { slug, previewName } = route.params ?? { slug: '' };
+    const { slug, previewName, branch, specialty, day, staff, service } = route.params ?? { slug: '' };
     const { t } = useLanguage();
+    const reduceMotion = useReducedMotion();
     const query = useBusinessPageData(slug);
     const bizId = query.data?.business.id;
     // The master ranking badge (docs/RATINGS_V2.md §3); a failed read shows none.
     const rankingBadges = useStaffRankingBadges((query.data?.staff ?? []).map((person) => person.id));
     const headerName = query.data?.business.name ?? previewName;
+    // The name fades into the header once the identity has scrolled away (§6 «Header title»).
+    const [titleShown, setTitleShown] = useState(false);
 
-    // The salon's name is the header title (no «КАТАЛОГ / О бизнесе» overline pair).
     useLayoutEffect(() => {
         if (!headerName) return;
-        navigation.setOptions?.({ title: headerName, headerTitle: createNavigationHeaderTitle(headerName) });
-    }, [headerName, navigation]);
+        const Title = createNavigationHeaderTitle(headerName);
+        function FadingTitle() {
+            return (
+                <Animated.View entering={reduceMotion ? undefined : FadeIn.duration(motion.select.duration)}>
+                    <Title />
+                </Animated.View>
+            );
+        }
+        navigation.setOptions?.({ title: headerName, headerTitle: titleShown ? FadingTitle : () => null });
+    }, [headerName, navigation, reduceMotion, titleShown]);
 
     useEffect(() => {
         if (bizId) {
@@ -102,20 +126,18 @@ export default function BusinessScreen() {
     if (query.isLoading) {
         return (
             <Screen testID="business-page-loading">
-                <View
-                    style={styles.loading}
-                    accessible
-                    accessibilityRole="progressbar"
-                    accessibilityLabel={t('discovery.business.loading')}
-                >
-                    <View style={styles.identityTop}>
-                        <SkeletonBlock width={72} height={72} radius={18} />
+                <View style={styles.skeleton} accessible accessibilityRole="progressbar" accessibilityLabel={t('discovery.business.loading')}>
+                    <View style={styles.identity}>
+                        <SkeletonBlock width={72} height={72} radius={12} />
                         <View style={styles.identityText}>
-                            <SkeletonBlock width="70%" height={20} />
-                            <SkeletonBlock width="40%" height={12} />
+                            <SkeletonBlock width="70%" height={22} />
+                            <SkeletonBlock width="50%" height={13} />
                         </View>
                     </View>
-                    <SkeletonList rows={4} avatar={false} />
+                    <SkeletonBlock height={104} radius={12} />
+                    <View style={styles.skeletonRows}>
+                        {[0, 1, 2, 3].map((index) => <SkeletonBlock key={index} height={64} radius={12} />)}
+                    </View>
                 </View>
             </Screen>
         );
@@ -154,86 +176,198 @@ export default function BusinessScreen() {
         );
     }
 
-    const openBooking = () =>
-        navigation.navigate('Booking', { slug: query.data!.business.slug, previewName: query.data!.business.name });
-    const openBookingWith = (preset: { branch?: string; staff?: string; service?: string }) =>
-        navigation.navigate('Booking', { slug: query.data!.business.slug, previewName: query.data!.business.name, ...preset });
-
+    const data = query.data;
     return (
         <BusinessPageContent
-            data={query.data}
+            data={data}
+            params={{ branch, specialty, day, staff, service }}
             refreshing={query.isRefetching}
             onRefresh={() => void query.refetch()}
             rankingBadges={rankingBadges}
-            onBook={openBooking}
-            onBookWith={openBookingWith}
-            onJoinQueue={(branchId) => navigation.navigate('QueueJoin', { slug: query.data!.business.slug, branchId })}
+            onTitleVisible={setTitleShown}
+            onChooseTime={(preset) => navigation.navigate('Booking', { slug: data.business.slug, previewName: data.business.name, ...preset })}
+            onJoinQueue={(branchId) => navigation.navigate('QueueJoin', { slug: data.business.slug, branchId })}
             onOpenMap={() => navigation.navigate('Map')}
-            onOpenPromotions={() =>
-                navigation.navigate('Promotions', { slug: query.data!.business.slug, previewName: query.data!.business.name })}
+            onOpenPromotions={() => navigation.navigate('Promotions', { slug: data.business.slug, previewName: data.business.name })}
         />
     );
 }
 
+/** Minutes since midnight in the business zone now. */
+function nowMinutesIn(tz: string | null | undefined): number | null {
+    return localDayAndMinutes(new Date(), resolveBusinessTimeZone(tz))?.minutes ?? null;
+}
+
 export function BusinessPageContent({
     data,
+    params = {},
     refreshing = false,
     onRefresh,
-    onBook,
-    onBookWith,
+    onChooseTime,
     onJoinQueue,
     onOpenMap,
     onOpenPromotions,
+    onTitleVisible,
     rankingBadges,
 }: {
     data: BusinessPageData;
+    params?: SalonPageParams;
     /** The masters' ranking badges by staff id (useStaffRankingBadges); none while loading or after a failure. */
     rankingBadges?: Record<string, RankingBadge>;
     refreshing?: boolean;
     onRefresh?: () => void;
-    onBook: () => void;
-    /**
-     * A service row or a master card starts the flow with what it knows: the branch (a service offered
-     * in one branch only, a master's branch), that service preselected on «Услуга», and the master.
-     */
-    onBookWith?: (preset: { branch?: string; staff?: string; service?: string }) => void;
+    onChooseTime: (preset: ChooseTimePreset) => void;
     /** «Встать в очередь» of the live queue block (shown only when the salon takes clients in its queue). */
     onJoinQueue?: (branchId: string | null) => void;
     onOpenMap: () => void;
     /** The website's /b/<slug>/promotions page: every promotion by branch with its dates. */
     onOpenPromotions?: () => void;
+    /** The identity scrolled out of view (true) or back (false): the header shows the name. */
+    onTitleVisible?: (visible: boolean) => void;
 }) {
     const { t, locale } = useLanguage();
+    const reduceMotion = useReducedMotion();
     const { business, branches, staff, promotions } = data;
     // «Для кого» (docs/AUDIENCE_SPLIT.md): the services for the client's side or for everyone.
     const { audience } = useAudience();
-    const { services, salonSide, showSwitch: showAudienceSwitch } = businessAudienceView(business, data.services, audience);
+    const { services: visibleServices, salonSide, showSwitch: showAudienceSwitch } = businessAudienceView(business, data.services, audience);
     const hasBranches = branches.length > 0;
-    const branchName = (branchId: string) => {
-        const branch = branches.find((item) => item.id === branchId);
-        return branch ? formatStaffName(branch.name, locale) : null;
-    };
     const businessContacts = resolvePublicContacts(business);
-    const businessPhone = businessContacts.phone ?? business.phones?.[0] ?? null;
-    const contacts = { ...businessContacts, phone: businessPhone };
-    const bookWith = (preset: { branch?: string; staff?: string; service?: string }) => (onBookWith ? onBookWith(preset) : onBook());
+    const contacts = { ...businessContacts, phone: businessContacts.phone ?? business.phones?.[0] ?? null };
 
-    // Package 3, as the website: nobody can book this business yet. A calm «getting ready» state
-    // instead of empty sections and zero counters.
+    const today = homeToday();
+    const panelDay = initialPanelDay(params.day, today);
+    const paramServices = (params.service ?? []).join(',');
+    const [branchId, setBranchId] = useState<string | null>(() => initialBranchId(branches, params.branch));
+    const [selected, setSelected] = useState<string[]>(() => {
+        const start = initialBranchId(branches, params.branch);
+        return (params.service ?? []).filter((id) => data.services.some((item) => item.id === id && item.branch_id === start));
+    });
+    const [staffId, setStaffId] = useState<string | null>(() => (params.staff && staff.some((person) => person.id === params.staff) ? params.staff : null));
+
+    // New params on the same screen (a deep link, back from «Время» with other services): start over from them.
+    const paramsKey = `${params.branch ?? ''}|${params.staff ?? ''}|${paramServices}`;
+    const appliedParams = useRef(paramsKey);
+    useEffect(() => {
+        if (appliedParams.current === paramsKey) return;
+        appliedParams.current = paramsKey;
+        const start = initialBranchId(branches, params.branch);
+        setBranchId(start);
+        setSelected(paramServices ? paramServices.split(',').filter((id) => data.services.some((item) => item.id === id && item.branch_id === start)) : []);
+        setStaffId(params.staff && staff.some((person) => person.id === params.staff) ? params.staff : null);
+    }, [paramsKey, paramServices, params.branch, params.staff, branches, data.services, staff]);
+
+    // Who performs what at this branch: the flow's own reads (shared cache with «Услуга»/«Мастер»).
+    const catalogue = useStaffCatalogue(hasBranches ? business.id : null);
+    const locations = useBookingWorkLocations(hasBranches ? business.id : null, business.tz);
+    const rules: SalonRules = useMemo(() => {
+        if (!catalogue.data || !branchId) return null;
+        if (locations.data) return { links: catalogue.data.links, staffAtBranch: staffForBranch(catalogue.data.staff, branchId, locations.data) };
+        // Without the visiting days, the home masters of the branch.
+        if (locations.error) return { links: catalogue.data.links, staffAtBranch: catalogue.data.staff.filter((person) => person.branch_id === branchId) };
+        return null;
+    }, [branchId, catalogue.data, locations.data, locations.error]);
+
+    const branchServices = useMemo(() => visibleServices.filter((item) => item.branch_id === branchId), [visibleServices, branchId]);
+    // Ticked services the client can still see (the audience switch can hide some).
+    const chosen = useMemo(() => selected.filter((id) => branchServices.some((item) => item.id === id)), [selected, branchServices]);
+    const listed = useMemo(() => listedServices(branchServices, rules, staffId), [branchServices, rules, staffId]);
+    const blocked = useMemo(() => notCombinableIds(listed, chosen, rules, staffId), [listed, chosen, rules, staffId]);
+    const groups = useMemo(() => groupBySpecialty(listed, preferredSpecialty(params.specialty)), [listed, params.specialty]);
+    const selectedServices = chosen
+        .map((id) => data.services.find((item) => item.id === id))
+        .filter((item): item is NonNullable<typeof item> => Boolean(item));
+
+    // Masters of the branch who take online bookings (the catalogue leaves out hidden ones).
+    const bookable = catalogue.data ? new Set(catalogue.data.staff.map((person) => person.id)) : null;
+    const branchStaff = staff.filter((person) => person.branch_id === branchId && (!bookable || bookable.has(person.id)));
+    const master = staffId ? staff.find((person) => person.id === staffId) ?? null : null;
+    const masterName = master ? formatStaffName(master.full_name, locale) : null;
+
+    // Free time (package S): the panel day for the choice; today's hours for the opening state.
+    const panelInput: SalonAvailabilityInput | null = branchId
+        ? { slug: business.slug, branchId, day: panelDay, serviceIds: chosen, staffId, audience }
+        : null;
+    const openingInput: SalonAvailabilityInput | null = branchId
+        ? { slug: business.slug, branchId, day: today, serviceIds: [], staffId: null, audience }
+        : null;
+    const panel = useSalonAvailability(hasBranches ? panelInput : null);
+    const openingAnswer = useSalonAvailability(hasBranches ? openingInput : null);
+    const nowMinutes = nowMinutesIn(business.tz);
+    const opening = openingAnswer.data && nowMinutes !== null ? openingStateOf(openingAnswer.data.branch.hours, nowMinutes) : null;
+    const stripShown = useRef(false);
+    const animateStrip = !stripShown.current;
+    useEffect(() => {
+        if (panel.data) stripShown.current = true;
+    }, [panel.data]);
+
+    const branchPromotions = promotions.filter((promotion) => promotion.branch_id === branchId);
+
+    // Scrolling: the header title, the sticky anchor tabs and the active one.
+    const scrollRef = useRef<ScrollView>(null);
+    const sectionY = useRef<Partial<Record<SalonTabKey, number>>>({});
+    const tabsHeight = useRef(0);
+    const identityBottom = useRef(0);
+    const titleVisible = useRef(false);
+    const [activeTab, setActiveTab] = useState<SalonTabKey>('services');
+    const tabs: SalonTabKey[] = ['services', ...(branchStaff.length > 0 ? ['masters' as const] : []), 'branches', ...(business.description ? ['about' as const] : [])];
+
+    const onScroll = (event: NativeSyntheticEvent<NativeScrollEvent>) => {
+        const y = event.nativeEvent.contentOffset.y;
+        const pastIdentity = identityBottom.current > 0 && y > identityBottom.current;
+        if (pastIdentity !== titleVisible.current) {
+            titleVisible.current = pastIdentity;
+            onTitleVisible?.(pastIdentity);
+        }
+        let current: SalonTabKey = tabs[0];
+        for (const key of tabs) {
+            const at = sectionY.current[key];
+            if (at !== undefined && at - tabsHeight.current - 1 <= y) current = key;
+        }
+        if (current !== activeTab) setActiveTab(current);
+    };
+
+    const scrollToSection = (key: SalonTabKey) => {
+        const at = sectionY.current[key];
+        setActiveTab(key);
+        if (at === undefined) return;
+        scrollRef.current?.scrollTo({ y: Math.max(0, at - tabsHeight.current), animated: !reduceMotion });
+    };
+    const sectionLayout = (key: SalonTabKey) => (event: LayoutChangeEvent) => {
+        sectionY.current[key] = event.nativeEvent.layout.y;
+    };
+
+    const toggleService = (id: string) =>
+        setSelected((current) => (current.includes(id) ? current.filter((item) => item !== id) : [...current, id]));
+
+    const chooseBranch = (next: string) => {
+        setSelected((current) => mapSelectionToBranch(current, data.services, next));
+        if (staffId && !staff.some((person) => person.id === staffId && person.branch_id === next)) setStaffId(null);
+        setBranchId(next);
+    };
+
+    const pickMaster = (id: string) => {
+        if (id === staffId) {
+            setStaffId(null);
+            return;
+        }
+        setStaffId(id);
+        setSelected((current) => selectionForMaster(current, rules, id));
+        scrollToSection('services');
+    };
+
+    // A salon nobody can book yet (package 3, as the website): a calm «getting ready» state.
     if (data.bookable === false) {
         const hasContacts = Boolean(contacts.phone || contacts.whatsapp || contacts.email || contacts.website);
         return (
-            <Screen testID="business-page-not-ready" refreshing={refreshing} onRefresh={onRefresh} gap={CLIENT_SECTION_GAP}>
-                <BusinessIdentity data={data} />
-                <EmptyState
-                    icon="time-outline"
-                    title={t('discovery.business.notReady.title')}
-                    message={t('discovery.business.notReady.description')}
-                />
+            <Screen testID="business-page-not-ready" refreshing={refreshing} onRefresh={onRefresh} gap={24}>
+                <SalonIdentity business={business} opening={null} />
+                <EmptyState icon="time-outline" title={t('discovery.business.notReady.title')} message={t('discovery.business.notReady.description')} />
                 {hasContacts ? (
-                    <Section title={t('discovery.business.notReady.contactsHint')} testID="business-not-ready-contacts">
+                    <View style={styles.section} testID="business-not-ready-contacts">
+                        <Text style={styles.sectionTitle}>{t('discovery.business.notReady.contactsHint')}</Text>
                         <ContactActions contacts={contacts} />
-                    </Section>
+                    </View>
                 ) : null}
             </Screen>
         );
@@ -242,334 +376,177 @@ export function BusinessPageContent({
     // Salon-wide ways to reach it besides the branch «Позвонить»: WhatsApp, e-mail, website.
     const extraContacts = { ...contacts, phone: hasBranches ? null : contacts.phone };
     const hasExtraContacts = Boolean(extraContacts.phone || extraContacts.whatsapp || extraContacts.email || extraContacts.website);
-    const serviceRows = groupServicesAcrossBranches(services);
+    const scope = chosen.length > 0 ? t('discovery.salon.panel.forServices') : masterName ?? t('discovery.salon.panel.allMasters');
 
-    return (
-        <Screen
-            testID="business-page"
-            refreshing={refreshing}
-            onRefresh={onRefresh}
-            gap={CLIENT_SECTION_GAP}
-            footer={hasBranches ? (
-                <ActionBar
-                    primary={{
-                        title: t('discovery.business.book'),
-                        onPress: onBook,
-                        accessibilityHint: t('discovery.business.bookHint'),
-                    }}
-                />
-            ) : undefined}
-        >
-            <BusinessIdentity data={data} />
-
-            {hasBranches ? null : (
-                <Text style={styles.notice} accessibilityRole="text">
-                    {t('discovery.business.noBranches')}
-                </Text>
-            )}
-
-            {hasBranches && onJoinQueue ? <WalkInQueueEntry bizId={business.id} onJoin={onJoinQueue} /> : null}
-
-            {data.services.length > 0 ? (
-                <Section title={t('discovery.business.services')} testID="business-services">
-                    {showAudienceSwitch ? <AudienceSwitch testID="business-audience" compact /> : null}
-                    {salonSide ? <AudienceSalonHint side={salonSide} /> : serviceRows.length > 0 ? (
-                        <ListGroup>
-                            {serviceRows.map((row) => {
-                                const name = getServiceName(row.service, locale);
-                                const meta = [
-                                    t('discovery.business.duration', { minutes: row.service.duration_min }),
-                                    row.branchIds.length > 1
-                                        ? translatePlural(t, 'discovery.business.inBranches', row.branchIds.length)
-                                        : branches.length > 1 ? branchName(row.branchIds[0]) : null,
-                                ].filter(Boolean).join(' · ');
-                                const price = formatServicePrice(row.service, t);
-                                return (
-                                    <MotionPressable
-                                        key={row.key}
-                                        onPress={hasBranches ? () => bookWith(row.branchIds.length === 1 ? { branch: row.branchIds[0], service: row.service.id } : {}) : undefined}
-                                        disabled={!hasBranches}
-                                        accessibilityLabel={[name, meta, price].join(', ')}
-                                        accessibilityHint={t('discovery.business.serviceBookHint')}
-                                        style={styles.row}
-                                        testID={`business-service-${row.service.id}`}
-                                    >
-                                        <View style={styles.flex}>
-                                            <Text style={styles.itemTitle} numberOfLines={2}>{name}</Text>
-                                            <Text style={styles.itemMeta} numberOfLines={1}>{meta}</Text>
-                                        </View>
-                                        <Text style={styles.price}>{price}</Text>
-                                    </MotionPressable>
-                                );
-                            })}
-                        </ListGroup>
-                    ) : null}
-                </Section>
-            ) : null}
-
-            {staff.length > 0 ? (
-                <Section title={t('discovery.business.masters')} testID="business-staff">
-                    <ScrollView
-                        horizontal
-                        showsHorizontalScrollIndicator={false}
-                        style={styles.bleed}
-                        contentContainerStyle={styles.bleedContent}
-                    >
-                        {staff.map((person, index) => {
-                            const name = formatStaffName(person.full_name, locale);
-                            return (
-                                <EnterView key={person.id} index={index}>
-                                    <MotionPressable
-                                        onPress={hasBranches ? () => bookWith({ branch: person.branch_id, staff: person.id }) : undefined}
-                                        disabled={!hasBranches}
-                                        accessibilityLabel={[name, reviewRatingA11yLabel(t, person)].join(', ')}
-                                        accessibilityHint={t('discovery.business.masterBookHint')}
-                                        style={styles.masterCard}
-                                        testID={`business-master-${person.id}`}
-                                    >
-                                        <Avatar name={name} uri={person.avatar_url} size={56} />
-                                        <Text style={styles.masterName} numberOfLines={2}>{name}</Text>
-                                        <SalonRating review_avg={person.review_avg} review_count={person.review_count} />
-                                        <RankingBadgeChip badge={rankingBadges?.[person.id]} />
-                                    </MotionPressable>
-                                </EnterView>
-                            );
-                        })}
-                    </ScrollView>
-                </Section>
-            ) : null}
-
-            {hasBranches ? (
-                <Section title={t('discovery.business.branches')} testID="business-branches">
-                    <ListGroup>
-                        {branches.map((branch) => (
-                            <BranchRow key={branch.id} data={data} branch={branch} onOpenMap={onOpenMap} />
-                        ))}
-                    </ListGroup>
-                </Section>
-            ) : null}
-
-            {promotions.length > 0 ? (
-                <Section
-                    title={t('discovery.business.promotions')}
-                    testID="business-promotions"
-                    right={onOpenPromotions ? (
-                        <SectionLink
-                            label={t('discovery.business.allPromotions')}
-                            hint={t('parity.promotions.openAllHint')}
-                            onPress={onOpenPromotions}
-                        />
-                    ) : undefined}
-                >
-                    <ListGroup inset>
-                        {promotions.slice(0, PROMOTIONS_PREVIEW).map((promotion) => {
-                            const description = promotionDescription(promotion, locale);
-                            const validTo = formatPromotionDate(promotion.valid_to);
-                            const branch = branches.length > 1 ? branchName(promotion.branch_id) : null;
-                            return (
-                                <View key={promotion.id} style={styles.row}>
-                                    <View style={styles.promotionIcon}>
-                                        <Ionicons name="pricetag-outline" size={18} color={colors.tone.promo.fg} />
-                                    </View>
-                                    <View style={styles.flex}>
-                                        <Text style={styles.itemTitle}>{promotionTitle(promotion, t)}</Text>
-                                        {description ? <Text style={styles.itemText} numberOfLines={2}>{description}</Text> : null}
-                                        {branch || validTo ? (
-                                            <Text style={styles.itemMeta}>
-                                                {[branch, validTo ? t('discovery.business.promotionValidTo', { date: validTo }) : null]
-                                                    .filter(Boolean)
-                                                    .join(' · ')}
-                                            </Text>
-                                        ) : null}
-                                    </View>
-                                </View>
-                            );
-                        })}
-                    </ListGroup>
-                </Section>
-            ) : null}
-
-            {hasExtraContacts ? (
-                <Section title={t('discovery.business.contacts')} testID="business-contacts">
-                    <ContactActions contacts={extraContacts} />
-                </Section>
-            ) : null}
-        </Screen>
-    );
-}
-
-/**
- * The salon's identity on the page, no card (client design §4.2): the cover when there is one, then
- * logo or monogram, name, rating or «Новый салон», the number of branches, and the description
- * (three lines with «Ещё»).
- */
-function BusinessIdentity({ data }: { data: BusinessPageData }) {
-    const { t } = useLanguage();
-    const { business, branches } = data;
-    const [expanded, setExpanded] = useState(false);
-    const [canExpand, setCanExpand] = useState(false);
-    return (
-        <View style={styles.identity} testID="business-identity">
-            <SalonCover uri={business.cover_url} testID="business-cover" />
-            <View style={styles.identityTop}>
-                <SalonLogo name={business.name} uri={business.logo_url} size={72} testID="business-logo" />
-                <View style={styles.identityText}>
-                    <Text style={styles.title} accessibilityRole="header" numberOfLines={2}>{business.name}</Text>
-                    <View accessible accessibilityLabel={reviewRatingA11yLabel(t, business)}>
-                        <SalonRating
-                            review_avg={business.review_avg}
-                            review_count={business.review_count}
-                            newLabel={t('discovery.business.newSalon')}
-                        />
-                    </View>
-                    {branches.length > 1 ? (
-                        <Text style={styles.itemMeta}>{translatePlural(t, 'discovery.business.branchCount', branches.length)}</Text>
-                    ) : null}
-                </View>
+    // The page as blocks, so the anchor tabs can be a sticky child of the scroll view.
+    const blocks: { key: string; node: ReactNode; sticky?: boolean }[] = [];
+    blocks.push({
+        key: 'identity',
+        node: (
+            <View
+                style={styles.blockTight}
+                onLayout={(event) => {
+                    identityBottom.current = event.nativeEvent.layout.y + event.nativeEvent.layout.height;
+                }}
+            >
+                <SalonIdentity business={business} opening={opening} />
             </View>
-            {business.description ? (
-                <View style={styles.description}>
-                    <Text
-                        style={styles.metaText}
-                        numberOfLines={expanded ? undefined : 3}
-                        onTextLayout={(event) => {
-                            if (!expanded && event.nativeEvent.lines.length >= 3) setCanExpand(true);
-                        }}
-                        testID="business-description"
-                    >
-                        {business.description}
-                    </Text>
-                    {canExpand ? (
-                        <SectionLink
-                            label={t(expanded ? 'discovery.business.showLess' : 'discovery.business.showMore')}
-                            onPress={() => setExpanded((value) => !value)}
-                        />
-                    ) : null}
-                </View>
-            ) : null}
-        </View>
-    );
-}
+        ),
+    });
 
-function SectionLink({ label, hint, onPress }: { label: string; hint?: string; onPress: () => void }) {
-    return (
-        <Pressable
-            onPress={onPress}
-            hitSlop={8}
-            accessibilityRole="button"
-            accessibilityLabel={label}
-            accessibilityHint={hint}
-            style={({ pressed }) => [styles.sectionLink, pressed ? styles.pressed : null]}
-        >
-            <Text style={styles.sectionLinkText}>{label}</Text>
-        </Pressable>
-    );
-}
-
-/**
- * One branch in the group: name and short address, «Маршрут» and «Позвонить» as 44 dp icon buttons,
- * and the salon's directory links under it. The route opens the branch's own map link (2ГИС,
- * Google, Яндекс) or, without one, the app's map.
- */
-function BranchRow({ data, branch, onOpenMap }: { data: BusinessPageData; branch: BusinessPageBranch; onOpenMap: () => void }) {
-    const { t, locale } = useLanguage();
-    const links = sanitizeDirectoryLinks(branch.directory_links);
-    const linkKeys = DIRECTORY_LINK_KEYS.filter((key) => links[key]);
-    const routeLink = links.two_gis ?? links.google_maps ?? links.yandex_maps ?? null;
-    const phone = resolvePublicContacts(data.business, branch).phone;
-    const name = formatStaffName(branch.name, locale);
-    const address = shortAddress(branch.address);
-    return (
-        <View style={styles.branchRow} testID={`business-branch-${branch.id}`}>
-            <View style={styles.branchTop}>
-                <View
-                    style={styles.flex}
-                    accessible
-                    accessibilityLabel={[name, branch.address, reviewRatingA11yLabel(t, branch)].filter(Boolean).join(', ')}
-                >
-                    <Text style={styles.itemTitle} numberOfLines={2}>{name}</Text>
-                    {address ? <Text style={styles.itemMeta} numberOfLines={1}>{address}</Text> : null}
-                </View>
-                <IconAction
-                    icon="navigate-outline"
-                    label={t('discovery.business.routeLabel', { name })}
-                    onPress={() => (routeLink ? void Linking.openURL(routeLink) : onOpenMap())}
-                />
-                {phone ? (
-                    <IconAction
-                        icon="call-outline"
-                        label={t('discovery.business.callLabel', { name })}
-                        onPress={() => void Linking.openURL(phoneHref(phone))}
-                    />
-                ) : null}
-            </View>
-            {linkKeys.length > 0 ? (
-                <View style={styles.chips}>
-                    {linkKeys.map((key) => (
-                        <LinkChip
-                            key={key}
-                            label={t(DIRECTORY_LINK_LABELS[key])}
-                            icon="open-outline"
-                            onPress={() => void Linking.openURL(links[key]!)}
-                        />
-                    ))}
-                </View>
-            ) : null}
-        </View>
-    );
-}
-
-function IconAction({ icon, label, onPress }: { icon: keyof typeof Ionicons.glyphMap; label: string; onPress: () => void }) {
-    return (
-        <MotionPressable onPress={onPress} accessibilityRole="button" accessibilityLabel={label} style={styles.iconAction}>
-            <Ionicons name={icon} size={20} color={colors.accent.text} accessible={false} importantForAccessibility="no" />
-        </MotionPressable>
-    );
-}
-
-/** The same service offered in several branches is one row («в 2 филиалах»), not one row per branch. */
-function groupServicesAcrossBranches(services: readonly BusinessPageService[]) {
-    const rows: { key: string; service: BusinessPageService; branchIds: string[] }[] = [];
-    const byKey = new Map<string, (typeof rows)[number]>();
-    for (const service of services) {
-        const key = [service.name_ru.trim().toLowerCase(), service.duration_min, service.price_from ?? '', service.price_to ?? ''].join('|');
-        const existing = byKey.get(key);
-        if (existing) {
-            if (!existing.branchIds.includes(service.branch_id)) existing.branchIds.push(service.branch_id);
-            continue;
+    if (!hasBranches) {
+        blocks.push({ key: 'no-branches', node: <View style={styles.block}><Text style={styles.notice}>{t('discovery.business.noBranches')}</Text></View> });
+    } else {
+        if (branches.length > 1 && branchId) {
+            blocks.push({ key: 'branch', node: <View style={styles.blockTight}><BranchSwitch branches={branches} value={branchId} onChange={chooseBranch} /></View> });
         }
-        const row = { key: service.id, service, branchIds: [service.branch_id] };
-        byKey.set(key, row);
-        rows.push(row);
+        blocks.push({
+            key: 'panel',
+            node: (
+                <View style={styles.block}>
+                    <AvailabilityPanel
+                        day={panelDay}
+                        today={today}
+                        scope={scope}
+                        query={panel}
+                        onRetry={() => void panel.refetch()}
+                        animate={animateStrip}
+                    />
+                    {chosen.length === 0 ? <Text style={styles.panelHint}>{t('discovery.salon.panel.pickHint')}</Text> : null}
+                </View>
+            ),
+        });
+        if (branchPromotions.length > 0) {
+            blocks.push({
+                key: 'promo',
+                node: (
+                    <View style={styles.blockTight}>
+                        <PromotionLine title={promotionTitle(branchPromotions[0], t)} more={branchPromotions.length > 1} onOpen={onOpenPromotions} />
+                    </View>
+                ),
+            });
+        }
+        if (onJoinQueue) {
+            blocks.push({ key: 'queue', node: <View style={styles.blockTight}><WalkInQueueEntry bizId={business.id} branchId={branchId} onJoin={onJoinQueue} /></View> });
+        }
+        blocks.push({
+            key: 'tabs',
+            sticky: true,
+            node: (
+                <View onLayout={(event) => { tabsHeight.current = event.nativeEvent.layout.height; }}>
+                    <AnchorTabs tabs={tabs} active={activeTab} onPress={scrollToSection} />
+                </View>
+            ),
+        });
+        blocks.push({
+            key: 'services',
+            node: (
+                <View style={styles.section} onLayout={sectionLayout('services')} testID="business-services">
+                    <Text style={styles.sectionTitle} accessibilityRole="header">{t('discovery.business.services')}</Text>
+                    {showAudienceSwitch ? <AudienceSwitch testID="business-audience" compact /> : null}
+                    {salonSide ? <AudienceSalonHint side={salonSide} /> : listed.length > 0 ? (
+                        <ServicePicker
+                            groups={groups}
+                            selectedIds={chosen}
+                            blockedIds={blocked}
+                            onToggle={toggleService}
+                            master={masterName}
+                            onClearMaster={() => setStaffId(null)}
+                        />
+                    ) : (
+                        <Text style={styles.notice} testID="business-services-empty">{t('discovery.salon.noServices')}</Text>
+                    )}
+                </View>
+            ),
+        });
+        if (branchStaff.length > 0) {
+            blocks.push({
+                key: 'masters',
+                node: (
+                    <View style={styles.section} onLayout={sectionLayout('masters')} testID="business-staff">
+                        <Text style={styles.sectionTitle} accessibilityRole="header">{t('discovery.business.masters')}</Text>
+                        <MasterCards staff={branchStaff} selectedId={staffId} rankingBadges={rankingBadges} onPick={pickMaster} />
+                    </View>
+                ),
+            });
+        }
+        blocks.push({
+            key: 'branches',
+            node: (
+                <View style={styles.section} onLayout={sectionLayout('branches')} testID="business-branches">
+                    <Text style={styles.sectionTitle} accessibilityRole="header">{t('discovery.business.branches')}</Text>
+                    {branches.map((item) => <BranchRow key={item.id} business={business} branch={item} onOpenMap={onOpenMap} />)}
+                </View>
+            ),
+        });
     }
-    return rows;
-}
 
-function ContactActions({ contacts }: { contacts: PublicContacts }) {
-    const { t } = useLanguage();
-    const actions: { key: string; label: string; icon: keyof typeof Ionicons.glyphMap; href: string }[] = [];
+    if (business.description) {
+        blocks.push({
+            key: 'about',
+            node: (
+                <View style={styles.section} onLayout={sectionLayout('about')} testID="business-about">
+                    <Text style={styles.sectionTitle} accessibilityRole="header">{t('discovery.salon.tab.about')}</Text>
+                    <AboutText text={business.description} />
+                </View>
+            ),
+        });
+    }
+    if (hasExtraContacts) {
+        blocks.push({
+            key: 'contacts',
+            node: (
+                <View style={styles.section} testID="business-contacts">
+                    <Text style={styles.sectionTitle} accessibilityRole="header">{t('discovery.business.contacts')}</Text>
+                    <ContactActions contacts={extraContacts} />
+                </View>
+            ),
+        });
+    }
 
-    if (contacts.phone) actions.push({ key: 'phone', label: formatPhone(contacts.phone), icon: 'call-outline', href: phoneHref(contacts.phone) });
-    if (contacts.whatsapp) actions.push({ key: 'whatsapp', label: t('discovery.business.contact.whatsapp'), icon: 'logo-whatsapp', href: whatsAppHref(contacts.whatsapp) });
-    if (contacts.email) actions.push({ key: 'email', label: contacts.email, icon: 'mail-outline', href: emailHref(contacts.email) });
-    if (contacts.website) actions.push({ key: 'website', label: t('discovery.business.contact.website'), icon: 'globe-outline', href: contacts.website });
-
-    if (actions.length === 0) return null;
+    const stickyIndex = blocks.findIndex((block) => block.sticky);
 
     return (
-        <View style={styles.chips}>
-            {actions.map((action) => (
-                <LinkChip key={action.key} label={action.label} icon={action.icon} onPress={() => void Linking.openURL(action.href)} />
-            ))}
+        <View style={styles.page} testID="business-page">
+            <ScrollView
+                ref={scrollRef}
+                style={styles.scroll}
+                contentContainerStyle={styles.content}
+                stickyHeaderIndices={stickyIndex >= 0 ? [stickyIndex] : undefined}
+                onScroll={onScroll}
+                scrollEventThrottle={32}
+                testID="business-scroll"
+                refreshControl={onRefresh ? (
+                    <RefreshControl
+                        refreshing={refreshing}
+                        onRefresh={() => {
+                            onRefresh();
+                            void panel.refetch();
+                            void openingAnswer.refetch();
+                        }}
+                        tintColor={colors.accent.fill}
+                        colors={[colors.accent.fill]}
+                        progressBackgroundColor={colors.surface.card}
+                    />
+                ) : undefined}
+            >
+                {blocks.map((block) => <View key={block.key}>{block.node}</View>)}
+            </ScrollView>
+            {selectedServices.length > 0 && branchId ? (
+                <SummaryBar
+                    title={summaryTitle(selectedServices, t)}
+                    subtitle={selectedServices.map((item) => getServiceName(item, locale)).join(', ')}
+                    actionLabel={t('discovery.salon.chooseTime')}
+                    accessibilityLabel={t('discovery.salon.summary')}
+                    onAction={() => onChooseTime({
+                        branch: branchId,
+                        service: chosen,
+                        ...(staffId ? { staff: staffId } : {}),
+                        day: panelDay,
+                    })}
+                    testID="business-summary"
+                />
+            ) : null}
         </View>
-    );
-}
-
-function LinkChip({ label, icon, onPress }: { label: string; icon: keyof typeof Ionicons.glyphMap; onPress: () => void }) {
-    return (
-        <MotionPressable onPress={onPress} style={styles.chip} accessibilityRole="link" accessibilityLabel={label}>
-            <Ionicons name={icon} size={16} color={colors.accent.text} accessible={false} importantForAccessibility="no" />
-            <Text style={styles.chipText} numberOfLines={1}>{label}</Text>
-        </MotionPressable>
     );
 }

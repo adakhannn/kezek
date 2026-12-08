@@ -12,6 +12,30 @@ import type {
 } from './businessPageModel';
 
 /**
+ * The specialty of each active service (services.specialty_id → specialties.slug), which the salon
+ * page groups by. A separate read that never fails the page: without it every service sits under
+ * «Другое».
+ */
+async function readServiceSpecialties(bizId: string): Promise<Map<string, string>> {
+    try {
+        const { data, error } = await supabase
+            .from('services')
+            .select('id,specialty:specialties(slug)')
+            .eq('biz_id', bizId)
+            .eq('active', true);
+        if (error || !Array.isArray(data)) return new Map();
+        const map = new Map<string, string>();
+        for (const row of data as { id: string; specialty?: { slug?: string | null } | { slug?: string | null }[] | null }[]) {
+            const specialty = Array.isArray(row.specialty) ? row.specialty[0] : row.specialty;
+            if (specialty?.slug) map.set(row.id, specialty.slug);
+        }
+        return map;
+    } catch {
+        return new Map();
+    }
+}
+
+/**
  * The public data of one approved business, read with the anon key like the web page
  * (apps/web/src/app/b/[slug]/page.tsx): the same tables, columns, filters and order, so RLS
  * lets it through signed out. null: no approved business has this slug.
@@ -29,7 +53,7 @@ export async function fetchBusinessPage(slug: string): Promise<BusinessPageData 
     if (!business) return null;
 
     const biz = { ...business, audience: toBusinessAudience((business as { audience?: unknown }).audience) } as BusinessPageBusiness;
-    const [branchesResult, servicesResult, staffResult, bookableResult] = await Promise.all([
+    const [branchesResult, servicesResult, staffResult, bookableResult, specialties] = await Promise.all([
         supabase
             .from('branches')
             .select('id,name,address,review_avg,review_count,directory_links,contact_phone,contact_whatsapp,contact_email,website_url,inherit_business_contacts')
@@ -54,6 +78,7 @@ export async function fetchBusinessPage(slug: string): Promise<BusinessPageData 
             .order('full_name', { ascending: true }),
         // The website's rule (package 3): can a client book this business now?
         supabase.rpc('business_is_bookable', { p_biz_id: biz.id }),
+        readServiceSpecialties(biz.id),
     ]);
 
     if (branchesResult.error) throw branchesResult.error;
@@ -84,6 +109,7 @@ export async function fetchBusinessPage(slug: string): Promise<BusinessPageData 
         services: ((servicesResult.data ?? []) as (BusinessPageService & { audience?: unknown })[]).map((service) => ({
             ...service,
             audience: effectiveServiceAudience(biz.audience, service.audience),
+            specialty: specialties.get(service.id) ?? null,
         })),
         staff: (staffResult.data ?? []) as BusinessPageStaff[],
         promotions,

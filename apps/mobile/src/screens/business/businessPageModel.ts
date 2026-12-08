@@ -58,6 +58,8 @@ export type BusinessPageService = {
     branch_id: string;
     /** The effective audience: the salon's side when it is not `all`, else the service's own. */
     audience?: BusinessAudience;
+    /** `specialties.slug` (the salon page groups services by it); null/missing: «Другое». */
+    specialty?: string | null;
 };
 
 export type BusinessPageStaff = {

@@ -24,9 +24,10 @@ export type RootStackParamList = {
      * «Записаться снова» (docs/REBOOK.md, the website's ?rebook=1&service=…): rebook '1' with the visit's
      * branch, services and (while they take online bookings) master opens the time step at the master's
      * nearest free day, or the master step when there is no master.
-     * service without rebook: the service to start with (a row on the salon page), preselected on «Услуга».
+     * service without rebook: the services ticked on the salon page («Выбрать время»), preselected on «Услуга».
+     * day: the salon page's panel day (direction C §4.3); the time step reads it from M4 on.
      */
-    Booking: { slug: string; previewName?: string; branch?: string; staff?: string; service?: string | string[]; rebook?: string };
+    Booking: { slug: string; previewName?: string; branch?: string; staff?: string; service?: string | string[]; rebook?: string; day?: string };
     BookingStep1Branch: { slug: string };
     BookingStep2Service: undefined;
     /** skipIfChosen: a master chosen before (the salon page) who does the services moves straight on to «Время». */

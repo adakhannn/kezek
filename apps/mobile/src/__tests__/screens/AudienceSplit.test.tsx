@@ -86,19 +86,19 @@ describe('client side', () => {
 
     test('the business page lists the chosen side only, and a salon for men shows the hint', () => {
         mockAudience = 'men';
-        const view = render(
+        const view = render(withQuery(
             <BusinessPageContent
                 data={page('all', [service('s1', 'Маникюр', 'women'), service('s3', 'Борода', 'men')])}
-                onBook={jest.fn()}
+                onChooseTime={jest.fn()}
                 onOpenMap={jest.fn()}
             />,
-        );
+        ));
         expect(screen.getByText('Борода')).toBeTruthy();
         expect(screen.queryByText('Маникюр')).toBeNull();
         expect(screen.getByTestId('business-audience')).toBeTruthy();
 
         mockAudience = 'women';
-        view.rerender(<BusinessPageContent data={page('men', [service('s3', 'Борода', 'men')])} onBook={jest.fn()} onOpenMap={jest.fn()} />);
+        view.rerender(withQuery(<BusinessPageContent data={page('men', [service('s3', 'Борода', 'men')])} onChooseTime={jest.fn()} onOpenMap={jest.fn()} />));
         expect(screen.getByText('Этот салон — для мужчин')).toBeTruthy();
         expect(screen.queryByText('Борода')).toBeNull();
         fireEvent.press(screen.getByText('Показать услуги для мужчин'));

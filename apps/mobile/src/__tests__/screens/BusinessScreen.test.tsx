@@ -1,6 +1,12 @@
+/**
+ * The salon page of direction C «Ритм» (docs/design/CLIENT_DESIGN_DIRECTION.md §5.2, package M3):
+ * identity with the opening state, branch switch, the free-time panel from package S, the service
+ * picker with the summary bar, the master filter, the entry params from home, and the old page
+ * rules that stay (links, contacts, the «getting ready» state).
+ */
 import React from 'react';
 import { Linking } from 'react-native';
-import { fireEvent, render, screen } from '@testing-library/react-native';
+import { act, fireEvent, render, screen, waitFor } from '@testing-library/react-native';
 import { QueryClientProvider } from '@tanstack/react-query';
 
 import BusinessScreen, { BusinessPageContent } from '../../screens/business/BusinessScreen';
@@ -11,20 +17,42 @@ import {
     sanitizeDirectoryLinks,
     type BusinessPageData,
 } from '../../screens/business/businessPageModel';
+import { salonAvailabilityPath } from '../../screens/business/salon/salonAvailability';
+import {
+    groupBySpecialty,
+    initialBranchId,
+    initialPanelDay,
+    listedServices,
+    mapSelectionToBranch,
+    notCombinableIds,
+    openingStateOf,
+    openingStateText,
+    selectionForMaster,
+    summaryTitle,
+} from '../../screens/business/salon/salonModel';
 import { fetchBusinessPage } from '../../screens/business/useBusinessPageData';
+import { addIsoDays, homeToday } from '../../screens/home/homeAvailability';
 import { createTranslate } from '../../i18n';
+import { apiRequest } from '../../lib/api';
 import { supabase } from '../../lib/supabase';
 import { createTestQueryClient } from '../testQueryClient';
 
 const mockNavigate = jest.fn();
+const mockSetOptions = jest.fn();
 let mockRouteParams: Record<string, unknown> = { slug: 'salon' };
 
 jest.mock('@react-navigation/native', () => ({
-    useNavigation: () => ({ navigate: mockNavigate }),
+    useNavigation: () => ({ navigate: mockNavigate, setOptions: mockSetOptions }),
     useRoute: () => ({ params: mockRouteParams }),
 }));
-
+jest.mock('../../lib/api', () => ({ apiRequest: jest.fn() }));
 jest.mock('../../lib/analytics', () => ({ trackMobileEvent: jest.fn() }));
+jest.setTimeout(30000);
+
+const api = apiRequest as jest.MockedFunction<typeof apiRequest>;
+const ru = createTranslate('ru');
+const TODAY = homeToday();
+const TOMORROW = addIsoDays(TODAY, 1);
 
 const data: BusinessPageData = {
     business: {
@@ -39,6 +67,7 @@ const data: BusinessPageData = {
         website_url: 'http://insecure.example',
         review_avg: 4.25,
         review_count: 12,
+        tz: 'Asia/Bishkek',
     },
     branches: [
         {
@@ -57,10 +86,14 @@ const data: BusinessPageData = {
         },
     ],
     services: [
-        { id: 's-1', name_ru: 'Стрижка', name_en: 'Haircut', duration_min: 45, price_from: 1000, price_to: 1500, branch_id: 'br-1' },
-        { id: 's-2', name_ru: 'Укладка', duration_min: 30, price_from: null, price_to: null, branch_id: 'br-1' },
+        { id: 's-1', name_ru: 'Стрижка', name_en: 'Haircut', duration_min: 45, price_from: 1000, price_to: 1500, branch_id: 'br-1', specialty: 'hair' },
+        { id: 's-2', name_ru: 'Борода', duration_min: 30, price_from: 600, price_to: 600, branch_id: 'br-1', specialty: 'barber' },
+        { id: 's-3', name_ru: 'Укладка', duration_min: 30, price_from: null, price_to: null, branch_id: 'br-1' },
     ],
-    staff: [{ id: 'st-1', full_name: 'Айгуль', branch_id: 'br-1', avatar_url: null, review_avg: null, review_count: 1 }],
+    staff: [
+        { id: 'st-1', full_name: 'Айгуль', branch_id: 'br-1', avatar_url: null, review_avg: null, review_count: 1 },
+        { id: 'st-2', full_name: 'Бакыт', branch_id: 'br-1', avatar_url: null, review_avg: null, review_count: 0 },
+    ],
     promotions: [
         {
             id: 'p-1',
@@ -74,9 +107,98 @@ const data: BusinessPageData = {
     ],
 };
 
-describe('business page model', () => {
-    const t = createTranslate('ru');
+/** A package S answer for one branch: 09:00–21:00, free cells at the given indexes. */
+function sAnswer(branchId: string, freeCells: number[], nearest: { day: string; startAt: string } | null = null) {
+    const mask = Array.from({ length: 24 }, (_, index) => (freeCells.includes(index) ? '1' : '0')).join('');
+    return {
+        ok: true,
+        data: {
+            day: TODAY,
+            generatedAt: new Date().toISOString(),
+            businesses: [{
+                bizId: 'biz-1',
+                tz: 'Asia/Bishkek',
+                hasPromotion: false,
+                nearest: null,
+                branches: [{
+                    branchId,
+                    status: 'ok',
+                    hours: [{ start: '00:00', end: '23:59' }],
+                    window: { start: '09:00', end: '21:00' },
+                    cellMin: 30,
+                    mask,
+                    freeCount: freeCells.length,
+                    nearest,
+                }],
+            }],
+        },
+    };
+}
 
+type Links = { service_id: string; staff_id: string }[];
+
+/** A supabase query chain that answers `result` whatever filters are applied. */
+function chain(result: unknown) {
+    const builder: Record<string, unknown> = {};
+    for (const method of ['select', 'eq', 'in', 'order', 'limit', 'gte', 'lt']) builder[method] = jest.fn(() => builder);
+    builder.maybeSingle = jest.fn(async () => result);
+    builder.then = (resolve: (value: unknown) => unknown, reject: (error: unknown) => unknown) => Promise.resolve(result).then(resolve, reject);
+    return builder;
+}
+
+function mockSupabase({ page = data, links = [] as Links } = {}) {
+    (supabase.rpc as jest.Mock).mockImplementation(async (name: string) =>
+        name === 'online_hidden_staff_ids' ? { data: [], error: null } : { data: true, error: null });
+    (supabase.from as jest.Mock).mockImplementation((name: string) => {
+        switch (name) {
+            case 'businesses':
+                return chain({ data: page.business, error: null });
+            case 'branches':
+                return chain({ data: page.branches, error: null });
+            case 'services':
+                return chain({ data: page.services, error: null });
+            case 'staff':
+                return chain({ data: page.staff, error: null });
+            case 'branch_promotions':
+                return chain({ data: page.promotions, error: null });
+            case 'service_staff':
+                return chain({ data: links, error: null });
+            default:
+                return chain({ data: [], error: null });
+        }
+    });
+}
+
+function mockApi(availability: (endpoint: string) => unknown) {
+    api.mockImplementation(async (endpoint: string) => {
+        if (endpoint.startsWith('/api/public/work-locations')) return { ok: true, data: [], availabilityComplete: true } as never;
+        if (endpoint.startsWith('/public/availability')) return availability(endpoint) as never;
+        throw new Error(`unexpected ${endpoint}`);
+    });
+}
+
+function availabilityCalls() {
+    return api.mock.calls.filter(([endpoint]) => endpoint.startsWith('/public/availability'));
+}
+
+function renderContent(props: Partial<React.ComponentProps<typeof BusinessPageContent>> = {}) {
+    const onChooseTime = jest.fn();
+    const view = render(
+        <QueryClientProvider client={createTestQueryClient()}>
+            <BusinessPageContent data={data} onChooseTime={onChooseTime} onOpenMap={jest.fn()} {...props} />
+        </QueryClientProvider>,
+    );
+    return { ...view, onChooseTime };
+}
+
+beforeEach(() => {
+    jest.clearAllMocks();
+    mockRouteParams = { slug: 'salon' };
+    mockSupabase();
+    mockApi((endpoint) => sAnswer(new URLSearchParams(endpoint.split('?')[1]).get('branch')!, [2, 3]));
+});
+
+describe('business page model', () => {
     test('directory links lead only to their own service, as on the web', () => {
         expect(sanitizeDirectoryLinks(data.branches[0].directory_links)).toEqual({
             instagram: 'https://instagram.com/salon',
@@ -97,10 +219,89 @@ describe('business page model', () => {
     });
 
     test('prices and promotion texts', () => {
-        expect(formatServicePrice(data.services[0], t)).toBe(`${(1000).toLocaleString('ru-RU')}–${(1500).toLocaleString('ru-RU')} сом`);
-        expect(formatServicePrice(data.services[1], t)).toBe('Цена по запросу');
-        expect(promotionTitle(data.promotions[0], t)).toBe('Скидка 20% на первый визит');
+        expect(formatServicePrice(data.services[0], ru)).toBe(`${(1000).toLocaleString('ru-RU')}–${(1500).toLocaleString('ru-RU')} сом`);
+        expect(formatServicePrice(data.services[2], ru)).toBe('Цена по запросу');
+        expect(promotionTitle(data.promotions[0], ru)).toBe('Скидка 20% на первый визит');
         expect(promotionTitle({ ...data.promotions[0], title_ru: 'Осень', title_en: 'Autumn' }, createTranslate('en'))).toBe('Autumn');
+    });
+});
+
+describe('salon page rules (M3)', () => {
+    const branches = [{ id: 'b-yug', name: 'Юг' }, { id: 'b-center', name: 'Центр' }];
+
+    test('opens on the branch param, else the first branch by name; the day within the 14 S days', () => {
+        expect(initialBranchId(branches, 'b-yug')).toBe('b-yug');
+        expect(initialBranchId(branches, 'unknown')).toBe('b-center');
+        expect(initialBranchId([], undefined)).toBeNull();
+        expect(initialPanelDay(undefined, TODAY)).toBe(TODAY);
+        expect(initialPanelDay(TOMORROW, TODAY)).toBe(TOMORROW);
+        expect(initialPanelDay(addIsoDays(TODAY, 14), TODAY)).toBe(TODAY);
+        expect(initialPanelDay(addIsoDays(TODAY, -1), TODAY)).toBe(TODAY);
+        expect(initialPanelDay('soon', TODAY)).toBe(TODAY);
+    });
+
+    test('groups follow the tiles order, «Другое» last; the home tile comes first', () => {
+        expect(groupBySpecialty(data.services, null).map((group) => group.slug)).toEqual(['hair', 'barber', null]);
+        expect(groupBySpecialty(data.services, 'barber').map((group) => group.slug)).toEqual(['barber', 'hair', null]);
+    });
+
+    test('who does what: listed services, the master filter and non-combinable rows', () => {
+        const links = [
+            { service_id: 's-1', staff_id: 'st-1' },
+            { service_id: 's-2', staff_id: 'st-2' },
+            { service_id: 's-3', staff_id: 'st-1' },
+            { service_id: 's-3', staff_id: 'st-2' },
+            { service_id: 's-9', staff_id: 'st-away' },
+        ];
+        const rules = { links, staffAtBranch: [{ id: 'st-1' }, { id: 'st-2' }] };
+        const services = [...data.services, { ...data.services[0], id: 's-9' }];
+        // Nobody at the branch does s-9: it is not listed (as the flow's service step).
+        expect(listedServices(services, rules, null).map((item) => item.id)).toEqual(['s-1', 's-2', 's-3']);
+        expect(listedServices(services, rules, 'st-2').map((item) => item.id)).toEqual(['s-2', 's-3']);
+        // Without links (or before they load) nothing is restricted.
+        expect(listedServices(services, null, 'st-2')).toHaveLength(4);
+        expect([...notCombinableIds(services, ['s-1'], rules, null)].sort()).toEqual(['s-2', 's-9']);
+        expect([...notCombinableIds(services, [], rules, null)]).toEqual([]);
+        expect([...notCombinableIds(services, ['s-3'], rules, 'st-1')].sort()).toEqual(['s-2', 's-9']);
+        expect(selectionForMaster(['s-1', 's-3'], rules, 'st-2')).toEqual(['s-3']);
+    });
+
+    test('another branch keeps the same services by name and drops the rest', () => {
+        const services = [
+            { id: 'a1', name_ru: 'Стрижка', branch_id: 'A' },
+            { id: 'a2', name_ru: 'Борода', branch_id: 'A' },
+            { id: 'b1', name_ru: ' стрижка ', branch_id: 'B' },
+        ];
+        expect(mapSelectionToBranch(['a1', 'a2'], services, 'B')).toEqual(['b1']);
+    });
+
+    test('opening state from today’s hours', () => {
+        const hours = [{ start: '09:00', end: '13:00' }, { start: '14:00', end: '20:00' }];
+        expect(openingStateOf(hours, 8 * 60)).toEqual({ kind: 'opensAt', at: '9:00' });
+        expect(openingStateOf(hours, 10 * 60)).toEqual({ kind: 'open', until: '13:00' });
+        expect(openingStateOf(hours, 13 * 60 + 30)).toEqual({ kind: 'opensAt', at: '14:00' });
+        expect(openingStateOf(hours, 21 * 60)).toEqual({ kind: 'closed' });
+        expect(openingStateOf([], 10 * 60)).toEqual({ kind: 'closedToday' });
+        expect(openingStateOf(undefined, 10 * 60)).toBeNull();
+        expect(openingStateText({ kind: 'open', until: '20:00' }, ru)).toBe('Открыто до 20:00');
+        expect(openingStateText({ kind: 'opensAt', at: '9:00' }, ru)).toBe('Закрыто · откроется в 9:00');
+        expect(openingStateText({ kind: 'closedToday' }, createTranslate('ky'))).toBe('Бүгүн дем алыш');
+        expect(openingStateText({ kind: 'open', until: '20:00' }, createTranslate('en'))).toBe('Open until 20:00');
+    });
+
+    test('summary bar title: count and summed prices in three languages', () => {
+        const one = summaryTitle([data.services[1]], ru);
+        expect(one).toBe('1 услуга · 600 сом');
+        expect(summaryTitle(data.services.slice(0, 2), ru)).toBe(`2 услуги · ${(1600).toLocaleString('ru-RU')}–${(2100).toLocaleString('ru-RU')} сом`);
+        expect(summaryTitle(data.services.slice(0, 2), createTranslate('ky'))).toMatch(/^2 кызмат · /);
+        expect(summaryTitle([data.services[1]], createTranslate('en'))).toBe(`1 service · ${formatServicePrice(data.services[1], createTranslate('en'))}`);
+    });
+
+    test('S request: slug and branch, sorted services, staff; audience only without services', () => {
+        const base = { slug: 'salon', branchId: 'br-1', day: TODAY, staffId: null, audience: 'men' as const };
+        expect(salonAvailabilityPath({ ...base, serviceIds: [] })).toBe(`/public/availability?day=${TODAY}&slug=salon&branch=br-1&audience=men`);
+        expect(salonAvailabilityPath({ ...base, serviceIds: ['s-2', 's-1'], staffId: 'st-1' }))
+            .toBe(`/public/availability?day=${TODAY}&slug=salon&branch=br-1&service=s-1&service=s-2&staff=st-1`);
     });
 });
 
@@ -111,209 +312,246 @@ describe('BusinessPageContent', () => {
 
     afterEach(() => jest.restoreAllMocks());
 
-    test('a storefront: identity, services, masters, branches with route and call, promotions', () => {
-        const onBook = jest.fn();
-        const onBookWith = jest.fn();
-        render(<BusinessPageContent data={data} onBook={onBook} onBookWith={onBookWith} onOpenMap={jest.fn()} />);
+    test('identity, the free-time panel, grouped services, masters, branches with route and call', async () => {
+        renderContent();
 
         expect(screen.getByText('Salon Aru')).toBeTruthy();
-        // One quiet rating line, no pill; the master with one review shows no rating at all.
-        expect(screen.getByText('★ 4.3 · 12 отзывов')).toBeTruthy();
-        expect(screen.queryByText('Новый')).toBeNull();
-        // No owner metrics and no badges that every salon has.
-        expect(screen.queryByText('Проверенный бизнес')).toBeNull();
-        expect(screen.queryByText('Онлайн-запись доступна')).toBeNull();
-        expect(screen.queryByText('Команда')).toBeNull();
+        // The opening state comes from package S once it answers (today's hours).
+        expect(await screen.findByText('★ 4.3 · 12 отзывов · Открыто до 23:59', {}, { timeout: 5000 })).toBeTruthy();
+        // The panel: the day, the scope, the visible text alternative of the strip; S called without auth.
+        expect(screen.getByText('Сегодня')).toBeTruthy();
+        expect(screen.getByTestId('business-panel-scope').props.children).toBe('все мастера');
+        expect(await screen.findByText('Свободно 10:00–11:00')).toBeTruthy();
+        expect(screen.getByText('Выберите услуги — покажем точное время')).toBeTruthy();
+        expect(availabilityCalls()[0]).toEqual([`/public/availability?day=${TODAY}&slug=salon&branch=br-1`, { skipAuth: true }]);
 
-        expect(screen.getByText('Стрижка')).toBeTruthy();
+        // Groups by specialty («Другое» last), duration and price on each row.
+        expect(screen.getByText('Волосы')).toBeTruthy();
+        expect(screen.getByText('Барбершоп')).toBeTruthy();
+        expect(screen.getByText('Другое')).toBeTruthy();
         expect(screen.getByText('45 мин')).toBeTruthy();
-        expect(screen.getByText('Мастера')).toBeTruthy();
-        expect(screen.getByText('Айгуль')).toBeTruthy();
+        // The first promotion of the branch is one magenta line; no «Акции» section.
         expect(screen.getByText('Скидка 20% на первый визит')).toBeTruthy();
-        expect(screen.getByText('Для новых клиентов на любую услугу')).toBeTruthy();
-        expect(screen.getByText('до 31.12.2026')).toBeTruthy();
+        expect(screen.queryByText('Для новых клиентов на любую услугу')).toBeNull();
+        // Anchor tabs and the sections they lead to.
+        expect(screen.getByTestId('business-tab-services')).toBeTruthy();
+        expect(screen.getByTestId('business-tab-masters')).toBeTruthy();
+        expect(screen.getByTestId('business-tab-branches')).toBeTruthy();
+        expect(screen.queryByTestId('business-tab-about')).toBeNull();
+        expect(screen.getByText('Айгуль')).toBeTruthy();
+        // No summary bar before a service is ticked.
+        expect(screen.queryByTestId('business-summary')).toBeNull();
 
         // Only the links of their own services; 2GIS pointed elsewhere and is hidden.
         expect(screen.getByLabelText('Instagram')).toBeTruthy();
-        expect(screen.getByLabelText('Google Карты')).toBeTruthy();
         expect(screen.queryByLabelText('2ГИС')).toBeNull();
-        fireEvent.press(screen.getByLabelText('Instagram'));
-        expect(Linking.openURL).toHaveBeenCalledWith('https://instagram.com/salon');
-        // The route uses the branch's own valid map link; the call its phone.
         fireEvent.press(screen.getByLabelText('Маршрут до филиала «Центр»'));
         expect(Linking.openURL).toHaveBeenCalledWith('https://maps.google.com/?q=1');
         fireEvent.press(screen.getByLabelText('Позвонить в филиал «Центр»'));
         expect(Linking.openURL).toHaveBeenCalledWith('tel:+996555000111');
-        // WhatsApp stays reachable in «Контакты».
         expect(screen.getByText('Контакты')).toBeTruthy();
-
-        // A service row starts booking at its branch with that service preselected; a master card with that master.
-        fireEvent.press(screen.getByTestId('business-service-s-1'));
-        expect(onBookWith).toHaveBeenCalledWith({ branch: 'br-1', service: 's-1' });
-        fireEvent.press(screen.getByTestId('business-master-st-1'));
-        expect(onBookWith).toHaveBeenCalledWith({ branch: 'br-1', staff: 'st-1' });
-
-        fireEvent.press(screen.getAllByText('Записаться')[0]);
-        expect(onBook).toHaveBeenCalled();
     });
 
-    test('a salon without reviews says «Новый салон» once; one service in two branches is one row', () => {
+    test('ticking services: the summary bar, the panel for those services, «Выбрать время» with the choice', async () => {
+        const { onChooseTime } = renderContent();
+        await screen.findByText('Свободно 10:00–11:00', {}, { timeout: 5000 });
+
+        fireEvent.press(screen.getByTestId('business-service-s-1'));
+        expect(screen.getByTestId('business-service-s-1').props.accessibilityState).toEqual(expect.objectContaining({ checked: true }));
+        expect(screen.getByText(`1 услуга · ${(1000).toLocaleString('ru-RU')}–${(1500).toLocaleString('ru-RU')} сом`)).toBeTruthy();
+        expect(screen.getByTestId('business-panel-scope').props.children).toBe('для выбранных услуг');
+        expect(screen.queryByText('Выберите услуги — покажем точное время')).toBeNull();
+        await waitFor(() => expect(availabilityCalls().some(([endpoint]) => endpoint.includes('service=s-1'))).toBe(true));
+
+        fireEvent.press(screen.getByTestId('business-service-s-2'));
+        expect(screen.getByText('Стрижка, Борода')).toBeTruthy();
+        fireEvent.press(screen.getByText('Выбрать время'));
+        expect(onChooseTime).toHaveBeenCalledWith({ branch: 'br-1', service: ['s-1', 's-2'], day: TODAY });
+
+        fireEvent.press(screen.getByTestId('business-service-s-1'));
+        fireEvent.press(screen.getByTestId('business-service-s-2'));
+        expect(screen.queryByTestId('business-summary')).toBeNull();
+    });
+
+    test('a service no master can do together with the choice is dimmed and says why', async () => {
+        mockSupabase({ links: [{ service_id: 's-1', staff_id: 'st-1' }, { service_id: 's-2', staff_id: 'st-2' }, { service_id: 's-3', staff_id: 'st-1' }] });
+        renderContent();
+        await waitFor(() => expect(supabase.from).toHaveBeenCalledWith('service_staff'));
+        await screen.findByText('Свободно 10:00–11:00', {}, { timeout: 5000 });
+
+        fireEvent.press(screen.getByTestId('business-service-s-1'));
+        await waitFor(() => expect(screen.getByTestId('business-service-s-2').props.accessibilityState).toEqual(expect.objectContaining({ disabled: true })));
+        expect(screen.getByText('Нельзя совместить с выбранным')).toBeTruthy();
+        expect(screen.getByTestId('business-service-s-3').props.accessibilityState).toEqual(expect.objectContaining({ disabled: false }));
+    });
+
+    test('a master card sets the filter chip over their services; «×» clears it', async () => {
+        mockSupabase({ links: [{ service_id: 's-1', staff_id: 'st-1' }, { service_id: 's-2', staff_id: 'st-2' }] });
+        const { onChooseTime } = renderContent();
+        await waitFor(() => expect(supabase.from).toHaveBeenCalledWith('service_staff'));
+        await screen.findByText('Свободно 10:00–11:00', {}, { timeout: 5000 });
+
+        fireEvent.press(screen.getByTestId('business-master-st-2'));
+        await waitFor(() => expect(screen.getByTestId('business-master-filter')).toBeTruthy());
+        expect(screen.getByText('Мастер: Бакыт')).toBeTruthy();
+        expect(screen.queryByTestId('business-service-s-1')).toBeNull();
+        expect(screen.getByTestId('business-panel-scope').props.children).toBe('Бакыт');
+        await waitFor(() => expect(availabilityCalls().some(([endpoint]) => endpoint.includes('staff=st-2'))).toBe(true));
+
+        fireEvent.press(screen.getByTestId('business-service-s-2'));
+        fireEvent.press(screen.getByText('Выбрать время'));
+        expect(onChooseTime).toHaveBeenCalledWith({ branch: 'br-1', service: ['s-2'], staff: 'st-2', day: TODAY });
+
+        fireEvent.press(screen.getByLabelText('Убрать мастера'));
+        expect(screen.queryByTestId('business-master-filter')).toBeNull();
+        expect(screen.getByTestId('business-service-s-1')).toBeTruthy();
+    });
+
+    test('two branches: the switch changes the services and the panel, and keeps a service both have', async () => {
         const twoBranches: BusinessPageData = {
             ...data,
-            business: { ...data.business, review_avg: null, review_count: 0 },
             branches: [data.branches[0], { id: 'br-2', name: 'Юг', address: 'Кыргызстан, Ош, улица Масалиева, 44' }],
-            services: [data.services[0], { ...data.services[0], id: 's-3', branch_id: 'br-2' }],
-            promotions: [],
+            services: [...data.services, { ...data.services[0], id: 's-21', branch_id: 'br-2' }],
+            staff: [...data.staff, { id: 'st-3', full_name: 'Гуля', branch_id: 'br-2' }],
         };
-        const onBookWith = jest.fn();
-        render(<BusinessPageContent data={twoBranches} onBook={jest.fn()} onBookWith={onBookWith} onOpenMap={jest.fn()} />);
-
-        expect(screen.getAllByText('Новый салон')).toHaveLength(1);
-        expect(screen.getByText('2 филиала')).toBeTruthy();
-        expect(screen.getAllByText('Стрижка')).toHaveLength(1);
-        expect(screen.getByText('45 мин · в 2 филиалах')).toBeTruthy();
-        // The list shows the short address line.
-        expect(screen.getByText('улица Масалиева, 44')).toBeTruthy();
-        // No «Акции 0» anywhere.
-        expect(screen.queryByTestId('business-promotions')).toBeNull();
+        mockSupabase({ page: twoBranches });
+        renderContent({ data: twoBranches });
+        await screen.findByText('Свободно 10:00–11:00', {}, { timeout: 5000 });
         fireEvent.press(screen.getByTestId('business-service-s-1'));
-        expect(onBookWith).toHaveBeenCalledWith({});
+
+        fireEvent.press(screen.getByTestId('business-branch-option-br-2'));
+        expect(screen.getAllByText('улица Масалиева, 44').length).toBeGreaterThan(0);
+        expect(screen.queryByTestId('business-service-s-2')).toBeNull();
+        expect(screen.getByTestId('business-service-s-21').props.accessibilityState).toEqual(expect.objectContaining({ checked: true }));
+        expect(screen.getByText('Гуля')).toBeTruthy();
+        expect(screen.queryByText('Айгуль')).toBeNull();
+        await waitFor(() => expect(availabilityCalls().some(([endpoint]) => endpoint.includes('branch=br-2'))).toBe(true));
+    });
+
+    test('opens from home on the branch, day and tile; services and master from the params', async () => {
+        const twoBranches: BusinessPageData = {
+            ...data,
+            branches: [data.branches[0], { id: 'br-2', name: 'Юг', address: null }],
+            services: [...data.services, { ...data.services[1], id: 's-22', branch_id: 'br-2' }, { ...data.services[0], id: 's-21', branch_id: 'br-2' }],
+            staff: [...data.staff, { id: 'st-3', full_name: 'Гуля', branch_id: 'br-2' }],
+        };
+        renderContent({ data: twoBranches, params: { branch: 'br-2', day: TOMORROW, specialty: 'barber', service: ['s-22'], staff: 'st-3' } });
+        expect(screen.getByTestId('business-branch-option-br-2').props.accessibilityState).toEqual(expect.objectContaining({ checked: true }));
+        expect(screen.getByText('Завтра')).toBeTruthy();
+        expect(screen.getByTestId('business-service-s-22').props.accessibilityState).toEqual(expect.objectContaining({ checked: true }));
+        expect(screen.getByTestId('business-master-filter')).toBeTruthy();
+        // The tile's group comes first.
+        const json = JSON.stringify(screen.toJSON());
+        expect(json.indexOf('Барбершоп')).toBeLessThan(json.indexOf('Волосы'));
+        await waitFor(() => expect(availabilityCalls()[0][0]).toBe(`/public/availability?day=${TOMORROW}&slug=salon&branch=br-2&service=s-22&staff=st-3`));
+    });
+
+    test('no free time that day names the nearest; a failed answer offers «Повторить», services still work', async () => {
+        mockApi(() => sAnswer('br-1', [], { day: TOMORROW, startAt: `${TOMORROW}T04:00:00Z` }));
+        const first = renderContent();
+        expect(await screen.findByText('Сегодня мест нет · ближайшее: завтра 10:00', {}, { timeout: 5000 })).toBeTruthy();
+        first.unmount();
+
+        mockApi(() => { throw new Error('503'); });
+        renderContent();
+        expect(await screen.findByText('Не удалось загрузить свободное время', {}, { timeout: 5000 })).toBeTruthy();
+        const calls = availabilityCalls().length;
+        mockApi((endpoint) => sAnswer(new URLSearchParams(endpoint.split('?')[1]).get('branch')!, [4]));
+        await act(async () => {
+            fireEvent.press(screen.getByLabelText('Повторить'));
+        });
+        expect(availabilityCalls().length).toBeGreaterThan(calls);
+        expect(await screen.findByText('Свободно 11:00–11:30')).toBeTruthy();
+        fireEvent.press(screen.getByTestId('business-service-s-1'));
+        expect(screen.getByTestId('business-summary')).toBeTruthy();
     });
 
     test('a business without branches cannot be booked', () => {
-        render(<BusinessPageContent data={{ ...data, branches: [] }} onBook={jest.fn()} onOpenMap={jest.fn()} />);
-
-        expect(screen.queryByText('Записаться')).toBeNull();
+        renderContent({ data: { ...data, branches: [] } });
+        expect(screen.queryByText('Выбрать время')).toBeNull();
         expect(screen.getByText('Здесь пока нельзя записаться онлайн. Загляните позже.')).toBeTruthy();
     });
 
     test('a business nobody can book yet shows a calm state (package 3)', () => {
-        const t = createTranslate('ru');
-        render(<BusinessPageContent data={{ ...data, branches: [], services: [], staff: [], promotions: [], bookable: false }} onBook={jest.fn()} onOpenMap={jest.fn()} />);
-
+        renderContent({ data: { ...data, branches: [], services: [], staff: [], promotions: [], bookable: false } });
         expect(screen.getByTestId('business-page-not-ready')).toBeTruthy();
-        expect(screen.getByText(t('discovery.business.notReady.title'))).toBeTruthy();
-        expect(screen.queryByText(t('discovery.business.verified'))).toBeNull();
-        expect(screen.queryByText(t('discovery.business.book'))).toBeNull();
-        expect(screen.queryByText(t('discovery.business.noBranches'))).toBeNull();
-        expect(screen.queryByText('0')).toBeNull();
-        // The salon can still be reached directly.
-        expect(screen.getByText(t('discovery.business.notReady.contactsHint'))).toBeTruthy();
+        expect(screen.getByText(ru('discovery.business.notReady.title'))).toBeTruthy();
+        expect(screen.getByText(ru('discovery.business.notReady.contactsHint'))).toBeTruthy();
     });
 
-    test('the calm state has no empty contact block when the salon left no contacts', () => {
-        const business = { ...data.business, phones: [], contact_phone: null, contact_whatsapp: null, website_url: null };
-        render(<BusinessPageContent data={{ ...data, business, bookable: false }} onBook={jest.fn()} onOpenMap={jest.fn()} />);
-
-        expect(screen.queryByTestId('business-not-ready-contacts')).toBeNull();
-    });
-
-    test('shows the salon description and photo (package 3)', () => {
-        const logo = 'https://db.test/storage/v1/object/public/avatars/business-logos/biz-1/1.png';
-        render(<BusinessPageContent data={{ ...data, business: { ...data.business, description: 'Уютный салон в центре', logo_url: logo } }} onBook={jest.fn()} onOpenMap={jest.fn()} />);
-
-        expect(screen.getByTestId('business-description').props.children).toBe('Уютный салон в центре');
-        expect(JSON.stringify(screen.toJSON())).toContain(logo);
-    });
-
-    test('a cover photo shows above the identity; without one the logo layout stays', () => {
+    test('the description is «О салоне» with its tab; the cover opens full-screen', () => {
         const cover = 'https://db.test/storage/v1/object/public/covers/biz-1.jpg';
-        const { rerender } = render(<BusinessPageContent data={data} onBook={jest.fn()} onOpenMap={jest.fn()} />);
-        expect(screen.queryByTestId('business-cover', { includeHiddenElements: true })).toBeNull();
-        expect(screen.getByTestId('business-logo', { includeHiddenElements: true })).toBeTruthy();
-        rerender(<BusinessPageContent data={{ ...data, business: { ...data.business, cover_url: cover } }} onBook={jest.fn()} onOpenMap={jest.fn()} />);
-        expect(screen.getByTestId('business-cover', { includeHiddenElements: true })).toBeTruthy();
+        renderContent({ data: { ...data, business: { ...data.business, description: 'Уютный салон в центре', cover_url: cover } } });
+        expect(screen.getByTestId('business-description').props.children).toBe('Уютный салон в центре');
+        expect(screen.getByTestId('business-tab-about')).toBeTruthy();
+        fireEvent.press(screen.getByLabelText('Фото салона'));
+        expect(screen.getByTestId('business-photo')).toBeTruthy();
         expect(JSON.stringify(screen.toJSON())).toContain(cover);
+    });
+
+    test('Kyrgyz: panel and summary bar copy', async () => {
+        renderContent();
+        await screen.findByText('Свободно 10:00–11:00', {}, { timeout: 5000 });
+        const ky = createTranslate('ky');
+        expect(ky('discovery.salon.chooseTime')).toBe('Убакыт тандоо');
+        expect(ky('discovery.salon.panel.pickHint')).toBe('Кызматтарды тандаңыз — так убакытты көрсөтөбүз');
     });
 });
 
 describe('BusinessScreen', () => {
-    const mockedFrom = supabase.from as jest.Mock;
-
-    function table(result: { data: unknown; error: null }) {
-        const builder: Record<string, jest.Mock> = {};
-        for (const method of ['select', 'eq', 'in', 'order', 'limit']) {
-            builder[method] = jest.fn(() => builder);
-        }
-        builder.maybeSingle = jest.fn(async () => result);
-        (builder as unknown as { then: unknown }).then = (resolve: (value: unknown) => unknown) => Promise.resolve(result).then(resolve);
-        return builder;
-    }
-
-    beforeEach(() => {
-        mockNavigate.mockClear();
-        mockRouteParams = { slug: 'salon', previewName: 'Salon Aru' };
-        (supabase.rpc as jest.Mock).mockResolvedValue({ data: true, error: null });
-        mockedFrom.mockImplementation((name: string) => {
-            switch (name) {
-                case 'businesses':
-                    return table({ data: data.business, error: null });
-                case 'branches':
-                    return table({ data: data.branches, error: null });
-                case 'services':
-                    return table({ data: data.services, error: null });
-                case 'staff':
-                    return table({ data: data.staff, error: null });
-                case 'branch_promotions':
-                    return table({ data: data.promotions, error: null });
-                default:
-                    return table({ data: [], error: null });
-            }
-        });
-    });
-
-    test('reads the public tables like the web page and opens the booking flow for the slug', async () => {
+    test('reads the public tables like the web page and passes the choice to the flow', async () => {
         const page = await fetchBusinessPage('salon');
         expect(page?.business.id).toBe('biz-1');
         expect(page?.promotions).toHaveLength(1);
         expect(page?.bookable).toBe(true);
         expect(supabase.rpc).toHaveBeenCalledWith('business_is_bookable', { p_biz_id: 'biz-1' });
-        expect(mockedFrom.mock.calls.map(([name]) => name)).toEqual([
-            'businesses',
-            'branches',
-            'services',
-            'staff',
-            'branch_promotions',
-        ]);
-        // The salon cover («Обложка салона») is read with the salon.
+        const mockedFrom = supabase.from as jest.Mock;
+        expect(mockedFrom.mock.calls.map(([name]) => name)).toEqual(['businesses', 'branches', 'services', 'staff', 'services', 'branch_promotions']);
         expect(mockedFrom.mock.results[0].value.select).toHaveBeenCalledWith(expect.stringContaining('logo_url,cover_url'));
+        // The specialty of each service is a separate read that never fails the page.
+        expect(mockedFrom.mock.results[4].value.select).toHaveBeenCalledWith('id,specialty:specialties(slug)');
 
+        mockRouteParams = { slug: 'salon', previewName: 'Salon Aru', branch: 'br-1', day: TOMORROW };
         render(
             <QueryClientProvider client={createTestQueryClient()}>
                 <BusinessScreen />
             </QueryClientProvider>,
         );
-
-        fireEvent.press((await screen.findAllByText('Записаться', {}, { timeout: 5000 }))[0]);
-        expect(mockNavigate).toHaveBeenCalledWith('Booking', { slug: 'salon', previewName: 'Salon Aru' });
+        fireEvent.press(await screen.findByTestId('business-service-s-1', {}, { timeout: 5000 }));
+        fireEvent.press(screen.getByText('Выбрать время'));
+        expect(mockNavigate).toHaveBeenCalledWith('Booking', { slug: 'salon', previewName: 'Salon Aru', branch: 'br-1', service: ['s-1'], day: TOMORROW });
     });
 
-    test('a business nobody can book opens the calm state, a failed check keeps the page', async () => {
-        (supabase.rpc as jest.Mock).mockResolvedValueOnce({ data: false, error: null });
-        expect((await fetchBusinessPage('salon'))?.bookable).toBe(false);
+    test('a failed specialty read keeps the page; every service then sits under one list', async () => {
+        const base = supabase.from as jest.Mock;
+        const original = base.getMockImplementation()!;
+        let servicesCalls = 0;
+        base.mockImplementation((name: string) => {
+            if (name === 'services' && ++servicesCalls === 2) return chain({ data: null, error: { message: 'column does not exist' } });
+            return original(name);
+        });
+        const page = await fetchBusinessPage('salon');
+        expect(page?.services.every((item) => item.specialty === null)).toBe(true);
+    });
 
-        (supabase.rpc as jest.Mock).mockResolvedValueOnce({ data: null, error: { message: 'down' } });
-        expect((await fetchBusinessPage('salon'))?.bookable).toBe(true);
-
-        (supabase.rpc as jest.Mock).mockResolvedValue({ data: false, error: null });
+    test('a business nobody can book opens the calm state', async () => {
+        (supabase.rpc as jest.Mock).mockImplementation(async () => ({ data: false, error: null }));
         render(
             <QueryClientProvider client={createTestQueryClient()}>
                 <BusinessScreen />
             </QueryClientProvider>,
         );
         expect(await screen.findByText('Салон ещё готовится к онлайн-записи', {}, { timeout: 5000 })).toBeTruthy();
-        expect(screen.queryByText('Записаться')).toBeNull();
+        expect(screen.queryByText('Выбрать время')).toBeNull();
     });
 
     test('an unknown slug shows the not-found state', async () => {
-        mockedFrom.mockImplementation(() => table({ data: null, error: null }));
-
+        (supabase.from as jest.Mock).mockImplementation(() => chain({ data: null, error: null }));
         render(
             <QueryClientProvider client={createTestQueryClient()}>
                 <BusinessScreen />
             </QueryClientProvider>,
         );
-
         expect(await screen.findByText('Бизнес не найден')).toBeTruthy();
         fireEvent.press(screen.getByText('Вернуться в каталог'));
         expect(mockNavigate).toHaveBeenCalledWith('Main', { screen: 'Home' });

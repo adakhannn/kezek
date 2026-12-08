@@ -41,6 +41,7 @@ describe('plural forms', () => {
             'discovery.business.branchCount',
             'discovery.business.inBranches',
             'discovery.home.promotions',
+            'discovery.salon.serviceCount',
             'manageStaff.clientCount',
             'manageStaff.shiftCount',
             'ops.applications.approved.scheduled',
