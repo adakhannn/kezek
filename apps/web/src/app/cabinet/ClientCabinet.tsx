@@ -1,23 +1,25 @@
 'use client';
 
-import { canCancel as canCancelBooking, type BookingStatus } from '@core-domain/booking';
+import type { BookingStatus } from '@core-domain/booking';
 import Link from 'next/link';
-import { useId, useState } from 'react';
+import { useState } from 'react';
 
 import ActiveQueueCard from './components/ActiveQueueCard';
-import BookingCard from './components/BookingCard';
 import MyVisitPackagesBlock from './components/MyVisitPackagesBlock';
 import RebookBlock from './components/RebookBlock';
 import StaffInvitationsBlock from './components/StaffInvitationsBlock';
 
 import { useLanguage } from '@/app/_components/i18n/LanguageProvider';
+import { dayParts, shortMonth, type FlowLocale } from '@/app/b/[slug]/flow/bookingFormat';
 import { EmptyState } from '@/components/ui/EmptyState';
-import { PageHeader } from '@/components/ui/PageHeader';
-import { Tabs } from '@/components/ui/Tabs';
+import { SegmentedControl } from '@/components/ui/SegmentedControl';
+import { StatusChip } from '@/components/ui/StatusChip';
 import { buttonStyles } from '@/components/ui/buttonStyles';
-import { bookingCountForm } from '@/lib/bookingCountForm';
 import { cabinetBookingServices, type CabinetVisitService } from '@/lib/cabinetBookingServices';
-import type { RebookAction, RebookCandidate } from '@/lib/rebookPreset';
+import { getServiceName } from '@/lib/i18nHelpers';
+import { logError } from '@/lib/log';
+import { rebookBookingPath, type RebookAction, type RebookCandidate } from '@/lib/rebookPreset';
+import { formatDateInTz, getBusinessTimezone, toLabel } from '@/lib/time';
 
 type Booking = {
     id: string;
@@ -44,25 +46,46 @@ type Booking = {
     reviews?: { id: string; rating: number; comment: string | null }[] | null;
 };
 
+type Tab = 'upcoming' | 'past';
+type T = (key: string, fallback?: string) => string;
+
 function first<T>(v: T | T[] | null | undefined): T | null {
     if (!v) return null;
     return Array.isArray(v) ? (v[0] ?? null) : v;
 }
 
-function extractReview(
-    reviews:
-        | { id: string; rating: number; comment: string | null }[]
-        | { id: string; rating: number; comment: string | null }
-        | null
-        | undefined,
-): { id: string; rating: number; comment: string | null } | null {
-    if (!reviews) return null;
-    if (Array.isArray(reviews)) {
-        return reviews.length > 0 ? reviews[0] : null;
-    }
-    return reviews;
+/** What a list row and the next-visit card show of one booking. */
+function visitOf(booking: Booking, locale: FlowLocale, t: T) {
+    const business = first(booking.businesses);
+    const tz = getBusinessTimezone(business?.tz);
+    const day = formatDateInTz(new Date(booking.start_at), tz);
+    const services = cabinetBookingServices(booking);
+    const service = services.map((item) => getServiceName(item, locale)).filter(Boolean).join(', ')
+        || t('cabinet.bookings.card.service', 'Услуга');
+    const time = `${toLabel(new Date(booking.start_at), tz)}–${toLabel(new Date(booking.end_at), tz)}`;
+    return { business, day, services, service, time, salon: business?.name ?? '' };
 }
 
+const statusKey = (status: string) => (status === 'no_show' ? 'noShow' : status);
+
+/** The date block: the day number over the month (genitive on the next-visit card, short in rows). */
+function DateBlock({ day, month, large = false }: { day: number; month: string; large?: boolean }) {
+    return (
+        <span
+            aria-hidden="true"
+            className={`flex shrink-0 flex-col items-center justify-center rounded-[var(--radius-control)] bg-[var(--surface-raised)] text-[var(--text-primary)] ${large ? 'h-[72px] w-[72px]' : 'h-12 w-12'}`}
+        >
+            <span className={`kz-tabular font-bold ${large ? 'text-[28px] leading-8' : 'text-[17px] leading-5'}`}>{day}</span>
+            <span className={`${large ? 'text-[13px]' : 'text-[11px]'} leading-4 text-[var(--text-secondary)]`}>{month}</span>
+        </span>
+    );
+}
+
+/**
+ * «Мои записи» (client design §4.6): the next visit as a card, «Предстоящие | Прошедшие», rows that
+ * open the booking (cancel, reschedule, review and «Записаться снова» live there), «Повторить» on a
+ * completed row, then «Записаться снова» and the visit packages.
+ */
 export default function ClientCabinet({
     userId: _userId,
     upcoming,
@@ -78,183 +101,149 @@ export default function ClientCabinet({
     rebookCandidates?: RebookCandidate[];
 }) {
     const { t, locale } = useLanguage();
-    const [tab, setTab] = useState<'upcoming' | 'past'>('upcoming');
-    const tabId = useId();
+    const flowLocale: FlowLocale = locale === 'ky' || locale === 'en' ? locale : 'ru';
+    const [tab, setTab] = useState<Tab>('upcoming');
 
-    const getSubtitle = () => {
-        const count = tab === 'upcoming' ? upcoming.length : past.length;
-        const form = bookingCountForm(count, locale);
-        return t(`cabinet.bookings.subtitle.${tab}.${form}`, `Записей: ${count}`)
-            .replace('{count}', String(count));
+    const segment = (key: Tab, count: number) => {
+        const label = t(`cabinet.list.${key}`, key === 'upcoming' ? 'Предстоящие' : 'Прошедшие');
+        return count > 0 ? t('cabinet.list.withCount', '{label} · {count}').replace('{label}', label).replace('{count}', String(count)) : label;
     };
+
+    const next = upcoming[0] ?? null;
+    const nextVisit = next ? visitOf(next, flowLocale, t) : null;
+    const nextParts = nextVisit ? dayParts(nextVisit.day, flowLocale) : null;
+    const list = tab === 'upcoming' ? upcoming : past;
+
+    function rebookHref(booking: Booking, services: { id: string }[], slug: string | undefined): string | null {
+        if (booking.status !== 'paid' || !slug) return null;
+        if (rebook) return rebook[booking.id]?.href ?? null;
+        // The server check failed: the link carries the visit and the booking form re-checks it.
+        return rebookBookingPath(slug, {
+            branchId: booking.branch_id ?? first(booking.branches)?.id ?? null,
+            staffId: booking.staff_id ?? first(booking.staff)?.id ?? null,
+            serviceIds: services.map((service) => service.id),
+        });
+    }
+
+    function clearDraft(bizId: string | null | undefined) {
+        try {
+            if (bizId) window.localStorage.removeItem(`booking_state_${bizId}`);
+        } catch (error) {
+            // The selection travels in the link even if browser storage is unavailable.
+            logError('ClientCabinet', 'rebook: failed to clear previous draft', error);
+        }
+    }
 
     return (
         <div className="space-y-6">
+            {/* The «Мои записи» tab above names the page. */}
+            <h1 className="sr-only">{t('cabinet.bookings.title', 'Мои записи')}</h1>
             <ActiveQueueCard />
-            <RebookBlock candidates={rebookCandidates} />
             <StaffInvitationsBlock />
-            <MyVisitPackagesBlock />
 
-            <PageHeader
-                title={t('cabinet.bookings.title', 'Мои записи')}
-                description={getSubtitle()}
-                actions={
-                    <div className="w-full sm:w-[24rem]">
-                        <Tabs
-                            value={tab}
-                            onValueChange={(value) => setTab(value as 'upcoming' | 'past')}
-                            items={[
-                                {
-                                    key: 'upcoming',
-                                    id: `${tabId}-upcoming-tab`,
-                                    panelId: `${tabId}-upcoming-panel`,
-                                    label: t('cabinet.bookings.tabs.upcoming', 'Предстоящие'),
-                                },
-                                {
-                                    key: 'past',
-                                    id: `${tabId}-past-tab`,
-                                    panelId: `${tabId}-past-panel`,
-                                    label: t('cabinet.bookings.tabs.past', 'История'),
-                                },
-                            ]}
-                            stretch
-                        />
-                    </div>
-                }
+            {next && nextVisit && nextParts ? (
+                <section aria-labelledby="cabinet-next-visit">
+                    <h2 id="cabinet-next-visit" className="mb-2 text-[13px] font-medium uppercase tracking-[0.04em] text-[var(--text-secondary)]">
+                        {t('cabinet.list.nextVisit', 'Следующий визит')}
+                    </h2>
+                    <Link
+                        href={`/booking/${next.id}`}
+                        className="flex items-center gap-4 rounded-[var(--radius-card)] border border-[var(--border-subtle)] bg-[var(--surface-card)] p-4 transition-colors hover:border-[var(--border-strong)] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[var(--focus-ring)]"
+                        data-testid="cabinet-next-visit"
+                    >
+                        <DateBlock day={nextParts.day} month={nextParts.dayMonth.replace(/^\d+[-\s]?/, '')} large />
+                        <span className="min-w-0 flex-1 space-y-0.5">
+                            <span className="kz-tabular block text-[17px] font-semibold leading-6 text-[var(--text-primary)]">{nextVisit.time}</span>
+                            <span className="block truncate text-[15px] text-[var(--text-primary)]">{nextVisit.service}</span>
+                            {nextVisit.salon ? <span className="block truncate text-sm text-[var(--text-secondary)]">{nextVisit.salon}</span> : null}
+                        </span>
+                        {next.status === 'hold' ? <StatusChip status="hold" label={t('booking.status.hold', 'В ожидании')} /> : null}
+                    </Link>
+                </section>
+            ) : null}
+
+            <SegmentedControl<Tab>
+                options={[
+                    { value: 'upcoming', label: segment('upcoming', upcoming.length) },
+                    { value: 'past', label: segment('past', past.length) },
+                ]}
+                value={tab}
+                onChange={setTab}
+                ariaLabel={t('cabinet.list.segmentLabel', 'Какие записи показать')}
+                fullWidth
             />
 
-            {tab === 'upcoming' && (
-                <section role="tabpanel" id={`${tabId}-upcoming-panel`} aria-labelledby={`${tabId}-upcoming-tab`} tabIndex={0} className="space-y-4">
-                    {upcoming.length === 0 ? (
+            <section data-testid={`cabinet-list-${tab}`}>
+                {list.length === 0 ? (
+                    tab === 'upcoming' ? (
                         <EmptyState
                             icon={
-                                <svg className="h-8 w-8" fill="none" stroke="currentColor" viewBox="0 0 24 24">
-                                    <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M8 7V3m8 4V3m-9 8h10M5 21h14a2 2 0 002-2V7a2 2 0 00-2-2H5a2 2 0 00-2 2v12a2 2 0 002 2z" />
+                                <svg aria-hidden="true" className="h-8 w-8" fill="none" stroke="currentColor" strokeWidth={1.8} viewBox="0 0 24 24">
+                                    <path strokeLinecap="round" strokeLinejoin="round" d="M8 7V3m8 4V3m-9 8h10M5 21h14a2 2 0 002-2V7a2 2 0 00-2-2H5a2 2 0 00-2 2v12a2 2 0 002 2z" />
                                 </svg>
                             }
-                            title={t('cabinet.bookings.empty.upcoming.title', 'Нет предстоящих записей')}
-                            description={t('cabinet.bookings.empty.upcoming.desc', 'Запишитесь на услугу, чтобы увидеть её здесь')}
+                            title={t('cabinet.list.emptyTitle', 'Записей пока нет')}
+                            description={t('cabinet.list.emptyMessage', 'Выберите салон — ближайший визит появится здесь.')}
                             action={
                                 <Link href="/" className={buttonStyles({ variant: 'primary', size: 'lg' })}>
-                                    {t('cabinet.bookings.empty.upcoming.action', 'Найти услугу')}
+                                    {t('cabinet.list.emptyAction', 'Выбрать салон')}
                                 </Link>
                             }
                         />
                     ) : (
-                        upcoming.map((b) => {
-                            const servicesArray = cabinetBookingServices(b);
-                            const service = servicesArray[0] ?? null;
-                            const staff = first(b.staff);
-                            const branch = first(b.branches);
-                            const business = first(b.businesses);
-
-                            return (
-                                <BookingCard
-                                    key={b.id}
-                                    bookingId={b.id}
-                                    status={b.status}
-                                    start_at={b.start_at}
-                                    end_at={b.end_at}
-                                    service={
-                                        service
-                                            ? {
-                                                  id: service.id,
-                                                  name_ru: service.name_ru,
-                                                  name_ky: service.name_ky || null,
-                                                  name_en: service.name_en || null,
-                                                  duration_min: service.duration_min,
-                                              }
-                                            : null
-                                    }
-                                    servicesList={servicesArray.map((s) => ({
-                                        id: s.id,
-                                        name_ru: s.name_ru,
-                                        name_ky: s.name_ky || null,
-                                        name_en: s.name_en || null,
-                                        duration_min: s.duration_min,
-                                    }))}
-                                    staff={staff ? { id: staff.id, full_name: staff.full_name } : null}
-                                    branch={branch ? { id: branch.id, name: branch.name, lat: branch.lat, lon: branch.lon, address: branch.address } : null}
-                                    business={business ? { id: business.id, name: business.name, slug: business.slug, tz: business.tz ?? null } : null}
-                                    serviceId={b.service_id ?? service?.id}
-                                    staffId={b.staff_id ?? staff?.id}
-                                    branchId={b.branch_id ?? branch?.id}
-                                    bizId={b.biz_id ?? business?.id}
-                                    review={extractReview(b.reviews)}
-                                    promotionApplied={b.promotion_applied}
-                                    subscriptionApplied={b.subscription_applied}
-                                    canCancel={canCancelBooking(b.status)}
-                                />
-                            );
-                        })
-                    )}
-                </section>
-            )}
-
-            {tab === 'past' && (
-                <section role="tabpanel" id={`${tabId}-past-panel`} aria-labelledby={`${tabId}-past-tab`} tabIndex={0} className="space-y-4">
-                    {past.length === 0 ? (
                         <EmptyState
                             compact
                             icon={
-                                <svg className="h-8 w-8" fill="none" stroke="currentColor" viewBox="0 0 24 24">
-                                    <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M12 8v4l3 3m6-3a9 9 0 11-18 0 9 9 0 0118 0z" />
+                                <svg aria-hidden="true" className="h-8 w-8" fill="none" stroke="currentColor" strokeWidth={1.8} viewBox="0 0 24 24">
+                                    <path strokeLinecap="round" strokeLinejoin="round" d="M12 8v4l3 3m6-3a9 9 0 11-18 0 9 9 0 0118 0z" />
                                 </svg>
                             }
                             title={t('cabinet.bookings.empty.past.title', 'История записей пока пуста')}
                             description={t('cabinet.bookings.empty.past.desc', 'Здесь будут ваши прошедшие и отменённые записи, в том числе отмены будущих визитов')}
                         />
-                    ) : (
-                        past.map((b) => {
-                            const servicesArray = cabinetBookingServices(b);
-                            const service = servicesArray[0] ?? null;
-                            const staff = first(b.staff);
-                            const branch = first(b.branches);
-                            const business = first(b.businesses);
-
+                    )
+                ) : (
+                    <ul className="divide-y divide-[var(--border-subtle)] rounded-[var(--radius-card)] border border-[var(--border-subtle)] bg-[var(--surface-card)]">
+                        {list.map((booking) => {
+                            const visit = visitOf(booking, flowLocale, t);
+                            // Upcoming rows show only «В ожидании»; past rows show everything but «Выполнено» (an unclosed visit too).
+                            const showStatus = tab === 'upcoming' ? booking.status === 'hold' : booking.status !== 'paid';
+                            const again = tab === 'past' ? rebookHref(booking, visit.services, visit.business?.slug) : null;
                             return (
-                                <BookingCard
-                                    key={b.id}
-                                    bookingId={b.id}
-                                    status={b.status}
-                                    start_at={b.start_at}
-                                    end_at={b.end_at}
-                                    service={
-                                        service
-                                            ? {
-                                                  id: service.id,
-                                                  name_ru: service.name_ru,
-                                                  name_ky: service.name_ky || null,
-                                                  name_en: service.name_en || null,
-                                                  duration_min: service.duration_min,
-                                              }
-                                            : null
-                                    }
-                                    servicesList={servicesArray.map((s) => ({
-                                        id: s.id,
-                                        name_ru: s.name_ru,
-                                        name_ky: s.name_ky || null,
-                                        name_en: s.name_en || null,
-                                        duration_min: s.duration_min,
-                                    }))}
-                                    staff={staff ? { id: staff.id, full_name: staff.full_name } : null}
-                                    branch={branch ? { id: branch.id, name: branch.name, lat: branch.lat, lon: branch.lon, address: branch.address } : null}
-                                    business={business ? { id: business.id, name: business.name, slug: business.slug, tz: business.tz ?? null } : null}
-                                    serviceId={b.service_id ?? service?.id}
-                                    staffId={b.staff_id ?? staff?.id}
-                                    branchId={b.branch_id ?? branch?.id}
-                                    bizId={b.biz_id ?? business?.id}
-                                    review={extractReview(b.reviews)}
-                                    subscriptionApplied={b.subscription_applied}
-                                    rebook={rebook ? (rebook[b.id] ?? null) : undefined}
-                                    canCancel={false}
-                                />
+                                <li key={booking.id} className="flex items-center gap-2 pr-2" data-testid="cabinet-booking-row">
+                                    <Link
+                                        href={`/booking/${booking.id}`}
+                                        className="flex min-h-[72px] min-w-0 flex-1 items-center gap-3 rounded-[var(--radius-card)] px-4 py-3 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-[var(--focus-ring)]"
+                                    >
+                                        <DateBlock day={dayParts(visit.day, flowLocale).day} month={shortMonth(visit.day, flowLocale)} />
+                                        <span className="min-w-0 flex-1">
+                                            <span className="block truncate text-[15px] font-medium text-[var(--text-primary)]">{visit.service}</span>
+                                            <span className="kz-tabular block truncate text-[13px] text-[var(--text-secondary)]">
+                                                {[visit.salon, visit.time].filter(Boolean).join(' · ')}
+                                            </span>
+                                        </span>
+                                        {showStatus ? <StatusChip status={booking.status} label={t(`booking.status.${statusKey(booking.status)}`, booking.status)} /> : null}
+                                    </Link>
+                                    {again ? (
+                                        <Link
+                                            href={again}
+                                            onClick={() => clearDraft(booking.biz_id ?? visit.business?.id)}
+                                            aria-label={t('cabinet.list.rebookLabel', 'Повторить: {service}').replace('{service}', visit.service)}
+                                            className="inline-flex min-h-11 shrink-0 items-center rounded-[var(--radius-control)] px-2 text-sm font-medium text-[var(--accent-text)] hover:bg-[var(--surface-raised)] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[var(--focus-ring)]"
+                                            data-testid="cabinet-row-rebook"
+                                        >
+                                            {t('cabinet.list.rebook', 'Повторить')}
+                                        </Link>
+                                    ) : null}
+                                </li>
                             );
-                        })
-                    )}
-                </section>
-            )}
+                        })}
+                    </ul>
+                )}
+            </section>
+
+            <RebookBlock candidates={rebookCandidates} />
+            <MyVisitPackagesBlock />
         </div>
     );
 }
-

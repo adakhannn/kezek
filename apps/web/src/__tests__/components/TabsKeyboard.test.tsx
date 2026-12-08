@@ -9,7 +9,6 @@ jest.mock('next/navigation', () => ({ usePathname: () => '/admin/analytics' }));
 jest.mock('@/app/_components/i18n/LanguageProvider', () => ({ useLanguage: () => ({ locale: 'ru', t: (_key: string, fallback?: string) => fallback ?? _key }) }));
 jest.mock('@/app/cabinet/components/MyVisitPackagesBlock', () => ({ __esModule: true, default: () => null }));
 jest.mock('@/app/cabinet/components/StaffInvitationsBlock', () => ({ __esModule: true, default: () => null }));
-jest.mock('@/app/cabinet/components/BookingCard', () => ({ __esModule: true, default: () => null }));
 
 function Example() {
     const [value, setValue] = useState('first');
@@ -60,17 +59,14 @@ test('existing navigation links retain href/current-page semantics without comma
     expect(change).not.toHaveBeenCalled();
 });
 
-test('client booking tabs point at their own rendered labelled panel', () => {
+test('client booking segments move with the arrow keys and show their own list', () => {
     render(<ClientCabinet userId="client" upcoming={[]} past={[]} />);
-    let selected = screen.getByRole('tab', { selected: true });
-    let panel = screen.getByRole('tabpanel');
-    expect(selected.getAttribute('aria-controls')).toBe(panel.id);
-    expect(panel.getAttribute('aria-labelledby')).toBe(selected.id);
+    let selected = screen.getByRole('radio', { checked: true });
+    expect(screen.getByTestId('cabinet-list-upcoming')).toBeTruthy();
     selected.focus();
     fireEvent.keyDown(selected, { key: 'ArrowRight' });
-    selected = screen.getByRole('tab', { selected: true });
-    panel = screen.getByRole('tabpanel');
+    selected = screen.getByRole('radio', { checked: true });
     expect(document.activeElement).toBe(selected);
-    expect(selected.getAttribute('aria-controls')).toBe(panel.id);
-    expect(panel.getAttribute('aria-labelledby')).toBe(selected.id);
+    expect(screen.getByTestId('cabinet-list-past')).toBeTruthy();
+    expect(screen.queryByTestId('cabinet-list-upcoming')).toBeNull();
 });

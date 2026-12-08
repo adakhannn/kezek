@@ -115,13 +115,18 @@ test.describe('Пакеты визитов: план → продажа → бр
     test('в кабинете клиента отображается «По пакету визитов»', async ({ page }) => {
         await signInWithEmailSeed(page, readRequiredEnv('E2E_TEST_CLIENT_EMAIL'));
         await page.goto('/cabinet');
-        // Yesterday's visit is in the history tab.
-        const history = page.getByRole('tab', { name: 'История' });
+        // Yesterday's visit is under «Прошедшие»; its row opens the booking, which names the package.
+        const past = page.getByRole('radio', { name: /^Прошедшие/ });
         await expect(async () => {
-            await history.click();
-            await expect(history).toHaveAttribute('aria-selected', 'true', { timeout: 2_000 });
+            await past.click();
+            await expect(past).toHaveAttribute('aria-checked', 'true', { timeout: 2_000 });
         }).toPass({ timeout: 20_000 });
 
-        await expect(page.getByText(/По пакету визитов/).first()).toBeVisible({ timeout: 20_000 });
+        // Only a completed row carries no status pill.
+        const visit = page.getByTestId('cabinet-list-past').getByTestId('cabinet-booking-row')
+            .filter({ hasNotText: /Отменено|Не пришёл|Подтверждено|В ожидании/ }).first();
+        await visit.getByRole('link').first().click();
+        await page.waitForURL(/\/booking\/[0-9a-f-]{36}$/, { timeout: 30_000, waitUntil: 'commit' });
+        await expect(page.getByTestId('booking-details-package')).toContainText('По пакету визитов', { timeout: 20_000 });
     });
 });

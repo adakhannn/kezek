@@ -4,6 +4,7 @@ import Link from 'next/link';
 import { useCallback, useEffect, useState } from 'react';
 
 import { useLanguage } from '@/app/_components/i18n/LanguageProvider';
+import { buttonStyles } from '@/components/ui/buttonStyles';
 
 type Invitation = {
     id: string;
@@ -67,9 +68,9 @@ export default function StaffInvitationsBlock() {
     return (
         <section
             aria-labelledby="staff-invitations-title"
-            className="rounded-2xl border border-indigo-200 bg-white p-6 shadow-lg dark:border-indigo-900 dark:bg-gray-900"
+            className="rounded-[var(--radius-card)] border border-[var(--border-subtle)] bg-[var(--surface-card)] p-4 sm:p-5"
         >
-            <h2 id="staff-invitations-title" className="text-lg font-semibold text-gray-900 dark:text-gray-100">
+            <h2 id="staff-invitations-title" className="text-[17px] font-semibold leading-6 text-[var(--text-primary)]">
                 {t('cabinet.staffInvitations.title', 'Приглашения в команду')}
             </h2>
 
@@ -95,18 +96,18 @@ export default function StaffInvitationsBlock() {
                     {invitations.map((invitation) => (
                         <li
                             key={invitation.id}
-                            className="flex flex-col gap-3 rounded-xl border border-gray-200 p-4 sm:flex-row sm:items-center sm:justify-between dark:border-gray-800"
+                            className="flex flex-col gap-3 rounded-[var(--radius-control)] bg-[var(--surface-raised)] p-4 sm:flex-row sm:items-center sm:justify-between"
                         >
                             <div>
-                                <p className="font-medium text-gray-900 dark:text-gray-100">
+                                <p className="font-medium text-[var(--text-primary)]">
                                     {invitation.business_name ?? t('cabinet.staffInvitations.unknownBusiness', 'Бизнес')}
                                 </p>
                                 {invitation.branch_name ? (
-                                    <p className="text-sm text-gray-600 dark:text-gray-400">
+                                    <p className="text-sm text-[var(--text-secondary)]">
                                         {t('cabinet.staffInvitations.branch', 'Филиал: {branch}').replace('{branch}', invitation.branch_name)}
                                     </p>
                                 ) : null}
-                                <p className="mt-1 text-xs text-gray-500 dark:text-gray-400">
+                                <p className="mt-1 text-xs text-[var(--text-secondary)]">
                                     {t('cabinet.staffInvitations.hint', 'После принятия ваш аккаунт будет связан с карточкой сотрудника этого бизнеса.')}
                                 </p>
                             </div>
@@ -115,7 +116,7 @@ export default function StaffInvitationsBlock() {
                                     type="button"
                                     disabled={busyId !== null}
                                     onClick={() => decide(invitation.id, 'accept')}
-                                    className="rounded-lg bg-indigo-600 px-4 py-2 text-sm font-medium text-white hover:bg-indigo-700 disabled:cursor-not-allowed disabled:opacity-60"
+                                    className={buttonStyles({ variant: 'primary' })}
                                 >
                                     {t('cabinet.staffInvitations.accept', 'Принять')}
                                 </button>
@@ -123,7 +124,7 @@ export default function StaffInvitationsBlock() {
                                     type="button"
                                     disabled={busyId !== null}
                                     onClick={() => decide(invitation.id, 'decline')}
-                                    className="rounded-lg border border-gray-300 px-4 py-2 text-sm font-medium text-gray-700 hover:bg-gray-50 disabled:cursor-not-allowed disabled:opacity-60 dark:border-gray-700 dark:text-gray-200 dark:hover:bg-gray-800"
+                                    className={buttonStyles({ variant: 'outline' })}
                                 >
                                     {t('cabinet.staffInvitations.decline', 'Отклонить')}
                                 </button>

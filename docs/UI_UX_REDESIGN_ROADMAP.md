@@ -145,7 +145,7 @@ Progress:
 - added semantic mobile typography constants in [typography.ts](../apps/mobile/src/constants/typography.ts)
 - applied the new hierarchy to key public and workspace entry points in [HomeClientComponents.tsx](../apps/web/src/app/_components/HomeClientComponents.tsx), [DashboardHomeHero.tsx](../apps/web/src/app/dashboard/components/home/DashboardHomeHero.tsx), [HomeScreenHeader.tsx](../apps/mobile/src/screens/home/HomeScreenHeader.tsx), and [homeScreenStyles.ts](../apps/mobile/src/screens/home/homeScreenStyles.ts)
 - extended the same typography system into workspace summary cards in [DashboardMetricsGrid.tsx](../apps/web/src/app/dashboard/components/home/DashboardMetricsGrid.tsx), [DashboardOnboardingNotice.tsx](../apps/web/src/app/dashboard/components/home/DashboardOnboardingNotice.tsx), [DashboardQuickActionsCard.tsx](../apps/web/src/app/dashboard/components/home/DashboardQuickActionsCard.tsx), and [DashboardRatingCard.tsx](../apps/web/src/app/dashboard/components/home/DashboardRatingCard.tsx)
-- normalized cabinet booking hierarchy in [BookingCard.tsx](../apps/web/src/app/cabinet/components/BookingCard.tsx) so service titles, metadata, timelines, promo blocks, review text, and action labels all consume the shared type scale
+- normalized cabinet booking hierarchy in `BookingCard.tsx` (removed in W4b) so service titles, metadata, timelines, promo blocks, review text, and action labels all consume the shared type scale
 - rolled the same type hierarchy through the staff workspace detail view in [StaffDetailPageClient.tsx](../apps/web/src/app/dashboard/staff/[id]/StaffDetailPageClient.tsx), covering hero, rating, section headers, review states, and operational notes
 - aligned public booking and business flows in [BookingFormClient.tsx](../apps/web/src/app/b/[slug]/booking/BookingFormClient.tsx), [BookingHeader.tsx](../apps/web/src/app/b/[slug]/components/BookingHeader.tsx), [BookingSteps.tsx](../apps/web/src/app/b/[slug]/components/BookingSteps.tsx), [BookingFormSections.tsx](../apps/web/src/app/b/[slug]/components/BookingFormSections.tsx), and [BusinessInfo.tsx](../apps/web/src/app/b/[slug]/BusinessInfo.tsx)
 - normalized the mobile cabinet type scale in [cabinetScreenStyles.ts](../apps/mobile/src/screens/cabinet/cabinetScreenStyles.ts) so headers, tabs, booking cards, offline feedback, and empty states use the same display/page-title/section/body/caption/label vocabulary as the rest of the app
@@ -341,7 +341,7 @@ Progress:
 - started the same cleanup on web by introducing a reusable confirmation surface in [ConfirmDialog.tsx](../apps/web/src/components/ui/ConfirmDialog.tsx) and replacing scattered browser confirms in [DeleteServiceButton.tsx](../apps/web/src/app/dashboard/services/DeleteServiceButton.tsx), [DeleteBranchButton.tsx](../apps/web/src/app/dashboard/branches/DeleteBranchButton.tsx), and [DangerActions.tsx](../apps/web/src/app/dashboard/staff/[id]/DangerActions.tsx)
 - those web flows now use the shared dialog + toast/banner combination instead of mixing native `confirm(...)`, inline raw error boxes, and separate success/error logic
 - migrated public booking feedback off browser alerts by routing validation and technical failures through shared toast state in [useBookingCreation.ts](../apps/web/src/app/b/[slug]/hooks/useBookingCreation.ts), [useGuestBooking.ts](../apps/web/src/app/b/[slug]/hooks/useGuestBooking.ts), and [view.tsx](../apps/web/src/app/b/[slug]/view.tsx)
-- normalized cabinet destructive feedback in [BookingCard.tsx](../apps/web/src/app/cabinet/components/BookingCard.tsx), replacing native `confirm(...)` and failure `alert(...)` with the shared [ConfirmDialog.tsx](../apps/web/src/components/ui/ConfirmDialog.tsx) and [Toast.tsx](../apps/web/src/components/ui/Toast.tsx) pattern
+- normalized cabinet destructive feedback in `BookingCard.tsx` (removed in W4b), replacing native `confirm(...)` and failure `alert(...)` with the shared [ConfirmDialog.tsx](../apps/web/src/components/ui/ConfirmDialog.tsx) and [Toast.tsx](../apps/web/src/components/ui/Toast.tsx) pattern
 - cleaned up auth entry feedback in [page.tsx](../apps/web/src/app/auth/reset-password/page.tsx), [page.tsx](../apps/web/src/app/auth/update-password/page.tsx), and [VerifyOtpPage.tsx](../apps/web/src/app/auth/verify-otp/VerifyOtpPage.tsx), so these flows now use the same shared toast logic instead of browser `alert(...)`
 - migrated simple dashboard assignment/action editors to shared toast feedback in [ServiceMastersEditor.tsx](../apps/web/src/app/dashboard/services/[id]/ServiceMastersEditor.tsx), [StaffServicesEditor.tsx](../apps/web/src/app/dashboard/staff/[id]/StaffServicesEditor.tsx), and [ActionButtons.tsx](../apps/web/src/app/dashboard/staff/ActionButtons.tsx)
 - moved additional dashboard operational feedback off native alerts in [BranchAdminsPanel.tsx](../apps/web/src/app/dashboard/branches/[id]/BranchAdminsPanel.tsx), [Client.tsx](../apps/web/src/app/dashboard/staff/[id]/slots/Client.tsx), [NewFromUser.tsx](../apps/web/src/app/dashboard/staff/NewFromUser.tsx), and [VisitPackagesListClient.tsx](../apps/web/src/app/dashboard/visit-packages/VisitPackagesListClient.tsx)
@@ -588,7 +588,7 @@ Primary targets:
 
 Progress:
 
-- rebuilt [BookingCard.tsx](../apps/web/src/app/cabinet/components/BookingCard.tsx) around a clearer top-level summary with stable status chips, denser but more readable booking facts, and a dedicated progress block instead of equally weighted raw sections
+- rebuilt `BookingCard.tsx` (removed in W4b) around a clearer top-level summary with stable status chips, denser but more readable booking facts, and a dedicated progress block instead of equally weighted raw sections
 - improved scanability by separating service/title context from date, duration, and next-action summary cards, so the customer can understand the booking state without reading the full card line by line
 - normalized repeat booking, open, map, review, edit review, and cancel affordances onto the shared [Button.tsx](../apps/web/src/components/ui/Button.tsx) action language, reducing visual noise and making the primary action more obvious
 - kept promo, package, review, and multi-service details as secondary informational surfaces so dense cards stay actionable instead of collapsing into one long wall of content
@@ -907,7 +907,7 @@ Progress:
 - normalized the public booking calendar visual layer in [BookingDateCalendar.tsx](../apps/web/src/app/b/[slug]/components/BookingDateCalendar.tsx) to token-driven styles and shared accent semantics instead of local raw color utilities
 - replaced ad hoc action-button styling in [QuickDesk.tsx](../apps/web/src/app/dashboard/bookings/components/QuickDesk.tsx) with shared `Button` primitives for create and navigation actions, reducing one-off CTA behavior in the operator workspace
 - replaced local pagination button styling in [BookingsList.tsx](../apps/web/src/app/dashboard/bookings/components/BookingsList.tsx) with the shared `Button` primitive so booking list controls follow the same interaction language as the rest of workspace UI
-- removed legacy hardcoded success/info/review color blocks in [BookingCard.tsx](../apps/web/src/app/cabinet/components/BookingCard.tsx) by moving to semantic token surfaces and shared `Badge` status vocabulary
+- removed legacy hardcoded success/info/review color blocks in `BookingCard.tsx` (removed in W4b) by moving to semantic token surfaces and shared `Badge` status vocabulary
 - this reduces visual drift between public, cabinet, and workspace screens and moves repeated interaction/status states onto one consistent token + primitive layer
 - verified with local web typecheck: `apps/web/node_modules/.bin/tsc --noEmit -p apps/web/tsconfig.json`
 
@@ -927,7 +927,7 @@ Done when:
 
 Progress:
 
-- cleaned severe UI-facing mojibake and comment debt in [BookingCard.tsx](../apps/web/src/app/cabinet/components/BookingCard.tsx), including status/timeline/review/cancel/map fallback labels and noisy broken comments
+- cleaned severe UI-facing mojibake and comment debt in `BookingCard.tsx` (removed in W4b), including status/timeline/review/cancel/map fallback labels and noisy broken comments
 - fully rewrote [CategoryForm.tsx](../apps/web/src/components/admin/categories/CategoryForm.tsx) in clean UTF-8 with readable labels, helper text, and maintainable slug/transliteration comments
 - cleaned high-value admin detail surface [page.tsx](../apps/web/src/app/admin/users/[id]/page.tsx) by removing broken legacy comments, normalizing fallback text, and replacing corrupted separators
 - fixed broken metadata encoding in [layout.tsx](../apps/web/src/app/layout.tsx) so top-level app title/description are readable and stable

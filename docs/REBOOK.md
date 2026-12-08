@@ -37,7 +37,8 @@
   (`resolveRebookPreset`, `pickRebookCandidates`).
 - Кабинет: [cabinet/bookings/page.tsx](../apps/web/src/app/cabinet/bookings/page.tsx),
   [RebookBlock](../apps/web/src/app/cabinet/components/RebookBlock.tsx),
-  [BookingCard](../apps/web/src/app/cabinet/components/BookingCard.tsx).
+  [ClientCabinet](../apps/web/src/app/cabinet/ClientCabinet.tsx) («Повторить» в строке выполненного визита),
+  [страница записи](../apps/web/src/app/booking/[id]/BookingLayoutClient.tsx) («Записаться снова»).
 - Форма записи: [view.tsx](../apps/web/src/app/b/[slug]/view.tsx) (проверка `?rebook=1`, сообщение о мастере),
   [useNearestSlotDay](../apps/web/src/app/b/[slug]/hooks/useNearestSlotDay.ts) (ближайший день теми же RPC
   `get_free_slots_service_day_v2` / `get_free_slots_complex_day_v1`, что и шаг «Время»).

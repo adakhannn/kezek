@@ -151,6 +151,16 @@ describe('booking details page (client design §4.5)', () => {
         expect(refresh).not.toHaveBeenCalled();
     });
 
+    test('«Не отменять» keeps the booking without a cancellation request', () => {
+        const fetchMock = jest.fn();
+        global.fetch = fetchMock as unknown as typeof fetch;
+        renderDetails();
+        fireEvent.click(screen.getByTestId('booking-cancel'));
+        fireEvent.click(within(screen.getByRole('dialog')).getByRole('button', { name: ru['booking.visit.cancelKeep'] }));
+        expect(screen.queryByRole('dialog')).toBeNull();
+        expect(fetchMock).not.toHaveBeenCalled();
+    });
+
     test('a pending booking is cancelled but not rescheduled by the client', () => {
         renderDetails({ status: 'hold' });
         expect(screen.getByTestId('booking-cancel')).toBeTruthy();

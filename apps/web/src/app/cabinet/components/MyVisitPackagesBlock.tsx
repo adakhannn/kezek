@@ -4,6 +4,7 @@ import { useCallback, useEffect, useState } from 'react';
 
 import { useLanguage } from '@/app/_components/i18n/LanguageProvider';
 import { LoadFailedNotice } from '@/components/LoadFailedNotice';
+import { Skeleton } from '@/components/ui/Skeleton';
 
 type PackageItem = {
   id: string;
@@ -77,20 +78,20 @@ export default function MyVisitPackagesBlock() {
 
   if (loading) {
     return (
-      <div className="bg-white dark:bg-gray-900 rounded-2xl p-6 shadow-lg border border-gray-200 dark:border-gray-800">
-        <p className="text-sm text-gray-500 dark:text-gray-400">
-          {t('cabinet.packages.loading', 'Загрузка пакетов...')}
-        </p>
+      <div className="rounded-[var(--radius-card)] border border-[var(--border-subtle)] bg-[var(--surface-card)] p-4 sm:p-5 space-y-3" data-testid="packages-loading" aria-busy="true">
+        <span className="sr-only">{t('cabinet.packages.loading', 'Загрузка пакетов...')}</span>
+        <Skeleton aria-hidden="true" className="motion-reduce:animate-none h-5 w-32 rounded-[var(--radius-control)]" />
+        <Skeleton aria-hidden="true" className="motion-reduce:animate-none h-14 w-full rounded-[var(--radius-control)]" />
       </div>
     );
   }
 
   const heading = (
     <>
-      <h2 className="text-xl font-bold text-gray-900 dark:text-gray-100 mb-1">
+      <h2 className="mb-1 text-[17px] font-semibold leading-6 text-[var(--text-primary)]">
         {t('cabinet.packages.title', 'Мои пакеты')}
       </h2>
-      <p className="text-sm text-gray-600 dark:text-gray-400 mb-4">
+      <p className="mb-3 text-sm text-[var(--text-secondary)]">
         {t('cabinet.packages.subtitle', 'Активные пакеты визитов')}
       </p>
     </>
@@ -98,7 +99,7 @@ export default function MyVisitPackagesBlock() {
 
   if (loadFailed) {
     return (
-      <div className="bg-white dark:bg-gray-900 rounded-2xl p-6 sm:p-8 shadow-lg border border-gray-200 dark:border-gray-800">
+      <div className="rounded-[var(--radius-card)] border border-[var(--border-subtle)] bg-[var(--surface-card)] p-4 sm:p-5">
         {heading}
         <LoadFailedNotice
           title={t('cabinet.packages.loadError', 'Не удалось загрузить ваши пакеты визитов')}
@@ -114,45 +115,47 @@ export default function MyVisitPackagesBlock() {
 
   return (
     <div className="space-y-4">
-      <div className="bg-white dark:bg-gray-900 rounded-2xl p-6 sm:p-8 shadow-lg border border-gray-200 dark:border-gray-800">
+      <div className="rounded-[var(--radius-card)] border border-[var(--border-subtle)] bg-[var(--surface-card)] p-4 sm:p-5">
         {heading}
 
         {activeList.length > 0 ? (
-          <div className="grid gap-4 sm:grid-cols-2 lg:grid-cols-3">
+          <div className="grid gap-3 sm:grid-cols-2">
             {activeList.map((pkg) => (
               <div
                 key={pkg.id}
-                className="rounded-xl border border-gray-200 dark:border-gray-700 bg-gray-50/50 dark:bg-gray-800/50 p-4"
+                className="rounded-[var(--radius-control)] bg-[var(--surface-raised)] p-4"
               >
-                <h3 className="font-semibold text-gray-900 dark:text-gray-100 mb-2">
+                <h3 className="mb-1 text-[15px] font-semibold text-[var(--text-primary)]">
                   {planName(pkg)}
                 </h3>
-                <p className="text-sm text-gray-600 dark:text-gray-400">
+                <p className="kz-tabular text-sm text-[var(--text-primary)]">
                   {t('cabinet.packages.remaining', 'Осталось')}: {pkg.remaining_visits}
                   {pkg.plan_visit_count != null && <> {t('cabinet.packages.of', 'из')} {pkg.plan_visit_count}</>}{' '}
                   {t('cabinet.packages.visits', 'визитов')}
                 </p>
-                <p className="text-sm text-gray-500 dark:text-gray-500 mt-1">
+                <p className="mt-1 text-sm text-[var(--text-secondary)]">
                   {t('cabinet.packages.validUntil', 'Действует до')}: {formatDate(pkg.valid_until)}
                 </p>
               </div>
             ))}
           </div>
         ) : (
-          <p className="text-sm text-gray-500 dark:text-gray-400">
+          <p className="text-sm text-[var(--text-secondary)]">
             {t('cabinet.packages.noActive', 'Нет активных пакетов')}
           </p>
         )}
 
         {expiredList.length > 0 && (
-          <div className="mt-6 pt-4 border-t border-gray-200 dark:border-gray-700">
+          <div className="mt-4 border-t border-[var(--border-subtle)] pt-3">
             <button
               type="button"
               onClick={() => setExpiredOpen((o) => !o)}
-              className="flex items-center gap-2 text-sm font-medium text-gray-600 dark:text-gray-400 hover:text-gray-900 dark:hover:text-gray-200"
+              aria-expanded={expiredOpen}
+              className="-ml-2 inline-flex min-h-11 items-center gap-2 rounded-[var(--radius-control)] px-2 text-sm font-medium text-[var(--text-secondary)] hover:text-[var(--text-primary)] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[var(--focus-ring)]"
             >
               <svg
-                className={`w-4 h-4 transition-transform ${expiredOpen ? 'rotate-90' : ''}`}
+                aria-hidden="true"
+                className={`h-4 w-4 transition-transform motion-reduce:transition-none ${expiredOpen ? 'rotate-90' : ''}`}
                 fill="none"
                 stroke="currentColor"
                 viewBox="0 0 24 24"
@@ -166,9 +169,9 @@ export default function MyVisitPackagesBlock() {
                 {expiredList.map((pkg) => (
                   <div
                     key={pkg.id}
-                    className="text-sm text-gray-500 dark:text-gray-500 border-l-2 border-gray-200 dark:border-gray-700 pl-3"
+                    className="border-l-2 border-[var(--border-subtle)] pl-3 text-sm text-[var(--text-secondary)]"
                   >
-                    <span className="font-medium text-gray-700 dark:text-gray-400">
+                    <span className="font-medium text-[var(--text-primary)]">
                       {planName(pkg)}
                     </span>
                     {' — '}

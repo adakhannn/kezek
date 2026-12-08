@@ -196,9 +196,16 @@ export default function BookingLayoutClient({
     const promotionTitle = promotionApplied && typeof promotionApplied === 'object'
         ? String(promotionApplied.promotion_title || promotionApplied.promotion_type || '').trim()
         : '';
+    // Booking commands record the package plan name per language and the amount charged (0 is a value).
     const packageName = subscriptionApplied && typeof subscriptionApplied === 'object'
-        ? String(subscriptionApplied.package_name || subscriptionApplied.name || '').trim()
+        ? String(subscriptionApplied[`plan_name_${flowLocale}`] || subscriptionApplied.plan_name_ru || '').trim()
         : '';
+    const finalAmountLine = (record: Record<string, unknown> | null | undefined) =>
+        record && typeof record.final_amount === 'number'
+            ? [t('booking.finalAmount', 'Итоговая сумма:'), String(record.final_amount), t('booking.currency', 'сом')].join(' ')
+            : null;
+    const promotionAmount = finalAmountLine(promotionApplied);
+    const packageAmount = finalAmountLine(subscriptionApplied);
 
     const trackEnd = status === 'cancelled' || status === 'no_show' ? status : null;
     const track = [
@@ -353,20 +360,17 @@ export default function BookingLayoutClient({
                         </DetailRow>
                     ) : null}
                     {promotionTitle ? (
-                        <DetailRow label={t('booking.promotionApplied', 'Применена акция:').replace(/:$/, '')}>
+                        <div className="px-4 py-3 text-[15px] text-[var(--text-primary)]" data-testid="booking-details-promotion">
                             {t('booking.visit.promotion', 'Акция: {title}').replace('{title}', promotionTitle)}
                             {promotionApplied?.discount_percent ? ` — ${String(promotionApplied.discount_percent)}%` : ''}
-                            {promotionApplied?.final_amount ? (
-                                <span className="kz-tabular block text-sm text-[var(--text-secondary)]">
-                                    {t('booking.finalAmount', 'Итоговая сумма:')} {String(promotionApplied.final_amount)} {t('booking.currency', 'сом')}
-                                </span>
-                            ) : null}
-                        </DetailRow>
+                            {promotionAmount ? <span className="kz-tabular block text-sm text-[var(--text-secondary)]">{promotionAmount}</span> : null}
+                        </div>
                     ) : null}
                     {subscriptionApplied ? (
-                        <DetailRow label={t('booking.visit.package', 'По пакету визитов')}>
-                            {packageName ? t('booking.visit.packageNamed', 'По пакету визитов «{name}»').replace('{name}', packageName) : '✓'}
-                        </DetailRow>
+                        <div className="px-4 py-3 text-[15px] text-[var(--text-primary)]" data-testid="booking-details-package">
+                            {packageName ? t('booking.visit.packageNamed', 'По пакету визитов «{name}»').replace('{name}', packageName) : t('booking.visit.package', 'По пакету визитов')}
+                            {packageAmount ? <span className="kz-tabular block text-sm text-[var(--text-secondary)]">{packageAmount}</span> : null}
+                        </div>
                     ) : null}
                 </dl>
 
