@@ -57,9 +57,11 @@ type Props = {
 };
 
 /**
- * One booking under the «Запись» header (client design §4.5): the visit on the page (status, date,
- * time, services, duration · price), quick actions (directions, call, WhatsApp), the status track,
- * the details (salon, master, branch → map), then the manage buttons at the end.
+ * One booking under the «Запись» header (direction C §5.6): the visit on the page (status, date in
+ * `display`, time in `time`, services, duration · price), quick actions (directions, call, WhatsApp),
+ * the status track, the details (salon, master, branch → map), then the manage buttons at the end:
+ * outline «Перенести запись», danger text «Отменить запись»; a completed visit: ink «Оставить отзыв»,
+ * outline «Записаться снова» (→ «Время»).
  */
 export function BookingDetailsSections({
     booking,
@@ -263,7 +265,7 @@ export function BookingDetailsSections({
                     <Card variant="plain" padding="md" style={styles.benefit}>
                         {promotion ? (
                             <View style={styles.benefitRow}>
-                                <Ionicons name="pricetag-outline" size={16} color={colors.tone.success.fg} />
+                                <Ionicons name="pricetag-outline" size={16} color={colors.tone.promo.fg} />
                                 <Text style={styles.benefitLine}>
                                     {promotionTitle
                                         ? t('cabinet.details.promotion', { title: promotionTitle })

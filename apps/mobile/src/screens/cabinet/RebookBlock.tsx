@@ -8,7 +8,7 @@ import Card from '../../components/ui/Card';
 import Section from '../../components/ui/Section';
 import { SkeletonCard } from '../../components/ui/Skeleton';
 import { colors } from '../../constants/colors';
-import { space, typeScale } from '../../constants/theme';
+import { radii, space, typeScale } from '../../constants/theme';
 import { useLanguage, type MobileI18nKey } from '../../i18n';
 import type { RootStackParamList } from '../../navigation/types';
 import { formatStaffName } from '../../utils/i18n';
@@ -32,6 +32,8 @@ const ACTION_LABEL: Record<RebookAction, MobileI18nKey> = {
  * recent distinct (business, master, services) combinations of completed visits. Without completed
  * visits nothing is shown — the history below already says there are none. A failed read hides the block
  * too, as on the website: the history keeps its own error and retry, and pull-to-refresh reads it again.
+ * Direction C: cards radius 12; the actions are outline (the screen's one ink button is elsewhere), and
+ * «Выбрать время» / «Выбрать мастера» open «Время» through the Booking entry (M4).
  */
 export function RebookBlock({ userId }: { userId: string }) {
     const { t } = useLanguage();
@@ -82,7 +84,7 @@ function RebookCard({ candidate }: { candidate: RebookCandidate }) {
                 <Button
                     title={actionLabel}
                     onPress={() => openRebook(navigation, candidate)}
-                    variant={candidate.action === 'business_page' ? 'outline' : 'primary'}
+                    variant="outline"
                     size="sm"
                     accessibilityLabel={[actionLabel, candidate.business.name, services].filter(Boolean).join(', ')}
                     testID={`rebook-open-${candidate.booking_id}`}
@@ -93,7 +95,7 @@ function RebookCard({ candidate }: { candidate: RebookCandidate }) {
 }
 
 const styles = StyleSheet.create({
-    card: { gap: space.xxs },
+    card: { gap: space.xxs, borderRadius: radii.card },
     business: { ...typeScale.bodyStrong, color: colors.text.primary },
     services: { ...typeScale.body, color: colors.text.primary },
     meta: { ...typeScale.caption, color: colors.text.secondary },

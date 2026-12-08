@@ -1,24 +1,28 @@
 import { StyleSheet } from 'react-native';
 
 import { colors } from '../../constants/colors';
-import { radii, space, surface, typeScale } from '../../constants/theme';
+import { radii, space, surface, tabular, typeScale } from '../../constants/theme';
 
-/* One booking (client design §4.5): the visit on the page, quick tiles, the track, details, manage. */
+/*
+ * One booking (direction C §5.6): the visit on the page (status, date in `display`, time in `time`,
+ * services `bodyMedium`, duration · price ink2), quick tiles on `raised`, the track (ink for done steps,
+ * hairline for open ones), details, manage. Cards radius 12, no shadows.
+ */
 export const styles = StyleSheet.create({
     banner: { marginBottom: 0 },
 
     hero: { gap: space.xs },
     heroPill: { alignSelf: 'flex-start', marginBottom: space.xs },
     date: { ...typeScale.display, color: colors.text.primary },
-    time: { ...typeScale.title, color: colors.text.primary, fontVariant: ['tabular-nums'] },
-    serviceName: { ...typeScale.headline, color: colors.text.primary, marginTop: space.sm },
-    heroMeta: { ...typeScale.callout, fontWeight: '400', color: colors.text.secondary },
+    time: { ...typeScale.time, color: colors.text.primary },
+    serviceName: { ...typeScale.bodyMedium, color: colors.text.primary, marginTop: space.sm },
+    heroMeta: { ...typeScale.body, color: colors.text.secondary, ...tabular },
 
     quickRow: { flexDirection: 'row', gap: space.sm },
     quickCell: { flex: 1 },
     quickTile: {
         minHeight: 64,
-        borderRadius: radii.lg,
+        borderRadius: radii.card,
         backgroundColor: surface.raised,
         alignItems: 'center',
         justifyContent: 'center',
@@ -31,7 +35,7 @@ export const styles = StyleSheet.create({
     timelineRow: {
         flexDirection: 'row',
         padding: space.lg,
-        borderRadius: radii.lg,
+        borderRadius: radii.card,
         backgroundColor: colors.surface.card,
     },
     timelineStep: { flex: 1, alignItems: 'center', gap: space.sm },
@@ -41,7 +45,7 @@ export const styles = StyleSheet.create({
         right: '50%',
         left: '-50%',
         height: 2,
-        backgroundColor: colors.fill.track,
+        backgroundColor: colors.border.light,
     },
     timelineConnectorDone: { backgroundColor: colors.accent.primary },
     timelineDot: {
@@ -49,7 +53,7 @@ export const styles = StyleSheet.create({
         height: 24,
         borderRadius: 12,
         borderWidth: 2,
-        borderColor: colors.border.strong,
+        borderColor: colors.border.light,
         backgroundColor: colors.surface.card,
         alignItems: 'center',
         justifyContent: 'center',
@@ -63,7 +67,7 @@ export const styles = StyleSheet.create({
         alignItems: 'center',
         gap: space.sm,
         padding: space.lg,
-        borderRadius: radii.lg,
+        borderRadius: radii.card,
         backgroundColor: colors.surface.card,
     },
     trackEndDanger: { backgroundColor: colors.tone.danger.bg },
@@ -72,12 +76,12 @@ export const styles = StyleSheet.create({
     serviceRow: { minHeight: 48, justifyContent: 'center', paddingVertical: space.md },
     serviceLine: { ...typeScale.body, color: colors.text.primary },
 
-    benefit: { gap: space.sm },
+    benefit: { gap: space.sm, borderRadius: radii.card },
     benefitRow: { flexDirection: 'row', alignItems: 'center', gap: space.sm },
     benefitLine: { ...typeScale.callout, fontWeight: '400', color: colors.text.primary, flexShrink: 1 },
     total: { ...typeScale.headline, color: colors.tone.success.fg, marginTop: space.xs },
 
-    review: { gap: space.sm },
+    review: { gap: space.sm, borderRadius: radii.card },
     stars: { fontSize: 20, letterSpacing: 2, color: colors.tone.warning.fg },
     reviewText: { ...typeScale.body, color: colors.text.secondary },
 
@@ -86,7 +90,7 @@ export const styles = StyleSheet.create({
         alignItems: 'flex-start',
         gap: space.sm,
         padding: space.md,
-        borderRadius: radii.md,
+        borderRadius: radii.card,
         backgroundColor: colors.tone.info.bg,
     },
     noticeText: { ...typeScale.callout, fontWeight: '400', color: colors.text.primary, flex: 1 },

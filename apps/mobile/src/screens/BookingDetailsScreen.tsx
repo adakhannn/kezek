@@ -10,12 +10,14 @@ import { useConfirm } from '../contexts/ConfirmContext';
 import Screen from '../components/ui/Screen';
 import { SkeletonBlock, SkeletonList } from '../components/ui/Skeleton';
 import { useToast } from '../contexts/ToastContext';
+import { radii } from '../constants/theme';
 import { useLanguage } from '../i18n';
 import { RootStackParamList } from '../navigation/types';
 import { BookingDetailsSections } from './bookingDetails/BookingDetailsSections';
 import { styles as detailStyles } from './bookingDetails/bookingDetailsStyles';
 import { RescheduleSheet } from './bookingDetails/RescheduleSheet';
 import { useBookingDetailsData } from './bookingDetails/useBookingDetailsData';
+import { useBookingServiceIds } from './bookingDetails/useRescheduleDayCounts';
 import { ReviewSheet } from './cabinet/ReviewSheet';
 import { useBookingSessionUser } from './booking/useBookingSessionUser';
 import { openRebook, rebookTargetForVisit, useRebookCandidates } from './rebook/rebookApi';
@@ -86,6 +88,11 @@ export default function BookingDetailsScreen() {
     const rebookUsable = booking?.status === 'paid' && !isStaffView && !offlineSavedAt;
     const rebookQuery = useRebookCandidates(rebookUsable && booking?.rebook === undefined ? userId : null);
     const rebookCandidate = booking && rebookUsable ? rebookTargetForVisit(booking, rebookQuery.data) : null;
+    // «Повторить запись» of a visit without a rebook preset (cancelled, no-show): the salon page with the
+    // visit's branch and services ticked, one tap from «Время» (the salon page drops what is gone).
+    const repeatsToSalon = !!booking && !isStaffView && !offlineSavedAt && !rebookCandidate
+        && ['cancelled', 'no_show'].includes(booking.status);
+    const repeatServices = useBookingServiceIds(booking?.id, repeatsToSalon);
 
     const handleRepeat = () => {
         if (rebookCandidate) {
@@ -98,7 +105,13 @@ export default function BookingDetailsScreen() {
             return;
         }
 
-        navigation.navigate('Booking', { slug });
+        const serviceIds = repeatServices.data ?? [];
+        navigation.navigate('Business', {
+            slug,
+            ...(booking?.business?.name ? { previewName: booking.business.name } : {}),
+            ...(booking?.branch_id ? { branch: booking.branch_id } : {}),
+            ...(serviceIds.length > 0 ? { service: serviceIds } : {}),
+        });
     };
 
     const handleCancel = async () => {
@@ -129,7 +142,7 @@ export default function BookingDetailsScreen() {
                 <View style={detailStyles.skeletonTiles}>
                     {[0, 1, 2].map((index) => (
                         <View key={index} style={detailStyles.quickCell}>
-                            <SkeletonBlock height={64} radius={16} />
+                            <SkeletonBlock height={64} radius={radii.card} />
                         </View>
                     ))}
                 </View>
@@ -206,9 +219,10 @@ export default function BookingDetailsScreen() {
                       })
                     : undefined}
             />
-            {rescheduleOpen && rescheduleTarget ? (
+            {rescheduleTarget ? (
                 <RescheduleSheet
                     visible={rescheduleOpen}
+                    bookingId={booking.id}
                     target={rescheduleTarget}
                     timeZone={booking.business?.tz}
                     isSubmitting={isRescheduling}

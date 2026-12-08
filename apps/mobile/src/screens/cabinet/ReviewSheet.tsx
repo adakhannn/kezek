@@ -8,7 +8,7 @@ import Button from '../../components/ui/Button';
 import MotionPressable from '../../components/ui/MotionPressable';
 import { MIN_TOUCH_TARGET } from '../../constants/accessibility';
 import { colors } from '../../constants/colors';
-import { elevation, layout, radii, space, typeScale } from '../../constants/theme';
+import { layout, radii, space, typeScale } from '../../constants/theme';
 import { useToast } from '../../contexts/ToastContext';
 import { useLanguage, type MobileI18nKey } from '../../i18n';
 import { getApiErrorStatus } from '../../lib/errors';
@@ -118,14 +118,19 @@ export function ReviewSheet({ visible, bookingId, existingReview, onClose }: Pro
                     {error ? <Text style={styles.error} accessibilityRole="alert">{error}</Text> : null}
 
                     <View style={styles.actions}>
-                        <Button title={t('cabinet.ui.cancel')} variant="outline" onPress={onClose} disabled={busy} style={styles.action} />
-                        <Button
-                            title={t(editing ? 'cabinet.review.update' : 'cabinet.review.submit')}
-                            onPress={() => mutation.mutate()}
-                            loading={busy}
-                            disabled={busy}
-                            style={styles.action}
-                        />
+                        <View style={styles.action}>
+                            <Button title={t('cabinet.ui.cancel')} variant="outline" size="lg" onPress={onClose} disabled={busy} fullWidth />
+                        </View>
+                        <View style={styles.action}>
+                            <Button
+                                title={t(editing ? 'cabinet.review.update' : 'cabinet.review.submit')}
+                                onPress={() => mutation.mutate()}
+                                loading={busy}
+                                disabled={busy}
+                                size="lg"
+                                fullWidth
+                            />
+                        </View>
                     </View>
                 </View>
             </KeyboardAvoidingView>
@@ -137,32 +142,31 @@ const styles = StyleSheet.create({
     backdrop: { flex: 1, justifyContent: 'flex-end', backgroundColor: colors.surface.overlay },
     sheet: {
         backgroundColor: colors.surface.card,
-        borderTopLeftRadius: radii.xxl,
-        borderTopRightRadius: radii.xxl,
+        borderTopLeftRadius: radii.sheet,
+        borderTopRightRadius: radii.sheet,
         paddingHorizontal: layout.gutter,
         paddingTop: space.sm,
         paddingBottom: space.xxl,
         gap: space.sm,
-        ...elevation.floating,
     },
     grabber: {
         alignSelf: 'center',
         width: 36,
         height: 4,
         borderRadius: radii.pill,
-        backgroundColor: colors.border.strong,
+        backgroundColor: colors.border.light,
         marginBottom: space.sm,
     },
-    title: { ...typeScale.title, color: colors.text.primary },
-    hint: { ...typeScale.callout, fontWeight: '400', color: colors.text.secondary, marginBottom: space.xs },
-    label: { ...typeScale.overline, color: colors.text.tertiary, marginTop: space.md },
+    title: { ...typeScale.headline, color: colors.text.primary },
+    hint: { ...typeScale.caption, color: colors.text.secondary, marginBottom: space.xs },
+    label: { ...typeScale.label, color: colors.text.tertiary, marginTop: space.md },
     starsRow: { flexDirection: 'row', gap: space.xs },
     star: { minWidth: MIN_TOUCH_TARGET, minHeight: MIN_TOUCH_TARGET, alignItems: 'center', justifyContent: 'center' },
     comment: {
         minHeight: 96,
         borderWidth: 1,
         borderColor: colors.border.subtle,
-        borderRadius: radii.md,
+        borderRadius: radii.card,
         backgroundColor: colors.fill.input,
         padding: space.md,
         ...typeScale.body,

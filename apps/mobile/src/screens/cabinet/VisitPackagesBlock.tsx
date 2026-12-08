@@ -121,7 +121,7 @@ const styles = StyleSheet.create({
     icon: {
         width: 36,
         height: 36,
-        borderRadius: radii.md,
+        borderRadius: radii.chip,
         alignItems: 'center',
         justifyContent: 'center',
         backgroundColor: colors.tone.success.bg,

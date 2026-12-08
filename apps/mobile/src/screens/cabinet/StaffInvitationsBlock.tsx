@@ -6,7 +6,7 @@ import Button from '../../components/ui/Button';
 import Card from '../../components/ui/Card';
 import Section from '../../components/ui/Section';
 import { colors } from '../../constants/colors';
-import { space, typeScale } from '../../constants/theme';
+import { radii, space, typeScale } from '../../constants/theme';
 import { useConfirm } from '../../contexts/ConfirmContext';
 import { useLanguage } from '../../i18n';
 import { apiRequest } from '../../lib/api';
@@ -105,23 +105,27 @@ export function StaffInvitationsBlock({ userId }: { userId: string }) {
                         <Text style={styles.hint}>{t('cabinet.invitations.branch', { branch: invitation.branch_name })}</Text>
                     ) : null}
                     <View style={styles.actions}>
-                        <Button
-                            title={t('cabinet.invitations.accept')}
-                            onPress={() => decide.mutate({ id: invitation.id, action: 'accept' })}
-                            loading={busyId === invitation.id && decide.variables?.action === 'accept'}
-                            disabled={decide.isPending}
-                            size="sm"
-                            style={styles.action}
-                        />
-                        <Button
-                            title={t('cabinet.invitations.decline')}
-                            onPress={() => void handleDecline(invitation.id)}
-                            loading={busyId === invitation.id && decide.variables?.action === 'decline'}
-                            disabled={decide.isPending}
-                            variant="outline"
-                            size="sm"
-                            style={styles.action}
-                        />
+                        <View style={styles.action}>
+                            <Button
+                                title={t('cabinet.invitations.accept')}
+                                onPress={() => decide.mutate({ id: invitation.id, action: 'accept' })}
+                                loading={busyId === invitation.id && decide.variables?.action === 'accept'}
+                                disabled={decide.isPending}
+                                size="sm"
+                                fullWidth
+                            />
+                        </View>
+                        <View style={styles.action}>
+                            <Button
+                                title={t('cabinet.invitations.decline')}
+                                onPress={() => void handleDecline(invitation.id)}
+                                loading={busyId === invitation.id && decide.variables?.action === 'decline'}
+                                disabled={decide.isPending}
+                                variant="outline"
+                                size="sm"
+                                fullWidth
+                            />
+                        </View>
                     </View>
                 </Card>
             ))}
@@ -133,7 +137,7 @@ const styles = StyleSheet.create({
     hint: { ...typeScale.caption, color: colors.text.secondary },
     success: { ...typeScale.callout, color: colors.tone.success.fg },
     error: { ...typeScale.callout, color: colors.tone.danger.fg },
-    item: { gap: space.xs },
+    item: { gap: space.xs, borderRadius: radii.card },
     itemTitle: { ...typeScale.bodyStrong, color: colors.text.primary },
     actions: { flexDirection: 'row', gap: space.sm, marginTop: space.sm },
     action: { flex: 1 },

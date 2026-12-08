@@ -23,7 +23,8 @@ import { bookingStatusTone } from '../cabinet/CabinetScreenSections';
 type NavigationProp = NativeStackNavigationProp<RootStackParamList>;
 
 /**
- * «Вы записаны» (client design §4.4): the moment that says the booking exists, between «Записаться»
+ * «Вы записаны» (direction C §5.5: `display` title, the visit in `time`, salon · master in `caption`
+ * ink2): the moment that says the booking exists, between «Записаться»
  * and the booking details. The check with the ribbon ring and one success haptic, the visit in one
  * line, the salon and master, the status the salon gave it (with a line when it still has to
  * confirm), then «Открыть запись» or «На главную». The flow is gone from the stack under it.
@@ -75,8 +76,8 @@ export default function BookingDoneScreen() {
             <SuccessCheck accessibilityLabel={t('booking.done.check')} testID="booking-done-check" />
             <Animated.View entering={titleEnter} style={styles.text}>
                 <Text style={styles.title} accessibilityRole="header">{t('booking.done.title')}</Text>
-                {params.when ? <Text style={styles.when}>{params.when}</Text> : null}
-                <Text style={styles.meta}>{[params.salon, params.master].filter(Boolean).join(' · ')}</Text>
+                {params.when ? <Text style={styles.when} testID="booking-done-when">{params.when}</Text> : null}
+                <Text style={styles.meta} testID="booking-done-meta">{[params.salon, params.master].filter(Boolean).join(' · ')}</Text>
                 {status ? (
                     <StatusPill
                         label={getStatusText(status, locale)}
@@ -95,8 +96,8 @@ const styles = StyleSheet.create({
     content: { flexGrow: 1, alignItems: 'center', justifyContent: 'center', paddingTop: space.xxxl },
     text: { alignItems: 'center', gap: space.sm, maxWidth: '100%' },
     title: { ...typeScale.display, color: colors.text.primary, textAlign: 'center' },
-    when: { ...typeScale.headline, color: colors.text.primary, textAlign: 'center', fontVariant: ['tabular-nums'] },
-    meta: { ...typeScale.body, color: colors.text.secondary, textAlign: 'center' },
+    when: { ...typeScale.time, color: colors.text.primary, textAlign: 'center' },
+    meta: { ...typeScale.caption, color: colors.text.secondary, textAlign: 'center' },
     pill: { alignSelf: 'center', marginTop: space.xs },
     note: { ...typeScale.caption, color: colors.text.secondary, textAlign: 'center' },
     actions: { gap: space.sm, paddingHorizontal: layout.gutter, paddingTop: space.md },
