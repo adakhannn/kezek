@@ -12,6 +12,7 @@ import { bookingKy } from '@/app/_components/i18n/dictionaries/booking.ky';
 import { bookingEn } from '@/app/_components/i18n/dictionaries/booking.en';
 
 jest.mock('@/app/_components/i18n/LanguageProvider', () => ({ useLanguage: jest.fn() }));
+jest.mock('next/navigation', () => ({ useRouter: () => ({ refresh: jest.fn(), replace: jest.fn() }), usePathname: () => '/booking/b' }));
 jest.mock('@/app/cabinet/components/MapDialog', () => ({ __esModule: true, default: () => null }));
 jest.mock('@/app/cabinet/components/ReviewDialog', () => ({ __esModule: true, default: () => null }));
 
@@ -27,7 +28,7 @@ function setLanguage(locale: 'ru' | 'ky' | 'en', dictionary: Record<string, stri
 
 test.each(locales)('receipt localizes no-show in %s', (locale, dictionary, label) => {
     setLanguage(locale, dictionary);
-    render(<BookingLayoutClient services={null} masterName="Test" startAt={new Date('2026-10-12T10:15:00Z')} status="no_show" />);
+    render(<BookingLayoutClient bookingId="b" services={null} masterName="Test" startAt={new Date('2026-10-12T10:15:00Z')} status="no_show" />);
     expect(screen.getByText(label)).toBeTruthy();
     expect(screen.queryByText('no_show')).toBeNull();
 });

@@ -1,44 +1,121 @@
 'use client';
 
-import { clientBookingActions } from '@core-domain/booking';
-import { formatVisitWhen } from '@shared-client/visitFormat';
+import { canCancel as canCancelStatus, clientBookingActions, type BookingStatus } from '@core-domain/booking';
 import Link from 'next/link';
+import { useRouter } from 'next/navigation';
+import { useState, type ReactNode } from 'react';
 
 import { BookingSuccess } from './BookingSuccess';
 
 import { useLanguage } from '@/app/_components/i18n/LanguageProvider';
-import { getBusinessTimezone } from '@/lib/time';
+import { dayName, durationLabel, priceLabel, type FlowLocale } from '@/app/b/[slug]/flow/bookingFormat';
+import RescheduleDialog from '@/app/cabinet/components/RescheduleDialog';
+import ReviewDialog from '@/app/cabinet/components/ReviewDialog';
+import { buttonStyles } from '@/components/ui/Button';
+import { ConfirmDialog } from '@/components/ui/ConfirmDialog';
+import { PersonAvatar } from '@/components/ui/PersonAvatar';
+import { StatusChip } from '@/components/ui/StatusChip';
+import { getServiceName } from '@/lib/i18nHelpers';
+import { logError } from '@/lib/log';
+import { rebookBookingPath } from '@/lib/rebookPreset';
+import { formatDateInTz, getBusinessTimezone, toLabel } from '@/lib/time';
 import { transliterate } from '@/lib/transliterate';
 
 /**
  * Who opened the page:
- * - `client`: the signed-in client of the booking (manages it in «Мои записи»);
- * - `staff`: a master, manager or admin who reads it through RLS (no client hints);
- * - `guest`: anyone with the link, through the public receipt (cannot see a cabinet).
+ * - `client`: the signed-in client of the booking (manages it here);
+ * - `staff`: a master, manager or admin who reads it through RLS (no client actions);
+ * - `guest`: anyone with the link, through the public receipt (no contacts, no actions).
  */
 export type BookingViewer = 'client' | 'staff' | 'guest';
 
+export type BookingVisitService = {
+    id?: string | null;
+    name_ru: string;
+    name_ky: string | null;
+    name_en: string | null;
+    duration_min: number | null;
+    price_from?: number | null;
+    price_to?: number | null;
+};
+
 type BookingLayoutProps = {
-    services: { name_ru: string; name_ky: string | null; name_en: string | null; duration_min: number | null }[] | null;
+    bookingId: string;
+    services: BookingVisitService[] | null;
     masterName: string;
+    masterAvatarUrl?: string | null;
     startAt: Date;
     endAt?: Date | null;
     status: string;
-    branch?: { name: string | null; address: string | null } | null;
+    branch?: { name: string | null; address: string | null; lat?: number | null; lon?: number | null } | null;
     promotionApplied?: Record<string, unknown> | null;
     subscriptionApplied?: Record<string, unknown> | null;
     /** businesses.tz of the booking; NULL or unknown means Asia/Bishkek (ARCH-11). */
     timeZone?: string | null;
     viewer?: BookingViewer;
-    /** Opened by the booking flow right after the create: «Вы записаны» above the details. */
+    /** Opened by the booking flow right after the create: «Вы записаны» instead of the hero. */
     created?: boolean;
-    /** The salon, for the success block (not known on the guest receipt). */
+    /** The salon (not known on the guest receipt). */
     salonName?: string | null;
+    salonSlug?: string | null;
+    /** businesses.phones: «Позвонить» and «WhatsApp» use the first one. */
+    phones?: string[];
+    /** The booking's business, branch and master: reschedule slots and «Записаться снова» are theirs. */
+    ids?: { bizId: string | null; branchId: string | null; staffId: string | null };
+    /** The client's review of a completed visit. */
+    review?: { id: string; rating: number; comment: string | null } | null;
 };
 
+type Place = { name: string | null; address: string | null; lat?: number | null; lon?: number | null };
+
+function placeQuery(place: Place): string | null {
+    const { lat, lon } = place;
+    if (typeof lat === 'number' && typeof lon === 'number' && Math.abs(lat) <= 90 && Math.abs(lon) <= 180) return `${lat},${lon}`;
+    return place.address?.trim() || null;
+}
+
+/** Directions to the branch (as the app: a universal Google Maps link, the app opens when installed). */
+function directionsUrl(place: Place): string | null {
+    const q = placeQuery(place);
+    return q ? `https://www.google.com/maps/dir/?api=1&destination=${encodeURIComponent(q)}` : null;
+}
+
+function mapUrl(place: Place): string | null {
+    const q = placeQuery(place);
+    return q ? `https://www.google.com/maps/search/?api=1&query=${encodeURIComponent(q)}` : null;
+}
+
+function Icon({ children }: { children: ReactNode }) {
+    return (
+        <svg aria-hidden="true" className="h-5 w-5" fill="none" stroke="currentColor" strokeWidth={1.8} strokeLinecap="round" strokeLinejoin="round" viewBox="0 0 24 24">
+            {children}
+        </svg>
+    );
+}
+
+const tileClass =
+    'flex min-h-16 flex-1 flex-col items-center justify-center gap-1 rounded-[var(--radius-card)] bg-[var(--surface-raised)] px-2 py-2 text-[13px] font-medium text-[var(--text-primary)] transition-colors hover:bg-[var(--surface-emphasis)] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[var(--focus-ring)]';
+
+function DetailRow({ label, children, testId }: { label: string; children: ReactNode; testId?: string }) {
+    return (
+        <div className="flex items-start justify-between gap-4 px-4 py-3" data-testid={testId}>
+            <dt className="shrink-0 text-[15px] text-[var(--text-secondary)]">{label}</dt>
+            <dd className="min-w-0 text-right text-[15px] text-[var(--text-primary)]">{children}</dd>
+        </div>
+    );
+}
+
+/**
+ * Booking details (client design §4.5): hero on the page (status, date, time, services, length and
+ * price), quick actions (directions, call, WhatsApp), the status track, details rows and, for the
+ * booking's client, reschedule / cancel while allowed and review / «Записаться снова» after the visit.
+ * Right after the booking flow, «Вы записаны» stands in for the hero.
+ */
 export default function BookingLayoutClient({
+    bookingId,
     services,
     masterName,
+    masterAvatarUrl = null,
     startAt,
     endAt,
     status,
@@ -49,123 +126,117 @@ export default function BookingLayoutClient({
     viewer = 'guest',
     created = false,
     salonName = null,
+    salonSlug = null,
+    phones = [],
+    ids,
+    review = null,
 }: BookingLayoutProps) {
     const { t, locale } = useLanguage();
+    const router = useRouter();
+    const flowLocale: FlowLocale = locale === 'ky' || locale === 'en' ? locale : 'ru';
+    const tz = getBusinessTimezone(timeZone);
+    const [confirmCancel, setConfirmCancel] = useState(false);
+    const [cancelling, setCancelling] = useState(false);
+    const [cancelError, setCancelError] = useState<string | null>(null);
+    const [rescheduleOpen, setRescheduleOpen] = useState(false);
+    const [reviewOpen, setReviewOpen] = useState(false);
 
-    function buildServicesSummary(): { primary: string; details?: string } {
-        if (!services || services.length === 0) return { primary: '—' };
+    const visitServices = services ?? [];
+    const serviceNames = visitServices.map((service) => getServiceName(service, flowLocale)).filter(Boolean);
+    const totalMin = visitServices.reduce((sum, service) => sum + (service.duration_min && service.duration_min > 0 ? service.duration_min : 0), 0);
+    const priceFrom = visitServices.reduce((sum, service) => sum + (service.price_from ?? 0), 0);
+    const priceTo = visitServices.reduce((sum, service) => sum + (service.price_to ?? service.price_from ?? 0), 0);
+    const meta = [totalMin > 0 ? durationLabel(totalMin, t) : null, priceLabel(priceFrom, priceTo, t)].filter(Boolean).join(' · ');
 
-        const pickName = (s: { name_ru: string; name_ky: string | null; name_en: string | null }): string => {
-            if (locale === 'ky' && s.name_ky) return s.name_ky;
-            if (locale === 'en' && s.name_en) return s.name_en;
-            return s.name_ru;
-        };
-        const minutes = (value: number): string =>
-            t('booking.duration.minutesValue', '{minutes} мин').replace('{minutes}', String(value));
+    const day = formatDateInTz(startAt, tz);
+    const date = dayName(day, flowLocale);
+    const time = endAt ? `${toLabel(startAt, tz)}–${toLabel(endAt, tz)}` : toLabel(startAt, tz);
+    const statusKey = status === 'no_show' ? 'noShow' : status;
+    const master = locale === 'en' && masterName ? transliterate(masterName) : masterName;
+    const hasMaster = !!master && master !== '—';
 
-        if (services.length === 1) {
-            const s = services[0];
-            const name = pickName(s);
-            if (s.duration_min && s.duration_min > 0) {
-                return {
-                    primary: `${name} (${minutes(s.duration_min)})`,
-                };
-            }
-            return { primary: name };
-        }
+    const place: Place | null = branch ? { name: branch.name, address: branch.address, lat: branch.lat, lon: branch.lon } : null;
+    const directions = place ? directionsUrl(place) : null;
+    const branchMap = place ? mapUrl(place) : null;
+    const phone = phones[0] ?? null;
+    const callHref = phone ? `tel:${phone.replace(/[^\d+]/g, '')}` : null;
+    const whatsappDigits = phone ? phone.replace(/\D/g, '') : '';
+    const whatsappHref = whatsappDigits ? `https://wa.me/${whatsappDigits}` : null;
+    const newTab = t('booking.visit.newTab', 'откроется в новой вкладке');
+    const directionsLabel = t('booking.visit.quick.directions', 'Маршрут');
 
-        const parts: string[] = [];
-        let totalDuration = 0;
-        for (const s of services) {
-            const name = pickName(s);
-            const duration = s.duration_min && s.duration_min > 0 ? s.duration_min : null;
-            if (duration) totalDuration += duration;
-            parts.push(
-                duration
-                    ? `${name} (${minutes(duration)})`
-                    : name,
-            );
-        }
-
-        const primary = parts.join('; ');
-        const details =
-            totalDuration > 0
-                ? t('booking.details.totalMinutes', 'Всего: {minutes} мин').replace('{minutes}', String(totalDuration))
-                : undefined;
-
-        return { primary, details };
-    }
-
-    const servicesSummary = buildServicesSummary();
-
-    function getStatusLabel(status: string): { text: string; className: string } {
-        const statusMap: Record<string, { textKey: string; className: string }> = {
-            no_show: {
-                textKey: 'booking.status.noShow',
-                className: 'bg-red-100 text-red-700 dark:bg-red-900/30 dark:text-red-300'
-            },
-            confirmed: {
-                textKey: 'booking.status.confirmed',
-                className: 'bg-emerald-100 text-emerald-800 dark:bg-emerald-900/30 dark:text-emerald-300'
-            },
-            paid: {
-                textKey: 'booking.status.paid',
-                className: 'bg-emerald-600 text-white dark:bg-emerald-500'
-            },
-            hold: {
-                textKey: 'booking.status.hold',
-                className: 'bg-amber-100 text-amber-800 dark:bg-amber-900/30 dark:text-amber-300'
-            },
-            cancelled: {
-                textKey: 'booking.status.cancelled',
-                className: 'bg-red-100 text-red-700 dark:bg-red-900/30 dark:text-red-300'
-            },
-        };
-        const s = statusMap[status] || {
-            textKey: '',
-            className: 'bg-gray-100 text-gray-700 dark:bg-gray-800 dark:text-gray-200'
-        };
-        const text = s.textKey ? t(s.textKey, status) : status;
-        return { text, className: s.className };
-    }
-
-    const statusLabel = getStatusLabel(status);
-
-    // Format master name with transliteration for English locale
-    const formattedMasterName = locale === 'en' ? transliterate(masterName) : masterName;
-
-    // The owner's format: «27 нояб. • 10:00–11:00» in the business zone.
-    const formattedWhen = formatVisitWhen(startAt, endAt ?? null, locale, getBusinessTimezone(timeZone));
-
-    const branchName = branch?.name?.trim() || null;
-    const branchAddress = branch?.address?.trim() || null;
-
-    // The same rules as the cabinet and the app's booking details (R25-10): the client cancels or
-    // reschedules until the start; then, or for a booking with a benefit, only the business does.
+    // The same rules as «Мои записи» and the app (R25-10): the client cancels or reschedules until the
+    // start; then, or for a booking with a benefit, only the business does.
     const actions = clientBookingActions({ status, startAt, promotionApplied, subscriptionApplied });
-    let hint: string | null = null;
-    let benefitNotice = false;
-    if (viewer !== 'staff') {
-        if (actions.started) {
-            hint = t('booking.details.startedNotice');
-        } else if (actions.canCancel) {
-            if (viewer === 'client') {
-                hint = actions.canReschedule ? t('booking.details.manageHint') : t('booking.details.cancelHint');
-                benefitNotice = actions.rescheduleNeedsBusiness;
-            } else {
-                // A guest has no cabinet to manage the booking in: the salon changes it.
-                hint = t('booking.contactHint');
+    const isClient = viewer === 'client';
+    const canCancel = isClient && canCancelStatus(status as BookingStatus) && actions.canCancel;
+    const canReschedule = isClient && actions.canReschedule && !!(ids?.bizId && ids.branchId && ids.staffId);
+    const completed = status === 'paid';
+    const canReview = isClient && completed;
+    const bookAgainHref = isClient && completed && salonSlug
+        ? rebookBookingPath(salonSlug, {
+              branchId: ids?.branchId ?? null,
+              staffId: ids?.staffId ?? null,
+              serviceIds: visitServices.map((service) => service.id).filter((id): id is string => !!id),
+          })
+        : null;
+
+    let notice: string | null = null;
+    if (viewer === 'staff') {
+        notice = t('booking.visit.staffView');
+    } else if (actions.started && (status === 'hold' || status === 'confirmed')) {
+        notice = t('booking.details.startedNotice');
+    } else if (isClient && actions.rescheduleNeedsBusiness) {
+        notice = t('booking.details.benefitRescheduleNotice');
+    } else if (viewer === 'guest' && actions.canCancel) {
+        // A guest has no cabinet to manage the booking in: the salon changes it.
+        notice = t('booking.contactHint');
+    }
+
+    const promotionTitle = promotionApplied && typeof promotionApplied === 'object'
+        ? String(promotionApplied.promotion_title || promotionApplied.promotion_type || '').trim()
+        : '';
+    const packageName = subscriptionApplied && typeof subscriptionApplied === 'object'
+        ? String(subscriptionApplied.package_name || subscriptionApplied.name || '').trim()
+        : '';
+
+    const trackEnd = status === 'cancelled' || status === 'no_show' ? status : null;
+    const track = [
+        { key: 'pending', label: t('booking.visit.track.pending', 'В ожидании'), done: true },
+        { key: 'confirmed', label: t('booking.visit.track.confirmed', 'Подтверждено'), done: status === 'confirmed' || status === 'paid' },
+        { key: 'completed', label: t('booking.visit.track.completed', 'Выполнено'), done: status === 'paid' },
+    ];
+    const currentStep = track.filter((step) => step.done).length - 1;
+
+    async function cancelBooking() {
+        setCancelling(true);
+        setCancelError(null);
+        try {
+            const response = await fetch(`/api/bookings/${bookingId}/cancel`, { method: 'POST' });
+            const payload = (await response.json().catch(() => null)) as { ok?: boolean; message?: string } | null;
+            if (!response.ok || !payload?.ok) {
+                setCancelError(payload?.message || t('booking.visit.cancelError'));
+                setConfirmCancel(false);
+                return;
             }
+            setConfirmCancel(false);
+            router.refresh();
+        } catch (error) {
+            logError('BookingDetails', 'cancel failed', error);
+            setCancelError(t('booking.visit.cancelError'));
+            setConfirmCancel(false);
+        } finally {
+            setCancelling(false);
         }
     }
 
-    const backLink = viewer === 'client'
+    const backLink = isClient
         ? { href: '/cabinet/bookings', label: t('booking.details.backToBookings') }
         : { href: '/', label: t('booking.goHome', 'Go to home') };
 
     return (
-        <main className="bg-gradient-to-b from-gray-50 via-white to-gray-100 dark:from-gray-950 dark:via-gray-900 dark:to-gray-950 flex justify-center px-4">
-            <div className="w-full max-w-xl space-y-6 py-6 sm:py-10">
+        <main className="flex justify-center px-4">
+            <div className="w-full max-w-[36rem] space-y-6 py-6 sm:py-10">
                 {created ? (
                     <BookingSuccess
                         startAt={startAt}
@@ -176,126 +247,221 @@ export default function BookingLayoutClient({
                         timeZone={timeZone ?? null}
                     />
                 ) : (
-                    <h1 className="text-center text-2xl sm:text-3xl font-bold text-gray-900 dark:text-gray-50">
-                        {t('booking.title')}
-                    </h1>
+                    <>
+                        <h1 className="text-center text-[17px] font-semibold leading-6 text-[var(--text-primary)]">
+                            {t('booking.title')}
+                        </h1>
+                        <section className="space-y-2" data-testid="booking-hero" aria-label={t('booking.title')}>
+                            <StatusChip status={status} label={t(`booking.status.${statusKey}`, status)} />
+                            <p className="text-[28px] font-bold leading-[34px] tracking-[-0.02em] text-[var(--text-primary)]" data-testid="booking-hero-date">{date}</p>
+                            <p className="kz-tabular text-[20px] font-semibold leading-7 text-[var(--text-primary)]" data-testid="booking-hero-time">{time}</p>
+                            {serviceNames.length > 0 ? (
+                                <p className="line-clamp-2 text-[17px] font-semibold leading-6 text-[var(--text-primary)]" data-testid="booking-hero-services">{serviceNames.join(', ')}</p>
+                            ) : null}
+                            {meta ? <p className="kz-tabular text-[15px] text-[var(--text-secondary)]" data-testid="booking-hero-meta">{meta}</p> : null}
+                        </section>
+                    </>
                 )}
 
-                <section className="rounded-2xl border border-gray-200 bg-white/80 p-5 shadow-md backdrop-blur dark:border-gray-800 dark:bg-gray-900/80 space-y-4">
-                    {/* After a create the status is in «Вы записаны» above. */}
-                    {created ? null : (
-                        <>
-                            <div>
-                                <div className="text-xs uppercase tracking-wide text-gray-500 dark:text-gray-400">
-                                    {t('booking.status', 'Status')}
-                                </div>
-                                <div className="mt-1 inline-flex items-center rounded-full px-3 py-1 text-xs font-semibold shadow-sm border border-transparent">
-                                    <span className={statusLabel.className + ' rounded-full px-2 py-0.5'}>
-                                        {statusLabel.text}
-                                    </span>
-                                </div>
-                            </div>
-
-                            <div className="h-px bg-gradient-to-r from-transparent via-gray-200 to-transparent dark:via-gray-700" />
-                        </>
-                    )}
-
-                    <dl className="space-y-3 text-sm">
-                        <div className="flex items-start justify-between gap-3">
-                            <dt className="text-gray-500 dark:text-gray-400">
-                                {t('booking.service', 'Service')}
-                            </dt>
-                            <dd className="font-medium text-gray-900 dark:text-gray-100 text-right">
-                                <div>{servicesSummary.primary}</div>
-                                {servicesSummary.details && (
-                                    <div className="mt-1 text-xs text-gray-500 dark:text-gray-400">
-                                        {servicesSummary.details}
-                                    </div>
-                                )}
-                            </dd>
-                        </div>
-                        <div className="flex items-start justify-between gap-3">
-                            <dt className="text-gray-500 dark:text-gray-400">
-                                {t('booking.dateTime', 'Date and time')}
-                            </dt>
-                            <dd className="font-medium text-gray-900 dark:text-gray-100 text-right">
-                                {formattedWhen}
-                            </dd>
-                        </div>
-                        <div className="flex items-start justify-between gap-3">
-                            <dt className="text-gray-500 dark:text-gray-400">
-                                {t('booking.master', 'Master')}
-                            </dt>
-                            <dd className="font-medium text-gray-900 dark:text-gray-100 text-right">
-                                {formattedMasterName}
-                            </dd>
-                        </div>
-                        {branchName || branchAddress ? (
-                            <div className="flex items-start justify-between gap-3">
-                                <dt className="text-gray-500 dark:text-gray-400">
-                                    {t('booking.details.branch')}
-                                </dt>
-                                <dd className="font-medium text-gray-900 dark:text-gray-100 text-right">
-                                    {branchName ? <div>{branchName}</div> : null}
-                                    {branchAddress ? (
-                                        <div className="mt-1 text-xs font-normal text-gray-500 dark:text-gray-400">
-                                            {branchAddress}
-                                        </div>
-                                    ) : null}
-                                </dd>
-                            </div>
+                {directions || callHref || whatsappHref ? (
+                    <nav className="flex gap-3" aria-label={t('booking.visit.quick.label', 'Связаться с салоном')} data-testid="booking-quick-actions">
+                        {directions ? (
+                            <a href={directions} target="_blank" rel="noopener noreferrer" className={tileClass} aria-label={`${directionsLabel} (${newTab})`}>
+                                <Icon><path d="M12 21s-6-5.4-6-10a6 6 0 1112 0c0 4.6-6 10-6 10z" /><circle cx="12" cy="11" r="2.2" /></Icon>
+                                <span aria-hidden="true">{directionsLabel}</span>
+                            </a>
                         ) : null}
-                    </dl>
+                        {callHref ? (
+                            <a href={callHref} className={tileClass}>
+                                <Icon><path d="M5 4h3l2 5-2.5 1.5a11 11 0 005 5L14 13l5 2v3a2 2 0 01-2 2A15 15 0 013 6a2 2 0 012-2z" /></Icon>
+                                <span>{t('booking.visit.quick.call', 'Позвонить')}</span>
+                            </a>
+                        ) : null}
+                        {whatsappHref ? (
+                            <a href={whatsappHref} target="_blank" rel="noopener noreferrer" className={tileClass} aria-label={`${t('booking.visit.quick.whatsapp', 'WhatsApp')} (${newTab})`}>
+                                <Icon><path d="M4 20l1.3-3.9A8 8 0 1112 20a8 8 0 01-3.9-1z" /><path d="M9 9.5c0 3 2.5 5.5 5.5 5.5l1-1.5-2-1-1 1a4 4 0 01-2-2l1-1-1-2L9 9.5z" /></Icon>
+                                <span aria-hidden="true">{t('booking.visit.quick.whatsapp', 'WhatsApp')}</span>
+                            </a>
+                        ) : null}
+                    </nav>
+                ) : null}
 
-                    {/* Применённая акция */}
-                    {promotionApplied && typeof promotionApplied === 'object' && 'promotion_type' in promotionApplied && (
-                        <div className="mt-3 rounded-lg border border-emerald-200 bg-emerald-50 px-3 py-2 dark:border-emerald-800 dark:bg-emerald-950/40">
-                            <div className="flex items-start gap-2">
-                                <svg className="w-4 h-4 text-emerald-600 dark:text-emerald-400 mt-0.5 flex-shrink-0" fill="currentColor" viewBox="0 0 20 20" aria-hidden="true">
-                                    <path fillRule="evenodd" d="M11.3 1.046A1 1 0 0112 2v5h4a1 1 0 01.82 1.573l-7 10A1 1 0 018 18v-5H4a1 1 0 01-.82-1.573l7-10a1 1 0 011.12-.38z" clipRule="evenodd" />
-                                </svg>
-                                <div className="flex-1">
-                                    <p className="text-xs font-medium text-emerald-900 dark:text-emerald-100 mb-1">
-                                        {t('booking.promotionApplied', 'Применена акция:')}
-                                    </p>
-                                    <p className="text-xs text-emerald-800 dark:text-emerald-200">
-                                        {String(promotionApplied.promotion_title || promotionApplied.promotion_type || '')}
-                                        {('discount_percent' in promotionApplied && promotionApplied.discount_percent) ? ` — ${String(promotionApplied.discount_percent)}%` : ''}
-                                        {('final_amount' in promotionApplied && promotionApplied.final_amount) ? (
-                                            <span className="ml-2 font-semibold">
-                                                {t('booking.finalAmount', 'Итоговая сумма:')} {String(promotionApplied.final_amount)} {t('booking.currency', 'сом')}
-                                            </span>
+                {trackEnd ? (
+                    <p
+                        className={`rounded-[var(--radius-card)] px-4 py-3 text-[15px] font-medium ${trackEnd === 'cancelled' ? 'bg-[var(--status-danger-soft)] text-[var(--status-danger)]' : 'bg-[var(--surface-raised)] text-[var(--text-secondary)]'}`}
+                        data-testid="booking-track-end"
+                    >
+                        {trackEnd === 'cancelled' ? t('booking.visit.track.cancelled', 'Запись отменена') : t('booking.visit.track.noShow', 'Клиент не пришёл')}
+                    </p>
+                ) : (
+                    <ol className="flex items-start" aria-label={t('booking.visit.track.label', 'Статус записи')} data-testid="booking-track">
+                        {track.map((step, index) => (
+                            <li key={step.key} className="flex flex-1 flex-col items-center gap-2 text-center" aria-current={index === currentStep ? 'step' : undefined}>
+                                <div className="flex w-full items-center">
+                                    <span className={`h-0.5 flex-1 ${index === 0 ? 'bg-transparent' : step.done ? 'bg-[var(--accent-fill)]' : 'bg-[var(--border-subtle)]'}`} />
+                                    <span
+                                        aria-hidden="true"
+                                        className={`flex h-6 w-6 shrink-0 items-center justify-center rounded-full ${step.done ? 'bg-[var(--accent-fill)] text-[var(--accent-on-fill)]' : 'border-2 border-[var(--border-strong)] bg-[var(--surface-card)]'}`}
+                                    >
+                                        {step.done ? (
+                                            <svg className="h-3.5 w-3.5" fill="none" stroke="currentColor" strokeWidth={3} viewBox="0 0 24 24"><path strokeLinecap="round" strokeLinejoin="round" d="M5 13l4 4L19 7" /></svg>
                                         ) : null}
-                                    </p>
+                                    </span>
+                                    <span className={`h-0.5 flex-1 ${index === track.length - 1 ? 'bg-transparent' : track[index + 1].done ? 'bg-[var(--accent-fill)]' : 'bg-[var(--border-subtle)]'}`} />
                                 </div>
-                            </div>
-                        </div>
-                    )}
+                                <span className={`text-[13px] leading-[18px] ${step.done ? 'font-medium text-[var(--text-primary)]' : 'text-[var(--text-secondary)]'}`}>{step.label}</span>
+                            </li>
+                        ))}
+                    </ol>
+                )}
 
-                    {hint ? (
-                        <p className="mt-2 text-xs text-gray-500 dark:text-gray-400" data-testid="booking-details-hint">
-                            {hint}
-                        </p>
+                <dl className="divide-y divide-[var(--border-subtle)] rounded-[var(--radius-card)] border border-[var(--border-subtle)] bg-[var(--surface-card)]" data-testid="booking-details">
+                    {created && serviceNames.length > 0 ? (
+                        <DetailRow label={serviceNames.length > 1 ? t('booking.review.services', 'Услуги') : t('booking.review.service', 'Услуга')} testId="booking-details-services">
+                            <span className="block">{serviceNames.join(', ')}</span>
+                            {meta ? <span className="kz-tabular block text-sm text-[var(--text-secondary)]">{meta}</span> : null}
+                        </DetailRow>
                     ) : null}
-                    {benefitNotice ? (
-                        <p className="text-xs text-gray-500 dark:text-gray-400">
-                            {t('booking.details.benefitRescheduleNotice')}
-                        </p>
+                    {salonName ? (
+                        <DetailRow label={t('booking.visit.salon', 'Салон')}>
+                            {salonSlug ? (
+                                <Link href={`/b/${salonSlug}`} className="font-medium text-[var(--accent-text)] hover:underline focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[var(--focus-ring)]">
+                                    {salonName}
+                                </Link>
+                            ) : salonName}
+                        </DetailRow>
                     ) : null}
-                </section>
+                    {hasMaster ? (
+                        <DetailRow label={t('booking.visit.master', 'Мастер')} testId="booking-details-master">
+                            <span className="inline-flex items-center gap-2">
+                                <PersonAvatar name={master} avatarUrl={masterAvatarUrl} size="sm" />
+                                <span>{master}</span>
+                            </span>
+                        </DetailRow>
+                    ) : null}
+                    {branch?.name || branch?.address ? (
+                        <DetailRow label={t('booking.details.branch')} testId="booking-details-branch">
+                            {branch.name ? <span className="block">{branch.name}</span> : null}
+                            {branch.address ? (
+                                branchMap ? (
+                                    <a href={branchMap} target="_blank" rel="noopener noreferrer" className="block text-sm text-[var(--accent-text)] hover:underline focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[var(--focus-ring)]">
+                                        {branch.address}
+                                        <span className="sr-only"> ({newTab})</span>
+                                    </a>
+                                ) : <span className="block text-sm text-[var(--text-secondary)]">{branch.address}</span>
+                            ) : null}
+                        </DetailRow>
+                    ) : null}
+                    {promotionTitle ? (
+                        <DetailRow label={t('booking.promotionApplied', 'Применена акция:').replace(/:$/, '')}>
+                            {t('booking.visit.promotion', 'Акция: {title}').replace('{title}', promotionTitle)}
+                            {promotionApplied?.discount_percent ? ` — ${String(promotionApplied.discount_percent)}%` : ''}
+                            {promotionApplied?.final_amount ? (
+                                <span className="kz-tabular block text-sm text-[var(--text-secondary)]">
+                                    {t('booking.finalAmount', 'Итоговая сумма:')} {String(promotionApplied.final_amount)} {t('booking.currency', 'сом')}
+                                </span>
+                            ) : null}
+                        </DetailRow>
+                    ) : null}
+                    {subscriptionApplied ? (
+                        <DetailRow label={t('booking.visit.package', 'По пакету визитов')}>
+                            {packageName ? t('booking.visit.packageNamed', 'По пакету визитов «{name}»').replace('{name}', packageName) : '✓'}
+                        </DetailRow>
+                    ) : null}
+                </dl>
+
+                {notice ? (
+                    <p className="text-sm text-[var(--text-secondary)]" data-testid="booking-details-hint">{notice}</p>
+                ) : null}
+
+                {canReview || bookAgainHref ? (
+                    <div className="flex flex-col gap-2">
+                        {canReview ? (
+                            <button type="button" className={buttonStyles({ variant: 'primary', size: 'lg', fullWidth: true })} onClick={() => setReviewOpen(true)} data-testid="booking-review-open">
+                                {review ? t('booking.visit.reviewEdit', 'Изменить отзыв') : t('booking.visit.review', 'Оставить отзыв')}
+                            </button>
+                        ) : null}
+                        {bookAgainHref ? (
+                            <Link href={bookAgainHref} className={buttonStyles({ variant: 'outline', size: 'lg', fullWidth: true })} data-testid="booking-book-again">
+                                {t('booking.visit.bookAgain', 'Записаться снова')}
+                            </Link>
+                        ) : null}
+                    </div>
+                ) : null}
+
+                {canReschedule || canCancel ? (
+                    <div className="flex flex-col gap-2" data-testid="booking-manage">
+                        {canReschedule ? (
+                            <button type="button" className={buttonStyles({ variant: 'outline', size: 'lg', fullWidth: true })} onClick={() => setRescheduleOpen(true)}>
+                                {t('booking.visit.reschedule', 'Перенести запись')}
+                            </button>
+                        ) : null}
+                        {canCancel ? (
+                            <button
+                                type="button"
+                                className="inline-flex min-h-11 w-full items-center justify-center rounded-[var(--radius-control)] px-4 text-[15px] font-medium text-[var(--status-danger)] hover:bg-[var(--status-danger-soft)] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[var(--focus-ring)]"
+                                onClick={() => setConfirmCancel(true)}
+                                data-testid="booking-cancel"
+                            >
+                                {t('booking.visit.cancel', 'Отменить запись')}
+                            </button>
+                        ) : null}
+                        {cancelError ? <p role="alert" className="text-center text-sm text-[var(--status-danger)]">{cancelError}</p> : null}
+                    </div>
+                ) : null}
 
                 {/* «Вы записаны» already offers «На главную». */}
                 {created && backLink.href === '/' ? null : (
                     <div className="flex justify-center">
-                        <Link
-                            href={backLink.href}
-                            className="inline-flex items-center justify-center rounded-lg border border-gray-300 bg-white px-4 py-2 text-sm font-medium text-gray-700 shadow-sm hover:bg-gray-50 dark:border-gray-700 dark:bg-gray-900 dark:text-gray-100 dark:hover:bg-gray-800"
-                        >
+                        <Link href={backLink.href} className={buttonStyles({ variant: 'ghost', size: 'md' })}>
                             {backLink.label}
                         </Link>
                     </div>
                 )}
             </div>
+
+            <ConfirmDialog
+                open={confirmCancel}
+                onClose={() => setConfirmCancel(false)}
+                onConfirm={cancelBooking}
+                title={t('booking.visit.cancelTitle', 'Отменить запись?')}
+                message={t('booking.visit.cancelMessage', 'Салон получит уведомление.')}
+                confirmLabel={t('booking.visit.cancel', 'Отменить запись')}
+                cancelLabel={t('booking.visit.cancelKeep', 'Не отменять')}
+                confirmVariant="danger"
+                isLoading={cancelling}
+            />
+            {rescheduleOpen && canReschedule && ids?.bizId && ids.branchId && ids.staffId ? (
+                <RescheduleDialog
+                    open={rescheduleOpen}
+                    onClose={() => setRescheduleOpen(false)}
+                    onRescheduled={() => {
+                        setRescheduleOpen(false);
+                        router.refresh();
+                    }}
+                    booking={{
+                        id: bookingId,
+                        bizId: ids.bizId,
+                        branchId: ids.branchId,
+                        staffId: ids.staffId,
+                        startAt: startAt.toISOString(),
+                        // The command keeps the booked duration; slots are sought for the same.
+                        durationMin: Math.max(1, Math.round(((endAt ?? startAt).getTime() - startAt.getTime()) / 60_000)),
+                        timeZone: tz,
+                    }}
+                />
+            ) : null}
+            {reviewOpen ? (
+                <ReviewDialog
+                    bookingId={bookingId}
+                    existingReview={review}
+                    onClose={() => setReviewOpen(false)}
+                    onReviewCreated={() => {
+                        setReviewOpen(false);
+                        router.refresh();
+                    }}
+                />
+            ) : null}
         </main>
     );
 }

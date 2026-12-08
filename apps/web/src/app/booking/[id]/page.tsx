@@ -1,7 +1,6 @@
-
 import type { Metadata } from 'next';
 
-import BookingLayoutClient from './BookingLayoutClient';
+import BookingLayoutClient, { type BookingVisitService } from './BookingLayoutClient';
 import NotFoundMessage from './NotFoundMessage';
 
 import { getT } from '@/app/_components/i18n/server';
@@ -12,6 +11,32 @@ import { createSupabaseServerClient } from '@/lib/supabaseHelpers';
 export async function generateMetadata(): Promise<Metadata> {
     const t = await getT();
     return { title: t('booking.meta.title') };
+}
+
+type ServiceRow = {
+    id?: string | null;
+    name_ru?: string | null;
+    name_ky?: string | null;
+    name_en?: string | null;
+    duration_min?: number | null;
+    price_from?: number | null;
+    price_to?: number | null;
+};
+
+type BookingServiceRow = {
+    service_id?: string | null;
+    order_index?: number | null;
+    duration_min: number | null;
+    service?: ServiceRow | ServiceRow[] | null;
+};
+
+function single<T>(value: T | T[] | null | undefined): T | null {
+    if (Array.isArray(value)) return value[0] ?? null;
+    return value ?? null;
+}
+
+function finiteOrNull(value: unknown): number | null {
+    return typeof value === 'number' && Number.isFinite(value) ? value : null;
 }
 
 export default async function BookingPage({
@@ -31,15 +56,18 @@ export default async function BookingPage({
     const {data, error} = await supabase
         .from('bookings')
         .select(`
-      id,status,start_at,end_at,promotion_applied,subscription_applied,client_id,
-      services:services!bookings_service_id_fkey(name_ru, name_ky, name_en),
-      staff:staff!bookings_staff_id_fkey(full_name),
-      biz:businesses!bookings_biz_id_fkey(tz, name),
-      branch:branches!bookings_branch_id_fkey(name, address),
+      id,status,start_at,end_at,promotion_applied,subscription_applied,client_id,biz_id,branch_id,staff_id,service_id,
+      services:services!bookings_service_id_fkey(id, name_ru, name_ky, name_en, duration_min, price_from, price_to),
+      staff:staff!bookings_staff_id_fkey(full_name, avatar_url),
+      biz:businesses!bookings_biz_id_fkey(tz, name, slug, phones),
+      branch:branches!bookings_branch_id_fkey(name, address, lat, lon),
       booking_services (
+        service_id,
+        order_index,
         duration_min,
-        service:services (name_ru, name_ky, name_en)
-      )
+        service:services (id, name_ru, name_ky, name_en, duration_min, price_from, price_to)
+      ),
+      reviews:reviews(id, rating, comment)
     `)
         .eq('id', id)
         .maybeSingle();
@@ -55,60 +83,65 @@ export default async function BookingPage({
         return <FallbackBooking id={id} created={created}/>;
     }
 
-    const primaryService = Array.isArray(data.services) ? data.services[0] : data.services;
+    const primaryService = single(data.services as ServiceRow | ServiceRow[] | null);
+    const complexServicesRaw = (Array.isArray(data.booking_services) ? data.booking_services : []) as BookingServiceRow[];
+    const complexServices = [...complexServicesRaw].sort((a, b) => (a.order_index ?? 0) - (b.order_index ?? 0));
 
-    type BookingServiceRow = {
-        duration_min: number | null;
-        service?: { name_ru?: string; name_ky?: string | null; name_en?: string | null } | null;
-    };
-    type BookingWithServices = typeof data & {
-        booking_services?: BookingServiceRow[] | null;
-    };
-
-    const bookingWithServices = data as BookingWithServices;
-    const complexServicesRaw: BookingServiceRow[] = Array.isArray(bookingWithServices.booking_services)
-        ? bookingWithServices.booking_services
-        : [];
-
-    const services =
-        complexServicesRaw.length > 0
-            ? complexServicesRaw.map((bs) => ({
-                  name_ru: bs.service?.name_ru ?? '',
-                  name_ky: bs.service?.name_ky ?? null,
-                  name_en: bs.service?.name_en ?? null,
-                  duration_min: typeof bs.duration_min === 'number' ? bs.duration_min : null,
-              }))
+    const services: BookingVisitService[] | null =
+        complexServices.length > 0
+            ? complexServices.map((bs) => {
+                  const service = single(bs.service);
+                  return {
+                      id: service?.id ?? bs.service_id ?? null,
+                      name_ru: service?.name_ru ?? '',
+                      name_ky: service?.name_ky ?? null,
+                      name_en: service?.name_en ?? null,
+                      duration_min: typeof bs.duration_min === 'number' ? bs.duration_min : service?.duration_min ?? null,
+                      price_from: service?.price_from ?? null,
+                      price_to: service?.price_to ?? null,
+                  };
+              })
             : primaryService
             ? [
                   {
-                      name_ru: primaryService.name_ru,
+                      id: primaryService.id ?? data.service_id ?? null,
+                      name_ru: primaryService.name_ru ?? '',
                       name_ky: primaryService.name_ky ?? null,
                       name_en: primaryService.name_en ?? null,
-                      duration_min: null,
+                      duration_min: primaryService.duration_min ?? null,
+                      price_from: primaryService.price_from ?? null,
+                      price_to: primaryService.price_to ?? null,
                   },
               ]
             : null;
-    const master = Array.isArray(data.staff) ? data.staff[0] : data.staff;
-    const biz = Array.isArray(data.biz) ? data.biz[0] : data.biz;
-    const branch = Array.isArray(data.branch) ? data.branch[0] : data.branch;
-    // RLS also lets the business's staff read the booking; only its client gets the client's hints.
+    const master = single(data.staff as { full_name?: string | null; avatar_url?: string | null } | null);
+    const biz = single(data.biz as { tz?: string | null; name?: string | null; slug?: string | null; phones?: string[] | null } | null);
+    const branch = single(data.branch as { name?: string | null; address?: string | null; lat?: number | null; lon?: number | null } | null);
+    const review = single(data.reviews as { id: string; rating: number; comment: string | null } | null);
+    // RLS also lets the business's staff read the booking; only its client gets the client's actions.
     const { data: auth } = await supabase.auth.getUser();
     const viewer = auth?.user?.id && auth.user.id === data.client_id ? 'client' : 'staff';
 
     return (
             <BookingLayoutClient
+                bookingId={data.id}
                 services={services}
                 masterName={master?.full_name ?? '—'}
+                masterAvatarUrl={master?.avatar_url ?? null}
                 startAt={new Date(data.start_at)}
                 endAt={data.end_at ? new Date(data.end_at) : null}
                 status={data.status}
-                branch={branch ? { name: branch.name ?? null, address: branch.address ?? null } : null}
+                branch={branch ? { name: branch.name ?? null, address: branch.address ?? null, lat: finiteOrNull(branch.lat), lon: finiteOrNull(branch.lon) } : null}
                 promotionApplied={data.promotion_applied as Record<string, unknown> | null}
                 subscriptionApplied={data.subscription_applied as Record<string, unknown> | null}
                 timeZone={biz?.tz ?? null}
                 viewer={viewer}
                 created={created}
                 salonName={biz?.name ?? null}
+                salonSlug={biz?.slug ?? null}
+                phones={Array.isArray(biz?.phones) ? biz.phones.filter((p): p is string => typeof p === 'string' && p.trim() !== '') : []}
+                ids={{ bizId: data.biz_id ?? null, branchId: data.branch_id ?? null, staffId: data.staff_id ?? null }}
+                review={viewer === 'client' ? review : null}
             />
     );
 }
@@ -139,6 +172,7 @@ async function FallbackBooking({ id, created }: { id: string; created: boolean }
 
     return (
             <BookingLayoutClient
+                bookingId={id}
                 services={Array.isArray(row.services) ? (row.services as Array<{ name_ru: string; name_ky: string | null; name_en: string | null; duration_min: number | null }>) : null}
                 masterName={row.staff_name}
                 startAt={new Date(row.start_at)}
@@ -151,4 +185,3 @@ async function FallbackBooking({ id, created }: { id: string; created: boolean }
             />
     );
 }
-

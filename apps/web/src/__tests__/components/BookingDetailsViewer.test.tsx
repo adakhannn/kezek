@@ -24,7 +24,11 @@ const row = {
     client_id: 'client-1',
     services: { name_ru: 'Стрижка', name_ky: null, name_en: null },
     staff: { full_name: 'Айгуль' },
-    biz: { tz: 'Asia/Bishkek' },
+    biz: { tz: 'Asia/Bishkek', name: 'Салон Ак', slug: 'salon-ak', phones: ['+996 555 123 456', ''] },
+    biz_id: 'biz-1',
+    branch_id: 'branch-1',
+    staff_id: 'staff-1',
+    reviews: [{ id: 'r-1', rating: 5, comment: null }],
     branch: [{ name: 'Филиал Центр', address: 'ул. Ленина, 1' }],
     booking_services: [],
 };
@@ -43,11 +47,17 @@ test('the booking client gets the client view with the end, branch and package',
     const props = await pageProps();
     expect(props.viewer).toBe('client');
     expect(props.endAt?.toISOString()).toBe('2026-11-27T05:00:00.000Z');
-    expect(props.branch).toEqual({ name: 'Филиал Центр', address: 'ул. Ленина, 1' });
+    expect(props.branch).toEqual({ name: 'Филиал Центр', address: 'ул. Ленина, 1', lat: null, lon: null });
     expect(props.subscriptionApplied).toEqual({ plan_id: 'p-1' });
+    expect(props.salonSlug).toBe('salon-ak');
+    expect(props.phones).toEqual(['+996 555 123 456']);
+    expect(props.ids).toEqual({ bizId: 'biz-1', branchId: 'branch-1', staffId: 'staff-1' });
+    expect(props.review).toEqual({ id: 'r-1', rating: 5, comment: null });
 });
 
 test('anyone else who reads it through RLS (a master, a manager) gets the staff view', async () => {
     getUser.mockResolvedValue({ data: { user: { id: 'staff-user' } } });
-    expect((await pageProps()).viewer).toBe('staff');
+    const props = await pageProps();
+    expect(props.viewer).toBe('staff');
+    expect(props.review).toBeNull();
 });

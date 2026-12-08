@@ -1,5 +1,5 @@
 /** @jest-environment jsdom */
-import { fireEvent, render, screen } from '@testing-library/react';
+import { fireEvent, render, screen, within } from '@testing-library/react';
 
 import { en, ky, ru } from '@/app/_components/i18n/dictionaries';
 import { useLanguage } from '@/app/_components/i18n/LanguageProvider';
@@ -15,6 +15,7 @@ jest.mock('next/navigation', () => ({
 const dictionaries = { ru, ky, en } as const;
 // A visit in the future (2099) keeps the client actions out of the way.
 const visit = {
+    bookingId: 'booking-1',
     services: [{ name_ru: 'Стрижка', name_ky: null, name_en: 'Haircut', duration_min: 60 }],
     masterName: 'Айбек',
     startAt: new Date('2099-12-07T09:00:00Z'),
@@ -39,7 +40,7 @@ test.each([
     render(<BookingLayoutClient {...visit} status="hold" created salonName="Салон" />);
     expect(screen.getByRole('heading', { level: 1 }).textContent).toBe(title);
     expect(screen.getByTestId('booking-success-when').textContent).toBe(when);
-    expect(screen.getByText(pending)).toBeTruthy();
+    expect(within(screen.getByTestId('booking-success')).getByText(pending)).toBeTruthy();
     expect(screen.getByText(dictionaries[locale]['booking.success.pending'])).toBeTruthy();
     expect(screen.getByTestId('success-check')).toBeTruthy();
 });

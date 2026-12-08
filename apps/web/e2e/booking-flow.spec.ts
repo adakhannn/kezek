@@ -76,7 +76,10 @@ test.describe('Полный цикл бронирования', () => {
         await completeGuestBooking(page, 'E2E Комплекс Услуг', '+996555000002');
 
         await expectBookingCreated(page);
-        await expect(page.locator('body')).toContainText(/Всего: \d+ мин/);
+        // The receipt keeps both services and the visit's total length.
+        const booked = page.getByTestId('booking-details-services');
+        await expect(booked).toContainText('Стрижка, Укладка');
+        await expect(booked).toContainText('60 мин');
     });
 
     test('комплекс услуг: бронь вошедшего клиента отображается в кабинете', async ({ page }) => {

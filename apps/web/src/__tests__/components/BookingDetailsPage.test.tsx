@@ -1,5 +1,5 @@
 /** @jest-environment jsdom */
-import { render, screen } from '@testing-library/react';
+import { fireEvent, render, screen, waitFor, within } from '@testing-library/react';
 import type { ComponentProps } from 'react';
 
 import BookingLayoutClient from '@/app/booking/[id]/BookingLayoutClient';
@@ -7,6 +7,23 @@ import { en, ky, ru } from '@/app/_components/i18n/dictionaries';
 import { useLanguage } from '@/app/_components/i18n/LanguageProvider';
 
 jest.mock('@/app/_components/i18n/LanguageProvider', () => ({ useLanguage: jest.fn() }));
+const refresh = jest.fn();
+jest.mock('next/navigation', () => ({
+    useRouter: () => ({ refresh, replace: jest.fn() }),
+    usePathname: () => '/booking/b-1',
+}));
+jest.mock('@/app/cabinet/components/RescheduleDialog', () => ({
+    __esModule: true,
+    default: ({ booking }: { booking: { durationMin: number; timeZone: string } }) => (
+        <div data-testid="reschedule-dialog">{booking.durationMin}:{booking.timeZone}</div>
+    ),
+}));
+jest.mock('@/app/cabinet/components/ReviewDialog', () => ({
+    __esModule: true,
+    default: ({ existingReview }: { existingReview: { rating: number } | null }) => (
+        <div data-testid="review-dialog">{existingReview ? existingReview.rating : 'new'}</div>
+    ),
+}));
 
 const dictionaries = { ru, ky, en } as const;
 type Locale = keyof typeof dictionaries;
@@ -20,19 +37,25 @@ function setLanguage(locale: Locale) {
 }
 
 const NOW = new Date('2026-11-26T06:00:00Z');
-// 27 Nov 2026, 10:00–11:00 in Bishkek.
+// Fri 27 Nov 2026, 10:00–11:00 in Bishkek.
 const FUTURE = { startAt: new Date('2026-11-27T04:00:00Z'), endAt: new Date('2026-11-27T05:00:00Z') };
 // Started an hour ago and not over yet.
 const STARTED = { startAt: new Date('2026-11-26T05:00:00Z'), endAt: new Date('2026-11-26T07:00:00Z') };
+const IDS = { bizId: 'biz-1', branchId: 'branch-1', staffId: 'staff-1' };
 
 function renderDetails(props: Partial<ComponentProps<typeof BookingLayoutClient>> = {}) {
     return render(
         <BookingLayoutClient
-            services={[{ name_ru: 'Стрижка', name_ky: 'Чач кыркуу', name_en: 'Haircut', duration_min: 60 }]}
+            bookingId="b-1"
+            services={[{ id: 'svc-1', name_ru: 'Стрижка', name_ky: 'Чач кыркуу', name_en: 'Haircut', duration_min: 60, price_from: 500, price_to: 800 }]}
             masterName="Айгуль"
             status="confirmed"
-            branch={{ name: 'Филиал Центр', address: 'ул. Ленина, 1' }}
+            branch={{ name: 'Филиал Центр', address: 'ул. Ленина, 1', lat: 42.87, lon: 74.6 }}
             viewer="client"
+            salonName="Салон Ак"
+            salonSlug="salon-ak"
+            phones={['+996 555 123 456']}
+            ids={IDS}
             {...FUTURE}
             {...props}
         />,
@@ -42,76 +65,158 @@ function renderDetails(props: Partial<ComponentProps<typeof BookingLayoutClient>
 beforeEach(() => {
     jest.useFakeTimers({ now: NOW });
     setLanguage('ru');
+    refresh.mockReset();
 });
 afterEach(() => jest.useRealTimers());
 
-describe('booking details page (M2)', () => {
-    test('titles the page «Запись» and shows no booking id', () => {
+describe('booking details page (client design §4.5)', () => {
+    test('titles the page «Запись», shows the hero and no booking id', () => {
         const { container } = renderDetails();
         expect(screen.getByRole('heading', { level: 1, name: 'Запись' })).toBeTruthy();
+        expect(screen.getByTestId('booking-hero-date').textContent).toBe('Пт, 27 ноября');
+        expect(screen.getByTestId('booking-hero-time').textContent).toBe('10:00–11:00');
+        expect(screen.getByTestId('booking-hero-services').textContent).toBe('Стрижка');
+        expect(screen.getByTestId('booking-hero-meta').textContent).toBe('60 мин · 500–800 сом');
+        expect(within(screen.getByTestId('booking-hero')).getByText(ru['booking.status.confirmed'])).toBeTruthy();
         expect(container.textContent).not.toMatch(/Бронь|ID:|#[0-9a-f]{6}/);
     });
 
-    test('shows the visit in the owner format, the branch and its address', () => {
+    test('quick actions: directions to the branch, a call and WhatsApp with the salon phone', () => {
         renderDetails();
-        expect(screen.getByText('27 нояб. • 10:00–11:00')).toBeTruthy();
-        expect(screen.getByText('Филиал Центр')).toBeTruthy();
-        expect(screen.getByText('ул. Ленина, 1')).toBeTruthy();
+        const quick = screen.getByTestId('booking-quick-actions');
+        const links = within(quick).getAllByRole('link');
+        expect(links.map((link) => link.getAttribute('href'))).toEqual([
+            'https://www.google.com/maps/dir/?api=1&destination=42.87%2C74.6',
+            'tel:+996555123456',
+            'https://wa.me/996555123456',
+        ]);
+        expect(links[0].getAttribute('target')).toBe('_blank');
     });
 
-    test('hides the branch row when the booking carries no branch (public receipt)', () => {
-        renderDetails({ branch: null, viewer: 'guest' });
+    test('no quick actions without a place or a phone (public receipt)', () => {
+        renderDetails({ branch: null, phones: [], viewer: 'guest' });
+        expect(screen.queryByTestId('booking-quick-actions')).toBeNull();
         expect(screen.queryByText(ru['booking.details.branch'])).toBeNull();
     });
 
-    test('a client with a future confirmed booking is sent to «Мои записи» to cancel or reschedule', () => {
+    test('the status track marks pending and confirmed; cancelled and no-show get one line', () => {
+        const { rerender } = renderDetails();
+        const track = screen.getByTestId('booking-track');
+        expect(within(track).getAllByRole('listitem')).toHaveLength(3);
+        expect(within(track).getByText(ru['booking.visit.track.confirmed']).closest('li')?.getAttribute('aria-current')).toBe('step');
+
+        rerender(<BookingLayoutClient bookingId="b-1" services={null} masterName="Айгуль" status="cancelled" viewer="client" {...FUTURE} />);
+        expect(screen.queryByTestId('booking-track')).toBeNull();
+        expect(screen.getByTestId('booking-track-end').textContent).toBe(ru['booking.visit.track.cancelled']);
+
+        rerender(<BookingLayoutClient bookingId="b-1" services={null} masterName="Айгуль" status="no_show" viewer="client" {...FUTURE} />);
+        expect(screen.getByTestId('booking-track-end').textContent).toBe(ru['booking.visit.track.noShow']);
+    });
+
+    test('details: salon links to its page, master with avatar, branch address opens the map', () => {
         renderDetails();
-        expect(screen.getByTestId('booking-details-hint').textContent).toBe(ru['booking.details.manageHint']);
-        expect(screen.getByRole('link', { name: 'Мои записи' }).getAttribute('href')).toBe('/cabinet/bookings');
-        expect(screen.queryByText(ru['booking.contactHint'])).toBeNull();
+        expect(screen.getByRole('link', { name: 'Салон Ак' }).getAttribute('href')).toBe('/b/salon-ak');
+        expect(within(screen.getByTestId('booking-details-master')).getByText('Айгуль')).toBeTruthy();
+        const address = within(screen.getByTestId('booking-details-branch')).getByRole('link');
+        expect(address.getAttribute('href')).toBe('https://www.google.com/maps/search/?api=1&query=42.87%2C74.6');
     });
 
-    test('a pending booking can only be cancelled by the client', () => {
+    test('the client reschedules and cancels a future booking here; cancel asks first', async () => {
+        jest.useRealTimers();
+        jest.useFakeTimers({ now: NOW, doNotFake: ['setTimeout', 'queueMicrotask', 'setImmediate', 'nextTick'] });
+        const fetchMock = jest.fn().mockResolvedValue({ ok: true, json: async () => ({ ok: true }) });
+        global.fetch = fetchMock as unknown as typeof fetch;
+        renderDetails();
+
+        fireEvent.click(screen.getByRole('button', { name: ru['booking.visit.reschedule'] }));
+        expect(screen.getByTestId('reschedule-dialog').textContent).toBe('60:Asia/Bishkek');
+
+        fireEvent.click(screen.getByTestId('booking-cancel'));
+        const dialog = screen.getByRole('dialog');
+        expect(within(dialog).getByText(ru['booking.visit.cancelTitle'])).toBeTruthy();
+        expect(within(dialog).getByText(ru['booking.visit.cancelMessage'])).toBeTruthy();
+        expect(fetchMock).not.toHaveBeenCalled();
+        fireEvent.click(within(dialog).getByRole('button', { name: ru['booking.visit.cancel'] }));
+        await waitFor(() => expect(refresh).toHaveBeenCalled());
+        expect(fetchMock).toHaveBeenCalledWith('/api/bookings/b-1/cancel', { method: 'POST' });
+    });
+
+    test('a failed cancel says so and keeps the booking', async () => {
+        jest.useRealTimers();
+        global.fetch = jest.fn().mockResolvedValue({ ok: false, json: async () => ({ ok: false }) }) as unknown as typeof fetch;
+        renderDetails({ startAt: new Date(Date.now() + 86_400_000), endAt: new Date(Date.now() + 90_000_000) });
+        fireEvent.click(screen.getByTestId('booking-cancel'));
+        fireEvent.click(within(screen.getByRole('dialog')).getByRole('button', { name: ru['booking.visit.cancel'] }));
+        expect((await screen.findByRole('alert')).textContent).toBe(ru['booking.visit.cancelError']);
+        expect(refresh).not.toHaveBeenCalled();
+    });
+
+    test('a pending booking is cancelled but not rescheduled by the client', () => {
         renderDetails({ status: 'hold' });
-        expect(screen.getByTestId('booking-details-hint').textContent).toBe(ru['booking.details.cancelHint']);
+        expect(screen.getByTestId('booking-cancel')).toBeTruthy();
+        expect(screen.queryByRole('button', { name: ru['booking.visit.reschedule'] })).toBeNull();
     });
 
-    test('a booking with a promotion is cancelled by the client and rescheduled by the business', () => {
-        renderDetails({ promotionApplied: { promotion_type: 'first_visit_discount', promotion_title: 'Скидка' } });
-        expect(screen.getByTestId('booking-details-hint').textContent).toBe(ru['booking.details.cancelHint']);
-        expect(screen.getByText(ru['booking.details.benefitRescheduleNotice'])).toBeTruthy();
+    test('a booking with a promotion is rescheduled by the business', () => {
+        renderDetails({ promotionApplied: { promotion_type: 'first_visit_discount', promotion_title: 'Скидка новичкам', discount_percent: 20 } });
+        expect(screen.getByTestId('booking-details-hint').textContent).toBe(ru['booking.details.benefitRescheduleNotice']);
+        expect(screen.queryByRole('button', { name: ru['booking.visit.reschedule'] })).toBeNull();
+        expect(screen.getByTestId('booking-cancel')).toBeTruthy();
+        expect(screen.getByText(/Акция: Скидка новичкам — 20%/)).toBeTruthy();
     });
 
-    test('a started booking says only the business can change it', () => {
+    test('a started booking says only the business can change it and offers no actions', () => {
         renderDetails(STARTED);
         expect(screen.getByTestId('booking-details-hint').textContent).toBe(ru['booking.details.startedNotice']);
+        expect(screen.queryByTestId('booking-manage')).toBeNull();
     });
 
-    test.each(['paid', 'cancelled', 'no_show'])('a %s booking shows no cancellation hint', (status) => {
-        renderDetails({ status });
-        expect(screen.queryByTestId('booking-details-hint')).toBeNull();
+    test('a completed visit offers a review and «Записаться снова» with the same master and services', () => {
+        renderDetails({ status: 'paid' });
+        expect(screen.queryByTestId('booking-manage')).toBeNull();
+        fireEvent.click(screen.getByTestId('booking-review-open'));
+        expect(screen.getByTestId('review-dialog').textContent).toBe('new');
+        const again = screen.getByTestId('booking-book-again').getAttribute('href') ?? '';
+        expect(again).toMatch(/^\/b\/salon-ak\/booking\?/);
+        expect(again).toContain('step=4');
+        expect(again).toContain('staff=staff-1');
     });
 
-    test('staff reading the booking get no client hints and go home', () => {
+    test('a reviewed visit edits the review', () => {
+        renderDetails({ status: 'paid', review: { id: 'r-1', rating: 4, comment: null } });
+        expect(screen.getByTestId('booking-review-open').textContent).toBe(ru['booking.visit.reviewEdit']);
+    });
+
+    test('staff reading the booking get the staff notice, no actions, and go home', () => {
         renderDetails({ viewer: 'staff' });
-        expect(screen.queryByTestId('booking-details-hint')).toBeNull();
+        expect(screen.getByTestId('booking-details-hint').textContent).toBe(ru['booking.visit.staffView']);
+        expect(screen.queryByTestId('booking-manage')).toBeNull();
         expect(screen.getByRole('link', { name: ru['booking.goHome'] }).getAttribute('href')).toBe('/');
     });
 
     test('a guest with an upcoming booking is told to contact the salon', () => {
         renderDetails({ viewer: 'guest' });
         expect(screen.getByTestId('booking-details-hint').textContent).toBe(ru['booking.contactHint']);
+        expect(screen.queryByTestId('booking-manage')).toBeNull();
         expect(screen.queryByRole('link', { name: 'Мои записи' })).toBeNull();
     });
 
+    test('right after the booking flow «Вы записаны» stands in for the hero, the services stay in the details', () => {
+        renderDetails({ created: true });
+        expect(screen.getByRole('heading', { level: 1, name: ru['booking.success.title'] })).toBeTruthy();
+        expect(screen.queryByTestId('booking-hero')).toBeNull();
+        expect(screen.getByTestId('booking-details-services').textContent).toContain('Стрижка');
+    });
+
     test.each([
-        ['ky', 'Жазылыш', '27-ноябрь • 10:00–11:00', 'Менин жазылыштарым'],
-        ['en', 'Booking', 'Nov 27 • 10:00–11:00', 'My bookings'],
-    ] as const)('%s: the same page in the visitor language', (locale, title, when, back) => {
+        ['ky', 'Жм, 27-ноябрь', 'Менин жазылыштарым', 'Маршрут'],
+        ['en', 'Fri, 27 November', 'My bookings', 'Directions'],
+    ] as const)('%s: the same page in the visitor language', (locale, date, back, directions) => {
         setLanguage(locale);
         renderDetails();
-        expect(screen.getByRole('heading', { level: 1, name: title })).toBeTruthy();
-        expect(screen.getByText(when)).toBeTruthy();
+        expect(screen.getByRole('heading', { level: 1, name: dictionaries[locale]['booking.title'] })).toBeTruthy();
+        expect(screen.getByTestId('booking-hero-date').textContent).toBe(date);
         expect(screen.getByRole('link', { name: back })).toBeTruthy();
+        expect(within(screen.getByTestId('booking-quick-actions')).getByText(directions)).toBeTruthy();
     });
 });
