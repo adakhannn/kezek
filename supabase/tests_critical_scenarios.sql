@@ -673,3 +673,158 @@ begin
     reset role;
     raise notice '[TEST 9] Готово';
 end $$;
+
+-----------------------------
+-- 10. Свободное время для главной и страницы салона = слоты шага «Время» (20261222090000, пакет S1)
+-----------------------------
+
+do $$
+declare
+    v_biz_id uuid;
+    v_branch_id uuid;
+    v_master_a uuid;
+    v_master_b uuid;
+    v_haircut uuid;
+    v_coloring uuid;
+    v_manicure uuid;
+    v_today date := (now() at time zone 'Asia/Bishkek')::date;
+    v_day date := (now() at time zone 'Asia/Bishkek')::date + 1;
+    v_closed date := (now() at time zone 'Asia/Bishkek')::date + 2;
+    v_full date := (now() at time zone 'Asia/Bishkek')::date + 3;
+    v_case record;
+    v_check_day date;
+    v_cursor jsonb;
+    v_page jsonb;
+    v_expected timestamptz[];
+    v_actual timestamptz[];
+    v_count integer;
+begin
+    raise notice '[TEST 10] Старт: get_public_branch_starts_v1 совпадает с get_free_slots_page_v1';
+    perform set_config('request.jwt.claims', '{"role":"service_role"}', true);
+    -- Tariffs off: no master is hidden (scenario 7 covers the hidden ones; both functions share the rule).
+    update public.billing_settings set launched_at = null;
+
+    insert into public.businesses (name, slug, is_approved, tz)
+    values ('TEST_BIZ_AVAILABILITY', 'test-biz-availability', true, 'Asia/Bishkek') returning id into v_biz_id;
+    insert into public.branches (biz_id, name, is_active) values (v_biz_id, 'Филиал', true) returning id into v_branch_id;
+    -- Branch hours 09:00–20:00 every day (the strip window); v_closed is a day off for both masters.
+    insert into public.branch_working_hours (biz_id, branch_id, day_of_week, intervals, breaks)
+    select v_biz_id, v_branch_id, d, '[{"start":"09:00","end":"20:00"}]'::jsonb, '[]'::jsonb
+      from generate_series(0, 6) d;
+
+    insert into public.staff (biz_id, branch_id, full_name, is_active) values (v_biz_id, v_branch_id, 'Мастер А', true) returning id into v_master_a;
+    insert into public.staff (biz_id, branch_id, full_name, is_active) values (v_biz_id, v_branch_id, 'Мастер Б', true) returning id into v_master_b;
+    insert into public.staff_branch_assignments (biz_id, staff_id, branch_id, valid_from)
+    values (v_biz_id, v_master_a, v_branch_id, v_today - 30), (v_biz_id, v_master_b, v_branch_id, v_today - 30);
+    -- A works 09:00–18:00 with a break 13:00–14:00, B 10:00–20:00, every day.
+    insert into public.working_hours (biz_id, staff_id, day_of_week, intervals, breaks)
+    select v_biz_id, v_master_a, d, '[{"start":"09:00","end":"18:00"}]'::jsonb, '[{"start":"13:00","end":"14:00"}]'::jsonb
+      from generate_series(0, 6) d;
+    insert into public.working_hours (biz_id, staff_id, day_of_week, intervals, breaks)
+    select v_biz_id, v_master_b, d, '[{"start":"10:00","end":"20:00"}]'::jsonb, '[]'::jsonb
+      from generate_series(0, 6) d;
+
+    insert into public.services (biz_id, branch_id, name_ru, duration_min, price_from, price_to, active, specialty_id)
+    values (v_biz_id, v_branch_id, 'Стрижка', 30, 500, 500, true, (select id from public.specialties where slug = 'hair'))
+    returning id into v_haircut;
+    insert into public.services (biz_id, branch_id, name_ru, duration_min, price_from, price_to, active, specialty_id)
+    values (v_biz_id, v_branch_id, 'Окрашивание', 60, 1500, 1500, true, (select id from public.specialties where slug = 'hair'))
+    returning id into v_coloring;
+    insert into public.services (biz_id, branch_id, name_ru, duration_min, price_from, price_to, active, specialty_id)
+    values (v_biz_id, v_branch_id, 'Маникюр', 45, 800, 800, true, (select id from public.specialties where slug = 'nails'))
+    returning id into v_manicure;
+    -- A does haircut and coloring, B haircut and manicure.
+    insert into public.service_staff (service_id, staff_id, is_active)
+    values (v_haircut, v_master_a, true), (v_coloring, v_master_a, true), (v_haircut, v_master_b, true), (v_manicure, v_master_b, true);
+
+    -- Bookings on v_day: A 10:00–11:00, B 15:00–16:00; on v_full B is booked all day and A is away.
+    insert into public.bookings (biz_id, branch_id, service_id, staff_id, start_at, end_at, status, client_name)
+    values
+        (v_biz_id, v_branch_id, v_coloring, v_master_a, (v_day + time '10:00') at time zone 'Asia/Bishkek', (v_day + time '11:00') at time zone 'Asia/Bishkek', 'confirmed', 'Тест'),
+        (v_biz_id, v_branch_id, v_manicure, v_master_b, (v_day + time '15:00') at time zone 'Asia/Bishkek', (v_day + time '16:00') at time zone 'Asia/Bishkek', 'confirmed', 'Тест'),
+        (v_biz_id, v_branch_id, v_manicure, v_master_b, (v_full + time '10:00') at time zone 'Asia/Bishkek', (v_full + time '20:00') at time zone 'Asia/Bishkek', 'confirmed', 'Тест');
+    insert into public.staff_time_off (biz_id, staff_id, date_from, date_to)
+    values (v_biz_id, v_master_a, v_full, v_full), (v_biz_id, v_master_a, v_closed, v_closed), (v_biz_id, v_master_b, v_closed, v_closed);
+
+    -- As an anonymous visitor, like the API and the website's time step.
+    perform set_config('request.jwt.claims', '{"role":"anon"}', true);
+    set local role anon;
+
+    for v_case in
+        select * from (values
+            ('a: one service', array[v_haircut], null::uuid[], null::text, null::integer, v_haircut),
+            ('b: two services', array[v_haircut, v_coloring], array[v_haircut, v_coloring], null, 90, null),
+            ('c: specialty hair = shortest hair service', null, null, 'hair', null, v_haircut),
+            ('c: specialty nails', null, null, 'nails', null, v_manicure)
+        ) as c(label, service_ids, page_ids, specialty, duration, page_service)
+    loop
+        foreach v_check_day in array array[v_today, v_day] loop
+            -- Every page of the time step's «Любой мастер» reader, after the 30-minute lead filter.
+            v_expected := '{}';
+            v_cursor := null;
+            loop
+                v_page := public.get_free_slots_page_v1(v_biz_id, v_branch_id, v_check_day, v_case.page_service,
+                    v_case.duration, null, v_cursor, 100, v_case.page_ids);
+                v_expected := v_expected || coalesce((
+                    select array_agg((s ->> 'start_at')::timestamptz)
+                      from jsonb_array_elements(v_page -> 'slots') s
+                     where (s ->> 'branch_id')::uuid = v_branch_id
+                       and (s ->> 'start_at')::timestamptz > now() + interval '30 minutes'), '{}');
+                v_cursor := v_page -> 'next_cursor';
+                exit when v_cursor is null or jsonb_typeof(v_cursor) = 'null';
+            end loop;
+            select coalesce(array_agg(distinct x order by x), '{}') into v_expected from unnest(v_expected) x;
+            select coalesce(array_agg(distinct r.start_at order by r.start_at), '{}') into v_actual
+              from public.get_public_branch_starts_v1(v_branch_id, v_check_day, 1, v_case.service_ids, v_case.specialty) r
+             where r.start_at is not null;
+            if v_actual is distinct from v_expected then
+                raise exception '[TEST 10] % on %: starts differ, page % vs public %', v_case.label, v_check_day, v_expected, v_actual;
+            end if;
+            if v_check_day = v_day and cardinality(v_actual) = 0 then
+                raise exception '[TEST 10] % on %: expected free starts', v_case.label, v_check_day;
+            end if;
+        end loop;
+    end loop;
+
+    -- A's break and booking are not free for the haircut; B's 10:00 is.
+    select count(*) into v_count from public.get_public_branch_starts_v1(v_branch_id, v_day, 1, array[v_haircut]) r
+     where r.staff_id = v_master_a and r.start_at in ((v_day + time '10:00') at time zone 'Asia/Bishkek', (v_day + time '13:30') at time zone 'Asia/Bishkek');
+    if v_count <> 0 then raise exception '[TEST 10] A busy at 10:00 and on a break at 13:30'; end if;
+
+    -- Nobody works: no row at all; full day: only the (day, null, null) row.
+    select count(*) into v_count from public.get_public_branch_starts_v1(v_branch_id, v_closed, 1) r;
+    if v_count <> 0 then raise exception '[TEST 10] closed day must have no rows, got %', v_count; end if;
+    select count(*) into v_count from public.get_public_branch_starts_v1(v_branch_id, v_full, 1, array[v_manicure]) r;
+    if v_count <> 1 then raise exception '[TEST 10] full day must have only the marker row, got %', v_count; end if;
+
+    -- Nearest lookahead from the closed day stops at the next day that has a start.
+    select count(distinct r.day) into v_count
+      from public.get_public_branch_starts_v1(v_branch_id, v_closed, 14, array[v_haircut], null, null, null, true) r
+     where r.start_at is not null;
+    if v_count <> 1 then raise exception '[TEST 10] stop_at_first returns one day of starts, got %', v_count; end if;
+
+    -- One master filter and wrong input.
+    select count(*) into v_count from public.get_public_branch_starts_v1(v_branch_id, v_day, 1, null, null, null, v_master_b) r
+     where r.staff_id is distinct from v_master_b and r.start_at is not null;
+    if v_count <> 0 then raise exception '[TEST 10] staff filter leaks other masters'; end if;
+    begin
+        perform public.get_public_branch_starts_v1(v_branch_id, v_day, 15);
+        raise exception '[TEST 10] 15 days must be refused';
+    exception when others then
+        if sqlerrm <> 'INVALID_AVAILABILITY_INPUT' then raise; end if;
+    end;
+    begin
+        perform public.get_public_branch_starts_v1(v_branch_id, v_day, 1, null, 'no_such_specialty');
+        raise exception '[TEST 10] unknown specialty must be refused';
+    exception when others then
+        if sqlerrm <> 'INVALID_AVAILABILITY_INPUT' then raise; end if;
+    end;
+    begin
+        perform public.get_public_branch_starts_v1(gen_random_uuid(), v_day, 1);
+        raise exception '[TEST 10] unknown branch must be refused';
+    exception when others then
+        if sqlerrm <> 'INVALID_AVAILABILITY_INPUT' then raise; end if;
+    end;
+    reset role;
+    raise notice '[TEST 10] Готово';
+end $$;

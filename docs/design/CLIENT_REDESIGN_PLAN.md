@@ -523,6 +523,7 @@ Request: `branch` (required), `service` (repeatable 1–20, required), `staff` (
 - Jest: route tests (validation 400s, envelope, cache header, partial `unavailable`, anonymous result for a signed-in manager), service tests with a mocked RPC, S2 helper tests. SQL scenario from S1 in CI.
 - Server messages for the 400s in `server*.ru/ky/en.ts`.
 - **Done:** three routes on `main` with contracts; S1 green in CI; the migration applied to prod only after DC3; a note in this section with the measured p95.
+- **Status (8 Dec 2026):** routes, helpers and `supabase/migrations/20261222090000_public_availability.sql` on `main`; CI scenario 10 proves the starts equal `get_free_slots_page_v1`. The migration is **not yet on prod** (routes answer 503 «unavailable» there until it is applied). Measured locally (Docker Supabase, `next dev`, 20 salons / 25 branches, 30 requests, host CPU saturated by other processes): home 20 salons p95 957 ms (target 500 — not met locally; the cost is 3–7 ms per master-day in the time-step resolvers, which S does not change; CDN caches it for 60 s), specialty tile 550 ms, salon with 2 services 92 ms, `/days` 1 service with 14 masters 305 ms (target 800 — met), `/days` 2 services 134 ms, `/specialties` 84 ms. Re-measure on prod after the apply. Deviation: one service uses `get_free_slots_complex_day_v1` (the generator inside `get_free_slots_service_day_v2`) with the performs check applied once per master instead of per day.
 
 ### Website packages (W) and app packages (M)
 

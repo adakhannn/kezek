@@ -7647,6 +7647,23 @@ export type Database = {
                     "verified": boolean;
                 }[];
             };
+            "get_public_branch_starts_v1": {
+                Args: {
+                    "p_audience"?: string;
+                    "p_branch_id": string;
+                    "p_days": number;
+                    "p_from": string;
+                    "p_service_ids"?: (string)[];
+                    "p_specialty"?: string;
+                    "p_staff_id"?: string;
+                    "p_stop_at_first"?: boolean;
+                };
+                Returns: {
+                    "day": string;
+                    "staff_id": string;
+                    "start_at": string;
+                }[];
+            };
             "get_staff_finance_stats": {
                 Args: {
                     "p_biz_id": string;

@@ -1,6 +1,6 @@
 'use client';
 
-import { filterSlotsByContext, type Slot as ScheduleSlot } from '@core-domain/schedule';
+import { BOOKING_MIN_LEAD_MIN, filterSlotsByContext, type Slot as ScheduleSlot } from '@core-domain/schedule';
 import { useEffect, useRef, useState } from 'react';
 
 import { logWarn } from '@/lib/log';
@@ -61,7 +61,7 @@ function freeDayProbe({ bizId, branchId, staffId, serviceIds, totalDurationMin }
         if (error) return false;
         const slots = filterSlotsByContext((data ?? []) as ScheduleSlot[], {
             staffId, branchId, targetBranchId: branchId, isTemporaryTransfer: false,
-            minStart: new Date(Date.now() + 30 * 60_000),
+            minStart: new Date(Date.now() + BOOKING_MIN_LEAD_MIN * 60_000),
         });
         return slots.length > 0;
     };

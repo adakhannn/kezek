@@ -67,4 +67,12 @@ export const serverBookingRu = {
     'server.booking.reviewCommentTooLong': 'Комментарий длиннее 1000 символов',
     'server.booking.reviewRequestInvalid': 'Проверьте оценку и комментарий',
     'server.booking.packageBranchInvalid': 'Филиал продажи не найден в этом бизнесе',
+    'server.booking.availabilityDayInvalid': 'Укажите день в формате ГГГГ-ММ-ДД: от сегодня до 13 дней вперёд',
+    'server.booking.availabilityTargetInvalid': 'Укажите от 1 до 20 салонов (biz) или один салон (slug)',
+    'server.booking.availabilityQueryInvalid': 'Проверьте параметры запроса свободного времени',
+    'server.booking.availabilityServicesInvalid': 'Услуги должны быть от 1 до 20 и из выбранного филиала',
+    'server.booking.availabilityDaysInvalid': 'Укажите начало не раньше сегодня и не позже чем через 13 дней, и от 1 до 14 дней',
+    'server.booking.availabilityNotFound': 'Салон или филиал не найден',
+    'server.booking.availabilityUnavailable': 'Свободное время сейчас недоступно, попробуйте позже',
+    'server.booking.availabilityLoadFailed': 'Не удалось загрузить свободное время',
 } as const;

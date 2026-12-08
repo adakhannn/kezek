@@ -1,7 +1,7 @@
 import { useEffect, useMemo, useState } from 'react';
 import { useInfiniteQuery, useQuery } from '@tanstack/react-query';
 import { addMinutes } from 'date-fns';
-import { filterSlotsByContext, resolveScheduleContext } from '@core-domain/schedule';
+import { BOOKING_MIN_LEAD_MIN, filterSlotsByContext, resolveScheduleContext } from '@core-domain/schedule';
 
 import { useLanguage, type MobileI18nKey } from '../../i18n';
 import { supabase } from '../../lib/supabase';
@@ -228,7 +228,7 @@ export function useBookingStep5Slots(bookingData: BookingDataShape) {
             branchId,
             targetBranchId: branchId,
             isTemporaryTransfer: false,
-            minStart: addMinutes(new Date(), 30),
+            minStart: addMinutes(new Date(), BOOKING_MIN_LEAD_MIN),
         }).sort((a, b) => Date.parse(a.start_at) - Date.parse(b.start_at)) as TimeSlot[];
     }, [rawSlots, hasInputs, branchId, staffId]);
 

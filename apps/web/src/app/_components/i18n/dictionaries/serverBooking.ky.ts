@@ -67,4 +67,12 @@ export const serverBookingKy = {
     'server.booking.reviewCommentTooLong': 'Комментарий 1000 белгиден узун',
     'server.booking.reviewRequestInvalid': 'Баа менен комментарийди текшериңиз',
     'server.booking.packageBranchInvalid': 'Сатуу филиалы бул бизнесте табылган жок',
+    'server.booking.availabilityDayInvalid': 'Күндү ЖЖЖЖ-АА-КК түрүндө көрсөтүңүз: бүгүндөн 13 күн алдыга чейин',
+    'server.booking.availabilityTargetInvalid': '1ден 20га чейин салонду (biz) же бир салонду (slug) көрсөтүңүз',
+    'server.booking.availabilityQueryInvalid': 'Бош убакыт суроосунун параметрлерин текшериңиз',
+    'server.booking.availabilityServicesInvalid': 'Кызматтар 1ден 20га чейин жана тандалган филиалдан болушу керек',
+    'server.booking.availabilityDaysInvalid': 'Башталышын бүгүндөн 13 күнгө чейин, күндөрдү 1ден 14кө чейин көрсөтүңүз',
+    'server.booking.availabilityNotFound': 'Салон же филиал табылган жок',
+    'server.booking.availabilityUnavailable': 'Бош убакыт азыр жеткиликсиз, кийинчерээк аракет кылыңыз',
+    'server.booking.availabilityLoadFailed': 'Бош убакыт жүктөлгөн жок',
 } as const;

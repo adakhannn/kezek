@@ -34,6 +34,7 @@ describe('mobileBusinessesHttpService', () => {
             page: 1,
             limit: 20,
             audience: null,
+            specialty: null,
         });
         expect(response.status).toBe(200);
         expect(body.data).toHaveLength(1);

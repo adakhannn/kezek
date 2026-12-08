@@ -1,6 +1,6 @@
 import { useEffect, useRef, useState } from 'react';
 import { addMinutes } from 'date-fns';
-import { filterSlotsByContext, type Slot as ScheduleSlot } from '@core-domain/schedule';
+import { BOOKING_MIN_LEAD_MIN, filterSlotsByContext, type Slot as ScheduleSlot } from '@core-domain/schedule';
 
 import { logWarn } from '../../lib/log';
 import { supabase } from '../../lib/supabase';
@@ -99,7 +99,7 @@ export function useNearestSlotDay({ enabled, bizId, branchId, staffId, serviceId
                 branchId: branchId!,
                 targetBranchId: branchId!,
                 isTemporaryTransfer: false,
-                minStart: addMinutes(new Date(), 30),
+                minStart: addMinutes(new Date(), BOOKING_MIN_LEAD_MIN),
             });
             return slots.length > 0;
         };

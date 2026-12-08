@@ -13,6 +13,7 @@ import type {
     SlotFilterContext,
     ServiceInfo,
 } from './types';
+import { BOOKING_MIN_LEAD_MIN } from './constants';
 
 /**
  * Вычисляет контекст расписания (временный перевод и целевой филиал)
@@ -77,7 +78,7 @@ export function filterSlotsByContext(
     } = context;
 
     const effectiveMinStart =
-        minStart ?? new Date(Date.now() + 30 * 60 * 1000); // дефолт — как в текущей логике
+        minStart ?? new Date(Date.now() + BOOKING_MIN_LEAD_MIN * 60 * 1000);
 
     return slots.filter((s) => {
         // Если выбран конкретный мастер, фильтруем по нему.

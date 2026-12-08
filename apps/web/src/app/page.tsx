@@ -1,3 +1,4 @@
+import { isSpecialtySlug } from '@shared-client/rankings';
 import { publicReviewRating, reviewCountForm } from '@shared-client/reviewRating';
 import type { Metadata } from 'next';
 import Link from 'next/link';
@@ -17,13 +18,15 @@ import { logWarn } from '@/lib/log';
 import { publicBusinessSearchFilter } from '@/lib/publicBusinessSearchFilter';
 import { loadBookableBusinessIds } from '@/lib/publicCatalog';
 import { loadPublicCategoryLabels, publicCategoryLabel } from '@/lib/publicCategoryLabels';
+import { specialtyBusinessIds } from '@/lib/publicSpecialties';
 import { generateAlternates } from '@/lib/seo';
 import { shortAddress } from '@/lib/shortAddress';
 import { createSupabaseServerClient } from '@/lib/supabaseHelpers';
 
 const PAGE_SIZE = 9;
 
-type SearchParams = { q?: string; cat?: string; page?: string };
+/** `specialty` (direction C tiles, package S5): a specialties.slug; an unknown value is ignored. */
+type SearchParams = { q?: string; cat?: string; page?: string; specialty?: string };
 
 export async function generateMetadata(): Promise<Metadata> {
     const locale = await getServerLocale();
@@ -68,7 +71,8 @@ export default async function Home({
 }: {
     searchParams?: Promise<SearchParams>;
 }) {
-    const { q = '', cat = '', page = '1' } = (await searchParams) ?? {};
+    const { q = '', cat = '', page = '1', specialty: specialtyParam = '' } = (await searchParams) ?? {};
+    const specialty = isSpecialtySlug(specialtyParam) ? specialtyParam : '';
     const pageNum = Math.max(1, Number.parseInt(page || '1', 10));
     const locale = await getServerLocale();
     const t = getT(locale);
@@ -90,12 +94,21 @@ export default async function Home({
         if (!bookable.ok) {
             throw bookable.error;
         }
+        // A specialty tile: only salons with an active service of that specialty for the chosen side.
+        let catalogIds = bookable.ids;
+        if (specialty) {
+            const narrowed = await specialtyBusinessIds(supabase, catalogIds, specialty, viewer.audience);
+            if (!narrowed.ok) {
+                throw narrowed.error;
+            }
+            catalogIds = narrowed.ids;
+        }
 
         let query = supabase
             .from('businesses')
             .select('id,slug,name,address,categories,review_avg,review_count,logo_url,cover_url', { count: 'exact' })
             .eq('is_approved', true)
-            .in('id', bookable.ids);
+            .in('id', catalogIds);
 
         if (q) {
             query = query.or(publicBusinessSearchFilter(q));
@@ -160,7 +173,7 @@ export default async function Home({
         logWarn('Home', 'Marketplace data is unavailable', error);
     }
 
-    const filtered = Boolean(q || cat);
+    const filtered = Boolean(q || cat || specialty);
 
     return (
         <div className="min-h-screen">
@@ -208,7 +221,7 @@ export default async function Home({
                             <p className="mx-auto mt-2 max-w-md text-[15px] leading-[22px] text-[var(--text-secondary)]">
                                 {t('home.unavailable.description', 'Не удалось загрузить данные. Обновите страницу или попробуйте ещё раз позже.')}
                             </p>
-                            <a href={filtered ? `/?${new URLSearchParams({ ...(q ? { q } : {}), ...(cat ? { cat } : {}) }).toString()}` : '/'} className={buttonStyles({ variant: 'outline', className: 'mt-5' })}>
+                            <a href={filtered ? `/?${new URLSearchParams({ ...(q ? { q } : {}), ...(cat ? { cat } : {}), ...(specialty ? { specialty } : {}) }).toString()}` : '/'} className={buttonStyles({ variant: 'outline', className: 'mt-5' })}>
                                 {t('home.unavailable.retry', 'Обновить')}
                             </a>
                         </section>
@@ -218,7 +231,7 @@ export default async function Home({
                         <HomeEmptyState q={q} cat={cat} />
                     )}
 
-                    <Pagination q={q} cat={cat} page={pageNum} pages={pages} t={t} />
+                    <Pagination q={q} cat={cat} specialty={specialty} page={pageNum} pages={pages} t={t} />
                 </section>
 
                 <nav aria-label={t('home.more.map', 'Салоны на карте')} className="overflow-hidden rounded-[var(--radius-card)] border border-[var(--border-subtle)] bg-[var(--surface-card)]">
@@ -346,12 +359,14 @@ function SalonCard({
 function Pagination({
     q,
     cat,
+    specialty,
     page,
     pages,
     t,
 }: {
     q: string;
     cat: string;
+    specialty: string;
     page: number;
     pages: number;
     t: Translator;
@@ -361,7 +376,7 @@ function Pagination({
     }
 
     const mk = (nextPage: number) =>
-        `/?page=${nextPage}${q ? `&q=${encodeURIComponent(q)}` : ''}${cat ? `&cat=${encodeURIComponent(cat)}` : ''}`;
+        `/?page=${nextPage}${q ? `&q=${encodeURIComponent(q)}` : ''}${cat ? `&cat=${encodeURIComponent(cat)}` : ''}${specialty ? `&specialty=${encodeURIComponent(specialty)}` : ''}`;
 
     const disabledClass = 'pointer-events-none opacity-50';
 

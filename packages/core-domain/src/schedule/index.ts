@@ -18,6 +18,7 @@ export type {
     ServiceInfo,
 } from './types';
 
+export { BOOKING_MIN_LEAD_MIN } from './constants';
 export { resolveScheduleContext, filterSlotsByContext, filterServicesForStaff } from './helpers';
 
 

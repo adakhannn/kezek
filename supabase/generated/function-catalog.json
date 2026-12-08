@@ -3824,6 +3824,27 @@
       "strict": false,
       "volatility": "s"
     },
+    "public.get_public_branch_starts_v1(uuid,date,integer,uuid[],text,text,uuid,boolean)": {
+      "arguments": "p_branch_id uuid, p_from date, p_days integer, p_service_ids uuid[] DEFAULT NULL::uuid[], p_specialty text DEFAULT NULL::text, p_audience text DEFAULT NULL::text, p_staff_id uuid DEFAULT NULL::uuid, p_stop_at_first boolean DEFAULT false",
+      "body": "cefaa96f64fca6d1711b9ad27a107452",
+      "config": [
+        "plan_cache_mode=force_generic_plan",
+        "search_path=public, pg_temp"
+      ],
+      "definer": true,
+      "execute": {
+        "anon": true,
+        "authenticated": true,
+        "public": false,
+        "service_role": true
+      },
+      "kind": "f",
+      "language": "plpgsql",
+      "owner": "postgres",
+      "result": "TABLE(day date, start_at timestamp with time zone, staff_id uuid)",
+      "strict": false,
+      "volatility": "s"
+    },
     "public.get_staff_finance_stats(uuid,uuid,date,date,boolean)": {
       "arguments": "p_staff_id uuid, p_biz_id uuid, p_date_from date, p_date_to date, p_include_open boolean DEFAULT true",
       "body": "ad734c6f3d1b7979150fadddbe27ce15",

@@ -534,6 +534,75 @@ Browser сохраняет только request ID под хешем actor/actio
 
 Публичный мастер на странице салона и в шаге выбора мастера получает `review_avg`, `review_count` и `badge` — лучшее место за 12 месяцев `{place, period_kind, period_start, city, specialty}` или `null` (RPC `staff_ranking_badges(uuid[])`, доступна anon; [чтение](../../apps/web/src/lib/rankings/rankingBadges.ts)).
 
+## Свободное время для направления C «Ритм» (пакет S)
+
+План — [CLIENT_REDESIGN_PLAN](../design/CLIENT_REDESIGN_PLAN.md), «Package S». Источники: [helpers S2](../../packages/shared-client/src/availability.ts), [сервис](../../apps/web/src/lib/publicAvailability.ts), [HTTP](../../apps/web/src/lib/publicAvailabilityHttp.ts), [специальности](../../apps/web/src/lib/publicSpecialties.ts), [миграция](../../supabase/migrations/20261222090000_public_availability.sql); [тесты маршрутов](../../apps/web/src/__tests__/api/public-availability.test.ts), SQL-сценарий 10 в [tests_critical_scenarios.sql](../../supabase/tests_critical_scenarios.sql).
+
+**Гарантия.** Каждое время начала берётся из `public.get_public_branch_starts_v1`, а она вызывает генератор слотов шага «Время» (`get_free_slots_complex_day_v1`; для одной услуги — тот же генератор, что внутри `get_free_slots_service_day_v2`, с длительностью услуги и мастерами, которые её выполняют, `_staff_performs_service`) с шагом 15 минут, в часовом поясе бизнеса (`businesses.tz`, по умолчанию Asia/Bishkek), только старты позже `now() + 30 минут` (`BOOKING_MIN_LEAD_MIN`, [core-domain](../../packages/core-domain/src/schedule/constants.ts); тест сверяет его с SQL) и только в запрошенном филиале. Без услуги для мастера *m* берётся самая короткая подходящая услуга (активная, этого филиала, нужной специальности и стороны), которую он выполняет, поэтому показанное время — реальное начало этой услуги у этого мастера. Ложных «свободно» нет: показанное время в этот момент предлагает и шаг «Время». Меньше времени, чем в шаге, ответ показывает только у филиала с более чем 12 мастерами, которым доступна онлайн-запись (лимит 12 на филиал: сначала мастера этого филиала, затем по `staff.id`). Ответ считается как для анонимного посетителя (`private.online_hidden_staff(biz, null)`), заголовок `Authorization` не читается, поэтому одинаков для всех и кешируется CDN. SQL-сценарий 10 в CI доказывает равенство с `get_free_slots_page_v1` (все страницы, после 30-минутного фильтра) для одной услуги, двух услуг и специальности.
+
+**Пока функции нет в базе** (миграция ещё не применена) оба маршрута свободного времени отвечают `503 / service_unavailable` «Свободное время сейчас недоступно, попробуйте позже», без ошибки в Sentry; клиенты в этом пакете их ещё не вызывают. `GET /api/public/specialties` и фильтр `specialty` каталога новых SQL-объектов не требуют.
+
+**Время ответа без кеша** (локальный стек Supabase в Docker на Windows, `next dev`, каталог из 20 салонов: 25 филиалов, 8 мастеров, у одного филиала 14, 6 услуг, ~30 % слотов занято на 14 дней; 30 запросов подряд после прогрева): p95 / p50: главная, 20 салонов, сегодня — 957 / 640 мс; плитка специальности (hair, women) — 550 / 373 мс; салон, 2 услуги — 92 / 52 мс; `/days`, 1 услуга, «любой мастер» (14 мастеров) — 305 / 188 мс; `/days`, 2 услуги — 134 / 85 мс; `/specialties` — 84 / 49 мс. Цель `/days` ≤ 800 мс выполнена; цель главной ≤ 500 мс локально не выполнена: машина была загружена на 100 % CPU другими процессами, а цена — 3–7 мс на пару «мастер × день» в резолверах шага времени (их не меняли). В проде каталог меньше (3 бизнеса), а ответ кешируется CDN на 60 с; замер на проде — после применения миграции
+
+<!-- api-contract: GET /api/public/availability -->
+### GET `/api/public/availability`
+
+Строки главной, панель на странице салона, карточка карты. Публичный; limiter `publicRead` (300 / мин на адрес); `Cache-Control: public, s-maxage=60, stale-while-revalidate=120`. Клиенты: приложение React Query `staleTime: 60_000`, обновление при фокусе и pull-to-refresh; сайт — при открытии и смене дня/плитки, без опроса.
+
+| Query | Обязателен | Значение |
+| --- | --- | --- |
+| `day` | да | `YYYY-MM-DD`, день бизнеса; от сегодня до сегодня + 13 по Asia/Bishkek, иначе 400 |
+| `biz` | `biz` или `slug` | id бизнесов через запятую, 1–20 (главная, карта); порядок ответа — порядок `biz`, неодобренные и неизвестные пропускаются |
+| `slug` | `biz` или `slug` | один салон (страница салона); неизвестный — 404 |
+| `branch` | нет | один филиал этого бизнеса; неизвестный или неактивный — 404 |
+| `specialty` | нет | `specialties.slug` (плитка главной); неизвестный — 400 `invalid_specialty` |
+| `audience` | нет | `women` \| `men`; другое — 400 `invalid_audience` |
+| `service` | нет, повторяется 1–20 | точные услуги (панель салона после выбора услуг); только вместе со `slug` и `branch`; главнее `specialty`; услуги не этого филиала — 400 |
+| `staff` | нет | один мастер; только со `slug` |
+
+```json
+{"ok":true,"data":{"day":"2026-12-09","generatedAt":"2026-12-09T08:01:12.000Z","businesses":[{"bizId":"…","tz":"Asia/Bishkek","hasPromotion":true,"nearest":{"branchId":"…","day":"2026-12-09","startAt":"2026-12-09T08:00:00Z"},"branches":[{"branchId":"…","status":"ok","hours":[{"start":"09:00","end":"20:00"}],"window":{"start":"09:00","end":"20:00"},"cellMin":30,"mask":"0000000011011011001101","freeCount":12,"nearest":{"day":"2026-12-09","startAt":"2026-12-09T08:00:00Z"}}]}]}}
+```
+
+| Поле | Значение |
+| --- | --- |
+| `nearest` (филиал) | первое время `day`; если его нет — первое время следующих дней до `day + 13` (не дальше сегодня + 13); `null` — нет ничего за 14 дней. Один вызов SQL с `p_stop_at_first` |
+| `nearest` (бизнес) | самое раннее `nearest` филиалов; его `branchId` — филиал, который показывает строка главной |
+| `hours` | интервалы `branch_working_hours` на день недели `day` (`extract(dow)`, 0 = воскресенье); `[]` — закрыто или часов нет |
+| `window` | `hours`, расширенные до целых часов, ограничены 4–16 ч (дольше 16 ч — с начала окна); без часов — 09:00–21:00 |
+| `mask` | по символу на ячейку 30 минут окна в день `day`: `1` — хотя бы одно время начала в `[начало ячейки, конец)`. `buildAvailabilityMask` из S2 |
+| `freeCount` | число разных времён начала в `day` (столько же, сколько чисел покажет лента дней) |
+| `status` | `ok` или `unavailable` — расчёт этого филиала не удался или дольше 3 с: без `mask`/`nearest`/`freeCount`, остальной ответ возвращается (частичный ответ, не 500) |
+| `hasPromotion` | у бизнеса есть активная акция (`branch_promotions.is_active`, `valid_from`/`valid_to` включают сегодня по Asia/Bishkek) в активном филиале |
+
+Лимиты: на запрос с `biz` — до 5 филиалов на бизнес (первые по названию; страница салона спрашивает по филиалу), до 12 мастеров на филиал; до 8 параллельных вызовов SQL. Отзывы в ответ не входят: строки берут `review_avg` / `review_count` из каталога (`PublicBusinessDto` в `GET /api/mobile/businesses`, запрос главной сайта). Ошибки: `400 / validation` (день, цель, услуги, параметры), `400 / invalid_specialty`, `400 / invalid_audience`, `404 / not_found`, `503 / service_unavailable` (функция не развёрнута), `500 / internal` (чтение каталога), `429`. Тексты — `server.booking.availability*` в ru/ky/en.
+
+<!-- api-contract: GET /api/public/availability/days -->
+### GET `/api/public/availability/days`
+
+Лента дней шага «Время» и листа переноса. Публичный; limiter `publicRead`; `Cache-Control: public, s-maxage=30, stale-while-revalidate=60`; тот же анонимный расчёт.
+
+| Query | Обязателен | Значение |
+| --- | --- | --- |
+| `branch` | да | филиал; неизвестный или неактивный — 404 |
+| `service` | да, повторяется 1–20 | услуги этого филиала, иначе 400 |
+| `staff` | нет | один мастер; без него — «Любой мастер» |
+| `from` | нет | `YYYY-MM-DD`, по умолчанию сегодня по Asia/Bishkek; от сегодня до сегодня + 13 |
+| `days` | нет | 1–14, по умолчанию 14 |
+
+```json
+{"ok":true,"data":{"branchId":"…","tz":"Asia/Bishkek","generatedAt":"…","days":[{"day":"2026-12-09","state":"open","count":12,"firstStartAt":"2026-12-09T03:00:00Z","window":{"start":"09:00","end":"20:00"}},{"day":"2026-12-10","state":"full","count":0,"firstStartAt":null,"window":{"start":"09:00","end":"20:00"}},{"day":"2026-12-13","state":"off","count":0,"firstStartAt":null,"window":null}]}}
+```
+
+`count` — разные времена начала в этот день = число кнопок времени шага «Время» (одна на время для «Любой мастер», правило `slotsForGrid` сайта). `state`: `open` (count > 0), `full` (кто-то работает в этом филиале, свободного нет), `off` (никто из подходящих мастеров не работает). `window` — как в `/availability` по часам филиала этого дня недели, `null` для `off`. Клиент подменяет `count` выбранного дня живым числом слотов, поэтому 30-секундный кеш не спорит с сеткой. Дни считаются до 4 параллельными вызовами SQL (`p_days` по 3–4 дня). Ошибки: `400 / validation`, `404 / not_found`, `503 / service_unavailable` (функция не развёрнута, ошибка или дольше 3 с), `500 / internal`, `429`.
+
+<!-- api-contract: GET /api/public/specialties -->
+### GET `/api/public/specialties`
+
+Плитки «Что сделаем?». Публичный, anon client; limiter `publicRead`; `Cache-Control: public, s-maxage=300, stale-while-revalidate=600`. Query `audience` = `women` \| `men` (другое — 400 `invalid_audience`). Успех: `{"ok":true,"data":[{"slug":"hair","salonCount":7}, …]}` — специальности, кроме `other`, у которых есть хотя бы один салон из `public_bookable_business_ids(_for)` с активной услугой этой специальности в активном филиале и действующей аудиторией (у салона `all` — аудитория услуги) `audience` или `all`; по `specialties.sort`. Названия плиток — из словарей клиентов, не из таблицы. Ошибки: `400 / invalid_audience`, `500 / internal`, `429`.
+
+Тот же фильтр — параметр `specialty=<slug>` у `GET /api/mobile/businesses` и `?specialty=` у главной сайта ([page.tsx](../../apps/web/src/app/page.tsx)): только бизнесы с активной услугой этой специальности для выбранной стороны; фильтр `category` не меняется.
+
 <!-- api-contract: POST /api/user/update-phone -->
 ### POST `/api/user/update-phone`
 

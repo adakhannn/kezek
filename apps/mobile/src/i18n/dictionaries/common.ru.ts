@@ -22,4 +22,8 @@ export const commonRu = {
     'audience.salon.showWomen': 'Показать услуги для женщин',
     'audience.salon.showMen': 'Показать услуги для мужчин',
     'audience.saveError': 'Не удалось сохранить выбор. Попробуйте ещё раз.',
+    // Strip text alternative (direction C §3.3, shared helper formatFreeRanges).
+    'availability.free': 'Свободно {ranges}',
+    'availability.more': 'и ещё {count}',
+    'availability.none': 'Свободного времени нет',
 } as const;

@@ -112,4 +112,8 @@ export const commonKy = {
     'audience.salon.showWomen': 'Аялдар үчүн кызматтарды көрсөтүү',
     'audience.salon.showMen': 'Эркектер үчүн кызматтарды көрсөтүү',
     'audience.saveError': 'Тандоо сакталган жок. Кайра аракет кылыңыз.',
+    // Strip text alternative (direction C §3.3, shared helper formatFreeRanges).
+    'availability.free': 'Бош: {ranges}',
+    'availability.more': 'жана дагы {count}',
+    'availability.none': 'Бош убакыт жок',
 } as const;

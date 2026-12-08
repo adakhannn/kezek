@@ -1,4 +1,4 @@
-import { filterSlotsByContext, resolveScheduleContext, type Slot as ScheduleSlot } from '@core-domain/schedule';
+import { BOOKING_MIN_LEAD_MIN, filterSlotsByContext, resolveScheduleContext, type Slot as ScheduleSlot } from '@core-domain/schedule';
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 
 import { logDebug, logWarn } from '@/lib/log';
@@ -45,7 +45,7 @@ async function loadSlots(request: Request, cache: Map<string, CacheEntry>, signa
     const { cacheKey, refreshKey, bizId, branchId, staffId, dayStr, serviceId, isComplex, duration, targetBranchId, isTemporaryTransfer, serviceIdsKey } = request;
     const cached = cache.get(cacheKey);
     if (!cursor && cached && cached.refreshKey === refreshKey && Date.now() - cached.timestamp < SLOTS_CACHE_TTL) {
-        const minStart = Date.now() + 30 * 60_000;
+        const minStart = Date.now() + BOOKING_MIN_LEAD_MIN * 60_000;
         return { slots: cached.slots.filter(slot => new Date(slot.start_at).getTime() >= minStart), nextCursor: cached.nextCursor };
     }
     if (!cursor) cache.delete(cacheKey);
@@ -91,7 +91,7 @@ async function loadSlots(request: Request, cache: Map<string, CacheEntry>, signa
     if (error) throw error;
     const page = paged ? parsePage(data) : { slots: (data ?? []) as ScheduleSlot[], nextCursor: null };
     const slots = filterSlotsByContext(page.slots, {
-        staffId, branchId, targetBranchId, isTemporaryTransfer, minStart: new Date(Date.now() + 30 * 60_000),
+        staffId, branchId, targetBranchId, isTemporaryTransfer, minStart: new Date(Date.now() + BOOKING_MIN_LEAD_MIN * 60_000),
     }).sort((a, b) => new Date(a.start_at).getTime() - new Date(b.start_at).getTime());
     if (!cursor && cache.size >= SLOTS_CACHE_MAX_SIZE) {
         const oldest = [...cache.entries()].sort((a, b) => a[1].timestamp - b[1].timestamp);

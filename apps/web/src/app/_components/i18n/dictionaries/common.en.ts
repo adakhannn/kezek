@@ -112,4 +112,8 @@ export const commonEn = {
     'audience.salon.showWomen': 'Show services for women',
     'audience.salon.showMen': 'Show services for men',
     'audience.saveError': 'Could not save your choice. Please try again.',
+    // Strip text alternative (direction C §3.3, shared helper formatFreeRanges).
+    'availability.free': 'Free {ranges}',
+    'availability.more': 'and {count} more',
+    'availability.none': 'No free time',
 } as const;

@@ -67,4 +67,12 @@ export const serverBookingEn = {
     'server.booking.reviewCommentTooLong': 'The comment is longer than 1000 characters',
     'server.booking.reviewRequestInvalid': 'Check the rating and the comment',
     'server.booking.packageBranchInvalid': 'The branch of the sale is not in this business',
+    'server.booking.availabilityDayInvalid': 'Give the day as YYYY-MM-DD, from today up to 13 days ahead',
+    'server.booking.availabilityTargetInvalid': 'Give 1 to 20 salons (biz) or one salon (slug)',
+    'server.booking.availabilityQueryInvalid': 'Check the free-time request parameters',
+    'server.booking.availabilityServicesInvalid': 'Give 1 to 20 services of the selected branch',
+    'server.booking.availabilityDaysInvalid': 'Give a start from today up to 13 days ahead and 1 to 14 days',
+    'server.booking.availabilityNotFound': 'Salon or branch not found',
+    'server.booking.availabilityUnavailable': 'Free time is unavailable right now, try again later',
+    'server.booking.availabilityLoadFailed': 'Could not load free time',
 } as const;

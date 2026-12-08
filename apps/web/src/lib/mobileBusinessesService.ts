@@ -1,8 +1,10 @@
 import { toBusinessAudience, type ClientAudience } from '@shared-client/audience';
+import type { SpecialtySlug } from '@shared-client/rankings';
 import type { PublicBusinessDto } from '@shared-client/types';
 
 import { reportDatabaseError } from '@/lib/apiErrorHandler';
 import { loadBookableBusinessIds } from '@/lib/publicCatalog';
+import { specialtyBusinessIds } from '@/lib/publicSpecialties';
 import type { DbQueryClient } from '@/lib/supabaseTypes';
 
 const LOAD_FAILED = 'Не удалось загрузить список бизнесов';
@@ -41,6 +43,7 @@ export async function listMobileBusinesses({
     page = 1,
     limit = 20,
     audience = null,
+    specialty = null,
 }: {
     supabase: DbQueryClient;
     search?: string;
@@ -49,6 +52,8 @@ export async function listMobileBusinesses({
     limit?: number;
     /** The client's side (docs/AUDIENCE_SPLIT.md): only businesses with a service for it; null = all. */
     audience?: ClientAudience | null;
+    /** A specialty tile (direction C, package S5): only businesses with an active service of it; null = all. */
+    specialty?: SpecialtySlug | null;
 }): Promise<MobileBusinessesResult> {
     const rawSearch = (search ?? '').trim();
     const rawCategory = (category ?? '').trim();
@@ -69,11 +74,25 @@ export async function listMobileBusinesses({
         };
     }
 
+    let catalogIds = bookable.ids;
+    if (specialty) {
+        const narrowed = await specialtyBusinessIds(supabase, catalogIds, specialty, audience);
+        if (!narrowed.ok) {
+            return {
+                ok: false,
+                error: 'internal',
+                message: reportDatabaseError('MobileBusinesses', narrowed.error, LOAD_FAILED),
+                status: 500,
+            };
+        }
+        catalogIds = narrowed.ids;
+    }
+
     let query = supabase
         .from('businesses')
         .select('id,name,slug,address,phones,categories,review_avg,review_count,logo_url,cover_url,audience')
         .eq('is_approved', true)
-        .in('id', bookable.ids);
+        .in('id', catalogIds);
 
     if (rawSearch) {
         const safeQ = rawSearch.slice(0, 100).replace(/[%_\\]/g, (char) => `\\${char}`);
