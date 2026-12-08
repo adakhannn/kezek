@@ -101,7 +101,7 @@ export function AccountDeletionPanel() {
         <Card variant="outlined" padding="lg" className="space-y-4 border-red-300/60 dark:border-red-900/60">
             <div>
                 <h3 className="type-section-title text-red-700 dark:text-red-300">{t('cabinet.profile.deletion.title', 'Удаление аккаунта')}</h3>
-                <p className="type-caption mt-1 text-gray-500 dark:text-gray-400">
+                <p className="type-caption mt-1 text-[var(--text-secondary)]">
                     {t('cabinet.profile.deletion.description', 'После запроса у вас будет 7 дней на отмену. Затем личные данные и способы входа будут удалены, а история завершённых записей — обезличена.')}
                 </p>
             </div>

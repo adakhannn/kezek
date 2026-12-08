@@ -84,7 +84,7 @@ export function ReviewRequestClient({ token, initial }: { token: string; initial
 
     if (phase === 'invalid' || initial.state === 'invalid') {
         return (
-            <main className="mx-auto w-full max-w-lg px-4 py-10">
+            <div className="mx-auto w-full max-w-[32rem] px-4 py-10">
                 <Card variant="elevated" padding="lg" data-testid="review-request-invalid">
                     <h1 className="type-section-title text-[var(--text-primary)]">{t('ratings.reviewRequest.invalidTitle', 'Ссылка больше не действует')}</h1>
                     <p className="type-body mt-2 text-[var(--text-secondary)]">{t('ratings.reviewRequest.invalidHint', 'Возможно, она устарела или отзыв уже оставлен.')}</p>
@@ -92,7 +92,7 @@ export function ReviewRequestClient({ token, initial }: { token: string; initial
                         {t('ratings.reviewRequest.toHome', 'На главную')}
                     </Link>
                 </Card>
-            </main>
+            </div>
         );
     }
 
@@ -103,7 +103,7 @@ export function ReviewRequestClient({ token, initial }: { token: string; initial
     const when = formatVisitWhen(initial.startAt, initial.endAt, locale, initial.timezone);
 
     return (
-        <main className="mx-auto w-full max-w-lg px-4 py-10">
+        <div className="mx-auto w-full max-w-[32rem] px-4 py-10">
             <Card variant="elevated" padding="lg" data-testid="review-request">
                 <p className="type-caption text-[var(--text-secondary)]">{[initial.businessName, initial.branchName].filter(Boolean).join(' · ')}</p>
                 <h1 className="type-section-title mt-1 text-[var(--text-primary)]">{t('ratings.reviewRequest.title', 'Как прошёл визит?')}</h1>
@@ -134,7 +134,7 @@ export function ReviewRequestClient({ token, initial }: { token: string; initial
                                         aria-checked={rating === value}
                                         aria-label={t('ratings.reviewRequest.starLabel', '{count} из 5').replace('{count}', String(value))}
                                         onClick={() => { setRating(value); setError(null); }}
-                                        className={`h-11 w-11 rounded-lg text-3xl leading-none transition-colors ${value <= rating ? 'text-amber-500' : 'text-gray-300 dark:text-gray-600'} hover:text-amber-400`}
+                                        className={`h-11 w-11 rounded-lg text-3xl leading-none transition-colors ${value <= rating ? 'text-amber-500' : 'text-[var(--text-muted)]'} hover:text-amber-400`}
                                         data-testid={`review-star-${value}`}
                                     >
                                         ★
@@ -148,7 +148,7 @@ export function ReviewRequestClient({ token, initial }: { token: string; initial
                             </label>
                             <textarea
                                 id={commentId}
-                                className="min-h-[96px] w-full rounded-lg border border-gray-300 bg-white px-3 py-2 text-sm text-gray-900 shadow-sm placeholder:text-gray-400 focus:border-indigo-500 focus:outline-none focus:ring-1 focus:ring-indigo-500 dark:border-gray-700 dark:bg-gray-800 dark:text-gray-100 dark:placeholder:text-gray-500"
+                                className="min-h-[96px] py-2 w-full rounded-[var(--radius-control)] border border-[var(--border-default)] bg-[var(--surface-card)] px-3 text-[15px] text-[var(--text-primary)] placeholder:text-[var(--text-muted)] focus:outline-none focus-visible:ring-2 focus-visible:ring-[var(--focus-ring)]"
                                 value={comment}
                                 maxLength={COMMENT_MAX}
                                 onChange={event => setComment(event.target.value)}
@@ -163,7 +163,7 @@ export function ReviewRequestClient({ token, initial }: { token: string; initial
                     </div>
                 )}
 
-                <div className="mt-6 border-t border-[var(--border-subtle,#e5e7eb)] pt-4">
+                <div className="mt-6 border-t border-[var(--border-subtle)] pt-4">
                     {optOut === 'done' ? (
                         <p className="type-caption text-[var(--text-secondary)]" data-testid="review-opted-out">
                             {t('ratings.reviewRequest.optedOut', 'Готово: просьбы об отзывах больше не придут.')}
@@ -178,6 +178,6 @@ export function ReviewRequestClient({ token, initial }: { token: string; initial
                     )}
                 </div>
             </Card>
-        </main>
+        </div>
     );
 }

@@ -160,10 +160,10 @@ export default function SelectBusinessPage() {
     const { businesses, currentBizId } = state;
 
     return (
-        <main className="flex min-h-[calc(100svh-11rem)] items-start justify-center px-4 py-8 sm:items-center sm:px-6 sm:py-12">
+        <div className="flex min-h-[calc(100svh-11rem)] items-start justify-center px-4 py-8 sm:items-center sm:px-6 sm:py-12">
             <div className="w-full max-w-3xl">
                 <header className="mb-6 text-center sm:mb-8">
-                    <div className="mx-auto mb-4 flex h-14 w-14 items-center justify-center rounded-2xl bg-gradient-to-br from-[var(--accent-primary)] to-[var(--accent-secondary)] text-white shadow-[var(--shadow-lg)]">
+                    <div className="mx-auto mb-4 flex h-14 w-14 items-center justify-center rounded-[var(--radius-card)] bg-[var(--surface-raised)] text-[var(--accent-text)]">
                         <BriefcaseBusiness className="h-7 w-7" aria-hidden="true" />
                     </div>
                     <p className="mb-2 text-xs font-semibold uppercase tracking-[0.14em] text-[var(--accent-primary)]">
@@ -172,7 +172,7 @@ export default function SelectBusinessPage() {
                     <h1 className="text-2xl font-bold tracking-tight text-[var(--text-primary)] sm:text-3xl">
                         {t('selectBusiness.title', 'Выберите бизнес для работы')}
                     </h1>
-                    <p className="mx-auto mt-2 max-w-xl text-sm leading-6 text-[var(--text-secondary)]">
+                    <p className="mx-auto mt-2 max-w-[36rem] text-sm leading-6 text-[var(--text-secondary)]">
                         {t(
                             'selectBusiness.subtitle',
                             'У вашего аккаунта несколько бизнесов. Выберите, с каким вы хотите работать сейчас.',
@@ -182,7 +182,7 @@ export default function SelectBusinessPage() {
 
                 <section
                     aria-labelledby="business-list-title"
-                    className="overflow-hidden rounded-2xl border border-[var(--border-default)] bg-[var(--surface-card)] shadow-[var(--shadow-lg)]"
+                    className="overflow-hidden rounded-[var(--radius-card)] border border-[var(--border-default)] bg-[var(--surface-card)]"
                 >
                     <div className="flex items-center justify-between gap-4 border-b border-[var(--border-subtle)] px-5 py-4 sm:px-6">
                         <div>
@@ -269,7 +269,7 @@ export default function SelectBusinessPage() {
                     </div>
                 </section>
 
-                <div className="mx-auto mt-5 flex max-w-xl items-start justify-center gap-2 text-center text-xs leading-5 text-[var(--text-muted)]">
+                <div className="mx-auto mt-5 flex max-w-[36rem] items-start justify-center gap-2 text-center text-xs leading-5 text-[var(--text-muted)]">
                     <Info className="mt-0.5 h-4 w-4 shrink-0" aria-hidden="true" />
                     <p>
                         {t(
@@ -279,7 +279,7 @@ export default function SelectBusinessPage() {
                     </p>
                 </div>
             </div>
-        </main>
+        </div>
     );
 }
 

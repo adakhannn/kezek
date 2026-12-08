@@ -4,8 +4,6 @@
 import Link from 'next/link';
 import { usePathname } from 'next/navigation';
 
-import { CabinetOtherRolesBanner } from './components/CabinetOtherRolesBanner';
-
 import { useLanguage } from '@/app/_components/i18n/LanguageProvider';
 
 const tabClass = (active: boolean) =>
@@ -17,7 +15,7 @@ const tabClass = (active: boolean) =>
 
 /**
  * The client's cabinet (client design §4.6): two tabs, «Мои записи» and «Профиль», on the page
- * surface. The access to staff and business cabinets is offered on the profile, not above the list.
+ * surface. Staff and business cabinets are offered by «Для бизнеса» at the end of the profile.
  */
 export default function CabinetLayout({ children }: { children: React.ReactNode }) {
     const pathname = usePathname();
@@ -36,8 +34,6 @@ export default function CabinetLayout({ children }: { children: React.ReactNode 
                         {t('cabinet.nav.profile', 'Профиль')}
                     </Link>
                 </nav>
-                {onProfile ? <CabinetOtherRolesBanner /> : null}
-
                 {children}
             </div>
         </div>

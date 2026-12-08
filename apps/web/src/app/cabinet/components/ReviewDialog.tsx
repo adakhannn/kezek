@@ -6,6 +6,7 @@ import { useState, useEffect, useId } from 'react';
 import { useLanguage } from '@/app/_components/i18n/LanguageProvider';
 import { AlertBanner } from '@/components/ui/AlertBanner';
 import { Dialog } from '@/components/ui/Dialog';
+import { buttonStyles } from '@/components/ui/buttonStyles';
 
 type ReviewDialogProps = {
     bookingId: string;
@@ -111,12 +112,12 @@ export default function ReviewDialog({
 
                 {/* Оценка */}
                 <div className="space-y-1">
-                    <label htmlFor={ratingId} className="block text-sm font-medium text-gray-800 dark:text-gray-200">
+                    <label htmlFor={ratingId} className="block text-sm font-medium text-[var(--text-primary)]">
                         {t('cabinet.review.rating', 'Оценка')}
                     </label>
                     <select
                         id={ratingId}
-                        className="w-full rounded-lg border border-gray-300 bg-white px-3 py-2 text-sm text-gray-900 shadow-sm focus:border-indigo-500 focus:outline-none focus:ring-1 focus:ring-indigo-500 dark:border-gray-700 dark:bg-gray-800 dark:text-gray-100"
+                        className="min-h-11 w-full rounded-[var(--radius-control)] border border-[var(--border-default)] bg-[var(--surface-card)] px-3 text-[15px] text-[var(--text-primary)] placeholder:text-[var(--text-muted)] focus:outline-none focus-visible:ring-2 focus-visible:ring-[var(--focus-ring)]"
                         value={rating}
                         onChange={(e) => setRating(Number(e.target.value))}
                     >
@@ -130,17 +131,17 @@ export default function ReviewDialog({
 
                 {/* Комментарий */}
                 <div className="space-y-1">
-                    <label htmlFor={commentId} className="block text-sm font-medium text-gray-800 dark:text-gray-200">
-                        {t('cabinet.review.comment', 'Комментарий')} <span className="text-gray-400 text-xs">({t('cabinet.review.optional', 'опционально')})</span>
+                    <label htmlFor={commentId} className="block text-sm font-medium text-[var(--text-primary)]">
+                        {t('cabinet.review.comment', 'Комментарий')} <span className="text-xs font-normal text-[var(--text-secondary)]">({t('cabinet.review.optional', 'опционально')})</span>
                     </label>
                     <textarea
                         id={commentId}
-                        className="min-h-[96px] w-full rounded-lg border border-gray-300 bg-white px-3 py-2 text-sm text-gray-900 shadow-sm placeholder:text-gray-400 focus:border-indigo-500 focus:outline-none focus:ring-1 focus:ring-indigo-500 dark:border-gray-700 dark:bg-gray-800 dark:text-gray-100 dark:placeholder:text-gray-500"
+                        className="min-h-[96px] py-2 w-full rounded-[var(--radius-control)] border border-[var(--border-default)] bg-[var(--surface-card)] px-3 text-[15px] text-[var(--text-primary)] placeholder:text-[var(--text-muted)] focus:outline-none focus-visible:ring-2 focus-visible:ring-[var(--focus-ring)]"
                         value={comment}
                         onChange={(e) => setComment(e.target.value)}
                         placeholder={t('cabinet.review.commentPlaceholder', 'Что понравилось, что можно улучшить?')}
                     />
-                    <p className="text-[11px] text-gray-500 dark:text-gray-400">
+                    <p className="text-[11px] text-[var(--text-secondary)]">
                         {t('cabinet.review.commentHint', 'Комментарий увидит только владелец заведения. Он помогает улучшать сервис.')}
                     </p>
                 </div>
@@ -150,7 +151,7 @@ export default function ReviewDialog({
                     <button
                         type="button"
                         onClick={onClose}
-                        className="inline-flex items-center justify-center rounded-lg border border-gray-300 px-4 py-1.5 text-xs font-medium text-gray-700 hover:bg-gray-50 dark:border-gray-700 dark:text-gray-200 dark:hover:bg-gray-800"
+                        className={buttonStyles({ variant: 'outline' })}
                     >
                         {t('cabinet.review.cancel', 'Отмена')}
                     </button>
@@ -158,7 +159,7 @@ export default function ReviewDialog({
                         type="button"
                         disabled={busy}
                         onClick={submit}
-                        className="inline-flex items-center justify-center rounded-lg bg-indigo-600 px-4 py-1.5 text-xs font-semibold text-white shadow-sm hover:bg-indigo-700 disabled:cursor-not-allowed disabled:opacity-60"
+                        className={buttonStyles({ variant: 'primary' })}
                     >
                         {busy
                             ? existingReview

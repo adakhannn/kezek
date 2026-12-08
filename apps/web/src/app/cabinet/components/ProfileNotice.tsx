@@ -24,7 +24,7 @@ export function ProfileNotice({
     if (typeof document === 'undefined' || (!message && !error)) return null;
 
     return createPortal(
-        <div className="pointer-events-none fixed inset-x-3 top-28 z-[110] mx-auto flex max-w-lg flex-col gap-2 sm:inset-x-auto sm:right-4 sm:top-32 sm:w-[min(30rem,calc(100vw-2rem))] lg:top-36">
+        <div className="pointer-events-none fixed inset-x-3 top-28 z-[110] mx-auto flex max-w-[32rem] flex-col gap-2 sm:inset-x-auto sm:right-4 sm:top-32 sm:w-[min(30rem,calc(100vw-2rem))] lg:top-36">
             {message ? (
                 <AlertBanner
                     variant="success"
