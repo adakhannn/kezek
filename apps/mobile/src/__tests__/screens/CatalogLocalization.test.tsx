@@ -16,7 +16,7 @@ import { describePromotion } from '../../screens/booking/bookingSelection';
 import { BookingDetailsSections } from '../../screens/bookingDetails/BookingDetailsSections';
 import type { BookingDetails } from '../../screens/bookingDetails/types';
 import { bookingTitle, mapClientBookingListItemToBooking } from '../../screens/cabinet/types';
-import { UpcomingBookingsSection } from '../../screens/home/BookingActivitySections';
+import { NextVisitRow } from '../../screens/home/BookingActivitySections';
 import { getPromotionTitle, getServiceName } from '../../utils/i18n';
 import { createTestQueryClient } from '../testQueryClient';
 
@@ -182,13 +182,13 @@ describe('screens show catalog names in the app language', () => {
         expect(screen.queryByText(/Скидка/)).toBeNull();
     });
 
-    test('home upcoming bookings show the Kyrgyz service name', async () => {
+    test('the home next-visit row speaks Kyrgyz and names the Kyrgyz service to screen readers', async () => {
         useStoredLocale('ky');
 
         render(
             <LanguageProvider>
-                <UpcomingBookingsSection
-                    bookings={[
+                <NextVisitRow
+                    booking={
                         {
                             id: 'b-1',
                             start_at: '2099-01-01T10:00:00Z',
@@ -197,15 +197,15 @@ describe('screens show catalog names in the app language', () => {
                             business: { name: 'Salon', slug: 'salon', tz: null },
                             branch: null,
                             service: { name_ru: 'Стрижка', name_ky: 'Чач кыркуу', name_en: 'Haircut' },
-                        },
-                    ]}
-                    onOpenAll={jest.fn()}
+                        }
+                    }
                     onOpenBooking={jest.fn()}
                 />
             </LanguageProvider>,
         );
 
-        expect(await screen.findByText('Чач кыркуу', {}, { timeout: 15000 })).toBeTruthy();
-        expect(screen.queryByText('Стрижка')).toBeNull();
+        expect(await screen.findByText(/^Сиздин жазылууңуз: .+ • 16:00 · Salon$/, {}, { timeout: 15000 })).toBeTruthy();
+        expect(screen.getByTestId('home-next-visit').props.accessibilityLabel).toContain('Чач кыркуу');
+        expect(screen.getByTestId('home-next-visit').props.accessibilityLabel).not.toContain('Стрижка');
     });
 });

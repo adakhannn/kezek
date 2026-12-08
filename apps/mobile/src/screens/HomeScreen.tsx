@@ -1,29 +1,32 @@
-import React, { useCallback, useMemo } from 'react';
-import { FlatList, RefreshControl, Text, View } from 'react-native';
+import React, { useCallback, useMemo, useState } from 'react';
+import { FlatList, RefreshControl, View } from 'react-native';
 import { useNavigation } from '@react-navigation/native';
 import type { NativeStackNavigationProp } from '@react-navigation/native-stack';
 
-import { AudienceCatalogBar } from '../components/AudienceControls';
 import LoadingSpinner from '../components/ui/LoadingSpinner';
 import { colors } from '../constants/colors';
 import { useLanguage } from '../i18n';
 import { MainTabParamList, RootStackParamList } from '../navigation/types';
 
 import {
-    BusinessCard,
-    BusinessListSection,
-    CategoriesSection,
+    BookedDayNote,
+    DaySwitchSection,
     DiscoveryEntries,
     HomeScreenHeader,
+    HomeSectionTitle,
+    NextVisitRow,
     RecentPlacesSection,
-    SearchSection,
-    UpcomingBookingsSection,
+    SalonListState,
+    SalonRow,
+    SearchDock,
+    SearchSheet,
+    ServiceTilesSection,
 } from './home/HomeScreenSections';
 import { HomeForBusinessRow } from './home/HomeForBusinessCard';
 import ActiveQueueCard from './queue/ActiveQueueCard';
 import { styles } from './home/homeScreenStyles';
+import { formatShortDay, type SalonRowModel } from './home/homeAvailability';
 import { useHomeScreenData } from './home/useHomeScreenData';
-import type { HomeBusiness } from './home/types';
 
 type HomeScreenNavigationProp = NativeStackNavigationProp<MainTabParamList, 'Home'>;
 
@@ -34,155 +37,154 @@ type RootNavigation = {
     ) => void;
 };
 
+/** One line of the home list: a section title, the «всё занято» note, or a salon row. */
+type HomeItem =
+    | { type: 'title'; key: string; title: string; clearable?: boolean }
+    | { type: 'booked'; key: string; canSeeTomorrow: boolean }
+    | { type: 'row'; key: string; row: SalonRowModel; index: number; animateStrip: boolean };
+
+/**
+ * Home of direction C «Ритм» (docs/design/CLIENT_DESIGN_DIRECTION.md §5.1): the signed-in extras,
+ * «Что сделаем?» with the audience, the service tiles, Сегодня / Завтра / Другой день, then the salons
+ * split into «Свободно …» (nearest time + strip) and «Позже», the secondary entries, and the search dock
+ * above the tab bar. Everything works signed out (C1).
+ */
 export default function HomeScreen() {
     const navigation = useNavigation<HomeScreenNavigationProp>();
     const { t } = useLanguage();
+    const data = useHomeScreenData();
     const {
         user,
         search,
-        setSearch,
-        selectedCategory,
-        setSelectedCategory,
-        refreshing,
-        businesses,
-        upcomingBookings,
-        recentPlaces,
-        availableCategories,
-        categoryLabels,
-        isBusinessesLoading,
-        businessesError,
-        showOfflineBanner,
-        onRefresh,
-        retryBusinesses,
-        loadMoreBusinesses,
-        hasMoreBusinesses,
-        isLoadingMoreBusinesses,
+        applySearch,
         clearSearch,
-        nearbyBranches,
-        nearbyStatus,
-        nearbyError,
-        requestNearbyBranches,
-    } = useHomeScreenData();
-    const isFiltered = Boolean(search || selectedCategory);
-
+        specialty,
+        setSpecialty,
+        day,
+        setDay,
+        today,
+        tomorrow,
+        sections,
+        businesses,
+    } = data;
+    const [searchOpen, setSearchOpen] = useState(false);
     const rootNavigation = navigation as unknown as RootNavigation;
 
-    // A card, a recent place or a nearby branch opens the business page (C2); the card's button
-    // goes straight to the booking flow. Both work signed out (C1).
-    const handleBusinessPress = useCallback((slug: string, previewName?: string) => {
+    const openBusiness = useCallback((slug: string, previewName?: string) => {
         rootNavigation.navigate('Business', { slug, previewName });
     }, [rootNavigation]);
 
-    const handleBookPress = useCallback((slug: string, previewName?: string) => {
-        rootNavigation.navigate('Booking', { slug, previewName });
-    }, [rootNavigation]);
+    // A row opens the salon page on the branch of its nearest time, with the tile and the day (§4.4).
+    const openRow = useCallback((row: SalonRowModel) => {
+        rootNavigation.navigate('Business', {
+            slug: row.business.slug,
+            previewName: row.business.name,
+            ...(row.branchId ? { branch: row.branchId } : {}),
+            ...(specialty ? { specialty } : {}),
+            day,
+        });
+    }, [day, rootNavigation, specialty]);
 
-    const handleOpenAllBookings = useCallback(() => {
-        navigation.navigate('Cabinet', { screen: 'CabinetMain' });
-    }, [navigation]);
-
-    const handleOpenBookingDetails = useCallback((bookingId: string) => {
+    const openBooking = useCallback((bookingId: string) => {
         rootNavigation.navigate('BookingDetails', { id: bookingId });
     }, [rootNavigation]);
 
-    const handleOpenMap = useCallback(() => {
-        rootNavigation.navigate('Map');
-    }, [rootNavigation]);
+    const items = useMemo<HomeItem[]>(() => {
+        if (businesses.length === 0) return [];
+        const rows = (list: SalonRowModel[], prefix: string, animateStrip: boolean): HomeItem[] =>
+            list.map((row, index) => ({ type: 'row', key: `${prefix}-${row.business.id}`, row, index, animateStrip }));
 
-    const handleOpenTopMasters = useCallback(() => {
-        rootNavigation.navigate('TopMasters');
-    }, [rootNavigation]);
+        if (search) {
+            return [
+                { type: 'title', key: 'search', title: t('discovery.home.searchResults', { query: search }), clearable: true },
+                ...rows(sections.kind === 'plain' ? sections.rows : [...sections.free, ...sections.later], 'search', false),
+            ];
+        }
+        if (sections.kind === 'plain') {
+            return [{ type: 'title', key: 'salons', title: t('discovery.home.salonsTitle') }, ...rows(sections.rows, 'salon', false)];
+        }
+        const freeTitle = day === today
+            ? t('discovery.home.section.freeToday')
+            : day === tomorrow
+                ? t('discovery.home.section.freeTomorrow')
+                : t('discovery.home.section.freeOn', { date: formatShortDay(day, t.locale) });
+        const list: HomeItem[] = [{ type: 'title', key: 'free', title: freeTitle }];
+        if (sections.free.length === 0) list.push({ type: 'booked', key: 'booked', canSeeTomorrow: day === today });
+        list.push(...rows(sections.free, 'free', true));
+        if (sections.later.length > 0) {
+            list.push({ type: 'title', key: 'later', title: t('discovery.home.section.later') });
+            list.push(...rows(sections.later, 'later', false));
+        }
+        return list;
+    }, [businesses.length, day, search, sections, t, today, tomorrow]);
 
-    // Client design §4.1: hero, search, audience toggle and category chips, then the salons right away.
-    // A signed-in client's live queue ticket, next visits and recent places sit between them.
-    const showSalonsTitle = businesses.length > 0 || isBusinessesLoading;
-    const listHeader = useMemo(() => (
-        <View style={styles.header}>
-            <View style={styles.headerBlock}>
-                <HomeScreenHeader showOfflineBanner={showOfflineBanner} />
-
-                <View style={styles.filters}>
-                    <SearchSection
-                        search={search}
-                        onSearchChange={setSearch}
-                        onClear={clearSearch}
-                    />
-                    {/* «Для кого» (docs/AUDIENCE_SPLIT.md): the first-visit card, then a compact switch. */}
-                    <AudienceCatalogBar compact />
-                    <CategoriesSection
-                        categories={availableCategories}
-                        categoryLabels={categoryLabels}
-                        selectedCategory={selectedCategory}
-                        onSelectCategory={setSelectedCategory}
+    const renderItem = useCallback(({ item }: { item: HomeItem }) => {
+        if (item.type === 'title') {
+            return (
+                <View style={styles.sectionTitle}>
+                    <HomeSectionTitle
+                        title={item.title}
+                        onClear={item.clearable ? clearSearch : undefined}
+                        clearLabel={t('booking.home.clearSearch')}
+                        testID={`home-section-${item.key}`}
                     />
                 </View>
-
-                {user ? (
-                    <>
-                        {/* The active live queue ticket before the visits (docs/WALK_IN_QUEUE.md §11). */}
-                        <ActiveQueueCard testID="home-active-queue" />
-                        <UpcomingBookingsSection
-                            bookings={upcomingBookings}
-                            onOpenAll={handleOpenAllBookings}
-                            onOpenBooking={handleOpenBookingDetails}
-                        />
-                        <RecentPlacesSection
-                            places={recentPlaces}
-                            onOpenPlace={handleBusinessPress}
-                        />
-                    </>
-                ) : null}
+            );
+        }
+        if (item.type === 'booked') {
+            return <BookedDayNote onSeeTomorrow={item.canSeeTomorrow ? () => setDay(tomorrow) : undefined} />;
+        }
+        return (
+            <View style={styles.rowWrap}>
+                <SalonRow
+                    row={item.row}
+                    index={item.index}
+                    animateStrip={item.animateStrip}
+                    branchAddress={item.row.branchId ? data.branchAddresses[item.row.branchId] : null}
+                    onOpen={openRow}
+                />
             </View>
+        );
+    }, [clearSearch, data.branchAddresses, openRow, setDay, t, tomorrow]);
 
-            {showSalonsTitle ? (
-                <Text style={styles.salonsTitle} accessibilityRole="header" testID="home-salons-title">
-                    {isFiltered && !hasMoreBusinesses && businesses.length > 0
-                        ? t('discovery.home.salonsCount', { count: businesses.length })
-                        : t('discovery.home.salonsTitle')}
-                </Text>
+    const listHeader = (
+        <View style={styles.header}>
+            {user ? (
+                <View style={styles.extras}>
+                    {/* The active live queue ticket first (docs/WALK_IN_QUEUE.md §11), then the next visit. */}
+                    <ActiveQueueCard testID="home-active-queue" />
+                    <NextVisitRow booking={data.nextVisit} onOpenBooking={openBooking} />
+                </View>
             ) : null}
+            <HomeScreenHeader showOfflineBanner={data.showOfflineBanner} />
+            <ServiceTilesSection
+                tiles={data.specialtyTiles}
+                loading={data.specialtiesLoading}
+                value={specialty}
+                onChange={setSpecialty}
+            />
+            <DaySwitchSection day={day} today={today} onChange={setDay} />
         </View>
-    ), [
-        availableCategories,
-        businesses.length,
-        categoryLabels,
-        clearSearch,
-        handleBusinessPress,
-        handleOpenAllBookings,
-        handleOpenBookingDetails,
-        hasMoreBusinesses,
-        isFiltered,
-        recentPlaces,
-        search,
-        selectedCategory,
-        setSearch,
-        setSelectedCategory,
-        showOfflineBanner,
-        showSalonsTitle,
-        t,
-        upcomingBookings,
-        user,
-    ]);
+    );
 
-    // After the list: «Рядом со мной», the map and «Лучшие мастера», then the one neutral business row.
     const listFooter = (
         <>
-            {isLoadingMoreBusinesses ? (
+            {data.isLoadingMoreBusinesses ? (
                 <View style={styles.listFooter}>
                     <LoadingSpinner message={t('booking.home.loadingMore')} />
                 </View>
             ) : null}
-            {hasMoreBusinesses ? null : (
+            {data.hasMoreBusinesses ? null : (
                 <View style={styles.footerBlock}>
                     <DiscoveryEntries
-                        branches={nearbyBranches}
-                        status={nearbyStatus}
-                        error={nearbyError}
-                        onRequestNearby={requestNearbyBranches}
-                        onOpenMap={handleOpenMap}
-                        onOpenTopMasters={handleOpenTopMasters}
-                        onOpenBusiness={handleBusinessPress}
+                        branches={data.nearbyBranches}
+                        status={data.nearbyStatus}
+                        error={data.nearbyError}
+                        onRequestNearby={data.requestNearbyBranches}
+                        onOpenTopMasters={() => rootNavigation.navigate('TopMasters')}
+                        onOpenBusiness={openBusiness}
                     />
+                    {user ? <RecentPlacesSection places={data.recentPlaces} onOpenPlace={openBusiness} /> : null}
                     <HomeForBusinessRow />
                 </View>
             )}
@@ -190,62 +192,70 @@ export default function HomeScreen() {
     );
 
     const listEmpty = (
-        <BusinessListSection
-            businesses={businesses}
-            isLoading={isBusinessesLoading}
-            isRefreshing={refreshing}
-            error={businessesError}
-            search={search}
-            selectedCategory={selectedCategory}
-            onRetry={retryBusinesses}
-            onClearFilters={clearSearch}
-            onOpenBusiness={handleBusinessPress}
-            onBookBusiness={handleBookPress}
-            categoryLabels={categoryLabels}
-        />
+        <View style={styles.emptyWrap}>
+            <SalonListState
+                isLoading={data.isBusinessesLoading && !data.refreshing}
+                error={data.businessesError}
+                search={search}
+                specialty={specialty}
+                onRetry={() => void data.retryBusinesses()}
+                onClearSearch={clearSearch}
+                onClearSpecialty={() => setSpecialty(null)}
+            />
+        </View>
     );
 
     return (
-        <FlatList<HomeBusiness>
-            style={styles.list}
-            contentContainerStyle={styles.listContent}
-            data={businesses}
-            keyExtractor={(business) => business.id}
-            renderItem={({ item, index }) => (
-                <BusinessCard
-                    index={index}
-                    business={item}
-                    onOpenBusiness={handleBusinessPress}
-                    onBookBusiness={handleBookPress}
-                    categoryLabels={categoryLabels}
-                />
-            )}
-            ItemSeparatorComponent={ItemGap}
-            ListHeaderComponent={listHeader}
-            ListEmptyComponent={listEmpty}
-            ListFooterComponent={listFooter}
-            onEndReached={hasMoreBusinesses ? loadMoreBusinesses : undefined}
-            onEndReachedThreshold={0.5}
-            initialNumToRender={6}
-            maxToRenderPerBatch={6}
-            updateCellsBatchingPeriod={50}
-            windowSize={5}
-            removeClippedSubviews
-            keyboardShouldPersistTaps="handled"
-            keyboardDismissMode="on-drag"
-            refreshControl={
-                <RefreshControl
-                    refreshing={refreshing}
-                    onRefresh={onRefresh}
-                    tintColor={colors.accent.text}
-                    colors={[colors.accent.fill]}
-                    progressBackgroundColor={colors.surface.card}
-                />
-            }
-        />
+        <View style={styles.screen}>
+            <FlatList<HomeItem>
+                style={styles.list}
+                contentContainerStyle={styles.listContent}
+                data={items}
+                keyExtractor={(item) => item.key}
+                renderItem={renderItem}
+                ListHeaderComponent={listHeader}
+                ListEmptyComponent={listEmpty}
+                ListFooterComponent={listFooter}
+                onEndReached={data.hasMoreBusinesses ? data.loadMoreBusinesses : undefined}
+                onEndReachedThreshold={0.5}
+                initialNumToRender={8}
+                maxToRenderPerBatch={8}
+                updateCellsBatchingPeriod={50}
+                windowSize={5}
+                removeClippedSubviews
+                keyboardShouldPersistTaps="handled"
+                refreshControl={
+                    <RefreshControl
+                        refreshing={data.refreshing}
+                        onRefresh={data.onRefresh}
+                        tintColor={colors.accent.text}
+                        colors={[colors.accent.fill]}
+                        progressBackgroundColor={colors.surface.card}
+                    />
+                }
+                testID="home-list"
+            />
+            <SearchDock query={search} onOpenSearch={() => setSearchOpen(true)} onOpenMap={() => rootNavigation.navigate('Map')} />
+            <SearchSheet
+                visible={searchOpen}
+                initialQuery={search}
+                recent={data.recentSearches}
+                tiles={data.specialtyTiles}
+                specialty={specialty}
+                onClose={() => setSearchOpen(false)}
+                onApply={(query) => {
+                    applySearch(query);
+                    setSearchOpen(false);
+                }}
+                onPickSpecialty={(slug) => {
+                    setSpecialty(slug);
+                    setSearchOpen(false);
+                }}
+                onOpenSalon={(row) => {
+                    setSearchOpen(false);
+                    openBusiness(row.business.slug, row.business.name);
+                }}
+            />
+        </View>
     );
-}
-
-function ItemGap() {
-    return <View style={styles.itemGap} />;
 }

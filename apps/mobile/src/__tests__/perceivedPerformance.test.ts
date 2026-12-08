@@ -53,7 +53,8 @@ describe('perceived performance contracts', () => {
         const home = read('src/screens/HomeScreen.tsx');
         const booking = read('src/screens/BookingScreen.tsx');
 
-        expect(home).toContain("rootNavigation.navigate('Booking', { slug, previewName })");
+        // Home rows open the salon page with the name to paint at once (direction C: no card button).
+        expect(home).toContain('previewName: row.business.name');
         expect(booking).toContain("previewName || t('booking.screen.title')");
         // The step frame draws the progress line of the branch step around the skeleton.
         expect(booking).toContain('<BookingStepScreen step="branch"');

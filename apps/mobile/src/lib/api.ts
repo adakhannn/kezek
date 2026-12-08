@@ -1,4 +1,4 @@
-import { createApiClient } from '@shared-client/api';
+import { createApiClient, type ApiRequestOptions } from '@shared-client/api';
 import { withLocaleHeader } from '../i18n/locale';
 import { getMobileApiUrl } from './apiUrl';
 import { logDebug, logWarn } from './log';
@@ -59,7 +59,8 @@ function createMobileApiRequest(apiUrl: string) {
     }).apiRequest;
 }
 
-export async function apiRequest<T>(endpoint: string, options: RequestInit = {}): Promise<T> {
+/** `skipAuth`: no Authorization header (public, CDN-cached routes such as /api/public/availability). */
+export async function apiRequest<T>(endpoint: string, options: ApiRequestOptions = {}): Promise<T> {
     const apiUrl = getMobileApiUrl();
     const sharedApiRequest = createMobileApiRequest(apiUrl);
     const normalizedEndpoint = normalizeApiEndpoint(endpoint);

@@ -1,5 +1,6 @@
-import { useEffect, useMemo, useRef, useState } from 'react';
-import { useInfiniteQuery, useQuery } from '@tanstack/react-query';
+import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
+import { AppState } from 'react-native';
+import { useInfiniteQuery, useQueries, useQuery } from '@tanstack/react-query';
 
 import { apiRequest } from '../../lib/api';
 import { fetchCurrentUser } from '../../lib/currentUser';
@@ -7,16 +8,26 @@ import { logDebug } from '../../lib/log';
 import { useAudience } from '../../contexts/AudienceContext';
 import { useNetworkStatus } from '../../hooks/useNetworkStatus';
 import { trackMobileEvent } from '../../lib/analytics';
-import type { ClientBookingListItemDto, PublicBusinessDto } from '@shared-client/types';
+import type { ClientBookingListItemDto } from '@shared-client/types';
 
 import type { HomeBooking, HomeBusiness, RecentPlace } from './types';
-import { fetchBusinessPromotionCounts, fetchPublicCategories, mergeCategorySlugs } from './homeDiscovery';
+import { BUSINESSES_PAGE_SIZE, fetchBranchAddresses, fetchCatalogPage } from './homeCatalog';
+import {
+    addIsoDays,
+    buildHomeSections,
+    fetchHomeAvailability,
+    fetchSpecialtyTiles,
+    homeToday,
+    mergeAvailability,
+    type SpecialtySlug,
+} from './homeAvailability';
+import { pushRecentSearch, readRecentSearches, saveRecentSearches } from './recentSearches';
 import { useNearbyBranches } from './useNearbyBranches';
 
 const NETWORK_ERROR_RE = /network request failed|failed to fetch|network/i;
-const SEARCH_DEBOUNCE_MS = 300;
-const BUSINESSES_PAGE_SIZE = 20;
-const EMPTY_LABELS: Record<string, string> = {};
+/** Package S contract: the app keeps availability 60 s and refreshes on focus and pull-to-refresh. */
+export const AVAILABILITY_STALE_MS = 60_000;
+const SPECIALTIES_STALE_MS = 5 * 60_000;
 
 type ApiEnvelope<T> = {
     ok?: boolean;
@@ -24,31 +35,9 @@ type ApiEnvelope<T> = {
 };
 
 function unwrapList<T>(payload: T[] | ApiEnvelope<T[]> | null | undefined): T[] {
-    if (Array.isArray(payload)) {
-        return payload;
-    }
-
-    if (payload && typeof payload === 'object' && Array.isArray(payload.data)) {
-        return payload.data;
-    }
-
+    if (Array.isArray(payload)) return payload;
+    if (payload && typeof payload === 'object' && Array.isArray(payload.data)) return payload.data;
     return [];
-}
-
-function mapBusinessDto(business: PublicBusinessDto): HomeBusiness {
-    return {
-        id: business.id,
-        name: business.name,
-        slug: business.slug,
-        address: business.address,
-        phones: business.phones,
-        categories: business.categories,
-        review_avg: business.review_avg ?? null,
-        review_count: business.review_count ?? 0,
-        logo_url: business.logo_url ?? null,
-        // «Обложка салона» (docs/design/CLIENT_REDESIGN_PLAN.md): null or missing = the logo layout.
-        cover_url: business.cover_url ?? null,
-    };
 }
 
 function mapBookingDto(booking: ClientBookingListItemDto): HomeBooking {
@@ -79,31 +68,38 @@ function mapBookingDto(booking: ClientBookingListItemDto): HomeBooking {
     };
 }
 
+/**
+ * Home data of direction C (docs/design/CLIENT_DESIGN_DIRECTION.md §5.1): the catalogue (with the
+ * tile's `specialty` and the applied search), the specialty tiles, the free time of the loaded salons
+ * on the chosen day (package S), branch addresses, and the signed-in extras. State is in memory: the
+ * tile, the day and the query.
+ */
 export function useHomeScreenData() {
     const [search, setSearch] = useState('');
-    const [debouncedSearch, setDebouncedSearch] = useState('');
-    const [selectedCategory, setSelectedCategory] = useState<string | null>(null);
+    const [specialty, setSpecialty] = useState<SpecialtySlug | null>(null);
+    const [today, setToday] = useState(() => homeToday());
+    const [day, setDay] = useState(today);
+    const [recentSearches, setRecentSearches] = useState<string[]>([]);
     const [refreshing, setRefreshing] = useState(false);
     const [hasNetworkError, setHasNetworkError] = useState(false);
     const { isOffline } = useNetworkStatus();
     const wasOfflineRef = useRef(isOffline);
-    // «Для кого» (docs/AUDIENCE_SPLIT.md): the side filters the catalog and «Рядом»; null shows all.
+    // «Для кого» (docs/AUDIENCE_SPLIT.md): the side filters the catalogue, the tiles and «Рядом».
     const { audience, ready: audienceReady } = useAudience();
     const nearby = useNearbyBranches(audience);
 
     useEffect(() => {
         trackMobileEvent({ eventType: 'home_view' });
+        let mounted = true;
+        void readRecentSearches().then((list) => {
+            if (mounted) setRecentSearches(list);
+        });
+        return () => {
+            mounted = false;
+        };
     }, []);
 
-    useEffect(() => {
-        const timer = setTimeout(() => {
-            setDebouncedSearch(search);
-        }, SEARCH_DEBOUNCE_MS);
-
-        return () => clearTimeout(timer);
-    }, [search]);
-
-    // null while browsing signed out (C1): the home screen then shows only the catalog.
+    // null while browsing signed out (C1): the home screen then shows only the catalogue.
     const { data: user } = useQuery({
         queryKey: ['user'],
         queryFn: fetchCurrentUser,
@@ -118,103 +114,78 @@ export function useHomeScreenData() {
         hasNextPage,
         isFetchingNextPage,
     } = useInfiniteQuery<HomeBusiness[]>({
-        queryKey: ['businesses', debouncedSearch, selectedCategory, audience],
+        queryKey: ['businesses', search, specialty, audience],
         // The stored side first: no unfiltered list that is replaced a moment later.
         enabled: audienceReady,
         initialPageParam: 1,
-        queryFn: async ({ pageParam }) => {
-            const params = new URLSearchParams();
-            const page = typeof pageParam === 'number' ? pageParam : 1;
-
-            if (debouncedSearch.trim()) {
-                params.set('search', debouncedSearch.trim());
-            }
-
-            if (selectedCategory) {
-                params.set('category', selectedCategory);
-            }
-
-            if (audience) {
-                params.set('audience', audience);
-            }
-
-            params.set('page', String(page));
-            params.set('limit', String(BUSINESSES_PAGE_SIZE));
-
-            const endpoint = `/mobile/businesses?${params.toString()}`;
-            const payload = await apiRequest<PublicBusinessDto[] | ApiEnvelope<PublicBusinessDto[]>>(
-                endpoint,
-            );
-            const data = unwrapList(payload);
-
-            logDebug('HomeScreen', 'Businesses loaded', { count: data.length });
-
-            return data.map(mapBusinessDto);
-        },
+        queryFn: ({ pageParam }) =>
+            fetchCatalogPage({ search, specialty, audience, page: typeof pageParam === 'number' ? pageParam : 1 }),
         getNextPageParam: (lastPage, allPages) => {
-            if (lastPage.length < BUSINESSES_PAGE_SIZE) {
-                return undefined;
-            }
-
+            if (lastPage.length < BUSINESSES_PAGE_SIZE) return undefined;
             const previousPage = allPages.at(-2);
             const isRepeatedLegacyPage =
                 previousPage?.length === lastPage.length &&
                 previousPage[0]?.id === lastPage[0]?.id &&
                 previousPage.at(-1)?.id === lastPage.at(-1)?.id;
-
             return isRepeatedLegacyPage ? undefined : allPages.length + 1;
         },
     });
 
-    const loadedBusinesses = useMemo(() => {
-        const uniqueBusinesses = new Map<string, HomeBusiness>();
-
-        businessPages?.pages.forEach((page) => {
-            page.forEach((business) => uniqueBusinesses.set(business.id, business));
-        });
-
-        return Array.from(uniqueBusinesses.values());
+    const pageIds = useMemo(() => {
+        const seen = new Set<string>();
+        return (businessPages?.pages ?? []).map((page) =>
+            page.map((business) => business.id).filter((id) => (seen.has(id) ? false : (seen.add(id), true))));
     }, [businessPages]);
 
-    // The promotions badge of a card, counted as the web home page does (active branches only).
-    const businessIds = useMemo(() => loadedBusinesses.map((business) => business.id).sort(), [loadedBusinesses]);
-    const { data: promotionCounts } = useQuery({
-        queryKey: ['home-promotion-counts', businessIds],
-        queryFn: () => fetchBusinessPromotionCounts(businessIds),
-        enabled: businessIds.length > 0,
+    const businesses = useMemo(() => {
+        const unique = new Map<string, HomeBusiness>();
+        businessPages?.pages.forEach((page) => page.forEach((business) => unique.set(business.id, business)));
+        return Array.from(unique.values());
+    }, [businessPages]);
+
+    // Tiles: only specialties with salons for this side (S5). A failure hides them.
+    const specialtiesQuery = useQuery({
+        queryKey: ['public-specialties', audience],
+        queryFn: () => fetchSpecialtyTiles(audience),
+        enabled: audienceReady,
+        staleTime: SPECIALTIES_STALE_MS,
     });
 
-    const businesses = useMemo(
-        () =>
-            promotionCounts
-                ? loadedBusinesses.map((business) => ({ ...business, promotions_count: promotionCounts[business.id] ?? 0 }))
-                : loadedBusinesses,
-        [loadedBusinesses, promotionCounts],
+    // Free time per loaded page (≤ 20 salons each, S3); an enhancement — rows render without it.
+    const availabilityQueries = useQueries({
+        queries: pageIds.filter((ids) => ids.length > 0).map((ids) => ({
+            queryKey: ['home-availability', day, specialty, audience, ids.join(',')],
+            queryFn: () => fetchHomeAvailability({ day, bizIds: ids, specialty, audience }),
+            staleTime: AVAILABILITY_STALE_MS,
+            refetchOnWindowFocus: true,
+            retry: 1,
+        })),
+    });
+    const availabilityData = availabilityQueries.map((query) => query.data);
+    const availabilityKey = availabilityQueries.map((query) => query.dataUpdatedAt).join(',');
+    const availability = useMemo(
+        () => mergeAvailability(availabilityData),
+        // The data array is new every render; dataUpdatedAt says when an answer changed.
+        // eslint-disable-next-line react-hooks/exhaustive-deps
+        [availabilityKey],
     );
 
-    // Every public category, not only those of the filtered results (B3): a chip stays after it
-    // is picked. Labels come from the categories table, like the web home page.
-    const { data: publicCategories, refetch: refetchCategories } = useQuery({
-        queryKey: ['public-categories'],
-        queryFn: fetchPublicCategories,
-        staleTime: 30 * 60 * 1000,
+    const businessIds = useMemo(() => businesses.map((business) => business.id).sort(), [businesses]);
+    const { data: branchAddresses } = useQuery({
+        queryKey: ['home-branch-addresses', businessIds],
+        queryFn: () => fetchBranchAddresses(businessIds),
+        enabled: businessIds.length > 0,
+        staleTime: 10 * 60_000,
     });
-    const [seenCategorySlugs, setSeenCategorySlugs] = useState<string[]>([]);
 
     const { data: bookings = [] } = useQuery<HomeBooking[]>({
         queryKey: ['home-bookings', user?.id],
         enabled: !!user?.id,
         queryFn: async () => {
-            if (!user?.id) {
-                return [];
-            }
-
-            const payload = await apiRequest<
-                ClientBookingListItemDto[] | ApiEnvelope<ClientBookingListItemDto[]>
-            >('/mobile/bookings');
+            if (!user?.id) return [];
+            const payload = await apiRequest<ClientBookingListItemDto[] | ApiEnvelope<ClientBookingListItemDto[]>>('/mobile/bookings');
             const data = unwrapList(payload);
             logDebug('HomeScreen', 'Home bookings loaded', { count: data.length });
-
             return data.map(mapBookingDto);
         },
     });
@@ -224,124 +195,118 @@ export function useHomeScreenData() {
             setHasNetworkError(false);
             return;
         }
-
-        const message =
-            businessesError instanceof Error ? businessesError.message : String(businessesError);
-
-        if (NETWORK_ERROR_RE.test(message)) {
-            setHasNetworkError(true);
-        }
+        const message = businessesError instanceof Error ? businessesError.message : String(businessesError);
+        if (NETWORK_ERROR_RE.test(message)) setHasNetworkError(true);
     }, [businessesError]);
 
     useEffect(() => {
         const wasOffline = wasOfflineRef.current;
         wasOfflineRef.current = isOffline;
-
-        if (wasOffline && !isOffline && hasNetworkError) {
-            void refetchBusinesses();
-        }
+        if (wasOffline && !isOffline && hasNetworkError) void refetchBusinesses();
     }, [hasNetworkError, isOffline, refetchBusinesses]);
 
-    const upcomingBookings = useMemo(() => {
-        if (bookings.length === 0) {
-            return [] as HomeBooking[];
-        }
-
+    const nextVisit = useMemo(() => {
         const nowTime = Date.now();
-
         return bookings
             .filter((booking) => {
-                if (booking.status === 'cancelled' || booking.status === 'no_show') {
-                    return false;
-                }
-
+                if (booking.status === 'cancelled' || booking.status === 'no_show') return false;
                 const start = new Date(booking.start_at).getTime();
                 return Number.isFinite(start) && start >= nowTime;
             })
-            .sort((a, b) => new Date(a.start_at).getTime() - new Date(b.start_at).getTime())
-            .slice(0, 3);
+            .sort((a, b) => new Date(a.start_at).getTime() - new Date(b.start_at).getTime())[0] ?? null;
     }, [bookings]);
 
     const recentPlaces = useMemo(() => {
-        if (bookings.length === 0) {
-            return [] as RecentPlace[];
-        }
-
         const seen = new Set<string>();
         const places: RecentPlace[] = [];
-
         [...bookings]
             .sort((a, b) => new Date(b.start_at).getTime() - new Date(a.start_at).getTime())
             .forEach((booking) => {
                 const slug = booking.business?.slug;
                 const name = booking.business?.name;
-
-                if (!slug || !name || seen.has(slug)) {
-                    return;
-                }
-
+                if (!slug || !name || seen.has(slug)) return;
                 seen.add(slug);
                 places.push({ slug, name });
             });
-
         return places.slice(0, 3);
     }, [bookings]);
 
-    useEffect(() => {
-        setSeenCategorySlugs((previous) => {
-            const next = mergeCategorySlugs(previous, loadedBusinesses.flatMap((business) => business.categories ?? []));
-            return next.length === previous.length ? previous : next;
-        });
-    }, [loadedBusinesses]);
-
-    const categoryLabels = publicCategories?.labels ?? EMPTY_LABELS;
-
-    // Only named categories become chips (namedCategories in the section): until the names load
-    // there are no chips rather than slugs.
-    const availableCategories = useMemo(
-        () =>
-            mergeCategorySlugs(publicCategories?.slugs ?? [], seenCategorySlugs, selectedCategory ? [selectedCategory] : [])
-                .filter((slug) => !!categoryLabels[slug])
-                .sort((a, b) => categoryLabels[a].localeCompare(categoryLabels[b])),
-        [categoryLabels, publicCategories?.slugs, seenCategorySlugs, selectedCategory],
+    const sections = useMemo(
+        () => buildHomeSections({ businesses, availability, day, today, plain: Boolean(search) }),
+        [availability, businesses, day, search, today],
     );
+
+    /** A new day since the screen opened (the app stayed open past midnight in Bishkek). */
+    const syncToday = useCallback(() => {
+        const current = homeToday();
+        if (current === today) return;
+        setToday(current);
+        setDay((selected) => (selected < current ? current : selected));
+    }, [today]);
+
+    useEffect(() => {
+        const subscription = AppState.addEventListener('change', (status) => {
+            if (status === 'active') syncToday();
+        });
+        return () => subscription.remove();
+    }, [syncToday]);
 
     const onRefresh = async () => {
         setRefreshing(true);
-        await Promise.all([refetchBusinesses(), refetchCategories()]);
+        syncToday();
+        await Promise.all([
+            refetchBusinesses(),
+            specialtiesQuery.refetch(),
+            ...availabilityQueries.map((query) => query.refetch()),
+        ]);
         setRefreshing(false);
     };
 
-    const clearSearch = () => {
-        setSearch('');
-        setSelectedCategory(null);
-    };
+    const applySearch = useCallback((query: string) => {
+        const value = query.trim();
+        setSearch(value);
+        if (!value) return;
+        setRecentSearches((list) => {
+            const next = pushRecentSearch(list, value);
+            void saveRecentSearches(next);
+            return next;
+        });
+    }, []);
+
+    const availabilityLoading = availabilityQueries.some((query) => query.isLoading);
 
     return {
         user,
         search,
-        setSearch,
-        selectedCategory,
-        setSelectedCategory,
+        applySearch,
+        clearSearch: () => setSearch(''),
+        recentSearches,
+        specialty,
+        setSpecialty,
+        specialtyTiles: specialtiesQuery.data ?? [],
+        specialtiesLoading: specialtiesQuery.isLoading,
+        today,
+        tomorrow: addIsoDays(today, 1),
+        day,
+        setDay,
+        syncToday,
         refreshing,
         businesses,
-        upcomingBookings,
+        sections,
+        availabilityLoading,
+        branchAddresses: branchAddresses ?? {},
+        nextVisit,
         recentPlaces,
-        availableCategories,
-        categoryLabels,
         isBusinessesLoading: isBusinessesLoading || !audienceReady,
         businessesError,
         showOfflineBanner: isOffline || hasNetworkError,
         onRefresh,
         retryBusinesses: refetchBusinesses,
         loadMoreBusinesses: () => {
-            if (hasNextPage && !isFetchingNextPage) {
-                void fetchNextPage();
-            }
+            if (hasNextPage && !isFetchingNextPage) void fetchNextPage();
         },
         hasMoreBusinesses: Boolean(hasNextPage),
         isLoadingMoreBusinesses: isFetchingNextPage,
-        clearSearch,
         ...nearby,
     };
 }

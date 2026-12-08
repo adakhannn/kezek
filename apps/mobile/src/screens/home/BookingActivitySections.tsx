@@ -1,149 +1,83 @@
 import { Ionicons } from '@expo/vector-icons';
 import React from 'react';
-import { Pressable, ScrollView, Text, View } from 'react-native';
+import { ScrollView, StyleSheet, Text } from 'react-native';
+import { localDayAndMinutes } from '@shared-client/availability';
+import { resolveBusinessTimeZone } from '@shared-client/timezone';
 
-import { StatusPill } from '../../components/ui/Badge';
-import { ListGroup } from '../../components/ui/ListRow';
 import MotionPressable from '../../components/ui/MotionPressable';
-import SalonLogo from '../../components/ui/SalonLogo';
+import SalonThumb from '../../components/ui/SalonThumb';
 import Section from '../../components/ui/Section';
 import { colors } from '../../constants/colors';
-import type { Tone } from '../../constants/theme';
-import { useLanguage, type Locale, type MobileI18nKey, type Translate } from '../../i18n';
-import { formatDate, formatTime } from '../../utils/format';
+import { layout, radii, space, typeScale } from '../../constants/theme';
+import { useLanguage, type Translate } from '../../i18n';
+import { formatTime } from '../../utils/format';
 import { getServiceName } from '../../utils/i18n';
 
-import { styles } from './homeScreenStyles';
+import { formatShortDay } from './homeAvailability';
 import type { HomeBooking, RecentPlace } from './types';
 
-type UpcomingBookingsSectionProps = {
-    bookings: HomeBooking[];
-    onOpenAll: () => void;
+/** «ср, 9 дек. • 14:00» in the business time zone. */
+export function nextVisitWhen(booking: HomeBooking, t: Translate): string {
+    const tz = resolveBusinessTimeZone(booking.business?.tz);
+    const local = localDayAndMinutes(booking.start_at, tz);
+    const day = local ? formatShortDay(local.day, t.locale, { lower: true }) : '';
+    return `${day} • ${formatTime(booking.start_at, tz)}`;
+}
+
+/**
+ * The client's next visit as one compact surface row above the question (direction C §5.1):
+ * «Ваша запись: ср, 9 дек. • 14:00 · Айгерим Бьюти ›». Opens the booking.
+ */
+export function NextVisitRow({ booking, onOpenBooking }: {
+    booking: HomeBooking | null | undefined;
     onOpenBooking: (bookingId: string) => void;
-};
-
-type RecentPlacesSectionProps = {
-    places: RecentPlace[];
-    onOpenPlace: (slug: string, previewName?: string) => void;
-};
-
-function getBookingStatusKey(status: string): MobileI18nKey {
-    if (status === 'confirmed') {
-        return 'booking.home.status.confirmed';
-    }
-
-    if (status === 'hold') {
-        return 'booking.home.status.hold';
-    }
-
-    if (status === 'paid') {
-        return 'booking.home.status.paid';
-    }
-
-    return 'booking.home.booking';
-}
-
-function getBookingStatusTone(status: string): Tone {
-    if (status === 'confirmed' || status === 'paid') return 'success';
-    if (status === 'hold') return 'warning';
-    return 'neutral';
-}
-
-/** The next visits as rows of one group: place, service and branch, then time and state. */
-export function UpcomingBookingsSection({
-    bookings,
-    onOpenAll,
-    onOpenBooking,
-}: UpcomingBookingsSectionProps) {
-    const { locale, t } = useLanguage();
-
-    if (bookings.length === 0) {
-        return null;
-    }
+}) {
+    const { t } = useLanguage();
+    if (!booking) return null;
+    const name = booking.business?.name || t('booking.home.booking');
+    const text = t('discovery.home.nextVisit', { when: nextVisitWhen(booking, t), name });
+    const service = getServiceName(booking.service, t.locale);
 
     return (
-        <Section
-            title={t('booking.home.upcomingTitle')}
-            right={(
-                <Pressable
-                    onPress={onOpenAll}
-                    hitSlop={8}
-                    style={({ pressed }) => [styles.sectionAction, pressed ? styles.pressed : null]}
-                    accessibilityRole="button"
-                    accessibilityLabel={t('booking.home.openAllLabel')}
-                    accessibilityHint={t('booking.home.openAllHint')}
-                >
-                    <Text style={styles.sectionActionText}>{t('booking.home.openAll')}</Text>
-                </Pressable>
-            )}
+        <MotionPressable
+            scale="subtle"
+            onPress={() => onOpenBooking(booking.id)}
+            accessibilityRole="button"
+            accessibilityLabel={[text, service].filter(Boolean).join(', ')}
+            accessibilityHint={t('booking.home.openBookingHint')}
+            style={styles.visit}
+            testID="home-next-visit"
         >
-            <ListGroup>
-                {bookings.map((booking) => {
-                    const serviceName = getServiceName(booking.service, locale);
-                    const meta = [serviceName, booking.branch?.name].filter(Boolean).join(' · ');
-
-                    return (
-                        <Pressable
-                            key={booking.id}
-                            style={({ pressed }) => [styles.bookingRow, pressed ? styles.pressed : null]}
-                            onPress={() => onOpenBooking(booking.id)}
-                            accessibilityRole="button"
-                            accessibilityLabel={buildBookingAccessibilityLabel(booking, locale, t)}
-                            accessibilityHint={t('booking.home.openBookingHint')}
-                        >
-                            <View style={styles.bookingDay}>
-                                <Ionicons name="calendar-outline" size={20} color={colors.tone.accent.fg} />
-                            </View>
-                            <View style={styles.bookingMain}>
-                                <Text style={styles.bookingTitle} numberOfLines={1}>
-                                    {booking.business?.name || t('booking.home.booking')}
-                                </Text>
-                                <Text style={styles.bookingWhen} numberOfLines={1}>
-                                    {formatDate(booking.start_at, locale, booking.business?.tz)} • {formatTime(booking.start_at, booking.business?.tz)}
-                                </Text>
-                                {meta ? <Text style={styles.bookingMeta} numberOfLines={1}>{meta}</Text> : null}
-                            </View>
-                            <View style={styles.bookingSide}>
-                                <StatusPill label={t(getBookingStatusKey(booking.status))} tone={getBookingStatusTone(booking.status)} />
-                            </View>
-                        </Pressable>
-                    );
-                })}
-            </ListGroup>
-        </Section>
+            <Ionicons name="calendar-outline" size={20} color={colors.text.primary} />
+            <Text style={styles.visitText} numberOfLines={2}>{text}</Text>
+            <Ionicons name="chevron-forward" size={18} color={colors.text.tertiary} />
+        </MotionPressable>
     );
 }
 
-/** Places opened before, as one line of pills that scrolls sideways. */
-export function RecentPlacesSection({
-    places,
-    onOpenPlace,
-}: RecentPlacesSectionProps) {
+/** Places booked before, as one line of small cards that scrolls sideways. */
+export function RecentPlacesSection({ places, onOpenPlace }: {
+    places: RecentPlace[];
+    onOpenPlace: (slug: string, previewName?: string) => void;
+}) {
     const { t } = useLanguage();
-
-    if (places.length === 0) {
-        return null;
-    }
+    if (places.length === 0) return null;
 
     return (
         <Section title={t('discovery.home.recentTitle')}>
-            <ScrollView
-                horizontal
-                showsHorizontalScrollIndicator={false}
-                style={styles.bleedRow}
-                contentContainerStyle={styles.bleedContent}
-            >
+            <ScrollView horizontal showsHorizontalScrollIndicator={false} style={styles.bleedRow} contentContainerStyle={styles.bleedContent}>
                 {places.map((place) => (
                     <MotionPressable
                         key={place.slug}
+                        scale="subtle"
                         style={styles.placeChip}
                         onPress={() => onOpenPlace(place.slug, place.name)}
                         accessibilityRole="button"
                         accessibilityLabel={t('booking.home.recentPlaceLabel', { name: place.name })}
                         accessibilityHint={t('booking.home.openBusinessHint')}
                     >
-                        <SalonLogo name={place.name} size={32} />
-                        <Text style={styles.placeChipText} numberOfLines={1}>{place.name}</Text>
+                        <SalonThumb size={48} name={place.name} />
+                        <Text style={styles.placeChipText} numberOfLines={2}>{place.name}</Text>
                     </MotionPressable>
                 ))}
             </ScrollView>
@@ -151,23 +85,31 @@ export function RecentPlacesSection({
     );
 }
 
-function buildBookingAccessibilityLabel(booking: HomeBooking, locale: Locale, t: Translate): string {
-    const parts = [booking.business?.name || t('booking.home.booking')];
+const styles = StyleSheet.create({
+    visit: {
+        minHeight: 56,
+        flexDirection: 'row',
+        alignItems: 'center',
+        gap: space.md,
+        paddingHorizontal: space.md,
+        paddingVertical: space.sm,
+        borderRadius: radii.card,
+        backgroundColor: colors.surface.card,
+    },
+    visitText: { ...typeScale.callout, color: colors.text.primary, flex: 1, fontVariant: ['tabular-nums'] },
 
-    if (booking.branch?.name) {
-        parts.push(t('booking.home.a11y.branch', { name: booking.branch.name }));
-    }
-
-    const serviceName = getServiceName(booking.service, locale);
-    if (serviceName) {
-        parts.push(t('booking.home.a11y.service', { name: serviceName }));
-    }
-
-    parts.push(t('booking.home.a11y.time', {
-        date: formatDate(booking.start_at, locale, booking.business?.tz),
-        time: formatTime(booking.start_at, booking.business?.tz),
-    }));
-    parts.push(t('booking.home.a11y.status', { status: t(getBookingStatusKey(booking.status)) }));
-
-    return parts.join('. ');
-}
+    bleedRow: { marginHorizontal: -layout.gutter, flexGrow: 0 },
+    bleedContent: { paddingHorizontal: layout.gutter, gap: space.sm },
+    placeChip: {
+        minHeight: 64,
+        maxWidth: 240,
+        flexDirection: 'row',
+        alignItems: 'center',
+        gap: space.md,
+        padding: space.sm,
+        paddingRight: space.lg,
+        borderRadius: radii.card,
+        backgroundColor: colors.surface.card,
+    },
+    placeChipText: { ...typeScale.callout, color: colors.text.primary, flexShrink: 1 },
+});

@@ -12,7 +12,12 @@ export type RootStackParamList = {
     Map: undefined;
     BookingDetails: { id: string };
     /** The public business page (/b/<slug>), before the booking steps. */
-    Business: { slug: string; previewName?: string };
+    /**
+     * The salon page (direction C §4.3). From a home row: branch = the branch of its nearest free time,
+     * specialty = the chosen tile (its service group first), day = the chosen home day (YYYY-MM-DD,
+     * Asia/Bishkek). staff = a master filter, service = preticked services. Read by the M3 salon page.
+     */
+    Business: { slug: string; previewName?: string; branch?: string; specialty?: string; day?: string; staff?: string; service?: string[] };
     /**
      * branch: the branch to start with (the website's /b/<slug>/booking?branch=<id>, the map card);
      * staff: the master to book with (?staff=<id>, «Лучшие мастера»), kept while they do the chosen services.

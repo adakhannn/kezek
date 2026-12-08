@@ -31,7 +31,7 @@ describe('critical touch target contracts', () => {
         expect(readSource('components/BookingCancelButton.tsx')).toContain(
             "accessibilityLabel={t('booking.exit.label')}",
         );
-        expect(readSource('screens/home/SearchSection.tsx')).toContain(
+        expect(readSource('screens/home/SearchSheet.tsx')).toContain(
             "accessibilityLabel={t('booking.home.clearSearch')}",
         );
     });

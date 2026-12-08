@@ -55,12 +55,12 @@ describe('keyboard and input UX contracts', () => {
     });
 
     test('search and OTP fields expose keyboard submit behavior', () => {
-        const search = read('src/screens/home/SearchSection.tsx');
+        const search = read('src/screens/home/SearchSheet.tsx');
         const verify = read('src/screens/auth/VerifyScreen.tsx');
         const whatsapp = read('src/screens/auth/WhatsAppScreen.tsx');
 
         expect(search).toContain('returnKeyType="search"');
-        expect(search).toContain('onSubmitEditing={Keyboard.dismiss}');
+        expect(search).toContain('onSubmitEditing={submit}');
         expect(verify).toContain('onSubmitEditing');
         expect(whatsapp).toContain('onSubmitEditing');
     });

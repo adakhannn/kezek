@@ -41,10 +41,6 @@ jest.mock('../../lib/api', () => ({
     apiRequest: jest.fn(),
 }));
 
-const CATEGORY_ROWS = [
-    { slug: 'hair', name_ru: 'Парикмахерская' },
-    { slug: 'nails', name_ru: 'Маникюр' },
-];
 
 describe('HomeScreen', () => {
     const mockedApiRequest = apiRequest as jest.MockedFunction<typeof apiRequest>;
@@ -113,10 +109,6 @@ describe('HomeScreen', () => {
                 return [];
             }
 
-            if (endpoint === '/mobile/categories') {
-                return CATEGORY_ROWS;
-            }
-
             if (endpoint.startsWith('/api/branches/nearby')) {
                 return [];
             }
@@ -159,43 +151,47 @@ describe('HomeScreen', () => {
         renderWithProviders(<HomeScreen />);
 
         // 14:00Z is 19:00 in Almaty (UTC+5); the Bishkek default would show 20:00.
-        expect(await screen.findByText(/ • 19:00$/)).toBeTruthy();
-        expect(screen.queryByText(/ • 20:00$/)).toBeNull();
+        // The next visit is one compact row above the question (direction C §5.1).
+        expect(await screen.findByText(/ • 19:00 · Almaty Salon$/)).toBeTruthy();
+        expect(screen.queryByText(/ • 20:00/)).toBeNull();
     });
 
     test('renders loaded business list', async () => {
         renderWithProviders(<HomeScreen />);
 
         expect(await screen.findByText('Test Salon')).toBeTruthy();
-        // No cover in the payload: the card keeps its logo layout.
-        expect(screen.queryByTestId('home-cover-biz-1', { includeHiddenElements: true })).toBeNull();
+        // No cover and no logo in the payload: the 48 thumb draws the one-letter monogram.
+        expect(screen.queryByTestId('home-salon-biz-1-thumb-cover', { includeHiddenElements: true })).toBeNull();
+        expect(screen.getByTestId('home-salon-biz-1-thumb-monogram', { includeHiddenElements: true })).toBeTruthy();
     });
 
-    test('a salon cover from the list payload (cover_url, «Обложка салона») tops its card', async () => {
+    test('a salon cover from the list payload (cover_url, «Обложка салона») fills the row thumb', async () => {
         mockedApiRequest.mockImplementation(async (endpoint: string) => (endpoint.startsWith('/mobile/businesses')
             ? [{ id: 'biz-1', name: 'Test Salon', slug: 'test-salon', address: null, phones: null, categories: null, rating_score: null, cover_url: 'https://cdn.test/cover.jpg' }]
             : []));
         renderWithProviders(<HomeScreen />);
 
-        expect(await screen.findByTestId('home-cover-biz-1', { includeHiddenElements: true })).toBeTruthy();
+        expect(await screen.findByTestId('home-salon-biz-1-thumb-cover', { includeHiddenElements: true })).toBeTruthy();
     });
 
-    test('after the list: «Рядом со мной», the map and «Лучшие мастера», then the business row', async () => {
+    test('after the lists: «Рядом со мной» and «Лучшие мастера», then the business row; the map is in the dock', async () => {
         renderWithProviders(<HomeScreen />);
 
         expect(await screen.findByText('Рядом со мной')).toBeTruthy();
-        expect(screen.getByText('Салоны на карте')).toBeTruthy();
         expect(screen.getByTestId('home-top-masters')).toBeTruthy();
         expect(screen.getByText('Вы владелец салона?')).toBeTruthy();
-        // No B2B card, no gradient block and no «CRM» tagline on the client home.
+        expect(screen.getByTestId('home-search-dock')).toBeTruthy();
+        expect(screen.getByLabelText('Салоны на карте')).toBeTruthy();
+        // The question replaces the old hero line; no B2B card and no «CRM» tagline.
+        expect(screen.getByText('Что сделаем?')).toBeTruthy();
+        expect(screen.queryByText('Запишитесь в салон')).toBeNull();
         expect(screen.queryByText('Найдите свой сервис')).toBeNull();
-        expect(screen.getByText('Запишитесь в салон')).toBeTruthy();
     });
 
-    test('opens the mobile branch map from nearby discovery', async () => {
+    test('opens the mobile branch map from the search dock', async () => {
         renderWithProviders(<HomeScreen />);
 
-        fireEvent.press(await screen.findByText('Салоны на карте'));
+        fireEvent.press(await screen.findByTestId('home-map'));
 
         expect(mockNavigate).toHaveBeenCalledWith('Map');
     });
@@ -302,18 +298,20 @@ describe('HomeScreen', () => {
         )).toBeTruthy();
     });
 
-    test('updates search input value', async () => {
+    test('the dock opens the search sheet with the field', async () => {
         renderWithProviders(<HomeScreen />);
 
+        fireEvent.press(await screen.findByTestId('home-search-open'));
         const searchInput = await screen.findByTestId('home-search-input');
         fireEvent.changeText(searchInput, 'Salon');
 
         expect(searchInput.props.value).toBe('Salon');
     });
 
-    test('debounces search requests while keeping input responsive', async () => {
+    test('the sheet debounces its search while keeping the input responsive', async () => {
         renderWithProviders(<HomeScreen />);
 
+        fireEvent.press(await screen.findByTestId('home-search-open'));
         const searchInput = await screen.findByTestId('home-search-input');
         fireEvent.changeText(searchInput, 'S');
         fireEvent.changeText(searchInput, 'Sa');
@@ -324,89 +322,67 @@ describe('HomeScreen', () => {
         await waitFor(() => {
             expect(mockedApiRequest).toHaveBeenCalledWith('/mobile/businesses?search=Salon&page=1&limit=20');
         });
-        expect(mockedApiRequest).not.toHaveBeenCalledWith('/mobile/businesses?search=S');
-        expect(mockedApiRequest).not.toHaveBeenCalledWith('/mobile/businesses?search=Sa');
+        expect(mockedApiRequest).not.toHaveBeenCalledWith('/mobile/businesses?search=S&page=1&limit=20');
+        expect(mockedApiRequest).not.toHaveBeenCalledWith('/mobile/businesses?search=Sa&page=1&limit=20');
     });
 
-    test('category chips and card tags show names, never slugs, also while the names fail to load', async () => {
-        let categoriesAnswer: 'fail' | 'names' = 'fail';
-        mockedApiRequest.mockImplementation(async (endpoint: string) => {
-            if (endpoint.startsWith('/mobile/businesses')) {
-                return [{ id: 'biz-1', name: 'Test Salon', slug: 'test-salon', address: null, phones: [], categories: ['zhenskaya-parikmaherskaya'], review_avg: null, review_count: 0 }];
-            }
-            if (endpoint === '/mobile/categories') {
-                if (categoriesAnswer === 'fail') throw new Error('Network request failed');
-                return [{ slug: 'zhenskaya-parikmaherskaya', name_ru: 'Женская парикмахерская' }];
-            }
-            return [];
-        });
+    test('no tiles while no specialty has salons (prod today): the rest of home stays', async () => {
+        renderWithProviders(<HomeScreen />);
 
-        const view = renderWithProviders(<HomeScreen />);
         expect(await screen.findByText('Test Salon')).toBeTruthy();
-        // Without names: no chip and no tag with the raw slug.
-        expect(screen.queryByText('zhenskaya-parikmaherskaya')).toBeNull();
-
-        categoriesAnswer = 'names';
-        view.unmount();
-        renderWithProviders(<HomeScreen />);
-        expect((await screen.findAllByText('Женская парикмахерская')).length).toBeGreaterThan(0);
-        expect(screen.queryByText('zhenskaya-parikmaherskaya')).toBeNull();
+        expect(screen.queryByTestId('home-tiles')).toBeNull();
+        expect(screen.getByTestId('home-day')).toBeTruthy();
     });
 
-    test('applies a category filter', async () => {
+    test('a tile filters the catalogue and the free time; tapping it again shows all salons', async () => {
+        const base = mockedApiRequest.getMockImplementation()!;
+        mockedApiRequest.mockImplementation(async (endpoint: string, init?: unknown) => {
+            if (endpoint.startsWith('/public/specialties')) {
+                return { ok: true, data: [{ slug: 'hair', salonCount: 2 }, { slug: 'other', salonCount: 1 }, { slug: 'nails', salonCount: 0 }] };
+            }
+            return base(endpoint, init as never);
+        });
         renderWithProviders(<HomeScreen />);
 
-        // The chip, not the card's category tag (the tag only opens the business page).
-        fireEvent.press(await screen.findByTestId('home-categories-hair'));
+        const tile = await screen.findByTestId('home-tiles-hair');
+        expect(screen.queryByTestId('home-tiles-other')).toBeNull();
+        expect(screen.queryByTestId('home-tiles-nails')).toBeNull();
+        fireEvent.press(tile);
 
         await waitFor(() => {
-            expect(mockedApiRequest).toHaveBeenCalledWith('/mobile/businesses?category=hair&page=1&limit=20');
+            expect(mockedApiRequest).toHaveBeenCalledWith('/mobile/businesses?specialty=hair&page=1&limit=20');
         });
+        expect(screen.getByTestId('home-tiles-hair').props.accessibilityState).toMatchObject({ selected: true });
+
+        fireEvent.press(screen.getByTestId('home-tiles-hair'));
+        expect(screen.getByTestId('home-tiles-hair').props.accessibilityState).toMatchObject({ selected: false });
     });
 
-    test('clears search and category from the empty state action', async () => {
+    test('a search without results offers «Сбросить», which clears the query', async () => {
         mockedApiRequest.mockImplementation(async (endpoint: string) => {
             if (endpoint === '/mobile/businesses?page=1&limit=20') {
-                return [
-                    {
-                        id: 'biz-1',
-                        name: 'Test Salon',
-                        slug: 'test-salon',
-                        address: 'Some street',
-                        phones: ['+996555000111'],
-                        categories: ['hair'],
-                        review_avg: 4.5, review_count: 12,
-                    },
-                ];
+                return [{ id: 'biz-1', name: 'Test Salon', slug: 'test-salon', address: 'Some street', phones: null, categories: ['hair'], review_avg: 4.5, review_count: 12 }];
             }
-
-            if (endpoint.startsWith('/mobile/businesses?')) {
-                return [];
-            }
-
-            if (endpoint === '/mobile/categories') {
-                return CATEGORY_ROWS;
-            }
-
+            if (endpoint.startsWith('/mobile/businesses?')) return [];
             return [];
         });
 
         renderWithProviders(<HomeScreen />);
+        expect(await screen.findByText('Test Salon')).toBeTruthy();
 
-        // The chip, not the card's category tag (the tag only opens the business page).
-        fireEvent.press(await screen.findByTestId('home-categories-hair'));
+        fireEvent.press(screen.getByTestId('home-search-open'));
         const searchInput = await screen.findByTestId('home-search-input');
         fireEvent.changeText(searchInput, 'missing');
+        fireEvent(searchInput, 'submitEditing');
 
-        fireEvent.press(await screen.findByText('Сбросить фильтры'));
+        expect(await screen.findByText('Ничего не нашли')).toBeTruthy();
+        fireEvent.press(screen.getByText('Сбросить'));
 
-        expect(searchInput.props.value).toBe('');
-        await waitFor(() => {
-            expect(mockedApiRequest).toHaveBeenCalledWith('/mobile/businesses?page=1&limit=20');
-        });
+        expect(await screen.findByText('Test Salon')).toBeTruthy();
+        expect(mockedApiRequest).toHaveBeenCalledWith('/mobile/businesses?search=missing&page=1&limit=20');
     });
 
-    test('uses a virtualized list for business cards', async () => {
+    test('uses a virtualized list for salon rows', async () => {
         const queryClient = createTestQueryClient();
         const view = render(
             <QueryClientProvider client={queryClient}>
@@ -457,7 +433,8 @@ describe('HomeScreen', () => {
 
         await waitFor(() => {
             expect(mockedApiRequest).toHaveBeenCalledWith('/mobile/businesses?page=2&limit=20');
-            expect(list.props.data).toHaveLength(21);
+            // The «Салоны» title (no free time in this mock) and 21 rows.
+            expect(list.props.data.filter((item: { type: string }) => item.type === 'row')).toHaveLength(21);
         });
     });
 
