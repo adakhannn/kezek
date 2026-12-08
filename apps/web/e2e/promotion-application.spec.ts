@@ -37,10 +37,11 @@ test.describe('Применение промо при бронировании',
 
     test('должен отобразить информацию о промоакции на странице бизнеса', async ({ page }) => {
         await page.goto(`/b/${readRequiredEnv('E2E_TEST_BUSINESS_SLUG')}`);
-        const section = page.getByTestId('promotions-section');
-        await expect(section).toContainText('Скидка 20%');
-        await expect(section).toContainText('Каждая 5-я услуга бесплатно');
-        await expect(section).toContainText('E2E Филиал Центр');
+        // Direction C: one line with the branch's first promotion and «Все акции» to the full list.
+        const line = page.getByTestId('promotions-section');
+        await expect(line).toContainText(/Скидка 20%|Каждая 5-я услуга бесплатно/);
+        await expect(line).toContainText('Все акции');
+        await expect(line).toHaveAttribute('href', `/b/${readRequiredEnv('E2E_TEST_BUSINESS_SLUG')}/promotions`);
     });
 
     test('должен проверить итоговую сумму с примененной промоакцией', async ({ page }) => {
@@ -83,7 +84,7 @@ test.describe('Применение промо при бронировании',
     test('должен не показывать выключенную (завершённую) акцию', async ({ page }) => {
         const slug = readRequiredEnv('E2E_TEST_BUSINESS_SLUG');
         await page.goto(`/b/${slug}`);
-        await expect(page.getByTestId('promotions-section')).toContainText('Скидка 20%');
+        await expect(page.getByTestId('promotions-section')).toContainText(/Скидка 20%|Каждая 5-я услуга бесплатно/);
         await expect(page.getByText('E2E Завершённая акция')).toHaveCount(0);
 
         await page.goto(`/b/${slug}/promotions`);

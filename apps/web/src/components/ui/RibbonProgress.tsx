@@ -30,16 +30,16 @@ export function RibbonProgress({ current, total, label, className }: RibbonProgr
             className={clsx('relative h-[3px] w-full overflow-hidden rounded-full bg-[var(--border-subtle)]', className)}
             data-testid="ribbon-progress"
         >
+            {/*
+              * The whole ribbon (amber → magenta → violet) fits the filled part. Spread over the full track,
+              * an early step showed only its amber end, and amber alone means «now» in direction C (§2.1);
+              * here the ribbon is the brand, so all three colours show at every step.
+              */}
             <div
-                className="absolute inset-y-0 left-0 overflow-hidden rounded-full transition-[width] duration-[var(--motion-slow)] ease-[var(--ease-in-out-strong)]"
-                style={{ width: `${percent}%` }}
-            >
-                {/* The gradient spans the whole track, so its colours stay put while the fill grows. */}
-                <div
-                    className="h-full"
-                    style={{ width: percent > 0 ? `${(100 / percent) * 100}%` : '100%', backgroundImage: 'var(--brand-ribbon)' }}
-                />
-            </div>
+                className="absolute inset-y-0 left-0 rounded-full transition-[width] duration-[var(--motion-slow)] ease-[var(--ease-in-out-strong)]"
+                style={{ width: `${percent}%`, backgroundImage: 'var(--brand-ribbon)' }}
+                data-testid="ribbon-progress-fill"
+            />
         </div>
     );
 }

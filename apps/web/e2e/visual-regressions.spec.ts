@@ -33,6 +33,9 @@ function dynamicContent(page: Page): Locator[] {
         page.getByTestId('date-picker'),
         // The booking flow's day strip starts today.
         page.getByTestId('day-strip'),
+        // The salon page's free time and opening line follow the clock (direction C §5.2).
+        page.getByTestId('availability-panel-body'),
+        page.getByTestId('salon-opening'),
         page.locator('input[type="date"], input[type="month"]'),
         page.getByText(/\d{1,2}\.\d{2}\.\d{4}/),
         page.getByText(/\d{4}-\d{2}-\d{2}/),
@@ -70,8 +73,15 @@ skipIfMissingE2EEnv('visual-regressions.spec.ts', [
 test.describe('Visual regressions: public pages', () => {
     test('business page remains visually stable', async ({ page }) => {
         await setDesktopViewport(page);
-        await page.goto(`/b/${readRequiredEnv('E2E_TEST_BUSINESS_SLUG')}`);
+        // Tomorrow: a whole free working day in the fresh seed, so the panel is always in its «ok» state.
+        await page.goto(`/b/${readRequiredEnv('E2E_TEST_BUSINESS_SLUG')}?d=tomorrow`);
         await expect(page.getByTestId('promotions-section')).toBeVisible();
+        // `next dev` may still be compiling the availability route when the panel asks (10 s limit): retry as a client would.
+        await expect(async () => {
+            const retry = page.getByTestId('availability-panel-error').getByRole('button');
+            if (await retry.isVisible()) await retry.click();
+            await expect(page.getByTestId('availability-text')).toBeVisible({ timeout: 15_000 });
+        }).toPass({ timeout: 100_000 });
         await takeStablePageScreenshot(page, 'public-business-page.png');
     });
 

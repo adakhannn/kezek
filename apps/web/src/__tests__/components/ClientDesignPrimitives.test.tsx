@@ -140,6 +140,13 @@ describe('RibbonProgress', () => {
         expect(bar.getAttribute('aria-valuemax')).toBe('5');
     });
 
+    test('fits the whole brand ribbon into the filled part, so an early step is not amber («now») only', () => {
+        render(<RibbonProgress current={1} total={3} label="Шаг 1 из 3" />);
+        const fill = screen.getByTestId('ribbon-progress-fill');
+        expect(parseFloat(fill.style.width)).toBeCloseTo(33.33, 1);
+        expect(fill.children).toHaveLength(0);
+    });
+
     test('clamps out-of-range values', () => {
         render(<RibbonProgress current={9} total={0} label="x" />);
         expect(screen.getByRole('progressbar').getAttribute('aria-valuenow')).toBe('1');

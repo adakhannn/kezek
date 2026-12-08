@@ -11,6 +11,9 @@ jest.mock('@/app/_components/i18n/LanguageProvider', () => ({ useLanguage: jest.
 jest.mock('@tanstack/react-query', () => ({ useQueryClient: () => ({ prefetchQuery: jest.fn() }) }));
 jest.mock('@/lib/supabaseClient', () => ({ supabase: { from: jest.fn() } }));
 jest.mock('@/components/business/PublicContactActions', () => ({ PublicContactActions: () => null }));
+jest.mock('@/app/b/[slug]/queue/WalkInQueueBlock', () => ({ WalkInQueueBlock: () => null }));
+jest.mock('@/app/b/[slug]/hooks/useBookingData', () => ({ useServiceStaff: () => ({ data: [] }) }));
+jest.mock('@/app/b/[slug]/hooks/useBookingWindowLocations', () => ({ useBookingWindowLocations: () => ({ answer: null, loading: false }) }));
 
 const t = (key: string, fallback?: string) => ru[key as keyof typeof ru] ?? fallback ?? key;
 const LOGO = 'https://db.test/storage/v1/object/public/avatars/business-logos/biz-1/1.png';
@@ -111,13 +114,13 @@ describe('the public page shows the salon description and photo', () => {
         render(<BusinessInfo data={data} />);
 
         expect(screen.getByText('Уютный салон в центре')).toBeTruthy();
-        expect(screen.getByTestId('salon-logo-image').getAttribute('src')).toContain('business-logos/biz-1/1.png');
+        expect(screen.getByTestId('salon-thumb-image').getAttribute('src')).toContain('business-logos/biz-1/1.png');
     });
 
     it('without them', () => {
         render(<BusinessInfo data={{ ...data, biz: { ...data.biz, description: null, logo_url: null } }} />);
 
-        expect(screen.queryByTestId('salon-logo-image')).toBeNull();
+        expect(screen.queryByTestId('salon-thumb-image')).toBeNull();
         expect(screen.queryByText('Уютный салон в центре')).toBeNull();
     });
 });

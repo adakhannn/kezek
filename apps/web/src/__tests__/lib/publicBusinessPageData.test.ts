@@ -42,7 +42,7 @@ const BIZ = { id: 'biz-1', slug: 'salon', name: 'Салон' };
 const full = (overrides: Partial<Record<string, Result>> = {}) => ({
     businesses: { data: BIZ, error: null },
     branches: { data: [{ id: 'br-1', name: 'Центр', rating_score: 5, directory_links: { instagram: 'https://evil.example/x' } }], error: null },
-    services: { data: [{ id: 's-1', name_ru: 'Стрижка' }], error: null },
+    services: { data: [{ id: 's-1', name_ru: 'Стрижка', specialty: { slug: 'hair' } }], error: null },
     staff: { data: [{ id: 'st-1', full_name: 'Мастер' }], error: null },
     branch_promotions: { data: [{ id: 'p-1', branch_id: 'br-1', branches: { name: 'Центр' } }], error: null },
     ...overrides,
@@ -97,7 +97,7 @@ describe('readPublicBusinessPage', () => {
             ['branch_promotions', 1],
         ]);
         expect(rpc).toHaveBeenCalledWith('business_is_bookable', { p_biz_id: 'biz-1' });
-        expect(data).toMatchObject({ biz: BIZ, bookable: true, services: [{ id: 's-1' }], staff: [{ id: 'st-1' }] });
+        expect(data).toMatchObject({ biz: BIZ, bookable: true, services: [{ id: 's-1', specialty: 'hair' }], staff: [{ id: 'st-1' }] });
     });
 
     it('asks only for approved businesses by slug', async () => {

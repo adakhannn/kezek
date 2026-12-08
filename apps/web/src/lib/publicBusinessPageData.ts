@@ -13,7 +13,8 @@ const BUSINESS_COLUMNS =
     'id,slug,name,address,phones,contact_phone,contact_whatsapp,contact_email,website_url,review_avg,review_count,tz,description,logo_url,cover_url,audience';
 const BRANCH_COLUMNS =
     'id,name,address,review_avg,review_count,directory_links,contact_phone,contact_whatsapp,contact_email,website_url,inherit_business_contacts';
-const SERVICE_COLUMNS = 'id,name_ru,name_ky,name_en,duration_min,price_from,price_to,branch_id,audience';
+// The specialty groups the salon page's services (direction C §3.5); specialties are public (20261210090200).
+const SERVICE_COLUMNS = 'id,name_ru,name_ky,name_en,duration_min,price_from,price_to,branch_id,audience,specialty:specialties(slug)';
 const STAFF_COLUMNS = 'id,full_name,branch_id,avatar_url,review_avg,review_count';
 // At most this many active promotions per business are shown; a salon never runs that many at once.
 const PROMOTION_LIMIT = 50;
@@ -69,6 +70,8 @@ export type PublicService = {
     branch_id: string;
     /** The effective audience: the salon's unless it is `all`, else the service's own. */
     audience?: BusinessAudience;
+    /** `specialties.slug` (hair, barber, …), null without one. */
+    specialty?: string | null;
 };
 
 export type PublicStaff = {
@@ -104,6 +107,13 @@ export type PublicBusinessPageData = PublicBusinessPageView & {
     /** Whether a client can book now (business_is_bookable); a failed check answers true. */
     bookable: boolean;
 };
+
+type ServiceRow = Omit<PublicService, 'specialty'> & { specialty?: { slug?: string | null } | Array<{ slug?: string | null }> | null };
+
+function specialtySlug(value: ServiceRow['specialty']): string | null {
+    const row = Array.isArray(value) ? value[0] : value;
+    return typeof row?.slug === 'string' ? row.slug : null;
+}
 
 class PublicBusinessReadError extends Error {
     constructor(what: string, cause: unknown) {
@@ -185,8 +195,12 @@ export async function readPublicBusinessPage(supabase: AnonClient, slug: string)
     return {
         biz,
         branches,
-        services: rows('services', serviceResult as unknown as { data: PublicService[] | null; error: unknown }).map(
-            (service) => ({ ...service, audience: effectiveServiceAudience(biz.audience, service.audience) }),
+        services: rows('services', serviceResult as unknown as { data: ServiceRow[] | null; error: unknown }).map(
+            ({ specialty, ...service }) => ({
+                ...service,
+                audience: effectiveServiceAudience(biz.audience, service.audience),
+                specialty: specialtySlug(specialty),
+            }),
         ),
         staff: staff.map(member => ({ ...member, badge: badges.get(member.id) ?? null })),
         promotions: rows('promotions', promotionResult as unknown as { data: PublicBusinessPromotion[] | null; error: unknown }),

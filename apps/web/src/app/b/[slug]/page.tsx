@@ -4,10 +4,12 @@ import { JSX } from 'react';
 
 import BusinessInfo from './BusinessInfo';
 import { BusinessNotReady } from './BusinessNotReady';
+import { parseSalonParams } from './salon/salonModel';
 
 import { getT, getServerLocale } from '@/app/_components/i18n/server';
 import { BusinessPageViewTracker } from '@/lib/analyticsTrackEvent';
 import { resolveViewerAudience } from '@/lib/clientAudience';
+import { readBranchWeekHours } from '@/lib/publicBranchHours';
 import { loadPublicBusinessPage } from '@/lib/publicBusinessPageData';
 import { viewerManagesBusiness } from '@/lib/publicBusinessViewer';
 import { generateAlternates } from '@/lib/seo';
@@ -48,8 +50,10 @@ export async function generateMetadata({
 
 export default async function Page({
     params,
+    searchParams,
 }: {
     params: Promise<{ slug: string }>;
+    searchParams?: Promise<Record<string, string | string[] | undefined>>;
 }): Promise<JSX.Element> {
     const { slug } = await params;
     const data = await loadPublicBusinessPage(slug);
@@ -72,12 +76,23 @@ export default async function Page({
 
     // «Для кого» (docs/AUDIENCE_SPLIT.md): the page opens by a direct link whatever the side; services
     // are filtered for it and a salon for the other side shows a hint with a switch.
-    const viewer = await resolveViewerAudience();
+    // The opening line (direction C §5.2) and the link's branch, specialty, day, master and services.
+    const [viewer, branchHours, query] = await Promise.all([
+        resolveViewerAudience(),
+        readBranchWeekHours(data.biz.id, data.branches.map((branch) => branch.id)),
+        searchParams ?? Promise.resolve({}),
+    ]);
 
     return (
         <>
             <BusinessPageViewTracker bizId={data.biz.id} />
-            <BusinessInfo data={data} viewerAudience={viewer.audience} signedIn={viewer.signedIn} />
+            <BusinessInfo
+                data={data}
+                viewerAudience={viewer.audience}
+                signedIn={viewer.signedIn}
+                params={parseSalonParams(query)}
+                branchHours={branchHours}
+            />
         </>
     );
 }

@@ -12,19 +12,24 @@ import { readRequiredEnv, skipIfMissingE2EEnv } from './testEnv';
 skipIfMissingE2EEnv('booking-flow.spec.ts', ['E2E_TEST_BUSINESS_SLUG', 'E2E_TEST_CLIENT_EMAIL']);
 
 test.describe('Полный цикл бронирования', () => {
-    test('страница бизнеса ведёт в поток записи', async ({ page }) => {
+    test('на странице салона выбирают услугу и переходят ко времени', async ({ page }) => {
         const slug = readRequiredEnv('E2E_TEST_BUSINESS_SLUG');
         await page.goto(`/b/${slug}`);
 
         await expect(page.getByRole('heading', { name: 'E2E Салон' }).first()).toBeVisible();
         await expect(page.getByTestId('services-section')).toContainText('Стрижка');
 
-        await page.getByRole('link', { name: 'Записаться' }).first().click();
-        await expect(page).toHaveURL(new RegExp(`/b/${slug}/booking`), { timeout: 30_000 });
-        // One branch: the flow opens on «Услуга» with that branch chosen.
-        await expect(page.getByTestId('booking-step-title')).toHaveText('Услуга');
+        // Direction C: services are ticked on the salon page; «Выбрать время» opens the flow at «Время».
+        const row = page.getByRole('checkbox', { name: /^Стрижка/ });
+        await expect(async () => {
+            if ((await row.getAttribute('aria-checked')) !== 'true') await row.click();
+            await expect(row).toHaveAttribute('aria-checked', 'true', { timeout: 2_000 });
+        }).toPass({ timeout: 20_000 });
+        await expect(page.getByTestId('choose-time-desktop')).toBeVisible();
+        await page.getByTestId('choose-time-desktop').click();
+        await expect(page).toHaveURL(new RegExp(`/b/${slug}/booking\\?branch=.+&service=.+&staff=any.*&step=4`), { timeout: 30_000 });
+        await expect(page.getByTestId('booking-step-title')).toHaveText('Время', { timeout: 30_000 });
         await expect(page.getByTestId('booking-context')).toContainText('E2E Филиал Центр');
-        await expect(page.getByTestId('service-card').first()).toBeVisible();
     });
 
     test('должен пройти полный цикл бронирования (вошедший клиент)', async ({ page }) => {
