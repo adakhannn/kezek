@@ -33,9 +33,10 @@ Put the table with your scores in the report for every screen you touched.
 
 Use these consistently; do not invent new decoration per screen.
 
-1. **Photography first.** The salon cover is the hero: full-bleed on the salon page with the name over a scrim,
-   16:9 on cards. Masters with photos; without one — the muted monogram from `monogram.ts`, never an empty
-   tall card.
+1. **Real photos, sized to the job.** Lists are compact rows (direction C): a 48 × 48 thumb (cover crop,
+   logo or monogram from `monogram.ts`), radius 8 — the time, not the picture, leads the row. The salon page
+   shows a 72 × 72 thumb; a 16:9 cover only at the top of the desktop side column and on the map card. Masters
+   with photos; without one — the muted monogram, never an empty placeholder. Sizes: `CLIENT_DESIGN_DIRECTION.md`.
 2. **Time as the headline.** Dates and times set large in Geist with `tabular-nums` (booking hero, next visit,
    «Вы записаны»). Free time is the most valuable content — show the nearest free slot wherever it is known.
 3. **Warmth at moments of joy only.** The brand ribbon colours (`#fc9619 → #e32790 → #6d35d0`) stay restricted
