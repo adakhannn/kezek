@@ -229,9 +229,13 @@ describe('business page model', () => {
 describe('salon page rules (M3)', () => {
     const branches = [{ id: 'b-yug', name: 'Юг' }, { id: 'b-center', name: 'Центр' }];
 
-    test('opens on the branch param, else the first branch by name; the day within the 14 S days', () => {
+    test('opens on the branch param, else the preticked service’s branch, else the first by name; the day within the 14 S days', () => {
         expect(initialBranchId(branches, 'b-yug')).toBe('b-yug');
         expect(initialBranchId(branches, 'unknown')).toBe('b-center');
+        const preticked = { serviceIds: ['s-yug'], services: [{ id: 's-yug', branch_id: 'b-yug' }] };
+        expect(initialBranchId(branches, undefined, preticked)).toBe('b-yug');
+        expect(initialBranchId(branches, 'b-center', preticked)).toBe('b-center');
+        expect(initialBranchId(branches, undefined, { serviceIds: ['gone'], services: preticked.services })).toBe('b-center');
         expect(initialBranchId([], undefined)).toBeNull();
         expect(initialPanelDay(undefined, TODAY)).toBe(TODAY);
         expect(initialPanelDay(TOMORROW, TODAY)).toBe(TOMORROW);
@@ -277,14 +281,15 @@ describe('salon page rules (M3)', () => {
 
     test('opening state from today’s hours', () => {
         const hours = [{ start: '09:00', end: '13:00' }, { start: '14:00', end: '20:00' }];
-        expect(openingStateOf(hours, 8 * 60)).toEqual({ kind: 'opensAt', at: '9:00' });
+        expect(openingStateOf(hours, 8 * 60)).toEqual({ kind: 'opensAt', at: '09:00' });
         expect(openingStateOf(hours, 10 * 60)).toEqual({ kind: 'open', until: '13:00' });
         expect(openingStateOf(hours, 13 * 60 + 30)).toEqual({ kind: 'opensAt', at: '14:00' });
         expect(openingStateOf(hours, 21 * 60)).toEqual({ kind: 'closed' });
         expect(openingStateOf([], 10 * 60)).toEqual({ kind: 'closedToday' });
         expect(openingStateOf(undefined, 10 * 60)).toBeNull();
         expect(openingStateText({ kind: 'open', until: '20:00' }, ru)).toBe('Открыто до 20:00');
-        expect(openingStateText({ kind: 'opensAt', at: '9:00' }, ru)).toBe('Закрыто · откроется в 9:00');
+        expect(openingStateText({ kind: 'opensAt', at: '09:00' }, ru)).toBe('Закрыто · откроется в 09:00');
+        expect(openingStateText({ kind: 'opensAt', at: '09:00' }, createTranslate('ky'))).toBe('Жабык · 09:00 ачылат');
         expect(openingStateText({ kind: 'closedToday' }, createTranslate('ky'))).toBe('Бүгүн дем алыш');
         expect(openingStateText({ kind: 'open', until: '20:00' }, createTranslate('en'))).toBe('Open until 20:00');
     });
@@ -446,10 +451,15 @@ describe('BusinessPageContent', () => {
         await waitFor(() => expect(availabilityCalls()[0][0]).toBe(`/public/availability?day=${TOMORROW}&slug=salon&branch=br-2&service=s-22&staff=st-3`));
     });
 
-    test('no free time that day names the nearest; a failed answer offers «Повторить», services still work', async () => {
+    test('no free time that day: «ближайшее» moves the panel to that day; a failed answer offers «Повторить»', async () => {
         mockApi(() => sAnswer('br-1', [], { day: TOMORROW, startAt: `${TOMORROW}T04:00:00Z` }));
         const first = renderContent();
-        expect(await screen.findByText('Сегодня мест нет · ближайшее: завтра 10:00', {}, { timeout: 5000 })).toBeTruthy();
+        expect(await screen.findByText('Сегодня мест нет', {}, { timeout: 5000 })).toBeTruthy();
+        await act(async () => {
+            fireEvent.press(screen.getByLabelText('ближайшее: завтра, 10:00'));
+        });
+        await waitFor(() => expect(availabilityCalls().some((call) => String(call[0]).includes(`day=${TOMORROW}`))).toBe(true));
+        expect(await screen.findByText('Завтра мест нет')).toBeTruthy();
         first.unmount();
 
         mockApi(() => { throw new Error('503'); });

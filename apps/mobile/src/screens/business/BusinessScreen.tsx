@@ -42,7 +42,7 @@ import {
     resolvePublicContacts,
     type BusinessPageData,
 } from './businessPageModel';
-import { useSalonAvailability, type SalonAvailabilityInput } from './salon/salonAvailability';
+import { panelStrip, useSalonAvailability, type SalonAvailabilityInput } from './salon/salonAvailability';
 import {
     groupBySpecialty,
     initialBranchId,
@@ -236,26 +236,30 @@ export function BusinessPageContent({
     const contacts = { ...businessContacts, phone: businessContacts.phone ?? business.phones?.[0] ?? null };
 
     const today = homeToday();
-    const panelDay = initialPanelDay(params.day, today);
     const paramServices = (params.service ?? []).join(',');
-    const [branchId, setBranchId] = useState<string | null>(() => initialBranchId(branches, params.branch));
+    const preticked = { serviceIds: params.service ?? [], services: data.services };
+    const [branchId, setBranchId] = useState<string | null>(() => initialBranchId(branches, params.branch, preticked));
     const [selected, setSelected] = useState<string[]>(() => {
-        const start = initialBranchId(branches, params.branch);
+        const start = initialBranchId(branches, params.branch, preticked);
         return (params.service ?? []).filter((id) => data.services.some((item) => item.id === id && item.branch_id === start));
     });
     const [staffId, setStaffId] = useState<string | null>(() => (params.staff && staff.some((person) => person.id === params.staff) ? params.staff : null));
+    // The panel day: the `day` param, else today; «ближайшее: …» moves it.
+    const [panelDay, setPanelDay] = useState(() => initialPanelDay(params.day, today));
 
     // New params on the same screen (a deep link, back from «Время» with other services): start over from them.
-    const paramsKey = `${params.branch ?? ''}|${params.staff ?? ''}|${paramServices}`;
+    const paramsKey = `${params.branch ?? ''}|${params.staff ?? ''}|${paramServices}|${params.day ?? ''}`;
     const appliedParams = useRef(paramsKey);
     useEffect(() => {
         if (appliedParams.current === paramsKey) return;
         appliedParams.current = paramsKey;
-        const start = initialBranchId(branches, params.branch);
+        const services = paramServices ? paramServices.split(',') : [];
+        const start = initialBranchId(branches, params.branch, { serviceIds: services, services: data.services });
         setBranchId(start);
-        setSelected(paramServices ? paramServices.split(',').filter((id) => data.services.some((item) => item.id === id && item.branch_id === start)) : []);
+        setSelected(services.filter((id) => data.services.some((item) => item.id === id && item.branch_id === start)));
         setStaffId(params.staff && staff.some((person) => person.id === params.staff) ? params.staff : null);
-    }, [paramsKey, paramServices, params.branch, params.staff, branches, data.services, staff]);
+        setPanelDay(initialPanelDay(params.day, homeToday()));
+    }, [paramsKey, paramServices, params.branch, params.staff, params.day, branches, data.services, staff]);
 
     // Who performs what at this branch: the flow's own reads (shared cache with «Услуга»/«Мастер»).
     const catalogue = useStaffCatalogue(hasBranches ? business.id : null);
@@ -294,7 +298,10 @@ export function BusinessPageContent({
     const panel = useSalonAvailability(hasBranches ? panelInput : null);
     const openingAnswer = useSalonAvailability(hasBranches ? openingInput : null);
     const nowMinutes = nowMinutesIn(business.tz);
-    const opening = openingAnswer.data && nowMinutes !== null ? openingStateOf(openingAnswer.data.branch.hours, nowMinutes) : null;
+    const openingRaw = openingAnswer.data && nowMinutes !== null ? openingStateOf(openingAnswer.data.branch.hours, nowMinutes) : null;
+    // «Сегодня выходной» never sits above a panel that shows free time today (as W3).
+    const todayFree = panelDay === today && panel.data ? Boolean(panelStrip(panel.data, today, today)?.cells.some(Boolean)) : false;
+    const opening = openingRaw?.kind === 'closedToday' && todayFree ? null : openingRaw;
     const stripShown = useRef(false);
     const animateStrip = !stripShown.current;
     useEffect(() => {
@@ -410,6 +417,7 @@ export function BusinessPageContent({
                         scope={scope}
                         query={panel}
                         onRetry={() => void panel.refetch()}
+                        onPickDay={setPanelDay}
                         animate={animateStrip}
                     />
                     {chosen.length === 0 ? <Text style={styles.panelHint}>{t('discovery.salon.panel.pickHint')}</Text> : null}
@@ -421,13 +429,10 @@ export function BusinessPageContent({
                 key: 'promo',
                 node: (
                     <View style={styles.blockTight}>
-                        <PromotionLine title={promotionTitle(branchPromotions[0], t)} more={branchPromotions.length > 1} onOpen={onOpenPromotions} />
+                        <PromotionLine title={promotionTitle(branchPromotions[0], t)} more={promotions.length > 1} onOpen={onOpenPromotions} />
                     </View>
                 ),
             });
-        }
-        if (onJoinQueue) {
-            blocks.push({ key: 'queue', node: <View style={styles.blockTight}><WalkInQueueEntry bizId={business.id} branchId={branchId} onJoin={onJoinQueue} /></View> });
         }
         blocks.push({
             key: 'tabs',
@@ -459,6 +464,9 @@ export function BusinessPageContent({
                 </View>
             ),
         });
+        if (onJoinQueue) {
+            blocks.push({ key: 'queue', node: <View style={styles.block}><WalkInQueueEntry bizId={business.id} branchId={branchId} onJoin={onJoinQueue} /></View> });
+        }
         if (branchStaff.length > 0) {
             blocks.push({
                 key: 'masters',

@@ -109,7 +109,7 @@ export function ServicePicker({ groups, selectedIds, blockedIds, onToggle, maste
             ) : null}
             {groups.map((group, index) => (
                 <View key={group.slug ?? 'other'} testID={`business-group-${group.slug ?? 'other'}`}>
-                    {groups.length > 1 || group.slug ? (
+                    {groups.length > 1 ? (
                         <Text style={[styles.groupLabel, index === 0 ? styles.groupLabelFirst : null]} accessibilityRole="header">
                             {group.slug ? t(`discovery.specialty.${group.slug}` as MobileI18nKey) : t('discovery.salon.group.other')}
                         </Text>

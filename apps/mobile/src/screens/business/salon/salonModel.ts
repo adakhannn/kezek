@@ -23,10 +23,16 @@ import { formatServicePrice, type BusinessPageBranch, type BusinessPageService }
 
 /**
  * The branch the page opens on: the `branch` param when the salon has it (a home row, the map, «Лучшие
- * мастера»), else the first branch by name.
+ * мастера»), else the branch of the first preticked service, else the first branch by name (as W3).
  */
-export function initialBranchId(branches: readonly BusinessPageBranch[], param: string | undefined): string | null {
+export function initialBranchId(
+    branches: readonly BusinessPageBranch[],
+    param: string | undefined,
+    preticked?: { serviceIds: readonly string[]; services: readonly Pick<BusinessPageService, 'id' | 'branch_id'>[] },
+): string | null {
     if (param && branches.some((branch) => branch.id === param)) return param;
+    const first = preticked?.services.find((service) => service.id === preticked.serviceIds[0]);
+    if (first && branches.some((branch) => branch.id === first.branch_id)) return first.branch_id;
     const sorted = [...branches].sort((a, b) => a.name.localeCompare(b.name, 'ru'));
     return sorted[0]?.id ?? null;
 }
@@ -152,12 +158,10 @@ export type OpeningState =
     | { kind: 'closedToday' }
     | { kind: 'closed' };
 
-/** «09:00» → «9:00» (the direction's «откроется в 9:00»); «20:00» stays. */
-export function shortClock(value: string): string {
-    return value.replace(/^0(\d:)/, '$1');
-}
-
-/** Whether the branch is open now by today's working intervals (business-local minutes). */
+/**
+ * Whether the branch is open now by today's working intervals (business-local minutes). Times stay
+ * two-digit («09:00»), as everywhere on the page and on the website.
+ */
 export function openingStateOf(hours: readonly HoursInterval[] | null | undefined, nowMinutes: number): OpeningState | null {
     if (!hours) return null;
     const intervals = hours
@@ -166,8 +170,8 @@ export function openingStateOf(hours: readonly HoursInterval[] | null | undefine
         .sort((a, b) => a.start - b.start);
     if (intervals.length === 0) return { kind: 'closedToday' };
     for (const interval of intervals) {
-        if (nowMinutes < interval.start) return { kind: 'opensAt', at: shortClock(interval.raw.start) };
-        if (nowMinutes < interval.end) return { kind: 'open', until: shortClock(interval.raw.end) };
+        if (nowMinutes < interval.start) return { kind: 'opensAt', at: interval.raw.start };
+        if (nowMinutes < interval.end) return { kind: 'open', until: interval.raw.end };
     }
     return { kind: 'closed' };
 }

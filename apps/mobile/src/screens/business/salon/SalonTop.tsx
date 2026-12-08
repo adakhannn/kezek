@@ -146,12 +146,15 @@ function dayWord(day: string, today: string, locale: ReturnType<typeof useLangua
 /**
  * The availability panel (direction C §5.2): «Сегодня · свободное время» with the scope on the right
  * («все мастера» → «для выбранных услуг» once services are ticked), the big strip with its axis and
- * the visible text alternative. No free time that day: «Сегодня мест нет · ближайшее: завтра 10:00».
- * Loading: a skeleton of the same shape; failed: a line with «Повторить» (the services still work).
+ * the visible text alternative. No free time that day: «Сегодня мест нет» and the text action
+ * «ближайшее: завтра, 10:00» that moves the panel to that day; nothing in 14 days: «На 2 недели
+ * вперёд мест нет». Loading: a skeleton of the same shape; failed: a line with «Повторить» (the
+ * services still work) — a failure never reads as «мест нет».
  */
-export function AvailabilityPanel({ day, today, scope, query, onRetry, animate }: {
+export function AvailabilityPanel({ day, today, scope, query, onRetry, onPickDay, animate }: {
     day: string;
     today: string;
+    onPickDay: (day: string) => void;
     /** The right-hand caption. */
     scope: string;
     query: { data?: SalonBranchAvailability; isLoading: boolean; isError: boolean };
@@ -200,14 +203,25 @@ export function AvailabilityPanel({ day, today, scope, query, onRetry, animate }
                     ? t('discovery.home.nearest.today')
                     : nearest.day === addIsoDays(today, 1)
                         ? t('discovery.home.nearest.tomorrow')
-                        : formatShortDay(nearest.day, locale, { lower: true })} ${nearest.time}`
+                        : formatShortDay(nearest.day, locale, { lower: true })}, ${nearest.time}`
                 : null;
-            body = (
-                <Text style={styles.panelText} testID="business-panel-none">
-                    {nearestText
-                        ? t('discovery.salon.panel.noneNearest', { day: word, nearest: nearestText })
-                        : t('discovery.home.nearest.none')}
-                </Text>
+            const label = nearestText ? t('discovery.salon.panel.nearestAction', { nearest: nearestText }) : null;
+            body = nearest && label ? (
+                <View style={styles.panelError} testID="business-panel-none">
+                    <Text style={styles.panelText}>{t('discovery.salon.panel.none', { day: word })}</Text>
+                    {/* Moves the panel to that day; it does not open the flow (as W3). */}
+                    <MotionPressable
+                        onPress={() => onPickDay(nearest.day)}
+                        accessibilityRole="button"
+                        accessibilityLabel={label}
+                        style={styles.textAction}
+                        testID="business-panel-nearest"
+                    >
+                        <Text style={styles.textActionLabel}>{label}</Text>
+                    </MotionPressable>
+                </View>
+            ) : (
+                <Text style={styles.panelText} testID="business-panel-none">{t('discovery.salon.panel.noneTwoWeeks')}</Text>
             );
         }
     }
