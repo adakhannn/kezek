@@ -40,7 +40,7 @@ test('a guest: the cookie decides; nothing is read from profiles', async () => {
     withUser(null);
     const profile = withProfile(null);
 
-    expect(await resolveViewerAudience()).toEqual({ audience: 'men', signedIn: false });
+    expect(await resolveViewerAudience()).toEqual({ audience: 'men', signedIn: false, asked: true });
     expect(getServiceClient).not.toHaveBeenCalled();
     expect(profile.update).not.toHaveBeenCalled();
 });
@@ -49,7 +49,14 @@ test('a guest without a choice sees everything; an unknown cookie value is ignor
     withCookie('kids');
     withUser(null);
 
-    expect(await resolveViewerAudience()).toEqual({ audience: null, signedIn: false });
+    expect(await resolveViewerAudience()).toEqual({ audience: null, signedIn: false, asked: false });
+});
+
+test('«Всем» (cookie `all`) shows everything and counts as answered', async () => {
+    withCookie('all');
+    withUser(null);
+
+    expect(await resolveViewerAudience()).toEqual({ audience: null, signedIn: false, asked: true });
 });
 
 test('a signed-in client: the profile wins over the cookie', async () => {
@@ -57,7 +64,7 @@ test('a signed-in client: the profile wins over the cookie', async () => {
     withUser('user-1');
     const profile = withProfile({ audience: 'women' });
 
-    expect(await resolveViewerAudience()).toEqual({ audience: 'women', signedIn: true });
+    expect(await resolveViewerAudience()).toEqual({ audience: 'women', signedIn: true, asked: true });
     expect(profile.update).not.toHaveBeenCalled();
 });
 
@@ -66,7 +73,7 @@ test('sign-in merge: the cookie fills an empty profile, only if it is still empt
     withUser('user-1');
     const profile = withProfile({ audience: null });
 
-    expect(await resolveViewerAudience()).toEqual({ audience: 'women', signedIn: true });
+    expect(await resolveViewerAudience()).toEqual({ audience: 'women', signedIn: true, asked: true });
     expect(profile.update).toHaveBeenCalledWith({ audience: 'women' });
     expect(profile.updateEq).toHaveBeenCalledWith('id', 'user-1');
     expect(profile.updateIs).toHaveBeenCalledWith('audience', null);
@@ -77,7 +84,7 @@ test('no cookie and an empty profile: everything, nothing written', async () => 
     withUser('user-1');
     const profile = withProfile({ audience: null });
 
-    expect(await resolveViewerAudience()).toEqual({ audience: null, signedIn: true });
+    expect(await resolveViewerAudience()).toEqual({ audience: null, signedIn: true, asked: false });
     expect(profile.update).not.toHaveBeenCalled();
 });
 
@@ -86,5 +93,5 @@ test('a failed profile read falls back to the cookie', async () => {
     withUser('user-1');
     withProfile(null, { message: 'down' });
 
-    expect(await resolveViewerAudience()).toEqual({ audience: 'men', signedIn: true });
+    expect(await resolveViewerAudience()).toEqual({ audience: 'men', signedIn: true, asked: true });
 });

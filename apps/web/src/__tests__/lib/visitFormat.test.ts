@@ -1,4 +1,4 @@
-import { formatVisitDate, formatVisitRange, formatVisitWhen } from '@shared-client/visitFormat';
+import { formatCalendarDayShort, formatVisitDate, formatVisitRange, formatVisitWhen } from '@shared-client/visitFormat';
 
 // 2026-11-27 10:00 and 11:00 in Bishkek (UTC+6).
 const START = '2026-11-27T04:00:00Z';
@@ -52,5 +52,20 @@ describe('owner visit format', () => {
             '15 янв.', '15 февр.', '15 мар.', '15 апр.', '15 мая', '15 июн.',
             '15 июл.', '15 авг.', '15 сент.', '15 окт.', '15 нояб.', '15 дек.',
         ]);
+    });
+});
+
+describe('short calendar day (home day switch, row day label)', () => {
+    test.each([
+        ['ru', 'Пт, 11 дек.'],
+        ['ky', 'Жм, 11-декабрь'],
+        ['en', 'Fri, Dec 11'],
+    ] as const)('%s', (locale, expected) => {
+        expect(formatCalendarDayShort('2026-12-11', locale, NOW)).toBe(expected);
+    });
+
+    test('another year carries the year; a malformed day is empty', () => {
+        expect(formatCalendarDayShort('2027-01-04', 'ru', NOW)).toBe('Пн, 4 янв. 2027');
+        expect(formatCalendarDayShort('11.12.2026', 'ru', NOW)).toBe('');
     });
 });

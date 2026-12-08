@@ -22,8 +22,8 @@ import { logWarn } from '@/lib/log';
 type ChoiceOptions = {
     initial: ClientAudience | null;
     signedIn: boolean;
-    /** Called after the choice is saved (a server page refreshes itself). */
-    onChanged?: (value: ClientAudience) => void;
+    /** Called after the choice is saved (a server page refreshes itself); null = «Всем». */
+    onChanged?: (value: ClientAudience | null) => void;
 };
 
 export function useAudienceChoice({ initial, signedIn, onChanged }: ChoiceOptions) {
@@ -43,12 +43,13 @@ export function useAudienceChoice({ initial, signedIn, onChanged }: ChoiceOption
         if (initial && readAudienceCookie() !== initial) writeAudienceCookie(initial);
     }, [initial]);
 
-    const choose = useCallback(async (value: ClientAudience) => {
+    /** A side, or null for «Всем» (saved as the cookie value `all`, so the first-visit question stays answered). */
+    const choose = useCallback(async (value: ClientAudience | null) => {
         const previous = audience;
         const previousCookie = readAudienceCookie();
         setAudience(value);
         setFailed(false);
-        writeAudienceCookie(value);
+        writeAudienceCookie(value ?? 'all');
         if (signedIn) {
             setSaving(true);
             try {

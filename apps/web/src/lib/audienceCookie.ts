@@ -19,8 +19,11 @@ export function readAudienceCookie(): ClientAudience | null {
     return null;
 }
 
-/** Saves the side for one year; null removes the cookie (everything is shown again). */
-export function writeAudienceCookie(value: ClientAudience | null): void {
+/**
+ * Saves the side for one year; 'all' saves «Всем» (everything is shown and the first-visit question is
+ * not asked again); null removes the cookie (everything is shown, the question comes back).
+ */
+export function writeAudienceCookie(value: ClientAudience | 'all' | null): void {
     if (typeof document === 'undefined') return;
     try {
         document.cookie = value

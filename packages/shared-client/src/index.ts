@@ -120,6 +120,7 @@ export type { DateLocale, PriceRange } from './formatters';
 
 // Формат визита владельца: «27 нояб. • 10:00–11:00»
 export {
+    formatCalendarDayShort,
     formatVisitDate,
     formatVisitRange,
     formatVisitTime,

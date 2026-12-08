@@ -59,6 +59,26 @@ export function formatVisitDate(
     return showYear ? `${dayMonth} ${year}` : dayMonth;
 }
 
+/** Short weekdays, Sunday first (`Date#getUTCDay`). Kyrgyz as in the web and app calendars. */
+const RU_WEEKDAYS_SHORT = ['Вс', 'Пн', 'Вт', 'Ср', 'Чт', 'Пт', 'Сб'] as const;
+const KY_WEEKDAYS_SHORT = ['Жк', 'Дш', 'Шш', 'Шр', 'Бш', 'Жм', 'Иш'] as const;
+const EN_WEEKDAYS_SHORT = ['Sun', 'Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat'] as const;
+
+/**
+ * A calendar day «YYYY-MM-DD» (already business-local, e.g. Asia/Bishkek) as «Пт, 11 дек.»
+ * (ky «Жм, 11-декабрь», en «Fri, Dec 11»): the third segment of the home day switch and the nearest
+ * day under a salon row (direction C §3.2, §3.3). The day part is `formatVisitDate`, so it reads the
+ * same as every visit date. Empty for a malformed day.
+ */
+export function formatCalendarDayShort(day: string, locale: VisitLocale, now: Date = new Date()): string {
+    if (!/^\d{4}-\d{2}-\d{2}$/.test(day)) return '';
+    // Noon UTC is the same calendar day in every zone from UTC−11 to UTC+11 (Bishkek is UTC+6).
+    const instant = new Date(`${day}T12:00:00Z`);
+    if (Number.isNaN(instant.getTime())) return '';
+    const weekdays = locale === 'ky' ? KY_WEEKDAYS_SHORT : locale === 'en' ? EN_WEEKDAYS_SHORT : RU_WEEKDAYS_SHORT;
+    return `${weekdays[instant.getUTCDay()]}, ${formatVisitDate(instant, locale, 'UTC', now)}`;
+}
+
 /** «10:00–11:00»; without an end (or a broken one) just «10:00». */
 export function formatVisitRange(
     start: string | Date,

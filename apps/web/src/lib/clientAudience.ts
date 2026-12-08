@@ -27,12 +27,18 @@ export type ViewerAudience = {
     audience: ClientAudience | null;
     /** Whether the viewer is signed in (the switch then also saves to the profile). */
     signedIn: boolean;
+    /**
+     * Whether the viewer has answered «Кому подбираем салоны?»: a side, or «Всем» (the cookie value
+     * `all`, direction C home). False shows the first-visit question.
+     */
+    asked: boolean;
 };
 
-async function readAudienceCookie(): Promise<ClientAudience | null> {
+/** The cookie: a side, `all` («Всем», chosen on purpose) or nothing. */
+async function readAudienceCookie(): Promise<ClientAudience | 'all' | null> {
     try {
         const value = (await cookies()).get(AUDIENCE_COOKIE)?.value;
-        return isClientAudience(value) ? value : null;
+        return isClientAudience(value) || value === 'all' ? value : null;
     } catch {
         return null;
     }
@@ -43,7 +49,9 @@ async function readAudienceCookie(): Promise<ClientAudience | null> {
  * then filters by what this browser chose instead of failing.
  */
 export async function resolveViewerAudience(): Promise<ViewerAudience> {
-    const cookieAudience = await readAudienceCookie();
+    const cookieValue = await readAudienceCookie();
+    const cookieAudience = cookieValue === 'all' ? null : cookieValue;
+    const cookieAsked = cookieValue !== null;
     let userId: string | null = null;
     try {
         const supabase = await createSupabaseServerClient();
@@ -51,16 +59,16 @@ export async function resolveViewerAudience(): Promise<ViewerAudience> {
         userId = data.user?.id ?? null;
     } catch (error) {
         logWarn('ClientAudience', 'Could not read the session; using the cookie choice', error);
-        return { audience: cookieAudience, signedIn: false };
+        return { audience: cookieAudience, signedIn: false, asked: cookieAsked };
     }
-    if (!userId) return { audience: cookieAudience, signedIn: false };
+    if (!userId) return { audience: cookieAudience, signedIn: false, asked: cookieAsked };
 
     try {
         const admin = getServiceClient();
         const { data, error } = await admin.from('profiles').select('audience').eq('id', userId).maybeSingle();
         if (error) throw error;
         const profileAudience = data?.audience;
-        if (isClientAudience(profileAudience)) return { audience: profileAudience, signedIn: true };
+        if (isClientAudience(profileAudience)) return { audience: profileAudience, signedIn: true, asked: true };
         if (data && cookieAudience) {
             // Sign-in merge: the guest's choice fills an empty profile, never replaces one.
             const { error: updateError } = await admin
@@ -73,5 +81,5 @@ export async function resolveViewerAudience(): Promise<ViewerAudience> {
     } catch (error) {
         logWarn('ClientAudience', 'Could not read the profile choice; using the cookie', error);
     }
-    return { audience: cookieAudience, signedIn: true };
+    return { audience: cookieAudience, signedIn: true, asked: cookieAsked };
 }

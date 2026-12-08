@@ -85,8 +85,20 @@ export async function listPublicSpecialties({
 }): Promise<{ ok: true; data: PublicSpecialty[] } | { ok: false; error: unknown; message: string }> {
     const bookable = await loadBookableBusinessIds(supabase, audience);
     if (!bookable.ok) return { ok: false, error: bookable.error, message: LOAD_FAILED };
-    if (!bookable.ids.length) return { ok: true, data: [] };
-    const result = await loadSpecialtyServices(supabase, bookable.ids, null);
+    return specialtiesAmong(supabase, bookable.ids, audience);
+}
+
+/**
+ * The specialties of `bizIds` (already the bookable ids for `audience`), as listPublicSpecialties
+ * answers them. The website home calls it with the bookable list it has already loaded.
+ */
+export async function specialtiesAmong(
+    supabase: DbTableClient,
+    bizIds: string[],
+    audience: ClientAudience | null,
+): Promise<{ ok: true; data: PublicSpecialty[] } | { ok: false; error: unknown; message: string }> {
+    if (!bizIds.length) return { ok: true, data: [] };
+    const result = await loadSpecialtyServices(supabase, bizIds, null);
     if (!result.ok) return { ok: false, error: result.error, message: LOAD_FAILED };
 
     const bySlug = new Map<string, { sort: number; salons: Set<string> }>();

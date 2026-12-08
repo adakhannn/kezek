@@ -1,5 +1,5 @@
 /** @jest-environment jsdom */
-import { act, fireEvent, render, screen } from '@testing-library/react';
+import { act, fireEvent, render, screen, within } from '@testing-library/react';
 
 import { ru } from '@/app/_components/i18n/dictionaries';
 import { useLanguage } from '@/app/_components/i18n/LanguageProvider';
@@ -8,7 +8,8 @@ import Home from '@/app/page';
 import { resolveViewerAudience } from '@/lib/clientAudience';
 import { createSupabaseServerClient } from '@/lib/supabaseHelpers';
 
-// «Для кого» on the home catalog (docs/AUDIENCE_SPLIT.md).
+// «Для кого» on home C (docs/AUDIENCE_SPLIT.md; direction §5.1 item 3): the first-visit question, then
+// the «Женщинам ▾» dropdown with Женщинам / Мужчинам / Всем.
 const mockRefresh = jest.fn();
 jest.mock('next/navigation', () => ({ useRouter: () => ({ replace: jest.fn(), push: jest.fn(), refresh: mockRefresh }) }));
 jest.mock('@/app/_components/i18n/LanguageProvider', () => ({ useLanguage: jest.fn() }));
@@ -16,10 +17,6 @@ jest.mock('@/app/_components/i18n/server', () => ({ getServerLocale: jest.fn(), 
 jest.mock('@/lib/supabaseHelpers', () => ({ createSupabaseServerClient: jest.fn() }));
 jest.mock('@/lib/clientAudience', () => ({ resolveViewerAudience: jest.fn() }));
 jest.mock('@/lib/analyticsTrackEvent', () => ({ HomeViewTracker: () => null }));
-jest.mock('@/lib/publicCategoryLabels', () => ({
-    loadPublicCategoryLabels: jest.fn().mockResolvedValue({}),
-    publicCategoryLabel: (_labels: unknown, value: string) => value,
-}));
 
 function responseQuery(data: unknown[], count?: number) {
     const result = Promise.resolve({ data, count, error: null });
@@ -42,65 +39,92 @@ function setup(businesses: unknown[]) {
     return rpc;
 }
 
-const salon = { id: 'b1', slug: 'b1', name: 'Barber', address: null, phones: [], contact_phone: null, categories: [], rating_score: null };
+const salon = { id: 'b1', slug: 'b1', name: 'Barber', address: null, review_avg: null, review_count: 0 };
 
+let fetchMock: jest.Mock;
 beforeEach(() => {
     jest.clearAllMocks();
     document.cookie = 'kezek_audience=; path=/; max-age=0';
-    global.fetch = jest.fn().mockResolvedValue({ ok: true });
+    // Availability is not part of these cases: it fails and rows stay without times.
+    fetchMock = jest.fn(async (url: string) => (url.startsWith('/api/profile/audience')
+        ? { ok: true, status: 200, json: async () => ({ ok: true }) }
+        : { ok: false, status: 503, json: async () => ({ ok: false }) }));
+    global.fetch = fetchMock as unknown as typeof fetch;
 });
 
-it('without a choice: the whole catalog and the first-visit card; a choice is saved in the cookie', async () => {
-    (resolveViewerAudience as jest.Mock).mockResolvedValue({ audience: null, signedIn: false });
+async function renderHome(params: Record<string, string> = {}) {
+    render(await Home({ searchParams: Promise.resolve(params) }));
+    await act(async () => { await Promise.resolve(); });
+}
+
+it('first visit: the whole catalogue and the question; an answer is saved in the cookie and replaces it', async () => {
+    (resolveViewerAudience as jest.Mock).mockResolvedValue({ audience: null, signedIn: false, asked: false });
     const rpc = setup([salon]);
 
-    render(await Home({ searchParams: Promise.resolve({}) }));
+    await renderHome();
 
     expect(rpc).toHaveBeenCalledWith('public_bookable_business_ids');
-    expect(screen.getByTestId('audience-prompt').textContent).toContain(ru['audience.prompt.title']);
-    await act(async () => { fireEvent.click(screen.getByRole('button', { name: ru['audience.option.men'] })); });
+    const prompt = screen.getByTestId('audience-prompt');
+    expect(prompt.textContent).toContain(ru['audience.prompt.title']);
+    expect(screen.queryByTestId('audience-dropdown')).toBeNull();
+    await act(async () => { fireEvent.click(within(prompt).getByRole('button', { name: ru['audience.option.men'] })); });
     expect(document.cookie).toContain('kezek_audience=men');
     // A guest has no profile to save to.
-    expect(global.fetch).not.toHaveBeenCalled();
+    expect(fetchMock).not.toHaveBeenCalledWith('/api/profile/audience', expect.anything());
     expect(mockRefresh).toHaveBeenCalled();
+    expect(screen.queryByTestId('audience-prompt')).toBeNull();
+    expect(screen.getByTestId('audience-dropdown').textContent).toBe(ru['audience.option.men']);
 });
 
-it('with a side: the list is narrowed in SQL and the switch replaces the card', async () => {
-    (resolveViewerAudience as jest.Mock).mockResolvedValue({ audience: 'men', signedIn: true });
+it('«Всем» on the first visit is remembered as `all`, so the question is not asked again', async () => {
+    (resolveViewerAudience as jest.Mock).mockResolvedValue({ audience: null, signedIn: false, asked: false });
+    setup([salon]);
+
+    await renderHome();
+    await act(async () => { fireEvent.click(screen.getByRole('button', { name: ru['audience.option.all'] })); });
+
+    expect(document.cookie).toContain('kezek_audience=all');
+    expect(screen.getByTestId('audience-dropdown').textContent).toBe(ru['audience.option.all']);
+});
+
+it('with a side: the list is narrowed in SQL; the dropdown sheet switches it and saves the profile', async () => {
+    (resolveViewerAudience as jest.Mock).mockResolvedValue({ audience: 'men', signedIn: true, asked: true });
     const rpc = setup([salon]);
 
-    render(await Home({ searchParams: Promise.resolve({}) }));
+    await renderHome();
 
     expect(rpc).toHaveBeenCalledWith('public_bookable_business_ids_for', { p_audience: 'men' });
     expect(screen.queryByTestId('audience-prompt')).toBeNull();
-    const men = screen.getByRole('button', { name: ru['audience.option.men'] });
-    expect(men.getAttribute('aria-pressed')).toBe('true');
+    fireEvent.click(screen.getByTestId('audience-dropdown'));
+    const sheet = screen.getByRole('dialog', { name: ru['audience.prompt.title'] });
+    expect(within(sheet).getByRole('radio', { name: ru['audience.option.men'] }).getAttribute('aria-checked')).toBe('true');
+    await act(async () => { fireEvent.click(within(sheet).getByRole('radio', { name: ru['audience.option.all'] })); });
 
-    // A signed-in client's switch also saves to the profile.
-    await act(async () => { fireEvent.click(screen.getByRole('button', { name: ru['audience.option.women'] })); });
-    expect(global.fetch).toHaveBeenCalledWith('/api/profile/audience', expect.objectContaining({ method: 'POST', body: JSON.stringify({ audience: 'women' }) }));
+    expect(fetchMock).toHaveBeenCalledWith('/api/profile/audience', expect.objectContaining({ method: 'POST', body: JSON.stringify({ audience: null }) }));
+    expect(document.cookie).toContain('kezek_audience=all');
 });
 
-it('a failed profile save undoes the switch: cookie and highlight go back, no refresh', async () => {
-    (resolveViewerAudience as jest.Mock).mockResolvedValue({ audience: 'men', signedIn: true });
+it('a failed profile save undoes the switch and says so, without a refresh', async () => {
+    (resolveViewerAudience as jest.Mock).mockResolvedValue({ audience: 'men', signedIn: true, asked: true });
     setup([salon]);
     document.cookie = 'kezek_audience=men; path=/';
-    global.fetch = jest.fn().mockResolvedValue({ ok: false, status: 500 });
+    fetchMock.mockImplementation(async () => ({ ok: false, status: 500, json: async () => ({ ok: false }) }));
 
-    render(await Home({ searchParams: Promise.resolve({}) }));
-    await act(async () => { fireEvent.click(screen.getByRole('button', { name: ru['audience.option.women'] })); });
+    await renderHome();
+    fireEvent.click(screen.getByTestId('audience-dropdown'));
+    await act(async () => { fireEvent.click(screen.getByRole('radio', { name: ru['audience.option.women'] })); });
 
     expect(document.cookie).toContain('kezek_audience=men');
-    expect(screen.getByRole('button', { name: ru['audience.option.men'] }).getAttribute('aria-pressed')).toBe('true');
-    expect(screen.getByRole('alert').textContent).toBe(ru['audience.saveError']);
+    expect(screen.getByTestId('audience-dropdown').textContent).toBe(ru['audience.option.men']);
+    expect(screen.getByText(ru['audience.saveError'])).toBeTruthy();
     expect(mockRefresh).not.toHaveBeenCalled();
 });
 
 it('an empty side says so and offers the other side', async () => {
-    (resolveViewerAudience as jest.Mock).mockResolvedValue({ audience: 'men', signedIn: false });
+    (resolveViewerAudience as jest.Mock).mockResolvedValue({ audience: 'men', signedIn: false, asked: true });
     setup([]);
 
-    render(await Home({ searchParams: Promise.resolve({}) }));
+    await renderHome();
 
     const empty = screen.getByTestId('audience-empty');
     expect(empty.textContent).toContain(ru['audience.empty.men']);
@@ -108,11 +132,13 @@ it('an empty side says so and offers the other side', async () => {
     expect(document.cookie).toContain('kezek_audience=women');
 });
 
-it('a search with no result keeps the usual empty state', async () => {
-    (resolveViewerAudience as jest.Mock).mockResolvedValue({ audience: 'men', signedIn: false });
+it('a search with no result is «Ничего не нашли», not the side message', async () => {
+    (resolveViewerAudience as jest.Mock).mockResolvedValue({ audience: 'men', signedIn: false, asked: true });
     setup([]);
 
-    render(await Home({ searchParams: Promise.resolve({ q: 'zzz' }) }));
+    await renderHome({ q: 'zzz' });
 
     expect(screen.queryByTestId('audience-empty')).toBeNull();
+    expect(screen.getByText(ru['home.empty.title'])).toBeTruthy();
+    expect(screen.getByText(ru['home.search.hint'])).toBeTruthy();
 });
