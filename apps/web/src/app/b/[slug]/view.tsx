@@ -1,18 +1,32 @@
 'use client';
 
-import { salonSideFor } from '@shared-client/audience';
+import { formatFreeRanges, freeRanges } from '@shared-client/availability';
+import { formatVisitWhen } from '@shared-client/visitFormat';
 import { usePathname, useRouter, useSearchParams } from 'next/navigation';
 import { useEffect, useMemo, useRef, useState } from 'react';
 
-import { visibleBookingServices } from './bookingAudience';
-import { BOOKING_STRIP_DAYS, bookingStripDays, filterStaffForServices, servicesWithStaff, staffForBranch, workingDaysOf } from './bookingSelection';
+import { bookingStripDays, filterStaffForServices, servicesWithStaff, staffForBranch, workingDaysOf } from './bookingSelection';
 import { AuthChoiceModal } from './components/AuthChoiceModal';
 import { GuestBookingModal } from './components/GuestBookingModal';
 import { BookingFlowFrame } from './flow/BookingFlowFrame';
-import { BranchStep, MasterStep, ServiceStep } from './flow/ChoiceSteps';
+import { BranchSheet, MasterSheet, SHEET_CLOSE_DELAY_MS, StepNotice, type BranchOption } from './flow/ChoiceSteps';
 import { ReviewStep } from './flow/ReviewStep';
 import { ExistingVisitsNotice, NearestDayButton, slotKey, TimeStep } from './flow/TimeStep';
-import { dayName, servicesSummary, whenLine, type FlowLocale } from './flow/bookingFormat';
+import { dayName, priceLabel, whenLine, type FlowLocale } from './flow/bookingFormat';
+import {
+    dayHeading,
+    dayStripItems,
+    durationText,
+    freeCountText,
+    liveStrip,
+    monthCaption,
+    nearestOpenDay,
+    nothingInRibbon,
+    openingDay,
+    salonPageHref,
+    slotsForGrid,
+    TIME_STEP_DAYS,
+} from './flow/timeStepModel';
 import { useBookingAvailabilityRefresh } from './hooks/useBookingAvailabilityRefresh';
 import { useBookingCreation } from './hooks/useBookingCreation';
 import { useBranchPromotions, useClientBookings, useServiceStaff } from './hooks/useBookingData';
@@ -22,31 +36,32 @@ import { useBookingSlotsState } from './hooks/useBookingSlotsState';
 import { BOOKING_STEP, useBookingSteps } from './hooks/useBookingSteps';
 import { useBookingViewerMeta } from './hooks/useBookingViewerMeta';
 import { useBookingWindowLocations } from './hooks/useBookingWindowLocations';
+import { useDayCounts } from './hooks/useDayCounts';
 import { useGuestBooking } from './hooks/useGuestBooking';
 import { useNearestFreeDayAfter, useNearestSlotDay } from './hooks/useNearestSlotDay';
 import { useServicesFilter } from './hooks/useServicesFilter';
 import { useTemporaryTransfers } from './hooks/useTemporaryTransfers';
-import { WalkInQueueBlock } from './queue/WalkInQueueBlock';
+import { mapServicesToBranch } from './salon/salonModel';
 import type { Data, ServiceStaffRow, Slot } from './types';
 
-import { AudienceSalonHint, AudienceSwitch, useAudienceChoice } from '@/app/_components/AudienceControls';
 import { useLanguage } from '@/app/_components/i18n/LanguageProvider';
 import { AlertBanner } from '@/components/ui/AlertBanner';
+import { Button } from '@/components/ui/Button';
+import type { ChoiceChip } from '@/components/ui/ChoiceChips';
 import { ConfirmDialog } from '@/components/ui/ConfirmDialog';
 import { ToastContainer } from '@/components/ui/Toast';
+import { buttonStyles } from '@/components/ui/buttonStyles';
 import { useToast } from '@/hooks/useToast';
 import { trackBookingFlowStep } from '@/lib/analyticsTrackEvent';
+import { bookingCountForm } from '@/lib/bookingCountForm';
 import { getSessionId, trackFunnelEvent } from '@/lib/funnelEvents';
-import { formatStaffName } from '@/lib/i18nHelpers';
-import { logDebug, logError, logWarn } from '@/lib/log';
+import { formatStaffName, getServiceName } from '@/lib/i18nHelpers';
+import { logError, logWarn } from '@/lib/log';
 import { shortAddress } from '@/lib/shortAddress';
 import { dateAtTz, getBusinessTimezone, toLabel } from '@/lib/time';
 
 /** What the form made of a «Записаться снова» link (see the check below). */
 type RebookVerdict = 'slots' | 'choose_staff' | 'business_page';
-
-/** Branch and master steps move on by themselves this long after the tap (client design §4.4). */
-const AUTO_ADVANCE_MS = 180;
 
 /** The chosen free time, valid only for the choices it was picked with (`sig`). */
 type SlotChoice = { sig: string; startAt: string; staffId: string };
@@ -55,35 +70,34 @@ function nextDayOf(day: string): string {
     return new Date(Date.parse(`${day}T00:00:00Z`) + 86_400_000).toISOString().slice(0, 10);
 }
 
-function daysBetween(from: string, to: string): number {
-    return Math.round((Date.parse(`${to}T00:00:00Z`) - Date.parse(`${from}T00:00:00Z`)) / 86_400_000);
-}
-
 /**
- * The public booking flow (client design §4.4, D1): Филиал (skipped with one branch) → Услуга →
- * Мастер → Время (day strip and free times) → Проверка. The review step is the only confirmation;
- * a created booking opens its page with «Вы записаны». Booking rules, RPCs and the API are as before.
+ * The public booking flow of direction C (docs/design/CLIENT_DESIGN_DIRECTION.md §4, §5.3, §5.4).
+ * Services are chosen on the salon page; the flow is «Время» (chips for services, master and branch, the
+ * 14-day ribbon with free-time counts, the strip and the free times) → «Проверка» (the only confirmation)
+ * → «Вы записаны» on the booking page. A link without services goes to the salon page. Booking rules,
+ * slot reads, RPCs and the create call are as before.
  */
 export default function BookingForm({ data }: { data: Data }) {
     const { biz, branches, services: allServices, staff } = data;
     const { t, locale } = useLanguage();
     const flowLocale = locale as FlowLocale;
-    // «Для кого» (docs/AUDIENCE_SPLIT.md): the form offers the services for the client's side or for
-    // everyone. It is a visibility choice: the switch shows the other side, the server books any service.
-    const { audience, choose: chooseAudience, saving: audienceSaving } = useAudienceChoice({
-        initial: data.viewerAudience ?? null,
-        signedIn: !!data.viewerSignedIn,
-    });
-    const showAudienceSwitch = allServices.some((service) => service.audience && service.audience !== 'all');
     const toast = useToast();
     const searchParams = useSearchParams();
     const router = useRouter();
     const pathname = usePathname();
-    const showBranchStep = branches.length > 1;
-
-    const formatBranchName = (name: string) => formatStaffName(name, locale);
-
+    const severalBranches = branches.length > 1;
+    const formatName = (name: string) => formatStaffName(name, locale);
     const { isAuthed } = useBookingViewerMeta(biz.id);
+
+    // The link as it came (direction §4.2), read once: the URL is rewritten as the client moves.
+    const [entry] = useState(() => ({
+        services: [...new Set(searchParams.getAll('service'))],
+        branch: searchParams.get('branch'),
+        staff: searchParams.get('staff'),
+        step: Number(searchParams.get('step')),
+    }));
+    // Old links, promotions «Записаться», the map, «Лучшие мастера»: no services → the salon page.
+    const noServicesLink = entry.services.length === 0;
 
     const {
         branchId,
@@ -98,7 +112,7 @@ export default function BookingForm({ data }: { data: Data }) {
         setDay,
         setServiceIds,
         setStaffId,
-        staffId,
+        staffId: rawStaffId,
     } = useBookingSelectionState({
         bizId: biz.id,
         bizTz: biz.tz,
@@ -107,37 +121,26 @@ export default function BookingForm({ data }: { data: Data }) {
         services: allServices,
         staff,
     });
+    // «Любой мастер» whenever no master was preset (direction §4.4).
+    const staffId = rawStaffId || 'any';
+    const anyMaster = staffId === 'any';
     // «Записаться снова» (docs/REBOOK.md): a completed visit's preset arrives as `?rebook=1` with branch,
-    // services and, while the master still takes them online, the master. Read once: the URL is
-    // rewritten as the client moves through the steps.
+    // services and, while the master still takes them online, the master.
     const [rebookLink] = useState(() => ({
         active: searchParams.get('rebook') === '1',
-        hasDay: searchParams.has('day'),
         staffId: searchParams.get('staff') ?? '',
         serviceIds: [...new Set(searchParams.getAll('service'))],
     }));
     const [rebookVerdict, setRebookVerdict] = useState<RebookVerdict | null>(null);
     const rebookChecked = !rebookLink.active || rebookVerdict !== null;
-    const rebookStaffNotice = rebookVerdict === 'choose_staff';
-    // Services for the client's side or for everyone, plus those already chosen (a link, a restored
-    // selection): a requested service of the other side is kept, not silently dropped.
-    const services = useMemo(
-        () => visibleBookingServices(allServices, audience, serviceIds),
-        [allServices, audience, serviceIds],
-    );
-    const salonSide = serviceIds.length > 0
-        ? null
-        : salonSideFor(biz.audience, allServices.map((service) => service.audience), audience);
+    const rebookStaffNotice = rebookVerdict === 'choose_staff' && anyMaster;
 
     const { data: branchPromotions = [], error: branchPromotionsError } = useBranchPromotions(branchId || null);
     useEffect(() => {
         // Promotions stay optional on this page, but a failed load is reported, not silently lost (FE-08).
         if (branchPromotionsError) logWarn('Booking', 'Branch promotions failed to load; they are hidden', branchPromotionsError);
     }, [branchPromotionsError]);
-    const selectedBranch = useMemo(
-        () => branches.find((branch) => branch.id === branchId) ?? null,
-        [branchId, branches],
-    );
+    const selectedBranch = useMemo(() => branches.find((branch) => branch.id === branchId) ?? null, [branchId, branches]);
 
     const staffIds = useMemo(() => staff.map((person) => person.id), [staff]);
     const {
@@ -165,43 +168,29 @@ export default function BookingForm({ data }: { data: Data }) {
 
     const businessTz = getBusinessTimezone(biz.tz);
 
-    // The day strip: 30 days from today (further when a link asks for a later day), within the horizon.
-    const stripDays = useMemo(
-        () => bookingStripDays(todayStr, maxStr, Math.max(BOOKING_STRIP_DAYS, dayStr >= todayStr ? daysBetween(todayStr, dayStr) + 1 : 0)),
-        [todayStr, maxStr, dayStr],
-    );
-    const windowLocations = useBookingWindowLocations(biz.id, todayStr, stripDays[stripDays.length - 1] ?? todayStr);
+    // The ribbon: today and the next 13 days (package S looks no further).
+    const dates = useMemo(() => bookingStripDays(todayStr, maxStr, TIME_STEP_DAYS), [todayStr, maxStr]);
+    const lastDate = dates[dates.length - 1] ?? todayStr;
+    const windowLocations = useBookingWindowLocations(biz.id, todayStr, lastDate);
     const staffAtBranch = useMemo(
         () => (branchId ? staffForBranch(staff, branchId, windowLocations.answer?.locations ?? []) : []),
         [staff, branchId, windowLocations.answer],
     );
 
-    // «Услуга»: the branch's services someone there performs. «Мастер»: who performs every chosen one.
+    // The branch's services someone there performs; the masters who perform every chosen one.
     const servicesAtBranch = useMemo(() => {
-        const atBranch = services.filter((service) => service.branch_id === branchId);
+        const atBranch = allServices.filter((service) => service.branch_id === branchId);
         return serviceStaff ? servicesWithStaff(atBranch, serviceStaff, staffAtBranch) : atBranch;
-    }, [services, branchId, serviceStaff, staffAtBranch]);
+    }, [allServices, branchId, serviceStaff, staffAtBranch]);
     const masters = useMemo(
         () => (serviceStaff ? filterStaffForServices(staffAtBranch, serviceStaff, serviceIds) : []),
         [serviceStaff, staffAtBranch, serviceIds],
     );
-    const servicesReady = serviceIds.length > 0 && serviceIds.every((id) => servicesAtBranch.some((service) => service.id === id));
-    const staffReady = staffId === 'any' ? masters.length > 0 : masters.some((member) => member.id === staffId);
 
-    const { temporaryTransfers } = useTemporaryTransfers({
-        branchId,
-        bizId: biz.id,
-        staff,
-        dayStr,
-    });
-
-    const staffForSchedule = useMemo(
-        () => staff.map((person) => ({ id: person.id, branch_id: person.branch_id })),
-        [staff],
-    );
-
+    const { temporaryTransfers } = useTemporaryTransfers({ branchId, bizId: biz.id, staff, dayStr });
+    const staffForSchedule = useMemo(() => staff.map((person) => ({ id: person.id, branch_id: person.branch_id })), [staff]);
     const servicesFiltered = useServicesFilter({
-        services,
+        services: allServices,
         staffId,
         branchId,
         dayStr,
@@ -216,6 +205,8 @@ export default function BookingForm({ data }: { data: Data }) {
         isAuthed,
         businessTz,
     );
+
+    const flowReady = restoredFromStorage && rebookChecked && !serviceStaffLoading && !windowLocations.loading && !!branchId;
 
     const { refreshSlots, slots, slotsError, slotsLoading, hasMore, loadingMore, loadMore, moreError } = useBookingSlotsState({
         bizId: biz.id,
@@ -300,26 +291,7 @@ export default function BookingForm({ data }: { data: Data }) {
         },
     });
 
-    const stepFromUrl = searchParams.get('step');
-    const initialStep = useMemo(() => {
-        const parsed = stepFromUrl ? parseInt(stepFromUrl, 10) : NaN;
-        return Number.isFinite(parsed) ? Math.min(5, Math.max(1, parsed)) : 1;
-    }, [stepFromUrl]);
-
-    const flowReady = restoredFromStorage && rebookChecked && !serviceStaffLoading && !windowLocations.loading;
-    // Until the selection (link, saved choice, the only branch) and the data the steps check have
-    // arrived, a step shows its loading state, never an empty list or «На этот день мест нет».
-    const stepBodyLoading = !flowReady || !branchId;
-    const steps = useBookingSteps({
-        showBranchStep,
-        branchId,
-        servicesReady,
-        staffReady,
-        slotReady,
-        ready: flowReady,
-        t,
-        initialStep,
-    });
+    const steps = useBookingSteps({ slotReady, ready: flowReady, t, initialStep: entry.step });
     const { step } = steps;
 
     function redirectToAuth() {
@@ -344,10 +316,10 @@ export default function BookingForm({ data }: { data: Data }) {
     }
 
     // «Записаться снова»: once the link is restored and the master's services are known, the preset is
-    // checked the way the server did — no service left → the business page; the master gone, hidden
-    // from online booking, moved or no longer doing every service → choose a master. The verdict is
-    // taken once, during render (React re-renders before committing).
-    if (rebookLink.active && rebookVerdict === null && restoredFromStorage && !serviceStaffLoading) {
+    // checked the way the server did — no service left → the salon page; the master gone, hidden from
+    // online booking, moved or no longer doing every service → «Любой мастер» with a notice. The verdict
+    // is taken once, during render (React re-renders before committing).
+    if (rebookLink.active && rebookVerdict === null && restoredFromStorage && !serviceStaffLoading && branchId) {
         const available = rebookLink.serviceIds.filter((id) =>
             allServices.some((service) => service.id === id && service.branch_id === branchId));
         // The link's master, not the current choice: the selection hook's one-time URL restore can be
@@ -365,153 +337,154 @@ export default function BookingForm({ data }: { data: Data }) {
         if (kind !== 'business_page' && (available.length !== serviceIds.length || available.some((id, index) => serviceIds[index] !== id))) {
             setServiceIds(available);
         }
-        if (kind === 'slots' && staffId !== linkStaffId) setStaffId(linkStaffId);
-        // Without a master the flow stops at «Мастер» by itself.
-        if (kind === 'choose_staff' && staffId) setStaffId('');
+        if (kind === 'slots' && rawStaffId !== linkStaffId) setStaffId(linkStaffId);
+        if (kind === 'choose_staff') setStaffId('any');
     }
+
+    // The choice as the flow can book it, once everything it depends on is known: services offered at the
+    // branch (none left → the salon page), a master who does them all (else «Любой мастер»).
+    let leaveForServices = noServicesLink || rebookVerdict === 'business_page';
+    if (flowReady && !leaveForServices) {
+        const valid = serviceIds.filter((id) => servicesAtBranch.some((service) => service.id === id));
+        if (valid.length === 0) leaveForServices = true;
+        else if (valid.length !== serviceIds.length) setServiceIds(valid);
+        if (!anyMaster && serviceStaff && !masters.some((member) => member.id === staffId)) setStaffId('any');
+    }
+    const leaveHref = salonPageHref({
+        slug: biz.slug,
+        branchId: branches.some((branch) => branch.id === (branchId || entry.branch)) ? (branchId || entry.branch) : null,
+        serviceIds: [],
+        staffId: rebookVerdict === 'business_page' ? null : entry.staff,
+    });
     useEffect(() => {
-        if (rebookVerdict === 'business_page') router.replace(`/b/${encodeURIComponent(biz.slug)}`);
-    }, [rebookVerdict, router, biz.slug]);
+        if (leaveForServices) router.replace(leaveHref);
+    }, [leaveForServices, leaveHref, router]);
 
     // The time chosen before sign-in comes back with the rest of the selection. These one-time
     // adjustments run during render, like the rebook verdict (React re-renders before committing).
     const [restoredSlotApplied, setRestoredSlotApplied] = useState(false);
-    const [dayTouched, setDayTouched] = useState(() => searchParams.has('day'));
     if (restoredFromStorage && restoredSlot && !restoredSlotApplied) {
         setRestoredSlotApplied(true);
         setSlotChoice({ sig: slotSig, startAt: restoredSlot.startAt, staffId: restoredSlot.staffId });
-        setDayTouched(true);
     }
 
-    // «Время» opens on a day with free time: the master's nearest one (the rebook search), or the first
-    // day someone works for «Любой мастер». A day from a link or a restored choice is kept.
+    // ---------- the day ribbon (direction §3.6) ----------
+    const countsInput = flowReady && !leaveForServices && serviceIds.length > 0
+        ? { branchId, serviceIds, staffId: anyMaster ? null : staffId, from: todayStr, days: dates.length }
+        : null;
+    const dayCounts = useDayCounts(countsInput);
+    const counts = dayCounts.counts;
+    const workingDays = useMemo(
+        () => workingDaysOf(windowLocations.answer, branchId, anyMaster ? masters.map((member) => member.id) : [staffId]),
+        [windowLocations.answer, branchId, anyMaster, staffId, masters],
+    );
+    const isDayOff = (date: string) => !!workingDays && !workingDays.has(date);
+
+    // «Записаться снова» opens on the master's nearest day with free time (the same search as before);
+    // without S counts, a chosen master's nearest day is searched the same way.
+    const [nearestApplied, setNearestApplied] = useState(false);
     const nearest = useNearestSlotDay({
-        enabled: step === BOOKING_STEP.time && !dayTouched && rebookChecked && !!staffId && staffId !== 'any',
+        enabled: flowReady && !anyMaster && !restoredSlotApplied && (rebookVerdict === 'slots' || dayCounts.failed),
         bizId: biz.id,
         branchId,
         staffId,
         serviceIds,
         totalDurationMin: totalDuration,
         fromDay: todayStr,
-        maxDay: maxStr,
+        maxDay: lastDate,
     });
-    if (!dayTouched && nearest.status !== 'idle' && nearest.status !== 'searching') {
-        setDayTouched(true);
+    const searchingNearest = nearest.status === 'searching';
+    if (!nearestApplied && (nearest.status === 'found' || nearest.status === 'none')) {
+        setNearestApplied(true);
         if (nearest.day && nearest.day !== dayStr) setDay(dateAtTz(nearest.day, '00:00', businessTz));
     }
 
-    const workingDays = useMemo(
-        () => workingDaysOf(
-            windowLocations.answer,
-            branchId,
-            staffId === 'any' ? masters.map((member) => member.id) : staffId ? [staffId] : null,
-        ),
-        [windowLocations.answer, branchId, staffId, masters],
-    );
-    if (!dayTouched && step === BOOKING_STEP.time && staffId === 'any' && !windowLocations.loading) {
-        setDayTouched(true);
-        const first = workingDays ? stripDays.find((item) => workingDays.has(item)) : undefined;
-        if (first && first !== dayStr) setDay(dateAtTz(first, '00:00', businessTz));
+    // With counts: the carried day when it has free time, else the first day with free time; again after
+    // the master or the branch changes. A time restored after sign-in keeps its day.
+    const [openedFor, setOpenedFor] = useState<string | null>(null);
+    if (counts && dayCounts.key && openedFor !== dayCounts.key && !searchingNearest) {
+        setOpenedFor(dayCounts.key);
+        const next = restoredSlotApplied && openedFor === null ? null : openingDay(dates, dayStr, counts);
+        if (next && next !== dayStr) setDay(dateAtTz(next, '00:00', businessTz));
     }
-
-    // An empty day: the master's next day with free time, or the next working day for «Любой мастер».
-    const dayEmpty = step === BOOKING_STEP.time && dayTouched && !slotsLoading && !slotsError && slots.length === 0 && !hasMore;
-    const nearestAfter = useNearestFreeDayAfter({
-        enabled: dayEmpty && staffId !== 'any',
-        bizId: biz.id,
-        branchId,
-        staffId,
-        serviceIds,
-        totalDurationMin: totalDuration,
-        fromDay: dayStr ? nextDayOf(dayStr) : '',
-        maxDay: maxStr,
-    });
-    const nextWorkingDay = stripDays.find((item) => item > dayStr && (!workingDays || workingDays.has(item)));
+    // Without counts (S failed) and «Любой мастер»: the first day someone works, as before.
+    const [fallbackApplied, setFallbackApplied] = useState(false);
+    if (dayCounts.failed && anyMaster && !fallbackApplied && !windowLocations.loading && !restoredSlotApplied) {
+        setFallbackApplied(true);
+        if (!dates.includes(dayStr) || isDayOff(dayStr)) {
+            const first = dates.find((date) => !isDayOff(date));
+            if (first && first !== dayStr) setDay(dateAtTz(first, '00:00', businessTz));
+        }
+    }
+    const daySettled = restoredSlotApplied
+        || (counts !== null && openedFor === dayCounts.key)
+        || (dayCounts.failed && (anyMaster ? fallbackApplied : nearestApplied || nearest.status === 'idle'));
 
     useEffect(() => {
-        // Do not overwrite the return URL with the initial empty render.
-        if (!restoredFromStorage) return;
+        // Do not overwrite the return URL with the initial empty render or a link that leaves.
+        if (!restoredFromStorage || leaveForServices) return;
         const next = new URLSearchParams();
         next.set('step', String(step));
         if (branchId) next.set('branch', branchId);
         if (dayStr) next.set('day', dayStr);
-        if (staffId) next.set('staff', staffId);
-        if (serviceIds.length > 0) {
-            serviceIds.forEach((id) => next.append('service', id));
-        }
-        const query = next.toString();
-        router.replace(query ? `${pathname}?${query}` : pathname, { scroll: false });
-    }, [restoredFromStorage, step, branchId, dayStr, staffId, serviceIds, pathname, router]);
+        next.set('staff', staffId);
+        serviceIds.forEach((id) => next.append('service', id));
+        router.replace(`${pathname}?${next.toString()}`, { scroll: false });
+    }, [restoredFromStorage, leaveForServices, step, branchId, dayStr, staffId, serviceIds, pathname, router]);
 
-    const advanceTimer = useRef<ReturnType<typeof setTimeout> | null>(null);
+    // ---------- sheets ----------
+    const [sheet, setSheet] = useState<'master' | 'branch' | null>(null);
+    const closeTimer = useRef<ReturnType<typeof setTimeout> | null>(null);
     useEffect(() => () => {
-        if (advanceTimer.current) clearTimeout(advanceTimer.current);
+        if (closeTimer.current) clearTimeout(closeTimer.current);
     }, []);
-    const advanceLater = (from: typeof step, to: typeof step) => {
-        if (advanceTimer.current) clearTimeout(advanceTimer.current);
-        advanceTimer.current = setTimeout(() => steps.goForward(from, to), AUTO_ADVANCE_MS);
+    const closeSoon = () => {
+        if (closeTimer.current) clearTimeout(closeTimer.current);
+        closeTimer.current = setTimeout(() => setSheet(null), SHEET_CLOSE_DELAY_MS);
     };
 
-    const handleBranchSelect = (id: string) => {
-        setBranchId(id);
-        trackBookingFlowStep({ bizId: biz.id, branchId: id, step: 'branch' });
-        trackFunnelEvent({
-            event_type: 'branch_select',
-            source: 'public',
-            biz_id: biz.id,
-            branch_id: id,
-            session_id: getSessionId(),
-        });
-        advanceLater(BOOKING_STEP.branch, BOOKING_STEP.service);
-    };
-
-    const handleServiceToggle = (id: string) => {
-        const next = serviceIds.includes(id)
-            ? serviceIds.filter((currentId) => currentId !== id)
-            : [...serviceIds, id];
-
-        setServiceIds(next);
-        logDebug('Booking', 'Service toggled', { serviceId: id, next });
-        trackBookingFlowStep({
-            bizId: biz.id,
-            branchId: branchId || undefined,
-            step: 'service',
-            serviceId: id,
-        });
-        trackFunnelEvent({
-            event_type: 'service_select',
-            source: 'public',
-            biz_id: biz.id,
-            branch_id: branchId || null,
-            service_id: id,
-            service_ids: next,
-            services_count: next.length,
-            staff_id: staffId === 'any' ? null : staffId || null,
-            session_id: getSessionId(),
-        });
-    };
+    const branchOptions = useMemo<BranchOption[]>(() => branches.flatMap((branch) => {
+        if (branch.id === branchId) return [{ branch, serviceIds: [...serviceIds] }];
+        const mapped = mapServicesToBranch(serviceIds, allServices, branch.id);
+        return mapped.length === serviceIds.length && mapped.length > 0 ? [{ branch, serviceIds: mapped }] : [];
+    }), [branches, branchId, serviceIds, allServices]);
 
     const handleStaffSelect = (id: string) => {
-        setStaffId(id);
-        trackBookingFlowStep({
-            bizId: biz.id,
-            branchId: branchId || undefined,
-            step: 'staff',
-            staffId: id === 'any' ? null : id,
-        });
-        trackFunnelEvent({
-            event_type: 'staff_select',
-            source: 'public',
-            biz_id: biz.id,
-            branch_id: branchId || null,
-            staff_id: id === 'any' ? null : id,
-            session_id: getSessionId(),
-        });
-        advanceLater(BOOKING_STEP.master, BOOKING_STEP.time);
+        if (id !== staffId) {
+            setStaffId(id);
+            trackBookingFlowStep({ bizId: biz.id, branchId: branchId || undefined, step: 'staff', staffId: id === 'any' ? null : id });
+            trackFunnelEvent({
+                event_type: 'staff_select',
+                source: 'public',
+                biz_id: biz.id,
+                branch_id: branchId || null,
+                staff_id: id === 'any' ? null : id,
+                session_id: getSessionId(),
+            });
+        }
+        closeSoon();
+    };
+
+    const handleBranchSelect = (option: BranchOption) => {
+        if (option.branch.id !== branchId && option.serviceIds.length > 0) {
+            const keepStaff = staffId;
+            // The same services at that branch; a master who does not work there becomes «Любой мастер».
+            setBranchId(option.branch.id);
+            setServiceIds(option.serviceIds);
+            setStaffId(keepStaff);
+            trackBookingFlowStep({ bizId: biz.id, branchId: option.branch.id, step: 'branch' });
+            trackFunnelEvent({
+                event_type: 'branch_select',
+                source: 'public',
+                biz_id: biz.id,
+                branch_id: option.branch.id,
+                session_id: getSessionId(),
+            });
+        }
+        closeSoon();
     };
 
     const handleDaySelect = (nextDay: string) => {
-        setDayTouched(true);
         setDay(dateAtTz(nextDay, '00:00', businessTz));
         trackBookingFlowStep({ bizId: biz.id, branchId: branchId || undefined, step: 'date' });
     };
@@ -527,140 +500,181 @@ export default function BookingForm({ data }: { data: Data }) {
             service_id: serviceIds[0] || null,
             service_ids: serviceIds,
             services_count: serviceIds.length,
-            staff_id: slot.staff_id || (staffId === 'any' ? null : staffId || null),
+            staff_id: slot.staff_id || (anyMaster ? null : staffId),
             slot_start_at: slot.start_at,
             session_id: getSessionId(),
         });
     };
 
-    const hasChoice = serviceIds.length > 0 || !!staffId || !!selectedSlot || (showBranchStep && !!branchId);
+    // ---------- navigation ----------
+    /** The salon page with this choice preticked (services chip, «Изменить» on Услуга, «Назад» on «Время»). */
+    const servicesHref = salonPageHref({ slug: biz.slug, branchId, serviceIds, staffId, day: dayStr });
+    const goToServices = () => router.push(servicesHref);
+    const hasChoice = serviceIds.length > 0 || !!selectedSlot;
     const leaveFlow = () => router.push(`/b/${encodeURIComponent(biz.slug)}`);
     const requestClose = () => {
         if (hasChoice) setExitOpen(true);
         else leaveFlow();
     };
     const handleBack = () => {
-        if (!steps.goPrev()) requestClose();
+        if (!steps.goPrev()) goToServices();
     };
 
-    const selectedEnd = selectedSlot ? new Date(Date.parse(selectedSlot.startAt) + totalDuration * 60_000).toISOString() : null;
-    const selectedWhen = selectedSlot ? whenLine(dayStr, selectedSlot.startAt, totalDuration > 0 ? selectedEnd : null, businessTz, flowLocale) : '';
-    const firstStepExtras = (
-        // «Живая очередь» (docs/WALK_IN_QUEUE.md §11): on the first step, only when the salon has it on.
-        <WalkInQueueBlock
-            bizId={biz.id}
-            slug={biz.slug}
-            timezone={biz.tz}
-            branches={branches}
-            services={allServices}
-            staff={staff}
-            signedIn={isAuthed || Boolean(data.viewerSignedIn)}
-        />
-    );
+    // ---------- «Время» ----------
+    const shown = useMemo(() => slotsForGrid(slots, anyMaster), [slots, anyMaster]);
+    const timeLoading = !flowReady || slotsLoading || dayCounts.loading || searchingNearest || !daySettled;
+    const live = dayStr && !timeLoading && !hasMore && !slotsError ? { day: dayStr, count: shown.length } : null;
+    const ribbon = dayStripItems({ dates, today: todayStr, locale: flowLocale, t, counts, isDayOff, live });
+    const dayCount = counts?.get(dayStr);
+    const countLabel = timeLoading || shown.length === 0
+        ? null
+        : hasMore
+            ? (dayCount?.count ? freeCountText(dayCount.count, flowLocale, t) : null)
+            : freeCountText(shown.length, flowLocale, t);
+    const strip = useMemo(() => {
+        if (timeLoading || shown.length === 0 || !dayStr) return null;
+        const built = liveStrip(shown.map((slot) => slot.start_at), dayCount?.window, dayStr, businessTz);
+        if (!built) return null;
+        return { ...built, label: formatFreeRanges(freeRanges(built.mask, built.window), (key) => t(key)) };
+    }, [timeLoading, shown, dayCount, dayStr, businessTz, t]);
 
-    let content: React.ReactNode = null;
-    let footer: Parameters<typeof BookingFlowFrame>[0]['footer'] = null;
-    if (step === BOOKING_STEP.branch) {
-        content = (
-            <BranchStep branches={branches} selectedId={branchId} onSelect={handleBranchSelect} formatName={formatBranchName} t={t}>
-                {firstStepExtras}
-            </BranchStep>
+    const chosenNames = selectedServices.map((service) => getServiceName(service, flowLocale));
+    const masterName = anyMaster ? null : formatName(staff.find((person) => person.id === staffId)?.full_name ?? '');
+    const servicesChipLabel = selectedServices.length === 1
+        ? chosenNames[0]
+        : t(`booking.flow.services.${bookingCountForm(selectedServices.length, flowLocale)}`, '{count}').replace('{count}', String(selectedServices.length));
+    const durationLabel = totalDuration > 0 ? durationText(totalDuration, t) : undefined;
+    const masterChipLabel = masterName || t('booking.step3.anyMaster', 'Любой мастер');
+    const servicesHint = t('booking.chips.servicesHint', 'Вернуться к выбору услуг');
+    const masterHint = t('booking.chips.masterHint', 'Выбрать мастера');
+    const branchHint = t('booking.chips.branchHint', 'Выбрать филиал');
+    const chips: ChoiceChip[] = [
+        {
+            key: 'services',
+            label: servicesChipLabel,
+            detail: durationLabel,
+            onPress: goToServices,
+            ariaLabel: `${[servicesChipLabel, durationLabel].filter(Boolean).join(' ')}. ${servicesHint}`,
+        },
+        {
+            key: 'master',
+            label: masterChipLabel,
+            menu: true,
+            onPress: () => setSheet('master'),
+            ariaLabel: `${masterChipLabel}. ${masterHint}`,
+        },
+        ...(severalBranches && selectedBranch ? [{
+            key: 'branch',
+            label: formatName(selectedBranch.name),
+            menu: true,
+            onPress: () => setSheet('branch'),
+            ariaLabel: `${formatName(selectedBranch.name)}. ${branchHint}`,
+        }] : []),
+    ];
+
+    // An empty day: no master for these services, nothing in two weeks, or the nearest day with free time.
+    const dayEmpty = step === BOOKING_STEP.time && !timeLoading && !slotsError && shown.length === 0 && !hasMore;
+    const nearestAfter = useNearestFreeDayAfter({
+        enabled: dayEmpty && !counts && !anyMaster,
+        bizId: biz.id,
+        branchId,
+        staffId,
+        serviceIds,
+        totalDurationMin: totalDuration,
+        fromDay: dayStr ? nextDayOf(dayStr) : '',
+        maxDay: lastDate,
+    });
+    const salonPhone = selectedBranch?.contact_phone || biz.contact_phone || biz.phones?.[0] || null;
+    let emptyContent: React.ReactNode;
+    if (serviceStaff && masters.length === 0) {
+        emptyContent = (
+            <StepNotice
+                message={t('booking.flow.noMasters', 'Сейчас нет мастера, который делает все выбранные услуги. Уберите одну из услуг.')}
+                action={<Button type="button" size="sm" variant="outline" onClick={goToServices}>{t('booking.flow.backToServices', 'К услугам')}</Button>}
+                testId="booking-no-masters"
+            />
         );
-    } else if (step === BOOKING_STEP.service) {
-        const header = (
-            <>
-                {showAudienceSwitch ? (
-                    <AudienceSwitch value={audience} onChange={(value) => void chooseAudience(value)} disabled={audienceSaving} className="w-full sm:w-auto" />
+    } else if (nothingInRibbon(dates, counts)) {
+        emptyContent = (
+            <div className="space-y-3" data-testid="booking-none-soon">
+                <p className="kz-type-body-strong text-[var(--text-primary)]" aria-live="polite">{t('booking.time.noneTwoWeeks', 'На 2 недели вперёд мест нет')}</p>
+                {!anyMaster ? (
+                    <Button type="button" variant="outline" onClick={() => setSheet('master')} data-testid="booking-other-master">
+                        {t('booking.time.otherMaster', 'Выбрать другого мастера')}
+                    </Button>
+                ) : salonPhone ? (
+                    <a href={`tel:${salonPhone.replace(/[^\d+]/g, '')}`} className={buttonStyles({ variant: 'outline' })} data-testid="booking-call-salon">
+                        {t('booking.time.callSalon', 'Позвонить в салон')}
+                    </a>
                 ) : null}
-                {!showBranchStep ? firstStepExtras : null}
+            </div>
+        );
+    } else {
+        let action: React.ReactNode = null;
+        const nextOpen = counts ? nearestOpenDay(dates, dayStr, counts) : null;
+        if (nextOpen) {
+            action = <NearestDayButton day={nextOpen} onSelect={handleDaySelect} locale={flowLocale} t={t} />;
+        } else if (!counts && anyMaster) {
+            const nextWorkingDay = dates.find((item) => item > dayStr && !isDayOff(item));
+            if (nextWorkingDay) {
+                action = <NearestDayButton day={nextWorkingDay} onSelect={handleDaySelect} locale={flowLocale} t={t} label={t('booking.time.nextDay', 'Следующий день')} />;
+            }
+        } else if (!counts && nearestAfter.status === 'searching') {
+            action = <p className="kz-type-callout text-[var(--text-secondary)]" aria-live="polite">{t('booking.rebook.searching', 'Ищем ближайшее свободное время…')}</p>;
+        } else if (!counts && nearestAfter.status === 'found' && nearestAfter.day) {
+            action = <NearestDayButton day={nearestAfter.day} onSelect={handleDaySelect} locale={flowLocale} t={t} />;
+        } else if (!counts && nearestAfter.status === 'none') {
+            action = <p className="kz-type-callout text-[var(--text-secondary)]">{t('booking.rebook.nothingSoon', 'В ближайшие две недели у мастера нет свободного времени. Выберите другой день или другого мастера.')}</p>;
+        }
+        emptyContent = (
+            <>
+                <p className="kz-type-body-strong text-[var(--text-primary)]" aria-live="polite">{t('booking.time.noSlots', 'На этот день мест нет')}</p>
+                {action}
             </>
         );
-        content = salonSide ? (
-            <div className="space-y-4">
-                {header}
-                <AudienceSalonHint side={salonSide} onSwitch={(value) => void chooseAudience(value)} />
-            </div>
-        ) : (
-            <ServiceStep
-                services={servicesAtBranch}
-                selectedIds={serviceIds}
-                onToggle={handleServiceToggle}
-                loading={stepBodyLoading}
-                failed={serviceStaffFailed}
-                onRetry={() => void refetchServiceStaff()}
-                locale={flowLocale}
-                t={t}
-                header={header}
-            />
-        );
-        footer = {
-            summary: selectedServices.length > 0
-                ? servicesSummary(selectedServices.length, totalDuration, totalPriceFrom, totalPriceTo, t, flowLocale)
-                : t('booking.flow.chooseService', 'Выберите хотя бы одну услугу'),
-            label: t('booking.flow.next', 'Дальше'),
-            disabled: !servicesReady,
-            // A master chosen on the salon page who does these services skips «Мастер».
-            onClick: () => steps.goForward(BOOKING_STEP.service, staffReady ? BOOKING_STEP.time : BOOKING_STEP.master),
-            testId: 'booking-next',
-        };
-    } else if (step === BOOKING_STEP.master) {
-        content = (
-            <MasterStep
-                masters={masters}
-                selectedId={staffId}
-                onSelect={handleStaffSelect}
-                loading={stepBodyLoading}
-                failed={serviceStaffFailed}
-                onRetry={() => void refetchServiceStaff()}
-                onBackToServices={() => steps.goToStep(BOOKING_STEP.service)}
-                notice={rebookStaffNotice && !staffId ? (
-                    <AlertBanner variant="warning" compact message={t('booking.rebook.staffUnavailable', 'Мастер больше не принимает онлайн — выберите другого')} />
-                ) : null}
-                locale={flowLocale}
-                t={t}
-            />
-        );
-    } else if (step === BOOKING_STEP.time) {
-        const searching = nearest.status === 'searching';
-        let emptyDayAction: React.ReactNode = null;
-        if (staffId === 'any') {
-            if (nextWorkingDay) {
-                emptyDayAction = <NearestDayButton day={nextWorkingDay} onSelect={handleDaySelect} locale={flowLocale} t={t} label={t('booking.time.nextDay', 'Следующий день')} />;
-            }
-        } else if (nearestAfter.status === 'searching') {
-            emptyDayAction = <p className="text-sm text-[var(--text-secondary)]" aria-live="polite">{t('booking.rebook.searching', 'Ищем ближайшее свободное время…')}</p>;
-        } else if (nearestAfter.status === 'found' && nearestAfter.day) {
-            emptyDayAction = <NearestDayButton day={nearestAfter.day} onSelect={handleDaySelect} locale={flowLocale} t={t} />;
-        } else if (nearestAfter.status === 'none') {
-            emptyDayAction = <p className="text-sm text-[var(--text-secondary)]">{t('booking.rebook.nothingSoon', 'В ближайшие две недели у мастера нет свободного времени. Выберите другой день или другого мастера.')}</p>;
-        }
+    }
+
+    const price = priceLabel(totalPriceFrom, totalPriceTo, t);
+    const selectedEnd = selectedSlot ? new Date(Date.parse(selectedSlot.startAt) + totalDuration * 60_000).toISOString() : null;
+    const selectedWhen = selectedSlot ? whenLine(dayStr, selectedSlot.startAt, totalDuration > 0 ? selectedEnd : null, businessTz, flowLocale) : '';
+
+    let content: React.ReactNode;
+    let footer: Parameters<typeof BookingFlowFrame>[0]['footer'];
+    if (step === BOOKING_STEP.time) {
         content = (
             <TimeStep
-                days={stripDays}
-                todayStr={todayStr}
+                chips={chips}
+                monthCaption={monthCaption(dates, flowLocale)}
+                days={ribbon}
                 selectedDay={dayStr}
-                workingDays={workingDays}
                 onSelectDay={handleDaySelect}
-                slots={slots}
+                countsLoading={dayCounts.loading}
+                heading={dayStr ? dayHeading(dayStr, flowLocale) : null}
+                countLabel={countLabel}
+                strip={strip}
+                slots={shown}
                 selectedKey={selectedSlot ? slotKey({ start_at: selectedSlot.startAt, staff_id: selectedSlot.staffId }) : null}
                 onSelectSlot={handleSlotSelect}
-                loading={stepBodyLoading || slotsLoading || searching || (!dayTouched && staffId === 'any')}
+                loading={timeLoading}
                 error={slotsError}
                 onRetry={retryAvailability}
-                anyMaster={staffId === 'any'}
+                anyMaster={anyMaster}
                 staff={staff}
                 timezone={businessTz}
                 hasMore={hasMore}
                 loadingMore={loadingMore}
                 moreError={moreError}
                 onLoadMore={loadMore}
-                emptyDayAction={emptyDayAction}
+                empty={emptyContent}
                 notices={(
                     <>
+                        {rebookStaffNotice ? (
+                            <AlertBanner variant="warning" compact message={t('booking.rebook.staffUnavailable', 'Мастер больше не принимает онлайн — выберите другого')} />
+                        ) : null}
                         {rebookLink.active && nearest.status === 'found' && nearest.day === dayStr ? (
                             <AlertBanner variant="success" compact message={t('booking.rebook.foundDay', 'Ближайшее свободное время — {day}').replace('{day}', dayName(dayStr, flowLocale))} />
                         ) : null}
-                        {rebookLink.active && nearest.status === 'none' ? (
+                        {rebookLink.active && rebookVerdict === 'slots' && nearest.status === 'none' ? (
                             <AlertBanner variant="warning" compact message={t('booking.rebook.nothingSoon', 'В ближайшие две недели у мастера нет свободного времени. Выберите другой день или другого мастера.')} />
                         ) : null}
                         {isAuthed && !clientBookingsLoading ? (
@@ -677,8 +691,13 @@ export default function BookingForm({ data }: { data: Data }) {
                 t={t}
             />
         );
+        const assigned = slotMaster ? formatName(slotMaster.full_name) : null;
         footer = {
-            summary: selectedSlot ? selectedWhen : t('booking.flow.chooseTime', 'Выберите время'),
+            open: !!selectedSlot,
+            regionLabel: t('booking.time.summaryRegion', 'Выбранное время'),
+            title: selectedSlot ? formatVisitWhen(selectedSlot.startAt, selectedEnd, flowLocale, businessTz) : null,
+            trailing: price,
+            subtitle: [chosenNames.join(', '), assigned].filter(Boolean).join(' · '),
             label: t('booking.flow.next', 'Дальше'),
             disabled: !slotReady,
             onClick: steps.goNext,
@@ -694,12 +713,19 @@ export default function BookingForm({ data }: { data: Data }) {
                 priceTo={totalPriceTo}
                 master={slotMaster}
                 salonName={biz.name}
-                branchName={selectedBranch ? formatBranchName(selectedBranch.name) : null}
+                branchName={selectedBranch ? formatName(selectedBranch.name) : null}
                 branchAddress={shortAddress(selectedBranch?.address ?? biz.address)}
-                canChangeBranch={showBranchStep}
-                onChange={(row) => steps.goToStep(
-                    row === 'when' ? BOOKING_STEP.time : row === 'service' ? BOOKING_STEP.service : row === 'master' ? BOOKING_STEP.master : BOOKING_STEP.branch,
-                )}
+                canChangeBranch={severalBranches && branchOptions.length > 1}
+                onChange={(row) => {
+                    // Direction §4.3: Когда → «Время»; Услуга → the salon page; Мастер / Где → «Время» with the sheet.
+                    if (row === 'service') {
+                        goToServices();
+                        return;
+                    }
+                    steps.goToTime();
+                    if (row === 'master') setSheet('master');
+                    if (row === 'where') setSheet('branch');
+                }}
                 promotions={branchPromotions}
                 guestNote={isAuthed ? null : t('booking.review.guestNote', 'После «Записаться» войдите в аккаунт или продолжите без регистрации — понадобятся имя и телефон.')}
                 locale={flowLocale}
@@ -707,6 +733,8 @@ export default function BookingForm({ data }: { data: Data }) {
             />
         );
         footer = {
+            open: true,
+            regionLabel: t('booking.step.review', 'Проверка'),
             label: t('booking.flow.book', 'Записаться'),
             loading: bookingLoading,
             disabled: !selectedSlot,
@@ -717,13 +745,18 @@ export default function BookingForm({ data }: { data: Data }) {
         };
     }
 
+    if (leaveForServices) {
+        // On its way to the salon page: nothing to choose here.
+        return <div className="min-h-screen bg-[var(--surface-canvas)]" data-testid="booking-redirect" aria-busy="true" />;
+    }
+
     return (
         <>
             <BookingFlowFrame
                 title={steps.label}
                 position={steps.position}
                 total={steps.total}
-                context={[biz.name, selectedBranch ? formatBranchName(selectedBranch.name) : null].filter(Boolean).join(' · ')}
+                context={[biz.name, selectedBranch ? formatName(selectedBranch.name) : null].filter(Boolean).join(' · ')}
                 onBack={handleBack}
                 onClose={requestClose}
                 stepKey={step}
@@ -732,6 +765,30 @@ export default function BookingForm({ data }: { data: Data }) {
             >
                 {content}
             </BookingFlowFrame>
+
+            <MasterSheet
+                open={sheet === 'master'}
+                onClose={() => setSheet(null)}
+                masters={masters}
+                selectedId={staffId}
+                onSelect={handleStaffSelect}
+                loading={serviceStaffLoading}
+                failed={serviceStaffFailed}
+                onRetry={() => void refetchServiceStaff()}
+                formatName={formatName}
+                t={t}
+            />
+            {severalBranches ? (
+                <BranchSheet
+                    open={sheet === 'branch'}
+                    onClose={() => setSheet(null)}
+                    options={branchOptions}
+                    selectedId={branchId}
+                    onSelect={handleBranchSelect}
+                    formatName={formatName}
+                    t={t}
+                />
+            ) : null}
 
             <ConfirmDialog
                 open={exitOpen}

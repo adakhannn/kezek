@@ -28,7 +28,7 @@ test.describe('Полный цикл бронирования', () => {
         }).toPass({ timeout: 20_000 });
         await expect(page.getByTestId('choose-time-desktop')).toBeVisible();
         await page.getByTestId('choose-time-desktop').click();
-        await expect(page).toHaveURL(new RegExp(`/b/${slug}/booking\\?branch=.+&service=.+&staff=any.*&step=4`), { timeout: 30_000 });
+        await expect(page).toHaveURL(new RegExp(`/b/${slug}/booking\\?(.+&)?branch=.+&service=`), { timeout: 30_000 });
         await expect(page.getByTestId('booking-step-title')).toHaveText('Время', { timeout: 30_000 });
         await expect(page.getByTestId('booking-context')).toContainText('E2E Филиал Центр');
     });

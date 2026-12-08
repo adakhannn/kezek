@@ -60,11 +60,21 @@ export function parseSalonParams(params: RawParams): SalonParams {
     };
 }
 
-/** The branch the page opens on: the link's branch, else the first by name (direction §5.2). */
-export function defaultBranchId(branches: readonly SalonBranch[], requested: string | null, locale = 'ru'): string | null {
+/**
+ * The branch the page opens on (direction §5.2): the link's branch, else the first branch by name that
+ * has a bookable service (a salon never opens on an empty branch), else the first by name. `services`
+ * is the salon's list of bookable services; without it only the name order counts.
+ */
+export function defaultBranchId(
+    branches: readonly SalonBranch[],
+    requested: string | null,
+    locale = 'ru',
+    services: readonly Pick<SalonService, 'branch_id'>[] = [],
+): string | null {
     if (requested && branches.some((branch) => branch.id === requested)) return requested;
     const sorted = [...branches].sort((a, b) => a.name.localeCompare(b.name, locale));
-    return sorted[0]?.id ?? null;
+    const withServices = sorted.find((branch) => services.some((service) => service.branch_id === branch.id));
+    return (withServices ?? sorted[0])?.id ?? null;
 }
 
 // ---------- services ----------
@@ -185,8 +195,8 @@ export function selectionTotals(selected: readonly SalonService[]): { from: numb
 // ---------- the «Выбрать время» link ----------
 
 /**
- * The flow link (direction §4.2): branch, the services, the master or «Любой мастер», the day. Until W4
- * the flow still has the master step, so «Любой мастер» is passed explicitly and `step=4` opens «Время».
+ * The flow link (direction §4.2): branch, the services, the master (none = «Любой мастер»), the day. The
+ * flow opens on «Время» whenever the link has services (W4).
  */
 export function chooseTimeHref({
     slug,
@@ -204,9 +214,8 @@ export function chooseTimeHref({
     const params = new URLSearchParams();
     params.set('branch', branchId);
     for (const id of serviceIds) params.append('service', id);
-    params.set('staff', staffId || 'any');
+    if (staffId) params.set('staff', staffId);
     if (day) params.set('day', day);
-    params.set('step', '4');
     return `/b/${slug}/booking?${params.toString()}`;
 }
 

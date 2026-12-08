@@ -1,9 +1,9 @@
 /** @jest-environment jsdom */
-import { fireEvent, render, screen } from '@testing-library/react';
+import { fireEvent, render, screen, within } from '@testing-library/react';
 import type { ComponentProps } from 'react';
 
 import { en, ky, ru } from '@/app/_components/i18n/dictionaries';
-import { MasterStep } from '@/app/b/[slug]/flow/ChoiceSteps';
+import { MasterSheet } from '@/app/b/[slug]/flow/ChoiceSteps';
 import { ExistingVisitsNotice, slotsForGrid, TimeStep } from '@/app/b/[slug]/flow/TimeStep';
 
 const dictionaries = { ru, ky, en } as const;
@@ -19,10 +19,18 @@ const staff = [
 
 function props(overrides: Partial<ComponentProps<typeof TimeStep>> = {}): ComponentProps<typeof TimeStep> {
     return {
-        days: ['2035-01-01', '2035-01-02', '2035-01-03'], todayStr: '2035-01-01', selectedDay: '2035-01-01',
-        workingDays: null, onSelectDay: jest.fn(), slots, selectedKey: null, onSelectSlot: jest.fn(),
+        chips: [{ key: 'services', label: 'Haircut', detail: '1 h', onPress: jest.fn() }],
+        monthCaption: 'January',
+        days: [
+            { key: '2035-01-01', weekday: 'Mon', day: '1', count: 2, ariaLabel: 'Today, Mon, 1 January, 2 free slots' },
+            { key: '2035-01-02', weekday: 'Tue', day: '2', disabled: true, ariaLabel: 'Tue, 2 January, day off' },
+        ],
+        selectedDay: '2035-01-01', onSelectDay: jest.fn(), countsLoading: false,
+        heading: 'Monday, January 1', countLabel: '2 slots', strip: null,
+        slots, selectedKey: null, onSelectSlot: jest.fn(),
         loading: false, error: null, onRetry: jest.fn(), anyMaster: false, staff, timezone: 'Asia/Bishkek',
-        hasMore: false, loadingMore: false, moreError: null, onLoadMore: jest.fn(), locale: 'en', t: tFor('en'),
+        hasMore: false, loadingMore: false, moreError: null, onLoadMore: jest.fn(),
+        empty: <p>Nothing here</p>, locale: 'en', t: tFor('en'),
         ...overrides,
     };
 }
@@ -34,30 +42,36 @@ test('«any master» shows one button per time; a chosen master keeps every slot
 
 test('a time of «any master» names who serves it and selects that master', () => {
     const onSelectSlot = jest.fn();
-    render(<TimeStep {...props({ anyMaster: true, onSelectSlot })} />);
+    render(<TimeStep {...props({ anyMaster: true, slots: slotsForGrid(slots, true), onSelectSlot })} />);
     const buttons = screen.getAllByTestId('time-slot');
     expect(buttons).toHaveLength(1);
-    expect(buttons[0].getAttribute('aria-label')).toBe('10:00, First Staff');
+    expect(buttons[0].getAttribute('aria-label')).toBe('10:00, with First Staff');
     fireEvent.click(buttons[0]);
     expect(onSelectSlot).toHaveBeenCalledWith(slots[0]);
 });
 
-test('the slots are grouped by part of the day in the business zone', () => {
-    render(<TimeStep {...props()} />);
+test('chips, the month, the ribbon and the day heading with its count', () => {
+    const onSelectDay = jest.fn();
+    render(<TimeStep {...props({ onSelectDay })} />);
+    expect(within(screen.getByTestId('choice-chips')).getByRole('button').textContent).toBe('Haircut 1 h');
+    expect(screen.getByTestId('booking-month').textContent).toBe('January');
+    expect(screen.getByTestId('booking-day-heading').textContent).toBe('Monday, January 1');
+    expect(screen.getByTestId('booking-day-count').textContent).toBe('2 slots');
+    expect(screen.getByRole('radio', { name: 'Today, Mon, 1 January, 2 free slots' }).getAttribute('aria-checked')).toBe('true');
+    const off = screen.getByRole('radio', { name: 'Tue, 2 January, day off' });
+    expect(off.hasAttribute('disabled')).toBe(true);
+    fireEvent.click(off);
+    expect(onSelectDay).not.toHaveBeenCalled();
+});
+
+test('the slots are grouped by part of the day in the business zone, with the strip above', () => {
+    render(<TimeStep {...props({ strip: { mask: '0011000000000000', window: { start: '09:00', end: '13:00' }, nowPosition: null, label: 'Free 10:00–11:00' } })} />);
     expect(screen.getByText(en['booking.time.morning'])).toBeTruthy();
     expect(screen.queryByText(en['booking.time.evening'])).toBeNull();
+    expect(screen.getByText('Free 10:00–11:00')).toBeTruthy();
 });
 
-test('a day off is disabled and says so; an unknown schedule disables nothing', () => {
-    const { rerender } = render(<TimeStep {...props({ workingDays: new Set(['2035-01-01', '2035-01-03']) })} />);
-    const off = screen.getByRole('radio', { name: 'Tue, 2 January, no free time' });
-    expect(off.hasAttribute('disabled')).toBe(true);
-    expect(screen.getByRole('radio', { name: 'Today, Mon, 1 January' }).getAttribute('aria-checked')).toBe('true');
-    rerender(<TimeStep {...props({ workingDays: null })} />);
-    expect(screen.getByRole('radio', { name: 'Tue, 2 January' }).hasAttribute('disabled')).toBe(false);
-});
-
-test('loading, error with retry, and an empty day with its action', () => {
+test('loading, error with retry, and an empty day with what the caller offers', () => {
     const onRetry = jest.fn();
     const { rerender } = render(<TimeStep {...props({ loading: true })} />);
     expect(screen.getByTestId('booking-slots-loading')).toBeTruthy();
@@ -65,9 +79,9 @@ test('loading, error with retry, and an empty day with its action', () => {
     expect(screen.getByTestId('booking-slots-error').textContent).toContain('Network down');
     fireEvent.click(screen.getByRole('button', { name: en['booking.retry'] }));
     expect(onRetry).toHaveBeenCalledTimes(1);
-    rerender(<TimeStep {...props({ slots: [], emptyDayAction: <button type="button">Next free day</button> })} />);
-    expect(screen.getByTestId('booking-no-slots').textContent).toContain(en['booking.time.noSlots']);
-    expect(screen.getByRole('button', { name: 'Next free day' })).toBeTruthy();
+    rerender(<TimeStep {...props({ slots: [], empty: <button type="button">Nearest: Thu, 3 January</button> })} />);
+    expect(screen.getByTestId('booking-no-slots')).toBeTruthy();
+    expect(screen.getByRole('button', { name: 'Nearest: Thu, 3 January' })).toBeTruthy();
 });
 
 test.each(['ru', 'ky', 'en'] as const)('an empty page with more to load does not claim the day is empty (%s)', (locale) => {
@@ -106,29 +120,33 @@ describe.each([
     });
 });
 
-describe('master step', () => {
-    const base = { selectedId: '', onSelect: jest.fn(), loading: false, failed: false, onRetry: jest.fn(), onBackToServices: jest.fn(), locale: 'ru' as const, t: tFor('ru') };
+describe('master sheet', () => {
+    const base = {
+        open: true, onClose: jest.fn(), selectedId: 'any', onSelect: jest.fn(), loading: false, failed: false, onRetry: jest.fn(),
+        formatName: (name: string) => name, t: tFor('ru'),
+    };
 
-    test('«Любой мастер» is offered only when there is a choice', () => {
-        const { rerender } = render(<MasterStep {...base} masters={staff} />);
+    test('«Любой мастер» comes first, even with one master', () => {
+        const { rerender } = render(<MasterSheet {...base} masters={staff} />);
+        expect(screen.getAllByRole('radio').map((row) => row.getAttribute('data-testid'))).toEqual(['master-card-any', 'master-card', 'master-card']);
+        rerender(<MasterSheet {...base} masters={[staff[0]]} />);
         expect(screen.getByTestId('master-card-any')).toBeTruthy();
-        expect(screen.getAllByTestId('master-card')).toHaveLength(2);
-        rerender(<MasterStep {...base} masters={[staff[0]]} />);
-        expect(screen.queryByTestId('master-card-any')).toBeNull();
     });
 
-    test('the chosen master is pressed', () => {
-        render(<MasterStep {...base} masters={staff} selectedId="staff-b" />);
+    test('the chosen master is checked; a tap reports it', () => {
+        const onSelect = jest.fn();
+        render(<MasterSheet {...base} masters={staff} selectedId="staff-b" onSelect={onSelect} />);
         const [first, second] = screen.getAllByTestId('master-card');
-        expect(first.getAttribute('aria-pressed')).toBe('false');
-        expect(second.getAttribute('aria-pressed')).toBe('true');
+        expect(first.getAttribute('aria-checked')).toBe('false');
+        expect(second.getAttribute('aria-checked')).toBe('true');
+        fireEvent.click(first);
+        expect(onSelect).toHaveBeenCalledWith('staff-a');
     });
 
-    test('no master for the chosen services leads back to the services', () => {
-        const onBackToServices = jest.fn();
-        render(<MasterStep {...base} masters={[]} onBackToServices={onBackToServices} />);
-        expect(screen.getByTestId('booking-no-masters').textContent).toContain(ru['booking.flow.noMasters']);
-        fireEvent.click(screen.getByRole('button', { name: ru['booking.flow.backToServices'] }));
-        expect(onBackToServices).toHaveBeenCalledTimes(1);
+    test('a failed load offers a retry', () => {
+        const onRetry = jest.fn();
+        render(<MasterSheet {...base} masters={[]} failed onRetry={onRetry} />);
+        fireEvent.click(screen.getByRole('button', { name: ru['booking.retry'] }));
+        expect(onRetry).toHaveBeenCalledTimes(1);
     });
 });

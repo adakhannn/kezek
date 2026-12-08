@@ -23,7 +23,9 @@ import { formatServicePrice, type BusinessPageBranch, type BusinessPageService }
 
 /**
  * The branch the page opens on: the `branch` param when the salon has it (a home row, the map, «Лучшие
- * мастера»), else the branch of the first preticked service, else the first branch by name (as W3).
+ * мастера»), else the branch of the first preticked service, else the first branch by name that has a
+ * bookable service (so a salon never opens on an empty branch), else the first by name (as W3/W4).
+ * `preticked.services` is the salon's whole service list.
  */
 export function initialBranchId(
     branches: readonly BusinessPageBranch[],
@@ -34,7 +36,8 @@ export function initialBranchId(
     const first = preticked?.services.find((service) => service.id === preticked.serviceIds[0]);
     if (first && branches.some((branch) => branch.id === first.branch_id)) return first.branch_id;
     const sorted = [...branches].sort((a, b) => a.name.localeCompare(b.name, 'ru'));
-    return sorted[0]?.id ?? null;
+    const withServices = preticked ? sorted.find((branch) => preticked.services.some((service) => service.branch_id === branch.id)) : undefined;
+    return (withServices ?? sorted[0])?.id ?? null;
 }
 
 /** The panel day: the `day` param when it is one of the 14 days S answers for (today … today + 13), else today. */

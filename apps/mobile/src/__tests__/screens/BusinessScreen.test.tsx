@@ -235,8 +235,14 @@ describe('salon page rules (M3)', () => {
         const preticked = { serviceIds: ['s-yug'], services: [{ id: 's-yug', branch_id: 'b-yug' }] };
         expect(initialBranchId(branches, undefined, preticked)).toBe('b-yug');
         expect(initialBranchId(branches, 'b-center', preticked)).toBe('b-center');
-        expect(initialBranchId(branches, undefined, { serviceIds: ['gone'], services: preticked.services })).toBe('b-center');
+        // A preticked service that is gone: the first branch by name with services (Центр has none here).
+        expect(initialBranchId(branches, undefined, { serviceIds: ['gone'], services: preticked.services })).toBe('b-yug');
         expect(initialBranchId([], undefined)).toBeNull();
+        // Without a param the first branch by name that has a bookable service; none has → the first by name.
+        const onlyYug = { serviceIds: [], services: [{ id: 's-yug', branch_id: 'b-yug' }] };
+        expect(initialBranchId(branches, undefined, onlyYug)).toBe('b-yug');
+        expect(initialBranchId(branches, 'b-center', onlyYug)).toBe('b-center');
+        expect(initialBranchId(branches, undefined, { serviceIds: [], services: [] })).toBe('b-center');
         expect(initialPanelDay(undefined, TODAY)).toBe(TODAY);
         expect(initialPanelDay(TOMORROW, TODAY)).toBe(TOMORROW);
         expect(initialPanelDay(addIsoDays(TODAY, 14), TODAY)).toBe(TODAY);

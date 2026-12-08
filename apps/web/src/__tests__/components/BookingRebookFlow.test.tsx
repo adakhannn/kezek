@@ -1,5 +1,5 @@
 /** @jest-environment jsdom */
-import { act, render, renderHook, screen, waitFor } from '@testing-library/react';
+import { act, fireEvent, render, renderHook, screen, waitFor, within } from '@testing-library/react';
 import { addDays } from 'date-fns';
 import type { ReadonlyURLSearchParams } from 'next/navigation';
 import { ru } from 'date-fns/locale/ru';
@@ -12,8 +12,8 @@ import BookingForm from '@/app/b/[slug]/view';
 import { supabase } from '@/lib/supabaseClient';
 import { formatDateInTz } from '@/lib/time';
 
-// «Записаться снова» (docs/REBOOK.md): the form opens on the time step at the master's nearest free
-// day; a master who is gone is replaced by the master step with the services kept.
+// «Записаться снова» (docs/REBOOK.md): the form opens on «Время» at the master's nearest free day; a
+// master who is gone becomes «Любой мастер» with a notice and the services kept (direction C §4.4).
 
 const mockLanguage = { locale: 'ru', t: (_key: string, fallback?: string) => fallback ?? _key };
 jest.mock('@/app/_components/i18n/LanguageProvider', () => ({ useLanguage: () => mockLanguage }));
@@ -36,6 +36,10 @@ jest.mock('@/app/b/[slug]/hooks/useBookingData', () => ({
     useBranchPromotions: () => ({ data: [], error: null }),
     useClientBookings: () => ({ data: 0, isLoading: false, isError: false, refetch: jest.fn() }),
     useServiceStaff: () => ({ data: mockServiceStaffRows, isLoading: false, isError: false, isFetching: false, error: null, refetch: jest.fn() }),
+}));
+// Without S counts the master's nearest day is searched day by day, as before package S.
+jest.mock('@/app/b/[slug]/hooks/useDayCounts', () => ({
+    useDayCounts: (input: unknown) => ({ counts: null, loading: false, failed: !!input, key: input ? JSON.stringify(input) : null }),
 }));
 jest.mock('@/app/b/[slug]/hooks/useTemporaryTransfers', () => ({
     useTemporaryTransfers: () => ({ temporaryTransfers: [], workingLocations: undefined, loading: false, error: null }),
@@ -72,13 +76,19 @@ const today = formatDateInTz(new Date(), tz);
 const inTwoDays = formatDateInTz(addDays(new Date(), 2), tz);
 
 function lastUrl(): URLSearchParams {
-    const calls = mockRouter.replace.mock.calls;
+    const calls = mockRouter.replace.mock.calls.filter(([href]) => String(href).startsWith('/b/test-biz/booking?'));
     const href = String(calls[calls.length - 1]?.[0] ?? '');
     return new URLSearchParams(href.split('?')[1] ?? '');
 }
 
 beforeEach(() => {
     jest.clearAllMocks();
+    mockServiceStaffRows = [
+        { service_id: 'svc-1', staff_id: 'staff-1', is_active: true },
+        { service_id: 'svc-2', staff_id: 'staff-1', is_active: true },
+        { service_id: 'svc-1', staff_id: 'staff-2', is_active: true },
+        { service_id: 'svc-2', staff_id: 'staff-2', is_active: true },
+    ];
     window.localStorage.clear();
     from.mockImplementation(() => {
         const query: Record<string, jest.Mock> = {};
@@ -110,17 +120,18 @@ test('opens the time step on the nearest day with free time of the same master, 
     expect(screen.queryByText('Мастер больше не принимает онлайн — выберите другого')).toBeNull();
 });
 
-test('a master who no longer takes online bookings: master step, services kept, the notice shown', async () => {
-    rpc.mockResolvedValue({ data: [], error: null });
+test('a master who no longer takes online bookings: «Любой мастер» on «Время», services kept, the notice shown', async () => {
+    rpc.mockResolvedValue({ data: { slots: [], next_cursor: null }, error: null });
     // staff-9 is not among the active masters of the business any more.
     mockSearchParams = new URLSearchParams('step=4&branch=branch-1&staff=staff-9&service=svc-1&rebook=1');
     render(<BookingForm data={data} />);
 
     expect(await screen.findByText('Мастер больше не принимает онлайн — выберите другого')).toBeTruthy();
-    expect(screen.getByTestId('booking-step-title').textContent).toBe('Мастер');
-    await waitFor(() => expect(lastUrl().get('step')).toBe('3'));
-    expect(lastUrl().has('staff')).toBe(false);
+    expect(screen.getByTestId('booking-step-title').textContent).toBe('Время');
+    await waitFor(() => expect(lastUrl().get('staff')).toBe('any'));
+    expect(lastUrl().get('step')).toBe('4');
     expect(lastUrl().getAll('service')).toEqual(['svc-1']);
+    expect(within(screen.getByTestId('choice-chips')).getAllByRole('button')[1].textContent).toBe('Любой мастер');
 });
 
 test('a master who stopped doing a preset service is not kept either', async () => {
@@ -129,16 +140,18 @@ test('a master who stopped doing a preset service is not kept either', async () 
     mockSearchParams = new URLSearchParams('step=4&branch=branch-1&staff=staff-1&service=svc-1&rebook=1');
     render(<BookingForm data={data} />);
     expect(await screen.findByText('Мастер больше не принимает онлайн — выберите другого')).toBeTruthy();
-    // Masters who do the preset service are offered.
-    expect(screen.getByText('Нурлан')).toBeTruthy();
-    expect(screen.queryByText('Айбек')).toBeNull();
+    // The master sheet offers the masters who do the preset service.
+    fireEvent.click(within(screen.getByTestId('choice-chips')).getAllByRole('button')[1]);
+    const sheet = await screen.findByTestId('booking-master-sheet');
+    expect(within(sheet).getByText('Нурлан')).toBeTruthy();
+    expect(within(sheet).queryByText('Айбек')).toBeNull();
 });
 
-test('every preset service archived: the business page instead of an empty form', async () => {
+test('every preset service archived: the salon page instead of an empty form', async () => {
     rpc.mockResolvedValue({ data: [], error: null });
     mockSearchParams = new URLSearchParams('step=4&branch=branch-1&staff=staff-1&service=gone&rebook=1');
     render(<BookingForm data={data} />);
-    await waitFor(() => expect(mockRouter.replace).toHaveBeenCalledWith('/b/test-biz'));
+    await waitFor(() => expect(mockRouter.replace).toHaveBeenCalledWith('/b/test-biz?branch=branch-1#services'));
 });
 
 describe('nearest day helpers', () => {

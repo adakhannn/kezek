@@ -1,20 +1,25 @@
 'use client';
 
+import type { AvailabilityWindow } from '@shared-client/availability';
 import { formatInTimeZone } from 'date-fns-tz';
 import { useMemo, type ReactNode } from 'react';
 
 import type { Slot, Staff } from '../types';
 
 import { StepNotice } from './ChoiceSteps';
-import { dayName, dayParts, shortMonth, type FlowLocale } from './bookingFormat';
+import { dayName, type FlowLocale } from './bookingFormat';
 
 import { AlertBanner } from '@/components/ui/AlertBanner';
+import { AvailabilityStrip } from '@/components/ui/AvailabilityStrip';
 import { Button } from '@/components/ui/Button';
+import { ChoiceChips, type ChoiceChip } from '@/components/ui/ChoiceChips';
 import { DayStrip, type DayStripDay } from '@/components/ui/DayStrip';
 import { Skeleton } from '@/components/ui/Skeleton';
 import { SlotGrid, slotPartOfDay, type SlotGridGroup } from '@/components/ui/SlotGrid';
 import { formatStaffName } from '@/lib/i18nHelpers';
 import { toLabel } from '@/lib/time';
+
+export { slotsForGrid } from './timeStepModel';
 
 type T = (key: string, fallback?: string) => string;
 
@@ -23,25 +28,27 @@ export function slotKey(slot: Pick<Slot, 'start_at' | 'staff_id'>): string {
     return `${slot.start_at}|${slot.staff_id}`;
 }
 
-/** «Любой мастер» shows one button per time (the first master free then); a chosen master's list is as is. */
-export function slotsForGrid(slots: Slot[], anyMaster: boolean): Slot[] {
-    if (!anyMaster) return slots;
-    const seen = new Set<number>();
-    return slots.filter((slot) => {
-        const time = Date.parse(slot.start_at);
-        if (seen.has(time)) return false;
-        seen.add(time);
-        return true;
-    });
-}
+export type TimeStepStrip = { mask: string; window: AvailabilityWindow; nowPosition: number | null; label: string };
 
 type TimeStepProps = {
-    days: string[];
-    todayStr: string;
+    /** Services (back to the salon page), master and branch (sheets). */
+    chips: ChoiceChip[];
+    /** Banners under the chips (rebook notices, the client's own bookings that day). */
+    notices?: ReactNode;
+    /** «Декабрь» or «Декабрь – январь». */
+    monthCaption: string;
+    days: DayStripDay[];
     selectedDay: string;
-    /** Days the master (or any master) works at the branch; null = unknown, no day is marked. */
-    workingDays: Set<string> | null;
     onSelectDay: (day: string) => void;
+    /** S4 counts are loading: the bars are skeletons. */
+    countsLoading: boolean;
+    /** «Среда, 9 декабря». */
+    heading: string | null;
+    /** «12 окон» — the number of buttons below (or S's count while more pages exist). */
+    countLabel: string | null;
+    /** The big strip of the chosen day from the live slots, with its visible text. */
+    strip: TimeStepStrip | null;
+    /** The slots of the day, already one per time for «Любой мастер». */
     slots: Slot[];
     selectedKey: string | null;
     onSelectSlot: (slot: Slot) => void;
@@ -55,48 +62,34 @@ type TimeStepProps = {
     loadingMore: boolean;
     moreError: string | null;
     onLoadMore: () => void;
-    /** «Ближайшее» under an empty day (a text button), or a searching / nothing line. */
-    emptyDayAction?: ReactNode;
-    /** Banners above the strip (rebook notices, existing bookings on the day). */
-    notices?: ReactNode;
+    /** What an empty day shows (the nearest day, nothing in two weeks, no master for these services). */
+    empty: ReactNode;
     locale: FlowLocale;
     t: T;
 };
 
 /**
- * Step «Время» (client design §4.4): the day strip over free times grouped Утро / День / Вечер. A day
- * the master does not work is disabled (struck number, the meaning in its label). An empty day says
- * «На этот день мест нет» with a way to the nearest day.
+ * «Время» (direction C §5.3): the choice as chips, the 14-day ribbon with free-time counts (month caption
+ * above it), the day heading with the live count, the big strip with its text and the free times in
+ * Утро / День / Вечер rows. Slot reads, holds and the booking call are those of the old step.
  */
 export function TimeStep({
-    days, todayStr, selectedDay, workingDays, onSelectDay, slots, selectedKey, onSelectSlot, loading, error, onRetry,
-    anyMaster, staff, timezone, hasMore, loadingMore, moreError, onLoadMore, emptyDayAction, notices, locale, t,
+    chips, notices, monthCaption, days, selectedDay, onSelectDay, countsLoading, heading, countLabel, strip,
+    slots, selectedKey, onSelectSlot, loading, error, onRetry, anyMaster, staff, timezone, hasMore, loadingMore,
+    moreError, onLoadMore, empty, locale, t,
 }: TimeStepProps) {
-    const stripDays = useMemo<DayStripDay[]>(() => days.map((day, index) => {
-        const parts = dayParts(day, locale);
-        const name = [day === todayStr ? t('booking.time.today', 'Сегодня') : null, parts.weekday, parts.dayMonth].filter(Boolean).join(', ');
-        const off = !!workingDays && !workingDays.has(day);
-        return {
-            key: day,
-            weekday: parts.weekday,
-            day: String(parts.day),
-            month: index === 0 || parts.day === 1 ? shortMonth(day, locale) : undefined,
-            disabled: off && day !== selectedDay,
-            ariaLabel: off ? t('booking.time.dayOff', '{day}, нет свободного времени').replace('{day}', name) : name,
-        };
-    }), [days, todayStr, workingDays, selectedDay, locale, t]);
-
-    const shown = useMemo(() => slotsForGrid(slots, anyMaster), [slots, anyMaster]);
     const groups = useMemo<SlotGridGroup[]>(() => {
         const byPart: Record<'morning' | 'afternoon' | 'evening', SlotGridGroup['slots'][number][]> = { morning: [], afternoon: [], evening: [] };
-        for (const slot of shown) {
+        for (const slot of slots) {
             const start = new Date(slot.start_at);
             const label = toLabel(start, timezone);
             const master = anyMaster ? staff.find((person) => person.id === slot.staff_id) : undefined;
             byPart[slotPartOfDay(Number(formatInTimeZone(start, timezone, 'H')))].push({
                 key: slotKey(slot),
                 label,
-                ariaLabel: master ? `${label}, ${formatStaffName(master.full_name, locale)}` : label,
+                ariaLabel: master
+                    ? t('booking.time.slotWithMaster', '{time}, мастер {name}').replace('{time}', label).replace('{name}', formatStaffName(master.full_name, locale))
+                    : label,
             });
         }
         return [
@@ -104,13 +97,19 @@ export function TimeStep({
             { key: 'afternoon', label: t('booking.time.afternoon', 'День'), slots: byPart.afternoon },
             { key: 'evening', label: t('booking.time.evening', 'Вечер'), slots: byPart.evening },
         ];
-    }, [shown, anyMaster, staff, timezone, locale, t]);
+    }, [slots, anyMaster, staff, timezone, locale, t]);
 
     let body: ReactNode;
     if (loading) {
         body = (
-            <div className="grid grid-cols-4 gap-2 lg:grid-cols-6" aria-label={t('booking.time.loading', 'Ищем свободное время…')} role="status" data-testid="booking-slots-loading">
-                {Array.from({ length: 8 }, (_, index) => <Skeleton key={index} className="h-11 rounded-[var(--radius-control)]" />)}
+            <div className="space-y-3" aria-label={t('booking.time.loading', 'Ищем свободное время…')} role="status" data-testid="booking-slots-loading">
+                <Skeleton className="h-7 w-full rounded-[4px]" />
+                <div className="grid grid-cols-[86px_minmax(0,1fr)] py-2.5">
+                    <span />
+                    <div className="grid grid-cols-3 gap-1.5 min-[700px]:grid-cols-6">
+                        {Array.from({ length: 8 }, (_, index) => <Skeleton key={index} className="h-11 rounded-[var(--radius-chip)]" />)}
+                    </div>
+                </div>
             </div>
         );
     } else if (error) {
@@ -123,31 +122,39 @@ export function TimeStep({
                 testId="booking-slots-error"
             />
         );
-    } else if (shown.length === 0 && !hasMore) {
-        body = (
-            <div className="space-y-2 py-2" data-testid="booking-no-slots">
-                <p className="text-[15px] font-semibold leading-5 text-[var(--text-primary)]">{t('booking.time.noSlots', 'На этот день мест нет')}</p>
-                {emptyDayAction}
-            </div>
-        );
+    } else if (slots.length === 0 && !hasMore) {
+        body = <div className="space-y-2 py-1" data-testid="booking-no-slots">{empty}</div>;
     } else {
         body = (
-            <div className="space-y-4">
+            <div className="space-y-3">
+                {strip ? (
+                    <AvailabilityStrip
+                        key={selectedDay}
+                        size="big"
+                        mask={strip.mask}
+                        window={strip.window}
+                        nowPosition={strip.nowPosition}
+                        label={strip.label}
+                        labelMode="visible"
+                        animate
+                        className="pb-1"
+                    />
+                ) : null}
                 <SlotGrid
                     groups={groups}
                     selectedKey={selectedKey}
                     onSelect={(key) => {
-                        const slot = shown.find((item) => slotKey(item) === key);
+                        const slot = slots.find((item) => slotKey(item) === key);
                         if (slot) onSelectSlot(slot);
                     }}
                 />
                 {hasMore ? (
                     <div className="space-y-2" aria-live="polite">
-                        <p className="text-[13px] leading-[18px] text-[var(--text-secondary)]">
+                        <p className="kz-type-caption text-[var(--text-secondary)]">
                             {t('booking.slots.partial', 'Показана часть мастеров и времени. Можно загрузить следующие варианты.')}
                         </p>
-                        {moreError ? <p role="alert" className="text-[13px] text-[var(--text-primary)]">{moreError}</p> : null}
-                        <Button type="button" variant="outline" size="md" disabled={loadingMore} isLoading={loadingMore} onClick={onLoadMore}>
+                        {moreError ? <p role="alert" className="kz-type-caption text-[var(--text-primary)]">{moreError}</p> : null}
+                        <Button type="button" variant="outline" size="md" fullWidth disabled={loadingMore} isLoading={loadingMore} onClick={onLoadMore}>
                             {t('booking.slots.loadMore', 'Показать ещё мастеров и время')}
                         </Button>
                     </div>
@@ -157,15 +164,34 @@ export function TimeStep({
     }
 
     return (
-        <div className="space-y-4">
-            {notices}
-            <DayStrip
-                days={stripDays}
-                selectedKey={selectedDay}
-                onSelect={onSelectDay}
-                ariaLabel={t('booking.time.days', 'Выберите день')}
-            />
-            {body}
+        <div className="space-y-6">
+            <div className="space-y-3">
+                <ChoiceChips chips={chips} />
+                {notices}
+            </div>
+            <div className="space-y-2">
+                <p className="kz-type-caption text-[var(--text-muted)]" data-testid="booking-month">{monthCaption}</p>
+                {/* Phones: the ribbon scrolls edge to edge, the first day aligned with the content. */}
+                <DayStrip
+                    days={days}
+                    selectedKey={selectedDay || null}
+                    onSelect={onSelectDay}
+                    countsLoading={countsLoading}
+                    ariaLabel={t('booking.time.days', 'Выберите день')}
+                    className="max-sm:-mx-4! max-sm:px-4! max-sm:scroll-px-4"
+                />
+            </div>
+            <section aria-labelledby="booking-day-heading" className="space-y-3">
+                {heading ? (
+                    <div className="flex items-baseline justify-between gap-3">
+                        <h2 id="booking-day-heading" className="kz-type-headline min-w-0 text-[var(--text-primary)]" data-testid="booking-day-heading">{heading}</h2>
+                        {countLabel ? (
+                            <span className="kz-type-caption kz-tabular shrink-0 text-[var(--text-muted)]" data-testid="booking-day-count">{countLabel}</span>
+                        ) : null}
+                    </div>
+                ) : null}
+                {body}
+            </section>
         </div>
     );
 }
@@ -179,7 +205,7 @@ export function NearestDayButton({ day, onSelect, locale, t, label }: {
     label?: string;
 }) {
     return (
-        <Button type="button" variant="ghost" size="md" className="-ml-3 text-[var(--accent-text)]" onClick={() => onSelect(day)} data-testid="booking-nearest-day">
+        <Button type="button" variant="ghost" size="md" className="-ml-3 font-semibold text-[var(--accent-text)]" onClick={() => onSelect(day)} data-testid="booking-nearest-day">
             {label ?? t('booking.time.nearest', 'Ближайшее: {day}').replace('{day}', dayName(day, locale))}
         </Button>
     );

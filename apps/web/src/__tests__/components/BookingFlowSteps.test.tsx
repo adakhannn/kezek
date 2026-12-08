@@ -3,86 +3,58 @@ import { act, renderHook } from '@testing-library/react';
 
 import { BOOKING_STEP, useBookingSteps } from '@/app/b/[slug]/hooks/useBookingSteps';
 
+// Direction C §4.1: services are chosen on the salon page (step 1 of 3); the flow is «Время» → «Проверка».
+
 const t = (_key: string, fallback?: string) => fallback ?? _key;
-const all = { showBranchStep: true, branchId: 'branch', servicesReady: true, staffReady: true, slotReady: true, ready: true, t };
+const all = { slotReady: true, ready: true, t };
 
-test('the order is Филиал → Услуга → Мастер → Время → Проверка', () => {
+test('«Время» is step 2 of 3 and «Проверка» step 3 of 3', () => {
     const { result } = renderHook(() => useBookingSteps(all));
-    expect(result.current.steps.map((item) => item.label)).toEqual(['Филиал', 'Услуга', 'Мастер', 'Время', 'Проверка']);
-    expect(result.current.step).toBe(BOOKING_STEP.branch);
-    expect(result.current.position).toBe(1);
-    expect(result.current.total).toBe(5);
-});
-
-test('one branch: the flow starts at «Услуга» and counts four steps', () => {
-    const { result } = renderHook(() => useBookingSteps({ ...all, showBranchStep: false }));
-    expect(result.current.step).toBe(BOOKING_STEP.service);
-    expect(result.current.isFirstStep).toBe(true);
-    expect(result.current.position).toBe(1);
-    expect(result.current.total).toBe(4);
-    let left = true;
-    act(() => { left = result.current.goPrev(); });
-    expect(left).toBe(false);
-});
-
-it.each([
-    ['branch', { branchId: '' }, BOOKING_STEP.branch],
-    ['services', { servicesReady: false }, BOOKING_STEP.service],
-    ['master', { staffReady: false }, BOOKING_STEP.master],
-    ['time', { slotReady: false }, BOOKING_STEP.time],
-] as const)('a link to the review without a %s lands on the step that needs it', (_name, missing, expected) => {
-    const { result } = renderHook(() => useBookingSteps({ ...all, ...missing, initialStep: 5 }));
-    expect(result.current.step).toBe(expected);
-    expect(result.current.canGoNext).toBe(false);
+    expect(result.current.step).toBe(BOOKING_STEP.time);
+    expect(result.current).toMatchObject({ position: 2, total: 3, label: 'Время' });
     act(() => result.current.goNext());
-    expect(result.current.step).toBe(expected);
+    expect(result.current).toMatchObject({ step: BOOKING_STEP.review, position: 3, total: 3, label: 'Проверка' });
 });
 
-test('the requested step is kept while the data loads, then clamped', () => {
-    const { result, rerender } = renderHook(({ ready, branchId }) => useBookingSteps({ ...all, ready, branchId, initialStep: 4 }), {
-        initialProps: { ready: false, branchId: '' },
+it.each([1, 2, 3, 4, 0, Number.NaN])('an old link to step %s opens «Время»', (initialStep) => {
+    const { result } = renderHook(() => useBookingSteps({ ...all, initialStep }));
+    expect(result.current.step).toBe(BOOKING_STEP.time);
+});
+
+test('a link to «Проверка» keeps it while the choice loads, then needs a chosen time', () => {
+    const { result, rerender } = renderHook(({ ready, slotReady }) => useBookingSteps({ ...all, ready, slotReady, initialStep: 5 }), {
+        initialProps: { ready: false, slotReady: false },
     });
-    expect(result.current.step).toBe(4);
-    rerender({ ready: true, branchId: 'branch' });
-    expect(result.current.step).toBe(4);
-    rerender({ ready: true, branchId: '' });
-    expect(result.current.step).toBe(1);
+    expect(result.current.step).toBe(BOOKING_STEP.time);
+    rerender({ ready: false, slotReady: true });
+    expect(result.current.step).toBe(BOOKING_STEP.review);
+    rerender({ ready: true, slotReady: false });
+    expect(result.current.step).toBe(BOOKING_STEP.time);
+    // Once clamped, a time chosen later does not jump to «Проверка» by itself.
+    rerender({ ready: true, slotReady: true });
+    expect(result.current.step).toBe(BOOKING_STEP.time);
 });
 
-test('«Дальше» moves one step and reports it; «Назад» goes back', () => {
-    const onStepChange = jest.fn();
-    const { result } = renderHook(() => useBookingSteps({ ...all, onStepChange, initialStep: 2 }));
+test('«Дальше» needs a time; «Назад» on «Время» is left to the caller', () => {
+    const { result, rerender } = renderHook(({ slotReady }) => useBookingSteps({ ...all, slotReady }), { initialProps: { slotReady: false } });
     act(() => result.current.goNext());
-    expect(result.current.step).toBe(3);
-    expect(onStepChange).toHaveBeenLastCalledWith(3);
-    act(() => { result.current.goPrev(); });
-    expect(result.current.step).toBe(2);
+    expect(result.current.step).toBe(BOOKING_STEP.time);
+    let handled = true;
+    act(() => { handled = result.current.goPrev(); });
+    expect(handled).toBe(false);
+    rerender({ slotReady: true });
+    act(() => result.current.goNext());
+    expect(result.current.step).toBe(BOOKING_STEP.review);
+    act(() => { handled = result.current.goPrev(); });
+    expect(handled).toBe(true);
+    expect(result.current.step).toBe(BOOKING_STEP.time);
 });
 
-test('«Изменить» goes back only, keeping the later choices', () => {
+test('«Изменить» returns to «Время» with the time kept', () => {
     const { result } = renderHook(() => useBookingSteps({ ...all, initialStep: 5 }));
-    expect(result.current.step).toBe(5);
-    act(() => result.current.goToStep(3));
-    expect(result.current.step).toBe(3);
-    act(() => result.current.goToStep(5));
-    expect(result.current.step).toBe(3);
-    expect(result.current.canGoNext).toBe(true);
-});
-
-test('auto-advance skips a step only from the step it was started on', () => {
-    const { result } = renderHook(() => useBookingSteps({ ...all, initialStep: 2 }));
-    act(() => result.current.goForward(3, 4));
-    expect(result.current.step).toBe(2);
-    act(() => result.current.goForward(2, 4));
-    expect(result.current.step).toBe(4);
-});
-
-test('a forward move waiting for its choice is clamped until the choice arrives', () => {
-    const { result, rerender } = renderHook(({ staffReady }) => useBookingSteps({ ...all, staffReady, slotReady: false, initialStep: 3 }), {
-        initialProps: { staffReady: false },
-    });
-    act(() => result.current.goForward(3, 4));
-    expect(result.current.step).toBe(3);
-    rerender({ staffReady: true });
-    expect(result.current.step).toBe(4);
+    expect(result.current.step).toBe(BOOKING_STEP.review);
+    act(() => result.current.goToTime());
+    expect(result.current.step).toBe(BOOKING_STEP.time);
+    act(() => result.current.goNext());
+    expect(result.current.step).toBe(BOOKING_STEP.review);
 });

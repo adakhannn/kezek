@@ -29,6 +29,7 @@ export function useBookingSelectionState({
 }: UseBookingSelectionStateParams) {
     const businessTz = getBusinessTimezone(bizTz);
     const branchFromUrl = searchParams.get('branch');
+    const firstServiceFromUrl = searchParams.get('service');
 
     const [branchId, setBranchId] = useState<string>('');
     const [initialBranchSet, setInitialBranchSet] = useState(false);
@@ -68,12 +69,16 @@ export function useBookingSelectionState({
     useEffect(() => {
         if (initialBranchSet) return;
         const fromUrl = branchFromUrl && branches.some((branch) => branch.id === branchFromUrl) ? branchFromUrl : null;
-        // One branch: the flow skips «Филиал» (client design §4.4), so it is chosen here, like a URL
-        // branch: with the raw setter, keeping services and master from the link.
+        // One branch, or a link with services but no branch (direction C §4.4, a service belongs to one
+        // branch): the branch is known, so it is chosen here like a URL branch — with the raw setter,
+        // keeping services and master from the link.
         const only = branches.length === 1 ? branches[0].id : null;
-        if (fromUrl || only) setBranchId((fromUrl ?? only) as string);
-        if (fromUrl || only || !branchFromUrl) setInitialBranchSet(true);
-    }, [branchFromUrl, branches, initialBranchSet]);
+        const firstService = services.find((service) => service.id === firstServiceFromUrl);
+        const fromService = firstService && branches.some((branch) => branch.id === firstService.branch_id) ? firstService.branch_id : null;
+        const chosen = fromUrl ?? only ?? fromService;
+        if (chosen) setBranchId(chosen);
+        if (chosen || !branchFromUrl) setInitialBranchSet(true);
+    }, [branchFromUrl, branches, initialBranchSet, firstServiceFromUrl, services]);
 
     useEffect(() => {
         if (restoredFromStorage) return;

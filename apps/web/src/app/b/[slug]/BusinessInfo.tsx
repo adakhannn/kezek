@@ -92,7 +92,7 @@ export default function BusinessInfo({
         const fromService = !params.branch && params.services.length
             ? services.find((service) => service.id === params.services[0])?.branch_id ?? null
             : null;
-        return defaultBranchId(branches, params.branch ?? fromService, locale) ?? '';
+        return defaultBranchId(branches, params.branch ?? fromService, locale, services) ?? '';
     });
     const [selected, setSelected] = useState<string[]>(() => params.services);
     const [staffFilter, setStaffFilter] = useState<string | null>(() =>

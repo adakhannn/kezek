@@ -52,11 +52,16 @@ describe('salon page params', () => {
         expect(parseSalonParams({ s: 'nonsense', service: 'one' })).toMatchObject({ specialty: null, services: ['one'] });
     });
 
-    test('opens on the link branch, else the first branch by name', () => {
+    test('opens on the link branch, else the first branch by name with a bookable service, else the first by name', () => {
         const branches = [{ id: 'z', name: 'Юг' }, { id: 'c', name: 'Центр' }];
         expect(defaultBranchId(branches, 'z')).toBe('z');
         expect(defaultBranchId(branches, 'missing')).toBe('c');
         expect(defaultBranchId([], null)).toBeNull();
+        // Центр comes first by name but has nothing to book: the page opens on Юг.
+        expect(defaultBranchId(branches, null, 'ru', [{ branch_id: 'z' }])).toBe('z');
+        expect(defaultBranchId(branches, 'c', 'ru', [{ branch_id: 'z' }])).toBe('c');
+        expect(defaultBranchId(branches, null, 'ru', [{ branch_id: 'c' }, { branch_id: 'z' }])).toBe('c');
+        expect(defaultBranchId(branches, null, 'ru', [])).toBe('c');
     });
 });
 
@@ -100,11 +105,11 @@ describe('services', () => {
 });
 
 describe('«Выбрать время»', () => {
-    test('passes branch, services, the master (or any) and the day to «Время»', () => {
+    test('passes branch, services, the master (none = any) and the day to «Время»', () => {
         expect(chooseTimeHref({ slug: 's', branchId: 'a', serviceIds: ['x', 'y'], staffId: null, day: '2026-12-14' }))
-            .toBe('/b/s/booking?branch=a&service=x&service=y&staff=any&day=2026-12-14&step=4');
+            .toBe('/b/s/booking?branch=a&service=x&service=y&day=2026-12-14');
         expect(chooseTimeHref({ slug: 's', branchId: 'a', serviceIds: ['x'], staffId: 'm1', day: null }))
-            .toBe('/b/s/booking?branch=a&service=x&staff=m1&step=4');
+            .toBe('/b/s/booking?branch=a&service=x&staff=m1');
     });
 });
 

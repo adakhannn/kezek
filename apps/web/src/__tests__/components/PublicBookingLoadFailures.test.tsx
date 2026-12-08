@@ -2,7 +2,6 @@
 import { act, fireEvent, render, renderHook, screen } from '@testing-library/react';
 import { addDays } from 'date-fns';
 
-import { ServiceStep } from '@/app/b/[slug]/flow/ChoiceSteps';
 import { useBookingSlotsState } from '@/app/b/[slug]/hooks/useBookingSlotsState';
 import type { Data } from '@/app/b/[slug]/types';
 import BookingForm from '@/app/b/[slug]/view';
@@ -43,6 +42,9 @@ jest.mock('@/app/b/[slug]/hooks/useBookingData', () => ({
     useServiceStaff: () => mockServiceStaffState,
 }));
 const mockTransfers = { temporaryTransfers: [], workingLocations: undefined, loading: false, error: null };
+jest.mock('@/app/b/[slug]/hooks/useDayCounts', () => ({
+    useDayCounts: (input: unknown) => ({ counts: input ? new Map() : null, loading: false, failed: false, key: input ? JSON.stringify(input) : null }),
+}));
 jest.mock('@/app/b/[slug]/hooks/useTemporaryTransfers', () => ({ useTemporaryTransfers: () => mockTransfers }));
 const mockViewer = { isAuthed: true };
 jest.mock('@/app/b/[slug]/hooks/useBookingViewerMeta', () => ({ useBookingViewerMeta: () => mockViewer }));
@@ -78,60 +80,40 @@ beforeEach(() => {
 });
 
 describe('public booking flow when the service-staff map fails', () => {
-    test('the service step shows an error with a retry and keeps the restored service', async () => {
-        const view = openRestoredStep(2);
+    test('«Время» shows an error with a retry, offers no times and keeps the chosen service', async () => {
+        rpc.mockResolvedValue({ data: [{ staff_id: 'staff-1', branch_id: 'branch-1', start_at: `${day}T06:00:00Z`, end_at: `${day}T07:00:00Z` }], error: null });
+        const view = openRestoredStep(4);
 
-        expect((await screen.findByTestId('booking-services-error')).textContent).toContain('Не удалось загрузить услуги мастера');
-        expect(screen.queryByTestId('service-card')).toBeNull();
+        // Without the map no master can be checked against the service: an error with a retry, no time.
+        expect((await screen.findByTestId('booking-slots-error')).textContent).toContain('Не удалось загрузить услуги мастера');
+        expect(screen.getByTestId('booking-step-title').textContent).toBe('Время');
+        expect(screen.queryAllByTestId('time-slot')).toHaveLength(0);
+        expect(screen.queryByTestId('booking-no-slots')).toBeNull();
         // The restored choice is still in the return URL: the failure did not "validate" it away.
         expect(mockRouter.replace).toHaveBeenLastCalledWith(expect.stringContaining('service=svc-1'), { scroll: false });
+        expect(mockRouter.replace).toHaveBeenLastCalledWith(expect.stringContaining('staff=staff-1'), { scroll: false });
 
         fireEvent.click(screen.getByRole('button', { name: 'Повторить' }));
         expect(mockRefetchServiceStaff).toHaveBeenCalledTimes(1);
 
         mockServiceStaffState = loadedServiceStaff;
         view.rerender(<BookingForm data={data} />);
-        expect(screen.queryByTestId('booking-services-error')).toBeNull();
-        expect(screen.getByTestId('service-card').getAttribute('aria-pressed')).toBe('true');
+        expect(screen.queryByText('Не удалось загрузить услуги мастера')).toBeNull();
     });
 
     test('a retry in progress shows loading, not the error', () => {
         mockServiceStaffState = { ...failedServiceStaff, isFetching: true };
         openRestoredStep(2);
-        expect(screen.queryByTestId('booking-services-error')).toBeNull();
-        expect(screen.queryByTestId('service-card')).toBeNull();
-    });
-
-    test('a restored time step offers no times while the map is missing', async () => {
-        rpc.mockResolvedValue({ data: [{ staff_id: 'staff-1', branch_id: 'branch-1', start_at: `${day}T06:00:00Z`, end_at: `${day}T07:00:00Z` }], error: null });
-        openRestoredStep(4);
-
-        // Without the map no master can be checked against the service: the flow stops before «Время»
-        // with an error and a retry, and offers no time.
-        const retry = await screen.findByRole('button', { name: 'Повторить' });
-        expect(screen.getByTestId('booking-step-title').textContent).toBe('Мастер');
+        expect(screen.getByTestId('booking-slots-loading')).toBeTruthy();
+        expect(screen.queryByTestId('booking-slots-error')).toBeNull();
         expect(screen.queryAllByTestId('time-slot')).toHaveLength(0);
-        expect(screen.queryByTestId('booking-no-slots')).toBeNull();
-        fireEvent.click(retry);
-        expect(mockRefetchServiceStaff).toHaveBeenCalled();
-    });
-});
-
-describe('service step states', () => {
-    const props = { services: [], selectedIds: [], onToggle: jest.fn(), loading: false, failed: false, onRetry: jest.fn(), locale: 'ru' as const, t: mockLanguage.t };
-
-    test('a successful empty list keeps the empty state', () => {
-        render(<ServiceStep {...props} />);
-        expect(screen.getByText('В этом филиале пока нет услуг для онлайн-записи.')).toBeTruthy();
     });
 
-    test('a failed load is an error with a retry, not an empty list', () => {
-        const onRetry = jest.fn();
-        render(<ServiceStep {...props} failed onRetry={onRetry} />);
-        expect(screen.getByTestId('booking-services-error').textContent).toContain('Не удалось загрузить услуги мастера');
-        expect(screen.queryByText('В этом филиале пока нет услуг для онлайн-записи.')).toBeNull();
-        fireEvent.click(screen.getByRole('button', { name: 'Повторить' }));
-        expect(onRetry).toHaveBeenCalledTimes(1);
+    test('the master sheet shows the failure with a retry instead of «no masters»', async () => {
+        openRestoredStep(4);
+        fireEvent.click(await screen.findByRole('button', { name: /Выбрать мастера/ }));
+        expect(await screen.findByText('Не удалось загрузить данные. Перезагрузите страницу.')).toBeTruthy();
+        expect(screen.queryByTestId('master-card')).toBeNull();
     });
 });
 

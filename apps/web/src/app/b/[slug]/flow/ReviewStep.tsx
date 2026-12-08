@@ -67,7 +67,7 @@ function Row({ icon, label, children, change, changeWord, onChange, testId }: {
                     type="button"
                     onClick={onChange}
                     aria-label={change}
-                    className="-my-1 -mr-2 inline-flex min-h-11 shrink-0 items-center rounded-[var(--radius-control)] px-2 text-sm font-medium text-[var(--accent-text)] hover:bg-[var(--surface-raised)] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[var(--focus-ring)]"
+                    className="-my-1 -mr-2 inline-flex min-h-11 shrink-0 items-center rounded-[var(--radius-control)] px-2 text-sm font-semibold text-[var(--accent-text)] hover:bg-[var(--surface-raised)] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[var(--focus-ring)]"
                 >
                     {/* The visible word is short; the label names the row for screen readers. */}
                     <span aria-hidden="true">{changeWord}</span>
@@ -78,8 +78,8 @@ function Row({ icon, label, children, change, changeWord, onChange, testId }: {
 }
 
 /**
- * Step «Проверка» (client design §4.4), the only confirmation: one card Когда / Услуга / Мастер / Где
- * with «Изменить» on each row, the price with «Оплата в салоне после визита», the branch promotions
+ * Step «Проверка» (direction C §5.4), the only confirmation: one card Когда / Услуга / Мастер / Где
+ * with «Изменить» on each row (Когда, Мастер and Где open «Время», Услуга the salon page), the price with «Оплата в салоне после визита», the branch promotions
  * and, for a guest, what comes after «Записаться». No dialog follows it.
  */
 export function ReviewStep({
@@ -105,7 +105,7 @@ export function ReviewStep({
                     onChange={() => onChange('when')}
                     icon={<path strokeLinecap="round" strokeLinejoin="round" d="M8 7V3m8 4V3M4 11h16M5 5h14a1 1 0 011 1v13a1 1 0 01-1 1H5a1 1 0 01-1-1V6a1 1 0 011-1z" />}
                 >
-                    <span className="kz-tabular text-[17px] font-semibold leading-6">{when}</span>
+                    <span className="kz-type-time kz-tabular" data-testid="review-when-value">{when}</span>
                 </Row>
                 <Row
                     testId="review-service"

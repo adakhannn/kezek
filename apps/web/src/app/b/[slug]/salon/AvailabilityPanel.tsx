@@ -98,11 +98,12 @@ export function AvailabilityPanel({
                     {nearest ? (
                         <>
                             {panelNoneLine(state.day, today, locale, t, now)}
-                            <span className="text-[var(--text-muted)]" aria-hidden="true"> · </span>
+                            {/* Phones: the nearest day goes on its own line instead of wrapping after the dot. */}
+                            <span className="text-[var(--text-muted)] max-sm:hidden" aria-hidden="true"> · </span>
                             <button
                                 type="button"
                                 onClick={() => onShowDay(nearest.day)}
-                                className="-my-2 inline-flex min-h-11 items-center font-semibold text-[var(--accent-text)] underline-offset-4 hover:underline"
+                                className="-my-2 inline-flex min-h-11 items-center font-semibold max-sm:mt-0 max-sm:block max-sm:w-fit max-sm:py-2.5 max-sm:first-letter:uppercase text-[var(--accent-text)] underline-offset-4 hover:underline"
                                 data-testid="availability-panel-nearest"
                             >
                                 {t('business.panel.nearest').replace('{when}', nearestWhen(nearest.day, nearest.startAt, state.tz, today, locale, t, now))}

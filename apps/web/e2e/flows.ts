@@ -25,7 +25,7 @@ export async function bookingNext(page: Page): Promise<void> {
     await next.click();
 }
 
-/** The title of the shown booking step («Филиал», «Услуга», «Мастер», «Время», «Проверка»). */
+/** The title of the shown booking step («Время», «Проверка»). */
 export async function expectBookingStep(page: Page, title: string): Promise<void> {
     await expect(page.getByTestId('booking-step-title')).toHaveText(title, { timeout: 30_000 });
 }
@@ -46,45 +46,40 @@ type BookingWalk = {
 };
 
 /**
- * Walks Филиал → Услуга → Мастер → Время of the public booking flow (client design §4.4, D1) and
- * returns the first free time slot of `day` (not clicked). Branch and master advance by themselves.
+ * Direction C (docs/design/CLIENT_DESIGN_DIRECTION.md §4): ticks `services` on the salon page of the fixture
+ * branch, «Выбрать время» opens the flow at «Время», the master sheet picks «E2E Мастер», then `day` is
+ * chosen in the ribbon. Returns the first free time of that day (not clicked).
  */
 export async function walkPublicBookingToSlots(page: Page, { slug, day, services = ['Стрижка'] }: BookingWalk) {
-    await page.goto(`/b/${slug}/booking`);
-    // The fixture salon has one branch, so «Филиал» is skipped and the branch is chosen for the client;
-    // branch-map.spec.ts adds a second one during the run, and then the client picks the fixture branch.
-    const title = page.getByTestId('booking-step-title');
-    await expect(title).toHaveText(/^(Филиал|Услуга)$/, { timeout: 30_000 });
-    if ((await title.textContent()) === 'Филиал') {
-        const branch = page.getByTestId('branch-card').filter({ hasText: 'E2E Филиал Центр' });
-        // The first click can land before hydration under `next dev`; repeat until the step advances.
-        await expect(async () => {
-            if ((await title.textContent()) === 'Филиал') await branch.click();
-            await expect(title).toHaveText('Услуга', { timeout: 2_000 });
-        }).toPass({ timeout: 20_000 });
-    } else {
-        await expect(page.getByTestId('branch-card')).toHaveCount(0);
-    }
-    await expectBookingStep(page, 'Услуга');
-    await expect(page.getByTestId('booking-context')).toContainText('E2E Филиал Центр');
-
+    // branch-map.spec adds branches to this business: open the fixture branch, as a home row link does.
+    await page.goto(`/b/${slug}?branch=${readRequiredEnv('E2E_TEST_BRANCH_ID')}`);
+    await expect(page.getByTestId('services-section')).toBeVisible({ timeout: 30_000 });
     for (const name of services) {
-        const card = page.getByTestId('service-card').filter({ hasText: name });
-        await expect(card).toBeVisible({ timeout: 10_000 });
-        // The first click can land before hydration under `next dev`; repeat until it is selected.
+        const row = page.getByRole('checkbox', { name: new RegExp(`^${name}`) });
+        await expect(row).toBeVisible({ timeout: 10_000 });
+        // The first click can land before hydration under `next dev`; repeat until it is ticked.
         await expect(async () => {
-            if ((await card.getAttribute('aria-pressed')) !== 'true') await card.click();
-            await expect(card).toHaveAttribute('aria-pressed', 'true', { timeout: 2_000 });
+            if ((await row.getAttribute('aria-checked')) !== 'true') await row.click();
+            await expect(row).toHaveAttribute('aria-checked', 'true', { timeout: 2_000 });
         }).toPass({ timeout: 20_000 });
     }
-    await bookingNext(page);
-
-    await expectBookingStep(page, 'Мастер');
-    const master = page.getByTestId('master-card').filter({ hasText: 'E2E Мастер' });
-    await expect(master).toBeVisible({ timeout: 30_000 });
-    await master.click();
+    // Desktop shows the summary card's button, phones the bottom bar.
+    const desktop = page.getByTestId('choose-time-desktop');
+    await ((await desktop.isVisible()) ? desktop : page.getByTestId('choose-time')).click();
 
     await expectBookingStep(page, 'Время');
+    await expect(page.getByTestId('booking-context')).toContainText('E2E Филиал Центр');
+
+    // The master chip opens the sheet; «Любой мастер» is first, then the masters.
+    const masterChip = page.getByTestId('choice-chips').locator('[data-chip="master"]');
+    await expect(async () => {
+        if (!(await page.getByTestId('booking-master-sheet').isVisible())) await masterChip.click();
+        await expect(page.getByTestId('booking-master-sheet')).toBeVisible({ timeout: 2_000 });
+    }).toPass({ timeout: 20_000 });
+    await page.getByTestId('master-card').filter({ hasText: 'E2E Мастер' }).click();
+    await expect(page.getByTestId('booking-master-sheet')).toBeHidden({ timeout: 10_000 });
+    await expect(masterChip).toContainText('E2E Мастер');
+
     await pickStripDay(page, day);
     const slot = page.getByTestId('time-slot').first();
     await expect(slot).toBeVisible({ timeout: 30_000 });

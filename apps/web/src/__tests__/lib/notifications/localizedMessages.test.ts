@@ -64,7 +64,7 @@ describe('English', () => {
     test('e-mail HTML', () => {
         const html = buildEmailHtml(details, 'confirm', 'en');
         expect(html).toContain('Booking confirmed: Salon');
-        expect(html).toContain('<b>Service:</b> Haircut (60 min) — 500 - 700 KGS');
+        expect(html).toContain('<b>Service:</b> Haircut (60 min) — 500 - 700 som');
         expect(html).toContain('<b>Time:</b> 20 Nov 2026, 12:00 - 13:00 (Asia/Bishkek)');
         expect(html).toContain('<b>Created:</b> 18 Nov 2026, 12:00');
         expect(html).toContain('This email was sent automatically by Kezek');

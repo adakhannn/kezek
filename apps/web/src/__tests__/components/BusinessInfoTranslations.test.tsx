@@ -93,8 +93,8 @@ describe('salon page (direction C §5.2)', () => {
     it.each([
         ['ru', 'Fixture RU, 30 мин, 150–275 сом', '1 услуга · 150–275 сом', 'Выбрать время'],
         ['ky', 'Fixture KY, 30 мүн, 150–275 сом', '1 кызмат · 150–275 сом', 'Убакыт тандоо'],
-        ['en', 'Fixture EN, 30 min, 150–275 KGS', '1 service · 150–275 KGS', 'Choose a time'],
-    ] as const)('ticks a service and offers «Выбрать время» with branch, service and any master in %s', async (locale, rowLabel, summary, action) => {
+        ['en', 'Fixture EN, 30 min, 150–275 som', '1 service · 150–275 som', 'Choose a time'],
+    ] as const)('ticks a service and offers «Выбрать время» with branch and service (the flow opens on «Время») in %s', async (locale, rowLabel, summary, action) => {
         setLanguage(locale);
         render(<BusinessInfo data={fixture} />);
         expect(screen.queryByTestId('summary-bar')).toBeNull();
@@ -105,7 +105,7 @@ describe('salon page (direction C §5.2)', () => {
         const bar = screen.getByTestId('summary-bar');
         expect(bar.textContent).toContain(summary);
         const link = within(bar).getByRole('link', { name: action });
-        expect(link.getAttribute('href')).toMatch(/^\/b\/fixture-business\/booking\?branch=branch-1&service=service-1&staff=any&(day=\d{4}-\d{2}-\d{2}&)?step=4$/);
+        expect(link.getAttribute('href')).toMatch(/^\/b\/fixture-business\/booking\?branch=branch-1&service=service-1(&day=\d{4}-\d{2}-\d{2})?$/);
         // The same action in the desktop side card.
         expect(within(screen.getByTestId('selection-card')).getByRole('link', { name: action })).toBeTruthy();
         await waitFor(() => expect(requests.some((url) => url.includes('service=service-1'))).toBe(true));

@@ -2,8 +2,8 @@
 
 import type { ReactNode } from 'react';
 
-import { Button } from '@/components/ui/Button';
 import { RibbonProgress } from '@/components/ui/RibbonProgress';
+import { SummaryBar } from '@/components/ui/SummaryBar';
 
 type T = (key: string, fallback?: string) => string;
 
@@ -20,8 +20,17 @@ type BookingFlowFrameProps = {
     /** Changes with the step so the content runs its enter motion again. */
     stepKey: string | number;
     children: ReactNode;
+    /**
+     * The summary bar with the one primary button (direction §3.7): on «Время» it appears with a chosen
+     * time («9 дек. • 14:00–15:00 · 600–900 сом» over «Стрижка · Айбек», «Дальше»), on «Проверка» it is
+     * the button «Записаться» alone.
+     */
     footer?: {
-        summary?: ReactNode;
+        open: boolean;
+        regionLabel: string;
+        title?: ReactNode;
+        trailing?: ReactNode;
+        subtitle?: ReactNode;
         label: string;
         disabled?: boolean;
         loading?: boolean;
@@ -32,9 +41,10 @@ type BookingFlowFrameProps = {
 };
 
 /**
- * The booking flow frame (client design §4.4): back and «×» in the header with the step title, the
- * 3 px ribbon progress, the salon · branch context line, the step content and, on the steps that
- * need it, a sticky footer with the summary line and one primary button. No footer «Назад».
+ * The booking flow frame (direction C §5.3, §5.4): back and «×» in the header with the step title, the
+ * 3 px ribbon progress (2 of 3 on «Время», 3 of 3 on «Проверка»), the salon · branch context line, the
+ * step content and the summary bar: full width with a 16 px top radius on phones, a sticky 12 px card at
+ * the bottom of the 760 px column on wider screens. No footer «Назад».
  */
 export function BookingFlowFrame({ title, position, total, context, onBack, onClose, stepKey, children, footer, t }: BookingFlowFrameProps) {
     const progressLabel = t('booking.flow.progress', 'Шаг {current} из {total}: {label}')
@@ -44,7 +54,7 @@ export function BookingFlowFrame({ title, position, total, context, onBack, onCl
 
     return (
         <div className="min-h-screen bg-[var(--surface-canvas)]" data-testid="booking-flow">
-            <div className="mx-auto flex min-h-screen w-full max-w-[42rem] flex-col">
+            <div className="mx-auto flex min-h-screen w-full max-w-[760px] flex-col">
                 {/* Sticks under the site header (64 px + its border). */}
                 <header className="sticky top-16 z-20 bg-[var(--surface-canvas)] px-2 pt-2 sm:px-4">
                     <div className="flex min-h-14 items-center gap-1">
@@ -73,24 +83,17 @@ export function BookingFlowFrame({ title, position, total, context, onBack, onCl
                 </div>
 
                 {footer ? (
-                    <div className="sticky bottom-0 z-20 border-t border-[var(--border-subtle)] bg-[var(--surface-card)] px-4 py-3 pb-[calc(0.75rem+env(safe-area-inset-bottom))] sm:rounded-t-[var(--radius-card)] sm:px-6">
-                        {footer.summary ? (
-                            <div className="kz-fade-in mb-2 truncate text-sm font-medium text-[var(--text-primary)]" aria-live="polite" data-testid="booking-summary">
-                                {footer.summary}
-                            </div>
-                        ) : null}
-                        <Button
-                            type="button"
-                            size="lg"
-                            fullWidth
-                            disabled={footer.disabled}
-                            isLoading={footer.loading}
-                            onClick={footer.onClick}
-                            data-testid={footer.testId}
-                        >
-                            {footer.label}
-                        </Button>
-                    </div>
+                    <SummaryBar
+                        open={footer.open}
+                        regionLabel={footer.regionLabel}
+                        title={footer.title}
+                        trailing={footer.trailing}
+                        subtitle={footer.subtitle}
+                        layout="stacked"
+                        placement="sticky"
+                        action={{ label: footer.label, onClick: footer.onClick, disabled: footer.disabled, loading: footer.loading, testId: footer.testId }}
+                        className="max-sm:rounded-b-none! max-sm:rounded-t-[var(--radius-sheet)]! max-sm:border-x-0! max-sm:border-b-0! max-sm:pb-[max(0.625rem,env(safe-area-inset-bottom))]! sm:bottom-3 sm:mx-6 sm:mb-3"
+                    />
                 ) : null}
             </div>
         </div>
