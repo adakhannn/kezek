@@ -194,6 +194,27 @@ describe('DayStrip', () => {
         expect(onChange).toHaveBeenCalledWith('2026-12-09');
         expect(Haptics.selectionAsync).toHaveBeenCalled();
     });
+
+    test('scrolls to a later day chosen after the days arrived (the time step picks the first free day late), once', () => {
+        const scrollTo = jest.spyOn(require('react-native').ScrollView.prototype, 'scrollTo').mockImplementation(() => undefined);
+        const raf = jest.spyOn(global, 'requestAnimationFrame').mockImplementation((cb: FrameRequestCallback) => {
+            cb(0);
+            return 0;
+        });
+        try {
+            const { rerender } = render(<DayStrip days={days} value={null} onChange={jest.fn()} />);
+            expect(scrollTo).not.toHaveBeenCalled();
+            rerender(<DayStrip days={days} value="2026-12-09" onChange={jest.fn()} />);
+            expect(scrollTo).toHaveBeenCalledTimes(1);
+            expect(scrollTo.mock.calls[0][0]).toMatchObject({ animated: false });
+            // A later tap on another day does not jump the strip again.
+            rerender(<DayStrip days={days} value="2026-12-08" onChange={jest.fn()} />);
+            expect(scrollTo).toHaveBeenCalledTimes(1);
+        } finally {
+            scrollTo.mockRestore();
+            raf.mockRestore();
+        }
+    });
 });
 
 describe('SlotGrid', () => {

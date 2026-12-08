@@ -39,13 +39,19 @@ export default function DayStrip({ days, value, onChange, accessibilityLabel, st
     const scrollRef = useRef<ScrollView>(null);
     const selectedIndex = days.findIndex((day) => day.key === value);
 
-    // Bring the chosen day into view when the strip opens on a later day.
+    // Bring the chosen day into view when the strip opens on a later day. The screen often picks the
+    // day after the days arrive (the first day with free time), so this waits for a selection and runs
+    // once per set of days; later taps leave the scroll position alone.
+    const scrolledFor = useRef<string | null>(null);
+    const daysKey = `${days[0]?.key ?? ''}:${days.length}`;
     useEffect(() => {
-        if (selectedIndex <= 0) return;
-        scrollRef.current?.scrollTo?.({ x: Math.max(0, selectedIndex * (CHIP_WIDTH + space.sm) - CHIP_WIDTH), animated: false });
-        // Only on first layout of a new set of days.
-        // eslint-disable-next-line react-hooks/exhaustive-deps
-    }, [days.length]);
+        if (selectedIndex <= 0 || scrolledFor.current === daysKey) return;
+        scrolledFor.current = daysKey;
+        const x = Math.max(0, selectedIndex * (CHIP_WIDTH + space.sm) - CHIP_WIDTH);
+        // After layout: a scrollTo before the content is measured is dropped on Android.
+        const frame = requestAnimationFrame(() => scrollRef.current?.scrollTo?.({ x, animated: false }));
+        return () => cancelAnimationFrame(frame);
+    }, [daysKey, selectedIndex]);
 
     return (
         <ScrollView

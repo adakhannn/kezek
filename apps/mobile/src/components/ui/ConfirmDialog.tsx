@@ -42,21 +42,25 @@ export default function ConfirmDialog({
                 <View style={styles.dialog} accessibilityRole="alert" accessible>
                     <Text style={styles.title}>{title}</Text>
                     <Text style={styles.message}>{message}</Text>
+                    {/* flex sits on a wrapper: Button passes its style to MotionPressable's inner view, so
+                        flex there does not split the row (unequal widths, a shrunk label). */}
                     <View style={styles.actions}>
-                        <Button
-                            title={cancelLabel ?? t('cabinet.ui.cancel')}
-                            onPress={onCancel}
-                            variant="secondary"
-                            style={styles.actionButton}
-                            fullWidth
-                        />
-                        <Button
-                            title={confirmLabel ?? t('cabinet.ui.confirm')}
-                            onPress={onConfirm}
-                            variant={variant === 'danger' ? 'danger' : 'primary'}
-                            style={styles.actionButton}
-                            fullWidth
-                        />
+                        <View style={styles.actionButton}>
+                            <Button
+                                title={cancelLabel ?? t('cabinet.ui.cancel')}
+                                onPress={onCancel}
+                                variant="secondary"
+                                fullWidth
+                            />
+                        </View>
+                        <View style={styles.actionButton}>
+                            <Button
+                                title={confirmLabel ?? t('cabinet.ui.confirm')}
+                                onPress={onConfirm}
+                                variant={variant === 'danger' ? 'danger' : 'primary'}
+                                fullWidth
+                            />
+                        </View>
                     </View>
                 </View>
             </View>
