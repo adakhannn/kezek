@@ -24,44 +24,44 @@ export async function LegalDraftPage({ titleKey, markdown, other }: { titleKey: 
     const { locale, t } = await getLegalT();
     const blocks = parseMarkdown(legalDraftBody(markdown), resolveLegalLink);
     return (
-        <div className="min-h-screen bg-gray-50 dark:bg-gray-900">
-            <div className="mx-auto max-w-4xl px-4 py-12 sm:px-6 lg:px-8">
-                <div className="min-w-0 rounded-2xl bg-white p-5 shadow-lg dark:bg-gray-800 sm:p-12">
+        <div>
+            <div className="mx-auto max-w-[48rem] px-4 py-6 sm:px-6 sm:py-10">
+                <div className="min-w-0 sm:rounded-[var(--radius-card)] sm:border sm:border-[var(--border-subtle)] sm:bg-[var(--surface-card)] sm:p-10">
                     <div className="mb-8">
-                        <Link href={PRICING_PATH} className="mb-6 inline-flex items-center gap-2 text-indigo-600 transition-colors hover:text-indigo-700 dark:text-indigo-400 dark:hover:text-indigo-300">
+                        <Link href={PRICING_PATH} className="mb-4 inline-flex min-h-11 items-center gap-2 text-[var(--accent-text)] hover:underline">
                             <svg className="h-5 w-5" fill="none" stroke="currentColor" viewBox="0 0 24 24" aria-hidden="true">
                                 <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M10 19l-7-7m0 0l7-7m-7 7h18" />
                             </svg>
                             {t('legal.billingDraft.pricing')}
                         </Link>
                         <div className="flex flex-wrap items-center gap-3">
-                            <h1 className="break-words text-3xl font-bold text-gray-900 dark:text-gray-100 sm:text-4xl">{t(titleKey)}</h1>
+                            <h1 className="break-words text-[28px] font-semibold leading-tight tracking-[-0.01em] text-[var(--text-primary)] sm:text-4xl">{t(titleKey)}</h1>
                             {BILLING_LEGAL_IS_DRAFT ? (
-                                <span className="rounded-full border border-amber-300 bg-amber-50 px-3 py-1 text-sm font-semibold text-amber-800 dark:border-amber-700 dark:bg-amber-950/40 dark:text-amber-200">
+                                <span className="rounded-full bg-[var(--status-warning-soft)] px-3 py-1 text-sm font-semibold text-[var(--text-primary)]">
                                     {t('legal.billingDraft.badge')}
                                 </span>
                             ) : null}
                         </div>
                         {BILLING_LEGAL_IS_DRAFT ? (
-                            <p role="note" className="mt-4 rounded-lg border border-amber-200 bg-amber-50 p-3 text-sm text-amber-900 dark:border-amber-800 dark:bg-amber-950/30 dark:text-amber-100">
+                            <p role="note" className="mt-4 rounded-[var(--radius-control)] border border-[color:color-mix(in_srgb,var(--status-warning)_35%,transparent)] bg-[var(--status-warning-soft)] p-3 text-sm text-[var(--text-primary)]">
                                 {t('legal.billingDraft.notice')}
                             </p>
                         ) : null}
-                        {locale !== 'ru' ? <p className="mt-3 text-sm text-gray-600 dark:text-gray-400">{t('legal.billingDraft.russianOnly')}</p> : null}
+                        {locale !== 'ru' ? <p className="mt-3 text-sm text-[var(--text-secondary)]">{t('legal.billingDraft.russianOnly')}</p> : null}
                     </div>
                     <div lang="ru">
                         <LegalMarkdown blocks={blocks} />
                     </div>
-                    <div className="mt-12 flex flex-wrap gap-3 border-t border-gray-200 pt-8 dark:border-gray-700">
+                    <div className="mt-12 flex flex-wrap gap-3 border-t border-[var(--border-subtle)] pt-8">
                         <Link
                             href={other === 'offer' ? BUSINESS_OFFER_PATH : TARIFF_RULES_PATH}
-                            className="inline-flex items-center gap-2 rounded-lg border border-gray-300 px-5 py-3 font-semibold text-gray-800 transition hover:border-indigo-400 dark:border-gray-600 dark:text-gray-100"
+                            className="inline-flex min-h-11 items-center gap-2 rounded-[var(--radius-control)] border border-[var(--border-default)] px-5 py-3 font-semibold text-[var(--text-primary)] hover:border-[var(--border-strong)] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[var(--focus-ring)]"
                         >
                             {other === 'offer' ? t('legal.billingDraft.otherOffer') : t('legal.billingDraft.otherRules')}
                         </Link>
                         <Link
                             href={PRICING_PATH}
-                            className="inline-flex items-center gap-2 rounded-lg bg-gradient-to-r from-indigo-600 to-pink-600 px-5 py-3 font-semibold text-white shadow-md transition-all duration-200 hover:from-indigo-700 hover:to-pink-700 hover:shadow-lg"
+                            className="inline-flex min-h-11 items-center gap-2 rounded-[var(--radius-control)] bg-[var(--accent-fill)] px-5 py-3 font-semibold text-[var(--accent-on-fill)] hover:bg-[var(--accent-fill-pressed)] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[var(--focus-ring)]"
                         >
                             {t('legal.billingDraft.pricing')}
                         </Link>

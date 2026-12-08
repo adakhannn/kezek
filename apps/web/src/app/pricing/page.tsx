@@ -39,7 +39,7 @@ export default async function PricingPage() {
     ] : [];
 
     return (
-        <main className="min-h-screen bg-gradient-to-br from-gray-50 via-white to-indigo-50/30 px-4 py-10 dark:from-gray-950 dark:via-gray-900 dark:to-indigo-950/30 sm:px-6 lg:px-8">
+        <div className="px-4 py-8 sm:px-6 sm:py-10 lg:px-8">
             <div className="mx-auto max-w-6xl space-y-10">
                 <header className="mx-auto max-w-3xl text-center">
                     <h1 className="type-page-title text-[var(--text-primary)]">{t('pricing.title', 'Тарифы для салонов и мастеров')}</h1>
@@ -61,7 +61,7 @@ export default async function PricingPage() {
                 )}
 
                 {facts.length ? (
-                    <section className="mx-auto max-w-3xl rounded-[var(--radius-lg)] border border-[var(--border-subtle)] bg-[var(--surface-card)] p-6 shadow-[var(--shadow-sm)]">
+                    <section className="mx-auto max-w-3xl rounded-[var(--radius-card)] border border-[var(--border-subtle)] bg-[var(--surface-card)] p-6">
                         <h2 className="type-section-title text-[var(--text-primary)]">{t('pricing.facts.title', 'Как это работает')}</h2>
                         <ul className="type-body mt-3 list-disc space-y-2 pl-5 text-[var(--text-secondary)]">
                             {facts.map(fact => <li key={fact}>{fact}</li>)}
@@ -74,13 +74,13 @@ export default async function PricingPage() {
                         <Link href="/business/apply" className={buttonStyles({ variant: 'primary', size: 'lg' })}>{t('pricing.cta.apply', 'Подключить бизнес')}</Link>
                         <Link href={BILLING_PAGE_HREF} className={buttonStyles({ variant: 'secondary', size: 'lg' })}>{t('pricing.cta.dashboard', 'Уже с Kezek: тариф и оплата')}</Link>
                     </div>
-                    <p className="type-caption text-[var(--text-muted)]">
-                        <Link href={BUSINESS_OFFER_PATH} className="underline hover:text-[var(--accent-primary)]">{t('pricing.links.offer', 'Публичная оферта для бизнесов')}</Link>
+                    <p className="type-caption text-[var(--text-secondary)]">
+                        <Link href={BUSINESS_OFFER_PATH} className="underline hover:text-[var(--accent-text)]">{t('pricing.links.offer', 'Публичная оферта для бизнесов')}</Link>
                         {' · '}
-                        <Link href={TARIFF_RULES_PATH} className="underline hover:text-[var(--accent-primary)]">{t('pricing.links.rules', 'Правила тарифов и оплаты')}</Link>
+                        <Link href={TARIFF_RULES_PATH} className="underline hover:text-[var(--accent-text)]">{t('pricing.links.rules', 'Правила тарифов и оплаты')}</Link>
                     </p>
                 </section>
             </div>
-        </main>
+        </div>
     );
 }

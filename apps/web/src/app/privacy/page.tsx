@@ -15,7 +15,7 @@ export async function generateMetadata(): Promise<Metadata> {
 
 function CheckIcon() {
     return (
-        <svg className="w-5 h-5 text-indigo-600 dark:text-indigo-400 flex-shrink-0 mt-0.5" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+        <svg className="w-5 h-5 text-[var(--accent-text)] flex-shrink-0 mt-0.5" fill="none" stroke="currentColor" viewBox="0 0 24 24">
             <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M9 12l2 2 4-4m6 2a9 9 0 11-18 0 9 9 0 0118 0z" />
         </svg>
     );
@@ -44,48 +44,48 @@ export default async function PrivacyPage() {
     const { locale, t } = await getLegalT();
     const updated = formatLegalUpdatedAt(locale);
     return (
-        <div className="min-h-screen bg-gray-50 dark:bg-gray-900">
-            <div className="mx-auto max-w-4xl px-4 sm:px-6 lg:px-8 py-12">
-                <div className="min-w-0 bg-white dark:bg-gray-800 rounded-2xl shadow-lg p-5 sm:p-12">
+        <div>
+            <div className="mx-auto max-w-[48rem] px-4 py-6 sm:px-6 sm:py-10">
+                <div className="min-w-0 sm:rounded-[var(--radius-card)] sm:border sm:border-[var(--border-subtle)] sm:bg-[var(--surface-card)] sm:p-10">
                     <div className="mb-8">
                         <Link
                             href="/"
-                            className="inline-flex items-center gap-2 text-indigo-600 dark:text-indigo-400 hover:text-indigo-700 dark:hover:text-indigo-300 transition-colors mb-6"
+                            className="inline-flex items-center gap-2 min-h-11 text-[var(--accent-text)] hover:underline mb-4"
                         >
-                            <svg className="w-5 h-5" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                            <svg aria-hidden="true" className="w-5 h-5" fill="none" stroke="currentColor" viewBox="0 0 24 24">
                                 <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M10 19l-7-7m0 0l7-7m-7 7h18" />
                             </svg>
                             {t('legal.common.backHome')}
                         </Link>
-                        <h1 className="break-words text-3xl sm:text-4xl font-bold text-gray-900 dark:text-gray-100 mb-4">
+                        <h1 className="break-words text-[28px] sm:text-4xl font-semibold leading-tight tracking-[-0.01em] text-[var(--text-primary)] mb-3">
                             {t('legal.privacy.title')}
                         </h1>
-                        <p className="text-gray-600 dark:text-gray-400">
+                        <p className="text-[var(--text-secondary)]">
                             {t('legal.common.lastUpdated').replace('{date}', updated)}
                         </p>
                     </div>
 
                     <div className="min-w-0 space-y-8 [&_h2]:break-words">
-                        <section className="border-l-4 border-indigo-500 pl-6">
-                            <h2 className="text-2xl font-semibold text-gray-900 dark:text-gray-100 mb-4">
+                        <section className="space-y-3">
+                            <h2 className="text-2xl font-semibold text-[var(--text-primary)] mb-4">
                                 {t('legal.privacy.s1.title')}
                             </h2>
-                            <p className="text-gray-700 dark:text-gray-300 leading-relaxed">
+                            <p className="text-[var(--text-primary)] leading-relaxed">
                                 {t('legal.privacy.s1.p1')}
                             </p>
-                            <p className="text-gray-700 dark:text-gray-300 leading-relaxed mt-3">
+                            <p className="text-[var(--text-primary)] leading-relaxed mt-3">
                                 {t('legal.privacy.s1.p2')}
                             </p>
                         </section>
 
-                        <section className="border-l-4 border-indigo-500 pl-6">
-                            <h2 className="text-2xl font-semibold text-gray-900 dark:text-gray-100 mb-4">
+                        <section className="space-y-3">
+                            <h2 className="text-2xl font-semibold text-[var(--text-primary)] mb-4">
                                 {t('legal.privacy.s2.title')}
                             </h2>
-                            <p className="text-gray-700 dark:text-gray-300 leading-relaxed mb-4">
+                            <p className="text-[var(--text-primary)] leading-relaxed mb-4">
                                 {t('legal.privacy.s2.intro')}
                             </p>
-                            <ul className="space-y-3 text-gray-700 dark:text-gray-300">
+                            <ul className="space-y-3 text-[var(--text-primary)]">
                                 {COLLECTED.map(([label, text]) => (
                                     <li key={label} className="flex items-start gap-3">
                                         <CheckIcon />
@@ -95,14 +95,14 @@ export default async function PrivacyPage() {
                             </ul>
                         </section>
 
-                        <section className="border-l-4 border-indigo-500 pl-6">
-                            <h2 className="text-2xl font-semibold text-gray-900 dark:text-gray-100 mb-4">
+                        <section className="space-y-3">
+                            <h2 className="text-2xl font-semibold text-[var(--text-primary)] mb-4">
                                 {t('legal.privacy.s3.title')}
                             </h2>
-                            <p className="text-gray-700 dark:text-gray-300 leading-relaxed mb-4">
+                            <p className="text-[var(--text-primary)] leading-relaxed mb-4">
                                 {t('legal.privacy.s3.intro')}
                             </p>
-                            <ul className="space-y-3 text-gray-700 dark:text-gray-300">
+                            <ul className="space-y-3 text-[var(--text-primary)]">
                                 {PURPOSES.map((key) => (
                                     <li key={key} className="flex items-start gap-3">
                                         <CheckIcon />
@@ -112,43 +112,43 @@ export default async function PrivacyPage() {
                             </ul>
                         </section>
 
-                        <section className="border-l-4 border-indigo-500 pl-6">
-                            <h2 className="text-2xl font-semibold text-gray-900 dark:text-gray-100 mb-4">
+                        <section className="space-y-3">
+                            <h2 className="text-2xl font-semibold text-[var(--text-primary)] mb-4">
                                 {t('legal.privacy.s4.title')}
                             </h2>
-                            <p className="text-gray-700 dark:text-gray-300 leading-relaxed">
+                            <p className="text-[var(--text-primary)] leading-relaxed">
                                 {t('legal.privacy.s4.p')}
                             </p>
-                            <div className="mt-4 p-4 bg-indigo-50 dark:bg-indigo-900/20 rounded-lg">
-                                <p className="text-sm text-gray-700 dark:text-gray-300">
+                            <div className="mt-4 rounded-[var(--radius-control)] bg-[var(--surface-raised)] p-4">
+                                <p className="text-sm text-[var(--text-primary)]">
                                     <strong>{t('legal.privacy.s4.measures.label')}</strong> {t('legal.privacy.s4.measures.text')}
                                 </p>
                             </div>
                         </section>
 
-                        <section className="border-l-4 border-indigo-500 pl-6">
-                            <h2 className="text-2xl font-semibold text-gray-900 dark:text-gray-100 mb-4">
+                        <section className="space-y-3">
+                            <h2 className="text-2xl font-semibold text-[var(--text-primary)] mb-4">
                                 {t('legal.privacy.s5.title')}
                             </h2>
-                            <p className="text-gray-700 dark:text-gray-300 leading-relaxed">
+                            <p className="text-[var(--text-primary)] leading-relaxed">
                                 {t('legal.privacy.s5.p1')}
                             </p>
-                            <p className="text-gray-700 dark:text-gray-300 leading-relaxed mt-3">
+                            <p className="text-[var(--text-primary)] leading-relaxed mt-3">
                                 {t('legal.privacy.s5.p2')}
                             </p>
-                            <ul className="space-y-2 text-gray-700 dark:text-gray-300 mt-3 ml-4">
+                            <ul className="space-y-2 text-[var(--text-primary)] mt-3 ml-4">
                                 {RECIPIENTS.map((key) => <li key={key}>• {t(key)}</li>)}
                             </ul>
                         </section>
 
-                        <section className="border-l-4 border-indigo-500 pl-6">
-                            <h2 className="text-2xl font-semibold text-gray-900 dark:text-gray-100 mb-4">
+                        <section className="space-y-3">
+                            <h2 className="text-2xl font-semibold text-[var(--text-primary)] mb-4">
                                 {t('legal.privacy.s6.title')}
                             </h2>
-                            <p className="text-gray-700 dark:text-gray-300 leading-relaxed mb-4">
+                            <p className="text-[var(--text-primary)] leading-relaxed mb-4">
                                 {t('legal.privacy.s6.intro')}
                             </p>
-                            <ul className="space-y-3 text-gray-700 dark:text-gray-300">
+                            <ul className="space-y-3 text-[var(--text-primary)]">
                                 {RIGHTS.map((key) => (
                                     <li key={key} className="flex items-start gap-3">
                                         <CheckIcon />
@@ -156,61 +156,61 @@ export default async function PrivacyPage() {
                                     </li>
                                 ))}
                             </ul>
-                            <p className="text-gray-700 dark:text-gray-300 leading-relaxed mt-4 text-sm">
+                            <p className="text-[var(--text-primary)] leading-relaxed mt-4 text-sm">
                                 {t('legal.privacy.s6.note')}
                             </p>
                         </section>
 
-                        <section className="border-l-4 border-indigo-500 pl-6">
-                            <h2 className="text-2xl font-semibold text-gray-900 dark:text-gray-100 mb-4">
+                        <section className="space-y-3">
+                            <h2 className="text-2xl font-semibold text-[var(--text-primary)] mb-4">
                                 {t('legal.privacy.s7.title')}
                             </h2>
-                            <p className="text-gray-700 dark:text-gray-300 leading-relaxed">
+                            <p className="text-[var(--text-primary)] leading-relaxed">
                                 {t('legal.privacy.s7.p')}
                             </p>
-                            <div className="mt-4 p-4 bg-gray-50 dark:bg-gray-800 rounded-lg">
-                                <p className="text-sm text-gray-700 dark:text-gray-300">
+                            <div className="mt-4 p-4 bg-[var(--surface-raised)] rounded-lg">
+                                <p className="text-sm text-[var(--text-primary)]">
                                     <strong>{t('legal.privacy.s7.types')}</strong>
                                 </p>
-                                <ul className="mt-2 space-y-1 text-sm text-gray-600 dark:text-gray-400 ml-4">
+                                <ul className="mt-2 space-y-1 text-sm text-[var(--text-secondary)] ml-4">
                                     {COOKIE_TYPES.map((key) => <li key={key}>• {t(key)}</li>)}
                                 </ul>
                             </div>
                         </section>
 
-                        <section className="border-l-4 border-indigo-500 pl-6">
-                            <h2 className="text-2xl font-semibold text-gray-900 dark:text-gray-100 mb-4">
+                        <section className="space-y-3">
+                            <h2 className="text-2xl font-semibold text-[var(--text-primary)] mb-4">
                                 {t('legal.privacy.s8.title')}
                             </h2>
-                            <p className="text-gray-700 dark:text-gray-300 leading-relaxed">
+                            <p className="text-[var(--text-primary)] leading-relaxed">
                                 {t('legal.privacy.s8.p1')}
                             </p>
-                            <p className="text-gray-700 dark:text-gray-300 leading-relaxed mt-3 text-sm">
+                            <p className="text-[var(--text-primary)] leading-relaxed mt-3 text-sm">
                                 {t('legal.privacy.s8.p2')}
                             </p>
                         </section>
 
-                        <section className="border-l-4 border-indigo-500 pl-6">
-                            <h2 className="text-2xl font-semibold text-gray-900 dark:text-gray-100 mb-4">
+                        <section className="space-y-3">
+                            <h2 className="text-2xl font-semibold text-[var(--text-primary)] mb-4">
                                 {t('legal.privacy.s9.title')}
                             </h2>
-                            <p className="text-gray-700 dark:text-gray-300 leading-relaxed">
+                            <p className="text-[var(--text-primary)] leading-relaxed">
                                 {t('legal.privacy.s9.intro')}
                             </p>
-                            <div className="mt-4 p-4 bg-indigo-50 dark:bg-indigo-900/20 rounded-lg">
-                                <p className="text-sm text-gray-700 dark:text-gray-300">
+                            <div className="mt-4 rounded-[var(--radius-control)] bg-[var(--surface-raised)] p-4">
+                                <p className="text-sm text-[var(--text-primary)]">
                                     <strong>{t('legal.common.serviceLabel')}</strong> Kezek<br/>
-                                    <strong>{t('legal.common.websiteLabel')}</strong> <a href={getPublicSiteOrigin()} className="text-indigo-600 dark:text-indigo-400 hover:underline">{getPublicSiteHost()}</a><br/>
+                                    <strong>{t('legal.common.websiteLabel')}</strong> <a href={getPublicSiteOrigin()} className="text-[var(--accent-text)] hover:underline">{getPublicSiteHost()}</a><br/>
                                     <strong>{t('legal.common.supportLabel')}</strong> {t('legal.common.supportText')}
                                 </p>
                             </div>
                         </section>
                     </div>
 
-                    <div className="mt-12 pt-8 border-t border-gray-200 dark:border-gray-700">
+                    <div className="mt-12 pt-8 border-t border-[var(--border-subtle)]">
                         <Link
                             href="/"
-                            className="inline-flex items-center gap-2 px-6 py-3 bg-gradient-to-r from-indigo-600 to-pink-600 text-white font-semibold rounded-lg hover:from-indigo-700 hover:to-pink-700 shadow-md hover:shadow-lg transition-all duration-200"
+                            className="inline-flex min-h-11 items-center gap-2 rounded-[var(--radius-control)] bg-[var(--accent-fill)] px-5 py-3 font-semibold text-[var(--accent-on-fill)] hover:bg-[var(--accent-fill-pressed)] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[var(--focus-ring)]"
                         >
                             {t('legal.common.backHome')}
                         </Link>
