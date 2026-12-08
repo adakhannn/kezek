@@ -42,6 +42,31 @@ export async function findNearestSlotDay(
     return null;
 }
 
+/** Whether one master has free time on a day, with the same slot functions and filters as the time step. */
+function freeDayProbe({ bizId, branchId, staffId, serviceIds, totalDurationMin }: {
+    bizId: string; branchId: string; staffId: string; serviceIds: string[]; totalDurationMin: number;
+}) {
+    const complex = serviceIds.length > 1;
+    return async (day: string) => {
+        const { data, error } = complex
+            ? await supabase.rpc('get_free_slots_complex_day_v1', {
+                p_biz_id: bizId, p_branch_id: null, p_staff_id: staffId,
+                p_day: day, p_duration_min: totalDurationMin, p_step_min: 15, p_per_staff: 400,
+            })
+            : await supabase.rpc('get_free_slots_service_day_v2', {
+                p_biz_id: bizId, p_service_id: serviceIds[0], p_day: day, p_per_staff: 400, p_step_min: 15,
+                p_staff_id: staffId,
+            });
+        // A day the master cannot be booked (no schedule, another branch) is simply skipped.
+        if (error) return false;
+        const slots = filterSlotsByContext((data ?? []) as ScheduleSlot[], {
+            staffId, branchId, targetBranchId: branchId, isTemporaryTransfer: false,
+            minStart: new Date(Date.now() + 30 * 60_000),
+        });
+        return slots.length > 0;
+    };
+}
+
 type Params = {
     enabled: boolean;
     bizId: string;
@@ -78,27 +103,7 @@ export function useNearestSlotDay({ enabled, bizId, branchId, staffId, serviceId
         if (!canStart || startedRef.current) return;
         startedRef.current = true;
         const cancelled = () => !aliveRef.current;
-        const ids = serviceKey.split(',');
-        const complex = ids.length > 1;
-
-        const probe = async (day: string) => {
-            const { data, error } = complex
-                ? await supabase.rpc('get_free_slots_complex_day_v1', {
-                    p_biz_id: bizId, p_branch_id: null, p_staff_id: staffId,
-                    p_day: day, p_duration_min: totalDurationMin, p_step_min: 15, p_per_staff: 400,
-                })
-                : await supabase.rpc('get_free_slots_service_day_v2', {
-                    p_biz_id: bizId, p_service_id: ids[0], p_day: day, p_per_staff: 400, p_step_min: 15,
-                    p_staff_id: staffId,
-                });
-            // A day the master cannot be booked (no schedule, another branch) is simply skipped.
-            if (error) return false;
-            const slots = filterSlotsByContext((data ?? []) as ScheduleSlot[], {
-                staffId, branchId, targetBranchId: branchId, isTemporaryTransfer: false,
-                minStart: new Date(Date.now() + 30 * 60_000),
-            });
-            return slots.length > 0;
-        };
+        const probe = freeDayProbe({ bizId, branchId, staffId, serviceIds: serviceKey.split(','), totalDurationMin });
 
         void findNearestSlotDay(rebookSearchDays(fromDay, maxDay), probe, cancelled)
             .then((day) => {
@@ -113,4 +118,36 @@ export function useNearestSlotDay({ enabled, bizId, branchId, staffId, serviceId
 
     const status: NearestSlotDayStatus = result ? (result.day ? 'found' : 'none') : canStart ? 'searching' : 'idle';
     return { status, day: result?.day ?? null };
+}
+
+/**
+ * «Ближайшее» under an empty day of the time step: the next day with free time of one master after
+ * `fromDay`. Unlike useNearestSlotDay it searches again when the day, master or services change.
+ */
+export function useNearestFreeDayAfter({ enabled, bizId, branchId, staffId, serviceIds, totalDurationMin, fromDay, maxDay }: Params) {
+    const serviceKey = serviceIds.join(',');
+    const canStart = enabled && !!bizId && !!branchId && !!staffId && staffId !== 'any' && !!serviceKey && !!fromDay;
+    const key = JSON.stringify([bizId, branchId, staffId, serviceKey, totalDurationMin, fromDay, maxDay]);
+    const [result, setResult] = useState<{ key: string; day: string | null } | null>(null);
+
+    useEffect(() => {
+        if (!canStart) return;
+        let cancelled = false;
+        const probe = freeDayProbe({ bizId, branchId, staffId, serviceIds: serviceKey.split(','), totalDurationMin });
+        void findNearestSlotDay(rebookSearchDays(fromDay, maxDay), probe, () => cancelled)
+            .then((day) => {
+                if (!cancelled) setResult({ key, day });
+            })
+            .catch((error) => {
+                logWarn('Booking', 'Nearest free day search failed', error);
+                if (!cancelled) setResult({ key, day: null });
+            });
+        return () => {
+            cancelled = true;
+        };
+    }, [canStart, key, bizId, branchId, staffId, serviceKey, totalDurationMin, fromDay, maxDay]);
+
+    const current = canStart && result?.key === key ? result : null;
+    const status: NearestSlotDayStatus = current ? (current.day ? 'found' : 'none') : canStart ? 'searching' : 'idle';
+    return { status, day: current?.day ?? null };
 }

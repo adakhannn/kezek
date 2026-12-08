@@ -95,15 +95,15 @@ test('opens the time step on the nearest day with free time of the same master, 
             : [],
         error: null,
     }));
-    mockSearchParams = new URLSearchParams('step=5&branch=branch-1&staff=staff-1&service=svc-1&service=svc-2&rebook=1');
+    mockSearchParams = new URLSearchParams('step=4&branch=branch-1&staff=staff-1&service=svc-1&service=svc-2&rebook=1');
     render(<BookingForm data={data} />);
 
-    expect(screen.getAllByText('Выберите время').length).toBeGreaterThan(0);
+    expect(screen.getByTestId('booking-step-title').textContent).toBe('Время');
     await waitFor(() => expect(lastUrl().get('day')).toBe(inTwoDays), { timeout: 5000 });
     // The complex visit is searched as one block of 90 minutes for this master.
     expect(rpc).toHaveBeenCalledWith('get_free_slots_complex_day_v1', expect.objectContaining({ p_day: today, p_staff_id: 'staff-1', p_duration_min: 90 }));
     const url = lastUrl();
-    expect(url.get('step')).toBe('5');
+    expect(url.get('step')).toBe('4');
     expect(url.get('staff')).toBe('staff-1');
     expect(url.getAll('service')).toEqual(['svc-1', 'svc-2']);
     expect(await screen.findByText(/Ближайшее свободное время/, undefined, { timeout: 5000 })).toBeTruthy();
@@ -113,11 +113,11 @@ test('opens the time step on the nearest day with free time of the same master, 
 test('a master who no longer takes online bookings: master step, services kept, the notice shown', async () => {
     rpc.mockResolvedValue({ data: [], error: null });
     // staff-9 is not among the active masters of the business any more.
-    mockSearchParams = new URLSearchParams('step=5&branch=branch-1&staff=staff-9&service=svc-1&rebook=1');
+    mockSearchParams = new URLSearchParams('step=4&branch=branch-1&staff=staff-9&service=svc-1&rebook=1');
     render(<BookingForm data={data} />);
 
     expect(await screen.findByText('Мастер больше не принимает онлайн — выберите другого')).toBeTruthy();
-    expect(screen.getByText('Выберите мастера')).toBeTruthy();
+    expect(screen.getByTestId('booking-step-title').textContent).toBe('Мастер');
     await waitFor(() => expect(lastUrl().get('step')).toBe('3'));
     expect(lastUrl().has('staff')).toBe(false);
     expect(lastUrl().getAll('service')).toEqual(['svc-1']);
@@ -126,7 +126,7 @@ test('a master who no longer takes online bookings: master step, services kept, 
 test('a master who stopped doing a preset service is not kept either', async () => {
     mockServiceStaffRows = [{ service_id: 'svc-1', staff_id: 'staff-2', is_active: true }];
     rpc.mockResolvedValue({ data: [], error: null });
-    mockSearchParams = new URLSearchParams('step=5&branch=branch-1&staff=staff-1&service=svc-1&rebook=1');
+    mockSearchParams = new URLSearchParams('step=4&branch=branch-1&staff=staff-1&service=svc-1&rebook=1');
     render(<BookingForm data={data} />);
     expect(await screen.findByText('Мастер больше не принимает онлайн — выберите другого')).toBeTruthy();
     // Masters who do the preset service are offered.
@@ -136,7 +136,7 @@ test('a master who stopped doing a preset service is not kept either', async () 
 
 test('every preset service archived: the business page instead of an empty form', async () => {
     rpc.mockResolvedValue({ data: [], error: null });
-    mockSearchParams = new URLSearchParams('step=5&branch=branch-1&staff=staff-1&service=gone&rebook=1');
+    mockSearchParams = new URLSearchParams('step=4&branch=branch-1&staff=staff-1&service=gone&rebook=1');
     render(<BookingForm data={data} />);
     await waitFor(() => expect(mockRouter.replace).toHaveBeenCalledWith('/b/test-biz'));
 });
@@ -156,20 +156,18 @@ describe('nearest day helpers', () => {
     });
 });
 
-test('services chosen before a master wait for the master instead of being cleared', () => {
+test('services from the link are kept when the master is chosen after them (services come first)', () => {
     const services: Service[] = [{ id: 'svc-1', name_ru: 'Стрижка', branch_id: 'branch-1', duration_min: 60 }];
     const params = new URLSearchParams('branch=branch-1&day=2030-01-05&service=svc-1') as ReadonlyURLSearchParams;
     const { result } = renderHook(() => {
         const selection = useBookingSelectionState({ bizId: 'biz-1', bizTz: tz, branches: data.branches, services, staff: data.staff, searchParams: params });
-        const derived = useBookingFlowDerived({
-            ...selection, services, staff: data.staff, dateLocale: ru, servicesFiltered: [], temporaryTransfers: [],
-            selectionReady: selection.restoredFromStorage,
-        });
+        const derived = useBookingFlowDerived({ ...selection, services, staff: data.staff, dateLocale: ru });
         return { ...selection, ...derived };
     });
     expect(result.current.staffId).toBe('');
     expect(result.current.serviceIds).toEqual(['svc-1']);
     act(() => result.current.setStaffId('staff-1'));
-    // Once a master is chosen the services are checked against what that master performs.
-    expect(result.current.serviceIds).toEqual([]);
+    expect(result.current.serviceIds).toEqual(['svc-1']);
+    expect(result.current.staffCurrent?.id).toBe('staff-1');
+    expect(result.current.totalDuration).toBe(60);
 });

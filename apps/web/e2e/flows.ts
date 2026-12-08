@@ -1,4 +1,4 @@
-import { expect, type Page } from '@playwright/test';
+import { expect, type Locator, type Page } from '@playwright/test';
 
 import { createSessionCookies } from './authHelpers';
 import { waitForHydration } from './fixtures';
@@ -18,23 +18,24 @@ export function businessDate(offsetDays = 0): string {
     return `${date.getFullYear()}-${month}-${day}`;
 }
 
-/** Next step of the public booking wizard (/b/[slug]/booking). */
+/** «Дальше» in the sticky footer of the public booking flow (/b/[slug]/booking). */
 export async function bookingNext(page: Page): Promise<void> {
-    const next = page.getByRole('button', { name: /^Далее/ });
+    const next = page.getByTestId('booking-next');
     await expect(next).toBeEnabled({ timeout: 10_000 });
     await next.click();
 }
 
-/** Picks a day in the booking calendar, switching to the next month when needed. */
-export async function pickCalendarDay(page: Page, ymd: string): Promise<void> {
-    const calendar = page.getByTestId('date-picker');
-    await expect(calendar).toBeVisible({ timeout: 10_000 });
-    const day = calendar.locator(`button[data-date="${ymd}"]:not([disabled])`);
-    if (!(await day.count())) {
-        await calendar.getByRole('button', { name: 'Следующий месяц' }).click();
-    }
+/** The title of the shown booking step («Филиал», «Услуга», «Мастер», «Время», «Проверка»). */
+export async function expectBookingStep(page: Page, title: string): Promise<void> {
+    await expect(page.getByTestId('booking-step-title')).toHaveText(title, { timeout: 30_000 });
+}
+
+/** Picks a day in the day strip of «Время». */
+export async function pickStripDay(page: Page, ymd: string): Promise<void> {
+    const day = page.getByTestId('day-strip').locator(`button[data-day="${ymd}"]`);
+    await expect(day).toBeEnabled({ timeout: 30_000 });
     await day.click();
-    await expect(day).toHaveAttribute('aria-pressed', 'true');
+    await expect(day).toHaveAttribute('aria-checked', 'true');
 }
 
 type BookingWalk = {
@@ -45,40 +46,64 @@ type BookingWalk = {
 };
 
 /**
- * Walks branch → day → master → services → time of the public booking flow and returns the
- * first free time slot (not clicked).
+ * Walks Филиал → Услуга → Мастер → Время of the public booking flow (client design §4.4, D1) and
+ * returns the first free time slot of `day` (not clicked). Branch and master advance by themselves.
  */
 export async function walkPublicBookingToSlots(page: Page, { slug, day, services = ['Стрижка'] }: BookingWalk) {
     await page.goto(`/b/${slug}/booking`);
-
-    const branch = page.getByTestId('branch-card').filter({ hasText: 'E2E Филиал Центр' });
-    await expect(branch).toBeVisible({ timeout: 15_000 });
-    // The first click can land before hydration under `next dev`; repeat until it is selected.
-    await expect(async () => {
-        if ((await branch.getAttribute('aria-pressed')) !== 'true') await branch.click();
-        await expect(branch).toHaveAttribute('aria-pressed', 'true', { timeout: 2_000 });
-    }).toPass({ timeout: 20_000 });
-    await bookingNext(page);
-
-    await pickCalendarDay(page, day);
-    await bookingNext(page);
-
-    const master = page.getByTestId('master-card').filter({ hasText: 'E2E Мастер' });
-    await expect(master).toBeVisible({ timeout: 30_000 });
-    await master.click();
-    await bookingNext(page);
+    // The fixture salon has one branch, so «Филиал» is skipped and the branch is chosen for the client;
+    // branch-map.spec.ts adds a second one during the run, and then the client picks the fixture branch.
+    const title = page.getByTestId('booking-step-title');
+    await expect(title).toHaveText(/^(Филиал|Услуга)$/, { timeout: 30_000 });
+    if ((await title.textContent()) === 'Филиал') {
+        const branch = page.getByTestId('branch-card').filter({ hasText: 'E2E Филиал Центр' });
+        // The first click can land before hydration under `next dev`; repeat until the step advances.
+        await expect(async () => {
+            if ((await title.textContent()) === 'Филиал') await branch.click();
+            await expect(title).toHaveText('Услуга', { timeout: 2_000 });
+        }).toPass({ timeout: 20_000 });
+    } else {
+        await expect(page.getByTestId('branch-card')).toHaveCount(0);
+    }
+    await expectBookingStep(page, 'Услуга');
+    await expect(page.getByTestId('booking-context')).toContainText('E2E Филиал Центр');
 
     for (const name of services) {
         const card = page.getByTestId('service-card').filter({ hasText: name });
         await expect(card).toBeVisible({ timeout: 10_000 });
-        await card.click();
-        await expect(card).toHaveAttribute('aria-pressed', 'true');
+        // The first click can land before hydration under `next dev`; repeat until it is selected.
+        await expect(async () => {
+            if ((await card.getAttribute('aria-pressed')) !== 'true') await card.click();
+            await expect(card).toHaveAttribute('aria-pressed', 'true', { timeout: 2_000 });
+        }).toPass({ timeout: 20_000 });
     }
     await bookingNext(page);
 
+    await expectBookingStep(page, 'Мастер');
+    const master = page.getByTestId('master-card').filter({ hasText: 'E2E Мастер' });
+    await expect(master).toBeVisible({ timeout: 30_000 });
+    await master.click();
+
+    await expectBookingStep(page, 'Время');
+    await pickStripDay(page, day);
     const slot = page.getByTestId('time-slot').first();
     await expect(slot).toBeVisible({ timeout: 30_000 });
     return slot;
+}
+
+/** Chooses `slot` and opens «Проверка», the only confirmation of the flow. */
+export async function reviewBooking(page: Page, slot: Locator): Promise<void> {
+    await slot.click();
+    await expect(slot).toHaveAttribute('aria-checked', 'true');
+    await bookingNext(page);
+    await expectBookingStep(page, 'Проверка');
+}
+
+/** «Записаться» on «Проверка». */
+export async function submitBooking(page: Page): Promise<void> {
+    const submit = page.getByTestId('booking-submit');
+    await expect(submit).toBeEnabled({ timeout: 10_000 });
+    await submit.click();
 }
 
 /** Guest path after a slot click: "without registration", name and phone, book. */
@@ -95,6 +120,16 @@ export async function expectBookingReceipt(page: Page): Promise<string> {
     await page.waitForURL(/\/booking\/[0-9a-f-]{36}/, { timeout: 20_000 });
     const id = /\/booking\/([0-9a-f-]{36})/.exec(page.url())?.[1] ?? '';
     await expect(page.locator('h1').first()).toBeVisible({ timeout: 15_000 });
+    return id;
+}
+
+/** The booking page right after the flow created the booking: «Вы записаны» above the details. */
+export async function expectBookingCreated(page: Page): Promise<string> {
+    // The heading below waits for the page itself; the load event can lag behind under `next dev`.
+    await page.waitForURL(/\/booking\/[0-9a-f-]{36}\?created=1/, { timeout: 45_000, waitUntil: 'commit' });
+    const id = /\/booking\/([0-9a-f-]{36})/.exec(page.url())?.[1] ?? '';
+    await expect(page.getByRole('heading', { level: 1, name: 'Вы записаны' })).toBeVisible({ timeout: 15_000 });
+    await expect(page.getByTestId('booking-success-when')).toBeVisible();
     return id;
 }
 

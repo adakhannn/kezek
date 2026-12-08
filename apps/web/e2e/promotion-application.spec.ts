@@ -10,7 +10,7 @@
 import { test, expect } from './fixtures';
 
 import { signInWithEmailSeed } from './authHelpers';
-import { businessDate, completeGuestBooking, expectBookingReceipt, walkPublicBookingToSlots } from './flows';
+import { businessDate, completeGuestBooking, expectBookingCreated, reviewBooking, submitBooking, walkPublicBookingToSlots } from './flows';
 import { readRequiredEnv, skipIfMissingE2EEnv } from './testEnv';
 
 skipIfMissingE2EEnv('promotion-application.spec.ts', ['E2E_TEST_BUSINESS_SLUG', 'E2E_TEST_MANAGER_EMAIL', 'E2E_TEST_BRANCH_ID']);
@@ -24,12 +24,15 @@ test.describe('Применение промо при бронировании',
             day: businessDate(1),
         });
 
-        await expect(page.getByText(PROMO_ALERT)).toBeVisible();
-        await expect(page.getByText(/Скидка 20%/).first()).toBeVisible();
+        // The promotion is part of «Проверка», the confirmation of the visit.
+        await reviewBooking(page, slot);
+        const promotions = page.getByTestId('booking-promotions');
+        await expect(promotions).toContainText(PROMO_ALERT);
+        await expect(promotions).toContainText(/Скидка 20%/);
 
-        await slot.click();
+        await submitBooking(page);
         await completeGuestBooking(page, 'Клиент с промо', '+996555123457');
-        await expectBookingReceipt(page);
+        await expectBookingCreated(page);
     });
 
     test('должен отобразить информацию о промоакции на странице бизнеса', async ({ page }) => {
@@ -41,15 +44,17 @@ test.describe('Применение промо при бронировании',
     });
 
     test('должен проверить итоговую сумму с примененной промоакцией', async ({ page }) => {
-        await walkPublicBookingToSlots(page, {
+        const slot = await walkPublicBookingToSlots(page, {
             slug: readRequiredEnv('E2E_TEST_BUSINESS_SLUG'),
             day: businessDate(1),
             services: ['Стрижка', 'Укладка'],
         });
+        await reviewBooking(page, slot);
 
         // The visit total is the services' price (500 + 700); the discount applies at payment.
-        await expect(page.getByTestId('final-price')).toHaveText('60 мин, 1200 сом');
-        await expect(page.getByText(PROMO_ALERT)).toBeVisible();
+        await expect(page.getByTestId('final-price')).toHaveText('1200 сом');
+        await expect(page.getByTestId('review-service')).toContainText('60 мин');
+        await expect(page.getByTestId('booking-promotions')).toContainText(PROMO_ALERT);
     });
 
     test('должен проверить статистику по промоакциям', async ({ page }) => {

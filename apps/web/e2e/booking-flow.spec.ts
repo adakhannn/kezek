@@ -1,12 +1,12 @@
 /**
  * E2E тест: Полный цикл бронирования
- * Сценарий: филиал → день → мастер → услуги → время → подтверждение → страница брони.
+ * Сценарий (D1): филиал → услуги → мастер → время → проверка → «Вы записаны» на странице брони.
  */
 
 import { test, expect } from './fixtures';
 
 import { signInWithEmailSeed } from './authHelpers';
-import { businessDate, completeGuestBooking, expectBookingReceipt, walkPublicBookingToSlots } from './flows';
+import { businessDate, completeGuestBooking, expectBookingCreated, reviewBooking, submitBooking, walkPublicBookingToSlots } from './flows';
 import { readRequiredEnv, skipIfMissingE2EEnv } from './testEnv';
 
 skipIfMissingE2EEnv('booking-flow.spec.ts', ['E2E_TEST_BUSINESS_SLUG', 'E2E_TEST_CLIENT_EMAIL']);
@@ -21,7 +21,10 @@ test.describe('Полный цикл бронирования', () => {
 
         await page.getByRole('link', { name: 'Записаться' }).first().click();
         await expect(page).toHaveURL(new RegExp(`/b/${slug}/booking`), { timeout: 30_000 });
-        await expect(page.getByTestId('branch-card').first()).toBeVisible();
+        // One branch: the flow opens on «Услуга» with that branch chosen.
+        await expect(page.getByTestId('booking-step-title')).toHaveText('Услуга');
+        await expect(page.getByTestId('booking-context')).toContainText('E2E Филиал Центр');
+        await expect(page.getByTestId('service-card').first()).toBeVisible();
     });
 
     test('должен пройти полный цикл бронирования (вошедший клиент)', async ({ page }) => {
@@ -30,13 +33,14 @@ test.describe('Полный цикл бронирования', () => {
             slug: readRequiredEnv('E2E_TEST_BUSINESS_SLUG'),
             day: businessDate(1),
         });
-        await slot.click();
+        await reviewBooking(page, slot);
+        // The review is the only confirmation: no dialog before the booking is created.
+        await expect(page.getByTestId('review-service')).toContainText('Стрижка');
+        await expect(page.getByTestId('review-master')).toContainText('E2E Мастер');
+        await submitBooking(page);
+        await expect(page.getByRole('dialog')).toHaveCount(0);
 
-        const dialog = page.getByRole('dialog');
-        await expect(dialog).toContainText('Стрижка');
-        await dialog.getByRole('button', { name: 'Подтвердить запись' }).click();
-
-        await expectBookingReceipt(page);
+        await expectBookingCreated(page);
         await expect(page.locator('body')).toContainText('Стрижка');
         await expect(page.locator('body')).toContainText('E2E Мастер');
     });
@@ -46,11 +50,12 @@ test.describe('Полный цикл бронирования', () => {
             slug: readRequiredEnv('E2E_TEST_BUSINESS_SLUG'),
             day: businessDate(1),
         });
-        await slot.click();
+        await reviewBooking(page, slot);
+        await submitBooking(page);
 
         await completeGuestBooking(page, 'Гость E2E', '+996555000001');
 
-        await expectBookingReceipt(page);
+        await expectBookingCreated(page);
         await expect(page.locator('body')).toContainText('Стрижка');
     });
 
@@ -60,13 +65,17 @@ test.describe('Полный цикл бронирования', () => {
             day: businessDate(1),
             services: ['Стрижка', 'Укладка'],
         });
-        // Two 30/60-minute services are booked as one visit of their total length.
-        await expect(slot).toContainText(/1 ч/);
-        await slot.click();
+        await reviewBooking(page, slot);
+        // Two services are booked as one visit of their total length.
+        const services = page.getByTestId('review-service');
+        await expect(services).toContainText('Стрижка');
+        await expect(services).toContainText('Укладка');
+        await expect(services).toContainText('60 мин');
+        await submitBooking(page);
 
         await completeGuestBooking(page, 'E2E Комплекс Услуг', '+996555000002');
 
-        await expectBookingReceipt(page);
+        await expectBookingCreated(page);
         await expect(page.locator('body')).toContainText(/Всего: \d+ мин/);
     });
 
@@ -77,9 +86,9 @@ test.describe('Полный цикл бронирования', () => {
             day: businessDate(2),
             services: ['Стрижка', 'Укладка'],
         });
-        await slot.click();
-        await page.getByRole('dialog').getByRole('button', { name: 'Подтвердить запись' }).click();
-        const bookingId = await expectBookingReceipt(page);
+        await reviewBooking(page, slot);
+        await submitBooking(page);
+        const bookingId = await expectBookingCreated(page);
 
         await page.goto('/cabinet');
         const card = page.locator(`a[href*="${bookingId}"]`).first();

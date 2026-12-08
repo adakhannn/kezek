@@ -7,6 +7,8 @@ import { formatInTimeZone } from 'date-fns-tz';
 
 /** Kyrgyz weekday names, Monday first (ISO weekday 1..7). */
 export const KY_WEEKDAYS = ['дүйшөмбү', 'шейшемби', 'шаршемби', 'бейшемби', 'жума', 'ишемби', 'жекшемби'] as const;
+/** Short Kyrgyz weekdays for day chips, Monday first (the app's set, apps/mobile kyCalendar.ts). */
+export const KY_WEEKDAYS_SHORT = ['Дш', 'Шш', 'Шр', 'Бш', 'Жм', 'Иш', 'Жк'] as const;
 /** Kyrgyz month names, January first. */
 export const KY_MONTHS = ['январь', 'февраль', 'март', 'апрель', 'май', 'июнь', 'июль', 'август', 'сентябрь', 'октябрь', 'ноябрь', 'декабрь'] as const;
 

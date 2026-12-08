@@ -36,10 +36,11 @@ export function useBookingSelectionState({
     const [staffId, setStaffId] = useState<string>('');
     const [day, setDay] = useState<Date>(todayTz(businessTz));
     const [restoredFromStorage, setRestoredFromStorage] = useState(false);
+    // The time chosen before sign-in (the review step sends a guest to sign in and back).
+    const [restoredSlot, setRestoredSlot] = useState<{ startAt: string; staffId: string } | null>(null);
 
     const urlRestoredRef = useRef(false);
     const skipBranchClearOnceRef = useRef(false);
-    const skipDayClearOnceRef = useRef(false);
 
     const serviceId = serviceIds[0] ?? '';
     const dayStr = formatDateInTz(day, businessTz);
@@ -65,15 +66,13 @@ export function useBookingSelectionState({
     }, [branchId]);
 
     useEffect(() => {
-        if (!initialBranchSet && branchFromUrl) {
-            const branchExists = branches.some((branch) => branch.id === branchFromUrl);
-            if (branchExists) {
-                setBranchId(branchFromUrl);
-                setInitialBranchSet(true);
-            }
-        } else if (!initialBranchSet && !branchFromUrl) {
-            setInitialBranchSet(true);
-        }
+        if (initialBranchSet) return;
+        const fromUrl = branchFromUrl && branches.some((branch) => branch.id === branchFromUrl) ? branchFromUrl : null;
+        // One branch: the flow skips «Филиал» (client design §4.4), so it is chosen here, like a URL
+        // branch: with the raw setter, keeping services and master from the link.
+        const only = branches.length === 1 ? branches[0].id : null;
+        if (fromUrl || only) setBranchId((fromUrl ?? only) as string);
+        if (fromUrl || only || !branchFromUrl) setInitialBranchSet(true);
     }, [branchFromUrl, branches, initialBranchSet]);
 
     useEffect(() => {
@@ -113,18 +112,7 @@ export function useBookingSelectionState({
         }
 
         skipBranchClearOnceRef.current = true;
-        skipDayClearOnceRef.current = true;
     }, [searchParams, businessTz, services]);
-
-    useEffect(() => {
-        if (restoredFromStorage) return;
-        if (skipDayClearOnceRef.current) {
-            skipDayClearOnceRef.current = false;
-            return;
-        }
-        setStaffId('');
-        setServiceIds([]);
-    }, [dayStr, restoredFromStorage]);
 
     const branchIds = useMemo(() => new Set(branches.map((branch) => branch.id)), [branches]);
     const serviceIdSet = useMemo(() => new Set(services.map((service) => service.id)), [services]);
@@ -149,6 +137,8 @@ export function useBookingSelectionState({
                 serviceIds?: string[];
                 staffId?: string;
                 step?: number;
+                slotStartAt?: string;
+                slotStaffId?: string;
             };
 
             if (parsed.branchId && branchIds.has(parsed.branchId)) {
@@ -171,6 +161,11 @@ export function useBookingSelectionState({
 
             if (parsed.staffId && staffIdSet.has(parsed.staffId)) {
                 setStaffId(parsed.staffId);
+            }
+
+            if (typeof parsed.slotStartAt === 'string' && Number.isFinite(Date.parse(parsed.slotStartAt))
+                && typeof parsed.slotStaffId === 'string' && staffIdSet.has(parsed.slotStaffId)) {
+                setRestoredSlot({ startAt: parsed.slotStartAt, staffId: parsed.slotStaffId });
             }
 
             if (parsed.day) {
@@ -196,6 +191,7 @@ export function useBookingSelectionState({
         dayStr,
         maxStr,
         restoredFromStorage,
+        restoredSlot,
         serviceId,
         serviceIds,
         servicesByBranch,

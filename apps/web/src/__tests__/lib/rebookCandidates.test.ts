@@ -40,7 +40,7 @@ describe('resolveRebookPreset', () => {
         expect(preset).toMatchObject({ action: 'slots', branchId: 'br1', staffId: 'st1', serviceIds: ['s1', 's2'] });
         const query = params(preset!.webPath);
         expect(preset!.webPath.startsWith('/b/salon/booking?')).toBe(true);
-        expect(query.get('step')).toBe('5');
+        expect(query.get('step')).toBe('4');
         expect(query.get('staff')).toBe('st1');
         expect(query.getAll('service')).toEqual(['s1', 's2']);
         expect(query.get('rebook')).toBe('1');

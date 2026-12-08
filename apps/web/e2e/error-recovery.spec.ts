@@ -10,7 +10,15 @@
 import { test, expect } from './fixtures';
 
 import { signInWithEmailSeed } from './authHelpers';
-import { businessDate, expectBookingReceipt, openBookingsTab, walkPublicBookingToSlots } from './flows';
+import {
+    businessDate,
+    expectBookingCreated,
+    expectBookingStep,
+    openBookingsTab,
+    reviewBooking,
+    submitBooking,
+    walkPublicBookingToSlots,
+} from './flows';
 import { readRequiredEnv, skipIfMissingE2EEnv } from './testEnv';
 
 skipIfMissingE2EEnv('error-recovery.spec.ts', [
@@ -90,17 +98,17 @@ test.describe('Восстановление после ошибок', () => {
         });
 
         await test.step('Первая попытка: ошибка показана, бронь не создана', async () => {
-            await slot.click();
-            await page.getByRole('dialog').getByRole('button', { name: 'Подтвердить запись' }).click();
+            await reviewBooking(page, slot);
+            await submitBooking(page);
             await expect(page.getByText('E2E simulated error').first()).toBeVisible();
             await expect(page).not.toHaveURL(/\/booking\/[0-9a-f-]{36}/);
+            // The choice is kept on «Проверка» for another try.
+            await expectBookingStep(page, 'Проверка');
         });
 
         await test.step('Повторная попытка создаёт бронь', async () => {
-            const confirm = page.getByRole('dialog').getByRole('button', { name: 'Подтвердить запись' });
-            if (!(await confirm.isVisible())) await slot.click();
-            await page.getByRole('dialog').getByRole('button', { name: 'Подтвердить запись' }).click();
-            await expectBookingReceipt(page);
+            await submitBooking(page);
+            await expectBookingCreated(page);
         });
     });
 });

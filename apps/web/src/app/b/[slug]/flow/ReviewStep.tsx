@@ -1,0 +1,175 @@
+'use client';
+
+import type { ReactNode } from 'react';
+
+import type { Promotion, Service, Staff } from '../types';
+
+import { durationLabel, priceLabel, type FlowLocale } from './bookingFormat';
+
+import { PersonAvatar } from '@/components/ui/PersonAvatar';
+import { formatStaffName, getServiceName } from '@/lib/i18nHelpers';
+
+type T = (key: string, fallback?: string) => string;
+
+type ReviewStepProps = {
+    when: string;
+    services: Service[];
+    totalDuration: number;
+    priceFrom: number;
+    priceTo: number;
+    /** The master who serves the chosen time (for «Любой мастер», the one of the slot). */
+    master: Staff | null;
+    salonName: string;
+    branchName: string | null;
+    branchAddress: string | null;
+    /** «Изменить» on «Где» only when there is a branch to change to. */
+    canChangeBranch: boolean;
+    onChange: (row: 'when' | 'service' | 'master' | 'where') => void;
+    promotions: Promotion[];
+    /** A guest learns that sign-in or guest details come after «Записаться». */
+    guestNote: string | null;
+    locale: FlowLocale;
+    t: T;
+};
+
+/** The branch promotion as the client reads it («Скидка 20%», «Каждая 5-я услуга бесплатно»). */
+export function promotionText(promotion: Promotion, t: T): string {
+    const params = promotion.params || {};
+    if (promotion.promotion_type === 'free_after_n_visits' && params.visit_count) {
+        return t('booking.promotions.freeAfterN', 'Каждая {n}-я услуга бесплатно').replace('{n}', String(params.visit_count));
+    }
+    if ((promotion.promotion_type === 'birthday_discount' || promotion.promotion_type === 'first_visit_discount' || promotion.promotion_type === 'referral_discount_50') && params.discount_percent) {
+        return t('booking.promotions.discountPercent', 'Скидка {percent}%').replace('{percent}', String(params.discount_percent));
+    }
+    return promotion.title_ru || t('booking.summary.promotionFallback', 'Доступно специальное предложение');
+}
+
+function Row({ icon, label, children, change, changeWord, onChange, testId }: {
+    icon: ReactNode;
+    label: string;
+    children: ReactNode;
+    change?: string;
+    changeWord?: string;
+    onChange?: () => void;
+    testId: string;
+}) {
+    return (
+        <div className="flex items-start gap-3 px-4 py-3" data-testid={testId}>
+            <span aria-hidden="true" className="mt-0.5 inline-flex h-5 w-5 shrink-0 text-[var(--text-secondary)]">
+                <svg className="h-5 w-5" fill="none" stroke="currentColor" strokeWidth={1.8} viewBox="0 0 24 24">{icon}</svg>
+            </span>
+            <div className="min-w-0 flex-1">
+                <p className="text-[13px] leading-[18px] text-[var(--text-secondary)]">{label}</p>
+                <div className="mt-0.5 text-[15px] leading-5 text-[var(--text-primary)]">{children}</div>
+            </div>
+            {onChange && change ? (
+                <button
+                    type="button"
+                    onClick={onChange}
+                    aria-label={change}
+                    className="-my-1 -mr-2 inline-flex min-h-11 shrink-0 items-center rounded-[var(--radius-control)] px-2 text-sm font-medium text-[var(--accent-text)] hover:bg-[var(--surface-raised)] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[var(--focus-ring)]"
+                >
+                    {/* The visible word is short; the label names the row for screen readers. */}
+                    <span aria-hidden="true">{changeWord}</span>
+                </button>
+            ) : null}
+        </div>
+    );
+}
+
+/**
+ * Step «Проверка» (client design §4.4), the only confirmation: one card Когда / Услуга / Мастер / Где
+ * with «Изменить» on each row, the price with «Оплата в салоне после визита», the branch promotions
+ * and, for a guest, what comes after «Записаться». No dialog follows it.
+ */
+export function ReviewStep({
+    when, services, totalDuration, priceFrom, priceTo, master, salonName, branchName, branchAddress, canChangeBranch,
+    onChange, promotions, guestNote, locale, t,
+}: ReviewStepProps) {
+    const change = (item: string) => t('booking.review.changeLabel', 'Изменить: {item}').replace('{item}', item);
+    const changeWord = t('booking.review.change', 'Изменить');
+    const whenLabel = t('booking.review.when', 'Когда');
+    const serviceLabel = services.length > 1 ? t('booking.review.services', 'Услуги') : t('booking.review.service', 'Услуга');
+    const masterLabel = t('booking.review.master', 'Мастер');
+    const whereLabel = t('booking.review.where', 'Где');
+    const price = priceLabel(priceFrom, priceTo, t);
+
+    return (
+        <div className="space-y-4">
+            <div className="divide-y divide-[var(--border-subtle)] rounded-[var(--radius-card)] border border-[var(--border-subtle)] bg-[var(--surface-card)]" data-testid="booking-review">
+                <Row
+                    testId="review-when"
+                    label={whenLabel}
+                    change={change(whenLabel)}
+                    changeWord={changeWord}
+                    onChange={() => onChange('when')}
+                    icon={<path strokeLinecap="round" strokeLinejoin="round" d="M8 7V3m8 4V3M4 11h16M5 5h14a1 1 0 011 1v13a1 1 0 01-1 1H5a1 1 0 01-1-1V6a1 1 0 011-1z" />}
+                >
+                    <span className="kz-tabular text-[17px] font-semibold leading-6">{when}</span>
+                </Row>
+                <Row
+                    testId="review-service"
+                    label={serviceLabel}
+                    change={change(serviceLabel)}
+                    changeWord={changeWord}
+                    onChange={() => onChange('service')}
+                    icon={<path strokeLinecap="round" strokeLinejoin="round" d="M14.1 9.9L20 4M8 12a3 3 0 100-6 3 3 0 000 6zm0 0l12 8M8 12a3 3 0 100 6 3 3 0 000-6z" />}
+                >
+                    <span className="block">{services.map((service) => getServiceName(service, locale)).join(', ')}</span>
+                    <span className="kz-tabular block text-sm text-[var(--text-secondary)]">{durationLabel(totalDuration, t)}</span>
+                </Row>
+                <Row
+                    testId="review-master"
+                    label={masterLabel}
+                    change={change(masterLabel)}
+                    changeWord={changeWord}
+                    onChange={() => onChange('master')}
+                    icon={<path strokeLinecap="round" strokeLinejoin="round" d="M16 7a4 4 0 11-8 0 4 4 0 018 0zM12 14a7 7 0 00-7 7h14a7 7 0 00-7-7z" />}
+                >
+                    {master ? (
+                        <span className="flex items-center gap-2">
+                            <PersonAvatar name={master.full_name} avatarUrl={master.avatar_url} size="sm" />
+                            <span className="min-w-0 truncate">{formatStaffName(master.full_name, locale)}</span>
+                        </span>
+                    ) : t('booking.step3.anyMaster', 'Любой мастер')}
+                </Row>
+                <Row
+                    testId="review-where"
+                    label={whereLabel}
+                    change={canChangeBranch ? change(whereLabel) : undefined}
+                    changeWord={changeWord}
+                    onChange={canChangeBranch ? () => onChange('where') : undefined}
+                    icon={<path strokeLinecap="round" strokeLinejoin="round" d="M12 21s-7-6.2-7-11a7 7 0 1114 0c0 4.8-7 11-7 11zm0-8.5a2.5 2.5 0 100-5 2.5 2.5 0 000 5z" />}
+                >
+                    <span className="block">{[salonName, branchName].filter(Boolean).join(' · ')}</span>
+                    {branchAddress ? <span className="block text-sm text-[var(--text-secondary)]">{branchAddress}</span> : null}
+                </Row>
+            </div>
+
+            {price ? (
+                <div className="space-y-1 px-1">
+                    <div className="flex items-baseline justify-between gap-3">
+                        <span className="text-[15px] text-[var(--text-secondary)]">{t('booking.review.price', 'Стоимость')}</span>
+                        <span className="kz-tabular text-[15px] font-semibold text-[var(--text-primary)]" data-testid="final-price">{price}</span>
+                    </div>
+                    <p className="text-[13px] leading-[18px] text-[var(--text-secondary)]">{t('booking.review.payAtSalon', 'Оплата в салоне после визита')}</p>
+                </div>
+            ) : null}
+
+            {promotions.length > 0 ? (
+                <section className="rounded-[var(--radius-card)] bg-[var(--promo-bg)] px-4 py-3" data-testid="booking-promotions">
+                    <p className="text-[13px] font-semibold leading-[18px] text-[var(--promo-fg)]">
+                        {t('booking.summary.promotionWillApply', 'К записи применится акция:')}
+                    </p>
+                    <ul className="mt-1 space-y-0.5">
+                        {promotions.map((promotion) => (
+                            <li key={promotion.id} className="text-sm leading-5 text-[var(--text-primary)]">{promotionText(promotion, t)}</li>
+                        ))}
+                    </ul>
+                </section>
+            ) : null}
+
+            {guestNote ? <p className="px-1 text-[13px] leading-[18px] text-[var(--text-secondary)]">{guestNote}</p> : null}
+        </div>
+    );
+}

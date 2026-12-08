@@ -78,7 +78,7 @@ export function rebookBookingPath(slug: string, preset: { branchId: string | nul
     const params = new URLSearchParams();
     // With a master the form opens on the time step; without one, on the master step (branch is
     // known, services travel in the link and are kept until a master is chosen).
-    params.set('step', preset.staffId ? '5' : '3');
+    params.set('step', preset.staffId ? '4' : '3');
     if (preset.branchId) params.set('branch', preset.branchId);
     if (preset.staffId) params.set('staff', preset.staffId);
     for (const id of preset.serviceIds) params.append('service', id);

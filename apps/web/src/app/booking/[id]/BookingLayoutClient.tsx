@@ -4,6 +4,8 @@ import { clientBookingActions } from '@core-domain/booking';
 import { formatVisitWhen } from '@shared-client/visitFormat';
 import Link from 'next/link';
 
+import { BookingSuccess } from './BookingSuccess';
+
 import { useLanguage } from '@/app/_components/i18n/LanguageProvider';
 import { getBusinessTimezone } from '@/lib/time';
 import { transliterate } from '@/lib/transliterate';
@@ -28,6 +30,10 @@ type BookingLayoutProps = {
     /** businesses.tz of the booking; NULL or unknown means Asia/Bishkek (ARCH-11). */
     timeZone?: string | null;
     viewer?: BookingViewer;
+    /** Opened by the booking flow right after the create: «Вы записаны» above the details. */
+    created?: boolean;
+    /** The salon, for the success block (not known on the guest receipt). */
+    salonName?: string | null;
 };
 
 export default function BookingLayoutClient({
@@ -41,6 +47,8 @@ export default function BookingLayoutClient({
     subscriptionApplied,
     timeZone,
     viewer = 'guest',
+    created = false,
+    salonName = null,
 }: BookingLayoutProps) {
     const { t, locale } = useLanguage();
 
@@ -158,23 +166,39 @@ export default function BookingLayoutClient({
     return (
         <main className="bg-gradient-to-b from-gray-50 via-white to-gray-100 dark:from-gray-950 dark:via-gray-900 dark:to-gray-950 flex justify-center px-4">
             <div className="w-full max-w-xl space-y-6 py-6 sm:py-10">
-                <h1 className="text-center text-2xl sm:text-3xl font-bold text-gray-900 dark:text-gray-50">
-                    {t('booking.title')}
-                </h1>
+                {created ? (
+                    <BookingSuccess
+                        startAt={startAt}
+                        endAt={endAt ?? null}
+                        status={status}
+                        salonName={salonName}
+                        masterName={masterName}
+                        timeZone={timeZone ?? null}
+                    />
+                ) : (
+                    <h1 className="text-center text-2xl sm:text-3xl font-bold text-gray-900 dark:text-gray-50">
+                        {t('booking.title')}
+                    </h1>
+                )}
 
                 <section className="rounded-2xl border border-gray-200 bg-white/80 p-5 shadow-md backdrop-blur dark:border-gray-800 dark:bg-gray-900/80 space-y-4">
-                    <div>
-                        <div className="text-xs uppercase tracking-wide text-gray-500 dark:text-gray-400">
-                            {t('booking.status', 'Status')}
-                        </div>
-                        <div className="mt-1 inline-flex items-center rounded-full px-3 py-1 text-xs font-semibold shadow-sm border border-transparent">
-                            <span className={statusLabel.className + ' rounded-full px-2 py-0.5'}>
-                                {statusLabel.text}
-                            </span>
-                        </div>
-                    </div>
+                    {/* After a create the status is in «Вы записаны» above. */}
+                    {created ? null : (
+                        <>
+                            <div>
+                                <div className="text-xs uppercase tracking-wide text-gray-500 dark:text-gray-400">
+                                    {t('booking.status', 'Status')}
+                                </div>
+                                <div className="mt-1 inline-flex items-center rounded-full px-3 py-1 text-xs font-semibold shadow-sm border border-transparent">
+                                    <span className={statusLabel.className + ' rounded-full px-2 py-0.5'}>
+                                        {statusLabel.text}
+                                    </span>
+                                </div>
+                            </div>
 
-                    <div className="h-px bg-gradient-to-r from-transparent via-gray-200 to-transparent dark:via-gray-700" />
+                            <div className="h-px bg-gradient-to-r from-transparent via-gray-200 to-transparent dark:via-gray-700" />
+                        </>
+                    )}
 
                     <dl className="space-y-3 text-sm">
                         <div className="flex items-start justify-between gap-3">
@@ -260,14 +284,17 @@ export default function BookingLayoutClient({
                     ) : null}
                 </section>
 
-                <div className="flex justify-center">
-                    <Link
-                        href={backLink.href}
-                        className="inline-flex items-center justify-center rounded-lg border border-gray-300 bg-white px-4 py-2 text-sm font-medium text-gray-700 shadow-sm hover:bg-gray-50 dark:border-gray-700 dark:bg-gray-900 dark:text-gray-100 dark:hover:bg-gray-800"
-                    >
-                        {backLink.label}
-                    </Link>
-                </div>
+                {/* «Вы записаны» already offers «На главную». */}
+                {created && backLink.href === '/' ? null : (
+                    <div className="flex justify-center">
+                        <Link
+                            href={backLink.href}
+                            className="inline-flex items-center justify-center rounded-lg border border-gray-300 bg-white px-4 py-2 text-sm font-medium text-gray-700 shadow-sm hover:bg-gray-50 dark:border-gray-700 dark:bg-gray-900 dark:text-gray-100 dark:hover:bg-gray-800"
+                        >
+                            {backLink.label}
+                        </Link>
+                    </div>
+                )}
             </div>
         </main>
     );

@@ -41,7 +41,7 @@
 - Форма записи: [view.tsx](../apps/web/src/app/b/[slug]/view.tsx) (проверка `?rebook=1`, сообщение о мастере),
   [useNearestSlotDay](../apps/web/src/app/b/[slug]/hooks/useNearestSlotDay.ts) (ближайший день теми же RPC
   `get_free_slots_service_day_v2` / `get_free_slots_complex_day_v1`, что и шаг «Время»).
-- Ссылка: `/b/<slug>/booking?step=5&branch=…&staff=…&service=…&rebook=1` (без мастера — `step=3`, без `staff`).
+- Ссылка: `/b/<slug>/booking?step=4&branch=…&staff=…&service=…&rebook=1` (без мастера — `step=3`, без `staff`).
 - Приложение: `GET /api/mobile/rebook-candidates` (Bearer или cookie) — контракт в
   [CLIENT_AND_AUTH_FLOWS](api/CLIENT_AND_AUTH_FLOWS.md#get-apimobilerebook-candidates).
 - Каждая запись `GET /api/mobile/bookings` и `GET /api/mobile/bookings/[id]` (вид клиента) несёт `rebook`

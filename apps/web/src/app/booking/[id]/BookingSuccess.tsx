@@ -1,0 +1,70 @@
+'use client';
+
+import Link from 'next/link';
+import { usePathname, useRouter } from 'next/navigation';
+
+import { useLanguage } from '@/app/_components/i18n/LanguageProvider';
+import { whenLine, type FlowLocale } from '@/app/b/[slug]/flow/bookingFormat';
+import { buttonStyles } from '@/components/ui/Button';
+import { StatusChip } from '@/components/ui/StatusChip';
+import { SuccessCheck } from '@/components/ui/SuccessCheck';
+import { formatDateInTz, getBusinessTimezone } from '@/lib/time';
+import { transliterate } from '@/lib/transliterate';
+
+type BookingSuccessProps = {
+    startAt: Date;
+    endAt: Date | null;
+    status: string;
+    salonName: string | null;
+    masterName: string;
+    timeZone: string | null;
+};
+
+/**
+ * «Вы записаны» (client design §4.4): shown once on the booking page right after the booking flow
+ * created the booking (`?created=1`). «Открыть запись» drops the flag and leaves the plain details.
+ */
+export function BookingSuccess({ startAt, endAt, status, salonName, masterName, timeZone }: BookingSuccessProps) {
+    const { t, locale } = useLanguage();
+    const router = useRouter();
+    const pathname = usePathname();
+    const tz = getBusinessTimezone(timeZone);
+    const flowLocale: FlowLocale = locale === 'ky' || locale === 'en' ? locale : 'ru';
+    const when = whenLine(formatDateInTz(startAt, tz), startAt.toISOString(), endAt ? endAt.toISOString() : null, tz, flowLocale);
+    const master = locale === 'en' ? transliterate(masterName) : masterName;
+    const who = [salonName?.trim() || null, master && master !== '—' ? master : null].filter(Boolean).join(' · ');
+    const statusKey = status === 'no_show' ? 'noShow' : status;
+
+    return (
+        <section className="flex flex-col items-center gap-3 py-2 text-center" aria-labelledby="booking-success-title" data-testid="booking-success">
+            <SuccessCheck />
+            <h1
+                id="booking-success-title"
+                // The title fades in at ~200 ms of the 420 ms ring (§3 `success`); reduced motion collapses both.
+                style={{ animationDelay: 'calc(var(--motion-success) * 0.48)' }}
+                className="kz-fade-in text-[30px] font-bold leading-[36px] tracking-[-0.02em] text-[var(--text-primary)] sm:text-[36px] sm:leading-[44px]"
+            >
+                {t('booking.success.title', 'Вы записаны')}
+            </h1>
+            <p className="kz-tabular text-base font-semibold text-[var(--text-primary)]" data-testid="booking-success-when">{when}</p>
+            {who ? <p className="text-[15px] text-[var(--text-secondary)]">{who}</p> : null}
+            <StatusChip status={status} label={t(`booking.status.${statusKey}`, status)} />
+            {status === 'hold' ? (
+                <p className="max-w-sm text-sm text-[var(--text-secondary)]">{t('booking.success.pending', 'Салон подтвердит запись — мы сообщим.')}</p>
+            ) : null}
+            <div className="mt-2 flex w-full max-w-sm flex-col gap-2">
+                <button
+                    type="button"
+                    className={buttonStyles({ variant: 'primary', size: 'lg', fullWidth: true })}
+                    onClick={() => router.replace(pathname, { scroll: true })}
+                    data-testid="booking-success-open"
+                >
+                    {t('booking.success.open', 'Открыть запись')}
+                </button>
+                <Link href="/" className={buttonStyles({ variant: 'ghost', size: 'lg', fullWidth: true })}>
+                    {t('booking.success.home', 'На главную')}
+                </Link>
+            </div>
+        </section>
+    );
+}

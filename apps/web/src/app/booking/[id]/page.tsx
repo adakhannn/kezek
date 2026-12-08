@@ -16,10 +16,14 @@ export async function generateMetadata(): Promise<Metadata> {
 
 export default async function BookingPage({
                                               params,
+                                              searchParams,
                                           }: {
     params: Promise<{ id: string }>;
+    searchParams?: Promise<{ created?: string | string[] }>;
 }) {
     const {id} = await params;
+    // The booking flow lands here with ?created=1: «Вы записаны» above the details.
+    const created = (await searchParams)?.created === '1';
 
     const supabase = await createSupabaseServerClient();
 
@@ -30,7 +34,7 @@ export default async function BookingPage({
       id,status,start_at,end_at,promotion_applied,subscription_applied,client_id,
       services:services!bookings_service_id_fkey(name_ru, name_ky, name_en),
       staff:staff!bookings_staff_id_fkey(full_name),
-      biz:businesses!bookings_biz_id_fkey(tz),
+      biz:businesses!bookings_biz_id_fkey(tz, name),
       branch:branches!bookings_branch_id_fkey(name, address),
       booking_services (
         duration_min,
@@ -48,7 +52,7 @@ export default async function BookingPage({
 
     // Guests use a narrow UUID-based receipt RPC, never a privileged table client.
     if (!data) {
-        return <FallbackBooking id={id}/>;
+        return <FallbackBooking id={id} created={created}/>;
     }
 
     const primaryService = Array.isArray(data.services) ? data.services[0] : data.services;
@@ -103,11 +107,13 @@ export default async function BookingPage({
                 subscriptionApplied={data.subscription_applied as Record<string, unknown> | null}
                 timeZone={biz?.tz ?? null}
                 viewer={viewer}
+                created={created}
+                salonName={biz?.name ?? null}
             />
     );
 }
 
-async function FallbackBooking({ id }: { id: string }) {
+async function FallbackBooking({ id, created }: { id: string; created: boolean }) {
     const supabase = await createSupabaseServerClient();
 
     const { data, error } = await supabase.rpc('booking_receipt_public', { p_id: id });
@@ -141,6 +147,7 @@ async function FallbackBooking({ id }: { id: string }) {
                 promotionApplied={(bookingData?.promotion_applied as Record<string, unknown> | null | undefined) || null}
                 timeZone={row.tz ?? null}
                 viewer="guest"
+                created={created}
             />
     );
 }

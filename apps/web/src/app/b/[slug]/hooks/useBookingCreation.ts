@@ -163,7 +163,7 @@ export function useBookingCreation(params: UseBookingCreationParams) {
                 bookingId,
             });
             setTimeout(() => {
-                location.href = `/booking/${bookingId}`;
+                location.href = `/booking/${bookingId}?created=1`;
             }, 200);
         } catch (e) {
             if (e instanceof QuickHoldClientError && e.code === 'booking_slot_unavailable') {

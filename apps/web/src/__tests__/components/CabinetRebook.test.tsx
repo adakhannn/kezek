@@ -40,7 +40,7 @@ describe('«Записаться снова» on a completed visit', () => {
         const link = screen.getByRole('link', { name: 'Записаться снова' });
         const url = new URL(link.getAttribute('href')!, 'http://localhost');
         expect(url.pathname).toBe('/b/salon/booking');
-        expect(url.searchParams.get('step')).toBe('5');
+        expect(url.searchParams.get('step')).toBe('4');
         expect(url.searchParams.get('staff')).toBe('staff-1');
         expect(url.searchParams.getAll('service')).toEqual(['svc-1', 'svc-2']);
         expect(url.searchParams.get('rebook')).toBe('1');

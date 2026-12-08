@@ -276,7 +276,7 @@ export function useGuestBooking(params: UseGuestBookingParams) {
 
             logDebug('GuestBooking', 'Redirecting to booking page', { bookingId });
             setTimeout(() => {
-                location.href = `/booking/${bookingId}`;
+                location.href = `/booking/${bookingId}?created=1`;
             }, 200);
         } catch (e) {
             if (captchaRequired) {

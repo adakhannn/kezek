@@ -45,6 +45,7 @@ export function SlotGrid({ groups, selectedKey, onSelect, className }: SlotGridP
                                     aria-label={slot.ariaLabel ?? slot.label}
                                     disabled={slot.disabled}
                                     onClick={() => onSelect(slot.key)}
+                                    data-testid="time-slot"
                                     className={clsx(
                                         'kz-press kz-tabular inline-flex min-h-11 items-center justify-center rounded-[var(--radius-control)] border px-1 text-sm',
                                         selected

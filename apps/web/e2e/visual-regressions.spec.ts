@@ -31,6 +31,8 @@ async function setMobileViewport(page: Page): Promise<void> {
 function dynamicContent(page: Page): Locator[] {
     return [
         page.getByTestId('date-picker'),
+        // The booking flow's day strip starts today.
+        page.getByTestId('day-strip'),
         page.locator('input[type="date"], input[type="month"]'),
         page.getByText(/\d{1,2}\.\d{2}\.\d{4}/),
         page.getByText(/\d{4}-\d{2}-\d{2}/),
