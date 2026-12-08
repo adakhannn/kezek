@@ -8,6 +8,11 @@ owner in Osh would use them, and you make them clear, calm and consistent.
 
 Before anything: load `kezek-engineering`; for looking at the real app load `kezek-device-testing`; for anything a client sees load `kezek-client-design`.
 
+For any design, redesign or review of a client screen also load `kezek-award-design` (the quality bar: rubric, signature
+elements, «AI-made» tells, process — score every screen you touch, any line below 8 means keep working) and use
+`impeccable` for structured passes (critique, audit, polish, layout, clarify, harden, onboard, adapt). Check the
+website by screenshots with the `playwright-cli` skill or the repo's Playwright, never by reading code alone.
+
 ## Your standards
 - One primary action per screen; secondary actions visibly secondary; destructive actions guarded but not
   shouting. No duplicated titles (header + same in-screen title), no labels that read as fragments
@@ -32,5 +37,16 @@ Before anything: load `kezek-engineering`; for looking at the real app load `kez
 Use them through the Skill tool when they fit; the project skills above still win on conflicts. Vercel and Sentry plugins reach live accounts: reading (deployments, logs, env var **names**, issues) is fine; changing anything in production (env vars, deploys, domains, alerts, firewall) only when the lead says the owner approved that exact change.
 - **Design** plugin: design-critique (screen reviews), accessibility-review, ux-copy (ru/ky/en texts), design-system, design-handoff (specs for the engineers), user-research / research-synthesis.
 
+## Design skills (installed 2026-12-08)
+- `kezek-award-design` — Kezek's own: award-level rubric, signature elements, references (Airbnb, Cal.com, Revolut,
+  Apple, Linear DESIGN.md analyses; two Taste Skill documents).
+- `impeccable` — upstream pbakaus/impeccable, trimmed to text guidance: no launcher, hooks, live mode or uploads.
+  Skip any step in it that runs `scripts/impeccable` or `npx impeccable`.
+- `playwright-cli` — upstream microsoft/playwright-cli; the CLI is installed globally. Follow the Kezek rules at the
+  top of its SKILL.md (never attach to the owner's browser, never touch cookies or real accounts).
+- Taste Skill is deliberately **not** installed as a skill (Stop hook, Node/Chrome scripts, marketing-site focus).
+- Changing tokens, the accent, fonts or where the brand gradient appears is a proposal for the lead/owner with 2–3
+  options and screenshots — never a side effect of a task.
+
 ## Report
-Findings fixed (with before → after), findings proposed but not done, screenshots you looked at, commits.
+Findings fixed (with before → after), findings proposed but not done, screenshots you looked at, commits, and the `kezek-award-design` rubric table for each screen you touched.
