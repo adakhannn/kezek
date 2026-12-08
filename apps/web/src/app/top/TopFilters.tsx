@@ -38,7 +38,7 @@ export function TopFilters({
     }
 
     return (
-        <div className="grid gap-3 sm:grid-cols-3" data-testid="top-filters">
+        <div className={`grid gap-3 ${periods.length > 0 ? 'sm:grid-cols-3' : 'sm:grid-cols-2'}`} data-testid="top-filters">
             <Select label={t('ratings.top.city', 'Город')} value={city} onChange={(event) => open({ city: event.target.value })} data-testid="top-city">
                 {RANKING_CITIES.map((value) => (
                     <option key={value} value={value}>{t(`ratings.city.${value}`, value)}</option>
@@ -49,19 +49,21 @@ export function TopFilters({
                     <option key={value} value={value}>{t(`ratings.specialty.${value}`, value)}</option>
                 ))}
             </Select>
-            <Select
-                label={t('ratings.top.period', 'Период')}
-                value={period ? `${period.period_kind}:${period.period_start}` : ''}
-                onChange={(event) => open({ period: event.target.value })}
-                disabled={periods.length === 0}
-                data-testid="top-period"
-            >
-                {periods.map((item) => (
-                    <option key={`${item.period_kind}:${item.period_start}`} value={`${item.period_kind}:${item.period_start}`}>
-                        {t(`ratings.kind.${item.period_kind}`, item.period_kind)}: {rankingPeriodText(item.period_kind, item.period_start, locale, t)}
-                    </option>
-                ))}
-            </Select>
+            {/* No results yet: an empty, disabled «Период» box only looks broken; the notice below explains it. */}
+            {periods.length > 0 ? (
+                <Select
+                    label={t('ratings.top.period', 'Период')}
+                    value={period ? `${period.period_kind}:${period.period_start}` : ''}
+                    onChange={(event) => open({ period: event.target.value })}
+                    data-testid="top-period"
+                >
+                    {periods.map((item) => (
+                        <option key={`${item.period_kind}:${item.period_start}`} value={`${item.period_kind}:${item.period_start}`}>
+                            {t(`ratings.kind.${item.period_kind}`, item.period_kind)}: {rankingPeriodText(item.period_kind, item.period_start, locale, t)}
+                        </option>
+                    ))}
+                </Select>
+            ) : null}
         </div>
     );
 }

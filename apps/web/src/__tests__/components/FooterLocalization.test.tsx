@@ -26,10 +26,10 @@ describe('Footer localization', () => {
 
         fireEvent.click(screen.getByRole('button', { name: 'Кыргызча' }));
         expect(screen.getByRole('link', { name: 'Бизнести кошуу' })).toBeTruthy();
-        expect(screen.getByRole('link', { name: 'Бизнеске кошулуу арызы' })).toBeTruthy();
+        expect(screen.getByRole('link', { name: 'Командага кошулуу' })).toBeTruthy();
 
         fireEvent.click(screen.getByRole('button', { name: 'English' }));
         expect(screen.getByRole('link', { name: 'Connect a business' })).toBeTruthy();
-        expect(screen.getByRole('link', { name: 'Join a business' })).toBeTruthy();
+        expect(screen.getByRole('link', { name: 'Join a team' })).toBeTruthy();
     });
 });

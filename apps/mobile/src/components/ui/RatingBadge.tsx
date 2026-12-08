@@ -11,6 +11,8 @@ type RatingBadgeProps = ReviewRatingFields & {
     size?: 'small' | 'medium';
     /** «4.8 ★» without the review count, for tight rows. */
     compact?: boolean;
+    /** Render nothing before the third review: in lists where every row would say «Новый» (booking flow). */
+    hideWhenNew?: boolean;
     /**
      * Read by screen readers on its own. Off by default: a card or row usually reads its own label
      * that already contains reviewRatingA11yLabel().
@@ -29,7 +31,7 @@ export function reviewRatingA11yLabel(t: Translate, fields: ReviewRatingFields |
  * The public rating (docs/RATINGS_V2.md §1), as the website's ReviewRating: «4.8 ★ · 37 отзывов» from
  * three reviews on, «Новый» before. Never the internal work index (rating_score).
  */
-export default function RatingBadge({ review_avg, review_count, size = 'medium', compact = false, accessible = false }: RatingBadgeProps) {
+export default function RatingBadge({ review_avg, review_count, size = 'medium', compact = false, hideWhenNew = false, accessible = false }: RatingBadgeProps) {
     const { t } = useLanguage();
     const rating = publicReviewRating({ review_avg, review_count });
     const fontSize = size === 'small' ? 12 : 14;
@@ -39,6 +41,7 @@ export default function RatingBadge({ review_avg, review_count, size = 'medium',
         : { accessible: false, importantForAccessibility: 'no-hide-descendants' as const };
 
     if (rating.kind === 'new') {
+        if (hideWhenNew) return null;
         return (
             <View
                 style={[styles.container, styles.containerNew, { paddingHorizontal: padding, paddingVertical: padding / 2 }]}

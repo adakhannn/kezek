@@ -14,10 +14,17 @@ export function Footer() {
     return (
         <footer className="mt-auto border-t border-[var(--border-subtle)] bg-[var(--surface-page)]">
             <div className="mx-auto flex w-full max-w-7xl flex-col gap-3 px-4 py-6 sm:px-6 lg:flex-row lg:items-center lg:justify-between lg:px-8">
-                <p className="text-sm text-[var(--text-secondary)]" suppressHydrationWarning>
+                <p className="text-sm text-[var(--text-secondary)] lg:shrink-0 lg:whitespace-nowrap" suppressHydrationWarning>
                     © {year} Kezek. {t('footer.rights', 'Все права защищены.')}
                 </p>
-                <nav className="flex flex-wrap items-center gap-x-5 gap-y-0">
+                {/* Client links first, then the business entries, then the legal pages. */}
+                <nav className="flex flex-wrap items-center gap-x-5 gap-y-0 lg:justify-end">
+                    <Link href="/map" className={LINK_CLASS}>
+                        {t('footer.map', 'Салоны на карте')}
+                    </Link>
+                    <Link href="/top" className={LINK_CLASS}>
+                        {t('ratings.nav.top', 'Лучшие мастера')}
+                    </Link>
                     <Link href="/business/apply" className={LINK_CLASS}>
                         {t('footer.connectBusiness')}
                     </Link>
@@ -26,12 +33,6 @@ export function Footer() {
                     </Link>
                     <Link href="/business/role-apply" className={LINK_CLASS}>
                         {t('footer.joinBusiness')}
-                    </Link>
-                    <Link href="/map" className={LINK_CLASS}>
-                        {t('footer.map', 'Карта филиалов')}
-                    </Link>
-                    <Link href="/top" className={LINK_CLASS}>
-                        {t('ratings.nav.top', 'Лучшие мастера')}
                     </Link>
                     <Link href="/privacy" className={LINK_CLASS}>
                         {t('footer.privacy', 'Политика конфиденциальности')}

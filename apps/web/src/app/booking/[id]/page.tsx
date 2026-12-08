@@ -156,8 +156,8 @@ async function FallbackBooking({ id, created }: { id: string; created: boolean }
     }
     if (!data || data.length === 0) {
         return (
-                <div className="mx-auto max-w-[36rem] p-6">
-                    <NotFoundMessage id={id} />
+                <div className="mx-auto flex min-h-[60vh] w-full max-w-[28rem] items-center justify-center px-4 py-12">
+                    <NotFoundMessage />
                 </div>
         );
     }

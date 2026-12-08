@@ -11,7 +11,7 @@ export async function generateMetadata(): Promise<Metadata> {
     const locale = await getServerLocale();
     const t = getT(locale);
     return {
-        title: t('common.map.title', 'Карта филиалов'),
+        title: t('common.map.title', 'Салоны на карте'),
         alternates: generateAlternates('/map'),
     };
 }

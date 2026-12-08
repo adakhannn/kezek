@@ -129,7 +129,7 @@ export default function BookingStep3Staff() {
                         leading={<Avatar name={staff.full_name} uri={staff.avatar_url} size={40} />}
                         footer={(
                             <View style={styles.badges}>
-                                <RatingBadge review_avg={staff.review_avg} review_count={staff.review_count} size="small" />
+                                <RatingBadge review_avg={staff.review_avg} review_count={staff.review_count} size="small" hideWhenNew />
                                 <RankingBadgeChip badge={badges[staff.id]} />
                             </View>
                         )}

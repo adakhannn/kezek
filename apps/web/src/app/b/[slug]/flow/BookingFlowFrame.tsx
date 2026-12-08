@@ -58,7 +58,10 @@ export function BookingFlowFrame({ title, position, total, context, onBack, onCl
                             <path strokeLinecap="round" strokeLinejoin="round" d="M6 6l12 12M18 6L6 18" />
                         </IconButton>
                     </div>
-                    <RibbonProgress current={position} total={total} label={progressLabel} className="mx-2" />
+                    {/* Padding, not margin: the bar is w-full, a margin pushed it past the content edge. */}
+                    <div className="px-2">
+                        <RibbonProgress current={position} total={total} label={progressLabel} />
+                    </div>
                 </header>
 
                 <p className="truncate px-4 pt-3 text-[13px] leading-[18px] text-[var(--text-secondary)] sm:px-6" data-testid="booking-context">

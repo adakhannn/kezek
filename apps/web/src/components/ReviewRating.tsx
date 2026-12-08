@@ -11,6 +11,8 @@ type ReviewRatingProps = ReviewRatingFields & {
     variant?: 'badge' | 'inline';
     /** Hide the review count («4.8 ★» only), for tight rows. */
     compact?: boolean;
+    /** Render nothing before the third review: in lists where every row would say «Новый» (booking flow). */
+    hideWhenNew?: boolean;
     className?: string;
 };
 
@@ -18,7 +20,7 @@ type ReviewRatingProps = ReviewRatingFields & {
  * The public rating (docs/RATINGS_V2.md §1): «4.8 ★ · 37 отзывов» from three reviews on, «Новый» before.
  * Never the internal work index.
  */
-export function ReviewRating({ review_avg, review_count, variant = 'badge', compact = false, className = '' }: ReviewRatingProps) {
+export function ReviewRating({ review_avg, review_count, variant = 'badge', compact = false, hideWhenNew = false, className = '' }: ReviewRatingProps) {
     const { t, locale } = useLanguage();
     const rating = publicReviewRating({ review_avg, review_count });
     const frame = variant === 'badge'
@@ -26,6 +28,7 @@ export function ReviewRating({ review_avg, review_count, variant = 'badge', comp
         : 'inline-flex items-center gap-1 text-xs ';
 
     if (rating.kind === 'new') {
+        if (hideWhenNew) return null;
         return (
             <span
                 className={frame + (variant === 'badge' ? 'border-[var(--border-subtle)] bg-[var(--surface-raised)] text-[var(--text-secondary)] ' : 'text-[var(--text-secondary)] ') + className}

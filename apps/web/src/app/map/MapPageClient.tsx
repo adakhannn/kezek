@@ -10,9 +10,9 @@ import { AudienceEmptyState, AudienceSwitch, useAudienceChoice } from '@/app/_co
 import { useLanguage } from '@/app/_components/i18n/LanguageProvider';
 import { SalonCover } from '@/components/ui/SalonCover';
 import { buttonStyles } from '@/components/ui/buttonStyles';
-import { bookingCountForm } from '@/lib/bookingCountForm';
 import { escapeHtml } from '@/lib/htmlEscape';
 import { logError } from '@/lib/log';
+import { shortAddress } from '@/lib/shortAddress';
 import { loadYandexMaps } from '@/lib/yamaps';
 
 type BranchItem = {
@@ -50,7 +50,7 @@ type Props = {
 };
 
 export default function MapPageClient({ yandexMapsApiKey, initialAudience = null, signedIn = false }: Props) {
-    const { t, locale } = useLanguage();
+    const { t } = useLanguage();
     const { audience, choose: chooseAudience, saving: audienceSaving } = useAudienceChoice({ initial: initialAudience, signedIn });
     const mapRef = useRef<HTMLDivElement>(null);
     const ymapsMapRef = useRef<YMap | null>(null);
@@ -262,15 +262,11 @@ export default function MapPageClient({ yandexMapsApiKey, initialAudience = null
     }, [audience, categoryId, t]);
 
     return (
-        <section className="mx-auto w-full max-w-[var(--container-xl)] px-3 py-5 sm:px-5 sm:py-7 lg:px-6 lg:py-8">
+        <section className="mx-auto w-full max-w-[var(--container-xl)] px-4 py-5 sm:px-5 sm:py-7 lg:px-6 lg:py-8">
             <div className="mb-5 flex flex-col gap-4 lg:mb-6 lg:flex-row lg:items-end lg:justify-between">
                 <div className="max-w-[42rem]">
-                    <div className="mb-2 inline-flex items-center gap-2 rounded-full border border-[var(--border-subtle)] bg-[var(--surface-card)] px-3 py-1.5 text-xs font-semibold text-[var(--text-secondary)]">
-                        <span className="h-2 w-2 rounded-full bg-[var(--status-success)]" aria-hidden="true" />
-                        {displayList.length} {t(`common.map.places.${bookingCountForm(displayList.length, locale)}`, 'мест для записи')}
-                    </div>
                     <h1 className="type-page-title text-[var(--text-primary)]">
-                        {t('common.map.title', 'Карта филиалов')}
+                        {t('common.map.title', 'Салоны на карте')}
                     </h1>
                     <p className="type-body mt-2 text-[var(--text-secondary)]">
                         {t('common.map.description', 'Найдите удобный филиал рядом, сравните адреса и сразу перейдите к записи.')}
@@ -357,7 +353,7 @@ export default function MapPageClient({ yandexMapsApiKey, initialAudience = null
                     ref={listContainerRef}
                     className={`${mobileView === 'map' ? 'hidden lg:flex' : 'flex'} min-w-0 flex-col overflow-hidden rounded-[var(--radius-card)] border border-[var(--border-subtle)] bg-[var(--surface-card)] lg:h-[680px]`}
                 >
-                    <div className="flex items-center justify-between gap-3 border-b border-[var(--border-subtle)] px-4 py-3.5 sm:px-5">
+                    <div className="border-b border-[var(--border-subtle)] px-4 py-3.5 sm:px-5">
                         <div>
                             <h2 className="text-sm font-semibold text-[var(--text-primary)]">
                                 {hasDistance ? t('common.map.nearbyTitle', 'Ближайшие филиалы') : t('common.map.resultsTitle', 'Доступные филиалы')}
@@ -366,9 +362,6 @@ export default function MapPageClient({ yandexMapsApiKey, initialAudience = null
                                 {t('common.map.selectHint', 'Выберите карточку, чтобы показать её на карте')}
                             </p>
                         </div>
-                        <span className="shrink-0 rounded-full bg-[var(--surface-emphasis)] px-2.5 py-1 text-xs font-semibold text-[var(--text-secondary)]">
-                            {displayList.length}
-                        </span>
                     </div>
 
                     <div className="min-h-0 lg:flex-1 lg:overflow-y-auto">
@@ -415,9 +408,6 @@ export default function MapPageClient({ yandexMapsApiKey, initialAudience = null
                                                     className="w-full px-4 pb-3 pt-4 text-left outline-none focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-[var(--focus-ring)]"
                                                 >
                                                     <div className="flex items-start gap-3">
-                                                        <span className={`flex h-9 w-9 shrink-0 items-center justify-center rounded-full text-sm font-bold ${selected ? 'bg-[var(--accent-fill)] text-[var(--accent-on-fill)]' : 'bg-[var(--surface-raised)] text-[var(--accent-text)]'}`}>
-                                                            {index + 1}
-                                                        </span>
                                                         <span className="min-w-0 flex-1">
                                                             <span className="block font-semibold leading-snug text-[var(--text-primary)]">{branch.branchName}</span>
                                                             <span className="mt-0.5 block text-sm text-[var(--text-secondary)]">{branch.businessName}</span>
@@ -431,7 +421,7 @@ export default function MapPageClient({ yandexMapsApiKey, initialAudience = null
                                                     {branch.address ? (
                                                         <span className="mt-3 flex items-start gap-2 text-xs leading-relaxed text-[var(--text-secondary)]">
                                                             <PinIcon />
-                                                            <span>{branch.address}</span>
+                                                            <span>{shortAddress(branch.address)}</span>
                                                         </span>
                                                     ) : null}
                                                 </button>
@@ -442,7 +432,7 @@ export default function MapPageClient({ yandexMapsApiKey, initialAudience = null
                                                             handleBranchSelect(branch);
                                                             setMobileView('map');
                                                         }}
-                                                        className={buttonStyles({ variant: 'outline', className: 'flex-1 lg:hidden' })}
+                                                        className={buttonStyles({ variant: 'ghost', className: 'flex-1 lg:hidden' })}
                                                     >
                                                         <MapIcon />
                                                         {t('common.map.showOnMap', 'На карте')}
@@ -450,10 +440,9 @@ export default function MapPageClient({ yandexMapsApiKey, initialAudience = null
                                                     {branch.businessSlug ? (
                                                         <Link
                                                             href={branchBookingHref(branch.businessSlug, branch.id)}
-                                                            className={buttonStyles({ variant: 'primary', className: 'flex-1' })}
+                                                            className={buttonStyles({ variant: 'outline', className: 'flex-1' })}
                                                         >
                                                             {t('common.map.book', 'Записаться')}
-                                                            <span className="ml-1.5" aria-hidden="true">→</span>
                                                         </Link>
                                                     ) : null}
                                                 </div>
@@ -487,12 +476,9 @@ export default function MapPageClient({ yandexMapsApiKey, initialAudience = null
                     {selectedBranch ? (
                         <div className="absolute bottom-9 left-3 right-3 z-[5] rounded-[var(--radius-card)] border border-[var(--border-subtle)] bg-[var(--surface-card)] p-3 shadow-[var(--shadow-md)] sm:left-4 sm:right-auto sm:w-[22rem]">
                             <div className="flex items-start gap-3">
-                                <span className="flex h-9 w-9 shrink-0 items-center justify-center rounded-full bg-[var(--accent-fill)] text-sm font-bold text-[var(--accent-on-fill)]">
-                                    {displayList.findIndex((branch) => branch.id === selectedBranch.id) + 1}
-                                </span>
                                 <div className="min-w-0 flex-1">
                                     <p className="font-semibold leading-snug text-[var(--text-primary)]">{selectedBranch.branchName}</p>
-                                    {selectedBranch.address ? <p className="mt-1 line-clamp-2 text-xs text-[var(--text-secondary)]">{selectedBranch.address}</p> : null}
+                                    {selectedBranch.address ? <p className="mt-1 line-clamp-2 text-xs text-[var(--text-secondary)]">{shortAddress(selectedBranch.address)}</p> : null}
                                 </div>
                             </div>
                             <div className="mt-3 flex gap-2">

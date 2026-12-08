@@ -70,6 +70,7 @@ export const bookingEn = {
     'booking.needAuth': 'Choose an available time. Then sign in or continue without registration — you will need your name and phone number.',
     'booking.noSlots': 'There is no free time on this day. Choose another day or master.',
     'booking.notFound': 'Booking not found',
+    'booking.notFoundHint': 'The link may be out of date, or the booking was made from another account.',
     'booking.promotions.discountPercent': '{percent}% discount',
     'booking.promotions.freeAfterN': 'Every {n}th service is free',
     'booking.selectBranch': 'Select branch',

@@ -31,9 +31,10 @@ export async function AuthStatusServer() {
     }
 
     if (viewer.status === 'anonymous') {
+        // Outline: the page's own primary («Записаться») stays the one filled button on the screen.
         return (
             <div className="hidden items-center lg:flex">
-                <SignInButton className={buttonStyles({ variant: 'primary', size: 'md' })} />
+                <SignInButton className={buttonStyles({ variant: 'outline', size: 'md' })} />
             </div>
         );
     }

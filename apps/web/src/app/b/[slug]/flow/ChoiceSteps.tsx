@@ -134,7 +134,7 @@ export function BranchStep({ branches, selectedId, onSelect, formatName, t, chil
                                 {formatName(branch.name)}
                             </span>
                             {address ? <span className="mt-0.5 block truncate text-sm text-[var(--text-secondary)]">{address}</span> : null}
-                            <ReviewRating review_avg={branch.review_avg} review_count={branch.review_count} variant="inline" compact className="mt-1" />
+                            <ReviewRating review_avg={branch.review_avg} review_count={branch.review_count} variant="inline" compact hideWhenNew className="mt-1" />
                         </OptionRow>
                     );
                 })}
@@ -273,7 +273,7 @@ export function MasterStep({ masters, selectedId, onSelect, loading, failed, onR
                         <span className="block truncate text-[15px] font-semibold leading-5 text-[var(--text-primary)]" data-testid="master-option">
                             {formatName(person.full_name)}
                         </span>
-                        <ReviewRating review_avg={person.review_avg} review_count={person.review_count} variant="inline" compact className="mt-0.5" />
+                        <ReviewRating review_avg={person.review_avg} review_count={person.review_count} variant="inline" compact hideWhenNew className="mt-0.5" />
                     </OptionRow>
                 ))}
             </div>

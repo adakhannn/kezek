@@ -170,7 +170,7 @@ export default function BookingStep1Branch({ initialData }: BookingStep1BranchPr
                             subtitle={address}
                             selected={bookingData.branchId === branch.id}
                             onPress={() => handleSelectBranch(branch.id)}
-                            footer={<RatingBadge review_avg={branch.review_avg} review_count={branch.review_count} size="small" />}
+                            footer={<RatingBadge review_avg={branch.review_avg} review_count={branch.review_count} size="small" hideWhenNew />}
                             accessibilityLabel={[branch.name, branch.address?.trim(), reviewRatingA11yLabel(t, branch)].filter(Boolean).join(', ')}
                             testID={`booking-branch-${branch.id}`}
                         />

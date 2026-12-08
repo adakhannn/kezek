@@ -6,7 +6,6 @@ import type { BusinessApplicationInitialValues, BusinessCategoryOption } from '.
 import { BusinessApplicationFlow } from './BusinessApplicationStatus';
 
 import { useLanguage } from '@/app/_components/i18n/LanguageProvider';
-import { Card } from '@/components/ui/Card';
 import { buttonStyles } from '@/components/ui/buttonStyles';
 
 export function BusinessApplicationPageContent({
@@ -21,9 +20,9 @@ export function BusinessApplicationPageContent({
     const { t } = useLanguage();
 
     return (
-        <div className="mx-auto w-full max-w-3xl px-4 py-10 sm:px-6">
+        <div className="mx-auto w-full max-w-[48rem] px-4 py-10 sm:px-6">
             <div className="mb-6 text-center">
-                <h1 className="text-3xl font-bold text-[var(--text-primary)]">
+                <h1 className="type-page-title text-balance text-[var(--text-primary)]">
                     {t('business.apply.page.title')}
                 </h1>
                 <p className="mt-2 text-[var(--text-secondary)]">
@@ -32,7 +31,7 @@ export function BusinessApplicationPageContent({
                         : t('business.apply.page.guestDescription')}
                 </p>
                 <p className="mt-2 text-sm">
-                    <Link href="/pricing" className="text-[var(--accent-primary)] underline">
+                    <Link href="/pricing" className="inline-flex min-h-11 items-center text-[var(--accent-text)] underline-offset-4 hover:underline">
                         {t('pricing.applyLink', 'Тарифы и цены: онлайн-запись бесплатна на любом тарифе')}
                     </Link>
                 </p>
@@ -49,72 +48,25 @@ export function BusinessApplicationPageContent({
 
 function AuthenticationGate() {
     const { t } = useLanguage();
-    const benefits = [
-        {
-            title: t('business.apply.gate.benefit.application.title'),
-            description: t('business.apply.gate.benefit.application.description'),
-        },
-        {
-            title: t('business.apply.gate.benefit.status.title'),
-            description: t('business.apply.gate.benefit.status.description'),
-        },
-        {
-            title: t('business.apply.gate.benefit.access.title'),
-            description: t('business.apply.gate.benefit.access.description'),
-        },
-    ];
 
+    // One title, one sentence, one action (client design: no trust-checkmark lists or icon tiles).
     return (
-        <Card variant="elevated" padding="lg" className="overflow-hidden">
-            <div className="mx-auto max-w-[36rem] text-center">
-                <div className="mx-auto flex h-14 w-14 items-center justify-center rounded-2xl bg-[var(--surface-emphasis)] text-[var(--accent-primary)]">
-                    <svg className="h-7 w-7" aria-hidden="true" fill="none" stroke="currentColor" viewBox="0 0 24 24">
-                        <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M12 15v2m-6 4h12a2 2 0 002-2v-6a2 2 0 00-2-2H6a2 2 0 00-2 2v6a2 2 0 002 2zm10-10V7a4 4 0 00-8 0v4h8z" />
-                    </svg>
-                </div>
-                <h2 className="mt-5 text-xl font-semibold text-[var(--text-primary)]">
-                    {t('business.apply.gate.title')}
-                </h2>
-                <p className="mt-2 text-sm leading-6 text-[var(--text-secondary)]">
-                    {t('business.apply.gate.description')}
-                </p>
-
-                <ul className="my-6 grid gap-3 text-left md:grid-cols-3">
-                    {benefits.map((item) => (
-                        <li
-                            key={item.title}
-                            className="flex min-w-0 items-start gap-3 rounded-2xl border border-[var(--border-subtle)] bg-[color:color-mix(in_srgb,var(--surface-emphasis)_72%,transparent)] p-3.5"
-                        >
-                            <span
-                                className="flex h-8 w-8 shrink-0 items-center justify-center rounded-full bg-[color:color-mix(in_srgb,var(--status-success)_14%,transparent)] text-[var(--status-success)]"
-                                aria-hidden="true"
-                            >
-                                <svg className="h-4 w-4" fill="none" stroke="currentColor" viewBox="0 0 24 24">
-                                    <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2.25} d="M5 13l4 4L19 7" />
-                                </svg>
-                            </span>
-                            <span className="min-w-0 pt-0.5">
-                                <span className="block text-sm font-semibold leading-5 text-[var(--text-primary)]">
-                                    {item.title}
-                                </span>
-                                <span className="mt-0.5 block text-xs leading-5 text-[var(--text-muted)]">
-                                    {item.description}
-                                </span>
-                            </span>
-                        </li>
-                    ))}
-                </ul>
-
-                <Link
-                    href="/auth/sign-in?redirect=/business/apply"
-                    className={buttonStyles({ fullWidth: true })}
-                >
-                    {t('business.apply.gate.signIn')}
-                </Link>
-                <p className="mt-3 text-xs text-[var(--text-muted)]">
-                    {t('business.apply.gate.returnHint')}
-                </p>
-            </div>
-        </Card>
+        <section className="mx-auto w-full max-w-[32rem] text-center sm:rounded-[var(--radius-card)] sm:border sm:border-[var(--border-subtle)] sm:bg-[var(--surface-card)] sm:p-8">
+            <h2 className="type-section-title text-[var(--text-primary)]">
+                {t('business.apply.gate.title')}
+            </h2>
+            <p className="type-body mt-2 text-[var(--text-secondary)]">
+                {t('business.apply.gate.description')}
+            </p>
+            <Link
+                href="/auth/sign-in?redirect=/business/apply"
+                className={buttonStyles({ size: 'lg', fullWidth: true, className: 'mt-6' })}
+            >
+                {t('business.apply.gate.signIn')}
+            </Link>
+            <p className="mt-3 text-xs text-[var(--text-muted)]">
+                {t('business.apply.gate.returnHint')}
+            </p>
+        </section>
     );
 }

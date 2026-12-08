@@ -19,7 +19,7 @@ it('keeps each branch identity in list and selected-card booking links', async (
     expect(listLinks.map(link=>link.getAttribute('href'))).toEqual([
         '/b/test-biz/booking?branch=branch-1','/b/test-biz/booking?branch=branch-2',
     ]);
-    fireEvent.click(screen.getByRole('button',{name:/2 Branch Two/}));
+    fireEvent.click(screen.getByRole('button',{name:/Branch Two/}));
     const selectedLinks = screen.getAllByRole('link',{name:'Записаться'});
     expect(selectedLinks[selectedLinks.length-1].getAttribute('href')).toBe('/b/test-biz/booking?branch=branch-2');
 });
