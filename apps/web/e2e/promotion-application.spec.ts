@@ -36,7 +36,8 @@ test.describe('Применение промо при бронировании',
     });
 
     test('должен отобразить информацию о промоакции на странице бизнеса', async ({ page }) => {
-        await page.goto(`/b/${readRequiredEnv('E2E_TEST_BUSINESS_SLUG')}`);
+        // branch-map.spec adds branches to this business: open the fixture branch, as a home row link does.
+        await page.goto(`/b/${readRequiredEnv('E2E_TEST_BUSINESS_SLUG')}?branch=${readRequiredEnv('E2E_TEST_BRANCH_ID')}`);
         // Direction C: one line with the branch's first promotion and «Все акции» to the full list.
         const line = page.getByTestId('promotions-section');
         await expect(line).toContainText(/Скидка 20%|Каждая 5-я услуга бесплатно/);
@@ -83,7 +84,7 @@ test.describe('Применение промо при бронировании',
 
     test('должен не показывать выключенную (завершённую) акцию', async ({ page }) => {
         const slug = readRequiredEnv('E2E_TEST_BUSINESS_SLUG');
-        await page.goto(`/b/${slug}`);
+        await page.goto(`/b/${slug}?branch=${readRequiredEnv('E2E_TEST_BRANCH_ID')}`);
         await expect(page.getByTestId('promotions-section')).toContainText(/Скидка 20%|Каждая 5-я услуга бесплатно/);
         await expect(page.getByText('E2E Завершённая акция')).toHaveCount(0);
 

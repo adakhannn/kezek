@@ -14,7 +14,8 @@ skipIfMissingE2EEnv('booking-flow.spec.ts', ['E2E_TEST_BUSINESS_SLUG', 'E2E_TEST
 test.describe('Полный цикл бронирования', () => {
     test('на странице салона выбирают услугу и переходят ко времени', async ({ page }) => {
         const slug = readRequiredEnv('E2E_TEST_BUSINESS_SLUG');
-        await page.goto(`/b/${slug}`);
+        // branch-map.spec adds branches to this business: open the fixture branch, as a home row link does.
+        await page.goto(`/b/${slug}?branch=${readRequiredEnv('E2E_TEST_BRANCH_ID')}`);
 
         await expect(page.getByRole('heading', { name: 'E2E Салон' }).first()).toBeVisible();
         await expect(page.getByTestId('services-section')).toContainText('Стрижка');
