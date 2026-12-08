@@ -15,12 +15,12 @@ import { getServerLocale, getT, type I18nKey } from '../_components/i18n/server'
 import { TopFilters } from './TopFilters';
 
 import { LoadFailedNotice } from '@/components/LoadFailedNotice';
-import { Card } from '@/components/ui/Card';
+import { PersonAvatar } from '@/components/ui/PersonAvatar';
+import { buttonStyles } from '@/components/ui/buttonStyles';
 import { logError } from '@/lib/log';
 import { rankingPeriodText, reviewCountText } from '@/lib/rankings/rankingText';
 import { readRankingPeriods, readRankingTop, type RankingPeriodsView } from '@/lib/rankings/rankingsReadService';
 import { generateAlternates } from '@/lib/seo';
-import { displayAvatarUrl } from '@/lib/supabaseProxyClient';
 import { getServiceClient } from '@/lib/supabaseService';
 
 export const dynamic = 'force-dynamic';
@@ -76,7 +76,7 @@ export default async function TopMastersPage({ searchParams }: { searchParams: P
     }
 
     return (
-        <main className="mx-auto max-w-4xl space-y-6 px-4 py-8" data-testid="top-masters-page">
+        <div className="mx-auto w-full max-w-[48rem] space-y-6 px-4 py-6 sm:py-8" data-testid="top-masters-page">
             <header className="space-y-2">
                 <h1 className="type-page-title text-[var(--text-primary)]">{t('ratings.top.title', 'Лучшие мастера')}</h1>
                 <p className="type-body text-[var(--text-secondary)]">{t('ratings.top.subtitle', 'Рейтинг по отзывам клиентов Kezek за месяц и за год.')}</p>
@@ -90,23 +90,23 @@ export default async function TopMastersPage({ searchParams }: { searchParams: P
             />
 
             {!period || !top ? (
-                <Card variant="elevated" padding="lg">
+                <div className="rounded-[var(--radius-card)] border border-[var(--border-subtle)] bg-[var(--surface-card)] p-5 text-center">
                     <p className="type-body text-[var(--text-secondary)]" data-testid="top-no-periods">{t('ratings.top.noPeriods', 'Итоги ещё не подводились.')}</p>
-                </Card>
+                </div>
             ) : top.data.status !== 'published' ? (
-                <Card variant="elevated" padding="lg">
+                <div className="rounded-[var(--radius-card)] border border-[var(--border-subtle)] bg-[var(--surface-card)] p-5 text-center">
                     <p className="type-body text-[var(--text-secondary)]" data-testid="top-not-published">
                         {top.data.status === 'not_ready'
                             ? t('ratings.top.notReady', 'Итоги этого периода ещё не подведены')
                             : t('ratings.top.fewParticipants', 'Рейтинг появится, когда наберётся больше мастеров')}
                     </p>
-                </Card>
+                </div>
             ) : (
                 <section className="space-y-3">
                     <h2 className="type-section-title text-[var(--text-primary)]">
                         {tr(`ratings.specialty.${specialty}`, specialty)} · {tr(`ratings.city.${city}`, city)} · {rankingPeriodText(period.period_kind, period.period_start, locale, tr)}
                     </h2>
-                    <ol className="space-y-3" data-testid="top-list">
+                    <ol className="divide-y divide-[var(--border-subtle)] overflow-hidden rounded-[var(--radius-card)] border border-[var(--border-subtle)] bg-[var(--surface-card)]" data-testid="top-list">
                         {top.data.items.map((item) => {
                             const bookingHref = `/b/${encodeURIComponent(item.business.slug)}/booking?${new URLSearchParams({
                                 ...(item.branch_id ? { branch: item.branch_id } : {}),
@@ -114,23 +114,16 @@ export default async function TopMastersPage({ searchParams }: { searchParams: P
                             }).toString()}`;
                             return (
                                 <li key={item.staff_id}>
-                                    <Card variant="elevated" className="flex items-center gap-4 p-4" data-testid="top-item">
-                                        <span className="w-8 shrink-0 text-center text-2xl font-bold text-[var(--accent-primary)]">{item.place}</span>
-                                        {item.avatar_url ? (
-                                            // eslint-disable-next-line @next/next/no-img-element -- the master's photo from public storage
-                                            <img src={displayAvatarUrl(item.avatar_url)} alt="" className="h-12 w-12 shrink-0 rounded-full object-cover" loading="lazy" />
-                                        ) : (
-                                            <div className="flex h-12 w-12 shrink-0 items-center justify-center rounded-full bg-[var(--surface-emphasis)] font-semibold text-[var(--text-muted)]">
-                                                {item.full_name.trim().charAt(0).toUpperCase() || 'K'}
-                                            </div>
-                                        )}
+                                    <div className="flex items-center gap-3 px-4 py-3 sm:gap-4" data-testid="top-item">
+                                        <span className="kz-tabular w-6 shrink-0 text-center text-lg font-semibold text-[var(--text-secondary)]">{item.place}</span>
+                                        <PersonAvatar name={item.full_name} avatarUrl={item.avatar_url} size="md" />
                                         <div className="min-w-0 flex-1">
                                             <p className="type-label truncate text-[var(--text-primary)]">{item.full_name}</p>
-                                            <Link href={`/b/${encodeURIComponent(item.business.slug)}`} className="type-caption truncate text-[var(--text-secondary)] hover:underline">
+                                            <Link href={`/b/${encodeURIComponent(item.business.slug)}`} className="type-caption block truncate text-[var(--text-secondary)] hover:underline">
                                                 {item.business.name}
                                             </Link>
                                             <p className="type-caption text-[var(--text-secondary)]">
-                                                <span className="font-semibold text-amber-700 dark:text-amber-300">{item.score.toFixed(1)} ★</span>
+                                                <span className="kz-tabular font-semibold text-[var(--text-primary)]">★ {item.score.toFixed(1)}</span>
                                                 {' · '}
                                                 {reviewCountText(item.reviews_count, locale, tr)}
                                                 {item.returning_share !== null ? (
@@ -145,11 +138,11 @@ export default async function TopMastersPage({ searchParams }: { searchParams: P
                                         </div>
                                         <Link
                                             href={bookingHref}
-                                            className="shrink-0 rounded-xl bg-[var(--accent-primary)] px-3 py-2 text-sm font-medium text-[var(--text-inverse)] hover:opacity-90"
+                                            className={buttonStyles({ variant: 'primary', className: 'shrink-0' })}
                                         >
                                             {t('ratings.top.book', 'Записаться')}
                                         </Link>
-                                    </Card>
+                                    </div>
                                 </li>
                             );
                         })}
@@ -157,7 +150,7 @@ export default async function TopMastersPage({ searchParams }: { searchParams: P
                 </section>
             )}
 
-            <p className="type-caption text-[var(--text-muted)]">{t('ratings.top.howItWorks', 'Как считается рейтинг.')}</p>
-        </main>
+            <p className="type-caption text-[var(--text-secondary)]">{t('ratings.top.howItWorks', 'Как считается рейтинг.')}</p>
+        </div>
     );
 }
