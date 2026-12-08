@@ -11,19 +11,28 @@ import { supabase } from './supabase';
  * language; a signed-in client also has it in profiles.audience.
  */
 
-/** The side chosen on this device, or null when none is stored or the store cannot be read. */
-export async function readStoredAudience(): Promise<ClientAudience | null> {
+/** What the device keeps: a side, or `all` for «Всем» (the first-visit question is answered, no filter). */
+export type StoredAudienceChoice = ClientAudience | 'all';
+
+/** The choice stored on this device, or null when none is stored or the store cannot be read. */
+export async function readStoredAudienceChoice(): Promise<StoredAudienceChoice | null> {
     try {
         const value = await SecureStore.getItemAsync(AUDIENCE_STORAGE_KEY);
-        return isClientAudience(value) ? value : null;
+        return isClientAudience(value) || value === 'all' ? value : null;
     } catch (error) {
         logWarn('Audience', 'Failed to read the stored audience', error);
         return null;
     }
 }
 
-/** Stores the side; a failure is logged and the app keeps the side for this run. */
-export async function saveStoredAudience(value: ClientAudience): Promise<void> {
+/** The side chosen on this device, or null when none (or «Всем») is stored. */
+export async function readStoredAudience(): Promise<ClientAudience | null> {
+    const value = await readStoredAudienceChoice();
+    return value === 'all' ? null : value;
+}
+
+/** Stores the choice (`all` = «Всем»); a failure is logged and the app keeps it for this run. */
+export async function saveStoredAudience(value: StoredAudienceChoice): Promise<void> {
     try {
         await SecureStore.setItemAsync(AUDIENCE_STORAGE_KEY, value);
     } catch (error) {
@@ -32,10 +41,10 @@ export async function saveStoredAudience(value: ClientAudience): Promise<void> {
 }
 
 /**
- * Saves the side in the profile (POST /api/profile/audience with the Bearer token). Signed out,
- * nothing is sent and the result is true. False: the request failed.
+ * Saves the side in the profile (POST /api/profile/audience with the Bearer token); null = «Всем», as
+ * the website sends it. Signed out, nothing is sent and the result is true. False: the request failed.
  */
-export async function saveProfileAudience(value: ClientAudience): Promise<boolean> {
+export async function saveProfileAudience(value: ClientAudience | null): Promise<boolean> {
     try {
         const {
             data: { session },

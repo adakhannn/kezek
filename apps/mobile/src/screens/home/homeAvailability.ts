@@ -9,7 +9,6 @@
  */
 
 import { addDays, format } from 'date-fns';
-import { enUS, ru as ruLocale } from 'date-fns/locale';
 import {
     AVAILABILITY_LOOKAHEAD_DAYS,
     localDayAndMinutes,
@@ -18,10 +17,10 @@ import {
     type HoursInterval,
 } from '@shared-client/availability';
 import type { ClientAudience } from '@shared-client/audience';
+import { formatCalendarDayShort } from '@shared-client/visitFormat';
 
 import { apiRequest } from '../../lib/api';
 import type { Locale } from '../../i18n';
-import { kyMonthName, kyWeekdayShort } from '../../i18n/kyDate';
 import type { HomeBusiness } from './types';
 
 /** Home days are Asia/Bishkek dates, not the device zone (direction §3.2). */
@@ -138,23 +137,17 @@ export function dayChoiceOf(day: string, today: string): HomeDayChoice {
 }
 
 /**
- * A short date: «Пт, 11 дек.» / «Жм, 11-дек.» / «Fri, 11 Dec» (the third segment of the day switch,
- * the date under a nearest time — there in lower case for Russian: «пт, 11 дек.»).
+ * A short date, the same text as the website: `formatCalendarDayShort` — «Пт, 11 дек.» /
+ * «Жм, 11-декабрь» / «Fri, Dec 11» (the year is added outside the current one). `lower` lowers the
+ * first letter except in English, as the website does under a nearest time and in «Ваша запись».
  */
-export function formatShortDay(day: string, locale: Locale, { lower = false }: { lower?: boolean } = {}): string {
-    const date = new Date(`${day}T12:00:00`);
-    const dayNumber = date.getDate();
-    if (locale === 'en') return `${format(date, 'EEE', { locale: enUS })}, ${dayNumber} ${format(date, 'MMM', { locale: enUS })}`;
-    if (locale === 'ky') {
-        const month = kyMonthName(date.getMonth() + 1);
-        const short = month.length <= 4 ? month : `${month.slice(0, 3)}.`;
-        return `${kyWeekdayShort(Number(format(date, 'i')))}, ${dayNumber}-${short}`;
-    }
-    const weekday = format(date, 'EEEEEE', { locale: ruLocale });
-    const month = format(date, 'LLL', { locale: ruLocale });
-    const shortMonth = month.length <= 4 || month.endsWith('.') ? month : `${month.slice(0, 3)}.`;
-    const text = `${weekday}, ${dayNumber} ${shortMonth}`;
-    return lower ? text.toLowerCase() : text.charAt(0).toUpperCase() + text.slice(1);
+export function formatShortDay(
+    day: string,
+    locale: Locale,
+    { lower = false, now = new Date() }: { lower?: boolean; now?: Date } = {},
+): string {
+    const text = formatCalendarDayShort(day, locale, now);
+    return lower && locale !== 'en' ? text.charAt(0).toLowerCase() + text.slice(1) : text;
 }
 
 // ---------------------------------------------------------------------------------------------

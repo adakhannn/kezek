@@ -9,7 +9,8 @@ import * as SecureStore from 'expo-secure-store';
 
 import { AudienceCatalogBar, AudienceEmptyState, AudienceSalonHint } from '../../components/AudienceControls';
 import { AudienceProvider, useAudience } from '../../contexts/AudienceContext';
-import { readStoredAudience, syncAudienceWithProfile } from '../../lib/audienceStorage';
+import { HomeScreenHeader } from '../../screens/home/HomeScreenHeader';
+import { readStoredAudience, readStoredAudienceChoice, syncAudienceWithProfile } from '../../lib/audienceStorage';
 import { apiRequest } from '../../lib/api';
 import { supabase } from '../../lib/supabase';
 
@@ -155,6 +156,58 @@ describe('audience storage and profile sync', () => {
         expect(screen.getByTestId('audience-switch')).toBeTruthy();
         expect(setItem).toHaveBeenCalledWith('kezek_audience', 'women');
         expect(profileWrites()).toEqual(['women']);
+    });
+
+    test('«Всем» (as the website): stores all, saves null signed in, shows everything and is not asked again', async () => {
+        signedIn(true);
+        const first = renderProvider(<AudienceCatalogBar />);
+        await settle();
+        expect(screen.getByTestId('audience-prompt-all')).toBeTruthy();
+
+        fireEvent.press(screen.getByTestId('audience-prompt-all'));
+        await settle();
+        expect(screen.getByTestId('audience').props.children).toBe('none');
+        expect(screen.queryByTestId('audience-prompt')).toBeNull();
+        expect(setItem).toHaveBeenCalledWith('kezek_audience', 'all');
+        expect(profileWrites()).toEqual([null]);
+        first.unmount();
+
+        // The next start reads «all» back: no side, and the question stays answered.
+        getItem.mockResolvedValue('all');
+        await expect(readStoredAudienceChoice()).resolves.toBe('all');
+        renderProvider(<AudienceCatalogBar />);
+        await settle();
+        expect(screen.getByTestId('audience').props.children).toBe('none');
+        expect(screen.queryByTestId('audience-prompt')).toBeNull();
+    });
+
+    test('home: after «Всем» the dropdown reads «Всем ▾» and its sheet offers the two sides and «Всем»', async () => {
+        getItem.mockResolvedValue('all');
+        renderProvider(<HomeScreenHeader showOfflineBanner={false} />);
+        await settle();
+        expect(screen.queryByTestId('audience-prompt')).toBeNull();
+        expect(screen.getByTestId('home-audience').props.accessibilityLabel).toContain('Всем');
+
+        fireEvent.press(screen.getByTestId('home-audience'));
+        await settle();
+        expect(screen.getByTestId('home-audience-women')).toBeTruthy();
+        expect(screen.getByTestId('home-audience-men')).toBeTruthy();
+        expect(screen.getByTestId('home-audience-all').props.accessibilityState).toMatchObject({ selected: true });
+
+        fireEvent.press(screen.getByTestId('home-audience-women'));
+        await settle();
+        expect(screen.getByTestId('audience').props.children).toBe('women');
+        expect(setItem).toHaveBeenCalledWith('kezek_audience', 'women');
+    });
+
+    test('home: a fresh install asks under the question until answered', async () => {
+        renderProvider(<HomeScreenHeader showOfflineBanner={false} />);
+        await settle();
+        expect(screen.queryByTestId('home-audience')).toBeNull();
+        fireEvent.press(screen.getByTestId('audience-prompt-all'));
+        await settle();
+        expect(screen.queryByTestId('audience-prompt')).toBeNull();
+        expect(screen.getByTestId('home-audience')).toBeTruthy();
     });
 
     test('a failed profile save says so; the side still applies on the device', async () => {

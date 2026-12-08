@@ -13,10 +13,16 @@ import { radii, space, typeScale } from '../../constants/theme';
 import { useAudience } from '../../contexts/AudienceContext';
 import { useLanguage, type MobileI18nKey } from '../../i18n';
 
-const AUDIENCE_KEYS: Record<ClientAudience, MobileI18nKey> = {
+type AudienceChoice = ClientAudience | 'all';
+
+const AUDIENCE_KEYS: Record<AudienceChoice, MobileI18nKey> = {
     women: 'audience.option.women',
     men: 'audience.option.men',
+    all: 'audience.option.all',
 };
+
+/** As the website's AudienceMenu: the two sides and «Всем» (no filter). */
+const AUDIENCE_CHOICES: AudienceChoice[] = [...CLIENT_AUDIENCES, 'all'];
 
 type HeaderProps = {
     showOfflineBanner: boolean;
@@ -24,12 +30,12 @@ type HeaderProps = {
 
 /**
  * The top of Home (direction C §5.1): the offline banner when needed, then «Что сделаем?» with the
- * audience as a small ghost dropdown «Женщинам ▾» on its right. Until the client picks a side the
- * existing first-visit card «Кому подбираем салоны?» sits under the question instead of the dropdown.
+ * audience as a small ghost dropdown «Женщинам ▾» on its right. Until the client answers once (a side
+ * or «Всем») the first-visit card «Кому подбираем салоны?» sits under the question instead.
  */
 export function HomeScreenHeader({ showOfflineBanner }: HeaderProps) {
     const { t } = useLanguage();
-    const { audience, saveFailed } = useAudience();
+    const { audience, answered, ready, saveFailed } = useAudience();
 
     return (
         <View style={styles.block}>
@@ -38,22 +44,23 @@ export function HomeScreenHeader({ showOfflineBanner }: HeaderProps) {
                 <Text testID="home-hero-title" style={styles.question} accessibilityRole="header">
                     {t('discovery.home.question')}
                 </Text>
-                {audience ? <AudienceDropdown audience={audience} /> : null}
+                {answered ? <AudienceDropdown choice={audience ?? 'all'} /> : null}
             </View>
-            {audience ? null : <AudienceCatalogBar />}
-            {audience && saveFailed ? (
+            {/* Not before the stored answer is read: a returning client never sees the question flash. */}
+            {answered || !ready ? null : <AudienceCatalogBar />}
+            {answered && saveFailed ? (
                 <Text style={styles.error} accessibilityRole="alert" testID="audience-save-error">{t('audience.saveError')}</Text>
             ) : null}
         </View>
     );
 }
 
-/** «Женщинам ▾»: 36 visual, 44 touch; opens a sheet with the two sides. */
-function AudienceDropdown({ audience }: { audience: ClientAudience }) {
+/** «Женщинам ▾»: 36 visual, 44 touch; opens a sheet with the two sides and «Всем». */
+function AudienceDropdown({ choice }: { choice: AudienceChoice }) {
     const { t } = useLanguage();
     const { choose } = useAudience();
     const [open, setOpen] = useState(false);
-    const value = t(AUDIENCE_KEYS[audience]);
+    const value = t(AUDIENCE_KEYS[choice]);
 
     return (
         <>
@@ -70,13 +77,13 @@ function AudienceDropdown({ audience }: { audience: ClientAudience }) {
             </Pressable>
             <Sheet visible={open} onClose={() => setOpen(false)} title={t('audience.switch.label')} testID="home-audience-sheet">
                 <View accessibilityRole="radiogroup" style={styles.options}>
-                    {CLIENT_AUDIENCES.map((key) => (
+                    {AUDIENCE_CHOICES.map((key) => (
                         <RadioRow
                             key={key}
                             label={t(AUDIENCE_KEYS[key])}
-                            selected={key === audience}
+                            selected={key === choice}
                             onSelect={() => {
-                                choose(key);
+                                choose(key === 'all' ? null : key);
                                 setOpen(false);
                             }}
                             testID={`home-audience-${key}`}

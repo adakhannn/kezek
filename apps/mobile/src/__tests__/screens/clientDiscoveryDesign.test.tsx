@@ -4,6 +4,7 @@
  */
 import React from 'react';
 import { fireEvent, render, screen } from '@testing-library/react-native';
+import { formatCalendarDayShort } from '@shared-client/visitFormat';
 
 import { SalonListState } from '../../screens/home/DiscoverySections';
 import { HomeHeaderSignIn } from '../../screens/home/HomeHeaderBar';
@@ -219,11 +220,17 @@ describe('home model', () => {
         expect(dayChoiceOf('2026-12-11', today)).toBe('other');
     });
 
-    test('short dates per language', () => {
-        expect(formatShortDay('2026-12-11', 'ru')).toBe('Пт, 11 дек.');
-        expect(formatShortDay('2026-12-11', 'ru', { lower: true })).toBe('пт, 11 дек.');
-        expect(formatShortDay('2026-12-11', 'ky')).toBe('Жм, 11-дек.');
-        expect(formatShortDay('2026-12-11', 'en')).toBe('Fri, 11 Dec');
+    test('short dates are the website formatCalendarDayShort; lower case except English', () => {
+        const now = new Date('2026-12-08T06:00:00Z');
+        expect(formatShortDay('2026-12-11', 'ru', { now })).toBe('Пт, 11 дек.');
+        expect(formatShortDay('2026-12-11', 'ru', { lower: true, now })).toBe('пт, 11 дек.');
+        expect(formatShortDay('2026-12-11', 'ky', { now })).toBe('Жм, 11-декабрь');
+        expect(formatShortDay('2026-12-11', 'ky', { lower: true, now })).toBe('жм, 11-декабрь');
+        expect(formatShortDay('2026-12-11', 'en', { now })).toBe('Fri, Dec 11');
+        expect(formatShortDay('2026-12-11', 'en', { lower: true, now })).toBe('Fri, Dec 11');
+        for (const locale of ['ru', 'ky', 'en'] as const) {
+            expect(formatShortDay('2027-01-04', locale, { now })).toBe(formatCalendarDayShort('2027-01-04', locale, now));
+        }
     });
 
     test('recent searches: newest first, no repeats in any case, at most five', () => {

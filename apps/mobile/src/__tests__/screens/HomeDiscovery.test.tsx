@@ -249,7 +249,8 @@ describe('home of direction C', () => {
         fireEvent.press(await screen.findByTestId(`home-day-sheet-days-${later}`));
 
         const label = formatShortDay(later, 'ru');
-        expect(await screen.findByText(`Свободно ${label}`)).toBeTruthy();
+        // Mid-sentence the Russian date is lower case, as on the website.
+        expect(await screen.findByText(`Свободно ${formatShortDay(later, 'ru', { lower: true })}`)).toBeTruthy();
         expect(within(screen.getByTestId('home-day-other')).getByText(label)).toBeTruthy();
         expect(screen.getByTestId('home-day-other').props.accessibilityLabel).toBe(`Другой день: ${label}`);
     });

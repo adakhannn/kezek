@@ -107,7 +107,8 @@ export default function HomeScreen() {
             ? t('discovery.home.section.freeToday')
             : day === tomorrow
                 ? t('discovery.home.section.freeTomorrow')
-                : t('discovery.home.section.freeOn', { date: formatShortDay(day, t.locale) });
+                // Lower case mid-sentence in Russian only, as the website: «Свободно пт, 11 дек.».
+                : t('discovery.home.section.freeOn', { date: formatShortDay(day, t.locale, { lower: t.locale === 'ru' }) });
         const list: HomeItem[] = [{ type: 'title', key: 'free', title: freeTitle }];
         if (sections.free.length === 0) list.push({ type: 'booked', key: 'booked', canSeeTomorrow: day === today });
         list.push(...rows(sections.free, 'free', true));

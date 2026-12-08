@@ -50,25 +50,31 @@ function SaveFailedNote({ failed }: { failed: boolean }) {
     );
 }
 
+/** The first-visit answers, as the website: a side, or «Всем» (null — no filter, not asked again). */
+const PROMPT_CHOICES: { key: ClientAudience | 'all'; label: MobileI18nKey }[] = [
+    ...CLIENT_AUDIENCES.map((key) => ({ key, label: OPTION_KEYS[key] })),
+    { key: 'all', label: 'audience.option.all' },
+];
+
 /**
- * Above the catalog: the card «Кому подбираем салоны?» until the client picks a side (the catalog
- * shows everything meanwhile), then the switch.
+ * Above the catalog: the card «Кому подбираем салоны?» with «Женщинам / Мужчинам / Всем» until the
+ * client answers once (the catalog shows everything meanwhile), then the switch.
  */
 export function AudienceCatalogBar({ compact = false }: { compact?: boolean }) {
     const { t } = useLanguage();
-    const { audience, choose, saveFailed } = useAudience();
-    if (audience) return <AudienceSwitch compact={compact} />;
+    const { answered, choose, saveFailed } = useAudience();
+    if (answered) return <AudienceSwitch compact={compact} />;
     return (
         <Card variant="plain" padding="md" style={styles.prompt} testID="audience-prompt">
             <Text style={styles.title} accessibilityRole="header">{t('audience.prompt.title')}</Text>
             <Text style={styles.text}>{t('audience.prompt.description')}</Text>
             <View style={styles.buttons}>
-                {CLIENT_AUDIENCES.map((key) => (
+                {PROMPT_CHOICES.map(({ key, label }) => (
                     // MotionPressable styles its inner view: the wrapper shares the width.
                     <View key={key} style={styles.buttonCell}>
                         <Button
-                            title={t(OPTION_KEYS[key])}
-                            onPress={() => choose(key)}
+                            title={t(label)}
+                            onPress={() => choose(key === 'all' ? null : key)}
                             variant="outline"
                             fullWidth
                             testID={`audience-prompt-${key}`}
@@ -134,7 +140,8 @@ const styles = StyleSheet.create({
     prompt: { gap: space.sm },
     title: { ...typeScale.headline, color: colors.text.primary },
     text: { ...typeScale.body, color: colors.text.secondary },
-    buttons: { flexDirection: 'row', gap: space.sm, marginTop: space.xs },
-    buttonCell: { flex: 1 },
+    buttons: { flexDirection: 'row', flexWrap: 'wrap', gap: space.sm, marginTop: space.xs },
+    // Three in a row; a narrow screen or a long Kyrgyz label wraps «Всем» to the next line.
+    buttonCell: { flexGrow: 1, flexBasis: 96 },
     error: { ...typeScale.caption, color: colors.tone.danger.fg, marginTop: -space.sm },
 });
