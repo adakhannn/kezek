@@ -36,6 +36,8 @@ export const MANAGE_MENU: ManageMenuItem[] = [
     { key: 'services', icon: 'list', label: 'catalog.dashboard.nav.services', route: 'ManageServices' },
     // /dashboard/staff: every managing role (getBizContextForManagers).
     { key: 'staff', icon: 'people', label: 'manageStaff.menu.staff', route: 'ManageStaff' },
+    // /dashboard/supplies «Закупки»: every managing role; hidden while the server does not have it (useSuppliesEntry).
+    { key: 'supplies', icon: 'cart', label: 'manageSupplies.title', route: 'ManageSupplies' },
     { key: 'branches', icon: 'business', label: 'catalog.dashboard.nav.branches', route: 'ManageBranches' },
     { key: 'finance', icon: 'wallet', label: 'ops.menu.finance', route: 'ManageFinance' },
     { key: 'analytics', icon: 'stats-chart', label: 'ops.menu.analytics', route: 'ManageAnalytics' },

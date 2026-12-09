@@ -14,6 +14,8 @@ import { StaffBusinessPicker } from './staff/StaffBusinessPicker';
 import { StaffScreenSections } from './staff/StaffScreenSections';
 import { useStaffScreenData } from './staff/useStaffScreenData';
 import { useStaffServices } from './staff/useStaffServices';
+import { suppliesEntrySubtitle } from './supplies/suppliesEntryText';
+import { useSuppliesEntry } from './supplies/useSuppliesEntry';
 
 type StaffScreenNavigationProp = NativeStackNavigationProp<RootStackParamList>;
 
@@ -34,6 +36,7 @@ export default function StaffScreen() {
         onRefresh,
     } = useStaffScreenData();
     const staffServices = useStaffServices(staffInfo?.id);
+    const supplies = useSuppliesEntry(staffInfo?.id ? { kind: 'staff', staffId: staffInfo.id } : null);
     const [choosingBusiness, setChoosingBusiness] = useState(false);
     const [selectingId, setSelectingId] = useState<string | null>(null);
     const [selectionError, setSelectionError] = useState<string | null>(null);
@@ -126,6 +129,8 @@ export default function StaffScreen() {
             onOpenShiftQuick={() => navigation.navigate('ShiftQuick')}
             onOpenShifts={() => navigation.navigate('Shifts')}
             onOpenSchedule={() => navigation.navigate('StaffSchedule')}
+            onOpenSupplies={supplies.visible ? () => navigation.navigate('StaffSupplies', { staffId: staffInfo.id }) : undefined}
+            suppliesSubtitle={supplies.data ? suppliesEntrySubtitle(supplies.data, t) : undefined}
             onCreateBooking={() => navigation.navigate('StaffCreateBooking')}
             services={staffServices.data}
             queueBlock={(

@@ -18,6 +18,7 @@ import { ensureCurrentBusiness } from './manage/currentBusiness';
 import type { ManageMenuItem, ManageRouteParams } from './manage/manageMenu';
 import type { ManagerBooking, ManagerBookingAction } from './dashboard/types';
 import { useDashboardScreenData } from './dashboard/useDashboardScreenData';
+import { useSuppliesEntry } from './supplies/useSuppliesEntry';
 
 const ACTION_DONE: Record<ManagerBookingAction, MobileI18nKey> = {
     confirm: 'manager.action.confirmed',
@@ -26,6 +27,8 @@ const ACTION_DONE: Record<ManagerBookingAction, MobileI18nKey> = {
     no_show: 'manager.action.markedNoShow',
 };
 
+const HIDDEN_WITHOUT_SUPPLIES = ['supplies'] as const;
+
 export default function DashboardScreen() {
     const navigation = useNavigation<NativeStackNavigationProp<RootStackParamList>>();
     const { t } = useLanguage();
@@ -33,6 +36,7 @@ export default function DashboardScreen() {
     const { showToast } = useToast();
     const { now } = useNow();
     const data = useDashboardScreenData();
+    const supplies = useSuppliesEntry(data.business && data.isOwner ? { kind: 'manager', bizId: data.business.id } : null);
 
     // The shape of the hub while the businesses load: the business card, the section tiles, the list.
     if (data.isLoading) {
@@ -158,6 +162,7 @@ export default function DashboardScreen() {
             onRefresh={data.onRefresh}
             onOpenWeb={() => void openWebDashboard()}
             onOpenManage={(item) => void openManage(item)}
+            hiddenMenuKeys={supplies.visible ? undefined : HIDDEN_WITHOUT_SUPPLIES}
         />
     );
 }

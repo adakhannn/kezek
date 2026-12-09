@@ -44,6 +44,10 @@ type Props = {
     onOpenShiftQuick: () => void;
     onOpenShifts: () => void;
     onOpenSchedule: () => void;
+    /** «Закупки» of the branch (supplies SPEC §7); absent while the server does not have the feature. */
+    onOpenSupplies?: () => void;
+    /** The entry's second line: the planned date and how many items are listed. */
+    suppliesSubtitle?: string;
     /** Shown when the person works in several businesses. */
     onChangeBusiness?: () => void;
     /** The website's "Создать запись": book a client who calls or comes in. */
@@ -66,6 +70,8 @@ export function StaffScreenSections({
     onOpenShiftQuick,
     onOpenShifts,
     onOpenSchedule,
+    onOpenSupplies,
+    suppliesSubtitle,
     onChangeBusiness,
     onCreateBooking,
     services,
@@ -98,6 +104,16 @@ export function StaffScreenSections({
                         />
                     ) : null}
                     <ListRow icon="calendar-outline" iconTone="info" title={t('staff.workspace.schedule')} onPress={onOpenSchedule} />
+                    {onOpenSupplies ? (
+                        <ListRow
+                            icon="cart-outline"
+                            iconTone="warning"
+                            title={t('supplies.title')}
+                            subtitle={suppliesSubtitle}
+                            onPress={onOpenSupplies}
+                            testID="staff-supplies-entry"
+                        />
+                    ) : null}
                     <ListRow icon="stats-chart-outline" iconTone="success" title={t('staff.workspace.stats')} onPress={onOpenShifts} />
                 </ListGroup>
             </View>

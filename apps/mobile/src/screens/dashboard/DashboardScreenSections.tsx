@@ -62,6 +62,8 @@ type Props = {
     onOpenWeb: () => void;
     /** A management section of the chosen business (the website's /dashboard pages). */
     onOpenManage: (item: ManageMenuItem) => void;
+    /** Menu keys the server does not offer yet («Закупки» before the feature is on). */
+    hiddenMenuKeys?: readonly string[];
 };
 
 /**
@@ -84,7 +86,7 @@ export function DashboardScreenSections(props: Props) {
         );
     }
 
-    const menu = manageMenuFor(business.role);
+    const menu = manageMenuFor(business.role).filter((item) => !props.hiddenMenuKeys?.includes(item.key));
     const allBookings = menu.find((item) => item.key === 'bookings');
 
     return (
