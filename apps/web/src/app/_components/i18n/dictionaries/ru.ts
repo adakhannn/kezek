@@ -23,6 +23,7 @@ import { cabinetRu } from './cabinet.ru';
 import { clientQueueRu } from './clientQueue.ru';
 import { commonRu } from './common.ru';
 import { dashboardRu } from './dashboard.ru';
+import { dashboardDaysOffRu } from './dashboardDaysOff.ru';
 import { datePickerRu } from './datePicker.ru';
 import { devRu } from './dev.ru';
 import { financeRu } from './finance.ru';
@@ -39,6 +40,7 @@ import { schedulingRu } from './scheduling';
 import { selectBusinessRu } from './selectBusiness.ru';
 import { servicesRu } from './services.ru';
 import { staffRu } from './staff.ru';
+import { staffDaysOffRu } from './staffDaysOff.ru';
 import { timeRangeRu } from './timeRange.ru';
 import { walkInQueueRu } from './walkInQueue.ru';
 
@@ -82,4 +84,6 @@ export const ru: Translations = Object.assign(
     ratingsRu,
     walkInQueueRu,
     clientQueueRu,
+    staffDaysOffRu,
+    dashboardDaysOffRu,
 );

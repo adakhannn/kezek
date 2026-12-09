@@ -22,6 +22,7 @@ export default function StaffPageClient({
     bizName,
     bizCity,
     staffApplications,
+    daysOffEnabled = false,
 }: {
     initialRows: Row[];
     pendingInvitationStaffIds?: string[];
@@ -29,6 +30,8 @@ export default function StaffPageClient({
     bizName?: string | null;
     bizCity?: string | null;
     staffApplications?: import('@/lib/staffApplicationSummary').StaffApplicationSummary;
+    /** The staff day-off picks are deployed (DAY_OFF_PICKS_ENABLED): show the «Выходные команды» entry. */
+    daysOffEnabled?: boolean;
 }) {
     const { t } = useLanguage();
 
@@ -84,6 +87,16 @@ export default function StaffPageClient({
                         </p>
                     </div>
                     <span className="shrink-0 font-semibold text-indigo-500">{t('dashboard.applications.open', 'Открыть заявки')} →</span>
+                </Link>
+            )}
+            {daysOffEnabled && (
+                <Link href="/dashboard/staff/days-off" data-testid="days-off-entry"
+                    className="flex min-h-16 flex-col gap-1 rounded-[var(--radius-card)] border border-[var(--border-subtle)] bg-[var(--surface-card)] p-4 transition hover:border-[var(--border-strong)] focus-visible:outline focus-visible:outline-2 focus-visible:outline-[var(--focus-ring)] sm:flex-row sm:items-center sm:justify-between">
+                    <div className="min-w-0">
+                        <h2 className="font-semibold text-[var(--text-primary)]">{t('manageDaysOff.entry')}</h2>
+                        <p className="mt-1 text-sm text-[var(--text-secondary)]">{t('manageDaysOff.entryHint')}</p>
+                    </div>
+                    <span aria-hidden="true" className="shrink-0 font-semibold text-[var(--accent-text)]">→</span>
                 </Link>
             )}
             <StaffListClient initialRows={initialRows} pendingInvitationStaffIds={pendingInvitationStaffIds} />

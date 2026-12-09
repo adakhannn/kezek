@@ -6,6 +6,7 @@ import StaffSchedulePageClient from './StaffSchedulePageClient';
 
 import { getT } from '@/app/_components/i18n/server';
 import { getStaffPageContext } from '@/lib/authBiz';
+import { dayOffPicksEnabled } from '@/lib/dayOff/dayOffConfig';
 import { explicitSchedulingEnabled } from '@/lib/scheduling/config';
 
 export const dynamic = 'force-dynamic';
@@ -46,7 +47,7 @@ export default async function StaffSchedulePage() {
 
     const activeBranches: Branch[] = (branches ?? []).filter((b): b is Branch => b.is_active === true);
 
-    if (explicitSchedulingEnabled()) return <ExplicitStaffSchedule branches={activeBranches} />;
+    if (explicitSchedulingEnabled()) return <ExplicitStaffSchedule branches={activeBranches} daysOff={dayOffPicksEnabled()} />;
 
     return (
         <StaffSchedulePageClient

@@ -23,6 +23,7 @@ import { cabinetKy } from './cabinet.ky';
 import { clientQueueKy } from './clientQueue.ky';
 import { commonKy } from './common.ky';
 import { dashboardKy } from './dashboard.ky';
+import { dashboardDaysOffKy } from './dashboardDaysOff.ky';
 import { datePickerKy } from './datePicker.ky';
 import { devKy } from './dev.ky';
 import { financeKy } from './finance.ky';
@@ -39,6 +40,7 @@ import { schedulingKy } from './scheduling';
 import { selectBusinessKy } from './selectBusiness.ky';
 import { servicesKy } from './services.ky';
 import { staffKy } from './staff.ky';
+import { staffDaysOffKy } from './staffDaysOff.ky';
 import { timeRangeKy } from './timeRange.ky';
 import { walkInQueueKy } from './walkInQueue.ky';
 
@@ -82,4 +84,6 @@ export const ky: Translations = Object.assign(
     ratingsKy,
     walkInQueueKy,
     clientQueueKy,
+    staffDaysOffKy,
+    dashboardDaysOffKy,
 );

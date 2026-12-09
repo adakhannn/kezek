@@ -1,13 +1,17 @@
 'use client';
 
+import type { DayOffOccupant } from '@shared-client/dayOff';
 import { useCallback, useEffect, useRef, useState } from 'react';
 
 import { formatScheduleDay } from './scheduleDays';
 
 import { useLanguage } from '@/app/_components/i18n/LanguageProvider';
 import { Button } from '@/components/ui/Button';
+import { occupantLabel, type DayOffT } from '@/lib/dayOff/dayOffView';
 
-type TimeOff = { id: string; date_from: string; date_to: string; reason: string | null; created_at: string | null; cancelled_at: string | null };
+// kind: 'day_off' is a day a master picked (or a manager set) through the day-off picks; older answers have no kind.
+type TimeOff = { id: string; date_from: string; date_to: string; reason: string | null; created_at: string | null; cancelled_at: string | null; kind?: 'absence' | 'day_off' };
+type OccupiedDay = { date: string; occupants: DayOffOccupant[] };
 
 export default function TimeOffEditor({ staffId, onChanged }: { staffId: string; onChanged: () => Promise<unknown> }) {
     const { t, locale } = useLanguage();
@@ -23,6 +27,8 @@ export default function TimeOffEditor({ staffId, onChanged }: { staffId: string;
     const [busy, setBusy] = useState(false);
     const [error, setError] = useState('');
     const [notice, setNotice] = useState('');
+    // 409 day_off_occupied: the group already rests on these days; one more confirmation sets the absence over the rule.
+    const [occupied, setOccupied] = useState<OccupiedDay[] | null>(null);
     const inFlight = useRef(false);
 
     const load = useCallback(async () => {
@@ -41,14 +47,22 @@ export default function TimeOffEditor({ staffId, onChanged }: { staffId: string;
             (Date.parse(to) - Date.parse(from)) / 86400000 > 365) {
             setError(t('scheduleForm.absenceInvalid')); return;
         }
-        if (!review) { setError(''); setNotice(''); setReview(true); return; }
+        if (!review) { setError(''); setNotice(''); setOccupied(null); setReview(true); return; }
         inFlight.current = true; setBusy(true); setError('');
         try {
             const response = await fetch(endpoint, { method: 'POST', headers: { 'Content-Type': 'application/json' },
-                body: JSON.stringify({ from, to, reason }) });
+                body: JSON.stringify(occupied ? { from, to, reason, confirmOverRule: true } : { from, to, reason }) });
             const payload = await response.json();
+            if (response.status === 409 && payload.error === 'day_off_occupied' && !occupied) {
+                setOccupied(Array.isArray(payload.details?.days) ? payload.details.days : []);
+                return;
+            }
+            if (response.status === 409 && payload.error === 'day_off_overlap') {
+                const days: string[] = Array.isArray(payload.details?.days) ? payload.details.days : [];
+                throw new Error(t('scheduleForm.overlapBody').replace('{dates}', days.map(day).join(', ')));
+            }
             if (!response.ok || !payload.ok) throw new Error(payload.message || t('scheduleForm.absenceSaveError'));
-            setReview(false); setFrom(''); setTo(''); setReason(''); setNotice(t('scheduleForm.absenceCreated'));
+            setOccupied(null); setReview(false); setFrom(''); setTo(''); setReason(''); setNotice(t('scheduleForm.absenceCreated'));
             await Promise.all([load(), onChanged()]);
         } catch (cause) { setError(cause instanceof Error ? cause.message : t('scheduleForm.absenceSaveError')); }
         finally { inFlight.current = false; setBusy(false); }
@@ -72,20 +86,25 @@ export default function TimeOffEditor({ staffId, onChanged }: { staffId: string;
         <h3 className="font-semibold text-[var(--text-primary)]">{t('scheduleForm.absenceTitle')}</h3>
         <p className="text-sm text-[var(--text-muted)]">{t('scheduleForm.absenceHint')}</p>
         <div className="grid gap-3 sm:grid-cols-2">
-            <label className="flex flex-col gap-1">{t('scheduleForm.absenceFrom')}<input className="rounded-lg border border-slate-500/40 bg-transparent p-2" type="date" min={today} value={from} disabled={busy} onChange={e => { setFrom(e.target.value); setReview(false); }} /></label>
-            <label className="flex flex-col gap-1">{t('scheduleForm.absenceTo')}<input className="rounded-lg border border-slate-500/40 bg-transparent p-2" type="date" min={from || today} value={to} disabled={busy} onChange={e => { setTo(e.target.value); setReview(false); }} /></label>
+            <label className="flex flex-col gap-1">{t('scheduleForm.absenceFrom')}<input className="rounded-lg border border-slate-500/40 bg-transparent p-2" type="date" min={today} value={from} disabled={busy} onChange={e => { setFrom(e.target.value); setReview(false); setOccupied(null); }} /></label>
+            <label className="flex flex-col gap-1">{t('scheduleForm.absenceTo')}<input className="rounded-lg border border-slate-500/40 bg-transparent p-2" type="date" min={from || today} value={to} disabled={busy} onChange={e => { setTo(e.target.value); setReview(false); setOccupied(null); }} /></label>
         </div>
-        <label className="flex flex-col gap-1">{t('scheduleForm.absenceReason')}<input className="rounded-lg border border-slate-500/40 bg-transparent p-2" maxLength={240} value={reason} disabled={busy} onChange={e => { setReason(e.target.value); setReview(false); }} /></label>
+        <label className="flex flex-col gap-1">{t('scheduleForm.absenceReason')}<input className="rounded-lg border border-slate-500/40 bg-transparent p-2" maxLength={240} value={reason} disabled={busy} onChange={e => { setReason(e.target.value); setReview(false); setOccupied(null); }} /></label>
         {review && <div className="rounded-xl bg-indigo-500/10 p-3" role="status">{t('scheduleForm.absenceReview')} {day(from)} — {day(to)}. {t('scheduleForm.conflictHint')}</div>}
+        {occupied && <div className="space-y-2 rounded-xl border border-amber-500/40 bg-amber-500/10 p-3" role="alert" data-testid="absence-over-rule">
+            <p className="font-semibold">{t('scheduleForm.overRuleTitle')}</p>
+            <p className="text-sm">{t('scheduleForm.overRuleBody')}</p>
+            <ul className="space-y-1 text-sm">{occupied.map(entry => <li key={entry.date}>{day(entry.date)}: {entry.occupants.map(occupant => occupantLabel(occupant, t as DayOffT, true)).join(', ')}</li>)}</ul>
+        </div>}
         <div className="flex flex-wrap gap-3">
-            <Button type="button" variant="secondary" disabled={busy || !today} onClick={() => void create()}>{review ? t('scheduleForm.absenceConfirm') : t('scheduleForm.absenceReviewButton')}</Button>
-            {review && <button type="button" disabled={busy} className="underline" onClick={() => setReview(false)}>{t('scheduleForm.absenceBack')}</button>}
+            <Button type="button" variant="secondary" disabled={busy || !today} onClick={() => void create()}>{occupied ? t('scheduleForm.overRuleConfirm') : review ? t('scheduleForm.absenceConfirm') : t('scheduleForm.absenceReviewButton')}</Button>
+            {review && <button type="button" disabled={busy} className="underline" onClick={() => { setReview(false); setOccupied(null); }}>{t('scheduleForm.absenceBack')}</button>}
         </div>
         {error && <p role="alert" className="text-rose-400">{error} <button type="button" className="underline" onClick={() => void load().then(() => setError('')).catch(() => {})}>{t('scheduleForm.retry')}</button></p>}
         {notice && <p role="status" className="text-emerald-400">{notice}</p>}
         <h4 className="font-semibold text-[var(--text-primary)]">{t('scheduleForm.absenceHistory')}</h4>
         {items.length === 0 ? <p className="text-sm text-[var(--text-muted)]">{t('scheduleForm.absenceEmpty')}</p> : <ul className="space-y-2">{items.map(item => <li key={item.id} className="rounded-xl border border-slate-500/30 p-3">
-            <div className="flex flex-wrap items-center justify-between gap-2"><span>{day(item.date_from)} — {day(item.date_to)}</span><span className="text-sm text-[var(--text-muted)]">{item.cancelled_at ? t('scheduleForm.absenceCancelledState') : t('scheduleForm.absenceActive')}</span></div>
+            <div className="flex flex-wrap items-center justify-between gap-2"><span>{day(item.date_from)} — {day(item.date_to)} <span className="ml-1 rounded-md bg-slate-500/15 px-2 py-0.5 text-xs" data-kind={item.kind ?? 'absence'}>{item.kind === 'day_off' ? t('scheduleForm.kindDayOff') : t('scheduleForm.absence')}</span></span><span className="text-sm text-[var(--text-muted)]">{item.cancelled_at ? t('scheduleForm.absenceCancelledState') : t('scheduleForm.absenceActive')}</span></div>
             {item.reason && <p className="text-sm text-[var(--text-muted)]">{item.reason}</p>}
             {!item.cancelled_at && item.date_from >= today && <div className="mt-2">
                 {cancelId === item.id ? <div className="space-x-3"><span>{t('scheduleForm.absenceCancelReview')}</span><button type="button" disabled={busy} className="text-rose-400 underline" onClick={() => void cancel()}>{t('scheduleForm.absenceCancelConfirm')}</button><button type="button" disabled={busy} className="underline" onClick={() => setCancelId(null)}>{t('scheduleForm.absenceBack')}</button></div>

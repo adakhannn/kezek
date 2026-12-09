@@ -23,6 +23,7 @@ import { cabinetEn } from './cabinet.en';
 import { clientQueueEn } from './clientQueue.en';
 import { commonEn } from './common.en';
 import { dashboardEn } from './dashboard.en';
+import { dashboardDaysOffEn } from './dashboardDaysOff.en';
 import { datePickerEn } from './datePicker.en';
 import { devEn } from './dev.en';
 import { financeEn } from './finance.en';
@@ -39,6 +40,7 @@ import { schedulingEn } from './scheduling';
 import { selectBusinessEn } from './selectBusiness.en';
 import { servicesEn } from './services.en';
 import { staffEn } from './staff.en';
+import { staffDaysOffEn } from './staffDaysOff.en';
 import { timeRangeEn } from './timeRange.en';
 import { walkInQueueEn } from './walkInQueue.en';
 
@@ -82,4 +84,6 @@ export const en: Translations = Object.assign(
     ratingsEn,
     walkInQueueEn,
     clientQueueEn,
+    staffDaysOffEn,
+    dashboardDaysOffEn,
 );

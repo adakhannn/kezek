@@ -22,3 +22,9 @@ test('displays unavailable separately from empty', () => {
     expect(screen.getByText('Не удалось загрузить количество. Откройте список заявок.')).toBeTruthy();
     expect(screen.queryByText('Новых заявок нет. История рассмотрения доступна здесь.')).toBeNull();
 });
+test('shows the team days-off entry only when the picks are deployed', () => {
+    const { rerender } = render(<StaffPageClient initialRows={[]} />);
+    expect(screen.queryByTestId('days-off-entry')).toBeNull();
+    rerender(<StaffPageClient initialRows={[]} daysOffEnabled />);
+    expect(screen.getByTestId('days-off-entry').getAttribute('href')).toBe('/dashboard/staff/days-off');
+});

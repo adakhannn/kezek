@@ -3,6 +3,7 @@ import StaffPageClient from './StaffPageClient';
 import { LoadFailedNotice } from '@/components/LoadFailedNotice';
 import { getBizContextForManagers } from '@/lib/authBiz';
 import { loadDashboardStaffList } from '@/lib/dashboardStaffReadService';
+import { dayOffPicksEnabled } from '@/lib/dayOff/dayOffConfig';
 
 
 export const runtime = 'nodejs';
@@ -38,6 +39,7 @@ export default async function Page({
             showDismissed={showDismissed}
             bizName={bizName}
             bizCity={bizCity}
+            daysOffEnabled={dayOffPicksEnabled()}
         />
     );
 }
