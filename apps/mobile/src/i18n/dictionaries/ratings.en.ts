@@ -80,7 +80,7 @@ export const ratingsEn: Record<keyof typeof ratingsRu, string> = {
     'ratings.top.error': 'Could not load the ranking',
     'ratings.top.bookA11y': 'Book with {name}',
     'ratings.top.entryHint': 'Ranked by client reviews for the month and the year',
-    'ratings.top.scoreLine': '{value} ★ · {reviews}',
+    'ratings.top.scoreLine': '★ {value} · {reviews}',
     'ratings.staff.loadError': 'Could not load the ranking',
     'ratings.owner.loadError': 'Could not load the masters ranking',
     'ratings.reviewRequest.metaTitle': 'Rate your visit',

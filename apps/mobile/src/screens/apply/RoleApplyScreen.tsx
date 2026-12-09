@@ -50,7 +50,7 @@ export default function RoleApplyScreen() {
                         <Text style={styles.hint}>{t(`${prefix}.description`)}</Text>
                         <View style={styles.rowStart}>
                             <Text style={styles.link}>{t('parity.roleApply.open')}</Text>
-                            <Ionicons name="arrow-forward" size={16} color={colors.tone.accent.fg} />
+                            <Ionicons name="arrow-forward" size={16} color={colors.accent.text} />
                         </View>
                     </Card>
                 </MotionPressable>

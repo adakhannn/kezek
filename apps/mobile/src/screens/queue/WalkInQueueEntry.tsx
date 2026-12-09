@@ -5,7 +5,7 @@ import { useQuery } from '@tanstack/react-query';
 import Button from '../../components/ui/Button';
 import Card from '../../components/ui/Card';
 import { colors } from '../../constants/colors';
-import { space, typeScale } from '../../constants/theme';
+import { radii, space, typeScale } from '../../constants/theme';
 import { useLanguage } from '../../i18n';
 import { fetchQueueAvailability, queueAvailabilityKey, queueBranches } from './clientQueueApi';
 
@@ -36,7 +36,7 @@ export default function WalkInQueueEntry({ bizId, branchId, onJoin, testID = 'wa
         <Card variant="outlined" padding="md" style={styles.card} testID={testID}>
             <View style={styles.top}>
                 <View style={styles.icon}>
-                    <Ionicons name="people-outline" size={20} color={colors.tone.accent.fg} accessible={false} importantForAccessibility="no" />
+                    <Ionicons name="people-outline" size={20} color={colors.text.primary} accessible={false} importantForAccessibility="no" />
                 </View>
                 <View style={styles.text}>
                     <Text style={styles.title} accessibilityRole="header">{t('queue.title')}</Text>
@@ -56,11 +56,12 @@ export default function WalkInQueueEntry({ bizId, branchId, onJoin, testID = 'wa
 }
 
 const styles = StyleSheet.create({
-    card: { gap: space.md },
+    // Direction C on the salon page: radius 12, no shadow (the outlined Card keeps its hairline).
+    card: { gap: space.md, borderRadius: radii.card, shadowOpacity: 0, elevation: 0 },
     top: { flexDirection: 'row', gap: space.md, alignItems: 'flex-start' },
     icon: {
         width: 36, height: 36, borderRadius: 18, alignItems: 'center', justifyContent: 'center',
-        backgroundColor: colors.tone.accent.bg,
+        backgroundColor: colors.surface.elevated,
     },
     text: { flex: 1, gap: space.xxs },
     title: { ...typeScale.headline, color: colors.text.primary },

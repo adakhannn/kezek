@@ -39,7 +39,7 @@ export default function ActiveQueueCard({ testID = 'active-queue-card' }: { test
         >
             <Card variant="plain" padding="md" style={styles.card}>
                 <View style={styles.top}>
-                    <Badge label={t('queue.desk.queue')} icon="people-outline" tone="accent" />
+                    <Badge label={t('queue.desk.queue')} icon="people-outline" tone="neutral" />
                     <Ionicons name="chevron-forward" size={20} color={colors.text.tertiary} accessible={false} importantForAccessibility="no" />
                 </View>
                 <Text style={styles.headline} accessibilityLiveRegion="polite">{headline}</Text>

@@ -96,7 +96,7 @@ export const discoveryRu = {
     'discovery.business.inBranches.many': 'в {count} филиалах',
     'discovery.promotions.emptyTitle': 'Сейчас акций нет',
     'discovery.promotions.emptyMessage': 'Загляните позже или запишитесь по обычной цене.',
-    'discovery.promotions.book': 'Записаться',
+    'discovery.promotions.chooseServices': 'Выбрать услуги',
     'discovery.home.question': 'Что сделаем?',
     'discovery.specialty.hair': 'Волосы',
     'discovery.specialty.barber': 'Барбершоп',

@@ -17,7 +17,7 @@ export default function RankingBadgeChip({ badge }: { badge: RankingBadge | null
     const text = rankingBadgeText(t, badge);
     return (
         <View style={styles.chip} accessible accessibilityLabel={text} testID="ranking-badge">
-            <Ionicons name="trophy" size={12} color={colors.tone.accent.fg} accessible={false} importantForAccessibility="no" />
+            <Ionicons name="trophy" size={12} color={colors.text.primary} accessible={false} importantForAccessibility="no" />
             <Text style={styles.text} numberOfLines={2}>{text}</Text>
         </View>
     );
@@ -32,8 +32,8 @@ const styles = StyleSheet.create({
         paddingHorizontal: space.sm,
         paddingVertical: 3,
         borderRadius: radii.pill,
-        backgroundColor: colors.tone.accent.bg,
+        backgroundColor: colors.surface.elevated,
         maxWidth: '100%',
     },
-    text: { flexShrink: 1, fontSize: 11, lineHeight: 15, fontWeight: '600', color: colors.tone.accent.fg },
+    text: { flexShrink: 1, fontSize: 11, lineHeight: 15, fontWeight: '600', color: colors.text.primary },
 });

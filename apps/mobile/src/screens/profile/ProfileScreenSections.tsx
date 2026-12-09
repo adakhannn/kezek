@@ -243,7 +243,7 @@ const local = StyleSheet.create({
     heroText: { flex: 1, minWidth: 0, gap: space.xxs },
     heroName: { ...typeScale.title, color: colors.text.primary },
     formCard: { paddingBottom: space.xs },
-    groupCard: { paddingVertical: space.sm, borderRadius: radii.lg },
+    groupCard: { paddingVertical: space.sm, borderRadius: radii.card },
     readOnly: { gap: space.xxs, marginBottom: space.md },
     readOnlyHint: { ...typeScale.caption, color: colors.text.tertiary },
     emails: {

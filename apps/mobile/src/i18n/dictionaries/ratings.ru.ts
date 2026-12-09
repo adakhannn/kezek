@@ -83,7 +83,7 @@ export const ratingsRu = {
     'ratings.top.error': 'Не удалось загрузить рейтинг',
     'ratings.top.bookA11y': 'Записаться к мастеру {name}',
     'ratings.top.entryHint': 'Рейтинг по отзывам клиентов за месяц и за год',
-    'ratings.top.scoreLine': '{value} ★ · {reviews}',
+    'ratings.top.scoreLine': '★ {value} · {reviews}',
     'ratings.staff.loadError': 'Не удалось загрузить рейтинг',
     'ratings.owner.loadError': 'Не удалось загрузить рейтинг мастеров',
     'ratings.reviewRequest.metaTitle': 'Оцените визит',

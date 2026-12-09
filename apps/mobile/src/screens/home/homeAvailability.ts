@@ -190,9 +190,16 @@ function hasWorkingAnswer(entry: AvailabilityBusiness): boolean {
 
 function nearestBlockOf(entry: AvailabilityBusiness | undefined, today: string): NearestBlock {
     if (!entry || !hasWorkingAnswer(entry)) return { kind: 'unknown' };
-    const nearest = entry.nearest;
-    if (!nearest) return { kind: 'none' };
-    const local = localDayAndMinutes(nearest.startAt, entry.tz || HOME_TIME_ZONE);
+    return nearestBlockAt(entry.nearest?.startAt ?? null, entry.tz, today);
+}
+
+/**
+ * The right-hand block for one nearest start (S3 `nearest.startAt`, business or branch level): a
+ * start gives its local time and day kind, null = nothing within 14 days, an unreadable time = unknown.
+ */
+export function nearestBlockAt(startAt: string | null, tz: string | null | undefined, today: string): NearestBlock {
+    if (!startAt) return { kind: 'none' };
+    const local = localDayAndMinutes(startAt, tz || HOME_TIME_ZONE);
     if (!local) return { kind: 'unknown' };
     const time = `${String(Math.floor(local.minutes / 60)).padStart(2, '0')}:${String(local.minutes % 60).padStart(2, '0')}`;
     const dayKind = local.day === today ? 'today' : local.day === addIsoDays(today, 1) ? 'tomorrow' : 'date';

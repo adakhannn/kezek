@@ -102,8 +102,8 @@ export type BranchMapEvent =
     | { type: 'mapTap' }
     | { type: 'error'; reason: MapLoadErrorReason };
 
-/** A marker as the page gets it: only what it draws. */
-export type BranchMarker = { id: string; lat: number; lon: number };
+/** A marker as the page gets it: only what it draws (`free`: a free start today, the violet core). */
+export type BranchMarker = { id: string; lat: number; lon: number; free?: boolean };
 
 /** React Native -> WebView. */
 export type BranchMapCommand =
@@ -152,15 +152,25 @@ export function buildBranchMapCommand(command: BranchMapCommand): string {
     return `window.__kezekBranchMap && window.__kezekBranchMap.run(${payload}); true;`;
 }
 
-/** The markers of the visible branches; `fit` zooms the map to show all of them. */
-export function markersCommand(branches: readonly BranchMapItem[], fit: boolean): BranchMapCommand {
-    return { type: 'setBranches', branches: branches.map(({ id, lat, lon }) => ({ id, lat, lon })), fit };
+/**
+ * The markers of the visible branches; `fit` zooms the map to show all of them. `freeIds`: the
+ * branches with a free start today (package S3), marked `free` for the violet core.
+ */
+export function markersCommand(branches: readonly BranchMapItem[], fit: boolean, freeIds?: ReadonlySet<string>): BranchMapCommand {
+    return {
+        type: 'setBranches',
+        branches: branches.map(({ id, lat, lon }) => (freeIds?.has(id) ? { id, lat, lon, free: true } : { id, lat, lon })),
+        fit,
+    };
 }
 
 /* ===================== the card of a chosen branch ===================== */
 
 export type BranchCardActions = {
-    /** «Записаться»: the booking flow of the business with this branch chosen (the website's ?branch=). */
+    /**
+     * «Записаться»: the salon page on this branch (direction C §5.8: services are chosen there; the
+     * website's /b/<slug>?branch=).
+     */
     booking: { slug: string; branch: string; previewName?: string } | null;
     /** «Страница салона». */
     business: { slug: string; previewName?: string } | null;

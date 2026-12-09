@@ -550,7 +550,7 @@ Limiter: `public/shared` = 10 / 60 секунд, `publicRead` = 300 / 60 сек�
 <!-- api-contract: GET /api/branches/map -->
 ### GET `/api/branches/map`
 
-Источники: [route](../../apps/web/src/app/api/branches/map/route.ts) → [HTTP](../../apps/web/src/lib/branchesMapHttpService.ts) → [service и BranchMapItem](../../apps/web/src/lib/branchesMapService.ts), [общий загрузчик филиалов](../../apps/web/src/lib/branches/approvedBranches.ts). Потребители: страница сайта /map и карта салонов в приложении ([MapScreen](../../apps/mobile/src/screens/MapScreen.tsx), без query-параметров; категории фильтруются на устройстве).
+Источники: [route](../../apps/web/src/app/api/branches/map/route.ts) → [HTTP](../../apps/web/src/lib/branchesMapHttpService.ts) → [service и BranchMapItem](../../apps/web/src/lib/branchesMapService.ts), [общий загрузчик филиалов](../../apps/web/src/lib/branches/approvedBranches.ts). Потребители: страница сайта /map и карта салонов в приложении ([MapScreen](../../apps/mobile/src/screens/MapScreen.tsx), без query-параметров или с `audience`; категории фильтруются на устройстве). Ближайшее свободное время на карточке, в строках списка и фиолетовая точка на метках — отдельным запросом `GET /api/public/availability` (`biz` = до 20 `businessId` из этого ответа, сегодня, без Authorization; [mapAvailability](../../apps/mobile/src/screens/map/mapAvailability.ts)); его сбой оставляет карту без времени.
 
 | Аспект | Контракт |
 | --- | --- |

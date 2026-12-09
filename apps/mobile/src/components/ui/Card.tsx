@@ -1,4 +1,3 @@
-import { LinearGradient } from 'expo-linear-gradient';
 import { StyleSheet, View, type StyleProp, type ViewProps, type ViewStyle } from 'react-native';
 
 import { colors } from '../../constants/colors';
@@ -10,7 +9,8 @@ type CardProps = Omit<ViewProps, 'style'> & {
     /**
      * plain: a filled surface without border (default for new screens, lists, groups);
      * elevated: the legacy bordered card with a shadow; outlined: a border on the page;
-     * accent: the one highlighted block of a screen (brand gradient tint); muted: legacy raised fill.
+     * accent: the one highlighted block of a screen (direction C / DC1: a flat surface with a
+     * hairline-strong ring, no gradient and no indigo); muted: legacy raised fill.
      */
     variant?: 'plain' | 'elevated' | 'outlined' | 'accent' | 'muted';
     /** none 0, sm 12, md 16, lg 24 (legacy default). New screens use `md`. */
@@ -29,20 +29,6 @@ export default function Card({
         : padding === 'sm' ? styles.paddingSm
             : padding === 'md' ? styles.paddingMd
                 : null;
-    if (variant === 'accent') {
-        return (
-            <View {...props} style={[styles.card, styles.cardAccent, paddingStyle, style]}>
-                <LinearGradient
-                    colors={colors.gradient.accentSoft}
-                    start={{ x: 0, y: 0 }}
-                    end={{ x: 1, y: 1 }}
-                    style={StyleSheet.absoluteFill}
-                    pointerEvents="none"
-                />
-                {children}
-            </View>
-        );
-    }
     return (
         <View
             {...props}
@@ -51,6 +37,7 @@ export default function Card({
                 variant === 'plain' && styles.cardPlain,
                 variant === 'muted' && styles.cardMuted,
                 variant === 'outlined' && styles.cardOutlined,
+                variant === 'accent' && styles.cardAccent,
                 paddingStyle,
                 style,
             ]}
@@ -86,8 +73,7 @@ const styles = StyleSheet.create({
         ...colors.shadow.sm,
     },
     cardAccent: {
-        overflow: 'hidden',
-        borderColor: colors.tone.accent.border,
+        borderColor: colors.border.light,
         shadowOpacity: 0,
         elevation: 0,
     },

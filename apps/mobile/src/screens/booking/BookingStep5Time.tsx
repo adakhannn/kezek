@@ -1,5 +1,6 @@
 import { useEffect, useMemo, useRef, useState, type ReactNode } from 'react';
-import { StyleSheet, Text, View } from 'react-native';
+import { Ionicons } from '@expo/vector-icons';
+import { Linking, StyleSheet, Text, View } from 'react-native';
 import { useNavigation, useRoute, type RouteProp } from '@react-navigation/native';
 import type { NativeStackNavigationProp } from '@react-navigation/native-stack';
 
@@ -30,6 +31,7 @@ import { trackMobileEvent } from '../../lib/analytics';
 import { workingDaysOf } from '../../lib/workingDays';
 import { getServiceName } from '../../utils/i18n';
 import { useBookingPromotions } from '../bookingFlow/useBookingScreenData';
+import { useBusinessPageData } from '../business/useBusinessPageData';
 import BookingLoadError from './BookingLoadError';
 import BranchSheet from './BranchSheet';
 import MasterSheet, { SHEET_CLOSE_DELAY_MS } from './MasterSheet';
@@ -46,6 +48,7 @@ import {
     nextOpenDay,
     nothingInRibbon,
     openingDay,
+    salonCallHref,
     slotsForGrid,
 } from './timeStepModel';
 import { useBookingSessionUser } from './useBookingSessionUser';
@@ -418,7 +421,9 @@ export default function BookingStep5Time() {
                 <Text style={styles.emptyTitle} accessibilityLiveRegion="polite">{t('booking.time.noneTwoWeeks')}</Text>
                 {!isAny ? (
                     <Button title={t('booking.time.otherMaster')} onPress={() => setSheet('master')} variant="outline" testID="booking-other-master" />
-                ) : null}
+                ) : (
+                    <CallSalonButton slug={bookingData.business?.slug} branchId={branchId} />
+                )}
             </View>
         );
     } else if (!hasMore) {
@@ -668,6 +673,27 @@ function NearestDayAction({ isAny, fromDay, nextOpenDay: nextWorkingDay, onSelec
         return <Text style={styles.emptyText}>{t('booking.rebook.nothingSoon')}</Text>;
     }
     return null;
+}
+
+/**
+ * «Позвонить в салон» (W4 parity): read only in this rare state, from the salon page's cached data;
+ * no phone (or the read failed) = no button.
+ */
+function CallSalonButton({ slug, branchId }: { slug: string | undefined; branchId: string | null | undefined }) {
+    const { t } = useLanguage();
+    const page = useBusinessPageData(slug);
+    const data = page.data;
+    const href = data ? salonCallHref(data.business, data.branches.find((item) => item.id === branchId)) : null;
+    if (!href) return null;
+    return (
+        <Button
+            title={t('booking.time.callSalon')}
+            onPress={() => { void Linking.openURL(href).catch(() => undefined); }}
+            variant="outline"
+            leadingIcon={<Ionicons name="call-outline" size={20} color={colors.text.primary} />}
+            testID="booking-call-salon"
+        />
+    );
 }
 
 const styles = StyleSheet.create({

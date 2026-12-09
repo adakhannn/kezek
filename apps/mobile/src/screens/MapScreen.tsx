@@ -11,23 +11,22 @@ import { Ionicons } from '@expo/vector-icons';
 
 import { AudienceEmptyState, AudienceSwitch } from '../components/AudienceControls';
 import SegmentedTabs from '../components/SegmentedTabs';
-import Badge from '../components/ui/Badge';
 import Button from '../components/ui/Button';
 import ChipGroup from '../components/ui/ChipGroup';
 import EmptyState from '../components/ui/EmptyState';
 import ErrorState from '../components/ui/ErrorState';
 import FeedbackBanner, { type FeedbackBannerVariant } from '../components/ui/FeedbackBanner';
-import ListRow, { ListGroup } from '../components/ui/ListRow';
 import MotionPressable from '../components/ui/MotionPressable';
 import SalonCover from '../components/ui/SalonCover';
-import { SkeletonList } from '../components/ui/Skeleton';
+import SalonThumb from '../components/ui/SalonThumb';
+import { SkeletonBlock } from '../components/ui/Skeleton';
 import { MIN_TOUCH_TARGET } from '../constants/accessibility';
 import { colors } from '../constants/colors';
-import { elevation, layout, radii, space, typeScale } from '../constants/theme';
+import { layout, radii, space, typeScale } from '../constants/theme';
 import { useAudience } from '../contexts/AudienceContext';
 import { useToast } from '../contexts/ToastContext';
 import { useNetworkStatus } from '../hooks/useNetworkStatus';
-import { useLanguage } from '../i18n';
+import { useLanguage, type Translate } from '../i18n';
 import { apiRequest } from '../lib/api';
 import { mapPageMayLoad, yandexMapsLang, type LatLon } from '../lib/yandexMaps/shared';
 import { useYandexMapsSetup } from '../lib/yandexMaps/useYandexMapsSetup';
@@ -52,6 +51,8 @@ import {
     type NearbyDistance,
 } from './map/branchMapBridge';
 import { buildBranchMapHtml } from './map/branchMapHtml';
+import { freeTodayIds, UNKNOWN_AVAILABILITY, useMapAvailability, type BranchAvailability } from './map/mapAvailability';
+import { NearestTime, nearestWhenText } from './home/SalonSections';
 
 type MapScreenNavigation = NativeStackNavigationProp<RootStackParamList, 'Map'>;
 
@@ -117,6 +118,8 @@ export default function MapScreen() {
         staleTime: 5 * 60 * 1000,
     });
     const branches = useMemo(() => branchesQuery.data ?? [], [branchesQuery.data]);
+    // Free time today per branch (package S3): the card's and rows' nearest block, the pins' violet core.
+    const availability = useMapAvailability(branches, audience, audienceReady && !!branchesQuery.data);
 
     const [view, setView] = useState<ViewMode>('map');
     const [status, setStatus] = useState<PageStatus>('loading');
@@ -142,10 +145,12 @@ export default function MapScreen() {
     const html = useMemo(() => (apiKey ? buildBranchMapHtml({
         apiKey,
         lang: yandexMapsLang(locale),
-        background: colors.surface.page,
-        accent: colors.accent.indigo,
-        selectedAccent: colors.accent.pink,
-        ring: colors.text.light,
+        background: colors.surface.canvas,
+        // Direction C §5.8: ink pins on a canvas ring; the chosen one is larger, a violet core = free today.
+        accent: colors.accent.fill,
+        selectedAccent: colors.accent.fill,
+        ring: colors.surface.canvas,
+        free: colors.availability.free,
         userDot: colors.status.info,
         dark: true,
     }) : null), [apiKey, locale]);
@@ -162,15 +167,25 @@ export default function MapScreen() {
     selectedRef.current = selectedId;
     const nearbyRef = useRef(nearby);
     nearbyRef.current = nearby;
+    const freeIds = useMemo(() => freeTodayIds(visible, availability), [visible, availability]);
+    // The map zooms to the markers when the set changes (filter, reload), not when only the dots arrive.
+    const fittedFor = useRef<BranchMapItem[] | null>(null);
     useEffect(() => {
-        if (status !== 'ready' || !branchesQuery.data) return;
-        send(markersCommand(visible, true));
+        if (status !== 'ready' || !branchesQuery.data) {
+            fittedFor.current = null;
+            return;
+        }
+        const fit = fittedFor.current !== visible;
+        fittedFor.current = visible;
+        send(markersCommand(visible, fit, freeIds));
+        // Only the dots changed: the page keeps the chosen marker and the phone's dot.
+        if (!fit) return;
         const current = selectedRef.current;
         if (current && visible.some((branch) => branch.id === current)) send({ type: 'select', id: current });
         // A reloaded page gets the phone's dot back.
         const known = nearbyRef.current;
         if (known.status === 'done' || known.status === 'error') send({ type: 'showUser', lat: known.position.lat, lon: known.position.lon });
-    }, [status, visible, branchesQuery.data, send]);
+    }, [status, visible, branchesQuery.data, send, freeIds]);
 
     // A salon hidden by the filter closes its card.
     useEffect(() => {
@@ -400,7 +415,7 @@ export default function MapScreen() {
                         {view === 'map' && mapLoading ? (
                             <View style={styles.loadingOverlay} pointerEvents="none">
                                 <View style={styles.loadingPill} accessibilityRole="progressbar" accessibilityLabel={t('booking.map.loading')}>
-                                    <ActivityIndicator color={colors.tone.accent.fg} />
+                                    <ActivityIndicator color={colors.text.primary} />
                                     <Text style={styles.loadingText}>{t('booking.map.loading')}</Text>
                                 </View>
                             </View>
@@ -430,6 +445,7 @@ export default function MapScreen() {
                         nearby={nearby}
                         busy={busy}
                         bottomPadding={(cardOpen ? cardHeight : bottomInset) + space.lg}
+                        availability={availability}
                         onFindNearby={() => void findNearby('list')}
                         onOpen={openFromList}
                     />
@@ -438,11 +454,11 @@ export default function MapScreen() {
                 {cardOpen && selected ? (
                     <BranchCard
                         branch={selected}
+                        availability={availability.get(selected.id) ?? UNKNOWN_AVAILABILITY}
                         bottomInset={bottomInset}
                         onLayout={setCardHeight}
                         onClose={closeCard}
-                        onBook={(target) => navigation.navigate('Booking', target)}
-                        onOpenBusiness={(target) => navigation.navigate('Business', target)}
+                        onBook={(target) => navigation.navigate('Business', target)}
                         onRoute={(url) => { void Linking.openURL(url); }}
                         onShowOnMap={view === 'list' && !mapBlocker ? () => showOnMap(selected) : undefined}
                     />
@@ -467,16 +483,17 @@ function nearbyNotice(nearby: NearbyState, t: ReturnType<typeof useLanguage>['t'
     }
 }
 
-function BranchList({ loading, entries, nearby, busy, bottomPadding, onFindNearby, onOpen }: {
+function BranchList({ loading, entries, nearby, busy, bottomPadding, availability, onFindNearby, onOpen }: {
     loading: boolean;
     entries: ReturnType<typeof branchListEntries>;
     nearby: NearbyState;
     busy: boolean;
     bottomPadding: number;
+    availability: ReadonlyMap<string, BranchAvailability>;
     onFindNearby: () => void;
     onOpen: (branch: BranchMapItem) => void;
 }) {
-    const { t, locale } = useLanguage();
+    const { t } = useLanguage();
     const notice = nearbyNotice(nearby, t);
     const sorted = nearby.status === 'done' && nearby.items.length > 0;
 
@@ -511,50 +528,130 @@ function BranchList({ loading, entries, nearby, busy, bottomPadding, onFindNearb
             {sorted ? <Text style={styles.listCaption}>{t('booking.map.nearbySorted')}</Text> : null}
 
             {loading ? (
-                <SkeletonList rows={5} avatar={false} testID="map-list-skeleton" />
+                <View style={styles.rows} testID="map-list-skeleton">
+                    {Array.from({ length: 5 }, (_, index) => <MapRowSkeleton key={index} />)}
+                </View>
             ) : (
-                <ListGroup testID="map-list-rows">
-                    {entries.map(({ branch, distanceKm }) => {
-                        const distance = distanceKm == null ? null : formatDistance(distanceKm, locale);
-                        return (
-                            <ListRow
-                                key={branch.id}
-                                icon="location-outline"
-                                title={branch.businessName || branch.branchName}
-                                subtitle={[branch.categoryName, branch.businessName ? branch.branchName : null, shortAddress(branch.address)].filter(Boolean).join(' · ')}
-                                value={distance ? t(distance.key, { value: distance.value }) : undefined}
-                                onPress={() => onOpen(branch)}
-                                testID={`map-list-row-${branch.id}`}
-                            />
-                        );
-                    })}
-                </ListGroup>
+                <View style={styles.rows} testID="map-list-rows">
+                    {entries.map(({ branch, distanceKm }) => (
+                        <MapSalonRow
+                            key={branch.id}
+                            branch={branch}
+                            distanceKm={distanceKm}
+                            availability={availability.get(branch.id) ?? UNKNOWN_AVAILABILITY}
+                            onPress={() => onOpen(branch)}
+                        />
+                    ))}
+                </View>
             )}
         </ScrollView>
     );
 }
 
-function BranchCard({ branch, bottomInset, onLayout, onClose, onBook, onOpenBusiness, onRoute, onShowOnMap }: {
+/** «Центр · ул. Ленина 1 · 350 м»: the branch (when the salon has a name), short address, distance. */
+function branchMetaParts(branch: BranchMapItem, distanceText: string | null, fullAddress = false): string[] {
+    const address = fullAddress ? branch.address : shortAddress(branch.address);
+    return [branch.businessName ? branch.branchName : null, address, distanceText].filter((part): part is string => Boolean(part));
+}
+
+/**
+ * The one accessible label of a map row or card: name, branch, the full address, distance, «Акция»,
+ * the nearest time (direction §3.3: the nearest block is hidden, its content is here).
+ */
+export function mapBranchA11yLabel(branch: BranchMapItem, availability: BranchAvailability, distanceText: string | null, t: Translate): string {
+    const parts = [branch.businessName || branch.branchName, ...branchMetaParts(branch, distanceText, true)];
+    if (availability.hasPromotion) parts.push(t('discovery.home.promo'));
+    const when = nearestWhenText(availability.nearest, t);
+    if (when) parts.push(t('discovery.home.nearest.a11y', { when }));
+    if (availability.nearest.kind === 'none') parts.push(t('discovery.home.nearest.none'));
+    return parts.join(', ');
+}
+
+/**
+ * A salon in the map's list (direction C §5.8: `SalonRow` without a strip): 48 thumb, the name, the
+ * branch · short address · distance, «Акция», the branch's nearest free time on the right. The whole
+ * row is one button; it opens the card with «Записаться», «Маршрут» and «Показать на карте».
+ */
+function MapSalonRow({ branch, distanceKm, availability, onPress }: {
     branch: BranchMapItem;
+    distanceKm: number | null;
+    availability: BranchAvailability;
+    onPress: () => void;
+}) {
+    const { t, locale } = useLanguage();
+    const distance = distanceKm == null ? null : formatDistance(distanceKm, locale);
+    const distanceText = distance ? t(distance.key, { value: distance.value }) : null;
+    const id = `map-list-row-${branch.id}`;
+    const meta = branchMetaParts(branch, distanceText).join(' · ');
+    return (
+        <MotionPressable
+            scale="subtle"
+            onPress={onPress}
+            accessibilityRole="button"
+            accessibilityLabel={mapBranchA11yLabel(branch, availability, distanceText, t)}
+            style={styles.row}
+            testID={id}
+        >
+            <SalonThumb size={48} name={branch.businessName || branch.branchName} coverUrl={branch.businessCoverUrl} />
+            <View style={styles.rowMain}>
+                <Text style={styles.rowName} numberOfLines={2}>{branch.businessName || branch.branchName}</Text>
+                {meta || availability.hasPromotion ? (
+                    <Text style={styles.rowMeta}>
+                        {meta}
+                        {availability.hasPromotion ? (
+                            <>
+                                {meta ? ' · ' : null}
+                                <Text style={styles.promo} testID={`${id}-promo`}>{t('discovery.home.promo')}</Text>
+                            </>
+                        ) : null}
+                    </Text>
+                ) : null}
+            </View>
+            <NearestTime nearest={availability.nearest} testID={`${id}-nearest`} />
+        </MotionPressable>
+    );
+}
+
+function MapRowSkeleton() {
+    return (
+        <View style={styles.row}>
+            <SkeletonBlock width={48} height={48} radius={radii.chip} />
+            <View style={styles.rowMain}>
+                <SkeletonBlock width="70%" height={16} />
+                <SkeletonBlock width="50%" height={12} />
+            </View>
+            <SkeletonBlock width={48} height={32} />
+        </View>
+    );
+}
+
+/**
+ * The card of a chosen branch (direction C §5.8): the 2.4 : 1 cover when there is one, the 48 thumb
+ * with the name and «Акция», the address with the branch's nearest free time (package S, today) on
+ * the right, then outline «Записаться» (the salon page on this branch) and ghost «Маршрут».
+ */
+function BranchCard({ branch, availability, bottomInset, onLayout, onClose, onBook, onRoute, onShowOnMap }: {
+    branch: BranchMapItem;
+    availability: BranchAvailability;
     bottomInset: number;
     onLayout: (height: number) => void;
     onClose: () => void;
     onBook: (target: { slug: string; branch: string; previewName?: string }) => void;
-    onOpenBusiness: (target: { slug: string; previewName?: string }) => void;
     onRoute: (url: string) => void;
     /** In the list: back to the map with this salon in view. */
     onShowOnMap?: () => void;
 }) {
     const { t } = useLanguage();
     const actions = branchCardActions(branch);
+    const name = branch.businessName || branch.branchName;
     const routeButton = actions.directionsUrl ? (
         <View style={styles.cardButton}>
             <Button
                 title={t('booking.map.route')}
                 onPress={() => { if (actions.directionsUrl) onRoute(actions.directionsUrl); }}
-                variant="outline"
+                variant="ghost"
                 fullWidth
-                leadingIcon={<Ionicons name="navigate-outline" size={18} color={colors.text.primary} />}
+                leadingIcon={<Ionicons name="navigate-outline" size={20} color={colors.text.primary} />}
                 testID="map-card-route"
             />
         </View>
@@ -567,15 +664,21 @@ function BranchCard({ branch, bottomInset, onLayout, onClose, onBook, onOpenBusi
             testID="map-branch-card"
         >
             {/* The salon cover as a wide strip (cropped around the centre) so the sheet leaves the map in view; none without a cover. */}
-            <SalonCover uri={branch.businessCoverUrl} radius={radii.md} style={styles.cardCover} testID="map-card-cover" />
+            <SalonCover uri={branch.businessCoverUrl} radius={radii.card} style={styles.cardCover} testID="map-card-cover" />
             <View style={styles.cardHeader}>
-                <View style={styles.cardTitle}>
-                    {branch.categoryName ? <Badge label={branch.categoryName} tone="accent" testID="map-card-category" /> : null}
-                    <Text style={styles.businessName} numberOfLines={2} accessibilityRole="header">
-                        {branch.businessName || branch.branchName}
-                    </Text>
+                <SalonThumb size={48} name={name} coverUrl={branch.businessCoverUrl} testID="map-card-thumb" />
+                <View
+                    style={styles.cardTitle}
+                    accessible
+                    accessibilityRole="header"
+                    accessibilityLabel={mapBranchA11yLabel(branch, availability, null, t)}
+                >
+                    <Text style={styles.businessName} numberOfLines={2}>{name}</Text>
                     {branch.branchName && branch.businessName ? (
                         <Text style={styles.branchName} numberOfLines={1}>{branch.branchName}</Text>
+                    ) : null}
+                    {availability.hasPromotion ? (
+                        <Text style={styles.cardPromo} testID="map-card-promo">{t('discovery.home.promo')}</Text>
                     ) : null}
                 </View>
                 <MotionPressable
@@ -590,35 +693,33 @@ function BranchCard({ branch, bottomInset, onLayout, onClose, onBook, onOpenBusi
                 </MotionPressable>
             </View>
 
-            {branch.address ? (
+            {branch.address || availability.nearest.kind !== 'unknown' ? (
                 <View style={styles.addressRow}>
-                    <Ionicons name="location-outline" size={18} color={colors.text.secondary} />
-                    <Text style={styles.address} numberOfLines={2}>{branch.address}</Text>
+                    <View style={styles.addressText} importantForAccessibility="no-hide-descendants" accessibilityElementsHidden>
+                        {branch.address ? (
+                            <>
+                                <Ionicons name="location-outline" size={18} color={colors.text.secondary} />
+                                <Text style={styles.address} numberOfLines={1}>{shortAddress(branch.address) ?? branch.address}</Text>
+                            </>
+                        ) : null}
+                    </View>
+                    <NearestTime nearest={availability.nearest} testID="map-card-nearest" />
                 </View>
             ) : null}
 
             {actions.booking ? (
-                <>
-                    <Button
-                        title={t('booking.map.book')}
-                        onPress={() => { if (actions.booking) onBook(actions.booking); }}
-                        size="lg"
-                        fullWidth
-                        testID="map-card-book"
-                    />
-                    <View style={styles.cardRow}>
-                        <View style={styles.cardButton}>
-                            <Button
-                                title={t('booking.map.businessPage')}
-                                onPress={() => { if (actions.business) onOpenBusiness(actions.business); }}
-                                variant="outline"
-                                fullWidth
-                                testID="map-card-business"
-                            />
-                        </View>
-                        {routeButton}
+                <View style={styles.cardRow}>
+                    <View style={styles.cardButton}>
+                        <Button
+                            title={t('booking.map.book')}
+                            onPress={() => { if (actions.booking) onBook(actions.booking); }}
+                            variant="outline"
+                            fullWidth
+                            testID="map-card-book"
+                        />
                     </View>
-                </>
+                    {routeButton}
+                </View>
             ) : (
                 <>
                     <Text style={styles.noBooking}>{t('booking.map.noBooking')}</Text>
@@ -632,7 +733,7 @@ function BranchCard({ branch, bottomInset, onLayout, onClose, onBook, onOpenBusi
                     onPress={onShowOnMap}
                     variant="ghost"
                     fullWidth
-                    leadingIcon={<Ionicons name="map-outline" size={18} color={colors.text.primary} />}
+                    leadingIcon={<Ionicons name="map-outline" size={20} color={colors.text.primary} />}
                     testID="map-card-show-on-map"
                 />
             ) : null}
@@ -641,16 +742,16 @@ function BranchCard({ branch, bottomInset, onLayout, onClose, onBook, onOpenBusi
 }
 
 const styles = StyleSheet.create({
-    container: { flex: 1, backgroundColor: colors.surface.page },
+    container: { flex: 1, backgroundColor: colors.surface.canvas },
     header: {
         paddingHorizontal: layout.gutter,
         paddingTop: space.sm,
         paddingBottom: space.sm,
         gap: space.sm,
-        backgroundColor: colors.surface.page,
+        backgroundColor: colors.surface.canvas,
     },
     content: { flex: 1 },
-    webView: { flex: 1, backgroundColor: colors.surface.page },
+    webView: { flex: 1, backgroundColor: colors.surface.canvas },
     blocker: { flex: 1, justifyContent: 'center', paddingHorizontal: layout.gutter },
     loadingOverlay: {
         ...StyleSheet.absoluteFillObject,
@@ -664,12 +765,12 @@ const styles = StyleSheet.create({
         gap: space.md,
         paddingHorizontal: space.xl,
         paddingVertical: space.md,
-        borderRadius: radii.pill,
+        borderRadius: radii.card,
         backgroundColor: colors.surface.card,
-        ...elevation.floating,
     },
     loadingText: { ...typeScale.callout, color: colors.text.primary },
     locate: { position: 'absolute', right: layout.gutter },
+    // Over the map: a surface disc with a hairline-strong ring (no shadow, direction C §2.4).
     iconButton: {
         width: MIN_TOUCH_TARGET + space.xs,
         height: MIN_TOUCH_TARGET + space.xs,
@@ -677,12 +778,27 @@ const styles = StyleSheet.create({
         alignItems: 'center',
         justifyContent: 'center',
         backgroundColor: colors.surface.card,
-        ...elevation.floating,
+        borderWidth: 1,
+        borderColor: colors.border.light,
     },
-    list: { ...StyleSheet.absoluteFillObject, backgroundColor: colors.surface.page },
-    listContent: { paddingHorizontal: layout.gutter, paddingTop: space.sm, gap: layout.itemGap },
+    list: { ...StyleSheet.absoluteFillObject, backgroundColor: colors.surface.canvas },
+    listContent: { paddingHorizontal: layout.gutter, paddingTop: space.sm, gap: space.sm },
     listCaption: { ...typeScale.caption, color: colors.text.tertiary },
     notice: { marginBottom: 0 },
+    rows: { gap: space.sm },
+    row: {
+        flexDirection: 'row',
+        alignItems: 'center',
+        gap: space.md,
+        padding: space.md,
+        borderRadius: radii.card,
+        backgroundColor: colors.surface.card,
+    },
+    rowMain: { flex: 1, minWidth: 0, gap: space.xxs },
+    rowName: { ...typeScale.bodyStrong, color: colors.text.primary },
+    rowMeta: { ...typeScale.caption, color: colors.text.secondary },
+    promo: { color: colors.tone.promo.fg, fontWeight: '600' },
+    // A sheet over the map: surface, 16 top radius, a hairline top line instead of a shadow.
     card: {
         position: 'absolute',
         left: 0,
@@ -691,20 +807,23 @@ const styles = StyleSheet.create({
         paddingTop: space.lg,
         paddingHorizontal: layout.gutter,
         gap: space.md,
-        borderTopLeftRadius: radii.xl,
-        borderTopRightRadius: radii.xl,
+        borderTopLeftRadius: radii.sheet,
+        borderTopRightRadius: radii.sheet,
+        borderTopWidth: 1,
+        borderColor: colors.border.subtle,
         backgroundColor: colors.surface.card,
-        ...elevation.floating,
     },
     cardCover: { aspectRatio: 2.4 },
-    cardHeader: { flexDirection: 'row', alignItems: 'flex-start', gap: space.md },
-    cardTitle: { flex: 1, gap: space.xs, alignItems: 'flex-start' },
-    businessName: { ...typeScale.headline, color: colors.text.primary },
-    branchName: { ...typeScale.callout, color: colors.text.secondary },
-    closeButton: { width: MIN_TOUCH_TARGET, height: MIN_TOUCH_TARGET, alignItems: 'center', justifyContent: 'center', marginTop: -space.sm, marginRight: -space.sm },
-    addressRow: { flexDirection: 'row', alignItems: 'flex-start', gap: space.sm },
-    address: { ...typeScale.body, color: colors.text.secondary, flex: 1 },
-    noBooking: { ...typeScale.callout, color: colors.text.tertiary },
+    cardHeader: { flexDirection: 'row', alignItems: 'center', gap: space.md },
+    cardTitle: { flex: 1, minWidth: 0, gap: space.xxs },
+    businessName: { ...typeScale.bodyStrong, color: colors.text.primary },
+    branchName: { ...typeScale.caption, color: colors.text.secondary },
+    cardPromo: { ...typeScale.caption, fontWeight: '600', color: colors.tone.promo.fg },
+    closeButton: { width: MIN_TOUCH_TARGET, height: MIN_TOUCH_TARGET, alignItems: 'center', justifyContent: 'center', marginRight: -space.sm },
+    addressRow: { flexDirection: 'row', alignItems: 'center', gap: space.md },
+    addressText: { flex: 1, minWidth: 0, flexDirection: 'row', alignItems: 'center', gap: space.xs },
+    address: { ...typeScale.caption, color: colors.text.secondary, flex: 1 },
+    noBooking: { ...typeScale.caption, color: colors.text.tertiary },
     cardRow: { flexDirection: 'row', gap: space.sm },
     cardButton: { flex: 1 },
 });

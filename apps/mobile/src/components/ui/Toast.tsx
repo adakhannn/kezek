@@ -144,7 +144,7 @@ const styles = StyleSheet.create({
         paddingVertical: space.md,
         paddingLeft: space.lg,
         paddingRight: space.sm,
-        borderRadius: radii.lg,
+        borderRadius: radii.card,
         borderWidth: 1,
         borderColor: colors.border.light,
         borderLeftWidth: space.xs,

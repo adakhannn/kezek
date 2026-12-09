@@ -11,7 +11,7 @@ export const applyStyles = StyleSheet.create({
     intro: { gap: space.xs },
     flex: { flex: 1, minWidth: 0 },
     center: { textAlign: 'center' },
-    eyebrow: { ...typeScale.overline, color: colors.tone.accent.fg },
+    eyebrow: { ...typeScale.overline, color: colors.text.tertiary },
     description: { ...typeScale.body, color: colors.text.secondary },
     sectionTitle: { ...typeScale.headline, color: colors.text.primary },
     label: { ...typeScale.callout, color: colors.text.primary, marginBottom: space.sm },
@@ -42,7 +42,7 @@ export const applyStyles = StyleSheet.create({
         borderColor: colors.border.subtle,
         backgroundColor: colors.fill.input,
     },
-    optionSelected: { borderColor: colors.tone.accent.border, backgroundColor: colors.fill.selected },
+    optionSelected: { borderColor: colors.selected.border, backgroundColor: colors.fill.selected },
     optionText: { ...typeScale.body, color: colors.text.primary, flex: 1 },
     optionsList: { gap: space.sm },
     infoBox: {
@@ -81,5 +81,5 @@ export const applyStyles = StyleSheet.create({
         backgroundColor: colors.tone.neutral.bg,
     },
     badgeText: { ...typeScale.caption, fontWeight: '600', color: colors.tone.neutral.fg },
-    link: { ...typeScale.callout, fontWeight: '600', color: colors.tone.accent.fg },
+    link: { ...typeScale.callout, fontWeight: '600', color: colors.accent.text },
 });

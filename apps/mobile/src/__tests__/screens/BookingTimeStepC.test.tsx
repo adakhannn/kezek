@@ -7,6 +7,7 @@
  */
 import React, { useEffect, useState } from 'react';
 import { act, fireEvent, render, screen, waitFor } from '@testing-library/react-native';
+import { Linking } from 'react-native';
 import { QueryClientProvider } from '@tanstack/react-query';
 import { addDays } from 'date-fns';
 import { formatInTimeZone } from 'date-fns-tz';
@@ -26,6 +27,7 @@ import {
     nextOpenDay,
     nothingInRibbon,
     openingDay,
+    salonCallHref,
     slotsForGrid,
     type DayCount,
 } from '../../screens/booking/timeStepModel';
@@ -86,6 +88,9 @@ jest.mock('../../screens/booking/useBookingWorkLocations', () => ({ useBookingWo
 jest.mock('../../screens/booking/useClientDayBookings', () => ({ useClientDayBookings: () => ({ data: 0, isError: false, refetch: jest.fn(), isFetching: false }) }));
 jest.mock('../../screens/booking/useBookingSessionUser', () => ({ useBookingSessionUser: () => ({ userId: null, ready: true }) }));
 jest.mock('../../screens/booking/useNearestSlotDay', () => ({ useNearestSlotDay: () => 'idle' }));
+// «Позвонить в салон» reads the salon page's (cached) data only in the «nothing in two weeks» state.
+const mockPageData = jest.fn((_slug: string | undefined): { data: unknown } => ({ data: undefined }));
+jest.mock('../../screens/business/useBusinessPageData', () => ({ useBusinessPageData: (slug: string | undefined) => mockPageData(slug) }));
 const mockHydrate = { data: null as null | { business: unknown; branches: unknown[] } };
 jest.mock('../../screens/bookingFlow/useBookingScreenData', () => ({
     useBookingPromotions: () => undefined,
@@ -381,8 +386,50 @@ describe('«Время»', () => {
             : { ok: true, data: [] }));
         renderTime({ staffId: 'st-1', date: DAYS[0] });
         expect(await screen.findByText('На 2 недели вперёд мест нет')).toBeTruthy();
+        expect(screen.queryByTestId('booking-call-salon')).toBeNull();
         fireEvent.press(screen.getByTestId('booking-other-master'));
         expect(await screen.findByText('Покажем всё свободное время')).toBeTruthy();
+    });
+
+    test('nothing in two weeks with «Любой мастер»: «Позвонить в салон» calls the branch phone (W4 parity)', async () => {
+        const openURL = jest.spyOn(Linking, 'openURL').mockResolvedValue(undefined as never);
+        mockPageData.mockImplementation((slug) => ({
+            data: slug === 'low-fade' ? {
+                business: { contact_phone: '+996 555 000 111', phones: ['+996 700 1'] },
+                branches: [{ id: 'br-1', contact_phone: '+996 (777) 12-34-56' }],
+            } : undefined,
+        }));
+        mockApi.mockImplementation(async (endpoint: string) => (endpoint.startsWith('/public/availability/days')
+            ? countsAnswer(Object.fromEntries(DAYS.map((_, index) => [index, { state: 'full', count: 0 }])))
+            : { ok: true, data: [] }));
+        renderTime({ date: DAYS[0] });
+        expect(await screen.findByText('На 2 недели вперёд мест нет')).toBeTruthy();
+        expect(screen.queryByTestId('booking-other-master')).toBeNull();
+        fireEvent.press(await screen.findByText('Позвонить в салон'));
+        expect(openURL).toHaveBeenCalledWith('tel:+996777123456');
+        openURL.mockRestore();
+        mockPageData.mockImplementation(() => ({ data: undefined }));
+    });
+
+    test('nothing in two weeks with «Любой мастер» and no phone anywhere: no call button', async () => {
+        mockPageData.mockImplementation(() => ({ data: { business: { contact_phone: null, phones: [] }, branches: [{ id: 'br-1', contact_phone: null }] } }));
+        mockApi.mockImplementation(async (endpoint: string) => (endpoint.startsWith('/public/availability/days')
+            ? countsAnswer(Object.fromEntries(DAYS.map((_, index) => [index, { state: 'full', count: 0 }])))
+            : { ok: true, data: [] }));
+        renderTime({ date: DAYS[0] });
+        expect(await screen.findByText('На 2 недели вперёд мест нет')).toBeTruthy();
+        expect(screen.queryByTestId('booking-call-salon')).toBeNull();
+        mockPageData.mockImplementation(() => ({ data: undefined }));
+    });
+
+    test('salonCallHref: branch phone, else the business contact phone, else its first phone; digits and + only', () => {
+        expect(salonCallHref({ contact_phone: '+996 555', phones: ['0700'] }, { contact_phone: '+996 (777) 1' })).toBe('tel:+9967771');
+        expect(salonCallHref({ contact_phone: '+996 555 01', phones: ['0700'] }, { contact_phone: null })).toBe('tel:+99655501');
+        expect(salonCallHref({ contact_phone: null, phones: ['0700 12'] }, undefined)).toBe('tel:070012');
+        expect(salonCallHref({ contact_phone: '', phones: [] }, null)).toBeNull();
+        expect(salonCallHref(null, null)).toBeNull();
+        expect(createTranslate('ky')('booking.time.callSalon')).toBe('Салонго чалуу');
+        expect(createTranslate('en')('booking.time.callSalon')).toBe('Call the salon');
     });
 });
 

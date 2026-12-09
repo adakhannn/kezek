@@ -46,10 +46,15 @@ export default function ChoiceChips({ items, style, testID }: {
                     style={styles.chip}
                     testID={testID ? `${testID}-${item.key}` : undefined}
                 >
-                    <Text style={styles.text} numberOfLines={1}>
-                        <Text style={styles.strong}>{item.strong}</Text>
-                        {item.rest ? ` ${item.rest}` : null}
+                    {/* A long name is cut, never the duration: the name shrinks, the rest keeps its width. */}
+                    <Text style={[styles.text, styles.strong]} numberOfLines={1} testID={testID ? `${testID}-${item.key}-strong` : undefined}>
+                        {item.strong}
                     </Text>
+                    {item.rest ? (
+                        <Text style={[styles.text, styles.rest]} numberOfLines={1} testID={testID ? `${testID}-${item.key}-rest` : undefined}>
+                            {item.rest}
+                        </Text>
+                    ) : null}
                     {item.dropdown ? (
                         <Ionicons name="chevron-down" size={14} color={colors.text.secondary} accessible={false} importantForAccessibility="no" />
                     ) : null}
@@ -75,4 +80,5 @@ const styles = StyleSheet.create({
     },
     text: { ...typeScale.caption, color: colors.text.primary, flexShrink: 1, ...tabular },
     strong: { fontWeight: '600' },
+    rest: { flexShrink: 0 },
 });

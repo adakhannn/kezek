@@ -196,6 +196,22 @@ describe('ChoiceChips', () => {
         expect(openMaster).toHaveBeenCalled();
         expect(innerStyle('chips-master')).toMatchObject({ minHeight: 36, borderRadius: 8, backgroundColor: colors.surface.card });
     });
+
+    test('a long service name is cut, the duration never (W6 parity: «LIVE TEST Service 31 Eng…»)', () => {
+        render(
+            <ChoiceChips
+                items={[{ key: 'services', strong: 'LIVE TEST Service 31 English name that is far too long for one chip', rest: '1 ч 40 мин', onPress: jest.fn() }]}
+                testID="chips"
+            />,
+        );
+        const name = screen.getByTestId('chips-services-strong');
+        const rest = screen.getByTestId('chips-services-rest');
+        expect(name.props.numberOfLines).toBe(1);
+        expect(flat(name)).toMatchObject({ flexShrink: 1, fontWeight: '600' });
+        expect(rest.props.children).toBe('1 ч 40 мин');
+        expect(flat(rest)).toMatchObject({ flexShrink: 0 });
+        expect(screen.getByLabelText('LIVE TEST Service 31 English name that is far too long for one chip 1 ч 40 мин')).toBeTruthy();
+    });
 });
 
 describe('ServiceToggleRow', () => {

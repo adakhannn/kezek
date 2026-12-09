@@ -218,7 +218,7 @@ const styles = StyleSheet.create({
     hero: { gap: space.md, alignItems: 'flex-start' },
     heroCalled: {
         padding: space.lg,
-        borderRadius: radii.lg,
+        borderRadius: radii.card,
         borderWidth: 1,
         borderColor: colors.tone.success.border,
         backgroundColor: colors.tone.success.bg,

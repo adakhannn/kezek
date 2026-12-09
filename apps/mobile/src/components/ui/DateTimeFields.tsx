@@ -145,7 +145,7 @@ function FieldShell({
                     style={({ pressed }) => [styles.press, compact ? styles.pressCompact : null, pressed ? styles.pressed : null]}
                     testID={testID}
                 >
-                    {compact ? null : <Ionicons name={icon} size={18} color={empty ? colors.text.tertiary : colors.tone.accent.fg} />}
+                    {compact ? null : <Ionicons name={icon} size={18} color={empty ? colors.text.tertiary : colors.text.secondary} />}
                     <Text style={[styles.value, compact ? styles.valueCompact : null, empty ? styles.placeholder : null]} numberOfLines={1}>
                         {text || placeholder}
                     </Text>
@@ -393,7 +393,7 @@ export function DateNavigator({
                     style={({ pressed }) => [styles.navLabel, pressed ? styles.pressed : null]}
                     testID={testID ? `${testID}-open` : undefined}
                 >
-                    <Ionicons name="calendar-outline" size={16} color={colors.tone.accent.fg} />
+                    <Ionicons name="calendar-outline" size={16} color={colors.accent.text} />
                     <Text style={styles.navText} numberOfLines={1} adjustsFontSizeToFit minimumFontScale={0.85}>{text}</Text>
                 </Pressable>
                 <Pressable
@@ -494,14 +494,14 @@ const styles = StyleSheet.create({
         justifyContent: 'center',
         paddingHorizontal: space.lg,
         borderRadius: radii.pill,
-        backgroundColor: colors.tone.accent.bg,
+        backgroundColor: colors.surface.elevated,
     },
     todayHidden: { opacity: 0 },
-    todayText: { ...typeScale.callout, fontWeight: '600', color: colors.tone.accent.fg },
+    todayText: { ...typeScale.callout, fontWeight: '600', color: colors.accent.text },
     sheet: {
         backgroundColor: colors.surface.card,
-        borderTopLeftRadius: radii.xl,
-        borderTopRightRadius: radii.xl,
+        borderTopLeftRadius: radii.sheet,
+        borderTopRightRadius: radii.sheet,
         paddingBottom: space.xxxl,
         paddingHorizontal: layout.gutter,
     },
@@ -509,5 +509,5 @@ const styles = StyleSheet.create({
     sheetHeader: { flexDirection: 'row', justifyContent: 'space-between', alignItems: 'center', paddingVertical: space.sm },
     sheetButton: { minHeight: MIN_TOUCH_TARGET, justifyContent: 'center', paddingHorizontal: space.xs },
     sheetCancel: { ...typeScale.body, color: colors.text.secondary },
-    sheetDone: { ...typeScale.bodyStrong, color: colors.tone.accent.fg },
+    sheetDone: { ...typeScale.bodyStrong, color: colors.accent.text },
 });

@@ -80,7 +80,7 @@ export const ratingsKy: Record<keyof typeof ratingsRu, string> = {
     'ratings.top.error': 'Рейтингди жүктөө мүмкүн болгон жок',
     'ratings.top.bookA11y': '{name} чеберине жазылуу',
     'ratings.top.entryHint': 'Кардарлардын бир айдагы жана бир жылдагы пикирлери боюнча рейтинг',
-    'ratings.top.scoreLine': '{value} ★ · {reviews}',
+    'ratings.top.scoreLine': '★ {value} · {reviews}',
     'ratings.staff.loadError': 'Рейтингди жүктөө мүмкүн болгон жок',
     'ratings.owner.loadError': 'Чеберлердин рейтингин жүктөө мүмкүн болгон жок',
     'ratings.reviewRequest.metaTitle': 'Визитке баа бериңиз',

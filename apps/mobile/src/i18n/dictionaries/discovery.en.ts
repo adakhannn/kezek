@@ -97,7 +97,7 @@ export const discoveryEn: Record<keyof typeof discoveryRu, string> = {
     'discovery.business.inBranches.many': 'in {count} branches',
     'discovery.promotions.emptyTitle': 'No promotions right now',
     'discovery.promotions.emptyMessage': 'Check back later or book at the regular price.',
-    'discovery.promotions.book': 'Book',
+    'discovery.promotions.chooseServices': 'Choose services',
     'discovery.home.question': 'What would you like?',
     'discovery.specialty.hair': 'Hair',
     'discovery.specialty.barber': 'Barbershop',

@@ -4,8 +4,9 @@ import { colors } from '../../../constants/colors';
 import { layout, radii, space, typeScale } from '../../../constants/theme';
 
 /*
- * Sign-in (client design §4.8): the canvas, no gradient and no card on a phone; the mark and the
- * wordmark, «Вход в Kezek», one lead line, full-width 52-high outline methods, the legal caption.
+ * Sign-in (client design §4.8, direction C §5.11): the canvas, no gradient and no card on a phone;
+ * the wordmark, «Вход в Kezek», one ink2 lead line, full-width 52-high outline methods, the danger
+ * banner (radius 12), the legal caption in ink3 with ink links.
  */
 export const authSignInStyles = StyleSheet.create({
   screenReaderStatus: {
@@ -57,7 +58,7 @@ export const authSignInStyles = StyleSheet.create({
     gap: space.sm,
     padding: space.md,
     marginBottom: space.lg,
-    borderRadius: radii.md,
+    borderRadius: radii.card,
     borderWidth: 1,
     borderColor: colors.tone.danger.border,
     backgroundColor: colors.tone.danger.bg,
@@ -108,7 +109,7 @@ export const authSignInStyles = StyleSheet.create({
   },
   legalText: {
     ...typeScale.caption,
-    color: colors.text.secondary,
+    color: colors.text.tertiary,
     textAlign: 'center',
   },
   legalLinks: {

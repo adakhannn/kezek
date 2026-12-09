@@ -211,6 +211,7 @@ export const bookingRu = {
     'booking.time.dayOff': '{day}, выходной',
     'booking.time.noneTwoWeeks': 'На 2 недели вперёд мест нет',
     'booking.time.otherMaster': 'Выбрать другого мастера',
+    'booking.time.callSalon': 'Позвонить в салон',
     'booking.time.slotWithMaster': '{time}, мастер {name}',
     'booking.time.summaryRegion': 'Выбранное время',
     'booking.chips.label': 'Ваш выбор',

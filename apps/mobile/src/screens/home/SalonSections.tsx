@@ -118,7 +118,8 @@ export const SalonRow = React.memo(function SalonRow({ row, index = 0, branchAdd
     return index < ANIMATED_ROWS ? <EnterView index={index}>{content}</EnterView> : content;
 });
 
-function NearestTime({ nearest, testID }: { nearest: NearestBlock; testID: string }) {
+/** The nearest block on the right of a row (also the map card and map list rows, direction §5.8). */
+export function NearestTime({ nearest, testID }: { nearest: NearestBlock; testID: string }) {
     const { t } = useLanguage();
     if (nearest.kind === 'unknown') return null;
     if (nearest.kind === 'none') {

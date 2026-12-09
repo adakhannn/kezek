@@ -49,7 +49,7 @@ export default function ConfirmDialog({
                             <Button
                                 title={cancelLabel ?? t('cabinet.ui.cancel')}
                                 onPress={onCancel}
-                                variant="secondary"
+                                variant="outline"
                                 fullWidth
                             />
                         </View>

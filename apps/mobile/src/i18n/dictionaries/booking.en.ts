@@ -212,6 +212,7 @@ export const bookingEn: Record<keyof typeof bookingRu, string> = {
     'booking.time.dayOff': '{day}, day off',
     'booking.time.noneTwoWeeks': 'No free time in the next 2 weeks',
     'booking.time.otherMaster': 'Choose another master',
+    'booking.time.callSalon': 'Call the salon',
     'booking.time.slotWithMaster': '{time}, with {name}',
     'booking.time.summaryRegion': 'Chosen time',
     'booking.chips.label': 'Your choice',

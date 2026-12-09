@@ -84,8 +84,50 @@ describe('PromotionsScreen', () => {
         expect(screen.getByText('Действует: с начала — 31.12.2026')).toBeTruthy();
         expect(screen.getByTestId('promotions-branch-br-1')).toBeTruthy();
 
-        fireEvent.press(screen.getByText('Записаться'));
-        expect(mockNavigate).toHaveBeenCalledWith('Booking', { slug: 'salon', previewName: 'Salon Aru' });
+        // Direction C §5.10: one ink «Выбрать услуги» → the salon page, where services are chosen.
+        expect(screen.queryByText('Записаться')).toBeNull();
+        fireEvent.press(screen.getByText('Выбрать услуги'));
+        expect(mockNavigate).toHaveBeenCalledWith('Business', { slug: 'salon', previewName: 'Salon Aru' });
+    });
+
+    test('C card: radius 12, a promo-soft square with the tag icon, benefit in magenta, the period in ink3', async () => {
+        const { colors } = require('../../constants/colors');
+        mockPage({
+            business: { id: 'b', slug: 'salon', name: 'Salon Aru', address: 'Ош', phones: [], review_avg: null, review_count: 0 },
+            branches: [{ id: 'br-1', name: 'Центр', address: 'Ленина 1', review_avg: null, review_count: 0 }],
+            services: [], staff: [],
+            promotions: [promo({ id: 'p1', title_ru: 'Первый визит', valid_to: '2026-12-31' })],
+        } satisfies BusinessPageData);
+        render(<QueryClientProvider client={createTestQueryClient()}><PromotionsScreen /></QueryClientProvider>);
+        const card = await screen.findByTestId('promotion-p1');
+        expect(card.props.style).toMatchObject({ borderRadius: 12, backgroundColor: colors.surface.card });
+        expect(screen.getByText('Скидка 10%').props.style).toMatchObject({ color: colors.tone.promo.fg });
+        expect(screen.getByText('Действует: с начала — 31.12.2026').props.style).toMatchObject({ color: colors.text.tertiary });
+    });
+
+    test('no promotions in a salon with branches: the empty state offers «Выбрать услуги»', async () => {
+        mockPage({
+            business: { id: 'b', slug: 'salon', name: 'Salon Aru', address: null, phones: [], review_avg: null, review_count: 0 },
+            branches: [{ id: 'br-1', name: 'Центр', address: null, review_avg: null, review_count: 0 }], services: [], staff: [], promotions: [],
+        });
+        render(<QueryClientProvider client={createTestQueryClient()}><PromotionsScreen /></QueryClientProvider>);
+        expect(await screen.findByText('Сейчас акций нет')).toBeTruthy();
+        fireEvent.press(screen.getByTestId('promotions-empty-choose-services'));
+        expect(mockNavigate).toHaveBeenCalledWith('Business', { slug: 'salon', previewName: 'Salon Aru' });
+    });
+
+    test('a failed read is an error with retry, not an empty page', async () => {
+        const refetch = jest.fn();
+        (useBusinessPageData as jest.Mock).mockReturnValue({ data: undefined, isLoading: false, isError: true, isRefetching: false, refetch });
+        render(<QueryClientProvider client={createTestQueryClient()}><PromotionsScreen /></QueryClientProvider>);
+        expect(screen.queryByText('Сейчас акций нет')).toBeNull();
+        fireEvent.press(screen.getByText('Повторить'));
+        expect(refetch).toHaveBeenCalled();
+    });
+
+    test('the button reads «Кызматтарды тандоо» / «Choose services»', () => {
+        expect(createTranslate('ky')('discovery.promotions.chooseServices')).toBe('Кызматтарды тандоо');
+        expect(createTranslate('en')('discovery.promotions.chooseServices')).toBe('Choose services');
     });
 
     test('no promotions', async () => {

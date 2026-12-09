@@ -8,7 +8,6 @@ import { RANKING_CITIES, SPECIALTY_SLUGS, type RankingCity, type SpecialtySlug }
 import SegmentedTabs from '../../components/SegmentedTabs';
 import Avatar from '../../components/ui/Avatar';
 import Button from '../../components/ui/Button';
-import Card from '../../components/ui/Card';
 import ChipGroup from '../../components/ui/ChipGroup';
 import EmptyState from '../../components/ui/EmptyState';
 import ErrorState from '../../components/ui/ErrorState';
@@ -17,7 +16,7 @@ import ScreenIntro from '../../components/ui/ScreenIntro';
 import Section from '../../components/ui/Section';
 import { SkeletonList } from '../../components/ui/Skeleton';
 import { colors } from '../../constants/colors';
-import { space, typeScale } from '../../constants/theme';
+import { radii, space, tabular, typeScale } from '../../constants/theme';
 import { useLanguage } from '../../i18n';
 import { cityName, rankingPeriodText, reviewCountText, specialtyName } from '../../lib/ratingText';
 import type { RootStackParamList } from '../../navigation/types';
@@ -44,8 +43,8 @@ export function chooseSpecialty(period: RankingPeriod | null, city: RankingCity,
 
 /**
  * «Лучшие мастера» (docs/RATINGS_V2.md §3), the website's /top: the frozen top-10 of a city, a specialty
- * and a month or year. Only masters who agreed, in businesses that take part. «Записаться» opens the
- * booking flow of the master's salon with the master chosen.
+ * and a month or year. Only masters who agreed, in businesses that take part. «Записаться» (outline, one
+ * per row — direction C §5.9) opens the salon page on the master's branch with the master filter.
  */
 export default function TopMastersScreen() {
     const navigation = useNavigation<Navigation>();
@@ -69,7 +68,7 @@ export default function TopMastersScreen() {
     };
 
     const book = (item: RankingItem) =>
-        navigation.navigate('Booking', {
+        navigation.navigate('Business', {
             slug: item.business.slug,
             previewName: item.business.name,
             ...(item.branch_id ? { branch: item.branch_id } : {}),
@@ -164,6 +163,7 @@ export default function TopMastersScreen() {
             ) : (
                 <Section
                     title={`${specialtyName(t, specialty)} · ${cityName(t, city)} · ${rankingPeriodText(t, period.period_kind, period.period_start)}`}
+                    gap={space.sm}
                     testID="top-list"
                 >
                     {top.items.map((item) => <TopItem key={item.staff_id} item={item} onBook={() => book(item)} />)}
@@ -177,11 +177,13 @@ export default function TopMastersScreen() {
 function TopItem({ item, onBook }: { item: RankingItem; onBook: () => void }) {
     const { t, locale } = useLanguage();
     const name = formatStaffName(item.full_name, locale);
-    const score = t('ratings.top.scoreLine', { value: item.score.toFixed(1), reviews: reviewCountText(t, item.reviews_count) });
+    const value = item.score.toFixed(1);
+    const reviews = reviewCountText(t, item.reviews_count);
+    const score = t('ratings.top.scoreLine', { value, reviews });
     const percent = returningPercent(item.returning_share);
     const returning = percent === null ? null : t('ratings.top.returning', { percent });
     return (
-        <Card variant="plain" padding="md" testID="top-item">
+        <View style={styles.row} testID="top-item">
             <View style={styles.item}>
                 <View
                     style={styles.itemInfo}
@@ -189,11 +191,14 @@ function TopItem({ item, onBook }: { item: RankingItem; onBook: () => void }) {
                     accessibilityLabel={[t('ratings.place', { place: item.place }), name, item.business.name, score, returning].filter(Boolean).join(', ')}
                 >
                     <Text style={styles.place}>{item.place}</Text>
-                    <Avatar name={name} uri={item.avatar_url} size={48} />
+                    <Avatar name={name} uri={item.avatar_url} size={40} />
                     <View style={styles.itemText}>
                         <Text style={styles.name} numberOfLines={2}>{name}</Text>
                         <Text style={styles.meta} numberOfLines={1}>{item.business.name}</Text>
-                        <Text style={styles.score}>{score}</Text>
+                        <Text style={styles.meta}>
+                            <Text style={styles.rating}>{`★ ${value}`}</Text>
+                            {` · ${reviews}`}
+                        </Text>
                         {returning ? <Text style={styles.meta} testID="top-item-returning">{returning}</Text> : null}
                     </View>
                 </View>
@@ -208,17 +213,19 @@ function TopItem({ item, onBook }: { item: RankingItem; onBook: () => void }) {
                     />
                 </View>
             </View>
-        </Card>
+        </View>
     );
 }
 
 const styles = StyleSheet.create({
+    // Direction C §5.9: surface rows, radius 12, 8 apart; the place number tabular ink3.
+    row: { padding: space.md, borderRadius: radii.card, backgroundColor: colors.surface.card },
     item: { flexDirection: 'row', alignItems: 'center', gap: space.md },
     itemInfo: { flex: 1, flexDirection: 'row', alignItems: 'center', gap: space.md },
     itemText: { flex: 1, gap: space.xxs },
-    place: { ...typeScale.title, minWidth: 28, textAlign: 'center', color: colors.tone.accent.fg, fontVariant: ['tabular-nums'] },
-    name: { ...typeScale.headline, color: colors.text.primary },
+    place: { ...typeScale.headline, ...tabular, minWidth: 24, textAlign: 'center', color: colors.text.tertiary },
+    name: { ...typeScale.bodyStrong, color: colors.text.primary },
     meta: { ...typeScale.caption, color: colors.text.secondary },
-    score: { ...typeScale.caption, fontWeight: '600', color: colors.tone.warning.fg },
+    rating: { ...tabular, color: colors.text.primary },
     footnote: { ...typeScale.caption, color: colors.text.tertiary },
 });

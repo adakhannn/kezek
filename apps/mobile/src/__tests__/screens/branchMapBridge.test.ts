@@ -248,10 +248,11 @@ describe('branch map page (branchMapHtml)', () => {
     const config = {
         apiKey: 'key',
         lang: 'ru_RU' as const,
-        background: '#0b1220',
-        accent: '#6366f1',
-        selectedAccent: '#ec4899',
-        ring: '#ffffff',
+        background: '#0b0c0f',
+        accent: '#f1f3f6',
+        selectedAccent: '#f1f3f6',
+        ring: '#0b0c0f',
+        free: '#a888f2',
         userDot: '#60a5fa',
         dark: true,
     };
@@ -265,7 +266,7 @@ describe('branch map page (branchMapHtml)', () => {
         expect(page.script().src).toBe('https://api-maps.yandex.ru/2.1/?apikey=key&lang=ru_RU');
         page.load();
         expect(page.posted).toEqual([{ type: 'ready', source: BRANCH_MAP_SOURCE }]);
-        expect(ymaps.clusterers[0].options).toMatchObject({ clusterIconColor: '#6366f1', clusterHasBalloon: false });
+        expect(ymaps.clusterers[0].options).toMatchObject({ clusterIconColor: '#f1f3f6', clusterHasBalloon: false, preset: 'islands#violetClusterIcons' });
 
         page.run(markersCommand([row(), row({ id: 'br-2', lat: 40.52, lon: 72.8 })], true));
         expect(ymaps.clusterers[0].objects.map((m) => m.coords)).toEqual([[40.513, 72.816], [40.52, 72.8]]);
@@ -304,6 +305,25 @@ describe('branch map page (branchMapHtml)', () => {
 
         ymaps.mapHandlers.click();
         expect(page.posted[page.posted.length - 1]).toEqual({ type: 'mapTap', source: BRANCH_MAP_SOURCE });
+    });
+
+    test('direction C: a branch free today gets the violet core, chosen or not', () => {
+        const ymaps = fakeYmaps();
+        const page = runPage(buildBranchMapHtml(config), ymaps);
+        page.load();
+        page.run(markersCommand([row(), row({ id: 'br-2' })], false, new Set(['br-2'])));
+        const [plain, free] = ymaps.clusterers[0].objects;
+        const href = (mark: typeof plain) => decodeURIComponent(String(mark.options.iconImageHref));
+        expect(href(plain)).not.toContain('#a888f2');
+        expect(href(plain)).toContain('fill="#f1f3f6"');
+        expect(href(free)).toContain('fill="#a888f2"');
+
+        free.handlers.click();
+        expect(free.options.iconImageSize).toEqual([52, 66]);
+        expect(href(free)).toContain('fill="#a888f2"');
+        plain.handlers.click();
+        expect(free.options.iconImageSize).toEqual([44, 56]);
+        expect(href(free)).toContain('fill="#a888f2"');
     });
 
     test('showUser places one dot and centres on it', () => {

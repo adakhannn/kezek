@@ -6,12 +6,14 @@ export type BranchMapPageConfig = {
     lang: 'ru_RU' | 'en_US';
     /** Page background behind the tiles while they load (the app's page surface). */
     background: string;
-    /** Marker and cluster fill (the app's accent). */
+    /** Marker and cluster fill (direction C: ink). */
     accent: string;
-    /** Fill of the chosen branch's marker. */
+    /** Fill of the chosen branch's marker (drawn larger as well). */
     selectedAccent: string;
-    /** The ring of markers and of the "you are here" dot. */
+    /** The ring and centre disc of markers, the ring of the "you are here" dot. */
     ring: string;
+    /** The core of the centre disc on branches with free time today (direction C §5.8: violet). */
+    free: string;
     /** Fill of the "you are here" dot. */
     userDot: string;
     /** Darken the map tiles to match the app's dark theme. */
@@ -37,6 +39,7 @@ const PAGE_SCRIPT = `
     var map = null;
     var clusterer = null;
     var marks = {};
+    var free = {};
     var selected = null;
     var userMark = null;
 
@@ -51,16 +54,16 @@ const PAGE_SCRIPT = `
     }
     var timer = setTimeout(function () { fail('timeout'); }, C.timeoutMs);
 
-    function iconOptions(on) {
+    function iconOptions(on, isFree) {
         return on ? {
             iconLayout: 'default#image',
-            iconImageHref: C.markerSelected,
+            iconImageHref: isFree ? C.markerSelectedFree : C.markerSelected,
             iconImageSize: [52, 66],
             iconImageOffset: [-26, -64],
             zIndex: 1000
         } : {
             iconLayout: 'default#image',
-            iconImageHref: C.marker,
+            iconImageHref: isFree ? C.markerFree : C.marker,
             iconImageSize: [44, 56],
             iconImageOffset: [-22, -54],
             zIndex: 0
@@ -70,7 +73,7 @@ const PAGE_SCRIPT = `
     function highlight(id, on) {
         var mark = marks[id];
         if (!mark) return;
-        var options = iconOptions(on);
+        var options = iconOptions(on, !!free[id]);
         for (var key in options) {
             if (Object.prototype.hasOwnProperty.call(options, key)) mark.options.set(key, options[key]);
         }
@@ -83,7 +86,8 @@ const PAGE_SCRIPT = `
     }
 
     function addBranch(branch, objects) {
-        var options = iconOptions(branch.id === selected);
+        free[branch.id] = !!branch.free;
+        var options = iconOptions(branch.id === selected, !!branch.free);
         options.hasBalloon = false;
         options.hasHint = false;
         var mark = new ymaps.Placemark([branch.lat, branch.lon], {}, options);
@@ -99,6 +103,7 @@ const PAGE_SCRIPT = `
     function setBranches(list, fit) {
         clusterer.removeAll();
         marks = {};
+        free = {};
         var objects = [];
         for (var i = 0; i < list.length; i++) addBranch(list[i], objects);
         if (objects.length) clusterer.add(objects);
@@ -161,8 +166,9 @@ const PAGE_SCRIPT = `
                 yandexMapDisablePoiInteractivity: true
             });
             // At street level every salon is its own marker, so a cluster never hides one for good.
+            // Not inverted: a white disc with an ink ring and a dark count (direction C: no indigo fill).
             clusterer = new ymaps.Clusterer({
-                preset: 'islands#invertedVioletClusterIcons',
+                preset: 'islands#violetClusterIcons',
                 clusterIconColor: C.accent,
                 groupByCoordinates: false,
                 clusterHasBalloon: false,
@@ -193,7 +199,8 @@ const PAGE_SCRIPT = `
 
 /**
  * The client map page: a full-bleed Yandex map (JS API 2.1, the website's version and key) with
- * the app's clustered markers and darkened tiles. Filters, the card and buttons are native.
+ * the app's clustered ink markers (a violet core = free time today) and darkened tiles. Filters,
+ * the card and buttons are native.
  */
 export function buildBranchMapHtml(config: BranchMapPageConfig): string {
     return buildYandexMapPage({
@@ -207,6 +214,8 @@ export function buildBranchMapHtml(config: BranchMapPageConfig): string {
             accent: config.accent,
             marker: markerSvgDataUrl(config.accent, config.ring),
             markerSelected: markerSvgDataUrl(config.selectedAccent, config.ring),
+            markerFree: markerSvgDataUrl(config.accent, config.ring, config.free),
+            markerSelectedFree: markerSvgDataUrl(config.selectedAccent, config.ring, config.free),
             userDot: userDotSvg(config.userDot, config.ring),
             fitMargin: config.fitMargin ?? [80, 40, 40, 40],
             timeoutMs: config.timeoutMs ?? 20000,

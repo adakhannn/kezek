@@ -95,11 +95,14 @@ describe('«Лучшие мастера»', () => {
         expect(await screen.findByText('Айбек')).toBeTruthy();
         expect(api).toHaveBeenCalledWith('/rankings?period=month&start=2026-11-01&city=osh&specialty=barber', undefined);
         expect(screen.getByText('Барбер · Ош · ноябрь 2026')).toBeTruthy();
-        expect(screen.getByText('4.9 ★ · 21 отзыв')).toBeTruthy();
+        // Direction C §5.9: «★ 4.9» in ink, the reviews in ink2; one composed label per row.
+        expect(screen.getByText('★ 4.9')).toBeTruthy();
+        expect(screen.getByLabelText('1 место, Айбек, Low Fade, ★ 4.9 · 21 отзыв, 64% клиентов возвращаются')).toBeTruthy();
         // The master ranking score counts returning clients (commit 4876c565).
         expect(screen.getAllByTestId('top-item-returning').map((node) => node.props.children)).toEqual(['64% клиентов возвращаются']);
         fireEvent.press(screen.getByLabelText('Записаться к мастеру Айбек'));
-        expect(mockNavigate).toHaveBeenCalledWith('Booking', { slug: 'low-fade', previewName: 'Low Fade', branch: 'br-1', staff: 'st-1' });
+        // The salon page on the master's branch with the master filter (no flow step in between).
+        expect(mockNavigate).toHaveBeenCalledWith('Business', { slug: 'low-fade', previewName: 'Low Fade', branch: 'br-1', staff: 'st-1' });
     });
 
     test('too few masters: «Рейтинг появится, когда наберётся больше мастеров»', async () => {

@@ -58,6 +58,7 @@ const styles = StyleSheet.create({
     title: { ...typeScale.headline, color: colors.text.primary },
     caption: { ...typeScale.caption, color: colors.text.secondary },
     action: { minHeight: MIN_TOUCH_TARGET, justifyContent: 'center', paddingHorizontal: space.xs },
-    actionText: { ...typeScale.callout, fontWeight: '600', color: colors.tone.accent.fg },
+    // Text actions are ink, weight 600 (direction C §2.1 `accent.text`; DC1 everywhere).
+    actionText: { ...typeScale.callout, fontWeight: '600', color: colors.accent.text },
     pressed: { opacity: colors.interactive.pressedOpacity },
 });

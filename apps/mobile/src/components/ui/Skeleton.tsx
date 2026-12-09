@@ -77,7 +77,7 @@ export function SkeletonCard({ lines = 3, testID }: { lines?: number; testID?: s
 }
 
 const styles = StyleSheet.create({
-    group: { backgroundColor: colors.surface.card, borderRadius: radii.lg, paddingHorizontal: space.lg },
+    group: { backgroundColor: colors.surface.card, borderRadius: radii.card, paddingHorizontal: space.lg },
     card: { paddingVertical: space.lg, gap: space.md },
     row: { flexDirection: 'row', alignItems: 'center', gap: space.md, paddingVertical: space.md },
     lines: { flex: 1, gap: space.sm },

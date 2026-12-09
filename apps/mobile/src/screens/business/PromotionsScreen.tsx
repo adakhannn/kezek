@@ -19,22 +19,16 @@ import type { RootStackParamList } from '../../navigation/types';
 import { shortAddress } from '../../utils/address';
 import { formatStaffName } from '../../utils/i18n';
 import { promotionDescription, promotionTitle, type BusinessPagePromotion } from './businessPageModel';
-import { groupPromotionsByBranch, promotionDetail, promotionPeriod, promotionTone, type PromotionTone } from './promotionsModel';
+import { groupPromotionsByBranch, promotionDetail, promotionPeriod } from './promotionsModel';
 import { useBusinessPageData } from './useBusinessPageData';
 
 type PromotionsRoute = RouteProp<RootStackParamList, 'Promotions'>;
 
-const ICONS: Record<PromotionTone, keyof typeof Ionicons.glyphMap> = {
-    visits: 'gift-outline',
-    referral: 'people-outline',
-    discount: 'pricetag-outline',
-    other: 'sparkles-outline',
-};
-
 /**
- * The website's /b/<slug>/promotions (client design §4.3): the salon's name and rating, then one
- * card per promotion in the warm `promo` tone, grouped by branch only when the salon has several.
- * One «Записаться» in the footer; the header back returns to the salon.
+ * The website's /b/<slug>/promotions (direction C §5.10): the salon's name and rating, then one card
+ * per promotion (surface, radius 12, a 40 promo-soft square with the tag icon, the title, the benefit
+ * in magenta, conditions ink2, the period ink3), grouped by branch only when the salon has several.
+ * One ink «Выбрать услуги» in the footer opens the salon page, where services are chosen.
  */
 export default function PromotionsScreen() {
     const { params } = useRoute<PromotionsRoute>();
@@ -82,7 +76,7 @@ export default function PromotionsScreen() {
     const { business, branches, promotions } = query.data;
     const groups = groupPromotionsByBranch(promotions, branches);
     const canBook = branches.length > 0;
-    const book = () => navigation.navigate('Booking', { slug: business.slug, previewName: business.name });
+    const chooseServices = () => navigation.navigate('Business', { slug: business.slug, previewName: business.name });
     const showBranches = branches.length > 1;
     let index = 0;
 
@@ -91,9 +85,9 @@ export default function PromotionsScreen() {
             testID="promotions-screen"
             refreshing={query.isRefetching}
             onRefresh={() => void query.refetch()}
-            gap={space.xxxl}
+            gap={space.xl}
             footer={canBook && groups.length > 0 ? (
-                <ActionBar primary={{ title: t('discovery.promotions.book'), onPress: book }} />
+                <ActionBar primary={{ title: t('discovery.promotions.chooseServices'), onPress: chooseServices, testID: 'promotions-choose-services' }} />
             ) : undefined}
         >
             <View style={styles.header}>
@@ -107,7 +101,7 @@ export default function PromotionsScreen() {
                     title={t('discovery.promotions.emptyTitle')}
                     message={t('discovery.promotions.emptyMessage')}
                     action={canBook ? (
-                        <Button title={t('discovery.promotions.book')} onPress={book} fullWidth />
+                        <Button title={t('discovery.promotions.chooseServices')} onPress={chooseServices} fullWidth testID="promotions-empty-choose-services" />
                     ) : undefined}
                 />
             ) : (
@@ -148,8 +142,8 @@ function PromotionCard({ promotion }: { promotion: BusinessPagePromotion }) {
     const period = promotionPeriod(promotion, t);
     return (
         <View style={styles.card} testID={`promotion-${promotion.id}`}>
-            <View style={styles.icon}>
-                <Ionicons name={ICONS[promotionTone(promotion.promotion_type)]} size={20} color={colors.tone.promo.fg} />
+            <View style={styles.icon} importantForAccessibility="no-hide-descendants" accessibilityElementsHidden>
+                <Ionicons name="pricetag-outline" size={20} color={colors.tone.promo.fg} />
             </View>
             <View style={styles.flex}>
                 <Text style={styles.cardTitle}>{title}</Text>
@@ -165,26 +159,26 @@ const styles = StyleSheet.create({
     loading: { gap: layout.itemGap },
     header: { gap: space.xs },
     business: { ...typeScale.headline, color: colors.text.primary },
-    cards: { gap: space.md },
+    cards: { gap: space.sm },
     card: {
         flexDirection: 'row',
         alignItems: 'flex-start',
         gap: space.md,
-        padding: space.lg,
-        borderRadius: radii.lg,
+        padding: space.md,
+        borderRadius: radii.card,
         backgroundColor: colors.surface.card,
     },
     icon: {
         width: 40,
         height: 40,
-        borderRadius: radii.md,
+        borderRadius: radii.chip,
         alignItems: 'center',
         justifyContent: 'center',
         backgroundColor: colors.tone.promo.bg,
     },
     flex: { flex: 1, minWidth: 0, gap: space.xs },
     cardTitle: { ...typeScale.headline, color: colors.text.primary },
-    detail: { ...typeScale.callout, fontWeight: '600', color: colors.tone.promo.fg },
+    detail: { ...typeScale.callout, color: colors.tone.promo.fg },
     description: { ...typeScale.body, color: colors.text.secondary },
-    period: { ...typeScale.caption, color: colors.text.secondary },
+    period: { ...typeScale.caption, color: colors.text.tertiary },
 });

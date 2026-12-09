@@ -7,7 +7,7 @@ import Button from '../../components/ui/Button';
 import Card from '../../components/ui/Card';
 import FeedbackBanner from '../../components/ui/FeedbackBanner';
 import { colors } from '../../constants/colors';
-import { radii, space, type Tone, typeScale } from '../../constants/theme';
+import { radii, space, tabular, type Tone, typeScale } from '../../constants/theme';
 import { translatePlural, useLanguage, type MobileI18nKey } from '../../i18n';
 import { formatTime } from '../../utils/format';
 import { getServiceName } from '../../utils/i18n';
@@ -232,11 +232,11 @@ const styles = StyleSheet.create({
         minWidth: 56,
         paddingVertical: space.sm,
         paddingHorizontal: space.xs,
-        borderRadius: radii.md,
-        backgroundColor: colors.tone.accent.bg,
+        borderRadius: radii.chip,
+        backgroundColor: colors.surface.elevated,
         alignItems: 'center',
     },
-    timeText: { ...typeScale.bodyStrong, color: colors.tone.accent.fg },
+    timeText: { ...typeScale.bodyStrong, ...tabular, color: colors.text.primary },
     entryBody: { flex: 1, minWidth: 0, gap: space.xxs },
     entryName: { ...typeScale.bodyStrong, color: colors.text.primary },
     actions: { flexDirection: 'row', flexWrap: 'wrap', gap: space.sm },

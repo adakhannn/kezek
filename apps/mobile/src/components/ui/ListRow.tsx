@@ -202,7 +202,7 @@ export function KeyValueRow({ label, value, detail, leading, onPress, accessibil
 const styles = StyleSheet.create({
     group: {
         backgroundColor: colors.surface.card,
-        borderRadius: radii.lg,
+        borderRadius: radii.card,
         paddingHorizontal: space.lg,
         overflow: 'hidden',
     },

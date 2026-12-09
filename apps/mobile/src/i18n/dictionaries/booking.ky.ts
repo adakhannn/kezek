@@ -212,6 +212,7 @@ export const bookingKy: Record<keyof typeof bookingRu, string> = {
     'booking.time.dayOff': '{day}, дем алыш',
     'booking.time.noneTwoWeeks': '2 жума алдыга орун жок',
     'booking.time.otherMaster': 'Башка чебер тандоо',
+    'booking.time.callSalon': 'Салонго чалуу',
     'booking.time.slotWithMaster': '{time}, чебер {name}',
     'booking.time.summaryRegion': 'Тандалган убакыт',
     'booking.chips.label': 'Сиздин тандооңуз',

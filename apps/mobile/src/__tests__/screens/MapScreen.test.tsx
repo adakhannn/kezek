@@ -6,7 +6,10 @@ import * as Location from 'expo-location';
 import { useNetworkState } from 'expo-network';
 
 import { apiRequest } from '../../lib/api';
-import MapScreen from '../../screens/MapScreen';
+import { createTranslate } from '../../i18n';
+import MapScreen, { mapBranchA11yLabel } from '../../screens/MapScreen';
+import { addIsoDays, homeToday } from '../../screens/home/homeAvailability';
+import { branchAvailabilityMap, mapBusinessChunks } from '../../screens/map/mapAvailability';
 import { BRANCH_MAP_SOURCE, type BranchMapCommand } from '../../screens/map/branchMapBridge';
 import { createTestQueryClient } from '../testQueryClient';
 
@@ -135,22 +138,25 @@ describe('MapScreen', () => {
         await waitFor(() => expect(lastMarkers()).toEqual(['br-1', 'br-2', 'br-3']));
     });
 
-    test('a marker tap opens the native card; its buttons book the branch, open the salon and the route', async () => {
+    test('a marker tap opens the native card; «Записаться» opens the salon page on the branch, «Маршрут» the route', async () => {
         const webView = await readyMap();
         act(() => { webView.props.onMessage(post({ type: 'select', id: 'br-1' })); });
 
         expect(screen.getByTestId('map-branch-card')).toBeTruthy();
         expect(screen.getByText('Low Fade')).toBeTruthy();
         expect(screen.getByText('Центр')).toBeTruthy();
-        expect(screen.getByText('Ош, Ленина 1')).toBeTruthy();
-        expect(screen.getByTestId('map-card-category')).toBeTruthy();
+        // The address line is in the card's label (the row itself is hidden from screen readers).
+        expect(screen.getByText('Ош, Ленина 1', { includeHiddenElements: true })).toBeTruthy();
+        expect(screen.getByLabelText('Low Fade, Центр, Ош, Ленина 1')).toBeTruthy();
+        // Direction C: no indigo category badge, the 48 thumb next to the name.
+        expect(screen.queryByTestId('map-card-category')).toBeNull();
+        expect(screen.getByTestId('map-card-thumb', { includeHiddenElements: true })).toBeTruthy();
         // The salon cover tops the card when the salon has one.
         expect(screen.getByTestId('map-card-cover-image', { includeHiddenElements: true }).props.source).toEqual({ uri: 'https://cdn.example/cover.jpg' });
 
         fireEvent.press(screen.getByTestId('map-card-book'));
-        expect(mockNavigate).toHaveBeenCalledWith('Booking', { slug: 'low-fade', branch: 'br-1', previewName: 'Low Fade' });
-        fireEvent.press(screen.getByTestId('map-card-business'));
-        expect(mockNavigate).toHaveBeenCalledWith('Business', { slug: 'low-fade', previewName: 'Low Fade' });
+        expect(mockNavigate).toHaveBeenCalledWith('Business', { slug: 'low-fade', branch: 'br-1', previewName: 'Low Fade' });
+        expect(screen.queryByTestId('map-card-business')).toBeNull();
         fireEvent.press(screen.getByTestId('map-card-route'));
         expect(Linking.openURL).toHaveBeenCalledWith(expect.stringContaining('40.513%2C72.816'));
     });
@@ -292,7 +298,7 @@ describe('MapScreen', () => {
     test('«Список» shows a row per salon; the chips filter it too', async () => {
         await openList();
         expect(rowOrder()).toEqual(['br-1', 'br-2', 'br-3']);
-        expect(screen.getByText('Парикмахерские · Центр · Ош, Ленина 1')).toBeTruthy();
+        expect(screen.getByText('Центр · Ош, Ленина 1')).toBeTruthy();
         fireEvent.press(screen.getByTestId('map-category-cat-nails'));
         expect(rowOrder()).toEqual(['br-2']);
         // The map behind the list got the same filter.
@@ -304,7 +310,7 @@ describe('MapScreen', () => {
         fireEvent.press(screen.getByTestId('map-list-row-br-1'));
         expect(screen.getByTestId('map-branch-card')).toBeTruthy();
         fireEvent.press(screen.getByTestId('map-card-book'));
-        expect(mockNavigate).toHaveBeenCalledWith('Booking', { slug: 'low-fade', branch: 'br-1', previewName: 'Low Fade' });
+        expect(mockNavigate).toHaveBeenCalledWith('Business', { slug: 'low-fade', branch: 'br-1', previewName: 'Low Fade' });
 
         fireEvent.press(screen.getByTestId('map-card-show-on-map'));
         expect(screen.queryByTestId('map-list')).toBeNull();
@@ -322,8 +328,8 @@ describe('MapScreen', () => {
 
         await waitFor(() => expect(rowOrder()).toEqual(['br-2', 'br-1', 'br-3']));
         expect(api).toHaveBeenCalledWith('/branches/nearby?lat=42.8746&lon=74.5698&limit=50');
-        expect(screen.getByText('350 м')).toBeTruthy();
-        expect(screen.getByText('1,2 км')).toBeTruthy();
+        expect(screen.getByText('Юг · 350 м')).toBeTruthy();
+        expect(screen.getByText('Центр · Ош, Ленина 1 · 1,2 км')).toBeTruthy();
         expect(screen.getByText('Сначала ближайшие к вам')).toBeTruthy();
         expect(sentCommands()).toContainEqual({ type: 'showUser', lat: 42.8746, lon: 74.5698 });
     });
@@ -364,5 +370,131 @@ describe('MapScreen', () => {
         await waitFor(() => expect(api).toHaveBeenCalledWith('/branches/nearby?lat=42.8746&lon=74.5698&limit=50'));
         fireEvent.press(screen.getByTestId('map-view-list'));
         await waitFor(() => expect(rowOrder()).toEqual(['br-2', 'br-1', 'br-3']));
+    });
+});
+
+/* ===== direction C §5.8: the nearest block from package S3 on the card, the rows and the pins ===== */
+
+describe('MapScreen — free time from S3 (M6)', () => {
+    const today = homeToday();
+    /** 14:00 in Asia/Bishkek (UTC+6) on `day`. */
+    const at14 = (day: string) => `${day}T08:00:00Z`;
+    const AVAILABILITY = {
+        day: today,
+        generatedAt: `${today}T03:00:00Z`,
+        businesses: [
+            {
+                bizId: 'biz-1', tz: 'Asia/Bishkek', hasPromotion: true,
+                nearest: { branchId: 'br-1', day: today, startAt: at14(today) },
+                branches: [{ branchId: 'br-1', status: 'ok', nearest: { day: today, startAt: at14(today) } }],
+            },
+            {
+                bizId: 'biz-2', tz: 'Asia/Bishkek', hasPromotion: false,
+                nearest: { branchId: 'br-2', day: addIsoDays(today, 1), startAt: at14(addIsoDays(today, 1)) },
+                branches: [{ branchId: 'br-2', status: 'ok', nearest: { day: addIsoDays(today, 1), startAt: at14(addIsoDays(today, 1)) } }],
+            },
+            { bizId: 'biz-3', tz: 'Asia/Bishkek', hasPromotion: false, nearest: null, branches: [{ branchId: 'br-3', status: 'ok', nearest: null }] },
+        ],
+    };
+
+    function withAvailability(answer: () => Promise<unknown>) {
+        api.mockImplementation(async (endpoint: string) => (endpoint.startsWith('/public/availability')
+            ? answer()
+            : { ok: true, data: BRANCHES }));
+    }
+
+    test('one S3 request for the businesses on the map, today, without the Authorization header', async () => {
+        withAvailability(async () => ({ ok: true, data: AVAILABILITY }));
+        await readyMap();
+        await waitFor(() => expect(api.mock.calls.some(([endpoint]) => endpoint.startsWith('/public/availability'))).toBe(true));
+        const call = api.mock.calls.find(([endpoint]) => endpoint.startsWith('/public/availability'))!;
+        expect(call[0]).toBe(`/public/availability?day=${today}&biz=biz-1%2Cbiz-2%2Cbiz-3`);
+        expect(call[1]).toEqual({ skipAuth: true });
+    });
+
+    test('pins of branches free today get the violet core; the map does not refit when only the dots arrive', async () => {
+        let release: (value: unknown) => void = () => undefined;
+        withAvailability(() => new Promise((resolve) => { release = resolve; }));
+        await readyMap();
+        act(() => { release({ ok: true, data: AVAILABILITY }); });
+        await waitFor(() => {
+            const sets = sentCommands().filter((c) => c.type === 'setBranches');
+            const last = sets[sets.length - 1];
+            expect(last.type === 'setBranches' && last.branches.find((b) => b.id === 'br-1')?.free).toBe(true);
+        });
+        const sets = sentCommands().filter((c): c is Extract<BranchMapCommand, { type: 'setBranches' }> => c.type === 'setBranches');
+        const last = sets[sets.length - 1];
+        expect(last.branches.find((b) => b.id === 'br-2')?.free).toBeUndefined();
+        expect(last.fit).toBe(false);
+        expect(sets[0].fit).toBe(true);
+    });
+
+    test('the card shows the branch nearest time and «Акция»; tomorrow and nothing in 14 days read as on home', async () => {
+        withAvailability(async () => ({ ok: true, data: AVAILABILITY }));
+        const webView = await readyMap();
+        await waitFor(() => expect(sentCommands().some((c) => c.type === 'setBranches' && c.branches.some((b) => b.free))).toBe(true));
+
+        act(() => { webView.props.onMessage(post({ type: 'select', id: 'br-1' })); });
+        expect(screen.getByText('14:00', { includeHiddenElements: true })).toBeTruthy();
+        expect(screen.getByText('сегодня', { includeHiddenElements: true })).toBeTruthy();
+        expect(screen.getByTestId('map-card-promo')).toBeTruthy();
+        expect(screen.getByLabelText('Low Fade, Центр, Ош, Ленина 1, Акция, ближайшее время сегодня 14:00')).toBeTruthy();
+
+        act(() => { webView.props.onMessage(post({ type: 'select', id: 'br-2' })); });
+        expect(screen.getByText('завтра', { includeHiddenElements: true })).toBeTruthy();
+        expect(screen.queryByTestId('map-card-promo')).toBeNull();
+
+        act(() => { webView.props.onMessage(post({ type: 'select', id: 'br-3' })); });
+        expect(screen.getByText('Нет мест на 2 недели', { includeHiddenElements: true })).toBeTruthy();
+    });
+
+    test('list rows carry the nearest block and a composed label', async () => {
+        withAvailability(async () => ({ ok: true, data: AVAILABILITY }));
+        await readyMap();
+        fireEvent.press(screen.getByTestId('map-view-list'));
+        await screen.findByTestId('map-list-rows');
+        await waitFor(() => expect(screen.getByTestId('map-list-row-br-1-nearest', { includeHiddenElements: true })).toBeTruthy());
+        expect(screen.getByTestId('map-list-row-br-1-promo')).toBeTruthy();
+        expect(screen.getByTestId('map-list-row-br-1').props.accessibilityLabel).toBe('Low Fade, Центр, Ош, Ленина 1, Акция, ближайшее время сегодня 14:00');
+        expect(screen.getByTestId('map-list-row-br-3').props.accessibilityLabel).toBe('Без страницы, Север, Ош, Масалиева 5, Нет мест на 2 недели');
+    });
+
+    test('S3 failing: no nearest blocks, no dots, the map, list and card still work', async () => {
+        withAvailability(async () => { throw new Error('503'); });
+        const webView = await readyMap();
+        await waitFor(() => expect(api.mock.calls.some(([endpoint]) => endpoint.startsWith('/public/availability'))).toBe(true));
+        expect(sentCommands().some((c) => c.type === 'setBranches' && c.branches.some((b) => b.free))).toBe(false);
+        act(() => { webView.props.onMessage(post({ type: 'select', id: 'br-1' })); });
+        expect(screen.queryByTestId('map-card-nearest', { includeHiddenElements: true })).toBeNull();
+        expect(screen.getByTestId('map-card-book')).toBeTruthy();
+        fireEvent.press(screen.getByTestId('map-view-list'));
+        expect(await screen.findByTestId('map-list-row-br-1')).toBeTruthy();
+        expect(screen.queryByTestId('map-list-row-br-1-nearest', { includeHiddenElements: true })).toBeNull();
+        expect(screen.queryByTestId('map-list-error-retry')).toBeNull();
+    });
+
+    test('pure rules: chunks of 20 sorted business ids; failed branches are left out', () => {
+        const many = Array.from({ length: 23 }, (_, i) => ({ ...BRANCHES[0], id: `b${i}`, businessId: `biz-${String(i).padStart(2, '0')}` })) as Parameters<typeof mapBusinessChunks>[0][number][];
+        const chunks = mapBusinessChunks([...many, many[0]]);
+        expect(chunks.map((chunk) => chunk.length)).toEqual([20, 3]);
+        expect(chunks[0][0]).toBe('biz-00');
+
+        const map = branchAvailabilityMap([{
+            day: today, generatedAt: '', businesses: [{
+                bizId: 'x', tz: 'Asia/Bishkek', hasPromotion: false, nearest: null,
+                branches: [{ branchId: 'ok', status: 'ok', nearest: null }, { branchId: 'down', status: 'unavailable' }],
+            }],
+        }, undefined], today);
+        expect(map.get('ok')).toEqual({ nearest: { kind: 'none' }, hasPromotion: false, freeToday: false });
+        expect(map.has('down')).toBe(false);
+    });
+
+    test('Kyrgyz: the row label says «жакынкы убакыт бүгүн 14:00» and «2 жумага орун жок»', () => {
+        const t = createTranslate('ky');
+        const branch = { ...BRANCHES[0], lat: 1, lon: 1 } as Parameters<typeof mapBranchA11yLabel>[0];
+        expect(mapBranchA11yLabel(branch, { nearest: { kind: 'time', time: '14:00', dayKind: 'today', day: today }, hasPromotion: false, freeToday: true }, '350 м', t))
+            .toBe('Low Fade, Центр, Ош, Ленина 1, 350 м, жакынкы убакыт бүгүн 14:00');
+        expect(mapBranchA11yLabel(branch, { nearest: { kind: 'none' }, hasPromotion: true, freeToday: false }, null, t))
+            .toBe('Low Fade, Центр, Ош, Ленина 1, Акция, 2 жумага орун жок');
     });
 });

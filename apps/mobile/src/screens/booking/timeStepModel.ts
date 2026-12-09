@@ -212,3 +212,18 @@ export function liveStrip(
         nowMinutes: local && local.day === day ? local.minutes : null,
     };
 }
+
+
+/**
+ * «Позвонить в салон» under «На 2 недели вперёд мест нет» with «Любой мастер» (the website's W4 rule,
+ * apps/web/src/app/b/[slug]/view.tsx): the branch phone, else the business contact phone, else its
+ * first public phone; a tel: link with digits and + only. null = no button.
+ */
+export function salonCallHref(
+    business: { contact_phone?: string | null; phones?: readonly string[] | null } | null | undefined,
+    branch: { contact_phone?: string | null } | null | undefined,
+): string | null {
+    const phone = branch?.contact_phone || business?.contact_phone || business?.phones?.[0] || null;
+    const digits = phone ? phone.replace(/[^\d+]/g, '') : '';
+    return digits ? `tel:${digits}` : null;
+}

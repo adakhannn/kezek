@@ -90,7 +90,7 @@ export default function StaffQueueBlock({ staffInfo, services, servicesLoading, 
                     onPress={() => setAdding(true)}
                     variant="outline"
                     fullWidth
-                    leadingIcon={<Ionicons name="person-add-outline" size={20} color={colors.tone.accent.fg} />}
+                    leadingIcon={<Ionicons name="person-add-outline" size={20} color={colors.text.primary} />}
                     testID="staff-queue-add"
                 />
             )}

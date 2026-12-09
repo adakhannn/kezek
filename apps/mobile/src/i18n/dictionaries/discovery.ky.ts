@@ -97,7 +97,7 @@ export const discoveryKy: Record<keyof typeof discoveryRu, string> = {
     'discovery.business.inBranches.many': '{count} филиалда',
     'discovery.promotions.emptyTitle': 'Азыр акциялар жок',
     'discovery.promotions.emptyMessage': 'Кийинчерээк кириңиз же кадимки баада жазылыңыз.',
-    'discovery.promotions.book': 'Жазылуу',
+    'discovery.promotions.chooseServices': 'Кызматтарды тандоо',
     'discovery.home.question': 'Эмне кылабыз?',
     'discovery.specialty.hair': 'Чач',
     'discovery.specialty.barber': 'Барбершоп',

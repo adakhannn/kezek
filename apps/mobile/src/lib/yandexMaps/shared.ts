@@ -45,12 +45,18 @@ export function scriptSafeJson(value: unknown): string {
         .split(String.fromCharCode(0x2029)).join('\\u2029');
 }
 
-/** The app's map pin (accent fill, light ring) as an image URL for a Yandex placemark (44x56). */
-export function markerSvgDataUrl(fill: string, ring: string): string {
+/**
+ * The app's map pin (fill, ring) as an image URL for a Yandex placemark (44x56). The centre is a
+ * ring-coloured disc; `dot` adds a core in that colour (the client map's violet «free today» dot,
+ * direction C §5.8 — on the dark disc, so it keeps its contrast on a light pin).
+ */
+export function markerSvgDataUrl(fill: string, ring: string, dot?: string): string {
     const svg =
         '<svg xmlns="http://www.w3.org/2000/svg" width="44" height="56" viewBox="0 0 44 56">' +
         `<path d="M22 54s18-17.4 18-31A18 18 0 0 0 4 23c0 13.6 18 31 18 31z" fill="${fill}" stroke="${ring}" stroke-width="3"/>` +
-        `<circle cx="22" cy="23" r="7" fill="${ring}"/></svg>`;
+        `<circle cx="22" cy="23" r="${dot ? 9 : 7}" fill="${ring}"/>` +
+        (dot ? `<circle cx="22" cy="23" r="5.5" fill="${dot}"/>` : '') +
+        '</svg>';
     return `data:image/svg+xml;charset=utf-8,${encodeURIComponent(svg)}`;
 }
 

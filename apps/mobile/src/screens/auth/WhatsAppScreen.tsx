@@ -523,7 +523,7 @@ const styles = StyleSheet.create({
         gap: space.sm,
         padding: space.md,
         marginBottom: space.lg,
-        borderRadius: radii.md,
+        borderRadius: radii.card,
         borderWidth: 1,
         borderColor: colors.tone.danger.border,
         backgroundColor: colors.tone.danger.bg,

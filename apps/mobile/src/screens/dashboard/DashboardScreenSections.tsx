@@ -102,14 +102,14 @@ export function DashboardScreenSections(props: Props) {
                 <Card variant="accent" padding="md" style={styles.businessCard}>
                     <View style={styles.businessTop}>
                         <View style={styles.businessIcon}>
-                            <Ionicons name="storefront-outline" size={22} color={colors.tone.accent.fg} />
+                            <Ionicons name="storefront-outline" size={22} color={colors.text.primary} />
                         </View>
                         <View style={styles.businessText}>
                             <Text style={styles.businessName} numberOfLines={2} accessibilityRole="header">{business.name}</Text>
                             {business.address ? <Text style={styles.businessAddress} numberOfLines={2}>{business.address}</Text> : null}
                         </View>
                     </View>
-                    {business.role ? <Badge label={t(`manager.role.${business.role}` as MobileI18nKey)} tone="accent" size="md" /> : null}
+                    {business.role ? <Badge label={t(`manager.role.${business.role}` as MobileI18nKey)} tone="neutral" size="md" /> : null}
                 </Card>
             </View>
 
@@ -131,7 +131,7 @@ export function DashboardScreenSections(props: Props) {
                                 testID={`manage-${item.key}`}
                             >
                                 <View style={styles.tileIcon}>
-                                    <Ionicons name={item.icon} size={18} color={colors.tone.accent.fg} />
+                                    <Ionicons name={item.icon} size={18} color={colors.text.primary} />
                                 </View>
                                 <Text style={styles.tileLabel} numberOfLines={2}>{t(item.label)}</Text>
                             </MotionPressable>
@@ -260,7 +260,7 @@ const styles = StyleSheet.create({
         borderRadius: radii.md,
         alignItems: 'center',
         justifyContent: 'center',
-        backgroundColor: colors.tone.accent.bg,
+        backgroundColor: colors.surface.elevated,
     },
     businessText: { flex: 1, gap: space.xxs },
     businessName: { ...typeScale.title, color: colors.text.primary },
@@ -277,7 +277,7 @@ const styles = StyleSheet.create({
         gap: space.md,
         paddingHorizontal: space.md,
         paddingVertical: space.sm,
-        borderRadius: radii.lg,
+        borderRadius: radii.card,
         backgroundColor: colors.surface.card,
     },
     tileIcon: {
@@ -286,7 +286,7 @@ const styles = StyleSheet.create({
         borderRadius: radii.sm,
         alignItems: 'center',
         justifyContent: 'center',
-        backgroundColor: colors.tone.accent.bg,
+        backgroundColor: colors.surface.elevated,
     },
     tileLabel: { ...typeScale.callout, fontWeight: '600', color: colors.text.primary, flexShrink: 1 },
     bookings: { gap: space.sm },
