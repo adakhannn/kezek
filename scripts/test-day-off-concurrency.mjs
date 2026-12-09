@@ -1,7 +1,7 @@
 // Disposable Docker PostgreSQL only (lib/explicit-schedule-postgres.mjs); no Supabase connection or credentials.
 // node scripts/test-day-off-concurrency.mjs
 //
-// 20261224090000_staff_day_off + 20261224090100_staff_day_off_rpcs (day-off contract §3, ARCH_REVIEW §10) on
+// 20261224090000_staff_day_off + 20261224090100_staff_day_off_rpcs + 20261224100000_day_off_perf (day-off contract §3, ARCH_REVIEW §10) on
 // the explicit-schedule fixture, with the foreign keys production has between businesses, branches, staff,
 // time off and bookings. private.day_off_now() reads a test clock (stubbed below) so the suite can walk the
 // window in Asia/Bishkek: W = 2099-01-05..11 (Mon..Sun), W+1 = 2099-01-12..18.
@@ -21,6 +21,9 @@
 //   - R4 sync trigger, deactivation, FK cascades on branch, staff and business delete;
 //   - boards never carry an absence reason; every refusal code is reachable; outbox worker, quiet hours and
 //     the weekly summary;
+//   - set-based planned days (20261224100000): private.schedule_planned_days equals schedule_planned_day over
+//     these fixtures (claims and absences present), the claim's narrowed recompute gives the same group, and a
+//     legacy-rule master on an absence day still links his branches (CONTRACT §11 #28);
 //   - timing of the claim checks on a 30-master group (printed).
 import assert from 'node:assert/strict';
 import { assertLiveFunctions, liveFunctionSql } from './lib/live-schema.cjs';
@@ -65,6 +68,7 @@ alter table staff_schedule_versions add constraint staff_schedule_versions_staff
     await sql(liveFunctionSql('private.tenant_reference_guard()'));
     await sql(await migration('20261224090000_staff_day_off.sql'));
     await sql(await migration('20261224090100_staff_day_off_rpcs.sql'));
+    await sql(await migration('20261224100000_day_off_perf.sql'));
     // The test clock (the chain's private.day_off_now() is now()).
     await sql(`create table private.test_clock(t timestamptz);
 insert into private.test_clock values (null);
@@ -135,7 +139,7 @@ delete from staff_day_off_profile; delete from bookings; update staff set is_act
                or not exists (select 1 from unnest(p.proconfig) c where c = 'lock_timeout=5s')
                or exists (select 1 from aclexplode(coalesce(p.proacl, acldefault('f', p.proowner))) a where a.grantee = 0))`), '0');
     assert.equal(await value(`select count(*) from pg_proc p join pg_namespace n on n.oid = p.pronamespace
-        where n.nspname = 'private' and p.proname like 'day_off%'
+        where n.nspname = 'private' and (p.proname like 'day_off%' or p.proname = 'schedule_planned_days')
           and (has_function_privilege('anon', p.oid, 'execute') or has_function_privilege('authenticated', p.oid, 'execute')
                or has_function_privilege('service_role', p.oid, 'execute'))`), '0');
 
@@ -246,29 +250,42 @@ delete from staff_day_off_profile; delete from bookings; update staff set is_act
 
     // ------------------------------------------------------------ lock order and races
     let racer = 0;
-    // Runs `first` in a transaction that sleeps before commit; once it sleeps, runs `second`.
-    async function race(first, second, sleep = 2.5) {
+    // Runs `first` in a transaction that stays open until `second` is blocked on a lock or has finished (at most
+    // `timeout` s), then reports which one it saw and commits. The database decides, not process timings:
+    // docker exec start-up under load made wall-clock checks flaky.
+    async function race(first, second, timeout = 15) {
         racer += 1;
         const name = `first_${racer}_${Date.now()}`;
-        let firstDone = 0;
-        const a = sql(`set application_name='${name}'; set role service_role; begin; ${first}; select pg_sleep(${sleep}); commit;`).finally(() => { firstDone = Date.now(); });
+        const a = sql(`set application_name='${name}'; set role service_role; begin; ${first}; reset role;
+do $w$ declare seen boolean := false; begin
+    for i in 1..${timeout * 40} loop
+        perform pg_stat_clear_snapshot();
+        exit when exists (select 1 from pg_stat_activity where application_name = '${name}_b' and wait_event_type = 'Lock');
+        seen := seen or exists (select 1 from pg_stat_activity where application_name = '${name}_b');
+        exit when seen and not exists (select 1 from pg_stat_activity where application_name = '${name}_b');
+        perform pg_sleep(0.025);
+    end loop;
+end $w$;
+select 'BLOCKED=' || exists (select 1 from pg_stat_activity where application_name = '${name}_b' and wait_event_type = 'Lock');
+commit;`);
         a.catch(() => {});
-        let sleeping = false;
-        for (let i = 0; i < 300 && !sleeping; i += 1) {
-            sleeping = await value(`select count(*) from pg_stat_activity where application_name = '${name}' and wait_event = 'PgSleep'`) === '1';
-            if (!sleeping) await delay(20);
+        let ready = false;
+        for (let i = 0; i < 300 && !ready; i += 1) {
+            ready = await value(`select count(*) from pg_stat_activity where application_name = '${name}' and wait_event = 'PgSleep'`) === '1';
+            if (!ready) await delay(20);
         }
-        assert.ok(sleeping, `the first session did not reach its sleep: ${first}`);
+        assert.ok(ready, `the first session did not reach its wait: ${first}`);
         const started = Date.now();
-        let finished = 0;
-        const b = sql(`set role service_role; ${second};`).finally(() => { finished = Date.now(); });
+        const b = sql(`set application_name='${name}_b'; set role service_role; ${second}; select pg_sleep(0.1);`);
         b.catch(() => {});
         const results = await Promise.allSettled([a, b]);
         for (const x of results) {
             assert.ok(!(x.status === 'rejected' && /deadlock detected/.test(String(x.reason?.message))), 'deadlock (40P01)');
         }
-        // waited: the second session finished only after the first committed (it was blocked on a lock).
-        return { a: results[0], b: results[1], waited: finished >= firstDone, ms: finished - started };
+        assert.equal(results[0].status, 'fulfilled', String(results[0].reason?.message));
+        const blocked = String(results[0].value).split(/\r?\n/).map((l) => l.trim()).find((l) => l.startsWith('BLOCKED='));
+        // waited: the second session was blocked on a lock the first one held.
+        return { a: results[0], b: results[1], waited: blocked === 'BLOCKED=true', ms: Date.now() - started };
     }
     const lastJson = (settled) => JSON.parse(String(settled.value).split(/\r?\n/).filter((l) => l.startsWith('{')).pop());
     const booking = (who, where, day, from = '10:00', to = '11:00', extra = '') =>
@@ -511,6 +528,46 @@ delete from staff_day_off_profile; delete from bookings; update staff set is_act
     assert.equal((await one(`create_staff_absence('${owner}','${biz}','${M3}','${N.tue}','${N.tue}',null)`)).ok, true, 'no group check with the feature off');
     assert.equal((await one(`day_off_team_board('${owner}','${biz}','${N.mon}')`)).enabled, false);
     await settings(true);
+
+    // ------------------------------------------------------------ set-based planned days (20261224100000)
+    // Parity with schedule_planned_day for every master and day of W and W+1, with a claim and an absence present.
+    r = await pick(M4, N.wed);
+    assert.equal(r.ok, true, JSON.stringify(r));
+    const parity = JSON.parse(await value(`select jsonb_build_object('total', count(*),
+        'differ', count(*) filter (where p.planned::text is distinct from schedule_planned_day(p.staff_id, p.day)::text),
+        'absent', count(*) filter (where exists (select 1 from staff_time_off t where t.staff_id = p.staff_id and t.cancelled_at is null
+                                                 and p.day between t.date_from and t.date_to)))::text
+        from private.schedule_planned_days(array(select id from staff where biz_id = '${biz}'), '${W.mon}', '${N.sun}', false) p`));
+    assert.equal(parity.differ, 0, JSON.stringify(parity));
+    assert.equal(parity.total, 8 * 14);
+    assert.ok(parity.absent >= 3, JSON.stringify(parity));
+    // With absences ignored (the links) nothing differs for these week-template masters either.
+    assert.equal(await value(`select count(*) from private.schedule_planned_days(array(select id from staff where biz_id = '${biz}'), '${W.mon}', '${N.sun}', true) p
+        where p.planned::text is distinct from schedule_planned_day(p.staff_id, p.day)::text`), '0');
+    // The claim's recompute under its locks: the links of the masters near the group give the same group and,
+    // for the group's masters, the same links as the full pass.
+    assert.equal(await value(`select array_to_string(private.day_off_group_of(private.day_off_links_near('${biz}','${N.mon}',array['${B1}','${B2}']::uuid[]), '${B1}'), ',')`),
+        [B1, B2].join(','));
+    assert.equal(await value(`select count(*) from (select * from unnest(private.day_off_links('${biz}','${N.mon}')) l where l.home_branch_id in ('${B1}','${B2}')
+        except select * from unnest(private.day_off_links_near('${biz}','${N.mon}',array['${B1}','${B2}']::uuid[]))) d`), '0');
+    assert.equal(await value(`select count(distinct staff_id) from unnest(private.day_off_links_near('${biz}','${N.mon}',array['${B3}']::uuid[]))`), '4',
+        'only the masters of branch 3 are near it');
+    // #28: a legacy-rule master of branch 3 who works Wednesdays in branch 2 links branch 3 into the group
+    // even on the Wednesday of his absence.
+    const ML = id(38);
+    await sql(`set session_replication_role = replica;
+insert into staff(id,biz_id,branch_id,user_id,is_active,full_name) values ('${ML}','${biz}','${B3}',null,true,'Легаси');
+insert into staff_schedule_rules(biz_id,staff_id,branch_id,kind,day_of_week,intervals,breaks)
+    values ('${biz}','${ML}','${B2}','weekly',3,'[{"start":"09:00","end":"18:00"}]','[]');
+insert into staff_time_off(biz_id,staff_id,date_from,date_to,created_by) values ('${biz}','${ML}','${N.wed}','${N.wed}','${owner}');
+set session_replication_role = origin;`);
+    assert.equal(await value(`select schedule_planned_day('${ML}','${N.wed}') ->> 'source'`), 'unconfigured', 'schedule_planned_day itself hides it');
+    assert.equal(await value(`select l.source || ' ' || l.branch_id || ' ' || l.has_hours from unnest(private.day_off_links('${biz}','${N.mon}')) l
+        where l.staff_id = '${ML}' and l.day = '${N.wed}'`), `legacy ${B2} true`);
+    assert.equal(await value(`select string_agg(distinct group_key, ';') from private.day_off_groups('${biz}','${N.mon}')`), [B1, B2, B3].sort().join(','));
+    await sql(`delete from staff_schedule_rules where staff_id = '${ML}'; delete from staff_time_off where staff_id = '${ML}'; delete from staff where id = '${ML}';`);
+    assert.equal(await value(`select count(distinct group_key) from private.day_off_groups('${biz}','${N.mon}')`), '2');
+    await reset();
 
     // ------------------------------------------------------------ timing: 30 masters, one group of 3 branches
     const BIZ_T = id(200);

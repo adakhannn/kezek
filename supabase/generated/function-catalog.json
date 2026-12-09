@@ -607,6 +607,26 @@
       "strict": false,
       "volatility": "s"
     },
+    "private.day_off_links_near(uuid,date,uuid[])": {
+      "arguments": "p_biz uuid, p_week_start date, p_branches uuid[]",
+      "body": "f4f24d50d58595314c497182fea77f6c",
+      "config": [
+        "search_path=pg_catalog, public"
+      ],
+      "definer": false,
+      "execute": {
+        "anon": false,
+        "authenticated": false,
+        "public": false,
+        "service_role": false
+      },
+      "kind": "f",
+      "language": "sql",
+      "owner": "postgres",
+      "result": "private.day_off_link[]",
+      "strict": false,
+      "volatility": "s"
+    },
     "private.day_off_lock_branches(uuid,uuid[])": {
       "arguments": "p_biz uuid, p_branches uuid[]",
       "body": "5fe40dbe3716115aa75043c759249451",
@@ -809,7 +829,7 @@
     },
     "private.day_off_week_links(uuid,date)": {
       "arguments": "p_biz uuid, p_week_start date",
-      "body": "7ea1748e1c88427ce3c31c48d215ec06",
+      "body": "a02832f569cdad4200e3623f0131de27",
       "config": [
         "search_path=pg_catalog, public"
       ],
@@ -1286,6 +1306,27 @@
       "result": "trigger",
       "strict": false,
       "volatility": "v"
+    },
+    "private.schedule_planned_days(uuid[],date,date,boolean)": {
+      "arguments": "p_staff uuid[], p_from date, p_to date, p_ignore_absence boolean DEFAULT false",
+      "body": "3615ef5d1dd09888a5b7d8329d6e55cc",
+      "config": [
+        "jit=off",
+        "search_path=pg_catalog, public"
+      ],
+      "definer": false,
+      "execute": {
+        "anon": false,
+        "authenticated": false,
+        "public": false,
+        "service_role": false
+      },
+      "kind": "f",
+      "language": "sql",
+      "owner": "postgres",
+      "result": "TABLE(staff_id uuid, day date, planned jsonb)",
+      "strict": false,
+      "volatility": "s"
     },
     "private.service_staff_same_business()": {
       "arguments": "",
@@ -3097,7 +3138,7 @@
     },
     "public.claim_day_off(uuid,uuid,uuid,date,text,boolean)": {
       "arguments": "p_actor uuid, p_biz uuid, p_staff uuid, p_day date, p_mode text, p_force boolean DEFAULT false",
-      "body": "caa43a52360879e3619ee655d420c6c2",
+      "body": "330a9cae32f75ccaf4498d4347cdf3c8",
       "config": [
         "lock_timeout=5s",
         "search_path=pg_catalog, public"
@@ -3689,7 +3730,7 @@
     },
     "public.day_off_board(uuid,uuid,uuid)": {
       "arguments": "p_actor uuid, p_biz uuid, p_staff uuid",
-      "body": "15e7a9002eb27caa4a19a70c619a8ad5",
+      "body": "6e1c7444d617effb7fc1d87bb01e919f",
       "config": [
         "lock_timeout=5s",
         "search_path=pg_catalog, public"

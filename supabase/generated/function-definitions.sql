@@ -620,6 +620,32 @@ AS $function$
 $function$
 ;
 
+-- signature: private.day_off_links_near(uuid,date,uuid[])
+CREATE OR REPLACE FUNCTION private.day_off_links_near(p_biz uuid, p_week_start date, p_branches uuid[])
+ RETURNS private.day_off_link[]
+ LANGUAGE sql
+ STABLE
+ SET search_path TO 'pg_catalog', 'public'
+AS $function$
+    with near as (
+        select s.id from public.staff s
+        where s.biz_id = p_biz and s.is_active
+          and (s.branch_id = any(p_branches)
+               or exists (select 1 from public.staff_schedule_versions v where v.staff_id = s.id and v.branch_id = any(p_branches)
+                          and ((v.kind = 'week' and v.effective_from <= p_week_start + 6)
+                               or (v.kind = 'day' and v.effective_from between p_week_start and p_week_start + 6)))
+               or exists (select 1 from public.staff_schedule_rules r where r.staff_id = s.id and r.is_active and r.branch_id = any(p_branches))
+               or exists (select 1 from public.staff_home_branch_changes c where c.staff_id = s.id
+                          and (c.to_branch_id = any(p_branches) or c.from_branch_id = any(p_branches))))
+    )
+    select coalesce(array_agg(row(s.id, s.branch_id, p.day, coalesce((p.planned ->> 'branch_id')::uuid, s.branch_id), p.planned ->> 'source',
+                                  coalesce(jsonb_typeof(p.planned -> 'intervals') = 'array' and jsonb_array_length(p.planned -> 'intervals') > 0, false)
+                              )::private.day_off_link order by s.id, p.day), '{}'::private.day_off_link[])
+    from public.staff s
+    join private.schedule_planned_days(array(select n.id from near n), p_week_start, p_week_start + 6, true) p on p.staff_id = s.id
+$function$
+;
+
 -- signature: private.day_off_links(uuid,date)
 CREATE OR REPLACE FUNCTION private.day_off_links(p_biz uuid, p_week_start date)
  RETURNS private.day_off_link[]
@@ -818,11 +844,11 @@ CREATE OR REPLACE FUNCTION private.day_off_week_links(p_biz uuid, p_week_start d
  STABLE
  SET search_path TO 'pg_catalog', 'public'
 AS $function$
-    select s.id, s.branch_id, g.d, coalesce((p.v ->> 'branch_id')::uuid, s.branch_id), p.v ->> 'source',
-           coalesce(jsonb_typeof(p.v -> 'intervals') = 'array' and jsonb_array_length(p.v -> 'intervals') > 0, false)
+    select s.id, s.branch_id, p.day, coalesce((p.planned ->> 'branch_id')::uuid, s.branch_id), p.planned ->> 'source',
+           coalesce(jsonb_typeof(p.planned -> 'intervals') = 'array' and jsonb_array_length(p.planned -> 'intervals') > 0, false)
     from public.staff s
-    cross join lateral (select p_week_start + i as d from generate_series(0, 6) i) g
-    cross join lateral (select public.schedule_planned_day(s.id, g.d) as v) p
+    join private.schedule_planned_days(array(select x.id from public.staff x where x.biz_id = p_biz and x.is_active),
+                                       p_week_start, p_week_start + 6, true) p on p.staff_id = s.id
     where s.biz_id = p_biz and s.is_active
 $function$
 ;
@@ -1527,6 +1553,109 @@ begin
     perform private.refresh_review_ratings(v_staff, v_branches, v_businesses);
     return null;
 end;
+$function$
+;
+
+-- signature: private.schedule_planned_days(uuid[],date,date,boolean)
+CREATE OR REPLACE FUNCTION private.schedule_planned_days(p_staff uuid[], p_from date, p_to date, p_ignore_absence boolean DEFAULT false)
+ RETURNS TABLE(staff_id uuid, day date, planned jsonb)
+ LANGUAGE sql
+ STABLE
+ SET search_path TO 'pg_catalog', 'public'
+ SET jit TO 'off'
+AS $function$
+    with sd as (
+        select s.id as sid, s.biz_id, s.branch_id as home, b.tz as raw_tz, coalesce(b.tz, 'Asia/Bishkek') as tz, g.g::date as d
+        from public.staff s
+        join public.businesses b on b.id = s.biz_id
+        cross join generate_series(p_from::timestamp, p_to::timestamp, interval '1 day') g(g)
+        where s.id = any(p_staff)
+    ), resolved as (
+        select sd.sid, sd.d, sd.biz_id,
+               jsonb_build_object('date', sd.d, 'branch_id', sd.home, 'tz', sd.tz, 'source', 'unconfigured',
+                                  'intervals', '[]'::jsonb, 'breaks', '[]'::jsonb) as base,
+               dv.found as dv_found, dv.days -> 'day' as dv_day, dv.branch_id as dv_branch,
+               coalesce(dv.found and coalesce(dv.days -> 'day' ->> 'use_regular', 'false') = 'true', false) as regular_day,
+               wv.found as wv_found, wv.days -> (extract(isodow from sd.d)::int::text) as wv_day, wv.branch_id as wv_branch,
+               exists (select 1 from public.staff_schedule_rules r where r.staff_id = sd.sid and r.is_active
+                       and ((r.kind = 'date' and r.date_on = sd.d) or (r.kind = 'range' and sd.d between r.date_from and r.date_to))) as dr_rule,
+               lg.legacy,
+               case when lg.legacy is not null
+                         and not exists (select 1 from public.staff_schedule_rules r where r.staff_id = sd.sid and r.is_active
+                                         and r.kind = 'weekly' and r.day_of_week = extract(dow from sd.d)::int)
+                         and exists (select 1 from public.staff_home_branch_changes c where c.staff_id = sd.sid)
+                    then lg.legacy || jsonb_build_object('branch_id', coalesce(
+                        (select c.to_branch_id from public.staff_home_branch_changes c
+                          where c.staff_id = sd.sid and c.effective_on <= sd.d order by c.effective_on desc, c.id desc limit 1),
+                        (select c.from_branch_id from public.staff_home_branch_changes c
+                          where c.staff_id = sd.sid order by c.effective_on, c.id limit 1)))
+                    else lg.legacy end as legacy_home
+        from sd
+        left join lateral (
+            select true as found, v.days, v.branch_id from public.staff_schedule_versions v
+            where v.staff_id = sd.sid and v.kind = 'day' and v.effective_from = sd.d
+            order by v.revision desc limit 1
+        ) dv on true
+        left join lateral (
+            select true as found, v.days, v.branch_id from public.staff_schedule_versions v
+            where v.staff_id = sd.sid and v.kind = 'week' and v.effective_from <= sd.d
+            order by v.effective_from desc, v.revision desc limit 1
+        ) wv on true
+        -- resolve_staff_day_legacy(staff, day) as jsonb {branch_id, tz, intervals, breaks}, null when it returns no row.
+        left join lateral (
+            select case
+                when not p_ignore_absence and exists (select 1 from public.staff_time_off t where t.staff_id = sd.sid
+                        and t.cancelled_at is null and sd.d between t.date_from and t.date_to) then null
+                when ru.found then jsonb_build_object('branch_id', ru.branch_id, 'tz', coalesce(ru.tz, sd.raw_tz, 'Asia/Bishkek'),
+                        'intervals', coalesce(ru.intervals, '[]'::jsonb), 'breaks', coalesce(ru.breaks, '[]'::jsonb))
+                when sd.home is not null and wh.intervals is not null then jsonb_build_object('branch_id', sd.home,
+                        'tz', coalesce(sd.raw_tz, 'Asia/Bishkek'), 'intervals', wh.intervals, 'breaks', coalesce(wh.breaks, '[]'::jsonb))
+                end as legacy
+            from (select 1) one
+            left join lateral (
+                select true as found, r.branch_id, r.tz, r.intervals, r.breaks from public.staff_schedule_rules r
+                where r.staff_id = sd.sid and r.is_active
+                  and ((r.kind = 'date' and r.date_on = sd.d) or (r.kind = 'range' and sd.d between r.date_from and r.date_to)
+                       or (r.kind = 'weekly' and r.day_of_week = extract(dow from sd.d)::int))
+                order by case r.kind when 'date' then 3 when 'range' then 2 else 1 end desc, r.priority desc, r.created_at desc
+                limit 1
+            ) ru on true
+            left join lateral (
+                select w.intervals, w.breaks from public.working_hours w
+                where w.staff_id = sd.sid and w.day_of_week = extract(dow from sd.d)::int and w.biz_id = sd.biz_id limit 1
+            ) wh on true
+        ) lg on true
+    ), picked as (
+        -- schedule_planned_day's branches in order; bind = the result goes through schedule_bound_to_branch.
+        select r.sid, r.d, r.biz_id,
+               case when r.dv_found and not r.regular_day then r.base || r.dv_day || jsonb_build_object('branch_id', r.dv_branch, 'source', 'day')
+                    when not r.regular_day and r.dr_rule and r.legacy is not null then r.base || r.legacy || '{"source":"legacy"}'::jsonb
+                    when r.wv_found then r.base || r.wv_day || jsonb_build_object('branch_id', r.wv_branch, 'source', 'week')
+                    when r.legacy is not null then r.base || r.legacy_home || '{"source":"legacy"}'::jsonb
+                    else r.base end as v,
+               coalesce(r.dv_found and not r.regular_day, false)
+                   or (not (not r.regular_day and r.dr_rule and r.legacy is not null) and coalesce(r.wv_found, false)) as bind
+        from resolved r
+    )
+    -- schedule_bound_to_branch inline: the master's intervals cut to the branch's open hours, both breaks.
+    select p.sid, p.d,
+           case when not p.bind then p.v
+                when h.found is null then p.v || jsonb_build_object('intervals', '[]'::jsonb, 'breaks', '[]'::jsonb)
+                else p.v || jsonb_build_object('intervals', h.effective,
+                                               'breaks', coalesce(p.v -> 'breaks', '[]'::jsonb) || coalesce(h.breaks, '[]'::jsonb)) end
+    from picked p
+    left join lateral (
+        select true as found, wh.breaks,
+               (select coalesce(jsonb_agg(jsonb_build_object('start', x.a, 'end', x.z) order by x.a), '[]'::jsonb)
+                from (select greatest(s ->> 'start', o ->> 'start') as a, least(s ->> 'end', o ->> 'end') as z
+                      from jsonb_array_elements(p.v -> 'intervals') s cross join jsonb_array_elements(wh.intervals) o
+                      where greatest(s ->> 'start', o ->> 'start') < least(s ->> 'end', o ->> 'end')) x) as effective
+        from public.branch_working_hours wh
+        join public.branches b on b.id = wh.branch_id and b.is_active
+        where p.bind and wh.biz_id = p.biz_id and wh.branch_id = (p.v ->> 'branch_id')::uuid
+          and wh.day_of_week = extract(dow from p.d)::int
+        limit 1
+    ) h on true
 $function$
 ;
 
@@ -5281,13 +5410,14 @@ begin
     select * into st from public.staff where id = p_staff and biz_id = p_biz;
     if not found then raise exception using errcode = 'P0002', message = 'DAY_OFF_NOT_FOUND'; end if;
     -- 4. Locks: the group G0 of the week (no locks) -> its lock rows in branch_id order -> the staff row ->
-    --    the group G1 again; a group that grew meanwhile is stale (the website retries once).
+    --    the group G1 again; a group that grew meanwhile is stale (the website retries once). G1 is computed from the
+    --    links of the masters who can link into G0 only (private.day_off_links_near): same G1 whenever G1 <@ G0.
     v_week := private.day_off_week_start(p_day);
     v_g0 := private.day_off_group_of(private.day_off_links(p_biz, v_week), st.branch_id);
     perform private.day_off_lock_branches(p_biz, v_g0);
     select * into st from public.staff where id = p_staff and biz_id = p_biz for update;
     if not found then raise exception using errcode = 'P0002', message = 'DAY_OFF_NOT_FOUND'; end if;
-    v_links := private.day_off_links(p_biz, v_week);
+    v_links := private.day_off_links_near(p_biz, v_week, v_g0);
     v_g1 := private.day_off_group_of(v_links, st.branch_id);
     if not (v_g1 <@ v_g0) then return jsonb_build_object('ok', false, 'error', 'DAY_OFF_STALE'); end if;
     -- 5. Actor.
@@ -6998,7 +7128,7 @@ begin
                        'can_cancel', x.state = 'mine' and v_enabled and v_editable) as cell
             from (select v_week + i as d from generate_series(0, 6) i) dd
             left join public.staff_day_off_claims c on c.staff_id = p_staff and c.status = 'active' and c.day = dd.d
-            left join lateral (select oc.occupants, oc.total from private.day_off_occupancy(p_biz, v_links, coalesce(v_group, '{}'), dd.d, dd.d, p_staff) oc) o on true
+            left join private.day_off_occupancy(p_biz, v_links, coalesce(v_group, '{}'), v_week, v_week + 6, p_staff) o on o.day = dd.d
             cross join lateral (select public.schedule_effective_day(p_staff, dd.d) as e) eff
             cross join lateral (select count(*)::int as n from public.bookings b
                                 where b.staff_id = p_staff and b.biz_id = p_biz and b.end_at > now()
