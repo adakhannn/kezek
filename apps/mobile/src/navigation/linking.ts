@@ -80,6 +80,20 @@ export const linking: LinkingOptions<RootStackParamList> = {
             },
             // A review request (push { type: 'review_request', token } or the /r/<token> link of an
             // e-mail or message): the anonymous review screen. kezek://review/<token> is the same.
+            // Day-off pushes ({ type: 'day_off', event, bizId, staffId }, day-off CONTRACT §5): the master's
+            // «Выходные» as the card the push names, or the manager's «Выходные команды» of that business.
+            StaffDaysOff: {
+                path: 'days-off/:staffId?',
+                parse: {
+                    staffId: (staffId: string) => staffId,
+                },
+            },
+            ManageDaysOff: {
+                path: 'manage-days-off/:bizId',
+                parse: {
+                    bizId: (bizId: string) => bizId,
+                },
+            },
             ReviewRequest: {
                 path: 'r/:token',
                 alias: ['review/:token'],

@@ -54,6 +54,16 @@ describe('links resolve to the public screens (C1)', () => {
         expect(routesOf('queue/abc')?.[1]).toEqual({ name: 'QueueLink', params: { bookingId: 'abc' } });
     });
 
+    test('day-off links open «Выходные» of a master and «Выходные команды» of a manager (day-off CONTRACT §5)', () => {
+        const id = '0e1f2a3b-4c5d-4e6f-8a9b-0c1d2e3f4a5b';
+        expect(routesOf(`days-off/${id}`)).toEqual([
+            { name: 'Main', params: undefined },
+            { name: 'StaffDaysOff', params: { staffId: id } },
+        ]);
+        expect(routesOf('days-off')?.[1]?.name).toBe('StaffDaysOff');
+        expect(routesOf(`manage-days-off/${id}`)?.[1]).toEqual({ name: 'ManageDaysOff', params: { bizId: id } });
+    });
+
     test('a business, its booking flow and a booking keep the home screen under them', () => {
         expect(routesOf('b/salon')).toEqual([
             { name: 'Main', params: undefined },

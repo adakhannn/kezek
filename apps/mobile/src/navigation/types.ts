@@ -47,6 +47,11 @@ export type RootStackParamList = {
     ShiftQuick: undefined;
     /** The master's own working hours, this week and next (S3). */
     StaffSchedule: undefined;
+    /**
+     * «Выходные» of the master (day-off CONTRACT §5): next week's days to pick, this week read-only.
+     * staffId: the card a day-off push names (kezek://days-off/<staffId>); absent = the current card.
+     */
+    StaffDaysOff: { staffId?: string } | undefined;
     /** Business management (screens/manage/catalog): the website's /dashboard/services, /branches, /settings. */
     ManageServices: ManageRouteParams;
     /** No serviceId: a new service. */
@@ -111,6 +116,13 @@ export type RootStackParamList = {
     ManageBillingInvoices: ManageRouteParams;
     /** «Я оплатил» for an open invoice. */
     ManageBillingReport: ManageRouteParams & { invoiceId: string };
+    /**
+     * «Выходные команды» (day-off CONTRACT §4, the website's /dashboard/staff/days-off): the group calendar
+     * W−1..W+1, conflicts, modes and quotas, settings. kezek://manage-days-off/<bizId> of a manager push.
+     */
+    ManageDaysOff: ManageRouteParams;
+    /** The day-off log of one week (weekStart: a Monday; absent = the server's default, next week). */
+    ManageDaysOffLog: ManageRouteParams & { weekStart?: string };
 };
 
 export type MainTabParamList = {

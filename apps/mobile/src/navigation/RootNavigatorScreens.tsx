@@ -23,6 +23,7 @@ import MapScreen from '../screens/MapScreen';
 import ShiftsScreen from '../screens/ShiftsScreen';
 import ShiftQuickScreen from '../screens/ShiftQuickScreen';
 import StaffScheduleScreen from '../screens/StaffScheduleScreen';
+import StaffDaysOffScreen from '../screens/staffDaysOff/StaffDaysOffScreen';
 import ManageStaffDetailScreen from '../screens/manageStaff/ManageStaffDetailScreen';
 import ManageStaffFinanceScreen from '../screens/manageStaff/ManageStaffFinanceScreen';
 import ManageStaffFinanceStatsScreen from '../screens/manageStaff/ManageStaffFinanceStatsScreen';
@@ -50,6 +51,8 @@ import ManageBookingDetailsScreen from '../screens/manage/bookings/ManageBooking
 import ManageBookingsScreen from '../screens/manage/bookings/ManageBookingsScreen';
 import ManageFinanceScreen from '../screens/manage/finance/ManageFinanceScreen';
 import ManageFinanceStaffScreen from '../screens/manage/finance/ManageFinanceStaffScreen';
+import ManageDaysOffLogScreen from '../screens/manageDaysOff/ManageDaysOffLogScreen';
+import ManageDaysOffScreen from '../screens/manageDaysOff/ManageDaysOffScreen';
 import ManageCashReportScreen from '../screens/manage/finance/ManageCashReportScreen';
 import ManageOverviewScreen from '../screens/manage/overview/ManageOverviewScreen';
 import ManageRoleApplicationsScreen from '../screens/manage/roleApplications/ManageRoleApplicationsScreen';
@@ -75,6 +78,7 @@ const GuardedBookingDetailsScreen = withSessionGate(BookingDetailsScreen, 'booki
 const GuardedShiftsScreen = withSessionGate(withStaffRouteGuard(ShiftsScreen), 'workspace');
 const GuardedShiftQuickScreen = withSessionGate(withStaffRouteGuard(ShiftQuickScreen), 'workspace');
 const GuardedStaffScheduleScreen = withSessionGate(withStaffRouteGuard(StaffScheduleScreen), 'workspace');
+const GuardedStaffDaysOffScreen = withSessionGate(withStaffRouteGuard(StaffDaysOffScreen), 'workspace');
 // Business management (the website's /dashboard/services, /branches, /settings); the server checks the role.
 const GuardedServicesScreen = withSessionGate(ServicesScreen, 'workspace');
 const GuardedServiceEditScreen = withSessionGate(ServiceEditScreen, 'workspace');
@@ -191,6 +195,9 @@ const MANAGE_OPS_SCREENS = [
     { name: 'ManageBillingInvoice', component: withSessionGate(ManageBillingInvoiceScreen, 'workspace'), title: 'billing.nav.invoice' },
     { name: 'ManageBillingInvoices', component: withSessionGate(ManageBillingInvoicesScreen, 'workspace'), title: 'billing.nav.invoices' },
     { name: 'ManageBillingReport', component: withSessionGate(ManageBillingReportScreen, 'workspace'), title: 'billing.nav.report' },
+    // «Выходные команды» (day-off CONTRACT §4): the server checks the manager role; the board answers 503 while the feature is off.
+    { name: 'ManageDaysOff', component: withSessionGate(ManageDaysOffScreen, 'workspace'), title: 'manageDaysOff.title' },
+    { name: 'ManageDaysOffLog', component: withSessionGate(ManageDaysOffLogScreen, 'workspace'), title: 'manageDaysOff.log' },
 ] as const;
 
 export const rootStackScreenOptions: NativeStackNavigationOptions =
@@ -320,6 +327,15 @@ export function AppStackScreens(Stack: RootStack, t: Translate) {
                     ...detailStackScreenOptions,
                     title: t('staff.schedule.title'),
                     headerTitle: createNavigationHeaderTitle(t('staff.schedule.title'), t('nav.eyebrow.workspace')),
+                }}
+            />
+            <Stack.Screen
+                name="StaffDaysOff"
+                component={GuardedStaffDaysOffScreen}
+                options={{
+                    ...detailStackScreenOptions,
+                    title: t('staffDaysOff.title'),
+                    headerTitle: createNavigationHeaderTitle(t('staffDaysOff.title'), t('nav.eyebrow.workspace')),
                 }}
             />
             <Stack.Screen

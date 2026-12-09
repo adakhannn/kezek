@@ -15,6 +15,7 @@ import {
     readPushEnabled,
     readPushRegistration,
     subscribeToNotificationTaps,
+    subscribeToDayOffPushes,
     subscribeToQueuePushes,
     syncPushRegistration,
     unregisterPushTokenOnSignOut,
@@ -213,6 +214,40 @@ describe('a tapped notification opens the booking', () => {
         expect(bookingUrlFromNotification(queue('queue_called', null))).toBeNull();
         // Unknown types keep being ignored unless they carry a booking.
         expect(bookingUrlFromNotification(response({ type: 'something_else' }))).toBeNull();
+    });
+
+    test('a day-off push opens «Выходные» of the named card, or «Выходные команды» of the business (day-off CONTRACT §5)', () => {
+        const STAFF_ID = '0e1f2a3b-4c5d-4e6f-8a9b-0c1d2e3f4a5b';
+        const dayOff = (event: string, extra: Record<string, unknown> = {}) => response({ type: 'day_off', event, bizId: BOOKING_ID, day: '2026-12-18', ...extra });
+        for (const event of ['day_freed', 'assigned_by_manager', 'released_by_manager', 'frozen_week_changed']) {
+            expect(bookingUrlFromNotification(dayOff(event, { staffId: STAFF_ID }))).toBe(`kezek://days-off/${STAFF_ID}`);
+        }
+        // To a manager (no staffId): the weekly summary and a frozen week change open the team board.
+        expect(bookingUrlFromNotification(dayOff('weekly_summary'))).toBe(`kezek://manage-days-off/${BOOKING_ID}`);
+        expect(bookingUrlFromNotification(dayOff('frozen_week_changed'))).toBe(`kezek://manage-days-off/${BOOKING_ID}`);
+        // A newer event lands on the same screens; ids are never copied into a path unchecked.
+        expect(bookingUrlFromNotification(dayOff('something_new', { staffId: STAFF_ID }))).toBe(`kezek://days-off/${STAFF_ID}`);
+        expect(bookingUrlFromNotification(dayOff('day_freed', { staffId: '../cabinet' }))).toBe(`kezek://manage-days-off/${BOOKING_ID}`);
+        expect(bookingUrlFromNotification(response({ type: 'day_off', event: 'weekly_summary', bizId: 'x/../y' }))).toBeNull();
+        // A booking id in a day-off push never turns it into a booking link.
+        expect(bookingUrlFromNotification(dayOff('weekly_summary', { bookingId: BOOKING_ID }))).toBe(`kezek://manage-days-off/${BOOKING_ID}`);
+    });
+
+    test('a day-off push that arrives while the app is open refreshes the day-off screens; other pushes do not', () => {
+        let received: ((notification: unknown) => void) | undefined;
+        const remove = jest.fn();
+        jest.mocked(Notifications.addNotificationReceivedListener).mockImplementationOnce(((callback: (notification: unknown) => void) => {
+            received = callback;
+            return { remove };
+        }) as never);
+        const listener = jest.fn();
+        const unsubscribe = subscribeToDayOffPushes(listener);
+        received?.({ request: { content: { data: { type: 'queue' } } } });
+        expect(listener).not.toHaveBeenCalled();
+        received?.({ request: { content: { data: { type: 'day_off', event: 'day_freed' } } } });
+        expect(listener).toHaveBeenCalledTimes(1);
+        unsubscribe();
+        expect(remove).toHaveBeenCalled();
     });
 
     test('a queue push that arrives while the app is open refreshes the ticket; other pushes do not', () => {

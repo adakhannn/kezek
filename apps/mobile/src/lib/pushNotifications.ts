@@ -218,7 +218,19 @@ const REVIEW_TOKEN = /^[A-Za-z0-9_-]{43}$/;
 const CLIENT_QUEUE_EVENTS = new Set(['queue_next', 'queue_called', 'queue_closed']);
 
 /**
- * The link of a tapped notification: a review request ({ type: 'review_request', bookingId, token })
+ * A day-off push ({ type: 'day_off', event, bizId, staffId?, day? }, day-off CONTRACT §5). staffId is the
+ * recipient's own card for the master events (day_freed, assigned/released by the manager, a frozen week
+ * change about them): «Выходные» as that card. Without it (weekly_summary, frozen_week_changed to another
+ * manager) the business's «Выходные команды». The event itself is not needed for the route, so an event
+ * of a newer server lands on the same screens.
+ */
+function dayOffUrl(bizId: string, staffId: unknown): string | null {
+    if (typeof staffId === 'string' && UUID.test(staffId)) return `kezek://days-off/${staffId}`;
+    return UUID.test(bizId) ? `kezek://manage-days-off/${bizId}` : null;
+}
+
+/**
+ * The link of a tapped notification: a day-off push opens «Выходные» (day-off CONTRACT §5); a review request ({ type: 'review_request', bookingId, token })
  * opens its review screen, not the booking; a live queue push opens the queue (queue_joined) or the client's ticket; a
  * booking push ({ bookingId, type }) opens the booking, a tariff
  * reminder ({ type: 'billing', bizId }) the «Тариф» screen of that business; anything else, nothing.
@@ -242,8 +254,9 @@ export function bookingUrlFromNotification(response: Notifications.NotificationR
         }
         return `kezek://booking/${bookingId}`;
     }
-    if (UUID.test(bookingId)) return `kezek://booking/${bookingId}`;
     const bizId = typeof data?.bizId === 'string' ? data.bizId : '';
+    if (data?.type === 'day_off') return dayOffUrl(bizId, (data as { staffId?: unknown }).staffId);
+    if (UUID.test(bookingId)) return `kezek://booking/${bookingId}`;
     return data?.type === 'billing' && UUID.test(bizId) ? `kezek://billing/${bizId}` : null;
 }
 
@@ -274,6 +287,16 @@ export function subscribeToQueuePushes(listener: () => void): () => void {
     const subscription = Notifications.addNotificationReceivedListener((notification) => {
         const data = notification?.request?.content?.data as { type?: unknown } | undefined;
         if (data?.type === 'queue') listener();
+    });
+    return () => subscription.remove();
+}
+
+/** A day-off push that arrived while the app is open: the day-off screens read their board again. */
+export function subscribeToDayOffPushes(listener: () => void): () => void {
+    if (typeof Notifications.addNotificationReceivedListener !== 'function') return () => undefined;
+    const subscription = Notifications.addNotificationReceivedListener((notification) => {
+        const data = notification?.request?.content?.data as { type?: unknown } | undefined;
+        if (data?.type === 'day_off') listener();
     });
     return () => subscription.remove();
 }

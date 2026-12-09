@@ -56,6 +56,7 @@ describe('plural forms', () => {
             'ratings.reviews',
             'staff.shiftQuick.operationsQueued',
             'staff.shifts.clientsCount',
+            'staffDaysOff.bookings',
         ]);
         for (const base of bases) {
             const keys = FORMS.map((form) => `${base}.${form}` as MobileI18nKey);
