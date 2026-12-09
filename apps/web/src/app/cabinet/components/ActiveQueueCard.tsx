@@ -18,7 +18,7 @@ export default function ActiveQueueCard() {
     const time = ticketTime(entry);
     return (
         <Link href={`/cabinet/queue?entry=${encodeURIComponent(entry.id)}`} className="block" data-testid="active-queue-card" aria-label={`${t('queue.client.openTicket')}: ${t('queue.client.card.hint')}`}>
-            <Card variant="elevated" padding="lg" className={entry.status === 'called' ? 'border-[var(--accent-primary)] bg-[var(--surface-emphasis)]' : undefined}>
+            <Card tone="client" variant="elevated" padding="lg" className={entry.status === 'called' ? 'border-[var(--accent-primary)] bg-[var(--surface-emphasis)]' : undefined}>
                 <div className="flex flex-wrap items-start justify-between gap-3">
                     <div className="min-w-0">
                         <p className="type-section-title text-[var(--text-primary)]">{ticketHeadline(entry, t, locale)}</p>

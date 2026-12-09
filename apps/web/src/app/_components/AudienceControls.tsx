@@ -202,7 +202,7 @@ export function AudienceCatalogEmpty({ audience, signedIn }: { audience: ClientA
 export function AudienceSalonHint({ side, onSwitch }: { side: ClientAudience; onSwitch: (value: ClientAudience) => void }) {
     const { t } = useLanguage();
     return (
-        <Card variant="default" padding="md" data-testid="audience-salon-hint" className="space-y-3">
+        <Card tone="client" variant="default" padding="md" data-testid="audience-salon-hint" className="space-y-3">
             <div>
                 <h3 className="type-section-title text-[var(--text-primary)]">
                     {t(side === 'women' ? 'audience.salon.women' : 'audience.salon.men')}

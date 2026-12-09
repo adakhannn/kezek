@@ -6,8 +6,6 @@ export const cabinetRu = {
     'cabinet.bookings.auth.title': 'Войдите, чтобы посмотреть записи',
     'cabinet.bookings.reschedule.title': 'Перенести запись',
     'cabinet.bookings.reschedule.description': 'Мастер, филиал и услуги останутся прежними.',
-    'cabinet.bookings.reschedule.day': 'День',
-    'cabinet.bookings.reschedule.time': 'Время',
     'cabinet.bookings.reschedule.loading': 'Загружаем свободное время...',
     'cabinet.bookings.reschedule.loadError': 'Не удалось загрузить свободное время.',
     'cabinet.bookings.reschedule.retry': 'Повторить',

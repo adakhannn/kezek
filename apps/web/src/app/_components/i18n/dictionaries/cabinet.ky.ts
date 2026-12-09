@@ -6,8 +6,6 @@ export const cabinetKy = {
     'cabinet.bookings.auth.title': 'Жазылыштарды көрүү үчүн кириңиз',
     'cabinet.bookings.reschedule.title': 'Жазылууну жылдыруу',
     'cabinet.bookings.reschedule.description': 'Чебер, филиал жана кызматтар ошол эле бойдон калат.',
-    'cabinet.bookings.reschedule.day': 'Күн',
-    'cabinet.bookings.reschedule.time': 'Убакыт',
     'cabinet.bookings.reschedule.loading': 'Бош убакыт жүктөлүүдө...',
     'cabinet.bookings.reschedule.loadError': 'Бош убакытты жүктөө мүмкүн болгон жок.',
     'cabinet.bookings.reschedule.retry': 'Кайталоо',

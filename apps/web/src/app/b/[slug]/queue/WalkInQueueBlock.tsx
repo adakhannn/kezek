@@ -65,7 +65,7 @@ export function WalkInQueueBlock({
     const signInHref = `/auth/sign-in?redirect=${encodeURIComponent(`/b/${slug}?${QUEUE_OPEN_PARAM}=1`)}`;
 
     return (
-        <Card variant="elevated" padding="lg" id="queue" data-testid="walk-in-queue-block">
+        <Card tone="client" variant="elevated" padding="lg" id="queue" data-testid="walk-in-queue-block">
             <div className="flex flex-wrap items-start justify-between gap-3">
                 <div className="min-w-0 flex-1">
                     <h2 className="type-section-title text-[var(--text-primary)]">{t('queue.workspace.title', 'Живая очередь')}</h2>

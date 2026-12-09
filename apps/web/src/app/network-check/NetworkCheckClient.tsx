@@ -148,7 +148,7 @@ export default function NetworkCheckClient() {
                 {verdictText(verdict)}
             </div>
 
-            <Card padding="none">
+            <Card tone="client" padding="none">
                 <ul className="divide-y divide-[var(--border-subtle)]">
                     {rows.map((row) => {
                         const result = results[row.id];
@@ -192,7 +192,7 @@ export default function NetworkCheckClient() {
                 </ul>
             </Card>
 
-            <Card padding="sm">
+            <Card tone="client" padding="sm">
                 <h2 className="mb-1 text-sm font-semibold">{t('networkCheck.device.title', 'Устройство')}</h2>
                 {device ? (
                     <dl className="grid grid-cols-[auto_1fr] gap-x-3 gap-y-0.5 text-xs">

@@ -495,7 +495,7 @@ export default function ProfileForm() {
                 onDismissError={() => setError(null)}
             />
 
-            <Card variant="default" padding="lg" className="space-y-4">
+            <Card tone="client" variant="default" padding="lg" className="space-y-4">
                 <div className="flex flex-col gap-3 lg:flex-row lg:items-start lg:justify-between">
                     <div className="min-w-0">
                         <h3 className="type-section-title text-[var(--text-primary)]">
@@ -545,7 +545,7 @@ export default function ProfileForm() {
             </Card>
 
             {!profile.phone && (
-                <Card
+                <Card tone="client"
                     variant="outlined"
                     padding="sm"
                     className="border-transparent bg-[var(--status-warning-soft)] text-[var(--text-primary)]"
@@ -566,7 +566,7 @@ export default function ProfileForm() {
                 </Card>
             )}
 
-            <Card variant="default" padding="lg" className="space-y-4">
+            <Card tone="client" variant="default" padding="lg" className="space-y-4">
                 <div>
                     <h3 className="type-section-title text-[var(--text-primary)]">
                         {t('cabinet.profile.connections.title', 'Способы входа')}
@@ -734,7 +734,7 @@ export default function ProfileForm() {
                 </p>
             </Card>
 
-            <Card variant="default" padding="lg" className="space-y-4">
+            <Card tone="client" variant="default" padding="lg" className="space-y-4">
                 <div>
                     <h3 className="type-section-title text-[var(--text-primary)]">
                         {t('cabinet.profile.notifications.title', 'Уведомления о бронированиях')}
@@ -983,7 +983,7 @@ export default function ProfileForm() {
                                 />
                             </div>
                             {error?.includes('уже привязан') && (
-                                <Card
+                                <Card tone="client"
                                     variant="outlined"
                                     padding="sm"
                                     className="border-transparent bg-[var(--status-warning-soft)]"
@@ -1029,7 +1029,7 @@ export default function ProfileForm() {
                 <AccountDeletionPanel />
             </div>
 
-            <Card variant="elevated" padding="md" className="sticky bottom-4 z-10 border border-[var(--border-subtle)] bg-[var(--surface-card)]">
+            <Card tone="client" variant="elevated" padding="md" className="sticky bottom-4 z-10 border border-[var(--border-subtle)] bg-[var(--surface-card)]">
                 <div className="flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between">
                     <div>
                         <p className="type-label text-[var(--text-primary)]">

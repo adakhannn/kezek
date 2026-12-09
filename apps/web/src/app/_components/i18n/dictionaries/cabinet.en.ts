@@ -6,8 +6,6 @@ export const cabinetEn = {
     'cabinet.bookings.auth.title': 'Sign in to view bookings',
     'cabinet.bookings.reschedule.title': 'Reschedule booking',
     'cabinet.bookings.reschedule.description': 'The master, branch and services stay the same.',
-    'cabinet.bookings.reschedule.day': 'Day',
-    'cabinet.bookings.reschedule.time': 'Time',
     'cabinet.bookings.reschedule.loading': 'Loading free times...',
     'cabinet.bookings.reschedule.loadError': 'Could not load free times.',
     'cabinet.bookings.reschedule.retry': 'Retry',

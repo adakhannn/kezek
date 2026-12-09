@@ -53,7 +53,7 @@ export default async function BusinessRoleApplicationChooserPage() {
             <div className="grid gap-5 md:grid-cols-2">
                 {cards.map((card) => (
                     <Link key={card.href} href={card.href} className="group block">
-                        <Card
+                        <Card tone="client"
                             variant="elevated"
                             padding="lg"
                             className="h-full transition group-hover:border-[var(--border-strong)]"

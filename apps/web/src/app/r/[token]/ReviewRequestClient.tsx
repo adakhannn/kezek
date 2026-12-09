@@ -85,7 +85,7 @@ export function ReviewRequestClient({ token, initial }: { token: string; initial
     if (phase === 'invalid' || initial.state === 'invalid') {
         return (
             <div className="mx-auto w-full max-w-[32rem] px-4 py-10">
-                <Card variant="elevated" padding="lg" data-testid="review-request-invalid">
+                <Card tone="client" variant="elevated" padding="lg" data-testid="review-request-invalid">
                     <h1 className="type-section-title text-[var(--text-primary)]">{t('ratings.reviewRequest.invalidTitle', 'Ссылка больше не действует')}</h1>
                     <p className="type-body mt-2 text-[var(--text-secondary)]">{t('ratings.reviewRequest.invalidHint', 'Возможно, она устарела или отзыв уже оставлен.')}</p>
                     <Link href="/" className="type-label mt-4 inline-block text-[var(--accent)] underline hover:no-underline">
@@ -104,7 +104,7 @@ export function ReviewRequestClient({ token, initial }: { token: string; initial
 
     return (
         <div className="mx-auto w-full max-w-[32rem] px-4 py-10">
-            <Card variant="elevated" padding="lg" data-testid="review-request">
+            <Card tone="client" variant="elevated" padding="lg" data-testid="review-request">
                 <p className="type-caption text-[var(--text-secondary)]">{[initial.businessName, initial.branchName].filter(Boolean).join(' · ')}</p>
                 <h1 className="type-section-title mt-1 text-[var(--text-primary)]">{t('ratings.reviewRequest.title', 'Как прошёл визит?')}</h1>
                 {subtitle ? <p className="type-body mt-2 text-[var(--text-primary)]">{subtitle}</p> : null}

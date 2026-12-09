@@ -139,7 +139,7 @@ export function BusinessApplicationForm({
     }
 
     return (
-        <Card variant="elevated" padding="lg">
+        <Card tone="client" variant="elevated" padding="lg">
             {sent ? (
                 <AlertBanner
                     variant="success"

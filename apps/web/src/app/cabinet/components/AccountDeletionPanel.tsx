@@ -98,7 +98,7 @@ export function AccountDeletionPanel() {
     );
 
     return (
-        <Card variant="outlined" padding="lg" className="space-y-4 border-[color:color-mix(in_srgb,var(--status-danger)_35%,transparent)]">
+        <Card tone="client" variant="outlined" padding="lg" className="space-y-4 border-[color:color-mix(in_srgb,var(--status-danger)_35%,transparent)]">
             <div>
                 <h3 className="type-section-title text-[var(--status-danger)]">{t('cabinet.profile.deletion.title', 'Удаление аккаунта')}</h3>
                 <p className="type-caption mt-1 text-[var(--text-secondary)]">

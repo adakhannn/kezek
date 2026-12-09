@@ -263,7 +263,7 @@ export function RoleApplicationForm({
     }
 
     return (
-        <Card variant="elevated" padding="lg">
+        <Card tone="client" variant="elevated" padding="lg">
             <form onSubmit={submit} className="space-y-5">
                 {!isAuthenticated ? (
                     <AlertBanner

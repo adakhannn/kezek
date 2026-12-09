@@ -63,7 +63,7 @@ export function MyQueueClient({ entryId }: { entryId?: string | null }) {
         return <div className="space-y-6">{header}<AlertBanner variant="danger" message={t('queue.client.ticket.loadError')} /></div>;
     }
     if (!items) {
-        return <div className="space-y-6" aria-busy="true">{header}<Card padding="lg"><SkeletonText lines={4} /></Card></div>;
+        return <div className="space-y-6" aria-busy="true">{header}<Card tone="client" padding="lg"><SkeletonText lines={4} /></Card></div>;
     }
     if (!entry) {
         return (
@@ -91,7 +91,7 @@ export function MyQueueClient({ entryId }: { entryId?: string | null }) {
                 {notice ? <AlertBanner variant={notice.variant} message={notice.text} /> : null}
                 {error ? <AlertBanner variant="warning" compact message={t('queue.client.ticket.loadError')} /> : null}
             </div>
-            <Card
+            <Card tone="client"
                 variant="elevated"
                 padding="lg"
                 data-testid="my-queue-ticket"

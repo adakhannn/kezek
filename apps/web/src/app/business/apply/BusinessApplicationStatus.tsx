@@ -82,7 +82,7 @@ export function BusinessApplicationFlow({
 
     if (state.kind === 'loading') {
         return (
-            <Card variant="elevated" padding="lg" aria-busy="true" aria-label={t('business.apply.status.loading')}>
+            <Card tone="client" variant="elevated" padding="lg" aria-busy="true" aria-label={t('business.apply.status.loading')}>
                 <SkeletonText lines={4} />
             </Card>
         );
@@ -183,7 +183,7 @@ function ApplicationStatusCard({
 
     if (application.status === 'approved') {
         return (
-            <Card variant="elevated" padding="lg" data-testid="application-status-approved">
+            <Card tone="client" variant="elevated" padding="lg" data-testid="application-status-approved">
                 <h2 className="text-xl font-semibold text-[var(--text-primary)]">{t('business.apply.status.approved.title')}</h2>
                 <p className="mt-2 text-sm leading-6 text-[var(--text-secondary)]">
                     {t('business.apply.status.approved.description').replace('{business}', application.business_name)}
@@ -198,7 +198,7 @@ function ApplicationStatusCard({
 
     if (application.status === 'rejected') {
         return (
-            <Card variant="elevated" padding="lg" data-testid="application-status-rejected">
+            <Card tone="client" variant="elevated" padding="lg" data-testid="application-status-rejected">
                 <h2 className="text-xl font-semibold text-[var(--text-primary)]">{t('business.apply.status.rejected.title')}</h2>
                 {application.rejection_reason ? (
                     <p className="mt-3 whitespace-pre-line rounded-xl bg-[var(--surface-emphasis)] p-3 text-sm text-[var(--text-primary)]">
@@ -215,7 +215,7 @@ function ApplicationStatusCard({
     }
 
     return (
-        <Card variant="elevated" padding="lg" data-testid="application-status-pending">
+        <Card tone="client" variant="elevated" padding="lg" data-testid="application-status-pending">
             <h2 className="text-xl font-semibold text-[var(--text-primary)]">{t('business.apply.status.pending.title')}</h2>
             <p className="mt-1 text-sm text-[var(--text-muted)]">{t('business.apply.status.pending.sentAt').replace('{date}', sentAt)}</p>
             <p className="mt-3 text-sm leading-6 text-[var(--text-secondary)]">{t('business.apply.status.pending.next')}</p>

@@ -6,11 +6,14 @@ import type React from 'react';
 
 type CardVariant = 'default' | 'elevated' | 'outlined' | 'glass';
 type CardPadding = 'none' | 'sm' | 'md' | 'lg';
+/** client: direction C card on client pages (radius 12, no shadow); workspace: staff/owner/admin screens. */
+type CardTone = 'workspace' | 'client';
 
 interface CardStyleOptions {
     variant?: CardVariant;
     hover?: boolean;
     padding?: CardPadding;
+    tone?: CardTone;
     className?: string;
 }
 
@@ -18,9 +21,15 @@ interface CardProps extends HTMLAttributes<HTMLDivElement> {
     variant?: CardVariant;
     hover?: boolean;
     padding?: CardPadding;
+    tone?: CardTone;
 }
 
-const baseStyles = 'motion-interactive rounded-[var(--radius-lg)]';
+const baseStyles = 'motion-interactive';
+
+const toneRadius: Record<CardTone, string> = {
+    workspace: 'rounded-[var(--radius-lg)]',
+    client: 'rounded-[var(--radius-card)]',
+};
 
 const variants: Record<CardVariant, string> = {
     default: 'border border-[var(--border-subtle)] bg-[var(--surface-card)] shadow-[var(--shadow-sm)]',
@@ -36,27 +45,37 @@ const paddings: Record<CardPadding, string> = {
     lg: 'p-6',
 };
 
+// C has no elevation on cards: the client tone drops the variant's shadow and blur.
+function withoutElevation(classes: string) {
+    return classes.split(' ').filter((c) => !c.startsWith('shadow-') && !c.startsWith('backdrop-blur')).join(' ');
+}
+
 export function cardStyles({
     variant = 'default',
     hover = false,
     padding = 'none',
+    tone = 'workspace',
     className,
 }: CardStyleOptions = {}) {
+    const client = tone === 'client';
     return clsx(
         baseStyles,
-        variants[variant],
+        toneRadius[tone],
+        client ? withoutElevation(variants[variant]) : variants[variant],
         paddings[padding],
-        hover && 'motion-lift cursor-pointer hover:border-[var(--border-default)] hover:shadow-[var(--shadow-lg)]',
+        hover && (client
+            ? 'cursor-pointer hover:border-[var(--border-default)]'
+            : 'motion-lift cursor-pointer hover:border-[var(--border-default)] hover:shadow-[var(--shadow-lg)]'),
         className,
     );
 }
 
 const CardComponent = (
-    { className, variant = 'default', hover = false, padding = 'none', children, ...props }: CardProps,
+    { className, variant = 'default', hover = false, padding = 'none', tone = 'workspace', children, ...props }: CardProps,
     ref: React.ForwardedRef<HTMLDivElement>,
 ) => {
     return (
-        <div ref={ref} className={cardStyles({ variant, hover, padding, className })} {...props}>
+        <div ref={ref} className={cardStyles({ variant, hover, padding, tone, className })} {...props}>
             {children}
         </div>
     );

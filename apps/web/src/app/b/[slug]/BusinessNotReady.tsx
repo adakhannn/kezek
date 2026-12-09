@@ -27,7 +27,7 @@ export function BusinessNotReady({ biz, isManager = false }: Props) {
     return (
         <div className="min-h-[60vh]">
             <div className="mx-auto flex w-full max-w-[42rem] flex-col gap-6 px-4 py-10 sm:px-6">
-                <Card variant="elevated" padding="lg" data-testid="business-not-ready">
+                <Card tone="client" variant="elevated" padding="lg" data-testid="business-not-ready">
                     <div className="space-y-4">
                         <Badge variant="neutral">{t('business.notReady.badge', 'Готовится к записи')}</Badge>
                         <h1 className="break-words text-[1.375rem] font-bold leading-7 tracking-[-0.01em] text-[var(--text-primary)]">{biz.name}</h1>
@@ -54,7 +54,7 @@ export function BusinessNotReady({ biz, isManager = false }: Props) {
                 </Card>
 
                 {isManager ? (
-                    <Card variant="outlined" padding="lg" data-testid="business-not-ready-owner">
+                    <Card tone="client" variant="outlined" padding="lg" data-testid="business-not-ready-owner">
                         <div className="space-y-3">
                             <h2 className="type-label text-[var(--text-primary)]">
                                 {t('business.notReady.ownerTitle', 'Так клиенты видят вашу страницу')}
