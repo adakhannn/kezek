@@ -26,6 +26,7 @@ import { openWebAsCurrentUser } from '../../lib/webLinks';
 import type { RootStackParamList } from '../../navigation/types';
 import { cancelStaffInvitation, fetchStaffList, runStaffAction } from './api';
 import { staffLimitLine } from '../manage/billing/billingData';
+import { fetchTeamBoard, manageDaysOffKeys } from '../manageDaysOff/api';
 import { usePlanErrorPrompt } from '../manage/billing/planErrors';
 import { getErrorMessage } from '../../lib/errors';
 import { staffErrorMessage } from './errors';
@@ -53,6 +54,13 @@ export default function ManageStaffListScreen() {
     const list = useQuery({
         queryKey: staffQueryKeys.list(params.bizId),
         queryFn: () => fetchStaffList(params.bizId),
+    });
+
+    // «Выходные команды» only where the day-off feature answers: a 503 (not deployed) hides the row (CONTRACT §4).
+    const daysOff = useQuery({
+        queryKey: manageDaysOffKeys.board(params.bizId, null),
+        queryFn: () => fetchTeamBoard(params.bizId, null),
+        retry: false,
     });
 
     const rows = useMemo(() => list.data?.rows ?? [], [list.data]);
@@ -204,6 +212,21 @@ export default function ManageStaffListScreen() {
                         onPress={() => void openApplications()}
                         accessibilityHint={t('manageStaff.opensWebsite')}
                         numberOfLines={1}
+                    />
+                </ListGroup>
+            ) : null}
+
+            {daysOff.data ? (
+                <ListGroup>
+                    <ListRow
+                        icon="calendar-clear-outline"
+                        title={t('manageDaysOff.title')}
+                        subtitle={t(daysOff.data.enabled ? 'manageDaysOff.entryOn' : 'manageDaysOff.entryOff')}
+                        trailing={daysOff.data.conflicts.length > 0
+                            ? <Badge label={String(daysOff.data.conflicts.length)} tone="warning" size="md" />
+                            : undefined}
+                        onPress={() => navigation.navigate('ManageDaysOff', { bizId: params.bizId, bizName: params.bizName, tz: params.tz ?? null })}
+                        testID="manage-staff-days-off"
                     />
                 </ListGroup>
             ) : null}
