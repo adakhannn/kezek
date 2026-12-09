@@ -1,16 +1,23 @@
-import { OutboxStoreError, type EventOutcome, type OutboxStore } from './outboxStore';
+import { OutboxStoreError, type EventOutcome, type OutboxStore, type ReturnReminderSend } from './outboxStore';
 import { PROVIDER_DEADLINE_MS } from './outboxTransport';
 import type { OutboxEvent, PreparedDelivery, StoredDelivery } from './outboxTypes';
 import { ProviderDeliveryError, RECIPIENT_GONE_CODES } from './outboxTypes';
-import { isQueueEventType, isReminderType, isReviewRequestType, type BookingRow, type OutboxEventType, type ReminderType } from './types';
+import { isQueueEventType, isReminderType, isReturnReminderType, isReviewRequestType, type BookingRow, type OutboxEventType, type ReminderType } from './types';
 
 import { logError } from '@/lib/log';
 
+/** What a planner needs beyond the booking: the term a return reminder was checked against. */
+export type PlanContext = { returnReminder?: ReturnReminderSend };
+
 export type WorkerDeps = {
     store: OutboxStore;
-    plan: (booking: BookingRow, type: OutboxEventType) => Promise<PreparedDelivery[]>;
+    plan: (booking: BookingRow, type: OutboxEventType, context?: PlanContext) => Promise<PreparedDelivery[]>;
     send: (eventId: string, delivery: StoredDelivery) => Promise<string>;
     now?: () => number;
+    /** RETURN_REMINDERS_ENABLED (docs/RETURN_REMINDERS.md); absent means off. */
+    returnRemindersEnabled?: () => boolean;
+    /** Whether a return reminder may use WhatsApp (its template is configured): only then are guests queued. */
+    returnReminderWhatsApp?: () => boolean;
 };
 
 type ProcessResult = EventOutcome | 'lease_lost';
@@ -19,7 +26,7 @@ type ProcessResult = EventOutcome | 'lease_lost';
  * Processes one claimed event: plan once, then deliver what is not yet sent. `onError` counts the
  * failures the caller reports (the cron run turns them into a failed run).
  */
-function createEventProcessor({ store, plan, send, now = Date.now }: WorkerDeps, deadline: number, onError: () => void) {
+function createEventProcessor({ store, plan, send, now = Date.now, returnRemindersEnabled = () => false }: WorkerDeps, deadline: number, onError: () => void) {
     return async (event: OutboxEvent): Promise<ProcessResult> => {
         const finish = async (outcome: EventOutcome, code?: string, retryAfter = 0) => {
             await store.finish(event, outcome, code, retryAfter);
@@ -42,7 +49,19 @@ function createEventProcessor({ store, plan, send, now = Date.now }: WorkerDeps,
             // visit that has already started is noise (R25-15): close the event without sending.
             // A review request is about a visit that took place: it is sent after the start by design.
             const review = isReviewRequestType(event.event_type);
-            if (!review && !queue && hasStarted(booking, now())) return await finish('obsolete', 'booking_in_past');
+            // A return reminder (docs/RETURN_REMINDERS.md) is about a past visit too. It is judged on every claim:
+            // quiet hours and a term that got longer move it (lease released, no attempt spent); any other reason
+            // (a newer visit, a booking ahead, an opt-out, the 3-day window...) ends the cycle.
+            const returning = isReturnReminderType(event.event_type);
+            let returnReminder: ReturnReminderSend | undefined;
+            if (returning) {
+                if (!returnRemindersEnabled()) return await finish('obsolete', 'feature_disabled');
+                const check = await store.returnReminderCheck(event);
+                if (check.action === 'defer') return 'continue';
+                if (check.action === 'skip') return await finish('obsolete', check.reason);
+                returnReminder = check;
+            }
+            if (!review && !queue && !returning && hasStarted(booking, now())) return await finish('obsolete', 'booking_in_past');
             // A review request claimed late (backlog, retry backoff) never goes out at night: the SQL
             // moves it to 10:00 of the business day and releases the lease without spending an attempt.
             if (review && await store.deferReviewQuietHours(event)) return 'continue';
@@ -58,9 +77,11 @@ function createEventProcessor({ store, plan, send, now = Date.now }: WorkerDeps,
                     const reason = await store.reviewSkipReason(event);
                     if (reason) return await finish('obsolete', reason);
                 }
-                const planned = await plan(booking, event.event_type);
+                const planned = returnReminder
+                    ? await plan(booking, event.event_type, { returnReminder })
+                    : await plan(booking, event.event_type);
                 // No channel reaches the client: nothing was asked, so the event must not count as sent.
-                if ((review || queue) && planned.length === 0) return await finish('obsolete', 'no_channel');
+                if ((review || queue || returning) && planned.length === 0) return await finish('obsolete', 'no_channel');
                 await store.prepare(event, planned);
             }
             const deliveries = await store.deliveries(event);
@@ -142,6 +163,16 @@ export async function runBookingNotificationWorker(deps: WorkerDeps) {
         errors++;
         logError('BookingNotificationWorker', 'Review reminders could not be enqueued', { error });
     }
+    // Return reminders due now (docs/RETURN_REMINDERS.md), only while RETURN_REMINDERS_ENABLED is on; a failure
+    // is counted, not thrown.
+    let returnReminders = 0;
+    if (deps.returnRemindersEnabled?.()) {
+        try { returnReminders = await store.enqueueReturnReminders(deps.returnReminderWhatsApp?.() ?? false); }
+        catch (error) {
+            errors++;
+            logError('BookingNotificationWorker', 'Return reminders could not be enqueued', { error });
+        }
+    }
     const process = createEventProcessor(deps, deadline, () => { errors++; });
     // Admission leaves time for one provider deadline plus acknowledgements.
     // SQL excludes every already-seen event, including immediate continuations.
@@ -155,7 +186,7 @@ export async function runBookingNotificationWorker(deps: WorkerDeps) {
         outcomes.push(...await Promise.all(events.map(process)));
     }
     const pruned = await store.prune();
-    return { claimed: seen.size, outcomes, errors, pruned, reminders, reviewReminders };
+    return { claimed: seen.size, outcomes, errors, pruned, reminders, reviewReminders, returnReminders };
 }
 
 /**
@@ -193,8 +224,9 @@ function matchesEvent(booking: BookingRow, event: OutboxEvent) {
     if (booking.notification_revision !== event.booking_revision) return false;
     if (event.event_type === 'hold') return ['hold', 'pending_hold'].includes(booking.status);
     if (event.event_type === 'cancel') return booking.status === 'cancelled';
-    // Review requests: only a visit still marked done (paid); a cancellation also changed the revision.
-    if (isReviewRequestType(event.event_type)) return booking.status === 'paid';
+    // Review requests and return reminders: only a visit still marked done (paid); a cancellation also changed
+    // the revision. A return reminder's anchor edited after it was queued ends that event (one per cycle).
+    if (isReviewRequestType(event.event_type) || isReturnReminderType(event.event_type)) return booking.status === 'paid';
     // confirm and both reminders: only a booking still confirmed at send time. A reschedule or a
     // cancellation changed the revision and failed above.
     return booking.status === 'confirmed';

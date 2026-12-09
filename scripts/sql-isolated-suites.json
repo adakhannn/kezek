@@ -67,5 +67,7 @@
   "test-booking-absence-guard.mjs",
   "test-day-off-concurrency.mjs",
   "test-schedule-planned-days.mjs",
-  "test-supplies-db.mjs"
+  "test-supplies-db.mjs",
+  "test-favorites-db.mjs",
+  "test-return-reminders-db.mjs"
 ]

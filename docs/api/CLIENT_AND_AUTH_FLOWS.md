@@ -680,7 +680,7 @@ Limiter: `public/shared` = 10 / 60 секунд, `publicRead` = 300 / 60 сек�
 
 ## Напоминания о повторном визите: клиент и ссылка
 
-**Статус (10 декабря 2026): контракт, маршрутов ещё нет.** Маршруты появятся за флагом `RETURN_REMINDERS_ENABLED` (по умолчанию выключен), маркеры `api-contract` — вместе с ними. Типы — [@shared-client/returnReminders](../../packages/shared-client/src/returnReminders.ts). Настройки владельца — [BUSINESS_WORKFLOWS](BUSINESS_WORKFLOWS.md#напоминания-о-повторном-визите).
+**Статус (10 декабря 2026): маршруты в коде за флагом `RETURN_REMINDERS_ENABLED` (по умолчанию выключен), миграции `20261226090100_return_reminders.sql` и `20261226090200_return_reminders_rpcs.sql` на прод ещё не применены.** Правила — [RETURN_REMINDERS](../RETURN_REMINDERS.md). Источники: [HTTP](../../apps/web/src/lib/returnReminders/returnRemindersHttp.ts), [service](../../apps/web/src/lib/returnReminders/returnRemindersService.ts), [mappers](../../apps/web/src/lib/returnReminders/returnRemindersMappers.ts), [SQL](../../supabase/migrations/20261226090200_return_reminders_rpcs.sql), [тесты](../../apps/web/src/__tests__/lib/returnReminders/returnRemindersRoutes.test.ts), [SQL-тесты](../../scripts/test-return-reminders-db.mjs); на развёрнутом окружении не выполнялось. Страница сайта может читать данные без HTTP через `readReturnReminderView(token)` (тот же результат; неверный токен — `{ state: 'invalid' }`). Типы — [@shared-client/returnReminders](../../packages/shared-client/src/returnReminders.ts). Настройки владельца — [BUSINESS_WORKFLOWS](BUSINESS_WORKFLOWS.md#напоминания-о-повторном-визите).
 
 Когда после последнего выполненного визита клиента в бизнесе прошёл срок (личный ритм, срок услуги или срок бизнеса по умолчанию), клиенту в 11:00 по времени бизнеса уходит одно сообщение: push, иначе Telegram, иначе WhatsApp (шаблон marketing; пока не включён). В нём ссылка `/rr/<token>` (32 случайных байта base64url, 43 символа, хранится только SHA-256, живёт 30 дней): страница с текстом, кнопкой «Записаться» (правило [«Записаться снова»](../REBOOK.md)) и «Больше не напоминать». Push несёт `ReturnReminderPushData = { type: 'return_reminder', token, bookingId, bizId }`; старые сборки приложения открывают по `bookingId` визит.
 
@@ -690,6 +690,7 @@ Limiter: `public/shared` = 10 / 60 секунд, `publicRead` = 300 / 60 сек�
 - **Ответы.** `S(value)` в camelCase, `Cache-Control: private, no-store`. Маршруты аккаунта — limiter `normal`; маршруты по токену анонимные, limiter `public`, токен только в теле (никогда в query), в логах не появляется.
 - **Ошибки.** 400 `validation`, 401 `unauthorized`, 503 `return_reminder_busy` (`55P03`/`40001`, `Retry-After: 5`), 503 `service_unavailable`, 500 `internal`.
 
+<!-- api-contract: GET /api/me/return-reminders -->
 ### GET `/api/me/return-reminders`
 
 | Часть | Контракт |
@@ -698,6 +699,7 @@ Limiter: `public/shared` = 10 / 60 секунд, `publicRead` = 300 / 60 сек�
 | Успех | `S(ReturnRemindersAccount)` — `{ enabled }`: переключатель профиля «Напоминать о повторном визите» (выключен = отписка от всех бизнесов) |
 | Ошибки | 503; 401; 500 |
 
+<!-- api-contract: PUT /api/me/return-reminders -->
 ### PUT `/api/me/return-reminders`
 
 | Часть | Контракт |
@@ -707,6 +709,7 @@ Limiter: `public/shared` = 10 / 60 секунд, `publicRead` = 300 / 60 сек�
 | Успех | `S({ enabled })`. Отдельный маршрут: `POST /api/profile/update` этот флаг не трогает (он включает пропущенные флаги по умолчанию) |
 | Ошибки | 503; 400 `validation`; 401; 503 `return_reminder_busy`; 429; 500 |
 
+<!-- api-contract: POST /api/return-reminders/view -->
 ### POST `/api/return-reminders/view`
 
 | Часть | Контракт |
@@ -717,6 +720,7 @@ Limiter: `public/shared` = 10 / 60 секунд, `publicRead` = 300 / 60 сек�
 | Поведение | Только чтение: просмотр страницы ничего не пишет |
 | Ошибки | 503; 400; 429; 500 |
 
+<!-- api-contract: POST /api/return-reminders/opt-out -->
 ### POST `/api/return-reminders/opt-out`
 
 | Часть | Контракт |

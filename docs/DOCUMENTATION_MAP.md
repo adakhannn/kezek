@@ -8,7 +8,7 @@
 
 ## Руководства и справочники
 
-Документов: 124.
+Документов: 125.
 
 | Документ | Путь |
 | --- | --- |
@@ -96,6 +96,7 @@
 | [Рейтинги v2: отзывы для клиентов, индекс для владельца, рейтинг мастеров](RATINGS_V2.md) | `docs/RATINGS_V2.md` |
 | [Документация Kezek](README.md) | `docs/README.md` |
 | [«Записаться снова»](REBOOK.md) | `docs/REBOOK.md` |
+| [Пора вернуться: напоминание о повторном визите](RETURN_REMINDERS.md) | `docs/RETURN_REMINDERS.md` |
 | [Просьба об отзыве после визита](REVIEW_REQUESTS.md) | `docs/REVIEW_REQUESTS.md` |
 | [Заголовки безопасности веб-приложения](SECURITY_HEADERS.md) | `docs/SECURITY_HEADERS.md` |
 | [Service client и граница бизнеса](SERVICE_CLIENT_USAGE_GUIDE.md) | `docs/SERVICE_CLIENT_USAGE_GUIDE.md` |

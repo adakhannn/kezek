@@ -2,6 +2,8 @@ import { toBusinessAudience, type BusinessAudience } from '@shared-client/audien
 import type { SpecialtySlug } from '@shared-client/rankings';
 
 import type { ManagerBusinessContext } from '@/lib/bizContextResolver';
+import { returnRemindersEnabled } from '@/lib/returnReminders/returnRemindersConfig';
+import { serviceReturnReminderField } from '@/lib/returnReminders/returnRemindersMappers';
 import { specialtySlugOf } from '@/lib/specialtyParam';
 import type { DbClient } from '@/lib/supabaseTypes';
 import { getBusinessTimezone } from '@/lib/time';
@@ -128,13 +130,19 @@ export async function loadServiceForEdit(params: {
     bizId: string;
     serviceId: string;
 }): Promise<Result<{
-    service: Omit<ServiceRow, 'active' | 'audience' | 'specialty'> & { active: boolean; audience: BusinessAudience; specialty: SpecialtySlug | null };
+    service: Omit<ServiceRow, 'active' | 'audience' | 'specialty'> & {
+        active: boolean;
+        audience: BusinessAudience;
+        specialty: SpecialtySlug | null;
+        /** Return reminders of the group (docs/RETURN_REMINDERS.md): only while RETURN_REMINDERS_ENABLED is on. */
+        return_reminder?: { mode: string; days: number | null };
+    };
     branches: Branch[];
     serviceBranchIds: string[];
     businessAudience: BusinessAudience;
 }>> {
     const { admin, bizId, serviceId } = params;
-    const [{ data: svc, error: svcError }, { data: branches, error: branchesError }, { data: bizRow, error: bizError }] = await Promise.all([
+    const [{ data: svc, error: svcError }, { data: branches, error: branchesError }, { data: bizRow, error: bizError }, reminder] = await Promise.all([
         admin
             .from('services')
             .select('id,name_ru,name_ky,name_en,duration_min,price_from,price_to,active,branch_id,biz_id,audience,specialty:specialties(slug)')
@@ -143,6 +151,10 @@ export async function loadServiceForEdit(params: {
             .maybeSingle(),
         admin.from('branches').select('id,name').eq('biz_id', bizId).eq('is_active', true).order('name'),
         admin.from('businesses').select('audience').eq('id', bizId).maybeSingle(),
+        // A separate read: before the return reminder migration the columns do not exist and the field is left out.
+        returnRemindersEnabled()
+            ? admin.from('services').select('return_reminder_mode,return_after_days').eq('id', serviceId).eq('biz_id', bizId).maybeSingle()
+            : Promise.resolve({ data: null, error: null }),
     ]);
     if (svcError || branchesError || bizError) return dbFailure('Не удалось загрузить услугу', svcError ?? branchesError ?? bizError);
     if (!svc || String(svc.biz_id) !== String(bizId)) {
@@ -171,6 +183,7 @@ export async function loadServiceForEdit(params: {
                 branch_id: String(svc.branch_id),
                 audience: toBusinessAudience(svc.audience),
                 specialty: specialtySlugOf(svc),
+                ...serviceReturnReminderField(reminder.error ? null : (reminder.data as Record<string, unknown> | null)),
             },
             branches: (branches ?? []) as Branch[],
             businessAudience: toBusinessAudience(bizRow?.audience),

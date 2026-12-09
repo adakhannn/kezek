@@ -1147,6 +1147,26 @@
       "strict": false,
       "volatility": "s"
     },
+    "private.redact_return_reminder_deliveries()": {
+      "arguments": "",
+      "body": "3ac85852a30152f6be977258a6e5e385",
+      "config": [
+        "search_path=pg_catalog, public"
+      ],
+      "definer": true,
+      "execute": {
+        "anon": false,
+        "authenticated": false,
+        "public": false,
+        "service_role": false
+      },
+      "kind": "f",
+      "language": "plpgsql",
+      "owner": "postgres",
+      "result": "trigger",
+      "strict": false,
+      "volatility": "v"
+    },
     "private.redact_review_request_deliveries()": {
       "arguments": "",
       "body": "083363057b6c1f3fa66b3ce5705ac068",
@@ -1226,6 +1246,126 @@
       "result": "trigger",
       "strict": false,
       "volatility": "v"
+    },
+    "private.return_reminder_defer(uuid,timestamp with time zone,text)": {
+      "arguments": "p_event_id uuid, p_until timestamp with time zone, p_code text",
+      "body": "9dfbb7db52419b4420222206ba6b0f44",
+      "config": [
+        "search_path=pg_catalog, public"
+      ],
+      "definer": true,
+      "execute": {
+        "anon": false,
+        "authenticated": false,
+        "public": false,
+        "service_role": false
+      },
+      "kind": "f",
+      "language": "plpgsql",
+      "owner": "postgres",
+      "result": "jsonb",
+      "strict": false,
+      "volatility": "v"
+    },
+    "private.return_reminder_due(uuid)": {
+      "arguments": "p_booking_id uuid",
+      "body": "150487d82c74b9387256956042c6f0b9",
+      "config": [
+        "search_path=pg_catalog, public"
+      ],
+      "definer": true,
+      "execute": {
+        "anon": false,
+        "authenticated": false,
+        "public": false,
+        "service_role": false
+      },
+      "kind": "f",
+      "language": "plpgsql",
+      "owner": "postgres",
+      "result": "TABLE(due_on date, days integer, service_id uuid, source text)",
+      "strict": false,
+      "volatility": "s"
+    },
+    "private.return_reminder_next_11(timestamp with time zone,text)": {
+      "arguments": "p_at timestamp with time zone, p_tz text",
+      "body": "de04dcd8ff33695415f84186a4fd1565",
+      "config": [
+        "search_path=pg_catalog"
+      ],
+      "definer": false,
+      "execute": {
+        "anon": false,
+        "authenticated": false,
+        "public": false,
+        "service_role": false
+      },
+      "kind": "f",
+      "language": "sql",
+      "owner": "postgres",
+      "result": "timestamp with time zone",
+      "strict": false,
+      "volatility": "s"
+    },
+    "private.return_reminder_now()": {
+      "arguments": "",
+      "body": "c6cc5aedf06b326b93be09bbe76052cd",
+      "config": [
+        "search_path=pg_catalog"
+      ],
+      "definer": false,
+      "execute": {
+        "anon": false,
+        "authenticated": false,
+        "public": false,
+        "service_role": false
+      },
+      "kind": "f",
+      "language": "sql",
+      "owner": "postgres",
+      "result": "timestamp with time zone",
+      "strict": false,
+      "volatility": "s"
+    },
+    "private.return_reminder_skip_reason(uuid,text)": {
+      "arguments": "p_booking_id uuid, p_stage text",
+      "body": "102c1c9712983cd4e41fca4511213607",
+      "config": [
+        "search_path=pg_catalog, public"
+      ],
+      "definer": true,
+      "execute": {
+        "anon": false,
+        "authenticated": false,
+        "public": false,
+        "service_role": false
+      },
+      "kind": "f",
+      "language": "plpgsql",
+      "owner": "postgres",
+      "result": "text",
+      "strict": false,
+      "volatility": "s"
+    },
+    "private.return_reminder_token_booking(text)": {
+      "arguments": "p_token_hash text",
+      "body": "4e22fb81d5d0a993380b3bf84eb01da1",
+      "config": [
+        "search_path=pg_catalog, public"
+      ],
+      "definer": true,
+      "execute": {
+        "anon": false,
+        "authenticated": false,
+        "public": false,
+        "service_role": false
+      },
+      "kind": "f",
+      "language": "plpgsql",
+      "owner": "postgres",
+      "result": "public.bookings",
+      "strict": false,
+      "volatility": "s"
     },
     "private.review_request_booking(text,boolean)": {
       "arguments": "p_token_hash text, p_lock boolean",
@@ -1331,6 +1471,26 @@
     "private.service_staff_same_business()": {
       "arguments": "",
       "body": "9f33e8586bb7226f122c4bf6eb8c2171",
+      "config": [
+        "search_path=pg_catalog, public"
+      ],
+      "definer": true,
+      "execute": {
+        "anon": false,
+        "authenticated": false,
+        "public": false,
+        "service_role": false
+      },
+      "kind": "f",
+      "language": "plpgsql",
+      "owner": "postgres",
+      "result": "trigger",
+      "strict": false,
+      "volatility": "v"
+    },
+    "private.services_inherit_return_reminder()": {
+      "arguments": "",
+      "body": "a3a99803fe019994cad3a64ca04a3e58",
       "config": [
         "search_path=pg_catalog, public"
       ],
@@ -4473,6 +4633,27 @@
       "strict": false,
       "volatility": "v"
     },
+    "public.enqueue_return_reminders(integer,boolean)": {
+      "arguments": "p_limit integer DEFAULT 200, p_guest_whatsapp boolean DEFAULT false",
+      "body": "cb3042795824181f50965018d40de4d2",
+      "config": [
+        "lock_timeout=5s",
+        "search_path=pg_catalog, public"
+      ],
+      "definer": true,
+      "execute": {
+        "anon": false,
+        "authenticated": false,
+        "public": false,
+        "service_role": true
+      },
+      "kind": "f",
+      "language": "plpgsql",
+      "owner": "postgres",
+      "result": "integer",
+      "strict": false,
+      "volatility": "v"
+    },
     "public.enqueue_review_reminders(integer)": {
       "arguments": "p_limit integer DEFAULT 200",
       "body": "6a2af6dd17194ff776bf9d9867ad34b3",
@@ -5495,6 +5676,26 @@
       "strict": false,
       "volatility": "v"
     },
+    "public.issue_return_reminder_token(uuid,text)": {
+      "arguments": "p_booking_id uuid, p_token_hash text",
+      "body": "f536ab4456c5a3ae78bd3f47ca604a4f",
+      "config": [
+        "search_path=pg_catalog, public"
+      ],
+      "definer": true,
+      "execute": {
+        "anon": false,
+        "authenticated": false,
+        "public": false,
+        "service_role": true
+      },
+      "kind": "f",
+      "language": "plpgsql",
+      "owner": "postgres",
+      "result": "timestamp with time zone",
+      "strict": false,
+      "volatility": "v"
+    },
     "public.issue_review_request_token(uuid,text)": {
       "arguments": "p_booking_id uuid, p_token_hash text",
       "body": "322f2cbe622303eec8cad76e77e43605",
@@ -5821,6 +6022,26 @@
       "execute": {
         "anon": false,
         "authenticated": true,
+        "public": false,
+        "service_role": true
+      },
+      "kind": "f",
+      "language": "plpgsql",
+      "owner": "postgres",
+      "result": "jsonb",
+      "strict": false,
+      "volatility": "v"
+    },
+    "public.opt_out_return_reminders_by_token(text,text)": {
+      "arguments": "p_token_hash text, p_scope text",
+      "body": "e6329c0af9e4dd7c21c447353aa3c39a",
+      "config": [
+        "search_path=pg_catalog, public"
+      ],
+      "definer": true,
+      "execute": {
+        "anon": false,
+        "authenticated": false,
         "public": false,
         "service_role": true
       },
@@ -7055,6 +7276,106 @@
       "strict": false,
       "volatility": "v"
     },
+    "public.return_reminder_by_token(text)": {
+      "arguments": "p_token_hash text",
+      "body": "517c98e7b44496216483aaf02e80de33",
+      "config": [
+        "search_path=pg_catalog, public"
+      ],
+      "definer": true,
+      "execute": {
+        "anon": false,
+        "authenticated": false,
+        "public": false,
+        "service_role": true
+      },
+      "kind": "f",
+      "language": "plpgsql",
+      "owner": "postgres",
+      "result": "jsonb",
+      "strict": false,
+      "volatility": "s"
+    },
+    "public.return_reminder_check(uuid,uuid)": {
+      "arguments": "p_event_id uuid, p_lease_token uuid",
+      "body": "c457453b6e5cf25b0ace058d42be177d",
+      "config": [
+        "search_path=pg_catalog, public"
+      ],
+      "definer": true,
+      "execute": {
+        "anon": false,
+        "authenticated": false,
+        "public": false,
+        "service_role": true
+      },
+      "kind": "f",
+      "language": "plpgsql",
+      "owner": "postgres",
+      "result": "jsonb",
+      "strict": false,
+      "volatility": "v"
+    },
+    "public.return_reminder_due(uuid)": {
+      "arguments": "p_booking_id uuid",
+      "body": "4538b263aa09032fd2986f3af7c9d0c3",
+      "config": [
+        "search_path=pg_catalog, public"
+      ],
+      "definer": true,
+      "execute": {
+        "anon": false,
+        "authenticated": false,
+        "public": false,
+        "service_role": true
+      },
+      "kind": "f",
+      "language": "sql",
+      "owner": "postgres",
+      "result": "jsonb",
+      "strict": false,
+      "volatility": "s"
+    },
+    "public.return_reminder_stats(uuid,integer)": {
+      "arguments": "p_biz uuid, p_days integer DEFAULT 30",
+      "body": "6b714131386cf76f3f4ddc1ba6594736",
+      "config": [
+        "search_path=pg_catalog, public"
+      ],
+      "definer": true,
+      "execute": {
+        "anon": false,
+        "authenticated": false,
+        "public": false,
+        "service_role": true
+      },
+      "kind": "f",
+      "language": "plpgsql",
+      "owner": "postgres",
+      "result": "jsonb",
+      "strict": false,
+      "volatility": "s"
+    },
+    "public.return_reminders_account(uuid)": {
+      "arguments": "p_client uuid",
+      "body": "612895f4ce24f61e63195e7633aa7616",
+      "config": [
+        "search_path=pg_catalog, public"
+      ],
+      "definer": true,
+      "execute": {
+        "anon": false,
+        "authenticated": false,
+        "public": false,
+        "service_role": true
+      },
+      "kind": "f",
+      "language": "sql",
+      "owner": "postgres",
+      "result": "jsonb",
+      "strict": false,
+      "volatility": "s"
+    },
     "public.revert_visit_package_use(uuid,uuid,uuid,text)": {
       "arguments": "p_biz_id uuid, p_actor_id uuid, p_use_id uuid, p_reason text",
       "body": "6b42f211d5538826552fe5684128e9d4",
@@ -7574,6 +7895,47 @@
       "language": "plpgsql",
       "owner": "postgres",
       "result": "boolean",
+      "strict": false,
+      "volatility": "v"
+    },
+    "public.set_return_reminders_account(uuid,boolean)": {
+      "arguments": "p_client uuid, p_enabled boolean",
+      "body": "55702085bc209f02ff6c04f745a275e6",
+      "config": [
+        "search_path=pg_catalog, public"
+      ],
+      "definer": true,
+      "execute": {
+        "anon": false,
+        "authenticated": false,
+        "public": false,
+        "service_role": true
+      },
+      "kind": "f",
+      "language": "plpgsql",
+      "owner": "postgres",
+      "result": "jsonb",
+      "strict": false,
+      "volatility": "v"
+    },
+    "public.set_service_group_return_reminder(uuid,uuid,text,integer)": {
+      "arguments": "p_biz uuid, p_service uuid, p_mode text, p_days integer",
+      "body": "115312d81db15b803c5c59b9fb3d0310",
+      "config": [
+        "lock_timeout=5s",
+        "search_path=pg_catalog, public"
+      ],
+      "definer": true,
+      "execute": {
+        "anon": false,
+        "authenticated": false,
+        "public": false,
+        "service_role": true
+      },
+      "kind": "f",
+      "language": "plpgsql",
+      "owner": "postgres",
+      "result": "jsonb",
       "strict": false,
       "volatility": "v"
     },
@@ -8208,6 +8570,27 @@
     "public.update_day_off_settings(uuid,uuid,boolean,text,smallint)": {
       "arguments": "p_actor uuid, p_biz uuid, p_enabled boolean, p_default_mode text, p_default_quota smallint",
       "body": "84492e63a41a86fb1a8b07ea205785eb",
+      "config": [
+        "lock_timeout=5s",
+        "search_path=pg_catalog, public"
+      ],
+      "definer": true,
+      "execute": {
+        "anon": false,
+        "authenticated": false,
+        "public": false,
+        "service_role": true
+      },
+      "kind": "f",
+      "language": "plpgsql",
+      "owner": "postgres",
+      "result": "jsonb",
+      "strict": false,
+      "volatility": "v"
+    },
+    "public.update_return_reminder_settings(uuid,boolean,integer,boolean)": {
+      "arguments": "p_biz uuid, p_enabled boolean DEFAULT NULL::boolean, p_default_days integer DEFAULT NULL::integer, p_set_default boolean DEFAULT false",
+      "body": "5499cd20450dc6b993833ec9700d3e13",
       "config": [
         "lock_timeout=5s",
         "search_path=pg_catalog, public"

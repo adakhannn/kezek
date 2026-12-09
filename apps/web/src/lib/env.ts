@@ -268,6 +268,15 @@ export function getWhatsAppReviewRequestTemplateName(): string {
     return process.env.WHATSAPP_REVIEW_REQUEST_TEMPLATE_NAME?.trim() ?? '';
 }
 
+/**
+ * WhatsApp template of a return reminder (docs/RETURN_REMINDERS.md; Meta category Marketing; body {{1}} period,
+ * {{2}} service, {{3}} master, {{4}} salon, {{5}} link). Empty: no WhatsApp for return reminders, so guests get
+ * nothing and accounts only push or Telegram. Set only after the lawyer's sign-off.
+ */
+export function getWhatsAppReturnReminderTemplateName(): string {
+    return process.env.WHATSAPP_RETURN_REMINDER_TEMPLATE_NAME?.trim() ?? '';
+}
+
 /** Meta language code of the booking templates: WHATSAPP_BOOKING_TEMPLATE_LANG_KY / _EN when that
  * translation is approved, otherwise WHATSAPP_BOOKING_TEMPLATE_LANG (default 'ru'). An empty result
  * for ky/en means the recipient gets the default translation. */

@@ -2067,6 +2067,9 @@ export type Database = {
                     "ranking_opt_out": boolean;
                     "rating_score": number | null;
                     "rating_updated_at": string | null;
+                    "return_reminders_default_days": number | null;
+                    "return_reminders_enabled": boolean;
+                    "return_reminders_enabled_at": string | null;
                     "review_avg": number | null;
                     "review_count": number;
                     "review_requests_enabled": boolean;
@@ -2110,6 +2113,9 @@ export type Database = {
                     "ranking_opt_out"?: boolean;
                     "rating_score"?: number | null;
                     "rating_updated_at"?: string | null;
+                    "return_reminders_default_days"?: number | null;
+                    "return_reminders_enabled"?: boolean;
+                    "return_reminders_enabled_at"?: string | null;
                     "review_avg"?: number | null;
                     "review_count"?: number;
                     "review_requests_enabled"?: boolean;
@@ -2152,6 +2158,9 @@ export type Database = {
                     "ranking_opt_out"?: boolean;
                     "rating_score"?: number | null;
                     "rating_updated_at"?: string | null;
+                    "return_reminders_default_days"?: number | null;
+                    "return_reminders_enabled"?: boolean;
+                    "return_reminders_enabled_at"?: string | null;
                     "review_avg"?: number | null;
                     "review_count"?: number;
                     "review_requests_enabled"?: boolean;
@@ -3498,6 +3507,88 @@ export type Database = {
                 Relationships: [
                 ];
             };
+            "return_reminder_opt_outs": {
+                Row: {
+                    "biz_id": string | null;
+                    "client_id": string | null;
+                    "created_at": string;
+                    "id": string;
+                    "phone": string | null;
+                };
+                ComputedFields: never;
+                Insert: {
+                    "biz_id"?: string | null;
+                    "client_id"?: string | null;
+                    "created_at"?: string;
+                    "id"?: string;
+                    "phone"?: string | null;
+                };
+                Update: {
+                    "biz_id"?: string | null;
+                    "client_id"?: string | null;
+                    "created_at"?: string;
+                    "id"?: string;
+                    "phone"?: string | null;
+                };
+                Relationships: [
+                    {
+                        foreignKeyName: "return_reminder_opt_outs_biz_id_fkey";
+                        columns: [
+                            "biz_id"
+                        ];
+                        isOneToOne: false;
+                        referencedRelation: "businesses";
+                        referencedColumns: [
+                            "id"
+                        ];
+                    },
+                    {
+                        foreignKeyName: "return_reminder_opt_outs_client_id_fkey";
+                        columns: [
+                            "client_id"
+                        ];
+                        isOneToOne: false;
+                        referencedRelation: "auth_users_view";
+                        referencedColumns: [
+                            "id"
+                        ];
+                    }
+                ];
+            };
+            "return_reminder_tokens": {
+                Row: {
+                    "booking_id": string;
+                    "created_at": string;
+                    "expires_at": string;
+                    "token_hash": string;
+                };
+                ComputedFields: never;
+                Insert: {
+                    "booking_id": string;
+                    "created_at"?: string;
+                    "expires_at": string;
+                    "token_hash": string;
+                };
+                Update: {
+                    "booking_id"?: string;
+                    "created_at"?: string;
+                    "expires_at"?: string;
+                    "token_hash"?: string;
+                };
+                Relationships: [
+                    {
+                        foreignKeyName: "return_reminder_tokens_booking_id_fkey";
+                        columns: [
+                            "booking_id"
+                        ];
+                        isOneToOne: false;
+                        referencedRelation: "bookings";
+                        referencedColumns: [
+                            "id"
+                        ];
+                    }
+                ];
+            };
             "review_request_opt_outs": {
                 Row: {
                     "client_id": string | null;
@@ -3706,6 +3797,8 @@ export type Database = {
                     "name_ru": string;
                     "price_from": number;
                     "price_to": number;
+                    "return_after_days": number | null;
+                    "return_reminder_mode": string;
                     "specialty_id": string | null;
                 };
                 ComputedFields: never;
@@ -3722,6 +3815,8 @@ export type Database = {
                     "name_ru": string;
                     "price_from": number;
                     "price_to": number;
+                    "return_after_days"?: number | null;
+                    "return_reminder_mode"?: string;
                     "specialty_id"?: string | null;
                 };
                 Update: {
@@ -3737,6 +3832,8 @@ export type Database = {
                     "name_ru"?: string;
                     "price_from"?: number;
                     "price_to"?: number;
+                    "return_after_days"?: number | null;
+                    "return_reminder_mode"?: string;
                     "specialty_id"?: string | null;
                 };
                 Relationships: [
@@ -8310,6 +8407,13 @@ export type Database = {
                 };
                 Returns: number;
             };
+            "enqueue_return_reminders": {
+                Args: {
+                    "p_guest_whatsapp"?: boolean;
+                    "p_limit"?: number;
+                };
+                Returns: number;
+            };
             "enqueue_review_reminders": {
                 Args: {
                     "p_limit"?: number;
@@ -8913,6 +9017,13 @@ export type Database = {
                 };
                 Returns: Json;
             };
+            "issue_return_reminder_token": {
+                Args: {
+                    "p_booking_id": string;
+                    "p_token_hash": string;
+                };
+                Returns: string;
+            };
             "issue_review_request_token": {
                 Args: {
                     "p_booking_id": string;
@@ -9033,6 +9144,13 @@ export type Database = {
                     "p_opened_at": string;
                     "p_shift_date": string;
                     "p_staff_id": string;
+                };
+                Returns: Json;
+            };
+            "opt_out_return_reminders_by_token": {
+                Args: {
+                    "p_scope": string;
+                    "p_token_hash": string;
                 };
                 Returns: Json;
             };
@@ -9617,6 +9735,38 @@ export type Database = {
                     "tz": string;
                 }[];
             };
+            "return_reminder_by_token": {
+                Args: {
+                    "p_token_hash": string;
+                };
+                Returns: Json;
+            };
+            "return_reminder_check": {
+                Args: {
+                    "p_event_id": string;
+                    "p_lease_token": string;
+                };
+                Returns: Json;
+            };
+            "return_reminder_due": {
+                Args: {
+                    "p_booking_id": string;
+                };
+                Returns: Json;
+            };
+            "return_reminder_stats": {
+                Args: {
+                    "p_biz": string;
+                    "p_days"?: number;
+                };
+                Returns: Json;
+            };
+            "return_reminders_account": {
+                Args: {
+                    "p_client": string;
+                };
+                Returns: Json;
+            };
             "revert_visit_package_use": {
                 Args: {
                     "p_actor_id": string;
@@ -9817,6 +9967,22 @@ export type Database = {
                     "p_target_user_id": string;
                 };
                 Returns: boolean;
+            };
+            "set_return_reminders_account": {
+                Args: {
+                    "p_client": string;
+                    "p_enabled": boolean;
+                };
+                Returns: Json;
+            };
+            "set_service_group_return_reminder": {
+                Args: {
+                    "p_biz": string;
+                    "p_days": number;
+                    "p_mode": string;
+                    "p_service": string;
+                };
+                Returns: Json;
             };
             "show_limit": {
                 Args: Record<PropertyKey, never>;
@@ -11304,6 +11470,15 @@ export type Database = {
                     "p_default_mode": string;
                     "p_default_quota": number;
                     "p_enabled": boolean;
+                };
+                Returns: Json;
+            };
+            "update_return_reminder_settings": {
+                Args: {
+                    "p_biz": string;
+                    "p_default_days"?: number;
+                    "p_enabled"?: boolean;
+                    "p_set_default"?: boolean;
                 };
                 Returns: Json;
             };

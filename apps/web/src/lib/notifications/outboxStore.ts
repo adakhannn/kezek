@@ -10,6 +10,11 @@ export class OutboxStoreError extends Error {
     constructor(readonly code: string) { super(code); this.name = 'OutboxStoreError'; }
 }
 export type EventOutcome = 'sent' | 'retry' | 'continue' | 'obsolete' | 'failed';
+
+/** The term of a return reminder that may go out (return_reminder_check); absent for an already prepared event. */
+export type ReturnReminderSend = { action: 'send'; dueOn?: string; days?: number; serviceId?: string | null; elapsedDays?: number };
+/** return_reminder_check: a defer already moved the event back to pending and released the lease. */
+export type ReturnReminderCheck = ReturnReminderSend | { action: 'defer' } | { action: 'skip'; reason: string };
 export interface OutboxStore {
     claim(excludeIds: string[], limit: number): Promise<OutboxEvent[]>;
     booking(id: string): Promise<BookingRow | null>;
@@ -35,6 +40,10 @@ export interface OutboxStore {
     queueSkipReason(event: OutboxEvent): Promise<string | null>;
     /** Claims one pending walk-in queue event by id with the worker lease, or null (claim_booking_notification). */
     claimById(eventId: string): Promise<OutboxEvent | null>;
+    /** Queues the return reminders due now (docs/RETURN_REMINDERS.md); guests only when WhatsApp can reach them. */
+    enqueueReturnReminders(guestWhatsApp: boolean): Promise<number>;
+    /** The check of a claimed return reminder on every claim: quiet hours and not-yet-due defer, other reasons skip. */
+    returnReminderCheck(event: OutboxEvent): Promise<ReturnReminderCheck>;
 }
 
 /** Every DB HTTP request has its own deadline, including auth-admin lookups in preparation. */
@@ -94,5 +103,32 @@ export function createOutboxStore(admin: SupabaseClient): OutboxStore {
             if (typeof data !== 'object' || Array.isArray(data) || typeof (data as OutboxEvent).id !== 'string') throw new OutboxStoreError('OUTBOX_DATABASE_FAILED');
             return data as OutboxEvent;
         },
+        enqueueReturnReminders: async guestWhatsApp => {
+            const data = await rpc('enqueue_return_reminders', { p_limit: 200, p_guest_whatsapp: guestWhatsApp });
+            if (typeof data !== 'number' || !Number.isInteger(data) || data < 0) throw new OutboxStoreError('OUTBOX_DATABASE_FAILED');
+            return data;
+        },
+        returnReminderCheck: async event => parseReturnReminderCheck(await rpc('return_reminder_check', identity(event))),
     };
+}
+
+const DAY = /^\d{4}-\d{2}-\d{2}$/;
+
+/** The strict shape of return_reminder_check; anything else is a database failure. */
+export function parseReturnReminderCheck(data: unknown): ReturnReminderCheck {
+    if (!data || typeof data !== 'object' || Array.isArray(data)) throw new OutboxStoreError('OUTBOX_DATABASE_FAILED');
+    const row = data as Record<string, unknown>;
+    if (row.action === 'defer') return { action: 'defer' };
+    if (row.action === 'skip') {
+        if (typeof row.reason !== 'string' || !row.reason) throw new OutboxStoreError('OUTBOX_DATABASE_FAILED');
+        return { action: 'skip', reason: row.reason.slice(0, 60) };
+    }
+    if (row.action !== 'send') throw new OutboxStoreError('OUTBOX_DATABASE_FAILED');
+    if (row.due_on === undefined) return { action: 'send' };
+    const { due_on: dueOn, days, service_id: serviceId, elapsed_days: elapsedDays } = row;
+    if (typeof dueOn !== 'string' || !DAY.test(dueOn) || typeof days !== 'number' || !Number.isInteger(days)
+        || (serviceId !== null && typeof serviceId !== 'string') || typeof elapsedDays !== 'number' || !Number.isInteger(elapsedDays)) {
+        throw new OutboxStoreError('OUTBOX_DATABASE_FAILED');
+    }
+    return { action: 'send', dueOn, days, serviceId, elapsedDays };
 }

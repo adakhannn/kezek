@@ -109,6 +109,46 @@ describe('loaders', () => {
         expect(missing).toMatchObject({ ok: false, status: 404 });
     });
 
+    test('service for edit: service.return_reminder only while RETURN_REMINDERS_ENABLED is on and the columns are readable', async () => {
+        const rows: Rows = { services: [{ ...service('s1', 'b1', true), return_reminder_mode: 'days', return_after_days: 21 }] };
+        const off = await loadServiceForEdit({ admin: database(rows), bizId: 'biz-1', serviceId: 's1' });
+        expect(off.ok && 'return_reminder' in off.data.service).toBe(false);
+        process.env.RETURN_REMINDERS_ENABLED = 'true';
+        try {
+            const on = await loadServiceForEdit({ admin: database(rows), bizId: 'biz-1', serviceId: 's1' });
+            expect(on.ok && on.data.service.return_reminder).toEqual({ mode: 'days', days: 21 });
+            // Before the migration the separate read fails; the card is still served, without the field.
+            const db = database(rows);
+            const from = db.from as unknown as jest.Mock;
+            const original = from.getMockImplementation()!;
+            let calls = 0;
+            from.mockImplementation((table: string) => {
+                const query = original(table);
+                if (table === 'services' && ++calls === 2) query.maybeSingle = jest.fn(async () => ({ data: null, error: { code: '42703' } }));
+                return query;
+            });
+            const unmigrated = await loadServiceForEdit({ admin: db, bizId: 'biz-1', serviceId: 's1' });
+            expect(unmigrated.ok && 'return_reminder' in unmigrated.data.service).toBe(false);
+        } finally {
+            delete process.env.RETURN_REMINDERS_ENABLED;
+        }
+    });
+
+    test('GET /api/dashboard/services/[id] (the route the site and the app call) carries service.return_reminder with the flag on', async () => {
+        const { GET } = await import('@/app/api/dashboard/services/[id]/route');
+        const rows: Rows = { services: [{ ...service('s1', 'b1', true), return_reminder_mode: 'off', return_after_days: null }] };
+        mockContext.mockResolvedValue({ bizId: 'biz-1' });
+        mockServiceClient.mockReturnValue(database(rows));
+        const call = async () => (await GET(new Request('http://localhost/api/dashboard/services/s1'), { params: Promise.resolve({ id: 's1' }) })).json();
+        expect((await call()).data.service.return_reminder).toBeUndefined();
+        process.env.RETURN_REMINDERS_ENABLED = 'true';
+        try {
+            expect((await call()).data.service.return_reminder).toEqual({ mode: 'off', days: null });
+        } finally {
+            delete process.env.RETURN_REMINDERS_ENABLED;
+        }
+    });
+
     test('branches overview: the primary owner may create within the limit; a manager may not', async () => {
         const db = database({ branches: [{ id: 'b1', name: 'Центр', address: null, is_active: true, biz_id: 'biz-1' }] });
         const business = { name: 'Low Fade', slug: 'low-fade', owner_id: 'owner', branch_limit: 2, contact_phone: '+996555000111' };

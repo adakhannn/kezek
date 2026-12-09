@@ -5,10 +5,13 @@ import { createOutboxAdminClient, createOutboxStore } from './outboxStore';
 import { sendOutboxDelivery } from './outboxTransport';
 import type { WorkerDeps } from './outboxWorker';
 import { planQueueEvent } from './queueEventPlanner';
+import { planReturnReminder } from './returnReminderPlanner';
 import { planReviewRequest } from './reviewRequestPlanner';
-import { isQueueEventType, isReviewRequestType } from './types';
+import { isQueueEventType, isReturnReminderType, isReviewRequestType } from './types';
 
+import { getWhatsAppReturnReminderTemplateName } from '@/lib/env';
 import { removeInvalidPushToken } from '@/lib/pushTokens';
+import { returnRemindersEnabled } from '@/lib/returnReminders/returnRemindersConfig';
 
 /**
  * The production store, planners and transport of the booking outbox worker: the cron run and the
@@ -19,12 +22,17 @@ export function createBookingNotificationWorkerDeps(admin: SupabaseClient = crea
         store: createOutboxStore(admin),
         // Review requests (docs/REVIEW_REQUESTS.md) and walk-in queue messages (docs/WALK_IN_QUEUE.md §7)
         // have their own one-channel planners.
-        plan: (booking, type) => isReviewRequestType(type)
+        plan: (booking, type, context) => isReviewRequestType(type)
             ? planReviewRequest(admin, booking, type)
             : isQueueEventType(type)
                 ? planQueueEvent(admin, booking, type)
-                : planBookingNotifications(admin, booking, type),
+                : isReturnReminderType(type)
+                    ? planReturnReminder(admin, booking, context?.returnReminder ?? { action: 'send' })
+                    : planBookingNotifications(admin, booking, type),
         // Expo DeviceNotRegistered: the install is gone, its token is deleted.
         send: (eventId, delivery) => sendOutboxDelivery(eventId, delivery, fetch, { removePushToken: token => removeInvalidPushToken(admin, token) }),
+        // Return reminders (docs/RETURN_REMINDERS.md): off until RETURN_REMINDERS_ENABLED; guests only over WhatsApp.
+        returnRemindersEnabled,
+        returnReminderWhatsApp: () => getWhatsAppReturnReminderTemplateName() !== '',
     };
 }

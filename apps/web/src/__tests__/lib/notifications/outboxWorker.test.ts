@@ -32,6 +32,8 @@ function setup(deliveries = [delivery('email')]) {
         deferReviewQuietHours: jest.fn().mockResolvedValue(null),
         queueSkipReason: jest.fn().mockResolvedValue(null),
         claimById: jest.fn().mockResolvedValue(null),
+        enqueueReturnReminders: jest.fn().mockResolvedValue(0),
+        returnReminderCheck: jest.fn().mockResolvedValue({ action: 'send' }),
     };
     const plan = jest.fn().mockResolvedValue([]);
     const send = jest.fn().mockResolvedValue('provider-receipt');
@@ -420,5 +422,85 @@ describe('walk-in queue messages (docs/WALK_IN_QUEUE.md §7)', () => {
         const deps = setup();
         deps.store.claimById.mockResolvedValue({ ...event, event_type: 'confirm' });
         await expect(sendQueueEventNow(deps, 'event')).rejects.toThrow('OUTBOX_INVALID_CLAIM');
+    });
+});
+
+describe('return reminders (docs/RETURN_REMINDERS.md)', () => {
+    const returnEvent: OutboxEvent = { ...event, event_type: 'return_reminder', prepared_at: null };
+    const paidBooking = { id: 'booking', status: 'paid', notification_revision: 4, start_at: '2034-01-01T08:00:00Z', end_at: '2034-01-01T09:00:00Z' };
+    const later = Date.parse('2034-02-01T05:00:00Z');
+    const term = { action: 'send' as const, dueOn: '2034-01-29', days: 28, serviceId: 'service', elapsedDays: 31 };
+    const claimReturn = (deps: ReturnType<typeof setup>) => {
+        deps.store.claim.mockImplementation(async (exclude: string[]) => exclude.includes(event.id) ? [] : [returnEvent]);
+        deps.store.booking.mockResolvedValue(paidBooking);
+    };
+    const enabled = (deps: ReturnType<typeof setup>, whatsapp = false) => ({ ...deps, now: () => later, returnRemindersEnabled: () => true, returnReminderWhatsApp: () => whatsapp });
+
+    test('the flag off: nothing is enqueued and a claimed event ends as feature_disabled without a check', async () => {
+        const deps = setup(); claimReturn(deps);
+        const result = await runBookingNotificationWorker({ ...deps, now: () => later });
+        expect(deps.store.enqueueReturnReminders).not.toHaveBeenCalled();
+        expect(result.returnReminders).toBe(0);
+        expect(deps.store.returnReminderCheck).not.toHaveBeenCalled();
+        expect(deps.store.finish).toHaveBeenLastCalledWith(returnEvent, 'obsolete', 'feature_disabled', 0);
+    });
+
+    test('the flag on: enqueued with the WhatsApp switch and counted; a failure is counted, not thrown', async () => {
+        let deps = setup(); deps.store.enqueueReturnReminders.mockResolvedValue(3);
+        expect((await runBookingNotificationWorker(enabled(deps, true))).returnReminders).toBe(3);
+        expect(deps.store.enqueueReturnReminders).toHaveBeenCalledWith(true);
+        deps = setup(); const cause = new Error('rpc down');
+        deps.store.enqueueReturnReminders.mockRejectedValue(cause);
+        expect(await runBookingNotificationWorker(enabled(deps))).toMatchObject({ errors: 1, returnReminders: 0 });
+        expect(logError).toHaveBeenCalledWith('BookingNotificationWorker', 'Return reminders could not be enqueued', { error: cause });
+    });
+
+    test('send: a past visit is not booking_in_past; the term goes to the planner and the plan is sent', async () => {
+        const deps = setup([delivery('push')]); claimReturn(deps);
+        deps.store.returnReminderCheck.mockResolvedValue(term);
+        const planned = [{ key: 'push:hash', channel: 'push', payload: { data: { type: 'return_reminder' } } }];
+        deps.plan.mockResolvedValue(planned);
+        await runBookingNotificationWorker(enabled(deps));
+        expect(deps.plan).toHaveBeenCalledWith(expect.objectContaining({ id: 'booking' }), 'return_reminder', { returnReminder: term });
+        expect(deps.store.prepare).toHaveBeenCalledWith(returnEvent, planned);
+        expect(deps.store.finish).toHaveBeenLastCalledWith(returnEvent, 'sent', '', 0);
+    });
+
+    test('defer (quiet hours, a longer term, a throttle) → continue: no plan, no send, no finish', async () => {
+        const deps = setup([delivery('push')]); claimReturn(deps);
+        deps.store.returnReminderCheck.mockResolvedValue({ action: 'defer' });
+        const result = await runBookingNotificationWorker(enabled(deps));
+        expect(result.outcomes).toEqual(['continue']);
+        expect(deps.plan).not.toHaveBeenCalled(); expect(deps.send).not.toHaveBeenCalled(); expect(deps.store.finish).not.toHaveBeenCalled();
+    });
+
+    test('skip → obsolete with the reason from the database', async () => {
+        const deps = setup(); claimReturn(deps);
+        deps.store.returnReminderCheck.mockResolvedValue({ action: 'skip', reason: 'future_booking' });
+        await runBookingNotificationWorker(enabled(deps));
+        expect(deps.plan).not.toHaveBeenCalled();
+        expect(deps.store.finish).toHaveBeenLastCalledWith(returnEvent, 'obsolete', 'future_booking', 0);
+    });
+
+    test('no channel → obsolete no_channel, nothing prepared', async () => {
+        const deps = setup(); claimReturn(deps);
+        deps.store.returnReminderCheck.mockResolvedValue(term);
+        await runBookingNotificationWorker(enabled(deps));
+        expect(deps.store.prepare).not.toHaveBeenCalled();
+        expect(deps.store.finish).toHaveBeenLastCalledWith(returnEvent, 'obsolete', 'no_channel', 0);
+    });
+
+    test('the anchor visit is no longer done → obsolete before the check', async () => {
+        const deps = setup(); claimReturn(deps);
+        deps.store.booking.mockResolvedValue({ ...paidBooking, status: 'cancelled' });
+        await runBookingNotificationWorker(enabled(deps));
+        expect(deps.store.returnReminderCheck).not.toHaveBeenCalled();
+        expect(deps.send).not.toHaveBeenCalled();
+    });
+
+    test('booking events never run the return reminder check', async () => {
+        const deps = setup([delivery('telegram')]);
+        await runBookingNotificationWorker(enabled(deps));
+        expect(deps.store.returnReminderCheck).not.toHaveBeenCalled();
     });
 });

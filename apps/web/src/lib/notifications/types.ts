@@ -27,8 +27,19 @@ export type ReviewRequestType = 'review_request' | 'review_reminder';
  */
 export type QueueEventType = 'queue_joined' | 'queue_next' | 'queue_called' | 'queue_closed';
 
+/**
+ * Return reminders («Пора вернуться», docs/RETURN_REMINDERS.md): queued by enqueue_return_reminders() (migration
+ * 20261226090200) for the cycle's anchor visit, checked by return_reminder_check() on every claim, planned by
+ * returnReminderPlanner (one channel: push, else Telegram, else WhatsApp).
+ */
+export type ReturnReminderType = 'return_reminder';
+
 /** Every event type of booking_notification_outbox. */
-export type OutboxEventType = BookingEventType | ReviewRequestType | QueueEventType;
+export type OutboxEventType = BookingEventType | ReviewRequestType | QueueEventType | ReturnReminderType;
+
+export function isReturnReminderType(type: OutboxEventType): type is ReturnReminderType {
+    return type === 'return_reminder';
+}
 
 export function isQueueEventType(type: OutboxEventType): type is QueueEventType {
     return type === 'queue_joined' || type === 'queue_next' || type === 'queue_called' || type === 'queue_closed';
