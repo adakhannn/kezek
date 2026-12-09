@@ -30,6 +30,7 @@ import {
     fillDayOffText as fill,
     jsonInit,
     joinNames,
+    manageDayOffErrorText,
     shiftWeek,
     type DayOffApiResult,
     type DayOffLocale,
@@ -41,7 +42,7 @@ const BOARD = '/api/dashboard/days-off';
 
 type WeekChoice = 'prev' | 'current' | 'next';
 type AssignState = { group: DayOffTeamGroup; date: string; staffId: string; error: string };
-type ForceState = { staffId: string; date: string; message: string };
+type ForceState = { staffId: string; date: string; title: string; message: string };
 type RemoveState = { claimId: string; name: string; date: string };
 
 function readBoard(week: string | null) {
@@ -70,6 +71,7 @@ export default function TeamDaysOffClient() {
     const [force, setForce] = useState<ForceState | null>(null);
     const [remove, setRemove] = useState<RemoveState | null>(null);
     const [fillFor, setFillFor] = useState<DayOffTeamStaff[] | null>(null);
+    const [allToPick, setAllToPick] = useState(false);
     const inFlight = useRef(false);
 
     const loadLog = useCallback(async (week: string, before: number | null) => {
@@ -88,6 +90,7 @@ export default function TeamDaysOffClient() {
             return result.data;
         }
         if (result.status === 503 && result.error === 'service_unavailable') setUnavailable(true);
+        else if (result.status === 403 && result.error === 'forbidden') setLoadError(t('manageDaysOff.forbidden'));
         else setLoadError(result.message || t('manageDaysOff.loadError'));
         return null;
     }, [loadLog, t]);
@@ -109,7 +112,7 @@ export default function TeamDaysOffClient() {
         setNotice('');
         const result = await request();
         if (result.ok) setNotice(success);
-        else if (!onRefusal?.(result)) setError(result.message || t('manageDaysOff.loadError'));
+        else if (!onRefusal?.(result)) setError(manageDayOffErrorText(result, t, lang, board?.window.timeZone ?? 'Asia/Bishkek'));
         const fresh = await load(weekStart);
         inFlight.current = false;
         setBusy(false);
@@ -117,7 +120,7 @@ export default function TeamDaysOffClient() {
     }
 
     if (unavailable) {
-        return <EmptyState title={t('manageDaysOff.unavailable')} />;
+        return <EmptyState title={t('manageDaysOff.unavailableTitle')} description={t('manageDaysOff.unavailableMessage')} />;
     }
 
     if (!board) {
@@ -143,10 +146,10 @@ export default function TeamDaysOffClient() {
         void run(() => dayOffFetch<DayOffSettings>(`${BOARD}/settings`, jsonInit('PUT', patch)), t('manageDaysOff.saved'));
     }
 
-    async function saveProfile(staff: DayOffTeamStaff[], patch: { mode?: DayOffMode | null; quotaPerWeek?: number | null }) {
+    async function saveProfile(staff: DayOffTeamStaff[], patch: { mode?: DayOffMode | null; quotaPerWeek?: number | null }, success = t('manageDaysOff.saved')) {
         const done = await run(
             () => dayOffFetch<{ updated: number }>(`${BOARD}/profile`, jsonInit('PUT', { staffIds: staff.map((member) => member.staffId), ...patch })),
-            t('manageDaysOff.saved'),
+            success,
         );
         // A master switched to «Выбирает сам» should get working hours on every open day (SPEC §2.2).
         if (done?.fresh && patch.mode !== undefined) {
@@ -159,17 +162,17 @@ export default function TeamDaysOffClient() {
     function assignDay(staffId: string, date: string, withForce: boolean) {
         void run(
             () => dayOffFetch<DayOffClaimResult>(BOARD, jsonInit('POST', withForce ? { staffId, date, force: true } : { staffId, date })),
-            t('manageDaysOff.assignedToast'),
+            fill(t('manageDaysOff.assigned'), { name: names.get(staffId) ?? '', date: dayLabel(date, lang) }),
             (refusal) => {
                 if (withForce) return false;
                 if (refusal.error === 'day_off_taken') {
                     const occupants = (refusal.details?.occupants ?? []) as DayOffOccupant[];
-                    setForce({ staffId, date, message: fill(t('manageDaysOff.assignOverRuleBody'), { names: joinNames(occupants.map((o) => o.name), t) }) });
+                    setForce({ staffId, date, title: t('manageDaysOff.assignOverRuleTitle'), message: fill(t('manageDaysOff.assignOverRuleBody'), { names: joinNames(occupants.map((o) => o.name), t) }) });
                     return true;
                 }
                 if (refusal.error === 'day_off_quota') {
                     const details = refusal.details as { used?: number; quota?: number } | undefined;
-                    setForce({ staffId, date, message: fill(t('manageDaysOff.assignOverQuotaBody'), { used: details?.used ?? 0, quota: details?.quota ?? 0 }) });
+                    setForce({ staffId, date, title: t('manageDaysOff.assignOverQuotaTitle'), message: fill(t('manageDaysOff.assignOverQuotaBody'), { used: details?.used ?? 0, quota: details?.quota ?? 0 }) });
                     return true;
                 }
                 return false;
@@ -178,9 +181,9 @@ export default function TeamDaysOffClient() {
     }
 
     const weeks: { value: WeekChoice; label: string; start: string }[] = [
-        { value: 'prev', label: t('manageDaysOff.weekPrev'), start: shiftWeek(current, -1) },
-        { value: 'current', label: t('manageDaysOff.weekCurrent'), start: current },
-        { value: 'next', label: t('manageDaysOff.weekNext'), start: board.window.nextWeekStart },
+        { value: 'prev', label: t('manageDaysOff.week.prev'), start: shiftWeek(current, -1) },
+        { value: 'current', label: t('manageDaysOff.week.current'), start: current },
+        { value: 'next', label: t('manageDaysOff.week.next'), start: board.window.nextWeekStart },
     ];
 
     return (
@@ -201,7 +204,7 @@ export default function TeamDaysOffClient() {
             <StaffSection board={board} busy={busy} t={t}
                 onMode={(member, mode) => void saveProfile([member], { mode })}
                 onQuota={(member, quota) => void saveProfile([member], { quotaPerWeek: quota })}
-                onAllToPick={() => void saveProfile(board.staff, { mode: 'pick' })} />
+                onAllToPick={() => setAllToPick(true)} />
             </div>
 
             <div className="space-y-3">
@@ -225,7 +228,7 @@ export default function TeamDaysOffClient() {
                 onRemove={(occupant, date) => occupant.claimId && setRemove({ claimId: occupant.claimId, name: occupant.name, date })}
                 onKeep={(occupant) => occupant.claimId && void run(
                     () => dayOffFetch<{ claimId: string }>(`${BOARD}/${occupant.claimId}/keep`, jsonInit('POST', {})),
-                    t('manageDaysOff.keptToast'),
+                    t('manageDaysOff.kept'),
                 )} />
 
             {board.groups.map((group) => (
@@ -269,9 +272,9 @@ export default function TeamDaysOffClient() {
                 open={force !== null}
                 onClose={() => setForce(null)}
                 onConfirm={() => { if (force) { const target = force; setForce(null); assignDay(target.staffId, target.date, true); } }}
-                title={t('manageDaysOff.assignOverRuleTitle')}
+                title={force?.title ?? ''}
                 message={force?.message ?? ''}
-                confirmLabel={t('manageDaysOff.assignForce')}
+                confirmLabel={t('manageDaysOff.assignAnyway')}
                 cancelLabel={t('manageDaysOff.cancel')}
                 isLoading={busy}
             />
@@ -283,7 +286,7 @@ export default function TeamDaysOffClient() {
                     if (!remove) return;
                     const target = remove;
                     setRemove(null);
-                    void run(() => dayOffFetch<{ claimId: string }>(`${BOARD}/${target.claimId}/cancel`, jsonInit('POST', {})), t('manageDaysOff.removedToast'));
+                    void run(() => dayOffFetch<{ claimId: string }>(`${BOARD}/${target.claimId}/cancel`, jsonInit('POST', {})), t('manageDaysOff.removed'));
                 }}
                 title={t('manageDaysOff.removeTitle')}
                 message={remove ? fill(t('manageDaysOff.removeBody'), { name: remove.name, date: dayLabel(remove.date, lang) }) : ''}
@@ -293,14 +296,28 @@ export default function TeamDaysOffClient() {
                 isLoading={busy}
             />
 
+            <ConfirmDialog
+                open={allToPick}
+                onClose={() => setAllToPick(false)}
+                onConfirm={() => {
+                    setAllToPick(false);
+                    void saveProfile(board.staff, { mode: 'pick' }, fill(t('manageDaysOff.updatedCount'), { count: board.staff.length }));
+                }}
+                title={t('manageDaysOff.allToPick')}
+                message={t('manageDaysOff.allToPickBody')}
+                confirmLabel={t('manageDaysOff.mode.pick')}
+                cancelLabel={t('manageDaysOff.cancel')}
+                isLoading={busy}
+            />
+
             <Dialog
                 open={fillFor !== null}
                 onClose={() => setFillFor(null)}
-                title={t('manageDaysOff.fillTitle')}
+                title={t('manageDaysOff.fillByBranchHours')}
                 size="sm"
                 footer={<Button type="button" variant="secondary" onClick={() => setFillFor(null)}>{t('manageDaysOff.later')}</Button>}
             >
-                <p className="text-sm text-[var(--text-secondary)]">{t('manageDaysOff.fillBody')}</p>
+                <p className="text-sm text-[var(--text-secondary)]">{fill(t('manageDaysOff.fillPromptBody'), { action: t('staff.schedule.applyBranch') })}</p>
                 <ul className="mt-3 space-y-2">
                     {(fillFor ?? []).map((member) => (
                         <li key={member.staffId}>

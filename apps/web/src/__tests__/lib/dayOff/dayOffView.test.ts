@@ -10,10 +10,12 @@ import {
     CELL_TONE,
     bookingLine,
     bookingsCountText,
+    dayOffErrorText,
     groupTitle,
     isDayOffHidden,
     joinNames,
     logLine,
+    manageDayOffErrorText,
     masterCellLines,
     occupantLabel,
     opensAtText,
@@ -62,7 +64,8 @@ describe('masterCellLines', () => {
         expect(masterCellLines(cell('free'), t, 'ru', oneBranch)).toEqual(['Свободно']);
         expect(masterCellLines(cell('not_working'), t, 'ru', oneBranch)).toEqual(['Нерабочий день']);
         expect(masterCellLines(cell('past'), t, 'ru', oneBranch)).toEqual(['Прошло']);
-        expect(masterCellLines(cell('frozen'), t, 'ru', oneBranch)).toEqual(['Рабочий день']);
+        expect(masterCellLines(cell('frozen'), t, 'ru', oneBranch)).toEqual(['Неделя закрыта']);
+        expect(masterCellLines(cell('taken'), t, 'ru', oneBranch)).toEqual(['Этот день уже занят.']);
         expect(masterCellLines(cell('not_open'), t, 'ru', oneBranch)).toEqual(['Выбор ещё не открыт']);
     });
 
@@ -75,7 +78,9 @@ describe('masterCellLines', () => {
     it('names who took the day, with the branch only in a group of several branches', () => {
         expect(masterCellLines(cell('taken', { occupants: [occupant()] }), t, 'ru', twoBranches)).toEqual(['Выбрал: Бека (Филиал 2)']);
         expect(masterCellLines(cell('taken', { occupants: [occupant()] }), t, 'ru', oneBranch)).toEqual(['Выбрал: Бека']);
-        expect(masterCellLines(cell('frozen', { occupants: [occupant({ kind: 'absence' })] }), t, 'ru', oneBranch)).toEqual(['Отсутствует: Бека']);
+        expect(masterCellLines(cell('frozen', { occupants: [occupant({ kind: 'absence' })] }), t, 'ru', oneBranch)).toEqual(['Неделя закрыта', 'Отсутствует: Бека']);
+        // The master's own card is never listed as an occupant.
+        expect(masterCellLines(cell('frozen', { occupants: [occupant()] }), t, 'ru', oneBranch, 's2')).toEqual(['Неделя закрыта']);
     });
 
     it('shows a group overload with every occupant', () => {
@@ -84,7 +89,7 @@ describe('masterCellLines', () => {
     });
 
     it('counts own bookings with plural forms', () => {
-        expect(masterCellLines(cell('has_bookings', { bookingsCount: 2 }), t, 'ru', oneBranch)).toEqual(['На этот день 2 записи']);
+        expect(masterCellLines(cell('has_bookings', { bookingsCount: 2 }), t, 'ru', oneBranch)).toEqual(['Есть записи', 'На этот день 2 записи']);
         expect(bookingsCountText(1, t, 'ru')).toBe('На этот день 1 запись');
         expect(bookingsCountText(5, t, 'ru')).toBe('На этот день 5 записей');
         expect(bookingsCountText(1, tFor('en'), 'en')).toBe('1 booking on this day');
@@ -99,7 +104,9 @@ describe('occupantLabel', () => {
     });
     it('labels a regular day off and an assigned one', () => {
         expect(occupantLabel(occupant({ kind: 'fixed' }), t, true)).toBe('Выходной по графику: Бека');
-        expect(occupantLabel(occupant({ kind: 'assigned', branchName: null }), t, true)).toBe('Выбрал: Бека');
+        expect(occupantLabel(occupant({ kind: 'assigned', branchName: null }), t, true)).toBe('Выходной: Бека');
+        expect(occupantLabel(occupant({ kind: 'assigned' }), t, true)).toBe('Выходной: Бека (Филиал 2)');
+        expect(occupantLabel(occupant({ kind: 'assigned' }), t, false)).toBe('Выходной: Бека');
     });
 });
 
@@ -139,6 +146,19 @@ describe('dates', () => {
     it('walks weeks', () => {
         expect(weekDays('2026-12-14')).toEqual(['2026-12-14', '2026-12-15', '2026-12-16', '2026-12-17', '2026-12-18', '2026-12-19', '2026-12-20']);
         expect(shiftWeek('2026-12-14', -1)).toBe('2026-12-07');
+    });
+});
+
+describe('error texts', () => {
+    it('come from the dictionary by code, the server text only for unknown codes', () => {
+        expect(dayOffErrorText({ error: 'day_off_quota', message: 'x', details: { used: 2, quota: 2 } }, t, 'ru', 'Asia/Bishkek')).toBe('На этой неделе выходные уже выбраны: 2 из 2.');
+        expect(dayOffErrorText({ error: 'day_off_not_open', message: 'x' }, t, 'ru', 'Asia/Bishkek')).toBe('Выбор ещё не открыт');
+        expect(dayOffErrorText({ error: 'day_off_disabled', message: 'x' }, tFor('en'), 'en', 'Asia/Bishkek')).toBeTruthy();
+        expect(dayOffErrorText({ error: 'new_code', message: 'Сервер' }, t, 'ru', 'Asia/Bishkek')).toBe('Сервер');
+        expect(dayOffErrorText({ error: 'new_code', message: '' }, t, 'ru', 'Asia/Bishkek')).toBe('Не удалось сохранить выходной. Попробуйте ещё раз.');
+        expect(manageDayOffErrorText({ error: 'forbidden', message: 'x' }, t, 'ru', 'Asia/Bishkek')).toBe('Нет доступа к выходным этого бизнеса');
+        expect(manageDayOffErrorText({ error: 'day_off_not_working_day', message: 'x' }, t, 'ru', 'Asia/Bishkek')).toBe('В этот день мастер не работает по графику.');
+        expect(manageDayOffErrorText({ error: 'day_off_frozen', message: 'x' }, t, 'ru', 'Asia/Bishkek')).toBe('Эта неделя уже закрыта. Изменить выходной может только руководитель.');
     });
 });
 

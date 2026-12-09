@@ -65,14 +65,24 @@ function fill(text: string, values: Record<string, string | number>): string {
     return Object.entries(values).reduce((out, [key, value]) => out.split(`{${key}}`).join(String(value)), text);
 }
 
-/** «Выбрал: Бека (филиал 2)», «Отсутствует: Айбек», «Выходной по графику: Азамат». The absence reason is never shown. */
+/**
+ * Who takes a day, as a colleague sees it (SPEC §4.6, same as the app's occupantText): «Выбрал: Бека (филиал
+ * 2)», «Выходной: Айбек» (set by a manager), «Отсутствует: Айбек» (never the reason), «Выходной по графику:
+ * Азамат». The branch is named only when the group has several.
+ */
 export function occupantLabel(occupant: DayOffOccupant, t: DayOffT, withBranch: boolean): string {
-    if (occupant.kind === 'absence') return fill(t('staffDaysOff.state.absence'), { name: occupant.name });
-    if (occupant.kind === 'fixed') return fill(t('staffDaysOff.state.fixed'), { name: occupant.name });
-    if (withBranch && occupant.branchName) {
-        return fill(t('staffDaysOff.state.pickedBranch'), { name: occupant.name, branch: occupant.branchName });
+    const name = occupant.name;
+    const branch = withBranch && occupant.branchName ? occupant.branchName : null;
+    switch (occupant.kind) {
+        case 'absence':
+            return fill(t('staffDaysOff.state.absence'), { name });
+        case 'fixed':
+            return fill(t('staffDaysOff.state.fixed'), { name });
+        case 'assigned':
+            return branch ? fill(t('staffDaysOff.state.assignedBranch'), { name, branch }) : fill(t('staffDaysOff.state.assigned'), { name });
+        default:
+            return branch ? fill(t('staffDaysOff.state.pickedBranch'), { name, branch }) : fill(t('staffDaysOff.state.picked'), { name });
     }
-    return fill(t('staffDaysOff.state.picked'), { name: occupant.name });
 }
 
 export type CellTone = 'mine' | 'free' | 'taken' | 'warning' | 'muted';
@@ -89,36 +99,35 @@ export const CELL_TONE: Record<DayOffCellState, CellTone> = {
     past: 'muted',
 };
 
+const STATE_LABEL: Record<DayOffCellState, string> = {
+    mine: 'staffDaysOff.state.mine',
+    free: 'staffDaysOff.state.free',
+    taken: 'staffDaysOff.error.taken',
+    over_rule: 'staffDaysOff.state.overRule',
+    not_working: 'staffDaysOff.state.notWorking',
+    frozen: 'staffDaysOff.state.frozen',
+    not_open: 'staffDaysOff.state.notOpen',
+    past: 'staffDaysOff.state.past',
+    has_bookings: 'staffDaysOff.state.hasBookings',
+};
+
 /**
- * The lines a master sees under a day (CONTRACT §3.5 states, SPEC §4.6 texts). The first line is the state;
- * occupants follow on taken, over-rule and frozen days. `group` shows branch names when the group has more
- * than one branch (SPEC acceptance 2: «Выходной: имя (филиал 2)»).
+ * The lines a master sees under a day (CONTRACT §3.5 states, SPEC §4.6 texts; the same lines as the app's
+ * cellView): the state, the booking count, then who takes the day. A taken day names its occupants instead
+ * of a bare «Этот день уже занят»; the master's own card (`selfId`) is never listed as an occupant.
  */
-export function masterCellLines(cell: DayOffCell, t: DayOffT, locale: DayOffLocale, group: DayOffGroup | null): string[] {
+export function masterCellLines(cell: DayOffCell, t: DayOffT, locale: DayOffLocale, group: DayOffGroup | null, selfId: string | null = null): string[] {
     const withBranch = (group?.branches.length ?? 0) > 1;
-    const occupants = cell.occupants.map((occupant) => occupantLabel(occupant, t, withBranch));
-    switch (cell.state) {
-        case 'mine':
-            return [t('staffDaysOff.state.mine'), ...(cell.mine?.source === 'manager' ? [t('staffDaysOff.state.assignedByManager')] : [])];
-        case 'free':
-            return [t('staffDaysOff.state.free')];
-        case 'taken':
-            return occupants.length ? occupants : [t('staffDaysOff.state.free')];
-        case 'over_rule':
-            return [t('staffDaysOff.state.overRule'), ...occupants];
-        case 'has_bookings':
-            return [bookingsCountText(cell.bookingsCount, t, locale)];
-        case 'not_working':
-            return [t('staffDaysOff.state.notWorking')];
-        case 'past':
-            return [t('staffDaysOff.state.past')];
-        case 'not_open':
-            return [t('staffDaysOff.state.notOpen'), ...occupants];
-        case 'frozen':
-            return occupants.length ? occupants : [t('staffDaysOff.state.working')];
-        default:
-            return [];
+    const others = cell.occupants.filter((occupant) => occupant.staffId !== selfId).map((occupant) => occupantLabel(occupant, t, withBranch));
+    const lines: string[] = [];
+    if (cell.state === 'mine') {
+        lines.push(t(STATE_LABEL.mine));
+        if (cell.mine?.source === 'manager') lines.push(t('staffDaysOff.state.assignedByManager'));
+        return lines;
     }
+    if (!(cell.state === 'taken' && others.length > 0)) lines.push(t(STATE_LABEL[cell.state] ?? STATE_LABEL.not_working));
+    if (cell.state === 'has_bookings' && cell.bookingsCount > 0) lines.push(bookingsCountText(cell.bookingsCount, t, locale));
+    return [...lines, ...others];
 }
 
 /** «На этот день 2 записи». */
@@ -187,6 +196,45 @@ export function groupTitle(group: DayOffGroup, t: DayOffT): { title: string; via
     return { title, via };
 }
 
+type Refusal = { error: string; message: string; details?: Record<string, unknown> };
+
+/**
+ * The text of a refused day-off write, by the `error` code (CONTRACT §4; never by `message`), the same as
+ * the app's dayOffErrorText. An unknown refusal falls back to the server's localized text, then a generic one.
+ */
+export function dayOffErrorText(refusal: Refusal, t: DayOffT, locale: DayOffLocale, timeZone: string): string {
+    const details = refusal.details ?? {};
+    const num = (value: unknown) => (typeof value === 'number' ? value : Number(value) || 0);
+    switch (refusal.error) {
+        case 'day_off_mode_fixed': return t('staffDaysOff.error.modeFixed');
+        case 'day_off_past': return t('staffDaysOff.error.past');
+        case 'day_off_frozen': return t('staffDaysOff.error.frozen');
+        case 'day_off_not_open': {
+            if (typeof details.opensAt !== 'string') return t('staffDaysOff.state.notOpen');
+            return fill(t('staffDaysOff.error.notOpen'), { date: dayLabel(localDay(details.opensAt, timeZone), locale), time: timeLabel(details.opensAt, timeZone) });
+        }
+        case 'day_off_not_working_day': return t('staffDaysOff.error.notWorkingDay');
+        case 'day_off_quota': return fill(t('staffDaysOff.error.quota'), { used: num(details.used), quota: num(details.quota) });
+        case 'day_off_taken': return t('staffDaysOff.error.taken');
+        case 'day_off_stale': return t('staffDaysOff.error.stale');
+        case 'day_off_busy': return t('staffDaysOff.error.busy');
+        case 'not_found': return t('staffDaysOff.error.notFound');
+        case 'day_off_disabled': return t('staffDaysOff.error.disabled');
+        default: return refusal.message || t('staffDaysOff.error.failed');
+    }
+}
+
+/** The manager's text for a refused write (the app's manageDayOffErrorText): bookings are listed, the rest is shared. */
+export function manageDayOffErrorText(refusal: Refusal, t: DayOffT, locale: DayOffLocale, timeZone: string): string {
+    if (refusal.error === 'forbidden') return t('manageDaysOff.forbidden');
+    if (refusal.error === 'day_off_not_working_day') return t('manageDaysOff.notWorkingDay');
+    if (refusal.error === 'day_off_has_bookings') {
+        const bookings = (Array.isArray(refusal.details?.bookings) ? refusal.details.bookings : []) as DayOffBooking[];
+        return fill(t('manageDaysOff.hasBookings'), { list: bookings.slice(0, 3).map((booking) => bookingLine(booking, timeZone)).join('; ') });
+    }
+    return dayOffErrorText(refusal, t, locale, timeZone);
+}
+
 const LOG_KEYS: Record<DayOffLogItem['action'], string> = {
     picked: 'manageDaysOff.log.picked',
     assigned: 'manageDaysOff.log.assigned',
@@ -203,7 +251,7 @@ const LOG_KEYS: Record<DayOffLogItem['action'], string> = {
 /** One log line: «Айбек выбрал(а) чт, 18 декабря». */
 export function logLine(item: DayOffLogItem, t: DayOffT, locale: DayOffLocale): string {
     return fill(t(LOG_KEYS[item.action] ?? 'manageDaysOff.log.settingsChanged'), {
-        actor: item.actorName ?? t('manageDaysOff.system'),
+        actor: item.actorName ?? t('manageDaysOff.log.system'),
         staff: item.staffName ?? '',
         date: item.day ? dayLabel(item.day, locale) : '',
     }).replace(/\s{2,}/g, ' ').trim();

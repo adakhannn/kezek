@@ -15,6 +15,7 @@ import {
     CELL_TONE,
     bookingLine,
     dayLabel,
+    dayOffErrorText,
     dayOffFetch,
     fillDayOffText as fill,
     isDayOffHidden,
@@ -110,7 +111,8 @@ export default function StaffDaysOff() {
             setHidden(true);
         } else if (result.error === 'day_off_taken') {
             const occupants = (result.details?.occupants ?? []) as DayOffOccupant[];
-            setRefusal({ message: fill(t('staffDaysOff.takenToast'), { name: occupants[0]?.name ?? '' }) });
+            const name = occupants[0]?.name;
+            setRefusal({ message: name ? fill(t('staffDaysOff.takenToast'), { name }) : t('staffDaysOff.error.taken') });
         } else if (result.error === 'day_off_has_bookings') {
             setRefusal({
                 message: t('staffDaysOff.bookingsHint'),
@@ -118,7 +120,7 @@ export default function StaffDaysOff() {
                 date,
             });
         } else {
-            setRefusal({ message: result.message || t('staffDaysOff.loadError') });
+            setRefusal({ message: dayOffErrorText(result, t, lang, board?.window.timeZone ?? 'Asia/Bishkek') });
         }
         // Every answer re-reads the board: a refusal means the screen was out of date.
         await load();
@@ -206,7 +208,7 @@ export default function StaffDaysOff() {
 
             <ul className="space-y-2" data-testid="days-off-days">
                 {week.days.map((cell) => {
-                    const lines = masterCellLines(cell, t, lang, week.group);
+                    const lines = masterCellLines(cell, t, lang, week.group, staffId);
                     const tone = CELL_TONE[cell.state];
                     const mine = tone === 'mine';
                     return (
@@ -251,7 +253,7 @@ export default function StaffDaysOff() {
                     : ''}
                 message={pending?.kind === 'pick' ? t('staffDaysOff.pickBody') : t('staffDaysOff.changeHint')}
                 confirmLabel={pending?.kind === 'pick' ? t('staffDaysOff.pickAction') : t('staffDaysOff.cancelAction')}
-                cancelLabel={t('staffDaysOff.back')}
+                cancelLabel={pending?.kind === 'cancel' ? t('staffDaysOff.keepAction') : t('common.cancel')}
                 confirmVariant={pending?.kind === 'cancel' ? 'danger' : 'primary'}
             />
         </section>

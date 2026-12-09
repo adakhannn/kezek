@@ -96,7 +96,7 @@ test('this week is read-only and says it is closed', async () => {
     fireEvent.click(await screen.findByRole('radio', { name: 'Эта неделя' }));
     expect(screen.getByText('Неделя закрыта. Изменения — через руководителя')).toBeTruthy();
     expect(within(row('2026-12-10')).getByText('Отсутствует: Айгерим')).toBeTruthy();
-    expect(within(row('2026-12-09')).getByText('Рабочий день')).toBeTruthy();
+    expect(within(row('2026-12-09')).getByText('Неделя закрыта')).toBeTruthy();
     expect(within(row('2026-12-07')).getByText('Прошло')).toBeTruthy();
     expect(screen.queryByRole('button', { name: 'Взять выходной' })).toBeNull();
 });
@@ -177,14 +177,20 @@ test('409 day_off_has_bookings lists the bookings', async () => {
 });
 
 test.each([
-    ['day_off_frozen', 'Эта неделя уже закрыта. Изменить выходной может только руководитель.'],
-    ['day_off_quota', 'На этой неделе вы уже выбрали 1 выходной день — больше нельзя.'],
-    ['day_off_not_open', 'Выбор на эту неделю откроется 14.12.2026 в 10:00.'],
-    ['day_off_mode_fixed', 'Ваши выходные задаёт руководитель.'],
-    ['day_off_stale', 'График только что изменился. Обновите экран и попробуйте снова.'],
-    ['day_off_busy', 'Сейчас много запросов. Повторите через несколько секунд.'],
-])('%s shows the server message', async (error, message) => {
-    replies = [ok(board()), fail(error === 'day_off_busy' ? 503 : 409, error, message), ok(board())];
+    ['day_off_frozen', undefined, 'Эта неделя уже закрыта. Изменить выходной может только руководитель.'],
+    ['day_off_quota', { used: 1, quota: 1 }, 'На этой неделе выходные уже выбраны: 1 из 1.'],
+    ['day_off_not_open', { opensAt: '2026-12-14T04:00:00Z' }, 'Выбор на эту неделю откроется пн, 14 декабря в 10:00.'],
+    ['day_off_mode_fixed', undefined, 'Ваши выходные задаёт руководитель.'],
+    ['day_off_not_working_day', undefined, 'В этот день вы не работаете по графику.'],
+    ['day_off_past', undefined, 'Этот день уже прошёл.'],
+    ['day_off_stale', undefined, 'График только что изменился. Обновите экран и попробуйте снова.'],
+    ['day_off_busy', undefined, 'Сейчас много запросов. Повторите через несколько секунд.'],
+    ['not_found', undefined, 'Выходной не найден. Экран обновлён.'],
+    ['something_new', undefined, 'Текст сервера'],
+    ['internal', undefined, 'Не удалось сохранить выходной. Попробуйте ещё раз.'],
+])('%s shows the dictionary text by code', async (error, details, message) => {
+    const serverText = error === 'something_new' ? 'Текст сервера' : error === 'internal' ? '' : 'server text';
+    replies = [ok(board()), fail(error === 'day_off_busy' ? 503 : 409, error, serverText, details), ok(board())];
     await pickMonday();
     expect(await screen.findByText(message)).toBeTruthy();
 });

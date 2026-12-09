@@ -22,7 +22,7 @@ export default async function TeamDaysOffPage() {
                 <h1 className="text-2xl font-semibold text-[var(--text-primary)]">{t('manageDaysOff.title')}</h1>
                 <p className="text-sm text-[var(--text-secondary)]">{t('manageDaysOff.subtitle')}</p>
             </div>
-            {dayOffPicksEnabled() ? <TeamDaysOffClient /> : <EmptyState title={t('manageDaysOff.unavailable')} />}
+            {dayOffPicksEnabled() ? <TeamDaysOffClient /> : <EmptyState title={t('manageDaysOff.unavailableTitle')} description={t('manageDaysOff.unavailableMessage')} />}
         </main>
     );
 }

@@ -90,7 +90,7 @@ export function StaffSection({ board, busy, t, onMode, onQuota, onAllToPick }: {
     const defaultModeLabel = t(`manageDaysOff.mode.${board.settings.defaultMode}`);
     const everyonePicks = board.staff.length > 0 && board.staff.every((member) => member.mode === 'pick' && !member.modeIsDefault);
     return (
-        <Card title={t('manageDaysOff.staff')} testId="days-off-staff"
+        <Card title={t('manageDaysOff.staffTitle')} testId="days-off-staff"
             action={board.staff.length > 0 && !everyonePicks
                 ? <Button type="button" size="sm" variant="secondary" className="w-full whitespace-normal sm:w-auto" disabled={locked} onClick={onAllToPick}>{t('manageDaysOff.allToPick')}</Button>
                 : undefined}>
@@ -127,7 +127,7 @@ export function StaffSection({ board, busy, t, onMode, onQuota, onAllToPick }: {
                             <select className={SELECT} disabled={locked} aria-label={`${t('manageDaysOff.quota')}: ${member.name}`}
                                 value={member.quotaIsDefault ? 'default' : String(member.quotaPerWeek)}
                                 onChange={(event) => onQuota(member, event.target.value === 'default' ? null : Number(event.target.value))}>
-                                <option value="default">{fill(t('manageDaysOff.quota.default'), { quota: board.settings.defaultQuota })}</option>
+                                <option value="default">{fill(t('manageDaysOff.quotaDefault'), { quota: board.settings.defaultQuota })}</option>
                                 {QUOTAS.map((quota) => <option key={quota} value={quota}>{quota}</option>)}
                             </select>
                         </label>
@@ -222,7 +222,7 @@ export function GroupBoard({ group, board, busy, t, locale, canEdit, onAssign, o
                             </div>
                             {day.branchClosed && <span className="text-sm text-[var(--text-muted)]">{t('manageDaysOff.branchClosed')}</span>}
                             {!day.branchClosed && day.occupants.length === 0 && (
-                                <span className="text-sm text-[var(--text-muted)]">{t('manageDaysOff.nobody')}</span>
+                                <span className="text-sm text-[var(--text-muted)]">{t('manageDaysOff.free')}</span>
                             )}
                             <ul className="space-y-1.5">
                                 {day.occupants.map((occupant) => (
@@ -269,7 +269,7 @@ export function LogSection({ items, hasMore, busy, t, locale, timeZone, onMore }
     return (
         <Card title={t('manageDaysOff.log')} testId="days-off-log">
             {items.length === 0 ? (
-                <p className="text-sm text-[var(--text-muted)]">{t('manageDaysOff.logEmpty')}</p>
+                <p className="text-sm text-[var(--text-muted)]">{t('manageDaysOff.log.empty')}</p>
             ) : (
                 <ul className="divide-y divide-[var(--border-subtle)]">
                     {items.map((item) => (
@@ -286,7 +286,7 @@ export function LogSection({ items, hasMore, busy, t, locale, timeZone, onMore }
                     ))}
                 </ul>
             )}
-            {hasMore && <Button type="button" size="sm" variant="secondary" disabled={busy} onClick={onMore}>{t('manageDaysOff.logMore')}</Button>}
+            {hasMore && <Button type="button" size="sm" variant="secondary" disabled={busy} onClick={onMore}>{t('manageDaysOff.log.more')}</Button>}
         </Card>
     );
 }

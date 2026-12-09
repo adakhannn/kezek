@@ -93,7 +93,8 @@ test('shows the group line, the board, conflicts, modes and the log', async () =
 test('the deployment flag off gives a calm state', async () => {
     replies = [fail(503, 'service_unavailable', 'Выбор выходных пока недоступен.')];
     render(<TeamDaysOffClient />);
-    expect(await screen.findByText('Выбор выходных пока недоступен.')).toBeTruthy();
+    expect(await screen.findByText('Выбор выходных пока недоступен')).toBeTruthy();
+    expect(screen.getByText('Функция ещё не подключена. Выходные задаются в графике мастера, как раньше.')).toBeTruthy();
 });
 
 test('switched off: settings first, modes locked, no assign', async () => {
@@ -119,7 +120,7 @@ test('assign over the rule needs an explicit confirmation', async () => {
     const confirm = await screen.findByText('В этот день уже отдыхает Бека. Всё равно поставить?');
     expect(confirm).toBeTruthy();
     fireEvent.click(screen.getByRole('button', { name: 'Поставить сверх правила' }));
-    expect(await screen.findByText('Выходной поставлен')).toBeTruthy();
+    expect(await screen.findByText('Выходной поставлен: Азамат, вт, 15 декабря')).toBeTruthy();
     expect(writes()).toEqual([
         { url: '/api/dashboard/days-off', method: 'POST', body: { staffId: 's3', date: '2026-12-15' } },
         { url: '/api/dashboard/days-off', method: 'POST', body: { staffId: 's3', date: '2026-12-15', force: true } },
@@ -133,15 +134,18 @@ test('a used-up limit asks before going over it', async () => {
     fireEvent.click(within(dayCell('2026-12-16')).getByTestId('days-off-assign'));
     fireEvent.click(await screen.findByTestId('days-off-assign-submit'));
     expect(await screen.findByText('Лимит мастера на неделю исчерпан (1 из 1). Всё равно поставить?')).toBeTruthy();
+    expect(screen.getByText('Лимит исчерпан')).toBeTruthy();
 });
 
-test('other refusals show the server message', async () => {
-    replies = [ok(teamBoard()), fail(409, 'day_off_has_bookings', 'На этот день уже есть запись. Попросите руководителя перенести её.'), ok(teamBoard())];
+test('a refusal with bookings lists them from the dictionary', async () => {
+    replies = [ok(teamBoard()), fail(409, 'day_off_has_bookings', 'server text', {
+        bookings: [{ id: 'b1', startAt: '2026-12-16T04:00:00Z', endAt: '2026-12-16T05:00:00Z', serviceName: 'Стрижка', clientName: null }],
+    }), ok(teamBoard())];
     render(<TeamDaysOffClient />);
     await screen.findByText('Филиалы Центр и Юг — общий выходной');
     fireEvent.click(within(dayCell('2026-12-16')).getByTestId('days-off-assign'));
     fireEvent.click(await screen.findByTestId('days-off-assign-submit'));
-    expect(await screen.findByText('На этот день уже есть запись. Попросите руководителя перенести её.')).toBeTruthy();
+    expect(await screen.findByText('У мастера на этот день есть записи. Сначала уберите их: 10:00–11:00 · Стрижка')).toBeTruthy();
 });
 
 test('removes and keeps from the conflicts block', async () => {
@@ -164,7 +168,8 @@ test('switching a master to «Выбирает сам» offers «Заполни�
     replies = [ok(teamBoard()), ok({ updated: 1 }), ok(after)];
     render(<TeamDaysOffClient />);
     fireEvent.change(await screen.findByLabelText('Режим: Бека'), { target: { value: 'pick' } });
-    expect(await screen.findByText('Заполнить график по часам филиала?')).toBeTruthy();
+    const dialog = await screen.findByRole('dialog');
+    expect(within(dialog).getByText('Постоянные выходные из графика тоже занимают место в группе. Откройте график мастера и нажмите «Применить часы филиала».')).toBeTruthy();
     expect(screen.getByRole('link', { name: 'Бека: Открыть график' }).getAttribute('href')).toBe('/dashboard/staff/s2/schedule');
     expect(writes()[0]).toEqual({ url: '/api/dashboard/days-off/profile', method: 'PUT', body: { staffIds: ['s2'], mode: 'pick' } });
 });
@@ -175,7 +180,11 @@ test('limit back to the default sends null; «Перевести всех» send
     fireEvent.change(await screen.findByLabelText('Лимит в неделю: Азамат'), { target: { value: 'default' } });
     await screen.findByText('Сохранено');
     fireEvent.click(screen.getByRole('button', { name: 'Перевести всех на «Выбирает сам»' }));
-    await waitFor(() => expect(writes()).toHaveLength(2));
+    const dialog = await screen.findByRole('dialog');
+    expect(within(dialog).getByText('Мастера будут сами выбирать выходные в пределах лимита. Уже выбранные дни останутся.')).toBeTruthy();
+    fireEvent.click(within(dialog).getByRole('button', { name: 'Выбирает сам' }));
+    expect(await screen.findByText('Изменено мастеров: 3')).toBeTruthy();
+    expect(writes()).toHaveLength(2);
     expect(writes()[0].body).toEqual({ staffIds: ['s3'], quotaPerWeek: null });
     expect(writes()[1].body).toEqual({ staffIds: ['s1', 's2', 's3'], mode: 'pick' });
 });
