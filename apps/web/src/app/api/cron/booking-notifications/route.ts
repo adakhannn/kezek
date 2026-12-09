@@ -9,7 +9,9 @@ import { enqueueDayOffWeeklySummaries, runDayOffNotificationWorker, type DayOffN
 import { runBookingNotificationWorker } from '@/lib/notifications/outboxWorker';
 import { createBookingNotificationWorkerDeps } from '@/lib/notifications/outboxWorkerDeps';
 import { runShiftNotificationWorker, type ShiftNotificationWorkerResult } from '@/lib/notifications/shiftNotificationOutbox';
+import { enqueueSupplyReminders, runSupplyNotificationWorker, type SupplyNotificationWorkerResult } from '@/lib/notifications/supplyNotificationOutbox';
 import { getServiceClient } from '@/lib/supabaseService';
+import { suppliesEnabled } from '@/lib/supplies/suppliesConfig';
 
 export const runtime = 'nodejs';
 export const dynamic = 'force-dynamic';
@@ -27,10 +29,14 @@ export async function GET(req: Request) {
     // due goes out. Only behind DAY_OFF_PICKS_ENABLED, set after the day-off migrations are applied.
     const dayOff = await runDayOffNotifications();
     const dayOffNotifications = dayOff ? dayOffSummary(dayOff) : undefined;
-    const sideErrors = shift.errors + (dayOff?.errors ?? 0);
+    // Supplies («Закупки», supplies CONTRACT §5, ARCH I6): reminders and overdue notices are queued first, then
+    // everything due goes out. Only behind SUPPLIES_ENABLED; a database without the migration is unavailable.
+    const supplies = await runSupplyNotifications();
+    const supplyNotifications = supplies ? supplySummary(supplies) : undefined;
+    const sideErrors = shift.errors + (dayOff?.errors ?? 0) + (supplies?.errors ?? 0);
     // Activation follows schema rollout and explicit deployment configuration.
     if (process.env.BOOKING_NOTIFICATION_WORKER_ENABLED !== 'true') {
-        return NextResponse.json({ ok: sideErrors === 0, enabled: false, shiftNotifications, dayOffNotifications }, { status: sideErrors === 0 ? 200 : 503 });
+        return NextResponse.json({ ok: sideErrors === 0, enabled: false, shiftNotifications, dayOffNotifications, supplyNotifications }, { status: sideErrors === 0 ? 200 : 503 });
     }
 
     return trackCronExecution('booking-notifications', async () => {
@@ -40,10 +46,10 @@ export async function GET(req: Request) {
         // like the WhatsApp inbox worker; per-event causes are already logged by the worker.
         const ok = result.errors === 0 && sideErrors === 0;
         if (result.errors !== 0) logError('BookingNotificationsCron', 'Outbox worker finished with errors', { claimed: result.claimed, errors: result.errors });
-        return NextResponse.json({ ok, enabled: true, ...result, shiftNotifications, dayOffNotifications }, { status: ok ? 200 : 503 });
+        return NextResponse.json({ ok, enabled: true, ...result, shiftNotifications, dayOffNotifications, supplyNotifications }, { status: ok ? 200 : 503 });
     } catch (error) {
         logError('BookingNotificationsCron', 'Outbox worker failed', error);
-        return NextResponse.json({ ok: false, error: 'outbox_worker_failed', shiftNotifications, dayOffNotifications }, { status: 503 });
+        return NextResponse.json({ ok: false, error: 'outbox_worker_failed', shiftNotifications, dayOffNotifications, supplyNotifications }, { status: 503 });
     }
     });
 }
@@ -69,5 +75,25 @@ function dayOffSummary(result: DayOffNotificationWorkerResult) {
     return {
         claimed: result.claimed, sent: result.sent, retried: result.retried, failed: result.failed, deferred: result.deferred,
         errors: result.errors, summariesQueued: result.summariesQueued ?? 0,
+    };
+}
+
+async function runSupplyNotifications(): Promise<SupplyNotificationWorkerResult | null> {
+    if (!suppliesEnabled()) return null;
+    let reminders: Awaited<ReturnType<typeof enqueueSupplyReminders>> = { queued: 0 };
+    try {
+        reminders = await enqueueSupplyReminders(getServiceClient({ timeoutMs: 5000 }));
+    } catch (error) {
+        logError('BookingNotificationsCron', 'Supply reminders failed', error);
+        reminders = { queued: 0, error: true };
+    }
+    const result = await runSupplyNotificationWorker();
+    return { ...result, remindersQueued: reminders.queued, errors: result.errors + (reminders.error ? 1 : 0) };
+}
+
+function supplySummary(result: SupplyNotificationWorkerResult) {
+    return {
+        claimed: result.claimed, sent: result.sent, skipped: result.skipped, retried: result.retried, failed: result.failed,
+        deferred: result.deferred, errors: result.errors, remindersQueued: result.remindersQueued ?? 0, unavailable: result.unavailable === true,
     };
 }

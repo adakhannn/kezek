@@ -40,15 +40,18 @@ import { serverQueueRu } from '@/app/_components/i18n/dictionaries/serverQueue.r
 import { serverStaffEn } from '@/app/_components/i18n/dictionaries/serverStaff.en';
 import { serverStaffKy } from '@/app/_components/i18n/dictionaries/serverStaff.ky';
 import { serverStaffRu } from '@/app/_components/i18n/dictionaries/serverStaff.ru';
+import { serverSuppliesEn } from '@/app/_components/i18n/dictionaries/serverSupplies.en';
+import { serverSuppliesKy } from '@/app/_components/i18n/dictionaries/serverSupplies.ky';
+import { serverSuppliesRu } from '@/app/_components/i18n/dictionaries/serverSupplies.ru';
 
 export type ServerLocale = 'ru' | 'ky' | 'en';
 
 type Dictionary = Readonly<Record<string, string>>;
 
-const RU: Dictionary = { ...serverCommonRu, ...serverAuthRu, ...serverBookingRu, ...serverStaffRu, ...serverBusinessRu, ...serverAdminRu, ...serverBillingRu, ...serverQueueRu, ...serverDayOffRu };
+const RU: Dictionary = { ...serverCommonRu, ...serverAuthRu, ...serverBookingRu, ...serverStaffRu, ...serverBusinessRu, ...serverAdminRu, ...serverBillingRu, ...serverQueueRu, ...serverDayOffRu, ...serverSuppliesRu };
 const TRANSLATIONS: Record<'ky' | 'en', Dictionary> = {
-    ky: { ...serverCommonKy, ...serverAuthKy, ...serverBookingKy, ...serverStaffKy, ...serverBusinessKy, ...serverAdminKy, ...serverBillingKy, ...serverQueueKy, ...serverDayOffKy },
-    en: { ...serverCommonEn, ...serverAuthEn, ...serverBookingEn, ...serverStaffEn, ...serverBusinessEn, ...serverAdminEn, ...serverBillingEn, ...serverQueueEn, ...serverDayOffEn },
+    ky: { ...serverCommonKy, ...serverAuthKy, ...serverBookingKy, ...serverStaffKy, ...serverBusinessKy, ...serverAdminKy, ...serverBillingKy, ...serverQueueKy, ...serverDayOffKy, ...serverSuppliesKy },
+    en: { ...serverCommonEn, ...serverAuthEn, ...serverBookingEn, ...serverStaffEn, ...serverBusinessEn, ...serverAdminEn, ...serverBillingEn, ...serverQueueEn, ...serverDayOffEn, ...serverSuppliesEn },
 };
 
 /** All server messages by locale, for the dictionary test. */

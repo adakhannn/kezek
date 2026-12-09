@@ -2,11 +2,11 @@
 
 Статус: автоматически построенная карта исходников. Генератор читает TypeScript AST и локальные re-export; приложение и handlers не выполняются.
 
-В текущем дереве: **289 route-файлов, 353 явных METHOD/path**. Автоматические HEAD/OPTIONS framework не добавляются; middleware, rewrites и доступность deployment этой картой не проверяются.
+В текущем дереве: **308 route-файлов, 372 явных METHOD/path**. Автоматические HEAD/OPTIONS framework не добавляются; middleware, rewrites и доступность deployment этой картой не проверяются.
 
 Для каждой пары есть один api-contract marker в тематическом справочнике. Это контроль полноты навигации; факты контракта сверены чтением исходников, runtime NOT_RUN.
 
-Контрольная сумма 769 исходных файлов (routes и явно связанные из справочников TS/JS/SQL/config): `a1cc022150c2a51cd3226bcc74636f72aa675d69f3fa44c522e8d9e256867435`. Изменение этих файлов требует повторной сверки затронутого описания перед обновлением каталога. Транзитивные зависимости без прямой ссылки этим fingerprint не охвачены.
+Контрольная сумма 796 исходных файлов (routes и явно связанные из справочников TS/JS/SQL/config): `8f43f708d7a526f4272f002b63a32c4c00fa478664111c5129887da67d12c748`. Изменение этих файлов требует повторной сверки затронутого описания перед обновлением каталога. Транзитивные зависимости без прямой ссылки этим fingerprint не охвачены.
 
 [Руководство API](../../API_DOCUMENTATION.md) объясняет границы контрактов. Колонка «Делегирование» содержит вызванные из route функции с префиксом run и re-export; это указатель чтения, не полный граф вызовов или доказательство авторизации.
 
@@ -151,7 +151,7 @@
 | `/api/cron/analytics/daily` | GET, POST | [route](../../apps/web/src/app/api/cron/analytics/daily/route.ts) | [runAnalyticsDailyCronHttp](../../apps/web/src/lib/analyticsDailyCronHttpService.ts) | [справочник](OPERATIONS_AND_TELEMETRY.md) |
 | `/api/cron/analytics/hourly-load` | GET, POST | [route](../../apps/web/src/app/api/cron/analytics/hourly-load/route.ts) | [runAnalyticsHourlyLoadCronHttp](../../apps/web/src/lib/analyticsHourlyLoadCronHttpService.ts) | [справочник](OPERATIONS_AND_TELEMETRY.md) |
 | `/api/cron/billing-daily` | GET | [route](../../apps/web/src/app/api/cron/billing-daily/route.ts) | [runBillingDailyCronHttp](../../apps/web/src/lib/billing/billingCronService.ts) | [справочник](AUTH_AND_INTEGRATIONS.md) |
-| `/api/cron/booking-notifications` | GET | [route](../../apps/web/src/app/api/cron/booking-notifications/route.ts) | [runDayOffNotificationWorker](../../apps/web/src/lib/notifications/dayOffNotificationOutbox.ts)<br>[runBookingNotificationWorker](../../apps/web/src/lib/notifications/outboxWorker.ts)<br>[runShiftNotificationWorker](../../apps/web/src/lib/notifications/shiftNotificationOutbox.ts) | [справочник](AUTH_AND_INTEGRATIONS.md) |
+| `/api/cron/booking-notifications` | GET | [route](../../apps/web/src/app/api/cron/booking-notifications/route.ts) | [runDayOffNotificationWorker](../../apps/web/src/lib/notifications/dayOffNotificationOutbox.ts)<br>[runBookingNotificationWorker](../../apps/web/src/lib/notifications/outboxWorker.ts)<br>[runShiftNotificationWorker](../../apps/web/src/lib/notifications/shiftNotificationOutbox.ts)<br>[runSupplyNotificationWorker](../../apps/web/src/lib/notifications/supplyNotificationOutbox.ts) | [справочник](AUTH_AND_INTEGRATIONS.md) |
 | `/api/cron/close-shifts` | GET | [route](../../apps/web/src/app/api/cron/close-shifts/route.ts) | [runCloseShiftsCronHttp](../../apps/web/src/lib/closeShiftsCronHttpService.ts) | [справочник](AUTH_AND_INTEGRATIONS.md) |
 | `/api/cron/data-retention` | GET | [route](../../apps/web/src/app/api/cron/data-retention/route.ts) | [runDataRetentionCronHttp](../../apps/web/src/lib/dataRetentionCronHttpService.ts) | [справочник](OPERATIONS_AND_TELEMETRY.md) |
 | `/api/cron/health-check-alerts` | GET | [route](../../apps/web/src/app/api/cron/health-check-alerts/route.ts) | [runHealthCheckAlertsCronHttp](../../apps/web/src/lib/healthCheckAlertsCronHttpService.ts) | [справочник](AUTH_AND_INTEGRATIONS.md) |
@@ -213,6 +213,19 @@
 | `/api/dashboard/staff/[id]/shift/open` | POST | [route](../../apps/web/src/app/api/dashboard/staff/[id]/shift/open/route.ts) | [runDashboardStaffShiftOpenHttp](../../apps/web/src/lib/dashboardStaffShiftOpenHttpService.ts) | [справочник](STAFF_AND_FINANCE.md) |
 | `/api/dashboard/staff/finance/all` | GET | [route](../../apps/web/src/app/api/dashboard/staff/finance/all/route.ts) | [runFinanceAllDashboardHttp](../../apps/web/src/lib/financeAllDashboardHttpService.ts) | [справочник](STAFF_AND_FINANCE.md) |
 | `/api/dashboard/staff` | GET | [route](../../apps/web/src/app/api/dashboard/staff/route.ts) | [runDashboardStaffListHttp](../../apps/web/src/lib/dashboardStaffReadHttpService.ts) | [справочник](STAFF_AND_FINANCE.md) |
+| `/api/dashboard/supplies/history/[roundId]` | GET | [route](../../apps/web/src/app/api/dashboard/supplies/history/[roundId]/route.ts) | Внутри route; читать исходник | [справочник](BUSINESS_WORKFLOWS.md) |
+| `/api/dashboard/supplies/history` | GET | [route](../../apps/web/src/app/api/dashboard/supplies/history/route.ts) | Внутри route; читать исходник | [справочник](BUSINESS_WORKFLOWS.md) |
+| `/api/dashboard/supplies/items/[id]/also` | POST | [route](../../apps/web/src/app/api/dashboard/supplies/items/[id]/also/route.ts) | Внутри route; читать исходник | [справочник](BUSINESS_WORKFLOWS.md) |
+| `/api/dashboard/supplies/items/[id]` | PATCH | [route](../../apps/web/src/app/api/dashboard/supplies/items/[id]/route.ts) | Внутри route; читать исходник | [справочник](BUSINESS_WORKFLOWS.md) |
+| `/api/dashboard/supplies/items/[id]/status` | POST | [route](../../apps/web/src/app/api/dashboard/supplies/items/[id]/status/route.ts) | Внутри route; читать исходник | [справочник](BUSINESS_WORKFLOWS.md) |
+| `/api/dashboard/supplies/items` | POST | [route](../../apps/web/src/app/api/dashboard/supplies/items/route.ts) | Внутри route; читать исходник | [справочник](BUSINESS_WORKFLOWS.md) |
+| `/api/dashboard/supplies/round/finish` | POST | [route](../../apps/web/src/app/api/dashboard/supplies/round/finish/route.ts) | Внутри route; читать исходник | [справочник](BUSINESS_WORKFLOWS.md) |
+| `/api/dashboard/supplies/round` | PATCH | [route](../../apps/web/src/app/api/dashboard/supplies/round/route.ts) | Внутри route; читать исходник | [справочник](BUSINESS_WORKFLOWS.md) |
+| `/api/dashboard/supplies/round/start` | POST | [route](../../apps/web/src/app/api/dashboard/supplies/round/start/route.ts) | Внутри route; читать исходник | [справочник](BUSINESS_WORKFLOWS.md) |
+| `/api/dashboard/supplies/round/stop` | POST | [route](../../apps/web/src/app/api/dashboard/supplies/round/stop/route.ts) | Внутри route; читать исходник | [справочник](BUSINESS_WORKFLOWS.md) |
+| `/api/dashboard/supplies` | GET | [route](../../apps/web/src/app/api/dashboard/supplies/route.ts) | Внутри route; читать исходник | [справочник](BUSINESS_WORKFLOWS.md) |
+| `/api/dashboard/supplies/settings` | PUT | [route](../../apps/web/src/app/api/dashboard/supplies/settings/route.ts) | Внутри route; читать исходник | [справочник](BUSINESS_WORKFLOWS.md) |
+| `/api/dashboard/supplies/suggest` | GET | [route](../../apps/web/src/app/api/dashboard/supplies/suggest/route.ts) | Внутри route; читать исходник | [справочник](BUSINESS_WORKFLOWS.md) |
 | `/api/dashboard/visit-package-plans/[id]` | PATCH | [route](../../apps/web/src/app/api/dashboard/visit-package-plans/[id]/route.ts) | [runVisitPackagePlanPatchHttp](../../apps/web/src/lib/visitPackagePlanPatchHttpService.ts) | [справочник](BUSINESS_WORKFLOWS.md) |
 | `/api/dashboard/visit-package-plans` | GET, POST | [route](../../apps/web/src/app/api/dashboard/visit-package-plans/route.ts) | [runCreateVisitPackagePlanHttp, runListVisitPackagePlansHttp](../../apps/web/src/lib/visitPackagePlansHttpService.ts) | [справочник](BUSINESS_WORKFLOWS.md) |
 | `/api/dashboard/visit-packages` | GET | [route](../../apps/web/src/app/api/dashboard/visit-packages/route.ts) | [runListVisitPackagesHttp](../../apps/web/src/lib/visitPackagesHttpService.ts) | [справочник](BUSINESS_WORKFLOWS.md) |
@@ -278,6 +291,12 @@
 | `/api/staff/me/days-off/[id]/cancel` | POST | [route](../../apps/web/src/app/api/staff/me/days-off/[id]/cancel/route.ts) | Внутри route; читать исходник | [справочник](BUSINESS_WORKFLOWS.md) |
 | `/api/staff/me/days-off` | GET, POST | [route](../../apps/web/src/app/api/staff/me/days-off/route.ts) | Внутри route; читать исходник | [справочник](BUSINESS_WORKFLOWS.md) |
 | `/api/staff/me/schedule` | GET | [route](../../apps/web/src/app/api/staff/me/schedule/route.ts) | Внутри route; читать исходник | [справочник](BUSINESS_WORKFLOWS.md) |
+| `/api/staff/me/supplies/items/[id]/also` | POST | [route](../../apps/web/src/app/api/staff/me/supplies/items/[id]/also/route.ts) | Внутри route; читать исходник | [справочник](BUSINESS_WORKFLOWS.md) |
+| `/api/staff/me/supplies/items/[id]` | PATCH | [route](../../apps/web/src/app/api/staff/me/supplies/items/[id]/route.ts) | Внутри route; читать исходник | [справочник](BUSINESS_WORKFLOWS.md) |
+| `/api/staff/me/supplies/items/[id]/status` | POST | [route](../../apps/web/src/app/api/staff/me/supplies/items/[id]/status/route.ts) | Внутри route; читать исходник | [справочник](BUSINESS_WORKFLOWS.md) |
+| `/api/staff/me/supplies/items` | POST | [route](../../apps/web/src/app/api/staff/me/supplies/items/route.ts) | Внутри route; читать исходник | [справочник](BUSINESS_WORKFLOWS.md) |
+| `/api/staff/me/supplies` | GET | [route](../../apps/web/src/app/api/staff/me/supplies/route.ts) | Внутри route; читать исходник | [справочник](BUSINESS_WORKFLOWS.md) |
+| `/api/staff/me/supplies/suggest` | GET | [route](../../apps/web/src/app/api/staff/me/supplies/suggest/route.ts) | Внутри route; читать исходник | [справочник](BUSINESS_WORKFLOWS.md) |
 | `/api/staff/me/time-off` | GET | [route](../../apps/web/src/app/api/staff/me/time-off/route.ts) | Внутри route; читать исходник | [справочник](BUSINESS_WORKFLOWS.md) |
 | `/api/staff/payouts` | GET | [route](../../apps/web/src/app/api/staff/payouts/route.ts) | [runMyPayoutsHttp](../../apps/web/src/lib/finance/payoutsService.ts) | [справочник](STAFF_AND_FINANCE.md) |
 | `/api/staff/queue/[id]/call` | POST | [route](../../apps/web/src/app/api/staff/queue/[id]/call/route.ts) | [runStaffQueueActionHttp](../../apps/web/src/lib/walkInQueue/walkInQueueHttp.ts) | [справочник](STAFF_AND_FINANCE.md) |

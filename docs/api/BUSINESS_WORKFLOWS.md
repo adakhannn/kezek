@@ -1,6 +1,6 @@
 # API бизнес-процессов, расписаний и пакетов
 
-Статус: справочник реализации; статическая сверка **1 ноября 2026**. Ответственная роль: разработчик API бизнес-кабинета. Здесь описаны 59 METHOD/path, дополняющие [STAFF_AND_FINANCE](STAFF_AND_FINANCE.md), [BOOKING_AND_CATALOG](BOOKING_AND_CATALOG.md) и [AUTH_AND_INTEGRATIONS](AUTH_AND_INTEGRATIONS.md). Полный список явных route exports — [ROUTE_CATALOG](ROUTE_CATALOG.md); вход в документацию — [API-карта](../../API_DOCUMENTATION.md).
+Статус: справочник реализации; статическая сверка **1 ноября 2026**. Ответственная роль: разработчик API бизнес-кабинета. Здесь описаны 78 METHOD/path, дополняющие [STAFF_AND_FINANCE](STAFF_AND_FINANCE.md), [BOOKING_AND_CATALOG](BOOKING_AND_CATALOG.md) и [AUTH_AND_INTEGRATIONS](AUTH_AND_INTEGRATIONS.md). Полный список явных route exports — [ROUTE_CATALOG](ROUTE_CATALOG.md); вход в документацию — [API-карта](../../API_DOCUMENTATION.md).
 
 Сверены файлы route, вызываемые HTTP/helpers/services и схемы. SQL приведён как определение в репозитории; его применение на сервере не проверено. Первичная сверка 1 ноября не запускала приложение/DB/тесты. Для обновлённого ниже Close 10 ноября выполнены локальные API-тесты и изолированные SQL-регрессии на синтетических данных; live/deployment не проверялись. Это не runtime-верификация окружения и не закрытие [инженерных рисков](../ENGINEERING_FINDINGS.md). WEB-кампания остаётся закрытой, автоматизация PAUSED; границы работы — [handoff](../WEB_AGENT_HANDOFF.md).
 
@@ -16,6 +16,7 @@
 - [Обработка заявок и администраторы филиала](#обработка-заявок-и-администраторы-филиала)
 - [Живая очередь: ресепшен](#живая-очередь-ресепшен)
 - [Выходные мастеров](#выходные-мастеров)
+- [Закупки](#закупки)
 
 ## Общие соглашения
 
@@ -949,3 +950,229 @@ biz_id не в формате UUID отклоняется 400 invalid_input до
 | Ошибки | 400 `validation` («Укажите режим…»); 403 `day_off_disabled`, `forbidden`; 404 (мастер не из бизнеса); 429 |
 
 Источники: [routes](../../apps/web/src/app/api/dashboard/days-off/route.ts), [HTTP](../../apps/web/src/lib/dayOff/dayOffHttp.ts), [service](../../apps/web/src/lib/dayOff/dayOffService.ts), [mappers](../../apps/web/src/lib/dayOff/dayOffMappers.ts), [уведомления](../../apps/web/src/lib/notifications/dayOffNotificationOutbox.ts), [тесты](../../apps/web/src/__tests__/lib/dayOff/dayOffRoutes.test.ts).
+
+## Закупки
+
+Список закупок филиала с плановой датой: мастера и руководители добавляют пункты, руководитель отмечает их во время закупки и завершает её; некупленное переносится в следующую закупку. SQL — [20261225090000](../../supabase/migrations/20261225090000_supplies.sql), [20261225090100](../../supabase/migrations/20261225090100_supplies_rpcs.sql); типы ответа — [@shared-client/supplies](../../packages/shared-client/src/supplies.ts).
+
+Общее для всех маршрутов раздела:
+
+- **Шлюз.** `SUPPLIES_ENABLED === 'true'`, иначе 503 `service_unavailable` («Закупки пока недоступны.») **до** auth; приложение по этому ответу скрывает вход (503 `supply_busy` — повтор, а не скрытие).
+- **Доступ.** Мастер — [getStaffContextForRequest](../../apps/web/src/lib/authBiz.ts) (cookie сайта или Bearer приложения, карточка из `X-Kezek-Staff-Id`); филиалы мастера — домашний и назначения, действующие сегодня по времени бизнеса. Руководитель (владелец, админ, менеджер) — [getBizContextForManagers](../../apps/web/src/lib/authBiz.ts) (текущий бизнес). SQL повторно проверяет актора, филиал и бизнес; чужой филиал или пункт — 404.
+- **Ответы.** Успех — `{ ok: true, data }` в camelCase; ошибка — `{ ok: false, error, message, details? }`, `message` на языке запроса. Каждый ответ несёт `Cache-Control: private, no-store`. Записи (POST/PUT/PATCH) — limiter `normal`.
+- **Текущая закупка** создаётся первой записью в филиале; чтение доски ничего не пишет (до первой записи `round.id = null`). Неактивный филиал — только чтение.
+- **Уведомления.** Пункт «Закончилось» уходит руководителям (кроме автора) не чаще раза в час на филиал; напоминания в 18:00 накануне плановой даты и «закупка не завершена» в 10:00 после неё ставит cron `booking-notifications`; тихие часы 22:00–09:00.
+
+Коды ошибок RPC → HTTP:
+
+| RPC | HTTP | `error` | `details` |
+| --- | --- | --- | --- |
+| флаг выключен | 503 | `service_unavailable` | — |
+| `SUPPLY_INVALID` / неверное тело или query | 400 | `validation` | — |
+| `SUPPLY_FORBIDDEN` | 403 | `forbidden` | — |
+| `SUPPLY_NOT_FOUND` / неверный id пути | 404 | `not_found` | — |
+| `SUPPLY_DUPLICATE` | 409 | `supply_duplicate` | `{ item: SupplyItem }` — пункт для «Тоже нужно» |
+| `SUPPLY_LIMIT` | 409 | `supply_limit` | `{ limit }` |
+| `SUPPLY_ADD_DISABLED` | 403 | `supply_add_disabled` | — |
+| `SUPPLY_ROUND_DONE` | 409 | `supply_round_done` | — |
+| `SUPPLY_BRANCH_INACTIVE` | 409 | `supply_branch_inactive` | — |
+| `SUPPLY_NOT_PENDING` | 409 | `supply_not_pending` | — |
+| `SUPPLY_DATE_PAST` | 400 | `supply_date_past` | — |
+| `SUPPLY_EMPTY` | 409 | `supply_empty` | — |
+| `SUPPLY_NOT_SHOPPING` | 409 | `supply_not_shopping` | — |
+| `55P03` / `40001` | 503 | `supply_busy` | — |
+| прочее | 500 | `internal` (логируется без данных) | — |
+
+### GET `/api/dashboard/supplies`
+
+<!-- api-contract: GET /api/dashboard/supplies -->
+
+| Часть | Контракт |
+| --- | --- |
+| Доступ | Руководитель текущего бизнеса |
+| Вход | Query strict `branchId?` (UUID); без него — первый активный филиал по названию |
+| Успех | `data: SupplyBoardResponse` — `{ branches: [{ id, name, isActive }], branchId, board: { round, items, settings, canManage, canAdd, today, timeZone } }`; `items` — текущая закупка, в том числе отмеченные и удалённые |
+| Ошибки | 503; 400; 401/403 контекста; 403 `forbidden`; 404 `not_found` (филиал не из бизнеса) |
+
+### PUT `/api/dashboard/supplies/settings`
+
+<!-- api-contract: PUT /api/dashboard/supplies/settings -->
+
+| Часть | Контракт |
+| --- | --- |
+| Вход | JSON strict `{ staffCanAdd?, notifyOut?, notifyReminders? }` (boolean), хотя бы один ключ; отсутствующий — без изменений |
+| Успех | `data: { settings: SupplySettings }` |
+| Ошибки | 400; 403 `forbidden`; 404; 429 |
+
+### PATCH `/api/dashboard/supplies/round`
+
+<!-- api-contract: PATCH /api/dashboard/supplies/round -->
+
+| Часть | Контракт |
+| --- | --- |
+| Вход | JSON strict `{ branchId, plannedDate?: "YYYY-MM-DD" \| null, note?: string \| null }`, хотя бы один из plannedDate/note; отсутствующий ключ — без изменений, `null` — очистить. Дата не позже чем через 366 дней |
+| Успех | `data: { round: SupplyRound }` текущей закупки (создаётся при первой записи) |
+| Ошибки | 400 `validation`, `supply_date_past`; 409 `supply_branch_inactive`; 403; 404; 429; 503 `supply_busy` |
+
+### POST `/api/dashboard/supplies/round/start`
+
+<!-- api-contract: POST /api/dashboard/supplies/round/start -->
+
+| Часть | Контракт |
+| --- | --- |
+| Вход | JSON strict `{ branchId, roundId }` — закупка, которую видел пользователь |
+| Успех | `data: { round }` со статусом `shopping`; повторный старт — без изменений |
+| Ошибки | 409 `supply_empty` (нечего покупать), `supply_round_done` (закупка уже завершена), `supply_branch_inactive`; 400; 403; 404; 429 |
+
+### POST `/api/dashboard/supplies/round/stop`
+
+<!-- api-contract: POST /api/dashboard/supplies/round/stop -->
+
+| Часть | Контракт |
+| --- | --- |
+| Вход | JSON strict `{ branchId, roundId }` |
+| Успех | `data: { round }` со статусом `open`; отметки сохраняются; повтор — без изменений |
+| Ошибки | 409 `supply_round_done`, `supply_branch_inactive`; 400; 403; 404; 429 |
+
+### POST `/api/dashboard/supplies/round/finish`
+
+<!-- api-contract: POST /api/dashboard/supplies/round/finish -->
+
+| Часть | Контракт |
+| --- | --- |
+| Вход | JSON strict `{ branchId, roundId, totalAmount?: 0..10 000 000 \| null, nextDate?: "YYYY-MM-DD" \| null }` |
+| Успех | `data: SupplyFinishResult` `{ finishedRound, round, carried, repeat }`: некупленное (ожидает и «не нашли») переносится одним пунктом на название в новую закупку с датой `nextDate`; повтор для уже завершённой закупки — `repeat: true` без изменений |
+| Ошибки | 409 `supply_not_shopping`, `supply_branch_inactive`; 400 `validation`, `supply_date_past`; 403; 404; 429; 503 `supply_busy` |
+
+### GET `/api/dashboard/supplies/history`
+
+<!-- api-contract: GET /api/dashboard/supplies/history -->
+
+| Часть | Контракт |
+| --- | --- |
+| Вход | Query strict `branchId` (UUID), `before?` — `finishedAt` (ISO) самой старой показанной закупки |
+| Успех | `data: SupplyHistoryResponse` `{ rounds: SupplyHistoryRound[20], hasMore }`, новые первыми |
+| Ошибки | 400; 403; 404 |
+
+### GET `/api/dashboard/supplies/history/[roundId]`
+
+<!-- api-contract: GET /api/dashboard/supplies/history/[roundId] -->
+
+| Часть | Контракт |
+| --- | --- |
+| Вход | `roundId` — UUID закупки бизнеса |
+| Успех | `data: SupplyRoundDetail` `{ round, items }` |
+| Ошибки | 403; 404 `not_found` |
+
+### POST `/api/dashboard/supplies/items`
+
+<!-- api-contract: POST /api/dashboard/supplies/items -->
+
+| Часть | Контракт |
+| --- | --- |
+| Вход | JSON strict `{ branchId, name (1..80 после обрезки пробелов), qty?: string(1..30) \| null, note?: string(1..200) \| null, urgency?: "out" \| "low" \| "none" }` |
+| Успех | 201 `data: { item: SupplyItem }`; автор становится первым, кто просил. Пункт «Закончилось» ставит уведомление руководителям |
+| Ошибки | 409 `supply_duplicate` (`details.item`; совпадение без учёта регистра, пробелов и ё/е), `supply_limit` (200 ожидающих), `supply_branch_inactive`; 400; 403; 404; 429; 503 `supply_busy` |
+
+### PATCH `/api/dashboard/supplies/items/[id]`
+
+<!-- api-contract: PATCH /api/dashboard/supplies/items/[id] -->
+
+| Часть | Контракт |
+| --- | --- |
+| Вход | `id` — UUID пункта; JSON strict `{ name?, qty?, note?, urgency? }`, хотя бы один ключ; отсутствующий — без изменений, `null` очищает qty/note; срочность может стать «Закончилось» |
+| Успех | `data: { item }` |
+| Ошибки | 409 `supply_duplicate`, `supply_not_pending`, `supply_round_done`, `supply_branch_inactive`; 400; 403; 404; 429 |
+
+### POST `/api/dashboard/supplies/items/[id]/status`
+
+<!-- api-contract: POST /api/dashboard/supplies/items/[id]/status -->
+
+| Часть | Контракт |
+| --- | --- |
+| Вход | JSON strict `{ status: "pending" \| "bought" \| "not_found" \| "removed", clientOpId: UUID }`; `clientOpId` создаётся клиентом один раз на отметку и повторяется при повторах |
+| Успех | `data: SupplySetStatusResult` `{ item, replayed }`; повтор того же `clientOpId` — текущий пункт с `replayed: true`, ничего не пишет (в том числе после завершения закупки). Тот же `clientOpId` для другого пункта — 400 |
+| Ошибки | 409 `supply_round_done`, `supply_duplicate` (возврат при ожидающем пункте с тем же названием), `supply_branch_inactive`; 400; 403; 404; 429; 503 `supply_busy` |
+
+### POST `/api/dashboard/supplies/items/[id]/also`
+
+<!-- api-contract: POST /api/dashboard/supplies/items/[id]/also -->
+
+| Часть | Контракт |
+| --- | --- |
+| Вход | JSON strict `{ urgency? }` — «Тоже нужно» |
+| Успех | `data: { item }`; пользователь добавлен к просившим, срочность только повышается; повтор — без изменений |
+| Ошибки | 409 `supply_not_pending`, `supply_round_done`, `supply_branch_inactive`; 400; 403; 404; 429 |
+
+### GET `/api/dashboard/supplies/suggest`
+
+<!-- api-contract: GET /api/dashboard/supplies/suggest -->
+
+| Часть | Контракт |
+| --- | --- |
+| Вход | Query strict `branchId`, `q?` (до 80 символов); пустой `q` — пустой список без SQL |
+| Успех | `data: { names: string[≤8] }` — названия бизнеса за 180 дней, совпадение с начала названия или слова; уже ожидающие в текущей закупке не предлагаются |
+| Ошибки | 400; 403; 404 |
+
+### GET `/api/staff/me/supplies`
+
+<!-- api-contract: GET /api/staff/me/supplies -->
+
+| Часть | Контракт |
+| --- | --- |
+| Доступ | Мастер (карточка запроса), только свои филиалы |
+| Вход | Query strict `branchId?`; без него — филиал сегодняшнего назначения, иначе домашний |
+| Успех | `data: SupplyBoardResponse`; `canManage: false`; удалённые пункты — только свои; `canAdd` — по настройке `staffCanAdd` |
+| Ошибки | 503; 400; 401/403/400 карточки; 403 `forbidden` (чужой филиал, неактивная карточка); 404 |
+
+### POST `/api/staff/me/supplies/items`
+
+<!-- api-contract: POST /api/staff/me/supplies/items -->
+
+| Часть | Контракт |
+| --- | --- |
+| Вход | Как у руководителя |
+| Успех | 201 `data: { item }` |
+| Ошибки | 403 `supply_add_disabled` (руководитель выключил), `forbidden`; 409 `supply_duplicate`, `supply_limit`, `supply_branch_inactive`; 400; 404; 429 |
+
+### PATCH `/api/staff/me/supplies/items/[id]`
+
+<!-- api-contract: PATCH /api/staff/me/supplies/items/[id] -->
+
+| Часть | Контракт |
+| --- | --- |
+| Вход | Как у руководителя; только свои ожидающие пункты |
+| Успех | `data: { item }` |
+| Ошибки | 403 `forbidden` (чужой пункт), `supply_add_disabled`; 409 `supply_duplicate`, `supply_not_pending`, `supply_round_done`; 400; 404; 429 |
+
+### POST `/api/staff/me/supplies/items/[id]/status`
+
+<!-- api-contract: POST /api/staff/me/supplies/items/[id]/status -->
+
+| Часть | Контракт |
+| --- | --- |
+| Вход | Как у руководителя; мастер может только удалить свой ожидающий пункт (`removed`) и вернуть его (`pending`) |
+| Успех | `data: { item, replayed }` |
+| Ошибки | 403 `forbidden` (чужой пункт или другой статус), `supply_add_disabled`; 409 `supply_not_pending`, `supply_duplicate`, `supply_round_done`; 400; 404; 429 |
+
+### POST `/api/staff/me/supplies/items/[id]/also`
+
+<!-- api-contract: POST /api/staff/me/supplies/items/[id]/also -->
+
+| Часть | Контракт |
+| --- | --- |
+| Вход | JSON strict `{ urgency? }` |
+| Успех | `data: { item }` |
+| Ошибки | 403 `supply_add_disabled`, `forbidden`; 409 `supply_not_pending`, `supply_round_done`; 400; 404; 429 |
+
+### GET `/api/staff/me/supplies/suggest`
+
+<!-- api-contract: GET /api/staff/me/supplies/suggest -->
+
+| Часть | Контракт |
+| --- | --- |
+| Вход | Query strict `branchId` (свой филиал), `q?` |
+| Успех | `data: { names }` |
+| Ошибки | 400; 403; 404 |
+
+Источники: [routes](../../apps/web/src/app/api/dashboard/supplies/route.ts), [HTTP](../../apps/web/src/lib/supplies/suppliesHttp.ts), [service](../../apps/web/src/lib/supplies/suppliesService.ts), [mappers](../../apps/web/src/lib/supplies/suppliesMappers.ts), [уведомления](../../apps/web/src/lib/notifications/supplyNotificationOutbox.ts), [тесты](../../apps/web/src/__tests__/lib/supplies/suppliesRoutes.test.ts), [SQL-тесты](../../scripts/test-supplies-db.mjs).
