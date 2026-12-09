@@ -26,12 +26,27 @@ function HeartGlyph({ filled }: { filled: boolean }) {
  * Hidden while the probe runs and whenever the feature is off; signed out it leads to sign-in and the
  * page adds the branch on return (`?fav=`).
  */
-export function FavoriteHeart({ branchId, className, testId = 'favorite-heart' }: { branchId: string; className?: string; testId?: string }) {
+export function FavoriteHeart({
+    branchId,
+    name,
+    className,
+    testId = 'favorite-heart',
+}: {
+    branchId: string;
+    /** The salon's name for screen readers («Добавить Barber X в избранное»). */
+    name?: string;
+    className?: string;
+    testId?: string;
+}) {
     const { t } = useLanguage();
     const favorites = useFavorites();
     if (favorites.status !== 'ready' && favorites.status !== 'anon') return null;
     const active = favorites.status === 'ready' && favorites.ids.has(branchId);
-    const label = favorites.status === 'anon' ? t('favorites.signIn') : active ? t('favorites.remove') : t('favorites.add');
+    const label = favorites.status === 'anon'
+        ? t('favorites.signIn')
+        : name
+            ? t(active ? 'favorites.removeA11y' : 'favorites.addA11y').replace('{name}', name)
+            : t(active ? 'favorites.remove' : 'favorites.add');
 
     const onClick = (event: MouseEvent) => {
         // Hearts sit on cards and rows that are links themselves.
@@ -139,7 +154,9 @@ function BranchPickerHeart({ branches, formatName }: { branches: FavoriteBranchO
                     <p id={titleId} className="kz-type-body-strong text-[var(--text-primary)]">{t('favorites.pickBranch')}</p>
                     {favorites.status === 'anon' ? (
                         <p className="kz-type-caption mt-1 text-[var(--text-secondary)]">{t('favorites.signIn')}</p>
-                    ) : null}
+                    ) : (
+                        <p className="kz-type-caption mt-1 text-[var(--text-secondary)]">{t('favorites.pickBranchHint')}</p>
+                    )}
                     <ul className="mt-2 space-y-1">
                         {branches.map((branch) => {
                             const checked = favorites.status === 'ready' && favorites.ids.has(branch.id);

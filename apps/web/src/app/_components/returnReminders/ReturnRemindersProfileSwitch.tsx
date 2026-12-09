@@ -52,7 +52,7 @@ export function ReturnRemindersProfileSwitch() {
             return;
         }
         setState({ kind: 'ready', enabled: previous });
-        setMessage({ variant: 'danger', text: (!result.ok && result.message) || t('returnReminders.error') });
+        setMessage({ variant: 'danger', text: (!result.ok && result.message) || t('returnReminders.profileError') });
     }
 
     return (

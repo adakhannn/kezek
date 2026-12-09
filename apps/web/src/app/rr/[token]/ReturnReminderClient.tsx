@@ -84,7 +84,7 @@ export function ReturnReminderClient({ token, stop = false }: { token: string; s
             setPhase({ kind: 'invalid' });
             return;
         }
-        setError(t('returnReminders.page.error'));
+        setError(t('returnReminders.page.stopError'));
     }
 
     if (phase.kind === 'loading') {
@@ -113,7 +113,7 @@ export function ReturnReminderClient({ token, stop = false }: { token: string; s
         return (
             <div className="mx-auto w-full max-w-[32rem] px-4 py-10" role="alert" data-testid="return-reminder-error">
                 <EmptyState
-                    title={t('common.loadFailed.title')}
+                    title={t('returnReminders.page.loadError')}
                     description={t('common.loadFailed.message')}
                     action={<Button variant="outline" onClick={retry}>{t('common.loadFailed.retry')}</Button>}
                 />
@@ -127,7 +127,7 @@ export function ReturnReminderClient({ token, stop = false }: { token: string; s
             <Card tone="client" variant="elevated" padding="lg" data-testid="return-reminder">
                 <p className="type-caption text-[var(--text-secondary)]">{[view.businessName, view.branchName].filter(Boolean).join(' · ')}</p>
                 <h1 className="type-section-title mt-1 text-[var(--text-primary)]" data-testid="return-reminder-text">
-                    {returnReminderSentence(view, locale, t)} {t('returnReminders.page.question')}
+                    {returnReminderSentence(view, locale, t)}
                 </h1>
                 <p className="type-caption mt-2 text-[var(--text-secondary)]" data-testid="return-reminder-last-visit">{lastVisitLine(view, locale, t)}</p>
 
@@ -137,7 +137,7 @@ export function ReturnReminderClient({ token, stop = false }: { token: string; s
                             {t('returnReminders.page.book')}
                         </Link>
                     ) : (
-                        <p className="type-body text-[var(--text-secondary)]" data-testid="return-reminder-no-booking">{t('returnReminders.page.noBooking')}</p>
+                        <p className="type-body text-[var(--text-secondary)]" data-testid="return-reminder-no-booking">{t('returnReminders.page.noOnline')}</p>
                     )}
                 </div>
 

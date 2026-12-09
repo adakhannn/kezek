@@ -147,7 +147,7 @@ export default async function TopMastersPage({ searchParams }: { searchParams: P
                                         {t('ratings.top.book', 'Записаться')}
                                     </Link>
                                     {/* The master's branch to favorites (favorites CONTRACT §5A), when the card has one. */}
-                                    {item.branch_id ? <FavoriteHeart branchId={item.branch_id} testId="top-favorite" /> : null}
+                                    {item.branch_id ? <FavoriteHeart branchId={item.branch_id} name={item.business.name} testId="top-favorite" /> : null}
                                 </li>
                             );
                         })}

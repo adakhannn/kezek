@@ -16,7 +16,7 @@ export const runtime = 'nodejs';
 export async function generateMetadata(): Promise<Metadata> {
     const t = await getT();
     return {
-        title: t('returnReminders.page.metaTitle'),
+        title: t('returnReminders.page.title'),
         robots: { index: false, follow: false },
         referrer: 'no-referrer',
     };

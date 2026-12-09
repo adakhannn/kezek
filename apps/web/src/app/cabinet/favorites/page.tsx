@@ -28,7 +28,10 @@ export default async function FavoritesPage() {
     const t = await getT();
     return (
         <div className="space-y-4">
-            <h1 className="kz-type-title text-[var(--text-primary)]">{t('favorites.title')}</h1>
+            <div>
+                <h1 className="kz-type-title text-[var(--text-primary)]">{t('favorites.title')}</h1>
+                <p className="kz-type-body mt-1 text-[var(--text-secondary)]">{t('favorites.cabinetHint')}</p>
+            </div>
             <FavoritesList />
             <FavoritesRoot />
         </div>

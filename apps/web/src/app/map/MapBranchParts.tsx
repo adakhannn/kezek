@@ -212,7 +212,7 @@ export function MapBranchCard({ branch, availability, className }: { branch: Map
                         </p>
                     </div>
                 </div>
-                <FavoriteHeart branchId={branch.id} className="-mr-1.5" testId="map-card-favorite" />
+                <FavoriteHeart branchId={branch.id} name={branch.businessName} className="-mr-1.5" testId="map-card-favorite" />
             </div>
             {address || nearest || none ? (
                 <div aria-hidden="true" className="mt-3 flex items-center justify-between gap-3">

@@ -72,7 +72,7 @@ export function ReturnReminderSettingsForm() {
             return;
         }
         setState({ kind: 'ready', settings: previous, stats: state.stats });
-        const text = (!result.ok && result.message) || t('returnReminders.error');
+        const text = (!result.ok && result.message) || t('returnReminders.saveError');
         if (field === 'days' && !result.ok && result.error === 'validation') setDaysError(text);
         else setMessage({ variant: 'danger', text });
     }
@@ -81,7 +81,7 @@ export function ReturnReminderSettingsForm() {
         event.preventDefault();
         const parsed = parseReturnDays(days);
         if (parsed === 'invalid') {
-            setDaysError(t('returnReminders.daysRange'));
+            setDaysError(t('returnReminders.daysError'));
             return;
         }
         setDaysError(null);
@@ -117,7 +117,7 @@ export function ReturnReminderSettingsForm() {
                         setDaysError(null);
                     }}
                     error={daysError ?? undefined}
-                    helperText={days.trim() ? t('returnReminders.daysRange') : t('returnReminders.defaultEmpty')}
+                    helperText={days.trim() ? t('returnReminders.defaultHint') : t('returnReminders.defaultEmpty')}
                     disabled={!settings.enabled || saving !== null}
                     containerClassName="w-full max-w-[16rem]"
                     data-testid="return-reminders-default-days"

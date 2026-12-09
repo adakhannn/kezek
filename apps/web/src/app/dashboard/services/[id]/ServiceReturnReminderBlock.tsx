@@ -79,7 +79,7 @@ export function ServiceReturnReminderBlock({ serviceId }: { serviceId: string })
         if (mode === 'days') {
             const parsed = parseReturnDays(days);
             if (parsed === null || parsed === 'invalid') {
-                setDaysError(t('returnReminders.daysRange'));
+                setDaysError(t('returnReminders.daysError'));
                 return;
             }
             body = { mode, days: parsed };
@@ -104,7 +104,7 @@ export function ServiceReturnReminderBlock({ serviceId }: { serviceId: string })
             setState({ kind: 'hidden' });
             return;
         }
-        const text = (!result.ok && result.message) || t('returnReminders.error');
+        const text = (!result.ok && result.message) || t('returnReminders.saveError');
         if (!result.ok && result.error === 'validation') setDaysError(text);
         else setMessage({ variant: 'danger', text });
     }
@@ -124,7 +124,8 @@ export function ServiceReturnReminderBlock({ serviceId }: { serviceId: string })
         <section className="bg-white dark:bg-gray-900 rounded-2xl p-6 shadow-lg border border-gray-200 dark:border-gray-800" data-testid="service-return-reminder">
             <form onSubmit={(event) => void submit(event)} noValidate>
                 <fieldset>
-                    <legend className="text-lg font-semibold text-gray-900 dark:text-gray-100 mb-3">{t('returnReminders.service.title')}</legend>
+                    <legend className="text-lg font-semibold text-gray-900 dark:text-gray-100 mb-1">{t('returnReminders.service.title')}</legend>
+                    <p className="mb-3 text-sm text-gray-600 dark:text-gray-400">{t('returnReminders.service.hint')}</p>
                     {message ? <AlertBanner variant={message.variant} message={message.text} compact className="mb-3" /> : null}
                     <div className="space-y-2">
                         {options.map((option) => (
@@ -155,7 +156,7 @@ export function ServiceReturnReminderBlock({ serviceId }: { serviceId: string })
                                 setDaysError(null);
                             }}
                             error={daysError ?? undefined}
-                            helperText={t('returnReminders.daysRange')}
+                            helperText={t('returnReminders.daysError')}
                             containerClassName="mt-3 w-full max-w-[16rem]"
                             data-testid="service-return-reminder-days-input"
                         />

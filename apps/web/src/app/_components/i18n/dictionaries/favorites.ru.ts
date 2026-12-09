@@ -1,5 +1,5 @@
 // «Избранное» (favorites SPEC A, CONTRACT §5A, §6): hearts, the home block, the cabinet list and the owner counts.
-// The same keys and texts as the app's apps/mobile/src/i18n/dictionaries/favorites.*; a test keeps them equal.
+// The same keys and texts as the app's apps/mobile/src/i18n/dictionaries/favorites.* (the app is the source); a test keeps them equal.
 export const favoritesRu = {
     'favorites.title': 'Избранное',
     'favorites.add': 'Добавить в избранное',
@@ -7,13 +7,25 @@ export const favoritesRu = {
     'favorites.added': 'Добавлено в избранное',
     'favorites.removed': 'Убрано из избранного',
     'favorites.pickBranch': 'Какой филиал добавить?',
+    'favorites.pickBranchHint': 'Отметьте филиалы — они появятся в «Избранном».',
     'favorites.signIn': 'Войдите, чтобы сохранять салоны',
     'favorites.all': 'Все',
     'favorites.book': 'Записаться',
     'favorites.unavailable': 'Больше не принимает записи',
     'favorites.empty': 'Нажмите ♡ на странице салона, чтобы он появился здесь',
+    'favorites.emptyTitle': 'Пока пусто',
+    'favorites.emptyAction': 'Найти салон',
     'favorites.offline': 'Нет сети — не удалось сохранить',
     'favorites.error': 'Не удалось сохранить. Попробуйте ещё раз.',
+    'favorites.loadError': 'Не удалось загрузить избранное',
+    'favorites.addA11y': 'Добавить {name} в избранное',
+    'favorites.removeA11y': 'Убрать {name} из избранного',
+    'favorites.bookA11y': 'Записаться в {name}',
+    'favorites.openSalon': 'Открывает страницу салона',
+    'favorites.cabinetHint': 'Салоны, которые вы сохранили',
+    'favorites.count.one': '{count} салон',
+    'favorites.count.few': '{count} салона',
+    'favorites.count.many': '{count} салонов',
     'favorites.owner.count.one': 'В избранном у {count} клиента',
     'favorites.owner.count.few': 'В избранном у {count} клиентов',
     'favorites.owner.count.many': 'В избранном у {count} клиентов',

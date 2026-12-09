@@ -156,7 +156,7 @@ describe('profile switch', () => {
 
         set(`PUT ${ME}`, fail(500, 'internal'));
         fireEvent.click(toggle);
-        expect(await screen.findByText('Не удалось сохранить. Попробуйте ещё раз.')).toBeTruthy();
+        expect(await screen.findByText('Не удалось сохранить настройку. Попробуйте ещё раз.')).toBeTruthy();
         expect(toggle.checked).toBe(false);
     });
 });

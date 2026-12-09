@@ -30,12 +30,12 @@ test('period table: the server rule (days < 14, whole weeks ≤ 63, months from 
 });
 
 test('the page sentence in three languages, the service in the reader’s language', () => {
-    expect(returnReminderSentence(openView(), 'ru', T.ru)).toBe('Прошло 4 недели после «Стрижка» у мастера Азамат в Barber X.');
-    expect(returnReminderSentence(openView(), 'ky', T.ky)).toBe('Barber X салонундагы Азамат чебердеги «Чач кыркуу» кызматынан бери 4 жума өттү.');
-    expect(returnReminderSentence(openView(), 'en', T.en)).toBe('It’s been 4 weeks since your Haircut with Азамат at Barber X.');
+    expect(returnReminderSentence(openView(), 'ru', T.ru)).toBe('Прошло 4 недели после «Стрижка» у мастера Азамат в Barber X. Записаться снова?');
+    expect(returnReminderSentence(openView(), 'ky', T.ky)).toBe('Barber X салонундагы Азамат чебердеги «Чач кыркуу» кызматынан бери 4 жума өттү. Кайра жазыласызбы?');
+    expect(returnReminderSentence(openView(), 'en', T.en)).toBe('It’s been 4 weeks since your Haircut with Азамат at Barber X. Book again?');
     // No Kyrgyz name → Russian; no service → the visit sentence.
     expect(returnReminderSentence(openView({ service: { nameRu: 'Стрижка', nameKy: null, nameEn: null } }), 'ky', T.ky)).toContain('«Стрижка»');
-    expect(returnReminderSentence(openView({ service: null, elapsedDays: 60 }), 'ru', T.ru)).toBe('Прошло 2 месяца после визита к мастеру Азамат в Barber X.');
+    expect(returnReminderSentence(openView({ service: null, elapsedDays: 60 }), 'ru', T.ru)).toBe('Прошло 2 месяца после визита к мастеру Азамат в Barber X. Записаться снова?');
 });
 
 test('last visit date in the business zone', () => {

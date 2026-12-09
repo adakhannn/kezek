@@ -177,7 +177,7 @@ export function SalonRow({
     return (
         <div className="relative">
             {link}
-            <FavoriteHeart branchId={heartBranchId} className="absolute right-0.5 top-0.5" testId="salon-row-favorite" />
+            <FavoriteHeart branchId={heartBranchId} name={salon.name} className="absolute right-0.5 top-0.5" testId="salon-row-favorite" />
         </div>
     );
 }

@@ -115,7 +115,7 @@ export function FavoriteRow({ item }: { item: FavoriteItem }) {
                     {t('favorites.book')}
                 </Link>
             ) : null}
-            <FavoriteHeart branchId={item.branchId} testId="favorite-remove" />
+            <FavoriteHeart branchId={item.branchId} name={item.business.name} testId="favorite-remove" />
         </li>
     );
 }
@@ -142,7 +142,7 @@ export function FavoritesList() {
         return (
             <div role="alert" data-testid="favorites-error">
                 <EmptyState
-                    title={t('common.loadFailed.title')}
+                    title={t('favorites.loadError')}
                     description={t('common.loadFailed.message')}
                     action={<button type="button" onClick={reload} className={buttonStyles({ variant: 'outline' })}>{t('common.loadFailed.retry')}</button>}
                 />
@@ -152,7 +152,11 @@ export function FavoritesList() {
     if (visible.length === 0) {
         return (
             <div data-testid="favorites-empty">
-                <EmptyState title={t('favorites.title')} description={t('favorites.empty')} />
+                <EmptyState
+                    title={t('favorites.emptyTitle')}
+                    description={t('favorites.empty')}
+                    action={<Link href="/" className={buttonStyles({ variant: 'outline' })}>{t('favorites.emptyAction')}</Link>}
+                />
             </div>
         );
     }
@@ -186,7 +190,7 @@ function FavoriteTile({ item }: { item: FavoriteItem }) {
             ) : (
                 <div className="flex h-full flex-col rounded-[var(--radius-card)] bg-[var(--surface-card)] p-3 pr-10">{body}</div>
             )}
-            <FavoriteHeart branchId={item.branchId} className="absolute right-0 top-0" testId="favorite-tile-heart" />
+            <FavoriteHeart branchId={item.branchId} name={item.business.name} className="absolute right-0 top-0" testId="favorite-tile-heart" />
         </li>
     );
 }

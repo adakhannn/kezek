@@ -23,7 +23,7 @@ const OPT_OUT = 'POST /api/return-reminders/opt-out';
 describe('/rr/[token] page', () => {
     test('noindex, no referrer, and robots keep /rr out', async () => {
         const metadata = await generateMetadata();
-        expect(metadata).toMatchObject({ title: 'Записаться снова', robots: { index: false, follow: false }, referrer: 'no-referrer' });
+        expect(metadata).toMatchObject({ title: 'Пора записаться снова?', robots: { index: false, follow: false }, referrer: 'no-referrer' });
         const rules = robots().rules;
         expect((Array.isArray(rules) ? rules[0] : rules).disallow).toContain('/rr');
     });
@@ -101,7 +101,7 @@ describe('«Больше не напоминать»', () => {
     test('already opted out of everything: says so, no buttons', async () => {
         routedFetch({ [VIEW]: ok(openView({ optedOut: 'all' })) });
         render(<ReturnReminderClient token={RR_TOKEN} />);
-        expect(await screen.findByText('Напоминания о повторном визите выключены')).toBeTruthy();
+        expect(await screen.findByText('Напоминания выключены для всех салонов')).toBeTruthy();
         expect(screen.queryByTestId('return-reminder-stop-all')).toBeNull();
     });
 
