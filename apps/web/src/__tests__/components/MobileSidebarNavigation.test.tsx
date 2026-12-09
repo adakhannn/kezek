@@ -40,3 +40,16 @@ describe.each([
         expect(document.body.style.overflow).toBe('hidden');
     });
 });
+
+describe('«Закупки» entries', () => {
+    it.each([
+        { name: 'dashboard', href: '/dashboard/supplies', sidebar: (on: boolean) => <MobileSidebar bizId="business-one" suppliesEnabled={on} /> },
+        { name: 'staff cabinet', href: '/staff/supplies', sidebar: (on: boolean) => <StaffMobileSidebar staffId="staff-one" suppliesEnabled={on} /> },
+    ])('$name: shown only while SUPPLIES_ENABLED is on', ({ href, sidebar }) => {
+        mockPathname = '/';
+        const { container, rerender } = render(sidebar(false));
+        expect(container.querySelector(`a[href="${href}"]`)).toBeNull();
+        rerender(sidebar(true));
+        expect(container.querySelector(`a[href="${href}"]`)).not.toBeNull();
+    });
+});

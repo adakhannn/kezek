@@ -8,7 +8,8 @@ import { BusinessSwitcher } from './BusinessSwitcher';
 import { useLanguage } from '@/app/_components/i18n/LanguageProvider';
 import { WorkspaceNavItem, WorkspaceSidebarShell } from '@/app/_components/workspace/WorkspaceNavigation';
 
-export function MobileSidebar({ bizId }: { bizId: string }) {
+/** suppliesEnabled: SUPPLIES_ENABLED of the deployment; off, the «Закупки» item is not shown. */
+export function MobileSidebar({ bizId, suppliesEnabled = false }: { bizId: string; suppliesEnabled?: boolean }) {
     const pathname = usePathname();
     const { t } = useLanguage();
     const [isOpen, setIsOpen] = useState(false);
@@ -63,6 +64,15 @@ export function MobileSidebar({ bizId }: { bizId: string }) {
                     </svg>
                 ),
             },
+            ...(suppliesEnabled ? [{
+                href: '/dashboard/supplies',
+                label: t('supplies.title'),
+                icon: (
+                    <svg className="h-5 w-5" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                        <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M3 3h2l.4 2M7 13h10l4-8H5.4M7 13L5.4 5M7 13l-2.3 2.3c-.6.6-.2 1.7.7 1.7H17m0 0a2 2 0 100 4 2 2 0 000-4zm-8 2a2 2 0 11-4 0 2 2 0 014 0z" />
+                    </svg>
+                ),
+            } satisfies WorkspaceNavItem] : []),
             {
                 href: '/dashboard/analytics',
                 label: t('dashboard.nav.analytics', 'Аналитика'),
@@ -129,7 +139,7 @@ export function MobileSidebar({ bizId }: { bizId: string }) {
                 ),
             },
         ],
-        [t],
+        [t, suppliesEnabled],
     );
 
     return (

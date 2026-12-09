@@ -9,6 +9,7 @@ import { getT } from '@/app/_components/i18n/server';
 import { BusinessTimeZoneProvider } from '@/components/BusinessTimeZoneContext';
 import { ErrorBoundary } from '@/components/ErrorBoundary';
 import { getBizContextForManagers, BizAccessError } from '@/lib/authBiz';
+import { suppliesEnabled } from '@/lib/supplies/suppliesConfig';
 
 export const dynamic = 'force-dynamic';
 export const runtime = 'nodejs';
@@ -67,7 +68,7 @@ export default async function DashboardLayout({ children }: { children: React.Re
     return (
         <div className="min-h-screen bg-gradient-to-br from-gray-50 via-white to-indigo-50/30 dark:from-gray-950 dark:via-gray-900 dark:to-indigo-950/30">
             <div className="flex items-start">
-                <MobileSidebar bizId={bizId} />
+                <MobileSidebar bizId={bizId} suppliesEnabled={suppliesEnabled()} />
                 <section className="min-h-screen min-w-0 flex-1 pb-24 pt-4 md:pb-0 lg:pt-0">
                     {/* A business change must discard the previous business's data and drafts. */}
                     <ErrorBoundary key={bizId}>

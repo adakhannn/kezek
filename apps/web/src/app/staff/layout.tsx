@@ -13,6 +13,7 @@ import { getStaffContext, BizAccessError, StaffSelectionRequiredError } from '@/
 import { loadBusinessTimeZone } from '@/lib/businessTimeZone';
 import type { StaffOptionLabel } from '@/lib/staffSelection';
 import { loadStaffOptionLabels } from '@/lib/staffSelectionLabels';
+import { suppliesEnabled } from '@/lib/supplies/suppliesConfig';
 
 export const dynamic = 'force-dynamic';
 export const runtime = 'nodejs';
@@ -52,7 +53,7 @@ export default async function StaffLayout({ children }: { children: React.ReactN
     if ('error' in result) return <ErrorDisplay {...result.error} context="staff" />;
     if ('chooser' in result) return <StaffBusinessChooser options={result.chooser} />;
     return (
-        <StaffLayoutClient staffId={result.staffId} staffOptions={result.staffOptions}>
+        <StaffLayoutClient staffId={result.staffId} staffOptions={result.staffOptions} suppliesEnabled={suppliesEnabled()}>
             <BusinessTimeZoneProvider timeZone={result.timeZone}>
                 <ErrorBoundary>{children}</ErrorBoundary>
             </BusinessTimeZoneProvider>

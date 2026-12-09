@@ -30,6 +30,7 @@ import { financeEn } from './finance.en';
 import { footerEn } from './footer.en';
 import { headerEn } from './header.en';
 import { homeEn } from './home.en';
+import { manageSuppliesEn } from './manageSupplies.en';
 import { monthPickerEn } from './monthPicker.en';
 import { networkCheckEn } from './networkCheck.en';
 import { notificationsEn } from './notifications.en';
@@ -41,6 +42,7 @@ import { selectBusinessEn } from './selectBusiness.en';
 import { servicesEn } from './services.en';
 import { staffEn } from './staff.en';
 import { staffDaysOffEn } from './staffDaysOff.en';
+import { suppliesEn } from './supplies.en';
 import { timeRangeEn } from './timeRange.en';
 import { walkInQueueEn } from './walkInQueue.en';
 
@@ -86,4 +88,6 @@ export const en: Translations = Object.assign(
     clientQueueEn,
     staffDaysOffEn,
     dashboardDaysOffEn,
+    suppliesEn,
+    manageSuppliesEn,
 );
