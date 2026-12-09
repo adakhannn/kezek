@@ -489,6 +489,7 @@ jobs:
           - test-review-requests-isolated.cjs
           - test-business-cover-isolated.cjs
           - test-booking-absence-guard.mjs
+          - test-day-off-concurrency.mjs
     steps:
       - name: Checkout
         uses: actions/checkout@v4

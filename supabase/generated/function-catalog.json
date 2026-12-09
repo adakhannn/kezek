@@ -427,6 +427,446 @@
       "strict": false,
       "volatility": "v"
     },
+    "private.day_off_bookings(uuid,uuid,date,text)": {
+      "arguments": "p_biz uuid, p_staff uuid, p_day date, p_tz text",
+      "body": "8055a2f5d8eadba5df1eabf7ac7c9056",
+      "config": [
+        "search_path=pg_catalog, public"
+      ],
+      "definer": false,
+      "execute": {
+        "anon": false,
+        "authenticated": false,
+        "public": false,
+        "service_role": false
+      },
+      "kind": "f",
+      "language": "sql",
+      "owner": "postgres",
+      "result": "jsonb",
+      "strict": false,
+      "volatility": "s"
+    },
+    "private.day_off_close_claim(uuid,uuid,text)": {
+      "arguments": "p_claim uuid, p_actor uuid, p_reason text",
+      "body": "666b0ee44563a1357da9140168044f4b",
+      "config": [
+        "search_path=pg_catalog, public"
+      ],
+      "definer": false,
+      "execute": {
+        "anon": false,
+        "authenticated": false,
+        "public": false,
+        "service_role": false
+      },
+      "kind": "f",
+      "language": "plpgsql",
+      "owner": "postgres",
+      "result": "void",
+      "strict": false,
+      "volatility": "v"
+    },
+    "private.day_off_enqueue(uuid,text,uuid,jsonb,uuid[],text)": {
+      "arguments": "p_biz uuid, p_event text, p_claim uuid, p_payload jsonb, p_recipients uuid[], p_dedupe text",
+      "body": "7d603d29f2d8f17eaa9cd78ff6f617b3",
+      "config": [
+        "search_path=pg_catalog, public"
+      ],
+      "definer": false,
+      "execute": {
+        "anon": false,
+        "authenticated": false,
+        "public": false,
+        "service_role": false
+      },
+      "kind": "f",
+      "language": "plpgsql",
+      "owner": "postgres",
+      "result": "void",
+      "strict": false,
+      "volatility": "v"
+    },
+    "private.day_off_group_json(private.day_off_link[],uuid[])": {
+      "arguments": "p_links private.day_off_link[], p_group uuid[]",
+      "body": "bfcd8eb8d7ade8c6dc9771056f6fc2f4",
+      "config": [
+        "search_path=pg_catalog, public"
+      ],
+      "definer": false,
+      "execute": {
+        "anon": false,
+        "authenticated": false,
+        "public": false,
+        "service_role": false
+      },
+      "kind": "f",
+      "language": "sql",
+      "owner": "postgres",
+      "result": "jsonb",
+      "strict": false,
+      "volatility": "s"
+    },
+    "private.day_off_group_of(private.day_off_link[],uuid)": {
+      "arguments": "p_links private.day_off_link[], p_branch uuid",
+      "body": "b53b13bb902839538e86b732f055649a",
+      "config": [
+        "search_path=pg_catalog"
+      ],
+      "definer": false,
+      "execute": {
+        "anon": false,
+        "authenticated": false,
+        "public": false,
+        "service_role": false
+      },
+      "kind": "f",
+      "language": "sql",
+      "owner": "postgres",
+      "result": "uuid[]",
+      "strict": false,
+      "volatility": "i"
+    },
+    "private.day_off_groups(uuid,date)": {
+      "arguments": "p_biz uuid, p_week_start date",
+      "body": "c2e63197787e758d0e193c5d89e0112b",
+      "config": [
+        "search_path=pg_catalog, public"
+      ],
+      "definer": false,
+      "execute": {
+        "anon": false,
+        "authenticated": false,
+        "public": false,
+        "service_role": false
+      },
+      "kind": "f",
+      "language": "sql",
+      "owner": "postgres",
+      "result": "TABLE(group_key text, branch_id uuid)",
+      "strict": false,
+      "volatility": "s"
+    },
+    "private.day_off_link_groups(private.day_off_link[])": {
+      "arguments": "p_links private.day_off_link[]",
+      "body": "2416e6a83244687c9568151db1bce64b",
+      "config": [
+        "search_path=pg_catalog"
+      ],
+      "definer": false,
+      "execute": {
+        "anon": false,
+        "authenticated": false,
+        "public": false,
+        "service_role": false
+      },
+      "kind": "f",
+      "language": "sql",
+      "owner": "postgres",
+      "result": "TABLE(group_key text, branch_id uuid)",
+      "strict": false,
+      "volatility": "i"
+    },
+    "private.day_off_link_occupants(uuid,private.day_off_link[],uuid[],date,date,boolean)": {
+      "arguments": "p_biz uuid, p_links private.day_off_link[], p_branches uuid[], p_from date, p_to date, p_full boolean DEFAULT true",
+      "body": "af1098ecccf1f5297b407f626af08ea0",
+      "config": [
+        "search_path=pg_catalog, public"
+      ],
+      "definer": false,
+      "execute": {
+        "anon": false,
+        "authenticated": false,
+        "public": false,
+        "service_role": false
+      },
+      "kind": "f",
+      "language": "sql",
+      "owner": "postgres",
+      "result": "TABLE(day date, staff_id uuid, kind text, claim_id uuid, forced boolean, branch_id uuid)",
+      "strict": false,
+      "volatility": "s"
+    },
+    "private.day_off_links(uuid,date)": {
+      "arguments": "p_biz uuid, p_week_start date",
+      "body": "b2a707fc47a4d7d59f6c2ef6507862b5",
+      "config": [
+        "search_path=pg_catalog, public"
+      ],
+      "definer": false,
+      "execute": {
+        "anon": false,
+        "authenticated": false,
+        "public": false,
+        "service_role": false
+      },
+      "kind": "f",
+      "language": "sql",
+      "owner": "postgres",
+      "result": "private.day_off_link[]",
+      "strict": false,
+      "volatility": "s"
+    },
+    "private.day_off_lock_branches(uuid,uuid[])": {
+      "arguments": "p_biz uuid, p_branches uuid[]",
+      "body": "5fe40dbe3716115aa75043c759249451",
+      "config": [
+        "search_path=pg_catalog, public"
+      ],
+      "definer": false,
+      "execute": {
+        "anon": false,
+        "authenticated": false,
+        "public": false,
+        "service_role": false
+      },
+      "kind": "f",
+      "language": "plpgsql",
+      "owner": "postgres",
+      "result": "void",
+      "strict": false,
+      "volatility": "v"
+    },
+    "private.day_off_lock_claim(uuid,uuid)": {
+      "arguments": "p_biz uuid, p_claim uuid",
+      "body": "a9bc8d1b5832a68538ce74e2d9b2ded0",
+      "config": [
+        "search_path=pg_catalog, public"
+      ],
+      "definer": false,
+      "execute": {
+        "anon": false,
+        "authenticated": false,
+        "public": false,
+        "service_role": false
+      },
+      "kind": "f",
+      "language": "plpgsql",
+      "owner": "postgres",
+      "result": "public.staff_day_off_claims",
+      "strict": false,
+      "volatility": "v"
+    },
+    "private.day_off_manager_ids(uuid)": {
+      "arguments": "p_biz uuid",
+      "body": "26427b83104a1a87cd78a067f740f168",
+      "config": [
+        "search_path=pg_catalog, public"
+      ],
+      "definer": false,
+      "execute": {
+        "anon": false,
+        "authenticated": false,
+        "public": false,
+        "service_role": false
+      },
+      "kind": "f",
+      "language": "sql",
+      "owner": "postgres",
+      "result": "uuid[]",
+      "strict": false,
+      "volatility": "s"
+    },
+    "private.day_off_notify_freed(uuid,uuid,uuid,date,jsonb)": {
+      "arguments": "p_biz uuid, p_claim uuid, p_staff uuid, p_day date, p_window jsonb",
+      "body": "00396de66dccde7ab72c892369e3f7fa",
+      "config": [
+        "search_path=pg_catalog, public"
+      ],
+      "definer": false,
+      "execute": {
+        "anon": false,
+        "authenticated": false,
+        "public": false,
+        "service_role": false
+      },
+      "kind": "f",
+      "language": "plpgsql",
+      "owner": "postgres",
+      "result": "void",
+      "strict": false,
+      "volatility": "v"
+    },
+    "private.day_off_now()": {
+      "arguments": "",
+      "body": "c6cc5aedf06b326b93be09bbe76052cd",
+      "config": [
+        "search_path=pg_catalog"
+      ],
+      "definer": false,
+      "execute": {
+        "anon": false,
+        "authenticated": false,
+        "public": false,
+        "service_role": false
+      },
+      "kind": "f",
+      "language": "sql",
+      "owner": "postgres",
+      "result": "timestamp with time zone",
+      "strict": false,
+      "volatility": "s"
+    },
+    "private.day_off_occupancy(uuid,private.day_off_link[],uuid[],date,date,uuid,boolean,boolean)": {
+      "arguments": "p_biz uuid, p_links private.day_off_link[], p_branches uuid[], p_from date, p_to date, p_exclude uuid DEFAULT NULL::uuid, p_with_claim boolean DEFAULT false, p_full boolean DEFAULT true",
+      "body": "6de63305cd292e6ab5ccb44bc66638b4",
+      "config": [
+        "search_path=pg_catalog, public"
+      ],
+      "definer": false,
+      "execute": {
+        "anon": false,
+        "authenticated": false,
+        "public": false,
+        "service_role": false
+      },
+      "kind": "f",
+      "language": "sql",
+      "owner": "postgres",
+      "result": "TABLE(day date, occupants jsonb, total integer, unforced integer)",
+      "strict": false,
+      "volatility": "s"
+    },
+    "private.day_off_occupants(uuid,date,text,date)": {
+      "arguments": "p_biz uuid, p_week_start date, p_group_key text, p_day date",
+      "body": "d894c4323f8062dcfcf9f1b7b3fdbf25",
+      "config": [
+        "search_path=pg_catalog, public"
+      ],
+      "definer": false,
+      "execute": {
+        "anon": false,
+        "authenticated": false,
+        "public": false,
+        "service_role": false
+      },
+      "kind": "f",
+      "language": "sql",
+      "owner": "postgres",
+      "result": "TABLE(staff_id uuid, kind text, claim_id uuid, forced boolean, branch_id uuid)",
+      "strict": false,
+      "volatility": "s"
+    },
+    "private.day_off_on_staff_deactivated()": {
+      "arguments": "",
+      "body": "f1bc751f0a3bea635d70782d4f0d24e4",
+      "config": [
+        "search_path=pg_catalog, public"
+      ],
+      "definer": true,
+      "execute": {
+        "anon": false,
+        "authenticated": false,
+        "public": false,
+        "service_role": false
+      },
+      "kind": "f",
+      "language": "plpgsql",
+      "owner": "postgres",
+      "result": "trigger",
+      "strict": false,
+      "volatility": "v"
+    },
+    "private.day_off_on_time_off_cancelled()": {
+      "arguments": "",
+      "body": "2996df485fc96a2858898eaef365db49",
+      "config": [
+        "search_path=pg_catalog, public"
+      ],
+      "definer": true,
+      "execute": {
+        "anon": false,
+        "authenticated": false,
+        "public": false,
+        "service_role": false
+      },
+      "kind": "f",
+      "language": "plpgsql",
+      "owner": "postgres",
+      "result": "trigger",
+      "strict": false,
+      "volatility": "v"
+    },
+    "private.day_off_system_actor()": {
+      "arguments": "",
+      "body": "8c74b7b7ecc77607c4f4ba6382469bd8",
+      "config": [
+        "search_path=pg_catalog"
+      ],
+      "definer": false,
+      "execute": {
+        "anon": false,
+        "authenticated": false,
+        "public": false,
+        "service_role": false
+      },
+      "kind": "f",
+      "language": "sql",
+      "owner": "postgres",
+      "result": "uuid",
+      "strict": false,
+      "volatility": "i"
+    },
+    "private.day_off_week_links(uuid,date)": {
+      "arguments": "p_biz uuid, p_week_start date",
+      "body": "7ea1748e1c88427ce3c31c48d215ec06",
+      "config": [
+        "search_path=pg_catalog, public"
+      ],
+      "definer": false,
+      "execute": {
+        "anon": false,
+        "authenticated": false,
+        "public": false,
+        "service_role": false
+      },
+      "kind": "f",
+      "language": "sql",
+      "owner": "postgres",
+      "result": "TABLE(staff_id uuid, home_branch_id uuid, day date, branch_id uuid, source text, has_hours boolean)",
+      "strict": false,
+      "volatility": "s"
+    },
+    "private.day_off_week_start(date)": {
+      "arguments": "p_day date",
+      "body": "88a7308e72ed5ceb4d39053f85daff1c",
+      "config": [
+        "search_path=pg_catalog"
+      ],
+      "definer": false,
+      "execute": {
+        "anon": false,
+        "authenticated": false,
+        "public": false,
+        "service_role": false
+      },
+      "kind": "f",
+      "language": "sql",
+      "owner": "postgres",
+      "result": "date",
+      "strict": false,
+      "volatility": "i"
+    },
+    "private.day_off_window(uuid)": {
+      "arguments": "p_biz uuid",
+      "body": "2553e8fe01ebe23adb91e9e291f392ff",
+      "config": [
+        "search_path=pg_catalog, public"
+      ],
+      "definer": false,
+      "execute": {
+        "anon": false,
+        "authenticated": false,
+        "public": false,
+        "service_role": false
+      },
+      "kind": "f",
+      "language": "plpgsql",
+      "owner": "postgres",
+      "result": "jsonb",
+      "strict": false,
+      "volatility": "s"
+    },
     "private.enforce_plan_feature()": {
       "arguments": "",
       "body": "a1c5c0ee35c1451c0f4ea387b6c07add",
@@ -2458,6 +2898,27 @@
       "strict": false,
       "volatility": "v"
     },
+    "public.cancel_day_off(uuid,uuid,uuid,uuid)": {
+      "arguments": "p_actor uuid, p_biz uuid, p_staff uuid, p_claim uuid",
+      "body": "2d4812b84b57528665a169545704e19a",
+      "config": [
+        "lock_timeout=5s",
+        "search_path=pg_catalog, public"
+      ],
+      "definer": true,
+      "execute": {
+        "anon": false,
+        "authenticated": false,
+        "public": false,
+        "service_role": true
+      },
+      "kind": "f",
+      "language": "plpgsql",
+      "owner": "postgres",
+      "result": "jsonb",
+      "strict": false,
+      "volatility": "v"
+    },
     "public.cat_remove_slug(text)": {
       "arguments": "the_slug text",
       "body": "48448a42f2dbd4fad1650f499729edaf",
@@ -2631,6 +3092,48 @@
       "language": "plpgsql",
       "owner": "postgres",
       "result": "jsonb",
+      "strict": false,
+      "volatility": "v"
+    },
+    "public.claim_day_off(uuid,uuid,uuid,date,text,boolean)": {
+      "arguments": "p_actor uuid, p_biz uuid, p_staff uuid, p_day date, p_mode text, p_force boolean DEFAULT false",
+      "body": "caa43a52360879e3619ee655d420c6c2",
+      "config": [
+        "lock_timeout=5s",
+        "search_path=pg_catalog, public"
+      ],
+      "definer": true,
+      "execute": {
+        "anon": false,
+        "authenticated": false,
+        "public": false,
+        "service_role": true
+      },
+      "kind": "f",
+      "language": "plpgsql",
+      "owner": "postgres",
+      "result": "jsonb",
+      "strict": false,
+      "volatility": "v"
+    },
+    "public.claim_day_off_notifications(integer,integer,uuid)": {
+      "arguments": "p_limit integer DEFAULT 20, p_lease_seconds integer DEFAULT 90, p_id uuid DEFAULT NULL::uuid",
+      "body": "76f683d19fb400b54726e687c7e3644c",
+      "config": [
+        "lock_timeout=5s",
+        "search_path=pg_catalog, public"
+      ],
+      "definer": true,
+      "execute": {
+        "anon": false,
+        "authenticated": false,
+        "public": false,
+        "service_role": true
+      },
+      "kind": "f",
+      "language": "plpgsql",
+      "owner": "postgres",
+      "result": "SETOF public.day_off_notification_outbox",
       "strict": false,
       "volatility": "v"
     },
@@ -3123,6 +3626,27 @@
       "strict": false,
       "volatility": "v"
     },
+    "public.create_staff_absence(uuid,uuid,uuid,date,date,text,boolean)": {
+      "arguments": "p_actor uuid, p_biz uuid, p_staff uuid, p_from date, p_to date, p_reason text, p_confirm_over_rule boolean DEFAULT false",
+      "body": "e5e82448cad32d6bd88183c20a237034",
+      "config": [
+        "lock_timeout=5s",
+        "search_path=pg_catalog, public"
+      ],
+      "definer": true,
+      "execute": {
+        "anon": false,
+        "authenticated": false,
+        "public": false,
+        "service_role": true
+      },
+      "kind": "f",
+      "language": "plpgsql",
+      "owner": "postgres",
+      "result": "jsonb",
+      "strict": false,
+      "volatility": "v"
+    },
     "public.create_yandex_oauth_state(text,text,uuid,text)": {
       "arguments": "p_state_hash text, p_flow text, p_user_id uuid, p_return_path text",
       "body": "062e7652ea99589b4b68101a7d876241",
@@ -3153,6 +3677,69 @@
       "execute": {
         "anon": false,
         "authenticated": true,
+        "public": false,
+        "service_role": true
+      },
+      "kind": "f",
+      "language": "plpgsql",
+      "owner": "postgres",
+      "result": "jsonb",
+      "strict": false,
+      "volatility": "s"
+    },
+    "public.day_off_board(uuid,uuid,uuid)": {
+      "arguments": "p_actor uuid, p_biz uuid, p_staff uuid",
+      "body": "15e7a9002eb27caa4a19a70c619a8ad5",
+      "config": [
+        "lock_timeout=5s",
+        "search_path=pg_catalog, public"
+      ],
+      "definer": true,
+      "execute": {
+        "anon": false,
+        "authenticated": false,
+        "public": false,
+        "service_role": true
+      },
+      "kind": "f",
+      "language": "plpgsql",
+      "owner": "postgres",
+      "result": "jsonb",
+      "strict": false,
+      "volatility": "s"
+    },
+    "public.day_off_log_page(uuid,uuid,date,bigint,integer)": {
+      "arguments": "p_actor uuid, p_biz uuid, p_week_start date, p_before_id bigint DEFAULT NULL::bigint, p_limit integer DEFAULT 50",
+      "body": "7e85cb00af8490609e3566c667fe255a",
+      "config": [
+        "lock_timeout=5s",
+        "search_path=pg_catalog, public"
+      ],
+      "definer": true,
+      "execute": {
+        "anon": false,
+        "authenticated": false,
+        "public": false,
+        "service_role": true
+      },
+      "kind": "f",
+      "language": "plpgsql",
+      "owner": "postgres",
+      "result": "jsonb",
+      "strict": false,
+      "volatility": "s"
+    },
+    "public.day_off_team_board(uuid,uuid,date)": {
+      "arguments": "p_actor uuid, p_biz uuid, p_week_start date",
+      "body": "665f4bf4fc8e2bf8bb735e097bbf82b2",
+      "config": [
+        "lock_timeout=5s",
+        "search_path=pg_catalog, public"
+      ],
+      "definer": true,
+      "execute": {
+        "anon": false,
+        "authenticated": false,
         "public": false,
         "service_role": true
       },
@@ -3348,6 +3935,27 @@
       "body": "970f8c6d7bc5bdb366f3d15a14b418da",
       "config": [
         "search_path=public, pg_temp"
+      ],
+      "definer": true,
+      "execute": {
+        "anon": false,
+        "authenticated": false,
+        "public": false,
+        "service_role": true
+      },
+      "kind": "f",
+      "language": "plpgsql",
+      "owner": "postgres",
+      "result": "integer",
+      "strict": false,
+      "volatility": "v"
+    },
+    "public.enqueue_day_off_weekly_summaries(integer)": {
+      "arguments": "p_limit integer DEFAULT 200",
+      "body": "26c5645da27cc956154db4076b2db6be",
+      "config": [
+        "lock_timeout=5s",
+        "search_path=pg_catalog, public"
       ],
       "definer": true,
       "execute": {
@@ -3581,6 +4189,27 @@
       "language": "plpgsql",
       "owner": "postgres",
       "result": "void",
+      "strict": false,
+      "volatility": "v"
+    },
+    "public.finish_day_off_notification(uuid,uuid,text,text,uuid[])": {
+      "arguments": "p_id uuid, p_lease_token uuid, p_outcome text, p_error text DEFAULT NULL::text, p_sent_user_ids uuid[] DEFAULT '{}'::uuid[]",
+      "body": "23f229f6883c3de0447deea86f932d0e",
+      "config": [
+        "lock_timeout=5s",
+        "search_path=pg_catalog, public"
+      ],
+      "definer": true,
+      "execute": {
+        "anon": false,
+        "authenticated": false,
+        "public": false,
+        "service_role": true
+      },
+      "kind": "f",
+      "language": "plpgsql",
+      "owner": "postgres",
+      "result": "text",
       "strict": false,
       "volatility": "v"
     },
@@ -4257,6 +4886,27 @@
       "language": "plpgsql",
       "owner": "postgres",
       "result": "timestamp with time zone",
+      "strict": false,
+      "volatility": "v"
+    },
+    "public.keep_day_off_over_rule(uuid,uuid,uuid)": {
+      "arguments": "p_actor uuid, p_biz uuid, p_claim uuid",
+      "body": "bb34579978f67b811939d6b8c779de21",
+      "config": [
+        "lock_timeout=5s",
+        "search_path=pg_catalog, public"
+      ],
+      "definer": true,
+      "execute": {
+        "anon": false,
+        "authenticated": false,
+        "public": false,
+        "service_role": true
+      },
+      "kind": "f",
+      "language": "plpgsql",
+      "owner": "postgres",
+      "result": "jsonb",
       "strict": false,
       "volatility": "v"
     },
@@ -5556,6 +6206,27 @@
       "strict": false,
       "volatility": "v"
     },
+    "public.release_day_off(uuid,uuid,uuid)": {
+      "arguments": "p_actor uuid, p_biz uuid, p_claim uuid",
+      "body": "f96e00557c698b419c79f567ff9862b6",
+      "config": [
+        "lock_timeout=5s",
+        "search_path=pg_catalog, public"
+      ],
+      "definer": true,
+      "execute": {
+        "anon": false,
+        "authenticated": false,
+        "public": false,
+        "service_role": true
+      },
+      "kind": "f",
+      "language": "plpgsql",
+      "owner": "postgres",
+      "result": "jsonb",
+      "strict": false,
+      "volatility": "v"
+    },
     "public.release_staff_shift_claims(uuid,uuid[])": {
       "arguments": "p_claim_token uuid, p_shift_ids uuid[]",
       "body": "825eefb7d579fba28d9a9f9eefeb6738",
@@ -6198,6 +6869,27 @@
       "strict": false,
       "volatility": "v"
     },
+    "public.set_day_off_profile(uuid,uuid,uuid[],boolean,text,boolean,smallint)": {
+      "arguments": "p_actor uuid, p_biz uuid, p_staff_ids uuid[], p_set_mode boolean, p_mode text, p_set_quota boolean, p_quota smallint",
+      "body": "73874b343805507ca8814ddd6bbe89bd",
+      "config": [
+        "lock_timeout=5s",
+        "search_path=pg_catalog, public"
+      ],
+      "definer": true,
+      "execute": {
+        "anon": false,
+        "authenticated": false,
+        "public": false,
+        "service_role": true
+      },
+      "kind": "f",
+      "language": "plpgsql",
+      "owner": "postgres",
+      "result": "jsonb",
+      "strict": false,
+      "volatility": "v"
+    },
     "public.set_my_notification_email_preferences(boolean,text[])": {
       "arguments": "target_enabled boolean, target_emails text[]",
       "body": "b517abd5138b105b31764cdb76bdc5e6",
@@ -6627,6 +7319,27 @@
         "authenticated": false,
         "public": false,
         "service_role": false
+      },
+      "kind": "f",
+      "language": "plpgsql",
+      "owner": "postgres",
+      "result": "jsonb",
+      "strict": false,
+      "volatility": "v"
+    },
+    "public.update_day_off_settings(uuid,uuid,boolean,text,smallint)": {
+      "arguments": "p_actor uuid, p_biz uuid, p_enabled boolean, p_default_mode text, p_default_quota smallint",
+      "body": "84492e63a41a86fb1a8b07ea205785eb",
+      "config": [
+        "lock_timeout=5s",
+        "search_path=pg_catalog, public"
+      ],
+      "definer": true,
+      "execute": {
+        "anon": false,
+        "authenticated": false,
+        "public": false,
+        "service_role": true
       },
       "kind": "f",
       "language": "plpgsql",

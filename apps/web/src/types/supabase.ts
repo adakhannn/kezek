@@ -2626,6 +2626,228 @@ export type Database = {
                 Relationships: [
                 ];
             };
+            "day_off_branch_locks": {
+                Row: {
+                    "biz_id": string;
+                    "branch_id": string;
+                };
+                ComputedFields: never;
+                Insert: {
+                    "biz_id": string;
+                    "branch_id": string;
+                };
+                Update: {
+                    "biz_id"?: string;
+                    "branch_id"?: string;
+                };
+                Relationships: [
+                    {
+                        foreignKeyName: "day_off_branch_locks_biz_id_fkey";
+                        columns: [
+                            "biz_id"
+                        ];
+                        isOneToOne: false;
+                        referencedRelation: "businesses";
+                        referencedColumns: [
+                            "id"
+                        ];
+                    },
+                    {
+                        foreignKeyName: "day_off_branch_locks_branch_id_fkey";
+                        columns: [
+                            "branch_id"
+                        ];
+                        isOneToOne: true;
+                        referencedRelation: "branches";
+                        referencedColumns: [
+                            "id"
+                        ];
+                    }
+                ];
+            };
+            "day_off_notification_outbox": {
+                Row: {
+                    "attempts": number;
+                    "biz_id": string;
+                    "claim_id": string | null;
+                    "created_at": string;
+                    "dedupe_key": string;
+                    "event": string;
+                    "id": string;
+                    "last_error": string | null;
+                    "lease_expires_at": string | null;
+                    "lease_token": string | null;
+                    "next_attempt_at": string;
+                    "payload": NonNullable<Json>;
+                    "recipient_user_ids": (string)[];
+                    "sent_at": string | null;
+                    "sent_user_ids": (string)[];
+                    "status": string;
+                    "updated_at": string;
+                };
+                ComputedFields: never;
+                Insert: {
+                    "attempts"?: number;
+                    "biz_id": string;
+                    "claim_id"?: string | null;
+                    "created_at"?: string;
+                    "dedupe_key": string;
+                    "event": string;
+                    "id"?: string;
+                    "last_error"?: string | null;
+                    "lease_expires_at"?: string | null;
+                    "lease_token"?: string | null;
+                    "next_attempt_at"?: string;
+                    "payload"?: NonNullable<Json>;
+                    "recipient_user_ids"?: (string)[];
+                    "sent_at"?: string | null;
+                    "sent_user_ids"?: (string)[];
+                    "status"?: string;
+                    "updated_at"?: string;
+                };
+                Update: {
+                    "attempts"?: number;
+                    "biz_id"?: string;
+                    "claim_id"?: string | null;
+                    "created_at"?: string;
+                    "dedupe_key"?: string;
+                    "event"?: string;
+                    "id"?: string;
+                    "last_error"?: string | null;
+                    "lease_expires_at"?: string | null;
+                    "lease_token"?: string | null;
+                    "next_attempt_at"?: string;
+                    "payload"?: NonNullable<Json>;
+                    "recipient_user_ids"?: (string)[];
+                    "sent_at"?: string | null;
+                    "sent_user_ids"?: (string)[];
+                    "status"?: string;
+                    "updated_at"?: string;
+                };
+                Relationships: [
+                    {
+                        foreignKeyName: "day_off_notification_outbox_biz_id_fkey";
+                        columns: [
+                            "biz_id"
+                        ];
+                        isOneToOne: false;
+                        referencedRelation: "businesses";
+                        referencedColumns: [
+                            "id"
+                        ];
+                    },
+                    {
+                        foreignKeyName: "day_off_notification_outbox_claim_id_fkey";
+                        columns: [
+                            "claim_id"
+                        ];
+                        isOneToOne: false;
+                        referencedRelation: "staff_day_off_claims";
+                        referencedColumns: [
+                            "id"
+                        ];
+                    }
+                ];
+            };
+            "day_off_places": {
+                Row: {
+                    "biz_id": string;
+                    "branch_id": string;
+                    "claim_id": string;
+                    "day": string;
+                };
+                ComputedFields: never;
+                Insert: {
+                    "biz_id": string;
+                    "branch_id": string;
+                    "claim_id": string;
+                    "day": string;
+                };
+                Update: {
+                    "biz_id"?: string;
+                    "branch_id"?: string;
+                    "claim_id"?: string;
+                    "day"?: string;
+                };
+                Relationships: [
+                    {
+                        foreignKeyName: "day_off_places_biz_id_fkey";
+                        columns: [
+                            "biz_id"
+                        ];
+                        isOneToOne: false;
+                        referencedRelation: "businesses";
+                        referencedColumns: [
+                            "id"
+                        ];
+                    },
+                    {
+                        foreignKeyName: "day_off_places_branch_id_fkey";
+                        columns: [
+                            "branch_id"
+                        ];
+                        isOneToOne: false;
+                        referencedRelation: "branches";
+                        referencedColumns: [
+                            "id"
+                        ];
+                    },
+                    {
+                        foreignKeyName: "day_off_places_claim_id_fkey";
+                        columns: [
+                            "claim_id"
+                        ];
+                        isOneToOne: false;
+                        referencedRelation: "staff_day_off_claims";
+                        referencedColumns: [
+                            "id"
+                        ];
+                    }
+                ];
+            };
+            "day_off_settings": {
+                Row: {
+                    "biz_id": string;
+                    "default_mode": string;
+                    "default_quota": number;
+                    "enabled": boolean;
+                    "opens_at": string;
+                    "updated_at": string;
+                    "updated_by": string | null;
+                };
+                ComputedFields: never;
+                Insert: {
+                    "biz_id": string;
+                    "default_mode"?: string;
+                    "default_quota"?: number;
+                    "enabled"?: boolean;
+                    "opens_at"?: string;
+                    "updated_at"?: string;
+                    "updated_by"?: string | null;
+                };
+                Update: {
+                    "biz_id"?: string;
+                    "default_mode"?: string;
+                    "default_quota"?: number;
+                    "enabled"?: boolean;
+                    "opens_at"?: string;
+                    "updated_at"?: string;
+                    "updated_by"?: string | null;
+                };
+                Relationships: [
+                    {
+                        foreignKeyName: "day_off_settings_biz_id_fkey";
+                        columns: [
+                            "biz_id"
+                        ];
+                        isOneToOne: true;
+                        referencedRelation: "businesses";
+                        referencedColumns: [
+                            "id"
+                        ];
+                    }
+                ];
+            };
             "finance_settings_audit_log": {
                 Row: {
                     "biz_id": string;
@@ -3864,6 +4086,220 @@ export type Database = {
                     }
                 ];
             };
+            "staff_day_off_claims": {
+                Row: {
+                    "biz_id": string;
+                    "close_reason": string | null;
+                    "closed_at": string | null;
+                    "closed_by": string | null;
+                    "created_at": string;
+                    "created_by": string;
+                    "day": string;
+                    "forced": boolean;
+                    "id": string;
+                    "source": string;
+                    "staff_id": string;
+                    "status": string;
+                    "time_off_id": string | null;
+                };
+                ComputedFields: never;
+                Insert: {
+                    "biz_id": string;
+                    "close_reason"?: string | null;
+                    "closed_at"?: string | null;
+                    "closed_by"?: string | null;
+                    "created_at"?: string;
+                    "created_by": string;
+                    "day": string;
+                    "forced"?: boolean;
+                    "id"?: string;
+                    "source": string;
+                    "staff_id": string;
+                    "status": string;
+                    "time_off_id"?: string | null;
+                };
+                Update: {
+                    "biz_id"?: string;
+                    "close_reason"?: string | null;
+                    "closed_at"?: string | null;
+                    "closed_by"?: string | null;
+                    "created_at"?: string;
+                    "created_by"?: string;
+                    "day"?: string;
+                    "forced"?: boolean;
+                    "id"?: string;
+                    "source"?: string;
+                    "staff_id"?: string;
+                    "status"?: string;
+                    "time_off_id"?: string | null;
+                };
+                Relationships: [
+                    {
+                        foreignKeyName: "staff_day_off_claims_biz_id_fkey";
+                        columns: [
+                            "biz_id"
+                        ];
+                        isOneToOne: false;
+                        referencedRelation: "businesses";
+                        referencedColumns: [
+                            "id"
+                        ];
+                    },
+                    {
+                        foreignKeyName: "staff_day_off_claims_staff_id_fkey";
+                        columns: [
+                            "staff_id"
+                        ];
+                        isOneToOne: false;
+                        referencedRelation: "staff";
+                        referencedColumns: [
+                            "id"
+                        ];
+                    },
+                    {
+                        foreignKeyName: "staff_day_off_claims_time_off_id_fkey";
+                        columns: [
+                            "time_off_id"
+                        ];
+                        isOneToOne: true;
+                        referencedRelation: "staff_time_off";
+                        referencedColumns: [
+                            "id"
+                        ];
+                    }
+                ];
+            };
+            "staff_day_off_log": {
+                Row: {
+                    "action": string;
+                    "actor": string | null;
+                    "actor_is_manager": boolean;
+                    "at": string;
+                    "biz_id": string;
+                    "claim_id": string | null;
+                    "day": string | null;
+                    "details": NonNullable<Json>;
+                    "forced": boolean;
+                    "frozen": boolean;
+                    "id": number;
+                    "staff_id": string | null;
+                };
+                ComputedFields: never;
+                Insert: {
+                    "action": string;
+                    "actor"?: string | null;
+                    "actor_is_manager": boolean;
+                    "at"?: string;
+                    "biz_id": string;
+                    "claim_id"?: string | null;
+                    "day"?: string | null;
+                    "details"?: NonNullable<Json>;
+                    "forced"?: boolean;
+                    "frozen"?: boolean;
+                    "id"?: never;
+                    "staff_id"?: string | null;
+                };
+                Update: {
+                    "action"?: string;
+                    "actor"?: string | null;
+                    "actor_is_manager"?: boolean;
+                    "at"?: string;
+                    "biz_id"?: string;
+                    "claim_id"?: string | null;
+                    "day"?: string | null;
+                    "details"?: NonNullable<Json>;
+                    "forced"?: boolean;
+                    "frozen"?: boolean;
+                    "id"?: never;
+                    "staff_id"?: string | null;
+                };
+                Relationships: [
+                    {
+                        foreignKeyName: "staff_day_off_log_biz_id_fkey";
+                        columns: [
+                            "biz_id"
+                        ];
+                        isOneToOne: false;
+                        referencedRelation: "businesses";
+                        referencedColumns: [
+                            "id"
+                        ];
+                    },
+                    {
+                        foreignKeyName: "staff_day_off_log_claim_id_fkey";
+                        columns: [
+                            "claim_id"
+                        ];
+                        isOneToOne: false;
+                        referencedRelation: "staff_day_off_claims";
+                        referencedColumns: [
+                            "id"
+                        ];
+                    },
+                    {
+                        foreignKeyName: "staff_day_off_log_staff_id_fkey";
+                        columns: [
+                            "staff_id"
+                        ];
+                        isOneToOne: false;
+                        referencedRelation: "staff";
+                        referencedColumns: [
+                            "id"
+                        ];
+                    }
+                ];
+            };
+            "staff_day_off_profile": {
+                Row: {
+                    "biz_id": string;
+                    "mode": string | null;
+                    "quota_per_week": number | null;
+                    "staff_id": string;
+                    "updated_at": string;
+                    "updated_by": string;
+                };
+                ComputedFields: never;
+                Insert: {
+                    "biz_id": string;
+                    "mode"?: string | null;
+                    "quota_per_week"?: number | null;
+                    "staff_id": string;
+                    "updated_at"?: string;
+                    "updated_by": string;
+                };
+                Update: {
+                    "biz_id"?: string;
+                    "mode"?: string | null;
+                    "quota_per_week"?: number | null;
+                    "staff_id"?: string;
+                    "updated_at"?: string;
+                    "updated_by"?: string;
+                };
+                Relationships: [
+                    {
+                        foreignKeyName: "staff_day_off_profile_biz_id_fkey";
+                        columns: [
+                            "biz_id"
+                        ];
+                        isOneToOne: false;
+                        referencedRelation: "businesses";
+                        referencedColumns: [
+                            "id"
+                        ];
+                    },
+                    {
+                        foreignKeyName: "staff_day_off_profile_staff_id_fkey";
+                        columns: [
+                            "staff_id"
+                        ];
+                        isOneToOne: true;
+                        referencedRelation: "staff";
+                        referencedColumns: [
+                            "id"
+                        ];
+                    }
+                ];
+            };
             "staff_finance_operation_logs": {
                 Row: {
                     "after_data": Json | null;
@@ -4905,6 +5341,7 @@ export type Database = {
                     "date_from": string;
                     "date_to": string;
                     "id": string;
+                    "kind": string;
                     "reason": string | null;
                     "staff_id": string;
                 };
@@ -4918,6 +5355,7 @@ export type Database = {
                     "date_from": string;
                     "date_to": string;
                     "id"?: string;
+                    "kind"?: string;
                     "reason"?: string | null;
                     "staff_id": string;
                 };
@@ -4930,6 +5368,7 @@ export type Database = {
                     "date_from"?: string;
                     "date_to"?: string;
                     "id"?: string;
+                    "kind"?: string;
                     "reason"?: string | null;
                     "staff_id"?: string;
                 };
@@ -6849,6 +7288,15 @@ export type Database = {
                 };
                 Returns: boolean;
             };
+            "cancel_day_off": {
+                Args: {
+                    "p_actor": string;
+                    "p_biz": string;
+                    "p_claim": string;
+                    "p_staff": string;
+                };
+                Returns: Json;
+            };
             "cat_remove_slug": {
                 Args: {
                     "the_slug": string;
@@ -6890,6 +7338,49 @@ export type Database = {
                     "p_limit": number;
                 };
                 Returns: Json;
+            };
+            "claim_day_off": {
+                Args: {
+                    "p_actor": string;
+                    "p_biz": string;
+                    "p_day": string;
+                    "p_force"?: boolean;
+                    "p_mode": string;
+                    "p_staff": string;
+                };
+                Returns: Json;
+            };
+            "claim_day_off_notifications": {
+                Args: {
+                    "p_id"?: string;
+                    "p_lease_seconds"?: number;
+                    "p_limit"?: number;
+                };
+                Returns: {
+                    "attempts": number;
+                    "biz_id": string;
+                    "claim_id": string | null;
+                    "created_at": string;
+                    "dedupe_key": string;
+                    "event": string;
+                    "id": string;
+                    "last_error": string | null;
+                    "lease_expires_at": string | null;
+                    "lease_token": string | null;
+                    "next_attempt_at": string;
+                    "payload": NonNullable<Json>;
+                    "recipient_user_ids": (string)[];
+                    "sent_at": string | null;
+                    "sent_user_ids": (string)[];
+                    "status": string;
+                    "updated_at": string;
+                }[];
+                SetofOptions: {
+                    from: "*";
+                    to: "day_off_notification_outbox";
+                    isOneToOne: false;
+                    isSetofReturn: true;
+                };
             };
             "claim_overdue_staff_shifts": {
                 Args: {
@@ -7112,6 +7603,18 @@ export type Database = {
                 };
                 Returns: undefined;
             };
+            "create_staff_absence": {
+                Args: {
+                    "p_actor": string;
+                    "p_biz": string;
+                    "p_confirm_over_rule"?: boolean;
+                    "p_from": string;
+                    "p_reason": string;
+                    "p_staff": string;
+                    "p_to": string;
+                };
+                Returns: Json;
+            };
             "create_yandex_oauth_state": {
                 Args: {
                     "p_flow": string;
@@ -7132,6 +7635,32 @@ export type Database = {
                     "p_start_before"?: string;
                     "p_start_from"?: string;
                     "p_status"?: string;
+                };
+                Returns: Json;
+            };
+            "day_off_board": {
+                Args: {
+                    "p_actor": string;
+                    "p_biz": string;
+                    "p_staff": string;
+                };
+                Returns: Json;
+            };
+            "day_off_log_page": {
+                Args: {
+                    "p_actor": string;
+                    "p_before_id"?: number;
+                    "p_biz": string;
+                    "p_limit"?: number;
+                    "p_week_start": string;
+                };
+                Returns: Json;
+            };
+            "day_off_team_board": {
+                Args: {
+                    "p_actor": string;
+                    "p_biz": string;
+                    "p_week_start": string;
                 };
                 Returns: Json;
             };
@@ -7226,6 +7755,12 @@ export type Database = {
                 Returns: string;
             };
             "enqueue_booking_reminders": {
+                Args: {
+                    "p_limit"?: number;
+                };
+                Returns: number;
+            };
+            "enqueue_day_off_weekly_summaries": {
                 Args: {
                     "p_limit"?: number;
                 };
@@ -7329,6 +7864,16 @@ export type Database = {
                     "p_outcome": string;
                 };
                 Returns: undefined;
+            };
+            "finish_day_off_notification": {
+                Args: {
+                    "p_error"?: string;
+                    "p_id": string;
+                    "p_lease_token": string;
+                    "p_outcome": string;
+                    "p_sent_user_ids"?: (string)[];
+                };
+                Returns: string;
             };
             "finish_shift_notification": {
                 Args: {
@@ -7788,6 +8333,14 @@ export type Database = {
                     "p_token_hash": string;
                 };
                 Returns: string;
+            };
+            "keep_day_off_over_rule": {
+                Args: {
+                    "p_actor": string;
+                    "p_biz": string;
+                    "p_claim": string;
+                };
+                Returns: Json;
             };
             "launch_billing": {
                 Args: {
@@ -8377,6 +8930,14 @@ export type Database = {
                 };
                 Returns: number;
             };
+            "release_day_off": {
+                Args: {
+                    "p_actor": string;
+                    "p_biz": string;
+                    "p_claim": string;
+                };
+                Returns: Json;
+            };
             "release_staff_shift_claims": {
                 Args: {
                     "p_claim_token": string;
@@ -8633,6 +9194,18 @@ export type Database = {
                     "p_actor": string;
                     "p_biz": string;
                     "p_code": string;
+                };
+                Returns: Json;
+            };
+            "set_day_off_profile": {
+                Args: {
+                    "p_actor": string;
+                    "p_biz": string;
+                    "p_mode": string;
+                    "p_quota": number;
+                    "p_set_mode": boolean;
+                    "p_set_quota": boolean;
+                    "p_staff_ids": (string)[];
                 };
                 Returns: Json;
             };
@@ -10007,6 +10580,16 @@ export type Database = {
                 Args: {
                     "p_booking_id": string;
                     "p_new_status": Database["public"]['Enums']["booking_status"];
+                };
+                Returns: Json;
+            };
+            "update_day_off_settings": {
+                Args: {
+                    "p_actor": string;
+                    "p_biz": string;
+                    "p_default_mode": string;
+                    "p_default_quota": number;
+                    "p_enabled": boolean;
                 };
                 Returns: Json;
             };
