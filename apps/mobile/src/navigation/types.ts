@@ -83,6 +83,11 @@ export type RootStackParamList = {
     Favorites: undefined;
     /** «Как прошёл визит?» of a review request (push or /r/<token>, docs/REVIEW_REQUESTS.md); no sign-in needed. */
     ReviewRequest: { token: string };
+    /**
+     * «Пора записаться снова?» of a return reminder (push { type: 'return_reminder', token } or /rr/<token>,
+     * return reminders CONTRACT §5B); no sign-in needed. stop=1 (the «Больше не напоминать» link) opens the opt-out.
+     */
+    ReturnReminder: { token: string; stop?: string };
     /** A «queue_joined» push (kezek://queue/<bookingId>): opens the master's queue or the reception's. */
     QueueLink: { bookingId: string };
     /** «Встать в очередь» of a salon (docs/WALK_IN_QUEUE.md §11); branchId: the branch chosen before, if one. */

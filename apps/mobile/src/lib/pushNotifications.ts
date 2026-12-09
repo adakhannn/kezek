@@ -3,6 +3,7 @@ import * as Device from 'expo-device';
 import * as Notifications from 'expo-notifications';
 import * as SecureStore from 'expo-secure-store';
 import { Platform } from 'react-native';
+import { isReturnReminderToken, RETURN_REMINDER_PUSH_TYPE } from '@shared-client/returnReminders';
 
 import { apiRequest } from './api';
 import { logWarn } from './log';
@@ -255,6 +256,12 @@ export function bookingUrlFromNotification(response: Notifications.NotificationR
         return typeof data.token === 'string' && REVIEW_TOKEN.test(data.token) ? `kezek://r/${data.token}` : null;
     }
     const bookingId = typeof data?.bookingId === 'string' ? data.bookingId : '';
+    // A return reminder ({ type: 'return_reminder', token, bookingId, bizId }, return reminders CONTRACT §5B) opens its
+    // page; without a usable token it falls back to the anchor visit, as older builds open it (its «Записаться снова»).
+    if (data?.type === RETURN_REMINDER_PUSH_TYPE) {
+        if (isReturnReminderToken(data.token)) return `kezek://rr/${data.token}`;
+        return UUID.test(bookingId) ? `kezek://booking/${bookingId}` : null;
+    }
     // The live queue ({ type: 'queue', event, bookingId, entryId }, docs/WALK_IN_QUEUE.md §7): a client queued
     // themself (queue_joined, to the master and managers) opens the master's or the reception's queue; the
     // client's own events (queue_next, queue_called, queue_closed) open «Моя очередь» on that ticket. An event of

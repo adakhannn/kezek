@@ -118,6 +118,16 @@ export const linking: LinkingOptions<RootStackParamList> = {
                     token: (token: string) => token,
                 },
             },
+            // A return reminder (push { type: 'return_reminder', token, bookingId, bizId } or the /rr/<token> link of a
+            // Telegram or WhatsApp message, return reminders CONTRACT §5B): the anonymous reminder page; ?stop=1 opens
+            // «Больше не напоминать».
+            ReturnReminder: {
+                path: 'rr/:token',
+                parse: {
+                    token: (token: string) => token,
+                    stop: (stop: string) => stop,
+                },
+            },
             // A client queued themself (push { type: 'queue', event: 'queue_joined', bookingId }): the master's or
             // the reception's live queue (docs/WALK_IN_QUEUE.md §7).
             QueueLink: {

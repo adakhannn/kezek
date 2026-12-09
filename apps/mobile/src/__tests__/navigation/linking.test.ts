@@ -30,6 +30,8 @@ describe('linking config', () => {
             { scheme: 'https', host: 'kezek.vercel.app', pathPrefix: '/booking/' },
             // A review request link (docs/REVIEW_REQUESTS.md) opens the review screen.
             { scheme: 'https', host: 'kezek.vercel.app', pathPrefix: '/r/' },
+            // A return reminder link (return reminders CONTRACT §5B) opens the reminder screen.
+            { scheme: 'https', host: 'kezek.vercel.app', pathPrefix: '/rr/' },
         ]);
         // The web cabinet handoff, magic link and password reset stay in the browser.
         const config = linking.config?.screens as Record<string, any>;
@@ -37,6 +39,7 @@ describe('linking config', () => {
         expect(config.Booking.path.startsWith('b/')).toBe(true);
         expect(config.BookingDetails.path.startsWith('booking/')).toBe(true);
         expect(config.ReviewRequest.path.startsWith('r/')).toBe(true);
+        expect(config.ReturnReminder.path.startsWith('rr/')).toBe(true);
     });
 });
 

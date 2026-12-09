@@ -22,6 +22,7 @@ import { manageDaysOffEn } from './manageDaysOff.en';
 import { suppliesEn } from './supplies.en';
 import { manageSuppliesEn } from './manageSupplies.en';
 import { favoritesEn } from './favorites.en';
+import { returnRemindersEn } from './returnReminders.en';
 import type { Dictionary } from './ru';
 
 export const en: Dictionary = {
@@ -49,4 +50,5 @@ export const en: Dictionary = {
     ...suppliesEn,
     ...manageSuppliesEn,
     ...favoritesEn,
+    ...returnRemindersEn,
 };

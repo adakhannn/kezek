@@ -51,6 +51,8 @@ export type ServiceForEdit = {
         audience?: BusinessAudience;
         /** The masters ranking's specialty slug or null; missing on an older server. */
         specialty?: string | null;
+        /** The group's return reminder `{ mode, days }` (return reminders CONTRACT §3B); absent while the feature is off. */
+        return_reminder?: unknown;
     };
     branches: CatalogBranch[];
     serviceBranchIds: string[];

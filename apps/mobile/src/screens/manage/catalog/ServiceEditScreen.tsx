@@ -3,6 +3,7 @@ import { StyleSheet, Text, View } from 'react-native';
 import { useQuery, useQueryClient } from '@tanstack/react-query';
 import { BUSINESS_AUDIENCES, type BusinessAudience } from '@shared-client/audience';
 import { SPECIALTY_SLUGS } from '@shared-client/rankings';
+import type { ServiceReturnReminder } from '@shared-client/returnReminders';
 import type { NativeStackScreenProps } from '@react-navigation/native-stack';
 
 import ActionBar from '../../../components/ui/ActionBar';
@@ -23,6 +24,19 @@ import { catalogApi, catalogKeys, type CatalogBranch } from './catalogApi';
 import { catalogErrorText } from './catalogErrors';
 import { QueryState, ui } from './catalogUi';
 import { ServiceMastersSection } from './ServiceMastersSection';
+import {
+    draftFromReturnReminder,
+    returnReminderFromDraft,
+    sameReturnReminder,
+    ServiceReturnReminderField,
+    type ReturnReminderDraft,
+} from './ServiceReturnReminderField';
+import {
+    retryReturnRemindersRead,
+    returnReminderApi,
+    returnReminderKeys,
+    serviceReturnReminderFrom,
+} from '../../returnReminder/returnReminderApi';
 import {
     buildServicePayload,
     NEW_SERVICE_FORM,
@@ -63,6 +77,7 @@ export default function ServiceEditScreen({ navigation, route }: Props) {
                         serviceBranchId={isEdit ? data.service.branch_id : undefined}
                         branches={data.branches}
                         businessAudience={data.businessAudience}
+                        initialReturnReminder={isEdit ? serviceReturnReminderFrom(data.service.return_reminder) : null}
                         initial={isEdit ? serviceFormFrom(data) : NEW_SERVICE_FORM}
                         onDone={() => {
                             navigation.goBack();
@@ -85,13 +100,15 @@ const AUDIENCE_OPTION_KEYS: Record<BusinessAudience, MobileI18nKey> = {
     all: 'audience.option.all',
 };
 
-function ServiceEditor({ bizId, serviceId, serviceBranchId, branches, businessAudience, initial, onDone }: {
+function ServiceEditor({ bizId, serviceId, serviceBranchId, branches, businessAudience, initialReturnReminder, initial, onDone }: {
     bizId: string;
     serviceId?: string;
     serviceBranchId?: string;
     branches: CatalogBranch[];
     /** Who the salon is for; missing on an older server (then the form has no audience field). */
     businessAudience?: BusinessAudience;
+    /** The group's return reminder; null for a new service, with the feature off or on an older server. */
+    initialReturnReminder?: ServiceReturnReminder | null;
     initial: ServiceFormState;
     onDone: () => void;
 }) {
@@ -100,6 +117,19 @@ function ServiceEditor({ bizId, serviceId, serviceBranchId, branches, businessAu
     const queryClient = useQueryClient();
     const [form, setForm] = useState<ServiceFormState>(initial);
     const [errors, setErrors] = useState<ServiceFieldErrors>({});
+    // «Напоминание о повторном визите» (return reminders CONTRACT §5B): only on the edit screen, when the service
+    // carries the field and the owner's settings answer (the probe gives «Как у бизнеса (N дн.)»).
+    const returnReminderProbe = useQuery({
+        queryKey: returnReminderKeys.dashboard(bizId),
+        queryFn: () => returnReminderApi.dashboard(bizId),
+        enabled: !!serviceId && !!initialReturnReminder,
+        retry: retryReturnRemindersRead,
+    });
+    const showReturnReminder = !!serviceId && !!initialReturnReminder && !!returnReminderProbe.data;
+    const [returnReminder, setReturnReminder] = useState<ReturnReminderDraft | null>(
+        () => (initialReturnReminder ? draftFromReturnReminder(initialReturnReminder) : null),
+    );
+    const [returnReminderError, setReturnReminderError] = useState<string | null>(null);
     const [formError, setFormError] = useState<string | null>(null);
     const [saving, setSaving] = useState(false);
     const allIds = branches.map((b) => b.id);
@@ -118,7 +148,9 @@ function ServiceEditor({ bizId, serviceId, serviceBranchId, branches, businessAu
         setFormError(null);
         const found = validateServiceForm(form, t);
         setErrors(found);
-        if (Object.keys(found).length > 0) {
+        const reminder = showReturnReminder && returnReminder ? returnReminderFromDraft(returnReminder, t) : null;
+        setReturnReminderError(reminder && 'error' in reminder ? reminder.error : null);
+        if (Object.keys(found).length > 0 || (reminder && 'error' in reminder)) {
             setFormError(t('catalog.services.form.error.fixFields'));
             return;
         }
@@ -127,6 +159,15 @@ function ServiceEditor({ bizId, serviceId, serviceBranchId, branches, businessAu
             const payload = buildServicePayload(form, serviceId, businessAudience);
             if (serviceId) await catalogApi.updateService(bizId, serviceId, payload);
             else await catalogApi.createService(bizId, payload);
+            // Its own request after the service is saved; a failure keeps the service and says so.
+            if (serviceId && reminder && 'value' in reminder && initialReturnReminder
+                && !sameReturnReminder(reminder.value, initialReturnReminder)) {
+                try {
+                    await returnReminderApi.saveService(bizId, serviceId, reminder.value);
+                } catch {
+                    showToast(t('returnReminders.service.saveError'), 'error');
+                }
+            }
             await queryClient.invalidateQueries({ queryKey: catalogKeys.all(bizId) });
             showToast(t('catalog.app.saved'), 'success');
             onDone();
@@ -256,6 +297,18 @@ function ServiceEditor({ bizId, serviceId, serviceBranchId, branches, businessAu
                         testID="service-specialty-chips"
                     />
                 </Section>
+            ) : null}
+
+            {showReturnReminder && returnReminder && returnReminderProbe.data ? (
+                <ServiceReturnReminderField
+                    value={returnReminder}
+                    onChange={(next) => {
+                        setReturnReminder(next);
+                        setReturnReminderError(null);
+                    }}
+                    businessDays={returnReminderProbe.data.settings.defaultDays}
+                    error={returnReminderError}
+                />
             ) : null}
 
             <Section

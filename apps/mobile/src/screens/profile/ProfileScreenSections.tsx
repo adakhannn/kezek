@@ -16,6 +16,7 @@ import { AccountDeletionCard } from './AccountDeletionCard';
 import { LoginConnectionsCard } from './MessengerConnections';
 import { notificationEmailSourceLabel } from './profileConnections';
 import { PushNotificationsSwitch } from './PushNotificationsSwitch';
+import { ReturnRemindersSwitch } from './ReturnRemindersSwitch';
 import { styles } from './profileScreenStyles';
 import { TelegramLinkSheet } from './TelegramLinkSheet';
 import type { ProfileScreenData } from './useProfileScreenData';
@@ -193,6 +194,7 @@ export function ProfileScreenSections({ data }: Props) {
                         </View>
 
                         <PushNotificationsSwitch userId={data.user?.id} />
+                        <ReturnRemindersSwitch userId={data.user?.id} />
                     </Card>
                 </Section>
 

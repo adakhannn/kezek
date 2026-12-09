@@ -25,6 +25,7 @@ import { BusinessProfileForm } from './BusinessProfileForm';
 import { BusinessCoverForm } from './BusinessCoverForm';
 import { apiErrorBody, catalogErrorText } from './catalogErrors';
 import { QueryState } from './catalogUi';
+import { ReturnReminderSettingsSection } from './ReturnReminderSettingsSection';
 import { timeZoneLabel, timeZoneOptions } from './settings';
 
 type Props = NativeStackScreenProps<RootStackParamList, 'ManageSettings'>;
@@ -76,6 +77,8 @@ export default function BusinessSettingsScreen({ route }: Props) {
                             testID="settings-review-requests"
                         />
                     ) : null}
+                    {/* Its own read decides: hidden while the feature is off or the server is older. */}
+                    <ReturnReminderSettingsSection bizId={bizId} />
                     {typeof query.data!.ranking_opt_out === 'boolean' ? (
                         <SwitchSettingForm
                             bizId={bizId}

@@ -26,6 +26,7 @@ import { manageDaysOffRu } from './manageDaysOff.ru';
 import { suppliesRu } from './supplies.ru';
 import { manageSuppliesRu } from './manageSupplies.ru';
 import { favoritesRu } from './favorites.ru';
+import { returnRemindersRu } from './returnReminders.ru';
 
 export const ru = {
     ...authRu,
@@ -52,6 +53,7 @@ export const ru = {
     ...suppliesRu,
     ...manageSuppliesRu,
     ...favoritesRu,
+    ...returnRemindersRu,
 } as const;
 
 /** Every mobile dictionary key; t() accepts only these. */
