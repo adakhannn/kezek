@@ -5422,6 +5422,455 @@ export type Database = {
                     }
                 ];
             };
+            "supply_item_requesters": {
+                Row: {
+                    "created_at": string;
+                    "item_id": string;
+                    "user_id": string;
+                };
+                ComputedFields: never;
+                Insert: {
+                    "created_at"?: string;
+                    "item_id": string;
+                    "user_id": string;
+                };
+                Update: {
+                    "created_at"?: string;
+                    "item_id"?: string;
+                    "user_id"?: string;
+                };
+                Relationships: [
+                    {
+                        foreignKeyName: "supply_item_requesters_item_id_fkey";
+                        columns: [
+                            "item_id"
+                        ];
+                        isOneToOne: false;
+                        referencedRelation: "supply_items";
+                        referencedColumns: [
+                            "id"
+                        ];
+                    }
+                ];
+            };
+            "supply_items": {
+                Row: {
+                    "added_while_shopping": boolean;
+                    "biz_id": string;
+                    "branch_id": string;
+                    "carried_from": string | null;
+                    "created_at": string;
+                    "created_by": string;
+                    "created_by_kind": string;
+                    "created_by_staff": string | null;
+                    "id": string;
+                    "marked_at": string | null;
+                    "marked_by": string | null;
+                    "name": string;
+                    "name_key": string;
+                    "note": string | null;
+                    "qty": string | null;
+                    "round_id": string;
+                    "status": string;
+                    "updated_at": string;
+                    "urgency": string;
+                };
+                ComputedFields: never;
+                Insert: {
+                    "added_while_shopping"?: boolean;
+                    "biz_id": string;
+                    "branch_id": string;
+                    "carried_from"?: string | null;
+                    "created_at"?: string;
+                    "created_by": string;
+                    "created_by_kind": string;
+                    "created_by_staff"?: string | null;
+                    "id"?: string;
+                    "marked_at"?: string | null;
+                    "marked_by"?: string | null;
+                    "name": string;
+                    "name_key": string;
+                    "note"?: string | null;
+                    "qty"?: string | null;
+                    "round_id": string;
+                    "status"?: string;
+                    "updated_at"?: string;
+                    "urgency"?: string;
+                };
+                Update: {
+                    "added_while_shopping"?: boolean;
+                    "biz_id"?: string;
+                    "branch_id"?: string;
+                    "carried_from"?: string | null;
+                    "created_at"?: string;
+                    "created_by"?: string;
+                    "created_by_kind"?: string;
+                    "created_by_staff"?: string | null;
+                    "id"?: string;
+                    "marked_at"?: string | null;
+                    "marked_by"?: string | null;
+                    "name"?: string;
+                    "name_key"?: string;
+                    "note"?: string | null;
+                    "qty"?: string | null;
+                    "round_id"?: string;
+                    "status"?: string;
+                    "updated_at"?: string;
+                    "urgency"?: string;
+                };
+                Relationships: [
+                    {
+                        foreignKeyName: "supply_items_biz_id_fkey";
+                        columns: [
+                            "biz_id"
+                        ];
+                        isOneToOne: false;
+                        referencedRelation: "businesses";
+                        referencedColumns: [
+                            "id"
+                        ];
+                    },
+                    {
+                        foreignKeyName: "supply_items_branch_id_fkey";
+                        columns: [
+                            "branch_id"
+                        ];
+                        isOneToOne: false;
+                        referencedRelation: "branches";
+                        referencedColumns: [
+                            "id"
+                        ];
+                    },
+                    {
+                        foreignKeyName: "supply_items_carried_from_fkey";
+                        columns: [
+                            "carried_from"
+                        ];
+                        isOneToOne: false;
+                        referencedRelation: "supply_items";
+                        referencedColumns: [
+                            "id"
+                        ];
+                    },
+                    {
+                        foreignKeyName: "supply_items_created_by_staff_fkey";
+                        columns: [
+                            "created_by_staff"
+                        ];
+                        isOneToOne: false;
+                        referencedRelation: "staff";
+                        referencedColumns: [
+                            "id"
+                        ];
+                    },
+                    {
+                        foreignKeyName: "supply_items_round_id_fkey";
+                        columns: [
+                            "round_id"
+                        ];
+                        isOneToOne: false;
+                        referencedRelation: "supply_rounds";
+                        referencedColumns: [
+                            "id"
+                        ];
+                    }
+                ];
+            };
+            "supply_log": {
+                Row: {
+                    "action": string;
+                    "actor": string | null;
+                    "biz_id": string;
+                    "branch_id": string | null;
+                    "client_op_id": string | null;
+                    "created_at": string;
+                    "id": number;
+                    "item_id": string | null;
+                    "payload": NonNullable<Json>;
+                    "round_id": string | null;
+                };
+                ComputedFields: never;
+                Insert: {
+                    "action": string;
+                    "actor"?: string | null;
+                    "biz_id": string;
+                    "branch_id"?: string | null;
+                    "client_op_id"?: string | null;
+                    "created_at"?: string;
+                    "id"?: never;
+                    "item_id"?: string | null;
+                    "payload"?: NonNullable<Json>;
+                    "round_id"?: string | null;
+                };
+                Update: {
+                    "action"?: string;
+                    "actor"?: string | null;
+                    "biz_id"?: string;
+                    "branch_id"?: string | null;
+                    "client_op_id"?: string | null;
+                    "created_at"?: string;
+                    "id"?: never;
+                    "item_id"?: string | null;
+                    "payload"?: NonNullable<Json>;
+                    "round_id"?: string | null;
+                };
+                Relationships: [
+                    {
+                        foreignKeyName: "supply_log_biz_id_fkey";
+                        columns: [
+                            "biz_id"
+                        ];
+                        isOneToOne: false;
+                        referencedRelation: "businesses";
+                        referencedColumns: [
+                            "id"
+                        ];
+                    },
+                    {
+                        foreignKeyName: "supply_log_branch_id_fkey";
+                        columns: [
+                            "branch_id"
+                        ];
+                        isOneToOne: false;
+                        referencedRelation: "branches";
+                        referencedColumns: [
+                            "id"
+                        ];
+                    },
+                    {
+                        foreignKeyName: "supply_log_item_id_fkey";
+                        columns: [
+                            "item_id"
+                        ];
+                        isOneToOne: false;
+                        referencedRelation: "supply_items";
+                        referencedColumns: [
+                            "id"
+                        ];
+                    },
+                    {
+                        foreignKeyName: "supply_log_round_id_fkey";
+                        columns: [
+                            "round_id"
+                        ];
+                        isOneToOne: false;
+                        referencedRelation: "supply_rounds";
+                        referencedColumns: [
+                            "id"
+                        ];
+                    }
+                ];
+            };
+            "supply_notification_outbox": {
+                Row: {
+                    "attempts": number;
+                    "biz_id": string;
+                    "branch_id": string;
+                    "created_at": string;
+                    "dedupe_key": string;
+                    "event": string;
+                    "id": string;
+                    "last_error": string | null;
+                    "lease_expires_at": string | null;
+                    "lease_token": string | null;
+                    "next_attempt_at": string;
+                    "payload": NonNullable<Json>;
+                    "recipient_user_ids": (string)[];
+                    "round_id": string | null;
+                    "sent_at": string | null;
+                    "sent_user_ids": (string)[];
+                    "status": string;
+                    "updated_at": string;
+                };
+                ComputedFields: never;
+                Insert: {
+                    "attempts"?: number;
+                    "biz_id": string;
+                    "branch_id": string;
+                    "created_at"?: string;
+                    "dedupe_key": string;
+                    "event": string;
+                    "id"?: string;
+                    "last_error"?: string | null;
+                    "lease_expires_at"?: string | null;
+                    "lease_token"?: string | null;
+                    "next_attempt_at"?: string;
+                    "payload"?: NonNullable<Json>;
+                    "recipient_user_ids"?: (string)[];
+                    "round_id"?: string | null;
+                    "sent_at"?: string | null;
+                    "sent_user_ids"?: (string)[];
+                    "status"?: string;
+                    "updated_at"?: string;
+                };
+                Update: {
+                    "attempts"?: number;
+                    "biz_id"?: string;
+                    "branch_id"?: string;
+                    "created_at"?: string;
+                    "dedupe_key"?: string;
+                    "event"?: string;
+                    "id"?: string;
+                    "last_error"?: string | null;
+                    "lease_expires_at"?: string | null;
+                    "lease_token"?: string | null;
+                    "next_attempt_at"?: string;
+                    "payload"?: NonNullable<Json>;
+                    "recipient_user_ids"?: (string)[];
+                    "round_id"?: string | null;
+                    "sent_at"?: string | null;
+                    "sent_user_ids"?: (string)[];
+                    "status"?: string;
+                    "updated_at"?: string;
+                };
+                Relationships: [
+                    {
+                        foreignKeyName: "supply_notification_outbox_biz_id_fkey";
+                        columns: [
+                            "biz_id"
+                        ];
+                        isOneToOne: false;
+                        referencedRelation: "businesses";
+                        referencedColumns: [
+                            "id"
+                        ];
+                    },
+                    {
+                        foreignKeyName: "supply_notification_outbox_branch_id_fkey";
+                        columns: [
+                            "branch_id"
+                        ];
+                        isOneToOne: false;
+                        referencedRelation: "branches";
+                        referencedColumns: [
+                            "id"
+                        ];
+                    },
+                    {
+                        foreignKeyName: "supply_notification_outbox_round_id_fkey";
+                        columns: [
+                            "round_id"
+                        ];
+                        isOneToOne: false;
+                        referencedRelation: "supply_rounds";
+                        referencedColumns: [
+                            "id"
+                        ];
+                    }
+                ];
+            };
+            "supply_rounds": {
+                Row: {
+                    "biz_id": string;
+                    "branch_id": string;
+                    "created_at": string;
+                    "created_by": string | null;
+                    "finished_at": string | null;
+                    "finished_by": string | null;
+                    "id": string;
+                    "note": string | null;
+                    "planned_date": string | null;
+                    "started_at": string | null;
+                    "started_by": string | null;
+                    "status": string;
+                    "total_amount": number | null;
+                };
+                ComputedFields: never;
+                Insert: {
+                    "biz_id": string;
+                    "branch_id": string;
+                    "created_at"?: string;
+                    "created_by"?: string | null;
+                    "finished_at"?: string | null;
+                    "finished_by"?: string | null;
+                    "id"?: string;
+                    "note"?: string | null;
+                    "planned_date"?: string | null;
+                    "started_at"?: string | null;
+                    "started_by"?: string | null;
+                    "status"?: string;
+                    "total_amount"?: number | null;
+                };
+                Update: {
+                    "biz_id"?: string;
+                    "branch_id"?: string;
+                    "created_at"?: string;
+                    "created_by"?: string | null;
+                    "finished_at"?: string | null;
+                    "finished_by"?: string | null;
+                    "id"?: string;
+                    "note"?: string | null;
+                    "planned_date"?: string | null;
+                    "started_at"?: string | null;
+                    "started_by"?: string | null;
+                    "status"?: string;
+                    "total_amount"?: number | null;
+                };
+                Relationships: [
+                    {
+                        foreignKeyName: "supply_rounds_biz_id_fkey";
+                        columns: [
+                            "biz_id"
+                        ];
+                        isOneToOne: false;
+                        referencedRelation: "businesses";
+                        referencedColumns: [
+                            "id"
+                        ];
+                    },
+                    {
+                        foreignKeyName: "supply_rounds_branch_id_fkey";
+                        columns: [
+                            "branch_id"
+                        ];
+                        isOneToOne: false;
+                        referencedRelation: "branches";
+                        referencedColumns: [
+                            "id"
+                        ];
+                    }
+                ];
+            };
+            "supply_settings": {
+                Row: {
+                    "biz_id": string;
+                    "notify_out": boolean;
+                    "notify_reminders": boolean;
+                    "staff_can_add": boolean;
+                    "updated_at": string;
+                    "updated_by": string | null;
+                };
+                ComputedFields: never;
+                Insert: {
+                    "biz_id": string;
+                    "notify_out"?: boolean;
+                    "notify_reminders"?: boolean;
+                    "staff_can_add"?: boolean;
+                    "updated_at"?: string;
+                    "updated_by"?: string | null;
+                };
+                Update: {
+                    "biz_id"?: string;
+                    "notify_out"?: boolean;
+                    "notify_reminders"?: boolean;
+                    "staff_can_add"?: boolean;
+                    "updated_at"?: string;
+                    "updated_by"?: string | null;
+                };
+                Relationships: [
+                    {
+                        foreignKeyName: "supply_settings_biz_id_fkey";
+                        columns: [
+                            "biz_id"
+                        ];
+                        isOneToOne: true;
+                        referencedRelation: "businesses";
+                        referencedColumns: [
+                            "id"
+                        ];
+                    }
+                ];
+            };
             "telegram_auth_audit_log": {
                 Row: {
                     "created_at": string;
@@ -7420,6 +7869,39 @@ export type Database = {
                     isSetofReturn: true;
                 };
             };
+            "claim_supply_notifications": {
+                Args: {
+                    "p_id"?: string;
+                    "p_lease_seconds"?: number;
+                    "p_limit"?: number;
+                };
+                Returns: {
+                    "attempts": number;
+                    "biz_id": string;
+                    "branch_id": string;
+                    "created_at": string;
+                    "dedupe_key": string;
+                    "event": string;
+                    "id": string;
+                    "last_error": string | null;
+                    "lease_expires_at": string | null;
+                    "lease_token": string | null;
+                    "next_attempt_at": string;
+                    "payload": NonNullable<Json>;
+                    "recipient_user_ids": (string)[];
+                    "round_id": string | null;
+                    "sent_at": string | null;
+                    "sent_user_ids": (string)[];
+                    "status": string;
+                    "updated_at": string;
+                }[];
+                SetofOptions: {
+                    from: "*";
+                    to: "supply_notification_outbox";
+                    isOneToOne: false;
+                    isSetofReturn: true;
+                };
+            };
             "claim_whatsapp_inbox": {
                 Args: {
                     "p_limit"?: number;
@@ -7772,6 +8254,12 @@ export type Database = {
                 };
                 Returns: number;
             };
+            "enqueue_supply_reminders": {
+                Args: {
+                    "p_limit"?: number;
+                };
+                Returns: number;
+            };
             "equals": {
                 Args: {
                     "geom1": unknown;
@@ -7876,6 +8364,16 @@ export type Database = {
                 Returns: string;
             };
             "finish_shift_notification": {
+                Args: {
+                    "p_error"?: string;
+                    "p_id": string;
+                    "p_lease_token": string;
+                    "p_outcome": string;
+                    "p_sent_user_ids"?: (string)[];
+                };
+                Returns: string;
+            };
+            "finish_supply_notification": {
                 Args: {
                     "p_error"?: string;
                     "p_id": string;
@@ -10497,6 +10995,133 @@ export type Database = {
                 Args: Record<PropertyKey, never>;
                 Returns: (string)[];
             };
+            "supply_add_item": {
+                Args: {
+                    "p_actor": string;
+                    "p_biz": string;
+                    "p_branch": string;
+                    "p_name": string;
+                    "p_note"?: string;
+                    "p_qty"?: string;
+                    "p_staff"?: string;
+                    "p_urgency"?: string;
+                };
+                Returns: Json;
+            };
+            "supply_also_need": {
+                Args: {
+                    "p_actor": string;
+                    "p_biz": string;
+                    "p_item": string;
+                    "p_staff"?: string;
+                    "p_urgency"?: string;
+                };
+                Returns: Json;
+            };
+            "supply_board": {
+                Args: {
+                    "p_actor": string;
+                    "p_biz": string;
+                    "p_branch"?: string;
+                    "p_staff"?: string;
+                };
+                Returns: Json;
+            };
+            "supply_edit_item": {
+                Args: {
+                    "p_actor": string;
+                    "p_biz": string;
+                    "p_item": string;
+                    "p_name"?: string;
+                    "p_note"?: string;
+                    "p_qty"?: string;
+                    "p_set_note"?: boolean;
+                    "p_set_qty"?: boolean;
+                    "p_staff"?: string;
+                    "p_urgency"?: string;
+                };
+                Returns: Json;
+            };
+            "supply_finish": {
+                Args: {
+                    "p_actor": string;
+                    "p_biz": string;
+                    "p_branch": string;
+                    "p_next_date"?: string;
+                    "p_round"?: string;
+                    "p_total_amount"?: number;
+                };
+                Returns: Json;
+            };
+            "supply_history": {
+                Args: {
+                    "p_actor": string;
+                    "p_before"?: string;
+                    "p_biz": string;
+                    "p_branch": string;
+                    "p_limit"?: number;
+                };
+                Returns: Json;
+            };
+            "supply_round_detail": {
+                Args: {
+                    "p_actor": string;
+                    "p_biz": string;
+                    "p_round": string;
+                };
+                Returns: Json;
+            };
+            "supply_set_status": {
+                Args: {
+                    "p_actor": string;
+                    "p_biz": string;
+                    "p_client_op": string;
+                    "p_item": string;
+                    "p_staff"?: string;
+                    "p_status": string;
+                };
+                Returns: Json;
+            };
+            "supply_start": {
+                Args: {
+                    "p_actor": string;
+                    "p_biz": string;
+                    "p_branch": string;
+                    "p_round"?: string;
+                };
+                Returns: Json;
+            };
+            "supply_stop": {
+                Args: {
+                    "p_actor": string;
+                    "p_biz": string;
+                    "p_branch": string;
+                    "p_round"?: string;
+                };
+                Returns: Json;
+            };
+            "supply_suggest": {
+                Args: {
+                    "p_actor": string;
+                    "p_biz": string;
+                    "p_branch": string;
+                    "p_query"?: string;
+                    "p_staff"?: string;
+                };
+                Returns: Json;
+            };
+            "supply_update_round": {
+                Args: {
+                    "p_actor": string;
+                    "p_biz": string;
+                    "p_branch": string;
+                    "p_note"?: string;
+                    "p_planned_date"?: string;
+                    "p_set_date"?: boolean;
+                    "p_set_note"?: boolean;
+                };
+                Returns: Json;
+            };
             "sync_user_notification_email": {
                 Args: {
                     "target_email": string;
@@ -10623,6 +11248,16 @@ export type Database = {
                     "p_total_amount": number;
                 };
                 Returns: undefined;
+            };
+            "update_supply_settings": {
+                Args: {
+                    "p_actor": string;
+                    "p_biz": string;
+                    "p_notify_out"?: boolean;
+                    "p_notify_reminders"?: boolean;
+                    "p_staff_can_add"?: boolean;
+                };
+                Returns: Json;
             };
             "updategeometrysrid": {
                 Args: {
