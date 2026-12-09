@@ -144,7 +144,7 @@ Limiter normal/critical означает вызванный preset. С 2026-11-1
 | Часть | Контракт |
 | --- | --- |
 | Доступ/вход | `getBizContextForManagers` (cookie или Bearer мобильного приложения), текущий бизнес пользователя; query не читается; limiter отсутствует |
-| Успех | `data` — те же показатели, что рисует `/dashboard`: `bookingsToday` (бизнес-день в `businesses.tz`), `staffActive`, `servicesActive`, `branchesCount`, `launchChecklist`, `needOnboarding` (= `!launchChecklist.ready`), `canAddSelfAsStaff` (вызывающий — `owner_id` бизнеса и у него нет активной карточки мастера), `staffApplications` (`{ pending }` только владельцу, иначе `null`), `bizName`, `bizCity`, `formattedDate` (ISO момента чтения), `timezone`, `ratingScore`, `ratingConfigScope` (`biz`/`global`/`null`), `ratingWeights`, `bookingLink` (пакет 3, 30 ноября 2026: публичная ссылка записи `{origin}/b/{slug}/booking`, origin из `NEXT_PUBLIC_SITE_ORIGIN`, по умолчанию `https://kezek.vercel.app`; `null`, если у бизнеса нет slug), `reviewRequests` — `{ asked, answered, days: 30 }`: «За 30 дней: попросили N, ответили M» (RPC `review_request_stats`: записи, чья просьба об отзыве отправлена за 30 дней, и сколько из них с отзывом; [REVIEW_REQUESTS](../REVIEW_REQUESTS.md)); `null`, если чтение не удалось — это не роняет главную, ошибка уходит в лог |
+| Успех | `data` — те же показатели, что рисует `/dashboard`: `bookingsToday` (бизнес-день в `businesses.tz`), `staffActive`, `servicesActive`, `branchesCount`, `launchChecklist`, `needOnboarding` (= `!launchChecklist.ready`), `canAddSelfAsStaff` (вызывающий — `owner_id` бизнеса и у него нет активной карточки мастера), `staffApplications` (`{ pending }` только владельцу, иначе `null`), `bizName`, `bizCity`, `formattedDate` (ISO момента чтения), `timezone`, `ratingScore`, `ratingConfigScope` (`biz`/`global`/`null`), `ratingWeights`, `bookingLink` (пакет 3, 30 ноября 2026: публичная ссылка записи `{origin}/b/{slug}/booking`, origin из `NEXT_PUBLIC_SITE_ORIGIN`, по умолчанию `https://kezek.vercel.app`; `null`, если у бизнеса нет slug), `reviewRequests` — `{ asked, answered, days: 30 }`: «За 30 дней: попросили N, ответили M» (RPC `review_request_stats`: записи, чья просьба об отзыве отправлена за 30 дней, и сколько из них с отзывом; [REVIEW_REQUESTS](../REVIEW_REQUESTS.md)); `null`, если чтение не удалось — это не роняет главную, ошибка уходит в лог; `favoritesTotal` — «В избранном у N клиентов» (RPC `business_favorite_stats`, разные клиенты; [Избранное](#избранное-счётчик-для-владельца)), `null`, если `FAVORITES_ENABLED` выключен или чтение не удалось |
 | `launchChecklist` | `{ steps, ready, next, scheduleModel }`. `steps` — семь шагов по порядку: `branch` (есть активный филиал, у каждого активного филиала есть строки `branch_working_hours`), `services` (активная услуга), `staff` (активный мастер), `serviceStaff` (у каждой активной услуги есть активный мастер в `service_staff`; `missing` — сколько услуг без мастера), `staffSchedule` (explicit: у каждого активного мастера есть `staff_schedule_versions` с `kind = 'week'`; legacy: действующее или будущее правило `staff_schedule_rules` либо `working_hours`; `missing` — сколько мастеров без графика), `contacts` (`businesses.contact_phone` или телефон активного филиала), `notifications` (у владельца подтверждённый Telegram с включёнными уведомлениями или push-токен). Шаг: `key`, `done`, `required` (шаги 1–5), `missing`, `href` (страница сайта, которая исправляет шаг) и `target` (`screen`: `branchNew`, `branchHours`, `serviceNew`, `service`, `staffNew`, `staffSchedule`, `settings`, `profile`; для конкретной записи ещё `id`, `name`) — по нему приложение открывает свой экран. `ready` — шаги 1–5 выполнены (клиент реально может записаться); `next` — первый невыполненный обязательный шаг, затем рекомендуемый, иначе `null` |
 | Ошибки/ограничения | 401/403 контекста; 500 `internal` без сообщения, если любой счётчик или чтение чек-листа не удалось (FE-08: неизвестное не отдаётся нулём). Только чтение. Чек-лист читается service client после проверки менеджера и ограничен `biz_id` (часы филиала, графики, профиль и push-токены владельца закрыты RLS для части менеджеров) |
 
@@ -1183,10 +1183,11 @@ biz_id не в формате UUID отклоняется 400 invalid_input до
 
 ## Избранное: счётчик для владельца
 
-**Статус (10 декабря 2026): контракт, маршрута ещё нет.** Маршрут появится за флагом `FAVORITES_ENABLED` (по умолчанию выключен), маркер `api-contract` — вместе с ним. Клиентские маршруты — [CLIENT_AND_AUTH_FLOWS](CLIENT_AND_AUTH_FLOWS.md#избранное); типы — [@shared-client/favorites](../../packages/shared-client/src/favorites.ts).
+**Статус (10 декабря 2026): маршрут в коде за флагом `FAVORITES_ENABLED` (по умолчанию выключен), миграция `20261226090000_favorites.sql` на прод ещё не применена.** Клиентские маршруты — [CLIENT_AND_AUTH_FLOWS](CLIENT_AND_AUTH_FLOWS.md#избранное); типы — [@shared-client/favorites](../../packages/shared-client/src/favorites.ts); правила — [FAVORITES](../FAVORITES.md).
 
-Владелец видит только числа, без имён и контактов клиентов. Шлюз, `Cache-Control: private, no-store` и 503 `service_unavailable` до auth — как у клиентских маршрутов.
+Владелец видит только числа, без имён и контактов клиентов. Шлюз, `Cache-Control: private, no-store` и 503 `service_unavailable` до auth — как у клиентских маршрутов. RPC `business_favorite_stats(p_biz)` (service role) с `biz_id` текущего бизнеса.
 
+<!-- api-contract: GET /api/dashboard/favorites -->
 ### GET `/api/dashboard/favorites`
 
 | Часть | Контракт |
@@ -1196,7 +1197,9 @@ biz_id не в формате UUID отклоняется 400 invalid_input до
 | Успех | `S(BusinessFavoriteStats)` — `{ total, branches: [{ branchId, count }] }`; `total` — разные клиенты, у которых в избранном хоть один филиал бизнеса; филиалы с 0 не перечисляются |
 | Ошибки | 503; 401/403 контекста; 503 `favorite_busy`; 500 |
 
-**Главная кабинета.** Когда маршрут появится, `GET /api/dashboard/overview` (и общий загрузчик страницы) получит поле `favoritesTotal: number | null`: `null`, если флаг выключен или чтение не удалось (страница не падает). Сейчас поля нет.
+**Главная кабинета.** `GET /api/dashboard/overview` (и общий загрузчик страницы) отдаёт `favoritesTotal: number | null`: `null`, если флаг выключен или чтение не удалось (страница не падает, ошибка уходит в лог).
+
+Источники: [routes](../../apps/web/src/app/api/dashboard/favorites/route.ts), [HTTP](../../apps/web/src/lib/favorites/favoritesHttp.ts), [service](../../apps/web/src/lib/favorites/favoritesService.ts), [тесты](../../apps/web/src/__tests__/lib/favorites/favoritesRoutes.test.ts), [SQL-тесты](../../scripts/test-favorites-db.mjs).
 
 ## Напоминания о повторном визите
 

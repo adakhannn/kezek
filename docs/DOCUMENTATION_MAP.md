@@ -8,7 +8,7 @@
 
 ## Руководства и справочники
 
-Документов: 123.
+Документов: 124.
 
 | Документ | Путь |
 | --- | --- |
@@ -76,6 +76,7 @@
 | [Потеря домена kezek.kg: что сделано и что осталось владельцу](DOMAIN_LOSS_RUNBOOK.md) | `docs/DOMAIN_LOSS_RUNBOOK.md` |
 | [Инженерные проблемы Kezek](ENGINEERING_FINDINGS.md) | `docs/ENGINEERING_FINDINGS.md` |
 | [Явные расписания сотрудников — состояние реализации](EXPLICIT_STAFF_SCHEDULES.md) | `docs/EXPLICIT_STAFF_SCHEDULES.md` |
+| [Избранное](FAVORITES.md) | `docs/FAVORITES.md` |
 | [Финансовый API: навигация по исходникам](FINANCE_API.md) | `docs/FINANCE_API.md` |
 | [Правила финансов Kezek](FINANCE_RULES.md) | `docs/FINANCE_RULES.md` |
 | [Первый запуск: маршрут по документации](FIRST_RUN_WALKTHROUGH.md) | `docs/FIRST_RUN_WALKTHROUGH.md` |

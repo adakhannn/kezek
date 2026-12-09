@@ -492,6 +492,7 @@ jobs:
           - test-day-off-concurrency.mjs
           - test-schedule-planned-days.mjs
           - test-supplies-db.mjs
+          - test-favorites-db.mjs
     steps:
       - name: Checkout
         uses: actions/checkout@v4

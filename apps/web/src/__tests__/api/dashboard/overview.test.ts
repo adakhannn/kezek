@@ -155,4 +155,26 @@ describe('GET /api/dashboard/overview (the /dashboard numbers for the mobile app
         expect(failed).not.toBeNull();
         expect(failed?.reviewRequests).toBeNull();
     });
+
+    test('favoritesTotal (favorites CONTRACT §3A): null while FAVORITES_ENABLED is off, the count when on, null on a failed read', async () => {
+        const supabase = supabaseWith({ staff: 1, services: 1, branches: 1, bookings: 1 });
+        const context = { supabase: supabase as never, bizId: 'biz-1', userId: 'u-1', business: { tz: null } as never };
+        const rpc = jest.fn(async (name: string) => (name === 'business_favorite_stats'
+            ? { data: { total: 7, branches: [] }, error: null }
+            : { data: { asked: 0, answered: 0, days: 30 }, error: null }));
+        const admin = Object.assign(adminWith(), { rpc });
+        expect((await loadDashboardHomeData(context, admin as never))?.favoritesTotal).toBeNull();
+        expect(rpc).not.toHaveBeenCalledWith('business_favorite_stats', expect.anything());
+        process.env.FAVORITES_ENABLED = 'true';
+        try {
+            expect((await loadDashboardHomeData(context, admin as never))?.favoritesTotal).toBe(7);
+            expect(rpc).toHaveBeenCalledWith('business_favorite_stats', { p_biz: 'biz-1' });
+            rpc.mockImplementation(async () => ({ data: null, error: { message: 'timeout', code: '57014' } }) as never);
+            const failed = await loadDashboardHomeData(context, admin as never);
+            expect(failed).not.toBeNull();
+            expect(failed?.favoritesTotal).toBeNull();
+        } finally {
+            delete process.env.FAVORITES_ENABLED;
+        }
+    });
 });

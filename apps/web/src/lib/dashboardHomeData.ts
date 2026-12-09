@@ -2,6 +2,7 @@ import { formatInTimeZone, fromZonedTime } from 'date-fns-tz';
 
 import type { getBizContextForManagers } from '@/lib/authBiz';
 import { publicBookingUrl } from '@/lib/bookingLink';
+import { readBusinessFavoritesTotal, type FavoriteDb } from '@/lib/favorites/favoritesService';
 import { loadLaunchChecklist, type LaunchChecklist } from '@/lib/launchChecklist';
 import { logError } from '@/lib/log';
 import { readReviewRequestStats, type ReviewRequestStats } from '@/lib/reviewRequests/reviewRequestService';
@@ -47,6 +48,11 @@ export type DashboardHomeData = {
     ratingWeights: DashboardRatingWeights | null;
     /** «Просьбы об отзыве за 30 дней: отправлено N, ответили M» (docs/REVIEW_REQUESTS.md); null if unreadable. */
     reviewRequests: ReviewRequestStats | null;
+    /**
+     * «В избранном у N клиентов» (favorites CONTRACT §3A): distinct clients with a branch of the business in
+     * favorites; null when FAVORITES_ENABLED is off or the read failed.
+     */
+    favoritesTotal: number | null;
 };
 
 type RatingConfigRow = {
@@ -95,6 +101,7 @@ export async function loadDashboardHomeData(
         launchChecklist,
         ownCard,
         reviewRequests,
+        favoritesTotal,
     ] = await Promise.all([
         Promise.all([
             count(supabase, 'staff', [{ col: 'biz_id', eq: bizId }, { col: 'is_active', eq: true }]),
@@ -120,6 +127,7 @@ export async function loadDashboardHomeData(
         loadLaunchChecklist(admin, bizId, business, now),
         readOwnStaffCard(admin, bizId, userId),
         readHomeReviewRequestStats(admin, bizId),
+        readBusinessFavoritesTotal(admin as unknown as FavoriteDb, bizId),
     ]);
 
     const biz = business as (typeof business & { city?: string | null }) | null;
@@ -174,6 +182,7 @@ export async function loadDashboardHomeData(
               }
             : null,
         reviewRequests,
+        favoritesTotal,
     };
 }
 

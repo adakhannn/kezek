@@ -4645,6 +4645,21 @@ end;
 $function$
 ;
 
+-- signature: public.business_favorite_stats(uuid)
+CREATE OR REPLACE FUNCTION public.business_favorite_stats(p_biz uuid)
+ RETURNS jsonb
+ LANGUAGE sql
+ STABLE SECURITY DEFINER
+ SET search_path TO 'pg_catalog', 'public'
+AS $function$
+    select jsonb_build_object(
+        'total', (select count(distinct f.client_id)::int from public.client_favorites f where f.biz_id = p_biz),
+        'branches', coalesce((select jsonb_agg(jsonb_build_object('branch_id', c.branch_id, 'count', c.n) order by c.n desc, c.branch_id)
+                                from (select f.branch_id, count(*)::int as n from public.client_favorites f
+                                       where f.biz_id = p_biz group by f.branch_id) c), '[]'::jsonb));
+$function$
+;
+
 -- signature: public.business_is_bookable(uuid)
 CREATE OR REPLACE FUNCTION public.business_is_bookable(p_biz_id uuid)
  RETURNS boolean
@@ -8362,6 +8377,120 @@ begin
     last_error_code=case when p_outcome='retry' and terminal then 'attempts_exhausted' else p_code end,
     completed_at=case when terminal then clock_timestamp() end,lease_token=null,lease_until=null,
     available_at=clock_timestamp()+make_interval(secs=>greatest(p_retry_after,least(3600,15*(2^item.attempts)::integer))) where id=p_id;
+end;
+$function$
+;
+
+-- signature: public.favorite_add(uuid,uuid)
+CREATE OR REPLACE FUNCTION public.favorite_add(p_client uuid, p_branch uuid)
+ RETURNS jsonb
+ LANGUAGE plpgsql
+ SECURITY DEFINER
+ SET search_path TO 'pg_catalog', 'public'
+ SET lock_timeout TO '5s'
+AS $function$
+declare
+    v_biz uuid;
+    v_count integer;
+    v_added integer;
+begin
+    if p_client is null or p_branch is null then
+        raise exception 'FAVORITE_INVALID' using errcode = '22023';
+    end if;
+    -- One client's adds run one after another: the limit check and the insert see each other.
+    perform pg_advisory_xact_lock(hashtextextended('favorites:' || p_client::text, 0));
+    select br.biz_id into v_biz
+      from public.branches br
+      join public.businesses z on z.id = br.biz_id
+     where br.id = p_branch and br.is_active is true and z.is_approved is true
+       for share of br;
+    if not found then
+        raise exception 'FAVORITE_BRANCH_NOT_FOUND' using errcode = 'P0002';
+    end if;
+    if exists (select 1 from public.client_favorites f where f.client_id = p_client and f.branch_id = p_branch) then
+        select count(*)::int into v_count from public.client_favorites f where f.client_id = p_client;
+        return jsonb_build_object('ok', true, 'added', false, 'count', v_count);
+    end if;
+    select count(*)::int into v_count from public.client_favorites f where f.client_id = p_client;
+    if v_count >= 100 then
+        return jsonb_build_object('ok', false, 'error', 'FAVORITE_LIMIT', 'limit', 100);
+    end if;
+    insert into public.client_favorites (client_id, branch_id, biz_id) values (p_client, p_branch, v_biz)
+    on conflict (client_id, branch_id) do nothing;
+    get diagnostics v_added = row_count;
+    return jsonb_build_object('ok', true, 'added', v_added > 0, 'count', v_count + v_added);
+end;
+$function$
+;
+
+-- signature: public.favorite_branch_ids(uuid)
+CREATE OR REPLACE FUNCTION public.favorite_branch_ids(p_client uuid)
+ RETURNS uuid[]
+ LANGUAGE sql
+ STABLE SECURITY DEFINER
+ SET search_path TO 'pg_catalog', 'public'
+AS $function$
+    select coalesce(array_agg(f.branch_id order by f.created_at desc, f.branch_id), '{}'::uuid[])
+      from public.client_favorites f
+     where f.client_id = p_client;
+$function$
+;
+
+-- signature: public.favorite_list(uuid)
+CREATE OR REPLACE FUNCTION public.favorite_list(p_client uuid)
+ RETURNS jsonb
+ LANGUAGE sql
+ STABLE SECURITY DEFINER
+ SET search_path TO 'pg_catalog', 'public'
+AS $function$
+    select jsonb_build_object('items', coalesce(jsonb_agg(item order by last_visit_at desc nulls last, added_at desc, branch_id), '[]'::jsonb))
+      from (
+        select f.branch_id, f.created_at as added_at, v.last_visit_at,
+               jsonb_build_object(
+                   'branch_id', f.branch_id,
+                   'biz_id', f.biz_id,
+                   'business', jsonb_build_object('slug', z.slug, 'name', z.name, 'logo_url', z.logo_url,
+                                                  'cover_url', z.cover_url, 'review_avg', z.review_avg,
+                                                  'review_count', coalesce(z.review_count, 0)),
+                   'branch', jsonb_build_object('name', br.name, 'address', br.address, 'is_active', coalesce(br.is_active, false)),
+                   'bookable', coalesce(br.is_active, false) and public.business_is_bookable(f.biz_id),
+                   'last_visit_at', v.last_visit_at,
+                   'added_at', f.created_at) as item
+          from public.client_favorites f
+          join public.branches br on br.id = f.branch_id
+          join public.businesses z on z.id = f.biz_id
+          left join lateral (
+              select max(b.start_at) as last_visit_at
+                from public.bookings b
+               where b.client_id = p_client and b.branch_id = f.branch_id and b.status = 'paid'
+          ) v on true
+         where f.client_id = p_client
+         order by v.last_visit_at desc nulls last, f.created_at desc, f.branch_id
+         limit 100
+      ) rows;
+$function$
+;
+
+-- signature: public.favorite_remove(uuid,uuid)
+CREATE OR REPLACE FUNCTION public.favorite_remove(p_client uuid, p_branch uuid)
+ RETURNS jsonb
+ LANGUAGE plpgsql
+ SECURITY DEFINER
+ SET search_path TO 'pg_catalog', 'public'
+ SET lock_timeout TO '5s'
+AS $function$
+declare
+    v_removed integer;
+    v_count integer;
+begin
+    if p_client is null or p_branch is null then
+        raise exception 'FAVORITE_INVALID' using errcode = '22023';
+    end if;
+    perform pg_advisory_xact_lock(hashtextextended('favorites:' || p_client::text, 0));
+    delete from public.client_favorites where client_id = p_client and branch_id = p_branch;
+    get diagnostics v_removed = row_count;
+    select count(*)::int into v_count from public.client_favorites f where f.client_id = p_client;
+    return jsonb_build_object('ok', true, 'removed', v_removed > 0, 'count', v_count);
 end;
 $function$
 ;

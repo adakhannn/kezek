@@ -3090,6 +3090,26 @@
       "strict": false,
       "volatility": "s"
     },
+    "public.business_favorite_stats(uuid)": {
+      "arguments": "p_biz uuid",
+      "body": "64c97a528b1a2ffad7a2f7995ab6da40",
+      "config": [
+        "search_path=pg_catalog, public"
+      ],
+      "definer": true,
+      "execute": {
+        "anon": false,
+        "authenticated": false,
+        "public": false,
+        "service_role": true
+      },
+      "kind": "f",
+      "language": "sql",
+      "owner": "postgres",
+      "result": "jsonb",
+      "strict": false,
+      "volatility": "s"
+    },
     "public.business_is_bookable(uuid)": {
       "arguments": "p_biz_id uuid",
       "body": "213e7039de7906bf98b6280577fd6849",
@@ -4552,6 +4572,88 @@
       "language": "plpgsql",
       "owner": "postgres",
       "result": "void",
+      "strict": false,
+      "volatility": "v"
+    },
+    "public.favorite_add(uuid,uuid)": {
+      "arguments": "p_client uuid, p_branch uuid",
+      "body": "d4e71378b4dae1a18691c1b3824b7dcc",
+      "config": [
+        "lock_timeout=5s",
+        "search_path=pg_catalog, public"
+      ],
+      "definer": true,
+      "execute": {
+        "anon": false,
+        "authenticated": false,
+        "public": false,
+        "service_role": true
+      },
+      "kind": "f",
+      "language": "plpgsql",
+      "owner": "postgres",
+      "result": "jsonb",
+      "strict": false,
+      "volatility": "v"
+    },
+    "public.favorite_branch_ids(uuid)": {
+      "arguments": "p_client uuid",
+      "body": "520bdac7cf8130463cf38a5271f15278",
+      "config": [
+        "search_path=pg_catalog, public"
+      ],
+      "definer": true,
+      "execute": {
+        "anon": false,
+        "authenticated": false,
+        "public": false,
+        "service_role": true
+      },
+      "kind": "f",
+      "language": "sql",
+      "owner": "postgres",
+      "result": "uuid[]",
+      "strict": false,
+      "volatility": "s"
+    },
+    "public.favorite_list(uuid)": {
+      "arguments": "p_client uuid",
+      "body": "f52b62227c14a3666d7965cbb9870ac3",
+      "config": [
+        "search_path=pg_catalog, public"
+      ],
+      "definer": true,
+      "execute": {
+        "anon": false,
+        "authenticated": false,
+        "public": false,
+        "service_role": true
+      },
+      "kind": "f",
+      "language": "sql",
+      "owner": "postgres",
+      "result": "jsonb",
+      "strict": false,
+      "volatility": "s"
+    },
+    "public.favorite_remove(uuid,uuid)": {
+      "arguments": "p_client uuid, p_branch uuid",
+      "body": "0855d828827da8b6113f2aed6e3d3722",
+      "config": [
+        "lock_timeout=5s",
+        "search_path=pg_catalog, public"
+      ],
+      "definer": true,
+      "execute": {
+        "anon": false,
+        "authenticated": false,
+        "public": false,
+        "service_role": true
+      },
+      "kind": "f",
+      "language": "plpgsql",
+      "owner": "postgres",
+      "result": "jsonb",
       "strict": false,
       "volatility": "v"
     },

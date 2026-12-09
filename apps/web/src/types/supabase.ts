@@ -2229,6 +2229,62 @@ export type Database = {
                 Relationships: [
                 ];
             };
+            "client_favorites": {
+                Row: {
+                    "biz_id": string;
+                    "branch_id": string;
+                    "client_id": string;
+                    "created_at": string;
+                };
+                ComputedFields: never;
+                Insert: {
+                    "biz_id": string;
+                    "branch_id": string;
+                    "client_id": string;
+                    "created_at"?: string;
+                };
+                Update: {
+                    "biz_id"?: string;
+                    "branch_id"?: string;
+                    "client_id"?: string;
+                    "created_at"?: string;
+                };
+                Relationships: [
+                    {
+                        foreignKeyName: "client_favorites_biz_id_fkey";
+                        columns: [
+                            "biz_id"
+                        ];
+                        isOneToOne: false;
+                        referencedRelation: "businesses";
+                        referencedColumns: [
+                            "id"
+                        ];
+                    },
+                    {
+                        foreignKeyName: "client_favorites_branch_id_fkey";
+                        columns: [
+                            "branch_id"
+                        ];
+                        isOneToOne: false;
+                        referencedRelation: "branches";
+                        referencedColumns: [
+                            "id"
+                        ];
+                    },
+                    {
+                        foreignKeyName: "client_favorites_client_id_fkey";
+                        columns: [
+                            "client_id"
+                        ];
+                        isOneToOne: false;
+                        referencedRelation: "auth_users_view";
+                        referencedColumns: [
+                            "id"
+                        ];
+                    }
+                ];
+            };
             "client_promotion_usage": {
                 Row: {
                     "biz_id": string;
@@ -7646,6 +7702,12 @@ export type Database = {
                 };
                 Returns: Json;
             };
+            "business_favorite_stats": {
+                Args: {
+                    "p_biz": string;
+                };
+                Returns: Json;
+            };
             "business_is_bookable": {
                 Args: {
                     "p_biz_id": string;
@@ -8296,6 +8358,32 @@ export type Database = {
                     "p_token": string;
                 };
                 Returns: undefined;
+            };
+            "favorite_add": {
+                Args: {
+                    "p_branch": string;
+                    "p_client": string;
+                };
+                Returns: Json;
+            };
+            "favorite_branch_ids": {
+                Args: {
+                    "p_client": string;
+                };
+                Returns: (string)[];
+            };
+            "favorite_list": {
+                Args: {
+                    "p_client": string;
+                };
+                Returns: Json;
+            };
+            "favorite_remove": {
+                Args: {
+                    "p_branch": string;
+                    "p_client": string;
+                };
+                Returns: Json;
             };
             "finalize_due_account_deletions": {
                 Args: {

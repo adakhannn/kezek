@@ -620,7 +620,7 @@ Limiter: `public/shared` = 10 / 60 секунд, `publicRead` = 300 / 60 сек�
 
 ## Избранное
 
-**Статус (10 декабря 2026): контракт, маршрутов ещё нет.** Раздел фиксирует согласованный контракт до реализации; маршруты появятся за флагом `FAVORITES_ENABLED` (по умолчанию выключен), и тогда же у каждого заголовка ниже появится маркер `api-contract` (проверка каталога не допускает маркеров для несуществующих маршрутов). Типы ответов уже есть — [@shared-client/favorites](../../packages/shared-client/src/favorites.ts).
+**Статус (10 декабря 2026): маршруты в коде за флагом `FAVORITES_ENABLED` (по умолчанию выключен), миграция `20261226090000_favorites.sql` на прод ещё не применена.** Типы ответов — [@shared-client/favorites](../../packages/shared-client/src/favorites.ts); правила — [FAVORITES](../FAVORITES.md). Источники: [routes](../../apps/web/src/app/api/me/favorites), [HTTP](../../apps/web/src/lib/favorites/favoritesHttp.ts), [service](../../apps/web/src/lib/favorites/favoritesService.ts), [mappers](../../apps/web/src/lib/favorites/favoritesMappers.ts), [SQL](../../supabase/migrations/20261226090000_favorites.sql). Проверено jest-тестами (`favoritesRoutes.test.ts`) и изолированным SQL-набором `test-favorites-db.mjs`; на развёрнутом окружении не выполнялось.
 
 Клиент сохраняет филиалы салонов (единица избранного — филиал, не бизнес); сайт и приложение читают одну серверную таблицу. Владелец видит только число клиентов (см. [BUSINESS_WORKFLOWS](BUSINESS_WORKFLOWS.md#избранное-счётчик-для-владельца)). Избранное само ничего не рассылает.
 
@@ -641,6 +641,7 @@ Limiter: `public/shared` = 10 / 60 секунд, `publicRead` = 300 / 60 сек�
 | `55P03` / `40001` | 503 | `favorite_busy` (+ `Retry-After: 5`) | — |
 | прочее | 500 | `internal` (логируется без данных) | — |
 
+<!-- api-contract: GET /api/me/favorites -->
 ### GET `/api/me/favorites`
 
 | Часть | Контракт |
@@ -650,6 +651,7 @@ Limiter: `public/shared` = 10 / 60 секунд, `publicRead` = 300 / 60 сек�
 | Поведение | `bookable = false` (филиал закрыт, бизнес заблокирован или не принимает онлайн-записи) — строка остаётся, «Записаться» не показывается, убрать можно. Удалённый филиал или бизнес исчезает из списка каскадом. Чтение ничего не пишет |
 | Ошибки | 503; 401; 500 |
 
+<!-- api-contract: GET /api/me/favorites/ids -->
 ### GET `/api/me/favorites/ids`
 
 | Часть | Контракт |
@@ -658,6 +660,7 @@ Limiter: `public/shared` = 10 / 60 секунд, `publicRead` = 300 / 60 сек�
 | Успех | `S(FavoriteIdsResponse)` — `{ branchIds: string[] }`; дешёвый запрос для сердечек и проба доступности функции |
 | Ошибки | 503; 401; 500 |
 
+<!-- api-contract: PUT /api/me/favorites/[branchId] -->
 ### PUT `/api/me/favorites/[branchId]`
 
 | Часть | Контракт |
@@ -666,6 +669,7 @@ Limiter: `public/shared` = 10 / 60 секунд, `publicRead` = 300 / 60 сек�
 | Успех | `S(FavoriteToggleResponse)` — `{ favorite: true, added, count }`; `added = false`, если филиал уже был в избранном; `count` — число избранных после вызова |
 | Ошибки | 503; 400 `validation`; 401; 404 `not_found`; 409 `favorite_limit` `{ limit }`; 503 `favorite_busy`; 429; 500 |
 
+<!-- api-contract: DELETE /api/me/favorites/[branchId] -->
 ### DELETE `/api/me/favorites/[branchId]`
 
 | Часть | Контракт |
