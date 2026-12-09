@@ -16,7 +16,7 @@ describe('branchesNearbyService', () => {
         expect(result.ok).toBe(true);
         if (result.ok) {
             expect(result.data.map(item => item.id)).toEqual(['near', 'far']);
-            expect(result.data[0]).toMatchObject({ businessName: 'Business near', categoryId: 'massage', categoryName: 'Массаж', distanceKm: 0 });
+            expect(result.data[0]).toMatchObject({ businessName: 'Business near', categoryId: 'massage', categoryName: 'Массаж', distanceKm: 0, businessLogoUrl: null, reviewAvg: null, reviewCount: 0 });
         }
     });
 

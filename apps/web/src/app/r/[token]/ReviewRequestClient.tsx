@@ -134,7 +134,7 @@ export function ReviewRequestClient({ token, initial }: { token: string; initial
                                         aria-checked={rating === value}
                                         aria-label={t('ratings.reviewRequest.starLabel', '{count} из 5').replace('{count}', String(value))}
                                         onClick={() => { setRating(value); setError(null); }}
-                                        className={`h-11 w-11 rounded-lg text-3xl leading-none transition-colors ${value <= rating ? 'text-amber-500' : 'text-[var(--text-muted)]'} hover:text-amber-400`}
+                                        className={`h-11 w-11 rounded-[var(--radius-chip)] text-3xl leading-none transition-colors ${value <= rating ? 'text-[var(--text-primary)]' : 'text-[var(--text-muted)]'} hover:text-[var(--text-secondary)]`}
                                         data-testid={`review-star-${value}`}
                                     >
                                         ★

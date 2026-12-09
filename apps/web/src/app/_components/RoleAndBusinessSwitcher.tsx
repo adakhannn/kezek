@@ -146,7 +146,7 @@ export function RoleAndBusinessSwitcher({ account, onNavigate }: RoleAndBusiness
             {isOpen ? (
                 <div
                     role="menu"
-                    className="kz-sheet-in absolute right-0 z-[120] mt-2 w-72 overflow-hidden rounded-[var(--radius-card)] border border-[var(--border-subtle)] bg-[var(--surface-card)] shadow-[var(--shadow-lg)]"
+                    className="kz-sheet-in absolute right-0 z-[120] mt-2 w-72 overflow-hidden rounded-[var(--radius-card)] border border-[var(--border-default)] bg-[var(--surface-card)]"
                 >
                     <div className="border-b border-[var(--border-subtle)] px-4 py-3">
                         <p className="truncate text-sm font-semibold text-[var(--text-primary)]">

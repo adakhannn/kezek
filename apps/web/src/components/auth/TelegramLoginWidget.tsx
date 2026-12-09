@@ -203,7 +203,7 @@ function TelegramLoginWidgetComponent({
     return (
         <div className="relative w-full">
             {isLocalhost && (
-                <p className="mb-2 text-xs text-amber-600 dark:text-amber-400 text-center">
+                <p className="mb-2 text-center text-xs text-[var(--text-secondary)]">
                     {t('auth.telegramWidget.localhostHint', 'Telegram не поддерживает {localhost} в @BotFather. Чтобы тестировать вход локально: запустите туннель (ngrok, localhost.run), откройте сайт по выданному URL и добавьте этот домен в @BotFather → {setdomain}. Или проверяйте вход на проде.')
                         .split(/\{(localhost|setdomain)\}/)
                         .map((part, index) => index % 2 === 1

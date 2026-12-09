@@ -92,18 +92,21 @@ export default function PromotionsPageClient({ data }: { data: Data }) {
     };
     const multipleBranches = branches.length > 1;
     const rating = publicReviewRating(biz);
+    // «Выбрать услуги» (direction §5.10, M6): the salon page's services, where the client picks what to book.
+    const servicesHref = `/b/${encodeURIComponent(biz.slug)}#services`;
+    const chooseServices = t('business.promotions.chooseServices', 'Выбрать услуги');
 
     return (
         <div className="pb-28 lg:pb-12">
             <div className="mx-auto w-full max-w-[44rem] space-y-6 px-4 pt-6 sm:px-6 sm:pt-10">
                 <header className="space-y-1">
-                    <h1 className="text-[1.375rem] font-bold leading-7 tracking-[-0.01em] text-[var(--text-primary)] sm:text-[1.75rem] sm:leading-9">
+                    <h1 className="kz-type-title text-[var(--text-primary)]">
                         {t('business.info.promotions', 'Акции')}
                     </h1>
-                    <p className="text-[15px] text-[var(--text-secondary)]">
+                    <p className="kz-type-body text-[var(--text-secondary)]">
                         <Link href={`/b/${biz.slug}`} className="font-semibold text-[var(--text-primary)] hover:underline">{biz.name}</Link>
                         {rating.kind === 'rated' ? (
-                            <span className="kz-tabular"> · <span aria-hidden="true" className="text-[var(--status-warning)]">★ </span>{rating.label}</span>
+                            <span className="kz-tabular"> · <span className="font-medium text-[var(--text-primary)]"><span aria-hidden="true">★ </span>{rating.label}</span></span>
                         ) : null}
                     </p>
                 </header>
@@ -113,13 +116,13 @@ export default function PromotionsPageClient({ data }: { data: Data }) {
                         title={t('business.promotions.emptyTitle', 'Сейчас акций нет')}
                         description={t('business.promotions.emptyText', 'Загляните позже или запишитесь по обычной цене.')}
                         action={
-                            <Link href={`/b/${biz.slug}/booking`} className={buttonStyles({ variant: 'primary' })}>
-                                {t('business.info.bookButton', 'Записаться')}
+                            <Link href={servicesHref} className={buttonStyles({ variant: 'primary' })}>
+                                {chooseServices}
                             </Link>
                         }
                     />
                 ) : (
-                    <ul className="space-y-3">
+                    <ul className="space-y-2">
                         {promotions.map((promo) => {
                             const branch = branches.find((b) => b.id === promo.branch_id);
                             const title = getPromotionDisplayText(promo);
@@ -127,22 +130,24 @@ export default function PromotionsPageClient({ data }: { data: Data }) {
                             const description = getPromotionDescription(promo);
                             const until = period(promo);
                             return (
-                                <li key={promo.id} className="flex items-start gap-3 rounded-[var(--radius-card)] border border-[var(--border-subtle)] bg-[var(--surface-card)] p-4">
-                                    <span className="inline-flex h-10 w-10 shrink-0 items-center justify-center rounded-[var(--radius-control)] bg-[var(--promo-bg)] text-[var(--promo-fg)]" aria-hidden="true">
-                                        <svg className="h-5 w-5" fill="none" stroke="currentColor" viewBox="0 0 24 24">
-                                            <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={1.5} d="M20 12v8H4v-8M2 7h20v5H2zM12 20V7M12 7H8.5a2.5 2.5 0 110-5C11 2 12 7 12 7zM12 7h3.5a2.5 2.5 0 100-5C13 2 12 7 12 7z" />
+                                <li key={promo.id} className="flex items-start gap-3 rounded-[var(--radius-card)] bg-[var(--surface-card)] p-3" data-testid="promotion-card">
+                                    {/* One tag icon for every type (M6 #7) on a 40 promo-soft square, radius 8. */}
+                                    <span className="inline-flex h-10 w-10 shrink-0 items-center justify-center rounded-[var(--radius-chip)] bg-[var(--promo-bg)] text-[var(--promo-fg)]" aria-hidden="true" data-testid="promotion-tag-icon">
+                                        <svg className="h-5 w-5" fill="none" stroke="currentColor" strokeWidth={1.7} strokeLinecap="round" strokeLinejoin="round" viewBox="0 0 24 24">
+                                            <path d="M3 12.2V4.5A1.5 1.5 0 0 1 4.5 3h7.7a1.5 1.5 0 0 1 1.06.44l7.3 7.3a1.5 1.5 0 0 1 0 2.12l-7.7 7.7a1.5 1.5 0 0 1-2.12 0l-7.3-7.3A1.5 1.5 0 0 1 3 12.2Z" />
+                                            <circle cx="7.5" cy="7.5" r="1.5" />
                                         </svg>
                                     </span>
-                                    <div className="min-w-0 space-y-1">
-                                        <h2 className="text-[1.0625rem] font-semibold leading-[1.375rem] text-[var(--text-primary)]">{title}</h2>
+                                    <div className="min-w-0 space-y-0.5">
+                                        <h2 className="kz-type-headline text-[var(--text-primary)]">{title}</h2>
                                         {promoBenefit && promoBenefit !== title ? (
-                                            <p className="kz-tabular text-[15px] font-semibold text-[var(--promo-fg)]">{promoBenefit}</p>
+                                            <p className="kz-type-callout kz-tabular text-[var(--promo-fg)]">{promoBenefit}</p>
                                         ) : null}
-                                        {description ? <p className="text-[15px] leading-[22px] text-[var(--text-secondary)]">{description}</p> : null}
+                                        {description ? <p className="kz-type-caption text-[var(--text-secondary)]">{description}</p> : null}
                                         {multipleBranches && branch ? (
-                                            <p className="text-[13px] leading-[18px] text-[var(--text-secondary)]">{formatBranchName(branch.name)}</p>
+                                            <p className="kz-type-caption text-[var(--text-secondary)]">{formatBranchName(branch.name)}</p>
                                         ) : null}
-                                        {until ? <p className="text-[13px] leading-[18px] text-[var(--text-muted)]">{until}</p> : null}
+                                        {until ? <p className="kz-type-caption text-[var(--text-muted)]">{until}</p> : null}
                                     </div>
                                 </li>
                             );
@@ -152,17 +157,17 @@ export default function PromotionsPageClient({ data }: { data: Data }) {
 
                 {promotions.length > 0 ? (
                     <div className="hidden lg:block">
-                        <Link href={`/b/${biz.slug}/booking`} className={buttonStyles({ variant: 'primary', size: 'lg' })}>
-                            {t('business.info.bookButton', 'Записаться')}
+                        <Link href={servicesHref} className={buttonStyles({ variant: 'primary', size: 'lg' })}>
+                            {chooseServices}
                         </Link>
                     </div>
                 ) : null}
             </div>
 
             {promotions.length > 0 ? (
-                <div className="fixed inset-x-0 bottom-0 z-40 border-t border-[var(--border-subtle)] bg-[var(--surface-page)] px-4 pb-[max(0.75rem,env(safe-area-inset-bottom))] pt-3 shadow-[var(--shadow-lg)] lg:hidden">
-                    <Link href={`/b/${biz.slug}/booking`} className={buttonStyles({ variant: 'primary', size: 'lg', fullWidth: true })}>
-                        {t('business.info.bookButton', 'Записаться')}
+                <div className="fixed inset-x-0 bottom-0 z-40 border-t border-[var(--border-subtle)] bg-[var(--surface-card)] px-4 pb-[max(0.75rem,env(safe-area-inset-bottom))] pt-3 lg:hidden">
+                    <Link href={servicesHref} className={buttonStyles({ variant: 'primary', size: 'lg', fullWidth: true })}>
+                        {chooseServices}
                     </Link>
                 </div>
             ) : null}

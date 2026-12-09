@@ -75,7 +75,7 @@ export default function StaffInvitationsBlock() {
             </h2>
 
             {notice?.kind === 'accepted' && notice.active ? (
-                <p role="status" className="mt-3 text-sm text-green-700 dark:text-green-400">
+                <p role="status" className="mt-3 text-sm text-[var(--text-primary)]">
                     {t('cabinet.staffInvitations.accepted', 'Вы в команде. Кабинет сотрудника открыт.')}{' '}
                     <Link href="/staff" className="font-medium underline">
                         {t('cabinet.staffInvitations.openStaffCabinet', 'Открыть кабинет сотрудника')}
@@ -83,12 +83,12 @@ export default function StaffInvitationsBlock() {
                 </p>
             ) : null}
             {notice?.kind === 'accepted' && !notice.active ? (
-                <p role="status" className="mt-3 text-sm text-green-700 dark:text-green-400">
+                <p role="status" className="mt-3 text-sm text-[var(--text-primary)]">
                     {t('cabinet.staffInvitations.acceptedInactive', 'Вы в команде. Кабинет сотрудника откроется, когда бизнес активирует вашу карточку.')}
                 </p>
             ) : null}
             {notice?.kind === 'error' ? (
-                <p role="alert" className="mt-3 text-sm text-red-700 dark:text-red-400">{notice.message}</p>
+                <p role="alert" className="mt-3 text-sm text-[var(--status-danger)]">{notice.message}</p>
             ) : null}
 
             {invitations.length > 0 ? (

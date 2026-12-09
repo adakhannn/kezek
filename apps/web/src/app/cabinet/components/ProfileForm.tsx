@@ -539,7 +539,7 @@ export default function ProfileForm() {
                               )
                     }
                     error={phoneValidationError ?? undefined}
-                    className={!profile.phone ? 'border-amber-300 bg-amber-50/50 focus:border-amber-400 dark:border-amber-700 dark:bg-amber-950/20' : undefined}
+                    className={!profile.phone ? 'border-[var(--status-warning)] bg-[var(--status-warning-soft)]' : undefined}
                 />
 
             </Card>
@@ -548,7 +548,7 @@ export default function ProfileForm() {
                 <Card
                     variant="outlined"
                     padding="sm"
-                    className="border-amber-200 bg-amber-50/80 text-amber-800 dark:border-amber-900/50 dark:bg-amber-950/30 dark:text-amber-200"
+                    className="border-transparent bg-[var(--status-warning-soft)] text-[var(--text-primary)]"
                 >
                     <div className="flex items-start gap-2">
                         <svg className="mt-0.5 h-4 w-4 flex-shrink-0" fill="none" stroke="currentColor" viewBox="0 0 24 24">
@@ -558,7 +558,7 @@ export default function ProfileForm() {
                             <p className="type-label">
                                 {t('cabinet.profile.phone.warning.title', 'Заполните номер телефона')}
                             </p>
-                            <p className="type-caption mt-1 text-amber-700 dark:text-amber-300">
+                            <p className="type-caption mt-1 text-[var(--text-secondary)]">
                                 {t('cabinet.profile.phone.warning.desc', 'Это нужно для связи с вами')}
                             </p>
                         </div>
@@ -585,14 +585,14 @@ export default function ProfileForm() {
                                     {t('cabinet.profile.connections.appleReadOnly', 'Вход через Apple отключается в настройках Apple ID на устройстве.')}
                                 </p>
                             </div>
-                            <span className="rounded-full bg-emerald-100 px-2.5 py-1 text-xs font-medium text-emerald-700 dark:bg-emerald-950/50 dark:text-emerald-300">{t('cabinet.profile.connections.connected', 'Подключено')}</span>
+                            <span className="rounded-[var(--radius-chip)] bg-[var(--status-success-soft)] px-2.5 py-1 text-xs font-medium text-[var(--text-primary)]">{t('cabinet.profile.connections.connected', 'Подключено')}</span>
                         </div>
                     ) : null}
                     <div className="flex flex-wrap items-center justify-between gap-3 rounded-[var(--radius-md)] border border-[var(--border-subtle)] bg-[var(--surface-card)] px-3 py-3">
                         <span className="type-body font-medium text-[var(--text-primary)]">Google</span>
                         {loginConnections.google ? (
                             <div className="flex flex-wrap items-center gap-2">
-                                <span className="rounded-full bg-emerald-100 px-2.5 py-1 text-xs font-medium text-emerald-700 dark:bg-emerald-950/50 dark:text-emerald-300">{t('cabinet.profile.connections.connected', 'Подключено')}</span>
+                                <span className="rounded-[var(--radius-chip)] bg-[var(--status-success-soft)] px-2.5 py-1 text-xs font-medium text-[var(--text-primary)]">{t('cabinet.profile.connections.connected', 'Подключено')}</span>
                                 <Button type="button" size="sm" variant="ghost" onClick={() => handleUnlink('google', 'Google')} isLoading={unlinkingProvider === 'google'}>
                                     {t('cabinet.profile.connections.unlink', 'Отвязать')}
                                 </Button>
@@ -608,7 +608,7 @@ export default function ProfileForm() {
                         <span className="type-body font-medium text-[var(--text-primary)]">{t('cabinet.profile.connections.yandex', 'Яндекс')}</span>
                         {loginConnections.yandex ? (
                             <div className="flex flex-wrap items-center gap-2">
-                                <span className="rounded-full bg-emerald-100 px-2.5 py-1 text-xs font-medium text-emerald-700 dark:bg-emerald-950/50 dark:text-emerald-300">{t('cabinet.profile.connections.connected', 'Подключено')}</span>
+                                <span className="rounded-[var(--radius-chip)] bg-[var(--status-success-soft)] px-2.5 py-1 text-xs font-medium text-[var(--text-primary)]">{t('cabinet.profile.connections.connected', 'Подключено')}</span>
                                 <Button type="button" size="sm" variant="ghost" onClick={() => handleUnlink('yandex', t('cabinet.profile.connections.yandex', 'Яндекс'))} isLoading={unlinkingProvider === 'yandex'}>
                                     {t('cabinet.profile.connections.unlink', 'Отвязать')}
                                 </Button>
@@ -624,7 +624,7 @@ export default function ProfileForm() {
                         <span className="type-body font-medium text-[var(--text-primary)]">Telegram</span>
                         {profile.telegram_connected ? (
                             <div className="flex flex-wrap items-center gap-2">
-                                <span className="rounded-full bg-emerald-100 px-2.5 py-1 text-xs font-medium text-emerald-700 dark:bg-emerald-950/50 dark:text-emerald-300">{t('cabinet.profile.connections.connected', 'Подключено')}</span>
+                                <span className="rounded-[var(--radius-chip)] bg-[var(--status-success-soft)] px-2.5 py-1 text-xs font-medium text-[var(--text-primary)]">{t('cabinet.profile.connections.connected', 'Подключено')}</span>
                                 <Button type="button" size="sm" variant="ghost" onClick={() => handleUnlink('telegram', 'Telegram')} isLoading={unlinkingProvider === 'telegram'}>
                                     {t('cabinet.profile.connections.unlink', 'Отвязать')}
                                 </Button>
@@ -651,7 +651,7 @@ export default function ProfileForm() {
                             </span>
                             {profile.whatsapp_verified ? (
                                 <div className="flex flex-wrap items-center gap-2">
-                                    <span className="rounded-full bg-emerald-100 px-2.5 py-1 text-xs font-medium text-emerald-700 dark:bg-emerald-950/50 dark:text-emerald-300">{t('cabinet.profile.connections.connected', 'Подключено')}</span>
+                                    <span className="rounded-[var(--radius-chip)] bg-[var(--status-success-soft)] px-2.5 py-1 text-xs font-medium text-[var(--text-primary)]">{t('cabinet.profile.connections.connected', 'Подключено')}</span>
                                     <Button type="button" size="sm" variant="ghost" onClick={() => handleUnlink('whatsapp', 'WhatsApp')} isLoading={unlinkingProvider === 'whatsapp'}>
                                         {t('cabinet.profile.connections.unlink', 'Отвязать')}
                                     </Button>
@@ -698,7 +698,7 @@ export default function ProfileForm() {
                             error={whatsAppPhoneValidationError ?? undefined}
                         />
                         {profile.whatsapp_verified && whatsAppPhoneChanged ? (
-                            <p className="type-caption text-amber-600 dark:text-amber-400">
+                            <p className="type-caption text-[var(--text-secondary)]">
                                 {t('cabinet.profile.whatsapp.phone.changeHint', 'Чтобы сменить WhatsApp-номер, подтвердите новый номер кодом. Контактный телефон выше при этом не меняется.')}
                             </p>
                         ) : null}
@@ -813,7 +813,7 @@ export default function ProfileForm() {
                                 })}
                             </div>
                         ) : notificationEmailsLoaded ? (
-                            <p className="type-caption border-t border-[var(--border-subtle)] pt-3 text-amber-600 dark:text-amber-300">
+                            <p className="type-caption border-t border-[var(--border-subtle)] pt-3 text-[var(--text-secondary)]">
                                 {t('cabinet.profile.notifications.email.empty', 'Подключите Google или Яндекс с подтверждённым email.')}
                             </p>
                         ) : (
@@ -862,7 +862,7 @@ export default function ProfileForm() {
                             {profile.notify_whatsapp && (
                                 <div className="ml-7 space-y-2">
                                     {profile.whatsapp_verified ? (
-                                        <div className="flex items-center gap-2 text-sm text-green-700 dark:text-green-400">
+                                        <div className="flex items-center gap-2 text-sm text-[var(--text-primary)]">
                                             <svg className="h-4 w-4" fill="none" stroke="currentColor" viewBox="0 0 24 24">
                                                 <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M5 13l4 4L19 7" />
                                             </svg>
@@ -870,7 +870,7 @@ export default function ProfileForm() {
                                         </div>
                                     ) : (
                                         <div className="space-y-2">
-                                            <div className="flex items-center gap-2 text-sm text-amber-600 dark:text-amber-400">
+                                            <div className="flex items-center gap-2 text-sm text-[var(--text-secondary)]">
                                                 <svg className="h-4 w-4" fill="none" stroke="currentColor" viewBox="0 0 24 24">
                                                     <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M12 9v2m0 4h.01m-6.938 4h13.856c1.54 0 2.502-1.667 1.732-3L13.732 4c-.77-1.333-2.694-1.333-3.464 0L3.34 16c-.77 1.333.192 3 1.732 3z" />
                                                 </svg>
@@ -986,15 +986,15 @@ export default function ProfileForm() {
                                 <Card
                                     variant="outlined"
                                     padding="sm"
-                                    className="border-amber-200 bg-amber-50 dark:border-amber-900/40 dark:bg-amber-950/20"
+                                    className="border-transparent bg-[var(--status-warning-soft)]"
                                 >
-                                    <p className="type-label mb-2 text-amber-800 dark:text-amber-200">
+                                    <p className="type-label mb-2 text-[var(--text-primary)]">
                                         {t('cabinet.profile.telegram.alreadyLinked.title', 'Этот Telegram аккаунт уже привязан к другому пользователю.')}
                                     </p>
-                                    <p className="type-caption mb-2 text-amber-700 dark:text-amber-300">
+                                    <p className="type-caption mb-2 text-[var(--text-secondary)]">
                                         {t('cabinet.profile.telegram.alreadyLinked.desc', 'Чтобы использовать другой Telegram аккаунт:')}
                                     </p>
-                                    <ol className="type-caption ml-2 list-inside list-decimal space-y-1 text-amber-700 dark:text-amber-300">
+                                    <ol className="type-caption ml-2 list-inside list-decimal space-y-1 text-[var(--text-secondary)]">
                                         <li>
                                             {t('cabinet.profile.telegram.alreadyLinked.step1.prefix', 'Откройте')}{' '}
                                             <a href="https://web.telegram.org" target="_blank" rel="noopener noreferrer" className="underline">
@@ -1006,7 +1006,7 @@ export default function ProfileForm() {
                                         <li>{t('cabinet.profile.telegram.alreadyLinked.step3', 'Войдите в нужный Telegram аккаунт')}</li>
                                         <li>{t('cabinet.profile.telegram.alreadyLinked.step4', 'Вернитесь на эту страницу и попробуйте снова')}</li>
                                     </ol>
-                                    <p className="type-caption mt-2 italic text-amber-600 dark:text-amber-400">
+                                    <p className="type-caption mt-2 italic text-[var(--text-secondary)]">
                                         {t('cabinet.profile.telegram.alreadyLinked.hint', 'Или используйте режим инкогнито браузера для входа в другой аккаунт.')}
                                     </p>
                                 </Card>
@@ -1029,7 +1029,7 @@ export default function ProfileForm() {
                 <AccountDeletionPanel />
             </div>
 
-            <Card variant="elevated" padding="md" className="sticky bottom-4 z-10 border border-[var(--border-subtle)] bg-[color:color-mix(in_srgb,var(--surface-card)_94%,transparent)] backdrop-blur">
+            <Card variant="elevated" padding="md" className="sticky bottom-4 z-10 border border-[var(--border-subtle)] bg-[var(--surface-card)]">
                 <div className="flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between">
                     <div>
                         <p className="type-label text-[var(--text-primary)]">

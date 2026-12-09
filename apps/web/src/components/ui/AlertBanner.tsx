@@ -81,7 +81,7 @@ export function AlertBanner({
         <div
             role={variant === 'danger' ? 'alert' : 'status'}
             className={clsx(
-                'rounded-[var(--radius-lg)] border',
+                'rounded-[var(--radius-card)] border',
                 compact ? 'px-3 py-2' : 'px-4 py-3',
                 appearance === 'elevated' ? elevatedVariantStyles[variant] : variantStyles[variant],
                 className,

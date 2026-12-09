@@ -65,11 +65,11 @@ function MobileHeaderMenuContent({ account }: MobileHeaderMenuProps) {
                     <button
                         type="button"
                         aria-label={t('common.close', 'Закрыть')}
-                        className="kz-fade-in fixed inset-0 top-16 z-[105] bg-black/50 lg:hidden"
+                        className="kz-fade-in fixed inset-0 top-16 z-[105] bg-[var(--surface-overlay)] lg:hidden"
                         onClick={close}
                     />
 
-                    <div className="kz-sheet-in absolute inset-x-0 top-16 z-[120] max-h-[calc(100dvh-4rem)] overflow-y-auto overscroll-contain border-b border-[var(--border-subtle)] bg-[var(--surface-page)] shadow-[var(--shadow-lg)] lg:hidden">
+                    <div className="kz-sheet-in absolute inset-x-0 top-16 z-[120] max-h-[calc(100dvh-4rem)] overflow-y-auto overscroll-contain border-b border-[var(--border-subtle)] bg-[var(--surface-card)] lg:hidden">
                         <div className="mx-auto w-full max-w-7xl space-y-5 px-4 py-4 sm:px-6">
                             {account ? (
                                 <section className="space-y-2">

@@ -14,7 +14,7 @@ import type { DbQueryClient } from '@/lib/supabaseTypes';
 
 // `businesses` alone is ambiguous from branches (business_hourly_load is a
 // second path), so the owning foreign key is named explicitly.
-const SELECT = 'id,name,address,biz_id,lat,lon,businesses!branches_biz_id_fkey!inner(id,name,slug,categories,cover_url)';
+const SELECT = 'id,name,address,biz_id,lat,lon,businesses!branches_biz_id_fkey!inner(id,name,slug,categories,cover_url,logo_url,review_avg,review_count)';
 
 /** Requested page size. The server may cap it lower (max_rows), so paging stops only on an empty page. */
 const PAGE_SIZE = 1000;
@@ -27,7 +27,31 @@ export type ApprovedBusiness = {
     categories: string[] | null;
     /** Salon cover photo (20261221090000_business_cover); absent on an older database. */
     cover_url?: string | null;
+    logo_url?: string | null;
+    /** Public rating (docs/RATINGS_V2.md §1): NULL while there are fewer than three reviews. */
+    review_avg?: number | string | null;
+    review_count?: number | null;
 };
+
+/** The salon fields every map/nearby item carries (cover → logo → monogram on the card, «★ 4.8» or «Новый салон»). */
+export type BranchBusinessCard = {
+    businessCoverUrl: string | null;
+    businessLogoUrl: string | null;
+    /** `businesses.review_avg` as a number; null = no public rating yet (clients apply publicReviewRating). */
+    reviewAvg: number | null;
+    reviewCount: number;
+};
+
+export function businessCardFields(business: ApprovedBusiness | null): BranchBusinessCard {
+    const avg = typeof business?.review_avg === 'string' ? Number(business.review_avg) : business?.review_avg ?? null;
+    const count = Number(business?.review_count ?? 0);
+    return {
+        businessCoverUrl: business?.cover_url ?? null,
+        businessLogoUrl: business?.logo_url ?? null,
+        reviewAvg: typeof avg === 'number' && Number.isFinite(avg) ? avg : null,
+        reviewCount: Number.isFinite(count) && count > 0 ? Math.trunc(count) : 0,
+    };
+}
 
 export type ApprovedBranchRow = {
     id: string | number;

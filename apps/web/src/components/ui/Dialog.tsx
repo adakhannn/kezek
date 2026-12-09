@@ -28,6 +28,17 @@ const sizeStyles = {
     lg: 'max-w-2xl',
 };
 
+/**
+ * Sheet widths from 900 px in fixed rem: the theme's `--container-lg/2xl` are 72/96 rem (page
+ * containers), so `max-w-lg` / `max-w-2xl` made a desktop sheet ~1150 px wide (W6). Sheets are client
+ * panels: 28 / 32 / 36 rem.
+ */
+const sheetSizeStyles = {
+    sm: 'min-[900px]:max-w-[28rem]',
+    md: 'min-[900px]:max-w-[32rem]',
+    lg: 'min-[900px]:max-w-[36rem]',
+};
+
 const FOCUSABLE = 'button, [href], input, select, textarea, [tabindex]:not([tabindex="-1"])';
 
 export function Dialog({
@@ -139,7 +150,7 @@ export function Dialog({
                     variant === 'sheet'
                         ? 'kz-sheet-up max-h-[calc(100dvh-1.5rem)] rounded-t-[var(--radius-sheet)] border-b-0 pb-[env(safe-area-inset-bottom)] kz-sheet-responsive min-[900px]:max-h-[calc(100dvh-2rem)] min-[900px]:rounded-[var(--radius-sheet)] min-[900px]:border-b min-[900px]:pb-0'
                         : 'kz-sheet-in max-h-[calc(100dvh-2rem)] rounded-[var(--radius-sheet)]',
-                    variant === 'sheet' ? clsx('min-[900px]:max-w-lg', size === 'lg' && 'min-[900px]:max-w-2xl', size === 'sm' && 'min-[900px]:max-w-md') : sizeStyles[size],
+                    variant === 'sheet' ? sheetSizeStyles[size] : sizeStyles[size],
                     className,
                 )}
             >

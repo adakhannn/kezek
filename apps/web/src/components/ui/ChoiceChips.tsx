@@ -45,10 +45,13 @@ export function ChoiceChips({ chips, className }: ChoiceChipsProps) {
                         'kz-type-caption text-[var(--text-primary)]',
                     )}
                 >
-                    <span className="min-w-0 truncate">
-                        <span className="font-semibold">{chip.label}</span>
-                        {chip.detail ? <span className="kz-tabular text-[var(--text-secondary)]"> {chip.detail}</span> : null}
-                    </span>
+                    {/* Only the name gives way: a long service name truncates, the duration stays (M6 #8). */}
+                    <span className="min-w-0 truncate font-semibold" data-testid="choice-chip-label">{chip.label}</span>
+                    {/* The space keeps «Маникюр 1 ч» in the text; a flex row does not draw it. */}
+                    {chip.detail ? ' ' : null}
+                    {chip.detail ? (
+                        <span className="kz-tabular shrink-0 whitespace-nowrap text-[var(--text-secondary)]" data-testid="choice-chip-detail">{chip.detail}</span>
+                    ) : null}
                     {chip.menu ? (
                         <svg className="h-4 w-4 shrink-0 text-[var(--text-secondary)]" viewBox="0 0 20 20" fill="none" aria-hidden="true">
                             <path d="m5.5 7.75 4.5 4.5 4.5-4.5" stroke="currentColor" strokeWidth="1.7" strokeLinecap="round" strokeLinejoin="round" />

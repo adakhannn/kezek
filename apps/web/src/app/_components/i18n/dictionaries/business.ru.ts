@@ -246,6 +246,7 @@ export const businessRu = {
     'business.page.minutes': '{count} мин',
     'business.promotions.emptyTitle': 'Сейчас акций нет',
     'business.promotions.emptyText': 'Загляните позже или запишитесь по обычной цене.',
+    'business.promotions.chooseServices': 'Выбрать услуги',
     'business.promotions.until': 'до {date}',
     'business.salon.openUntil': 'Открыто до {time}',
     'business.salon.opensAt': 'Закрыто · откроется в {time}',

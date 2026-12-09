@@ -246,6 +246,7 @@ export const businessEn = {
     'business.page.minutes': '{count} min',
     'business.promotions.emptyTitle': 'No promotions right now',
     'business.promotions.emptyText': 'Check back later or book at the regular price.',
+    'business.promotions.chooseServices': 'Choose services',
     'business.promotions.until': 'until {date}',
     'business.salon.openUntil': 'Open until {time}',
     'business.salon.opensAt': 'Closed · opens at {time}',

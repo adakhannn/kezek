@@ -32,7 +32,7 @@ function LegalCaption({ t }: { t: SignInPageViewProps['t'] }) {
         privacy: { href: '/privacy', label: t('auth.signIn.privacy', 'политикой конфиденциальности') },
     };
     return (
-        <p className="text-center text-xs leading-5 text-[var(--text-secondary)]" data-testid="sign-in-legal">
+        <p className="kz-type-caption text-center text-[var(--text-muted)]" data-testid="sign-in-legal">
             {sentence.split(/(\{terms\}|\{privacy\})/).map((part, index) => {
                 const link = links[part.slice(1, -1)];
                 return link ? (

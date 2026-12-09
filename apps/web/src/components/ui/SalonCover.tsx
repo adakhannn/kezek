@@ -10,6 +10,8 @@ type SalonCoverProps = {
     className?: string;
     /** The first card / the salon page hero may load eagerly; everything else is lazy. */
     eager?: boolean;
+    /** `video` = 16:9 (salon page); `wide` = 2.4 : 1, the map card's crop (direction §2.5). */
+    ratio?: 'video' | 'wide';
 };
 
 /**
@@ -18,14 +20,14 @@ type SalonCoverProps = {
  * card keeps its logo/monogram layout instead of an empty box. Decorative: the salon name is
  * always next to it.
  */
-export function SalonCover({ coverUrl, className, eager = false }: SalonCoverProps) {
+export function SalonCover({ coverUrl, className, eager = false, ratio = 'video' }: SalonCoverProps) {
     const [loaded, setLoaded] = useState(false);
     const [failed, setFailed] = useState(false);
     if (!coverUrl || failed) return null;
 
     return (
         <span
-            className={clsx('relative block aspect-video overflow-hidden bg-[var(--surface-raised)]', className)}
+            className={clsx('relative block overflow-hidden bg-[var(--surface-raised)]', ratio === 'wide' ? 'aspect-[12/5]' : 'aspect-video', className)}
             aria-hidden="true"
             data-testid="salon-cover"
         >

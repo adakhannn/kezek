@@ -50,7 +50,7 @@ export function TelegramAccountSwitchHelp({
                           <button
                               type="button"
                               aria-label={t('common.closeDialog', 'Закрыть подсказку')}
-                              className="absolute inset-0 cursor-default bg-slate-950/65 backdrop-blur-sm"
+                              className="absolute inset-0 cursor-default bg-[var(--surface-overlay)]"
                               onClick={() => setExpanded(false)}
                           />
                           <div
@@ -58,7 +58,7 @@ export function TelegramAccountSwitchHelp({
                               role="dialog"
                               aria-modal="true"
                               aria-labelledby={`${helpId}-title`}
-                              className="relative w-full max-w-sm rounded-[var(--radius-lg)] border border-[var(--border-subtle)] bg-[var(--surface-elevated)] p-5 text-left shadow-2xl"
+                              className="relative w-full max-w-sm rounded-[var(--radius-sheet)] border border-[var(--border-subtle)] bg-[var(--surface-card)] p-5 text-left"
                           >
                               <button
                                   type="button"

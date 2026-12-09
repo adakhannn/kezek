@@ -49,7 +49,7 @@ export default async function PricingPage() {
                 </header>
 
                 {catalog && !catalog.launched ? (
-                    <p role="status" className="mx-auto max-w-3xl rounded-[var(--radius-lg)] border border-[color:color-mix(in_srgb,var(--status-info)_30%,transparent)] bg-[var(--status-info-soft)] p-4 text-center text-sm text-[var(--status-info)]">
+                    <p role="status" className="mx-auto max-w-3xl rounded-[var(--radius-card)] border border-[color:color-mix(in_srgb,var(--status-info)_30%,transparent)] bg-[var(--status-info-soft)] p-4 text-center text-sm text-[var(--status-info)]">
                         {t('pricing.prelaunch', 'Сейчас Kezek полностью бесплатен. Когда тарифы заработают, каждый уже подключённый бизнес получит {days} дней тарифа «Салон» бесплатно, и мы заранее предупредим.').replace('{days}', String(catalog.launchTrialDays))}
                     </p>
                 ) : null}

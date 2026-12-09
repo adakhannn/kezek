@@ -277,7 +277,7 @@ export function RoleApplicationForm({
                 {success ? <AlertBanner variant="success" title={t('business.roleApply.form.success.title')} message={success} onClose={() => setSuccess(null)} /> : null}
 
                 {myApplications.length ? (
-                    <div className="space-y-3 rounded-xl border border-amber-500/30 bg-amber-500/10 p-4">
+                    <div className="space-y-3 rounded-[var(--radius-card)] bg-[var(--status-warning-soft)] p-4">
                         <p className="font-semibold text-[var(--text-primary)]">{t('business.roleApply.form.active.title')}</p>
                         {myApplications.map((application) => {
                             const relation = Array.isArray(application.businesses)
@@ -351,7 +351,7 @@ export function RoleApplicationForm({
                         <div
                             id="business-search-results"
                             role="listbox"
-                            className="absolute z-20 mt-2 max-h-64 w-full overflow-y-auto rounded-[var(--radius-md)] border border-[var(--border-default)] bg-[var(--surface-card)] p-1 shadow-xl"
+                            className="absolute z-20 mt-2 max-h-64 w-full overflow-y-auto rounded-[var(--radius-md)] border border-[var(--border-default)] bg-[var(--surface-card)] p-1"
                         >
                             {loadingBusinesses ? (
                                 <p className="px-3 py-2 text-sm text-[var(--text-muted)]">
@@ -458,7 +458,7 @@ export function RoleApplicationForm({
                     />
                 </label>}
 
-                <div className="rounded-xl border border-blue-500/30 bg-blue-500/10 p-4 text-sm text-[var(--text-secondary)]">
+                <div className="rounded-[var(--radius-card)] bg-[var(--status-info-soft)] p-4 text-sm text-[var(--text-secondary)]">
                     {copy.info}
                 </div>
 

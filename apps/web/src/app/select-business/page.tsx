@@ -213,7 +213,7 @@ export default function SelectBusinessPage() {
                                     className={`group w-full rounded-xl border p-4 text-left transition-all sm:p-5 ${
                                         isActive
                                             ? 'border-[var(--accent-primary)] bg-[color:color-mix(in_srgb,var(--accent-primary)_9%,var(--surface-card))] shadow-[var(--shadow-sm)]'
-                                            : 'border-[var(--border-default)] bg-[var(--surface-card)] hover:-translate-y-0.5 hover:border-[var(--border-strong)] hover:bg-[var(--surface-emphasis)] hover:shadow-[var(--shadow-md)]'
+                                            : 'border-[var(--border-default)] bg-[var(--surface-card)] hover:border-[var(--border-strong)] hover:bg-[var(--surface-emphasis)]'
                                     } ${savingId && !isSaving ? 'opacity-50' : ''}`}
                                 >
                                     <div className="flex items-center gap-4">
@@ -235,7 +235,7 @@ export default function SelectBusinessPage() {
                                             <div className="flex flex-wrap items-center gap-2">
                                                 <p className="truncate font-semibold text-[var(--text-primary)]">{title}</p>
                                                 {isActive ? (
-                                                    <span className="rounded-full bg-emerald-500/12 px-2.5 py-1 text-[11px] font-semibold text-emerald-400">
+                                                    <span className="rounded-[var(--radius-chip)] bg-[var(--status-success-soft)] px-2.5 py-1 text-[11px] font-semibold text-[var(--text-primary)]">
                                                         {t('selectBusiness.current', 'Текущий')}
                                                     </span>
                                                 ) : null}

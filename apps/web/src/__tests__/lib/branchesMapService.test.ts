@@ -52,6 +52,7 @@ describe('branchesMapService', () => {
         expect(result).toEqual({ ok: true, data: [{
             id: '1', businessId: 'biz-1', businessName: 'Business 1', businessSlug: 'business-1', branchName: 'Branch 1',
             address: null, lat: 42.8, lon: 74.6, categoryId: 'wellness', categoryName: 'Wellness', businessCoverUrl: null,
+            businessLogoUrl: null, reviewAvg: null, reviewCount: 0,
         }] });
     });
 
@@ -61,7 +62,23 @@ describe('branchesMapService', () => {
 
         const result = await listBranchesMap({ supabase: fake.client });
 
-        expect(fake.selects[0]).toContain('businesses!branches_biz_id_fkey!inner(id,name,slug,categories,cover_url)');
+        expect(fake.selects[0]).toContain('businesses!branches_biz_id_fkey!inner(id,name,slug,categories,cover_url,logo_url,review_avg,review_count)');
         expect(result.ok && result.data.map((item) => item.businessCoverUrl)).toEqual([cover, null]);
+    });
+
+    test('each branch carries the salon logo and its public rating (W6: map cards show «★ 4.8» / «Новый салон»)', async () => {
+        const fake = fakeBranchClient([{ data: [
+            branch('1', 40, 72, { logo_url: 'https://db.test/logo.png', review_avg: '4.80', review_count: 37 }),
+            branch('2', 40, 72, { logo_url: null, review_avg: null, review_count: 2 }),
+            branch('3', 40, 72, {}),
+        ], error: null }]);
+
+        const result = await listBranchesMap({ supabase: fake.client });
+
+        expect(result.ok && result.data.map(({ businessLogoUrl, reviewAvg, reviewCount }) => ({ businessLogoUrl, reviewAvg, reviewCount }))).toEqual([
+            { businessLogoUrl: 'https://db.test/logo.png', reviewAvg: 4.8, reviewCount: 37 },
+            { businessLogoUrl: null, reviewAvg: null, reviewCount: 2 },
+            { businessLogoUrl: null, reviewAvg: null, reviewCount: 0 },
+        ]);
     });
 });

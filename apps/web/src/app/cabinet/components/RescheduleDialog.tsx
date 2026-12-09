@@ -182,6 +182,7 @@ export default function RescheduleDialog({
     } else {
         body = (
             <SlotGrid
+                columns={3}
                 groups={groups}
                 selectedKey={selected}
                 onSelect={(key) => { setSelected(key); setError(null); }}

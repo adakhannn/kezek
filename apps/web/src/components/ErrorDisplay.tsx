@@ -1,9 +1,9 @@
 'use client';
 
-import { AlertCircle, RefreshCw, Home } from 'lucide-react';
 import Link from 'next/link';
 
 import { useLanguage } from '@/app/_components/i18n/LanguageProvider';
+import { buttonStyles } from '@/components/ui/buttonStyles';
 
 type ErrorDisplayProps = {
     error: Error;
@@ -13,112 +13,47 @@ type ErrorDisplayProps = {
 };
 
 /**
- * Компонент для отображения ошибок в веб-приложении
+ * The route error screen (direction C §5.12): the 404 page's shape — a centred 400 px column on the
+ * canvas, a 48 raised circle with the icon, the `title`, one ink2 line, ink «Повторить» and outline
+ * «На главную». The raw error text is not shown to clients (it can carry server details); it stays
+ * in monitoring and, with `showDetails`, in development.
  */
-export function ErrorDisplay({ 
-    error, 
-    onRetry, 
-    title,
-    showDetails = false
-}: ErrorDisplayProps) {
+export function ErrorDisplay({ error, onRetry, title, showDetails = false }: ErrorDisplayProps) {
     const { t } = useLanguage();
-    
-    const isEnvError = error.message.includes('environment variables') || 
-                      error.message.includes('NEXT_PUBLIC') ||
-                      error.message.includes('Missing required environment variable');
-    
-    const isNetworkError = error.message.includes('fetch') || 
-                          error.message.includes('network') ||
-                          error.message.includes('NetworkError');
 
     return (
-        <div className="flex min-h-screen items-center justify-center bg-gray-50 dark:bg-gray-900 px-4 py-12">
-            <div className="w-full max-w-md">
-                <div className="bg-white dark:bg-gray-800 rounded-2xl shadow-lg border border-gray-200 dark:border-gray-700 p-8">
-                    {/* Иконка */}
-                    <div className="flex justify-center mb-6">
-                        <div className="rounded-full bg-red-100 dark:bg-red-900/30 p-4">
-                            <AlertCircle className="w-12 h-12 text-red-600 dark:text-red-400" />
-                        </div>
-                    </div>
+        <div className="mx-auto flex min-h-[60vh] w-full max-w-[25rem] flex-col items-center justify-center px-4 py-12 text-center" data-testid="route-error">
+            <span className="inline-flex h-12 w-12 items-center justify-center rounded-full bg-[var(--surface-raised)] text-[var(--text-primary)]" aria-hidden="true">
+                <svg className="h-6 w-6" fill="none" stroke="currentColor" strokeWidth={1.7} strokeLinecap="round" strokeLinejoin="round" viewBox="0 0 24 24">
+                    <circle cx="12" cy="12" r="9" />
+                    <path d="M12 7.5v5M12 16h.01" />
+                </svg>
+            </span>
+            <h1 className="kz-type-title mt-4 text-[var(--text-primary)]">{title || t('error.title', 'Что-то пошло не так')}</h1>
+            <p className="kz-type-body mt-2 text-[var(--text-secondary)]">
+                {t('error.general.description', 'Произошла неожиданная ошибка. Попробуйте обновить страницу или обратитесь в поддержку.')}
+            </p>
 
-                    {/* Заголовок */}
-                    <h1 className="text-2xl font-bold text-gray-900 dark:text-gray-100 text-center mb-2">
-                        {title || t('error.title', 'Что-то пошло не так')}
-                    </h1>
-
-                    {/* Сообщение об ошибке */}
-                    <p className="text-gray-600 dark:text-gray-400 text-center mb-6">
-                        {error.message || t('error.message', 'Произошла непредвиденная ошибка')}
-                    </p>
-
-                    {/* Детали ошибки (только в dev режиме) */}
-                    {showDetails && error.stack && (
-                        <div className="mb-6 p-4 bg-gray-50 dark:bg-gray-900 rounded-lg border border-gray-200 dark:border-gray-700">
-                            <p className="text-xs font-semibold text-gray-700 dark:text-gray-300 mb-2">
-                                {t('error.details', 'Детали ошибки (только в режиме разработки):')}
-                            </p>
-                            <pre className="text-xs text-gray-600 dark:text-gray-400 font-mono overflow-auto max-h-48">
-                                {error.stack}
-                            </pre>
-                        </div>
-                    )}
-
-                    {/* Помощь для ошибок окружения */}
-                    {isEnvError && (
-                        <div className="mb-6 p-4 bg-blue-50 dark:bg-blue-900/20 rounded-lg border border-blue-200 dark:border-blue-800">
-                            <p className="text-sm font-semibold text-blue-900 dark:text-blue-300 mb-2">
-                                {t('error.env.title', 'Проверьте настройки:')}
-                            </p>
-                            <ul className="text-sm text-blue-800 dark:text-blue-400 space-y-1 list-disc list-inside">
-                                <li>{t('error.env.step1', 'Создайте файл .env.local в корне проекта')}</li>
-                                <li>{t('error.env.step2', 'Добавьте необходимые переменные окружения')}</li>
-                                <li>{t('error.env.step3', 'Перезапустите сервер разработки')}</li>
-                            </ul>
-                        </div>
-                    )}
-
-                    {/* Помощь для сетевых ошибок */}
-                    {isNetworkError && (
-                        <div className="mb-6 p-4 bg-yellow-50 dark:bg-yellow-900/20 rounded-lg border border-yellow-200 dark:border-yellow-800">
-                            <p className="text-sm font-semibold text-yellow-900 dark:text-yellow-300 mb-2">
-                                {t('error.network.title', 'Проблема с подключением:')}
-                            </p>
-                            <ul className="text-sm text-yellow-800 dark:text-yellow-400 space-y-1 list-disc list-inside">
-                                <li>{t('error.network.step1', 'Проверьте подключение к интернету')}</li>
-                                <li>{t('error.network.step2', 'Убедитесь, что сервер доступен')}</li>
-                                <li>{t('error.network.step3', 'Попробуйте обновить страницу')}</li>
-                            </ul>
-                        </div>
-                    )}
-
-                    {/* Действия */}
-                    <div className="flex flex-col sm:flex-row gap-3">
-                        {onRetry && (
-                            <button
-                                onClick={onRetry}
-                                className="flex-1 flex items-center justify-center gap-2 px-4 py-2.5 bg-indigo-600 hover:bg-indigo-700 text-white font-medium rounded-lg transition-colors"
-                            >
-                                <RefreshCw className="w-4 h-4" />
-                                {t('error.retry', 'Попробовать снова')}
-                            </button>
-                        )}
-                        <Link
-                            href="/"
-                            className="flex-1 flex items-center justify-center gap-2 px-4 py-2.5 bg-gray-100 dark:bg-gray-700 hover:bg-gray-200 dark:hover:bg-gray-600 text-gray-900 dark:text-gray-100 font-medium rounded-lg transition-colors"
-                        >
-                            <Home className="w-4 h-4" />
-                            {t('error.home', 'На главную')}
-                        </Link>
-                    </div>
+            {showDetails ? (
+                <div className="mt-6 w-full rounded-[var(--radius-card)] bg-[var(--surface-raised)] p-4 text-left">
+                    <p className="kz-type-label mb-2 text-[var(--text-primary)]">{t('error.details', 'Детали ошибки (только в режиме разработки):')}</p>
+                    <pre className="max-h-48 overflow-auto whitespace-pre-wrap break-all font-mono text-xs text-[var(--text-secondary)]">
+                        {error.message}
+                        {error.stack ? `\n${error.stack}` : ''}
+                    </pre>
                 </div>
+            ) : null}
 
-                {/* Дополнительная информация */}
-                <p className="mt-6 text-center text-sm text-gray-500 dark:text-gray-400">
-                    {t('error.help', 'Если проблема сохраняется, пожалуйста, свяжитесь с поддержкой')}
-                </p>
+            <div className="mt-6 flex w-full flex-col gap-2 sm:flex-row sm:justify-center">
+                {onRetry ? (
+                    <button type="button" onClick={onRetry} className={buttonStyles({ variant: 'primary', className: 'sm:min-w-40' })}>
+                        {t('common.loadFailed.retry', 'Повторить')}
+                    </button>
+                ) : null}
+                <Link href="/" className={buttonStyles({ variant: onRetry ? 'outline' : 'primary', className: 'sm:min-w-40' })}>
+                    {t('error.home', 'На главную')}
+                </Link>
             </div>
         </div>
     );
 }
-

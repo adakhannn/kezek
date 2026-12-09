@@ -23,17 +23,44 @@ function lowerFirst(value: string, locale: VisitLocale): string {
     return locale === 'en' ? value : value.charAt(0).toLowerCase() + value.slice(1);
 }
 
-/** The nearest block's two lines and its words for screen readers. */
-export function nearestLabels(row: HomeRow, locale: VisitLocale, t: Translate, now: Date = new Date()) {
-    if (row.time.kind !== 'nearest') return null;
-    const time = formatVisitTime(row.time.startAt, row.time.tz);
-    const kind = nearestDayKind(row.time.day, now);
+/** The nearest block's two lines («14:00» over «сегодня» / «завтра» / «пт, 11 дек.») for one start. */
+export function nearestStartLabels(
+    start: { startAt: string; day: string; tz: string },
+    locale: VisitLocale,
+    t: Translate,
+    now: Date = new Date(),
+) {
+    const time = formatVisitTime(start.startAt, start.tz);
+    const kind = nearestDayKind(start.day, now);
     const dayLabel = kind === 'today'
         ? t('home.row.today')
         : kind === 'tomorrow'
             ? t('home.row.tomorrow')
-            : lowerFirst(formatCalendarDayShort(row.time.day, locale, now), locale);
+            : lowerFirst(formatCalendarDayShort(start.day, locale, now), locale);
     return { time, dayLabel, today: kind === 'today' };
+}
+
+/** The nearest block's two lines and its words for screen readers. */
+export function nearestLabels(row: HomeRow, locale: VisitLocale, t: Translate, now: Date = new Date()) {
+    if (row.time.kind !== 'nearest') return null;
+    return nearestStartLabels(row.time, locale, t, now);
+}
+
+/** The right-hand nearest block of a row or card (§3.3): time `headline` tabular, the day word in `label`. */
+export function NearestTimeBlock({ time, dayLabel, today, testId }: { time: string; dayLabel: string; today: boolean; testId?: string }) {
+    return (
+        <span className="flex min-w-16 flex-col items-end text-right" data-testid={testId}>
+            <span className="kz-type-headline kz-tabular text-[var(--text-primary)]">{time}</span>
+            <span
+                className={clsx(
+                    'kz-type-label whitespace-nowrap',
+                    today ? 'text-[var(--now-text)]' : 'text-[var(--text-muted)]',
+                )}
+            >
+                {dayLabel}
+            </span>
+        </span>
+    );
 }
 
 /**
@@ -115,17 +142,7 @@ export function SalonRow({
                     </span>
                 </span>
                 {nearest ? (
-                    <span className="flex min-w-16 flex-col items-end text-right" data-testid="salon-row-nearest">
-                        <span className="kz-type-headline kz-tabular text-[var(--text-primary)]">{nearest.time}</span>
-                        <span
-                            className={clsx(
-                                'kz-type-label whitespace-nowrap',
-                                nearest.today ? 'text-[var(--now-text)]' : 'text-[var(--text-muted)]',
-                            )}
-                        >
-                            {nearest.dayLabel}
-                        </span>
-                    </span>
+                    <NearestTimeBlock {...nearest} testId="salon-row-nearest" />
                 ) : time.kind === 'none' ? (
                     <span className="kz-type-caption line-clamp-2 w-24 text-right text-[var(--text-muted)]" data-testid="salon-row-none">
                         {translate('home.row.noTime')}

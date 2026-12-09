@@ -1,16 +1,21 @@
 import type { ClientAudience } from '@shared-client/audience';
 
-import { businessOf, coordinate, loadApprovedBranches, type BranchDiscoveryClient } from '@/lib/branches/approvedBranches';
+import {
+    businessCardFields,
+    businessOf,
+    coordinate,
+    loadApprovedBranches,
+    type BranchBusinessCard,
+    type BranchDiscoveryClient,
+} from '@/lib/branches/approvedBranches';
 import { logError } from '@/lib/log';
 import { loadPublicCategoryLabels, type PublicCategoryClient } from '@/lib/publicCategoryLabels';
 
-export type BranchMapItem = {
+export type BranchMapItem = BranchBusinessCard & {
     id: string;
     businessId: string;
     businessName: string;
     businessSlug: string | null;
-    /** The salon cover photo URL (businesses.cover_url, 16:9 recommended, uncropped); null = no cover. */
-    businessCoverUrl: string | null;
     branchName: string;
     address: string | null;
     lat: number;
@@ -78,7 +83,7 @@ export async function listBranchesMap({
                 businessId: String(branch.biz_id),
                 businessName: String(business?.name ?? ''),
                 businessSlug: business?.slug ? String(business.slug) : null,
-                businessCoverUrl: business?.cover_url ?? null,
+                ...businessCardFields(business),
                 branchName: String(branch.name ?? ''),
                 address: branch.address ?? null,
                 lat: coordinate(branch.lat),

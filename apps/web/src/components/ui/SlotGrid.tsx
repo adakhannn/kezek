@@ -25,17 +25,19 @@ type SlotGridProps = {
     groups: ReadonlyArray<SlotGridGroup>;
     selectedKey: string | null;
     onSelect: (key: string) => void;
+    /** `responsive`: 3 columns, 6 from 700 px (a page). `3`: always 3 (a narrow sheet, e.g. the reschedule sheet). */
+    columns?: 'responsive' | 3;
     className?: string;
 };
 
-export function SlotGrid({ groups, selectedKey, onSelect, className }: SlotGridProps) {
+export function SlotGrid({ groups, selectedKey, onSelect, columns = 'responsive', className }: SlotGridProps) {
     const visible = groups.filter((group) => group.slots.length > 0);
     return (
         <div className={clsx('divide-y divide-[var(--border-subtle)]', className)} data-testid="slot-grid">
             {visible.map((group) => (
                 <section key={group.key} aria-label={group.label} className="grid grid-cols-[86px_minmax(0,1fr)] py-2.5">
                     <h4 className="kz-type-caption pt-3 font-medium text-[var(--text-muted)]">{group.label}</h4>
-                    <div role="radiogroup" aria-label={group.label} className="grid grid-cols-3 gap-1.5 min-[700px]:grid-cols-6">
+                    <div role="radiogroup" aria-label={group.label} className={clsx('grid grid-cols-3 gap-1.5', columns === 'responsive' && 'min-[700px]:grid-cols-6')}>
                         {group.slots.map((slot) => {
                             const selected = slot.key === selectedKey;
                             return (

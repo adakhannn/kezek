@@ -246,6 +246,7 @@ export const businessKy = {
     'business.page.minutes': '{count} мүн',
     'business.promotions.emptyTitle': 'Азыр акциялар жок',
     'business.promotions.emptyText': 'Кийинчерээк кириңиз же кадимки баада жазылыңыз.',
+    'business.promotions.chooseServices': 'Кызматтарды тандоо',
     'business.promotions.until': '{date} чейин',
     'business.salon.openUntil': '{time} чейин ачык',
     'business.salon.opensAt': 'Жабык · {time} ачылат',

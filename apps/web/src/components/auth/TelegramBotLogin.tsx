@@ -106,7 +106,7 @@ export function TelegramBotLogin({ redirectTo = '/' }: { redirectTo?: string }) 
                     {attempt && state.status === 'pending' && <>
                         <p>{t('auth.botLogin.instructions')}</p>
                         <p className="text-center font-mono text-2xl">{attempt.code}</p>
-                        <div className="mx-auto w-fit rounded-xl bg-white p-3"><QRCodeSVG value={attempt.botDeepLink} size={160} title={t('auth.botLogin.open')} /></div>
+                        <div className="mx-auto w-fit rounded-[var(--radius-card)] bg-white p-3"><QRCodeSVG value={attempt.botDeepLink} size={160} title={t('auth.botLogin.open')} /></div>
                         <a className={`${buttonClass} block`} href={attempt.botDeepLink} target="_blank" rel="noopener noreferrer">{t('auth.botLogin.open')}</a>
                         <p role="status" className="flex items-center justify-center gap-2 text-sm text-[var(--text-secondary)]">
                             <svg aria-hidden="true" className="h-4 w-4 shrink-0 animate-spin motion-reduce:animate-none" viewBox="0 0 24 24" fill="none"><path d="M20 12a8 8 0 1 1-2.34-5.66" stroke="currentColor" strokeWidth="2.5" strokeLinecap="round" /></svg>

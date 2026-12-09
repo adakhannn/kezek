@@ -38,7 +38,7 @@ export function limitText(value: number | null | undefined, t: T): string {
 export function CycleToggle({ cycle, onChange }: { cycle: BillingCycle; onChange: (cycle: BillingCycle) => void }) {
     const { t } = useLanguage();
     return (
-        <div role="radiogroup" aria-label={t('billing.plans.cycle', 'Период оплаты')} className="inline-flex rounded-[var(--radius-lg)] bg-[var(--surface-emphasis)] p-1">
+        <div role="radiogroup" aria-label={t('billing.plans.cycle', 'Период оплаты')} className="inline-flex rounded-[var(--radius-card)] bg-[var(--surface-emphasis)] p-1">
             {(['month', 'year'] as const).map(value => (
                 <button
                     key={value}
@@ -86,7 +86,7 @@ export function PlanCards({
                         key={plan.code}
                         data-testid={`plan-card-${plan.code}`}
                         className={clsx(
-                            'flex flex-col rounded-[var(--radius-lg)] border bg-[var(--surface-card)] p-5 shadow-[var(--shadow-sm)]',
+                            'flex flex-col rounded-[var(--radius-card)] border bg-[var(--surface-card)] p-5',
                             isCurrent ? 'border-[var(--accent-primary)]' : 'border-[var(--border-subtle)]',
                         )}
                     >

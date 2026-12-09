@@ -144,7 +144,7 @@ export default function NetworkCheckClient() {
                 </p>
             </div>
 
-            <div role="status" data-verdict={verdict} className={`rounded-[var(--radius-lg)] px-3 py-2 text-base font-semibold ${VERDICT_STYLES[verdict]}`}>
+            <div role="status" data-verdict={verdict} className={`rounded-[var(--radius-card)] px-3 py-2 text-base font-semibold ${VERDICT_STYLES[verdict]}`}>
                 {verdictText(verdict)}
             </div>
 

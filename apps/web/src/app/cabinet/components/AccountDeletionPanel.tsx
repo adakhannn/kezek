@@ -98,9 +98,9 @@ export function AccountDeletionPanel() {
     );
 
     return (
-        <Card variant="outlined" padding="lg" className="space-y-4 border-red-300/60 dark:border-red-900/60">
+        <Card variant="outlined" padding="lg" className="space-y-4 border-[color:color-mix(in_srgb,var(--status-danger)_35%,transparent)]">
             <div>
-                <h3 className="type-section-title text-red-700 dark:text-red-300">{t('cabinet.profile.deletion.title', 'Удаление аккаунта')}</h3>
+                <h3 className="type-section-title text-[var(--status-danger)]">{t('cabinet.profile.deletion.title', 'Удаление аккаунта')}</h3>
                 <p className="type-caption mt-1 text-[var(--text-secondary)]">
                     {t('cabinet.profile.deletion.description', 'После запроса у вас будет 7 дней на отмену. Затем личные данные и способы входа будут удалены, а история завершённых записей — обезличена.')}
                 </p>
@@ -125,7 +125,7 @@ export function AccountDeletionPanel() {
                         />
                     ) : null}
                     {state?.blockers?.length ? (
-                        <div className="rounded-[var(--radius-md)] bg-amber-50 p-4 text-amber-900 dark:bg-amber-950/30 dark:text-amber-200">
+                        <div className="rounded-[var(--radius-card)] bg-[var(--status-warning-soft)] p-4 text-[var(--text-primary)]">
                             <p className="type-label">{t('cabinet.profile.deletion.blocked.title', 'Сейчас удалить аккаунт нельзя:')}</p>
                             <ul className="type-caption mt-2 list-disc space-y-1 pl-5">
                                 {state.blockers.map((blocker) => <li key={blocker.code}>{blockerMessage(blocker)} ({blocker.count})</li>)}

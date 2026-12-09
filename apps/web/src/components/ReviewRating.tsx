@@ -48,7 +48,7 @@ export function ReviewRating({ review_avg, review_count, variant = 'badge', comp
             data-testid="review-rating"
         >
             <span className="font-semibold">{rating.label}</span>
-            <span aria-hidden="true" className="text-amber-500">★</span>
+            <span aria-hidden="true" className="text-[var(--text-primary)]">★</span>
             {!compact && <span aria-hidden="true" className="text-[var(--text-secondary)]">· {reviews}</span>}
         </span>
     );

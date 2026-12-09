@@ -78,8 +78,8 @@ export default async function TopMastersPage({ searchParams }: { searchParams: P
     return (
         <div className="mx-auto w-full max-w-[48rem] space-y-6 px-4 py-6 sm:py-8" data-testid="top-masters-page">
             <header className="space-y-2">
-                <h1 className="type-page-title text-[var(--text-primary)]">{t('ratings.top.title', 'Лучшие мастера')}</h1>
-                <p className="type-body text-[var(--text-secondary)]">{t('ratings.top.subtitle', 'Рейтинг по отзывам клиентов Kezek за месяц и за год.')}</p>
+                <h1 className="kz-type-title text-[var(--text-primary)]">{t('ratings.top.title', 'Лучшие мастера')}</h1>
+                <p className="kz-type-body text-[var(--text-secondary)]">{t('ratings.top.subtitle', 'Рейтинг по отзывам клиентов Kezek за месяц и за год.')}</p>
             </header>
 
             <TopFilters
@@ -90,59 +90,60 @@ export default async function TopMastersPage({ searchParams }: { searchParams: P
             />
 
             {!period || !top ? (
-                <div className="rounded-[var(--radius-card)] border border-[var(--border-subtle)] bg-[var(--surface-card)] p-5 text-center">
-                    <p className="type-body text-[var(--text-secondary)]" data-testid="top-no-periods">{t('ratings.top.noPeriods', 'Итоги ещё не подводились.')}</p>
+                <div className="rounded-[var(--radius-card)] bg-[var(--surface-card)] p-5 text-center">
+                    <p className="kz-type-body text-[var(--text-secondary)]" data-testid="top-no-periods">{t('ratings.top.noPeriods', 'Итоги ещё не подводились.')}</p>
                 </div>
             ) : top.data.status !== 'published' ? (
-                <div className="rounded-[var(--radius-card)] border border-[var(--border-subtle)] bg-[var(--surface-card)] p-5 text-center">
-                    <p className="type-body text-[var(--text-secondary)]" data-testid="top-not-published">
+                <div className="rounded-[var(--radius-card)] bg-[var(--surface-card)] p-5 text-center">
+                    <p className="kz-type-body text-[var(--text-secondary)]" data-testid="top-not-published">
                         {top.data.status === 'not_ready'
                             ? t('ratings.top.notReady', 'Итоги этого периода ещё не подведены')
                             : t('ratings.top.fewParticipants', 'Рейтинг появится, когда наберётся больше мастеров')}
                     </p>
                 </div>
             ) : (
-                <section className="space-y-3">
-                    <h2 className="type-section-title text-[var(--text-primary)]">
+                <section className="space-y-2">
+                    <h2 className="kz-type-headline text-[var(--text-primary)]">
                         {tr(`ratings.specialty.${specialty}`, specialty)} · {tr(`ratings.city.${city}`, city)} · {rankingPeriodText(period.period_kind, period.period_start, locale, tr)}
                     </h2>
-                    <ol className="divide-y divide-[var(--border-subtle)] overflow-hidden rounded-[var(--radius-card)] border border-[var(--border-subtle)] bg-[var(--surface-card)]" data-testid="top-list">
+                    {/* Direction C §5.9 / M6: surface rows radius 12, 8 apart; place ink3, avatar 40, name, salon ink2,
+                        «★ 4.9» ink + «· 21 отзыв» ink2 (the home rows' dot), outline «Записаться» → the salon page
+                        on the master's branch with the master chosen. */}
+                    <ol className="space-y-2" data-testid="top-list">
                         {top.data.items.map((item) => {
-                            const bookingHref = `/b/${encodeURIComponent(item.business.slug)}/booking?${new URLSearchParams({
+                            const bookingHref = `/b/${encodeURIComponent(item.business.slug)}?${new URLSearchParams({
                                 ...(item.branch_id ? { branch: item.branch_id } : {}),
                                 staff: item.staff_id,
                             }).toString()}`;
                             return (
-                                <li key={item.staff_id}>
-                                    <div className="flex items-center gap-3 px-4 py-3 sm:gap-4" data-testid="top-item">
-                                        <span className="kz-tabular w-6 shrink-0 text-center text-lg font-semibold text-[var(--text-secondary)]">{item.place}</span>
-                                        <PersonAvatar name={item.full_name} avatarUrl={item.avatar_url} size="md" />
-                                        <div className="min-w-0 flex-1">
-                                            <p className="type-label truncate text-[var(--text-primary)]">{item.full_name}</p>
-                                            <Link href={`/b/${encodeURIComponent(item.business.slug)}`} className="type-caption block truncate text-[var(--text-secondary)] hover:underline">
-                                                {item.business.name}
-                                            </Link>
-                                            <p className="type-caption text-[var(--text-secondary)]">
-                                                <span className="kz-tabular font-semibold text-[var(--text-primary)]">★ {item.score.toFixed(1)}</span>
-                                                {' · '}
-                                                {reviewCountText(item.reviews_count, locale, tr)}
-                                                {item.returning_share !== null ? (
-                                                    <>
-                                                        {' · '}
-                                                        <span data-testid="top-returning">
-                                                            {t('ratings.top.returning', '{percent}% клиентов возвращаются').replace('{percent}', String(Math.round(item.returning_share * 100)))}
-                                                        </span>
-                                                    </>
-                                                ) : null}
-                                            </p>
-                                        </div>
-                                        <Link
-                                            href={bookingHref}
-                                            className={buttonStyles({ variant: 'primary', className: 'shrink-0' })}
-                                        >
-                                            {t('ratings.top.book', 'Записаться')}
+                                <li key={item.staff_id} className="flex items-center gap-3 rounded-[var(--radius-card)] bg-[var(--surface-card)] p-3" data-testid="top-item">
+                                    <span className="kz-type-headline kz-tabular w-6 shrink-0 text-center text-[var(--text-muted)]">{item.place}</span>
+                                    <PersonAvatar name={item.full_name} avatarUrl={item.avatar_url} size="md" />
+                                    <div className="min-w-0 flex-1">
+                                        <p className="kz-type-body-strong truncate text-[var(--text-primary)]">{item.full_name}</p>
+                                        <Link href={`/b/${encodeURIComponent(item.business.slug)}`} className="kz-type-caption block truncate text-[var(--text-secondary)] hover:underline">
+                                            {item.business.name}
                                         </Link>
+                                        <p className="kz-type-caption text-[var(--text-secondary)]">
+                                            <span className="kz-tabular font-medium text-[var(--text-primary)]">★ {item.score.toFixed(1)}</span>
+                                            {' · '}
+                                            {reviewCountText(item.reviews_count, locale, tr)}
+                                            {item.returning_share !== null ? (
+                                                <>
+                                                    {' · '}
+                                                    <span data-testid="top-returning">
+                                                        {t('ratings.top.returning', '{percent}% клиентов возвращаются').replace('{percent}', String(Math.round(item.returning_share * 100)))}
+                                                    </span>
+                                                </>
+                                            ) : null}
+                                        </p>
                                     </div>
+                                    <Link
+                                        href={bookingHref}
+                                        className={buttonStyles({ variant: 'outline', className: 'shrink-0' })}
+                                    >
+                                        {t('ratings.top.book', 'Записаться')}
+                                    </Link>
                                 </li>
                             );
                         })}
@@ -150,7 +151,7 @@ export default async function TopMastersPage({ searchParams }: { searchParams: P
                 </section>
             )}
 
-            <p className="type-caption text-[var(--text-secondary)]">{t('ratings.top.howItWorks', 'Как считается рейтинг.')}</p>
+            <p className="kz-type-caption text-[var(--text-muted)]">{t('ratings.top.howItWorks', 'Как считается рейтинг.')}</p>
         </div>
     );
 }

@@ -111,7 +111,7 @@ export function TelegramBotLink({ onSuccess }: { onSuccess: () => void }) {
         {open && createPortal(<div className="fixed inset-0 z-[130]">
             <Dialog open onClose={cancel} dismissible={!busy} title={t('cabinet.telegramLink.title', 'Подключение Telegram')} size="md">
                 <div className="max-h-[65dvh] space-y-4 overflow-y-auto" aria-busy={busy}>
-                    {error && <p role="alert" className="rounded-xl border border-red-400/40 p-3 text-[var(--text-primary)]">{error}</p>}
+                    {error && <p role="alert" className="rounded-[var(--radius-card)] bg-[var(--status-danger-soft)] p-3 text-[var(--text-primary)]">{error}</p>}
                     {!attempt && <p>{busy ? t('cabinet.telegramLink.preparing', 'Готовим безопасную ссылку…') : t('cabinet.telegramLink.createPrompt', 'Создайте ссылку для подключения вашего Telegram.')}</p>}
                     {attempt && state.status === 'pending' && <>
                         <ol className="list-decimal space-y-2 pl-5 text-sm text-[var(--text-secondary)]">
@@ -122,7 +122,7 @@ export function TelegramBotLink({ onSuccess }: { onSuccess: () => void }) {
                         <a href={attempt.botDeepLink} target="_blank" rel="noopener noreferrer" className={`${button} flex items-center justify-center`}>{t('cabinet.telegramLink.openBot', 'Открыть бота в Telegram')}</a>
                         <details className="rounded-xl border border-[var(--border-subtle)] p-3">
                             <summary className="cursor-pointer text-sm">{t('cabinet.telegramLink.qr', 'Открыть на телефоне по QR-коду')}</summary>
-                            <div className="mx-auto mt-3 w-fit rounded-xl bg-white p-3"><QRCodeSVG value={attempt.botDeepLink} size={168} /></div>
+                            <div className="mx-auto mt-3 w-fit rounded-[var(--radius-card)] bg-white p-3"><QRCodeSVG value={attempt.botDeepLink} size={168} /></div>
                         </details>
                         <p role="status" className="text-sm text-[var(--text-secondary)]">{pollFailed
                             ? t('cabinet.telegramLink.pollError', 'Связь прервалась. Проверяем подтверждение повторно…')

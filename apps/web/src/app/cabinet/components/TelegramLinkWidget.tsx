@@ -127,7 +127,7 @@ export function TelegramLinkWidget({
     return (
         <div className="relative min-w-[240px]">
             {loading && (
-                <div className="absolute inset-0 flex items-center justify-center bg-white/80 rounded-lg z-10">
+                <div className="absolute inset-0 flex items-center justify-center bg-[color:color-mix(in_srgb,var(--surface-card)_80%,transparent)] rounded-[var(--radius-card)] z-10">
                     <div className="flex items-center gap-2 text-sm text-[var(--text-secondary)]">
                         <svg className="animate-spin h-4 w-4" viewBox="0 0 24 24" fill="none">
                             <circle

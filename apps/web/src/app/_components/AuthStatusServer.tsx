@@ -23,7 +23,7 @@ export async function AuthStatusServer() {
     if (viewer.status === 'unavailable') {
         return (
             <div className="hidden items-center lg:flex">
-                <span className="rounded-[var(--radius-control)] border border-amber-300 bg-amber-50 px-3 py-2 text-sm font-medium text-amber-800 dark:border-amber-700 dark:bg-amber-950/40 dark:text-amber-200">
+                <span className="rounded-[var(--radius-control)] bg-[var(--status-warning-soft)] px-3 py-2 text-sm font-medium text-[var(--text-primary)]">
                     {t('header.auth.serviceUnavailable', 'Сервис временно недоступен')}
                 </span>
             </div>

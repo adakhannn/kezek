@@ -1,39 +1,193 @@
 /** @jest-environment jsdom */
-import { fireEvent, render, screen } from '@testing-library/react';
+import { act, fireEvent, render, screen, waitFor, within } from '@testing-library/react';
+
+import { homeToday } from '@/app/_components/home/homeModel';
 import MapPageClient from '@/app/map/MapPageClient';
 import { branchBookingHref } from '@/app/map/branchBookingHref';
+import { clearMapAvailabilityCache } from '@/app/map/mapAvailability';
 
-jest.mock('@/app/_components/i18n/LanguageProvider',()=>({useLanguage:()=>({t:(_key:string,fallback:string)=>fallback})}));
-jest.mock('@/lib/yamaps',()=>({loadYandexMaps:async()=>({
-    Map:class { geoObjects={add:jest.fn(),removeAll:jest.fn()};controls={add:jest.fn()};setCenter=jest.fn();destroy=jest.fn(); },
-    control:{ZoomControl:class{}},
-})}));
+const WORDS: Record<string, string> = {
+    'home.row.today': 'сегодня',
+    'common.map.freeToday': 'есть свободное время сегодня',
+    'common.map.km': 'км',
+    'home.row.tomorrow': 'завтра',
+    'home.row.promo': 'Акция',
+    'home.row.noTime': 'Нет мест на 2 недели',
+    'home.row.nearestA11y': 'ближайшее время {when}',
+};
+jest.mock('@/app/_components/i18n/LanguageProvider', () => ({
+    useLanguage: () => ({ t: (key: string, fallback?: string) => WORDS[key] ?? fallback ?? key, locale: 'ru' }),
+}));
 
-it('keeps each branch identity in list and selected-card booking links', async () => {
-    global.fetch = jest.fn().mockResolvedValue({json:async()=>({ok:true,data:[
-        {id:'branch-1',businessId:'biz',businessName:'Business',businessSlug:'test-biz',branchName:'Branch One',address:'Street One',lat:40,lon:72,categoryId:'salon',categoryName:'Salon',businessCoverUrl:'https://example.test/cover.jpg'},
-        {id:'branch-2',businessId:'biz',businessName:'Business',businessSlug:'test-biz',branchName:'Branch Two',address:'Street Two',lat:40,lon:72,categoryId:'salon',categoryName:'Salon'},
-    ]})});
-    render(<MapPageClient />);
-    const listLinks = await screen.findAllByRole('link',{name:'Записаться'});
-    expect(listLinks.map(link=>link.getAttribute('href'))).toEqual([
-        '/b/test-biz/booking?branch=branch-1','/b/test-biz/booking?branch=branch-2',
-    ]);
-    fireEvent.click(screen.getByRole('button',{name:/Branch Two/}));
-    const selectedLinks = screen.getAllByRole('link',{name:'Записаться'});
-    expect(selectedLinks[selectedLinks.length-1].getAttribute('href')).toBe('/b/test-biz/booking?branch=branch-2');
+const templates: string[] = [];
+const placemarks: Array<{ coords: [number, number]; props: Record<string, unknown>; options: Record<string, unknown> }> = [];
+const ymapsMock = {
+    Map: class {
+        geoObjects = { add: jest.fn(), removeAll: jest.fn() };
+        controls = { add: jest.fn() };
+        setCenter = jest.fn();
+        destroy = jest.fn();
+    },
+    control: { ZoomControl: class {} },
+    Placemark: class {
+        events = { add: jest.fn() };
+        constructor(coords: [number, number], props: Record<string, unknown>, options: Record<string, unknown>) {
+            placemarks.push({ coords, props, options });
+        }
+    },
+    templateLayoutFactory: {
+        createClass: (template: string) => {
+            templates.push(template);
+            return template;
+        },
+    },
+};
+const mockLoadYandexMaps = jest.fn(async () => ymapsMock as unknown);
+jest.mock('@/lib/yamaps', () => ({ loadYandexMaps: () => mockLoadYandexMaps() }));
+
+const BIZ_A = 'aaaaaaaa-0000-4000-8000-000000000001';
+const BIZ_B = 'bbbbbbbb-0000-4000-8000-000000000002';
+
+function branches() {
+    return [
+        {
+            id: 'branch-1', businessId: BIZ_B, businessName: 'Business', businessSlug: 'test-biz', branchName: 'Branch One',
+            address: 'Кыргызстан, Ош, Ленина 1', lat: 40, lon: 72, categoryId: 'salon', categoryName: 'Salon',
+            businessCoverUrl: 'https://example.test/cover.jpg', businessLogoUrl: null, reviewAvg: 4.8, reviewCount: 37,
+        },
+        {
+            id: 'branch-2', businessId: BIZ_A, businessName: 'Other', businessSlug: 'other', branchName: 'Branch Two',
+            address: 'Street Two', lat: 40.1, lon: 72.1, categoryId: 'salon', categoryName: 'Salon',
+            businessCoverUrl: null, businessLogoUrl: null, reviewAvg: null, reviewCount: 1,
+        },
+    ];
+}
+
+function availabilityAnswer(today: string) {
+    return {
+        day: today,
+        generatedAt: `${today}T00:00:00Z`,
+        businesses: [
+            {
+                bizId: BIZ_B, tz: 'Asia/Bishkek', hasPromotion: true,
+                nearest: { branchId: 'branch-1', day: today, startAt: `${today}T08:00:00Z` },
+                branches: [{
+                    branchId: 'branch-1', status: 'ok', hours: [], window: { start: '09:00', end: '21:00' }, cellMin: 30,
+                    mask: '0'.repeat(24), freeCount: 3, nearest: { day: today, startAt: `${today}T08:00:00Z` },
+                }],
+            },
+            {
+                bizId: BIZ_A, tz: 'Asia/Bishkek', hasPromotion: false, nearest: null,
+                branches: [{
+                    branchId: 'branch-2', status: 'ok', hours: [], window: { start: '09:00', end: '21:00' }, cellMin: 30,
+                    mask: '0'.repeat(24), freeCount: 0, nearest: null,
+                }],
+            },
+        ],
+    };
+}
+
+function mockFetch({ availability = 'ok' as 'ok' | 'fail' } = {}) {
+    const today = homeToday();
+    const fetchMock = jest.fn(async (url: string) => {
+        if (url.startsWith('/api/branches/map')) return { ok: true, json: async () => ({ ok: true, data: branches() }) };
+        if (url.startsWith('/api/public/availability')) {
+            if (availability === 'fail') return { ok: false, status: 503, json: async () => ({ ok: false }) };
+            return { ok: true, json: async () => ({ ok: true, data: availabilityAnswer(today) }) };
+        }
+        throw new Error(`unexpected ${url}`);
+    });
+    global.fetch = fetchMock as unknown as typeof fetch;
+    return fetchMock;
+}
+
+beforeEach(() => {
+    templates.length = 0;
+    placemarks.length = 0;
+    clearMapAvailabilityCache();
+    (window as unknown as { ymaps?: unknown }).ymaps = ymapsMock;
 });
 
-it('shows the salon cover on a branch card when the salon has one', async () => {
-    global.fetch = jest.fn().mockResolvedValue({json:async()=>({ok:true,data:[
-        {id:'branch-1',businessId:'biz',businessName:'Business',businessSlug:'test-biz',branchName:'Branch One',address:'Street One',lat:40,lon:72,categoryId:'salon',categoryName:'Salon',businessCoverUrl:'https://example.test/cover.jpg'},
-        {id:'branch-2',businessId:'biz2',businessName:'Other',businessSlug:'other',branchName:'Branch Two',address:'Street Two',lat:40,lon:72,categoryId:'salon',categoryName:'Salon',businessCoverUrl:null},
-    ]})});
+it('a list row is one button with the composed label and opens the card with «Записаться» to the salon page', async () => {
+    mockFetch();
     render(<MapPageClient />);
-    await screen.findAllByRole('link',{name:'Записаться'});
-    expect(screen.getAllByTestId('salon-cover')).toHaveLength(1);
+    const row = await screen.findByRole('button', { name: /^Other, Branch Two, Новый салон, Street Two/ });
+    expect(screen.queryByRole('link', { name: 'Записаться' })).toBeNull();
+
+    fireEvent.click(row);
+
+    const card = screen.getByTestId('map-branch-card');
+    expect(within(card).getByRole('link', { name: 'Записаться' }).getAttribute('href')).toBe('/b/other?branch=branch-2');
+    const route = within(card).getByRole('link', { name: 'Маршрут' });
+    expect(route.getAttribute('href')).toBe('https://www.google.com/maps/dir/?api=1&destination=40.1%2C72.1');
+    expect(route.getAttribute('target')).toBe('_blank');
+    expect(row.getAttribute('aria-pressed')).toBe('true');
+});
+
+it('shows the rating, the nearest time today and «Акция» from S3, asked without cookies for sorted businesses', async () => {
+    const fetchMock = mockFetch();
+    render(<MapPageClient />);
+
+    const row = await screen.findByRole('button', { name: /Business, Branch One, ★ 4\.8, Кыргызстан, Ош, Ленина 1, Акция, ближайшее время сегодня 14:00/ });
+    expect(within(row).getByTestId('map-branch-nearest').textContent).toBe('14:00сегодня');
+    expect(within(row).getByTestId('map-branch-promo')).toBeTruthy();
+    expect(screen.getByRole('button', { name: /Other.*Нет мест на 2 недели/ })).toBeTruthy();
+
+    const call = fetchMock.mock.calls.find(([url]) => String(url).startsWith('/api/public/availability'));
+    expect(call).toBeTruthy();
+    const url = new URL(String(call![0]), 'https://kezek.test');
+    expect(url.searchParams.get('biz')).toBe(`${BIZ_A},${BIZ_B}`);
+    expect(url.searchParams.get('day')).toBe(homeToday());
+    expect((call as unknown as [string, RequestInit])[1].credentials).toBe('omit');
+});
+
+it('draws ink pins with a violet core and a label for branches free today', async () => {
+    mockFetch();
+    render(<MapPageClient />);
+    await screen.findByTestId('map-branch-nearest');
+    await waitFor(() => expect(templates.some((html) => html.includes('data-free="true"'))).toBe(true));
+
+    const free = templates.filter((html) => html.includes('data-free="true"')).at(-1)!;
+    expect(free).toContain('aria-label="Business, Branch One, есть свободное время сегодня"');
+    expect(free).toContain('background:var(--free)');
+    const busy = templates.filter((html) => html.includes('aria-label="Other, Branch Two"')).at(-1)!;
+    expect(busy).toContain('data-free="false"');
+    expect(placemarks.at(-1)?.options.hasBalloon).toBe(false);
+});
+
+it('keeps rows, card and pins without times when S3 fails', async () => {
+    mockFetch({ availability: 'fail' });
+    render(<MapPageClient />);
+    const row = await screen.findByRole('button', { name: /^Business, Branch One, ★ 4\.8/ });
+    await act(async () => {});
+    expect(within(row).queryByTestId('map-branch-nearest')).toBeNull();
+    expect(screen.queryByText('Нет мест на 2 недели')).toBeNull();
+    fireEvent.click(row);
+    expect(within(screen.getByTestId('map-branch-card')).getByRole('link', { name: 'Записаться' }).getAttribute('href')).toBe('/b/test-biz?branch=branch-1');
+    expect(templates.every((html) => html.includes('data-free="false"'))).toBe(true);
+});
+
+it('shows the 2.4 : 1 salon cover on the card only when the salon has one', async () => {
+    mockFetch();
+    render(<MapPageClient />);
+    fireEvent.click(await screen.findByRole('button', { name: /^Business, Branch One/ }));
+    const cover = within(screen.getByTestId('map-branch-card')).getByTestId('salon-cover');
+    expect(cover.className).toContain('aspect-[12/5]');
+    fireEvent.click(screen.getByRole('button', { name: /^Other, Branch Two/ }));
+    expect(within(screen.getByTestId('map-branch-card')).queryByTestId('salon-cover')).toBeNull();
+});
+
+it('keeps the card and «Записаться» above the veil when the map provider is unavailable', async () => {
+    mockFetch();
+    mockLoadYandexMaps.mockRejectedValueOnce(new Error('no key'));
+    render(<MapPageClient />);
+    fireEvent.click(await screen.findByRole('button', { name: /^Business, Branch One/ }));
+    expect(await screen.findByTestId('map-provider-unavailable')).toBeTruthy();
+    const card = screen.getByTestId('map-branch-card');
+    expect(card.className).toContain('z-20');
+    expect(within(card).getByRole('link', { name: 'Записаться' }).getAttribute('href')).toBe('/b/test-biz?branch=branch-1');
 });
 
 it('encodes a business path separately from branch query identity', () => {
-    expect(branchBookingHref('business / test','branch&x=1')).toBe('/b/business%20%2F%20test/booking?branch=branch%26x%3D1');
+    expect(branchBookingHref('business / test', 'branch&x=1')).toBe('/b/business%20%2F%20test?branch=branch%26x%3D1');
 });

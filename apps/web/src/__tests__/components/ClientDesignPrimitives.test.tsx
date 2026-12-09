@@ -409,6 +409,15 @@ describe('SlotGrid look (§3.6)', () => {
         expect(chosen.className).toContain('bg-[var(--ink-fill)]');
         expect(chosen.className).not.toContain('var(--free)');
     });
+
+    test('columns={3} keeps 3 columns at every width (narrow sheets); the default goes to 6 from 700 px', () => {
+        const groups = [{ key: 'afternoon', label: 'День', slots: [{ key: 'a', label: '14:00' }] }];
+        const { rerender } = render(<SlotGrid selectedKey={null} onSelect={() => undefined} groups={groups} columns={3} />);
+        expect(screen.getByRole('radiogroup', { name: 'День' }).className).toContain('grid-cols-3');
+        expect(screen.getByRole('radiogroup', { name: 'День' }).className).not.toContain('grid-cols-6');
+        rerender(<SlotGrid selectedKey={null} onSelect={() => undefined} groups={groups} />);
+        expect(screen.getByRole('radiogroup', { name: 'День' }).className).toContain('min-[700px]:grid-cols-6');
+    });
 });
 
 describe('SegmentedControl look (§3.2)', () => {
@@ -430,6 +439,19 @@ describe('SegmentedControl look (§3.2)', () => {
 });
 
 describe('ChoiceChips', () => {
+    test('a long service name truncates and the duration never does (M6 #8)', () => {
+        render(<ChoiceChips chips={[{ key: 'services', label: 'LIVE TEST Service 31 English long name', detail: '1 ч 40 мин', onPress: () => undefined }]} />);
+        const chip = screen.getByRole('button', { name: 'LIVE TEST Service 31 English long name 1 ч 40 мин' });
+        const label = chip.querySelector('[data-testid="choice-chip-label"]')!;
+        const detail = chip.querySelector('[data-testid="choice-chip-detail"]')!;
+        expect(label.className).toEqual(expect.stringContaining('truncate'));
+        expect(label.className).toEqual(expect.stringContaining('min-w-0'));
+        expect(detail.className).toEqual(expect.stringContaining('shrink-0'));
+        expect(detail.className).toEqual(expect.stringContaining('whitespace-nowrap'));
+        expect(detail.className).not.toContain('truncate');
+        expect(detail.parentElement).toBe(chip);
+    });
+
     test('semibold first part, chevron for chips that open a sheet, press calls back', () => {
         const onMaster = jest.fn();
         render(
@@ -565,6 +587,30 @@ describe('Dialog variant sheet (§3.9)', () => {
         expect(scrim.className).toContain('bg-[var(--surface-overlay)]');
         expect(scrim.className).toContain('items-end');
         expect(scrim.className).not.toContain('backdrop-blur');
+    });
+
+    test.each([
+        ['sm', 'min-[900px]:max-w-[28rem]'],
+        ['md', 'min-[900px]:max-w-[32rem]'],
+        ['lg', 'min-[900px]:max-w-[36rem]'],
+    ] as const)('a %s sheet is capped in rem on desktop, never the 72/96 rem page containers', (size, width) => {
+        render(
+            <Dialog open onClose={() => undefined} title="Перенести запись" variant="sheet" size={size}>
+                <p>?</p>
+            </Dialog>,
+        );
+        const className = screen.getByRole('dialog').className;
+        expect(className).toContain(width);
+        expect(className).not.toMatch(/max-w-(lg|xl|2xl)/);
+    });
+
+    test('centred dialogs keep their sizes', () => {
+        render(
+            <Dialog open onClose={() => undefined} title="Отмена записи" size="lg">
+                <p>?</p>
+            </Dialog>,
+        );
+        expect(screen.getByRole('dialog').className).toContain('max-w-2xl');
     });
 
     test('the default dialog stays centred', () => {

@@ -164,7 +164,7 @@ function WhatsAppAuthContent() {
               placeholder="000000"
               className="kz-tabular text-center text-2xl tracking-widest"
             />
-            <p className="mt-2 text-sm text-[var(--text-secondary)]">
+            <p className="kz-type-caption mt-2 text-[var(--text-secondary)]">
               {t('auth.whatsapp.codeSentTo', 'Код отправлен на {destination}').replace('{destination}', () => maskedDestination || phone)}
             </p>
           </div>

@@ -1,10 +1,12 @@
 import { INVALID_AUDIENCE_CODE, INVALID_AUDIENCE_MESSAGE, parseAudienceParam } from '@/lib/audienceParam';
 import {
     boundingBox,
+    businessCardFields,
     businessOf,
     coordinate,
     loadApprovedBranches,
     type ApprovedBranchRow,
+    type BranchBusinessCard,
     type BranchDiscoveryClient,
 } from '@/lib/branches/approvedBranches';
 import { haversineDistanceKm } from '@/lib/geo';
@@ -18,13 +20,11 @@ const DEFAULT_RADIUS_KM = 20;
 const MIN_RADIUS_KM = 1;
 const MAX_RADIUS_KM = 200;
 
-export type BranchNearbyItem = {
+export type BranchNearbyItem = BranchBusinessCard & {
     id: string;
     businessId: string;
     businessName: string;
     businessSlug: string | null;
-    /** The salon cover photo URL (businesses.cover_url, 16:9 recommended, uncropped); null = no cover. */
-    businessCoverUrl: string | null;
     branchName: string;
     address: string | null;
     lat: number;
@@ -165,7 +165,7 @@ export async function buildNearbyBranches({
                 businessId: String(branch.biz_id),
                 businessName: String(business?.name ?? ''),
                 businessSlug: business?.slug ? String(business.slug) : null,
-                businessCoverUrl: business?.cover_url ?? null,
+                ...businessCardFields(business),
                 branchName: String(branch.name ?? ''),
                 address: branch.address ?? null,
                 lat: coordinate(branch.lat),

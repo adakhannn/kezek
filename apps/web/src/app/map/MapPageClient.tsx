@@ -1,34 +1,31 @@
 'use client';
 
 import type { ClientAudience } from '@shared-client/audience';
-import Link from 'next/link';
 import { useCallback, useEffect, useRef, useState } from 'react';
 
-import { branchBookingHref } from './branchBookingHref';
+import {
+    MapBranchCard,
+    MapBranchRow,
+    MapBranchRowSkeleton,
+    branchPinHtml,
+    branchPinLabel,
+    type MapBranch,
+} from './MapBranchParts';
+import { useMapAvailability } from './mapAvailability';
 
 import { AudienceEmptyState, AudienceSwitch, useAudienceChoice } from '@/app/_components/AudienceControls';
 import { useLanguage } from '@/app/_components/i18n/LanguageProvider';
-import { SalonCover } from '@/components/ui/SalonCover';
+import { SegmentedControl } from '@/components/ui/SegmentedControl';
 import { buttonStyles } from '@/components/ui/buttonStyles';
 import { escapeHtml } from '@/lib/htmlEscape';
 import { logError } from '@/lib/log';
-import { shortAddress } from '@/lib/shortAddress';
 import { loadYandexMaps } from '@/lib/yamaps';
 
-type BranchItem = {
-    id: string;
-    businessId: string;
-    businessName: string;
-    businessSlug: string | null;
-    /** The salon's cover photo (16:9), shown on the card like on the home catalog. */
-    businessCoverUrl?: string | null;
-    branchName: string;
-    address: string | null;
-    lat: number;
-    lon: number;
-    categoryId: string | null;
-    categoryName: string | null;
-    distanceKm?: number;
+type BranchItem = MapBranch;
+
+type YandexApi = {
+    Placemark: new (c: [number, number], p: object, o?: object) => unknown;
+    templateLayoutFactory?: { createClass: (template: string) => unknown };
 };
 
 type YMap = {
@@ -75,6 +72,8 @@ export default function MapPageClient({ yandexMapsApiKey, initialAudience = null
     const displayList = nearbyList ?? branches;
     const hasDistance = nearbyList != null;
     const selectedBranch = displayList.find((branch) => branch.id === selectedId) ?? null;
+    // Package S3 for the branches on screen: nearest times on rows and the card, violet pin cores.
+    const availability = useMapAvailability(displayList, audience);
 
     const fetchMap = useCallback(async (catId: string, side: ClientAudience | null) => {
         setLoading(true);
@@ -156,7 +155,7 @@ export default function MapPageClient({ yandexMapsApiKey, initialAudience = null
 
     useEffect(() => {
         if (!mapReady || !ymapsMapRef.current) return;
-        const ym = (window as unknown as { ymaps?: { Placemark: new (c: [number, number], p: object, o?: object) => unknown } }).ymaps;
+        const ym = (window as unknown as { ymaps?: YandexApi }).ymaps;
         if (!ym) return;
         const map = ymapsMapRef.current;
         const list = displayList;
@@ -164,23 +163,23 @@ export default function MapPageClient({ yandexMapsApiKey, initialAudience = null
             map.geoObjects.removeAll();
         } catch {}
         placemarksRef.current = [];
-        const bookLabel = escapeHtml(t('common.map.book', 'Записаться'));
         list.forEach((b) => {
-            const pm = new ym.Placemark(
-                [b.lat, b.lon],
-                {
-                    balloonContentBody: [
-                        `<div class="p-2 min-w-[200px]">`,
-                        `<div class="font-semibold">${escapeHtml(b.branchName)}</div>`,
-                        b.address ? `<div class="text-sm text-gray-600 mt-1">${escapeHtml(b.address)}</div>` : '',
-                        b.businessSlug
-                            ? `<a href="${escapeHtml(branchBookingHref(b.businessSlug, b.id))}" class="inline-block mt-2 text-indigo-600 font-medium">${bookLabel}</a>`
-                            : '',
-                        `</div>`,
-                    ].join(''),
-                },
-                { preset: selectedId === b.id ? 'islands#violetIcon' : 'islands#blueIcon' }
-            );
+            // Ink pins with a violet core when the branch has a free start today (§5.8). The card
+            // under the map replaces the Yandex balloon, so the pin only selects.
+            const selected = selectedId === b.id;
+            const free = Boolean(availability.get(b.id)?.freeToday);
+            const size = selected ? 30 : 22;
+            const options = ym.templateLayoutFactory
+                ? {
+                      iconLayout: ym.templateLayoutFactory.createClass(
+                          branchPinHtml({ label: branchPinLabel(b, free, t as (key: string, fallback?: string) => string), selected, free }),
+                      ),
+                      iconShape: { type: 'Circle', coordinates: [0, 0], radius: size / 2 + 4 },
+                      hasBalloon: false,
+                      zIndex: selected ? 700 : free ? 650 : 600,
+                  }
+                : { preset: 'islands#blackCircleDotIcon', hasBalloon: false };
+            const pm = new ym.Placemark([b.lat, b.lon], { hintContent: escapeHtml(branchPinLabel(b, free, t as (key: string, fallback?: string) => string)) }, options);
             (pm as { events: { add: (type: string, fn: () => void) => void } }).events.add('click', () => setSelectedId(b.id));
             map.geoObjects.add(pm);
             placemarksRef.current.push(pm);
@@ -195,7 +194,7 @@ export default function MapPageClient({ yandexMapsApiKey, initialAudience = null
             map.geoObjects.add(userPm);
             placemarksRef.current.push(userPm);
         }
-    }, [mapReady, displayList, userPosition, selectedId, t]);
+    }, [mapReady, displayList, userPosition, selectedId, availability, t]);
 
     const handleBranchSelect = useCallback((branch: BranchItem) => {
         setSelectedId(branch.id);
@@ -265,10 +264,10 @@ export default function MapPageClient({ yandexMapsApiKey, initialAudience = null
         <section className="mx-auto w-full max-w-[var(--container-xl)] px-4 py-5 sm:px-5 sm:py-7 lg:px-6 lg:py-8">
             <div className="mb-5 flex flex-col gap-4 lg:mb-6 lg:flex-row lg:items-end lg:justify-between">
                 <div className="max-w-[42rem]">
-                    <h1 className="type-page-title text-[var(--text-primary)]">
+                    <h1 className="kz-type-title text-[var(--text-primary)]">
                         {t('common.map.title', 'Салоны на карте')}
                     </h1>
-                    <p className="type-body mt-2 text-[var(--text-secondary)]">
+                    <p className="kz-type-body mt-2 text-[var(--text-secondary)]">
                         {t('common.map.description', 'Найдите удобный филиал рядом, сравните адреса и сразу перейдите к записи.')}
                     </p>
                     <AudienceSwitch
@@ -319,186 +318,106 @@ export default function MapPageClient({ yandexMapsApiKey, initialAudience = null
                 </div>
             ) : null}
 
-            <div className="mb-4 grid grid-cols-2 gap-1 rounded-[var(--radius-card)] bg-[var(--surface-raised)] p-1 lg:hidden" aria-label={t('common.map.viewMode', 'Режим просмотра')}>
-                <button
-                    type="button"
-                    onClick={() => setMobileView('list')}
-                    aria-pressed={mobileView === 'list'}
-                    className={`inline-flex min-h-11 items-center justify-center gap-2 rounded-[var(--radius-control)] px-3 text-sm font-semibold transition-colors motion-reduce:transition-none focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[var(--focus-ring)] ${
-                        mobileView === 'list'
-                            ? 'bg-[var(--surface-card)] text-[var(--text-primary)] shadow-[var(--shadow-sm)]'
-                            : 'text-[var(--text-secondary)]'
-                    }`}
-                >
-                    <ListIcon />
-                    {t('common.map.listView', 'Список')}
-                </button>
-                <button
-                    type="button"
-                    onClick={() => setMobileView('map')}
-                    aria-pressed={mobileView === 'map'}
-                    className={`inline-flex min-h-11 items-center justify-center gap-2 rounded-[var(--radius-control)] px-3 text-sm font-semibold transition-colors motion-reduce:transition-none focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[var(--focus-ring)] ${
-                        mobileView === 'map'
-                            ? 'bg-[var(--surface-card)] text-[var(--text-primary)] shadow-[var(--shadow-sm)]'
-                            : 'text-[var(--text-secondary)]'
-                    }`}
-                >
-                    <MapIcon />
-                    {t('common.map.mapView', 'Карта')}
-                </button>
-            </div>
+            <SegmentedControl
+                className="mb-4 lg:hidden"
+                fullWidth
+                ariaLabel={t('common.map.viewMode', 'Режим просмотра')}
+                value={mobileView}
+                onChange={setMobileView}
+                options={[
+                    { value: 'list', label: t('common.map.listView', 'Список') },
+                    { value: 'map', label: t('common.map.mapView', 'Карта') },
+                ]}
+            />
 
             <div className="grid gap-4 lg:grid-cols-[minmax(20rem,0.72fr)_minmax(0,1.55fr)] lg:items-stretch">
                 <div
                     ref={listContainerRef}
-                    className={`${mobileView === 'map' ? 'hidden lg:flex' : 'flex'} min-w-0 flex-col overflow-hidden rounded-[var(--radius-card)] border border-[var(--border-subtle)] bg-[var(--surface-card)] lg:h-[680px]`}
+                    className={`${mobileView === 'map' ? 'hidden lg:flex' : 'flex'} min-w-0 flex-col lg:h-[680px] lg:overflow-y-auto`}
                 >
-                    <div className="border-b border-[var(--border-subtle)] px-4 py-3.5 sm:px-5">
-                        <div>
-                            <h2 className="text-sm font-semibold text-[var(--text-primary)]">
-                                {hasDistance ? t('common.map.nearbyTitle', 'Ближайшие филиалы') : t('common.map.resultsTitle', 'Доступные филиалы')}
-                            </h2>
-                            <p className="mt-0.5 text-xs text-[var(--text-muted)]">
-                                {t('common.map.selectHint', 'Выберите карточку, чтобы показать её на карте')}
-                            </p>
-                        </div>
+                    <div className="mb-2 px-1">
+                        <h2 className="kz-type-headline text-[var(--text-primary)]">
+                            {hasDistance ? t('common.map.nearbyTitle', 'Ближайшие филиалы') : t('common.map.resultsTitle', 'Доступные филиалы')}
+                        </h2>
+                        <p className="kz-type-caption mt-0.5 text-[var(--text-muted)]">
+                            {t('common.map.selectHint', 'Выберите карточку, чтобы показать её на карте')}
+                        </p>
                     </div>
 
-                    <div className="min-h-0 lg:flex-1 lg:overflow-y-auto">
-                        {loading ? (
-                            <div className="space-y-3 p-4" aria-label={t('common.loading', 'Загрузка...')}>
-                                {[0, 1, 2].map((item) => (
-                                    <div key={item} className="h-36 animate-pulse rounded-[var(--radius-card)] bg-[var(--surface-emphasis)] motion-reduce:animate-none" />
-                                ))}
-                            </div>
-                        ) : mapLoadFailed ? (
-                            <div className="m-4 rounded-[var(--radius-card)] bg-[var(--surface-raised)] p-5 text-center" role="alert">
-                                <p className="text-sm font-medium text-[var(--text-primary)]">
-                                    {t('common.map.branchesFetchError', 'Не удалось загрузить филиалы. Попробуйте обновить список.')}
-                                </p>
-                                <button
-                                    type="button"
-                                    onClick={() => fetchMap(categoryId, audience)}
-                                    className={buttonStyles({ variant: 'primary', className: 'mt-4' })}
-                                >
-                                    {t('common.map.retryBranches', 'Попробовать снова')}
-                                </button>
-                            </div>
-                        ) : displayList.length === 0 && audience && !categoryId && !hasDistance ? (
-                            <div className="p-4">
-                                <AudienceEmptyState compact audience={audience} onSwitch={(value) => void chooseAudience(value)} />
-                            </div>
-                        ) : displayList.length === 0 ? (
-                            <div className="m-4 rounded-[var(--radius-card)] bg-[var(--surface-raised)] p-6 text-center">
-                                <p className="text-sm font-medium text-[var(--text-primary)]">{t('common.map.emptyTitle', 'Филиалы не найдены')}</p>
-                                <p className="mt-1 text-xs text-[var(--text-secondary)]">{t('common.map.emptyHint', 'Попробуйте выбрать другую категорию.')}</p>
-                            </div>
-                        ) : (
-                            <ul className="grid gap-3 p-3 sm:grid-cols-2 sm:p-4 lg:grid-cols-1">
-                                {displayList.map((branch, index) => {
-                                    const selected = selectedId === branch.id;
-                                    return (
-                                        <li key={branch.id}>
-                                            <article className={`overflow-hidden rounded-[var(--radius-card)] border transition-colors motion-reduce:transition-none ${selected ? 'border-[var(--accent-fill)] bg-[var(--surface-card)]' : 'border-[var(--border-subtle)] bg-[var(--surface-card)] hover:border-[var(--border-default)]'}`}>
-                                                <SalonCover coverUrl={branch.businessCoverUrl} eager={index === 0} />
-                                                <button
-                                                    type="button"
-                                                    onClick={() => handleBranchSelect(branch)}
-                                                    aria-pressed={selected}
-                                                    className="w-full px-4 pb-3 pt-4 text-left outline-none focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-[var(--focus-ring)]"
-                                                >
-                                                    <div className="flex items-start gap-3">
-                                                        <span className="min-w-0 flex-1">
-                                                            <span className="block font-semibold leading-snug text-[var(--text-primary)]">{branch.branchName}</span>
-                                                            <span className="mt-0.5 block text-sm text-[var(--text-secondary)]">{branch.businessName}</span>
-                                                        </span>
-                                                        {hasDistance && branch.distanceKm != null ? (
-                                                            <span className="kz-tabular shrink-0 rounded-full bg-[var(--surface-raised)] px-2 py-1 text-xs font-semibold text-[var(--text-secondary)]">
-                                                                {branch.distanceKm.toFixed(1)} {t('common.map.km', 'км')}
-                                                            </span>
-                                                        ) : null}
-                                                    </div>
-                                                    {branch.address ? (
-                                                        <span className="mt-3 flex items-start gap-2 text-xs leading-relaxed text-[var(--text-secondary)]">
-                                                            <PinIcon />
-                                                            <span>{shortAddress(branch.address)}</span>
-                                                        </span>
-                                                    ) : null}
-                                                </button>
-                                                <div className="flex gap-2 border-t border-[var(--border-subtle)] p-3">
-                                                    <button
-                                                        type="button"
-                                                        onClick={() => {
-                                                            handleBranchSelect(branch);
-                                                            setMobileView('map');
-                                                        }}
-                                                        className={buttonStyles({ variant: 'ghost', className: 'flex-1 lg:hidden' })}
-                                                    >
-                                                        <MapIcon />
-                                                        {t('common.map.showOnMap', 'На карте')}
-                                                    </button>
-                                                    {branch.businessSlug ? (
-                                                        <Link
-                                                            href={branchBookingHref(branch.businessSlug, branch.id)}
-                                                            className={buttonStyles({ variant: 'outline', className: 'flex-1' })}
-                                                        >
-                                                            {t('common.map.book', 'Записаться')}
-                                                        </Link>
-                                                    ) : null}
-                                                </div>
-                                            </article>
-                                        </li>
-                                    );
-                                })}
-                            </ul>
-                        )}
-                    </div>
+                    {loading ? (
+                        <div className="space-y-2" aria-label={t('common.loading', 'Загрузка...')} data-testid="map-list-loading">
+                            {[0, 1, 2, 3].map((item) => (
+                                <MapBranchRowSkeleton key={item} withStrip={false} />
+                            ))}
+                        </div>
+                    ) : mapLoadFailed ? (
+                        <div className="rounded-[var(--radius-card)] bg-[var(--surface-card)] p-5 text-center" role="alert">
+                            <p className="kz-type-body-strong text-[var(--text-primary)]">
+                                {t('common.map.branchesFetchError', 'Не удалось загрузить филиалы. Попробуйте обновить список.')}
+                            </p>
+                            <button
+                                type="button"
+                                onClick={() => fetchMap(categoryId, audience)}
+                                className={buttonStyles({ variant: 'primary', className: 'mt-4' })}
+                            >
+                                {t('common.map.retryBranches', 'Попробовать снова')}
+                            </button>
+                        </div>
+                    ) : displayList.length === 0 && audience && !categoryId && !hasDistance ? (
+                        <AudienceEmptyState compact audience={audience} onSwitch={(value) => void chooseAudience(value)} />
+                    ) : displayList.length === 0 ? (
+                        <div className="rounded-[var(--radius-card)] bg-[var(--surface-card)] p-6 text-center">
+                            <p className="kz-type-body-strong text-[var(--text-primary)]">{t('common.map.emptyTitle', 'Филиалы не найдены')}</p>
+                            <p className="kz-type-caption mt-1 text-[var(--text-secondary)]">{t('common.map.emptyHint', 'Попробуйте выбрать другую категорию.')}</p>
+                        </div>
+                    ) : (
+                        <ul className="grid gap-2 sm:grid-cols-2 lg:grid-cols-1">
+                            {displayList.map((branch, index) => (
+                                <li key={branch.id}>
+                                    <MapBranchRow
+                                        branch={branch}
+                                        availability={availability.get(branch.id)}
+                                        selected={selectedId === branch.id}
+                                        eager={index < 2}
+                                        onSelect={() => {
+                                            // The row shows the branch on the map with its card (M6 #2); on
+                                            // phones that means switching to the map view.
+                                            handleBranchSelect(branch);
+                                            setMobileView('map');
+                                        }}
+                                    />
+                                </li>
+                            ))}
+                        </ul>
+                    )}
                 </div>
 
-                <div className={`${mobileView === 'list' ? 'hidden lg:block' : 'block'} relative h-[min(68vh,42rem)] min-h-[28rem] min-w-0 overflow-hidden rounded-[var(--radius-card)] border border-[var(--border-subtle)] bg-[var(--surface-emphasis)] lg:h-[680px]`}>
+                <div className={`${mobileView === 'list' ? 'hidden lg:block' : 'block'} relative h-[min(72vh,44rem)] min-h-[30rem] min-w-0 overflow-hidden rounded-[var(--radius-card)] bg-[var(--surface-raised)] lg:h-[680px]`}>
                     {!mapReady ? (
-                        <div className="absolute inset-0 z-10 flex flex-col items-center justify-center gap-3 bg-[var(--surface-emphasis)] p-5 text-[var(--text-secondary)]">
+                        <div className={`absolute inset-0 z-10 flex flex-col items-center gap-3 bg-[var(--surface-raised)] p-5 text-[var(--text-secondary)] ${selectedBranch ? 'justify-start pt-12' : 'justify-center'}`}>
                             {mapError ? (
                                 <div role="alert" data-testid="map-provider-unavailable" className="max-w-md text-center">
-                                    <p className="font-semibold text-[var(--text-primary)]">{t('common.map.unavailableTitle', 'Карта временно недоступна')}</p>
-                                    <p className="mt-2 text-sm">{t('common.map.unavailableHint', 'Выберите филиал из списка — запись продолжает работать.')}</p>
+                                    <p className="kz-type-body-strong text-[var(--text-primary)]">{t('common.map.unavailableTitle', 'Карта временно недоступна')}</p>
+                                    <p className="kz-type-caption mt-2">{t('common.map.unavailableHint', 'Выберите филиал из списка — запись продолжает работать.')}</p>
                                 </div>
                             ) : (
                                 <>
-                                    <span className="h-8 w-8 animate-spin rounded-full border-2 border-[var(--border-default)] border-t-[var(--accent-fill)] motion-reduce:animate-none" aria-hidden="true" />
-                                    <p className="text-sm font-medium">{t('common.map.loadingMap', 'Загрузка карты...')}</p>
+                                    <span className="h-8 w-8 animate-spin rounded-full border-2 border-[var(--border-default)] border-t-[var(--ink-fill)] motion-reduce:animate-none" aria-hidden="true" />
+                                    <p className="kz-type-caption">{t('common.map.loadingMap', 'Загрузка карты...')}</p>
                                 </>
                             )}
                         </div>
                     ) : null}
-                    <div ref={mapRef} className="h-full min-h-[28rem] w-full" />
+                    <div ref={mapRef} className="h-full min-h-[30rem] w-full" />
 
                     {selectedBranch ? (
-                        <div className="absolute bottom-9 left-3 right-3 z-[5] rounded-[var(--radius-card)] border border-[var(--border-subtle)] bg-[var(--surface-card)] p-3 shadow-[var(--shadow-md)] sm:left-4 sm:right-auto sm:w-[22rem]">
-                            <div className="flex items-start gap-3">
-                                <div className="min-w-0 flex-1">
-                                    <p className="font-semibold leading-snug text-[var(--text-primary)]">{selectedBranch.branchName}</p>
-                                    {selectedBranch.address ? <p className="mt-1 line-clamp-2 text-xs text-[var(--text-secondary)]">{shortAddress(selectedBranch.address)}</p> : null}
-                                </div>
-                            </div>
-                            <div className="mt-3 flex gap-2">
-                                <button
-                                    type="button"
-                                    onClick={() => setMobileView('list')}
-                                    className={buttonStyles({ variant: 'outline', className: 'lg:hidden' })}
-                                >
-                                    {t('common.map.backToList', 'К списку')}
-                                </button>
-                                {selectedBranch.businessSlug ? (
-                                    <Link
-                                        href={branchBookingHref(selectedBranch.businessSlug, selectedBranch.id)}
-                                        className={buttonStyles({ variant: 'primary', className: 'flex-1' })}
-                                    >
-                                        {t('common.map.book', 'Записаться')}
-                                    </Link>
-                                ) : null}
-                            </div>
-                        </div>
+                        <MapBranchCard
+                            key={selectedBranch.id}
+                            branch={selectedBranch}
+                            availability={availability.get(selectedBranch.id)}
+                            // Above the «карта недоступна» veil too: «Записаться» must stay reachable without the map.
+                            className="kz-sheet-in absolute bottom-3 left-3 right-3 z-20 sm:left-4 sm:right-auto sm:w-[22rem]"
+                        />
                     ) : null}
                 </div>
             </div>
@@ -515,28 +434,6 @@ function LocationIcon() {
     );
 }
 
-function PinIcon() {
-    return (
-        <svg className="mt-0.5 h-4 w-4 shrink-0" aria-hidden="true" fill="none" stroke="currentColor" viewBox="0 0 24 24">
-            <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M17.657 16.657L13.414 20.9a2 2 0 01-2.828 0l-4.243-4.243a8 8 0 1111.314 0z" />
-            <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M15 11a3 3 0 11-6 0 3 3 0 016 0z" />
-        </svg>
-    );
-}
 
-function ListIcon() {
-    return (
-        <svg className="h-4 w-4 shrink-0" aria-hidden="true" fill="none" stroke="currentColor" viewBox="0 0 24 24">
-            <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M8 6h13M8 12h13M8 18h13M3 6h.01M3 12h.01M3 18h.01" />
-        </svg>
-    );
-}
 
-function MapIcon() {
-    return (
-        <svg className="h-4 w-4 shrink-0" aria-hidden="true" fill="none" stroke="currentColor" viewBox="0 0 24 24">
-            <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M9 18l-6 3V6l6-3 6 3 6-3v15l-6 3-6-3zM9 3v15M15 6v15" />
-        </svg>
-    );
-}
 
