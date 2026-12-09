@@ -21,6 +21,7 @@ import ShiftsScreen from '../screens/ShiftsScreen';
 import ShiftQuickScreen from '../screens/ShiftQuickScreen';
 import StaffScheduleScreen from '../screens/StaffScheduleScreen';
 import StaffDaysOffScreen from '../screens/staffDaysOff/StaffDaysOffScreen';
+import StaffSuppliesScreen from '../screens/supplies/StaffSuppliesScreen';
 import ManageStaffDetailScreen from '../screens/manageStaff/ManageStaffDetailScreen';
 import ManageStaffFinanceScreen from '../screens/manageStaff/ManageStaffFinanceScreen';
 import ManageStaffFinanceStatsScreen from '../screens/manageStaff/ManageStaffFinanceStatsScreen';
@@ -50,6 +51,8 @@ import ManageFinanceScreen from '../screens/manage/finance/ManageFinanceScreen';
 import ManageFinanceStaffScreen from '../screens/manage/finance/ManageFinanceStaffScreen';
 import ManageDaysOffLogScreen from '../screens/manageDaysOff/ManageDaysOffLogScreen';
 import ManageDaysOffScreen from '../screens/manageDaysOff/ManageDaysOffScreen';
+import { ManageSuppliesHistoryScreen, ManageSuppliesRoundScreen } from '../screens/manageSupplies/ManageSuppliesHistoryScreen';
+import ManageSuppliesScreen from '../screens/manageSupplies/ManageSuppliesScreen';
 import ManageCashReportScreen from '../screens/manage/finance/ManageCashReportScreen';
 import ManageOverviewScreen from '../screens/manage/overview/ManageOverviewScreen';
 import ManageRoleApplicationsScreen from '../screens/manage/roleApplications/ManageRoleApplicationsScreen';
@@ -76,6 +79,7 @@ const GuardedShiftsScreen = withSessionGate(withStaffRouteGuard(ShiftsScreen), '
 const GuardedShiftQuickScreen = withSessionGate(withStaffRouteGuard(ShiftQuickScreen), 'workspace');
 const GuardedStaffScheduleScreen = withSessionGate(withStaffRouteGuard(StaffScheduleScreen), 'workspace');
 const GuardedStaffDaysOffScreen = withSessionGate(withStaffRouteGuard(StaffDaysOffScreen), 'workspace');
+const GuardedStaffSuppliesScreen = withSessionGate(withStaffRouteGuard(StaffSuppliesScreen), 'workspace');
 // Business management (the website's /dashboard/services, /branches, /settings); the server checks the role.
 const GuardedServicesScreen = withSessionGate(ServicesScreen, 'workspace');
 const GuardedServiceEditScreen = withSessionGate(ServiceEditScreen, 'workspace');
@@ -195,6 +199,10 @@ const MANAGE_OPS_SCREENS = [
     // «Выходные команды» (day-off CONTRACT §4): the server checks the manager role; the board answers 503 while the feature is off.
     { name: 'ManageDaysOff', component: withSessionGate(ManageDaysOffScreen, 'workspace'), title: 'manageDaysOff.title' },
     { name: 'ManageDaysOffLog', component: withSessionGate(ManageDaysOffLogScreen, 'workspace'), title: 'manageDaysOff.log' },
+    // «Закупки» (supplies CONTRACT §3): the server checks the manager role; every route answers 503 while the feature is off.
+    { name: 'ManageSupplies', component: withSessionGate(ManageSuppliesScreen, 'workspace'), title: 'manageSupplies.title' },
+    { name: 'ManageSuppliesHistory', component: withSessionGate(ManageSuppliesHistoryScreen, 'workspace'), title: 'manageSupplies.history' },
+    { name: 'ManageSuppliesRound', component: withSessionGate(ManageSuppliesRoundScreen, 'workspace'), title: 'manageSupplies.roundScreen' },
 ] as const;
 
 export const rootStackScreenOptions: NativeStackNavigationOptions =
@@ -318,6 +326,15 @@ export function AppStackScreens(Stack: RootStack, t: Translate) {
                     ...detailStackScreenOptions,
                     title: t('staffDaysOff.title'),
                     headerTitle: createNavigationHeaderTitle(t('staffDaysOff.title'), t('nav.eyebrow.workspace')),
+                }}
+            />
+            <Stack.Screen
+                name="StaffSupplies"
+                component={GuardedStaffSuppliesScreen}
+                options={{
+                    ...detailStackScreenOptions,
+                    title: t('supplies.title'),
+                    headerTitle: createNavigationHeaderTitle(t('supplies.title'), t('nav.eyebrow.workspace')),
                 }}
             />
             <Stack.Screen

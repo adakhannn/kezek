@@ -48,6 +48,11 @@ export type RootStackParamList = {
      * staffId: the card a day-off push names (kezek://days-off/<staffId>); absent = the current card.
      */
     StaffDaysOff: { staffId?: string } | undefined;
+    /**
+     * «Закупки» of the master (supplies CONTRACT §3, §5): the branch list to add to. staffId: the card a supplies
+     * push names (kezek://supplies/<staffId>); absent = the current card.
+     */
+    StaffSupplies: { staffId?: string } | undefined;
     /** Business management (screens/manage/catalog): the website's /dashboard/services, /branches, /settings. */
     ManageServices: ManageRouteParams;
     /** No serviceId: a new service. */
@@ -119,6 +124,15 @@ export type RootStackParamList = {
     ManageDaysOff: ManageRouteParams;
     /** The day-off log of one week (weekStart: a Monday; absent = the server's default, next week). */
     ManageDaysOffLog: ManageRouteParams & { weekStart?: string };
+    /**
+     * «Закупки» of a manager (supplies CONTRACT §3, the website's /dashboard/supplies). branchId (or branch, the
+     * ?branch= of kezek://manage-supplies/<bizId> from a push): the branch to open; absent = the server's default.
+     */
+    ManageSupplies: ManageRouteParams & { branchId?: string; branch?: string };
+    /** Finished purchases of one branch. */
+    ManageSuppliesHistory: ManageRouteParams & { branchId: string; branchName?: string };
+    /** One finished purchase. */
+    ManageSuppliesRound: ManageRouteParams & { roundId: string; title?: string };
 };
 
 export type MainTabParamList = {

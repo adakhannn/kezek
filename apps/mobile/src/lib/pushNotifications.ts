@@ -230,6 +230,20 @@ function dayOffUrl(bizId: string, staffId: unknown): string | null {
 }
 
 /**
+ * A supplies push ({ type: 'supplies', event, bizId, branchId, staffId? }, supplies CONTRACT §5). staffId is the
+ * recipient's own card for the master events (reminder_staff): «Закупки» as that card. Without it (items_out,
+ * reminder_managers, overdue) the manager's «Закупки» of that business, on the branch named. The event itself is
+ * not needed for the route, so an event of a newer server lands on the same screens.
+ */
+function suppliesUrl(bizId: string, branchId: unknown, staffId: unknown): string | null {
+    if (typeof staffId === 'string' && UUID.test(staffId)) return `kezek://supplies/${staffId}`;
+    if (!UUID.test(bizId)) return null;
+    return typeof branchId === 'string' && UUID.test(branchId)
+        ? `kezek://manage-supplies/${bizId}?branch=${branchId}`
+        : `kezek://manage-supplies/${bizId}`;
+}
+
+/**
  * The link of a tapped notification: a day-off push opens «Выходные» (day-off CONTRACT §5); a review request ({ type: 'review_request', bookingId, token })
  * opens its review screen, not the booking; a live queue push opens the queue (queue_joined) or the client's ticket; a
  * booking push ({ bookingId, type }) opens the booking, a tariff
@@ -256,6 +270,10 @@ export function bookingUrlFromNotification(response: Notifications.NotificationR
     }
     const bizId = typeof data?.bizId === 'string' ? data.bizId : '';
     if (data?.type === 'day_off') return dayOffUrl(bizId, (data as { staffId?: unknown }).staffId);
+    if (data?.type === 'supplies') {
+        const supplies = data as { branchId?: unknown; staffId?: unknown };
+        return suppliesUrl(bizId, supplies.branchId, supplies.staffId);
+    }
     if (UUID.test(bookingId)) return `kezek://booking/${bookingId}`;
     return data?.type === 'billing' && UUID.test(bizId) ? `kezek://billing/${bizId}` : null;
 }
@@ -297,6 +315,16 @@ export function subscribeToDayOffPushes(listener: () => void): () => void {
     const subscription = Notifications.addNotificationReceivedListener((notification) => {
         const data = notification?.request?.content?.data as { type?: unknown } | undefined;
         if (data?.type === 'day_off') listener();
+    });
+    return () => subscription.remove();
+}
+
+/** A supplies push that arrived while the app is open: the «Закупки» screens read their list again. */
+export function subscribeToSupplyPushes(listener: () => void): () => void {
+    if (typeof Notifications.addNotificationReceivedListener !== 'function') return () => undefined;
+    const subscription = Notifications.addNotificationReceivedListener((notification) => {
+        const data = notification?.request?.content?.data as { type?: unknown } | undefined;
+        if (data?.type === 'supplies') listener();
     });
     return () => subscription.remove();
 }

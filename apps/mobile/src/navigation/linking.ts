@@ -94,6 +94,21 @@ export const linking: LinkingOptions<RootStackParamList> = {
                     bizId: (bizId: string) => bizId,
                 },
             },
+            // Supplies pushes ({ type: 'supplies', event, bizId, branchId, staffId? }, supplies CONTRACT §5): the
+            // master's «Закупки» as the card the push names, or the manager's «Закупки» of that business and branch.
+            StaffSupplies: {
+                path: 'supplies/:staffId?',
+                parse: {
+                    staffId: (staffId: string) => staffId,
+                },
+            },
+            ManageSupplies: {
+                path: 'manage-supplies/:bizId',
+                parse: {
+                    bizId: (bizId: string) => bizId,
+                    branch: (branch: string) => branch,
+                },
+            },
             ReviewRequest: {
                 path: 'r/:token',
                 alias: ['review/:token'],
