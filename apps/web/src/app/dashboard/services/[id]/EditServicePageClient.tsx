@@ -5,6 +5,8 @@ import type { SpecialtySlug } from '@shared-client/rankings';
 
 import ServiceForm from '../ServiceForm';
 
+import { ServiceReturnReminderBlock } from './ServiceReturnReminderBlock';
+
 import { useLanguage } from '@/app/_components/i18n/LanguageProvider';
 import ServiceMastersEditor from '@/app/dashboard/services/[id]/ServiceMastersEditor';
 
@@ -27,11 +29,14 @@ export default function EditServicePageClient({
     branches,
     serviceBranchIds,
     businessAudience = 'all',
+    returnReminders = false,
 }: {
     svc: SvcForClient;
     branches: { id: string; name: string }[];
     serviceBranchIds: string[];
     businessAudience?: BusinessAudience;
+    /** RETURN_REMINDERS_ENABLED is on (the block still hides on a 503). */
+    returnReminders?: boolean;
 }) {
     const { t } = useLanguage();
 
@@ -79,6 +84,9 @@ export default function EditServicePageClient({
                     serviceBranchId={svc.branch_id}
                 />
             </div>
+
+            {/* Its own request, independent of the main form; nothing while the feature is off. */}
+            {returnReminders ? <ServiceReturnReminderBlock serviceId={svc.id} /> : null}
         </div>
     );
 }

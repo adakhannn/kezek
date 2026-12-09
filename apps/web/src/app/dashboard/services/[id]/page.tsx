@@ -4,6 +4,7 @@ import { notFound } from 'next/navigation';
 
 import EditServicePageClient from './EditServicePageClient';
 
+import { returnRemindersUiEnabled } from '@/app/_components/returnReminders/returnRemindersGate';
 import { LoadFailedNotice } from '@/components/LoadFailedNotice';
 import { getBizContextForManagers } from '@/lib/authBiz';
 import { logError, logWarn } from '@/lib/log';
@@ -110,6 +111,7 @@ export default async function EditServicePage({
             branches={branches || []}
             serviceBranchIds={Array.from(serviceBranchIds)}
             businessAudience={toBusinessAudience(bizRow?.audience)}
+            returnReminders={returnRemindersUiEnabled()}
         />
     );
 }

@@ -6,11 +6,13 @@ import { BusinessCoverSettingsForm } from './BusinessCoverSettingsForm';
 import { BusinessProfileSettingsForm } from './BusinessProfileSettingsForm';
 import { BusinessTimeZoneSettingsForm } from './BusinessTimeZoneSettingsForm';
 import { RankingOptOutSettingsForm } from './RankingOptOutSettingsForm';
+import { ReturnReminderSettingsForm } from './ReturnReminderSettingsForm';
 import { ReviewRequestSettingsForm } from './ReviewRequestSettingsForm';
 import { ShiftLocationSettingsForm } from './ShiftLocationSettingsForm';
 import { WalkInQueueSettingsForm } from './WalkInQueueSettingsForm';
 
 import { getServerLocale, getT } from '@/app/_components/i18n/server';
+import { returnRemindersUiEnabled } from '@/app/_components/returnReminders/returnRemindersGate';
 import { LoadFailedNotice } from '@/components/LoadFailedNotice';
 import { AlertBanner } from '@/components/ui/AlertBanner';
 import { PageHeader } from '@/components/ui/PageHeader';
@@ -72,6 +74,8 @@ export default async function BusinessSettingsPage() {
             <BusinessAudienceSettingsForm initial={toBusinessAudience(data?.audience)} />
             <RankingOptOutSettingsForm initial={data?.ranking_opt_out === true} />
             <ReviewRequestSettingsForm initial={data?.review_requests_enabled !== false} />
+            {/* Only with RETURN_REMINDERS_ENABLED on; reads its own route and still hides on a 503. */}
+            {returnRemindersUiEnabled() ? <ReturnReminderSettingsForm /> : null}
             <WalkInQueueSettingsForm initial={walkInQueue} />
             <BusinessContactSettingsForm
                 initial={{
