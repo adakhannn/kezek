@@ -119,11 +119,20 @@ function renderStep(step: React.ReactElement, seed: Seed = {}) {
 const SLOT_MORNING = { staff_id: 'st-1', branch_id: 'br-1', start_at: '2026-12-09T04:00:00Z', end_at: '2026-12-09T05:00:00Z' }; // 10:00 Bishkek
 const SLOT_EVENING = { staff_id: 'st-1', branch_id: 'br-1', start_at: '2026-12-09T12:00:00Z', end_at: '2026-12-09T13:00:00Z' }; // 18:00
 
+// The fixtures are fixed on 9 December 2026 and past days are not bookable: «today» is the morning of
+// 8 December. Only Date is faked; timers stay real so the screens' effects and animations run as usual.
+const TIMERS = ['hrtime', 'nextTick', 'performance', 'queueMicrotask', 'requestAnimationFrame', 'cancelAnimationFrame',
+    'requestIdleCallback', 'cancelIdleCallback', 'setImmediate', 'clearImmediate', 'setInterval', 'clearInterval',
+    'setTimeout', 'clearTimeout'] as const;
+
 beforeEach(() => {
+    jest.useFakeTimers({ now: new Date('2026-12-08T03:00:00Z'), doNotFake: [...TIMERS] });
     jest.clearAllMocks();
     mockParams = {};
     mockSlots = [];
 });
+
+afterEach(() => jest.useRealTimers());
 
 describe('the frame of a step', () => {
     test('ribbon progress «Шаг 2 из 3: Время», the salon · branch line, no footer «Назад»', async () => {
