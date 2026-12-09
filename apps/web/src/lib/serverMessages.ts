@@ -31,6 +31,9 @@ import { serverBusinessRu } from '@/app/_components/i18n/dictionaries/serverBusi
 import { serverCommonEn } from '@/app/_components/i18n/dictionaries/serverCommon.en';
 import { serverCommonKy } from '@/app/_components/i18n/dictionaries/serverCommon.ky';
 import { serverCommonRu } from '@/app/_components/i18n/dictionaries/serverCommon.ru';
+import { serverDayOffEn } from '@/app/_components/i18n/dictionaries/serverDayOff.en';
+import { serverDayOffKy } from '@/app/_components/i18n/dictionaries/serverDayOff.ky';
+import { serverDayOffRu } from '@/app/_components/i18n/dictionaries/serverDayOff.ru';
 import { serverQueueEn } from '@/app/_components/i18n/dictionaries/serverQueue.en';
 import { serverQueueKy } from '@/app/_components/i18n/dictionaries/serverQueue.ky';
 import { serverQueueRu } from '@/app/_components/i18n/dictionaries/serverQueue.ru';
@@ -42,10 +45,10 @@ export type ServerLocale = 'ru' | 'ky' | 'en';
 
 type Dictionary = Readonly<Record<string, string>>;
 
-const RU: Dictionary = { ...serverCommonRu, ...serverAuthRu, ...serverBookingRu, ...serverStaffRu, ...serverBusinessRu, ...serverAdminRu, ...serverBillingRu, ...serverQueueRu };
+const RU: Dictionary = { ...serverCommonRu, ...serverAuthRu, ...serverBookingRu, ...serverStaffRu, ...serverBusinessRu, ...serverAdminRu, ...serverBillingRu, ...serverQueueRu, ...serverDayOffRu };
 const TRANSLATIONS: Record<'ky' | 'en', Dictionary> = {
-    ky: { ...serverCommonKy, ...serverAuthKy, ...serverBookingKy, ...serverStaffKy, ...serverBusinessKy, ...serverAdminKy, ...serverBillingKy, ...serverQueueKy },
-    en: { ...serverCommonEn, ...serverAuthEn, ...serverBookingEn, ...serverStaffEn, ...serverBusinessEn, ...serverAdminEn, ...serverBillingEn, ...serverQueueEn },
+    ky: { ...serverCommonKy, ...serverAuthKy, ...serverBookingKy, ...serverStaffKy, ...serverBusinessKy, ...serverAdminKy, ...serverBillingKy, ...serverQueueKy, ...serverDayOffKy },
+    en: { ...serverCommonEn, ...serverAuthEn, ...serverBookingEn, ...serverStaffEn, ...serverBusinessEn, ...serverAdminEn, ...serverBillingEn, ...serverQueueEn, ...serverDayOffEn },
 };
 
 /** All server messages by locale, for the dictionary test. */

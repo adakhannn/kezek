@@ -1,14 +1,17 @@
 import { serverStaffRu } from '@/app/_components/i18n/dictionaries/serverStaff.ru';
 import { createErrorResponse, createSuccessResponse, withErrorHandler } from '@/lib/apiErrorHandler';
 import { getStaffContextForRequest } from '@/lib/authBiz';
+import { dayOffPicksEnabled } from '@/lib/dayOff/dayOffConfig';
 import { validDate } from '@/lib/scheduling/model';
+import { withTimeOffKind } from '@/lib/scheduling/timeOffServer';
 import { withLocalizedMessages } from '@/lib/serverMessages';
 import { getServiceClient } from '@/lib/supabaseService';
 
 /**
  * The signed-in master's own active absences overlapping [from, to]. RLS lets only managers read
  * staff_time_off, so the app's schedule (dated rules while the explicit model is off) could not show
- * a day the shift screen already calls a day off. Dates only: the reason stays with the manager.
+ * a day the shift screen already calls a day off. Dates and kind (absence | day_off) only: the reason
+ * stays with the manager. kind is read once the day-off migration is applied (DAY_OFF_PICKS_ENABLED).
  */
 export const GET = withLocalizedMessages(async function GET(request: Request) {
     return withErrorHandler('StaffMeTimeOff', async () => {
@@ -21,7 +24,7 @@ export const GET = withLocalizedMessages(async function GET(request: Request) {
         }
         const context = await getStaffContextForRequest(request, 'StaffMeTimeOff');
         const { data, error } = await getServiceClient().from('staff_time_off')
-            .select('date_from,date_to')
+            .select(dayOffPicksEnabled() ? 'date_from,date_to,kind' : 'date_from,date_to')
             .eq('staff_id', context.staffId)
             .eq('biz_id', context.bizId)
             .is('cancelled_at', null)
@@ -30,6 +33,6 @@ export const GET = withLocalizedMessages(async function GET(request: Request) {
             .order('date_from', { ascending: true })
             .limit(100);
         if (error) throw error;
-        return createSuccessResponse({ items: data ?? [] });
+        return createSuccessResponse({ items: ((data ?? []) as unknown as Array<Record<string, unknown>>).map(withTimeOffKind) });
     });
 });

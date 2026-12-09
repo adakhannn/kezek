@@ -6,16 +6,48 @@ import { validDate } from './model';
 
 import { createErrorResponse, createSuccessResponse, featureDisabledResponse, handleApiError } from '@/lib/apiErrorHandler';
 import { BizAccessError, getBizContextForManagers } from '@/lib/authBiz';
+import { dayOffPicksEnabled } from '@/lib/dayOff/dayOffConfig';
+import { mapAbsenceResult, mapReleaseResult } from '@/lib/dayOff/dayOffMappers';
+import { callDayOff, type DayOffDb } from '@/lib/dayOff/dayOffService';
+import { scheduleDayOffNotifications } from '@/lib/notifications/dayOffNotificationOutbox';
 import { getServiceClient } from '@/lib/supabaseService';
+
+type Service = ReturnType<typeof getServiceClient>;
 
 const uuid = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
 
+/** The columns of a time-off item; `kind` exists once the day-off migration is applied (DAY_OFF_PICKS_ENABLED). */
+const ITEM_COLUMNS = 'id,date_from,date_to,reason,created_at,cancelled_at';
+const ITEM_COLUMNS_WITH_KIND = `${ITEM_COLUMNS},kind`;
+
+export type TimeOffKind = 'absence' | 'day_off';
+
+/** A time-off item of the manager API: every row carries `kind` (day-off CONTRACT §4, §6). */
+export type TimeOffItem = {
+    id: string; date_from: string; date_to: string; reason: string | null; created_at: string; cancelled_at: string | null;
+    kind: TimeOffKind;
+};
+
+/** Adds `kind` to a row read before the day-off feature (every such row is an absence). */
+export function withTimeOffKind<T extends Record<string, unknown>>(row: T): T & { kind: TimeOffKind } {
+    return { ...row, kind: row.kind === 'day_off' ? 'day_off' : 'absence' };
+}
+
+/**
+ * Manager absences of one master: GET (list), POST (vacation / sick day / other), PATCH (cancel).
+ * With the day-off picks on (DAY_OFF_PICKS_ENABLED), POST goes through create_staff_absence (the group
+ * rule: 409 day_off_occupied / day_off_overlap, confirmOverRule) and PATCH of a picked day off goes
+ * through release_day_off, so old app builds keep working (R4). Off: the queries of before the feature;
+ * items only gain kind 'absence'.
+ */
 export async function staffTimeOffHttp(request: Request, staffId: string) {
     if (!explicitSchedulingEnabled()) return featureDisabledResponse('Новая модель расписаний ещё не включена.');
     try {
         if (!uuid.test(staffId)) return createErrorResponse('not_found', 'Сотрудник не найден.', undefined, 404);
         const context = await getBizContextForManagers();
         const service = getServiceClient();
+        const dayOff = dayOffPicksEnabled();
+        const columns = dayOff ? ITEM_COLUMNS_WITH_KIND : ITEM_COLUMNS;
         const { data: staff, error: staffError } = await service.from('staff').select('id')
             .eq('id', staffId).eq('biz_id', context.bizId).eq('is_active', true).maybeSingle();
         if (staffError) throw staffError;
@@ -23,54 +55,71 @@ export async function staffTimeOffHttp(request: Request, staffId: string) {
         const { data: business, error: businessError } = await service.from('businesses').select('tz')
             .eq('id', context.bizId).single();
         if (businessError) throw businessError;
-        const today = formatInTimeZone(new Date(), resolveBusinessTimeZone(business?.tz), 'yyyy-MM-dd');
+        const zone = resolveBusinessTimeZone(business?.tz);
+        const today = formatInTimeZone(new Date(), zone, 'yyyy-MM-dd');
 
         if (request.method === 'GET') {
             const { data, error } = await service.from('staff_time_off')
-                .select('id,date_from,date_to,reason,created_at,cancelled_at')
+                .select(columns)
                 .eq('staff_id', staffId).eq('biz_id', context.bizId)
                 .order('date_from', { ascending: false }).limit(100);
             if (error) throw error;
-            return createSuccessResponse({ today, items: data || [] });
+            const items = ((data || []) as unknown as Array<Record<string, unknown>>).map(withTimeOffKind);
+            return createSuccessResponse({ today, items });
         }
 
         const body: unknown = await request.json();
         if (!body || typeof body !== 'object') return createErrorResponse('invalid', 'Проверьте данные отсутствия.', undefined, 400);
         if (request.method === 'POST') {
-            const input = body as { from?: unknown; to?: unknown; reason?: unknown };
+            const input = body as { from?: unknown; to?: unknown; reason?: unknown; confirmOverRule?: unknown; kind?: unknown };
             if (typeof input.from !== 'string' || typeof input.to !== 'string' ||
                 !validDate(input.from) || !validDate(input.to) || input.from < today || input.to < input.from ||
                 (Date.parse(input.to) - Date.parse(input.from)) / 86400000 > 365 ||
-                (input.reason != null && (typeof input.reason !== 'string' || input.reason.length > 240))) {
+                (input.reason != null && (typeof input.reason !== 'string' || input.reason.length > 240)) ||
+                (dayOff && ('kind' in input || (input.confirmOverRule != null && typeof input.confirmOverRule !== 'boolean')))) {
                 return createErrorResponse('invalid', 'Проверьте даты и комментарий (не более 240 символов).', undefined, 400);
+            }
+            const reason = typeof input.reason === 'string' ? input.reason.trim() || null : null;
+            if (dayOff) {
+                const db = service as unknown as DayOffDb;
+                const result = await callDayOff(db, 'create_staff_absence', {
+                    p_actor: context.userId, p_biz: context.bizId, p_staff: staffId, p_from: input.from, p_to: input.to,
+                    p_reason: reason, p_confirm_over_rule: input.confirmOverRule === true,
+                }, { scope: 'StaffTimeOff', timeZone: async () => zone, absence: true }, mapAbsenceResult);
+                if (!result.ok) return result.response;
+                return createSuccessResponse(result.data);
             }
             const { data, error } = await service.from('staff_time_off').insert({
                 staff_id: staffId, biz_id: context.bizId, date_from: input.from, date_to: input.to,
-                reason: typeof input.reason === 'string' ? input.reason.trim() || null : null,
-                created_by: context.userId,
-            }).select('id,date_from,date_to,reason,created_at,cancelled_at').single();
+                reason, created_by: context.userId,
+            }).select(ITEM_COLUMNS).single();
             if (error) throw error;
-            return createSuccessResponse(data);
+            return createSuccessResponse({ ...withTimeOffKind(data as Record<string, unknown>), overRuleDays: [] });
         }
 
         if (request.method === 'PATCH') {
             const input = body as { id?: unknown };
             if (typeof input.id !== 'string' || !uuid.test(input.id)) return createErrorResponse('invalid', 'Не указано отсутствие.', undefined, 400);
-            const { data: existing, error: existingError } = await service.from('staff_time_off')
-                .select('id,date_from,cancelled_at').eq('id', input.id).eq('staff_id', staffId)
+            const { data: existingRow, error: existingError } = await service.from('staff_time_off')
+                .select(dayOff ? 'id,date_from,cancelled_at,kind' : 'id,date_from,cancelled_at').eq('id', input.id).eq('staff_id', staffId)
                 .eq('biz_id', context.bizId).maybeSingle();
             if (existingError) throw existingError;
+            const existing = existingRow as unknown as { id: string; date_from: string; cancelled_at: string | null; kind?: string } | null;
             if (!existing) return createErrorResponse('not_found', 'Отсутствие не найдено.', undefined, 404);
             if (existing.cancelled_at) return createErrorResponse('conflict', 'Отсутствие уже отменено. Обновите страницу.', undefined, 409);
             if (existing.date_from < today) return createErrorResponse('invalid', 'Начавшееся отсутствие нельзя отменить целиком.', undefined, 400);
+            if (dayOff && existing.kind === 'day_off') {
+                const released = await releasePickedDayOff(service, context, existing.id, zone);
+                if (released) return released;
+            }
             const { data, error } = await service.from('staff_time_off')
                 .update({ cancelled_at: new Date().toISOString(), cancelled_by: context.userId })
                 .eq('id', input.id).eq('staff_id', staffId).eq('biz_id', context.bizId)
                 .is('cancelled_at', null)
-                .select('id,date_from,date_to,reason,created_at,cancelled_at').maybeSingle();
+                .select(columns).maybeSingle();
             if (error) throw error;
             if (!data) return createErrorResponse('conflict', 'Отсутствие уже изменено. Обновите страницу.', undefined, 409);
-            return createSuccessResponse(data);
+            return createSuccessResponse(withTimeOffKind(data as unknown as Record<string, unknown>));
         }
         return createErrorResponse('invalid', 'Метод не поддерживается.', undefined, 405);
     } catch (error) {
@@ -84,4 +133,31 @@ export async function staffTimeOffHttp(request: Request, staffId: string) {
         if (message.includes('SCHEDULE_INVALID')) return createErrorResponse('invalid', 'Не удалось изменить отсутствие. Обновите страницу.', undefined, 400);
         return handleApiError(error, 'StaffTimeOff', 'Не удалось изменить отсутствие. Изменения не применены.');
     }
+}
+
+/**
+ * R4: an old app build cancels a picked day off with PATCH; the claim is released as the manager's
+ * «Снять выходной» (logged, the master and colleagues notified) and the response keeps the time-off
+ * shape. null = cancel the row directly: the claim is already gone or the business turned the setting
+ * off (the sync trigger then closes the claim). Any other refusal is answered as it is.
+ */
+async function releasePickedDayOff(service: Service, context: { userId: string; bizId: string }, timeOffId: string, zone: string) {
+    const { data: claim, error: claimError } = await service.from('staff_day_off_claims').select('id')
+        .eq('time_off_id', timeOffId).eq('biz_id', context.bizId).eq('status', 'active').maybeSingle();
+    if (claimError) throw claimError;
+    if (!claim?.id) return null;
+    const result = await callDayOff(service as unknown as DayOffDb, 'release_day_off',
+        { p_actor: context.userId, p_biz: context.bizId, p_claim: claim.id },
+        { scope: 'StaffTimeOff', timeZone: async () => zone }, mapReleaseResult);
+    if (!result.ok) {
+        const answer = await result.response.clone().json().catch(() => null) as { error?: string } | null;
+        if (answer?.error === 'day_off_disabled' || answer?.error === 'not_found') return null;
+        return result.response;
+    }
+    scheduleDayOffNotifications();
+    const { data, error } = await service.from('staff_time_off').select(ITEM_COLUMNS_WITH_KIND)
+        .eq('id', timeOffId).eq('biz_id', context.bizId).maybeSingle();
+    if (error) throw error;
+    if (!data) return createErrorResponse('conflict', 'Отсутствие уже изменено. Обновите страницу.', undefined, 409);
+    return createSuccessResponse(withTimeOffKind(data as unknown as Record<string, unknown>));
 }

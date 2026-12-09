@@ -1,6 +1,6 @@
 # API бизнес-процессов, расписаний и пакетов
 
-Статус: справочник реализации; статическая сверка **1 ноября 2026**. Ответственная роль: разработчик API бизнес-кабинета. Здесь описаны 48 METHOD/path, дополняющие [STAFF_AND_FINANCE](STAFF_AND_FINANCE.md), [BOOKING_AND_CATALOG](BOOKING_AND_CATALOG.md) и [AUTH_AND_INTEGRATIONS](AUTH_AND_INTEGRATIONS.md). Полный список явных route exports — [ROUTE_CATALOG](ROUTE_CATALOG.md); вход в документацию — [API-карта](../../API_DOCUMENTATION.md).
+Статус: справочник реализации; статическая сверка **1 ноября 2026**. Ответственная роль: разработчик API бизнес-кабинета. Здесь описаны 59 METHOD/path, дополняющие [STAFF_AND_FINANCE](STAFF_AND_FINANCE.md), [BOOKING_AND_CATALOG](BOOKING_AND_CATALOG.md) и [AUTH_AND_INTEGRATIONS](AUTH_AND_INTEGRATIONS.md). Полный список явных route exports — [ROUTE_CATALOG](ROUTE_CATALOG.md); вход в документацию — [API-карта](../../API_DOCUMENTATION.md).
 
 Сверены файлы route, вызываемые HTTP/helpers/services и схемы. SQL приведён как определение в репозитории; его применение на сервере не проверено. Первичная сверка 1 ноября не запускала приложение/DB/тесты. Для обновлённого ниже Close 10 ноября выполнены локальные API-тесты и изолированные SQL-регрессии на синтетических данных; live/deployment не проверялись. Это не runtime-верификация окружения и не закрытие [инженерных рисков](../ENGINEERING_FINDINGS.md). WEB-кампания остаётся закрытой, автоматизация PAUSED; границы работы — [handoff](../WEB_AGENT_HANDOFF.md).
 
@@ -15,6 +15,7 @@
 - [Заявки на бизнес и роли](#заявки-на-бизнес-и-роли)
 - [Обработка заявок и администраторы филиала](#обработка-заявок-и-администраторы-филиала)
 - [Живая очередь: ресепшен](#живая-очередь-ресепшен)
+- [Выходные мастеров](#выходные-мастеров)
 
 ## Общие соглашения
 
@@ -396,7 +397,7 @@ SQL `read_staff_schedule` дополнительно проверяет поря
 | --- | --- |
 | Доступ/вход | Staff cookie сайта или Bearer приложения через [getStaffContextForRequest](../../apps/web/src/lib/authBiz.ts); карточка — как у `/api/staff/me/schedule` |
 | Запрос | `from`, `to` — YYYY-MM-DD, from <= to; иначе 400 validation |
-| Успех | `data.items`: до 100 активных (не отменённых) отсутствий мастера, пересекающих диапазон, только `date_from`, `date_to`; причина не отдаётся |
+| Успех | `data.items`: до 100 активных (не отменённых) отсутствий мастера, пересекающих диапазон, только `date_from`, `date_to`, `kind` (`absence` — отпуск/больничный/другое, `day_off` — выбранный или назначенный выходной); причина не отдаётся. Пока `DAY_OFF_PICKS_ENABLED` выключен, колонка не читается и `kind` всегда `absence` |
 | Ошибки | 400 validation; ошибки staff-контекста; прочее — handleApiError |
 | Эффекты | Только чтение через service client: RLS `staff_time_off` открыта лишь руководителям. Работает и при выключенной явной модели расписаний: приложение показывает эти дни в «Моём расписании» как отсутствие, как экран смены называет их выходным |
 
@@ -451,7 +452,7 @@ RPC проверяет actor, активность staff/филиала, буд�
 | Часть | Контракт |
 | --- | --- |
 | Доступ/вход | Manager direct с явным BizAccessError catch; корректный UUID staffId и активный staff текущего бизнеса; query не читается |
-| Успех | `data: { today, items }`; today в timezone бизнеса, до 100 строк по date_from убыванию; поля id,date_from,date_to,reason,created_at,cancelled_at |
+| Успех | `data: { today, items }`; today в timezone бизнеса, до 100 строк по date_from убыванию; поля id,date_from,date_to,reason,created_at,cancelled_at,kind (`absence` \| `day_off`; при выключенном `DAY_OFF_PICKS_ENABLED` — всегда `absence`, колонка не читается) |
 | Ошибки | 503 выключено; 401/403 контекста; 404 неверный ID/нет активного staff; прочие ошибки через handleApiError |
 | Ограничения | Включает отменённые отсутствия; cursor/page нет, полная история не обещается |
 
@@ -464,9 +465,9 @@ RPC проверяет actor, активность staff/филиала, буд�
 | Часть | Контракт |
 | --- | --- |
 | Доступ | Как GET time-off |
-| Body | from/to — существующие YYYY-MM-DD; from >= сегодня бизнеса, to >= from, разница <=365 дней; optional reason string/null, длина <=240; причина trim, пустая становится null |
-| Успех | `data` — созданная строка с полями GET; записывается created_by=userId |
-| Ошибки | 400 invalid для входа/SCHEDULE_INVALID; 409 conflict для SCHEDULE_BOOKING_CONFLICT/SCHEDULE_ABSENCE_OVERLAP; общие 503/401/403/404 и неожиданные ошибки как GET |
+| Body | from/to — существующие YYYY-MM-DD; from >= сегодня бизнеса, to >= from, разница <=365 дней; optional reason string/null, длина <=240; причина trim, пустая становится null. С `DAY_OFF_PICKS_ENABLED`: optional `confirmOverRule` boolean; ключ `kind` — 400 invalid (выходные ставятся только через `/api/dashboard/days-off`) |
+| Успех | `data` — созданная строка с полями GET (включая `kind: "absence"`) и `overRuleDays: string[]` — дни, назначенные сверх правила «один отдыхающий в группе филиалов» (без флага — всегда `[]`); записывается created_by=userId. С флагом запись идёт через RPC `create_staff_absence` (при выключенной настройке бизнеса это прежняя вставка) |
+| Ошибки | 400 invalid для входа/SCHEDULE_INVALID; 409 conflict для SCHEDULE_BOOKING_CONFLICT/SCHEDULE_ABSENCE_OVERLAP; с флагом и включённой настройкой — 409 `day_off_overlap` (`details.days: ["YYYY-MM-DD"]` — выбранные выходные мастера в диапазоне) и 409 `day_off_occupied` (`details.days: [{ date, occupants }]`; повторить с `confirmOverRule: true`); общие 503/401/403/404 и неожиданные ошибки как GET |
 
 В HTTP нет строгого запрета неизвестных полей. Проверка пересечений bookings/отсутствий делегирована БД; catch только отображает её маркеры. Источники: [route](../../apps/web/src/app/api/staff/[id]/time-off/route.ts), [handler](../../apps/web/src/lib/scheduling/timeOffServer.ts), [validDate](../../apps/web/src/lib/scheduling/model.ts).
 
@@ -479,7 +480,7 @@ RPC проверяет actor, активность staff/филиала, буд�
 | Доступ/вход | Как GET; JSON `id` UUID существующего отсутствия. Это отмена, не редактирование дат |
 | Успех | `data` — строка после записи cancelled_at/cancelled_by; update повторно фильтрует staffId,bizId и cancelled_at IS NULL |
 | Ошибки | 400 invalid при ID или date_from < today; 404 нет отсутствия; 409 уже отменено/конкурентно изменено; остальные как POST |
-| Эффекты | История сохраняется; отсутствие с date_from == today отменять код разрешает, ограничение использует строго < today |
+| Эффекты | История сохраняется; отсутствие с date_from == today отменять код разрешает, ограничение использует строго < today. R4: с `DAY_OFF_PICKS_ENABLED` строка `kind = day_off` снимается через RPC `release_day_off` (как «Снять выходной» руководителя: журнал, уведомления мастеру и коллегам), форма ответа та же; отказы RPC (например 409 `day_off_past`) отдаются как в [выходных мастеров](#выходные-мастеров). Если активной заявки уже нет или настройка бизнеса выключена, строка отменяется напрямую, а триггер закрывает заявку. Старые сборки приложения продолжают работать |
 
 Источники: [route](../../apps/web/src/app/api/staff/[id]/time-off/route.ts), [handler](../../apps/web/src/lib/scheduling/timeOffServer.ts).
 
@@ -804,3 +805,147 @@ biz_id не в формате UUID отклоняется 400 invalid_input до
 | Что | «Позвать следующего»: первый ожидающий талон мастера сегодня, как `call` |
 | Успех | `data: { entry, changed, moved, conflict, released }`: `entry` — вид талона для салона (`id, status, close_reason, booking_id, biz_id, branch_id, staff_id, queue_day, start_at, end_at, eta_start, position, people_ahead, joined_at, called_at, serving_at, closed_at, services[], origin, call_count, client_id, booking_status, client_name, client_phone`); `changed: false` — переход уже был (повтор безопасен); `moved` — запись перенесена на «сейчас»; `conflict` — запись, которая мешает позвать раньше (4.3): `{ booking_id, start_at, end_at, walk_in, client_name }`; `released` — «Готово» освободило запись, оставшуюся в будущем |
 | Ошибки | 401/403; 404 мастер другого бизнеса; 409 `walk_in_queue_empty`; ошибки очереди |
+
+## Выходные мастеров
+
+Мастера сами выбирают выходной на следующую неделю (не больше одного отдыхающего в день в группе связанных филиалов), руководитель назначает, снимает и оставляет «сверх правила». Контракт реализации — day-off CONTRACT §4 (P0), SQL — [20261224090000](../../supabase/migrations/20261224090000_staff_day_off.sql), [20261224090100](../../supabase/migrations/20261224090100_staff_day_off_rpcs.sql); типы ответа — [@shared-client/dayOff](../../packages/shared-client/src/dayOff.ts).
+
+Общее для всех маршрутов раздела:
+
+- **Шлюзы по порядку.** 1) `SCHEDULE_V2_ENABLED` и `DAY_OFF_PICKS_ENABLED === 'true'`, иначе 503 `service_unavailable` («Выбор выходных пока недоступен.») **до** auth. 2) Настройка бизнеса `day_off_settings.enabled`, иначе 403 `day_off_disabled` — для маршрутов мастера и записей руководителя; доска руководителя, журнал и настройки читаются и при выключенной настройке (чтобы владелец мог её включить, `PUT …/settings` тоже работает).
+- **Доступ.** Мастер — [getStaffContextForRequest](../../apps/web/src/lib/authBiz.ts) (cookie сайта или Bearer приложения, карточка из `X-Kezek-Staff-Id`); руководитель — [getBizContextForManagers](../../apps/web/src/lib/authBiz.ts) (текущий бизнес). SQL повторно проверяет актора.
+- **Ответы.** Успех — `{ ok: true, data }` в camelCase; ошибка — `{ ok: false, error, message, details? }`, `details` в camelCase, `message` на языке запроса. Каждый ответ несёт `Cache-Control: private, no-store`. Записи (POST/PUT) — limiter `normal`.
+- **Повтор.** На `DAY_OFF_STALE` (группа филиалов изменилась между блокировками) маршрут один раз повторяет RPC в новой транзакции; второй STALE — 409 `day_off_stale`.
+- **Уведомления.** После успешной команды руководителя или отмены мастером worker outbox отправляет поставленные уведомления сразу после ответа; остальное досылает cron `booking-notifications`.
+
+Коды ошибок RPC → HTTP:
+
+| RPC | HTTP | `error` | `details` |
+| --- | --- | --- | --- |
+| флаг выключен | 503 | `service_unavailable` | — |
+| `DAY_OFF_DISABLED` | 403 | `day_off_disabled` | — |
+| `DAY_OFF_FORBIDDEN` | 403 | `forbidden` | — |
+| `DAY_OFF_NOT_FOUND` | 404 | `not_found` | — |
+| `DAY_OFF_INVALID` / неверное тело | 400 | `validation` | — |
+| `DAY_OFF_MODE_FIXED` | 403 | `day_off_mode_fixed` | `{ mode, quota }` |
+| `DAY_OFF_PAST` | 409 | `day_off_past` | — |
+| `DAY_OFF_FROZEN` | 409 | `day_off_frozen` | `{ freezesAt }` |
+| `DAY_OFF_NOT_OPEN` | 409 | `day_off_not_open` | `{ opensAt }` |
+| `DAY_OFF_NOT_WORKING_DAY` | 409 | `day_off_not_working_day` | `{ source }` |
+| `DAY_OFF_QUOTA` | 409 | `day_off_quota` | `{ quota, used, weekStart }` |
+| `DAY_OFF_TAKEN` | 409 | `day_off_taken` | `{ occupants }` |
+| `DAY_OFF_HAS_BOOKINGS` | 409 | `day_off_has_bookings` | `{ bookings: [{ id, startAt, endAt, serviceName, clientName }] }` |
+| `DAY_OFF_STALE` после повтора | 409 | `day_off_stale` | — |
+| `55P03` / `40001` | 503 | `day_off_busy` | — |
+| прочее | 500 | `internal` (логируется без данных) | — |
+
+### GET `/api/staff/me/days-off`
+
+<!-- api-contract: GET /api/staff/me/days-off -->
+
+| Часть | Контракт |
+| --- | --- |
+| Доступ | Мастер (карточка запроса); шлюзы 1 и 2 |
+| Успех | `data: DayOffMasterBoard` — `{ enabled, mode, quotaPerWeek, window, weeks: [W, W+1] }`; неделя `{ weekStart, editable, used, group, days[7] }`, ячейка `{ date, isoWeekday, state, occupants, mine, bookingsCount, canPick, canCancel }`. Причина отсутствия не отдаётся |
+| Ошибки | 503; 403 `day_off_disabled`; 401/403/400 карточки; 403 `forbidden`; 404 `not_found` |
+
+### POST `/api/staff/me/days-off`
+
+<!-- api-contract: POST /api/staff/me/days-off -->
+
+| Часть | Контракт |
+| --- | --- |
+| Вход | JSON strict `{ "date": "YYYY-MM-DD" }`; другие ключи (в том числе `force`) — 400 `validation` |
+| Успех | 201 `data: DayOffClaimResult` `{ claimId, date, repeat, forced, frozen, groupBranchIds }`; 200, если этот день уже выбран (`repeat: true`) |
+| Ошибки | 400; 403 `day_off_disabled`, `day_off_mode_fixed`; 409 `day_off_past`, `day_off_frozen`, `day_off_not_open`, `day_off_not_working_day`, `day_off_quota`, `day_off_taken`, `day_off_has_bookings`, `day_off_stale`; 503 `day_off_busy`; 429 |
+
+### POST `/api/staff/me/days-off/[id]/cancel`
+
+<!-- api-contract: POST /api/staff/me/days-off/[id]/cancel -->
+
+| Часть | Контракт |
+| --- | --- |
+| Вход | `id` — UUID заявки (claim) мастера; тело пустое или `{}` |
+| Успех | `data: { claimId, date }`; коллегам группы уходит «Освободился выходной», если неделя ещё открыта |
+| Ошибки | 404 `not_found` (чужая, снятая или неверный id); 409 `day_off_frozen`, `day_off_not_open`; 403 `day_off_disabled`; 400; 429 |
+
+### GET `/api/dashboard/days-off`
+
+<!-- api-contract: GET /api/dashboard/days-off -->
+
+| Часть | Контракт |
+| --- | --- |
+| Вход | `weekStart` — понедельник в диапазоне W−1 … W+1 по `businesses.tz`, по умолчанию W+1; иначе 400 `validation` («Неделя должна начинаться с понедельника.») |
+| Успех | `data: DayOffTeamBoard` — `{ enabled, settings, window, weekStart, frozen, groups, conflicts, staff }`; у занятых дней `occupants[].claimId`. Работает при выключенной настройке |
+| Ошибки | 503; 400; 401/403 контекста |
+
+### POST `/api/dashboard/days-off`
+
+<!-- api-contract: POST /api/dashboard/days-off -->
+
+| Часть | Контракт |
+| --- | --- |
+| Вход | JSON strict `{ "staffId": uuid, "date": "YYYY-MM-DD", "force"?: boolean }`; `force: true` — сверх правила группы и/или лимита, только после явного подтверждения (записи, нерабочий и прошедший день не форсируются) |
+| Успех | 201 / 200 (`repeat`) `data: DayOffClaimResult`; мастеру — «Вам поставили выходной», в закрытой неделе ещё и другим руководителям |
+| Ошибки | 400; 403 `day_off_disabled`, `forbidden`; 404; 409 `day_off_past`, `day_off_not_working_day`, `day_off_quota`, `day_off_taken`, `day_off_has_bookings`, `day_off_stale`; 503 `day_off_busy`; 429 |
+
+### POST `/api/dashboard/days-off/[id]/cancel`
+
+<!-- api-contract: POST /api/dashboard/days-off/[id]/cancel -->
+
+| Часть | Контракт |
+| --- | --- |
+| Вход | `id` — UUID активной заявки бизнеса; тело пустое или `{}` |
+| Успех | `data: { claimId, date }`; запись в журнал, уведомления мастеру (и в закрытой неделе — руководителям), коллегам — «освободился» в открытой W+1 |
+| Ошибки | 404 `not_found`; 409 `day_off_past`; 403 `day_off_disabled`, `forbidden`; 400; 429 |
+
+### POST `/api/dashboard/days-off/[id]/keep`
+
+<!-- api-contract: POST /api/dashboard/days-off/[id]/keep -->
+
+| Часть | Контракт |
+| --- | --- |
+| Что | «Оставить сверх правила»: заявка становится `forced`, её места в группе освобождаются, конфликт уходит из списка; журнал `kept_over_rule` |
+| Успех | `data: { claimId }` |
+| Ошибки | 404 `not_found`; 403 `day_off_disabled`, `forbidden`; 400; 429 |
+
+### GET `/api/dashboard/days-off/log`
+
+<!-- api-contract: GET /api/dashboard/days-off/log -->
+
+| Часть | Контракт |
+| --- | --- |
+| Вход | `weekStart` — понедельник (по умолчанию W+1); `before` — курсор (id записи, целое > 0) |
+| Успех | `data: { items: DayOffLogItem[], nextBefore: number \| null }`, по 50 записей, новые первыми; `{ id, at, action, staffId, staffName, day, actorName, actorIsManager, frozen, forced }` (`actorName: null` — система) |
+| Ошибки | 503; 400; 401/403 контекста |
+
+### GET `/api/dashboard/days-off/settings`
+
+<!-- api-contract: GET /api/dashboard/days-off/settings -->
+
+| Часть | Контракт |
+| --- | --- |
+| Успех | `data: DayOffSettings` `{ enabled, opensAt: "10:00", defaultMode: "fixed" \| "pick", defaultQuota }`; бизнес без сохранённых настроек — `{ enabled: false, opensAt: "10:00", defaultMode: "fixed", defaultQuota: 1 }` |
+| Ошибки | 503; 401/403 контекста; 500 |
+
+### PUT `/api/dashboard/days-off/settings`
+
+<!-- api-contract: PUT /api/dashboard/days-off/settings -->
+
+| Часть | Контракт |
+| --- | --- |
+| Вход | JSON strict, хотя бы один ключ: `{ enabled?: boolean, defaultMode?: "fixed" \| "pick", defaultQuota?: 0..7 }`; отсутствующий ключ не меняется; `opensAt` в v1 не задаётся |
+| Успех | `data: DayOffSettings` после записи; изменение пишется в журнал |
+| Ошибки | 400; 403 `forbidden`; 404; 429 |
+
+### PUT `/api/dashboard/days-off/profile`
+
+<!-- api-contract: PUT /api/dashboard/days-off/profile -->
+
+| Часть | Контракт |
+| --- | --- |
+| Вход | JSON strict `{ staffIds: uuid[1..200] (без повторов), mode?: "fixed" \| "pick" \| null, quotaPerWeek?: 0..7 \| null }`, хотя бы один из mode/quotaPerWeek; отсутствующий ключ — без изменений, `null` — значение бизнеса по умолчанию |
+| Успех | `data: { updated }` — число мастеров в списке |
+| Ошибки | 400 `validation` («Укажите режим…»); 403 `day_off_disabled`, `forbidden`; 404 (мастер не из бизнеса); 429 |
+
+Источники: [routes](../../apps/web/src/app/api/dashboard/days-off/route.ts), [HTTP](../../apps/web/src/lib/dayOff/dayOffHttp.ts), [service](../../apps/web/src/lib/dayOff/dayOffService.ts), [mappers](../../apps/web/src/lib/dayOff/dayOffMappers.ts), [уведомления](../../apps/web/src/lib/notifications/dayOffNotificationOutbox.ts), [тесты](../../apps/web/src/__tests__/lib/dayOff/dayOffRoutes.test.ts).
