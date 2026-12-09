@@ -41,12 +41,3 @@ export function promotionPeriod(promotion: BusinessPagePromotion, t: Translate):
         to: formatPromotionDate(promotion.valid_to) ?? t('parity.promotions.validPeriod.to'),
     });
 }
-
-export type PromotionTone = 'visits' | 'referral' | 'discount' | 'other';
-
-export function promotionTone(type: string): PromotionTone {
-    if (type === 'free_after_n_visits') return 'visits';
-    if (type === 'referral_free' || type === 'referral_discount_50') return 'referral';
-    if (type === 'first_visit_discount' || type === 'birthday_discount') return 'discount';
-    return 'other';
-}

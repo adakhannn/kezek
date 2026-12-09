@@ -4,15 +4,15 @@
  */
 import React from 'react';
 import { QueryClientProvider } from '@tanstack/react-query';
-import { render, screen } from '@testing-library/react-native';
+import { render, renderHook, screen, waitFor } from '@testing-library/react-native';
 import * as SecureStore from 'expo-secure-store';
 
 import { createTranslate, LanguageProvider } from '../../i18n';
 import { setRequestLocale } from '../../i18n/locale';
 import { LOCALE_STORAGE_KEY } from '../../i18n/localeStorage';
 import { supabase } from '../../lib/supabase';
-import BookingStep2Service from '../../screens/booking/BookingStep2Service';
 import { describePromotion } from '../../screens/booking/bookingSelection';
+import { useBookingStep2Services } from '../../screens/booking/useBookingStep2Services';
 import { BookingDetailsSections } from '../../screens/bookingDetails/BookingDetailsSections';
 import type { BookingDetails } from '../../screens/bookingDetails/types';
 import { bookingTitle, mapClientBookingListItemToBooking } from '../../screens/cabinet/types';
@@ -115,8 +115,7 @@ describe('catalog name helpers', () => {
 describe('screens show catalog names in the app language', () => {
     jest.setTimeout(30000);
 
-    test('booking step 2 lists services in Kyrgyz and reads the ky/en columns', async () => {
-        useStoredLocale('ky');
+    test('the booking services read («Время» chips) asks for the ky/en columns', async () => {
         const query = chain({
             data: [
                 { id: 's-1', name_ru: 'Стрижка', name_ky: 'Чач кыркуу', name_en: 'Haircut', duration_min: 30, price_from: 500, price_to: null, branch_id: 'branch-1' },
@@ -126,17 +125,14 @@ describe('screens show catalog names in the app language', () => {
         });
         jest.mocked(supabase.from).mockImplementation(() => query as never);
 
-        render(
-            <LanguageProvider>
-                <QueryClientProvider client={createTestQueryClient()}>
-                    <BookingStep2Service />
-                </QueryClientProvider>
-            </LanguageProvider>,
+        const { result } = renderHook(
+            () => useBookingStep2Services({ bookingData: mockBooking.bookingData as never, setServices: jest.fn(), setServiceId: jest.fn() }),
+            { wrapper: ({ children }) => <QueryClientProvider client={createTestQueryClient()}>{children}</QueryClientProvider> },
         );
 
-        expect(await screen.findByText('Чач кыркуу', {}, { timeout: 15000 })).toBeTruthy();
-        expect(screen.getByText('Укладка')).toBeTruthy();
-        expect(screen.queryByText('Стрижка')).toBeNull();
+        await waitFor(() => expect(result.current.servicesData).toHaveLength(2));
+        const names = (result.current.servicesData ?? []).map((service) => getServiceName(service, 'ky'));
+        expect(names).toEqual(['Чач кыркуу', 'Укладка']);
         expect(query.select).toHaveBeenCalledWith(expect.stringContaining('name_ky, name_en'));
     });
 

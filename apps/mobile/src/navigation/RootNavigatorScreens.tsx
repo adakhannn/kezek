@@ -5,9 +5,6 @@ import BookingCancelButton from '../components/BookingCancelButton';
 import type { Translate } from '../i18n';
 import BookingDetailsScreen from '../screens/BookingDetailsScreen';
 import BookingScreen from '../screens/BookingScreen';
-import BookingStep1Branch from '../screens/booking/BookingStep1Branch';
-import BookingStep2Service from '../screens/booking/BookingStep2Service';
-import BookingStep3Staff from '../screens/booking/BookingStep3Staff';
 import BookingStep5Time from '../screens/booking/BookingStep5Time';
 import BookingStep6Confirm from '../screens/booking/BookingStep6Confirm';
 import BookingDoneScreen from '../screens/booking/BookingDoneScreen';
@@ -270,21 +267,6 @@ export function AppStackScreens(Stack: RootStack, t: Translate) {
                 // The flow entry: it loads the salon and replaces itself with «Время» (or the salon
                 // page without services); while it loads it shows the «Время» frame.
                 options={bookingStepOptions(t('booking.step.time'))}
-            />
-            <Stack.Screen
-                name="BookingStep1Branch"
-                component={BookingStep1Branch}
-                options={bookingStepOptions(t('booking.step.branch'))}
-            />
-            <Stack.Screen
-                name="BookingStep2Service"
-                component={BookingStep2Service}
-                options={bookingStepOptions(t('booking.step.service'))}
-            />
-            <Stack.Screen
-                name="BookingStep3Staff"
-                component={BookingStep3Staff}
-                options={bookingStepOptions(t('booking.step.staff'))}
             />
             <Stack.Screen
                 name="BookingStep5Time"

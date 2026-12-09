@@ -3,9 +3,6 @@ import { act, fireEvent, render, screen, waitFor } from '@testing-library/react-
 import { QueryClientProvider } from '@tanstack/react-query';
 
 import { createTestQueryClient } from '../testQueryClient';
-import BookingStep1Branch from '../../screens/booking/BookingStep1Branch';
-import BookingStep2Service from '../../screens/booking/BookingStep2Service';
-import BookingStep3Staff from '../../screens/booking/BookingStep3Staff';
 import BookingStep5Time from '../../screens/booking/BookingStep5Time';
 import BookingStep6Confirm from '../../screens/booking/BookingStep6Confirm';
 import { BookingProvider, useBooking } from '../../contexts/BookingContext';
@@ -25,27 +22,6 @@ jest.mock('@react-navigation/native', () => ({
     useRoute: () => ({
         params: {
             slug: 'test-business-slug',
-        },
-    }),
-}));
-
-jest.mock('../../hooks/useBusinessWithBranches', () => ({
-    useBusinessWithBranches: () => ({
-        isLoading: false,
-        data: {
-            business: {
-                id: 'test-business-id',
-                name: 'Test Salon',
-                slug: 'test-business-slug',
-                review_avg: 4.8, review_count: 12,
-            },
-            branches: [
-                {
-                    id: 'branch-1',
-                    name: 'Main Branch',
-                    review_avg: 4.7, review_count: 12,
-                },
-            ],
         },
     }),
 }));
@@ -84,25 +60,6 @@ describe('Booking Navigation', () => {
             </QueryClientProvider>,
         );
     };
-
-    test('renders booking step 1 branch screen', async () => {
-        renderWithProviders(<BookingStep1Branch />);
-
-        expect(await screen.findByText('Test Salon')).toBeTruthy();
-        expect(await screen.findByText('Main Branch')).toBeTruthy();
-    });
-
-    test('renders booking step 2 service screen', async () => {
-        renderWithProviders(<BookingStep2Service />);
-
-        expect(await screen.findByText('Нет доступных услуг')).toBeTruthy();
-    });
-
-    test('renders booking step 3 staff screen', async () => {
-        renderWithProviders(<BookingStep3Staff />);
-
-        expect(await screen.findByText('Нет доступных мастеров')).toBeTruthy();
-    });
 
     test('«Время» opens with the day strip, today first', async () => {
         renderWithProviders(<BookingStep5Time />);

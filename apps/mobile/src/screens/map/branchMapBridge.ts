@@ -27,12 +27,21 @@ export type BranchMapItem = {
     categoryName: string | null;
     /** The salon cover (businesses.cover_url via /branches/map `businessCoverUrl`); missing on older servers. */
     businessCoverUrl?: string | null;
+    /** The salon logo (the thumb after the cover) and the public rating fields (W6); missing on older servers. */
+    businessLogoUrl?: string | null;
+    reviewAvg?: number | null;
+    reviewCount?: number;
 };
 
 function text(value: unknown): string | null {
     if (typeof value !== 'string') return null;
     const trimmed = value.trim();
     return trimmed || null;
+}
+
+function finiteNumber(value: unknown): number | null {
+    const parsed = typeof value === 'string' && value.trim() ? Number(value) : value;
+    return typeof parsed === 'number' && Number.isFinite(parsed) ? parsed : null;
 }
 
 /** The answer of /branches/map as rows; a branch without an id or valid coordinates is skipped. */
@@ -66,6 +75,9 @@ export function normalizeBranchMapRows(payload: unknown): BranchMapItem[] {
             categoryId: text(row.categoryId),
             categoryName: text(row.categoryName),
             businessCoverUrl: text(row.businessCoverUrl),
+            businessLogoUrl: text(row.businessLogoUrl),
+            reviewAvg: finiteNumber(row.reviewAvg),
+            reviewCount: finiteNumber(row.reviewCount) ?? 0,
         });
     }
     return items;

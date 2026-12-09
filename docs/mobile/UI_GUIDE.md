@@ -39,7 +39,7 @@ Import from `src/constants/theme.ts` (scales) and `src/constants/colors.ts` (pal
 | `colors.brand.ribbon` | `#fc9619 → #e32790 → #6d35d0` | **Only** the logo, the booking progress line, the success ring and the sign-in mark. Never buttons, cards, borders, text or backgrounds. |
 | `colors.tone.promo` | `{ fg #ff7db8, bg #3a1627, border }` | Magenta = offer: promotions only («Акция», benefit lines, the tag icon). |
 | `colors.monogram` | six muted `{ bg, fg }` pairs | Salon monograms and avatar initials (`monogramColors(name)`). |
-| `colors.gradient.accent` / `accentSoft`, `tone.accent`, `accent.indigo` | indigo | Legacy; retired on client screens (M6 sweeps the rest). Do not add new uses. |
+| `tone.accent`, `accent.indigo` | indigo | Legacy, staff/owner screens only (client screens are swept, M6). Do not add new uses. The indigo→pink gradient tokens (`colors.gradient`, `brand.primaryFrom/To`, `primary.*`) were removed in M9. |
 | `colors.fill` | `input · track · skeleton · pressed · selected` | Control fills. |
 | `elevation` | `none · card · raised · floating` | No shadows on cards (direction C). Shadows only for floating things (tab bar, toast); sheets and bottom bars use a surface fill and a hairline. |
 
@@ -170,7 +170,7 @@ Hero (the entity with an `accent` card), then the sections as an even grid of eq
 
 ### A client flow step (booking)
 
-`screens/booking/BookingStepLayout.tsx` (client design §4.4): `BookingStepScreen step="service"` draws the 3 dp `RibbonProgress` («Шаг 2 из 5: Услуга»), the context line (salon · branch) and the content; the header holds back and «×» (`BookingCancelButton`, which asks only when something was chosen). No footer «Назад». A single-choice step (branch, master) has no footer: `useAutoAdvance` moves on 180 ms after the tap. A step that needs one (services, time, review) passes `next` and a one-line `BookingSummary`. Options are `BookingOptionRow` in a `ListGroup` (accent check for one, filled checkbox for several). After «Записаться», `BookingDoneScreen` («Вы записаны») replaces the flow.
+`screens/booking/BookingStepLayout.tsx` (direction C §4.1, §5.3): services are chosen on the salon page, then two steps — `BookingStepScreen step="time"` («Время», `BookingStep5Time`) and `step="review"` («Проверка», `BookingStep6Confirm`). The frame draws the 3 dp `RibbonProgress` («Шаг 2 из 3: Время»), the context line (salon · branch) and the content; the header holds back and «×» (`BookingCancelButton`, which asks only when something was chosen). No footer «Назад». «Время» passes its own `footer` (`SummaryBar`); «Проверка» passes `next`. Master and branch are `ChoiceChips` that open `MasterSheet` / `BranchSheet` (options are `BookingOptionRow`). The entry `BookingScreen` never shows a step: it applies the preset and replaces itself with «Время» or the salon page. After «Записаться», `BookingDoneScreen` («Вы записаны») replaces the flow. (The old branch / service / master steps were removed in M9.)
 
 ### A settings / profile screen
 

@@ -228,18 +228,11 @@ export const parityEn: Record<keyof typeof parityRu, string> = {
     'parity.roleApply.form.cancelled': 'Application withdrawn. You can now submit another one.',
 
     // Promotions page (web /b/<slug>/promotions)
-    'parity.promotions.title': 'Promotions and special offers',
-    'parity.promotions.empty': 'There are no active promotions right now',
-    'parity.promotions.emptyHint': 'Check back soon!',
-    'parity.promotions.book': 'Book now',
-    'parity.promotions.backToBusiness': 'About the business',
     'parity.promotions.details.freeAfterN': 'Every {n}th service is free',
     'parity.promotions.details.discount': '{percent}% off',
     'parity.promotions.validPeriod': 'Valid: {from} — {to}',
     'parity.promotions.validPeriod.from': 'from the start',
     'parity.promotions.validPeriod.to': 'no end date',
-    'parity.promotions.openAll': 'All promotions',
-    'parity.promotions.openAllHint': 'Opens the promotions of every branch with their dates',
 
     // Staff: booking a client (web /staff/bookings "Создать запись")
     'parity.staffBooking.title': 'Create booking',
@@ -284,7 +277,6 @@ export const parityEn: Record<keyof typeof parityRu, string> = {
     'parity.workspaces.adminOnWeb': 'The Kezek admin panel opens on the website.',
     'parity.workspaces.connectBusiness': 'Add your business',
     'parity.workspaces.joinBusiness': 'Join a team',
-    'parity.home.businessTitle': 'Manage bookings and schedules in one place',
     'parity.selectBusiness.current': 'Current',
     'parity.selectBusiness.error': 'Unable to select the business. Please try again.',
 

@@ -47,11 +47,12 @@ const BRANCHES = [
     {
         id: 'br-1', businessId: 'biz-1', businessName: 'Low Fade', businessSlug: 'low-fade', branchName: 'Центр',
         address: 'Ош, Ленина 1', lat: 40.513, lon: 72.816, categoryId: 'cat-hair', categoryName: 'Парикмахерские',
-        businessCoverUrl: 'https://cdn.example/cover.jpg',
+        businessCoverUrl: 'https://cdn.example/cover.jpg', businessLogoUrl: 'https://cdn.example/logo.png', reviewAvg: 4.8, reviewCount: 21,
     },
     {
         id: 'br-2', businessId: 'biz-2', businessName: 'Nail Room', businessSlug: 'nail-room', branchName: 'Юг',
         address: null, lat: 40.5, lon: 72.8, categoryId: 'cat-nails', categoryName: 'Ногти',
+        businessLogoUrl: 'https://cdn.example/nails-logo.png', reviewAvg: null, reviewCount: 1,
     },
     {
         id: 'br-3', businessId: 'biz-3', businessName: 'Без страницы', businessSlug: null, branchName: 'Север',
@@ -144,10 +145,11 @@ describe('MapScreen', () => {
 
         expect(screen.getByTestId('map-branch-card')).toBeTruthy();
         expect(screen.getByText('Low Fade')).toBeTruthy();
-        expect(screen.getByText('Центр')).toBeTruthy();
+        // W6: «★ 4.8 · Центр» under the name, as the website's card.
+        expect(screen.getByText('★ 4.8 · Центр')).toBeTruthy();
         // The address line is in the card's label (the row itself is hidden from screen readers).
         expect(screen.getByText('Ош, Ленина 1', { includeHiddenElements: true })).toBeTruthy();
-        expect(screen.getByLabelText('Low Fade, Центр, Ош, Ленина 1')).toBeTruthy();
+        expect(screen.getByLabelText('Low Fade, Центр, Оценка 4.8 из 5, 21 отзыв, Ош, Ленина 1')).toBeTruthy();
         // Direction C: no indigo category badge, the 48 thumb next to the name.
         expect(screen.queryByTestId('map-card-category')).toBeNull();
         expect(screen.getByTestId('map-card-thumb', { includeHiddenElements: true })).toBeTruthy();
@@ -298,7 +300,10 @@ describe('MapScreen', () => {
     test('«Список» shows a row per salon; the chips filter it too', async () => {
         await openList();
         expect(rowOrder()).toEqual(['br-1', 'br-2', 'br-3']);
-        expect(screen.getByText('Центр · Ош, Ленина 1')).toBeTruthy();
+        expect(screen.getByText('★ 4.8 · Центр · Ош, Ленина 1')).toBeTruthy();
+        // Under three reviews: «Новый салон», as home rows; the logo fills the thumb without a cover.
+        expect(screen.getByText('Новый салон · Юг')).toBeTruthy();
+        expect(screen.getByTestId('map-list-row-br-2-thumb-logo', { includeHiddenElements: true }).props.source).toEqual({ uri: 'https://cdn.example/nails-logo.png' });
         fireEvent.press(screen.getByTestId('map-category-cat-nails'));
         expect(rowOrder()).toEqual(['br-2']);
         // The map behind the list got the same filter.
@@ -328,8 +333,8 @@ describe('MapScreen', () => {
 
         await waitFor(() => expect(rowOrder()).toEqual(['br-2', 'br-1', 'br-3']));
         expect(api).toHaveBeenCalledWith('/branches/nearby?lat=42.8746&lon=74.5698&limit=50');
-        expect(screen.getByText('Юг · 350 м')).toBeTruthy();
-        expect(screen.getByText('Центр · Ош, Ленина 1 · 1,2 км')).toBeTruthy();
+        expect(screen.getByText('Новый салон · Юг · 350 м')).toBeTruthy();
+        expect(screen.getByText('★ 4.8 · Центр · Ош, Ленина 1 · 1,2 км')).toBeTruthy();
         expect(screen.getByText('Сначала ближайшие к вам')).toBeTruthy();
         expect(sentCommands()).toContainEqual({ type: 'showUser', lat: 42.8746, lon: 74.5698 });
     });
@@ -438,7 +443,7 @@ describe('MapScreen — free time from S3 (M6)', () => {
         expect(screen.getByText('14:00', { includeHiddenElements: true })).toBeTruthy();
         expect(screen.getByText('сегодня', { includeHiddenElements: true })).toBeTruthy();
         expect(screen.getByTestId('map-card-promo')).toBeTruthy();
-        expect(screen.getByLabelText('Low Fade, Центр, Ош, Ленина 1, Акция, ближайшее время сегодня 14:00')).toBeTruthy();
+        expect(screen.getByLabelText('Low Fade, Центр, Оценка 4.8 из 5, 21 отзыв, Ош, Ленина 1, Акция, ближайшее время сегодня 14:00')).toBeTruthy();
 
         act(() => { webView.props.onMessage(post({ type: 'select', id: 'br-2' })); });
         expect(screen.getByText('завтра', { includeHiddenElements: true })).toBeTruthy();
@@ -455,8 +460,8 @@ describe('MapScreen — free time from S3 (M6)', () => {
         await screen.findByTestId('map-list-rows');
         await waitFor(() => expect(screen.getByTestId('map-list-row-br-1-nearest', { includeHiddenElements: true })).toBeTruthy());
         expect(screen.getByTestId('map-list-row-br-1-promo')).toBeTruthy();
-        expect(screen.getByTestId('map-list-row-br-1').props.accessibilityLabel).toBe('Low Fade, Центр, Ош, Ленина 1, Акция, ближайшее время сегодня 14:00');
-        expect(screen.getByTestId('map-list-row-br-3').props.accessibilityLabel).toBe('Без страницы, Север, Ош, Масалиева 5, Нет мест на 2 недели');
+        expect(screen.getByTestId('map-list-row-br-1').props.accessibilityLabel).toBe('Low Fade, Центр, Оценка 4.8 из 5, 21 отзыв, Ош, Ленина 1, Акция, ближайшее время сегодня 14:00');
+        expect(screen.getByTestId('map-list-row-br-3').props.accessibilityLabel).toBe('Без страницы, Север, Новый: пока меньше трёх отзывов, Ош, Масалиева 5, Нет мест на 2 недели');
     });
 
     test('S3 failing: no nearest blocks, no dots, the map, list and card still work', async () => {
@@ -493,8 +498,8 @@ describe('MapScreen — free time from S3 (M6)', () => {
         const t = createTranslate('ky');
         const branch = { ...BRANCHES[0], lat: 1, lon: 1 } as Parameters<typeof mapBranchA11yLabel>[0];
         expect(mapBranchA11yLabel(branch, { nearest: { kind: 'time', time: '14:00', dayKind: 'today', day: today }, hasPromotion: false, freeToday: true }, '350 м', t))
-            .toBe('Low Fade, Центр, Ош, Ленина 1, 350 м, жакынкы убакыт бүгүн 14:00');
+            .toBe('Low Fade, Центр, Баа: 5тен 4.8, 21 пикир, Ош, Ленина 1, 350 м, жакынкы убакыт бүгүн 14:00');
         expect(mapBranchA11yLabel(branch, { nearest: { kind: 'none' }, hasPromotion: true, freeToday: false }, null, t))
-            .toBe('Low Fade, Центр, Ош, Ленина 1, Акция, 2 жумага орун жок');
+            .toBe('Low Fade, Центр, Баа: 5тен 4.8, 21 пикир, Ош, Ленина 1, Акция, 2 жумага орун жок');
     });
 });

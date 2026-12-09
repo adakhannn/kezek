@@ -1,56 +1,14 @@
 /*
  * Free-time counts for the ribbon of «Перенести запись» (direction C §5.6): package S
  * `GET /api/public/availability/days` for the booking's branch, services and master — the same hook
- * and cache as «Время» (useDayCounts, no Authorization header). The details answer carries no service
- * ids, so they are read from the client's own booking (RLS «Clients can view own booking_services»).
- * Counts are an enhancement: when the ids or S fail the ribbon has no bars and days come from the
- * master's work schedule, as before; rescheduling is never blocked.
+ * and cache as «Время» (useDayCounts, no Authorization header). The service ids come from the details
+ * answer (`service_ids`, W5). Counts are an enhancement: when the ids are absent or S fails the
+ * ribbon has no bars and days come from the master's work schedule; rescheduling is never blocked.
  */
 
-import { useQuery } from '@tanstack/react-query';
-
-import { supabase } from '../../lib/supabase';
 import type { RescheduleTarget } from '../../lib/bookingReschedule';
 import { TIME_STEP_DAYS, type DayCounts } from '../booking/timeStepModel';
 import { useDayCounts } from '../booking/useDayCounts';
-
-type BookingServicesRow = {
-    service_id?: unknown;
-    booking_services?: { service_id?: unknown; order_index?: unknown }[] | null;
-} | null;
-
-/** The booking's services in visit order (booking_services), else its single service_id. */
-export function bookingServiceIdsOf(row: BookingServicesRow): string[] {
-    if (!row) return [];
-    const items = Array.isArray(row.booking_services) ? [...row.booking_services] : [];
-    items.sort((a, b) => (Number(a?.order_index) || 0) - (Number(b?.order_index) || 0));
-    const ids = items.map((item) => item?.service_id).filter((id): id is string => typeof id === 'string' && id.length > 0);
-    if (ids.length === 0 && typeof row.service_id === 'string' && row.service_id) ids.push(row.service_id);
-    return [...new Set(ids)];
-}
-
-export async function loadBookingServiceIds(bookingId: string): Promise<string[]> {
-    const { data, error } = await supabase
-        .from('bookings')
-        .select('service_id, booking_services(service_id, order_index)')
-        .eq('id', bookingId)
-        .maybeSingle();
-    if (error) throw error;
-    return bookingServiceIdsOf(data as BookingServicesRow);
-}
-
-export const bookingServiceIdsKey = (bookingId: string | null | undefined) => ['booking-service-ids', bookingId ?? null] as const;
-
-/** The booking's service ids; also used by «Повторить запись» to tick them on the salon page. */
-export function useBookingServiceIds(bookingId: string | null | undefined, enabled = true) {
-    return useQuery({
-        queryKey: bookingServiceIdsKey(bookingId),
-        queryFn: () => loadBookingServiceIds(bookingId!),
-        enabled: !!bookingId && enabled,
-        staleTime: 5 * 60_000,
-        retry: false,
-    });
-}
 
 /**
  * The day the sheet opens on once counts are known: the booking's day (or the next working day,
@@ -82,20 +40,20 @@ export function rescheduleNearestDay(days: readonly string[], from: string, coun
 }
 
 /** S4 counts of the booking's master, branch and services for the first 14 days of the sheet. */
-export function useRescheduleDayCounts({ bookingId, target, from, enabled }: {
-    bookingId: string;
+export function useRescheduleDayCounts({ serviceIds, target, from, enabled }: {
+    /** The booking's `service_ids` from the details answer (absent from older servers: no counts). */
+    serviceIds: readonly string[] | null | undefined;
     target: RescheduleTarget;
     /** Today in the business zone (the first day of the sheet). */
     from: string;
     enabled: boolean;
 }): { counts: DayCounts | null; isLoading: boolean } {
-    const ids = useBookingServiceIds(bookingId, enabled);
-    const serviceIds = ids.data ?? [];
-    const counts = useDayCounts(enabled && serviceIds.length > 0
-        ? { branchId: target.branchId, serviceIds, staffId: target.staffId, from, days: TIME_STEP_DAYS }
+    const ids = serviceIds ?? [];
+    const counts = useDayCounts(enabled && ids.length > 0
+        ? { branchId: target.branchId, serviceIds: ids, staffId: target.staffId, from, days: TIME_STEP_DAYS }
         : null);
     return {
         counts: counts.counts,
-        isLoading: enabled && (ids.isLoading || counts.isLoading),
+        isLoading: enabled && counts.isLoading,
     };
 }

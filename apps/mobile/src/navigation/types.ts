@@ -30,10 +30,6 @@ export type RootStackParamList = {
      * nearest free day; without a master «Любой мастер» with a notice.
      */
     Booking: { slug: string; previewName?: string; branch?: string; staff?: string; service?: string | string[]; rebook?: string; day?: string };
-    BookingStep1Branch: { slug: string };
-    BookingStep2Service: undefined;
-    /** skipIfChosen: a master chosen before (the salon page) who does the services moves straight on to «Время». */
-    BookingStep3Staff: { skipIfChosen?: boolean } | undefined;
     /**
      * «Время» (direction C §5.3): choice chips, day ribbon with counts, strip, slots. sheet: open the
      * master or branch sheet on arrival («Изменить» on «Проверка»).

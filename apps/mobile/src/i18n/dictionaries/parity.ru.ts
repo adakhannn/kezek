@@ -233,18 +233,11 @@ export const parityRu = {
     'parity.roleApply.form.cancelled': 'Заявка отозвана. Теперь вы можете отправить другую.',
 
     // Promotions page (web /b/<slug>/promotions)
-    'parity.promotions.title': 'Акции и специальные предложения',
-    'parity.promotions.empty': 'На данный момент нет активных акций',
-    'parity.promotions.emptyHint': 'Следите за обновлениями!',
-    'parity.promotions.book': 'Записаться сейчас',
-    'parity.promotions.backToBusiness': 'О бизнесе',
     'parity.promotions.details.freeAfterN': 'Каждая {n}-я услуга бесплатно',
     'parity.promotions.details.discount': 'Скидка {percent}%',
     'parity.promotions.validPeriod': 'Действует: {from} — {to}',
     'parity.promotions.validPeriod.from': 'с начала',
     'parity.promotions.validPeriod.to': 'без ограничений',
-    'parity.promotions.openAll': 'Все акции',
-    'parity.promotions.openAllHint': 'Открывает акции всех филиалов со сроками действия',
 
     // Staff: booking a client (web /staff/bookings "Создать запись")
     'parity.staffBooking.title': 'Создать запись',
@@ -287,7 +280,6 @@ export const parityRu = {
     'parity.workspaces.adminOnWeb': 'Админ-панель Kezek открывается на сайте.',
     'parity.workspaces.connectBusiness': 'Подключить бизнес',
     'parity.workspaces.joinBusiness': 'Присоединиться к команде',
-    'parity.home.businessTitle': 'Принимайте записи и управляйте расписанием в одном месте',
     'parity.selectBusiness.current': 'Текущий',
     'parity.selectBusiness.error': 'Не удалось выбрать бизнес, попробуйте ещё раз',
 

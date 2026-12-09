@@ -17,7 +17,6 @@ import { BookingDetailsSections } from './bookingDetails/BookingDetailsSections'
 import { styles as detailStyles } from './bookingDetails/bookingDetailsStyles';
 import { RescheduleSheet } from './bookingDetails/RescheduleSheet';
 import { useBookingDetailsData } from './bookingDetails/useBookingDetailsData';
-import { useBookingServiceIds } from './bookingDetails/useRescheduleDayCounts';
 import { ReviewSheet } from './cabinet/ReviewSheet';
 import { useBookingSessionUser } from './booking/useBookingSessionUser';
 import { openRebook, rebookTargetForVisit, useRebookCandidates } from './rebook/rebookApi';
@@ -89,11 +88,8 @@ export default function BookingDetailsScreen() {
     const rebookQuery = useRebookCandidates(rebookUsable && booking?.rebook === undefined ? userId : null);
     const rebookCandidate = booking && rebookUsable ? rebookTargetForVisit(booking, rebookQuery.data) : null;
     // «Повторить запись» of a visit without a rebook preset (cancelled, no-show): the salon page with the
-    // visit's branch and services ticked, one tap from «Время» (the salon page drops what is gone).
-    const repeatsToSalon = !!booking && !isStaffView && !offlineSavedAt && !rebookCandidate
-        && ['cancelled', 'no_show'].includes(booking.status);
-    const repeatServices = useBookingServiceIds(booking?.id, repeatsToSalon);
-
+    // visit's branch and services (details `service_ids`) ticked, one tap from «Время» (the salon page
+    // drops what is gone).
     const handleRepeat = () => {
         if (rebookCandidate) {
             openRebook(navigation, rebookCandidate);
@@ -105,7 +101,7 @@ export default function BookingDetailsScreen() {
             return;
         }
 
-        const serviceIds = repeatServices.data ?? [];
+        const serviceIds = booking?.service_ids ?? [];
         navigation.navigate('Business', {
             slug,
             ...(booking?.business?.name ? { previewName: booking.business.name } : {}),
@@ -222,7 +218,7 @@ export default function BookingDetailsScreen() {
             {rescheduleTarget ? (
                 <RescheduleSheet
                     visible={rescheduleOpen}
-                    bookingId={booking.id}
+                    serviceIds={booking.service_ids}
                     target={rescheduleTarget}
                     timeZone={booking.business?.tz}
                     isSubmitting={isRescheduling}

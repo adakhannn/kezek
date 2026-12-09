@@ -230,18 +230,11 @@ export const parityKy: Record<keyof typeof parityRu, string> = {
     'parity.roleApply.form.cancelled': 'Арыз кайтарылып алынды. Эми башка арыз жөнөтө аласыз.',
 
     // Promotions page (web /b/<slug>/promotions)
-    'parity.promotions.title': 'Акциялар жана атайын сунуштар',
-    'parity.promotions.empty': 'Азыркы учурда активдүү акциялар жок',
-    'parity.promotions.emptyHint': 'Жаңылыктарды күтүңүз!',
-    'parity.promotions.book': 'Азыр жазылуу',
-    'parity.promotions.backToBusiness': 'Бизнес жөнүндө',
     'parity.promotions.details.freeAfterN': 'Ар бир {n}-кызмат акысыз',
     'parity.promotions.details.discount': '{percent}% арзандатуу',
     'parity.promotions.validPeriod': 'Жарактуу: {from} — {to}',
     'parity.promotions.validPeriod.from': 'башынан',
     'parity.promotions.validPeriod.to': 'мөөнөтсүз',
-    'parity.promotions.openAll': 'Бардык акциялар',
-    'parity.promotions.openAllHint': 'Бардык филиалдардын акцияларын мөөнөтү менен ачат',
 
     // Staff: booking a client (web /staff/bookings "Создать запись")
     'parity.staffBooking.title': 'Жазылуу түзүү',
@@ -284,7 +277,6 @@ export const parityKy: Record<keyof typeof parityRu, string> = {
     'parity.workspaces.adminOnWeb': 'Kezek админ-панели сайтта ачылат.',
     'parity.workspaces.connectBusiness': 'Бизнести кошуу',
     'parity.workspaces.joinBusiness': 'Командага кошулуу',
-    'parity.home.businessTitle': 'Жазылууларды жана графикти бир жерден башкарыңыз',
     'parity.selectBusiness.current': 'Учурдагы',
     'parity.selectBusiness.error': 'Бизнести тандоо мүмкүн болгон жок. Кайра аракет кылыңыз.',
 

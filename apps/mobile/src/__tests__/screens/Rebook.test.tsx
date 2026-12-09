@@ -9,8 +9,7 @@ import { QueryClientProvider } from '@tanstack/react-query';
 
 import { BookingProvider, useBooking } from '../../contexts/BookingContext';
 import { apiRequest } from '../../lib/api';
-import BookingStep1Branch, { presetServiceIds } from '../../screens/booking/BookingStep1Branch';
-import { routesForRebook } from '../../screens/booking/bookingFlowNavigation';
+import BookingScreen, { presetServiceIds } from '../../screens/BookingScreen';
 import { findNearestSlotDay, rebookSearchDays, REBOOK_SEARCH_DAYS } from '../../screens/booking/useNearestSlotDay';
 import type { BookingInitialData } from '../../screens/bookingFlow/useBookingScreenData';
 import { RebookBlock } from '../../screens/cabinet/RebookBlock';
@@ -23,15 +22,32 @@ jest.unmock('../../contexts/BookingContext');
 
 const mockNavigate = jest.fn();
 const mockDispatch = jest.fn();
+const mockReplace = jest.fn();
 const mockParams: Record<string, unknown> = { slug: 'low-fade' };
 jest.mock('@react-navigation/native', () => ({
-    useNavigation: () => ({ navigate: mockNavigate, dispatch: mockDispatch }),
+    useNavigation: () => ({ navigate: mockNavigate, dispatch: mockDispatch, replace: mockReplace }),
     useRoute: () => ({ params: mockParams }),
     CommonActions: { reset: (state: unknown) => ({ type: 'RESET', payload: state }) },
 }));
 jest.mock('../../lib/api', () => ({ apiRequest: jest.fn() }));
 jest.mock('../../lib/analytics', () => ({ trackMobileEvent: jest.fn() }));
 jest.mock('../../lib/supabase', () => ({ supabase: { from: jest.fn(), rpc: jest.fn() } }));
+// The flow entry's salon read: the salon is hydrated as the real hook would (supabase is not reached).
+const mockEntryData: { data: BookingInitialData | null } = { data: null };
+jest.mock('../../screens/bookingFlow/useBookingScreenData', () => ({
+    useBookingPromotions: () => undefined,
+    useBookingScreenData: () => {
+        const { useEffect: effect } = jest.requireActual('react');
+        const { useBooking: use } = require('../../contexts/BookingContext');
+        const booking = use();
+        const data = mockEntryData.data;
+        effect(() => {
+            if (data) booking.hydrateInitialData(data);
+            // eslint-disable-next-line react-hooks/exhaustive-deps
+        }, [data]);
+        return { isLoading: !data, initialData: data ?? undefined, isNotFound: false, hasError: false, isRetrying: false, retry: jest.fn() };
+    },
+}));
 
 const api = apiRequest as jest.MockedFunction<typeof apiRequest>;
 
@@ -121,11 +137,10 @@ describe('the booking flow preset', () => {
     };
 
     function Harness() {
-        const { bookingData, hydrateInitialData } = useBooking();
-        useEffect(() => { hydrateInitialData(DATA as never); }, [hydrateInitialData]);
+        const { bookingData } = useBooking();
         return (
             <>
-                <BookingStep1Branch initialData={DATA} />
+                <BookingScreen />
                 <Text testID="state">{JSON.stringify({
                     branchId: bookingData.branchId,
                     serviceIds: bookingData.serviceIds,
@@ -138,43 +153,38 @@ describe('the booking flow preset', () => {
     }
 
     const state = () => JSON.parse(String(screen.getByTestId('state').props.children));
-    const renderFlow = () => render(
-        <QueryClientProvider client={createTestQueryClient()}>
-            <BookingProvider><Harness /></BookingProvider>
-        </QueryClientProvider>,
-    );
+    const renderFlow = () => {
+        mockEntryData.data = DATA;
+        return render(
+            <QueryClientProvider client={createTestQueryClient()}>
+                <BookingProvider><Harness /></BookingProvider>
+            </QueryClientProvider>,
+        );
+    };
 
-    test('with a master: branch, services and master at once, then the time step with the nearest day search', async () => {
+    test('with a master: branch, services and master at once, then «Время» with the nearest day search', async () => {
         Object.assign(mockParams, { branch: 'br-2', staff: 'st-7', service: ['sv-1', 'sv-2'], rebook: '1' });
         renderFlow();
-        await waitFor(() => expect(state().branchId).toBe('br-2'));
+        await waitFor(() => expect(mockReplace).toHaveBeenCalledWith('BookingStep5Time'));
         expect(state()).toEqual({
             branchId: 'br-2', serviceIds: ['sv-1', 'sv-2'], staffId: 'st-7', keep: ['sv-1', 'sv-2'],
             rebook: { staffNotice: false, searchDay: true },
         });
-        expect(mockDispatch).toHaveBeenCalledTimes(1);
-        const action = mockDispatch.mock.calls[0][0]({ routes: [{ name: 'Main', key: 'm' }, { name: 'Booking', key: 'b' }] });
-        expect(action.payload.routes.map((route: { name: string }) => route.name)).toEqual([
-            'Main', 'Booking', 'BookingStep2Service', 'BookingStep3Staff', 'BookingStep5Time',
-        ]);
     });
 
-    test('without a master (the website link ?service=): the master step with the notice', async () => {
+    test('without a master (the website link ?service=): «Время» with «Любой мастер» and the notice', async () => {
         Object.assign(mockParams, { branch: 'br-2', service: 'sv-1', rebook: '1' });
         renderFlow();
-        await waitFor(() => expect(state().branchId).toBe('br-2'));
-        expect(state()).toEqual(expect.objectContaining({ serviceIds: ['sv-1'], staffId: '', rebook: { staffNotice: true, searchDay: false } }));
-        const action = mockDispatch.mock.calls[0][0]({ routes: [{ name: 'Booking', key: 'b' }] });
-        expect(action.payload.routes.map((route: { name: string }) => route.name)).toEqual(['Booking', 'BookingStep2Service', 'BookingStep3Staff']);
+        await waitFor(() => expect(mockReplace).toHaveBeenCalledWith('BookingStep5Time'));
+        expect(state()).toEqual(expect.objectContaining({ serviceIds: ['sv-1'], staffId: 'any', rebook: { staffNotice: true, searchDay: false } }));
     });
 
-    test('another branch chosen afterwards ends the preset', async () => {
-        Object.assign(mockParams, { branch: 'br-2', staff: 'st-7', service: 'sv-1', rebook: '1' });
-        renderFlow();
-        await waitFor(() => expect(state().branchId).toBe('br-2'));
-        fireEvent.press(screen.getByTestId('booking-branch-br-1'));
-        await waitFor(() => expect(state().branchId).toBe('br-1'));
-        expect(state()).toEqual(expect.objectContaining({ serviceIds: [], keep: [], rebook: null }));
+    test('another branch chosen afterwards ends the preset', () => {
+        const wrapper = ({ children }: { children: React.ReactNode }) => <BookingProvider>{children}</BookingProvider>;
+        const { result } = renderHook(() => useBooking(), { wrapper });
+        act(() => result.current.applyRebookPreset({ branchId: 'br-2', serviceIds: ['sv-1'], staffId: 'st-7' }));
+        act(() => result.current.setBranchId('br-1'));
+        expect(result.current.bookingData).toEqual(expect.objectContaining({ branchId: 'br-1', serviceIds: [], keepServiceIds: [], rebook: null }));
     });
 
     test('the nearest day becomes the selected date once', () => {
@@ -195,15 +205,6 @@ describe('helpers', () => {
         expect(presetServiceIds('a')).toEqual(['a']);
         expect(presetServiceIds(['a', 'b', 'a', ''])).toEqual(['a', 'b']);
         expect(presetServiceIds(undefined)).toEqual([]);
-    });
-
-    test('routesForRebook replaces steps already open', () => {
-        const { routes, index } = routesForRebook(
-            [{ name: 'Main' }, { name: 'Booking' }, { name: 'BookingStep2Service' }, { name: 'BookingStep6Confirm' }],
-            'staff',
-        );
-        expect(routes.map((route) => route.name)).toEqual(['Main', 'Booking', 'BookingStep2Service', 'BookingStep3Staff']);
-        expect(index).toBe(3);
     });
 
     test('the nearest day: 14 days from today, the first one with time, a failed day skipped', async () => {

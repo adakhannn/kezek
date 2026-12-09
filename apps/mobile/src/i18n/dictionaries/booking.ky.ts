@@ -3,7 +3,6 @@ import type { bookingRu } from './booking.ru';
 export const bookingKy: Record<keyof typeof bookingRu, string> = {
     // Shared by the booking steps
     'booking.nav.next': 'Улантуу',
-    'booking.nav.back': 'Артка',
     'booking.retry': 'Кайталоо',
     'booking.checkConnection': 'Интернет байланышын текшерип, кайра аракет кылыңыз.',
     'booking.book': 'Жазылуу',
@@ -25,27 +24,13 @@ export const bookingKy: Record<keyof typeof bookingRu, string> = {
     'booking.error.guestPhoneInvalid': 'Телефон номерин текшериңиз: эл аралык форматта жазыңыз, мисалы +996 555 123 456.',
     'booking.error.guestCaptchaSignIn': 'Аккаунтсуз жазылуу азыр сайтта гана жеткиликтүү. Бул жерден жазылуу үчүн тиркемеге кириңиз.',
 
-    // BookingProgressIndicator
-
-    // BookingScreen
-    'booking.screen.title': 'Жазылуу',
-    'booking.screen.preparing': 'Тандоо үчүн филиалдарды даярдап жатабыз',
-    'booking.screen.loadingBranches': 'Филиалдарды жүктөп жатабыз...',
-
     // Step 1: branch
     'booking.step1.notFoundMessage': 'Тизмеге кайтып, башка бизнести тандап көрүңүз.',
     'booking.step1.emptyTitle': 'Жеткиликтүү филиалдар жок',
     'booking.step1.emptyMessage': 'Бизнес тандалгандан кийин бул жерде жазылуу үчүн филиалдар пайда болот.',
 
-    // Step 2: service
-    'booking.step2.loading': 'Кызматтар жүктөлүүдө...',
-    'booking.step2.emptyTitle': 'Жеткиликтүү кызматтар жок',
-    'booking.step2.emptyMessage': 'Тандалган филиалда азырынча активдүү кызматтар жок.',
-
     // Step 3: staff
     'booking.step3.loading': 'Кызматкерлер жүктөлүүдө...',
-    'booking.step3.emptyTitle': 'Жеткиликтүү кызматкерлер жок',
-    'booking.step3.emptyMessage': 'Тандалган кызмат үчүн азырынча активдүү кызматкерлер жок.',
 
     // Step 4: date
     'booking.step4.today': 'Бүгүн',
@@ -61,8 +46,6 @@ export const bookingKy: Record<keyof typeof bookingRu, string> = {
 
     // Step 6: confirmation
     'booking.step6.offline': 'Интернет жок кезде жазылуу түзүүгө болбойт. Байланыш калыбына келишин күтө туруңуз.',
-    'booking.step6.service': 'Кызмат',
-    'booking.step6.staff': 'Кызматкер',
     'booking.confirm.offlineError': 'Интернет байланышы жок. Жазылуу түзүлгөн жок. Байланышты текшерип, кайра аракет кылыңыз.',
     'booking.confirm.failed': 'Жазылууну түзүү мүмкүн болгон жок. Кайра аракет кылыңыз.',
     'booking.confirm.selectTime': 'Убакытты тандаңыз',
@@ -72,7 +55,6 @@ export const bookingKy: Record<keyof typeof bookingRu, string> = {
     'booking.error.loadBusiness': 'Бизнести жүктөө мүмкүн болгон жок',
     'booking.error.loadServices': 'Кызматтарды жүктөө мүмкүн болгон жок',
     'booking.error.loadStaff': 'Кызматкерлерди жүктөө мүмкүн болгон жок',
-    'booking.step2.multiHint': 'Бир нече кызматты тандасаңыз болот: алар бир кызматкерде катары менен өтөт.',
     'booking.step3.anyMaster': 'Каалаган чебер',
     'booking.step3.anyMasterHint': 'Бардык бош убакытты көрсөтөбүз',
     'booking.step5.otherBranchTitle': 'Бул күнү кызматкер башка филиалда иштейт',
@@ -85,7 +67,6 @@ export const bookingKy: Record<keyof typeof bookingRu, string> = {
     'booking.existingBookings.several': 'Бул бизнесте тандалган күнгө активдүү жазылууларыңыз: {count}.',
     'booking.existingBookings.checkFailedTitle': 'Бул күнгө жазылууларыңызды текшерүү мүмкүн болгон жок',
     'booking.existingBookings.checkFailed': 'Балким, бул күнгө жазылууңуз бар. Кайра текшериңиз же жазылууларыңызды жеке кабинеттен караңыз.',
-    'booking.step6.services': 'Кызматтар',
     'booking.step6.anyMasterAssigned': 'Тандалган убакыттын кызматкери',
     'booking.step6.promotionTitle': 'Тандалган филиалда акциялар бар',
     'booking.promotion.freeAfterN': 'Ар бир {n}-чи кызмат бекер',
@@ -101,24 +82,11 @@ export const bookingKy: Record<keyof typeof bookingRu, string> = {
 
     // Home: upcoming bookings and recent places
     'booking.home.booking': 'Жазылуу',
-    'booking.home.status.confirmed': 'Ырасталган',
-    'booking.home.status.hold': 'Күтүүдө',
-    'booking.home.status.paid': 'Аткарылган',
-    'booking.home.upcomingTitle': 'Жакынкы жазылуулар',
-    'booking.home.openAll': 'Баарын ачуу',
-    'booking.home.openAllLabel': 'Бардык жазылууларды ачуу',
-    'booking.home.openAllHint': 'Жазылуулар тизмеси бар кабинетти ачат',
     'booking.home.openBookingHint': 'Жазылуунун деталдарын ачат',
     'booking.home.recentPlaceLabel': 'Акыркы жер: {name}',
     'booking.home.openBusinessHint': 'Бул бизнеске жазылууну ачат',
-    'booking.home.a11y.branch': 'Филиал: {name}',
-    'booking.home.a11y.service': 'Кызмат: {name}',
-    'booking.home.a11y.time': 'Убакыт: {date} {time}',
-    'booking.home.a11y.status': 'Статус: {status}',
 
     // Home: categories, nearby branches and businesses
-    'booking.home.categoryAll': 'Баары',
-    'booking.home.categoryHint': 'Бизнестер тизмесин категория боюнча чыпкалайт',
     'booking.home.nearbyEmpty': '20 км аралыкта эч нерсе табылган жок. Төмөнкү жалпы тизмеден бизнести тандасаңыз болот.',
     'booking.home.openMapHint': 'Филиалдардын картасын ачат',
     'booking.home.nearbyOpenHint': 'Бул бизнеске жазылууну ачуу',
@@ -136,9 +104,6 @@ export const bookingKy: Record<keyof typeof bookingRu, string> = {
     'booking.home.loadErrorTitle': 'Тизмени жүктөө мүмкүн болгон жок',
     'booking.home.emptyTitle': 'Азырынча жеткиликтүү бизнестер жок',
     'booking.home.emptyMessage': 'Жеткиликтүү варианттар пайда болгондо тизме ушул жерде көрүнөт.',
-    'booking.home.bookAt': '{name} бизнесине жазылуу',
-    'booking.home.a11y.categories': 'Категориялар: {list}',
-    'booking.home.a11y.address': 'Дарек: {address}',
 
     // MapScreen
     'booking.map.unavailableTitle': 'Карта жеткиликсиз',
@@ -158,7 +123,6 @@ export const bookingKy: Record<keyof typeof bookingRu, string> = {
     'booking.map.locationFailed': 'Жайгашкан жериңизди аныктоо мүмкүн болгон жок',
     'booking.map.closeCard': 'Салондун карточкасын жабуу',
     'booking.map.book': 'Жазылуу',
-    'booking.map.businessPage': 'Салондун барагы',
     'booking.map.route': 'Маршрут',
     'booking.map.noBooking': 'Бул салонго онлайн жазылуу азырынча жеткиликсиз',
     'booking.map.showList': 'Тизмени көрсөтүү',
@@ -191,15 +155,11 @@ export const bookingKy: Record<keyof typeof bookingRu, string> = {
     'booking.exit.leave': 'Чыгуу',
     'booking.exit.label': 'Жазылуудан чыгуу',
     'booking.exit.hint': 'Тандалгандар сакталбайт',
-    'booking.step2.serviceCount.one': '{count} кызмат',
-    'booking.step2.serviceCount.few': '{count} кызмат',
-    'booking.step2.serviceCount.many': '{count} кызмат',
     'booking.time.days': 'Жазылуу күндөрү',
     'booking.time.dayUnavailable': '{day}, бош убакыт жок',
     'booking.time.morning': 'Эртең менен',
     'booking.time.afternoon': 'Күндүз',
     'booking.time.evening': 'Кечинде',
-    'booking.time.slots': 'Бош убакыт',
     'booking.time.noSlots': 'Бул күнгө орун жок',
     'booking.time.nearest': 'Жакынкысы: {day}',
     'booking.time.nextDay': 'Кийинки күн',
@@ -215,7 +175,6 @@ export const bookingKy: Record<keyof typeof bookingRu, string> = {
     'booking.time.callSalon': 'Салонго чалуу',
     'booking.time.slotWithMaster': '{time}, чебер {name}',
     'booking.time.summaryRegion': 'Тандалган убакыт',
-    'booking.chips.label': 'Сиздин тандооңуз',
     'booking.chips.servicesHint': 'Кызмат тандоого кайтуу',
     'booking.chips.masterHint': 'Чебер тандоо',
     'booking.chips.branchHint': 'Филиал тандоо',

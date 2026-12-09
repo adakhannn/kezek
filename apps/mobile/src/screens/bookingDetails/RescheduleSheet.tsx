@@ -25,7 +25,8 @@ import { rescheduleNearestDay, rescheduleOpeningDay, useRescheduleDayCounts } fr
 
 type Props = {
     visible: boolean;
-    bookingId: string;
+    /** The booking's service ids (details `service_ids`) for the day counts. */
+    serviceIds?: readonly string[] | null;
     target: RescheduleTarget;
     timeZone?: string | null;
     isSubmitting: boolean;
@@ -41,7 +42,7 @@ type Props = {
  * /api/bookings/[id]/reschedule). Without counts the days come from the master's work schedule.
  * Keep it mounted and drive `visible`, so the sheet animates out.
  */
-export function RescheduleSheet({ visible, bookingId, target, timeZone, isSubmitting, onClose, onConfirm }: Props) {
+export function RescheduleSheet({ visible, serviceIds, target, timeZone, isSubmitting, onClose, onConfirm }: Props) {
     const { t, locale } = useLanguage();
     const tz = resolveBusinessTimeZone(timeZone);
     const days = useMemo(() => rescheduleDays(tz), [tz]);
@@ -53,7 +54,7 @@ export function RescheduleSheet({ visible, bookingId, target, timeZone, isSubmit
         [workLocations.data, target.branchId, target.staffId],
     );
     const isWorkingDay = (value: string) => !workingDays || workingDays.has(value);
-    const dayCounts = useRescheduleDayCounts({ bookingId, target, from: today, enabled: visible });
+    const dayCounts = useRescheduleDayCounts({ serviceIds, target, from: today, enabled: visible });
     const counts = dayCounts.counts;
 
     const bookingDay = formatInTimeZone(new Date(target.startAt), tz, 'yyyy-MM-dd');

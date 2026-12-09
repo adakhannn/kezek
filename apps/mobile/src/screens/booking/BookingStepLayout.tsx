@@ -8,7 +8,6 @@ import EnterView from '../../components/ui/EnterView';
 import MotionPressable from '../../components/ui/MotionPressable';
 import RibbonProgress from '../../components/ui/RibbonProgress';
 import Screen from '../../components/ui/Screen';
-import { SkeletonList } from '../../components/ui/Skeleton';
 import { selectCheckAnimation } from '../../components/ui/motionPresets';
 import { MIN_TOUCH_TARGET } from '../../constants/accessibility';
 import { colors } from '../../constants/colors';
@@ -68,7 +67,7 @@ export function BookingStepScreen({
     const branch = bookingData.branches.find((item) => item.id === bookingData.branchId);
     const detail = contextDetail !== undefined
         ? contextDetail
-        : step !== 'branch' && !singleBranch ? branch?.name ?? null : null;
+        : !singleBranch ? branch?.name ?? null : null;
     return (
         <View style={styles.page} testID={testID}>
             <RibbonProgress
@@ -98,24 +97,6 @@ export function BookingContextLine({ name, detail }: { name?: string | null; det
                 {detail ? <Text style={styles.contextDetail}>{` · ${detail}`}</Text> : null}
             </Text>
         </View>
-    );
-}
-
-/** A step that is still loading: the list it will show, as a skeleton. */
-export function BookingStepSkeleton({ rows = 4, avatar = false, label }: { rows?: number; avatar?: boolean; label: string }) {
-    return (
-        <View accessibilityLabel={label}>
-            <SkeletonList rows={rows} avatar={avatar} />
-        </View>
-    );
-}
-
-/** The footer summary of a step: one line, e.g. «2 услуги · 90 мин · 600 сом». */
-export function BookingSummary({ text, testID }: { text: string; testID?: string }) {
-    return (
-        <Text style={styles.summary} numberOfLines={2} accessibilityLiveRegion="polite" testID={testID}>
-            {text}
-        </Text>
     );
 }
 

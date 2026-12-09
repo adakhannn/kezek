@@ -22,7 +22,6 @@ import CabinetScreen from '../../screens/CabinetScreen';
 import BookingDoneScreen from '../../screens/booking/BookingDoneScreen';
 import { dayHeading, monthCaption, type DayCount } from '../../screens/booking/timeStepModel';
 import {
-    bookingServiceIdsOf,
     rescheduleNearestDay,
     rescheduleOpeningDay,
 } from '../../screens/bookingDetails/useRescheduleDayCounts';
@@ -71,6 +70,8 @@ const upcoming = {
     biz_id: 'biz-1',
     branch_id: 'br-1',
     staff_id: 'st-1',
+    // W5: the details answer carries the booking's service ids (sorted); the app reads nothing else for them.
+    service_ids: ['sv-1', 'sv-2'],
     benefit_applied: false,
     service: { name_ru: 'Стрижка', duration_min: 60, price_from: 1000, price_to: 1500 },
     staff: { full_name: 'Айбек Асанов' },
@@ -94,12 +95,12 @@ function serve(details: Record<string, unknown>, counts: CountsAnswer) {
     });
 }
 
-/** The booking's services from the client's own row (booking_services in visit order). */
-function bookingServicesRow(row: Record<string, unknown> | null) {
+/** Direct table reads answer nothing (the screen reads no booking rows of its own). */
+function emptyTables() {
     from.mockImplementation(() => {
         const chain: Record<string, jest.Mock> = {};
         for (const name of ['select', 'eq', 'in', 'gte', 'lt', 'order']) chain[name] = jest.fn(() => chain);
-        chain.maybeSingle = jest.fn(async () => ({ data: row, error: null }));
+        chain.maybeSingle = jest.fn(async () => ({ data: null, error: null }));
         chain.limit = jest.fn(async () => ({ data: [], error: null }));
         return chain;
     });
@@ -134,17 +135,10 @@ beforeEach(() => {
     api.mockReset();
     rpc.mockReset();
     getSession.mockResolvedValue({ data: { session: { user: { id: 'user-1' } } }, error: null });
-    bookingServicesRow({ service_id: 'sv-1', booking_services: [{ service_id: 'sv-2', order_index: 1 }, { service_id: 'sv-1', order_index: 0 }] });
+    emptyTables();
 });
 
 describe('reschedule rules', () => {
-    test('the booking services in visit order, else the single service', () => {
-        expect(bookingServiceIdsOf({ service_id: 'sv-1', booking_services: [{ service_id: 'b', order_index: 2 }, { service_id: 'a', order_index: 1 }] }))
-            .toEqual(['a', 'b']);
-        expect(bookingServiceIdsOf({ service_id: 'sv-1', booking_services: [] })).toEqual(['sv-1']);
-        expect(bookingServiceIdsOf(null)).toEqual([]);
-    });
-
     test('opening day: the booking day when S says it is open, else the next day not known to be closed', () => {
         const days = ['d0', 'd1', 'd2', 'd3', 'd4'];
         const counts = new Map<string, DayCount>([
@@ -219,9 +213,8 @@ describe('«Перенести запись» (§5.6)', () => {
         expect(chip(D3).props.accessibilityState).toEqual(expect.objectContaining({ disabled: false }));
     });
 
-    test('no service ids (the read failed or found nothing): S is not asked, the sheet still works', async () => {
-        bookingServicesRow(null);
-        serve(upcoming, [{ day: D2, state: 'open', count: 2 }]);
+    test('no service ids (an older server): S is not asked, the sheet still works', async () => {
+        serve({ ...upcoming, service_ids: undefined }, [{ day: D2, state: 'open', count: 2 }]);
         slotsEveryDay();
         withClient(<BookingDetailsScreen />);
         await openSheet();
@@ -318,13 +311,12 @@ describe('details (§5.6): C type and where repeat leads', () => {
         withClient(<BookingDetailsScreen />);
 
         const repeat = await screen.findByText('Повторить запись', {}, { timeout: 5000 });
-        await waitFor(() => expect(from).toHaveBeenCalledWith('bookings'));
-        await waitFor(() => {
-            fireEvent.press(repeat);
-            expect(mockNavigate).toHaveBeenLastCalledWith('Business', {
-                slug: 'ala-too', previewName: 'Салон Ала-Тоо', branch: 'br-1', service: ['sv-1', 'sv-2'],
-            });
+        fireEvent.press(repeat);
+        expect(mockNavigate).toHaveBeenLastCalledWith('Business', {
+            slug: 'ala-too', previewName: 'Салон Ала-Тоо', branch: 'br-1', service: ['sv-1', 'sv-2'],
         });
+        // The ids come from the details answer, not from a read of the booking's own rows.
+        expect(from).not.toHaveBeenCalledWith('bookings');
     });
 
     test('a booking that fails to load: an error with a retry, not «not found»', async () => {

@@ -16,7 +16,6 @@ export const queueKy: Record<keyof typeof queueRu, string> = {
     'queue.status.called': 'Чакырылды',
     'queue.status.serving': 'Тейленүүдө',
     'queue.walkInClient': 'Залдагы кардар',
-    'queue.entry.position': '№ {position}',
     'queue.entry.planned': 'Болжол менен {time}',
     'queue.entry.waited': '{minutes} мүн. күтүүдө',
     'queue.entry.waitedJustNow': 'азыр эле',

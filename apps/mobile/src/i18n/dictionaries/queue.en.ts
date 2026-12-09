@@ -16,7 +16,6 @@ export const queueEn: Record<keyof typeof queueRu, string> = {
     'queue.status.called': 'Called',
     'queue.status.serving': 'In service',
     'queue.walkInClient': 'Walk-in client',
-    'queue.entry.position': 'No. {position}',
     'queue.entry.planned': 'About {time}',
     'queue.entry.waited': 'waiting {minutes} min',
     'queue.entry.waitedJustNow': 'just now',

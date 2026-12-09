@@ -50,8 +50,6 @@ describe('semantic theme contrast', () => {
         ['primary on page', colors.text.primary, colors.surface.canvas],
         ['secondary on page', colors.text.secondary, colors.surface.canvas],
         ['tertiary on card', colors.text.tertiary, colors.surface.card],
-        ['primary gradient start', colors.text.light, colors.brand.primaryFrom],
-        ['primary gradient end', colors.text.light, colors.brand.primaryTo],
         ['danger CTA', colors.text.dangerButton, colors.status.danger],
     ])('%s is at least WCAG AA for normal text', (_name, foreground, background) => {
         expect(contrastRatio(foreground, background)).toBeGreaterThanOrEqual(4.5);

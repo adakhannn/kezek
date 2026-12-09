@@ -2,7 +2,6 @@
 export const bookingRu = {
     // Shared by the booking steps
     'booking.nav.next': 'Дальше',
-    'booking.nav.back': 'Назад',
     'booking.retry': 'Повторить',
     'booking.checkConnection': 'Проверьте интернет-соединение и попробуйте снова.',
     'booking.book': 'Записаться',
@@ -25,27 +24,13 @@ export const bookingRu = {
     'booking.error.guestPhoneInvalid': 'Проверьте номер телефона: укажите его в международном формате, например +996 555 123 456.',
     'booking.error.guestCaptchaSignIn': 'Запись без входа сейчас доступна только на сайте. Войдите в приложение, чтобы записаться здесь.',
 
-    // BookingProgressIndicator
-
-    // BookingScreen
-    'booking.screen.title': 'Запись',
-    'booking.screen.preparing': 'Готовим филиалы для выбора',
-    'booking.screen.loadingBranches': 'Загружаем филиалы...',
-
     // Step 1: branch
     'booking.step1.notFoundMessage': 'Попробуйте вернуться к списку и выбрать другой бизнес.',
     'booking.step1.emptyTitle': 'Нет доступных филиалов',
     'booking.step1.emptyMessage': 'После выбора бизнеса здесь появятся филиалы для записи.',
 
-    // Step 2: service
-    'booking.step2.loading': 'Загрузка услуг...',
-    'booking.step2.emptyTitle': 'Нет доступных услуг',
-    'booking.step2.emptyMessage': 'Для выбранного филиала пока нет активных услуг.',
-
     // Step 3: staff
     'booking.step3.loading': 'Загрузка мастеров...',
-    'booking.step3.emptyTitle': 'Нет доступных мастеров',
-    'booking.step3.emptyMessage': 'Для выбранной услуги пока нет активных сотрудников.',
 
     // Step 4: date
     'booking.step4.today': 'Сегодня',
@@ -61,8 +46,6 @@ export const bookingRu = {
 
     // Step 6: confirmation
     'booking.step6.offline': 'Создание записи недоступно без сети. Дождитесь восстановления соединения.',
-    'booking.step6.service': 'Услуга',
-    'booking.step6.staff': 'Мастер',
     'booking.confirm.offlineError': 'Нет подключения к интернету. Запись не создана. Проверьте соединение и попробуйте снова.',
     'booking.confirm.failed': 'Не удалось создать запись. Попробуйте снова.',
     'booking.confirm.selectTime': 'Выберите время',
@@ -72,7 +55,6 @@ export const bookingRu = {
     'booking.error.loadBusiness': 'Не удалось загрузить бизнес',
     'booking.error.loadServices': 'Не удалось загрузить услуги',
     'booking.error.loadStaff': 'Не удалось загрузить мастеров',
-    'booking.step2.multiHint': 'Можно выбрать несколько услуг: они пройдут подряд у одного мастера.',
     'booking.step3.anyMaster': 'Любой мастер',
     'booking.step3.anyMasterHint': 'Покажем всё свободное время',
     'booking.step5.otherBranchTitle': 'В этот день мастер работает в другом филиале',
@@ -85,7 +67,6 @@ export const bookingRu = {
     'booking.existingBookings.several': 'Активных записей в этом заведении на выбранный день: {count}.',
     'booking.existingBookings.checkFailedTitle': 'Не удалось проверить ваши записи на этот день',
     'booking.existingBookings.checkFailed': 'Возможно, у вас уже есть запись на этот день. Повторите проверку или посмотрите свои записи в личном кабинете.',
-    'booking.step6.services': 'Услуги',
     'booking.step6.anyMasterAssigned': 'Мастер выбранного времени',
     'booking.step6.promotionTitle': 'На выбранный филиал есть акции',
     'booking.promotion.freeAfterN': 'Каждая {n}-я услуга бесплатно',
@@ -101,24 +82,11 @@ export const bookingRu = {
 
     // Home: upcoming bookings and recent places
     'booking.home.booking': 'Запись',
-    'booking.home.status.confirmed': 'Подтверждено',
-    'booking.home.status.hold': 'В ожидании',
-    'booking.home.status.paid': 'Выполнено',
-    'booking.home.upcomingTitle': 'Ближайшие записи',
-    'booking.home.openAll': 'Открыть все',
-    'booking.home.openAllLabel': 'Открыть все записи',
-    'booking.home.openAllHint': 'Открывает кабинет со списком записей',
     'booking.home.openBookingHint': 'Открывает детали записи',
     'booking.home.recentPlaceLabel': 'Недавнее место: {name}',
     'booking.home.openBusinessHint': 'Открывает запись в этот бизнес',
-    'booking.home.a11y.branch': 'Филиал: {name}',
-    'booking.home.a11y.service': 'Услуга: {name}',
-    'booking.home.a11y.time': 'Время: {date} {time}',
-    'booking.home.a11y.status': 'Статус: {status}',
 
     // Home: categories, nearby branches and businesses
-    'booking.home.categoryAll': 'Все',
-    'booking.home.categoryHint': 'Фильтрует список бизнесов по категории',
     'booking.home.nearbyEmpty': 'В радиусе 20 км ничего не нашли. Можно выбрать бизнес из общего списка ниже.',
     'booking.home.openMapHint': 'Открывает карту филиалов',
     'booking.home.nearbyOpenHint': 'Открыть запись в этот бизнес',
@@ -136,9 +104,6 @@ export const bookingRu = {
     'booking.home.loadErrorTitle': 'Не удалось загрузить список',
     'booking.home.emptyTitle': 'Пока нет доступных бизнесов',
     'booking.home.emptyMessage': 'Список появится здесь, как только будут доступные варианты.',
-    'booking.home.bookAt': 'Записаться в {name}',
-    'booking.home.a11y.categories': 'Категории: {list}',
-    'booking.home.a11y.address': 'Адрес: {address}',
 
     // MapScreen
     'booking.map.unavailableTitle': 'Карта недоступна',
@@ -158,7 +123,6 @@ export const bookingRu = {
     'booking.map.locationFailed': 'Не удалось определить ваше местоположение',
     'booking.map.closeCard': 'Закрыть карточку салона',
     'booking.map.book': 'Записаться',
-    'booking.map.businessPage': 'Страница салона',
     'booking.map.route': 'Маршрут',
     'booking.map.noBooking': 'Онлайн-запись в этот салон пока недоступна',
     'booking.map.showList': 'Показать список',
@@ -190,15 +154,11 @@ export const bookingRu = {
     'booking.exit.leave': 'Выйти',
     'booking.exit.label': 'Выйти из записи',
     'booking.exit.hint': 'Выбранное не сохранится',
-    'booking.step2.serviceCount.one': '{count} услуга',
-    'booking.step2.serviceCount.few': '{count} услуги',
-    'booking.step2.serviceCount.many': '{count} услуг',
     'booking.time.days': 'Дни для записи',
     'booking.time.dayUnavailable': '{day}, нет свободного времени',
     'booking.time.morning': 'Утро',
     'booking.time.afternoon': 'День',
     'booking.time.evening': 'Вечер',
-    'booking.time.slots': 'Свободное время',
     'booking.time.noSlots': 'На этот день мест нет',
     'booking.time.nearest': 'Ближайшее: {day}',
     'booking.time.nextDay': 'Следующий день',
@@ -214,7 +174,6 @@ export const bookingRu = {
     'booking.time.callSalon': 'Позвонить в салон',
     'booking.time.slotWithMaster': '{time}, мастер {name}',
     'booking.time.summaryRegion': 'Выбранное время',
-    'booking.chips.label': 'Ваш выбор',
     'booking.chips.servicesHint': 'Вернуться к выбору услуг',
     'booking.chips.masterHint': 'Выбрать мастера',
     'booking.chips.branchHint': 'Выбрать филиал',

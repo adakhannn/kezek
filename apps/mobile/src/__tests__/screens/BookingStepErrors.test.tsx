@@ -1,106 +1,98 @@
 /**
- * B4: a failed load in booking steps 1-3 is an error with a retry, never "not found" or an empty list.
+ * B4: a failed load in the booking flow is an error with a retry, never "not found" or an empty list —
+ * the flow entry (the salon read) and the services / masters reads of «Время».
  */
 import React from 'react';
 import { QueryClientProvider } from '@tanstack/react-query';
-import { fireEvent, render, screen } from '@testing-library/react-native';
+import { fireEvent, render, renderHook, screen, waitFor } from '@testing-library/react-native';
 
-import { useBusinessWithBranches } from '../../hooks/useBusinessWithBranches';
+import { BookingProvider } from '../../contexts/BookingContext';
 import { apiRequest } from '../../lib/api';
 import { supabase } from '../../lib/supabase';
-import BookingStep1Branch from '../../screens/booking/BookingStep1Branch';
-import BookingStep2Service from '../../screens/booking/BookingStep2Service';
-import BookingStep3Staff from '../../screens/booking/BookingStep3Staff';
+import BookingScreen from '../../screens/BookingScreen';
+import { useBookingStep2Services } from '../../screens/booking/useBookingStep2Services';
+import { useBookingStep3Staff } from '../../screens/booking/useBookingStep3Staff';
 import { createTestQueryClient } from '../testQueryClient';
 
+jest.unmock('../../contexts/BookingContext');
 jest.mock('@react-navigation/native', () => ({
-    useNavigation: () => ({ navigate: jest.fn(), goBack: jest.fn(), setOptions: jest.fn() }),
-    useRoute: () => ({ params: { slug: 'test-business-slug' } }),
+    useNavigation: () => ({ navigate: jest.fn(), replace: jest.fn(), goBack: jest.fn(), setOptions: jest.fn() }),
+    useRoute: () => ({ params: { slug: 'test-business-slug', service: 'sv-1' } }),
 }));
 jest.mock('../../lib/analytics', () => ({ trackMobileEvent: jest.fn() }));
 jest.mock('../../lib/api', () => ({ apiRequest: jest.fn() }));
-jest.mock('../../hooks/useBusinessWithBranches', () => ({
-    ...jest.requireActual('../../hooks/useBusinessWithBranches'),
-    useBusinessWithBranches: jest.fn(),
-}));
 
-const mockBusiness = jest.mocked(useBusinessWithBranches);
 const mockApiRequest = jest.mocked(apiRequest);
 
-function renderStep(component: React.ReactElement) {
-    return render(<QueryClientProvider client={createTestQueryClient()}>{component}</QueryClientProvider>);
+function wrapper({ children }: { children: React.ReactNode }) {
+    return <QueryClientProvider client={createTestQueryClient()}>{children}</QueryClientProvider>;
 }
 
 /** A supabase query chain that answers `result` whatever filters are applied. */
 function chain(result: unknown) {
     const query: Record<string, unknown> = {};
     for (const name of ['select', 'eq', 'in', 'order', 'gte', 'lt']) query[name] = jest.fn(() => query);
+    query.single = jest.fn(() => Promise.resolve(result));
+    query.maybeSingle = jest.fn(() => Promise.resolve(result));
     query.then = (resolve: (value: unknown) => unknown, reject: (error: unknown) => unknown) =>
         Promise.resolve(result).then(resolve, reject);
     return query;
 }
 
 const networkFailure = { data: null, error: { message: 'Network request failed' } };
+const BOOKING_DATA = { business: { id: 'biz-1', tz: 'Asia/Bishkek' }, branchId: 'branch-1', serviceIds: ['sv-1'] } as never;
 
 afterEach(() => {
     jest.mocked(supabase.from).mockReset();
     mockApiRequest.mockReset();
 });
 
-describe('step 1: business', () => {
-    test('a network failure offers a retry instead of "Business not found"', () => {
-        const refetch = jest.fn();
-        mockBusiness.mockReturnValue({
-            data: undefined,
-            error: new Error('Network request failed'),
-            isLoading: false,
-            isFetching: false,
-            refetch,
-        } as never);
+describe('the flow entry: the salon', () => {
+    function renderEntry() {
+        return render(wrapper({ children: <BookingProvider><BookingScreen /></BookingProvider> }));
+    }
 
-        renderStep(<BookingStep1Branch />);
+    test('a network failure offers a retry instead of "Business not found"', async () => {
+        jest.mocked(supabase.from).mockImplementation(() => chain(networkFailure) as never);
+        renderEntry();
 
-        expect(screen.getByText('Не удалось загрузить бизнес')).toBeTruthy();
+        expect(await screen.findByText('Не удалось загрузить бизнес')).toBeTruthy();
         expect(screen.queryByText('Бизнес не найден')).toBeNull();
+        const reads = jest.mocked(supabase.from).mock.calls.length;
         fireEvent.press(screen.getByText('Повторить'));
-        expect(refetch).toHaveBeenCalled();
+        await waitFor(() => expect(jest.mocked(supabase.from).mock.calls.length).toBeGreaterThan(reads));
     });
 
-    test('a business that does not exist is still "not found"', () => {
-        mockBusiness.mockReturnValue({
-            data: undefined,
-            error: Object.assign(new Error('Бизнес не найден'), { code: 'BUSINESS_NOT_FOUND' }),
-            isLoading: false,
-            isFetching: false,
-            refetch: jest.fn(),
-        } as never);
+    test('a business that does not exist is still "not found"', async () => {
+        jest.mocked(supabase.from).mockImplementation(() => chain({ data: null, error: { code: 'PGRST116', message: 'no rows' } }) as never);
+        renderEntry();
 
-        renderStep(<BookingStep1Branch />);
-
-        expect(screen.getByText('Бизнес не найден')).toBeTruthy();
+        expect(await screen.findByText('Бизнес не найден')).toBeTruthy();
         expect(screen.queryByText('Повторить')).toBeNull();
     });
 });
 
-describe('steps 2 and 3', () => {
-    test('services that failed to load are not "no services"', async () => {
+describe('«Время»: services and masters', () => {
+    test('services that failed to load are an error, not "no services"', async () => {
         jest.mocked(supabase.from).mockImplementation(() => chain(networkFailure) as never);
-
-        renderStep(<BookingStep2Service />);
-
-        expect(await screen.findByText('Не удалось загрузить услуги')).toBeTruthy();
-        expect(screen.queryByText('Нет доступных услуг')).toBeNull();
-        expect(screen.getByText('Повторить')).toBeTruthy();
+        const { result } = renderHook(
+            () => useBookingStep2Services({ bookingData: BOOKING_DATA, setServices: jest.fn(), setServiceId: jest.fn() }),
+            { wrapper },
+        );
+        await waitFor(() => expect(result.current.hasError).toBe(true));
+        expect(result.current.servicesData).toBeUndefined();
     });
 
-    test('masters that failed to load are not "no masters", and retry loads them', async () => {
+    test('masters that failed to load are an error, and retry loads them', async () => {
         jest.mocked(supabase.from).mockImplementation(() => chain(networkFailure) as never);
         mockApiRequest.mockResolvedValue({ ok: true, data: [] });
-
-        renderStep(<BookingStep3Staff />);
-
-        expect(await screen.findByText('Не удалось загрузить мастеров')).toBeTruthy();
-        expect(screen.queryByText('Нет доступных мастеров')).toBeNull();
+        const setStaff = jest.fn();
+        const { result } = renderHook(
+            () => useBookingStep3Staff({ bookingData: BOOKING_DATA, setStaff, setStaffId: jest.fn() }),
+            { wrapper },
+        );
+        await waitFor(() => expect(result.current.hasError).toBe(true));
+        expect(result.current.staffData).toBeUndefined();
 
         jest.mocked(supabase.from).mockImplementation(((table: string) =>
             chain(
@@ -111,18 +103,20 @@ describe('steps 2 and 3', () => {
                       }
                     : { data: [], error: null },
             )) as never);
-        fireEvent.press(screen.getByText('Повторить'));
+        result.current.retry();
 
-        expect(await screen.findByText('Айгерим')).toBeTruthy();
-        expect(screen.getByText('Любой мастер')).toBeTruthy();
+        await waitFor(() => expect(result.current.hasError).toBe(false));
+        expect(result.current.isLoading).toBe(false);
+        expect(setStaff).toHaveBeenCalled();
     });
 
     test('a failed work-location request is an error too', async () => {
         jest.mocked(supabase.from).mockImplementation(() => chain({ data: [], error: null }) as never);
         mockApiRequest.mockRejectedValue(new Error('Network request failed'));
-
-        renderStep(<BookingStep3Staff />);
-
-        expect(await screen.findByText('Не удалось загрузить мастеров')).toBeTruthy();
+        const { result } = renderHook(
+            () => useBookingStep3Staff({ bookingData: BOOKING_DATA, setStaff: jest.fn(), setStaffId: jest.fn() }),
+            { wrapper },
+        );
+        await waitFor(() => expect(result.current.hasError).toBe(true));
     });
 });

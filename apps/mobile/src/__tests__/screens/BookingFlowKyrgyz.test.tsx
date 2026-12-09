@@ -11,7 +11,6 @@ import { createTranslate, LanguageProvider } from '../../i18n';
 import { setRequestLocale } from '../../i18n/locale';
 import { LOCALE_STORAGE_KEY } from '../../i18n/localeStorage';
 import { supabase } from '../../lib/supabase';
-import BookingStep1Branch from '../../screens/booking/BookingStep1Branch';
 import BookingStep5Time from '../../screens/booking/BookingStep5Time';
 import { formatBookingDateLabel, formatBookingPrice, formatShortMonth } from '../../screens/booking/bookingFormat';
 import { DiscoveryEntries, SalonListState } from '../../screens/home/DiscoverySections';
@@ -24,16 +23,6 @@ jest.mock('@react-navigation/native', () => ({
 }));
 
 jest.mock('../../lib/analytics', () => ({ trackMobileEvent: jest.fn() }));
-
-jest.mock('../../hooks/useBusinessWithBranches', () => ({
-    useBusinessWithBranches: () => ({
-        isLoading: false,
-        data: {
-            business: { id: 'test-business-id', name: 'Test Salon', slug: 'test-business-slug', review_avg: 4.8, review_count: 12 },
-            branches: [{ id: 'branch-1', name: 'Main Branch', review_avg: 4.7, review_count: 12 }],
-        },
-    }),
-}));
 
 function renderInKyrgyz(component: React.ReactElement) {
     return render(
@@ -59,15 +48,6 @@ describe('booking flow in Kyrgyz', () => {
     afterEach(() => {
         (SecureStore.getItemAsync as jest.Mock).mockReset();
         setRequestLocale('ru');
-    });
-
-    test('the branch step names its progress in Kyrgyz and has no footer (a tap moves on)', async () => {
-        renderInKyrgyz(<BookingStep1Branch />);
-
-        expect(await screen.findByLabelText('1-кадам, бардыгы 3: Филиал', {}, { timeout: 15000 })).toBeTruthy();
-        expect(screen.getByText('Main Branch')).toBeTruthy();
-        expect(screen.queryByText('Улантуу')).toBeNull();
-        expect(screen.queryByText('Дальше')).toBeNull();
     });
 
     test('«Убакыт» names today and an empty day in Kyrgyz, with no footer «Артка»', async () => {

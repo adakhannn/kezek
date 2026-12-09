@@ -3,7 +3,6 @@ import type { bookingRu } from './booking.ru';
 export const bookingEn: Record<keyof typeof bookingRu, string> = {
     // Shared by the booking steps
     'booking.nav.next': 'Next',
-    'booking.nav.back': 'Back',
     'booking.retry': 'Retry',
     'booking.checkConnection': 'Check your internet connection and try again.',
     'booking.book': 'Book now',
@@ -25,27 +24,13 @@ export const bookingEn: Record<keyof typeof bookingRu, string> = {
     'booking.error.guestPhoneInvalid': 'Check the phone number: enter it in international format, for example +996 555 123 456.',
     'booking.error.guestCaptchaSignIn': 'Booking without an account is currently available on the website only. Sign in to the app to book here.',
 
-    // BookingProgressIndicator
-
-    // BookingScreen
-    'booking.screen.title': 'Booking',
-    'booking.screen.preparing': 'Preparing branches to choose from',
-    'booking.screen.loadingBranches': 'Loading branches...',
-
     // Step 1: branch
     'booking.step1.notFoundMessage': 'Go back to the list and choose another business.',
     'booking.step1.emptyTitle': 'No branches available',
     'booking.step1.emptyMessage': 'Once a business is chosen, its branches for booking appear here.',
 
-    // Step 2: service
-    'booking.step2.loading': 'Loading services...',
-    'booking.step2.emptyTitle': 'No services available',
-    'booking.step2.emptyMessage': 'The selected branch has no active services yet.',
-
     // Step 3: staff
     'booking.step3.loading': 'Loading masters...',
-    'booking.step3.emptyTitle': 'No masters available',
-    'booking.step3.emptyMessage': 'The selected service has no active staff yet.',
 
     // Step 4: date
     'booking.step4.today': 'Today',
@@ -61,8 +46,6 @@ export const bookingEn: Record<keyof typeof bookingRu, string> = {
 
     // Step 6: confirmation
     'booking.step6.offline': 'You cannot create a booking while offline. Wait until the connection is back.',
-    'booking.step6.service': 'Service',
-    'booking.step6.staff': 'Master',
     'booking.confirm.offlineError': 'No internet connection. The booking was not created. Check the connection and try again.',
     'booking.confirm.failed': 'Could not create the booking. Please try again.',
     'booking.confirm.selectTime': 'Choose a time',
@@ -72,7 +55,6 @@ export const bookingEn: Record<keyof typeof bookingRu, string> = {
     'booking.error.loadBusiness': 'Could not load the business',
     'booking.error.loadServices': 'Could not load the services',
     'booking.error.loadStaff': 'Could not load the masters',
-    'booking.step2.multiHint': 'You can choose several services: one master does them one after another.',
     'booking.step3.anyMaster': 'Any master',
     'booking.step3.anyMasterHint': "We'll show every free time",
     'booking.step5.otherBranchTitle': 'On this day the master works at another branch',
@@ -85,7 +67,6 @@ export const bookingEn: Record<keyof typeof bookingRu, string> = {
     'booking.existingBookings.several': 'Active bookings in this business on the selected day: {count}.',
     'booking.existingBookings.checkFailedTitle': 'Could not check your bookings for this day',
     'booking.existingBookings.checkFailed': 'You may already have a booking for this day. Check again or see your bookings in your account.',
-    'booking.step6.services': 'Services',
     'booking.step6.anyMasterAssigned': 'The master of the chosen time',
     'booking.step6.promotionTitle': 'This branch has promotions',
     'booking.promotion.freeAfterN': 'Every {n}th service is free',
@@ -101,24 +82,11 @@ export const bookingEn: Record<keyof typeof bookingRu, string> = {
 
     // Home: upcoming bookings and recent places
     'booking.home.booking': 'Booking',
-    'booking.home.status.confirmed': 'Confirmed',
-    'booking.home.status.hold': 'Pending',
-    'booking.home.status.paid': 'Completed',
-    'booking.home.upcomingTitle': 'Upcoming bookings',
-    'booking.home.openAll': 'Open all',
-    'booking.home.openAllLabel': 'Open all bookings',
-    'booking.home.openAllHint': 'Opens your account with the list of bookings',
     'booking.home.openBookingHint': 'Opens the booking details',
     'booking.home.recentPlaceLabel': 'Recent place: {name}',
     'booking.home.openBusinessHint': 'Opens booking at this business',
-    'booking.home.a11y.branch': 'Branch: {name}',
-    'booking.home.a11y.service': 'Service: {name}',
-    'booking.home.a11y.time': 'Time: {date} {time}',
-    'booking.home.a11y.status': 'Status: {status}',
 
     // Home: categories, nearby branches and businesses
-    'booking.home.categoryAll': 'All',
-    'booking.home.categoryHint': 'Filters the business list by category',
     'booking.home.nearbyEmpty': 'Nothing found within 20 km. You can choose a business from the list below.',
     'booking.home.openMapHint': 'Opens the map of branches',
     'booking.home.nearbyOpenHint': 'Open booking at this business',
@@ -136,9 +104,6 @@ export const bookingEn: Record<keyof typeof bookingRu, string> = {
     'booking.home.loadErrorTitle': 'Could not load the list',
     'booking.home.emptyTitle': 'No businesses available yet',
     'booking.home.emptyMessage': 'The list appears here as soon as options are available.',
-    'booking.home.bookAt': 'Book at {name}',
-    'booking.home.a11y.categories': 'Categories: {list}',
-    'booking.home.a11y.address': 'Address: {address}',
 
     // MapScreen
     'booking.map.unavailableTitle': 'The map is unavailable',
@@ -158,7 +123,6 @@ export const bookingEn: Record<keyof typeof bookingRu, string> = {
     'booking.map.locationFailed': 'Could not find your location',
     'booking.map.closeCard': 'Close the salon card',
     'booking.map.book': 'Book',
-    'booking.map.businessPage': 'Salon page',
     'booking.map.route': 'Directions',
     'booking.map.noBooking': 'Online booking is not available for this salon yet',
     'booking.map.showList': 'Show the list',
@@ -191,15 +155,11 @@ export const bookingEn: Record<keyof typeof bookingRu, string> = {
     'booking.exit.leave': 'Leave',
     'booking.exit.label': 'Leave booking',
     'booking.exit.hint': "Your choices won't be saved",
-    'booking.step2.serviceCount.one': '{count} service',
-    'booking.step2.serviceCount.few': '{count} services',
-    'booking.step2.serviceCount.many': '{count} services',
     'booking.time.days': 'Days to book',
     'booking.time.dayUnavailable': '{day}, no free time',
     'booking.time.morning': 'Morning',
     'booking.time.afternoon': 'Afternoon',
     'booking.time.evening': 'Evening',
-    'booking.time.slots': 'Free times',
     'booking.time.noSlots': 'No free time on this day',
     'booking.time.nearest': 'Nearest: {day}',
     'booking.time.nextDay': 'Next day',
@@ -215,7 +175,6 @@ export const bookingEn: Record<keyof typeof bookingRu, string> = {
     'booking.time.callSalon': 'Call the salon',
     'booking.time.slotWithMaster': '{time}, with {name}',
     'booking.time.summaryRegion': 'Chosen time',
-    'booking.chips.label': 'Your choice',
     'booking.chips.servicesHint': 'Back to choosing services',
     'booking.chips.masterHint': 'Choose a master',
     'booking.chips.branchHint': 'Choose a branch',

@@ -57,6 +57,15 @@ describe('branches of the map (GET /api/branches/map)', () => {
         expect(normalizeBranchMapRows(null)).toEqual([]);
     });
 
+    test('the logo and the public rating fields (W6); an older server without them reads as no logo, no reviews', () => {
+        const [rated, older] = normalizeBranchMapRows([
+            { ...row(), businessLogoUrl: ' https://cdn.example/logo.png ', reviewAvg: '4.8', reviewCount: 21 },
+            row({ id: 'br-2' }),
+        ]);
+        expect(rated).toMatchObject({ businessLogoUrl: 'https://cdn.example/logo.png', reviewAvg: 4.8, reviewCount: 21 });
+        expect(older).toMatchObject({ businessLogoUrl: null, reviewAvg: null, reviewCount: 0 });
+    });
+
     test('categories come from the data, labelled by name else id, sorted (Russian order), with counts', () => {
         const branches = [
             row(),

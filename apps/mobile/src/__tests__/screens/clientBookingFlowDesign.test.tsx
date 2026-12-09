@@ -1,8 +1,8 @@
 /**
  * A2 client design (docs/design/CLIENT_DESIGN_DIRECTION.md §4.4, D1): the booking flow frame (ribbon
- * progress, one way back, context line), single-choice steps that move on by themselves, the service
- * summary, «Время» with the day strip and grouped slots, «Проверка» with «Изменить», «Вы записаны»
- * and the exit dialog. Nothing here creates a booking: the create call is a mock.
+ * progress, one way back, context line), «Время» with the day strip and grouped slots, «Проверка»
+ * with «Изменить», «Вы записаны» and the exit dialog. Nothing here creates a booking: the create
+ * call is a mock.
  */
 import React, { useEffect, useState } from 'react';
 import { act, fireEvent, render, screen, waitFor } from '@testing-library/react-native';
@@ -12,9 +12,6 @@ import * as Haptics from 'expo-haptics';
 import BookingCancelButton, { hasBookingChoices } from '../../components/BookingCancelButton';
 import { BookingProvider, useBooking } from '../../contexts/BookingContext';
 import BookingDoneScreen from '../../screens/booking/BookingDoneScreen';
-import BookingStep1Branch from '../../screens/booking/BookingStep1Branch';
-import BookingStep2Service from '../../screens/booking/BookingStep2Service';
-import BookingStep3Staff from '../../screens/booking/BookingStep3Staff';
 import BookingStep5Time, { groupSlotsByPartOfDay } from '../../screens/booking/BookingStep5Time';
 import BookingStep6Confirm from '../../screens/booking/BookingStep6Confirm';
 import { createTestQueryClient } from '../testQueryClient';
@@ -41,8 +38,6 @@ const mockConfirm = jest.fn(async (_options: unknown) => true);
 jest.mock('../../contexts/ConfirmContext', () => ({ useConfirm: () => ({ confirm: mockConfirm }) }));
 jest.mock('../../lib/analytics', () => ({ trackMobileEvent: jest.fn() }));
 jest.mock('../../lib/api', () => ({ apiRequest: jest.fn(async () => ({ data: { id: 'bk-1', status: 'hold' } })) }));
-jest.mock('../../screens/queue/WalkInQueueEntry', () => () => null);
-jest.mock('../../hooks/useStaffRankingBadges', () => ({ useStaffRankingBadges: () => ({}) }));
 
 const SERVICES = [
     { id: 'sv-1', name_ru: 'Стрижка', duration_min: 60, price_from: 400, price_to: null, branch_id: 'br-1' },
@@ -88,8 +83,6 @@ const TWO_BRANCHES = [
     { id: 'br-1', name: 'Центр', address: 'Кыргызстан, Ош, улица Ленина, 12', review_avg: null, review_count: 0 },
     { id: 'br-2', name: 'Юг', address: null, review_avg: null, review_count: 0 },
 ];
-
-const INITIAL = { business: BUSINESS, branches: TWO_BRANCHES } as never;
 
 type Seed = { branches?: typeof TWO_BRANCHES; branchId?: string; serviceIds?: string[]; staffId?: string; date?: string; slot?: (typeof mockSlots)[number] };
 
@@ -146,84 +139,6 @@ describe('the frame of a step', () => {
         renderStep(<BookingStep6Confirm />, { branches: [TWO_BRANCHES[0]], branchId: 'br-1', serviceIds: ['sv-1'], staffId: 'st-1', date: '2026-12-09', slot: SLOT_MORNING });
         expect(await screen.findByLabelText('Шаг 3 из 3: Проверка')).toBeTruthy();
         expect(screen.queryByText(' · Центр')).toBeNull();
-    });
-});
-
-describe('«Филиал»', () => {
-    test('a tap selects the branch and moves on to «Услуга» after 180 ms', async () => {
-        jest.useFakeTimers();
-        try {
-            mockParams = { slug: 'low-fade' };
-            renderStep(<BookingStep1Branch initialData={INITIAL} />);
-            fireEvent.press(await screen.findByTestId('booking-branch-br-2'));
-            expect(screen.getByTestId('booking-branch-br-2').props.accessibilityState).toEqual(expect.objectContaining({ selected: true }));
-            expect(mockNav.navigate).not.toHaveBeenCalledWith('BookingStep2Service');
-            act(() => { jest.advanceTimersByTime(180); });
-            expect(mockNav.navigate).toHaveBeenCalledWith('BookingStep2Service');
-            expect(Haptics.selectionAsync).toHaveBeenCalled();
-            // The short address, not the geocoder string.
-            expect(screen.getByText('улица Ленина, 12')).toBeTruthy();
-        } finally {
-            jest.useRealTimers();
-        }
-    });
-
-    test('one branch: the step is replaced by «Услуга»; a service from the salon page is preselected', async () => {
-        mockParams = { slug: 'low-fade', branch: 'br-1', service: 'sv-2' };
-        let state: ReturnType<typeof useBooking>['bookingData'] | null = null;
-        function Probe() {
-            state = useBooking().bookingData;
-            return null;
-        }
-        renderStep(<><BookingStep1Branch initialData={{ business: BUSINESS, branches: [TWO_BRANCHES[0]] } as never} /><Probe /></>, { branches: [TWO_BRANCHES[0]] });
-        await waitFor(() => expect(mockNav.replace).toHaveBeenCalledWith('BookingStep2Service'));
-        expect(state!.serviceIds).toEqual(['sv-2']);
-        expect(state!.branchId).toBe('br-1');
-    });
-
-    test('a preset branch among several moves on and stays under «Услуга» to change it', async () => {
-        mockParams = { slug: 'low-fade', branch: 'br-2' };
-        renderStep(<BookingStep1Branch initialData={INITIAL} />);
-        await waitFor(() => expect(mockNav.navigate).toHaveBeenCalledWith('BookingStep2Service'));
-        expect(mockNav.replace).not.toHaveBeenCalled();
-    });
-});
-
-describe('«Услуга»', () => {
-    test('the footer sums up the choice: «2 услуги · 90 мин · 600 сом»', async () => {
-        renderStep(<BookingStep2Service />, { branchId: 'br-1' });
-        fireEvent.press(await screen.findByTestId('booking-service-sv-1'));
-        fireEvent.press(screen.getByTestId('booking-service-sv-2'));
-        expect(screen.getByTestId('booking-service-summary').props.children).toBe('2 услуги · 90 мин · 600 сом');
-        fireEvent.press(screen.getByTestId('booking-next'));
-        expect(mockNav.navigate).toHaveBeenCalledWith('BookingStep3Staff', undefined);
-    });
-
-    test('a master chosen before the flow: «Мастер» is asked to move straight on', async () => {
-        renderStep(<BookingStep2Service />, { branchId: 'br-1', serviceIds: ['sv-1'], staffId: 'st-1' });
-        fireEvent.press(await screen.findByTestId('booking-next'));
-        expect(mockNav.navigate).toHaveBeenCalledWith('BookingStep3Staff', { skipIfChosen: true });
-    });
-});
-
-describe('«Мастер»', () => {
-    test('«Любой мастер» first with its hint; a tap moves on to «Время»', async () => {
-        jest.useFakeTimers();
-        try {
-            renderStep(<BookingStep3Staff />, { branchId: 'br-1', serviceIds: ['sv-1'] });
-            expect(await screen.findByText('Покажем всё свободное время')).toBeTruthy();
-            fireEvent.press(screen.getByTestId('booking-staff-st-1'));
-            act(() => { jest.advanceTimersByTime(180); });
-            expect(mockNav.navigate).toHaveBeenCalledWith('BookingStep5Time');
-        } finally {
-            jest.useRealTimers();
-        }
-    });
-
-    test('skipIfChosen with a master who does the services: replaced by «Время»', async () => {
-        mockParams = { skipIfChosen: true };
-        renderStep(<BookingStep3Staff />, { branchId: 'br-1', serviceIds: ['sv-1'], staffId: 'st-1' });
-        await waitFor(() => expect(mockNav.replace).toHaveBeenCalledWith('BookingStep5Time'));
     });
 });
 
@@ -353,7 +268,7 @@ describe('«×»', () => {
             confirmLabel: 'Выйти',
             cancelLabel: 'Остаться',
         });
-        const action = mockNav.dispatch.mock.calls[0][0]({ routes: [{ name: 'Main' }, { name: 'Business' }, { name: 'Booking' }, { name: 'BookingStep2Service' }] });
+        const action = mockNav.dispatch.mock.calls[0][0]({ routes: [{ name: 'Main' }, { name: 'Business' }, { name: 'Booking' }, { name: 'BookingStep5Time' }, { name: 'BookingStep6Confirm' }] });
         expect(action.payload.routes).toEqual([{ name: 'Main' }, { name: 'Business' }]);
     });
 });

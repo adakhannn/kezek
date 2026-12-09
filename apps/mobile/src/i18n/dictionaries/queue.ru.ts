@@ -18,7 +18,6 @@ export const queueRu = {
     'queue.status.called': 'Позвали',
     'queue.status.serving': 'Обслуживается',
     'queue.walkInClient': 'Клиент в зале',
-    'queue.entry.position': '№ {position}',
     'queue.entry.planned': 'Примерно в {time}',
     'queue.entry.waited': 'ждёт {minutes} мин',
     'queue.entry.waitedJustNow': 'только что',

@@ -8,6 +8,7 @@ import type { NativeStackNavigationProp } from '@react-navigation/native-stack';
 import { useQuery } from '@tanstack/react-query';
 import * as Location from 'expo-location';
 import { Ionicons } from '@expo/vector-icons';
+import { publicReviewRating } from '@shared-client/reviewRating';
 
 import { AudienceEmptyState, AudienceSwitch } from '../components/AudienceControls';
 import SegmentedTabs from '../components/SegmentedTabs';
@@ -17,6 +18,7 @@ import EmptyState from '../components/ui/EmptyState';
 import ErrorState from '../components/ui/ErrorState';
 import FeedbackBanner, { type FeedbackBannerVariant } from '../components/ui/FeedbackBanner';
 import MotionPressable from '../components/ui/MotionPressable';
+import { reviewRatingA11yLabel } from '../components/ui/RatingBadge';
 import SalonCover from '../components/ui/SalonCover';
 import SalonThumb from '../components/ui/SalonThumb';
 import { SkeletonBlock } from '../components/ui/Skeleton';
@@ -549,17 +551,37 @@ function BranchList({ loading, entries, nearby, busy, bottomPadding, availabilit
 }
 
 /** «Центр · ул. Ленина 1 · 350 м»: the branch (when the salon has a name), short address, distance. */
-function branchMetaParts(branch: BranchMapItem, distanceText: string | null, fullAddress = false): string[] {
-    const address = fullAddress ? branch.address : shortAddress(branch.address);
-    return [branch.businessName ? branch.branchName : null, address, distanceText].filter((part): part is string => Boolean(part));
+function branchMetaParts(branch: BranchMapItem, distanceText: string | null): string[] {
+    return [branch.businessName ? branch.branchName : null, shortAddress(branch.address), distanceText]
+        .filter((part): part is string => Boolean(part));
+}
+
+/** The salon's public rating from the map fields (W6): «★ 4.8» from three reviews, else «Новый салон». */
+function branchRating(branch: BranchMapItem) {
+    return publicReviewRating({ review_avg: branch.reviewAvg ?? null, review_count: branch.reviewCount ?? 0 });
+}
+
+/** «★ 4.8» (ink, tabular) or «Новый салон» at the start of a meta line, as on home rows. */
+function RatingPart({ branch }: { branch: BranchMapItem }) {
+    const { t } = useLanguage();
+    const rating = branchRating(branch);
+    return rating.kind === 'rated'
+        ? <Text style={styles.rating}>{`★ ${rating.label}`}</Text>
+        : <Text>{t('discovery.home.newSalon')}</Text>;
 }
 
 /**
- * The one accessible label of a map row or card: name, branch, the full address, distance, «Акция»,
- * the nearest time (direction §3.3: the nearest block is hidden, its content is here).
+ * The one accessible label of a map row or card: name, branch, rating, the full address, distance,
+ * «Акция», the nearest time (direction §3.3: the nearest block is hidden, its content is here).
  */
 export function mapBranchA11yLabel(branch: BranchMapItem, availability: BranchAvailability, distanceText: string | null, t: Translate): string {
-    const parts = [branch.businessName || branch.branchName, ...branchMetaParts(branch, distanceText, true)];
+    const parts = [
+        branch.businessName || branch.branchName,
+        branch.businessName ? branch.branchName : null,
+        reviewRatingA11yLabel(t, { review_avg: branch.reviewAvg ?? null, review_count: branch.reviewCount ?? 0 }),
+        branch.address,
+        distanceText,
+    ].filter((part): part is string => Boolean(part));
     if (availability.hasPromotion) parts.push(t('discovery.home.promo'));
     const when = nearestWhenText(availability.nearest, t);
     if (when) parts.push(t('discovery.home.nearest.a11y', { when }));
@@ -592,20 +614,25 @@ function MapSalonRow({ branch, distanceKm, availability, onPress }: {
             style={styles.row}
             testID={id}
         >
-            <SalonThumb size={48} name={branch.businessName || branch.branchName} coverUrl={branch.businessCoverUrl} />
+            <SalonThumb
+                size={48}
+                name={branch.businessName || branch.branchName}
+                coverUrl={branch.businessCoverUrl}
+                logoUrl={branch.businessLogoUrl}
+                testID={`${id}-thumb`}
+            />
             <View style={styles.rowMain}>
                 <Text style={styles.rowName} numberOfLines={2}>{branch.businessName || branch.branchName}</Text>
-                {meta || availability.hasPromotion ? (
-                    <Text style={styles.rowMeta}>
-                        {meta}
-                        {availability.hasPromotion ? (
-                            <>
-                                {meta ? ' · ' : null}
-                                <Text style={styles.promo} testID={`${id}-promo`}>{t('discovery.home.promo')}</Text>
-                            </>
-                        ) : null}
-                    </Text>
-                ) : null}
+                <Text style={styles.rowMeta}>
+                    <RatingPart branch={branch} />
+                    {meta ? ` · ${meta}` : null}
+                    {availability.hasPromotion ? (
+                        <>
+                            {' · '}
+                            <Text style={styles.promo} testID={`${id}-promo`}>{t('discovery.home.promo')}</Text>
+                        </>
+                    ) : null}
+                </Text>
             </View>
             <NearestTime nearest={availability.nearest} testID={`${id}-nearest`} />
         </MotionPressable>
@@ -666,7 +693,7 @@ function BranchCard({ branch, availability, bottomInset, onLayout, onClose, onBo
             {/* The salon cover as a wide strip (cropped around the centre) so the sheet leaves the map in view; none without a cover. */}
             <SalonCover uri={branch.businessCoverUrl} radius={radii.card} style={styles.cardCover} testID="map-card-cover" />
             <View style={styles.cardHeader}>
-                <SalonThumb size={48} name={name} coverUrl={branch.businessCoverUrl} testID="map-card-thumb" />
+                <SalonThumb size={48} name={name} coverUrl={branch.businessCoverUrl} logoUrl={branch.businessLogoUrl} testID="map-card-thumb" />
                 <View
                     style={styles.cardTitle}
                     accessible
@@ -674,12 +701,17 @@ function BranchCard({ branch, availability, bottomInset, onLayout, onClose, onBo
                     accessibilityLabel={mapBranchA11yLabel(branch, availability, null, t)}
                 >
                     <Text style={styles.businessName} numberOfLines={2}>{name}</Text>
-                    {branch.branchName && branch.businessName ? (
-                        <Text style={styles.branchName} numberOfLines={1}>{branch.branchName}</Text>
-                    ) : null}
-                    {availability.hasPromotion ? (
-                        <Text style={styles.cardPromo} testID="map-card-promo">{t('discovery.home.promo')}</Text>
-                    ) : null}
+                    {/* «★ 4.8 · Центр · Акция», as the website's card (W6). */}
+                    <Text style={styles.branchName} numberOfLines={1} testID="map-card-meta">
+                        <RatingPart branch={branch} />
+                        {branch.branchName && branch.businessName ? ` · ${branch.branchName}` : null}
+                        {availability.hasPromotion ? (
+                            <>
+                                {' · '}
+                                <Text style={styles.cardPromo} testID="map-card-promo">{t('discovery.home.promo')}</Text>
+                            </>
+                        ) : null}
+                    </Text>
                 </View>
                 <MotionPressable
                     onPress={onClose}
@@ -798,6 +830,7 @@ const styles = StyleSheet.create({
     rowName: { ...typeScale.bodyStrong, color: colors.text.primary },
     rowMeta: { ...typeScale.caption, color: colors.text.secondary },
     promo: { color: colors.tone.promo.fg, fontWeight: '600' },
+    rating: { color: colors.text.primary, fontVariant: ['tabular-nums'] },
     // A sheet over the map: surface, 16 top radius, a hairline top line instead of a shadow.
     card: {
         position: 'absolute',
@@ -818,7 +851,7 @@ const styles = StyleSheet.create({
     cardTitle: { flex: 1, minWidth: 0, gap: space.xxs },
     businessName: { ...typeScale.bodyStrong, color: colors.text.primary },
     branchName: { ...typeScale.caption, color: colors.text.secondary },
-    cardPromo: { ...typeScale.caption, fontWeight: '600', color: colors.tone.promo.fg },
+    cardPromo: { fontWeight: '600', color: colors.tone.promo.fg },
     closeButton: { width: MIN_TOUCH_TARGET, height: MIN_TOUCH_TARGET, alignItems: 'center', justifyContent: 'center', marginRight: -space.sm },
     addressRow: { flexDirection: 'row', alignItems: 'center', gap: space.md },
     addressText: { flex: 1, minWidth: 0, flexDirection: 'row', alignItems: 'center', gap: space.xs },

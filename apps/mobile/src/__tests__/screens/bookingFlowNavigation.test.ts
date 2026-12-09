@@ -14,8 +14,6 @@ const FLOW_FROM_SALON = [
     { key: 'main', name: 'Main' },
     { key: 'biz', name: 'Business', params: { slug: 'low-fade' } },
     { key: 'b0', name: 'Booking', params: { slug: 'low-fade' } },
-    { key: 'b2', name: 'BookingStep2Service' },
-    { key: 'b3', name: 'BookingStep3Staff' },
     { key: 'b5', name: 'BookingStep5Time' },
     { key: 'b6', name: 'BookingStep6Confirm' },
 ];
@@ -33,7 +31,7 @@ describe('the stack after a booking (QA 2 Dec: Back from the details showed an e
     });
 
     test('a booking started from home returns home; a stack of only the wizard falls back to Main', () => {
-        expect(routesAfterBooking([{ name: 'Main' }, { name: 'BookingStep1Branch' }, { name: 'BookingStep6Confirm' }], 'bk-2').routes)
+        expect(routesAfterBooking([{ name: 'Main' }, { name: 'Booking' }, { name: 'BookingStep5Time' }, { name: 'BookingStep6Confirm' }], 'bk-2').routes)
             .toEqual([{ name: 'Main' }, { name: 'BookingDetails', params: { id: 'bk-2' } }]);
         expect(routesAfterBooking([{ name: 'Booking' }, { name: 'Auth' }, { name: 'BookingStep6Confirm' }], 'bk-3').routes)
             .toEqual([{ name: 'Main' }, { name: 'BookingDetails', params: { id: 'bk-3' } }]);
@@ -81,7 +79,6 @@ describe('«Вы записаны» and «×» (client design §4.4)', () => {
 
     test('the progress has three steps: Услуги (the salon page), Время 2/3, Проверка 3/3', () => {
         expect(bookingStepPosition('service')).toEqual({ current: 1, total: 3 });
-        expect(bookingStepPosition('branch')).toEqual({ current: 1, total: 3 });
         expect(bookingStepPosition('time')).toEqual({ current: 2, total: 3 });
         expect(bookingStepPosition('review')).toEqual({ current: 3, total: 3 });
     });

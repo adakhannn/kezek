@@ -1,9 +1,5 @@
 export const colors = {
     brand: {
-        primaryFrom: '#4f46e5',
-        primaryTo: '#db2777',
-        primaryFromStrong: '#4338ca',
-        primaryToStrong: '#be185d',
         telegram: '#229ED9',
         whatsapp: '#25D366',
         /** The logo gradient. ONLY the logo, the booking progress line, the success ring, the sign-in mark. */
@@ -24,10 +20,7 @@ export const colors = {
     accent: {
         primary: '#f1f3f6',
         primaryStrong: '#d4d8df',
-        secondary: '#db2777',
-        secondaryStrong: '#be185d',
         indigo: '#6366f1',
-        pink: '#ec4899',
         /** The one primary action: ink fill, pressed fill and the text/icons on it. */
         fill: '#f1f3f6',
         fillPressed: '#d4d8df',
@@ -150,12 +143,6 @@ export const colors = {
         promo: { fg: '#ff7db8', bg: '#3a1627', border: 'rgba(255, 125, 184, 0.4)' },
     },
 
-    /** Legacy indigo-pink gradient (`Card variant="accent"` only). Not on client screens (direction C). */
-    gradient: {
-        accent: ['#4f46e5', '#db2777'] as const,
-        accentSoft: ['rgba(79, 70, 229, 0.22)', 'rgba(219, 39, 119, 0.14)'] as const,
-    },
-
     /** Fills of controls inside a surface (inputs, tracks, skeleton blocks, pressed rows). */
     fill: {
         input: '#101216',
@@ -233,23 +220,9 @@ export const colors = {
      * Legacy aliases kept for compatibility during the redesign wave.
      * New work should prefer semantic groups above.
      */
-    primary: {
-        from: '#4f46e5',
-        to: '#db2777',
-        hoverFrom: '#4338ca',
-        hoverTo: '#be185d',
-    },
     background: {
         primary: '#0b0c0f',
         secondary: '#15171c',
-        tertiary: '#1d2026',
-        dark: '#15171c',
-        darkSecondary: '#1d2026',
-        gradient: {
-            from: '#0b0c0f',
-            via: '#15171c',
-            to: 'rgba(29, 32, 38, 0.3)',
-        },
     },
 };
 
