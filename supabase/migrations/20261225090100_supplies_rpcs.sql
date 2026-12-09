@@ -21,9 +21,13 @@
 --   claim_supply_notifications, finish_supply_notification   the outbox worker (as day-off)
 --   enqueue_supply_reminders                                  18:00 reminders, 10:00 overdue (booking cron)
 --
--- Rollback: drop the functions above with the signatures in the grants block at the end, then
--- 20261225090000's rollback.
+-- Rollback: drop the functions above with the signatures in the grants block at the end, and the private
+-- helpers private.supply_empty_round_json(uuid), private.supply_refusal(text, jsonb),
+-- private.supply_staff_can_add(uuid), private.supply_write_refusal(uuid, uuid, text) and
+-- private.supply_manager_branch(uuid, uuid, uuid); then 20261225090000's rollback (it ends with
+-- `supabase migration repair --status reverted 20261225090100 20261225090000` and the regenerated types).
 begin;
+set local lock_timeout = '5s';
 
 -- ---------------------------------------------------------------- small private helpers (no grants)
 -- The current round as the board shows it before the first write created one (I4).
@@ -366,8 +370,11 @@ $$;
 
 -- ---------------------------------------------------------------- round commands (managers)
 -- Null p_planned_date with p_set_date clears it («дата не назначена»); the same for the note.
+-- p_round (optional, the round the user saw): a round of the branch that is no longer current is
+-- SUPPLY_ROUND_DONE, so a date set on a stale board does not overwrite the next round's; null = current.
 create function public.supply_update_round(p_actor uuid, p_biz uuid, p_branch uuid, p_planned_date date default null,
-                                           p_set_date boolean default false, p_note text default null, p_set_note boolean default false)
+                                           p_set_date boolean default false, p_note text default null, p_set_note boolean default false,
+                                           p_round uuid default null)
 returns jsonb
     language plpgsql security definer set search_path = pg_catalog, public set lock_timeout = '5s'
 as $$
@@ -384,6 +391,15 @@ begin
     if coalesce(p_set_date, false) and p_planned_date is not null then
         if p_planned_date < v_today then return private.supply_refusal('SUPPLY_DATE_PAST'); end if;
         if p_planned_date > v_today + 366 then raise exception using errcode = '22023', message = 'SUPPLY_INVALID'; end if;
+    end if;
+    if p_round is not null then
+        v_round := private.supply_current_round(p_biz, p_branch, false, null);
+        if v_round.id is distinct from p_round then
+            if exists (select 1 from public.supply_rounds r where r.id = p_round and r.branch_id = p_branch and r.biz_id = p_biz) then
+                return private.supply_refusal('SUPPLY_ROUND_DONE');
+            end if;
+            raise exception using errcode = 'P0002', message = 'SUPPLY_NOT_FOUND';
+        end if;
     end if;
     v_round := private.supply_current_round(p_biz, p_branch, true, p_actor);
     update public.supply_rounds set
@@ -794,7 +810,7 @@ begin
         'public.supply_also_need(uuid, uuid, uuid, text, uuid)',
         'public.supply_edit_item(uuid, uuid, uuid, text, text, text, text, uuid, boolean, boolean)',
         'public.supply_set_status(uuid, uuid, uuid, text, uuid, uuid)',
-        'public.supply_update_round(uuid, uuid, uuid, date, boolean, text, boolean)',
+        'public.supply_update_round(uuid, uuid, uuid, date, boolean, text, boolean, uuid)',
         'public.supply_start(uuid, uuid, uuid, uuid)',
         'public.supply_stop(uuid, uuid, uuid, uuid)',
         'public.supply_finish(uuid, uuid, uuid, uuid, numeric, date)',

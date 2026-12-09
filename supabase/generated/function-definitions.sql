@@ -1869,10 +1869,13 @@ begin
     v_entry := jsonb_build_object('item_id', p_item, 'actor', p_actor);
     select o.id into v_row from public.supply_notification_outbox o
      where o.branch_id = p_branch and o.event = 'items_out' and o.status = 'pending'
+       and o.attempts = 0 and cardinality(o.sent_user_ids) = 0
      order by o.created_at desc limit 1 for update;
     if found then
         update public.supply_notification_outbox o set
-            payload = jsonb_set(o.payload, '{items}', coalesce(o.payload -> 'items', '[]'::jsonb) || jsonb_build_array(v_entry)),
+            payload = case when coalesce(o.payload -> 'items', '[]'::jsonb) @> jsonb_build_array(jsonb_build_object('item_id', p_item))
+                           then o.payload
+                           else jsonb_set(o.payload, '{items}', coalesce(o.payload -> 'items', '[]'::jsonb) || jsonb_build_array(v_entry)) end,
             recipient_user_ids = (select coalesce(array_agg(distinct u order by u), '{}') from unnest(o.recipient_user_ids || v_ids) u)[1:200],
             updated_at = now()
         where o.id = v_row;
@@ -1897,7 +1900,13 @@ AS $function$
 declare v_ids uuid[]; v_n integer;
 begin
     select coalesce(array_agg(distinct u order by u), '{}') into v_ids from unnest(coalesce(p_recipients, '{}')) u where u is not null;
-    if cardinality(v_ids) = 0 then return 0; end if;
+    if cardinality(v_ids) = 0 then
+        -- Nobody to tell: a skipped row keeps the dedupe key, so the reminder cron does not pick the round again.
+        insert into public.supply_notification_outbox (biz_id, branch_id, round_id, event, dedupe_key, payload, status)
+        values (p_biz, p_branch, p_round, p_event, p_dedupe, coalesce(p_payload, '{}'::jsonb), 'skipped')
+        on conflict (dedupe_key) do nothing;
+        return 0;
+    end if;
     insert into public.supply_notification_outbox (biz_id, branch_id, round_id, event, dedupe_key, payload, recipient_user_ids, next_attempt_at)
     values (p_biz, p_branch, p_round, p_event, p_dedupe, coalesce(p_payload, '{}'::jsonb), v_ids[1:200],
             private.supply_out_of_quiet(p_biz, coalesce(p_at, now())))
@@ -15237,8 +15246,8 @@ end;
 $function$
 ;
 
--- signature: public.supply_update_round(uuid,uuid,uuid,date,boolean,text,boolean)
-CREATE OR REPLACE FUNCTION public.supply_update_round(p_actor uuid, p_biz uuid, p_branch uuid, p_planned_date date DEFAULT NULL::date, p_set_date boolean DEFAULT false, p_note text DEFAULT NULL::text, p_set_note boolean DEFAULT false)
+-- signature: public.supply_update_round(uuid,uuid,uuid,date,boolean,text,boolean,uuid)
+CREATE OR REPLACE FUNCTION public.supply_update_round(p_actor uuid, p_biz uuid, p_branch uuid, p_planned_date date DEFAULT NULL::date, p_set_date boolean DEFAULT false, p_note text DEFAULT NULL::text, p_set_note boolean DEFAULT false, p_round uuid DEFAULT NULL::uuid)
  RETURNS jsonb
  LANGUAGE plpgsql
  SECURITY DEFINER
@@ -15258,6 +15267,15 @@ begin
     if coalesce(p_set_date, false) and p_planned_date is not null then
         if p_planned_date < v_today then return private.supply_refusal('SUPPLY_DATE_PAST'); end if;
         if p_planned_date > v_today + 366 then raise exception using errcode = '22023', message = 'SUPPLY_INVALID'; end if;
+    end if;
+    if p_round is not null then
+        v_round := private.supply_current_round(p_biz, p_branch, false, null);
+        if v_round.id is distinct from p_round then
+            if exists (select 1 from public.supply_rounds r where r.id = p_round and r.branch_id = p_branch and r.biz_id = p_biz) then
+                return private.supply_refusal('SUPPLY_ROUND_DONE');
+            end if;
+            raise exception using errcode = 'P0002', message = 'SUPPLY_NOT_FOUND';
+        end if;
     end if;
     v_round := private.supply_current_round(p_biz, p_branch, true, p_actor);
     update public.supply_rounds set

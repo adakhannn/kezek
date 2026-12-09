@@ -155,6 +155,8 @@ export type SupplyAlsoNeedBody = { urgency?: SupplyUrgency };
 
 export type SupplyUpdateRoundBody = {
     branchId: string;
+    /** The round the user saw (optional): a finished one answers 409 supply_round_done instead of changing the next. */
+    roundId?: string;
     /** Omit to keep; null clears. */
     plannedDate?: string | null;
     note?: string | null;

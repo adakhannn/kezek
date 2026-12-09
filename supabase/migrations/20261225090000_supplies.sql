@@ -40,8 +40,11 @@
 --   private.supply_actor(uuid, uuid, uuid, uuid), private.supply_master_branches(uuid, uuid, date),
 --   private.supply_current_round(uuid, uuid, boolean, uuid), private.supply_out_of_quiet(uuid, timestamptz),
 --   private.supply_enqueue(uuid, uuid, uuid, text, jsonb, uuid[], text, timestamptz),
---   private.supply_enqueue_out(uuid, uuid, uuid, uuid, uuid).
+--   private.supply_enqueue_out(uuid, uuid, uuid, uuid, uuid);
+--   then `supabase migration repair --status reverted 20261225090100 20261225090000`, regenerate
+--   apps/web/src/types/supabase.ts and the function catalog.
 begin;
+set local lock_timeout = '5s';
 
 create schema if not exists private;
 
@@ -382,7 +385,13 @@ as $$
 declare v_ids uuid[]; v_n integer;
 begin
     select coalesce(array_agg(distinct u order by u), '{}') into v_ids from unnest(coalesce(p_recipients, '{}')) u where u is not null;
-    if cardinality(v_ids) = 0 then return 0; end if;
+    if cardinality(v_ids) = 0 then
+        -- Nobody to tell: a skipped row keeps the dedupe key, so the reminder cron does not pick the round again.
+        insert into public.supply_notification_outbox (biz_id, branch_id, round_id, event, dedupe_key, payload, status)
+        values (p_biz, p_branch, p_round, p_event, p_dedupe, coalesce(p_payload, '{}'::jsonb), 'skipped')
+        on conflict (dedupe_key) do nothing;
+        return 0;
+    end if;
     insert into public.supply_notification_outbox (biz_id, branch_id, round_id, event, dedupe_key, payload, recipient_user_ids, next_attempt_at)
     values (p_biz, p_branch, p_round, p_event, p_dedupe, coalesce(p_payload, '{}'::jsonb), v_ids[1:200],
             private.supply_out_of_quiet(p_biz, coalesce(p_at, now())))
@@ -392,8 +401,10 @@ begin
 end;
 $$;
 
--- An item marked «Закончилось» (B6): appended to the branch's pending items_out row, or a new row due one
--- hour after the branch's last one (sent or being sent), out of the quiet hours. Recipients: managers
+-- An item marked «Закончилось» (B6): appended to the branch's pending items_out row that was never tried
+-- (a retried row has reached some recipients already, so they would never hear of the new item), at most
+-- once per item, or a new row due one hour after the branch's last one (sent or being sent), out of the
+-- quiet hours. Recipients: managers
 -- except the actor; the worker sends each one the items other people marked. Called under the round lock.
 create function private.supply_enqueue_out(p_biz uuid, p_branch uuid, p_round uuid, p_item uuid, p_actor uuid)
 returns void
@@ -407,10 +418,13 @@ begin
     v_entry := jsonb_build_object('item_id', p_item, 'actor', p_actor);
     select o.id into v_row from public.supply_notification_outbox o
      where o.branch_id = p_branch and o.event = 'items_out' and o.status = 'pending'
+       and o.attempts = 0 and cardinality(o.sent_user_ids) = 0
      order by o.created_at desc limit 1 for update;
     if found then
         update public.supply_notification_outbox o set
-            payload = jsonb_set(o.payload, '{items}', coalesce(o.payload -> 'items', '[]'::jsonb) || jsonb_build_array(v_entry)),
+            payload = case when coalesce(o.payload -> 'items', '[]'::jsonb) @> jsonb_build_array(jsonb_build_object('item_id', p_item))
+                           then o.payload
+                           else jsonb_set(o.payload, '{items}', coalesce(o.payload -> 'items', '[]'::jsonb) || jsonb_build_array(v_entry)) end,
             recipient_user_ids = (select coalesce(array_agg(distinct u order by u), '{}') from unnest(o.recipient_user_ids || v_ids) u)[1:200],
             updated_at = now()
         where o.id = v_row;

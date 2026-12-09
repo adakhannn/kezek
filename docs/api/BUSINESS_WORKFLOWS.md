@@ -1010,9 +1010,9 @@ biz_id не в формате UUID отклоняется 400 invalid_input до
 
 | Часть | Контракт |
 | --- | --- |
-| Вход | JSON strict `{ branchId, plannedDate?: "YYYY-MM-DD" \| null, note?: string \| null }`, хотя бы один из plannedDate/note; отсутствующий ключ — без изменений, `null` — очистить. Дата не позже чем через 366 дней |
+| Вход | JSON strict `{ branchId, roundId?: uuid, plannedDate?: "YYYY-MM-DD" \| null, note?: string \| null }`, хотя бы один из plannedDate/note; отсутствующий ключ — без изменений, `null` — очистить. Дата не позже чем через 366 дней. `roundId` — закупка, которую видел пользователь: завершённая даёт 409 `supply_round_done` (дата не попадает в следующую) |
 | Успех | `data: { round: SupplyRound }` текущей закупки (создаётся при первой записи) |
-| Ошибки | 400 `validation`, `supply_date_past`; 409 `supply_branch_inactive`; 403; 404; 429; 503 `supply_busy` |
+| Ошибки | 400 `validation`, `supply_date_past`; 409 `supply_branch_inactive`, `supply_round_done`; 403; 404; 429; 503 `supply_busy` |
 
 ### POST `/api/dashboard/supplies/round/start`
 

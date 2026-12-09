@@ -1550,7 +1550,7 @@
     },
     "private.supply_enqueue(uuid,uuid,uuid,text,jsonb,uuid[],text,timestamp with time zone)": {
       "arguments": "p_biz uuid, p_branch uuid, p_round uuid, p_event text, p_payload jsonb, p_recipients uuid[], p_dedupe text, p_at timestamp with time zone",
-      "body": "ad07273c60ebd66e80aa4570abfd397e",
+      "body": "0d5e8f9f3b18eff5cb051295e265cb73",
       "config": [
         "search_path=pg_catalog, public"
       ],
@@ -1570,7 +1570,7 @@
     },
     "private.supply_enqueue_out(uuid,uuid,uuid,uuid,uuid)": {
       "arguments": "p_biz uuid, p_branch uuid, p_round uuid, p_item uuid, p_actor uuid",
-      "body": "29e08526b9180d2513990f192a410e76",
+      "body": "b1de7a167f381d42236e7b4bdc517f47",
       "config": [
         "search_path=pg_catalog, public"
       ],
@@ -7864,9 +7864,9 @@
       "strict": false,
       "volatility": "s"
     },
-    "public.supply_update_round(uuid,uuid,uuid,date,boolean,text,boolean)": {
-      "arguments": "p_actor uuid, p_biz uuid, p_branch uuid, p_planned_date date DEFAULT NULL::date, p_set_date boolean DEFAULT false, p_note text DEFAULT NULL::text, p_set_note boolean DEFAULT false",
-      "body": "60c8fb2a2b7f6c6cabd3bb0c9d97f094",
+    "public.supply_update_round(uuid,uuid,uuid,date,boolean,text,boolean,uuid)": {
+      "arguments": "p_actor uuid, p_biz uuid, p_branch uuid, p_planned_date date DEFAULT NULL::date, p_set_date boolean DEFAULT false, p_note text DEFAULT NULL::text, p_set_note boolean DEFAULT false, p_round uuid DEFAULT NULL::uuid",
+      "body": "e2e54661f5371b6c18356123d4b0ab2e",
       "config": [
         "lock_timeout=5s",
         "search_path=pg_catalog, public"

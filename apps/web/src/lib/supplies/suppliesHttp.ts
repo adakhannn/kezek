@@ -57,7 +57,7 @@ const editSchema = z.object({ name: name.optional(), qty: qty.optional(), note: 
     .strict().refine((body) => Object.keys(body).length > 0);
 const statusSchema = z.object({ status: z.enum(SUPPLY_SETTABLE_STATUSES), clientOpId: uuid }).strict();
 const alsoSchema = z.object({ urgency: urgency.optional() }).strict();
-const roundSchema = z.object({ branchId: uuid, plannedDate: daySchema.nullable().optional(), note: note.optional() })
+const roundSchema = z.object({ branchId: uuid, roundId: uuid.optional(), plannedDate: daySchema.nullable().optional(), note: note.optional() })
     .strict().refine((body) => 'plannedDate' in body || 'note' in body);
 const roundActionSchema = z.object({ branchId: uuid, roundId: uuid }).strict();
 const finishSchema = z.object({
@@ -280,7 +280,10 @@ export async function runSupplySettingsHttp(req: Request): Promise<NextResponse>
     return createSuccessResponse({ settings: result.data });
 }
 
-/** PATCH /api/dashboard/supplies/round { branchId, plannedDate?, note? } (a missing key = unchanged, null clears) */
+/**
+ * PATCH /api/dashboard/supplies/round { branchId, roundId?, plannedDate?, note? } (a missing key = unchanged, null
+ * clears). roundId, the round the user saw: a finished one is 409 supply_round_done.
+ */
 export async function runSupplyRoundUpdateHttp(req: Request): Promise<NextResponse> {
     const scope = 'DashboardSupplyRound';
     if (!suppliesEnabled()) return unavailable();
@@ -290,7 +293,7 @@ export async function runSupplyRoundUpdateHttp(req: Request): Promise<NextRespon
     const result = await callSupply(db(), 'supply_update_round', {
         p_actor: manager.userId, p_biz: manager.bizId, p_branch: body.branchId,
         p_planned_date: body.plannedDate ?? null, p_set_date: 'plannedDate' in body,
-        p_note: body.note ?? null, p_set_note: 'note' in body,
+        p_note: body.note ?? null, p_set_note: 'note' in body, p_round: body.roundId ?? null,
     }, scope, mapRoundResult);
     if (!result.ok) return result.response;
     return createSuccessResponse({ round: result.data });

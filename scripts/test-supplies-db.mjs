@@ -394,6 +394,14 @@ select supply_add_item('${owner}','${biz}','${B1}','Лишний',null,null,null
     assert.equal(r.carried, before.pending + before.not_found);
     assert.deepEqual(await start(B1, round1), { ok: false, error: 'SUPPLY_ROUND_DONE' });
     assert.deepEqual(await stop(B1, round1), { ok: false, error: 'SUPPLY_ROUND_DONE' });
+    // The date and note of the round the user saw: a finished one is refused, the current one is accepted.
+    assert.deepEqual(await one(`supply_update_round('${owner}','${biz}','${B1}','2099-04-01',true,null,false,'${round1}')`), { ok: false, error: 'SUPPLY_ROUND_DONE' });
+    await raises(`supply_update_round('${owner}','${biz}','${B1}','2099-04-01',true,null,false,'${id(556)}')`, 'P0002', 'SUPPLY_NOT_FOUND');
+    {
+        const current = (await board(owner, B1)).round;
+        const kept = await one(`supply_update_round('${owner}','${biz}','${B1}',null,false,null,false,'${current.id}')`);
+        assert.equal(kept.round.planned_date, current.planned_date, 'the current round id passes the guard');
+    }
     assert.deepEqual(await mark(owner, gloves.id, 'pending', OP(23)), { ok: false, error: 'SUPPLY_ROUND_DONE' });
     assert.deepEqual(await mark(owner, napkins.id, 'bought', OP(24)), { ok: false, error: 'SUPPLY_ROUND_DONE' });
     assert.deepEqual(await also(owner, napkins.id), { ok: false, error: 'SUPPLY_ROUND_DONE' });
@@ -557,6 +565,9 @@ commit;`);
     await edit(owner, paper2.id, { urgency: 'out' });
     await edit(owner, paper2.id, { urgency: 'out' });
     assert.equal(await value(`select jsonb_array_length(payload -> 'items') from supply_notification_outbox`), '1', 'raising to out once');
+    await edit(owner, paper2.id, { urgency: 'low' });
+    await edit(owner, paper2.id, { urgency: 'out' });
+    assert.equal(await value(`select jsonb_array_length(payload -> 'items') from supply_notification_outbox`), '1', 'a raised item is listed once');
     // Worker protocol: claim (service role only), finish with the lease, lost lease.
     await assert.rejects(sql(`set role authenticated; select * from claim_supply_notifications(5, 60, null);`), /permission denied/);
     await sql(`update supply_notification_outbox set next_attempt_at = now() - interval '1 minute'`);
@@ -570,6 +581,17 @@ commit;`);
     await assert.rejects(sql(`\\set VERBOSITY verbose\nset role service_role; select finish_supply_notification('${claimed[0].id}','${id(555)}','sent',null,'{}');`), /40001: OUTBOX_LEASE_LOST/);
     assert.equal(await value(`set role service_role; select finish_supply_notification('${claimed[0].id}','${claimed[0].lease_token}','retry','x','{}')`), 'pending');
     assert.equal(await count('supply_notification_outbox', `status = 'pending'`), 2, 'a retried row and a new one may both wait');
+    // A row that reached some recipients and waits for a retry is never appended to: those recipients would
+    // never hear of the new item (P1 review F1).
+    await sql(`delete from supply_notification_outbox`);
+    assert.equal((await add(U.MA, B1, 'Клей для ресниц', { urgency: 'out', staff: MA })).ok, true);
+    await sql(`update supply_notification_outbox set next_attempt_at = now() - interval '1 minute'`);
+    const tried = JSON.parse(await value(`set role service_role; select coalesce(jsonb_agg(to_jsonb(c)), '[]')::text from claim_supply_notifications(5, 60, null) c`));
+    assert.equal(tried.length, 1);
+    assert.equal(await value(`set role service_role; select finish_supply_notification('${tried[0].id}','${tried[0].lease_token}','retry','x','{${owner}}')`), 'pending');
+    assert.equal((await add(U.MA, B1, 'Лак для волос', { urgency: 'out', staff: MA })).ok, true);
+    assert.equal(await count('supply_notification_outbox', `status = 'pending' and event = 'items_out'`), 2, 'a new row, not an append to the retried one');
+    assert.equal(await value(`select jsonb_array_length(payload -> 'items') from supply_notification_outbox where id = '${tried[0].id}'`), '1');
 
     // ------------------------------------------------------------ reminders (I5)
     await sql(`delete from supply_notification_outbox`);
@@ -587,6 +609,12 @@ commit;`);
     assert.deepEqual(rows.reminder_managers, { to: [owner, ADMIN].sort(), key: `rm:${r1}:2099-03-11`, payload: { planned_date: '2099-03-11' }, due: true });
     assert.deepEqual(rows.reminder_staff.to, [other, U.MA, U.MB].sort(), 'home masters and today\'s assignment; managers and inactive cards excluded');
     assert.equal(await remind(), 0, 'once per round and date');
+    // A branch without masters: the managers' reminder, a skipped masters' row, and the round is not picked again.
+    await round(owner, B5, '2099-03-11');
+    assert.equal(await remind(), 1, 'B5: managers only, it has no masters');
+    assert.equal(await count('supply_notification_outbox', `status = 'skipped' and dedupe_key like 'rs:%' and branch_id = '${B5}'`), 1);
+    assert.equal(await remind(), 0, 'a round with nobody to tell is not picked again');
+    await round(owner, B5, null);
     await clock('2099-03-10 22:30');
     await sql(`delete from supply_notification_outbox`);
     await settings(false);

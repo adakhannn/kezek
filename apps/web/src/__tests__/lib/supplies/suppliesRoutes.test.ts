@@ -306,8 +306,16 @@ describe('arguments and shapes', () => {
     test('round update, start, stop and finish', async () => {
         await roundRoute.PATCH(send('PATCH', '/api/dashboard/supplies/round', { branchId: BRANCH, note: null }));
         expect(rpc).toHaveBeenLastCalledWith('supply_update_round', {
-            p_actor: 'manager-user', p_biz: BIZ, p_branch: BRANCH, p_planned_date: null, p_set_date: false, p_note: null, p_set_note: true,
+            p_actor: 'manager-user', p_biz: BIZ, p_branch: BRANCH, p_planned_date: null, p_set_date: false, p_note: null, p_set_note: true, p_round: null,
         });
+        await roundRoute.PATCH(send('PATCH', '/api/dashboard/supplies/round', { branchId: BRANCH, roundId: ROUND, plannedDate: '2026-12-18' }));
+        expect(rpc).toHaveBeenLastCalledWith('supply_update_round', {
+            p_actor: 'manager-user', p_biz: BIZ, p_branch: BRANCH, p_planned_date: '2026-12-18', p_set_date: true, p_note: null, p_set_note: false, p_round: ROUND,
+        });
+        rpc.mockResolvedValueOnce({ data: { ok: false, error: 'SUPPLY_ROUND_DONE' }, error: null });
+        const stale = await roundRoute.PATCH(send('PATCH', '/api/dashboard/supplies/round', { branchId: BRANCH, roundId: ROUND, note: 'x' }));
+        expect(stale.status).toBe(409);
+        expect((await stale.json()).error).toBe('supply_round_done');
         const started = await (await startRoute.POST(send('POST', '/api/dashboard/supplies/round/start', { branchId: BRANCH, roundId: ROUND }))).json();
         expect(rpc).toHaveBeenLastCalledWith('supply_start', { p_actor: 'manager-user', p_biz: BIZ, p_branch: BRANCH, p_round: ROUND });
         expect(started.data).toEqual({ round });
@@ -409,8 +417,18 @@ describe('the error table (CONTRACT §3)', () => {
             expect(response.headers.get('Retry-After')).toBe(status === 503 ? '5' : null);
         });
 
+        test.each(['PGRST202', '42883', '42P01'])('the migration is not applied yet (%s) → 503 service_unavailable, not logged', async (code) => {
+            rpc.mockResolvedValue({ data: null, error: { message: 'function public.supply_board does not exist: secret', code } });
+            const response = await staffBoardRoute.GET(get('/api/staff/me/supplies'));
+            expect(response.status).toBe(503);
+            const body = await response.json();
+            expect(body).toEqual({ ok: false, error: 'service_unavailable', message: DICTIONARIES[locale]['server.supplies.unavailable'] });
+            expect(response.headers.get('Retry-After')).toBe('5');
+            expect(logError).not.toHaveBeenCalled();
+        });
+
         test('anything else → 500 internal, logged without data', async () => {
-            rpc.mockResolvedValue({ data: null, error: { message: 'relation "x" does not exist: secret', code: '42P01' } });
+            rpc.mockResolvedValue({ data: null, error: { message: 'internal failure: secret', code: 'XX000' } });
             const response = await staffBoardRoute.GET(get('/api/staff/me/supplies'));
             expect(response.status).toBe(500);
             const body = await response.json();

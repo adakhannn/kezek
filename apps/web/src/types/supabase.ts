@@ -11117,6 +11117,7 @@ export type Database = {
                     "p_branch": string;
                     "p_note"?: string;
                     "p_planned_date"?: string;
+                    "p_round"?: string;
                     "p_set_date"?: boolean;
                     "p_set_note"?: boolean;
                 };
