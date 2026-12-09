@@ -22,6 +22,7 @@ import {
     SearchSheet,
     ServiceTilesSection,
 } from './home/HomeScreenSections';
+import { FavoritesHomeBlock } from './favorites/FavoritesScreen';
 import { HomeForBusinessRow } from './home/HomeForBusinessCard';
 import ActiveQueueCard from './queue/ActiveQueueCard';
 import { styles } from './home/homeScreenStyles';
@@ -155,6 +156,8 @@ export default function HomeScreen() {
                     {/* The active live queue ticket first (docs/WALK_IN_QUEUE.md §11), then the next visit. */}
                     <ActiveQueueCard testID="home-active-queue" />
                     <NextVisitRow booking={data.nextVisit} onOpenBooking={openBooking} />
+                    {/* «Избранное» (favorites CONTRACT §5A): only with at least one saved branch. */}
+                    <FavoritesHomeBlock />
                 </View>
             ) : null}
             <HomeScreenHeader showOfflineBanner={data.showOfflineBanner} />

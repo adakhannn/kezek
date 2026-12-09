@@ -79,6 +79,8 @@ export type RootStackParamList = {
     Promotions: { slug: string; previewName?: string };
     /** «Лучшие мастера» (the website's /top): the monthly and yearly top-10 by city and specialty. */
     TopMasters: undefined;
+    /** «Избранное»: the client's saved salon branches (favorites CONTRACT §5A, the website's /cabinet/favorites). */
+    Favorites: undefined;
     /** «Как прошёл визит?» of a review request (push or /r/<token>, docs/REVIEW_REQUESTS.md); no sign-in needed. */
     ReviewRequest: { token: string };
     /** A «queue_joined» push (kezek://queue/<bookingId>): opens the master's queue or the reception's. */

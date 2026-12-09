@@ -21,6 +21,7 @@ import { useLanguage } from '../../i18n';
 import { cityName, rankingPeriodText, reviewCountText, specialtyName } from '../../lib/ratingText';
 import type { RootStackParamList } from '../../navigation/types';
 import { formatStaffName } from '../../utils/i18n';
+import { BranchFavoriteButton } from '../favorites/FavoriteHeart';
 import { rankingKeys, rankingsApi, returningPercent, type RankingItem, type RankingPeriod } from './rankingsApi';
 
 type Navigation = NativeStackNavigationProp<RootStackParamList>;
@@ -202,6 +203,10 @@ function TopItem({ item, onBook }: { item: RankingItem; onBook: () => void }) {
                         {returning ? <Text style={styles.meta} testID="top-item-returning">{returning}</Text> : null}
                     </View>
                 </View>
+                {/* The master's salon branch can be saved (favorites CONTRACT §5A) when the card names it. */}
+                {item.branch_id ? (
+                    <BranchFavoriteButton branchId={item.branch_id} name={item.business.name} testID={`top-favorite-${item.staff_id}`} />
+                ) : null}
                 <View>
                     <Button
                         title={t('ratings.top.book')}

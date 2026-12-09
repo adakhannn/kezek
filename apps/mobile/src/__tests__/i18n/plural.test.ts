@@ -40,6 +40,8 @@ describe('plural forms', () => {
             'catalog.branches.promotions.usageCount',
             'common.days',
             'discovery.salon.serviceCount',
+            'favorites.count',
+            'favorites.owner.count',
             'manageStaff.clientCount',
             'manageStaff.shiftCount',
             'manageSupplies.carryCount',

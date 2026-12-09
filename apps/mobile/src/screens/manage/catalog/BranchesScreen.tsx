@@ -1,4 +1,4 @@
-import { Share, View } from 'react-native';
+import { Share, Text, View } from 'react-native';
 import { Ionicons } from '@expo/vector-icons';
 import { useQuery } from '@tanstack/react-query';
 import type { NativeStackScreenProps } from '@react-navigation/native-stack';
@@ -15,6 +15,7 @@ import { useToast } from '../../../contexts/ToastContext';
 import { translatePlural, useLanguage } from '../../../i18n';
 import { getMobileApiUrl } from '../../../lib/apiUrl';
 import type { RootStackParamList } from '../../../navigation/types';
+import { favoritesKeys, fetchBusinessFavoriteStats, retryFavoritesRead } from '../../favorites/favoritesApi';
 import { branchPlanLimitText } from '../billing/billingData';
 import { branchBookingUrl } from './branchForm';
 import { catalogApi, catalogKeys } from './catalogApi';
@@ -31,6 +32,14 @@ export default function BranchesScreen({ navigation, route }: Props) {
         queryKey: catalogKeys.branches(bizId),
         queryFn: () => catalogApi.branches(bizId),
     });
+    // «В избранном у N клиентов» per branch (favorites CONTRACT §5A); nothing when off, failed or 0.
+    const favorites = useQuery({
+        queryKey: favoritesKeys.stats(bizId),
+        queryFn: () => fetchBusinessFavoriteStats(bizId),
+        retry: retryFavoritesRead,
+        staleTime: 60_000,
+    });
+    const favoriteCount = (branchId: string) => favorites.data?.branches.find((row) => row.branchId === branchId)?.count ?? 0;
 
     // The website transliterates branch names and addresses for English.
     const text = (value: string) => (locale === 'en' ? transliterate(value) : value);
@@ -131,6 +140,11 @@ export default function BranchesScreen({ navigation, route }: Props) {
                                             onPress={() => navigation.navigate('ManageBranchEdit', { bizId, bizName, tz, branchId: branch.id })}
                                             accessibilityHint={t('catalog.app.editItem', { name: branch.name })}
                                         />
+                                        {favoriteCount(branch.id) > 0 ? (
+                                            <Text style={ui.muted} testID={`branch-favorites-${branch.id}`}>
+                                                {translatePlural(t, 'favorites.owner.count', favoriteCount(branch.id))}
+                                            </Text>
+                                        ) : null}
                                     </ItemCard>
                                 ))}
                             </View>

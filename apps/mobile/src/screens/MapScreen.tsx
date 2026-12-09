@@ -52,6 +52,7 @@ import {
     type BranchMapItem,
     type NearbyDistance,
 } from './map/branchMapBridge';
+import { BranchFavoriteButton } from './favorites/FavoriteHeart';
 import { buildBranchMapHtml } from './map/branchMapHtml';
 import { freeTodayIds, UNKNOWN_AVAILABILITY, useMapAvailability, type BranchAvailability } from './map/mapAvailability';
 import { NearestTime, nearestWhenText } from './home/SalonSections';
@@ -713,6 +714,8 @@ function BranchCard({ branch, availability, bottomInset, onLayout, onClose, onBo
                         ) : null}
                     </Text>
                 </View>
+                {/* The heart of this branch (favorites CONTRACT §5A); hidden while the feature is off. */}
+                <BranchFavoriteButton branchId={branch.id} name={name} testID="map-card-favorite" />
                 <MotionPressable
                     onPress={onClose}
                     accessibilityRole="button"

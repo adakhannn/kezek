@@ -34,6 +34,7 @@ import { formatStaffName, getServiceName } from '../../utils/i18n';
 import { staffForBranch } from '../booking/bookingSelection';
 import { useStaffCatalogue } from '../booking/useBookingStep3Staff';
 import { useBookingWorkLocations } from '../booking/useBookingWorkLocations';
+import { BusinessFavoriteButton } from '../favorites/FavoriteHeart';
 import { homeToday } from '../home/homeAvailability';
 import WalkInQueueEntry from '../queue/WalkInQueueEntry';
 import {
@@ -396,7 +397,11 @@ export function BusinessPageContent({
                     identityBottom.current = event.nativeEvent.layout.y + event.nativeEvent.layout.height;
                 }}
             >
-                <SalonIdentity business={business} opening={opening} />
+                <SalonIdentity
+                    business={business}
+                    opening={opening}
+                    action={<BusinessFavoriteButton name={business.name} branches={branches} />}
+                />
             </View>
         ),
     });

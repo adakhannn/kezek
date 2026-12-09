@@ -46,6 +46,8 @@ export const linking: LinkingOptions<RootStackParamList> = {
                 },
             },
             Map: 'map',
+            // «Избранное», the website's /cabinet/favorites (favorites CONTRACT §5A).
+            Favorites: 'cabinet/favorites',
             // The same paths as the web app (MOB-05): /b/<slug> is a business's page, /b/<slug>/booking
             // its booking flow and /booking/<id> one booking, the link that notifications and the
             // cabinet share. The first two open signed out too (C1); a booking asks for the sign-in

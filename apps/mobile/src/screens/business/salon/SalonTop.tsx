@@ -26,7 +26,12 @@ import { salonStyles as styles } from './salonStyles';
  * then today's opening state of the selected branch when package S knows it. With a cover the thumb
  * opens the photo full-screen.
  */
-export function SalonIdentity({ business, opening }: { business: BusinessPageBusiness; opening: OpeningState | null }) {
+export function SalonIdentity({ business, opening, action }: {
+    business: BusinessPageBusiness;
+    opening: OpeningState | null;
+    /** On the right of the name: the favorites heart. */
+    action?: ReactNode;
+}) {
     const { t } = useLanguage();
     const [photoOpen, setPhotoOpen] = useState(false);
     const rating = publicReviewRating(business);
@@ -51,6 +56,7 @@ export function SalonIdentity({ business, opening }: { business: BusinessPageBus
                 <Text style={styles.title} accessibilityRole="header" numberOfLines={2}>{business.name}</Text>
                 <Text style={styles.meta} testID="business-meta">{meta}</Text>
             </View>
+            {action}
             {cover ? <PhotoViewer uri={cover} visible={photoOpen} onClose={() => setPhotoOpen(false)} /> : null}
         </View>
     );

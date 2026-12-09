@@ -8,6 +8,7 @@ import LoadingSpinner from '../components/ui/LoadingSpinner';
 import { colors } from '../constants/colors';
 import { BookingProvider } from '../contexts/BookingContext';
 import { useLanguage } from '../i18n';
+import { PendingFavoriteSync } from '../screens/favorites/PendingFavoriteSync';
 import { linking } from './linking';
 import { NavigationSessionProvider } from './NavigationSessionContext';
 import {
@@ -51,6 +52,8 @@ export default function RootNavigator() {
     return (
         <NavigationSessionProvider value={navigationSession}>
             <BookingProvider ownerId={userId}>
+                {/* A heart tapped signed out is added once the sign-in completes (favorites CONTRACT §5A). */}
+                <PendingFavoriteSync userId={userId} />
                 <NavigationContainer linking={linking}>
                     <Stack.Navigator screenOptions={rootStackScreenOptions}>
                         {AppStackScreens(Stack, t)}

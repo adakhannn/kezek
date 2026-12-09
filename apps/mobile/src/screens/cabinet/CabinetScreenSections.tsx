@@ -32,6 +32,7 @@ import { styles } from './cabinetScreenStyles';
 import { StaffInvitationsBlock } from './StaffInvitationsBlock';
 import { bookingTitle, type Booking } from './types';
 import { VisitPackagesBlock } from './VisitPackagesBlock';
+import { FavoritesCabinetEntry } from '../favorites/FavoritesScreen';
 import { RebookBlock } from './RebookBlock';
 import { openRebook, rebookTargetForVisit, useRebookCandidates } from '../rebook/rebookApi';
 import ActiveQueueCard from '../queue/ActiveQueueCard';
@@ -287,6 +288,7 @@ export function CabinetScreenSections({
             {userId ? (
                 <>
                     {!isOfflineData ? <RebookBlock userId={userId} /> : null}
+                    {!isOfflineData ? <FavoritesCabinetEntry /> : null}
                     <VisitPackagesBlock userId={userId} />
                 </>
             ) : null}

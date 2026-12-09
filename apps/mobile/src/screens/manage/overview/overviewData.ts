@@ -56,6 +56,8 @@ export type DashboardOverview = {
     bookingLink?: string | null;
     /** Review requests of the last 30 days (docs/REVIEW_REQUESTS.md); null when unread, missing on an older server. */
     reviewRequests?: { asked: number; answered: number; days: number } | null;
+    /** Distinct clients with any branch in favorites (favorites CONTRACT §3A); null when off or unread, missing on an older server. */
+    favoritesTotal?: number | null;
     ratingScore: number | null;
     ratingConfigScope: 'biz' | 'global' | null;
     ratingWeights: { reviews: number; productivity: number; loyalty: number; discipline: number; windowDays: number } | null;

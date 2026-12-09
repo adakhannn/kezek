@@ -190,6 +190,16 @@ export default function ManageOverviewScreen() {
                 </Card>
             ) : null}
 
+            {typeof data.favoritesTotal === 'number' ? (
+                <Card variant="plain" padding="md" testID="overview-favorites">
+                    <Text style={ui.muted}>
+                        {data.favoritesTotal > 0
+                            ? translatePlural(t, 'favorites.owner.count', data.favoritesTotal)
+                            : t('favorites.owner.none')}
+                    </Text>
+                </Card>
+            ) : null}
+
             {weights ? (
                 <Section
                     title={t('ops.home.rating.title')}

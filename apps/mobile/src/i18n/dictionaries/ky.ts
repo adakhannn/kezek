@@ -21,6 +21,7 @@ import { staffDaysOffKy } from './staffDaysOff.ky';
 import { manageDaysOffKy } from './manageDaysOff.ky';
 import { suppliesKy } from './supplies.ky';
 import { manageSuppliesKy } from './manageSupplies.ky';
+import { favoritesKy } from './favorites.ky';
 import type { Dictionary } from './ru';
 
 export const ky: Dictionary = {
@@ -47,4 +48,5 @@ export const ky: Dictionary = {
     ...manageDaysOffKy,
     ...suppliesKy,
     ...manageSuppliesKy,
+    ...favoritesKy,
 };

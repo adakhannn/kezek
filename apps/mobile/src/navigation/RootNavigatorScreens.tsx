@@ -35,6 +35,7 @@ import RoleApplicationScreen from '../screens/apply/RoleApplicationScreen';
 import RoleApplyScreen from '../screens/apply/RoleApplyScreen';
 import PromotionsScreen from '../screens/business/PromotionsScreen';
 import TopMastersScreen from '../screens/rankings/TopMastersScreen';
+import FavoritesScreen from '../screens/favorites/FavoritesScreen';
 import MyQueueScreen from '../screens/queue/MyQueueScreen';
 import QueueJoinScreen from '../screens/queue/QueueJoinScreen';
 import QueueLinkScreen from '../screens/queue/QueueLinkScreen';
@@ -102,6 +103,8 @@ const GuardedQueueLinkScreen = withSessionGate(QueueLinkScreen, 'workspace');
 // The client's live queue: the app asks for the sign-in first (owner, 4 December 2026), then comes back here.
 const GuardedQueueJoinScreen = withSessionGate(QueueJoinScreen, 'queue');
 const GuardedMyQueueScreen = withSessionGate(MyQueueScreen, 'queue');
+// «Избранное» (favorites CONTRACT §5A): the client's saved branches; the sign-in entry without a session.
+const GuardedFavoritesScreen = withSessionGate(FavoritesScreen, 'cabinet');
 
 /**
  * Screens of the website brought into the app: promotions, the business and role applications and
@@ -130,6 +133,11 @@ function ParityStackScreens(Stack: RootStack, t: Translate) {
                 name="TopMasters"
                 component={TopMastersScreen}
                 options={detail(t('ratings.top.title'), t('nav.eyebrow.discovery'))}
+            />
+            <Stack.Screen
+                name="Favorites"
+                component={GuardedFavoritesScreen}
+                options={clientDetail(t('favorites.title'))}
             />
             <Stack.Screen
                 name="ReviewRequest"
