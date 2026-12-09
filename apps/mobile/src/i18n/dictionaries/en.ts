@@ -19,6 +19,8 @@ import { financeEn } from './finance.en';
 import { financeLedgerEn } from './financeLedger.en';
 import { staffDaysOffEn } from './staffDaysOff.en';
 import { manageDaysOffEn } from './manageDaysOff.en';
+import { suppliesEn } from './supplies.en';
+import { manageSuppliesEn } from './manageSupplies.en';
 import type { Dictionary } from './ru';
 
 export const en: Dictionary = {
@@ -43,4 +45,6 @@ export const en: Dictionary = {
     ...financeLedgerEn,
     ...staffDaysOffEn,
     ...manageDaysOffEn,
+    ...suppliesEn,
+    ...manageSuppliesEn,
 };

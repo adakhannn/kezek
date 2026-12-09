@@ -42,6 +42,8 @@ describe('plural forms', () => {
             'discovery.salon.serviceCount',
             'manageStaff.clientCount',
             'manageStaff.shiftCount',
+            'manageSupplies.carryCount',
+            'manageSupplies.finishedCarried',
             'ops.applications.approved.scheduled',
             'ops.packages.bindingBranchCount',
             'ops.packages.visitCount',
@@ -53,6 +55,9 @@ describe('plural forms', () => {
             'staff.shiftQuick.operationsQueued',
             'staff.shifts.clientsCount',
             'staffDaysOff.bookings',
+            'supplies.items',
+            'supplies.queue.pending',
+            'supplies.requesters',
         ]);
         for (const base of bases) {
             const keys = FORMS.map((form) => `${base}.${form}` as MobileI18nKey);

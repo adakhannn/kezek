@@ -23,6 +23,8 @@ import { financeRu } from './finance.ru';
 import { financeLedgerRu } from './financeLedger.ru';
 import { staffDaysOffRu } from './staffDaysOff.ru';
 import { manageDaysOffRu } from './manageDaysOff.ru';
+import { suppliesRu } from './supplies.ru';
+import { manageSuppliesRu } from './manageSupplies.ru';
 
 export const ru = {
     ...authRu,
@@ -46,6 +48,8 @@ export const ru = {
     ...financeLedgerRu,
     ...staffDaysOffRu,
     ...manageDaysOffRu,
+    ...suppliesRu,
+    ...manageSuppliesRu,
 } as const;
 
 /** Every mobile dictionary key; t() accepts only these. */
