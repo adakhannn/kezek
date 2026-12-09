@@ -1,13 +1,14 @@
 import { Ionicons } from '@expo/vector-icons';
 import { StyleSheet, Text, View } from 'react-native';
 import { useNavigation } from '@react-navigation/native';
+import { useQuery } from '@tanstack/react-query';
 import type { NativeStackNavigationProp } from '@react-navigation/native-stack';
 
 import Badge, { StatusPill } from '../components/ui/Badge';
 import Button from '../components/ui/Button';
 import EmptyState from '../components/ui/EmptyState';
 import ErrorState from '../components/ui/ErrorState';
-import { ListGroup } from '../components/ui/ListRow';
+import ListRow, { ListGroup } from '../components/ui/ListRow';
 import Screen from '../components/ui/Screen';
 import Section from '../components/ui/Section';
 import { SkeletonList } from '../components/ui/Skeleton';
@@ -16,6 +17,8 @@ import { radii, space, typeScale } from '../constants/theme';
 import { useLanguage, type MobileI18nKey } from '../i18n';
 import type { RootStackParamList } from '../navigation/types';
 import { isoWeekdayOfYmd } from '../utils/businessWeek';
+import { fetchStaffDaysOff, staffDaysOffKeys } from './staffDaysOff/api';
+import { isReadOnlyMode } from './staffDaysOff/dayOffCells';
 import { useStaffScheduleData, type ScheduleDayView, type TimeRange } from './staffSchedule/useStaffScheduleData';
 
 type Navigation = NativeStackNavigationProp<RootStackParamList, 'StaffSchedule'>;
@@ -28,6 +31,15 @@ export default function StaffScheduleScreen() {
     const navigation = useNavigation<Navigation>();
     const { t } = useLanguage();
     const data = useStaffScheduleData();
+    // «Выбрать выходной» only where the feature answers: a 503 (not deployed) or 403 (off in the business)
+    // hides the entry instead of showing an error (day-off CONTRACT §4).
+    const staffId = data.staff?.id ?? null;
+    const daysOff = useQuery({
+        queryKey: staffDaysOffKeys.board(staffId),
+        queryFn: () => fetchStaffDaysOff(staffId as string),
+        enabled: !!staffId,
+        retry: false,
+    });
 
     if (data.staffLoading || (data.isLoading && !data.days)) {
         return (
@@ -117,6 +129,19 @@ export default function StaffScheduleScreen() {
 
     return (
         <Screen refreshing={data.refreshing} onRefresh={data.onRefresh} testID="staff-schedule-screen">
+            {daysOff.data ? (
+                <ListGroup>
+                    <ListRow
+                        icon="calendar-clear-outline"
+                        title={t('staffDaysOff.entry')}
+                        subtitle={isReadOnlyMode(daysOff.data)
+                            ? t('staffDaysOff.fixedMode')
+                            : t('staffDaysOff.quota', { used: daysOff.data.weeks[1].used, quota: daysOff.data.quotaPerWeek })}
+                        onPress={() => navigation.navigate('StaffDaysOff', staffId ? { staffId } : undefined)}
+                        testID="staff-schedule-days-off"
+                    />
+                </ListGroup>
+            ) : null}
             {/* No day has hours: two weeks of identical «Не настроено» rows say nothing the empty state does not. */}
             {allUnconfigured ? (
                 <EmptyState
