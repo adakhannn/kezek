@@ -26,6 +26,7 @@ import { dashboardEn } from './dashboard.en';
 import { dashboardDaysOffEn } from './dashboardDaysOff.en';
 import { datePickerEn } from './datePicker.en';
 import { devEn } from './dev.en';
+import { favoritesEn } from './favorites.en';
 import { financeEn } from './finance.en';
 import { footerEn } from './footer.en';
 import { headerEn } from './header.en';
@@ -36,6 +37,7 @@ import { networkCheckEn } from './networkCheck.en';
 import { notificationsEn } from './notifications.en';
 import { pricingEn } from './pricing.en';
 import { ratingsEn } from './ratings.en';
+import { returnRemindersEn } from './returnReminders.en';
 import { scheduleFormEn } from './scheduleForm';
 import { schedulingEn } from './scheduling';
 import { selectBusinessEn } from './selectBusiness.en';
@@ -90,4 +92,6 @@ export const en: Translations = Object.assign(
     dashboardDaysOffEn,
     suppliesEn,
     manageSuppliesEn,
+    favoritesEn,
+    returnRemindersEn,
 );

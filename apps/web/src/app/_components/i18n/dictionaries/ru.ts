@@ -26,6 +26,7 @@ import { dashboardRu } from './dashboard.ru';
 import { dashboardDaysOffRu } from './dashboardDaysOff.ru';
 import { datePickerRu } from './datePicker.ru';
 import { devRu } from './dev.ru';
+import { favoritesRu } from './favorites.ru';
 import { financeRu } from './finance.ru';
 import { footerRu } from './footer.ru';
 import { headerRu } from './header.ru';
@@ -36,6 +37,7 @@ import { networkCheckRu } from './networkCheck.ru';
 import { notificationsRu } from './notifications.ru';
 import { pricingRu } from './pricing.ru';
 import { ratingsRu } from './ratings.ru';
+import { returnRemindersRu } from './returnReminders.ru';
 import { scheduleFormRu } from './scheduleForm';
 import { schedulingRu } from './scheduling';
 import { selectBusinessRu } from './selectBusiness.ru';
@@ -90,4 +92,6 @@ export const ru: Translations = Object.assign(
     dashboardDaysOffRu,
     suppliesRu,
     manageSuppliesRu,
+    favoritesRu,
+    returnRemindersRu,
 );

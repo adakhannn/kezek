@@ -17,6 +17,8 @@
 - [Живая очередь: ресепшен](#живая-очередь-ресепшен)
 - [Выходные мастеров](#выходные-мастеров)
 - [Закупки](#закупки)
+- [Избранное: счётчик для владельца](#избранное-счётчик-для-владельца)
+- [Напоминания о повторном визите](#напоминания-о-повторном-визите)
 
 ## Общие соглашения
 
@@ -1178,3 +1180,67 @@ biz_id не в формате UUID отклоняется 400 invalid_input до
 | Ошибки | 400; 403; 404 |
 
 Источники: [routes](../../apps/web/src/app/api/dashboard/supplies/route.ts), [HTTP](../../apps/web/src/lib/supplies/suppliesHttp.ts), [service](../../apps/web/src/lib/supplies/suppliesService.ts), [mappers](../../apps/web/src/lib/supplies/suppliesMappers.ts), [уведомления](../../apps/web/src/lib/notifications/supplyNotificationOutbox.ts), [тесты](../../apps/web/src/__tests__/lib/supplies/suppliesRoutes.test.ts), [SQL-тесты](../../scripts/test-supplies-db.mjs).
+
+## Избранное: счётчик для владельца
+
+**Статус (10 декабря 2026): контракт, маршрута ещё нет.** Маршрут появится за флагом `FAVORITES_ENABLED` (по умолчанию выключен), маркер `api-contract` — вместе с ним. Клиентские маршруты — [CLIENT_AND_AUTH_FLOWS](CLIENT_AND_AUTH_FLOWS.md#избранное); типы — [@shared-client/favorites](../../packages/shared-client/src/favorites.ts).
+
+Владелец видит только числа, без имён и контактов клиентов. Шлюз, `Cache-Control: private, no-store` и 503 `service_unavailable` до auth — как у клиентских маршрутов.
+
+### GET `/api/dashboard/favorites`
+
+| Часть | Контракт |
+| --- | --- |
+| Доступ | Руководитель текущего бизнеса ([getBizContextForManagers](../../apps/web/src/lib/authBiz.ts)) |
+| Вход | Без query |
+| Успех | `S(BusinessFavoriteStats)` — `{ total, branches: [{ branchId, count }] }`; `total` — разные клиенты, у которых в избранном хоть один филиал бизнеса; филиалы с 0 не перечисляются |
+| Ошибки | 503; 401/403 контекста; 503 `favorite_busy`; 500 |
+
+**Главная кабинета.** Когда маршрут появится, `GET /api/dashboard/overview` (и общий загрузчик страницы) получит поле `favoritesTotal: number | null`: `null`, если флаг выключен или чтение не удалось (страница не падает). Сейчас поля нет.
+
+## Напоминания о повторном визите
+
+**Статус (10 декабря 2026): контракт, маршрутов ещё нет.** Маршруты появятся за флагом `RETURN_REMINDERS_ENABLED` (по умолчанию выключен), маркеры `api-contract` — вместе с ними. Клиентские маршруты и ссылка `/rr/<token>` — [CLIENT_AND_AUTH_FLOWS](CLIENT_AND_AUTH_FLOWS.md#напоминания-о-повторном-визите-клиент-и-ссылка); типы — [@shared-client/returnReminders](../../packages/shared-client/src/returnReminders.ts).
+
+Клиенту, у которого прошёл срок после последнего выполненного визита (`paid`), в 11:00 по времени бизнеса уходит одно напоминание с кнопкой «Записаться». Срок визита — минимальный по его услугам: личный ритм клиента (медиана промежутков, нужно ≥2 предыдущих визита с услугой, 7–120 дней), иначе срок услуги, иначе срок бизнеса по умолчанию (30 дней; пусто = «Только по срокам услуг»). Не отправляется при будущей записи в бизнесе, новом визите, отписке, выключенной функции, неактивном бизнесе или филиале; не чаще 1 раза в 30 дней от бизнеса и 2 раз в 7 дней от всех бизнесов одному клиенту.
+
+Общее для всех маршрутов раздела:
+
+- **Шлюз.** `RETURN_REMINDERS_ENABLED === 'true'`, иначе 503 `service_unavailable` **до** auth; сайт и приложение по этому ответу скрывают настройки (`isReturnRemindersUnavailable`).
+- **Доступ.** Руководитель текущего бизнеса ([getBizContextForManagers](../../apps/web/src/lib/authBiz.ts)).
+- **Ответы.** `S(value)` в camelCase, `Cache-Control: private, no-store`; записи — limiter `normal`. Сроки — целые 7..365 (`RETURN_REMINDER_DAYS_MIN` / `RETURN_REMINDER_DAYS_MAX`), иначе 400 `validation` («Срок — от 7 до 365 дней»).
+
+| Причина | HTTP | `error` |
+| --- | --- | --- |
+| флаг выключен | 503 | `service_unavailable` |
+| неверное тело или id пути | 400 | `validation` |
+| нет сессии / нет доступа | 401 / 403 | `unauthorized` / `forbidden` |
+| услуга не из бизнеса (`SERVICE_FORBIDDEN`) | 404 | `not_found` |
+| `55P03` / `40001` | 503 | `return_reminder_busy` (+ `Retry-After: 5`) |
+| прочее | 500 | `internal` |
+
+### GET `/api/dashboard/return-reminders`
+
+| Часть | Контракт |
+| --- | --- |
+| Вход | Без query |
+| Успех | `S(ReturnReminderDashboardResponse)` — `{ settings: { enabled, defaultDays: number \| null }, stats: { days: 30, sent, booked } }`; `booked` — из получивших напоминание за 30 дней, сколько создали запись в этом бизнесе (не отменённую) в течение 7 дней после него |
+| Ошибки | 503; 401/403; 500 |
+
+### PUT `/api/dashboard/return-reminders`
+
+| Часть | Контракт |
+| --- | --- |
+| Вход | JSON strict `ReturnReminderSettingsBody` — `{ enabled?: boolean, defaultDays?: number \| null }`; пропущенные поля не меняются |
+| Успех | `S(ReturnReminderSettingsResponse)` — `{ settings }`. Повторное включение начинает отсчёт заново: пропущенные за время выключения сроки не догоняются |
+| Ошибки | 503; 400 `validation`; 401/403; 503 `return_reminder_busy`; 429; 500 |
+
+### PUT `/api/dashboard/services/[id]/return-reminder`
+
+| Часть | Контракт |
+| --- | --- |
+| Вход | `id` — UUID услуги бизнеса; JSON strict `ServiceReturnReminderBody` — `{ mode: 'business' \| 'days' \| 'off', days? }`; `days` обязателен только для `days` |
+| Успех | `S(ServiceReturnReminderResponse)` — `{ returnReminder: { mode, days }, updated }`. Настройка применяется ко всей группе услуги (копии с тем же названием во всех филиалах), `updated` — число копий; новая копия наследует настройку группы |
+| Ошибки | 503; 400 `validation`; 401/403; 404 `not_found`; 503 `return_reminder_busy`; 429; 500 |
+
+**Карточка услуги.** Когда флаг включён, существующий `GET /api/dashboard/services/[id]` будет отдавать `service.return_reminder: { mode, days }` (snake_case, как весь этот ответ); при выключенном флаге поля нет. Сейчас поля нет.

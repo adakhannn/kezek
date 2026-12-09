@@ -26,6 +26,7 @@ import { dashboardKy } from './dashboard.ky';
 import { dashboardDaysOffKy } from './dashboardDaysOff.ky';
 import { datePickerKy } from './datePicker.ky';
 import { devKy } from './dev.ky';
+import { favoritesKy } from './favorites.ky';
 import { financeKy } from './finance.ky';
 import { footerKy } from './footer.ky';
 import { headerKy } from './header.ky';
@@ -36,6 +37,7 @@ import { networkCheckKy } from './networkCheck.ky';
 import { notificationsKy } from './notifications.ky';
 import { pricingKy } from './pricing.ky';
 import { ratingsKy } from './ratings.ky';
+import { returnRemindersKy } from './returnReminders.ky';
 import { scheduleFormKy } from './scheduleForm';
 import { schedulingKy } from './scheduling';
 import { selectBusinessKy } from './selectBusiness.ky';
@@ -90,4 +92,6 @@ export const ky: Translations = Object.assign(
     dashboardDaysOffKy,
     suppliesKy,
     manageSuppliesKy,
+    favoritesKy,
+    returnRemindersKy,
 );

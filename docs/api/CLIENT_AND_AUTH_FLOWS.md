@@ -618,6 +618,110 @@ Limiter: `public/shared` = 10 / 60 секунд, `publicRead` = 300 / 60 сек�
 | Limiter | Только POST, путь сравнивается раскодированным, в нижнем регистре, без конечного `/`: `/auth/v1/otp`, `/verify`, `/signup`, `/recover`, `/resend`, `/magiclink` — 30 за 5 минут на клиента; `/auth/v1/token` (любой `grant_type`, включая refresh) — 300 за 5 минут на клиента. Ключ `/sb/auth/v1/<path>`. Недоступный или ненастроенный limiter запрос **не** блокирует. Остальные пути без лимита на стороне Kezek |
 | Effects | Нет своих; эффекты — у вызванного метода Supabase. В логах только метод и префикс пути, без query |
 
+## Избранное
+
+**Статус (10 декабря 2026): контракт, маршрутов ещё нет.** Раздел фиксирует согласованный контракт до реализации; маршруты появятся за флагом `FAVORITES_ENABLED` (по умолчанию выключен), и тогда же у каждого заголовка ниже появится маркер `api-contract` (проверка каталога не допускает маркеров для несуществующих маршрутов). Типы ответов уже есть — [@shared-client/favorites](../../packages/shared-client/src/favorites.ts).
+
+Клиент сохраняет филиалы салонов (единица избранного — филиал, не бизнес); сайт и приложение читают одну серверную таблицу. Владелец видит только число клиентов (см. [BUSINESS_WORKFLOWS](BUSINESS_WORKFLOWS.md#избранное-счётчик-для-владельца)). Избранное само ничего не рассылает.
+
+Общее для всех маршрутов раздела:
+
+- **Шлюз.** `FAVORITES_ENABLED === 'true'`, иначе 503 `service_unavailable` **до** auth, поэтому и анонимная проба узнаёт «выключено». Сайт и приложение скрывают сердечки и разделы по `isFavoritesUnavailable(status, code)`: 503 кроме `favorite_busy` и 404 кроме `not_found`. Анонимный 401 значит «функция включена».
+- **Доступ.** Cookie сайта или Bearer приложения через `createSupabaseServerClient`; без сессии — 401 `unauthorized` (после шлюза). Клиент видит и меняет только свои строки.
+- **Ответы.** Успех — `S(value)` в camelCase; каждый ответ `Cache-Control: private, no-store`; записи — limiter `normal`. Сообщения на языке запроса.
+- **Лимит.** 100 филиалов на клиента (`FAVORITES_LIMIT`), считая закрытые. Повторное добавление уже сохранённого филиала идемпотентно и лимит не задевает.
+
+| Причина | HTTP | `error` | `details` |
+| --- | --- | --- | --- |
+| флаг выключен | 503 | `service_unavailable` | — |
+| `branchId` пути не UUID | 400 | `validation` | — |
+| нет сессии | 401 | `unauthorized` | — |
+| филиал не найден, закрыт или бизнес не одобрен (только добавление) | 404 | `not_found` | — |
+| лимит | 409 | `favorite_limit` («В избранном уже {limit} салонов — уберите один, чтобы добавить новый.») | `{ limit }` |
+| `55P03` / `40001` | 503 | `favorite_busy` (+ `Retry-After: 5`) | — |
+| прочее | 500 | `internal` (логируется без данных) | — |
+
+### GET `/api/me/favorites`
+
+| Часть | Контракт |
+| --- | --- |
+| Вход | Без query |
+| Успех | `S(FavoritesListResponse)` — `{ items: FavoriteItem[], limit: 100 }`; элемент `{ branchId, bizId, business: { slug, name, logoUrl, coverUrl, reviewAvg, reviewCount }, branch: { name, address, isActive }, bookable, lastVisitAt, addedAt }`. Порядок: последний визит `paid` в этом филиале (новее выше, без визита — в конце), затем дата добавления (новее выше) |
+| Поведение | `bookable = false` (филиал закрыт, бизнес заблокирован или не принимает онлайн-записи) — строка остаётся, «Записаться» не показывается, убрать можно. Удалённый филиал или бизнес исчезает из списка каскадом. Чтение ничего не пишет |
+| Ошибки | 503; 401; 500 |
+
+### GET `/api/me/favorites/ids`
+
+| Часть | Контракт |
+| --- | --- |
+| Вход | Без query |
+| Успех | `S(FavoriteIdsResponse)` — `{ branchIds: string[] }`; дешёвый запрос для сердечек и проба доступности функции |
+| Ошибки | 503; 401; 500 |
+
+### PUT `/api/me/favorites/[branchId]`
+
+| Часть | Контракт |
+| --- | --- |
+| Вход | `branchId` — UUID филиала; тела нет |
+| Успех | `S(FavoriteToggleResponse)` — `{ favorite: true, added, count }`; `added = false`, если филиал уже был в избранном; `count` — число избранных после вызова |
+| Ошибки | 503; 400 `validation`; 401; 404 `not_found`; 409 `favorite_limit` `{ limit }`; 503 `favorite_busy`; 429; 500 |
+
+### DELETE `/api/me/favorites/[branchId]`
+
+| Часть | Контракт |
+| --- | --- |
+| Вход | `branchId` — UUID филиала; тела нет |
+| Успех | `S(FavoriteToggleResponse)` — `{ favorite: false, removed, count }`; идемпотентно (`removed = false`, если строки не было); работает и для закрытых филиалов |
+| Ошибки | 503; 400 `validation`; 401; 503 `favorite_busy`; 429; 500 |
+
+## Напоминания о повторном визите: клиент и ссылка
+
+**Статус (10 декабря 2026): контракт, маршрутов ещё нет.** Маршруты появятся за флагом `RETURN_REMINDERS_ENABLED` (по умолчанию выключен), маркеры `api-contract` — вместе с ними. Типы — [@shared-client/returnReminders](../../packages/shared-client/src/returnReminders.ts). Настройки владельца — [BUSINESS_WORKFLOWS](BUSINESS_WORKFLOWS.md#напоминания-о-повторном-визите).
+
+Когда после последнего выполненного визита клиента в бизнесе прошёл срок (личный ритм, срок услуги или срок бизнеса по умолчанию), клиенту в 11:00 по времени бизнеса уходит одно сообщение: push, иначе Telegram, иначе WhatsApp (шаблон marketing; пока не включён). В нём ссылка `/rr/<token>` (32 случайных байта base64url, 43 символа, хранится только SHA-256, живёт 30 дней): страница с текстом, кнопкой «Записаться» (правило [«Записаться снова»](../REBOOK.md)) и «Больше не напоминать». Push несёт `ReturnReminderPushData = { type: 'return_reminder', token, bookingId, bizId }`; старые сборки приложения открывают по `bookingId` визит.
+
+Общее для всех маршрутов раздела:
+
+- **Шлюз.** `RETURN_REMINDERS_ENABLED === 'true'`, иначе 503 `service_unavailable` **до** auth. UI скрывает переключатель по `isReturnRemindersUnavailable(status, code)`: 503 кроме `return_reminder_busy` и 404 кроме `not_found`.
+- **Ответы.** `S(value)` в camelCase, `Cache-Control: private, no-store`. Маршруты аккаунта — limiter `normal`; маршруты по токену анонимные, limiter `public`, токен только в теле (никогда в query), в логах не появляется.
+- **Ошибки.** 400 `validation`, 401 `unauthorized`, 503 `return_reminder_busy` (`55P03`/`40001`, `Retry-After: 5`), 503 `service_unavailable`, 500 `internal`.
+
+### GET `/api/me/return-reminders`
+
+| Часть | Контракт |
+| --- | --- |
+| Доступ | Cookie сайта или Bearer приложения; без сессии 401 |
+| Успех | `S(ReturnRemindersAccount)` — `{ enabled }`: переключатель профиля «Напоминать о повторном визите» (выключен = отписка от всех бизнесов) |
+| Ошибки | 503; 401; 500 |
+
+### PUT `/api/me/return-reminders`
+
+| Часть | Контракт |
+| --- | --- |
+| Доступ | Как GET |
+| Вход | JSON strict `{ enabled: boolean }` |
+| Успех | `S({ enabled })`. Отдельный маршрут: `POST /api/profile/update` этот флаг не трогает (он включает пропущенные флаги по умолчанию) |
+| Ошибки | 503; 400 `validation`; 401; 503 `return_reminder_busy`; 429; 500 |
+
+### POST `/api/return-reminders/view`
+
+| Часть | Контракт |
+| --- | --- |
+| Доступ | Анонимно, по токену |
+| Вход | JSON strict `{ token }` — `RETURN_REMINDER_TOKEN_PATTERN` (`^[A-Za-z0-9_-]{43}$`), иначе 400 `validation` |
+| Успех | `S(ReturnReminderView)`: `{ state: 'invalid' }` (неизвестный или истёкший токен, визит больше не «Выполнено») или `{ state: 'open', businessName, businessSlug, branchName, staffName, service: { nameRu, nameKy, nameEn } \| null, lastVisitAt, timeZone, elapsedDays, optedOut: 'none' \| 'business' \| 'all', rebook }`. `rebook = { action: 'slots' \| 'choose_staff' \| 'business_page', preset: { branchId, staffId, serviceIds }, webPath } \| null`; `null` — салон не принимает онлайн-записи, кнопки нет |
+| Поведение | Только чтение: просмотр страницы ничего не пишет |
+| Ошибки | 503; 400; 429; 500 |
+
+### POST `/api/return-reminders/opt-out`
+
+| Часть | Контракт |
+| --- | --- |
+| Доступ | Анонимно, по токену |
+| Вход | JSON strict `{ token, scope: 'business' \| 'all' }` («от этого салона» / «ни от каких салонов») |
+| Успех | `S(ReturnReminderOptOutResponse)` — `{ state: 'opted_out' }` или `{ state: 'invalid' }`. Повтор идемпотентен. Для аккаунта отписка хранится по пользователю, для гостя — по телефону E.164 |
+| Ошибки | 503; 400; 429; 500 |
+
 ## Не подтверждено этой работой
 
 Фактические flags, OAuth provider settings, gateway-защита, состояние схемы/RLS, доставка OTP, распределённые replay/idempotency гарантии и соответствие live response описанию остаются **NOT_RUN**. Успешные ветки source-кода не являются evidence приёмки. Выявленные отсутствующие проверки доступа, условная state-проверка, неполная выдача и частичные side effects описаны для корректного использования и будущего исправления; source-код не изменялся.
