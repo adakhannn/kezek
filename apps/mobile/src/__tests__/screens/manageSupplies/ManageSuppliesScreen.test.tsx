@@ -98,6 +98,8 @@ test('the checklist is ordered out, low, none, then by name while shopping; tapp
     const order = screen.getAllByTestId(/^supply-item-[a-d]$/).map((node) => node.props.testID);
     expect(order).toEqual(['supply-item-d', 'supply-item-b', 'supply-item-a', 'supply-item-c']);
     expect(screen.getByText('Идёт закупка')).toBeTruthy();
+    // While shopping the round shows progress, not «0 пунктов».
+    expect(screen.getByText('Куплено 0 из 4 · закончилось: 1')).toBeTruthy();
 
     fireEvent.press(screen.getByTestId('supply-item-a-press'));
     // Shown as bought before the server answers.

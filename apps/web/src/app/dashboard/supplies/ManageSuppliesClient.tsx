@@ -75,10 +75,12 @@ export default function ManageSuppliesClient({ initialBranchId = null }: { initi
     const marking = board.marking.size > 0;
     const roundId = round.id;
 
+    // While shopping the pending count alone read as «0 items · 1 of 1 bought»: show the progress instead.
     const summary = [
-        plural(t, lang, 'supplies.items', pendingCount),
+        shopping
+            ? fill(t('manageSupplies.boughtOf'), { bought: boughtCount, total: listed.length })
+            : plural(t, lang, 'supplies.items', pendingCount),
         outCount ? fill(t('manageSupplies.outCount'), { count: outCount }) : null,
-        shopping ? fill(t('manageSupplies.boughtOf'), { bought: boughtCount, total: listed.length }) : null,
     ].filter(Boolean).join(' · ');
 
     const changeSettings = (patch: Partial<SupplySettings>) => void board.run(() => updateSupplySettings(patch), t('manageSupplies.saved'));

@@ -9,7 +9,7 @@ export const manageSuppliesRu = {
     'manageSupplies.status.open': 'Собираем список',
     'manageSupplies.status.shopping': 'Идёт закупка',
     'manageSupplies.outCount': 'закончилось: {count}',
-    'manageSupplies.boughtOf': 'куплено {bought} из {total}',
+    'manageSupplies.boughtOf': 'Куплено {bought} из {total}',
     'manageSupplies.editRound': 'Дата и заметка',
     'manageSupplies.roundTitle': 'Дата и заметка',
     'manageSupplies.plannedDate': 'Дата закупки',

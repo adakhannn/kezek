@@ -40,7 +40,7 @@ test('the open list: counts, branch picker with closed branches, start shopping'
     expect(await screen.findByText('Закупка началась. Отмечайте купленное.')).toBeTruthy();
     expect(fetchCalls(fetcher.mock).find((c) => c.url.endsWith('/round/start'))?.body).toEqual({ branchId: 'b1', roundId: 'r1' });
     expect(screen.getByText('Список закупки')).toBeTruthy();
-    expect(screen.getByText('куплено 0 из 2', { exact: false })).toBeTruthy();
+    expect(screen.getByTestId('supplies-summary').textContent).toBe('Куплено 0 из 2 · закончилось: 1');
 });
 
 test('start is off with an empty list', async () => {

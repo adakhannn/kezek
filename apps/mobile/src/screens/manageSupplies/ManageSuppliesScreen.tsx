@@ -257,9 +257,11 @@ export default function ManageSuppliesScreen() {
                 </View>
                 <Text style={styles.roundText}>
                     {[
-                        translatePlural(t, 'supplies.items', pendingCount),
+                        // While shopping the pending count alone read as «0 items · 1 of 1 bought»: show the progress.
+                        shopping
+                            ? t('manageSupplies.boughtOf', { bought: boughtCount, total: listed.length })
+                            : translatePlural(t, 'supplies.items', pendingCount),
                         outCount ? t('manageSupplies.outCount', { count: outCount }) : null,
-                        shopping ? t('manageSupplies.boughtOf', { bought: boughtCount, total: listed.length }) : null,
                     ].filter(Boolean).join(' · ')}
                 </Text>
                 {round.note ? <Text style={styles.roundText}>{round.note}</Text> : null}

@@ -136,7 +136,7 @@ test.describe('Закупки', () => {
         await expect(row(manager, napkins)).toHaveAttribute('data-status', 'pending');
         await row(manager, napkins).getByRole('checkbox').check();
         await expect(row(manager, napkins)).toHaveAttribute('data-status', 'bought');
-        await expect(manager.getByTestId('supplies-summary')).toContainText('куплено 2 из 3');
+        await expect(manager.getByTestId('supplies-summary')).toContainText('Куплено 2 из 3');
         await shoot(manager, 'dashboard-supplies-shopping');
 
         // Finish: amount, the next date prefilled; the not-found item moves on.
