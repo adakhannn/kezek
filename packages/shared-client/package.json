@@ -17,6 +17,7 @@
     "./reviewRating": "./src/reviewRating.ts",
     "./rankings": "./src/rankings.ts",
     "./dayOff": "./src/dayOff.ts",
+    "./supplies": "./src/supplies.ts",
     "./visitFormat": "./src/visitFormat.ts",
     "./supabaseProxy": "./src/supabaseProxy.ts",
     "./generated-sdk": "./src/generated-sdk/index.ts"
