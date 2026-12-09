@@ -70,7 +70,7 @@ export default function StaffInvitationsBlock() {
             aria-labelledby="staff-invitations-title"
             className="rounded-[var(--radius-card)] border border-[var(--border-subtle)] bg-[var(--surface-card)] p-4 sm:p-5"
         >
-            <h2 id="staff-invitations-title" className="text-[17px] font-semibold leading-6 text-[var(--text-primary)]">
+            <h2 id="staff-invitations-title" className="kz-type-headline text-[var(--text-primary)]">
                 {t('cabinet.staffInvitations.title', 'Приглашения в команду')}
             </h2>
 

@@ -106,13 +106,14 @@ export default function ReviewDialog({
             title={existingReview ? t('cabinet.review.edit', 'Редактировать отзыв') : t('cabinet.review.create', 'Оставить отзыв')}
             description={t('cabinet.review.description', 'Оцените визит и, при желании, напишите пару слов для владельца.')}
             size="sm"
+            variant="sheet"
         >
             <div className="space-y-4">
                 {err ? <AlertBanner variant="danger" message={err} compact /> : null}
 
                 {/* Оценка */}
                 <div className="space-y-1">
-                    <label htmlFor={ratingId} className="block text-sm font-medium text-[var(--text-primary)]">
+                    <label htmlFor={ratingId} className="kz-type-label block text-[var(--text-primary)]">
                         {t('cabinet.review.rating', 'Оценка')}
                     </label>
                     <select
@@ -131,8 +132,8 @@ export default function ReviewDialog({
 
                 {/* Комментарий */}
                 <div className="space-y-1">
-                    <label htmlFor={commentId} className="block text-sm font-medium text-[var(--text-primary)]">
-                        {t('cabinet.review.comment', 'Комментарий')} <span className="text-xs font-normal text-[var(--text-secondary)]">({t('cabinet.review.optional', 'опционально')})</span>
+                    <label htmlFor={commentId} className="kz-type-label block text-[var(--text-primary)]">
+                        {t('cabinet.review.comment', 'Комментарий')} <span className="font-normal text-[var(--text-secondary)]">({t('cabinet.review.optional', 'опционально')})</span>
                     </label>
                     <textarea
                         id={commentId}
@@ -141,17 +142,17 @@ export default function ReviewDialog({
                         onChange={(e) => setComment(e.target.value)}
                         placeholder={t('cabinet.review.commentPlaceholder', 'Что понравилось, что можно улучшить?')}
                     />
-                    <p className="text-[11px] text-[var(--text-secondary)]">
+                    <p className="kz-type-caption text-[var(--text-secondary)]">
                         {t('cabinet.review.commentHint', 'Комментарий увидит только владелец заведения. Он помогает улучшать сервис.')}
                     </p>
                 </div>
 
                 {/* Кнопки */}
-                <div className="flex items-center justify-end gap-2 pt-1">
+                <div className="grid grid-cols-2 gap-3 pt-1">
                     <button
                         type="button"
                         onClick={onClose}
-                        className={buttonStyles({ variant: 'outline' })}
+                        className={buttonStyles({ variant: 'outline', size: 'lg', fullWidth: true })}
                     >
                         {t('cabinet.review.cancel', 'Отмена')}
                     </button>
@@ -159,7 +160,7 @@ export default function ReviewDialog({
                         type="button"
                         disabled={busy}
                         onClick={submit}
-                        className={buttonStyles({ variant: 'primary' })}
+                        className={buttonStyles({ variant: 'primary', size: 'lg', fullWidth: true })}
                     >
                         {busy
                             ? existingReview

@@ -1,26 +1,56 @@
 'use client';
 
+import { formatInTimeZone } from 'date-fns-tz';
 import { useEffect, useMemo, useState } from 'react';
 
+import { rescheduleBaseDay, rescheduleCountsInput, rescheduleNearestDay, rescheduleOpeningDay } from './rescheduleModel';
+
 import { useLanguage } from '@/app/_components/i18n/LanguageProvider';
+import { NearestDayButton } from '@/app/b/[slug]/flow/TimeStep';
+import type { FlowLocale } from '@/app/b/[slug]/flow/bookingFormat';
+import { dayHeading, dayStripItems, freeCountText, monthCaption } from '@/app/b/[slug]/flow/timeStepModel';
+import { useDayCounts } from '@/app/b/[slug]/hooks/useDayCounts';
 import { Button } from '@/components/ui/Button';
+import { DayStrip } from '@/components/ui/DayStrip';
 import { Dialog } from '@/components/ui/Dialog';
+import { Skeleton } from '@/components/ui/Skeleton';
+import { SlotGrid, slotPartOfDay, type SlotGridGroup } from '@/components/ui/SlotGrid';
 import {
     loadRescheduleSlots,
     postBookingReschedule,
     rescheduleDays,
     type RescheduleSlot,
 } from '@/lib/bookingRescheduleClient';
-import { formatLocalizedDate } from '@/lib/kyDateFormat';
 import { logWarn } from '@/lib/log';
 import { supabase } from '@/lib/supabaseClient';
+import { toLabel } from '@/lib/time';
 
 type SlotsState =
     | { day: string; status: 'loading' }
     | { day: string; status: 'ready'; slots: RescheduleSlot[] }
     | { day: string; status: 'error' };
 
-/** Moves the client's own booking to another free start of the same master (POST /api/bookings/[id]/reschedule). */
+export type RescheduleBooking = {
+    id: string;
+    bizId: string;
+    branchId: string;
+    staffId: string;
+    startAt: string;
+    durationMin: number;
+    timeZone: string;
+    /** The booking's services: S4 counts per day. Empty = no bars, every day offered. */
+    serviceIds: string[];
+};
+
+/**
+ * «Перенести запись» (direction C §5.6): a sheet with «Время»'s parts — the hint, the month caption, the
+ * day ribbon with package S counts for the booking's branch, master and services (`GET
+ * /api/public/availability/days`, without cookies, as on «Время»), the day heading with the live count
+ * and the free times in Утро / День / Вечер rows; «Не переносить» and «Перенести» at the bottom. 30 days
+ * as before; bars on the first 14 (S's range). Counts never block the move: without them the days are
+ * just days. Slots (get_free_slots_complex_day_v1) and the POST /api/bookings/[id]/reschedule call are
+ * unchanged.
+ */
 export default function RescheduleDialog({
     open,
     onClose,
@@ -30,19 +60,35 @@ export default function RescheduleDialog({
     open: boolean;
     onClose: () => void;
     onRescheduled: () => void;
-    booking: { id: string; bizId: string; branchId: string; staffId: string; startAt: string; durationMin: number; timeZone: string };
+    booking: RescheduleBooking;
 }) {
     const { t, locale } = useLanguage();
-    const days = useMemo(() => rescheduleDays(booking.timeZone), [booking.timeZone]);
-    const [day, setDay] = useState(days[0]);
-    const [slotsState, setSlotsState] = useState<SlotsState>({ day: days[0], status: 'loading' });
+    const flowLocale: FlowLocale = locale === 'ky' || locale === 'en' ? locale : 'ru';
+    const tz = booking.timeZone;
+    const days = useMemo(() => rescheduleDays(tz), [tz]);
+    const today = days[0];
+    const bookingDay = formatInTimeZone(new Date(booking.startAt), tz, 'yyyy-MM-dd');
+    const countsInput = useMemo(
+        () => (open ? rescheduleCountsInput(booking, booking.serviceIds, today) : null),
+        [open, booking, today],
+    );
+    const dayCounts = useDayCounts(countsInput);
+    const counts = dayCounts.counts;
+
+    // Until a day is tapped the sheet follows the booking's day (or the next day S says is open).
+    const [chosenDay, setChosenDay] = useState<string | null>(null);
+    const day = chosenDay ?? rescheduleOpeningDay(days, rescheduleBaseDay(days, bookingDay), counts);
+    // The slot read waits for the counts, so the opening day does not jump under the grid.
+    const waitingForDay = !chosenDay && dayCounts.loading;
+
+    const [slotsState, setSlotsState] = useState<SlotsState>({ day, status: 'loading' });
     const [selected, setSelected] = useState<string | null>(null);
     const [submitting, setSubmitting] = useState(false);
     const [error, setError] = useState<string | null>(null);
     const [reloadKey, setReloadKey] = useState(0);
 
     useEffect(() => {
-        if (!open) return;
+        if (!open || waitingForDay) return;
         let cancelled = false;
         setSlotsState({ day, status: 'loading' });
         loadRescheduleSlots(supabase, booking, day)
@@ -53,12 +99,34 @@ export default function RescheduleDialog({
                 setSlotsState({ day, status: 'error' });
             });
         return () => { cancelled = true; };
-    }, [open, day, booking, reloadKey]);
+    }, [open, waitingForDay, day, booking, reloadKey]);
 
-    const formatDay = (value: string) => formatLocalizedDate(new Date(`${value}T12:00:00Z`), locale,
-        { weekday: 'short', day: 'numeric', month: 'short', timeZone: 'UTC' });
-    const formatTime = (value: string) => formatLocalizedDate(new Date(value), locale,
-        { hour: '2-digit', minute: '2-digit', timeZone: booking.timeZone });
+    const current: SlotsState = !waitingForDay && slotsState.day === day ? slotsState : { day, status: 'loading' };
+    const readySlots = current.status === 'ready' ? current.slots : null;
+    const slots = useMemo(() => readySlots ?? [], [readySlots]);
+    // The ribbon never contradicts the grid: the chosen day's bar is the number of buttons below.
+    const live = current.status === 'ready' ? { day, count: slots.length } : null;
+    const dayItems = dayStripItems({ dates: days, today, locale: flowLocale, t, counts, isDayOff: () => false, live });
+    const nearest = current.status === 'ready' && slots.length === 0 ? rescheduleNearestDay(days, day, counts) : null;
+
+    const groups = useMemo<SlotGridGroup[]>(() => {
+        const byPart: Record<'morning' | 'afternoon' | 'evening', SlotGridGroup['slots'][number][]> = { morning: [], afternoon: [], evening: [] };
+        for (const slot of slots) {
+            const start = new Date(slot.start_at);
+            byPart[slotPartOfDay(Number(formatInTimeZone(start, tz, 'H')))].push({ key: slot.start_at, label: toLabel(start, tz) });
+        }
+        return [
+            { key: 'morning', label: t('booking.time.morning', 'Утро'), slots: byPart.morning },
+            { key: 'afternoon', label: t('booking.time.afternoon', 'День'), slots: byPart.afternoon },
+            { key: 'evening', label: t('booking.time.evening', 'Вечер'), slots: byPart.evening },
+        ];
+    }, [slots, tz, t]);
+
+    function pickDay(value: string) {
+        setChosenDay(value);
+        setSelected(null);
+        setError(null);
+    }
 
     async function submit() {
         if (!selected) return;
@@ -83,7 +151,43 @@ export default function RescheduleDialog({
         }
     }
 
-    const current = slotsState.day === day ? slotsState : { day, status: 'loading' as const };
+    let body;
+    if (current.status === 'loading') {
+        body = (
+            <div role="status" aria-label={t('cabinet.bookings.reschedule.loading', 'Загружаем свободное время...')} className="grid grid-cols-[86px_minmax(0,1fr)] py-2.5" data-testid="reschedule-loading">
+                <span />
+                <div className="grid grid-cols-3 gap-1.5 min-[700px]:grid-cols-6">
+                    {Array.from({ length: 6 }, (_, index) => <Skeleton key={index} className="h-11 rounded-[var(--radius-chip)]" />)}
+                </div>
+            </div>
+        );
+    } else if (current.status === 'error') {
+        body = (
+            <div className="flex flex-wrap items-center gap-3 py-1" data-testid="reschedule-error">
+                <p className="kz-type-body text-[var(--status-danger)]">{t('cabinet.bookings.reschedule.loadError', 'Не удалось загрузить свободное время.')}</p>
+                <Button type="button" size="md" variant="outline" onClick={() => setReloadKey((key) => key + 1)}>
+                    {t('cabinet.bookings.reschedule.retry', 'Повторить')}
+                </Button>
+            </div>
+        );
+    } else if (slots.length === 0) {
+        body = (
+            <div className="space-y-1 py-1" data-testid="reschedule-empty">
+                <p className="kz-type-body text-[var(--text-secondary)]" aria-live="polite">
+                    {t('cabinet.bookings.reschedule.empty', 'На этот день свободного времени нет. Выберите другой день.')}
+                </p>
+                {nearest ? <NearestDayButton day={nearest} onSelect={pickDay} locale={flowLocale} t={t} /> : null}
+            </div>
+        );
+    } else {
+        body = (
+            <SlotGrid
+                groups={groups}
+                selectedKey={selected}
+                onSelect={(key) => { setSelected(key); setError(null); }}
+            />
+        );
+    }
 
     return (
         <Dialog
@@ -91,70 +195,47 @@ export default function RescheduleDialog({
             onClose={() => { if (!submitting) onClose(); }}
             dismissible={!submitting}
             size="lg"
+            variant="sheet"
             title={t('cabinet.bookings.reschedule.title', 'Перенести запись')}
-            description={t('cabinet.bookings.reschedule.description', 'Выберите новый день и время. Мастер, филиал и услуги останутся прежними.')}
+            description={t('cabinet.bookings.reschedule.description', 'Мастер, филиал и услуги останутся прежними.')}
             footer={
-                <div className="flex flex-col-reverse gap-2 sm:flex-row sm:justify-end">
-                    <Button type="button" variant="secondary" onClick={onClose} disabled={submitting}>
+                <div className="grid grid-cols-2 gap-3">
+                    <Button type="button" variant="outline" size="lg" fullWidth onClick={onClose} disabled={submitting}>
                         {t('cabinet.bookings.reschedule.keep', 'Не переносить')}
                     </Button>
-                    <Button type="button" variant="primary" onClick={submit} disabled={!selected || submitting} isLoading={submitting}>
+                    <Button type="button" variant="primary" size="lg" fullWidth onClick={submit} disabled={!selected || submitting} isLoading={submitting} data-testid="reschedule-confirm">
                         {t('cabinet.bookings.reschedule.confirm', 'Перенести')}
                     </Button>
                 </div>
             }
         >
-            <div className="space-y-4">
-                <div>
-                    <p className="type-label mb-2 text-[var(--text-secondary)]">{t('cabinet.bookings.reschedule.day', 'День')}</p>
-                    <div className="flex gap-2 overflow-x-auto pb-1" role="listbox" aria-label={t('cabinet.bookings.reschedule.day', 'День')}>
-                        {days.map((value) => (
-                            <Button
-                                key={value}
-                                type="button"
-                                size="sm"
-                                variant={value === day ? 'primary' : 'outline'}
-                                aria-selected={value === day}
-                                role="option"
-                                onClick={() => { setDay(value); setSelected(null); setError(null); }}
-                            >
-                                {formatDay(value)}
-                            </Button>
-                        ))}
+            <div className="space-y-6" data-testid="reschedule-sheet">
+                <div className="space-y-2">
+                    <p className="kz-type-caption text-[var(--text-muted)]" data-testid="reschedule-month">{monthCaption(days, flowLocale)}</p>
+                    {/* Phones: the ribbon scrolls edge to edge, the first day aligned with the content. */}
+                    <DayStrip
+                        days={dayItems}
+                        selectedKey={day}
+                        onSelect={pickDay}
+                        countsLoading={dayCounts.loading}
+                        ariaLabel={t('booking.time.days', 'Выберите день')}
+                        className="-mx-5! px-5! scroll-px-5"
+                    />
+                </div>
+                <section aria-labelledby="reschedule-day-heading" className="space-y-2">
+                    <div className="flex items-baseline justify-between gap-3">
+                        <h4 id="reschedule-day-heading" className="kz-type-headline min-w-0 text-[var(--text-primary)]" data-testid="reschedule-day-heading">
+                            {dayHeading(day, flowLocale)}
+                        </h4>
+                        {current.status === 'ready' && slots.length > 0 ? (
+                            <span className="kz-type-caption kz-tabular shrink-0 text-[var(--text-muted)]" data-testid="reschedule-day-count">
+                                {freeCountText(slots.length, flowLocale, t)}
+                            </span>
+                        ) : null}
                     </div>
-                </div>
-                <div>
-                    <p className="type-label mb-2 text-[var(--text-secondary)]">{t('cabinet.bookings.reschedule.time', 'Время')}</p>
-                    {current.status === 'loading' ? (
-                        <p className="type-body text-[var(--text-muted)]">{t('cabinet.bookings.reschedule.loading', 'Загружаем свободное время...')}</p>
-                    ) : current.status === 'error' ? (
-                        <div className="flex flex-wrap items-center gap-3">
-                            <p className="type-body text-[var(--status-danger)]">{t('cabinet.bookings.reschedule.loadError', 'Не удалось загрузить свободное время.')}</p>
-                            <Button type="button" size="sm" variant="outline" onClick={() => setReloadKey((key) => key + 1)}>
-                                {t('cabinet.bookings.reschedule.retry', 'Повторить')}
-                            </Button>
-                        </div>
-                    ) : current.slots.length === 0 ? (
-                        <p className="type-body text-[var(--text-muted)]">{t('cabinet.bookings.reschedule.empty', 'На этот день свободного времени нет. Выберите другой день.')}</p>
-                    ) : (
-                        <div className="grid grid-cols-3 gap-2 sm:grid-cols-5" role="listbox" aria-label={t('cabinet.bookings.reschedule.time', 'Время')}>
-                            {current.slots.map((slot) => (
-                                <Button
-                                    key={slot.start_at}
-                                    type="button"
-                                    size="sm"
-                                    variant={selected === slot.start_at ? 'primary' : 'outline'}
-                                    role="option"
-                                    aria-selected={selected === slot.start_at}
-                                    onClick={() => { setSelected(slot.start_at); setError(null); }}
-                                >
-                                    {formatTime(slot.start_at)}
-                                </Button>
-                            ))}
-                        </div>
-                    )}
-                </div>
-                {error ? <p role="alert" className="type-body text-[var(--status-danger)]">{error}</p> : null}
+                    {body}
+                </section>
+                {error ? <p role="alert" className="kz-type-body text-[var(--status-danger)]">{error}</p> : null}
             </div>
         </Dialog>
     );

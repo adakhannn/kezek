@@ -21,7 +21,7 @@ type BookingSuccessProps = {
 };
 
 /**
- * «Вы записаны» (client design §4.4): shown once on the booking page right after the booking flow
+ * «Вы записаны» (direction C §5.5: display title, the visit in `time`, salon · master in `caption`): shown once on the booking page right after the booking flow
  * created the booking (`?created=1`). «Открыть запись» drops the flag and leaves the plain details.
  */
 export function BookingSuccess({ startAt, endAt, status, salonName, masterName, timeZone }: BookingSuccessProps) {
@@ -42,15 +42,15 @@ export function BookingSuccess({ startAt, endAt, status, salonName, masterName, 
                 id="booking-success-title"
                 // The title fades in at ~200 ms of the 420 ms ring (§3 `success`); reduced motion collapses both.
                 style={{ animationDelay: 'calc(var(--motion-success) * 0.48)' }}
-                className="kz-fade-in text-[30px] font-bold leading-[36px] tracking-[-0.02em] text-[var(--text-primary)] sm:text-[36px] sm:leading-[44px]"
+                className="kz-fade-in kz-type-display text-[var(--text-primary)]"
             >
                 {t('booking.success.title', 'Вы записаны')}
             </h1>
-            <p className="kz-tabular text-base font-semibold text-[var(--text-primary)]" data-testid="booking-success-when">{when}</p>
-            {who ? <p className="text-[15px] text-[var(--text-secondary)]">{who}</p> : null}
+            <p className="kz-type-time text-[var(--text-primary)]" data-testid="booking-success-when">{when}</p>
+            {who ? <p className="kz-type-caption text-[var(--text-secondary)]" data-testid="booking-success-who">{who}</p> : null}
             <StatusChip status={status} label={t(`booking.status.${statusKey}`, status)} />
             {status === 'hold' ? (
-                <p className="max-w-sm text-sm text-[var(--text-secondary)]">{t('booking.success.pending', 'Салон подтвердит запись — мы сообщим.')}</p>
+                <p className="kz-type-caption max-w-sm text-[var(--text-secondary)]">{t('booking.success.pending', 'Салон подтвердит запись — мы сообщим.')}</p>
             ) : null}
             <div className="mt-2 flex w-full max-w-sm flex-col gap-2">
                 <button

@@ -11,6 +11,9 @@ import { readRequiredEnv, skipIfMissingE2EEnv } from './testEnv';
 
 skipIfMissingE2EEnv('booking-flow.spec.ts', ['E2E_TEST_BUSINESS_SLUG', 'E2E_TEST_CLIENT_EMAIL']);
 
+/** The client's confirmed visit tomorrow at 12:00 (fixed id in scripts/e2e-seed.mjs). */
+const CLIENT_FUTURE_BOOKING_ID = 'e2e00000-0000-4000-8000-000000000054';
+
 test.describe('Полный цикл бронирования', () => {
     test('на странице салона выбирают услугу и переходят ко времени', async ({ page }) => {
         const slug = readRequiredEnv('E2E_TEST_BUSINESS_SLUG');
@@ -102,5 +105,27 @@ test.describe('Полный цикл бронирования', () => {
         await page.goto('/cabinet');
         const card = page.locator(`a[href*="${bookingId}"]`).first();
         await expect(card).toBeVisible({ timeout: 15_000 });
+    });
+
+    test('перенос записи: лента дней со счётчиками и время, «Не переносить» ничего не меняет', async ({ page }) => {
+        await signInWithEmailSeed(page, readRequiredEnv('E2E_TEST_CLIENT_EMAIL'));
+        await page.goto(`/booking/${CLIENT_FUTURE_BOOKING_ID}`);
+        await expect(page.getByTestId('booking-hero-time')).toBeVisible({ timeout: 15_000 });
+
+        await page.getByRole('button', { name: 'Перенести запись' }).click();
+        const sheet = page.getByRole('dialog', { name: 'Перенести запись' });
+        await expect(sheet).toBeVisible();
+        await expect(sheet.getByRole('radiogroup', { name: 'Выберите день' })).toBeVisible();
+        // The sheet opens on the visit's day (tomorrow) when package S says it has free time.
+        await expect(sheet.locator(`[data-day="${businessDate(1)}"]`)).toHaveAttribute('aria-checked', 'true', { timeout: 15_000 });
+        await expect(sheet.getByTestId('reschedule-day-heading')).toBeVisible();
+        // Times of the master (the fixture works 08:00–22:00) in Утро / День / Вечер rows, with the live count.
+        await expect(sheet.getByTestId('time-slot').first()).toBeVisible({ timeout: 15_000 });
+        await expect(sheet.getByTestId('reschedule-day-count')).toHaveText(/\d+ (окно|окна|окон)/);
+        await expect(sheet.getByTestId('reschedule-confirm')).toBeDisabled();
+
+        await sheet.getByRole('button', { name: 'Не переносить' }).click();
+        await expect(sheet).toHaveCount(0);
+        await expect(page.getByTestId('booking-hero-time')).toHaveText('12:00–12:30');
     });
 });

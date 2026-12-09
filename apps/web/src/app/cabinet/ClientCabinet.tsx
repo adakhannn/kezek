@@ -68,21 +68,24 @@ function visitOf(booking: Booking, locale: FlowLocale, t: T) {
 
 const statusKey = (status: string) => (status === 'no_show' ? 'noShow' : status);
 
-/** The date block: the day number over the month (genitive on the next-visit card, short in rows). */
+/**
+ * The date block: the day number over the month. Next-visit card: 72 px, radius 12, day in `display`
+ * over the genitive month; rows: 48 px, radius 8, short month (direction C §5.7).
+ */
 function DateBlock({ day, month, large = false }: { day: number; month: string; large?: boolean }) {
     return (
         <span
             aria-hidden="true"
-            className={`flex shrink-0 flex-col items-center justify-center rounded-[var(--radius-control)] bg-[var(--surface-raised)] text-[var(--text-primary)] ${large ? 'h-[72px] w-[72px]' : 'h-12 w-12'}`}
+            className={`flex shrink-0 flex-col items-center justify-center bg-[var(--surface-raised)] text-[var(--text-primary)] ${large ? 'h-[72px] w-[72px] rounded-[var(--radius-card)]' : 'h-12 w-12 rounded-[var(--radius-chip)]'}`}
         >
-            <span className={`kz-tabular font-bold ${large ? 'text-[28px] leading-8' : 'text-[17px] leading-5'}`}>{day}</span>
-            <span className={`${large ? 'text-[13px]' : 'text-[11px]'} leading-4 text-[var(--text-secondary)]`}>{month}</span>
+            <span className={`kz-tabular ${large ? 'kz-type-display' : 'text-[17px] font-semibold leading-5'}`}>{day}</span>
+            <span className={`${large ? 'kz-type-caption' : 'text-[11px] leading-4'} text-[var(--text-secondary)]`}>{month}</span>
         </span>
     );
 }
 
 /**
- * «Мои записи» (client design §4.6): the next visit as a card, «Предстоящие | Прошедшие», rows that
+ * «Мои записи» (client design §4.6, direction C §5.7): the next visit as a card, «Предстоящие | Прошедшие», rows that
  * open the booking (cancel, reschedule, review and «Записаться снова» live there), «Повторить» on a
  * completed row, then «Записаться снова» and the visit packages.
  */
@@ -104,9 +107,15 @@ export default function ClientCabinet({
     const flowLocale: FlowLocale = locale === 'ky' || locale === 'en' ? locale : 'ru';
     const [tab, setTab] = useState<Tab>('upcoming');
 
+    // The count is a badge after the label (only when > 0); the accessible name keeps «Предстоящие · 2».
     const segment = (key: Tab, count: number) => {
         const label = t(`cabinet.list.${key}`, key === 'upcoming' ? 'Предстоящие' : 'Прошедшие');
-        return count > 0 ? t('cabinet.list.withCount', '{label} · {count}').replace('{label}', label).replace('{count}', String(count)) : label;
+        return {
+            value: key,
+            label,
+            count,
+            ariaLabel: count > 0 ? t('cabinet.list.withCount', '{label} · {count}').replace('{label}', label).replace('{count}', String(count)) : undefined,
+        };
     };
 
     const next = upcoming[0] ?? null;
@@ -143,7 +152,7 @@ export default function ClientCabinet({
 
             {next && nextVisit && nextParts ? (
                 <section aria-labelledby="cabinet-next-visit">
-                    <h2 id="cabinet-next-visit" className="mb-2 text-[13px] font-medium uppercase tracking-[0.04em] text-[var(--text-secondary)]">
+                    <h2 id="cabinet-next-visit" className="kz-type-caption mb-2 text-[var(--text-secondary)]">
                         {t('cabinet.list.nextVisit', 'Следующий визит')}
                     </h2>
                     <Link
@@ -153,9 +162,9 @@ export default function ClientCabinet({
                     >
                         <DateBlock day={nextParts.day} month={nextParts.dayMonth.replace(/^\d+[-\s]?/, '')} large />
                         <span className="min-w-0 flex-1 space-y-0.5">
-                            <span className="kz-tabular block text-[17px] font-semibold leading-6 text-[var(--text-primary)]">{nextVisit.time}</span>
-                            <span className="block truncate text-[15px] text-[var(--text-primary)]">{nextVisit.service}</span>
-                            {nextVisit.salon ? <span className="block truncate text-sm text-[var(--text-secondary)]">{nextVisit.salon}</span> : null}
+                            <span className="kz-type-headline kz-tabular block text-[var(--text-primary)]" data-testid="cabinet-next-visit-time">{nextVisit.time}</span>
+                            <span className="kz-type-body-medium line-clamp-2 text-[var(--text-primary)]" data-testid="cabinet-next-visit-service">{nextVisit.service}</span>
+                            {nextVisit.salon ? <span className="kz-type-caption block truncate text-[var(--text-secondary)]">{nextVisit.salon}</span> : null}
                         </span>
                         {next.status === 'hold' ? <StatusChip status="hold" label={t('booking.status.hold', 'В ожидании')} /> : null}
                     </Link>
@@ -163,10 +172,7 @@ export default function ClientCabinet({
             ) : null}
 
             <SegmentedControl<Tab>
-                options={[
-                    { value: 'upcoming', label: segment('upcoming', upcoming.length) },
-                    { value: 'past', label: segment('past', past.length) },
-                ]}
+                options={[segment('upcoming', upcoming.length), segment('past', past.length)]}
                 value={tab}
                 onChange={setTab}
                 ariaLabel={t('cabinet.list.segmentLabel', 'Какие записи показать')}
@@ -217,8 +223,8 @@ export default function ClientCabinet({
                                     >
                                         <DateBlock day={dayParts(visit.day, flowLocale).day} month={shortMonth(visit.day, flowLocale)} />
                                         <span className="min-w-0 flex-1">
-                                            <span className="block truncate text-[15px] font-medium text-[var(--text-primary)]">{visit.service}</span>
-                                            <span className="kz-tabular block truncate text-[13px] text-[var(--text-secondary)]">
+                                            <span className="kz-type-body-medium block truncate text-[var(--text-primary)]">{visit.service}</span>
+                                            <span className="kz-type-caption kz-tabular block truncate text-[var(--text-secondary)]">
                                                 {[visit.salon, visit.time].filter(Boolean).join(' · ')}
                                             </span>
                                         </span>
@@ -229,7 +235,7 @@ export default function ClientCabinet({
                                             href={again}
                                             onClick={() => clearDraft(booking.biz_id ?? visit.business?.id)}
                                             aria-label={t('cabinet.list.rebookLabel', 'Повторить: {service}').replace('{service}', visit.service)}
-                                            className="inline-flex min-h-11 shrink-0 items-center rounded-[var(--radius-control)] px-2 text-sm font-medium text-[var(--accent-text)] hover:bg-[var(--surface-raised)] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[var(--focus-ring)]"
+                                            className="kz-type-callout inline-flex min-h-11 shrink-0 items-center rounded-[var(--radius-chip)] px-2 font-semibold text-[var(--text-primary)] hover:bg-[var(--surface-raised)] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[var(--focus-ring)]"
                                             data-testid="cabinet-row-rebook"
                                         >
                                             {t('cabinet.list.rebook', 'Повторить')}

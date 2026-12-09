@@ -3,12 +3,13 @@
 import { canCancel as canCancelStatus, clientBookingActions, type BookingStatus } from '@core-domain/booking';
 import Link from 'next/link';
 import { useRouter } from 'next/navigation';
-import { useState, type ReactNode } from 'react';
+import { useMemo, useState, type ReactNode } from 'react';
 
 import { BookingSuccess } from './BookingSuccess';
 
 import { useLanguage } from '@/app/_components/i18n/LanguageProvider';
 import { dayName, durationLabel, priceLabel, type FlowLocale } from '@/app/b/[slug]/flow/bookingFormat';
+import { salonPageHref } from '@/app/b/[slug]/flow/timeStepModel';
 import RescheduleDialog from '@/app/cabinet/components/RescheduleDialog';
 import ReviewDialog from '@/app/cabinet/components/ReviewDialog';
 import { buttonStyles } from '@/components/ui/Button';
@@ -173,13 +174,33 @@ export default function BookingLayoutClient({
     const canReschedule = isClient && actions.canReschedule && !!(ids?.bizId && ids.branchId && ids.staffId);
     const completed = status === 'paid';
     const canReview = isClient && completed;
+    const serviceIds = visitServices.map((service) => service.id).filter((id): id is string => !!id);
+    // A completed visit goes to «Время» with the same master and services (the W4 rebook entry).
     const bookAgainHref = isClient && completed && salonSlug
-        ? rebookBookingPath(salonSlug, {
-              branchId: ids?.branchId ?? null,
-              staffId: ids?.staffId ?? null,
-              serviceIds: visitServices.map((service) => service.id).filter((id): id is string => !!id),
-          })
+        ? rebookBookingPath(salonSlug, { branchId: ids?.branchId ?? null, staffId: ids?.staffId ?? null, serviceIds })
         : null;
+    // A cancelled or missed visit has no preset (M5 #7): the salon page with its branch and services
+    // ticked, «Любой мастер»; the salon page drops what is gone.
+    const repeatHref = isClient && (status === 'cancelled' || status === 'no_show') && salonSlug
+        ? salonPageHref({ slug: salonSlug, branchId: ids?.branchId ?? null, serviceIds, staffId: null })
+        : null;
+    const rescheduleBooking = useMemo(
+        () => (ids?.bizId && ids.branchId && ids.staffId
+            ? {
+                  id: bookingId,
+                  bizId: ids.bizId,
+                  branchId: ids.branchId,
+                  staffId: ids.staffId,
+                  startAt: startAt.toISOString(),
+                  // The command keeps the booked duration; slots are sought for the same.
+                  durationMin: Math.max(1, Math.round(((endAt ?? startAt).getTime() - startAt.getTime()) / 60_000)),
+                  timeZone: tz,
+                  serviceIds,
+              }
+            : null),
+        // eslint-disable-next-line react-hooks/exhaustive-deps -- dates and ids by value
+        [bookingId, ids?.bizId, ids?.branchId, ids?.staffId, startAt.getTime(), endAt?.getTime(), tz, serviceIds.join(',')],
+    );
 
     let notice: string | null = null;
     if (viewer === 'staff') {
@@ -255,17 +276,17 @@ export default function BookingLayoutClient({
                     />
                 ) : (
                     <>
-                        <h1 className="text-center text-[17px] font-semibold leading-6 text-[var(--text-primary)]">
+                        <h1 className="kz-type-headline text-center text-[var(--text-primary)]">
                             {t('booking.title')}
                         </h1>
                         <section className="space-y-2" data-testid="booking-hero" aria-label={t('booking.title')}>
                             <StatusChip status={status} label={t(`booking.status.${statusKey}`, status)} />
-                            <p className="text-[28px] font-bold leading-[34px] tracking-[-0.02em] text-[var(--text-primary)]" data-testid="booking-hero-date">{date}</p>
-                            <p className="kz-tabular text-[20px] font-semibold leading-7 text-[var(--text-primary)]" data-testid="booking-hero-time">{time}</p>
+                            <p className="kz-type-display text-[var(--text-primary)]" data-testid="booking-hero-date">{date}</p>
+                            <p className="kz-type-time text-[var(--text-primary)]" data-testid="booking-hero-time">{time}</p>
                             {serviceNames.length > 0 ? (
-                                <p className="line-clamp-2 text-[17px] font-semibold leading-6 text-[var(--text-primary)]" data-testid="booking-hero-services">{serviceNames.join(', ')}</p>
+                                <p className="kz-type-body-medium line-clamp-2 text-[var(--text-primary)]" data-testid="booking-hero-services">{serviceNames.join(', ')}</p>
                             ) : null}
-                            {meta ? <p className="kz-tabular text-[15px] text-[var(--text-secondary)]" data-testid="booking-hero-meta">{meta}</p> : null}
+                            {meta ? <p className="kz-type-body kz-tabular text-[var(--text-secondary)]" data-testid="booking-hero-meta">{meta}</p> : null}
                         </section>
                     </>
                 )}
@@ -305,16 +326,16 @@ export default function BookingLayoutClient({
                         {track.map((step, index) => (
                             <li key={step.key} className="flex flex-1 flex-col items-center gap-2 text-center" aria-current={index === currentStep ? 'step' : undefined}>
                                 <div className="flex w-full items-center">
-                                    <span className={`h-0.5 flex-1 ${index === 0 ? 'bg-transparent' : step.done ? 'bg-[var(--accent-fill)]' : 'bg-[var(--border-subtle)]'}`} />
+                                    <span className={`h-0.5 flex-1 ${index === 0 ? 'bg-transparent' : step.done ? 'bg-[var(--ink-fill)]' : 'bg-[var(--border-strong)]'}`} />
                                     <span
                                         aria-hidden="true"
-                                        className={`flex h-6 w-6 shrink-0 items-center justify-center rounded-full ${step.done ? 'bg-[var(--accent-fill)] text-[var(--accent-on-fill)]' : 'border-2 border-[var(--border-strong)] bg-[var(--surface-card)]'}`}
+                                        className={`flex h-6 w-6 shrink-0 items-center justify-center rounded-full ${step.done ? 'bg-[var(--ink-fill)] text-[var(--on-selected)]' : 'border-2 border-[var(--border-strong)] bg-[var(--surface-card)]'}`}
                                     >
                                         {step.done ? (
                                             <svg className="h-3.5 w-3.5" fill="none" stroke="currentColor" strokeWidth={3} viewBox="0 0 24 24"><path strokeLinecap="round" strokeLinejoin="round" d="M5 13l4 4L19 7" /></svg>
                                         ) : null}
                                     </span>
-                                    <span className={`h-0.5 flex-1 ${index === track.length - 1 ? 'bg-transparent' : track[index + 1].done ? 'bg-[var(--accent-fill)]' : 'bg-[var(--border-subtle)]'}`} />
+                                    <span className={`h-0.5 flex-1 ${index === track.length - 1 ? 'bg-transparent' : track[index + 1].done ? 'bg-[var(--ink-fill)]' : 'bg-[var(--border-strong)]'}`} />
                                 </div>
                                 <span className={`text-[13px] leading-[18px] ${step.done ? 'font-medium text-[var(--text-primary)]' : 'text-[var(--text-secondary)]'}`}>{step.label}</span>
                             </li>
@@ -360,10 +381,17 @@ export default function BookingLayoutClient({
                         </DetailRow>
                     ) : null}
                     {promotionTitle ? (
-                        <div className="px-4 py-3 text-[15px] text-[var(--text-primary)]" data-testid="booking-details-promotion">
-                            {t('booking.visit.promotion', 'Акция: {title}').replace('{title}', promotionTitle)}
-                            {promotionApplied?.discount_percent ? ` — ${String(promotionApplied.discount_percent)}%` : ''}
-                            {promotionAmount ? <span className="kz-tabular block text-sm text-[var(--text-secondary)]">{promotionAmount}</span> : null}
+                        <div className="flex items-start gap-3 px-4 py-3 text-[15px] text-[var(--text-primary)]" data-testid="booking-details-promotion">
+                            {/* The promotion tag in the promo tone (direction C §5.6). */}
+                            <svg aria-hidden="true" className="mt-0.5 h-5 w-5 shrink-0 text-[var(--promo-fg)]" fill="none" stroke="currentColor" strokeWidth={1.8} strokeLinecap="round" strokeLinejoin="round" viewBox="0 0 24 24">
+                                <path d="M20.6 13.4l-7.2 7.2a2 2 0 01-2.8 0L3 13V3h10l7.6 7.6a2 2 0 010 2.8z" />
+                                <circle cx="7.5" cy="7.5" r="1.5" />
+                            </svg>
+                            <span className="min-w-0">
+                                {t('booking.visit.promotion', 'Акция: {title}').replace('{title}', promotionTitle)}
+                                {promotionApplied?.discount_percent ? ` — ${String(promotionApplied.discount_percent)}%` : ''}
+                                {promotionAmount ? <span className="kz-tabular block text-sm text-[var(--text-secondary)]">{promotionAmount}</span> : null}
+                            </span>
                         </div>
                     ) : null}
                     {subscriptionApplied ? (
@@ -378,17 +406,28 @@ export default function BookingLayoutClient({
                     <p className="text-sm text-[var(--text-secondary)]" data-testid="booking-details-hint">{notice}</p>
                 ) : null}
 
-                {canReview || bookAgainHref ? (
+                {canReview || bookAgainHref || repeatHref ? (
+                    // One ink button: «Оставить отзыв» while there is no review, else «Записаться снова».
                     <div className="flex flex-col gap-2">
-                        {canReview ? (
+                        {canReview && !review ? (
                             <button type="button" className={buttonStyles({ variant: 'primary', size: 'lg', fullWidth: true })} onClick={() => setReviewOpen(true)} data-testid="booking-review-open">
-                                {review ? t('booking.visit.reviewEdit', 'Изменить отзыв') : t('booking.visit.review', 'Оставить отзыв')}
+                                {t('booking.visit.review', 'Оставить отзыв')}
                             </button>
                         ) : null}
                         {bookAgainHref ? (
-                            <Link href={bookAgainHref} className={buttonStyles({ variant: 'outline', size: 'lg', fullWidth: true })} data-testid="booking-book-again">
+                            <Link href={bookAgainHref} className={buttonStyles({ variant: canReview && !review ? 'outline' : 'primary', size: 'lg', fullWidth: true })} data-testid="booking-book-again">
                                 {t('booking.visit.bookAgain', 'Записаться снова')}
                             </Link>
+                        ) : null}
+                        {repeatHref ? (
+                            <Link href={repeatHref} className={buttonStyles({ variant: 'primary', size: 'lg', fullWidth: true })} data-testid="booking-repeat">
+                                {t('cabinet.visit.repeat', 'Повторить запись')}
+                            </Link>
+                        ) : null}
+                        {canReview && review ? (
+                            <button type="button" className={buttonStyles({ variant: 'outline', size: 'lg', fullWidth: true })} onClick={() => setReviewOpen(true)} data-testid="booking-review-open">
+                                {t('booking.visit.reviewEdit', 'Изменить отзыв')}
+                            </button>
                         ) : null}
                     </div>
                 ) : null}
@@ -435,7 +474,7 @@ export default function BookingLayoutClient({
                 confirmVariant="danger"
                 isLoading={cancelling}
             />
-            {rescheduleOpen && canReschedule && ids?.bizId && ids.branchId && ids.staffId ? (
+            {rescheduleOpen && canReschedule && rescheduleBooking ? (
                 <RescheduleDialog
                     open={rescheduleOpen}
                     onClose={() => setRescheduleOpen(false)}
@@ -443,16 +482,7 @@ export default function BookingLayoutClient({
                         setRescheduleOpen(false);
                         router.refresh();
                     }}
-                    booking={{
-                        id: bookingId,
-                        bizId: ids.bizId,
-                        branchId: ids.branchId,
-                        staffId: ids.staffId,
-                        startAt: startAt.toISOString(),
-                        // The command keeps the booked duration; slots are sought for the same.
-                        durationMin: Math.max(1, Math.round(((endAt ?? startAt).getTime() - startAt.getTime()) / 60_000)),
-                        timeZone: tz,
-                    }}
+                    booking={rescheduleBooking}
                 />
             ) : null}
             {reviewOpen ? (

@@ -88,7 +88,7 @@ export default function MyVisitPackagesBlock() {
 
   const heading = (
     <>
-      <h2 className="mb-1 text-[17px] font-semibold leading-6 text-[var(--text-primary)]">
+      <h2 className="kz-type-headline mb-1 text-[var(--text-primary)]">
         {t('cabinet.packages.title', 'Мои пакеты')}
       </h2>
       <p className="mb-3 text-sm text-[var(--text-secondary)]">

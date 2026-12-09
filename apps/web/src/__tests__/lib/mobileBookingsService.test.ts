@@ -191,6 +191,7 @@ describe('mobileBookingsService', () => {
                 biz_id: 'biz-1',
                 branch_id: 'branch-1',
                 staff_id: 'staff-1',
+                service_ids: [],
                 benefit_applied: true,
                 service: {
                     name_ru: 'Массаж',
@@ -224,6 +225,25 @@ describe('mobileBookingsService', () => {
         expect(result.ok && result.data.branch).toEqual({ name: 'Branch', address: 'Addr', lat: 42.87, lon: 74.59 });
         expect(result.ok && result.data.review).toEqual({ id: 'r-1', rating: 5, comment: null });
         expect(result.ok && result.data.can_review).toBe(false);
+    });
+
+    test('details carry the booking service ids sorted, else the single service_id', async () => {
+        const complex = detailsClient({
+            ...baseDetailsRow,
+            service_id: 'svc-b',
+            booking_services: [
+                { service_id: 'svc-c', order_index: 0, duration_min: 30, service: { name_ru: 'C' } },
+                { service_id: 'svc-a', order_index: 1, duration_min: 30, service: { name_ru: 'A' } },
+                { service_id: 'svc-a', order_index: 2, duration_min: 30, service: { name_ru: 'A' } },
+            ],
+        });
+        const single = detailsClient({ ...baseDetailsRow, service_id: 'svc-b', booking_services: [] });
+
+        const read = await getMobileBookingDetails({ client: complex.client, userId: 'user-1', bookingId: 'booking-1', now: NOW });
+        const one = await getMobileBookingDetails({ client: single.client, userId: 'user-1', bookingId: 'booking-1', now: NOW });
+
+        expect(read.ok && read.data.service_ids).toEqual(['svc-a', 'svc-c']);
+        expect(one.ok && one.data.service_ids).toEqual(['svc-b']);
     });
 
     describe('who reads the details (B1)', () => {

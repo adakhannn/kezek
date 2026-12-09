@@ -227,6 +227,19 @@ export function mapBookingServices(lines: BookingServiceLine[] | null | undefine
         .filter((line) => line.name_ru !== '' || !!line.name_ky || !!line.name_en);
 }
 
+/**
+ * The booking's service ids, sorted (the order package S4 keys its counts by): every `booking_services`
+ * line, else the single `bookings.service_id`. The app asks the reschedule counts with them.
+ */
+export function bookingServiceIds(serviceId: string | null | undefined, lines: BookingServiceLine[] | null | undefined): string[] {
+    const ids = new Set<string>();
+    for (const line of lines ?? []) {
+        if (typeof line.service_id === 'string' && line.service_id) ids.add(line.service_id);
+    }
+    if (ids.size === 0 && typeof serviceId === 'string' && serviceId) ids.add(serviceId);
+    return [...ids].sort();
+}
+
 function mapReview(value: BookingReviewRow | BookingReviewRow[] | null | undefined): ClientBookingReviewDto | null {
     const review = toSingle(value);
     if (!review?.id) return null;
@@ -553,6 +566,7 @@ export async function getMobileBookingDetails({
             ...(row.biz_id ? { biz_id: row.biz_id } : {}),
             ...(row.branch_id ? { branch_id: row.branch_id } : {}),
             ...(row.staff_id ? { staff_id: row.staff_id } : {}),
+            service_ids: bookingServiceIds(row.service_id, row.booking_services),
             benefit_applied: row.promotion_applied != null || row.subscription_applied != null,
             service: service
                 ? {

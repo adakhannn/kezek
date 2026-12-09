@@ -13,6 +13,10 @@ export type SegmentedOption<T extends string> = {
     value: T;
     label: string;
     disabled?: boolean;
+    /** A count badge after the label (raised, radius 8), shown only when > 0: «Предстоящие 2». */
+    count?: number;
+    /** The accessible name when the visible text is not enough (a label with its count). */
+    ariaLabel?: string;
 };
 
 type SegmentedControlProps<T extends string> = {
@@ -70,6 +74,7 @@ export function SegmentedControl<T extends string>({
                         type="button"
                         role="radio"
                         aria-checked={selected}
+                        aria-label={option.ariaLabel}
                         tabIndex={option.value === tabStop ? 0 : -1}
                         disabled={disabled || option.disabled}
                         onClick={() => {
@@ -87,6 +92,11 @@ export function SegmentedControl<T extends string>({
                         )}
                     >
                         {option.label}
+                        {option.count && option.count > 0 ? (
+                            <span aria-hidden="true" className="kz-type-label kz-tabular ml-1.5 inline-flex h-5 min-w-5 items-center justify-center rounded-[var(--radius-chip)] bg-[var(--surface-raised)] px-1.5 text-[var(--text-secondary)]">
+                                {option.count}
+                            </span>
+                        ) : null}
                     </button>
                 );
             })}

@@ -31,16 +31,16 @@ export default function RebookBlock({ candidates }: { candidates: RebookCandidat
     return (
         <section
             aria-labelledby="rebook-title"
-            className="rounded-[24px] border border-[var(--border-subtle)] bg-[var(--surface-card)] p-5 shadow-[var(--shadow-md)] sm:p-6"
+            className="rounded-[var(--radius-card)] border border-[var(--border-subtle)] bg-[var(--surface-card)] p-4 sm:p-5"
             data-testid="rebook-block"
         >
-            <h2 id="rebook-title" className="type-section-title text-[var(--text-primary)]">
+            <h2 id="rebook-title" className="kz-type-headline text-[var(--text-primary)]">
                 {t('cabinet.rebook.title', 'Записаться снова')}
             </h2>
-            <p className="type-caption mt-1 text-[var(--text-secondary)]">
+            <p className="kz-type-caption mt-1 text-[var(--text-secondary)]">
                 {t('cabinet.rebook.subtitle', 'Те же мастер и услуги — останется выбрать время')}
             </p>
-            <ul className="mt-4 grid gap-3 md:grid-cols-2 xl:grid-cols-3">
+            <ul className="mt-3 grid gap-2 md:grid-cols-2 xl:grid-cols-3">
                 {candidates.map((candidate) => {
                     const services = candidate.services.map(serviceName).join(' + ');
                     const actionLabel = candidate.action === 'slots'
@@ -51,12 +51,12 @@ export default function RebookBlock({ candidates }: { candidates: RebookCandidat
                     return (
                         <li
                             key={candidate.booking_id}
-                            className="flex flex-col gap-3 rounded-[20px] border border-[var(--border-subtle)] bg-[var(--surface-emphasis)] p-4"
+                            className="flex flex-col gap-3 rounded-[var(--radius-card)] bg-[var(--surface-raised)] p-3"
                             data-testid="rebook-candidate"
                         >
                             <div className="min-w-0 space-y-1">
-                                <p className="type-label truncate text-[var(--text-primary)]">{candidate.business.name}</p>
-                                {services ? <p className="type-body text-[var(--text-primary)]">{services}</p> : null}
+                                <p className="kz-type-body-strong truncate text-[var(--text-primary)]">{candidate.business.name}</p>
+                                {services ? <p className="kz-type-body-medium text-[var(--text-primary)]">{services}</p> : null}
                                 {candidate.staff && candidate.staff_available ? (
                                     <p className="type-caption text-[var(--text-secondary)]">
                                         {formatStaffName(candidate.staff.full_name, locale)}
@@ -81,7 +81,7 @@ export default function RebookBlock({ candidates }: { candidates: RebookCandidat
                             <a
                                 href={candidate.web_path}
                                 onClick={() => clearDraft(candidate.business.id)}
-                                className={buttonStyles({ variant: candidate.action === 'business_page' ? 'secondary' : 'primary', size: 'md', className: 'mt-auto' })}
+                                className={buttonStyles({ variant: 'outline', size: 'md', className: 'mt-auto' })}
                             >
                                 {actionLabel}
                             </a>

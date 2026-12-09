@@ -309,6 +309,8 @@ export type ClientBookingDetailsDto = ClientBookingExtrasDto & {
     biz_id?: string;
     branch_id?: string;
     staff_id?: string;
+    /** The booking's service ids, sorted (booking_services, else service_id): the reschedule day counts. Absent from older servers. */
+    service_ids?: string[];
     /** A promotion or package is applied: the business, not the client, reschedules it. Absent from older servers. */
     benefit_applied?: boolean;
     /** Absent from older servers, which served only the client. */

@@ -168,7 +168,8 @@ export function Dialog({
                     ) : null}
                 </div>
                 <div className="px-5 py-5">{children}</div>
-                {footer ? <div className="border-t border-[var(--border-subtle)] px-5 py-4">{footer}</div> : null}
+                {/* The actions stay in view while a long body (a sheet of times) scrolls under them. */}
+                {footer ? <div className="sticky bottom-0 border-t border-[var(--border-subtle)] bg-[var(--surface-card)] px-5 py-4">{footer}</div> : null}
             </div>
         </div>
     );
