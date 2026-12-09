@@ -24,6 +24,12 @@ export type DashboardHomeClientProps = {
     } | null;
     /** Review requests of the last 30 days (docs/REVIEW_REQUESTS.md); null when they could not be read. */
     reviewRequests?: { asked: number; answered: number; days: number } | null;
+    /**
+     * Distinct clients with a branch of the business in favorites (favorites CONTRACT §3A, §5A): null when
+     * the feature is off or the read failed (no line); undefined when the home data has no such field (the
+     * line reads GET /api/dashboard/favorites itself).
+     */
+    favoritesTotal?: number | null;
 };
 
 export type DashboardMetricCard = {

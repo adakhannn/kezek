@@ -14,6 +14,7 @@ import {
 import { useMapAvailability } from './mapAvailability';
 
 import { AudienceEmptyState, AudienceSwitch, useAudienceChoice } from '@/app/_components/AudienceControls';
+import { FavoritesRoot } from '@/app/_components/favorites/FavoritesRoot';
 import { useLanguage } from '@/app/_components/i18n/LanguageProvider';
 import { SegmentedControl } from '@/components/ui/SegmentedControl';
 import { buttonStyles } from '@/components/ui/buttonStyles';
@@ -421,6 +422,7 @@ export default function MapPageClient({ yandexMapsApiKey, initialAudience = null
                     ) : null}
                 </div>
             </div>
+            <FavoritesRoot />
         </section>
     );
 }

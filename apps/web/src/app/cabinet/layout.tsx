@@ -4,6 +4,7 @@
 import Link from 'next/link';
 import { usePathname } from 'next/navigation';
 
+import { useFavorites } from '@/app/_components/favorites/favoritesStore';
 import { useLanguage } from '@/app/_components/i18n/LanguageProvider';
 
 const tabClass = (active: boolean) =>
@@ -14,14 +15,17 @@ const tabClass = (active: boolean) =>
     }`;
 
 /**
- * The client's cabinet (client design §4.6): two tabs, «Мои записи» and «Профиль», on the page
- * surface. Staff and business cabinets are offered by «Для бизнеса» at the end of the profile.
+ * The client's cabinet (client design §4.6): «Мои записи», «Избранное» (only while the feature is on,
+ * favorites CONTRACT §5A) and «Профиль», on the page surface. Staff and business cabinets are offered
+ * by «Для бизнеса» at the end of the profile.
  */
 export default function CabinetLayout({ children }: { children: React.ReactNode }) {
     const pathname = usePathname();
     const { t } = useLanguage();
     const onBookings = pathname === '/cabinet/bookings' || pathname === '/cabinet';
     const onProfile = pathname === '/cabinet/profile';
+    const onFavorites = pathname === '/cabinet/favorites';
+    const favorites = useFavorites();
 
     return (
         <div className="min-h-screen">
@@ -30,6 +34,11 @@ export default function CabinetLayout({ children }: { children: React.ReactNode 
                     <Link href="/cabinet/bookings" className={tabClass(onBookings)} aria-current={onBookings ? 'page' : undefined}>
                         {t('cabinet.nav.bookings', 'Мои записи')}
                     </Link>
+                    {favorites.status === 'ready' || onFavorites ? (
+                        <Link href="/cabinet/favorites" className={tabClass(onFavorites)} aria-current={onFavorites ? 'page' : undefined} data-testid="cabinet-tab-favorites">
+                            {t('favorites.title')}
+                        </Link>
+                    ) : null}
                     <Link href="/cabinet/profile" className={tabClass(onProfile)} aria-current={onProfile ? 'page' : undefined}>
                         {t('cabinet.nav.profile', 'Профиль')}
                     </Link>

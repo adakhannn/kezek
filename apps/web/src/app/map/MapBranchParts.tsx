@@ -8,6 +8,7 @@ import Link from 'next/link';
 import { branchBookingHref } from './branchBookingHref';
 import type { MapBranchAvailability } from './mapAvailability';
 
+import { FavoriteHeart } from '@/app/_components/favorites/FavoriteHeart';
 import { NearestTimeBlock, nearestStartLabels } from '@/app/_components/home/SalonRow';
 import { useLanguage } from '@/app/_components/i18n/LanguageProvider';
 import { SalonCover } from '@/components/ui/SalonCover';
@@ -176,7 +177,8 @@ export { SalonRowSkeleton as MapBranchRowSkeleton } from '@/app/_components/home
 /**
  * The chosen branch over the map (§5.8, M6 #3): the 2.4 : 1 cover when there is one, 48 thumb + name +
  * branch + «Акция», rating and the short address with the nearest block on the right, then outline
- * «Записаться» (the salon page on this branch) and ghost «Маршрут». Surface, hairline, no shadow.
+ * «Записаться» (the salon page on this branch) and ghost «Маршрут». Surface, hairline, no shadow. The
+ * heart saves this branch (favorites CONTRACT §5A; hidden while the feature is off).
  */
 export function MapBranchCard({ branch, availability, className }: { branch: MapBranch; availability: MapBranchAvailability | undefined; className?: string }) {
     const { translate, nearest, none, promo, rating, distance } = useBranchTexts(branch, availability);
@@ -188,26 +190,29 @@ export function MapBranchCard({ branch, availability, className }: { branch: Map
             data-testid="map-branch-card"
         >
             <SalonCover coverUrl={branch.businessCoverUrl} ratio="wide" eager className="mb-3 rounded-[var(--radius-card)]" />
-            <div aria-hidden="true" className="grid grid-cols-[48px_minmax(0,1fr)] items-center gap-3">
-                <SalonThumb name={branch.businessName} coverUrl={branch.businessCoverUrl} logoUrl={branch.businessLogoUrl} size={48} eager />
-                <div className="min-w-0">
-                    <p className="kz-type-body-strong line-clamp-2 break-words text-[var(--text-primary)]">{branch.businessName}</p>
-                    <p className="kz-type-caption mt-0.5 flex min-w-0 items-baseline gap-x-1.5 whitespace-nowrap text-[var(--text-secondary)]">
-                        <RatingPart rating={rating} t={translate} />
-                        {branch.branchName ? (
-                            <>
-                                <Dot />
-                                <span className="min-w-0 truncate">{branch.branchName}</span>
-                            </>
-                        ) : null}
-                        {promo ? (
-                            <>
-                                <Dot />
-                                <span className="shrink-0 font-medium text-[var(--promo-fg)]">{translate('home.row.promo', 'Акция')}</span>
-                            </>
-                        ) : null}
-                    </p>
+            <div className="flex items-center gap-1">
+                <div aria-hidden="true" className="grid min-w-0 flex-1 grid-cols-[48px_minmax(0,1fr)] items-center gap-3">
+                    <SalonThumb name={branch.businessName} coverUrl={branch.businessCoverUrl} logoUrl={branch.businessLogoUrl} size={48} eager />
+                    <div className="min-w-0">
+                        <p className="kz-type-body-strong line-clamp-2 break-words text-[var(--text-primary)]">{branch.businessName}</p>
+                        <p className="kz-type-caption mt-0.5 flex min-w-0 items-baseline gap-x-1.5 whitespace-nowrap text-[var(--text-secondary)]">
+                            <RatingPart rating={rating} t={translate} />
+                            {branch.branchName ? (
+                                <>
+                                    <Dot />
+                                    <span className="min-w-0 truncate">{branch.branchName}</span>
+                                </>
+                            ) : null}
+                            {promo ? (
+                                <>
+                                    <Dot />
+                                    <span className="shrink-0 font-medium text-[var(--promo-fg)]">{translate('home.row.promo', 'Акция')}</span>
+                                </>
+                            ) : null}
+                        </p>
+                    </div>
                 </div>
+                <FavoriteHeart branchId={branch.id} className="-mr-1.5" testId="map-card-favorite" />
             </div>
             {address || nearest || none ? (
                 <div aria-hidden="true" className="mt-3 flex items-center justify-between gap-3">

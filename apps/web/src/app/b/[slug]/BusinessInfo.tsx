@@ -39,6 +39,8 @@ import { openingText } from './salon/salonText';
 import { useSalonAvailability } from './salon/useSalonAvailability';
 
 import { AudienceSalonHint, AudienceSwitch, useAudienceChoice } from '@/app/_components/AudienceControls';
+import { BusinessFavoriteButton } from '@/app/_components/favorites/FavoriteHeart';
+import { FavoritesRoot } from '@/app/_components/favorites/FavoritesRoot';
 import { addCalendarDays, homeToday, parseHomeDay } from '@/app/_components/home/homeModel';
 import { useLanguage } from '@/app/_components/i18n/LanguageProvider';
 import { SalonCover } from '@/components/ui/SalonCover';
@@ -194,7 +196,13 @@ export default function BusinessInfo({
             <div className="mx-auto grid w-full max-w-[1180px] gap-6 px-4 pt-5 sm:px-6 sm:pt-8 min-[900px]:grid-cols-[minmax(0,1fr)_360px] min-[900px]:gap-10 lg:px-8">
                 <div className="min-w-0 space-y-6">
                     <div className="space-y-4">
-                        <SalonIdentity biz={biz} reviews={reviews} opening={opening ? openingText(opening, t) : null} t={t} />
+                        {/* The heart (favorites CONTRACT §5A): hidden while the feature is off. */}
+                        <div className="flex items-start gap-2">
+                            <div className="min-w-0 flex-1">
+                                <SalonIdentity biz={biz} reviews={reviews} opening={opening ? openingText(opening, t) : null} t={t} />
+                            </div>
+                            <BusinessFavoriteButton branches={branches} formatName={formatName} />
+                        </div>
                         {hasActiveBranches ? (
                             <BranchSwitch branches={branches} value={branchId} onChange={changeBranch} formatName={formatName} t={t} />
                         ) : null}
@@ -319,6 +327,7 @@ export default function BusinessInfo({
                 action={{ label: t('business.summary.chooseTime'), href: timeHref ?? undefined, testId: 'choose-time' }}
                 className="min-[900px]:hidden"
             />
+            <FavoritesRoot />
         </div>
     );
 }

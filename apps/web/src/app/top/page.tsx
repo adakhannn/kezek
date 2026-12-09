@@ -10,6 +10,8 @@ import {
 import type { Metadata } from 'next';
 import Link from 'next/link';
 
+import { FavoriteHeart } from '../_components/favorites/FavoriteHeart';
+import { FavoritesRoot } from '../_components/favorites/FavoritesRoot';
 import { getServerLocale, getT, type I18nKey } from '../_components/i18n/server';
 
 import { TopFilters } from './TopFilters';
@@ -144,6 +146,8 @@ export default async function TopMastersPage({ searchParams }: { searchParams: P
                                     >
                                         {t('ratings.top.book', 'Записаться')}
                                     </Link>
+                                    {/* The master's branch to favorites (favorites CONTRACT §5A), when the card has one. */}
+                                    {item.branch_id ? <FavoriteHeart branchId={item.branch_id} testId="top-favorite" /> : null}
                                 </li>
                             );
                         })}
@@ -152,6 +156,7 @@ export default async function TopMastersPage({ searchParams }: { searchParams: P
             )}
 
             <p className="kz-type-caption text-[var(--text-muted)]">{t('ratings.top.howItWorks', 'Как считается рейтинг.')}</p>
+            <FavoritesRoot />
         </div>
     );
 }

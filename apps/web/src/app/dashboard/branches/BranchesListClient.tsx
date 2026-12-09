@@ -3,6 +3,7 @@
 import Link from 'next/link';
 import { useState } from 'react';
 
+import { favoritesOwnerText, useBusinessFavoriteStats } from '@/app/_components/favorites/FavoritesOwnerStats';
 import { useLanguage } from '@/app/_components/i18n/LanguageProvider';
 import { LaunchNextStepNotice } from '@/app/dashboard/components/LaunchNextStepNotice';
 import QRCodeGenerator from '@/components/QRCodeGenerator';
@@ -33,6 +34,9 @@ export default function BranchesListClient({
 }) {
     const { t, locale } = useLanguage();
     const toast = useToast();
+    // «В избранном у N клиентов» per branch (favorites CONTRACT §5A): nothing at 0, off or on a failed read.
+    const favoriteStats = useBusinessFavoriteStats(branches.length > 0);
+    const favoriteCount = (branchId: string) => favoriteStats?.branches.find((item) => item.branchId === branchId)?.count ?? 0;
     const [qrCodeData, setQrCodeData] = useState<{ 
         url: string; 
         branchName: string; 
@@ -156,6 +160,11 @@ export default function BranchesListClient({
                                 >
                                     <td className="p-4 text-sm font-medium text-gray-900 dark:text-gray-100">
                                         {formatText(b.name)}
+                                        {favoriteCount(b.id) > 0 ? (
+                                            <span className="mt-0.5 block text-xs font-normal text-gray-500 dark:text-gray-400" data-testid="branch-favorites">
+                                                {favoritesOwnerText(favoriteCount(b.id), t, locale)}
+                                            </span>
+                                        ) : null}
                                     </td>
                                     <td className="p-4 text-sm text-gray-700 dark:text-gray-300">
                                         {formatAddress(b.address)}

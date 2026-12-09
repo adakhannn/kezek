@@ -7,6 +7,8 @@ import { clsx } from 'clsx';
 import Link from 'next/link';
 import type { CSSProperties } from 'react';
 
+import { FavoriteHeart } from '../favorites/FavoriteHeart';
+import { useFavorites } from '../favorites/favoritesStore';
 import { useLanguage } from '../i18n/LanguageProvider';
 
 import { nearestDayKind, type HomeRow } from './homeModel';
@@ -67,7 +69,8 @@ export function NearestTimeBlock({ time, dayLabel, today, testId }: { time: stri
  * One salon on home (direction §3.3): 48 thumb, the name, «★ 4.8» or «Новый салон», the short address
  * of the branch the time belongs to, «Акция»; the nearest free time on the right; the day strip under
  * it when the salon is free that day. The whole row is one link; its label carries everything, the
- * visible parts are hidden from screen readers.
+ * visible parts are hidden from screen readers. A salon with exactly one active branch gets the favorites
+ * heart in the top right corner, next to the link (rows are per business, favorites CONTRACT §5A, §12-9).
  */
 export function SalonRow({
     row,
@@ -88,6 +91,10 @@ export function SalonRow({
     const translate = t as Translate;
     const visitLocale = (locale === 'ky' || locale === 'en' ? locale : 'ru') as VisitLocale;
     const { salon, time } = row;
+    const favorites = useFavorites();
+    const heartBranchId = salon.branches.length === 1 && (favorites.status === 'ready' || favorites.status === 'anon')
+        ? salon.branches[0].id
+        : null;
     const rating = publicReviewRating(salon);
     const address = shortAddress(row.branch?.address ?? salon.address);
     const nearest = nearestLabels(row, visitLocale, translate, now);
@@ -105,10 +112,13 @@ export function SalonRow({
         stripText,
     ].filter(Boolean).join(', ');
 
-    return (
+    const link = (
         <Link
             href={href}
-            className="kz-press kz-enter group block min-w-0 rounded-[var(--radius-card)] bg-[var(--surface-card)] p-3 hover:shadow-[inset_0_0_0_1px_var(--border-default)]"
+            className={clsx(
+                'kz-press kz-enter group block min-w-0 rounded-[var(--radius-card)] bg-[var(--surface-card)] p-3 hover:shadow-[inset_0_0_0_1px_var(--border-default)]',
+                heartBranchId && 'pr-12',
+            )}
             style={{ '--kz-i': Math.min(index, 5) } as CSSProperties}
             data-testid="salon-row"
             data-salon={salon.slug}
@@ -162,6 +172,13 @@ export function SalonRow({
                 />
             ) : null}
         </Link>
+    );
+    if (!heartBranchId) return link;
+    return (
+        <div className="relative">
+            {link}
+            <FavoriteHeart branchId={heartBranchId} className="absolute right-0.5 top-0.5" testId="salon-row-favorite" />
+        </div>
     );
 }
 

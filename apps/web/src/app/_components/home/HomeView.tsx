@@ -10,6 +10,8 @@ import { useRouter } from 'next/navigation';
 import { useCallback, useEffect, useId, useRef, useState, useTransition, type ReactNode } from 'react';
 
 import { AudienceCatalogEmpty } from '../AudienceControls';
+import { FavoritesHomeBlock } from '../favorites/FavoritesList';
+import { FavoritesRoot } from '../favorites/FavoritesRoot';
 import { useLanguage } from '../i18n/LanguageProvider';
 
 import { AudienceDropdown, AudiencePrompt, useHomeAudience } from './AudienceMenu';
@@ -301,7 +303,11 @@ export function HomeView(props: HomeViewProps) {
                         </div>
                     ) : null}
 
-                    <div className="space-y-6">{lists}</div>
+                    <div className="space-y-6">
+                        {/* «Избранное» (favorites CONTRACT §5A): signed-in clients with saved salons, not in search results. */}
+                        {!q ? <FavoritesHomeBlock signedIn={signedIn} /> : null}
+                        {lists}
+                    </div>
 
                     {pages > 1 ? <Pagination page={page} pages={pages} hrefFor={(next) => `${homeHref({ specialty, day, q })}${homeHref({ specialty, day, q }).includes('?') ? '&' : '?'}page=${next}`} t={translate} /> : null}
 
@@ -333,6 +339,7 @@ export function HomeView(props: HomeViewProps) {
                 onSubmit={submitSearch}
                 onTile={toggleTile}
             />
+            <FavoritesRoot />
         </div>
     );
 }

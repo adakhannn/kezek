@@ -9,6 +9,7 @@ import { DashboardRatingCard } from './home/DashboardRatingCard';
 import { getDashboardHomeViewModel } from './home/dashboardHomeViewModel';
 import { type DashboardHomeClientProps } from './home/types';
 
+import { FavoritesOwnerHomeStat } from '@/app/_components/favorites/FavoritesOwnerStats';
 import { useLanguage } from '@/app/_components/i18n/LanguageProvider';
 import { SelfStaffButton } from '@/app/dashboard/staff/SelfStaffButton';
 import { OwnerRankingsCard } from '@/components/rankings/RankingCards';
@@ -76,6 +77,8 @@ export function DashboardHomeClient(props: DashboardHomeClientProps) {
                         .replace('{answered}', String(props.reviewRequests.answered))}
                 </p>
             ) : null}
+
+            <FavoritesOwnerHomeStat total={props.favoritesTotal} />
 
             <OwnerRankingsCard />
 
