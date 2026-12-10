@@ -138,6 +138,8 @@ export const shiftItemSchema = z.object({
         .optional(),
     // Read-only: the discount is derived by the save from the booking's benefit; an echoed value is ignored.
     discountAmount: z.number().nonnegative().max(1000000000000).optional().nullable(),
+    // Read-only (promotions fix pack R11): whose discount it is; an echoed value is accepted and ignored.
+    discountSource: z.enum(['package', 'promotion']).optional().nullable(),
 }).strict();
 
 /**

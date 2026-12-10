@@ -47,6 +47,7 @@ import { SalonCover } from '@/components/ui/SalonCover';
 import { SummaryBar } from '@/components/ui/SummaryBar';
 import { bookingCountForm } from '@/lib/bookingCountForm';
 import { formatStaffName, getServiceName } from '@/lib/i18nHelpers';
+import { promotionLine } from '@/lib/promotionCondition';
 import type { BranchWeekHours } from '@/lib/publicBranchHours';
 import type { PublicBusinessPageView, PublicBusinessPromotion } from '@/lib/publicBusinessPageData';
 
@@ -231,9 +232,9 @@ export default function BusinessInfo({
                             ) : null}
                             {firstPromotion ? (
                                 <PromotionLine
-                                    href={`/b/${biz.slug}/promotions`}
-                                    text={getPromotionDescription(firstPromotion, t)}
-                                    more={promotions.length > 1}
+                                    href={`/b/${encodeURIComponent(biz.slug)}/promotions`}
+                                    text={getPromotionDescription(firstPromotion, t, locale)}
+                                    more={branchPromotions.length > 1}
                                     t={t}
                                 />
                             ) : null}
@@ -332,24 +333,11 @@ export default function BusinessInfo({
     );
 }
 
+/** The promotion as the salon page shows it (R9): its title with the condition. */
 export function getPromotionDescription(
     promotion: PublicBusinessPromotion,
     t: (key: string, fallback?: string) => string,
+    locale: Locale = 'ru',
 ) {
-    const params = promotion.params || {};
-
-    if (promotion.promotion_type === 'free_after_n_visits' && params.visit_count) {
-        return t('booking.promotions.freeAfterN', 'Каждая {n}-я услуга бесплатно').replace('{n}', String(params.visit_count));
-    }
-
-    if (
-        (promotion.promotion_type === 'birthday_discount' ||
-            promotion.promotion_type === 'first_visit_discount' ||
-            promotion.promotion_type === 'referral_discount_50') &&
-        params.discount_percent
-    ) {
-        return t('booking.promotions.discountPercent', 'Скидка {percent}%').replace('{percent}', String(params.discount_percent));
-    }
-
-    return promotion.title_ru || t('business.info.promotionFallback', 'Доступно специальное предложение');
+    return promotionLine(promotion, t, locale) ?? '';
 }

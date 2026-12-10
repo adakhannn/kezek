@@ -269,4 +269,5 @@ export const businessRu = {
     'business.summary.chooseTime': 'Выбрать время',
     'business.summary.selected': 'Выбрано: {services}',
     'business.summary.empty': 'Выберите услуги слева',
+    'business.promotions.loadFailed': 'Не удалось загрузить акции. Обновите страницу чуть позже.',
 } as const;

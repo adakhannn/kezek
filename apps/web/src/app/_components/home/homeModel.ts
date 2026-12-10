@@ -139,7 +139,9 @@ export function homeRow(salon: HomeSalon, availability: BusinessAvailability | u
     const time = salonTime(availability, day);
     const branch = (time.kind === 'nearest' ? salon.branches.find((item) => item.id === time.branchId) : null)
         ?? salon.branches[0] ?? null;
-    return { salon, time, hasPromotion: Boolean(availability?.hasPromotion), branch };
+    // R12: the badge belongs to the branch the row speaks for, not to any branch of the business.
+    const branchAvailability = branch ? availability?.branches.find((item) => item.branchId === branch.id) : undefined;
+    return { salon, time, hasPromotion: Boolean(branchAvailability?.hasPromotion ?? availability?.hasPromotion), branch };
 }
 
 export type HomeSections =

@@ -236,12 +236,12 @@ describe('salon page (direction C §5.2)', () => {
             ...fixture,
             biz: { ...fixture.biz, review_avg: 4.52, review_count: 12 },
             promotions: [
-                { id: 'promo-1', branch_id: 'branch-1', promotion_type: 'birthday_discount', title_ru: null, params: { discount_percent: 10 } },
+                { id: 'promo-1', branch_id: 'branch-1', promotion_type: 'first_visit_discount', title_ru: null, params: { discount_percent: 10 } },
                 { id: 'promo-2', branch_id: 'branch-1', promotion_type: 'free_after_n_visits', title_ru: null, params: { visit_count: 5 } },
             ],
         }} />);
         const promotion = screen.getByTestId('promotions-section');
-        expect(promotion.textContent).toContain('Скидка 10%');
+        expect(promotion.textContent).toContain('Скидка 10% на первый визит в салон');
         expect(promotion.textContent).toContain('Все акции');
         expect(promotion.getAttribute('href')).toBe('/b/fixture-business/promotions');
         const rating = screen.getByTestId('review-rating').textContent ?? '';

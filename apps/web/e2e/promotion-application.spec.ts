@@ -15,7 +15,9 @@ import { readRequiredEnv, skipIfMissingE2EEnv } from './testEnv';
 
 skipIfMissingE2EEnv('promotion-application.spec.ts', ['E2E_TEST_BUSINESS_SLUG', 'E2E_TEST_MANAGER_EMAIL', 'E2E_TEST_BRANCH_ID']);
 
-const PROMO_ALERT = 'К записи применится акция:';
+// R9: an honest info block, never «К записи применится акция».
+const PROMO_ALERT = 'Акции филиала';
+const PROMO_NOTE = 'Скидка учитывается при оплате визита, если выполнены условия.';
 
 test.describe('Применение промо при бронировании', () => {
     test('должен показать акцию в потоке записи и создать бронирование', async ({ page }) => {
@@ -29,6 +31,8 @@ test.describe('Применение промо при бронировании',
         const promotions = page.getByTestId('booking-promotions');
         await expect(promotions).toContainText(PROMO_ALERT);
         await expect(promotions).toContainText(/Скидка 20%/);
+        await expect(promotions).toContainText(PROMO_NOTE);
+        await expect(promotions).not.toContainText('применится');
 
         await submitBooking(page);
         await completeGuestBooking(page, 'Клиент с промо', '+996555123457');

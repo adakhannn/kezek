@@ -146,7 +146,9 @@ describe('branch promotions panel', () => {
         ['an error envelope', () => jsonReply({ ok: false, error: 'internal' })],
         ['a network failure', () => Promise.reject(new Error('offline'))],
     ])('shows an error with a retry, not the empty state, after %s', async (_label, failure) => {
-        global.fetch = jest.fn().mockImplementationOnce(failure).mockImplementationOnce(() => jsonReply({ ok: true, data: { promotions: [promotion] } }));
+        // The panel also reads the plan (R10): that answer is routed apart from the promotion list.
+        const list = jest.fn().mockImplementationOnce(failure).mockImplementationOnce(() => jsonReply({ ok: true, data: { promotions: [promotion] } }));
+        global.fetch = jest.fn((url: RequestInfo | URL) => (String(url) === '/api/dashboard/billing' ? jsonReply({ ok: true, data: { entitlements: null, plans: [] } }) : list())) as unknown as typeof fetch;
         render(<BranchPromotionsPanel branchId="branch-1" />);
 
         expect(await screen.findByText(branchesRu['branches.promotions.error.load'])).toBeTruthy();

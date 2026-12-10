@@ -269,4 +269,5 @@ export const businessEn = {
     'business.summary.chooseTime': 'Choose a time',
     'business.summary.selected': 'Selected: {services}',
     'business.summary.empty': 'Pick services on the left',
+    'business.promotions.loadFailed': 'Could not load the promotions. Refresh the page a little later.',
 } as const;

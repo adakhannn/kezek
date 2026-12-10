@@ -70,7 +70,11 @@ export type Promotion = {
     branch_id: string;
     promotion_type: string;
     title_ru: string | null;
+    title_ky?: string | null;
+    title_en?: string | null;
     params: Record<string, unknown>;
+    valid_from?: string | null;
+    valid_to?: string | null;
     branches?: { name: string };
 };
 

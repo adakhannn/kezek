@@ -234,4 +234,11 @@ export const financeKy = {
     'finance.packages.remaining': 'Калган визиттер: {count}',
     'finance.cash.packageSales': 'Пакеттерди сатуу',
     'finance.cash.unassignedPackageSales': 'Филиалы жок пакет сатуулары: {amount}, анын ичинен накталай {cash}',
+    'finance.promotionRevert.action': 'Акцияны жокко чыгаруу',
+    'finance.promotionRevert.confirm': 'Акцияны жокко чыгаруу',
+    'finance.promotionRevert.cancel': 'Жокко чыгарбоо',
+    'finance.promotionRevert.reason': 'Жокко чыгаруунун себеби',
+    'finance.promotionRevert.hint': 'Кардар толук баасын төлөйт: арзандатуу смена сабынан алынат, чебердин үлүшү кайра эсептелет.',
+    'finance.promotionRevert.reasonRequired': 'Акцияны жокко чыгаруунун себебин жазыңыз — 3 белгиден кем эмес.',
+    'finance.promotionRevert.failed': 'Акцияны жокко чыгаруу мүмкүн болгон жок',
 } as const;

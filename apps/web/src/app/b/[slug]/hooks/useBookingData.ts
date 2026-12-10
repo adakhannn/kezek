@@ -1,3 +1,4 @@
+import { businessLocalDate, isClientVisiblePromotion, isPromotionValidOnDay } from '@shared-client/promotions';
 import { useQuery } from '@tanstack/react-query';
 
 import { supabase } from '@/lib/supabaseClient';
@@ -36,7 +37,11 @@ type Promotion = {
     branch_id: string;
     promotion_type: string;
     title_ru: string | null;
+    title_ky?: string | null;
+    title_en?: string | null;
     params: Record<string, unknown>;
+    valid_from?: string | null;
+    valid_to?: string | null;
     branches?: { name: string };
 };
 
@@ -89,7 +94,7 @@ export function useBookingData(bizId: string) {
                 branchIds.length > 0
                     ? supabase
                           .from('branch_promotions')
-                          .select('id, branch_id, promotion_type, title_ru, params, branches(name)')
+                          .select('id, branch_id, promotion_type, title_ru, title_ky, title_en, params, valid_from, valid_to, branches(name)')
                           .in('branch_id', branchIds)
                           .eq('is_active', true)
                           .order('created_at', { ascending: false })
@@ -104,7 +109,7 @@ export function useBookingData(bizId: string) {
                 branches: branches || [],
                 services: servicesResult.data || [],
                 staff: staffResult.data || [],
-                promotions: (promotionsResult.data || []) as Promotion[],
+                promotions: clientVisiblePromotions((promotionsResult.data || []) as Promotion[], null),
             };
         },
         staleTime: 5 * 60 * 1000, // 5 минут
@@ -113,23 +118,32 @@ export function useBookingData(bizId: string) {
 }
 
 /**
+ * Promotions a client can get (R1, R6, R12): supported types with valid params, in their window on the
+ * business-local day. Owners and managers read their own rows through RLS too, so the filter is applied here as well.
+ */
+export function clientVisiblePromotions(promotions: Promotion[], timeZone: string | null | undefined): Promotion[] {
+    const today = businessLocalDate(timeZone);
+    return promotions.filter((promotion) => isClientVisiblePromotion(promotion) && isPromotionValidOnDay(promotion, today));
+}
+
+/**
  * Хук для загрузки промоакций филиала с кэшированием
  */
-export function useBranchPromotions(branchId: string | null) {
+export function useBranchPromotions(branchId: string | null, timeZone?: string | null) {
     return useQuery<Promotion[]>({
-        queryKey: ['branch-promotions', branchId],
+        queryKey: ['branch-promotions', branchId, timeZone ?? null],
         queryFn: async () => {
             if (!branchId) return [];
 
             const { data, error } = await supabase
                 .from('branch_promotions')
-                .select('id, promotion_type, title_ru, params')
+                .select('id, branch_id, promotion_type, title_ru, title_ky, title_en, params, valid_from, valid_to')
                 .eq('branch_id', branchId)
                 .eq('is_active', true)
                 .order('created_at', { ascending: false });
 
             if (error) throw error;
-            return (data || []) as Promotion[];
+            return clientVisiblePromotions((data || []) as Promotion[], timeZone);
         },
         enabled: !!branchId,
         staleTime: 2 * 60 * 1000, // 2 минуты (промо меняются реже)

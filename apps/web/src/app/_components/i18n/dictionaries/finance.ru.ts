@@ -234,4 +234,11 @@ export const financeRu = {
     'finance.packages.remaining': 'Осталось визитов: {count}',
     'finance.cash.packageSales': 'Продажи пакетов',
     'finance.cash.unassignedPackageSales': 'Продажи пакетов без филиала: {amount}, из них наличными {cash}',
+    'finance.promotionRevert.action': 'Отменить акцию',
+    'finance.promotionRevert.confirm': 'Отменить акцию',
+    'finance.promotionRevert.cancel': 'Не отменять',
+    'finance.promotionRevert.reason': 'Причина отмены',
+    'finance.promotionRevert.hint': 'Клиент заплатит полную цену: скидка уберётся из строки смены, доля мастера пересчитается.',
+    'finance.promotionRevert.reasonRequired': 'Укажите причину отмены акции — не короче 3 символов.',
+    'finance.promotionRevert.failed': 'Не удалось отменить акцию',
 } as const;

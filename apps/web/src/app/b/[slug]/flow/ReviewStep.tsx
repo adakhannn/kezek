@@ -8,6 +8,7 @@ import { durationLabel, priceLabel, type FlowLocale } from './bookingFormat';
 
 import { PersonAvatar } from '@/components/ui/PersonAvatar';
 import { formatStaffName, getServiceName } from '@/lib/i18nHelpers';
+import { promotionLine } from '@/lib/promotionCondition';
 
 type T = (key: string, fallback?: string) => string;
 
@@ -26,22 +27,17 @@ type ReviewStepProps = {
     canChangeBranch: boolean;
     onChange: (row: 'when' | 'service' | 'master' | 'where') => void;
     promotions: Promotion[];
+    /** A guest is told to sign in: promotions apply only to clients with an account (R9). */
+    signedIn?: boolean;
     /** A guest learns that sign-in or guest details come after «Записаться». */
     guestNote: string | null;
     locale: FlowLocale;
     t: T;
 };
 
-/** The branch promotion as the client reads it («Скидка 20%», «Каждая 5-я услуга бесплатно»). */
-export function promotionText(promotion: Promotion, t: T): string {
-    const params = promotion.params || {};
-    if (promotion.promotion_type === 'free_after_n_visits' && params.visit_count) {
-        return t('booking.promotions.freeAfterN', 'Каждая {n}-я услуга бесплатно').replace('{n}', String(params.visit_count));
-    }
-    if ((promotion.promotion_type === 'birthday_discount' || promotion.promotion_type === 'first_visit_discount' || promotion.promotion_type === 'referral_discount_50') && params.discount_percent) {
-        return t('booking.promotions.discountPercent', 'Скидка {percent}%').replace('{percent}', String(params.discount_percent));
-    }
-    return promotion.title_ru || t('booking.summary.promotionFallback', 'Доступно специальное предложение');
+/** The branch promotion as the client reads it (R9): the title with its condition; null for one not shown. */
+export function promotionText(promotion: Promotion, t: T, locale: FlowLocale = 'ru'): string | null {
+    return promotionLine(promotion, t, locale);
 }
 
 function Row({ icon, label, children, change, changeWord, onChange, testId }: {
@@ -84,8 +80,11 @@ function Row({ icon, label, children, change, changeWord, onChange, testId }: {
  */
 export function ReviewStep({
     when, services, totalDuration, priceFrom, priceTo, master, salonName, branchName, branchAddress, canChangeBranch,
-    onChange, promotions, guestNote, locale, t,
+    onChange, promotions, signedIn = true, guestNote, locale, t,
 }: ReviewStepProps) {
+    const promotionLines = promotions
+        .map((promotion) => ({ id: promotion.id, text: promotionText(promotion, t, locale) }))
+        .filter((line): line is { id: string; text: string } => Boolean(line.text));
     const change = (item: string) => t('booking.review.changeLabel', 'Изменить: {item}').replace('{item}', item);
     const changeWord = t('booking.review.change', 'Изменить');
     const whenLabel = t('booking.review.when', 'Когда');
@@ -156,16 +155,25 @@ export function ReviewStep({
                 </div>
             ) : null}
 
-            {promotions.length > 0 ? (
-                <section className="rounded-[var(--radius-card)] bg-[var(--promo-bg)] px-4 py-3" data-testid="booking-promotions">
-                    <p className="text-[13px] font-semibold leading-[18px] text-[var(--promo-fg)]">
-                        {t('booking.summary.promotionWillApply', 'К записи применится акция:')}
+            {promotionLines.length > 0 ? (
+                // R9: an honest info block, never a promise: the discount is decided when the visit is paid.
+                <section className="rounded-[var(--radius-card)] border border-[var(--status-info)]/20 bg-[var(--status-info-soft)] px-4 py-3" data-testid="booking-promotions">
+                    <p className="text-[13px] font-semibold leading-[18px] text-[var(--status-info)]">
+                        {t('promotion.confirm.title', 'Акции филиала')}
                     </p>
                     <ul className="mt-1 space-y-0.5">
-                        {promotions.map((promotion) => (
-                            <li key={promotion.id} className="text-sm leading-5 text-[var(--text-primary)]">{promotionText(promotion, t)}</li>
+                        {promotionLines.map((line) => (
+                            <li key={line.id} className="text-sm leading-5 text-[var(--text-primary)]">{line.text}</li>
                         ))}
                     </ul>
+                    <p className="mt-2 text-[13px] leading-[18px] text-[var(--text-secondary)]">
+                        {t('promotion.confirm.note', 'Скидка учитывается при оплате визита, если выполнены условия. Действует одна акция на визит, только для клиентов с аккаунтом.')}
+                    </p>
+                    {!signedIn ? (
+                        <p className="mt-1 text-[13px] font-medium leading-[18px] text-[var(--text-primary)]" data-testid="booking-promotions-guest">
+                            {t('promotion.confirm.guest', 'Войдите, чтобы получить скидку по акции')}
+                        </p>
+                    ) : null}
                 </section>
             ) : null}
 

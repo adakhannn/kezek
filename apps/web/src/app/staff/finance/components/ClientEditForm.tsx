@@ -498,8 +498,17 @@ function ClientEditFormInner({
                     </div>
 
                     {Number(item.discountAmount ?? 0) > 0 && (
-                        <p className="text-xs text-gray-600 dark:text-gray-300">
-                            {t('finance.discountLine', 'Скидка по акции: {amount} — оплачивает салон').replace('{amount}', formatMoney(Number(item.discountAmount), locale, tr))}
+                        // R11: a discount card's discount is named as such; a promotion's (or an unknown source) as a promotion.
+                        <p className="text-xs text-gray-600 dark:text-gray-300" data-testid="shift-item-discount">
+                            {(item.discountSource === 'package'
+                                ? t('finance.discountLineCard', 'Скидка по карте: {amount} — оплачивает салон')
+                                : t('finance.discountLine', 'Скидка по акции: {amount} — оплачивает салон')).replace('{amount}', formatMoney(Number(item.discountAmount), locale, tr))}
+                        </p>
+                    )}
+                    {isOpen && !isReadOnly && !item.id && item.bookingId && (
+                        // R11: a booking line not saved yet shows the catalog price; the benefit is computed on save.
+                        <p className="text-xs text-gray-500 dark:text-gray-400" data-testid="shift-item-benefit-on-save">
+                            {t('finance.benefitOnSave', 'Скидку по акции или карте, если она положена, система посчитает при сохранении')}
                         </p>
                     )}
                 </div>
@@ -572,6 +581,7 @@ export const ClientEditForm = memo(ClientEditFormInner, (prevProps: ClientEditFo
         prevProps.item.paymentMethod === nextProps.item.paymentMethod &&
         prevProps.item.tipAmount === nextProps.item.tipAmount &&
         prevProps.item.discountAmount === nextProps.item.discountAmount &&
+        prevProps.item.discountSource === nextProps.item.discountSource &&
         prevProps.item.createdAt === nextProps.item.createdAt &&
         prevProps.idx === nextProps.idx &&
         prevProps.isOpen === nextProps.isOpen &&

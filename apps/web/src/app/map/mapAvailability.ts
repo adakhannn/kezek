@@ -24,7 +24,7 @@ export type MapNearest =
 
 export type MapBranchAvailability = {
     nearest: MapNearest;
-    /** The business has an active promotion today (S3 `hasPromotion`). */
+    /** This branch has a promotion a client can get today (R12: per branch, S3 `branches[].hasPromotion`). */
     hasPromotion: boolean;
     /** A free start today at this branch: the pin gets the violet dot. */
     freeToday: boolean;
@@ -63,7 +63,7 @@ export function branchAvailabilityMap(answers: readonly (AvailabilityResponse | 
                     : { kind: 'none' };
                 byBranch.set(branch.branchId, {
                     nearest,
-                    hasPromotion: Boolean(business.hasPromotion),
+                    hasPromotion: Boolean(branch.hasPromotion ?? business.hasPromotion),
                     freeToday: nearest.kind === 'time' && nearest.day === today,
                 });
             }

@@ -8,6 +8,7 @@ import { fromMoneyCents, sumMoney, toMoneyCents } from '@core-domain/finance/mon
 import type { SupabaseClient } from '@supabase/supabase-js';
 
 import { readFinanceCalendar, type FinanceCalendar } from '@/lib/finance/calendar';
+import { readDiscountSources, withDiscountSource, type DiscountSource } from '@/lib/finance/discountSource';
 import { readStaffHistory } from '@/lib/finance/staffHistory';
 import { logError, logDebug } from '@/lib/log';
 import { explicitSchedulingEnabled } from '@/lib/scheduling/config';
@@ -82,6 +83,7 @@ export interface ShiftDataServiceResult {
             discount_amount?: number | null;
             tip_amount?: number | null;
             payment_method?: string | null;
+            discount_source?: DiscountSource;
         }>;
     };
     bookings: Array<{
@@ -425,6 +427,8 @@ export async function getShiftData({
         discount_amount?: number | null;
         tip_amount?: number | null;
         payment_method?: string | null;
+        /** R11: whose discount (a discount card or a promotion), on discounted lines only. */
+        discount_source?: DiscountSource;
     }> = [];
     
     if (itemsFromJoin && Array.isArray(itemsFromJoin)) {
@@ -439,6 +443,7 @@ export async function getShiftData({
             return b.id.localeCompare(a.id);
         });
     }
+    items = withDiscountSource(items, await readDiscountSources(client, bizId, items));
 
     // allShifts уже загружены в первом батче (allShiftsFromBatch), когда ymd === today
     type AllShiftsResult = { data: Array<{
@@ -650,6 +655,8 @@ export type FinanceResponsePayloadItem = {
     consumablesAmount: number;
     /** Promotion/package benefit of the booking (read-only, set by the save). */
     discountAmount: number;
+    /** R11: 'package' — a discount card, 'promotion' — a promotion; absent when there is no discount. */
+    discountSource?: DiscountSource;
     /** Tip: 100% to the master, outside the turnover. */
     tipAmount: number;
     paymentMethod: ShiftPaymentMethod;
@@ -689,6 +696,7 @@ export function buildFinanceResponsePayload(result: ShiftDataServiceResult): Fin
         serviceAmount: item.service_amount || 0,
         consumablesAmount: item.consumables_amount || 0,
         discountAmount: Number(item.discount_amount ?? 0),
+        ...(item.discount_source ? { discountSource: item.discount_source } : {}),
         tipAmount: Number(item.tip_amount ?? 0),
         paymentMethod: isShiftPaymentMethod(item.payment_method) ? item.payment_method : 'cash',
         bookingId: item.booking_id || null,

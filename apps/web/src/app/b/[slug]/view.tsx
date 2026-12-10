@@ -135,7 +135,7 @@ export default function BookingForm({ data }: { data: Data }) {
     const rebookChecked = !rebookLink.active || rebookVerdict !== null;
     const rebookStaffNotice = rebookVerdict === 'choose_staff' && anyMaster;
 
-    const { data: branchPromotions = [], error: branchPromotionsError } = useBranchPromotions(branchId || null);
+    const { data: branchPromotions = [], error: branchPromotionsError } = useBranchPromotions(branchId || null, biz.tz);
     useEffect(() => {
         // Promotions stay optional on this page, but a failed load is reported, not silently lost (FE-08).
         if (branchPromotionsError) logWarn('Booking', 'Branch promotions failed to load; they are hidden', branchPromotionsError);
@@ -727,6 +727,7 @@ export default function BookingForm({ data }: { data: Data }) {
                     if (row === 'where') setSheet('branch');
                 }}
                 promotions={branchPromotions}
+                signedIn={isAuthed}
                 guestNote={isAuthed ? null : t('booking.review.guestNote', 'После «Записаться» войдите в аккаунт или продолжите без регистрации — понадобятся имя и телефон.')}
                 locale={flowLocale}
                 t={t}

@@ -133,7 +133,7 @@ describe('/api/admin/promotions/debug', () => {
                     return {
                         select: jest.fn().mockReturnThis(),
                         eq: jest.fn().mockReturnThis(),
-                        single: jest.fn().mockResolvedValue({
+                        maybeSingle: jest.fn().mockResolvedValue({
                             data: {
                                 id: clientId,
                                 email: 'client@example.com',
@@ -204,6 +204,9 @@ describe('/api/admin/promotions/debug', () => {
 
             expect(data).toHaveProperty('ok', true);
             expect(data).toHaveProperty('client');
+            // R13: contacts only as their last 4 characters.
+            expect(data.client).toMatchObject({ email: '•••.com', phone: '•••3456' });
+            expect(JSON.stringify(data)).not.toContain('+996555123456');
         });
     });
 });

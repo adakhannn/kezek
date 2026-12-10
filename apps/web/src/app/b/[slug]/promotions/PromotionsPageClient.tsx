@@ -8,6 +8,7 @@ import { EmptyState } from '@/components/ui/EmptyState';
 import { buttonStyles } from '@/components/ui/buttonStyles';
 import { formatStaffName } from '@/lib/i18nHelpers';
 import { formatLocalizedDate } from '@/lib/kyDateFormat';
+import { promotionConditionText, promotionTitle } from '@/lib/promotionCondition';
 
 type Biz = { id: string; slug: string; name: string; address: string; phones: string[]; review_avg: number | null; review_count: number };
 type Branch = { id: string; name: string; address?: string | null; review_avg: number | null; review_count: number };
@@ -41,55 +42,21 @@ export default function PromotionsPageClient({ data }: { data: Data }) {
         return formatStaffName(name, locale);
     };
 
-    const getPromotionTitle = (promo: Promotion): string => {
-        if (locale === 'ky' && promo.title_ky) return promo.title_ky;
-        if (locale === 'en' && promo.title_en) return promo.title_en;
-        return promo.title_ru || '';
-    };
-
     const getPromotionDescription = (promo: Promotion): string => {
         if (locale === 'ky' && promo.description_ky) return promo.description_ky;
         if (locale === 'en' && promo.description_en) return promo.description_en;
         return promo.description_ru || '';
     };
 
-    const getPromotionDisplayText = (promo: Promotion): string => {
-        const params = promo.params || {};
-        let text = getPromotionTitle(promo);
-
-        if (!text) {
-            // Генерируем текст на основе типа акции
-            if (promo.promotion_type === 'free_after_n_visits' && params.visit_count) {
-                text = t('promotions.types.freeAfterNVisits', 'Каждая {n}-я услуга бесплатно').replace('{n}', String(params.visit_count));
-            } else if (promo.promotion_type === 'referral_free') {
-                text = t('promotions.types.referralFree', 'Приведите друга — получите услугу бесплатно');
-            } else if (promo.promotion_type === 'referral_discount_50') {
-                text = t('promotions.types.referralDiscount50', 'Приведите друга — получите скидку 50%');
-            } else if (promo.promotion_type === 'first_visit_discount' && params.discount_percent) {
-                text = t('promotions.types.firstVisitDiscount', 'Скидка {percent}% на первый визит').replace('{percent}', String(params.discount_percent));
-            } else if (promo.promotion_type === 'birthday_discount' && params.discount_percent) {
-                text = t('promotions.types.birthdayDiscount', 'Скидка {percent}% в день рождения').replace('{percent}', String(params.discount_percent));
-            }
-        }
-
-        return text;
-    };
-
-    const formatDate = (value: string) => formatLocalizedDate(new Date(value), locale, { day: 'numeric', month: 'long' });
+    // R9/R12: the owner's title in the reader's language and the same condition text as the booking step and the app.
+    const getPromotionDisplayText = (promo: Promotion): string => promotionTitle(promo, locale) ?? promotionConditionText(promo, t) ?? '';
+    // A calendar day: read at noon so no browser time zone moves it to the day before.
+    const formatDate = (value: string) => formatLocalizedDate(new Date(`${value.slice(0, 10)}T12:00:00`), locale, { day: 'numeric', month: 'long' });
     const period = (promo: Promotion): string | null => {
         if (promo.valid_to) return t('business.promotions.until', 'до {date}').replace('{date}', formatDate(promo.valid_to));
         return null;
     };
-    const benefit = (promo: Promotion): string | null => {
-        const params = promo.params || {};
-        if (promo.promotion_type === 'free_after_n_visits' && typeof params.visit_count === 'number') {
-            return t('promotions.details.freeAfterN', 'Каждая {n}-я услуга бесплатно').replace('{n}', String(params.visit_count));
-        }
-        if (typeof params.discount_percent === 'number') {
-            return `−${params.discount_percent}%`;
-        }
-        return null;
-    };
+    const benefit = (promo: Promotion): string | null => promotionConditionText(promo, t);
     const multipleBranches = branches.length > 1;
     const rating = publicReviewRating(biz);
     // «Выбрать услуги» (direction §5.10, M6): the salon page's services, where the client picks what to book.
@@ -104,7 +71,7 @@ export default function PromotionsPageClient({ data }: { data: Data }) {
                         {t('business.info.promotions', 'Акции')}
                     </h1>
                     <p className="kz-type-body text-[var(--text-secondary)]">
-                        <Link href={`/b/${biz.slug}`} className="font-semibold text-[var(--text-primary)] hover:underline">{biz.name}</Link>
+                        <Link href={`/b/${encodeURIComponent(biz.slug)}`} className="font-semibold text-[var(--text-primary)] hover:underline">{biz.name}</Link>
                         {rating.kind === 'rated' ? (
                             <span className="kz-tabular"> · <span className="font-medium text-[var(--text-primary)]"><span aria-hidden="true">★ </span>{rating.label}</span></span>
                         ) : null}

@@ -1,5 +1,31 @@
 import type { SupabaseClient } from '@supabase/supabase-js';
 
+import { logError } from '@/lib/log';
+
+/**
+ * Promotions fix pack R13: the debug page shows a client's contact only as its last 4 characters, and a
+ * failed read is an error (500 with a fixed message, details in the log), never an empty section that looks like
+ * "no data".
+ */
+export function maskContact(value: unknown): string | undefined {
+    if (typeof value !== 'string' || !value.trim()) return undefined;
+    const text = value.trim();
+    return text.length <= 4 ? '•••' : '•••' + text.slice(-4);
+}
+
+export class PromotionsDebugReadError extends Error {
+    constructor(readonly part: string) {
+        super('Promotions debug data could not be read');
+        this.name = 'PromotionsDebugReadError';
+    }
+}
+
+function failIf(part: string, error: unknown) {
+    if (!error) return;
+    logError('PromotionsDebug', 'Read failed: ' + part, error);
+    throw new PromotionsDebugReadError(part);
+}
+
 type PromotionsDebugResult = {
     client?: {
         id: string;
@@ -94,17 +120,19 @@ function createEmptyResult(): PromotionsDebugResult {
 }
 
 function appendPromotionUsageAnomalies(result: PromotionsDebugResult) {
-    const usageByBooking = new Map<string, number>();
+    // A UUID has dashes: the key keeps both ids apart instead of splitting "booking-promotion" by "-".
+    const usageByBooking = new Map<string, { bookingId: string; promotionId: string; count: number }>();
     result.promotionUsage.forEach((usage) => {
         if (usage.booking_id) {
-            const key = `${usage.booking_id}-${usage.promotion_id}`;
-            usageByBooking.set(key, (usageByBooking.get(key) || 0) + 1);
+            const key = `${usage.booking_id}|${usage.promotion_id}`;
+            const entry = usageByBooking.get(key) ?? { bookingId: usage.booking_id, promotionId: usage.promotion_id, count: 0 };
+            entry.count += 1;
+            usageByBooking.set(key, entry);
         }
     });
 
-    usageByBooking.forEach((count, key) => {
+    usageByBooking.forEach(({ bookingId, promotionId, count }) => {
         if (count > 1) {
-            const [bookingId, promotionId] = key.split('-');
             result.anomalies.push({
                 type: 'duplicate_usage',
                 message: `Дубликат использования акции: акция ${promotionId} применена ${count} раз к бронированию ${bookingId}`,
@@ -166,22 +194,23 @@ function appendReferralAnomalies(result: PromotionsDebugResult) {
 }
 
 async function loadClientDebugData(result: PromotionsDebugResult, serviceClient: SupabaseClient, clientId: string) {
-    const { data: clientData } = await serviceClient
+    const { data: clientData, error: clientError } = await serviceClient
         .from('profiles')
         .select('id, email, phone, full_name')
         .eq('id', clientId)
-        .single();
+        .maybeSingle();
+    failIf('profiles', clientError);
 
     if (clientData) {
         result.client = {
             id: clientData.id,
-            email: clientData.email || undefined,
-            phone: clientData.phone || undefined,
+            email: maskContact(clientData.email),
+            phone: maskContact(clientData.phone),
             name: clientData.full_name || undefined,
         };
     }
 
-    const { data: usageData } = await serviceClient
+    const { data: usageData, error: usageError } = await serviceClient
         .from('client_promotion_usage')
         .select(
             `
@@ -211,6 +240,7 @@ async function loadClientDebugData(result: PromotionsDebugResult, serviceClient:
         .eq('client_id', clientId)
         .order('used_at', { ascending: false })
         .limit(100);
+    failIf('client_promotion_usage', usageError);
 
     if (usageData) {
         result.promotionUsage = usageData.map((usage) => {
@@ -251,7 +281,7 @@ async function loadClientDebugData(result: PromotionsDebugResult, serviceClient:
         });
     }
 
-    const { data: referralsData } = await serviceClient
+    const { data: referralsData, error: referralsError } = await serviceClient
         .from('client_referrals')
         .select(
             `
@@ -275,6 +305,7 @@ async function loadClientDebugData(result: PromotionsDebugResult, serviceClient:
         .or(`referrer_id.eq.${clientId},referred_id.eq.${clientId}`)
         .order('created_at', { ascending: false })
         .limit(50);
+    failIf('client_referrals', referralsError);
 
     if (referralsData) {
         result.referrals = referralsData.map((referral) => {
@@ -297,21 +328,21 @@ async function loadClientDebugData(result: PromotionsDebugResult, serviceClient:
                 created_at: String(referral.created_at),
                 referrer: referrer
                     ? {
-                          email: referrer.email ? String(referrer.email) : undefined,
-                          phone: referrer.phone ? String(referrer.phone) : undefined,
+                          email: maskContact(referrer.email),
+                          phone: maskContact(referrer.phone),
                       }
                     : undefined,
                 referred: referred
                     ? {
-                          email: referred.email ? String(referred.email) : undefined,
-                          phone: referred.phone ? String(referred.phone) : undefined,
+                          email: maskContact(referred.email),
+                          phone: maskContact(referred.phone),
                       }
                     : undefined,
             };
         });
     }
 
-    const { data: bookingsData } = await serviceClient
+    const { data: bookingsData, error: bookingsError } = await serviceClient
         .from('bookings')
         .select(
             `
@@ -330,6 +361,7 @@ async function loadClientDebugData(result: PromotionsDebugResult, serviceClient:
         .not('promotion_applied', 'is', null)
         .order('start_at', { ascending: false })
         .limit(50);
+    failIf('bookings', bookingsError);
 
     if (bookingsData) {
         result.bookings = bookingsData.map((booking) => {
@@ -353,11 +385,12 @@ async function loadClientDebugData(result: PromotionsDebugResult, serviceClient:
 }
 
 async function loadBranchDebugData(result: PromotionsDebugResult, serviceClient: SupabaseClient, branchId: string) {
-    const { data: branchData } = await serviceClient
+    const { data: branchData, error: branchError } = await serviceClient
         .from('branches')
         .select('id, name, biz_id')
         .eq('id', branchId)
-        .single();
+        .maybeSingle();
+    failIf('branches', branchError);
 
     if (!branchData) {
         return;
@@ -369,11 +402,12 @@ async function loadBranchDebugData(result: PromotionsDebugResult, serviceClient:
         biz_id: branchData.biz_id,
     };
 
-    const { data: promotionsData } = await serviceClient
+    const { data: promotionsData, error: promotionsError } = await serviceClient
         .from('branch_promotions')
         .select('id, title_ru, promotion_type, params, is_active')
         .eq('branch_id', branchId)
         .order('created_at', { ascending: false });
+    failIf('branch_promotions', promotionsError);
 
     if (promotionsData) {
         result.activePromotions = promotionsData.map((promotion) => ({
@@ -387,11 +421,12 @@ async function loadBranchDebugData(result: PromotionsDebugResult, serviceClient:
 }
 
 async function loadBizDebugData(result: PromotionsDebugResult, serviceClient: SupabaseClient, bizId: string) {
-    const { data: bizData } = await serviceClient
+    const { data: bizData, error: bizError } = await serviceClient
         .from('businesses')
         .select('id, name, slug')
         .eq('id', bizId)
-        .single();
+        .maybeSingle();
+    failIf('businesses', bizError);
 
     if (bizData) {
         result.biz = {

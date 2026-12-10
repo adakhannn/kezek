@@ -93,7 +93,8 @@ describe('Promotions (§5.10)', () => {
         expect(card.className).toContain('p-3');
         expect(card.className).not.toMatch(/border|shadow/);
         expect(within(card).getByTestId('promotion-tag-icon').className).toContain('bg-[var(--promo-bg)]');
-        expect(within(card).getByText('−20%').className).toContain('text-[var(--promo-fg)]');
+        // R9: the benefit line is the same condition text as the booking step and the app.
+        expect(within(card).getByText('Скидка 20% на первый визит в салон').className).toContain('text-[var(--promo-fg)]');
         expect(within(card).getByRole('heading', { name: 'Скидка 20% на первый визит' }).className).toContain('kz-type-headline');
         const actions = screen.getAllByRole('link', { name: 'Выбрать услуги' });
         expect(actions.length).toBeGreaterThan(0);

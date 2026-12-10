@@ -1,4 +1,5 @@
 import { effectiveServiceAudience, toBusinessAudience, type BusinessAudience } from '@shared-client/audience';
+import { businessLocalDate, isClientVisiblePromotion, isPromotionValidOnDay } from '@shared-client/promotions';
 import type { RankingBadge } from '@shared-client/rankings';
 import { cache } from 'react';
 
@@ -21,7 +22,7 @@ const PROMOTION_LIMIT = 50;
 // `!inner`: a promotion appears only with a branch the visitor can see. Row-level security shows anon
 // only the active branches of an approved business (20261119080000), so promotions of archived
 // branches drop out the same way the page hides those branches.
-const PROMOTION_COLUMNS = 'id,branch_id,promotion_type,title_ru,params,branches!inner(name)';
+const PROMOTION_COLUMNS = 'id,branch_id,promotion_type,title_ru,title_ky,title_en,params,valid_from,valid_to,branches!inner(name)';
 
 export type PublicBusiness = {
     id: string;
@@ -90,7 +91,11 @@ export type PublicBusinessPromotion = {
     branch_id: string;
     promotion_type: string;
     title_ru: string | null;
+    title_ky?: string | null;
+    title_en?: string | null;
     params: Record<string, unknown>;
+    valid_from?: string | null;
+    valid_to?: string | null;
     branches?: { name: string };
 };
 
@@ -203,7 +208,9 @@ export async function readPublicBusinessPage(supabase: AnonClient, slug: string)
             }),
         ),
         staff: staff.map(member => ({ ...member, badge: badges.get(member.id) ?? null })),
-        promotions: rows('promotions', promotionResult as unknown as { data: PublicBusinessPromotion[] | null; error: unknown }),
+        // R1/R6/R12: only promotions a client can get today (the owner reads every own row through RLS).
+        promotions: rows('promotions', promotionResult as unknown as { data: PublicBusinessPromotion[] | null; error: unknown })
+            .filter((promotion) => isClientVisiblePromotion(promotion) && isPromotionValidOnDay(promotion, businessLocalDate(biz.tz))),
         bookable,
     };
 }

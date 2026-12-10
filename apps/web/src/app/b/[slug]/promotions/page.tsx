@@ -1,8 +1,10 @@
+import { businessLocalDate, isClientVisiblePromotion, isPromotionValidOnDay } from '@shared-client/promotions';
 import { JSX } from 'react';
 
 import PromotionsPageClient from './PromotionsPageClient';
 
 import { getT } from '@/app/_components/i18n/server';
+import { logError } from '@/lib/log';
 
 async function getData(slug: string) {
     const url = process.env.NEXT_PUBLIC_SUPABASE_URL!;
@@ -19,7 +21,7 @@ async function getData(slug: string) {
     }
 
     const [biz] = await q(
-        `businesses?select=id,slug,name,address,phones,review_avg,review_count&slug=eq.${slug}&is_approved=eq.true&limit=1`
+        `businesses?select=id,slug,name,address,phones,review_avg,review_count,tz&slug=eq.${encodeURIComponent(slug)}&is_approved=eq.true&limit=1`
     );
     if (!biz) return null;
 
@@ -52,7 +54,9 @@ async function getData(slug: string) {
         );
     }
 
-    return { biz, branches, promotions };
+    // R1/R6/R12: only promotions a client can get today in the business time zone.
+    const today = businessLocalDate(biz.tz);
+    return { biz, branches, promotions: promotions.filter((promotion) => isClientVisiblePromotion(promotion) && isPromotionValidOnDay(promotion, today)) };
 }
 
 export default async function PromotionsPage({
@@ -61,7 +65,15 @@ export default async function PromotionsPage({
     params: Promise<{ slug: string }>;
 }): Promise<JSX.Element> {
     const { slug } = await params;
-    const data = await getData(slug);
+    let data: Awaited<ReturnType<typeof getData>>;
+    try {
+        data = await getData(slug);
+    } catch (error) {
+        // R12: a failed read is a friendly message, not a crash page with the database text.
+        logError('PublicPromotionsPage', 'Failed to load promotions', error);
+        const t = await getT();
+        return <div className="p-6">{t('business.promotions.loadFailed', 'Не удалось загрузить акции. Обновите страницу чуть позже.')}</div>;
+    }
     if (!data) {
         const t = await getT();
         return <div className="p-6">{t('business.notFound.title', 'Бизнес не найден')}</div>;

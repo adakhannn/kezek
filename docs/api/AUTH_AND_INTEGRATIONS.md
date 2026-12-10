@@ -149,9 +149,9 @@
 
 - **Auth:** cookie session и запись `user_roles` с текущим `user_id` + `roles.key = super_admin`. Здесь используется собственный query, не общий `adminAccess`.
 - **Input:** query `clientId`, `branchId`, `bizId`; минимум одно непустое значение, каждое заданное должно соответствовать UUID regex (versions 1..5). Можно передать несколько; взаимная принадлежность объектов не проверяется этим debug route.
-- **Success:** `200 S(PromotionsDebugResult)`: optional `client`, `branch`, `biz`; массивы `promotionUsage`, `referrals`, `bookings`, `activePromotions`, `anomalies`. Это диагностические данные, включая клиентские email/phone, а не агрегат `{usage_stats}`.
-- **Errors:** 401 `auth`, 403 `forbidden`, 400 `validation`; DB fetch errors в data service преимущественно не транслируются в error response. **Limiter:** `normal/route`.
-- **Side effects / ограничения:** только чтение с service client. Для клиента limit 100 usages, 50 referrals, 50 bookings; отсутствие entity может дать пустой успешный результат. Branch promotions не имеют явного limit и фильтра `is_active=true`, несмотря на имя `activePromotions`. Anomalies рассчитаны по выбранному/усеченному набору, это не полный аудит данных.
+- **Success:** `200 S(PromotionsDebugResult)`: optional `client`, `branch`, `biz`; массивы `promotionUsage`, `referrals`, `bookings`, `activePromotions`, `anomalies`. Это диагностические данные, а не агрегат `{usage_stats}`. С 10.12.2026 (пакет исправлений акций, R13) email и телефон клиента и участников реферальных связей отдаются только последними 4 символами (`•••3456`); полный контакт route не возвращает.
+- **Errors:** 401 `auth`, 403 `forbidden`, 400 `validation`; Ошибка любого чтения БД — 500 с общим сообщением (текст БД только в логе/Sentry), а не пустая секция. **Limiter:** `normal/route`.
+- **Side effects / ограничения:** только чтение с service client. Для клиента limit 100 usages, 50 referrals, 50 bookings; отсутствие entity (`maybeSingle`) даёт успешный результат без этой секции. Anomaly `duplicate_usage` держит целые UUID записи и акции. Branch promotions не имеют явного limit и фильтра `is_active=true`, несмотря на имя `activePromotions`. Anomalies рассчитаны по выбранному/усеченному набору, это не полный аудит данных.
 
 ## Cron Jobs
 

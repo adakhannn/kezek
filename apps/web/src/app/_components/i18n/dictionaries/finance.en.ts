@@ -234,4 +234,11 @@ export const financeEn = {
     'finance.packages.remaining': 'Visits left: {count}',
     'finance.cash.packageSales': 'Package sales',
     'finance.cash.unassignedPackageSales': 'Package sales without a branch: {amount}, cash {cash}',
+    'finance.promotionRevert.action': 'Undo the promotion',
+    'finance.promotionRevert.confirm': 'Undo the promotion',
+    'finance.promotionRevert.cancel': 'Keep it',
+    'finance.promotionRevert.reason': 'Reason',
+    'finance.promotionRevert.hint': 'The client pays the full price: the discount leaves the shift line and the master\'s share is recalculated.',
+    'finance.promotionRevert.reasonRequired': 'Give a reason for undoing the promotion, at least 3 characters.',
+    'finance.promotionRevert.failed': 'Could not undo the promotion',
 } as const;

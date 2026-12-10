@@ -16,3 +16,9 @@ test.each([['ru',branchesRu],['ky',branchesKy],['en',branchesEn]] as const)(
         }
     },
 );
+
+test('a hidden promotion type is named, never shown as a code (R1)', () => {
+    const t = (key: string, fallback?: string) => fallback ?? key;
+    expect(promotionSaveErrorMessage({ error: 'validation', details: { field: 'promotion_type', code: 'promotion_type_unavailable' } }, t)).toBe('Этот тип акции пока недоступен');
+    expect(promotionSaveErrorMessage({ error: 'validation', message: 'Проверьте даты', details: { field: 'valid_to' } }, t)).toBe('Проверьте даты');
+});

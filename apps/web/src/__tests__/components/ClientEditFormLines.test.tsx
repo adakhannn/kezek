@@ -42,3 +42,19 @@ test('a package line shows the method and the salon-paid discount without a sele
     expect(screen.queryByRole('combobox', { name: financeRu['finance.payment.method'] })).toBeNull();
     expect(screen.getByText(/Скидка по акции: 600 сом/)).toBeTruthy();
 });
+
+test('a card discount says «Скидка по карте», a promotion one «Скидка по акции» (R11)', () => {
+    renderForm({ id: 'item-3', bookingId: 'booking-1', paymentMethod: 'cash', discountAmount: 562.5, discountSource: 'package' });
+    expect(screen.getByTestId('shift-item-discount').textContent).toMatch(/^Скидка по карте: 562,5/);
+});
+
+test('a promotion discount keeps its label, and only an unsaved booking line says the benefit comes on save (R11)', () => {
+    renderForm({ id: 'item-4', bookingId: 'booking-1', discountAmount: 300, discountSource: 'promotion' });
+    expect(screen.getByTestId('shift-item-discount').textContent).toMatch(/^Скидка по акции: 300/);
+    expect(screen.queryByTestId('shift-item-benefit-on-save')).toBeNull();
+});
+
+test('a new booking line explains that a promotion or card discount is computed on save (R11)', () => {
+    renderForm({ bookingId: 'booking-1' });
+    expect(screen.getByTestId('shift-item-benefit-on-save').textContent).toBe(financeRu['finance.benefitOnSave']);
+});

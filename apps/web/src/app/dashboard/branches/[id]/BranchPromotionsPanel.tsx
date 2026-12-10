@@ -1,6 +1,13 @@
 // apps/web/src/app/dashboard/branches/[id]/BranchPromotionsPanel.tsx
 'use client';
 
+import {
+    formatPromotionCondition,
+    isSupportedPromotionType,
+    PROMOTION_PARAM_KEY,
+    validatePromotionTypeParams,
+    type SupportedPromotionType,
+} from '@shared-client/promotions';
 import { useCallback, useEffect, useId, useState } from 'react';
 
 import { useLanguage } from '@/app/_components/i18n/LanguageProvider';
@@ -12,15 +19,14 @@ import { Input } from '@/components/ui/Input';
 import { ToastContainer } from '@/components/ui/Toast';
 import { useToast } from '@/hooks/useToast';
 import { planUpgradeFromPayload, type PlanUpgradeInfo } from '@/lib/billing/planUpgrade';
-import {logError} from '@/lib/log';
+import { formatDate } from '@/lib/dateFormat';
+import { logError } from '@/lib/log';
 import { promotionSaveErrorMessage } from '@/lib/promotionSaveErrorMessage';
-
-type PromotionType = 'free_after_n_visits' | 'referral_free' | 'referral_discount_50' | 'birthday_discount' | 'first_visit_discount';
 
 type Promotion = {
     id: string;
-    promotion_type: PromotionType;
-    params: Record<string, unknown>;
+    promotion_type: string;
+    params: Record<string, unknown> | null;
     title_ru: string;
     title_ky?: string | null;
     title_en?: string | null;
@@ -34,16 +40,42 @@ type Promotion = {
     usage_count?: number;
 };
 
-// PROMOTION_TYPES будут переведены динамически через useLanguage
-const PROMOTION_TYPE_KEYS: Array<{ value: PromotionType; labelKey: string; descKey: string }> = [
+type TextField = 'title_ru' | 'title_ky' | 'title_en' | 'description_ru' | 'description_ky' | 'description_en';
+
+type FormState = {
+    promotion_type: SupportedPromotionType;
+    /** The raw text of the N or percent input: validated, never replaced by a default (R2). */
+    param: string;
+    is_active: boolean;
+    valid_from: string;
+    valid_to: string;
+} & Record<TextField, string>;
+
+type FieldErrors = Partial<Record<'param' | 'title_ru' | 'dates' | 'text', string>>;
+
+/** Only the two supported types can be created or edited (R1). */
+const PROMOTION_TYPE_KEYS: Array<{ value: SupportedPromotionType; labelKey: string; descKey: string }> = [
     { value: 'free_after_n_visits', labelKey: 'branches.promotions.type.freeAfterNVisits', descKey: 'branches.promotions.type.freeAfterNVisitsDesc' },
-    { value: 'referral_free', labelKey: 'branches.promotions.type.referralFree', descKey: 'branches.promotions.type.referralFreeDesc' },
-    { value: 'referral_discount_50', labelKey: 'branches.promotions.type.referralDiscount50', descKey: 'branches.promotions.type.referralDiscount50Desc' },
     { value: 'first_visit_discount', labelKey: 'branches.promotions.type.firstVisitDiscount', descKey: 'branches.promotions.type.firstVisitDiscountDesc' },
 ];
 
+const TEXT_FIELDS: Array<{ field: TextField; labelKey: string; multiline: boolean }> = [
+    { field: 'title_ky', labelKey: 'branches.promotions.titleKy.label', multiline: false },
+    { field: 'title_en', labelKey: 'branches.promotions.titleEn.label', multiline: false },
+    { field: 'description_ru', labelKey: 'branches.promotions.descriptionRu.label', multiline: true },
+    { field: 'description_ky', labelKey: 'branches.promotions.descriptionKy.label', multiline: true },
+    { field: 'description_en', labelKey: 'branches.promotions.descriptionEn.label', multiline: true },
+];
+
+const emptyForm = (): FormState => ({
+    promotion_type: 'free_after_n_visits', param: '', is_active: true, valid_from: '', valid_to: '',
+    title_ru: '', title_ky: '', title_en: '', description_ru: '', description_ky: '', description_en: '',
+});
+
+type PlanState = { loading: boolean; denied: PlanUpgradeInfo | null };
+
 export default function BranchPromotionsPanel({ branchId, bizSlug }: { branchId: string; bizSlug?: string }) {
-    const { t } = useLanguage();
+    const { t, locale } = useLanguage();
     const activityInputId = useId();
     const toast = useToast();
     const [promotions, setPromotions] = useState<Promotion[]>([]);
@@ -53,23 +85,17 @@ export default function BranchPromotionsPanel({ branchId, bizSlug }: { branchId:
     const [showForm, setShowForm] = useState(false);
     const [editingId, setEditingId] = useState<string | null>(null);
     const [confirmDeleteId, setConfirmDeleteId] = useState<string | null>(null);
+    const [confirmDeactivateId, setConfirmDeactivateId] = useState<string | null>(null);
     const [upgrade, setUpgrade] = useState<PlanUpgradeInfo | null>(null);
+    const [plan, setPlan] = useState<PlanState>({ loading: true, denied: null });
+    const [formData, setFormData] = useState<FormState>(emptyForm);
+    const [errors, setErrors] = useState<FieldErrors>({});
+    const [saving, setSaving] = useState(false);
 
-    const [formData, setFormData] = useState<{
-        promotion_type: PromotionType;
-        params: Record<string, unknown>;
-        title_ru: string;
-        is_active: boolean;
-        valid_from?: string | null;
-        valid_to?: string | null;
-    }>({
-        promotion_type: 'free_after_n_visits',
-        params: { visit_count: null },
-        title_ru: '',
-        is_active: true,
-        valid_from: null,
-        valid_to: null,
-    });
+    const conditionTemplates = {
+        freeAfterN: t('promotion.condition.freeAfterN', 'Каждый {n}-й визит в этом филиале — бесплатно'),
+        firstVisit: t('promotion.condition.firstVisit', 'Скидка {percent}% на первый визит в салон'),
+    };
 
     const loadPromotions = useCallback(async () => {
         setLoading(true);
@@ -91,32 +117,67 @@ export default function BranchPromotionsPanel({ branchId, bizSlug }: { branchId:
         }
     }, [branchId]);
 
+    // R10: the tariff is known before the form is filled (like the app). A failed read never blocks: the server
+    // answers 403 plan_feature_required on save and the same dialog opens then.
+    const loadPlan = useCallback(async () => {
+        try {
+            const res = await fetch('/api/dashboard/billing');
+            const body = await res.json().catch(() => null);
+            const overview = body?.ok ? body.data as {
+                entitlements?: { launched?: boolean; features?: string[]; plan?: { code?: string } | null } | null;
+                plans?: Array<{ code: string; features: string[] }>;
+            } : null;
+            const entitlements = overview?.entitlements;
+            if (!entitlements?.launched || (entitlements.features ?? []).includes('promotions')) {
+                setPlan({ loading: false, denied: null });
+                return;
+            }
+            const requiredPlan = overview?.plans?.find((entry) => entry.features.includes('promotions'))?.code ?? null;
+            setPlan({ loading: false, denied: { kind: 'feature', feature: 'promotions', requiredPlan, plan: entitlements.plan?.code ?? null } });
+        } catch (error) {
+            logError('BranchPromotions', 'Failed to read the plan', error);
+            setPlan({ loading: false, denied: null });
+        }
+    }, []);
+
     useEffect(() => {
         void loadPromotions();
-    }, [loadPromotions]);
+        void loadPlan();
+    }, [loadPromotions, loadPlan]);
+
+    /** True when the plan is known to lack promotions: shows the plan dialog instead of the action. */
+    function planBlocks(): boolean {
+        if (!plan.denied) return false;
+        setUpgrade(plan.denied);
+        return true;
+    }
 
     function startEdit(promotion: Promotion) {
+        if (!isSupportedPromotionType(promotion.promotion_type)) return;
+        const params = promotion.params ?? {};
+        const value = params[PROMOTION_PARAM_KEY[promotion.promotion_type]];
         setFormData({
             promotion_type: promotion.promotion_type,
-            params: promotion.params || {},
-            title_ru: promotion.title_ru,
+            param: typeof value === 'number' ? String(value) : '',
             is_active: promotion.is_active,
-            valid_from: promotion.valid_from || null,
-            valid_to: promotion.valid_to || null,
+            valid_from: promotion.valid_from || '',
+            valid_to: promotion.valid_to || '',
+            title_ru: promotion.title_ru ?? '',
+            title_ky: promotion.title_ky ?? '',
+            title_en: promotion.title_en ?? '',
+            description_ru: promotion.description_ru ?? '',
+            description_ky: promotion.description_ky ?? '',
+            description_en: promotion.description_en ?? '',
         });
+        setErrors({});
         setEditingId(promotion.id);
         setShowForm(true);
     }
 
     function startCreate() {
-        setFormData({
-            promotion_type: 'free_after_n_visits',
-            params: { visit_count: null },
-            title_ru: '',
-            is_active: true,
-            valid_from: null,
-            valid_to: null,
-        });
+        if (planBlocks()) return;
+        setFormData(emptyForm());
+        setErrors({});
         setEditingId(null);
         setShowForm(true);
     }
@@ -124,45 +185,65 @@ export default function BranchPromotionsPanel({ branchId, bizSlug }: { branchId:
     function cancelForm() {
         setShowForm(false);
         setEditingId(null);
+        setErrors({});
+    }
+
+    /** Inline checks before submit, the same rules as the server (R2, R10). */
+    function validate(form: FormState): { errors: FieldErrors; params: Record<string, number> | null } {
+        const next: FieldErrors = {};
+        const key = PROMOTION_PARAM_KEY[form.promotion_type];
+        const raw = form.param.trim();
+        const params = raw !== '' && /^-?\d+(\.\d+)?$/.test(raw) ? { [key]: Number(raw) } : { [key]: Number.NaN };
+        const code = validatePromotionTypeParams(form.promotion_type, raw === '' ? {} : params);
+        if (code === 'visit_count_invalid') next.param = t('branches.promotions.validation.visitCount', 'Количество визитов — целое число от 2 до 1000');
+        if (code === 'discount_percent_invalid') next.param = t('branches.promotions.validation.discount', 'Процент скидки — целое число от 1 до 100');
+        if (!form.title_ru.trim()) next.title_ru = t('branches.promotions.validation.titleRequired', 'Укажите название акции на русском');
+        if (form.valid_from && form.valid_to && form.valid_from > form.valid_to) {
+            next.dates = t('branches.promotions.validation.dates', 'Дата начала не может быть позже даты окончания');
+        }
+        const tooLong = (['title_ru', 'title_ky', 'title_en'] as const).some((field) => form[field].trim().length > 200)
+            || (['description_ru', 'description_ky', 'description_en'] as const).some((field) => form[field].trim().length > 2000);
+        if (tooLong) next.text = t('branches.promotions.validation.textTooLong', 'Название — до 200 символов, описание — до 2000');
+        return { errors: next, params: code ? null : params };
     }
 
     async function savePromotion() {
+        const checked = validate(formData);
+        setErrors(checked.errors);
+        if (Object.keys(checked.errors).length || !checked.params) return;
+        // Switching on or a new promotion needs the plan; texts and dates of an existing one do not (R8).
+        const current = editingId ? promotions.find((entry) => entry.id === editingId) : null;
+        const needsPlan = !current || (formData.is_active && !current.is_active)
+            || current.promotion_type !== formData.promotion_type
+            || JSON.stringify(current.params ?? {}) !== JSON.stringify(checked.params);
+        if (needsPlan && planBlocks()) return;
+
+        setSaving(true);
         try {
-            // Если название не указано, используем название типа акции
-            const title_ru = formData.title_ru.trim() || (selectedTypeKey ? t(selectedTypeKey.labelKey, '') : '');
-            
-            // Устанавливаем значения по умолчанию, если они не указаны
-            const params = { ...formData.params };
-            if (formData.promotion_type === 'free_after_n_visits' && !params.visit_count) {
-                params.visit_count = 7;
-            }
-            if ((formData.promotion_type === 'birthday_discount' || formData.promotion_type === 'first_visit_discount') && !params.discount_percent) {
-                params.discount_percent = 20;
-            }
-            if (formData.promotion_type === 'referral_discount_50' && !params.discount_percent) {
-                params.discount_percent = 50;
-            }
-            
             const url = editingId
                 ? `/api/dashboard/branches/${branchId}/promotions/${editingId}`
                 : `/api/dashboard/branches/${branchId}/promotions`;
-            const method = editingId ? 'PATCH' : 'POST';
-
             const res = await fetch(url, {
-                method,
+                method: editingId ? 'PATCH' : 'POST',
                 headers: { 'Content-Type': 'application/json' },
                 body: JSON.stringify({
-                    ...formData,
-                    title_ru,
-                    params,
+                    promotion_type: formData.promotion_type,
+                    params: checked.params,
+                    title_ru: formData.title_ru.trim(),
+                    title_ky: formData.title_ky.trim() || null,
+                    title_en: formData.title_en.trim() || null,
+                    description_ru: formData.description_ru.trim() || null,
+                    description_ky: formData.description_ky.trim() || null,
+                    description_en: formData.description_en.trim() || null,
+                    is_active: formData.is_active,
+                    valid_from: formData.valid_from || null,
+                    valid_to: formData.valid_to || null,
                 }),
             });
-
             const data = await res.json();
             if (data.ok) {
-                setConfirmDeleteId(null);
                 toast.showSuccess(editingId ? t('branches.promotions.save.success', 'Акция обновлена') : t('branches.promotions.create.success', 'Акция создана'));
-                loadPromotions();
+                void loadPromotions();
                 cancelForm();
             } else {
                 const upgradeNeeded = planUpgradeFromPayload(data);
@@ -172,15 +253,14 @@ export default function BranchPromotionsPanel({ branchId, bizSlug }: { branchId:
         } catch (error) {
             logError('BranchPromotions', 'Failed to save promotion', error);
             toast.showError(t('branches.promotions.error.save', 'Ошибка сохранения акции'));
+        } finally {
+            setSaving(false);
         }
     }
 
     async function deletePromotion(id: string) {
         try {
-            const res = await fetch(`/api/dashboard/branches/${branchId}/promotions/${id}`, {
-                method: 'DELETE',
-            });
-
+            const res = await fetch(`/api/dashboard/branches/${branchId}/promotions/${id}`, { method: 'DELETE' });
             const data = await res.json();
             if (data.ok) {
                 setConfirmDeleteId(null);
@@ -188,9 +268,9 @@ export default function BranchPromotionsPanel({ branchId, bizSlug }: { branchId:
                 toast.showSuccess(data.archived
                     ? t('branches.promotions.delete.archived', 'Акцией уже пользовались, поэтому она не удалена, а выключена: история скидок сохранена.')
                     : t('branches.promotions.delete.success', 'Акция удалена'));
-                loadPromotions();
+                void loadPromotions();
             } else {
-                toast.showError(data.error || t('branches.promotions.error.delete', 'Ошибка удаления акции'));
+                toast.showError(typeof data.message === 'string' && data.message ? data.message : t('branches.promotions.error.delete', 'Ошибка удаления акции'));
             }
         } catch (error) {
             logError('BranchPromotions', 'Failed to delete promotion', error);
@@ -198,27 +278,35 @@ export default function BranchPromotionsPanel({ branchId, bizSlug }: { branchId:
         }
     }
 
-    function toggleActive(id: string, currentStatus: boolean) {
-        fetch(`/api/dashboard/branches/${branchId}/promotions/${id}`, {
-            method: 'PATCH',
-            headers: { 'Content-Type': 'application/json' },
-            body: JSON.stringify({ is_active: !currentStatus }),
-        })
-            .then((res) => res.json())
-            .then((data) => {
-                if (data.ok) {
-                    loadPromotions();
-                } else {
-                    toast.showError(data.error || t('branches.promotions.error.update', 'Ошибка обновления акции'));
-                }
-            })
-            .catch((error) => {
-                logError('BranchPromotions', 'Failed to toggle promotion', error);
-                toast.showError(t('branches.promotions.error.update', 'Ошибка обновления акции'));
+    async function setActive(id: string, active: boolean) {
+        if (active && planBlocks()) return;
+        try {
+            const res = await fetch(`/api/dashboard/branches/${branchId}/promotions/${id}`, {
+                method: 'PATCH',
+                headers: { 'Content-Type': 'application/json' },
+                body: JSON.stringify({ is_active: active }),
             });
+            const data = await res.json();
+            if (data.ok) {
+                setConfirmDeactivateId(null);
+                void loadPromotions();
+                return;
+            }
+            const upgradeNeeded = planUpgradeFromPayload(data);
+            if (upgradeNeeded) setUpgrade(upgradeNeeded);
+            else toast.showError(promotionSaveErrorMessage(data, t, t('branches.promotions.error.update', 'Ошибка обновления акции')));
+        } catch (error) {
+            logError('BranchPromotions', 'Failed to toggle promotion', error);
+            toast.showError(t('branches.promotions.error.update', 'Ошибка обновления акции'));
+        }
     }
 
     const selectedTypeKey = PROMOTION_TYPE_KEYS.find((k) => k.value === formData.promotion_type);
+    const changeWarning = t('promotion.changeWarning', 'Изменение коснётся будущих визитов; уже оплаченные визиты не меняются.');
+    const formatDay = (day: string) => formatDate(day, locale);
+    const deleteMessage = [t('branches.promotions.delete.confirm', 'Удалить акцию?'), changeWarning].join(' ');
+    const deactivateMessage = [t('branches.promotions.deactivate.confirm', 'Выключить акцию? Клиенты перестанут её видеть.'), changeWarning].join(' ');
+    const isVisitCount = formData.promotion_type === 'free_after_n_visits';
 
     return (
         <section className="overflow-hidden rounded-2xl border border-slate-700/70 bg-gradient-to-br from-slate-900 via-[#101827] to-slate-950 shadow-[0_20px_55px_-42px_rgba(129,140,248,0.7)]">
@@ -231,7 +319,7 @@ export default function BranchPromotionsPanel({ branchId, bizSlug }: { branchId:
                     </span>
                     <div className="min-w-0">
                         <h2 className="text-xl font-semibold text-white sm:text-2xl">
-                        {t('branches.promotions.title', 'Акции филиала')}
+                            {t('branches.promotions.title', 'Акции филиала')}
                         </h2>
                         <p className="mt-1 max-w-xl text-sm leading-6 text-slate-400">
                             {t('branches.promotions.subtitle', 'Управление акциями и специальными предложениями')}
@@ -241,7 +329,7 @@ export default function BranchPromotionsPanel({ branchId, bizSlug }: { branchId:
                 <div className="flex w-full flex-col-reverse gap-2 sm:w-auto sm:flex-row sm:items-center">
                     {!showForm && bizSlug && (
                         <a
-                            href={`/b/${bizSlug}/promotions`}
+                            href={`/b/${encodeURIComponent(bizSlug)}/promotions`}
                             target="_blank"
                             rel="noopener noreferrer"
                             className="inline-flex min-h-10 items-center justify-center rounded-xl border border-indigo-400/35 bg-indigo-400/5 px-4 py-2 text-sm font-medium text-indigo-200 transition hover:border-indigo-300/60 hover:bg-indigo-400/10 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-indigo-400"
@@ -256,6 +344,7 @@ export default function BranchPromotionsPanel({ branchId, bizSlug }: { branchId:
                     {!showForm && (
                         <Button
                             onClick={startCreate}
+                            disabled={plan.loading}
                             className="min-h-10 justify-center rounded-xl px-4 shadow-[0_10px_24px_-14px_rgba(236,72,153,0.9)]"
                             leadingIcon={(
                                 <svg className="h-4 w-4" fill="none" stroke="currentColor" viewBox="0 0 24 24">
@@ -263,7 +352,7 @@ export default function BranchPromotionsPanel({ branchId, bizSlug }: { branchId:
                                 </svg>
                             )}
                         >
-                            {t('branches.promotions.add', 'Добавить акцию')}
+                            {plan.loading ? t('branches.promotions.planLoading', 'Проверяем тариф…') : t('branches.promotions.add', 'Добавить акцию')}
                         </Button>
                     )}
                 </div>
@@ -275,23 +364,23 @@ export default function BranchPromotionsPanel({ branchId, bizSlug }: { branchId:
                     <h3 className="text-lg font-semibold text-gray-900 dark:text-gray-100">
                         {editingId ? t('branches.promotions.edit.title', 'Редактирование акции') : t('branches.promotions.create.title', 'Создание акции')}
                     </h3>
+                    {editingId && (
+                        <p role="note" className="rounded-lg border border-sky-400/30 bg-sky-400/10 px-3 py-2 text-sm text-sky-100">{changeWarning}</p>
+                    )}
 
                     <div>
-                        <label className="block text-sm font-medium text-gray-700 dark:text-gray-300 mb-1.5">
+                        <label htmlFor={`${activityInputId}-type`} className="block text-sm font-medium text-gray-700 dark:text-gray-300 mb-1.5">
                             {t('branches.promotions.type.label', 'Тип акции *')}
                         </label>
                         <select
+                            id={`${activityInputId}-type`}
                             className="w-full px-4 py-2.5 rounded-lg border border-gray-300 dark:border-gray-700 bg-white dark:bg-gray-900 text-gray-900 dark:text-gray-100 focus:outline-none focus:ring-2 focus:ring-indigo-500"
                             value={formData.promotion_type}
                             onChange={(e) => {
-                                const newType = e.target.value as PromotionType;
-                                const newParams: Record<string, unknown> = {};
-                                if (newType === 'free_after_n_visits') {
-                                    newParams.visit_count = null;
-                                } else if (newType === 'birthday_discount' || newType === 'first_visit_discount' || newType === 'referral_discount_50') {
-                                    newParams.discount_percent = newType === 'referral_discount_50' ? 50 : 20;
-                                }
-                                setFormData((f) => ({ ...f, promotion_type: newType, params: newParams }));
+                                // A type change needs the new type's own value: nothing is carried over or defaulted.
+                                const newType = e.target.value as SupportedPromotionType;
+                                setFormData((f) => ({ ...f, promotion_type: newType, param: '' }));
+                                setErrors((current) => ({ ...current, param: undefined }));
                             }}
                         >
                             {PROMOTION_TYPE_KEYS.map((type) => (
@@ -307,62 +396,71 @@ export default function BranchPromotionsPanel({ branchId, bizSlug }: { branchId:
                         )}
                     </div>
 
-                    {formData.promotion_type === 'free_after_n_visits' && (
-                        <Input
-                            label={t('branches.promotions.visitCount.label', 'Количество посещений (N)')}
-                            type="number"
-                            min={1}
-                            value={(formData.params.visit_count as number) || ''}
-                            onChange={(e) => {
-                                const val = e.target.value;
-                                const num = val === '' ? null : Number(val);
-                                setFormData((f) => ({
-                                    ...f,
-                                    params: { ...f.params, visit_count: num || null },
-                                }));
-                            }}
-                            helperText={t('branches.promotions.visitCount.help', 'Каждая N-я услуга будет бесплатной (например, 7-я)')}
-                        />
-                    )}
-
-                    {(formData.promotion_type === 'birthday_discount' || formData.promotion_type === 'first_visit_discount' || formData.promotion_type === 'referral_discount_50') && (
-                        <Input
-                            label={t('branches.promotions.discountPercent.label', 'Процент скидки')}
-                            type="number"
-                            min={1}
-                            max={100}
-                            value={(formData.params.discount_percent as number) ?? ''}
-                            onChange={(e) => {
-                                const val = e.target.value;
-                                const num = val === '' ? null : (Number(val) || null);
-                                setFormData((f) => ({
-                                    ...f,
-                                    params: { ...f.params, discount_percent: num },
-                                }));
-                            }}
-                            helperText={t('branches.promotions.discountPercent.help', 'Размер скидки в процентах (1-100)')}
-                        />
-                    )}
+                    <Input
+                        label={isVisitCount
+                            ? t('branches.promotions.visitCount.label', 'Количество визитов (N)')
+                            : t('branches.promotions.discountPercent.label', 'Процент скидки')}
+                        type="number"
+                        inputMode="numeric"
+                        min={isVisitCount ? 2 : 1}
+                        max={isVisitCount ? 1000 : 100}
+                        step={1}
+                        value={formData.param}
+                        onChange={(e) => setFormData((f) => ({ ...f, param: e.target.value }))}
+                        error={errors.param}
+                        helperText={isVisitCount
+                            ? t('branches.promotions.visitCount.help', 'Каждый N-й визит клиента в этом филиале бесплатный; N — целое число от 2 до 1000')
+                            : t('branches.promotions.discountPercent.help', 'Целое число от 1 до 100')}
+                    />
 
                     <Input
-                        label={t('branches.promotions.titleRu.label', 'Название акции (русский)')}
+                        label={t('branches.promotions.titleRu.label', 'Название акции (русский) *')}
                         value={formData.title_ru}
+                        maxLength={200}
                         onChange={(e) => setFormData((f) => ({ ...f, title_ru: e.target.value }))}
-                        placeholder={t('branches.promotions.titleRu.placeholder', 'Опционально. Если не указано, будет использовано название типа акции')}
+                        placeholder={t('branches.promotions.titleRu.placeholder', 'Например: Каждый 7-й визит бесплатно')}
+                        error={errors.title_ru}
                     />
+
+                    <p className="text-xs text-gray-500 dark:text-gray-400">{t('branches.promotions.optionalHint', 'Необязательно: если пусто, клиенты увидят русский вариант')}</p>
+                    <div className="grid gap-4 sm:grid-cols-2">
+                        {TEXT_FIELDS.map(({ field, labelKey, multiline }) => multiline ? (
+                            <div key={field} className="sm:col-span-2">
+                                <label htmlFor={`${activityInputId}-${field}`} className="block text-sm font-medium text-gray-700 dark:text-gray-300 mb-1.5">{t(labelKey)}</label>
+                                <textarea
+                                    id={`${activityInputId}-${field}`}
+                                    rows={2}
+                                    maxLength={2000}
+                                    value={formData[field]}
+                                    onChange={(e) => setFormData((f) => ({ ...f, [field]: e.target.value }))}
+                                    className="w-full px-4 py-2.5 rounded-lg border border-gray-300 dark:border-gray-700 bg-white dark:bg-gray-900 text-gray-900 dark:text-gray-100 focus:outline-none focus:ring-2 focus:ring-indigo-500"
+                                />
+                            </div>
+                        ) : (
+                            <Input
+                                key={field}
+                                label={t(labelKey)}
+                                value={formData[field]}
+                                maxLength={200}
+                                onChange={(e) => setFormData((f) => ({ ...f, [field]: e.target.value }))}
+                            />
+                        ))}
+                    </div>
+                    {errors.text && <p role="alert" className="text-sm text-red-500">{errors.text}</p>}
 
                     <div className="grid gap-4 sm:grid-cols-2">
                         <Input
                             label={t('branches.promotions.validFrom.label', 'Дата начала (опционально)')}
                             type="date"
-                            value={formData.valid_from || ''}
-                            onChange={(e) => setFormData((f) => ({ ...f, valid_from: e.target.value || null }))}
+                            value={formData.valid_from}
+                            onChange={(e) => setFormData((f) => ({ ...f, valid_from: e.target.value }))}
                         />
                         <Input
                             label={t('branches.promotions.validTo.label', 'Дата окончания (опционально)')}
                             type="date"
-                            value={formData.valid_to || ''}
-                            onChange={(e) => setFormData((f) => ({ ...f, valid_to: e.target.value || null }))}
+                            value={formData.valid_to}
+                            onChange={(e) => setFormData((f) => ({ ...f, valid_to: e.target.value }))}
+                            error={errors.dates}
                         />
                     </div>
 
@@ -380,7 +478,7 @@ export default function BranchPromotionsPanel({ branchId, bizSlug }: { branchId:
                     </div>
 
                     <div className="flex gap-3">
-                        <Button onClick={savePromotion}>
+                        <Button onClick={() => void savePromotion()} disabled={saving}>
                             {editingId ? t('branches.promotions.save', 'Сохранить') : t('branches.promotions.create', 'Создать')}
                         </Button>
                         <Button variant="secondary" onClick={cancelForm}>
@@ -419,6 +517,7 @@ export default function BranchPromotionsPanel({ branchId, bizSlug }: { branchId:
                         </p>
                         <Button
                             onClick={startCreate}
+                            disabled={plan.loading}
                             className="mt-5 min-h-10 rounded-xl px-5"
                             leadingIcon={(
                                 <svg className="h-4 w-4" fill="none" stroke="currentColor" viewBox="0 0 24 24">
@@ -433,15 +532,15 @@ export default function BranchPromotionsPanel({ branchId, bizSlug }: { branchId:
             ) : (
                 <div className="space-y-3">
                     {promotions.map((promotion) => {
+                        const supported = isSupportedPromotionType(promotion.promotion_type);
                         const typeKey = PROMOTION_TYPE_KEYS.find((k) => k.value === promotion.promotion_type);
-                        const typeLabel = typeKey ? t(typeKey.labelKey, promotion.promotion_type) : promotion.promotion_type;
-                        const params = promotion.params || {};
+                        const condition = formatPromotionCondition(promotion, conditionTemplates);
 
                         return (
                             <div
                                 key={promotion.id}
                                 className={`p-3 sm:p-4 rounded-lg border ${
-                                    promotion.is_active
+                                    promotion.is_active && supported
                                         ? 'bg-green-50 dark:bg-green-900/20 border-green-200 dark:border-green-800'
                                         : 'bg-gray-50 dark:bg-gray-800 border-gray-200 dark:border-gray-700'
                                 }`}
@@ -460,22 +559,18 @@ export default function BranchPromotionsPanel({ branchId, bizSlug }: { branchId:
                                                 {promotion.is_active ? t('branches.promotions.status.active', 'Активна') : t('branches.promotions.status.inactive', 'Неактивна')}
                                             </span>
                                         </div>
-                                        <p className="text-sm text-gray-600 dark:text-gray-400">{typeLabel}</p>
-                                        {promotion.promotion_type === 'free_after_n_visits' && (
-                                            <p className="text-xs text-gray-500 dark:text-gray-400">
-                                                {t('branches.promotions.everyNthFree', 'Каждая {n}-я услуга бесплатно').replace('{n}', String(params.visit_count || 'N'))}
-                                            </p>
-                                        )}
-                                        {(promotion.promotion_type === 'birthday_discount' || promotion.promotion_type === 'first_visit_discount' || promotion.promotion_type === 'referral_discount_50') && (
-                                            <p className="text-xs text-gray-500 dark:text-gray-400">
-                                                {t('branches.promotions.discountPercent', 'Скидка {percent}%').replace('{percent}', String(params.discount_percent || 'N'))}
+                                        {typeKey && <p className="text-sm text-gray-600 dark:text-gray-400">{t(typeKey.labelKey, promotion.promotion_type)}</p>}
+                                        {condition && <p className="text-xs text-gray-500 dark:text-gray-400">{condition}</p>}
+                                        {!supported && (
+                                            <p role="note" className="text-xs text-amber-600 dark:text-amber-400">
+                                                {t('branches.promotions.legacyType', 'Этот тип акции больше не применяется к визитам. Её можно выключить или удалить.')}
                                             </p>
                                         )}
                                         {(promotion.valid_from || promotion.valid_to) && (
                                             <p className="text-xs text-gray-500 dark:text-gray-400">
                                                 {t('branches.promotions.validPeriod', 'Действует: {from} — {to}')
-                                                    .replace('{from}', promotion.valid_from || t('branches.promotions.validPeriod.from', 'с начала'))
-                                                    .replace('{to}', promotion.valid_to || t('branches.promotions.validPeriod.to', 'без ограничений'))}
+                                                    .replace('{from}', promotion.valid_from ? formatDay(promotion.valid_from) : t('branches.promotions.validPeriod.from', 'с начала'))
+                                                    .replace('{to}', promotion.valid_to ? formatDay(promotion.valid_to) : t('branches.promotions.validPeriod.to', 'без ограничений'))}
                                             </p>
                                         )}
                                         {typeof promotion.usage_count === 'number' && (
@@ -490,19 +585,26 @@ export default function BranchPromotionsPanel({ branchId, bizSlug }: { branchId:
                                         )}
                                     </div>
                                     <div className="flex flex-wrap sm:flex-nowrap gap-2 sm:flex-col">
+                                        {(promotion.is_active || supported) && (
+                                            <button
+                                                type="button"
+                                                onClick={() => (promotion.is_active ? setConfirmDeactivateId(promotion.id) : void setActive(promotion.id, true))}
+                                                className="flex-1 sm:flex-none px-3 py-2 text-xs font-medium bg-white dark:bg-gray-800 text-gray-700 dark:text-gray-300 border border-gray-300 dark:border-gray-700 rounded-lg hover:bg-gray-50 dark:hover:bg-gray-800 active:bg-gray-100 dark:active:bg-gray-700 transition-all shadow-sm"
+                                            >
+                                                {promotion.is_active ? t('branches.promotions.deactivate', 'Деактив.') : t('branches.promotions.activate', 'Актив.')}
+                                            </button>
+                                        )}
+                                        {supported && (
+                                            <button
+                                                type="button"
+                                                onClick={() => startEdit(promotion)}
+                                                className="flex-1 sm:flex-none px-3 py-2 text-xs font-medium bg-white dark:bg-gray-800 text-gray-700 dark:text-gray-300 border border-gray-300 dark:border-gray-700 rounded-lg hover:bg-gray-50 dark:hover:bg-gray-800 active:bg-gray-100 dark:active:bg-gray-700 transition-all shadow-sm"
+                                            >
+                                                {t('branches.promotions.edit', 'Редакт.')}
+                                            </button>
+                                        )}
                                         <button
-                                            onClick={() => toggleActive(promotion.id, promotion.is_active)}
-                                            className="flex-1 sm:flex-none px-3 py-2 text-xs font-medium bg-white dark:bg-gray-800 text-gray-700 dark:text-gray-300 border border-gray-300 dark:border-gray-700 rounded-lg hover:bg-gray-50 dark:hover:bg-gray-800 active:bg-gray-100 dark:active:bg-gray-700 transition-all shadow-sm"
-                                        >
-                                            {promotion.is_active ? t('branches.promotions.deactivate', 'Деактив.') : t('branches.promotions.activate', 'Актив.')}
-                                        </button>
-                                        <button
-                                            onClick={() => startEdit(promotion)}
-                                            className="flex-1 sm:flex-none px-3 py-2 text-xs font-medium bg-white dark:bg-gray-800 text-gray-700 dark:text-gray-300 border border-gray-300 dark:border-gray-700 rounded-lg hover:bg-gray-50 dark:hover:bg-gray-800 active:bg-gray-100 dark:active:bg-gray-700 transition-all shadow-sm"
-                                        >
-                                            {t('branches.promotions.edit', 'Редакт.')}
-                                        </button>
-                                        <button
+                                            type="button"
                                             onClick={() => setConfirmDeleteId(promotion.id)}
                                             className="flex-1 sm:flex-none px-3 py-2 text-xs font-medium bg-red-50 dark:bg-red-900/20 text-red-700 dark:text-red-400 border border-red-300 dark:border-red-800 rounded-lg hover:bg-red-100 dark:hover:bg-red-900/30 active:bg-red-200 dark:active:bg-red-900/40 transition-all shadow-sm"
                                         >
@@ -520,16 +622,23 @@ export default function BranchPromotionsPanel({ branchId, bizSlug }: { branchId:
                 open={confirmDeleteId !== null}
                 onClose={() => setConfirmDeleteId(null)}
                 onConfirm={() => confirmDeleteId && deletePromotion(confirmDeleteId)}
-                title={t('branches.promotions.delete.title', 'Delete promotion')}
-                message={t('branches.promotions.delete.confirm', 'Delete promotion?')}
-                confirmLabel={t('branches.promotions.delete.action', 'Delete')}
-                cancelLabel={t('common.cancel', 'Cancel')}
+                title={t('branches.promotions.delete.title', 'Удалить акцию')}
+                message={deleteMessage}
+                confirmLabel={t('branches.promotions.delete.action', 'Удалить')}
+                cancelLabel={t('common.cancel', 'Отмена')}
                 confirmVariant="danger"
+            />
+            <ConfirmDialog
+                open={confirmDeactivateId !== null}
+                onClose={() => setConfirmDeactivateId(null)}
+                onConfirm={() => confirmDeactivateId && setActive(confirmDeactivateId, false)}
+                title={t('branches.promotions.deactivate.title', 'Выключить акцию')}
+                message={deactivateMessage}
+                confirmLabel={t('branches.promotions.deactivate', 'Деактивировать')}
+                cancelLabel={t('common.cancel', 'Отмена')}
             />
             <ToastContainer toasts={toast.toasts} onRemove={toast.removeToast} />
             <PlanUpgradeDialog info={upgrade} onClose={() => setUpgrade(null)} />
         </section>
     );
 }
-
-

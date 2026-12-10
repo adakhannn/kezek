@@ -269,4 +269,5 @@ export const businessKy = {
     'business.summary.chooseTime': 'Убакыт тандоо',
     'business.summary.selected': 'Тандалды: {services}',
     'business.summary.empty': 'Сол жактан кызматтарды тандаңыз',
+    'business.promotions.loadFailed': 'Акцияларды жүктөө мүмкүн болгон жок. Баракты бир аздан кийин жаңыртыңыз.',
 } as const;
