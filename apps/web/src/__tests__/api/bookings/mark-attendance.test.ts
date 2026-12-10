@@ -24,4 +24,11 @@ test('package receipt keeps subscription flag and plan title', async () => { adm
 test('without a benefit the response never invents a subscription', async () => { expect(await (await request()).json()).toMatchObject({ subscription_applied: false, promotion_applied: false, promotion_info: null }); });
 test('package replay preserves applied fields instead of reporting them as unapplied', async () => { admin.rpc.mockResolvedValue({ data: { ...receipt, subscription_applied: true, promotion_info: { title: 'Existing package', final_amount: 0 } }, error: null }); expect(await (await request()).json()).toMatchObject({ subscription_applied: true, promotion_info: { title: 'Existing package' } }); });
 test('contradictory terminal or ledger status is409, not success with a different status', async () => { admin.rpc.mockResolvedValue({ data: null, error: { code: '40001', message: 'BOOKING_FINANCIAL_REVIEW_REQUIRED' } }); expect((await request(false)).status).toBe(409); expect(admin.from).not.toHaveBeenCalled(); });
+// 20261226090600: the refusal is PT409 (PostgREST re-ran the 40001 one without end: the request hung 126 s and ended 500).
+test.each([true, false])('a booking with a shift line (PT409 review required) is one call and 409, attended=%s', async attended => {
+    admin.rpc.mockResolvedValue({ data: null, error: { code: 'PT409', message: 'BOOKING_FINANCIAL_REVIEW_REQUIRED' } });
+    const res = await request(attended); expect(res.status).toBe(409);
+    expect(await res.json()).toMatchObject({ ok: false, error: 'validation' });
+    expect(admin.rpc).toHaveBeenCalledTimes(1); expect(admin.from).not.toHaveBeenCalled();
+});
 test('missing function is500 and never falls back to direct booking UPDATE', async () => { admin.rpc.mockResolvedValue({ data: null, error: { code: '42883', message: 'function does not exist' } }); expect((await request()).status).toBe(500); expect(admin.from).not.toHaveBeenCalled(); });

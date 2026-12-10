@@ -234,6 +234,7 @@ describe('the error table (CONTRACT §3A)', () => {
             ['FAVORITE_INVALID', '22023', 400, 'validation', 'server.favorites.invalid'],
             ['canceling statement due to lock timeout', '55P03', 503, 'favorite_busy', 'server.favorites.busy'],
             ['could not serialize', '40001', 503, 'favorite_busy', 'server.favorites.busy'],
+            ['SOME_CONFLICT', 'PT409', 503, 'favorite_busy', 'server.favorites.busy'],
         ] as const)('raised %s (%s) → %i %s', async (message, code, status, error, key) => {
             rpc.mockResolvedValue({ data: null, error: { message, code } });
             const response = await add();

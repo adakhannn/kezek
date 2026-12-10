@@ -1,6 +1,7 @@
 import { isShiftDurationWithinDay } from '@core-domain/finance/guarantee';
 
 import { calculateShiftFinancials } from '@/lib/financeDomain/shift';
+import { isConflictSqlState } from '@/lib/sqlConflict';
 import type { FinanceCommandClient } from '@/lib/staffShift/financeCommand';
 
 export type DashboardShiftHoursAdminLike = FinanceCommandClient;
@@ -13,7 +14,7 @@ export type UpdateShiftHoursResult = { ok: true; data: { shift: Record<string, u
 function failure(error: { code?: string; message?: string }): UpdateShiftHoursResult {
     if (error.code === '42501') return { ok: false, error: 'forbidden', status: 403, message: 'Нет доступа к изменению смены.' };
     if (error.code === 'P0002') return { ok: false, error: 'not_found', status: 404, message: 'Смена не найдена или доступ запрещен' };
-    if (error.code === '40001') return { ok: false, error: 'validation', status: 409, message: 'Смена изменилась или переоткрыта. Ваш ввод не применён. Загрузите и проверьте актуальную смену.' };
+    if (isConflictSqlState(error.code)) return { ok: false, error: 'validation', status: 409, message: 'Смена изменилась или переоткрыта. Ваш ввод не применён. Загрузите и проверьте актуальную смену.' };
     if (error.code === '22023' || error.code === '23514') return { ok: false, error: 'validation', status: 400, message: 'Количество часов выходит за границы локального дня смены.' };
     return { ok: false, error: 'internal', status: 500, message: 'Изменение часов не подтверждено. Проверьте состояние смены перед повтором.' };
 }

@@ -12,6 +12,7 @@ import { createErrorResponse, createSuccessResponse } from '@/lib/apiErrorHandle
 import { readPromotionBody } from '@/lib/branchPromotionsHttpService';
 import { logError } from '@/lib/log';
 import { getRouteParamUuid } from '@/lib/routeParams';
+import { isConflictSqlState } from '@/lib/sqlConflict';
 import type { DbRpcClient } from '@/lib/supabaseTypes';
 import { withManagerContext } from '@/lib/withManagerContext';
 
@@ -33,7 +34,7 @@ export function mapPromotionRevertError(error: { code?: string; message?: string
     }
     // A deadlock, a serialization failure or a lock wait against a save or close of the same shift: nothing
     // changed, the same request can simply be sent again (20261226090500 also takes the save/close lock order).
-    if (error?.code === '40P01' || error?.code === '40001' || error?.code === '55P03') {
+    if (error?.code === '40P01' || isConflictSqlState(error?.code) || error?.code === '55P03') {
         return { status: 409, error: 'conflict', message: serverStaffRu['server.staff.promotionRevertRetry'], code: 'promotion_revert_retry' };
     }
     if (error?.code === '42501' || message.includes('FINANCE_FORBIDDEN')) {

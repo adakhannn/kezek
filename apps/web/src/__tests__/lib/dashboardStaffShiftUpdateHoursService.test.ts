@@ -36,7 +36,7 @@ describe('versioned closed shift hours command', () => {
         const { admin, run } = setup({}, day); const result = await run(hours);
         expect(result.ok ? 200 : result.status).toBe(status); expect(admin.rpc).toHaveBeenCalledTimes(status === 200 ? 2 : 1);
     });
-    test.each([['42501',403],['P0002',404],['40001',409],['23514',400],['22023',400],['XX000',500]])('read failure %s is non-success %s', async (code,status) => {
+    test.each([['42501',403],['P0002',404],['40001',409],['PT409',409],['23514',400],['22023',400],['XX000',500]])('read failure %s is non-success %s', async (code,status) => {
         const { admin, run } = setup(); admin.rpc.mockReset().mockResolvedValue({ data: null, error: { code } });
         expect(await run()).toMatchObject({ ok: false, status }); expect(admin.rpc).toHaveBeenCalledTimes(1); expect(admin.from).not.toHaveBeenCalled();
     });

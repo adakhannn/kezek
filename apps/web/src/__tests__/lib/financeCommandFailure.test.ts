@@ -13,6 +13,7 @@ describe('financeCommandFailure', () => {
     test('known command errors keep their status; anything else is an internal error', () => {
         expect(financeCommandFailure({ code: '42501' })).toMatchObject({ statusCode: 403, errorType: 'forbidden' });
         expect(financeCommandFailure({ code: '40001' })).toMatchObject({ statusCode: 409, errorType: 'validation' });
+        expect(financeCommandFailure({ code: 'PT409', message: 'SHIFT_CLOSED' })).toMatchObject({ statusCode: 409, errorType: 'validation' });
         for (const code of ['22023', '22P02', '23514']) {
             expect(financeCommandFailure({ code })).toMatchObject({ statusCode: 400, errorType: 'validation' });
         }

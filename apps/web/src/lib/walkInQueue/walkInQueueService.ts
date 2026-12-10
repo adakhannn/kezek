@@ -3,6 +3,7 @@ import { NextResponse } from 'next/server';
 import { serverQueueRu } from '@/app/_components/i18n/dictionaries/serverQueue.ru';
 import { createErrorResponse } from '@/lib/apiErrorHandler';
 import { logError } from '@/lib/log';
+import { isConflictSqlState } from '@/lib/sqlConflict';
 
 /**
  * The walk-in queue («Записаться следующим», docs/WALK_IN_QUEUE.md) over its service-only SQL commands
@@ -65,7 +66,7 @@ export function queueFailureResponse(error: { message: string; code?: string }, 
     }
     let failure = FAILURES[error.message];
     // Lock timeout or serialization: nothing committed; the same request may be retried.
-    if (!failure && (error.code === '55P03' || error.code === '40001')) failure = UNAVAILABLE;
+    if (!failure && (error.code === '55P03' || isConflictSqlState(error.code))) failure = UNAVAILABLE;
     if (!failure) {
         logError(scope, 'Walk-in queue command failed', { sqlState: error.code ?? null });
         failure = FAILED;

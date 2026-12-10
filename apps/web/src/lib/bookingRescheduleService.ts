@@ -6,6 +6,7 @@ import type { BookingRequestIdentity } from '@/lib/bookingRequestHttp';
 import { BOOKING_LIMIT_FAILURES, callBookingCommand, type BookingRequestSupabasePort } from '@/lib/bookingRequestService';
 import { bookingCommandError, BookingSlotConflictError } from '@/lib/bookingSlotConflict';
 import { logError } from '@/lib/log';
+import { isConflictSqlState } from '@/lib/sqlConflict';
 
 export type BookingRescheduleInput = { bookingId: string; startAt: string };
 export type BookingRescheduleResult = { bookingId: string; startAt: string; endAt: string };
@@ -46,7 +47,7 @@ function failureFor(error: { message: string; code?: string }): Failure | null {
     // performs a service: the chosen time cannot be booked.
     if (error.message === 'SCHEDULE_OUTSIDE_WORKING_HOURS' || error.code?.startsWith('22')) return TIME_UNAVAILABLE;
     // Lock timeout or serialization: nothing committed; the same request may be retried.
-    if (error.code === '55P03' || error.code === '40001') return UNAVAILABLE;
+    if (error.code === '55P03' || isConflictSqlState(error.code)) return UNAVAILABLE;
     return null;
 }
 

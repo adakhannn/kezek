@@ -7,7 +7,7 @@ test('sends the verified actor/business and returns authoritative persisted bene
     expect(admin.rpc).toHaveBeenCalledWith('mark_booking_attendance_command', { p_booking_id: 'booking', p_biz_id: 'biz', p_actor_id: 'actor', p_attended: true }); expect(admin.from).not.toHaveBeenCalled();
 });
 test('missing actor is forbidden before any command', async () => { const { run, admin } = setup(); expect(await run('')).toMatchObject({ ok: false, statusCode: 403 }); expect(admin.rpc).not.toHaveBeenCalled(); });
-test.each([['42501',403],['P0002',404],['22023',400],['40001',409],['P0001',500],['42883',500]])('SQL %s remains non-success%s with no direct-write fallback', async (code,statusCode) => {
+test.each([['42501',403],['P0002',404],['22023',400],['40001',409],['PT409',409],['P0001',500],['42883',500]])('SQL %s remains non-success%s with no direct-write fallback', async (code,statusCode) => {
     const { run, admin } = setup(null,{code,message:'function does not exist'}); expect(await run()).toMatchObject({ ok: false, statusCode }); expect(admin.from).not.toHaveBeenCalled(); expect(admin.rpc).toHaveBeenCalledTimes(1);
 });
 test.each([null, {}, { ...receipt, status: 'no_show' }, { ...receipt, ok: false }])('an incomplete or contradictory receipt is never accepted: %j', async data => { expect(await setup(data).run()).toMatchObject({ ok: false, statusCode: 500 }); });

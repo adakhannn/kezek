@@ -33,6 +33,8 @@ test.each([
     [{ message: 'BOOKING_FINANCIAL_REVERSAL_REQUIRED', code: 'P0001' }, 409, 'financial_reversal_required', expect.stringContaining('обратитесь в организацию')],
     [{ message: 'BOOKING_REQUEST_CONFLICT', code: 'P0001' }, 409, 'booking_request_conflict', expect.any(String)],
     [{ message: 'BOOKING_CHANGED', code: '40001' }, 409, 'booking_changed', expect.any(String)],
+    [{ message: 'BOOKING_CHANGED', code: 'PT409' }, 409, 'booking_changed', expect.any(String)],
+    [{ message: 'SOMETHING_ELSE_CHANGED', code: 'PT409' }, 503, 'service_unavailable', expect.any(String)],
     // 20261213090100: a walk-in queue booking moves with its queue, not by the client.
     [{ message: 'WALK_IN_RESCHEDULE_NOT_ALLOWED', code: 'P0001' }, 409, 'walk_in_reschedule_not_allowed', 'Место в живой очереди нельзя перенести. Выйдите из очереди и запишитесь на время.'],
     [{ message: 'time slot is already booked', code: 'P0001' }, 409, 'booking_slot_unavailable', 'Это время уже занято. Выберите другое.'],

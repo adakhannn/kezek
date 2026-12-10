@@ -6,6 +6,7 @@ import { FavoriteShapeError, mapBusinessFavoriteStats } from './favoritesMappers
 import { serverFavoritesRu } from '@/app/_components/i18n/dictionaries/serverFavorites.ru';
 import { createErrorResponse, featureDisabledResponse } from '@/lib/apiErrorHandler';
 import { logError } from '@/lib/log';
+import { isConflictSqlState } from '@/lib/sqlConflict';
 
 /**
  * Favorites («Избранное») over their service-only SQL functions (migration 20261226090000, favorites CONTRACT §2A,
@@ -43,7 +44,7 @@ export function favoriteRaisedResponse(error: { message: string; code?: string }
     if (error.code === 'P0002') return respond(NOT_FOUND);
     if (error.code === '22023') return respond(INVALID);
     // Lock timeout or serialization: nothing committed; the same request may be retried.
-    if (error.code === '55P03' || error.code === '40001') return respond(BUSY);
+    if (error.code === '55P03' || isConflictSqlState(error.code)) return respond(BUSY);
     // The env is on before the migration is applied: the feature is not there yet, as with FAVORITES_ENABLED off.
     if (error.code === 'PGRST202' || error.code === '42883' || error.code === '42P01') {
         return featureDisabledResponse(m['server.favorites.unavailable']);

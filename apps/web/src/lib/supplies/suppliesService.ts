@@ -5,6 +5,7 @@ import { SupplyShapeError, mapRefusalDetails } from './suppliesMappers';
 import { serverSuppliesRu } from '@/app/_components/i18n/dictionaries/serverSupplies.ru';
 import { createErrorResponse, featureDisabledResponse } from '@/lib/apiErrorHandler';
 import { logError } from '@/lib/log';
+import { isConflictSqlState } from '@/lib/sqlConflict';
 
 /**
  * Supplies («Закупки») over their service-only SQL commands (migrations 20261225090000/090100, supplies
@@ -61,7 +62,7 @@ export function supplyRaisedResponse(error: { message: string; code?: string }, 
     const raised = RAISED[error.message];
     if (raised) return respond(raised);
     // Lock timeout or serialization: nothing committed; the same request may be retried.
-    if (error.code === '55P03' || error.code === '40001') return respond(BUSY);
+    if (error.code === '55P03' || isConflictSqlState(error.code)) return respond(BUSY);
     // The env is on before the migration is applied: the feature is not there yet, as with SUPPLIES_ENABLED off.
     if (error.code === 'PGRST202' || error.code === '42883' || error.code === '42P01') {
         return featureDisabledResponse(serverSuppliesRu['server.supplies.unavailable']);

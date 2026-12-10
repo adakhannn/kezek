@@ -448,6 +448,7 @@ describe('RPC code → HTTP (CONTRACT §4 mapping table)', () => {
             ['DAY_OFF_NOT_FOUND', 'P0002', 404, 'not_found', 'server.dayOff.notFound'],
             ['canceling statement due to lock timeout', '55P03', 503, 'day_off_busy', 'server.dayOff.busy'],
             ['could not serialize access', '40001', 503, 'day_off_busy', 'server.dayOff.busy'],
+            ['SOME_CONFLICT', 'PT409', 503, 'day_off_busy', 'server.dayOff.busy'],
         ] as const)('raised %s (%s) → %i %s', async (message, code, status, error, key) => {
             rpc.mockResolvedValue({ data: null, error: { message, code } });
             const response = await teamRoute.POST(post('/api/dashboard/days-off', { staffId: STAFF, date: '2026-12-18' }));

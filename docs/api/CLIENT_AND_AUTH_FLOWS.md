@@ -638,7 +638,7 @@ Limiter: `public/shared` = 10 / 60 секунд, `publicRead` = 300 / 60 сек�
 | нет сессии | 401 | `unauthorized` | — |
 | филиал не найден, закрыт или бизнес не одобрен (только добавление) | 404 | `not_found` | — |
 | лимит | 409 | `favorite_limit` («В избранном уже {limit} салонов — уберите один, чтобы добавить новый.») | `{ limit }` |
-| `55P03` / `40001` | 503 | `favorite_busy` (+ `Retry-After: 5`) | — |
+| `55P03` / `40001` / `PT409` | 503 | `favorite_busy` (+ `Retry-After: 5`) | — |
 | прочее | 500 | `internal` (логируется без данных) | — |
 
 <!-- api-contract: GET /api/me/favorites -->
@@ -688,7 +688,7 @@ Limiter: `public/shared` = 10 / 60 секунд, `publicRead` = 300 / 60 сек�
 
 - **Шлюз.** `RETURN_REMINDERS_ENABLED === 'true'`, иначе 503 `service_unavailable` **до** auth. UI скрывает переключатель по `isReturnRemindersUnavailable(status, code)`: 503 кроме `return_reminder_busy` и 404 кроме `not_found`.
 - **Ответы.** `S(value)` в camelCase, `Cache-Control: private, no-store`. Маршруты аккаунта — limiter `normal`; маршруты по токену анонимные, limiter `public`, токен только в теле (никогда в query), в логах не появляется.
-- **Ошибки.** 400 `validation`, 401 `unauthorized`, 503 `return_reminder_busy` (`55P03`/`40001`, `Retry-After: 5`), 503 `service_unavailable`, 500 `internal`.
+- **Ошибки.** 400 `validation`, 401 `unauthorized`, 503 `return_reminder_busy` (`55P03`/`40001`/`PT409`, `Retry-After: 5`), 503 `service_unavailable`, 500 `internal`.
 
 <!-- api-contract: GET /api/me/return-reminders -->
 ### GET `/api/me/return-reminders`

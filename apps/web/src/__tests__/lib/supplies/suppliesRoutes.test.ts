@@ -409,6 +409,7 @@ describe('the error table (CONTRACT §3)', () => {
             ['SUPPLY_NOT_FOUND', 'P0002', 404, 'not_found', 'server.supplies.notFound'],
             ['canceling statement due to lock timeout', '55P03', 503, 'supply_busy', 'server.supplies.busy'],
             ['SUPPLY_BUSY', '40001', 503, 'supply_busy', 'server.supplies.busy'],
+            ['SUPPLY_BUSY', 'PT409', 503, 'supply_busy', 'server.supplies.busy'],
         ] as const)('raised %s (%s) → %i %s', async (message, code, status, error, key) => {
             rpc.mockResolvedValue({ data: null, error: { message, code } });
             const response = await finishRoute.POST(send('POST', '/api/dashboard/supplies/round/finish', { branchId: BRANCH, roundId: ROUND }));

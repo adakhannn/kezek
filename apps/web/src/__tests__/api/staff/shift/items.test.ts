@@ -61,6 +61,7 @@ describe('/api/staff/shift/items', () => {
     test.each([
         ['22023', 400, 'validation'],
         ['40001', 409, 'validation'],
+        ['PT409', 409, 'validation'],
         ['42501', 403, 'forbidden'],
         ['XX000', 500, 'internal'],
     ])('maps command failure %s without a partial-write fallback', async (code, status, error) => {

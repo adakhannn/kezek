@@ -1,5 +1,6 @@
 import { serverStaffRu } from '@/app/_components/i18n/dictionaries/serverStaff.ru';
 import type { ShiftFinancials } from '@/lib/financeDomain/shift';
+import { isConflictSqlState } from '@/lib/sqlConflict';
 
 export type FinanceCommandClient = {
     rpc(name: string, args: Record<string, unknown>): PromiseLike<{
@@ -18,7 +19,7 @@ export function financeCommandFailure(error: { code?: string; message?: string }
         return { ok: false as const, statusCode: 403, errorType: 'forbidden' as const,
             message: 'Нет доступа к смене или связанным записям.' };
     }
-    if (error.code === '40001') {
+    if (isConflictSqlState(error.code)) {
         return { ok: false as const, statusCode: 409, errorType: 'validation' as const,
             message: 'Смена изменилась. Черновик не сохранён. Сверьте его с актуальными данными перед повторной записью.' };
     }

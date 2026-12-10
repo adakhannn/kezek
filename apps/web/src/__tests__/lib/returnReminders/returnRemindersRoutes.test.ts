@@ -364,6 +364,7 @@ describe('the error table (CONTRACT §3B)', () => {
             ['INVALID_RETURN_REMINDER_SETTINGS', '22023', 400, 'validation', 'server.returnReminders.invalid'],
             ['canceling statement due to lock timeout', '55P03', 503, 'return_reminder_busy', 'server.returnReminders.busy'],
             ['could not serialize', '40001', 503, 'return_reminder_busy', 'server.returnReminders.busy'],
+            ['OUTBOX_LEASE_LOST', 'PT409', 503, 'return_reminder_busy', 'server.returnReminders.busy'],
             ['function does not exist', 'PGRST202', 503, 'service_unavailable', 'server.returnReminders.unavailable'],
             ['internal failure: secret', 'XX000', 500, 'internal', 'server.returnReminders.failed'],
         ] as const)('raised %s (%s) → %i %s', async (message, code, status, error, key) => {

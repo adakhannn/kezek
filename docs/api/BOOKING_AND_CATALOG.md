@@ -162,7 +162,7 @@ HTTP RPC deadline — 10 секунд, SQL lock timeout — 5 секунд, rout
 | 400 validation | Неверные UUID/JSON/тело либо ещё не наступившее время начала |
 | 403 forbidden | Actor не руководитель этого бизнеса или booking принадлежит другому бизнесу |
 | 404 not_found | Booking отсутствует |
-| 409 validation | Несовместимый статус/ledger/льгота или конкурентное изменение |
+| 409 validation | Несовместимый статус/ledger/льгота или конкурентное изменение (SQL `PT409`, например `BOOKING_FINANCIAL_REVIEW_REQUIRED` для брони со строкой смены; настоящий `40001` — так же). Ответ сразу, без повторов: до 20261226090600 отказ шёл как `40001`, PostgREST повторял транзакцию без конца, и запрос висел около двух минут и кончался 500 |
 | 500 internal | Ошибка SQL/применения льготы, отсутствующая функция, неполный receipt или неизвестный исход операции |
 
 Команда блокирует staff → booking в том же порядке, что Save/Close. Статус, применение пакета/акции и receipt входят в одну транзакцию. Ошибка применения льготы откатывает статус, остаток пакета и usage. Прямого UPDATE fallback нет; legacy status/apply RPC недоступны public/anon/authenticated/service_role и вызываются только внутренними owner-context SQL-командами. Сам endpoint не отправляет уведомлений. [Изолированный runner](../../scripts/test-attendance-command-isolated.mjs) проверяет настоящий overlap, ровно одно списание, actor/tenant/ACL и rollback; это не утверждение о deployment.

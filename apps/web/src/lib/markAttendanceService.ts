@@ -1,4 +1,5 @@
 import { measurePerformance } from '@/lib/performanceServer';
+import { isConflictSqlState } from '@/lib/sqlConflict';
 import type { FinanceCommandClient } from '@/lib/staffShift/financeCommand';
 
 type Result = { ok: true; payload: Record<string, unknown> } | {
@@ -15,7 +16,7 @@ export async function runMarkAttendance({ admin, bookingId, bizId, actorId, atte
         if (error.code === '42501') return { ok: false, statusCode: 403, errorType: 'forbidden', message: 'Доступ запрещен' };
         if (error.code === 'P0002') return { ok: false, statusCode: 404, errorType: 'not_found', message: 'Бронь не найдена' };
         if (error.code === '22023') return { ok: false, statusCode: 400, errorType: 'validation', message: 'Можно отмечать посещение только для прошедших броней' };
-        if (error.code === '40001') return { ok: false, statusCode: 409, errorType: 'validation', message: 'Статус или финансовые данные брони изменились. Требуется проверка; автоматическое исправление не выполнено.' };
+        if (isConflictSqlState(error.code)) return { ok: false, statusCode: 409, errorType: 'validation', message: 'Статус или финансовые данные брони изменились. Требуется проверка; автоматическое исправление не выполнено.' };
         return { ok: false, statusCode: 500, errorType: 'internal', message: 'Отметка посещения не подтверждена. Проверьте состояние брони перед повтором.' };
     }
     const receipt = data as Record<string, unknown> | null;

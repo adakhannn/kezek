@@ -839,7 +839,7 @@ biz_id не в формате UUID отклоняется 400 invalid_input до
 | `DAY_OFF_TAKEN` | 409 | `day_off_taken` | `{ occupants }` |
 | `DAY_OFF_HAS_BOOKINGS` | 409 | `day_off_has_bookings` | `{ bookings: [{ id, startAt, endAt, serviceName, clientName }] }` |
 | `DAY_OFF_STALE` после повтора | 409 | `day_off_stale` | — |
-| `55P03` / `40001` | 503 | `day_off_busy` | — |
+| `55P03` / `40001` / `PT409` | 503 | `day_off_busy` | — |
 | прочее | 500 | `internal` (логируется без данных) | — |
 
 ### GET `/api/staff/me/days-off`
@@ -984,7 +984,7 @@ biz_id не в формате UUID отклоняется 400 invalid_input до
 | `SUPPLY_DATE_PAST` | 400 | `supply_date_past` | — |
 | `SUPPLY_EMPTY` | 409 | `supply_empty` | — |
 | `SUPPLY_NOT_SHOPPING` | 409 | `supply_not_shopping` | — |
-| `55P03` / `40001` | 503 | `supply_busy` | — |
+| `55P03` / `40001` / `PT409` | 503 | `supply_busy` | — |
 | прочее | 500 | `internal` (логируется без данных) | — |
 
 ### GET `/api/dashboard/supplies`
@@ -1219,7 +1219,7 @@ biz_id не в формате UUID отклоняется 400 invalid_input до
 | неверное тело или id пути | 400 | `validation` |
 | нет сессии / нет доступа | 401 / 403 | `unauthorized` / `forbidden` |
 | услуга не из бизнеса (`SERVICE_FORBIDDEN`) | 404 | `not_found` |
-| `55P03` / `40001` | 503 | `return_reminder_busy` (+ `Retry-After: 5`) |
+| `55P03` / `40001` / `PT409` | 503 | `return_reminder_busy` (+ `Retry-After: 5`) |
 | прочее | 500 | `internal` |
 
 <!-- api-contract: GET /api/dashboard/return-reminders -->

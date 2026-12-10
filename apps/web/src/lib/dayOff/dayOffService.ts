@@ -8,6 +8,7 @@ import { serverDayOffRu } from '@/app/_components/i18n/dictionaries/serverDayOff
 import { serverStaffRu } from '@/app/_components/i18n/dictionaries/serverStaff.ru';
 import { createErrorResponse } from '@/lib/apiErrorHandler';
 import { logError } from '@/lib/log';
+import { isConflictSqlState } from '@/lib/sqlConflict';
 
 /**
  * Staff day-off picks over their service-only SQL commands (migrations 20261224090000/090100, day-off
@@ -125,7 +126,7 @@ export function dayOffRaisedResponse(error: { message: string; code?: string }, 
     const raised = RAISED[error.message];
     if (raised) return respond(raised);
     // Lock timeout or serialization: nothing committed; the same request may be retried.
-    if (error.code === '55P03' || error.code === '40001') return respond(BUSY);
+    if (error.code === '55P03' || isConflictSqlState(error.code)) return respond(BUSY);
     if (context.absence && error.message.includes('SCHEDULE_BOOKING_CONFLICT')) {
         return createErrorResponse('conflict', ABSENCE_BOOKING_CONFLICT_MESSAGE, undefined, 409);
     }

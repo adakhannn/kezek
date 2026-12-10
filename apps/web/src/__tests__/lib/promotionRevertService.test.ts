@@ -35,7 +35,7 @@ describe('promotionRevertService (R7)', () => {
         expect(mapPromotionRevertError({ message: 'PROMOTION_NOT_APPLIED' })).toMatchObject({ status: 404, code: 'promotion_not_applied' });
         expect(mapPromotionRevertError({ code: '42501', message: 'FINANCE_FORBIDDEN' })).toMatchObject({ status: 403, error: 'forbidden' });
         // S2: a deadlock or lock conflict with a save/close of the same shift is a retryable 409, not a 500.
-        for (const code of ['40P01', '40001', '55P03']) {
+        for (const code of ['40P01', '40001', 'PT409', '55P03']) {
             expect(mapPromotionRevertError({ code, message: 'deadlock detected' })).toEqual({
                 status: 409, error: 'conflict', code: 'promotion_revert_retry',
                 message: 'Смена сейчас сохраняется или закрывается. Попробуйте ещё раз.' });

@@ -26,7 +26,7 @@ test('does not collapse deliberate duplicate rows with distinct identities', asy
     await save(db, { items });
     expect(db.rpc.mock.calls[0][1].p_items).toEqual(items);
 });
-test.each([['42501', 403], ['40001', 409], ['22023', 400], ['22P02', 400], ['23514', 400], ['P0001', 500]])(
+test.each([['42501', 403], ['40001', 409], ['PT409', 409], ['22023', 400], ['22P02', 400], ['23514', 400], ['P0001', 500]])(
     'surfaces database rejection %s without fallback writes', async (code, statusCode) => {
         const db = client(); db.rpc.mockResolvedValue({ data: null, error: { code } });
         expect(await save(db)).toMatchObject({ ok: false, statusCode });
