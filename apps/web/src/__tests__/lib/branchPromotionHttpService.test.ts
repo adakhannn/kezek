@@ -64,6 +64,7 @@ describe('branchPromotionHttpService', () => {
             promotionId: 'promo-1',
             bizId,
             body: { title_ru: 'Updated' },
+            planDenial: expect.any(Function),
         });
         expect(response.status).toBe(200);
         expect(body.data).toEqual({ promotion: { id: 'promo-1' } });

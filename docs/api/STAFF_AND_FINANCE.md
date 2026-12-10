@@ -90,7 +90,7 @@ Resolver управления учитывает owner/admin/manager, super_admi
 
 В `data` входят `calendar` (`date`, `todayDate`, `timezone`, UTC `dayStart`/`dayEnd`, `dayHours`), `today`, `bookings`, `services`, `allShifts`, финансовые настройки и текущие расчёты, `isDayOff`, `stats`. Смена и позиции находятся в `data.today`, а не непосредственно в `data.shift`/`data.items`. `today.shift.ledger_revision` и полные items читаются одним invoker SQL JSON-снимком `read_staff_shift_snapshot` под caller RLS, без ограничения REST max_rows; пара shift.id/revision является основой Save/Close. Элементы `today.items` формируются в camelCase: `clientName`, `serviceName`, `serviceAmount`, `consumablesAmount`, `bookingId`, `createdAt` и `id`. Остальные вложенные структуры следует брать из указанного типа, не из старого JSON-примера.
 
-**Строки, записи и смена (волна 2a, 2026-12-16, поля добавлены, старые не менялись):** каждая позиция `today.items[]` дополнительно содержит `discountAmount` (скидка по акции или пакету, её оплачивает салон; доля мастера считается от `serviceAmount + discountAmount`), `tipAmount` (чаевые, 100% мастеру, вне оборота и процента) и `paymentMethod` (`cash` | `card` | `transfer` | `package`, по умолчанию `cash`). `today.shift` дополнительно содержит `discount_amount`, `tips_amount` и `auto_closed` (смену закрыл cron: «Закрыта автоматически — проверьте часы»). Каждая запись `bookings[]` получила `catalog_amount` — каталожную цену всех услуг записи по правилу `private.booking_catalog_amount` (середина `price_from..price_to`, округление до тыйына), а `bookings[].services` — `service_id`, `price_from`, `price_to` первой услуги. Приложению больше не нужно сопоставлять цену по русскому названию услуги. Цена строки с акцией или пакетом всё равно задаётся сервером при сохранении.
+**Строки, записи и смена (волна 2a, 2026-12-16, поля добавлены, старые не менялись):** каждая позиция `today.items[]` дополнительно содержит `discountAmount` (скидка по акции или пакету, её оплачивает салон; доля мастера считается от `serviceAmount + discountAmount`), `tipAmount` (чаевые, 100% мастеру, вне оборота и процента) и `paymentMethod` (`cash` | `card` | `transfer` | `package`, по умолчанию `cash`). `today.shift` дополнительно содержит `discount_amount`, `tips_amount` и `auto_closed` (смену закрыл cron: «Закрыта автоматически — проверьте часы»). Каждая запись `bookings[]` получила `catalog_amount` — каталожную цену всех услуг записи по правилу `private.booking_catalog_amount` (середина `price_from..price_to`, округление до тыйына), а `bookings[].services` — `service_id`, `price_from`, `price_to` первой услуги. Приложению больше не нужно сопоставлять цену по русскому названию услуги. Цена строки с акцией или пакетом всё равно задаётся сервером при сохранении. **С 2026-12-10 (акции, R11):** строка смены со скидкой (`discount_amount` > 0) дополнительно несёт `discount_source`: `package` — скидка по карте (пакет без цены продажи), `promotion` — скидка по акции (у записи есть снимок `promotion_applied`). Поле необязательное: его нет у строк без скидки и если записи прочитать не удалось.
 
 **Установленные ветки ошибок:**
 
@@ -645,7 +645,7 @@ Body — строгая `recordStaffPayoutSchema`:
 
 Успех: `data: { stats: StaffFinanceStatsPayload }`. Полная форма `stats` — тип **StaffFinanceStatsPayload** в [finance/types.ts](../../apps/web/src/lib/finance/types.ts) и объект `stats` в сервисе. Он включает `period`, `dateFrom`, `dateTo`, `staffName`, количества смен/клиентов, финансовые итоги, признаки гарантированной оплаты и `shifts` с snake_case финансовыми полями и `items`. Соседний тип `StaffFinanceStatsResponse` в том же файле описывает плоскую `stats`; фактический HTTP использует **data.stats**, поэтому этот response-тип не служит точным описанием wire-обёртки.
 
-**С 2026-12-16:** `totalAmount`, `totalMaster`, `totalSalon`, `totalConsumables`, `totalTopupAmount`, `totalBaseMasterShare` и другие итоги считаются только по **закрытым** сменам; добавлен `totalTips`. Открытые смены идут отдельно в `preliminary: { shifts, totalAmount, totalMaster, totalSalon, totalConsumables, totalTips, totalTopup }` («предварительно»). У смен в `shifts[]` новые поля `discount_amount`, `tips_amount`, `auto_closed`, у позиций — `discount_amount`, `tip_amount`, `payment_method`. `salon_share` может быть отрицательным: доплату до минимума салон платит из кассы.
+**С 2026-12-16:** `totalAmount`, `totalMaster`, `totalSalon`, `totalConsumables`, `totalTopupAmount`, `totalBaseMasterShare` и другие итоги считаются только по **закрытым** сменам; добавлен `totalTips`. Открытые смены идут отдельно в `preliminary: { shifts, totalAmount, totalMaster, totalSalon, totalConsumables, totalTips, totalTopup }` («предварительно»). У смен в `shifts[]` новые поля `discount_amount`, `tips_amount`, `auto_closed`, у позиций — `discount_amount`, `tip_amount`, `payment_method`. С 2026-12-10 у позиции со скидкой есть необязательный `discount_source` (`package` | `promotion`), как в `today.items[]`. `salon_share` может быть отрицательным: доплату до минимума салон платит из кассы.
 
 Ошибки: 400 validation от парсера даты; 500 internal при ошибке основного запроса смен. В Bearer-ветке id пути — явная карточка (заголовок, если есть, должен совпасть); отказы карточки — 400/403 как в «Карточка сотрудника», `UNAUTHORIZED`/auth-подобные исключения — 401, остальные — 500 (в том числе исключение неверного UUID этой ветки); manager-ветка неверный UUID передаёт в общую обёртку как 400. Дополняются явными 403/404 выше.
 
@@ -657,42 +657,55 @@ Body — строгая `recordStaffPayoutSchema`:
 
 ## Акции филиала
 
-Общий контекст четырёх операций — Manager wrapper. UUID пути проходят `getRouteParamUuid`; 400 для неверного UUID, 401/403 от manager wrapper и обработка непредвиденных исключений добавляются к ошибкам ниже. POST/PATCH выполняют `req.json()` без локального catch до manager wrapper: для синтаксически неверного JSON нет отдельной стабильной ветки 400, исключение классифицируется общей обёрткой по тексту.
+Правила пакета исправлений акций (решения от 10.12.2026, [миграция](../../supabase/migrations/20261226090400_promotions_fix_pack.sql)). Общий контекст пяти операций — Manager wrapper (владелец, админ или менеджер текущего бизнеса; Bearer или cookie), limiter `normal` у каждой. UUID пути проходят `getRouteParamUuid`. Тело читается после авторизации; неверный JSON — 400 validation «Проверьте данные акции» с `details: { field: "body", code: "invalid" }`.
 
-`PromotionBody`/`PromotionUpdateBody` — TypeScript-типы, а не строгие схемы. Объявленные типы акции: `free_after_n_visits`, `referral_free`, `referral_discount_50`, `birthday_discount`, `first_visit_discount`. Сервис не проверяет входное значение по полному enum; перечисление описывает ожидаемые значения, не подтверждает отказ HTTP на всех прочих.
+Поддерживаются только `free_after_n_visits` («каждый N-й визит в этом филиале — бесплатно») и `first_visit_discount` («скидка на первый визит в салон»). `birthday_discount`, `referral_free`, `referral_discount_50` остаются в enum для старых строк, но создать или изменить такую акцию нельзя — 400 «Этот тип акции пока недоступен», `details: { field: "promotion_type", code: "promotion_type_unavailable" }`; разрешено только выключить (`{ "is_active": false }`) или удалить. База их не применяет и клиентам не показывает. Список типов и проверка — `@shared-client/promotions` (общий для сайта и приложения).
+
+Ошибки проверки (400 validation, `details: { field, code }`):
+
+| field | code | Сообщение |
+| --- | --- | --- |
+| `promotion_type` | `promotion_type_unavailable` | «Этот тип акции пока недоступен» |
+| `params.visit_count` | `visit_count_invalid` | «Количество визитов — целое число от 2 до 1000» |
+| `params.discount_percent` | `discount_percent_invalid` | «Процент скидки — целое число от 1 до 100» |
+| `title_ru` | `required` | «Необходимо указать тип акции и заголовок» |
+| `title_*`, `description_*` | `too_long` | «Название — до 200 символов, описание — до 2000» |
+| `valid_from`, `valid_to` | `invalid_date`, `dates_order` | «Проверьте даты: начало акции не может быть позже окончания» |
+| `body`, `params`, `is_active` | `invalid` | «Проверьте данные акции» |
+
+Значений по умолчанию нет: пустой или нулевой процент — ошибка, а не 20 %, пустое N — ошибка, а не 7. В БД те же правила держит CHECK `branch_promotions_params_by_type_check`; если старая строка не проходит, расчёт визита её просто пропускает (никогда не ломает отметку визита или закрытие смены).
 
 ### POST `/api/dashboard/branches/[branchId]/promotions`
 
 <!-- api-contract: POST /api/dashboard/branches/[branchId]/promotions -->
 
-Создаёт акцию после проверки филиала в текущем бизнесе. Limiter — `normal`.
+Создаёт акцию в филиале текущего бизнеса. Сначала тариф: без функции «Акции» — 403 `plan_feature_required` (`details: { feature, required_plan, plan }`, тот же диалог тарифа на сайте и в приложении).
 
-| Body | Контракт реализации |
+| Body | Контракт |
 | --- | --- |
-| `promotion_type`, `title_ru` | Обязательны по truthiness; строгой проверки строк/длины нет |
-| `params` | Объект параметров, при falsy используется `{}` |
-| `params.visit_count` | Для `free_after_n_visits` требуется number >= 1; ключ **visit_count**, не `n_visits`; целочисленность не проверяется. Бесплатен каждый N-й оплаченный визит клиента в филиале: оплачиваемая бронь в счёт своих визитов не входит ([ENG-123](../../supabase/migrations/20261119120000_promotion_visits_exclude_priced_booking.sql)) |
-| `params.discount_percent` | Для `birthday_discount`/`first_visit_discount` требуется number от 1 до 100. Скидка за первый визит применяется, когда у клиента нет других оплаченных визитов в филиале |
-| `title_ky`, `title_en`, `description_ru`, `description_ky`, `description_en` | Необязательные локализованные строки; falsy превращается в null |
-| `is_active` | По умолчанию true, если поле отсутствует |
-| `valid_from`, `valid_to` | Необязательные строки/null; `toNormalizedDateString` берёт начало `YYYY-MM-DD` из даты/ISO, иначе null. Полный календарь и порядок границ этим helper не проверяются |
+| `promotion_type` | `free_after_n_visits` или `first_visit_discount` |
+| `params` | `{ "visit_count": 2..1000 }` (целое) или `{ "discount_percent": 1..100 }` (целое); сохраняется только ключ своего типа |
+| `title_ru` | Обязательна, до 200 символов после обрезки пробелов |
+| `title_ky`, `title_en` | Необязательны, до 200; пустая строка — null |
+| `description_ru`, `description_ky`, `description_en` | Необязательны, до 2000; пустая строка — null |
+| `is_active` | boolean, по умолчанию true |
+| `valid_from`, `valid_to` | `YYYY-MM-DD` (реальная дата) или null; начало не позже конца. Даты — календарные дни бизнеса |
 
-Успех: `data: { promotion }`, где promotion — возвращённая БД строка после `select('*')`. Поля `promotion_id` в корне нет. Ошибки: 404 not_found при ошибке/отсутствии филиала; 400 validation при перечисленных ручных проверках, иногда `details.field`; 500 internal при ошибке вставки; 429 от limiter и общие ошибки контекста/исключений.
-
-Пример тела, соответствующий ручной валидации:
+Успех: `data: { promotion }` — строка БД (`select('*')`, включая `deactivated_at`). Ошибки: 404 филиал не найден; 400 таблица выше; 403 тариф; 500 при ошибке вставки (текст БД только в логе).
 
 ```json
 {
   "promotion_type": "free_after_n_visits",
-  "title_ru": "Пятый визит бесплатно",
+  "title_ru": "Каждый пятый визит бесплатно",
+  "title_ky": "Ар бир бешинчи келүү акысыз",
   "params": { "visit_count": 5 },
   "is_active": true
 }
 ```
 
-Создание строки само по себе не подтверждает применение скидки к бронированиям: это справочник CRUD акции, механизм начисления здесь не проверялся.
+Как акция применяется к визиту — [docs/FINANCE_RULES.md](../FINANCE_RULES.md) и раздел «Акции» в [SYSTEM_FEATURES_DOCUMENTATION.md](../../SYSTEM_FEATURES_DOCUMENTATION.md).
 
-Источники: [route](../../apps/web/src/app/api/dashboard/branches/[branchId]/promotions/route.ts), [HTTP](../../apps/web/src/lib/branchPromotionsHttpService.ts), [service, PromotionBody и validatePromotionBody](../../apps/web/src/lib/branchPromotionsService.ts), [нормализация дат](../../apps/web/src/lib/dateUtils.ts).
+Источники: [route](../../apps/web/src/app/api/dashboard/branches/[branchId]/promotions/route.ts), [HTTP](../../apps/web/src/lib/branchPromotionsHttpService.ts), [service](../../apps/web/src/lib/branchPromotionsService.ts), [проверка](../../apps/web/src/lib/branchPromotionValidation.ts).
 
 ### GET `/api/dashboard/branches/[branchId]/promotions`
 
@@ -700,12 +713,10 @@ Body — строгая `recordStaffPayoutSchema`:
 
 | Часть | Контракт |
 | --- | --- |
-| Вход | UUID `branchId`; query-параметры не читаются |
-| Limiter | Нет в route |
-| Успех | `data: { promotions }`; массив строк `branch_promotions` с добавленным `usage_count`, сортировка created_at по убыванию |
-| Ошибки | 404 not_found при недоступном филиале; 500 internal при ошибке списка; общие ошибки контекста/UUID/исключений |
-
-Выбирает акции филиала и бизнеса без фильтра `is_active` и без пагинации. Для **каждой** акции запускается отдельный count в `client_promotion_usage` через `Promise.all`. Ошибка/отсутствующий count может превратиться в `usage_count: 0`; нулевой счётчик не доказывает отсутствие использований. API не принимает page/limit и не сообщает усечение серверным лимитом строк.
+| Вход | UUID `branchId`; query не читается |
+| Limiter | `normal` |
+| Успех | `data: { promotions }`: все строки `branch_promotions` филиала (активные, выключенные, скрытых типов) с `usage_count`, по `created_at` от новых |
+| Ошибки | 404 филиал не найден; 500 при ошибке списка или подсчёта использований (ноль больше не подставляется молча) |
 
 Источники: [route](../../apps/web/src/app/api/dashboard/branches/[branchId]/promotions/route.ts), [HTTP](../../apps/web/src/lib/branchPromotionsHttpService.ts), [listBranchPromotions](../../apps/web/src/lib/branchPromotionsService.ts).
 
@@ -715,14 +726,14 @@ Body — строгая `recordStaffPayoutSchema`:
 
 | Часть | Контракт |
 | --- | --- |
-| Вход | UUID `branchId`, `promotionId`; JSON с любым набором полей `PromotionUpdateBody` |
-| Limiter | Нет в route |
-| Успех | `data: { promotion }`, возвращённая строка БД |
-| Ошибки | 404 not_found при отсутствии/ошибке проверки акции с данным филиалом и бизнесом; 400 validation при ручных проверках параметров; 500 internal при ошибке update; общие ошибки контекста/UUID/JSON |
+| Вход | UUID `branchId`, `promotionId`; JSON с любым набором полей POST |
+| Limiter | `normal` |
+| Успех | `data: { promotion }`, обновлённая строка |
+| Ошибки | 404 акция не найдена в этом филиале и бизнесе; 400 таблица выше; 403 `plan_feature_required`; 500 при ошибке чтения или записи |
 
-Все поля POST-формы необязательны; изменяются только переданные поля. `params` заменяется целиком, не объединяется с прежним объектом. При переданных `promotion_type`/`params` проверяются только **присутствующие** `visit_count` или `discount_percent` по тем же диапазонам; смена типа не требует автоматически полного нового params. Непустой `title_ru`, строгий enum типа и непустой patch не проверяются сервисом. Локализованные необязательные строки при falsy становятся null; даты проходят ту же нормализацию, что в POST. Полная форма — `PromotionUpdateBody` в источнике.
+Тело сливается с текущей строкой и проверяется целиком: смена типа без параметров нового типа — 400; даты сверяются с сохранённой второй границей. Тариф проверяется, когда изменение включает акцию (`is_active` false → true) или меняет тип или параметры; тексты, даты и выключение доступны всегда. Выключение заполняет `deactivated_at`, включение очищает: визит, начавшийся до выключения, ещё получает акцию. Изменения касаются будущих расчётов; уже оплаченные визиты не меняются.
 
-Источники: [route](../../apps/web/src/app/api/dashboard/branches/[branchId]/promotions/[promotionId]/route.ts), [HTTP](../../apps/web/src/lib/branchPromotionHttpService.ts), [service и валидация PATCH](../../apps/web/src/lib/branchPromotionService.ts).
+Источники: [route](../../apps/web/src/app/api/dashboard/branches/[branchId]/promotions/[promotionId]/route.ts), [HTTP](../../apps/web/src/lib/branchPromotionHttpService.ts), [service](../../apps/web/src/lib/branchPromotionService.ts), [проверка](../../apps/web/src/lib/branchPromotionValidation.ts).
 
 ### DELETE `/api/dashboard/branches/[branchId]/promotions/[promotionId]`
 
@@ -730,14 +741,24 @@ Body — строгая `recordStaffPayoutSchema`:
 
 | Часть | Контракт |
 | --- | --- |
-| Вход | UUID обоих параметров пути; body/query не читаются |
-| Limiter | Нет в route |
-| Успех | Только `{"ok":true}` |
-| Ошибки | 404 not_found при отсутствии/ошибке проверки акции в данном филиале/бизнесе; 500 internal при ошибке delete; общие ошибки контекста/UUID/исключений |
+| Вход | UUID обоих параметров; body/query не читаются |
+| Limiter | `normal` |
+| Успех | `{"ok":true}`; если акцией уже пользовались — строка не удаляется, а выключается: `{"ok":true,"archived":true}` |
+| Ошибки | 404 акция не найдена; 500 «Не удалось выключить акцию» или ошибка удаления |
 
-После отдельной проверки принадлежности удаляется строка `branch_promotions` по ID. Сервис не делает soft delete и не проверяет отсутствие использований; поведение связанных FK/cascade зависит от фактической схемы БД и здесь не подтверждено. Повторный запрос после удаления обычно попадает в проверку not_found, а не обещает идемпотентный 200.
+Тариф не проверяется: удалить или выключить можно всегда. История использований (`client_promotion_usage`) сохраняется.
 
 Источники: [route](../../apps/web/src/app/api/dashboard/branches/[branchId]/promotions/[promotionId]/route.ts), [HTTP](../../apps/web/src/lib/branchPromotionHttpService.ts), [deleteBranchPromotion](../../apps/web/src/lib/branchPromotionService.ts).
+
+### POST `/api/dashboard/bookings/[id]/promotion/revert`
+
+<!-- api-contract: POST /api/dashboard/bookings/[id]/promotion/revert -->
+
+Отменяет ошибочно применённую акцию к записи (с 2026-12-10). Доступ — Manager wrapper, limiter `normal`; SQL `revert_promotion_use` (только service role) ещё раз проверяет, что актор — владелец, админ или менеджер бизнеса записи. Путь — UUID записи (`bookings.id`). Body — `{ reason }`, строка 3–500 символов после обрезки пробелов.
+
+Эффект: снимок акции с записи снимается, строка использования удаляется (копия снимка, кто и почему — в `promotion_use_reverts`); если визит есть в открытой смене, строке возвращается сумма до скидки, скидка строки обнуляется, итоги смены и доля мастера пересчитываются. Запись остаётся «Выполнено», акция к ней повторно не применяется. Визит в закрытой смене не трогается — сначала переоткройте смену.
+
+Успех — `data`: `{ bookingId, restoredAmount, shiftId }` (`shiftId` null, если строки смены нет). Ошибки: 400 «Укажите причину отмены акции — не короче 3 символов.» (`details.code: promotion_revert_reason_required`); 400 «Визит уже учтён в закрытой смене — сначала переоткройте смену.» (`promotion_revert_shift_closed`); 404 «К этой записи не применена акция» (`promotion_not_applied`, также для записи другого бизнеса); 403 «Отменять акции могут владелец и менеджеры бизнеса»; 429 limiter; 500 «Не удалось отменить акцию». Источники: [route](../../apps/web/src/app/api/dashboard/bookings/[id]/promotion/revert/route.ts), [service](../../apps/web/src/lib/promotionRevertService.ts), [SQL](../../supabase/migrations/20261226090400_promotions_fix_pack.sql).
 
 ## Управление сменами из дашборда
 

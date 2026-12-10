@@ -100,7 +100,8 @@ describe('/api/dashboard/branches/[branchId]/promotions', () => {
         const req = createMockRequest(`http://localhost/api/dashboard/branches/${branchId}/promotions`, {
             method: 'POST',
             body: {
-                promotion_type: 'referral_free',
+                promotion_type: 'first_visit_discount',
+                params: { discount_percent: 10 },
                 title_ru: 'Promo',
             },
         });

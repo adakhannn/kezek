@@ -2,6 +2,7 @@ import type { SupabaseClient } from '@supabase/supabase-js';
 
 import { databaseErrorMessage } from '@/lib/apiErrorHandler';
 import { loadBusinessTimeZone } from '@/lib/businessTimeZone';
+import { readDiscountSources, withDiscountSource } from '@/lib/finance/discountSource';
 import { readStaffHistory } from '@/lib/finance/staffHistory';
 import { logError } from '@/lib/log';
 import { explicitSchedulingEnabled } from '@/lib/scheduling/config';
@@ -59,7 +60,7 @@ export async function runStaffShiftToday({
         return { ok: false, status: 500, error: 'internal', message: 'Incomplete shift ledger snapshot' };
     }
     const shift = shiftWithItems ? { ...shiftWithItems } : null;
-    const items = shiftWithItems?.staff_shift_items ?? [];
+    const rawItems = shiftWithItems?.staff_shift_items ?? [];
     if (shift) delete shift.staff_shift_items;
 
     if (shiftError) {
@@ -72,6 +73,8 @@ export async function runStaffShiftToday({
         };
     }
 
+    // R11: whose discount a line carries (a discount card or a promotion); optional, additive.
+    const items = withDiscountSource(rawItems, await readDiscountSources(supabase, bizId, rawItems));
     const todayBookings = await loadTodayBookings({ supabase, staffId, ymd });
     const availableServices = await loadAvailableServices({ supabase, staffId });
     const currentWork = calculateCurrentWork({ shift, hourlyRate, now });

@@ -210,5 +210,10 @@ export const serverStaffRu = {
     'server.staff.packageRevertReasonRequired': 'Укажите причину отмены — не короче 3 символов.',
     'server.staff.packageUseShiftClosed': 'Визит уже учтён в закрытой смене — отменить списание нельзя.',
     'server.staff.packageRevertFailed': 'Не удалось отменить списание визита',
+    'server.staff.promotionNotApplied': 'К этой записи не применена акция',
+    'server.staff.promotionRevertReasonRequired': 'Укажите причину отмены акции — не короче 3 символов.',
+    'server.staff.promotionRevertShiftClosed': 'Визит уже учтён в закрытой смене — сначала переоткройте смену.',
+    'server.staff.promotionRevertForbidden': 'Отменять акции могут владелец и менеджеры бизнеса',
+    'server.staff.promotionRevertFailed': 'Не удалось отменить акцию',
     'server.staff.shiftPricingChanged': 'Цена по записи изменилась — проверьте сумму и закройте снова.',
 } as const;

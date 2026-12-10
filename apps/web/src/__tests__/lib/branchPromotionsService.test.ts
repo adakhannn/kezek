@@ -89,8 +89,8 @@ describe('branchPromotionsService', () => {
             ok: false,
             status: 400,
             error: 'validation',
-            message: 'Количество визитов должно быть больше 0',
-            details: { field: 'params.visit_count' },
+            message: 'Количество визитов — целое число от 2 до 1000',
+            details: { field: 'params.visit_count', code: 'visit_count_invalid' },
         });
         expect(admin.from).toHaveBeenCalledTimes(1);
     });

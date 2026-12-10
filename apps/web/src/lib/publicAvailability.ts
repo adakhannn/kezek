@@ -8,6 +8,7 @@ import {
     type AvailabilityWindow,
     type HoursInterval,
 } from '@shared-client/availability';
+import { businessLocalDate, isSupportedPromotionType, validatePromotionTypeParams } from '@shared-client/promotions';
 import { isSpecialtySlug, type SpecialtySlug } from '@shared-client/rankings';
 import { resolveBusinessTimeZone } from '@shared-client/timezone';
 
@@ -264,7 +265,7 @@ function parseHours(value: unknown): HoursInterval[] {
 // ---------- GET /api/public/availability ----------
 
 export type NearestStart = { day: string; startAt: string };
-export type BranchAvailability =
+export type BranchAvailability = (
     | {
           branchId: string;
           status: 'ok';
@@ -275,7 +276,9 @@ export type BranchAvailability =
           freeCount: number;
           nearest: NearestStart | null;
       }
-    | { branchId: string; status: 'unavailable'; hours: HoursInterval[]; window: AvailabilityWindow };
+    | { branchId: string; status: 'unavailable'; hours: HoursInterval[]; window: AvailabilityWindow })
+    /** Promotions fix pack R12: this branch has a promotion a client can get today (optional, additive). */
+    & { hasPromotion?: boolean };
 
 export type BusinessAvailability = {
     bizId: string;
@@ -337,7 +340,7 @@ export async function loadPublicAvailability({
         branchIds.length
             ? db.from('branch_working_hours').select('branch_id, intervals').in('branch_id', branchIds).eq('day_of_week', weekdayOf(query.day))
             : Promise.resolve({ data: [], error: null }),
-        db.from('branch_promotions').select('biz_id, branch_id, valid_from, valid_to').in('biz_id', bizIds).eq('is_active', true),
+        db.from('branch_promotions').select('biz_id, branch_id, promotion_type, params, valid_from, valid_to').in('biz_id', bizIds).eq('is_active', true),
     ]);
     if (hoursRead.error) return { ok: false, status: 500, error: 'internal', message: AVAILABILITY_MESSAGES.loadFailed, cause: hoursRead.error };
     const hoursByBranch = new Map<string, HoursInterval[]>();
@@ -347,12 +350,19 @@ export async function loadPublicAvailability({
     // A failed promotions read only hides the flag.
     if (promotionsRead.error) logWarn('PublicAvailability', 'Promotions read failed', promotionsRead.error);
     const activeBranchIds = new Set(activeBranches.map((branch) => branch.id));
-    const promoBiz = new Set(
-        ((promotionsRead.error ? [] : promotionsRead.data ?? []) as Array<{ biz_id: string; branch_id: string; valid_from: string | null; valid_to: string | null }>)
-            .filter((row) => activeBranchIds.has(row.branch_id)
-                && (!row.valid_from || row.valid_from <= today) && (!row.valid_to || row.valid_to >= today))
-            .map((row) => row.biz_id),
+    // R1/R6/R12: only the two supported types with valid params, on the business-local day, per branch.
+    const bizTz = new Map(businesses.map((row) => [row.id, resolveBusinessTimeZone(row.tz)]));
+    const promoBranches = new Set(
+        ((promotionsRead.error ? [] : promotionsRead.data ?? []) as Array<{ biz_id: string; branch_id: string; promotion_type: string; params: unknown; valid_from: string | null; valid_to: string | null }>)
+            .filter((row) => {
+                if (!activeBranchIds.has(row.branch_id) || !isSupportedPromotionType(row.promotion_type)) return false;
+                if (validatePromotionTypeParams(row.promotion_type, row.params)) return false;
+                const localDay = businessLocalDate(bizTz.get(row.biz_id) ?? AVAILABILITY_CALENDAR_TZ, now);
+                return (!row.valid_from || row.valid_from <= localDay) && (!row.valid_to || row.valid_to >= localDay);
+            })
+            .map((row) => row.branch_id),
     );
+    const promoBiz = new Set(activeBranches.filter((branch) => promoBranches.has(branch.id)).map((branch) => branch.biz_id));
 
     const tzByBiz = new Map(businesses.map((row) => [row.id, resolveBusinessTimeZone(row.tz)]));
     const lookaheadDays = Math.min(AVAILABILITY_LOOKAHEAD_DAYS, 1 + daysBetween(query.day, addDays(today, AVAILABILITY_LOOKAHEAD_DAYS - 1)));
@@ -389,7 +399,7 @@ export async function loadPublicAvailability({
                 if (result && !result.ok) {
                     logWarn('PublicAvailability', 'Branch availability failed', { branchId: branch.id, kind: result.kind, error: result.error });
                 }
-                return { branchId: branch.id, status: 'unavailable', hours, window };
+                return { branchId: branch.id, status: 'unavailable', hours, window, hasPromotion: promoBranches.has(branch.id) };
             }
             const starts = result.rows.filter((row) => row.start_at).map((row) => ({ day: row.day, startAt: normalizeInstant(row.start_at as string) }));
             const dayStarts = [...new Set(starts.filter((start) => start.day === query.day).map((start) => start.startAt))];
@@ -403,6 +413,7 @@ export async function loadPublicAvailability({
                 mask: buildAvailabilityMask(dayStarts, window, query.day, tz),
                 freeCount: dayStarts.length,
                 nearest: first,
+                hasPromotion: promoBranches.has(branch.id),
             };
         });
         const nearest = branches.reduce<BusinessAvailability['nearest']>((best, branch) => {

@@ -210,5 +210,10 @@ export const serverStaffKy = {
     'server.staff.packageRevertReasonRequired': 'Жокко чыгаруунун себебин жазыңыз — 3 белгиден кем эмес.',
     'server.staff.packageUseShiftClosed': 'Визит жабылган сменада эсепке алынган — эсептен чыгарууну жокко чыгарууга болбойт.',
     'server.staff.packageRevertFailed': 'Визиттин эсептен чыгарылышын жокко чыгаруу мүмкүн болгон жок',
+    'server.staff.promotionNotApplied': 'Бул жазылууга акция колдонулган эмес',
+    'server.staff.promotionRevertReasonRequired': 'Акцияны жокко чыгаруунун себебин жазыңыз — 3 белгиден кем эмес.',
+    'server.staff.promotionRevertShiftClosed': 'Келүү жабык сменада эсептелген — адегенде сменаны кайра ачыңыз.',
+    'server.staff.promotionRevertForbidden': 'Акцияларды бизнестин ээси жана менеджерлери гана жокко чыгара алат',
+    'server.staff.promotionRevertFailed': 'Акцияны жокко чыгаруу мүмкүн болгон жок',
     'server.staff.shiftPricingChanged': 'Жазылуунун баасы өзгөрдү — сумманы текшерип, кайра жабыңыз.',
 } as const;

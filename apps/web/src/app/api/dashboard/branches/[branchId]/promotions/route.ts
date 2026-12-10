@@ -6,7 +6,10 @@ export const dynamic = 'force-dynamic';
 export const runtime = 'nodejs';
 
 export async function GET(req: Request, context: unknown) {
-    return withErrorHandler('BranchPromotions', async () => runListBranchPromotionsHttp(req, context));
+    return withRateLimit(req, RateLimitConfigs.normal, () =>
+        withErrorHandler('BranchPromotions', async () => runListBranchPromotionsHttp(req, context)),
+        "/api/dashboard/branches/[branchId]/promotions",
+    );
 }
 
 export async function POST(req: Request, context: unknown) {

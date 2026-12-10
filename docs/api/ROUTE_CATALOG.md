@@ -2,11 +2,11 @@
 
 Статус: автоматически построенная карта исходников. Генератор читает TypeScript AST и локальные re-export; приложение и handlers не выполняются.
 
-В текущем дереве: **317 route-файлов, 384 явных METHOD/path**. Автоматические HEAD/OPTIONS framework не добавляются; middleware, rewrites и доступность deployment этой картой не проверяются.
+В текущем дереве: **318 route-файлов, 385 явных METHOD/path**. Автоматические HEAD/OPTIONS framework не добавляются; middleware, rewrites и доступность deployment этой картой не проверяются.
 
 Для каждой пары есть один api-contract marker в тематическом справочнике. Это контроль полноты навигации; факты контракта сверены чтением исходников, runtime NOT_RUN.
 
-Контрольная сумма 818 исходных файлов (routes и явно связанные из справочников TS/JS/SQL/config): `29ab7e7fed7bf727a44e9d8027610d43578abd163145e6244ca103219b283d06`. Изменение этих файлов требует повторной сверки затронутого описания перед обновлением каталога. Транзитивные зависимости без прямой ссылки этим fingerprint не охвачены.
+Контрольная сумма 820 исходных файлов (routes и явно связанные из справочников TS/JS/SQL/config): `4b2b6534989cc9708159c21247df29b86d141a2d9fb7645c068e36797f4b8916`. Изменение этих файлов требует повторной сверки затронутого описания перед обновлением каталога. Транзитивные зависимости без прямой ссылки этим fingerprint не охвачены.
 
 [Руководство API](../../API_DOCUMENTATION.md) объясняет границы контрактов. Колонка «Делегирование» содержит вызванные из route функции с префиксом run и re-export; это указатель чтения, не полный граф вызовов или доказательство авторизации.
 
@@ -170,6 +170,7 @@
 | `/api/dashboard/billing/online-staff` | POST | [route](../../apps/web/src/app/api/dashboard/billing/online-staff/route.ts) | [runBillingOnlineStaffHttp](../../apps/web/src/lib/billing/billingDashboardHttpService.ts) | [справочник](BUSINESS_WORKFLOWS.md) |
 | `/api/dashboard/billing/resume-renewal` | POST | [route](../../apps/web/src/app/api/dashboard/billing/resume-renewal/route.ts) | [runBillingRenewalHttp](../../apps/web/src/lib/billing/billingDashboardHttpService.ts) | [справочник](BUSINESS_WORKFLOWS.md) |
 | `/api/dashboard/billing` | GET | [route](../../apps/web/src/app/api/dashboard/billing/route.ts) | [runBillingOverviewHttp](../../apps/web/src/lib/billing/billingDashboardHttpService.ts) | [справочник](BUSINESS_WORKFLOWS.md) |
+| `/api/dashboard/bookings/[id]/promotion/revert` | POST | [route](../../apps/web/src/app/api/dashboard/bookings/[id]/promotion/revert/route.ts) | [runRevertPromotionUseHttp](../../apps/web/src/lib/promotionRevertService.ts) | [справочник](STAFF_AND_FINANCE.md) |
 | `/api/dashboard/branches/[branchId]/promotions/[promotionId]` | PATCH, DELETE | [route](../../apps/web/src/app/api/dashboard/branches/[branchId]/promotions/[promotionId]/route.ts) | [runDeleteBranchPromotionHttp, runUpdateBranchPromotionHttp](../../apps/web/src/lib/branchPromotionHttpService.ts) | [справочник](STAFF_AND_FINANCE.md) |
 | `/api/dashboard/branches/[branchId]/promotions` | GET, POST | [route](../../apps/web/src/app/api/dashboard/branches/[branchId]/promotions/route.ts) | [runCreateBranchPromotionHttp, runListBranchPromotionsHttp](../../apps/web/src/lib/branchPromotionsHttpService.ts) | [справочник](STAFF_AND_FINANCE.md) |
 | `/api/dashboard/branches/[branchId]` | GET | [route](../../apps/web/src/app/api/dashboard/branches/[branchId]/route.ts) | [runBranchForEditHttp](../../apps/web/src/lib/dashboardCatalogReadHttpService.ts) | [справочник](BUSINESS_WORKFLOWS.md) |

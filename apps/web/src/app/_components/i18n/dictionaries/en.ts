@@ -36,6 +36,7 @@ import { monthPickerEn } from './monthPicker.en';
 import { networkCheckEn } from './networkCheck.en';
 import { notificationsEn } from './notifications.en';
 import { pricingEn } from './pricing.en';
+import { promotionEn } from './promotion.en';
 import { ratingsEn } from './ratings.en';
 import { returnRemindersEn } from './returnReminders.en';
 import { scheduleFormEn } from './scheduleForm';
@@ -93,5 +94,6 @@ export const en: Translations = Object.assign(
     suppliesEn,
     manageSuppliesEn,
     favoritesEn,
+    promotionEn,
     returnRemindersEn,
 );

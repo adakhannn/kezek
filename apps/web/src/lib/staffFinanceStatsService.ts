@@ -4,6 +4,7 @@ import { sumMoney } from '@core-domain/finance/money';
 import { calculateBaseShares } from '@core-domain/finance/shares';
 
 import { publicErrorMessage } from '@/lib/apiErrorHandler';
+import { readDiscountSources, withDiscountSource } from '@/lib/finance/discountSource';
 import { previewOpenShift } from '@/lib/finance/openShiftPreview';
 import { readFinanceReport, readFinanceReportToday, type FinanceReport, type ReportClient } from '@/lib/finance/reportSnapshot';
 import type { StaffFinanceStatsPeriod, StaffFinanceStatsShiftItem } from '@/lib/finance/types';
@@ -106,7 +107,9 @@ export async function runStaffFinanceStats({
         return { ok: false, status: 500, error: 'internal', message: publicErrorMessage(error, 'Не удалось получить финансовую статистику') };
     }
     const finalShifts = report.shifts;
-    const shiftItemsMap: Record<string, StaffFinanceStatsShiftItem[]> = Object.fromEntries(finalShifts.map(shift => [shift.id, shift.items]));
+    // R11: a discounted line says whose discount it is (discount_source, optional).
+    const discountSources = await readDiscountSources(admin, bizId, finalShifts.flatMap((shift) => shift.items));
+    const shiftItemsMap: Record<string, StaffFinanceStatsShiftItem[]> = Object.fromEntries(finalShifts.map(shift => [shift.id, withDiscountSource(shift.items, discountSources)]));
 
     const mappedShifts = finalShifts.map((shift) => mapShiftForStats({ shift, shiftItemsMap }));
 
@@ -337,6 +340,7 @@ function mapShiftForStats({
             service_amount: item.service_amount,
             consumables_amount: item.consumables_amount,
             discount_amount: Number(item.discount_amount ?? 0),
+            ...(item.discount_source ? { discount_source: item.discount_source } : {}),
             tip_amount: Number(item.tip_amount ?? 0),
             payment_method: isShiftPaymentMethod(item.payment_method) ? item.payment_method : 'cash',
             note: item.note || null,

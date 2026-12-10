@@ -36,6 +36,7 @@ import { monthPickerRu } from './monthPicker.ru';
 import { networkCheckRu } from './networkCheck.ru';
 import { notificationsRu } from './notifications.ru';
 import { pricingRu } from './pricing.ru';
+import { promotionRu } from './promotion.ru';
 import { ratingsRu } from './ratings.ru';
 import { returnRemindersRu } from './returnReminders.ru';
 import { scheduleFormRu } from './scheduleForm';
@@ -93,5 +94,6 @@ export const ru: Translations = Object.assign(
     suppliesRu,
     manageSuppliesRu,
     favoritesRu,
+    promotionRu,
     returnRemindersRu,
 );

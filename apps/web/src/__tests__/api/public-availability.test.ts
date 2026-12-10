@@ -76,8 +76,11 @@ const baseTables = (): Record<string, Result> => ({
     },
     branch_promotions: {
         data: [
-            { biz_id: BIZ_A, branch_id: BRANCH_A1, valid_from: '2026-12-01', valid_to: null },
-            { biz_id: BIZ_B, branch_id: BRANCH_B1, valid_from: null, valid_to: '2026-12-01' },
+            { biz_id: BIZ_A, branch_id: BRANCH_A1, promotion_type: 'free_after_n_visits', params: { visit_count: 5 }, valid_from: '2026-12-01', valid_to: null },
+            // R1/R12: a hidden type and a row with invalid params never mark a branch.
+            { biz_id: BIZ_A, branch_id: BRANCH_A2, promotion_type: 'birthday_discount', params: { discount_percent: 10 }, valid_from: null, valid_to: null },
+            { biz_id: BIZ_A, branch_id: BRANCH_A2, promotion_type: 'first_visit_discount', params: { discount_percent: 0 }, valid_from: null, valid_to: null },
+            { biz_id: BIZ_B, branch_id: BRANCH_B1, promotion_type: 'first_visit_discount', params: { discount_percent: 10 }, valid_from: null, valid_to: '2026-12-01' },
         ],
         error: null,
     },
@@ -136,6 +139,8 @@ describe('GET /api/public/availability', () => {
         const [b, a] = body.data.businesses;
         expect(a.hasPromotion).toBe(true);
         expect(b.hasPromotion).toBe(false); // ended before today
+        // R12: the badge is per branch.
+        expect(a.branches.map((branch: { branchId: string; hasPromotion: boolean }) => [branch.branchId, branch.hasPromotion])).toEqual([[BRANCH_A1, true], [BRANCH_A2, false]]);
         expect(a.tz).toBe('Asia/Bishkek');
         expect(b.tz).toBe('Asia/Bishkek'); // NULL tz → default
 
@@ -192,7 +197,7 @@ describe('GET /api/public/availability', () => {
         const body = await response.json();
         expect(response.status).toBe(200);
         const a1 = body.data.businesses[0].branches.find((branch: { branchId: string }) => branch.branchId === BRANCH_A1);
-        expect(a1).toEqual({ branchId: BRANCH_A1, status: 'unavailable', hours: [{ start: '09:00', end: '20:00' }], window: { start: '09:00', end: '20:00' } });
+        expect(a1).toEqual({ branchId: BRANCH_A1, status: 'unavailable', hours: [{ start: '09:00', end: '20:00' }], window: { start: '09:00', end: '20:00' }, hasPromotion: true });
         expect(body.data.businesses[1].branches[0]).toMatchObject({ status: 'ok', freeCount: 1 });
     });
 

@@ -132,6 +132,8 @@ export const financeEn = {
     'finance.topup.owner': 'Top-up to the minimum (from the salon cash)',
     'finance.discount': 'Promotion discounts (paid by the salon)',
     'finance.discountLine': 'Promotion discount: {amount}, paid by the salon',
+    'finance.discountLineCard': 'Card discount: {amount}, paid by the salon',
+    'finance.benefitOnSave': 'A promotion or card discount, if due, is computed when you save',
     'finance.autoClosed': 'Closed automatically — check the hours',
     'finance.autoClosedHint': 'The master didn\'t close the shift, so the system closed it. Check the hours and correct them if needed.',
     'finance.autoClosedHintMaster': 'The shift wasn\'t closed in time, so the system closed it. If the hours are wrong, tell the owner.',

@@ -20,6 +20,8 @@ export type StaffFinanceStatsShiftItem = {
     discount_amount?: number | null;
     tip_amount?: number | null;
     payment_method?: string | null;
+    /** Promotions fix pack R11: whose discount it is; present only on discounted lines whose booking was read. */
+    discount_source?: 'package' | 'promotion';
 };
 
 export type StaffFinanceStatsShift = {
