@@ -32,6 +32,9 @@ module.exports = {
         '^@core-domain/(.*)$': '<rootDir>/../../packages/core-domain/src/$1',
     },
     testEnvironment: 'node',
+    // On GitHub Actions a failed test also becomes a check-run annotation (file, line, message), which the
+    // public API shows without access to the job log.
+    reporters: process.env.GITHUB_ACTIONS ? ['default', 'github-actions'] : ['default'],
     globals: {
         'ts-jest': {
             tsconfig: {

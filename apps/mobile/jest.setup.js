@@ -6,6 +6,37 @@
 
 require('@testing-library/jest-native/extend-expect');
 
+// A failed `expect(screen.queryByTestId(...)).toBeNull()` prints the element it received. A test
+// instance carries its React fiber (`_fiber`: parents, children, props, hooks state), and pretty-format
+// walked that whole graph — 100+ ms per failed poll on a small tree, far more on a screen. Inside
+// `waitFor` every poll fails until the UI settles, so that formatting starved the event loop: the
+// query result and the re-render the test waits for landed late and the 1 s `waitFor` (or the 5 s
+// test) ran out on a slower CI runner. The matcher messages now print a host-like element instead:
+// `<View testID="favorite-item-…" />` — the assertion itself is unchanged.
+{
+    const React = require('react');
+    const TestRenderer = require('react-test-renderer');
+    let probe;
+    TestRenderer.act(() => {
+        probe = TestRenderer.create(React.createElement('View'));
+    });
+    const instanceProto = Object.getPrototypeOf(probe.root);
+    TestRenderer.act(() => probe.unmount());
+    const TEST_JSON = Symbol.for('react.test.json');
+    const SHOWN_PROPS = ['testID', 'nativeID', 'accessibilityLabel', 'accessibilityRole'];
+    Object.defineProperty(instanceProto, 'toJSON', {
+        configurable: true,
+        value() {
+            const type = typeof this.type === 'string' ? this.type : this.type?.displayName ?? this.type?.name ?? 'Unknown';
+            const props = {};
+            for (const key of SHOWN_PROPS) if (this.props?.[key] != null) props[key] = this.props[key];
+            const text = this.props?.children;
+            const children = typeof text === 'string' || typeof text === 'number' ? [String(text)] : null;
+            return { $$typeof: TEST_JSON, type, props, children };
+        },
+    });
+}
+
 // Every network result in unit tests must be explicit; never call a real provider.
 global.fetch = jest.fn(async () => {
     throw new Error('Unmocked network request in mobile unit test');
