@@ -95,15 +95,25 @@ test('the cash report shows the «Без филиала» entry, the tips split 
 
 test('selling a priced package asks how it was paid and sends the method', async () => {
     const plan = { id: 'plan-1', name_ru: '3 визита', visit_count: 3, validity_days: 30, discount_type: 'percent', discount_value: 0, price: 1000, is_active: true };
-    const fetchMock = jest.fn()
-        .mockResolvedValueOnce(answer({ plans: [plan] }))
-        .mockResolvedValueOnce(answer({ package: { id: 'pkg-1' } }));
+    // Two branches of the business, the plan is for both: the seller must pick the sale branch.
+    const fetchMock = jest.fn(async (url: string) => {
+        if (url.includes('/branches/')) return { ok: true, json: async () => ({ ok: true, data: [{ id: 'b-1', name: 'Центр' }, { id: 'b-2', name: 'Юг' }] }) };
+        if (url.includes('visit-package-plans')) return answer({ plans: [plan] });
+        return answer({ package: { id: 'pkg-1' } });
+    });
     global.fetch = fetchMock as never;
+    const saleCalls = () => fetchMock.mock.calls.filter(([url]) => String(url).includes('/clients/')) as unknown as Array<[string, { body: string }]>;
     Object.defineProperty(globalThis, 'crypto', { configurable: true, value: { randomUUID: () => '66666666-6666-4666-8666-666666666666' } });
     render(<SellVisitPackageModal isOpen onClose={jest.fn()} clientId="client-1" clientName="Айжан" />);
-    expect(await screen.findByRole('option', { name: '3 визита — Визиты: 3, Срок (дней): 30, Цена: 1000' })).toBeTruthy();
+    expect(await screen.findByRole('option', { name: /^3 визита — Визиты: 3, Срок \(дней\): 30, Цена: 1.000 сом$/ })).toBeTruthy();
+    await screen.findByRole('option', { name: 'Юг' });
     fireEvent.change(screen.getByLabelText('Как оплатили'), { target: { value: 'card' } });
+    // Without a branch the sale is not sent.
     fireEvent.click(screen.getByRole('button', { name: 'Продать пакет' }));
-    await waitFor(() => expect(fetchMock).toHaveBeenCalledTimes(2));
-    expect(JSON.parse(fetchMock.mock.calls[1][1].body)).toEqual({ plan_id: 'plan-1', payment_method: 'card' });
+    expect(await screen.findByText('Выберите филиал продажи', { selector: ':not(option)' })).toBeTruthy();
+    expect(saleCalls()).toHaveLength(0);
+    fireEvent.change(screen.getByDisplayValue('Выберите филиал продажи'), { target: { value: 'b-2' } });
+    fireEvent.click(screen.getByRole('button', { name: 'Продать пакет' }));
+    await waitFor(() => expect(saleCalls()).toHaveLength(1));
+    expect(JSON.parse(saleCalls()[0][1].body)).toEqual({ plan_id: 'plan-1', payment_method: 'card', branch_id: 'b-2', expected_price: 1000 });
 });

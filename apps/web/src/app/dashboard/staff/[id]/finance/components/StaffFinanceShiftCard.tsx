@@ -9,6 +9,7 @@ import { PlanUpgradeNotice } from '@/components/billing/PlanUpgradeNotice';
 import { planUpgradeFromPayload, type PlanUpgradeInfo } from '@/lib/billing/planUpgrade';
 import { bookingCountForm } from '@/lib/bookingCountForm';
 import { formatHours, formatMoney } from '@/lib/finance/financeFormat';
+import { shiftLineBenefitLabel } from '@/lib/finance/shiftLineLabel';
 import type { StaffFinanceStatsShift } from '@/lib/finance/types';
 import { logError } from '@/lib/log';
 
@@ -263,12 +264,10 @@ export function StaffFinanceShiftCard({
                                                 </td>
                                                 <td className="px-3 py-2 text-[var(--text-secondary)]">
                                                     {item.service_name || '—'}
-                                                    {Number(item.discount_amount ?? 0) > 0 ? (
+                                                    {shiftLineBenefitLabel({ discountAmount: item.discount_amount, discountSource: item.discount_source, benefitKind: item.benefit_kind, benefitName: item.benefit_name, benefitNameKy: item.benefit_name_ky, benefitNameEn: item.benefit_name_en, packageAmount: item.package_amount, serviceAmount: item.service_amount }, locale, t) ? (
                                                         // R11: whose discount it is; R7: a promotion applied by mistake can be undone on an open shift.
                                                         <span className="mt-0.5 block text-xs text-[var(--text-muted)]" data-testid="shift-line-discount">
-                                                            {(item.discount_source === 'package'
-                                                                ? t('finance.discountLineCard', 'Скидка по карте: {amount} — оплачивает салон')
-                                                                : t('finance.discountLine', 'Скидка по акции: {amount} — оплачивает салон')).replace('{amount}', formatMoney(Number(item.discount_amount), locale, t))}
+                                                            {shiftLineBenefitLabel({ discountAmount: item.discount_amount, discountSource: item.discount_source, benefitKind: item.benefit_kind, benefitName: item.benefit_name, benefitNameKy: item.benefit_name_ky, benefitNameEn: item.benefit_name_en, packageAmount: item.package_amount, serviceAmount: item.service_amount }, locale, t)}
                                                         </span>
                                                     ) : null}
                                                     {shift.status === 'open' && item.discount_source === 'promotion' && item.booking_id ? (

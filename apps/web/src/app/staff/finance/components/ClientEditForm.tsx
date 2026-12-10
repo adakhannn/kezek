@@ -10,7 +10,7 @@ import { validateShiftItem } from '../utils/validation';
 import { useLanguage } from '@/app/_components/i18n/LanguageProvider';
 import { useBusinessTimeZone } from '@/components/BusinessTimeZoneContext';
 import { AlertBanner } from '@/components/ui/AlertBanner';
-import { formatMoney } from '@/lib/finance/financeFormat';
+import { shiftLineBenefitLabel } from '@/lib/finance/shiftLineLabel';
 
 /** A line paid by a visit package is set by the server (the benefit), never chosen by hand. */
 const MANUAL_PAYMENT_METHODS = ['cash', 'card', 'transfer'] as const;
@@ -45,6 +45,16 @@ function ClientEditFormInner({
     const tz = useBusinessTimeZone();
     const { t, locale } = useLanguage();
     const tr = t as (key: string, fallback: string) => string;
+    const benefitLabel = shiftLineBenefitLabel({
+        discountAmount: item.discountAmount,
+        discountSource: item.discountSource,
+        benefitKind: item.benefitKind,
+        benefitName: item.benefitName,
+        benefitNameKy: item.benefitNameKy,
+        benefitNameEn: item.benefitNameEn,
+        packageAmount: item.packageAmount,
+        serviceAmount: item.serviceAmount,
+    }, locale, tr);
     // FINANCE_RULES: once saved, a booking row keeps its booking (the server rejects a relink or a
     // removal with SHIFT_BOOKING_ROW_LOCKED). The booking the row had when the form opened is the saved one.
     const [savedBookingId] = useState<string | null>(() => (item.id ? item.bookingId ?? null : null));
@@ -497,12 +507,10 @@ function ClientEditFormInner({
                         />
                     </div>
 
-                    {Number(item.discountAmount ?? 0) > 0 && (
-                        // R11: a discount card's discount is named as such; a promotion's (or an unknown source) as a promotion.
+                    {benefitLabel && (
+                        // R11 + visit packages fix pack: «Скидка по клубной карте «План»», «Визит по пакету «План»» or a promotion.
                         <p className="text-xs text-gray-600 dark:text-gray-300" data-testid="shift-item-discount">
-                            {(item.discountSource === 'package'
-                                ? t('finance.discountLineCard', 'Скидка по карте: {amount} — оплачивает салон')
-                                : t('finance.discountLine', 'Скидка по акции: {amount} — оплачивает салон')).replace('{amount}', formatMoney(Number(item.discountAmount), locale, tr))}
+                            {benefitLabel}
                         </p>
                     )}
                     {isOpen && !isReadOnly && !item.id && item.bookingId && (
@@ -582,6 +590,9 @@ export const ClientEditForm = memo(ClientEditFormInner, (prevProps: ClientEditFo
         prevProps.item.tipAmount === nextProps.item.tipAmount &&
         prevProps.item.discountAmount === nextProps.item.discountAmount &&
         prevProps.item.discountSource === nextProps.item.discountSource &&
+        prevProps.item.benefitKind === nextProps.item.benefitKind &&
+        prevProps.item.benefitName === nextProps.item.benefitName &&
+        prevProps.item.packageAmount === nextProps.item.packageAmount &&
         prevProps.item.createdAt === nextProps.item.createdAt &&
         prevProps.idx === nextProps.idx &&
         prevProps.isOpen === nextProps.isOpen &&

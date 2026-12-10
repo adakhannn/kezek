@@ -99,13 +99,20 @@ export default function VisitPackagePlanForm({ initial, branches, services }: Pr
                 setSaving(false);
                 return;
             }
-            if (form.discount_type === 'percent' && form.discount_value > 100) {
-                setErr(t('dashboard.visitPackages.form.error.percentMax', 'При типе «Процент» значение не должно превышать 100'));
+            const prepaid = form.price != null;
+            if (!prepaid && form.discount_type === 'percent' && !(form.discount_value >= 1 && form.discount_value <= 100)) {
+                setErr(t('ops.packages.form.error.percentRange', 'Скидка в процентах: от 1 до 100'));
                 setSaving(false);
                 return;
             }
-            if (form.discount_value < 0 || form.discount_value > 100000) {
-                setErr(t('dashboard.visitPackages.form.error.discountRange', 'Значение скидки: от 0 до 100000'));
+            if (!prepaid && form.discount_type === 'fixed_price' && !(form.discount_value > 0 && form.discount_value <= 100000)) {
+                setErr(t('ops.packages.form.error.visitPrice', 'Цена за визит: больше 0 и не больше 100 000 сом'));
+                setSaving(false);
+                return;
+            }
+            // Switching a plan off: say what happens to the packages already sold (they keep their terms).
+            if (isEdit && initial.is_active !== false && form.is_active === false
+                && !window.confirm(t('ops.packages.form.deactivateConfirm', 'Снять тип пакета с продажи? Новые продажи будут недоступны, уже проданные пакеты продолжат действовать на своих условиях.'))) {
                 setSaving(false);
                 return;
             }
@@ -122,8 +129,8 @@ export default function VisitPackagePlanForm({ initial, branches, services }: Pr
                 name_en: form.name_en?.trim() || null,
                 visit_count: form.visit_count,
                 validity_days: form.validity_days,
-                discount_type: form.discount_type,
-                discount_value: form.discount_value,
+                // A prepaid plan has no discount: the server stores percent 0.
+                ...(prepaid ? {} : { discount_type: form.discount_type, discount_value: form.discount_value }),
                 service_id: form.service_id || null,
                 branch_ids: form.branch_ids && form.branch_ids.length > 0 ? form.branch_ids : null,
                 price: form.price,
@@ -228,10 +235,16 @@ export default function VisitPackagePlanForm({ initial, branches, services }: Pr
                     }}
                 />
                 <p className="text-xs text-gray-500 dark:text-gray-400">
-                    {t('dashboard.visitPackages.form.priceHint', 'С ценой пакет — предоплата. Пусто — скидочная карта.')}
+                    {t('dashboard.visitPackages.form.priceHint', 'С ценой пакет — предоплата. Пусто — клубная карта.')}
                 </p>
             </div>
 
+            {form.price != null ? (
+                <p data-testid="plan-prepaid-no-discount" className="text-sm text-gray-600 dark:text-gray-300">
+                    {t('ops.packages.form.prepaidNoDiscount', 'Пакет с ценой — предоплата: скидки нет, визит стоит цена / число визитов.')}
+                </p>
+            ) : (
+            <>
             <div className="space-y-2">
                 <label className="block text-sm font-medium text-gray-700 dark:text-gray-300">
                     {t('dashboard.visitPackages.form.discountType', 'Тип скидки')}
@@ -242,7 +255,7 @@ export default function VisitPackagePlanForm({ initial, branches, services }: Pr
                             type="radio"
                             name="discount_type"
                             checked={form.discount_type === 'percent'}
-                            onChange={() => setForm((f) => ({ ...f, discount_type: 'percent' }))}
+                            onChange={() => setForm((f) => (f.discount_type === 'percent' ? f : { ...f, discount_type: 'percent', discount_value: 0 }))}
                             className="w-4 h-4 text-indigo-600 border-gray-300 dark:border-gray-600"
                         />
                         <span className="text-sm text-gray-700 dark:text-gray-300">
@@ -254,7 +267,7 @@ export default function VisitPackagePlanForm({ initial, branches, services }: Pr
                             type="radio"
                             name="discount_type"
                             checked={form.discount_type === 'fixed_price'}
-                            onChange={() => setForm((f) => ({ ...f, discount_type: 'fixed_price' }))}
+                            onChange={() => setForm((f) => (f.discount_type === 'fixed_price' ? f : { ...f, discount_type: 'fixed_price', discount_value: 0 }))}
                             className="w-4 h-4 text-indigo-600 border-gray-300 dark:border-gray-600"
                         />
                         <span className="text-sm text-gray-700 dark:text-gray-300">
@@ -265,9 +278,11 @@ export default function VisitPackagePlanForm({ initial, branches, services }: Pr
             </div>
 
             <Input
-                label={t('dashboard.visitPackages.form.discountValue', 'Значение скидки')}
+                label={form.discount_type === 'percent'
+                    ? t('ops.packages.form.discountPercentValue', 'Скидка, %')
+                    : t('ops.packages.form.visitPrice', 'Цена за визит')}
                 type="number"
-                min={0}
+                min={form.discount_type === 'percent' ? 1 : 0.01}
                 max={form.discount_type === 'percent' ? 100 : 100000}
                 step={form.discount_type === 'percent' ? 1 : 0.01}
                 value={form.discount_value}
@@ -279,6 +294,8 @@ export default function VisitPackagePlanForm({ initial, branches, services }: Pr
                 }
                 required
             />
+            </>
+            )}
 
             <div className="space-y-2">
                 <label className="block text-sm font-medium text-gray-700 dark:text-gray-300">
@@ -346,6 +363,12 @@ export default function VisitPackagePlanForm({ initial, branches, services }: Pr
                     {t('dashboard.visitPackages.form.branchesHint', 'Пусто = пакет действует во всех филиалах')}
                 </p>
             </div>
+
+            {isEdit && (
+                <p data-testid="plan-future-sales-only" className="text-sm text-amber-800 dark:text-amber-300">
+                    {t('ops.packages.form.futureSalesOnly', 'Изменения действуют только для новых продаж. Уже проданные пакеты сохраняют свои условия.')}
+                </p>
+            )}
 
             {isEdit && (
                 <div className="flex items-center gap-3 p-4 bg-gray-50 dark:bg-gray-800 rounded-lg border border-gray-200 dark:border-gray-700">

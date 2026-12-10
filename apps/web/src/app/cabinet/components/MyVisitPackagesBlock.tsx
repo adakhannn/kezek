@@ -5,6 +5,7 @@ import { useCallback, useEffect, useState } from 'react';
 import { useLanguage } from '@/app/_components/i18n/LanguageProvider';
 import { LoadFailedNotice } from '@/components/LoadFailedNotice';
 import { Skeleton } from '@/components/ui/Skeleton';
+import { formatMoney } from '@/lib/finance/financeFormat';
 
 type PackageItem = {
   id: string;
@@ -13,7 +14,17 @@ type PackageItem = {
   plan_name_ky: string | null;
   plan_name_en: string | null;
   remaining_visits: number;
+  /** Deprecated: the plan's live visit count; visits_total is the sold one. */
   plan_visit_count: number | null;
+  // Visit packages fix pack: the terms as sold, where it works, its state.
+  biz_name?: string | null;
+  branches?: { id: string; name: string }[] | null;
+  service?: { id: string; name_ru: string; name_ky: string | null; name_en: string | null } | null;
+  kind?: 'prepaid' | 'discount_card';
+  discount_type?: 'percent' | 'fixed_price' | null;
+  discount_value?: number | null;
+  visits_total?: number | null;
+  status?: 'active' | 'expired' | 'used_up' | 'cancelled';
   valid_until: string;
   purchased_at: string;
   created_at: string;
@@ -71,7 +82,28 @@ export default function MyVisitPackagesBlock() {
   };
 
   const planName = (p: PackageItem) =>
-    p.plan_name_ru || p.plan_name_ky || p.plan_name_en || '—';
+    (locale === 'ky' ? p.plan_name_ky : locale === 'en' ? p.plan_name_en : null) || p.plan_name_ru || '—';
+  const total = (p: PackageItem) => p.visits_total ?? p.plan_visit_count;
+  const terms = (p: PackageItem) => {
+    if (p.kind === 'prepaid') return t('cabinet.packages.kindPrepaid', 'Оплачен заранее');
+    if (p.discount_type === 'fixed_price' && p.discount_value != null) {
+      return t('cabinet.packages.cardVisitPrice', 'Визит по цене {price}').replace('{price}', formatMoney(p.discount_value, locale, t));
+    }
+    if (p.discount_value != null) return t('cabinet.packages.cardPercent', 'Скидка {value}% на каждый визит').replace('{value}', String(p.discount_value));
+    return null;
+  };
+  const serviceName = (p: PackageItem) =>
+    p.service
+      ? (locale === 'ky' ? p.service.name_ky : locale === 'en' ? p.service.name_en : null) || p.service.name_ru
+      : t('cabinet.packages.anyService', 'любая услуга');
+  const branchNames = (p: PackageItem) =>
+    p.branches?.length ? p.branches.map((b) => b.name).join(', ') : t('cabinet.packages.allBranches', 'все филиалы');
+  const stateLabel = (p: PackageItem) =>
+    p.status === 'cancelled'
+      ? t('cabinet.packages.status.cancelled', 'Отменён')
+      : p.status === 'used_up' || p.remaining_visits <= 0
+        ? t('cabinet.packages.status.usedUp', 'Использован')
+        : t('cabinet.packages.status.expired', 'Истёк');
 
   const activeList = packages.filter(isActive);
   const expiredList = packages.filter((p) => !isActive(p));
@@ -128,14 +160,27 @@ export default function MyVisitPackagesBlock() {
                 <h3 className="mb-1 text-[15px] font-semibold text-[var(--text-primary)]">
                   {planName(pkg)}
                 </h3>
+                {terms(pkg) ? <p className="text-sm font-medium text-[var(--text-primary)]">{terms(pkg)}</p> : null}
                 <p className="kz-tabular text-sm text-[var(--text-primary)]">
                   {t('cabinet.packages.remaining', 'Осталось')}: {pkg.remaining_visits}
-                  {pkg.plan_visit_count != null && <> {t('cabinet.packages.of', 'из')} {pkg.plan_visit_count}</>}{' '}
+                  {total(pkg) != null && <> {t('cabinet.packages.of', 'из')} {total(pkg)}</>}{' '}
                   {t('cabinet.packages.visits', 'визитов')}
                 </p>
                 <p className="mt-1 text-sm text-[var(--text-secondary)]">
-                  {t('cabinet.packages.validUntil', 'Действует до')}: {formatDate(pkg.valid_until)}
+                  {t('cabinet.packages.validThrough', 'Действует до {date} включительно').replace('{date}', formatDate(pkg.valid_until))}
                 </p>
+                {pkg.biz_name ? (
+                  <p className="mt-1 text-sm text-[var(--text-secondary)]">
+                    {t('cabinet.packages.business', 'Салон: {name}').replace('{name}', pkg.biz_name)}
+                  </p>
+                ) : null}
+                {pkg.kind ? (
+                  <p className="mt-1 text-sm text-[var(--text-secondary)]">
+                    {t('cabinet.packages.service', 'Услуга: {name}').replace('{name}', serviceName(pkg))}
+                    {' · '}
+                    {t('cabinet.packages.branches', 'Филиалы: {names}').replace('{names}', branchNames(pkg))}
+                  </p>
+                ) : null}
               </div>
             ))}
           </div>
@@ -175,6 +220,7 @@ export default function MyVisitPackagesBlock() {
                       {planName(pkg)}
                     </span>
                     {' — '}
+                    {stateLabel(pkg)},{' '}
                     {pkg.remaining_visits} {t('cabinet.packages.visits', 'визитов')},{' '}
                     {t('cabinet.packages.until', 'до')} {formatDate(pkg.valid_until)}
                   </div>

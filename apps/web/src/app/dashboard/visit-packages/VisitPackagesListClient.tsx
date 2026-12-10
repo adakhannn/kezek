@@ -7,6 +7,7 @@ import { useLanguage } from '@/app/_components/i18n/LanguageProvider';
 import { ConfirmDialog } from '@/components/ui/ConfirmDialog';
 import { ToastContainer } from '@/components/ui/Toast';
 import { useToast } from '@/hooks/useToast';
+import { formatMoney } from '@/lib/finance/financeFormat';
 
 export type VisitPackagePlan = {
     id: string;
@@ -18,6 +19,8 @@ export type VisitPackagePlan = {
     validity_days: number;
     discount_type: 'percent' | 'fixed_price';
     discount_value: number;
+    /** A price: prepaid; null: a club card. */
+    price?: number | null;
     service_id: string | null;
     branch_ids: string[] | null;
     is_active: boolean;
@@ -26,7 +29,7 @@ export type VisitPackagePlan = {
 };
 
 export default function VisitPackagesListClient() {
-    const { t } = useLanguage();
+    const { t, locale } = useLanguage();
     const toast = useToast();
     const [plans, setPlans] = useState<VisitPackagePlan[]>([]);
     const [loading, setLoading] = useState(true);
@@ -107,8 +110,10 @@ export default function VisitPackagesListClient() {
     };
 
     const formatDiscount = (p: VisitPackagePlan) => {
-        if (p.discount_type === 'percent') return `${p.discount_value}%`;
-        return `${p.discount_value}`;
+        // One wording on the site and in the app: «Предоплата · цена» or «Клубная карта · 10%».
+        if (p.price != null) return t('ops.packages.benefitPrepaid', 'Предоплата · {price}').replace('{price}', formatMoney(p.price, locale, t));
+        if (p.discount_type === 'percent') return t('ops.packages.benefitPercent', 'Клубная карта · {value}%').replace('{value}', String(p.discount_value));
+        return t('ops.packages.benefitVisitPrice', 'Клубная карта · цена за визит {price}').replace('{price}', formatMoney(p.discount_value, locale, t));
     };
 
     const formatBinding = (p: VisitPackagePlan) => {
@@ -277,8 +282,8 @@ export default function VisitPackagesListClient() {
                 }}
                 title={t('dashboard.visitPackages.deactivateTitle', 'Деактивировать пакет?')}
                 message={t(
-                    'dashboard.visitPackages.deactivateConfirm',
-                    'Деактивировать этот тип пакета?',
+                    'ops.packages.form.deactivateConfirm',
+                    'Снять тип пакета с продажи? Новые продажи будут недоступны, уже проданные пакеты продолжат действовать на своих условиях.',
                 )}
                 confirmLabel={t('dashboard.visitPackages.deactivate', 'Деактивировать')}
                 cancelLabel={t('common.cancel', 'Отмена')}

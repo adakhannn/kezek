@@ -226,7 +226,22 @@ export default function BookingLayoutClient({
             ? [t('booking.finalAmount', 'Итоговая сумма:'), String(record.final_amount), t('booking.currency', 'сом')].join(' ')
             : null;
     const promotionAmount = finalAmountLine(promotionApplied);
-    const packageAmount = finalAmountLine(subscriptionApplied);
+    // A prepaid visit owes nothing for the covered service (visit packages fix pack): say so, and what is still
+    // paid at the salon for the services the package does not cover. Same wording as the app.
+    const subscription = subscriptionApplied && typeof subscriptionApplied === 'object' ? subscriptionApplied as Record<string, unknown> : null;
+    const prepaid = subscription?.kind === 'prepaid' || subscription?.prepaid === true;
+    const remainingAfter = typeof subscription?.remaining_after === 'number' ? subscription.remaining_after : null;
+    const payable = prepaid && typeof subscription?.final_amount === 'number'
+        ? Math.max(0, Math.round((subscription.final_amount - Number(subscription.package_amount ?? subscription.visit_amount ?? subscription.final_amount)) * 100) / 100)
+        : 0;
+    const packageAmount = prepaid
+        ? (payable > 0 ? t('cabinet.details.payableOtherServices', 'К оплате за другие услуги: {amount}').replace('{amount}', [String(payable), t('booking.currency', 'сом')].join(' ')) : null)
+        : finalAmountLine(subscriptionApplied);
+    const packageTitle = prepaid && packageName
+        ? (remainingAfter != null
+            ? t('cabinet.details.paidByPackageRemaining', 'Оплачено пакетом «{name}», осталось визитов: {remaining}').replace('{name}', packageName).replace('{remaining}', String(remainingAfter))
+            : t('cabinet.details.paidByPackage', 'Оплачено пакетом «{name}»').replace('{name}', packageName))
+        : packageName ? t('booking.visit.packageNamed', 'По пакету визитов «{name}»').replace('{name}', packageName) : t('booking.visit.package', 'По пакету визитов');
 
     const trackEnd = status === 'cancelled' || status === 'no_show' ? status : null;
     const track = [
@@ -396,7 +411,7 @@ export default function BookingLayoutClient({
                     ) : null}
                     {subscriptionApplied ? (
                         <div className="px-4 py-3 text-[15px] text-[var(--text-primary)]" data-testid="booking-details-package">
-                            {packageName ? t('booking.visit.packageNamed', 'По пакету визитов «{name}»').replace('{name}', packageName) : t('booking.visit.package', 'По пакету визитов')}
+                            {packageTitle}
                             {packageAmount ? <span className="kz-tabular block text-sm text-[var(--text-secondary)]">{packageAmount}</span> : null}
                         </div>
                     ) : null}

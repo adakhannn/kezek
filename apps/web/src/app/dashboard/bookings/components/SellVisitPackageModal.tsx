@@ -10,6 +10,7 @@ import { Dialog } from '@/components/ui/Dialog';
 import { EmptyState } from '@/components/ui/EmptyState';
 import { useToast } from '@/hooks/useToast';
 import { planUpgradeFromPayload, type PlanUpgradeInfo } from '@/lib/billing/planUpgrade';
+import { formatMoney } from '@/lib/finance/financeFormat';
 
 type Plan = {
     id: string;
@@ -18,10 +19,14 @@ type Plan = {
     validity_days: number;
     discount_type: string;
     discount_value: number;
-    /** Sale price: a prepaid package; null: a discount card. */
+    /** Sale price: a prepaid package; null: a club card. */
     price?: number | null;
+    /** Null: every branch of the business. */
+    branch_ids?: string[] | null;
     is_active: boolean;
 };
+
+type BranchOption = { id: string; name: string };
 
 type SalePaymentMethod = 'cash' | 'card' | 'transfer';
 
@@ -30,6 +35,9 @@ type SellVisitPackageModalProps = {
     onClose: () => void;
     clientId: string;
     clientName: string;
+    /** The contact the desk found the client by: lets the server accept a client with no visit here yet. */
+    clientPhone?: string | null;
+    clientEmail?: string | null;
     onSuccess?: () => void;
 };
 
@@ -38,9 +46,11 @@ export function SellVisitPackageModal({
     onClose,
     clientId,
     clientName,
+    clientPhone,
+    clientEmail,
     onSuccess,
 }: SellVisitPackageModalProps) {
-    const { t } = useLanguage();
+    const { t, locale } = useLanguage();
     const toast = useToast();
     const [plans, setPlans] = useState<Plan[]>([]);
     const [loading, setLoading] = useState(false);
@@ -48,6 +58,8 @@ export function SellVisitPackageModal({
     const [error, setError] = useState<string | null>(null);
     const [selectedPlanId, setSelectedPlanId] = useState<string>('');
     const [paymentMethod, setPaymentMethod] = useState<SalePaymentMethod>('cash');
+    const [branches, setBranches] = useState<BranchOption[]>([]);
+    const [branchId, setBranchId] = useState<string>('');
     const [upgrade, setUpgrade] = useState<PlanUpgradeInfo | null>(null);
     // One key per sale attempt (API-11): a retry after a lost answer cannot sell a second package.
     const saleKey = useRef<{ planId: string; key: string | null } | null>(null);
@@ -74,14 +86,26 @@ export function SellVisitPackageModal({
         }
     }, [t]);
 
+    const fetchBranches = useCallback(async () => {
+        try {
+            const res = await fetch('/api/dashboard/branches/list', { cache: 'no-store' });
+            const json = await res.json();
+            setBranches(json?.ok && Array.isArray(json.data) ? (json.data as BranchOption[]) : []);
+        } catch {
+            setBranches([]);
+        }
+    }, []);
+
     useEffect(() => {
         if (!isOpen) return;
         fetchPlans();
+        fetchBranches();
+        setBranchId('');
         setSelling(false);
         setError(null);
         setPaymentMethod('cash');
         saleKey.current = null;
-    }, [isOpen, fetchPlans]);
+    }, [isOpen, fetchPlans, fetchBranches]);
 
     const handleSubmit = async () => {
         if (!selectedPlanId) {
@@ -91,8 +115,15 @@ export function SellVisitPackageModal({
         setSelling(true);
         setError(null);
         setUpgrade(null);
-        // A new key when the plan or the payment method changes: the server would replay the first sale otherwise.
-        const attempt = `${selectedPlanId}:${paymentMethod}`;
+        const plan = plans.find((item) => item.id === selectedPlanId);
+        const branch = saleBranchId;
+        if (branchOptions.length > 1 && !branch) {
+            setError(t('ops.packages.sell.selectBranch', 'Выберите филиал продажи'));
+            setSelling(false);
+            return;
+        }
+        // A new key when the plan, the payment method or the branch changes: the server would replay the first sale otherwise.
+        const attempt = `${selectedPlanId}:${paymentMethod}:${branch}`;
         if (saleKey.current?.planId !== attempt) {
             // Without crypto.randomUUID (very old browsers) the sale is sent without a key, as before.
             const key = typeof crypto !== 'undefined' && typeof crypto.randomUUID === 'function' ? crypto.randomUUID() : null;
@@ -103,11 +134,15 @@ export function SellVisitPackageModal({
             const res = await fetch(`/api/dashboard/clients/${clientId}/visit-packages`, {
                 method: 'POST',
                 headers: { 'Content-Type': 'application/json', ...keyHeader },
-                body: JSON.stringify(
-                    plans.find((plan) => plan.id === selectedPlanId)?.price != null
-                        ? { plan_id: selectedPlanId, payment_method: paymentMethod }
-                        : { plan_id: selectedPlanId },
-                ),
+                body: JSON.stringify({
+                    plan_id: selectedPlanId,
+                    ...(plan?.price != null ? { payment_method: paymentMethod } : {}),
+                    ...(branch ? { branch_id: branch } : {}),
+                    // The price the seller saw: a changed price is refused (409 PACKAGE_PRICE_CHANGED), not charged.
+                    expected_price: plan?.price ?? null,
+                    ...(clientPhone?.trim() ? { client_phone: clientPhone.trim() } : {}),
+                    ...(clientEmail?.trim() ? { client_email: clientEmail.trim() } : {}),
+                }),
             });
             const json = await res.json();
             const upgradeNeeded = planUpgradeFromPayload(json);
@@ -117,6 +152,17 @@ export function SellVisitPackageModal({
                 return;
             }
             if (!res.ok || !json?.ok) {
+                // A refusal is final for this attempt: the next try is a new sale with a new key.
+                saleKey.current = null;
+                if (json?.details?.code === 'PACKAGE_PRICE_CHANGED') {
+                    const price = typeof json.details.price === 'number' ? json.details.price : null;
+                    await fetchPlans();
+                    setSelectedPlanId(selectedPlanId);
+                    setError(t('ops.packages.sell.priceChanged', 'Цена пакета изменилась: {price}. Проверьте и подтвердите продажу ещё раз.')
+                        .replace('{price}', price != null ? formatMoney(price, locale, t) : '—'));
+                    setSelling(false);
+                    return;
+                }
                 const message = (json?.message ?? json?.error ?? `HTTP ${res.status}`) as string;
                 setError(message);
                 setSelling(false);
@@ -133,6 +179,11 @@ export function SellVisitPackageModal({
     };
 
     const selectedPlan = plans.find((plan) => plan.id === selectedPlanId);
+    // The plan's branches (or every branch); with one option it is the branch, with more the seller picks.
+    const branchOptions = selectedPlan?.branch_ids?.length
+        ? branches.filter((branch) => selectedPlan.branch_ids?.includes(branch.id))
+        : branches;
+    const saleBranchId = branchOptions.length === 1 ? branchOptions[0].id : branchOptions.some((b) => b.id === branchId) ? branchId : '';
     const termLabel = {
         visits: t('dashboard.visitPackages.sell.visitsLabel', 'Визиты'),
         validityDays: t('dashboard.visitPackages.sell.validityDaysLabel', 'Срок (дней)'),
@@ -145,10 +196,10 @@ export function SellVisitPackageModal({
         `${termLabel.visits}: ${plan.visit_count}`,
         `${termLabel.validityDays}: ${plan.validity_days}`,
         plan.price != null
-            ? `${termLabel.price}: ${plan.price}`
+            ? `${termLabel.price}: ${formatMoney(plan.price, locale, t)}`
             : plan.discount_type === 'percent'
                 ? `${termLabel.discount}: ${plan.discount_value}%`
-                : `${termLabel.pricePerVisit}: ${plan.discount_value}`,
+                : `${termLabel.pricePerVisit}: ${formatMoney(plan.discount_value, locale, t)}`,
     ].join(', ');
     const methods: { value: SalePaymentMethod; label: string }[] = [
         { value: 'cash', label: t('finance.payment.cash', 'Наличные') },
@@ -220,6 +271,26 @@ export function SellVisitPackageModal({
                             <p className="type-caption text-[var(--text-muted)]">
                                 {selectedPlan.name_ru}: {planTerms(selectedPlan)}
                             </p>
+                        ) : null}
+                        {branchOptions.length > 1 ? (
+                            <div className="space-y-2">
+                                <label htmlFor="sell-package-branch" className="type-label block text-[var(--text-primary)]">
+                                    {t('ops.packages.sell.branch', 'Филиал продажи')}
+                                </label>
+                                <select
+                                    id="sell-package-branch"
+                                    data-testid="sell-package-branch"
+                                    value={saleBranchId}
+                                    onChange={(e) => setBranchId(e.target.value)}
+                                    required
+                                    className="min-h-[44px] w-full rounded-[var(--radius-md)] border border-[var(--border-default)] bg-[var(--surface-card)] px-4 py-3 text-sm text-[var(--text-primary)]"
+                                >
+                                    <option value="">{t('ops.packages.sell.selectBranch', 'Выберите филиал продажи')}</option>
+                                    {branchOptions.map((branch) => (
+                                        <option key={branch.id} value={branch.id}>{branch.name}</option>
+                                    ))}
+                                </select>
+                            </div>
                         ) : null}
                         {selectedPlan?.price != null ? (
                             <div className="space-y-2">

@@ -134,6 +134,8 @@ export function QuickDeskClientSection({
                     onClose={() => setShowSellPackageModal(false)}
                     clientId={selectedClientId}
                     clientName={selectedClient.full_name}
+                    clientPhone={selectedClient.phone ?? null}
+                    clientEmail={selectedClient.email ?? null}
                     onSuccess={() => setShowSellPackageModal(false)}
                 />
             )}

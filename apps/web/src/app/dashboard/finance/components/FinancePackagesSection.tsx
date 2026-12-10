@@ -99,7 +99,7 @@ export function FinancePackagesSection({ period, date, branchId, locale, t }: {
 
     const payment = (method: string) => t(`finance.payment.${method}`, method);
     const when = (iso: string) => new Date(iso).toLocaleDateString(locale === 'en' ? 'en-GB' : locale === 'ky' ? 'ky-KG' : 'ru-RU', { day: 'numeric', month: 'short' });
-    const empty = report && report.sales.count === 0 && report.uses.length === 0 && report.advanceRemaining === 0 && report.expiredUnused === 0;
+    const empty = report && report.sales.count === 0 && (report.refunds?.count ?? 0) === 0 && report.uses.length === 0 && report.advanceRemaining === 0 && report.expiredUnused === 0;
 
     return (
         <section data-testid="finance-packages" className="bg-white dark:bg-gray-900 rounded-xl shadow-sm border border-gray-200 dark:border-gray-800 overflow-hidden">
@@ -132,6 +132,13 @@ export function FinancePackagesSection({ period, date, branchId, locale, t }: {
                                 <dd className="font-bold text-indigo-700 dark:text-indigo-300">{money(report.advanceRemaining)}</dd>
                                 <dd className="text-xs text-gray-500 dark:text-gray-400">{t('finance.packages.advanceHint', '').replace('{count}', String(report.advancePackages))}</dd>
                             </div>
+                            {(report.refunds?.count ?? 0) > 0 && (
+                                <div data-testid="finance-packages-refunds">
+                                    <dt className="text-xs text-gray-500 dark:text-gray-400">{t('finance.packages.refunds', 'Возвраты по отменённым пакетам')}</dt>
+                                    <dd className="font-semibold">{money(report.refunds?.total ?? 0)}</dd>
+                                    <dd className="text-xs text-gray-500 dark:text-gray-400">{t('finance.packages.refundsHint', 'Возвращено клиентам: {count}. Наличными: {cash}.').replace('{count}', String(report.refunds?.count ?? 0)).replace('{cash}', money(report.refunds?.cash ?? 0))}</dd>
+                                </div>
+                            )}
                             {report.expiredUnused !== 0 && (
                                 <div>
                                     <dt className="text-xs text-gray-500 dark:text-gray-400">{t('finance.packages.expired', 'Не использовано, срок истёк')}</dt>
@@ -152,6 +159,19 @@ export function FinancePackagesSection({ period, date, branchId, locale, t }: {
                                 </ul>
                             </div>
                         )}
+                        {(report.refundsList?.length ?? 0) > 0 && (
+                            <div>
+                                <h3 className="text-sm font-semibold text-gray-900 dark:text-gray-100 mb-1">{t('finance.packages.refundsList', 'Отменённые продажи за период')}</h3>
+                                <ul className="divide-y divide-gray-100 dark:divide-gray-800 text-sm">
+                                    {report.refundsList?.map((refund) => (
+                                        <li key={refund.id} className="py-2 flex flex-wrap justify-between gap-2">
+                                            <span className="text-gray-900 dark:text-gray-100">{when(refund.cancelledAt)} · {refund.clientName ?? '—'} · {refund.planName ?? '—'}{refund.reason ? ` · ${refund.reason}` : ''}</span>
+                                            <span className="text-gray-700 dark:text-gray-200">{money(refund.refundAmount)}{refund.paymentMethod ? ` · ${payment(refund.paymentMethod)}` : ''}</span>
+                                        </li>
+                                    ))}
+                                </ul>
+                            </div>
+                        )}
                         {report.uses.length > 0 && (
                             <div>
                                 <h3 className="text-sm font-semibold text-gray-900 dark:text-gray-100 mb-1">{t('finance.packages.uses', 'Списания визитов за период')}</h3>
@@ -160,7 +180,7 @@ export function FinancePackagesSection({ period, date, branchId, locale, t }: {
                                         <li key={use.id} className="py-2 flex flex-wrap items-center justify-between gap-2">
                                             <span className={use.revertedAt ? 'text-gray-400 line-through dark:text-gray-500' : 'text-gray-900 dark:text-gray-100'}>
                                                 {when(use.usedAt)} · {use.clientName ?? '—'} · {use.planName ?? '—'}
-                                                {' · '}{use.prepaid ? t('finance.packages.prepaid', 'предоплата') : t('finance.packages.discountCard', 'скидочная карта')}
+                                                {' · '}{use.prepaid ? t('finance.packages.prepaid', 'предоплата') : t('finance.packages.discountCard', 'клубная карта')}
                                                 {use.visitAmount != null && <> · {money(use.visitAmount)}</>}
                                             </span>
                                             {use.revertedAt ? (

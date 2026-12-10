@@ -157,6 +157,9 @@ export function FinanceCashReportSection({
                                     {(branch.packageSales ?? 0) !== 0 && (
                                         <div><dt className="text-xs text-gray-500 dark:text-gray-400">{t('finance.cash.packageSales', 'Продажи пакетов')}</dt><dd className="font-semibold">{money(branch.packageSales ?? 0)}</dd></div>
                                     )}
+                                    {(branch.packageRefunds ?? 0) !== 0 && (
+                                        <div data-testid="cash-package-refunds"><dt className="text-xs text-gray-500 dark:text-gray-400">{t('finance.cash.packageRefunds', 'Возвраты за пакеты')}</dt><dd className="font-semibold">{money(branch.packageRefunds ?? 0)}</dd><dd className="text-xs text-gray-500 dark:text-gray-400">{t('finance.cash.packageRefundsHint', 'Наличными: {cash} — вычтено из ожидаемой суммы в кассе').replace('{cash}', money(branch.packageRefundsCash ?? 0))}</dd></div>
+                                    )}
                                     {branch.cashPayouts !== 0 && (
                                         <div><dt className="text-xs text-gray-500 dark:text-gray-400">{t('finance.cash.payouts', 'Выплачено мастерам наличными')}</dt><dd className="font-semibold">{money(branch.cashPayouts)}</dd></div>
                                     )}
