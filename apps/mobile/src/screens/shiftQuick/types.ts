@@ -17,6 +17,12 @@ export type ShiftItem = {
     discountAmount?: number;
     /** Newer servers (R11): whose discount it is, 'package' (a discount card) or 'promotion'. */
     discountSource?: 'package' | 'promotion' | null;
+    /** Fix pack (API_CONTRACT §7, read-only): the booking's benefit and the prepaid part of serviceAmount. */
+    benefitKind?: 'prepaid' | 'discount_card' | 'promotion' | null;
+    benefitName?: string | null;
+    benefitNameKy?: string | null;
+    benefitNameEn?: string | null;
+    packageAmount?: number;
 };
 
 export type TodayShift = {

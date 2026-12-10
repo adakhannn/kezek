@@ -16,12 +16,14 @@ import {
 import { createTestQueryClient } from '../../testQueryClient';
 
 jest.mock('../../../lib/api', () => ({ apiRequest: jest.fn() }));
-jest.mock('expo-crypto', () => ({ randomUUID: () => '00000000-0000-4000-8000-000000000042' }));
+let mockUuid = 0;
+jest.mock('expo-crypto', () => ({ randomUUID: () => `00000000-0000-4000-8000-${String(++mockUuid).padStart(12, '0')}` }));
 const mockShowToast = jest.fn();
 jest.mock('../../../contexts/ToastContext', () => ({ useToast: () => ({ showToast: mockShowToast }) }));
 
 const api = apiRequest as jest.MockedFunction<typeof apiRequest>;
 const ru = createTranslate('ru');
+const ONE_BRANCH = [{ id: 'br-1', name: 'Центр' }];
 const wrap = (node: React.ReactElement) => render(<QueryClientProvider client={createTestQueryClient()}>{node}</QueryClientProvider>);
 
 const report = (uses: unknown[]) => ({
@@ -61,13 +63,13 @@ describe('packages as a prepayment', () => {
             }
             return { ok: true, data: { package: {} } };
         });
-        wrap(<SellPackageModal bizId="biz-1" visible clientId="client-1" clientName="Айпери" onClose={jest.fn()} />);
+        wrap(<SellPackageModal bizId="biz-1" visible clientId="client-1" clientName="Айпери" branches={ONE_BRANCH} onClose={jest.fn()} />);
 
         fireEvent.press(await screen.findByText('Перевод', {}, { timeout: 5000 }));
-        fireEvent.press(screen.getByText('Продать пакет'));
+        fireEvent.press(screen.getByText('Продать за 4 500 сом'));
         await waitFor(() => expect(api).toHaveBeenCalledWith('/api/dashboard/clients/client-1/visit-packages', expect.objectContaining({
             method: 'POST',
-            body: JSON.stringify({ plan_id: 'plan-1', payment_method: 'transfer' }),
+            body: JSON.stringify({ plan_id: 'plan-1', payment_method: 'transfer', branch_id: 'br-1', expected_price: 4500 }),
         })));
     });
 
@@ -78,14 +80,108 @@ describe('packages as a prepayment', () => {
             }
             return { ok: true, data: { package: {} } };
         });
-        wrap(<SellPackageModal bizId="biz-1" visible clientId="client-1" clientName="Айпери" onClose={jest.fn()} />);
+        wrap(<SellPackageModal bizId="biz-1" visible clientId="client-1" clientName="Айпери" branches={ONE_BRANCH} onClose={jest.fn()} />);
 
         expect(await screen.findByText('Карта', {}, { timeout: 5000 })).toBeTruthy();
         expect(screen.queryByText('Как оплатили')).toBeNull();
         fireEvent.press(screen.getByText('Продать пакет'));
         await waitFor(() => expect(api).toHaveBeenCalledWith('/api/dashboard/clients/client-1/visit-packages', expect.objectContaining({
-            body: JSON.stringify({ plan_id: 'plan-2' }),
+            body: JSON.stringify({ plan_id: 'plan-2', branch_id: 'br-1', expected_price: null }),
         })));
+    });
+
+    test('with several branches the sale asks for the branch (limited to the plan\'s branches), then sends it with the price seen', async () => {
+        api.mockImplementation(async (endpoint: string) => {
+            if (endpoint === '/api/dashboard/visit-package-plans') {
+                return { ok: true, data: { plans: [{ ...NEW_PLAN_FORM, id: 'plan-1', name_ru: '5 визитов', is_active: true, price: 4500, branch_ids: ['br-2', 'br-3'] }] } };
+            }
+            return { ok: true, data: { package: {} } };
+        });
+        const client = createTestQueryClient();
+        const invalidate = jest.spyOn(client, 'invalidateQueries');
+        const onClose = jest.fn();
+        render(
+            <QueryClientProvider client={client}>
+                <SellPackageModal
+                    bizId="biz-1" visible clientId="client-1" clientName="Айпери" clientPhone="+996555000111" clientEmail={null}
+                    branches={[{ id: 'br-1', name: 'Центр' }, { id: 'br-2', name: 'Восток' }, { id: 'br-3', name: 'Юг' }]}
+                    defaultBranchId="br-1"
+                    onClose={onClose}
+                />
+            </QueryClientProvider>,
+        );
+
+        expect(await screen.findByText('Восток', {}, { timeout: 5000 })).toBeTruthy();
+        // The desk's branch is not one of the plan's: nothing is preselected and «Центр» is not offered.
+        expect(screen.queryByText('Центр')).toBeNull();
+        fireEvent.press(screen.getByTestId('sell-confirm'));
+        expect(await screen.findByText('Выберите филиал продажи')).toBeTruthy();
+        expect(api).not.toHaveBeenCalledWith('/api/dashboard/clients/client-1/visit-packages', expect.anything());
+
+        fireEvent.press(screen.getByText('Юг'));
+        fireEvent.press(screen.getByTestId('sell-confirm'));
+        await waitFor(() => expect(onClose).toHaveBeenCalled());
+        expect(api).toHaveBeenCalledWith('/api/dashboard/clients/client-1/visit-packages', expect.objectContaining({
+            body: JSON.stringify({ plan_id: 'plan-1', payment_method: 'cash', branch_id: 'br-3', expected_price: 4500, client_phone: '+996555000111' }),
+        }));
+        // MOBILE M8: the sold list, finance and the cash report are refreshed.
+        for (const key of ['manage-visit-sold', 'manage-packages-finance', 'manage-cash-report', 'manage-finance-all']) {
+            expect(invalidate).toHaveBeenCalledWith({ queryKey: [key] });
+        }
+    });
+
+    test('a 409 shows the server reason, reloads the plans and the next tap is a new attempt with a new key (MOBILE M7)', async () => {
+        let price = 4500;
+        let plansRead = 0;
+        const keys: string[] = [];
+        api.mockImplementation(async (endpoint: string, options?: RequestInit) => {
+            if (endpoint === '/api/dashboard/visit-package-plans') {
+                plansRead += 1;
+                return { ok: true, data: { plans: [{ ...NEW_PLAN_FORM, id: 'plan-1', name_ru: '5 визитов', is_active: true, price }] } };
+            }
+            keys.push(String((options?.headers as Record<string, string>)['Idempotency-Key']));
+            if (keys.length === 1) {
+                price = 5000;
+                throw Object.assign(new Error('Цена пакета изменилась: теперь 5 000 сом. Проверьте и продайте ещё раз.'), {
+                    status: 409,
+                    details: { ok: false, error: 'conflict', details: { code: 'PACKAGE_PRICE_CHANGED', price: 5000 } },
+                });
+            }
+            return { ok: true, data: { package: {} } };
+        });
+        wrap(<SellPackageModal bizId="biz-1" visible clientId="client-1" clientName="Айпери" branches={ONE_BRANCH} onClose={jest.fn()} />);
+
+        fireEvent.press(await screen.findByText('Продать за 4 500 сом', {}, { timeout: 5000 }));
+        expect(await screen.findByText('Цена пакета изменилась: теперь 5 000 сом. Проверьте и продайте ещё раз.')).toBeTruthy();
+        expect(await screen.findByText('Продать за 5 000 сом')).toBeTruthy();
+        expect(plansRead).toBe(2);
+
+        fireEvent.press(screen.getByText('Продать за 5 000 сом'));
+        await waitFor(() => expect(keys).toHaveLength(2));
+        expect(keys[1]).not.toBe(keys[0]);
+        const sales = api.mock.calls.filter(([endpoint]) => endpoint === '/api/dashboard/clients/client-1/visit-packages');
+        const lastBody = JSON.parse(String(sales[sales.length - 1][1]?.body));
+        expect(lastBody).toMatchObject({ expected_price: 5000 });
+    });
+
+    test('a lost answer keeps the key: the retry cannot sell twice', async () => {
+        const keys: string[] = [];
+        api.mockImplementation(async (endpoint: string, options?: RequestInit) => {
+            if (endpoint === '/api/dashboard/visit-package-plans') {
+                return { ok: true, data: { plans: [{ ...NEW_PLAN_FORM, id: 'plan-2', name_ru: 'Карта', is_active: true, price: null }] } };
+            }
+            keys.push(String((options?.headers as Record<string, string>)['Idempotency-Key']));
+            if (keys.length === 1) throw Object.assign(new Error('Network request failed'), { name: 'TypeError' });
+            return { ok: true, data: { package: {} } };
+        });
+        wrap(<SellPackageModal bizId="biz-1" visible clientId="client-1" clientName="Айпери" branches={ONE_BRANCH} onClose={jest.fn()} />);
+
+        expect(await screen.findByText('Карта', {}, { timeout: 5000 })).toBeTruthy();
+        fireEvent.press(screen.getByTestId('sell-confirm'));
+        expect(await screen.findByText('Нет подключения к интернету. Проверьте соединение и попробуйте снова.')).toBeTruthy();
+        fireEvent.press(screen.getByTestId('sell-confirm'));
+        await waitFor(() => expect(keys).toHaveLength(2));
+        expect(keys[1]).toBe(keys[0]);
     });
 
     test('Finance shows package sales, the advance and the visits; a visit in a closed shift cannot be undone', async () => {

@@ -29,6 +29,7 @@ import {
     type PackageUse,
 } from './packagesFinanceData';
 import { financePeriodRange } from './payoutsData';
+import { invalidatePackageQueries } from '../visitPackages/visitPackagesData';
 
 const USES_SHOWN = 20;
 const METHOD_LABEL: Record<string, MobileI18nKey> = {
@@ -195,7 +196,8 @@ export default function FinancePackagesSection({ bizId, period, anchor, branchId
                 onClose={() => setReverting(null)}
                 onReverted={() => {
                     setReverting(null);
-                    void queryClient.invalidateQueries({ queryKey: ['manage-packages-finance', bizId] });
+                    // A reverted use changes the sold list, the totals and the cash report too (M8).
+                    invalidatePackageQueries(queryClient);
                 }}
             />
         </Section>

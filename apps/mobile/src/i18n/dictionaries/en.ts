@@ -24,6 +24,7 @@ import { manageSuppliesEn } from './manageSupplies.en';
 import { favoritesEn } from './favorites.en';
 import { promotionEn } from './promotion.en';
 import { returnRemindersEn } from './returnReminders.en';
+import { visitPackagesEn } from './visitPackages.en';
 import type { Dictionary } from './ru';
 
 export const en: Dictionary = {
@@ -53,4 +54,5 @@ export const en: Dictionary = {
     ...favoritesEn,
     ...promotionEn,
     ...returnRemindersEn,
+    ...visitPackagesEn,
 };

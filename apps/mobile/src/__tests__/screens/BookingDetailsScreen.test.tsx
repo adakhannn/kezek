@@ -372,6 +372,25 @@ describe('BookingDetailsScreen', () => {
         expect(await screen.findByText('По пакету визитов «10 визитов»')).toBeTruthy();
     });
 
+    // Fix pack item 17/25: a prepaid visit owes nothing for the covered service; only other services are payable.
+    test('a prepaid visit says it is paid by the package, not «Итого» as owed', async () => {
+        mockedApiRequest.mockResolvedValue({
+            ok: true,
+            data: {
+                id: 'test-booking-id', start_at: '2020-01-01T10:00:00Z', end_at: '2020-01-01T11:00:00Z', status: 'paid',
+                viewer_role: 'client', benefit_applied: true, promotion: null,
+                package: { name: '5 визитов', name_en: null, name_ky: null, kind: 'prepaid', prepaid: true, final_amount: 1800, payable_amount: 700, discount_amount: null, remaining_after: 3, visits_total: 5 },
+                service: null, staff: null, business: { name: 'Тестовый бизнес', slug: 'test-business', phones: [] }, branch: null,
+            },
+        } as never);
+
+        renderWithProviders(<BookingDetailsScreen />);
+
+        expect(await screen.findByText('Оплачено пакетом «5 визитов», осталось визитов: 3')).toBeTruthy();
+        expect(screen.getByText(/^К оплате за другие услуги: 700/)).toBeTruthy();
+        expect(screen.queryByText(/^Итого/)).toBeNull();
+    });
+
     // C9: review of a past paid visit.
     test('leaves a review of a past paid visit through /api/reviews/create', async () => {
         const details = {

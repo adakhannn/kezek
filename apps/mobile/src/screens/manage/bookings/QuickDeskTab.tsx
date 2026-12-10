@@ -405,6 +405,10 @@ export default function QuickDeskTab({
                     visible={sellOpen}
                     clientId={selectedClient.id}
                     clientName={selectedClient.full_name}
+                    clientPhone={selectedClient.phone}
+                    clientEmail={selectedClient.email}
+                    branches={options.branches}
+                    defaultBranchId={branchId}
                     onClose={() => setSellOpen(false)}
                 />
             ) : null}

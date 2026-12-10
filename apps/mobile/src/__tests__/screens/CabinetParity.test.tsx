@@ -210,6 +210,48 @@ describe('CabinetScreen parity with the web cabinet', () => {
         expect(mockedApiRequest).toHaveBeenCalledWith('/me/visit-packages?status=all');
     });
 
+    // Fix pack item 25 (MOBILE M4, M5): which salon, what the package gives, the count sold, the status.
+    test('a package says its salon, scope and terms; a discount card is not shown as prepaid visits', async () => {
+        const base = { plan_name_ky: null, plan_name_en: null, purchased_at: 'x', created_at: 'x', plan_visit_count: 99, timezone: 'Asia/Bishkek' };
+        route({
+            '/me/visit-packages': () => ({
+                ok: true,
+                data: {
+                    packages: [
+                        {
+                            ...base, id: 'pkg-1', plan_id: 'p1', plan_name_ru: '5 визитов', biz_id: 'b1', biz_name: 'Low Fade',
+                            branches: [{ id: 'br1', name: 'Центр' }], service: { id: 's1', name_ru: 'Стрижка', name_ky: null, name_en: null },
+                            kind: 'prepaid', discount_type: 'percent', discount_value: 0, remaining_visits: 3, visits_total: 5,
+                            valid_until: '2099-03-01', status: 'active', is_active: true,
+                        },
+                        {
+                            ...base, id: 'pkg-2', plan_id: 'p2', plan_name_ru: 'Клубная', biz_id: 'b2', biz_name: 'Beauty',
+                            branches: null, service: null, kind: 'discount_card', discount_type: 'percent', discount_value: 10,
+                            remaining_visits: 4, visits_total: 10, valid_until: '2099-03-01', status: 'active', is_active: true,
+                        },
+                        {
+                            ...base, id: 'pkg-3', plan_id: 'p3', plan_name_ru: 'Отменённый', biz_id: 'b1', biz_name: 'Low Fade',
+                            branches: null, service: null, kind: 'prepaid', discount_type: 'percent', discount_value: 0,
+                            remaining_visits: 0, visits_total: 5, valid_until: '2099-03-01', status: 'cancelled', is_active: false,
+                        },
+                    ],
+                },
+            }),
+        });
+
+        renderScreen();
+
+        expect(await screen.findByText('5 визитов')).toBeTruthy();
+        expect(screen.getByText('Low Fade · Стрижка · Центр')).toBeTruthy();
+        expect(screen.getByText('Оплачен заранее · Осталось визитов: 3 из 5')).toBeTruthy();
+        expect(screen.getByText('Beauty · любая услуга · все филиалы')).toBeTruthy();
+        expect(screen.getByText('Скидка 10% на каждый визит · Осталось визитов: 4 из 10')).toBeTruthy();
+        expect(screen.queryByText('Отменённый')).toBeNull();
+        fireEvent.press(screen.getByText('Показать истёкшие'));
+        expect(screen.getByText('Отменённый')).toBeTruthy();
+        expect(screen.getByText('Отменён')).toBeTruthy();
+    });
+
     // C13
     test('accepts a staff invitation through the web endpoint', async () => {
         let invitations = [{ id: 'inv-1', business_name: 'Салон', branch_name: 'Центр' }];

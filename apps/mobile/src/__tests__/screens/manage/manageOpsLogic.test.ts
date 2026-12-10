@@ -18,6 +18,7 @@ import {
     formatBinding,
     formatDiscount,
     NEW_PLAN_FORM,
+    planBenefit,
     planFormError,
     planPayload,
     planTerms,
@@ -35,14 +36,14 @@ beforeEach(() => api.mockReset());
 
 describe('money and numbers', () => {
     test('grouped as the website writes them, with the dictionary unit', () => {
-        expect(formatNumber(1234567, 'ru')).toBe('1 234 567');
+        expect(formatNumber(1234567, 'ru')).toBe('1\u00a0234\u00a0567');
         expect(formatNumber(1234567.5, 'en')).toBe('1,234,567.5');
-        expect(formatNumber(-1500.256, 'ru')).toBe('−1 500,26');
+        expect(formatNumber(-1500.256, 'ru')).toBe('−1\u00a0500,26');
         expect(formatNumber(Number.NaN, 'en')).toBe('0');
-        expect(formatMoney(15000, ru)).toBe('15 000 сом');
+        expect(formatMoney(15000, ru)).toBe('15\u00a0000 сом');
         expect(formatMoney(15000, en)).toBe('15,000 som');
         expect(formatMoney(0, ky)).toBe('0 сом');
-        expect(formatMoneyRounded(999.6, ru)).toBe('1 000 сом');
+        expect(formatMoneyRounded(999.6, ru)).toBe('1\u00a0000 сом');
     });
 
     test('shares of a total', () => {
@@ -144,8 +145,21 @@ describe('visit packages', () => {
         expect(planFormError({ ...NEW_PLAN_FORM, name_ru: ' ' }, ru)).toBe('Название (русский) обязательно');
         expect(planFormError({ ...NEW_PLAN_FORM, name_ru: 'Пакет', visit_count: 0 }, ru)).toBe('Количество визитов: от 1 до 1000');
         expect(planFormError({ ...NEW_PLAN_FORM, name_ru: 'Пакет', validity_days: 4000 }, ru)).toBe('Срок действия: от 1 до 3650 дней');
-        expect(planFormError({ ...NEW_PLAN_FORM, name_ru: 'Пакет', discount_value: 101 }, ru)).toBe('При типе «Процент» значение не должно превышать 100');
-        expect(planFormError({ ...NEW_PLAN_FORM, name_ru: 'Пакет', discount_type: 'fixed_price', discount_value: 200000 }, ru)).toBe('Значение скидки: от 0 до 100000');
+        expect(planFormError({ ...NEW_PLAN_FORM, name_ru: 'Пакет', visit_count: Number.NaN }, ru)).toBe('Количество визитов: от 1 до 1000');
+        const percentError = 'Скидка в процентах: от 1 до 100';
+        expect(planFormError({ ...NEW_PLAN_FORM, name_ru: 'Пакет', discount_value: 101 }, ru)).toBe(percentError);
+        // "12,5" is 12.5 %, as the server takes it, not a silent 12.
+        expect(planFormError({ ...NEW_PLAN_FORM, name_ru: 'Пакет', discount_value: 12.5 }, ru)).toBeNull();
+        expect(planFormError({ ...NEW_PLAN_FORM, name_ru: 'Пакет', discount_value: 12.555 }, ru)).toBe(percentError);
+        expect(planFormError({ ...NEW_PLAN_FORM, name_ru: 'Пакет', discount_value: 0 }, ru)).toBe(percentError);
+        expect(planFormError({ ...NEW_PLAN_FORM, name_ru: 'Пакет', discount_value: Number.NaN }, ru)).toBe(percentError);
+        const visitPriceError = 'Цена за визит: больше 0 и не больше 100 000 сом';
+        // MOBILE H1: a 0-som fixed price made every visit free.
+        expect(planFormError({ ...NEW_PLAN_FORM, name_ru: 'Пакет', discount_type: 'fixed_price', discount_value: 0 }, ru)).toBe(visitPriceError);
+        expect(planFormError({ ...NEW_PLAN_FORM, name_ru: 'Пакет', discount_type: 'fixed_price', discount_value: 200000 }, ru)).toBe(visitPriceError);
+        expect(planFormError({ ...NEW_PLAN_FORM, name_ru: 'Пакет', discount_type: 'fixed_price', discount_value: 450.5 }, ru)).toBeNull();
+        // A prepaid plan has no discount: its hidden fields are not checked.
+        expect(planFormError({ ...NEW_PLAN_FORM, name_ru: 'Пакет', price: 3000, discount_value: Number.NaN }, ru)).toBeNull();
         expect(planFormError({ ...NEW_PLAN_FORM, name_ru: 'Пакет' }, ru)).toBeNull();
     });
 
@@ -159,7 +173,16 @@ describe('visit packages', () => {
         expect(toggleBranch(null, 'a')).toEqual(['a']);
         expect(toggleBranch(['a'], 'a')).toBeNull();
         expect(parseFormNumber('12,5', true)).toBe(12.5);
-        expect(parseFormNumber('abc', false)).toBe(0);
+    });
+
+    test('numbers are read strictly: spaces group thousands, nothing else is dropped or guessed (MOBILE H1)', () => {
+        expect(parseFormNumber('1 500', true)).toBe(1500);
+        expect(parseFormNumber('1\u00a0500', false)).toBe(1500);
+        expect(parseFormNumber(' 30 ', false)).toBe(30);
+        expect(parseFormNumber('12.5', true)).toBe(12.5);
+        for (const text of ['', '  ', 'abc', '12abc', '-5', '1.2.3']) expect(parseFormNumber(text, true)).toBeNaN();
+        expect(parseFormNumber('12.5', false)).toBeNaN();
+        expect(parseFormNumber('abc', false)).toBeNaN();
     });
 
     test('plan texts', () => {
@@ -169,6 +192,10 @@ describe('visit packages', () => {
         expect(planTerms({ ...plan, discount_type: 'fixed_price', discount_value: 1500 }, ru)).toBe('Визиты: 5, Срок (дней): 30, Цена за визит: 1\u00a0500 сом');
         expect(formatBinding(plan, ru)).toBe('любая услуга, 2 филиала');
         expect(planTerms(plan, ru)).toBe('Визиты: 5, Срок (дней): 30, Скидка: 10%');
+        // MOBILE H1/M1: the list says what the plan gives.
+        expect(planBenefit({ ...plan, price: null }, ru)).toBe('Скидочная карта · 10%');
+        expect(planBenefit({ ...plan, price: null, discount_type: 'fixed_price', discount_value: 450 }, ru)).toBe('Скидочная карта · цена за визит 450 сом');
+        expect(planBenefit({ ...plan, price: 3000 }, ru)).toBe('Предоплата · 3\u00a0000 сом');
     });
 
     test('a sale sends the plan with its Idempotency-Key', async () => {
@@ -178,6 +205,11 @@ describe('visit packages', () => {
             method: 'POST',
             body: JSON.stringify({ plan_id: 'plan-1' }),
             headers: expect.objectContaining({ 'Idempotency-Key': '11111111-1111-4111-8111-111111111111' }),
+        }));
+        api.mockResolvedValueOnce({ ok: true, data: {} });
+        await sellPackage('client-1', 'plan-1', 'key-2', { paymentMethod: 'card', branchId: 'br-2', expectedPrice: 3000 });
+        expect(api).toHaveBeenLastCalledWith('/api/dashboard/clients/client-1/visit-packages', expect.objectContaining({
+            body: JSON.stringify({ plan_id: 'plan-1', payment_method: 'card', branch_id: 'br-2', expected_price: 3000 }),
         }));
     });
 });

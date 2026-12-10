@@ -10,11 +10,17 @@ import Section from '../../components/ui/Section';
 import OfflineBanner from '../../components/ui/OfflineBanner';
 import { colors } from '../../constants/colors';
 import { radii, space, typeScale } from '../../constants/theme';
-import { useLanguage, type Locale } from '../../i18n';
+import { useLanguage, type Locale, type MobileI18nKey, type Translate } from '../../i18n';
 import { apiRequest } from '../../lib/api';
-import { formatYmd } from '../../utils/format';
+import { formatPrice, formatYmd } from '../../utils/format';
 
-/** GET /api/me/visit-packages item; `is_active` is computed by the server in the business time zone. */
+type PackageStatus = 'active' | 'expired' | 'used_up' | 'cancelled';
+
+/**
+ * GET /api/me/visit-packages item; `is_active` and `status` are computed by the server in the business
+ * time zone. The fields after `is_active` come with the visit packages fix pack (API_CONTRACT §5) and are
+ * absent from older servers, which keep the old rendering.
+ */
 export type VisitPackageItem = {
     id: string;
     plan_id: string;
@@ -22,11 +28,21 @@ export type VisitPackageItem = {
     plan_name_ky: string | null;
     plan_name_en: string | null;
     remaining_visits: number;
+    /** Deprecated (the plan's live count): only a fallback when `visits_total` is missing. */
     plan_visit_count: number | null;
     valid_until: string;
     purchased_at: string;
     created_at: string;
     is_active: boolean;
+    biz_id?: string | null;
+    biz_name?: string | null;
+    branches?: { id: string; name: string }[] | null;
+    service?: { id: string; name_ru: string; name_ky: string | null; name_en: string | null } | null;
+    kind?: 'prepaid' | 'discount_card' | null;
+    discount_type?: 'percent' | 'fixed_price' | null;
+    discount_value?: number | null;
+    visits_total?: number | null;
+    status?: PackageStatus | null;
 };
 
 type Envelope = { ok?: boolean; data?: { packages?: VisitPackageItem[] } };
@@ -41,6 +57,44 @@ export async function loadVisitPackages(): Promise<VisitPackageItem[]> {
     return Array.isArray(response?.data?.packages) ? response.data.packages : [];
 }
 
+const STATUS_LABEL: Record<Exclude<PackageStatus, 'active'>, MobileI18nKey> = {
+    expired: 'cabinet.packages.status.expired',
+    used_up: 'cabinet.packages.status.usedUp',
+    cancelled: 'cabinet.packages.status.cancelled',
+};
+
+/**
+ * What the package gives, honestly (MOBILE M4): a prepaid package says the visits are paid, a discount
+ * card says the discount and that the visit is still paid at the salon. Counts use the number sold.
+ */
+export function packageTerms(item: VisitPackageItem, t: Translate, locale: Locale): string {
+    const total = item.visits_total ?? item.plan_visit_count;
+    const remaining = total
+        ? t('cabinet.packages.remaining', { remaining: item.remaining_visits, total })
+        : t('cabinet.packages.remainingNoTotal', { remaining: item.remaining_visits });
+    if (item.kind === 'prepaid') return `${t('cabinet.packages.kindPrepaid')} · ${remaining}`;
+    if (item.kind === 'discount_card') {
+        const value = Number(item.discount_value ?? 0);
+        const discount = item.discount_type === 'fixed_price'
+            ? t('cabinet.packages.cardVisitPrice', { price: formatPrice(value, locale) })
+            : t('cabinet.packages.cardPercent', { value });
+        return `${discount} · ${remaining}`;
+    }
+    return remaining;
+}
+
+/** "Салон · Стрижка · Центр, Восток" — where and for what the package works. */
+export function packageScope(item: VisitPackageItem, t: Translate, locale: Locale): string | null {
+    if (item.biz_name === undefined && item.service === undefined && item.branches === undefined) return null;
+    const service = item.service
+        ? (locale === 'ky' && item.service.name_ky) || (locale === 'en' && item.service.name_en) || item.service.name_ru
+        : t('cabinet.packages.anyService');
+    const branches = item.branches && item.branches.length > 0
+        ? item.branches.map((branch) => branch.name).join(', ')
+        : t('cabinet.packages.allBranches');
+    return [item.biz_name || null, service, branches].filter(Boolean).join(' · ');
+}
+
 /** The client's visit packages (C10), like the web MyVisitPackagesBlock: active first, expired folded. */
 export function VisitPackagesBlock({ userId }: { userId: string }) {
     const { t, locale } = useLanguage();
@@ -50,6 +104,7 @@ export function VisitPackagesBlock({ userId }: { userId: string }) {
         queryFn: loadVisitPackages,
     });
 
+    // Most clients have no package: a skeleton would flash a section that then disappears.
     if (query.isLoading) return null;
 
     if (query.isError) {
@@ -67,30 +122,42 @@ export function VisitPackagesBlock({ userId }: { userId: string }) {
     const packages = query.data ?? [];
     if (packages.length === 0) return null;
 
-    const active = packages.filter((item) => item.is_active);
-    const expired = packages.filter((item) => !item.is_active);
+    const isActive = (item: VisitPackageItem) => (item.status ? item.status === 'active' : item.is_active);
+    const active = packages.filter(isActive);
+    const expired = packages.filter((item) => !isActive(item));
 
-    const renderItem = (item: VisitPackageItem) => (
-        <View key={item.id} style={[styles.item, !item.is_active && styles.itemInactive]} testID={`visit-package-${item.id}`}>
-            <View style={[styles.icon, !item.is_active && styles.iconInactive]}>
-                <Ionicons name="ticket-outline" size={18} color={item.is_active ? colors.tone.success.fg : colors.text.secondary} />
-            </View>
-            <View style={styles.itemBody}>
-                <View style={styles.itemHeader}>
-                    <Text style={styles.itemTitle}>{planName(item, locale)}</Text>
-                    {!item.is_active ? <Badge label={t('cabinet.packages.inactive')} /> : null}
+    const renderItem = (item: VisitPackageItem) => {
+        const itemActive = isActive(item);
+        const name = planName(item, locale);
+        const terms = packageTerms(item, t, locale);
+        const scope = packageScope(item, t, locale);
+        const validUntil = t('cabinet.packages.validUntil', { date: formatYmd(item.valid_until, locale) });
+        const statusLabel = !itemActive
+            ? t(item.status && item.status !== 'active' ? STATUS_LABEL[item.status] : 'cabinet.packages.inactive')
+            : null;
+        return (
+            <View
+                key={item.id}
+                style={[styles.item, !itemActive && styles.itemInactive]}
+                accessible
+                accessibilityLabel={[name, statusLabel, scope, terms, validUntil].filter(Boolean).join('. ')}
+                testID={`visit-package-${item.id}`}
+            >
+                <View style={[styles.icon, !itemActive && styles.iconInactive]}>
+                    <Ionicons name="ticket-outline" size={18} color={itemActive ? colors.tone.success.fg : colors.text.secondary} />
                 </View>
-                <Text style={styles.itemText}>
-                    {item.plan_visit_count
-                        ? t('cabinet.packages.remaining', { remaining: item.remaining_visits, total: item.plan_visit_count })
-                        : t('cabinet.packages.remainingNoTotal', { remaining: item.remaining_visits })}
-                </Text>
-                <Text style={styles.itemHint}>
-                    {t('cabinet.packages.validUntil', { date: formatYmd(item.valid_until, locale) })}
-                </Text>
+                <View style={styles.itemBody}>
+                    <View style={styles.itemHeader}>
+                        <Text style={styles.itemTitle}>{name}</Text>
+                        {statusLabel ? <Badge label={statusLabel} /> : null}
+                    </View>
+                    {scope ? <Text style={styles.itemHint}>{scope}</Text> : null}
+                    <Text style={styles.itemText}>{terms}</Text>
+                    <Text style={styles.itemHint}>{validUntil}</Text>
+                </View>
             </View>
-        </View>
-    );
+        );
+    };
 
     return (
         <Section title={t('cabinet.packages.title')} caption={t('cabinet.packages.subtitle')} testID="visit-packages-block">

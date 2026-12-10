@@ -23,7 +23,7 @@ import { colors } from '../../constants/colors';
 import { radii, space, typeScale } from '../../constants/theme';
 import { useLanguage, type MobileI18nKey } from '../../i18n';
 import { translatePlural } from '../../i18n/plural';
-import { shiftLineNotes } from '../../lib/shiftLine';
+import { rowBenefit, shiftLineNotes } from '../../lib/shiftLine';
 import type { RootStackParamList } from '../../navigation/types';
 import { formatHours, formatNumber } from '../../utils/format';
 import { shortDateTime } from '../manage/opsKit/format';
@@ -386,7 +386,7 @@ function ShiftCard({ bizId, shift, onHoursUpdated }: { bizId: string; shift: Sta
                                     <Text style={ui.strong}>{money(item.service_amount)}</Text>
                                 </View>
                                 <Text style={ui.muted}>{item.service_name || '—'}</Text>
-                                {shiftLineNotes({ paymentMethod: item.payment_method, tipAmount: item.tip_amount, discountAmount: item.discount_amount, discountSource: (item as { discount_source?: unknown }).discount_source }, money, t).map((note) => (
+                                {shiftLineNotes({ paymentMethod: item.payment_method, tipAmount: item.tip_amount, discountAmount: item.discount_amount, discountSource: (item as { discount_source?: unknown }).discount_source, serviceAmount: item.service_amount, ...rowBenefit(item) }, money, t).map((note) => (
                                     <Text key={note} style={ui.muted}>{note}</Text>
                                 ))}
                                 <Text style={ui.muted}>

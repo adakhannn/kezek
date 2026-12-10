@@ -1,8 +1,10 @@
 import type { ClientBookingDetailsDto } from '@shared-client/types';
 
 import type { MobileI18nKey } from '../../i18n';
+import type { BookingPackage } from '../cabinet/types';
 
-export type BookingDetails = ClientBookingDetailsDto;
+/** The details DTO with the fix pack's package fields (API_CONTRACT §6), optional for older servers. */
+export type BookingDetails = Omit<ClientBookingDetailsDto, 'package'> & { package?: BookingPackage | null };
 
 export type TimelineStep = {
     key: string;

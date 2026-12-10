@@ -133,6 +133,9 @@ export default function BookingsListTab({
             void queryClient.invalidateQueries({ queryKey: ['manage-calendar-day'] });
             void queryClient.invalidateQueries({ queryKey: ['manager-bookings'] });
             void queryClient.invalidateQueries({ queryKey: ['manage-booking-details'] });
+            // «Пришёл» can take a visit from the client's package.
+            void queryClient.invalidateQueries({ queryKey: ['manage-visit-sold'] });
+            void queryClient.invalidateQueries({ queryKey: ['manage-packages-finance'] });
         },
     });
 

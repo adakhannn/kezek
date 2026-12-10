@@ -188,7 +188,10 @@ export function getErrorMessage(
         return t('cabinet.error.notFound');
     }
     if (status === 409 || /\bconflict\b|already exists|duplicate/i.test(rawMessage)) {
-        return t('cabinet.error.conflict');
+        // A 409 is often a business refusal (SQL PT409: a review is required, the plan price changed,
+        // the key was used for another sale) whose text says what to do; "refresh and try again" is
+        // only the fallback for a bare conflict (MOBILE M7).
+        return status === 409 && readable ? rawMessage : t('cabinet.error.conflict');
     }
     if (status === 400 || status === 422) {
         return readable ? rawMessage : t('cabinet.error.invalidInput');

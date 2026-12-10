@@ -24,13 +24,17 @@ import type { RootStackParamList } from '../../../navigation/types';
 import { planErrorMessage, usePlanErrorPrompt } from '../billing/planErrors';
 import { useCurrentBusinessReady } from '../opsKit/format';
 import { Field, LoadError, ui } from '../opsKit/ui';
-import { fetchPlanFormOptions, NEW_PLAN_FORM, parsePlanPrice, planFormError, savePlan, toggleBranch, type PlanForm } from './visitPackagesData';
+import { fetchPlanFormOptions, isPrepaidForm, NEW_PLAN_FORM, parsePlanPrice, planFormError, savePlan, toggleBranch, type PlanForm } from './visitPackagesData';
 
-/** A number typed in a field: digits only (and one decimal mark when allowed); empty is 0, as on the website. */
+/**
+ * A number typed in a field, read strictly (MOBILE H1): spaces are thousand separators ("1 500" is 1500),
+ * a comma is the decimal mark, and anything else (empty text, letters, "12.5" where a whole number is
+ * asked) is NaN, which the form reports, instead of a silent 0 or a cut-off number.
+ */
 export function parseFormNumber(value: string, decimal: boolean): number {
-    const normalized = value.replace(',', '.');
-    const parsed = decimal ? parseFloat(normalized) : parseInt(normalized, 10);
-    return Math.max(0, Number.isFinite(parsed) ? parsed : 0);
+    const normalized = value.replace(/\s/g, '').replace(',', '.');
+    if (!normalized) return Number.NaN;
+    return (decimal ? /^\d+(\.\d+)?$/ : /^\d+$/).test(normalized) ? Number(normalized) : Number.NaN;
 }
 
 function FormSkeleton() {
@@ -150,6 +154,8 @@ export default function ManageVisitPackagePlanScreen() {
         >
             {isEdit && options.data.plan?.name_ru ? <ScreenIntro>{options.data.plan.name_ru}</ScreenIntro> : null}
             {error ? <FeedbackBanner variant="danger" message={error} onClose={() => setError(null)} compact /> : null}
+            {/* D1: a sold package keeps the terms it was sold with. */}
+            {isEdit ? <FeedbackBanner variant="info" message={t('ops.packages.form.futureSalesOnly')} compact /> : null}
 
             <FieldGroup title={t('ops.packages.form.group.name')}>
                 <FormField
@@ -196,31 +202,41 @@ export default function ManageVisitPackagePlanScreen() {
                 />
             </FieldGroup>
 
-            <Section title={t('ops.packages.discount')} gap={space.md}>
-                <ChipGroup
-                    layout="wrap"
-                    options={[
-                        { key: 'percent', label: t('ops.packages.form.discountPercent') },
-                        { key: 'fixed_price', label: t('ops.packages.form.discountFixed') },
-                    ]}
-                    value={form.discount_type}
-                    onChange={(value) => update({ discount_type: value })}
-                    accessibilityLabel={t('ops.packages.form.discountType')}
-                    testID="visit-plan-discount-type"
-                />
-                <FormField
-                    label={t('ops.packages.form.discountValue')}
-                    suffix={form.discount_type === 'percent' ? '%' : t('ops.packages.form.unitSom')}
-                    value={texts.discount_value}
-                    onChangeText={(value) => {
-                        setTexts((current) => ({ ...current, discount_value: value }));
-                        update({ discount_value: parseFormNumber(value, form.discount_type !== 'percent') });
-                    }}
-                    keyboardType={form.discount_type === 'percent' ? 'number-pad' : 'decimal-pad'}
-                    containerStyle={styles.flush}
-                    testID="visit-plan-discount"
-                />
-            </Section>
+            {/* A prepaid plan gives no discount (the visit is worth price / visits): its fields are hidden (M1). */}
+            {isPrepaidForm(form) ? (
+                <Text style={ui.muted} testID="visit-plan-prepaid-note">{t('ops.packages.form.prepaidNoDiscount')}</Text>
+            ) : (
+                <Section title={t('ops.packages.discount')} gap={space.md}>
+                    <ChipGroup
+                        layout="wrap"
+                        options={[
+                            { key: 'percent', label: t('ops.packages.form.discountPercent') },
+                            { key: 'fixed_price', label: t('ops.packages.form.discountFixed') },
+                        ]}
+                        value={form.discount_type}
+                        onChange={(value) => {
+                            if (value === form.discount_type) return;
+                            // 10 % must not turn into 10 som per visit: the value is typed again for the new type.
+                            setTexts((current) => ({ ...current, discount_value: '' }));
+                            update({ discount_type: value, discount_value: Number.NaN });
+                        }}
+                        accessibilityLabel={t('ops.packages.form.discountType')}
+                        testID="visit-plan-discount-type"
+                    />
+                    <FormField
+                        label={t(form.discount_type === 'percent' ? 'ops.packages.form.discountPercentValue' : 'ops.packages.form.visitPrice')}
+                        suffix={form.discount_type === 'percent' ? '%' : t('ops.packages.form.unitSom')}
+                        value={texts.discount_value}
+                        onChangeText={(value) => {
+                            setTexts((current) => ({ ...current, discount_value: value }));
+                            update({ discount_value: parseFormNumber(value, true) });
+                        }}
+                        keyboardType="decimal-pad"
+                        containerStyle={styles.flush}
+                        testID="visit-plan-discount"
+                    />
+                </Section>
+            )}
 
             <Field label={t('ops.packages.form.service')}>
                 <ChipGroup

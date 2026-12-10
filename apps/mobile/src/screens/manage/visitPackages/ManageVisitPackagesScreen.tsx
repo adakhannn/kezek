@@ -11,7 +11,7 @@ import Badge, { StatusPill } from '../../../components/ui/Badge';
 import Button from '../../../components/ui/Button';
 import ChipGroup from '../../../components/ui/ChipGroup';
 import EmptyState from '../../../components/ui/EmptyState';
-import ListRow, { ListGroup } from '../../../components/ui/ListRow';
+import ListRow from '../../../components/ui/ListRow';
 import Screen from '../../../components/ui/Screen';
 import Section from '../../../components/ui/Section';
 import { SkeletonList } from '../../../components/ui/Skeleton';
@@ -20,8 +20,10 @@ import { radii, space } from '../../../constants/theme';
 import { useConfirm } from '../../../contexts/ConfirmContext';
 import { useToast } from '../../../contexts/ToastContext';
 import { translatePlural, useLanguage, type MobileI18nKey } from '../../../i18n';
+import { getErrorMessage } from '../../../lib/errors';
 import type { RootStackParamList } from '../../../navigation/types';
 import { shortDate, useCurrentBusinessReady } from '../opsKit/format';
+import { formatMoney } from '../opsKit/money';
 import { LoadError, ScreenSkeleton, ui } from '../opsKit/ui';
 import { usePlanFeatureGate } from '../billing/planErrors';
 import {
@@ -30,10 +32,24 @@ import {
     fetchPlans,
     fetchSoldPackages,
     formatBinding,
-    formatDiscount,
+    canCancelSold,
+    planBenefit,
     planName,
+    SOLD_STATUS_LABEL,
+    SOLD_STATUS_TONE,
+    soldClientName,
+    soldSaleLine,
+    soldVisits,
+    type SoldPackage,
     type SoldStatusFilter,
 } from './visitPackagesData';
+import CancelPackageModal from './CancelPackageModal';
+
+/** "31.12.2026" for a `YYYY-MM-DD` business date, with no time zone shift (MOBILE L10). */
+function ymdShort(value: string, timeZone?: string | null): string {
+    const match = /^(\d{4})-(\d{2})-(\d{2})$/.exec(value);
+    return match ? `${match[3]}.${match[2]}.${match[1]}` : shortDate(value, timeZone);
+}
 
 type Tab = 'plans' | 'sold';
 
@@ -58,6 +74,7 @@ export default function ManageVisitPackagesScreen() {
     const [soldStatus, setSoldStatus] = useState<SoldStatusFilter>('active');
     const [soldBranch, setSoldBranch] = useState('');
     const [refreshing, setRefreshing] = useState(false);
+    const [cancelling, setCancelling] = useState<SoldPackage | null>(null);
 
     const plans = useQuery({ queryKey: ['manage-visit-plans', params.bizId], queryFn: fetchPlans, enabled: business.ready && tab === 'plans' });
     const branches = useQuery({ queryKey: ['manage-branches-list', params.bizId], queryFn: fetchDashboardBranches, enabled: business.ready && tab === 'sold' });
@@ -69,7 +86,7 @@ export default function ManageVisitPackagesScreen() {
     const deactivate = useMutation({
         mutationFn: deactivatePlan,
         onSuccess: () => showToast(t('ops.packages.deactivateSuccess'), 'success'),
-        onError: () => showToast(t('ops.packages.deactivateError'), 'error'),
+        onError: (error) => showToast(getErrorMessage(error, t('ops.packages.deactivateError'), t), 'error'),
         onSettled: () => queryClient.invalidateQueries({ queryKey: ['manage-visit-plans'] }),
     });
 
@@ -134,15 +151,14 @@ export default function ManageVisitPackagesScreen() {
                                         numberOfLines={2}
                                     />
                                     <View style={styles.terms}>
-                                        <Text style={ui.muted}>
-                                            {plan.discount_value > 0 ? `${t('ops.packages.discount')}: ${formatDiscount(plan, t)}` : t('ops.packages.noDiscount')}
-                                        </Text>
+                                        <Text style={ui.muted}>{planBenefit(plan, t)}</Text>
                                         <Text style={ui.muted}>{t('ops.packages.binding')}: {formatBinding(plan, t)}</Text>
                                     </View>
                                     {plan.is_active ? (
                                         <View style={styles.actions}>
                                             <Button
                                                 title={t('ops.packages.deactivate')}
+                                                accessibilityLabel={`${t('ops.packages.deactivate')}: ${planName(plan, locale)}`}
                                                 onPress={() => void askDeactivate(plan.id)}
                                                 variant="ghost"
                                                 size="sm"
@@ -179,28 +195,62 @@ export default function ManageVisitPackagesScreen() {
                     ) : soldList.length === 0 ? (
                         <EmptyState compact icon="pricetags-outline" title={t('ops.packages.sold.empty')} />
                     ) : (
-                        <ListGroup>
+                        <Section gap={space.md}>
                             {soldList.map((pkg) => {
-                                const client = pkg.client_name ?? `${pkg.client_id.slice(0, 8)}…`;
+                                const client = soldClientName(pkg, t);
                                 const plan = pkg.plan_name_ru ? planName({ name_ru: pkg.plan_name_ru, name_ky: pkg.plan_name_ky, name_en: pkg.plan_name_en }, locale) : '—';
-                                const remaining = `${pkg.remaining_visits}${pkg.plan_visit_count != null ? ` / ${pkg.plan_visit_count}` : ''}`;
+                                const remaining = soldVisits(pkg);
+                                const status = pkg.status ?? null;
+                                const lines = [
+                                    `${t('ops.packages.sold.colPlan')}: ${plan}`,
+                                    soldSaleLine(pkg, t),
+                                    [
+                                        pkg.branch_name ? `${t('ops.packages.sold.branch')}: ${pkg.branch_name}` : null,
+                                        pkg.sold_by_name ? `${t('ops.packages.sold.seller')}: ${pkg.sold_by_name}` : null,
+                                    ].filter(Boolean).join(' · ') || null,
+                                    `${t('ops.packages.sold.colValidUntil')}: ${ymdShort(pkg.valid_until, params.tz)} · ${t('ops.packages.sold.colPurchased')}: ${shortDate(pkg.purchased_at, params.tz)}`,
+                                    status === 'cancelled'
+                                        ? t('ops.packages.sold.cancelledLine', {
+                                              reason: pkg.cancel_reason ?? '—',
+                                              amount: formatMoney(pkg.refund_amount ?? 0, t),
+                                          }) + (pkg.cancelled_by_name ? ` (${pkg.cancelled_by_name})` : '')
+                                        : null,
+                                ].filter((line): line is string => !!line);
                                 return (
-                                    <ListRow
-                                        key={pkg.id}
-                                        leading={<Avatar name={client} size={40} />}
-                                        title={client}
-                                        subtitle={`${t('ops.packages.sold.colPlan')}: ${plan}\n${t('ops.packages.sold.colValidUntil')}: ${shortDate(pkg.valid_until, params.tz)} · ${t('ops.packages.sold.colPurchased')}: ${shortDate(pkg.purchased_at, params.tz)}`}
-                                        trailing={(
-                                            <View style={styles.remaining} accessible accessibilityLabel={`${t('ops.packages.sold.colRemaining')}: ${remaining}`}>
-                                                <Badge label={remaining} tone={pkg.remaining_visits > 0 ? 'accent' : 'neutral'} size="md" />
+                                    <View key={pkg.id} style={styles.item} testID={`sold-package-${pkg.id}`}>
+                                        <ListRow
+                                            leading={<Avatar name={client} size={40} />}
+                                            title={client}
+                                            subtitle={lines.join('\n')}
+                                            subtitleNumberOfLines={lines.length}
+                                            trailing={(
+                                                <View style={styles.remaining}>
+                                                    <View accessible accessibilityLabel={`${t('ops.packages.sold.colRemaining')}: ${remaining}`}>
+                                                        <Badge label={remaining} tone={status === 'active' || (!status && pkg.remaining_visits > 0) ? 'accent' : 'neutral'} size="md" />
+                                                    </View>
+                                                    {status ? <StatusPill label={t(SOLD_STATUS_LABEL[status])} tone={SOLD_STATUS_TONE[status]} testID={`sold-status-${pkg.id}`} /> : null}
+                                                </View>
+                                            )}
+                                        />
+                                        {canCancelSold(pkg) ? (
+                                            <View style={styles.actions}>
+                                                <Button
+                                                    title={t('ops.packages.cancel.button')}
+                                                    accessibilityLabel={`${t('ops.packages.cancel.button')}: ${client}, ${plan}`}
+                                                    onPress={() => setCancelling(pkg)}
+                                                    variant="ghost"
+                                                    size="sm"
+                                                    textStyle={styles.dangerText}
+                                                    testID={`sold-cancel-${pkg.id}`}
+                                                />
                                             </View>
-                                        )}
-                                        testID={`sold-package-${pkg.id}`}
-                                    />
+                                        ) : null}
+                                    </View>
                                 );
                             })}
-                        </ListGroup>
+                        </Section>
                     )}
+                    <CancelPackageModal pkg={cancelling} clientName={cancelling ? soldClientName(cancelling, t) : ''} onClose={() => setCancelling(null)} />
                 </Section>
             )}
         </Screen>
@@ -224,5 +274,5 @@ const styles = StyleSheet.create({
         borderTopColor: colors.border.subtle,
     },
     dangerText: { color: colors.tone.danger.fg },
-    remaining: { alignItems: 'flex-end' },
+    remaining: { alignItems: 'flex-end', gap: space.xs },
 });

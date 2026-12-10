@@ -10,6 +10,23 @@ import type {
 import type { Locale } from '../../i18n';
 import { getServiceName } from '../../utils/i18n';
 
+/**
+ * booking.package (API_CONTRACT §6): the fields after final_amount come with the visit packages fix pack
+ * and are absent from older servers; then the old «По пакету визитов» rendering stays.
+ */
+export type BookingPackage = ClientBookingPackageDto & {
+    name_ky?: string | null;
+    name_en?: string | null;
+    kind?: 'prepaid' | 'discount_card' | null;
+    /** true: the covered service is paid by the package, nothing is owed for it. */
+    prepaid?: boolean | null;
+    /** What the client pays at the salon: a card's final amount, or the services a prepaid package does not cover. */
+    payable_amount?: number | null;
+    discount_amount?: number | null;
+    remaining_after?: number | null;
+    visits_total?: number | null;
+};
+
 export type Booking = {
     id: string;
     start_at: string;
@@ -37,7 +54,7 @@ export type Booking = {
     /** All services of a multi-service booking (C11), with their ky/en names; empty for older servers and caches. */
     services?: ClientBookingServiceDto[];
     promotion?: ClientBookingPromotionDto | null;
-    package?: ClientBookingPackageDto | null;
+    package?: BookingPackage | null;
     review?: ClientBookingReviewDto | null;
     canReview?: boolean;
     /** «Записаться снова» of a completed visit (docs/REBOOK.md); undefined from older servers and caches. */

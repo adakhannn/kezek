@@ -97,7 +97,13 @@ export function BookingDetailsSections({
         ? getLocalizedText({ ru: promotion.title && /^[a-z0-9_]+$/.test(promotion.title) ? null : promotion.title, ky: promotion.title_ky, en: promotion.title_en }, locale)
         : '';
     const visitPackage = booking.package ?? null;
-    const finalAmount = promotion?.final_amount ?? visitPackage?.final_amount ?? null;
+    // A prepaid visit is paid by the package: its «Итого» is accounting, not what the client owes (item 17).
+    const prepaidPackage = !!visitPackage && (visitPackage.prepaid === true || visitPackage.kind === 'prepaid');
+    const packageName = visitPackage
+        ? getLocalizedText({ ru: visitPackage.name, ky: visitPackage.name_ky ?? null, en: visitPackage.name_en ?? null }, locale)
+        : '';
+    const payable = prepaidPackage ? visitPackage?.payable_amount ?? null : null;
+    const finalAmount = promotion?.final_amount ?? (prepaidPackage ? null : visitPackage?.final_amount ?? null);
     const review = booking.review ?? null;
     const isOffline = !!offlineSavedAt;
     const price = booking.service && (booking.service.price_from || booking.service.price_to)
@@ -280,12 +286,21 @@ export function BookingDetailsSections({
                         {visitPackage ? (
                             <View style={styles.benefitRow}>
                                 <Ionicons name="ticket-outline" size={16} color={colors.tone.success.fg} />
-                                <Text style={styles.benefitLine}>
-                                    {visitPackage.name
-                                        ? t('cabinet.details.paidWithPackageNamed', { name: visitPackage.name })
-                                        : t('cabinet.details.paidWithPackage')}
+                                <Text style={styles.benefitLine} testID="booking-details-package">
+                                    {prepaidPackage
+                                        ? visitPackage.remaining_after != null
+                                            ? t('cabinet.details.paidByPackageRemaining', { name: packageName || '—', remaining: visitPackage.remaining_after })
+                                            : t('cabinet.details.paidByPackage', { name: packageName || '—' })
+                                        : packageName
+                                          ? t('cabinet.details.paidWithPackageNamed', { name: packageName })
+                                          : t('cabinet.details.paidWithPackage')}
                                 </Text>
                             </View>
+                        ) : null}
+                        {payable != null && payable > 0 ? (
+                            <Text style={styles.total} testID="booking-details-payable">
+                                {t('cabinet.details.payableOtherServices', { amount: formatPrice(payable, locale) })}
+                            </Text>
                         ) : null}
                         {finalAmount != null ? (
                             <Text style={styles.total}>{t('cabinet.details.finalAmount', { amount: formatPrice(finalAmount, locale) })}</Text>

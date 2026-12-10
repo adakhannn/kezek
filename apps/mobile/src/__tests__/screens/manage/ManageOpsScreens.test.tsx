@@ -178,7 +178,7 @@ describe('business management screens', () => {
 
         expect(await screen.findByText('Азамат')).toBeTruthy();
         expect(api).toHaveBeenCalledWith('/api/dashboard/finance/all?period=day');
-        expect(screen.getAllByText('10 000 сом').length).toBeGreaterThan(0);
+        expect(screen.getAllByText('10\u00a0000 сом').length).toBeGreaterThan(0);
         // Turnover is services only; the shares are percents of it, consumables are on top.
         expect(screen.getAllByText('Оборот').length).toBeGreaterThan(0);
         expect(screen.getByText('40% от оборота')).toBeTruthy();
@@ -289,12 +289,100 @@ describe('business management screens', () => {
         renderScreen(ManageVisitPackagesScreen);
 
         expect(await screen.findByText('5 визитов')).toBeTruthy();
-        expect(screen.getByText('Скидка: 10%')).toBeTruthy();
-        fireEvent.press(screen.getByText('Деактивировать'));
+        expect(screen.getByText('Скидочная карта · 10%')).toBeTruthy();
+        fireEvent.press(screen.getByLabelText('Деактивировать: 5 визитов'));
         await waitFor(() => expect(api).toHaveBeenCalledWith('/api/dashboard/visit-package-plans/p-1', expect.objectContaining({
             method: 'PATCH', body: JSON.stringify({ is_active: false }),
         })));
         expect(mockConfirm).toHaveBeenCalled();
+    });
+
+    const soldRow = (patch: Record<string, unknown>) => ({
+        id: 'pkg-1', client_id: 'c-1', client_name: 'Айпери', plan_id: 'p-1', remaining_visits: 3, valid_until: '2026-12-31',
+        purchased_at: '2026-12-01T06:00:00Z', plan_name_ru: '5 визитов', plan_name_ky: null, plan_name_en: null, plan_visit_count: 10,
+        ...patch,
+    });
+
+    test('sold packages: a deleted client without a name does not crash the list; visits of the count sold (MOBILE H2, M5)', async () => {
+        mockApi((endpoint) => {
+            if (endpoint.startsWith('/api/dashboard/visit-packages')) {
+                return { ok: true, data: { packages: [
+                    // An older server: no status, no visits_total, no refund preview.
+                    soldRow({ id: 'pkg-old', client_id: null, client_name: null }),
+                    soldRow({
+                        id: 'pkg-new', client_name: null, visits_total: 5, kind: 'prepaid', sale_price: '3000', payment_method: 'cash',
+                        branch_name: 'Центр', sold_by_name: 'Азамат', status: 'active', refund_preview: 1800,
+                    }),
+                    soldRow({
+                        id: 'pkg-cancelled', visits_total: 5, kind: 'prepaid', sale_price: 3000, payment_method: 'card', status: 'cancelled',
+                        refund_preview: null, cancel_reason: 'Ошибка продажи', refund_amount: 3000, cancelled_by_name: 'Owner',
+                    }),
+                ] } };
+            }
+            if (endpoint === '/api/dashboard/branches/list') return { ok: true, data: [] };
+            return { ok: true, data: { plans: [] } };
+        });
+        renderScreen(ManageVisitPackagesScreen);
+        fireEvent.press(await screen.findByText('Проданные пакеты'));
+
+        expect(await screen.findByText('Клиент удалён')).toBeTruthy();
+        expect(screen.getByText('Клиент без имени')).toBeTruthy();
+        expect(screen.getByText('3 / 10')).toBeTruthy();
+        expect(screen.getAllByText('3 / 5')).toHaveLength(2);
+        expect(screen.getByText(/Предоплата · 3\s000 сом · Наличные/)).toBeTruthy();
+        expect(screen.getByText(/Филиал: Центр · Продал: Азамат/)).toBeTruthy();
+        expect(screen.getAllByText(/Действует до: 31\.12\.2026/)).toHaveLength(3);
+        expect(screen.getByText(/Отменён: Ошибка продажи, возврат 3\s000 сом \(Owner\)/)).toBeTruthy();
+        expect(screen.getByTestId('sold-status-pkg-new')).toBeTruthy();
+        // A cancel is offered only when the server prices it and the package is not cancelled.
+        expect(screen.getByTestId('sold-cancel-pkg-new')).toBeTruthy();
+        expect(screen.queryByTestId('sold-cancel-pkg-old')).toBeNull();
+        expect(screen.queryByTestId('sold-cancel-pkg-cancelled')).toBeNull();
+    });
+
+    test('sold packages: cancel shows the refund and method first, needs a reason, and asks again when the refund changed (D2)', async () => {
+        let cancels = 0;
+        const bodies: Record<string, unknown>[] = [];
+        mockApi((endpoint, options) => {
+            if (endpoint === '/api/dashboard/visit-packages/pkg-new/cancel') {
+                cancels += 1;
+                bodies.push(JSON.parse(String(options?.body)));
+                if (cancels === 1) {
+                    throw Object.assign(new Error('Сумма возврата изменилась'), {
+                        status: 409,
+                        details: { ok: false, error: 'conflict', message: 'Сумма возврата изменилась', details: { code: 'PACKAGE_REFUND_CHANGED', refund: 1200 } },
+                    });
+                }
+                return { ok: true, data: { package_id: 'pkg-new', status: 'cancelled', refund_amount: 1200, refund_method: 'cash', already_cancelled: false } };
+            }
+            if (endpoint.startsWith('/api/dashboard/visit-packages')) {
+                return { ok: true, data: { packages: [soldRow({
+                    id: 'pkg-new', visits_total: 5, kind: 'prepaid', sale_price: 3000, payment_method: 'cash', status: 'active', refund_preview: 1800,
+                })] } };
+            }
+            if (endpoint === '/api/dashboard/branches/list') return { ok: true, data: [] };
+            return { ok: true, data: { plans: [] } };
+        });
+        renderScreen(ManageVisitPackagesScreen);
+        fireEvent.press(await screen.findByText('Проданные пакеты'));
+        fireEvent.press(await screen.findByTestId('sold-cancel-pkg-new'));
+
+        expect(screen.getByTestId('cancel-package-refund').props.children).toBe('Вернуть клиенту: 1\u00a0800 сом, Наличные');
+        fireEvent.press(screen.getByTestId('cancel-package-confirm'));
+        expect(await screen.findAllByText('Укажите причину отмены — не короче 3 символов.')).toBeTruthy();
+        expect(cancels).toBe(0);
+
+        fireEvent.changeText(screen.getByTestId('cancel-package-reason'), 'Ошибка продажи');
+        fireEvent.press(screen.getByTestId('cancel-package-confirm'));
+        expect(await screen.findByText('Сумма возврата изменилась: 1\u00a0200 сом. Проверьте и подтвердите ещё раз.')).toBeTruthy();
+        expect(screen.getByTestId('cancel-package-refund').props.children).toBe('Вернуть клиенту: 1\u00a0200 сом, Наличные');
+
+        fireEvent.press(screen.getByTestId('cancel-package-confirm'));
+        await waitFor(() => expect(mockShowToast).toHaveBeenCalledWith('Пакет отменён, вернуть клиенту 1\u00a0200 сом', 'success'));
+        expect(bodies[0]).toMatchObject({ reason: 'Ошибка продажи', expected_refund: 1800 });
+        expect(bodies[1]).toMatchObject({ reason: 'Ошибка продажи', expected_refund: 1200 });
+        // A refusal starts a new attempt with a new request id.
+        expect(typeof bodies[0].request_id).toBe('string');
     });
 
     test('bookings list: the RPC page with filters, and a confirmed action', async () => {

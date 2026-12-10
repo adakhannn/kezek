@@ -79,18 +79,79 @@ export function shiftLineNotes(
         discountSource?: unknown;
         id?: string | null;
         bookingId?: string | null;
-    },
+        serviceAmount?: unknown;
+    } & ShiftLineBenefit,
     money: (value: number) => string,
     t: Translate,
 ): string[] {
     const method = linePaymentMethod(item.paymentMethod);
     const tip = positiveAmount(item.tipAmount);
     const discount = positiveAmount(item.discountAmount);
-    const cardDiscount = item.discountSource === 'package' || item.discountSource === 'card';
+    const benefit = lineBenefit(item, t.locale);
+    const cardDiscount = benefit.kind === 'discount_card' || item.discountSource === 'package' || item.discountSource === 'card';
+    // A prepaid visit (API_CONTRACT §7): «Визит по пакету «План»», with the package part when the line also
+    // carries other services (then the method is the client's own, not «Пакет»).
+    const packagePart = benefit.packageAmount;
+    const withOtherServices = packagePart > 0 && (positiveAmount(item.serviceAmount) > packagePart || (method !== 'package' && !!item.paymentMethod));
+    const prepaidLine = benefit.kind === 'prepaid'
+        ? benefit.name
+            ? withOtherServices
+                ? t('finance.packageVisitLineAmount', { plan: benefit.name, amount: money(packagePart) })
+                : t('finance.packageVisitLine', { plan: benefit.name })
+            : null
+        : null;
     return [
-        method !== 'cash' ? t(PAYMENT_METHOD_LABEL[method]) : null,
+        method !== 'cash' && !(prepaidLine && method === 'package') ? t(PAYMENT_METHOD_LABEL[method]) : null,
+        prepaidLine,
         tip > 0 ? t('finance.tipLine', { amount: money(tip) }) : null,
-        discount > 0 ? t(cardDiscount ? 'finance.discountLineCard' : 'finance.discountLine', { amount: money(discount) }) : null,
-        item.bookingId && !item.id && discount === 0 ? t('finance.benefitOnSave') : null,
+        discount > 0
+            ? cardDiscount && benefit.name
+                ? t('finance.discountLineClubCard', { plan: benefit.name, amount: money(discount) })
+                : t(cardDiscount ? 'finance.discountLineCard' : 'finance.discountLine', { amount: money(discount) })
+            : null,
+        item.bookingId && !item.id && discount === 0 && !prepaidLine ? t('finance.benefitOnSave') : null,
     ].filter((line): line is string => !!line);
+}
+
+/**
+ * The booking benefit of a shift line (API_CONTRACT §7). snake_case lists (shift history, finance stats)
+ * and camelCase items (today, save responses) carry it; every field is absent from older servers.
+ */
+export type ShiftLineBenefit = {
+    benefitKind?: unknown;
+    benefitName?: unknown;
+    benefitNameKy?: unknown;
+    benefitNameEn?: unknown;
+    packageAmount?: unknown;
+    benefit_kind?: unknown;
+    benefit_name?: unknown;
+    benefit_name_ky?: unknown;
+    benefit_name_en?: unknown;
+    package_amount?: unknown;
+};
+
+function text(value: unknown): string | null {
+    return typeof value === 'string' && value.trim() ? value.trim() : null;
+}
+
+export function lineBenefit(item: ShiftLineBenefit, locale: string): { kind: 'prepaid' | 'discount_card' | 'promotion' | null; name: string | null; packageAmount: number } {
+    const rawKind = item.benefitKind ?? item.benefit_kind;
+    const kind = rawKind === 'prepaid' || rawKind === 'discount_card' || rawKind === 'promotion' ? rawKind : null;
+    const ru = text(item.benefitName ?? item.benefit_name);
+    const ky = text(item.benefitNameKy ?? item.benefit_name_ky);
+    const en = text(item.benefitNameEn ?? item.benefit_name_en);
+    const name = (locale === 'ky' && ky) || (locale === 'en' && en) || ru || ky || en;
+    return { kind, name, packageAmount: positiveAmount(item.packageAmount ?? item.package_amount) };
+}
+
+/** The benefit fields of a snake_case shift row, for `shiftLineNotes`. */
+export function rowBenefit(row: object): ShiftLineBenefit {
+    const source = row as Record<string, unknown>;
+    return {
+        benefit_kind: source.benefit_kind,
+        benefit_name: source.benefit_name,
+        benefit_name_ky: source.benefit_name_ky,
+        benefit_name_en: source.benefit_name_en,
+        package_amount: source.package_amount,
+    };
 }

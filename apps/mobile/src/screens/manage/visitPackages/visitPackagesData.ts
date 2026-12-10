@@ -1,6 +1,6 @@
 import * as Crypto from 'expo-crypto';
 
-import { translatePlural, type Translate } from '../../../i18n';
+import { translatePlural, type MobileI18nKey, type Translate } from '../../../i18n';
 import { apiRequest } from '../../../lib/api';
 import { supabase } from '../../../lib/supabase';
 import { formatMoney } from '../opsKit/money';
@@ -29,9 +29,16 @@ export type VisitPackagePlan = {
     price?: number | null;
 };
 
+export type SoldPackageStatus = 'active' | 'expired' | 'used_up' | 'cancelled';
+
+/**
+ * GET /api/dashboard/visit-packages item (API_CONTRACT §3). The fields after `plan_visit_count` come with the
+ * fix pack (D1 snapshot, D2 cancel); they are optional so the screen still works against an older server.
+ */
 export type SoldPackage = {
     id: string;
-    client_id: string;
+    /** null: the client deleted the account (MOBILE H2). */
+    client_id: string | null;
     client_name: string | null;
     plan_id: string;
     remaining_visits: number;
@@ -40,7 +47,22 @@ export type SoldPackage = {
     plan_name_ru: string | null;
     plan_name_ky: string | null;
     plan_name_en: string | null;
+    /** Deprecated: the plan's live count; only a fallback when `visits_total` is missing. */
     plan_visit_count: number | null;
+    visits_total?: number | null;
+    kind?: 'prepaid' | 'discount_card' | null;
+    sale_price?: number | null;
+    payment_method?: SalePaymentMethod | null;
+    branch_id?: string | null;
+    branch_name?: string | null;
+    sold_by_name?: string | null;
+    status?: SoldPackageStatus | null;
+    /** What a cancel would refund now; null when already cancelled. */
+    refund_preview?: number | null;
+    cancelled_at?: string | null;
+    cancel_reason?: string | null;
+    cancelled_by_name?: string | null;
+    refund_amount?: number | null;
 };
 
 export type SoldStatusFilter = 'active' | 'expired' | 'all';
@@ -77,12 +99,36 @@ export const NEW_PLAN_FORM: PlanForm = {
 /** The first problem of the form, in the website's order and wording; null when it can be saved. */
 export function planFormError(form: PlanForm, t: Translate): string | null {
     if (!form.name_ru.trim()) return t('ops.packages.form.error.nameRequired');
-    if (!Number.isFinite(form.visit_count) || form.visit_count < 1 || form.visit_count > 1000) return t('ops.packages.form.error.visitCount');
-    if (!Number.isFinite(form.validity_days) || form.validity_days < 1 || form.validity_days > 3650) return t('ops.packages.form.error.validityDays');
-    if (form.discount_type === 'percent' && form.discount_value > 100) return t('ops.packages.form.error.percentMax');
-    if (!Number.isFinite(form.discount_value) || form.discount_value < 0 || form.discount_value > 100000) return t('ops.packages.form.error.discountRange');
+    if (!Number.isInteger(form.visit_count) || form.visit_count < 1 || form.visit_count > 1000) return t('ops.packages.form.error.visitCount');
+    if (!Number.isInteger(form.validity_days) || form.validity_days < 1 || form.validity_days > 3650) return t('ops.packages.form.error.validityDays');
     if (form.price !== null && !isValidPlanPrice(form.price)) return t('ops.packages.form.error.price');
+    // A prepaid plan (with a price) has no discount: the visit is worth price / visits; its fields are hidden.
+    if (form.price === null) {
+        if (form.discount_type === 'percent') {
+            // 1..100, "12,5" is 12.5 % (the server takes decimals); no silent rounding.
+            if (!Number.isFinite(form.discount_value) || form.discount_value < 1 || form.discount_value > 100 || !isWholeTyiyn(form.discount_value)) {
+                return t('ops.packages.form.error.percentRange');
+            }
+        } else if (!isValidVisitPrice(form.discount_value)) {
+            return t('ops.packages.form.error.visitPrice');
+        }
+    }
     return null;
+}
+
+/** A discount card's fixed price per visit: above 0 (0 made every visit free, MOBILE H1), at most 100 000, whole tyiyn. */
+export function isValidVisitPrice(price: number): boolean {
+    return Number.isFinite(price) && price > 0 && price <= 100_000 && isWholeTyiyn(price);
+}
+
+/** At most two decimals. */
+function isWholeTyiyn(value: number): boolean {
+    return Math.abs(Math.round(value * 100) - value * 100) < 1e-6;
+}
+
+/** The plan is a prepayment (a price is set or being typed): the form hides the discount fields. */
+export function isPrepaidForm(form: Pick<PlanForm, 'price'>): boolean {
+    return form.price !== null;
 }
 
 /** A sale price: above 0, at most 100 000 000, whole tyiyn (the server's rule). */
@@ -105,8 +151,8 @@ export function planPayload(form: PlanForm, isEdit: boolean) {
         name_en: form.name_en?.trim() || null,
         visit_count: form.visit_count,
         validity_days: form.validity_days,
-        discount_type: form.discount_type,
-        discount_value: form.discount_value,
+        // A prepaid plan has no discount (API_CONTRACT §1: optional and ignored); a card sends its terms.
+        ...(form.price === null ? { discount_type: form.discount_type, discount_value: form.discount_value } : {}),
         service_id: form.service_id || null,
         branch_ids: form.branch_ids && form.branch_ids.length > 0 ? form.branch_ids : null,
         // Sent on create and edit, as on the website: null turns the plan back into a discount card.
@@ -126,6 +172,17 @@ export function toggleBranch(branchIds: string[] | null, id: string): string[] |
 /** '10%' or the fixed price per visit ('450 сом'). */
 export function formatDiscount(plan: Pick<VisitPackagePlan, 'discount_type' | 'discount_value'>, t: Translate): string {
     return plan.discount_type === 'percent' ? `${plan.discount_value}%` : formatMoney(plan.discount_value, t);
+}
+
+/**
+ * What a plan gives, as the list shows it (MOBILE H1/M1): a prepaid plan its price, a discount card its
+ * percent or its price per visit (a fixed price is not "450 som off").
+ */
+export function planBenefit(plan: Pick<VisitPackagePlan, 'discount_type' | 'discount_value' | 'price'>, t: Translate): string {
+    if (plan.price != null) return t('ops.packages.benefitPrepaid', { price: formatMoney(plan.price, t) });
+    return plan.discount_type === 'percent'
+        ? t('ops.packages.benefitPercent', { value: plan.discount_value })
+        : t('ops.packages.benefitVisitPrice', { price: formatMoney(plan.discount_value, t) });
 }
 
 /** "any service, all branches" / "service, 2 branches" (website formatBinding). */
@@ -171,7 +228,110 @@ export async function fetchSoldPackages(status: SoldStatusFilter, branchId: stri
     if (branchId) params.push(`branchId=${encodeURIComponent(branchId)}`);
     const response = await apiRequest<Envelope<{ packages?: SoldPackage[] }>>(`/api/dashboard/visit-packages${params.length ? `?${params.join('&')}` : ''}`);
     if (!response?.ok || !Array.isArray(response.data?.packages)) throw new Error('Unexpected packages response');
-    return response.data.packages;
+    return response.data.packages.map((pkg) => ({
+        ...pkg,
+        sale_price: numberOrNull(pkg.sale_price),
+        refund_preview: pkg.refund_preview === undefined ? undefined : numberOrNull(pkg.refund_preview),
+        refund_amount: numberOrNull(pkg.refund_amount),
+    }));
+}
+
+function numberOrNull(value: unknown): number | null {
+    if (value === null || value === undefined || value === '') return null;
+    const parsed = Number(value);
+    return Number.isFinite(parsed) ? parsed : null;
+}
+
+/** The client of a sold package; a deleted account with no saved name must not crash the list (MOBILE H2). */
+export function soldClientName(pkg: Pick<SoldPackage, 'client_id' | 'client_name'>, t: Translate): string {
+    const name = pkg.client_name?.trim();
+    if (name) return name;
+    return pkg.client_id ? t('ops.packages.sold.clientNoName') : t('ops.packages.sold.clientDeleted');
+}
+
+/** "3 / 5": the visits left of the count sold (the plan may have been edited since, MOBILE M5). */
+export function soldVisits(pkg: Pick<SoldPackage, 'remaining_visits' | 'visits_total' | 'plan_visit_count'>): string {
+    const total = pkg.visits_total ?? pkg.plan_visit_count;
+    return total != null ? `${pkg.remaining_visits} / ${total}` : String(pkg.remaining_visits);
+}
+
+export const SOLD_STATUS_LABEL: Record<SoldPackageStatus, MobileI18nKey> = {
+    active: 'ops.packages.sold.state.active',
+    expired: 'ops.packages.sold.state.expired',
+    used_up: 'ops.packages.sold.state.usedUp',
+    cancelled: 'ops.packages.sold.state.cancelled',
+};
+
+export const SOLD_STATUS_TONE: Record<SoldPackageStatus, 'success' | 'neutral' | 'warning' | 'danger'> = {
+    active: 'success',
+    expired: 'neutral',
+    used_up: 'neutral',
+    cancelled: 'danger',
+};
+
+/** The sale terms line: "Предоплата · 3 000 сом · Наличные" or "Скидочная карта (бесплатно)". */
+export function soldSaleLine(pkg: Pick<SoldPackage, 'kind' | 'sale_price' | 'payment_method'>, t: Translate): string | null {
+    if (pkg.kind === undefined && pkg.sale_price === undefined) return null;
+    if (pkg.sale_price != null && pkg.sale_price > 0) {
+        const kind = pkg.kind === 'discount_card' ? t('ops.packages.kindCard') : t('ops.packages.kindPrepaid');
+        const method = pkg.payment_method ? t(PAYMENT_LABEL[pkg.payment_method]) : null;
+        return [kind, formatMoney(pkg.sale_price, t), method].filter(Boolean).join(' · ');
+    }
+    return `${t('ops.packages.kindCard')} · ${t('ops.packages.sold.free')}`;
+}
+
+const PAYMENT_LABEL: Record<SalePaymentMethod, MobileI18nKey> = {
+    cash: 'finance.payment.cash',
+    card: 'finance.payment.card',
+    transfer: 'finance.payment.transfer',
+};
+
+export function paymentMethodLabel(method: SalePaymentMethod | null | undefined, t: Translate): string | null {
+    return method ? t(PAYMENT_LABEL[method]) : null;
+}
+
+/** A cancel is offered when the server can price it (`refund_preview` present) and the package is not cancelled. */
+export function canCancelSold(pkg: Pick<SoldPackage, 'status' | 'refund_preview'>): boolean {
+    return pkg.refund_preview !== undefined && pkg.refund_preview !== null && pkg.status !== 'cancelled';
+}
+
+export function isValidCancelReason(reason: string): boolean {
+    const trimmed = reason.trim();
+    return trimmed.length >= 3 && trimmed.length <= 500;
+}
+
+export type CancelResult = { refundAmount: number; refundMethod: SalePaymentMethod | null; alreadyCancelled: boolean };
+
+/**
+ * D2: POST /api/dashboard/visit-packages/{id}/cancel. The refund is computed by the server; the app sends
+ * the amount the manager confirmed, and the server answers 409 PACKAGE_REFUND_CHANGED with the new amount
+ * (details.refund) when a visit was used meanwhile.
+ */
+export async function cancelSoldPackage(packageId: string, input: { reason: string; requestId: string; expectedRefund: number | null }): Promise<CancelResult> {
+    const response = await apiRequest<Envelope<{ refund_amount?: unknown; refund_method?: SalePaymentMethod | null; already_cancelled?: boolean }>>(
+        `/api/dashboard/visit-packages/${encodeURIComponent(packageId)}/cancel`,
+        {
+            method: 'POST',
+            body: JSON.stringify({
+                reason: input.reason.trim(),
+                request_id: input.requestId,
+                ...(input.expectedRefund != null ? { expected_refund: input.expectedRefund } : {}),
+            }),
+        },
+    );
+    if (!response?.ok) throw new Error(response?.message || 'Cancel failed');
+    return {
+        refundAmount: numberOrNull(response.data?.refund_amount) ?? 0,
+        refundMethod: response.data?.refund_method ?? null,
+        alreadyCancelled: response.data?.already_cancelled === true,
+    };
+}
+
+/** The new refund of a 409 PACKAGE_REFUND_CHANGED (details.refund), or null for any other error. */
+export function changedRefund(error: unknown): number | null {
+    const details = (error as { details?: { error?: unknown; details?: { code?: unknown; refund?: unknown } } } | null)?.details;
+    if (details?.details?.code !== 'PACKAGE_REFUND_CHANGED') return null;
+    return numberOrNull(details.details.refund);
 }
 
 export async function fetchDashboardBranches(): Promise<{ id: string; name: string }[]> {
@@ -238,11 +398,54 @@ export type SalePaymentMethod = 'cash' | 'card' | 'transfer';
  * The sale; `paymentMethod` is sent only for a priced plan (a prepayment), as on the website — a
  * discount card takes no money at the sale.
  */
-export async function sellPackage(clientId: string, planId: string, idempotencyKey: string, paymentMethod?: SalePaymentMethod): Promise<void> {
+export type SaleOptions = {
+    paymentMethod?: SalePaymentMethod;
+    /** The branch of the sale (required by the server when the business has more than one). */
+    branchId?: string | null;
+    /** The price the seller saw: the server answers 409 PACKAGE_PRICE_CHANGED when the plan's price is different now. */
+    expectedPrice?: number | null;
+    /**
+     * The confirmed contact the client was found by on the desk (API_CONTRACT §2): it proves the person is
+     * this business's client when they have no booking or package here yet.
+     */
+    clientPhone?: string | null;
+    clientEmail?: string | null;
+};
+
+export async function sellPackage(clientId: string, planId: string, idempotencyKey: string, options: SaleOptions = {}): Promise<void> {
     const response = await apiRequest<Envelope<unknown>>(`/api/dashboard/clients/${encodeURIComponent(clientId)}/visit-packages`, {
         method: 'POST',
         headers: { 'Content-Type': 'application/json', 'Idempotency-Key': idempotencyKey },
-        body: JSON.stringify(paymentMethod ? { plan_id: planId, payment_method: paymentMethod } : { plan_id: planId }),
+        body: JSON.stringify({
+            plan_id: planId,
+            ...(options.paymentMethod ? { payment_method: options.paymentMethod } : {}),
+            ...(options.branchId ? { branch_id: options.branchId } : {}),
+            ...(options.expectedPrice !== undefined ? { expected_price: options.expectedPrice } : {}),
+            ...(options.clientPhone ? { client_phone: options.clientPhone } : {}),
+            ...(options.clientEmail ? { client_email: options.clientEmail } : {}),
+        }),
     });
     if (!response?.ok) throw new Error(response?.message || 'Sale failed');
+}
+
+/** The branches a plan can be sold in: its own branches, or every branch when it has none. */
+export function saleBranches<T extends { id: string }>(branches: T[], plan: Pick<VisitPackagePlan, 'branch_ids'> | null): T[] {
+    const own = plan?.branch_ids ?? [];
+    return own.length > 0 ? branches.filter((branch) => own.includes(branch.id)) : branches;
+}
+
+/**
+ * After a sale, a cancel or a reverted use: the sold list, the finance packages section, the finance
+ * totals, the cash report and the plan list (MOBILE M8) — a stale Sold list invited a second sale.
+ */
+export const PACKAGE_QUERY_KEYS = [
+    ['manage-visit-sold'],
+    ['manage-visit-plans'],
+    ['manage-packages-finance'],
+    ['manage-finance-all'],
+    ['manage-cash-report'],
+] as const;
+
+export function invalidatePackageQueries(queryClient: { invalidateQueries: (filters: { queryKey: readonly unknown[] }) => unknown }): void {
+    for (const queryKey of PACKAGE_QUERY_KEYS) void queryClient.invalidateQueries({ queryKey });
 }
