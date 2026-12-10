@@ -255,8 +255,9 @@ try {
             ('${plan5}','${ids.biz}','Card 5',10,1000,'percent',5),('${plan50}','${ids.biz}','Card 50',10,1000,'percent',50)`);
         const p = await promo('first_visit_discount', { discount_percent: 20 });
         const c1 = await client(), c2 = await client();
-        await sql(`insert into client_visit_packages(id,client_id,plan_id,remaining_visits,valid_until,visits_total) values
-            ('${card5}','${c1}','${plan5}',10,'2100-01-01',10),('${card50}','${c2}','${plan50}',10,'2100-01-01',10)`);
+        // Sold before the visits: 20261227090000 (M5) never debits a visit that started before the sale.
+        await sql(`insert into client_visit_packages(id,client_id,plan_id,remaining_visits,valid_until,visits_total,purchased_at) values
+            ('${card5}','${c1}','${plan5}',10,'2100-01-01',10,'2026-01-01'),('${card50}','${c2}','${plan50}',10,'2100-01-01',10,'2026-01-01')`);
         const b1 = await booking({ client: c1, start: '2026-10-10 10:00+06' });
         const r1 = await attendance(b1);
         assert.equal(r1.promotion_applied, true); assert.equal(r1.subscription_applied, false);
@@ -272,8 +273,8 @@ try {
         await sql(`insert into visit_package_plans(id,biz_id,name_ru,visit_count,validity_days,discount_type,discount_value) values
             ('${plan10}','${ids.biz}','Card 10',10,1000,'percent',10),('${planPre}','${ids.biz}','Prepaid 3',3,1000,'percent',100)`);
         const c3 = await client();
-        await sql(`insert into client_visit_packages(id,client_id,plan_id,remaining_visits,valid_until,visits_total,sale_price,payment_method) values
-            ('${card10}','${c3}','${plan10}',10,'2099-01-01',10,null,null),('${prepaid}','${c3}','${planPre}',3,'2100-01-01',3,3000,'cash')`);
+        await sql(`insert into client_visit_packages(id,client_id,plan_id,remaining_visits,valid_until,visits_total,sale_price,payment_method,purchased_at) values
+            ('${card10}','${c3}','${plan10}',10,'2099-01-01',10,null,null,'2026-01-01'),('${prepaid}','${c3}','${planPre}',3,'2100-01-01',3,3000,'cash','2026-01-01')`);
         const b3 = await booking({ client: c3, start: '2026-10-10 14:00+06' });
         const r3 = await attendance(b3);
         assert.equal(r3.subscription_applied, true); assert.equal(r3.promotion_applied, false);
@@ -375,7 +376,7 @@ try {
             insert into visit_package_plans(id,biz_id,name_ru,visit_count,validity_days,discount_type,discount_value) values('${cardPlan}','${ids.biz}','Card 20',10,1000,'percent',20);`);
         const p = await promo('first_visit_discount', { discount_percent: 30 });
         const c = await client();
-        await sql(`insert into client_visit_packages(id,client_id,plan_id,remaining_visits,valid_until,visits_total) values('${card}','${c}','${cardPlan}',10,'2100-01-01',10)`);
+        await sql(`insert into client_visit_packages(id,client_id,plan_id,remaining_visits,valid_until,visits_total,purchased_at) values('${card}','${c}','${cardPlan}',10,'2100-01-01',10,'2026-01-01')`);
         const b = await booking({ client: c, staff: STAFF2, service: CAT, start: `${day} 16:00+06`, end: `${day} 17:00+06` });
         const item = uid(8101);
         await saveOn(SHIFT2, STAFF2, day, [{ clientId: item, bookingId: b, clientName: 'C', serviceName: 'Catalog 2000', serviceAmount: 1000, consumablesAmount: 0 }]);
