@@ -4,7 +4,7 @@
  * the promotion note (BookingSummary) and the create payload (useBookingCreation).
  */
 import type { Translate } from '../../i18n';
-import { getPromotionTitle } from '../../utils/i18n';
+import { promotionSummary } from '../../lib/promotions';
 
 /** The "any master" choice (web StaffSelector): the chosen slot's staff_id becomes the master (C4). */
 export const ANY_STAFF = 'any';
@@ -113,21 +113,12 @@ type PromotionLike = {
     params: Record<string, unknown> | null;
 };
 
-/** The text of a branch promotion (web BookingSummary getPromotionDescription). Read-only: the server applies it. */
+/**
+ * The line of a branch promotion on «Проверка»: its title with the condition (R9), never a bare
+ * discount. Read-only: the server applies it when the visit is paid.
+ */
 export function describePromotion(promotion: PromotionLike, t: Translate): string {
-    const params = promotion.params || {};
-    if (promotion.promotion_type === 'free_after_n_visits' && params.visit_count) {
-        return t('booking.promotion.freeAfterN', { n: String(params.visit_count) });
-    }
-    if (
-        (promotion.promotion_type === 'birthday_discount' ||
-            promotion.promotion_type === 'first_visit_discount' ||
-            promotion.promotion_type === 'referral_discount_50') &&
-        params.discount_percent
-    ) {
-        return t('booking.promotion.discountPercent', { percent: String(params.discount_percent) });
-    }
-    return getPromotionTitle(promotion, t.locale) || t('booking.promotion.fallback');
+    return promotionSummary(promotion, t) || t('booking.promotion.fallback');
 }
 
 export type BookingServiceItem = { service_id: string; duration_min: number; order_index: number };

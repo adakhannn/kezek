@@ -230,8 +230,6 @@ export const parityKy: Record<keyof typeof parityRu, string> = {
     'parity.roleApply.form.cancelled': 'Арыз кайтарылып алынды. Эми башка арыз жөнөтө аласыз.',
 
     // Promotions page (web /b/<slug>/promotions)
-    'parity.promotions.details.freeAfterN': 'Ар бир {n}-кызмат акысыз',
-    'parity.promotions.details.discount': '{percent}% арзандатуу',
     'parity.promotions.validPeriod': 'Жарактуу: {from} — {to}',
     'parity.promotions.validPeriod.from': 'башынан',
     'parity.promotions.validPeriod.to': 'мөөнөтсүз',

@@ -228,8 +228,6 @@ export const parityEn: Record<keyof typeof parityRu, string> = {
     'parity.roleApply.form.cancelled': 'Application withdrawn. You can now submit another one.',
 
     // Promotions page (web /b/<slug>/promotions)
-    'parity.promotions.details.freeAfterN': 'Every {n}th service is free',
-    'parity.promotions.details.discount': '{percent}% off',
     'parity.promotions.validPeriod': 'Valid: {from} — {to}',
     'parity.promotions.validPeriod.from': 'from the start',
     'parity.promotions.validPeriod.to': 'no end date',

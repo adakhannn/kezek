@@ -102,7 +102,7 @@ const data: BusinessPageData = {
             title_ru: '',
             description_ru: 'Для новых клиентов на любую услугу',
             params: { discount_percent: 20 },
-            valid_to: '2026-12-31',
+            valid_to: '2099-12-31',
         },
     ],
 };
@@ -221,7 +221,7 @@ describe('business page model', () => {
     test('prices and promotion texts', () => {
         expect(formatServicePrice(data.services[0], ru)).toBe(`${(1000).toLocaleString('ru-RU')}–${(1500).toLocaleString('ru-RU')} сом`);
         expect(formatServicePrice(data.services[2], ru)).toBe('Цена по запросу');
-        expect(promotionTitle(data.promotions[0], ru)).toBe('Скидка 20% на первый визит');
+        expect(promotionTitle(data.promotions[0], ru)).toBe('Скидка 20% на первый визит в салон');
         expect(promotionTitle({ ...data.promotions[0], title_ru: 'Осень', title_en: 'Autumn' }, createTranslate('en'))).toBe('Autumn');
     });
 });
@@ -342,7 +342,7 @@ describe('BusinessPageContent', () => {
         expect(screen.getByText('Другое')).toBeTruthy();
         expect(screen.getByText('45 мин')).toBeTruthy();
         // The first promotion of the branch is one magenta line; no «Акции» section.
-        expect(screen.getByText('Скидка 20% на первый визит')).toBeTruthy();
+        expect(screen.getByText('Скидка 20% на первый визит в салон')).toBeTruthy();
         expect(screen.queryByText('Для новых клиентов на любую услугу')).toBeNull();
         // Anchor tabs and the sections they lead to.
         expect(screen.getByTestId('business-tab-services')).toBeTruthy();
@@ -436,6 +436,8 @@ describe('BusinessPageContent', () => {
         expect(screen.getByTestId('business-service-s-21').props.accessibilityState).toEqual(expect.objectContaining({ checked: true }));
         expect(screen.getByText('Гуля')).toBeTruthy();
         expect(screen.queryByText('Айгуль')).toBeNull();
+        // P17: the promotion is in «Центр»; «Юг» points to it instead of showing nothing.
+        expect(screen.getByText('В других филиалах есть акции')).toBeTruthy();
         await waitFor(() => expect(availabilityCalls().some(([endpoint]) => endpoint.includes('branch=br-2'))).toBe(true));
     });
 
@@ -515,6 +517,17 @@ describe('BusinessPageContent', () => {
 });
 
 describe('BusinessScreen', () => {
+    test('R12: an owner reading every row of the business sees only what clients see', async () => {
+        mockSupabase({ page: { ...data, promotions: [
+            ...data.promotions,
+            { ...data.promotions[0], id: 'p-old', valid_to: '2020-01-31' },
+            { ...data.promotions[0], id: 'p-future', valid_from: '2099-01-01' },
+            { ...data.promotions[0], id: 'p-bday', promotion_type: 'birthday_discount' },
+        ] } });
+        const page = await fetchBusinessPage('salon');
+        expect(page?.promotions.map((promotion) => promotion.id)).toEqual(['p-1']);
+        mockSupabase();
+    });
     test('reads the public tables like the web page and passes the choice to the flow', async () => {
         const page = await fetchBusinessPage('salon');
         expect(page?.business.id).toBe('biz-1');

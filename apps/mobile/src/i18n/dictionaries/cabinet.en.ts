@@ -178,7 +178,7 @@ export const cabinetEn: Record<keyof typeof cabinetRu, string> = {
     'cabinet.details.serviceLine': '{name} · {minutes} min',
     'cabinet.details.promotion': 'Promotion: {title}',
     'cabinet.details.promotionDiscount': '{percent}% off',
-    'cabinet.details.finalAmount': 'Total: {amount} som',
+    'cabinet.details.finalAmount': 'Total: {amount}',
     'cabinet.details.paidWithPackage': 'Visit package',
     'cabinet.details.paidWithPackageNamed': 'Visit package “{name}”',
     'cabinet.details.benefit': 'Promotion and payment',

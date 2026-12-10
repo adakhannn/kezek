@@ -5,6 +5,7 @@ import { InteractionManager } from 'react-native';
 import { useBooking } from '../../contexts/BookingContext';
 import { useLanguage } from '../../i18n';
 import { supabase } from '../../lib/supabase';
+import { businessToday, promotionsShownToClients } from '../../lib/promotions';
 import { trackMobileEvent } from '../../lib/analytics';
 
 type Options = {
@@ -34,7 +35,7 @@ export type BookingInitialData = {
  * The salon's active promotions for «Проверка» (read-only notes), loaded after the first interactions.
  * Used by the flow entry and by «Время» (the entry replaces itself before they may arrive).
  */
-export function useBookingPromotions(bizId: string | null | undefined, branchIds: readonly string[]) {
+export function useBookingPromotions(bizId: string | null | undefined, branchIds: readonly string[], tz?: string | null) {
     const { setPromotions } = useBooking();
     const [canLoad, setCanLoad] = useState(false);
     const branchKey = branchIds.join(',');
@@ -53,12 +54,13 @@ export function useBookingPromotions(bizId: string | null | undefined, branchIds
             if (ids.length === 0) return [];
             const { data, error } = await supabase
                 .from('branch_promotions')
-                .select('id, branch_id, promotion_type, title_ru, title_ky, title_en, params')
+                .select('id, branch_id, promotion_type, title_ru, title_ky, title_en, params, valid_from, valid_to')
                 .in('branch_id', ids)
                 .eq('is_active', true)
                 .order('created_at', { ascending: false });
             if (error) throw error;
-            return data || [];
+            // R12: owners and managers read every row of their business; show what a client sees.
+            return promotionsShownToClients(data || [], businessToday(tz));
         },
         enabled: canLoad && !!bizId && branchKey.length > 0,
     });
@@ -130,7 +132,11 @@ export function useBookingScreenData({ slug }: Options) {
         enabled: !!slug && activeBusinessSlug !== slug,
     });
 
-    useBookingPromotions(businessQuery.data?.business.id, businessQuery.data?.branches.map((branch) => branch.id) ?? []);
+    useBookingPromotions(
+        businessQuery.data?.business.id,
+        businessQuery.data?.branches.map((branch) => branch.id) ?? [],
+        businessQuery.data?.business.tz,
+    );
 
     useEffect(() => {
         if (businessQuery.isError) {

@@ -1,5 +1,6 @@
 /** The website's /b/<slug>/promotions page (PromotionsPageClient.tsx): grouping and texts. */
 import type { Translate } from '../../i18n';
+import { promotionCondition } from '../../lib/promotions';
 import { formatPromotionDate, type BusinessPageBranch, type BusinessPagePromotion } from './businessPageModel';
 
 export type PromotionGroup = { branchId: string; branch: BusinessPageBranch | null; promotions: BusinessPagePromotion[] };
@@ -18,19 +19,9 @@ export function groupPromotionsByBranch(promotions: BusinessPagePromotion[], bra
     return [...groups.values()];
 }
 
-/** The detail line under the title: "Каждая 5-я услуга бесплатно" or "Скидка 10%". */
+/** The detail line under the title: the condition (R9), «Каждый 5-й визит в этом филиале — бесплатно». */
 export function promotionDetail(promotion: BusinessPagePromotion, t: Translate): string | null {
-    const params = promotion.params ?? {};
-    if (promotion.promotion_type === 'free_after_n_visits' && typeof params.visit_count === 'number') {
-        return t('parity.promotions.details.freeAfterN', { n: String(params.visit_count) });
-    }
-    if (
-        (promotion.promotion_type === 'first_visit_discount' || promotion.promotion_type === 'birthday_discount')
-        && typeof params.discount_percent === 'number'
-    ) {
-        return t('parity.promotions.details.discount', { percent: String(params.discount_percent) });
-    }
-    return null;
+    return promotionCondition(promotion, t);
 }
 
 /** "Действует: 01.11.2026 — без ограничений", or null without dates. */

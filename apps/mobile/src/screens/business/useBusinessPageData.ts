@@ -2,6 +2,7 @@ import { useQuery } from '@tanstack/react-query';
 import { effectiveServiceAudience, toBusinessAudience } from '@shared-client/audience';
 
 import { supabase } from '../../lib/supabase';
+import { businessToday, promotionsShownToClients } from '../../lib/promotions';
 import type {
     BusinessPageBranch,
     BusinessPageBusiness,
@@ -89,7 +90,8 @@ export async function fetchBusinessPage(slug: string): Promise<BusinessPageData 
     let promotions: BusinessPagePromotion[] = [];
 
     if (branches.length > 0) {
-        // RLS returns only the active promotions inside their validity dates.
+        // RLS returns only the active promotions inside their validity dates to clients; owners and
+        // managers read every row of their business, so the dates and types are checked again (R12).
         const promotionsResult = await supabase
             .from('branch_promotions')
             .select('id,branch_id,promotion_type,title_ru,title_ky,title_en,description_ru,description_ky,description_en,params,valid_from,valid_to')
@@ -99,7 +101,7 @@ export async function fetchBusinessPage(slug: string): Promise<BusinessPageData 
             .limit(50);
 
         if (promotionsResult.error) throw promotionsResult.error;
-        promotions = (promotionsResult.data ?? []) as BusinessPagePromotion[];
+        promotions = promotionsShownToClients((promotionsResult.data ?? []) as BusinessPagePromotion[], businessToday(biz.tz));
     }
 
     return {

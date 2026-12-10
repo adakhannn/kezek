@@ -233,8 +233,6 @@ export const parityRu = {
     'parity.roleApply.form.cancelled': 'Заявка отозвана. Теперь вы можете отправить другую.',
 
     // Promotions page (web /b/<slug>/promotions)
-    'parity.promotions.details.freeAfterN': 'Каждая {n}-я услуга бесплатно',
-    'parity.promotions.details.discount': 'Скидка {percent}%',
     'parity.promotions.validPeriod': 'Действует: {from} — {to}',
     'parity.promotions.validPeriod.from': 'с начала',
     'parity.promotions.validPeriod.to': 'без ограничений',

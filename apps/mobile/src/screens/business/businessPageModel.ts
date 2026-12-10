@@ -8,6 +8,7 @@ import { audienceVisibleTo, salonSideFor, type BusinessAudience, type ClientAudi
 import type { Locale, Translate } from '../../i18n';
 import { formatNumber } from '../../utils/format';
 import { getLocalizedText, getPromotionTitle } from '../../utils/i18n';
+import { promotionCondition, promotionSummary } from '../../lib/promotions';
 
 export type BusinessPageBusiness = {
     id: string;
@@ -183,30 +184,14 @@ export function emailHref(email: string): string {
 
 // ---- Texts ----
 
-/** The promotion's title in the app language, else the text of its type (promotions page). */
+/** The promotion's title in the app language, else its condition (promotions page, R9). */
 export function promotionTitle(promotion: BusinessPagePromotion, t: Translate): string {
-    const title = getPromotionTitle(promotion, t.locale);
-    if (title) return title;
+    return getPromotionTitle(promotion, t.locale) || promotionCondition(promotion, t) || t('discovery.promo.fallback');
+}
 
-    const params = promotion.params ?? {};
-    switch (promotion.promotion_type) {
-        case 'free_after_n_visits':
-            if (params.visit_count) return t('discovery.promo.freeAfterN', { n: String(params.visit_count) });
-            break;
-        case 'referral_free':
-            return t('discovery.promo.referralFree');
-        case 'referral_discount_50':
-            return t('discovery.promo.referralDiscount50');
-        case 'first_visit_discount':
-            if (params.discount_percent) return t('discovery.promo.firstVisitDiscount', { percent: String(params.discount_percent) });
-            break;
-        case 'birthday_discount':
-            if (params.discount_percent) return t('discovery.promo.birthdayDiscount', { percent: String(params.discount_percent) });
-            break;
-        default:
-            break;
-    }
-    return t('discovery.promo.fallback');
+/** The salon page line: the title with its condition (R9). */
+export function promotionLine(promotion: BusinessPagePromotion, t: Translate): string {
+    return promotionSummary(promotion, t) || t('discovery.promo.fallback');
 }
 
 export function promotionDescription(promotion: BusinessPagePromotion, locale: Locale): string {

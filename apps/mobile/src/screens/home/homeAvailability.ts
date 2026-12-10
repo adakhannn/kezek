@@ -43,6 +43,8 @@ export type AvailabilityNearest = { day: string; startAt: string };
 export type AvailabilityBranch = {
     branchId: string;
     status: 'ok' | 'unavailable';
+    /** R12 (newer servers): this branch has a promotion valid today; absent → the business flag. */
+    hasPromotion?: boolean;
     hours?: HoursInterval[];
     window?: AvailabilityWindow;
     cellMin?: number;

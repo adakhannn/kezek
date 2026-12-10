@@ -14,7 +14,7 @@ import { colors } from '../../constants/colors';
 import { useLanguage } from '../../i18n';
 import { shortAddress } from '../../utils/address';
 import { businessTodayYmd } from '../../utils/businessWeek';
-import { formatDate, formatTime } from '../../utils/format';
+import { formatDate, formatPrice, formatTime } from '../../utils/format';
 import { getLocalizedText, getServiceName, getStatusText } from '../../utils/i18n';
 import { formatBookingWhen } from '../booking/bookingFormat';
 import { bookingStatusTone } from '../cabinet/CabinetScreenSections';
@@ -92,8 +92,9 @@ export function BookingDetailsSections({
     const tz = booking.business?.tz || DEFAULT_TZ;
     const services = booking.services ?? [];
     const promotion = booking.promotion ?? null;
+    // An old row without a title carries the type code (first_visit_discount): show «Акция» instead.
     const promotionTitle = promotion
-        ? getLocalizedText({ ru: promotion.title, ky: promotion.title_ky, en: promotion.title_en }, locale)
+        ? getLocalizedText({ ru: promotion.title && /^[a-z0-9_]+$/.test(promotion.title) ? null : promotion.title, ky: promotion.title_ky, en: promotion.title_en }, locale)
         : '';
     const visitPackage = booking.package ?? null;
     const finalAmount = promotion?.final_amount ?? visitPackage?.final_amount ?? null;
@@ -287,7 +288,7 @@ export function BookingDetailsSections({
                             </View>
                         ) : null}
                         {finalAmount != null ? (
-                            <Text style={styles.total}>{t('cabinet.details.finalAmount', { amount: finalAmount })}</Text>
+                            <Text style={styles.total}>{t('cabinet.details.finalAmount', { amount: formatPrice(finalAmount, locale) })}</Text>
                         ) : null}
                     </Card>
                 </Section>

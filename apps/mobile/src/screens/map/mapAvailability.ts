@@ -54,7 +54,8 @@ export function branchAvailabilityMap(answers: readonly (AvailabilityAnswer | un
                 const nearest = nearestBlockAt(branch.nearest?.startAt ?? null, business.tz, today);
                 byBranch.set(branch.branchId, {
                     nearest,
-                    hasPromotion: Boolean(business.hasPromotion),
+                    // R12: the flag of this branch when the server sends it, the business flag from older servers.
+                    hasPromotion: Boolean(branch.hasPromotion ?? business.hasPromotion),
                     freeToday: nearest.kind === 'time' && nearest.dayKind === 'today',
                 });
             }

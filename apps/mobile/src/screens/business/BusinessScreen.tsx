@@ -39,7 +39,7 @@ import { homeToday } from '../home/homeAvailability';
 import WalkInQueueEntry from '../queue/WalkInQueueEntry';
 import {
     businessAudienceView,
-    promotionTitle,
+    promotionLine,
     resolvePublicContacts,
     type BusinessPageData,
 } from './businessPageModel';
@@ -429,12 +429,16 @@ export function BusinessPageContent({
                 </View>
             ),
         });
-        if (branchPromotions.length > 0) {
+        if (promotions.length > 0) {
+            // P17: the home/map flag can lead to a branch without its own promotion; then say where they are.
+            const line = branchPromotions.length > 0
+                ? promotionLine(branchPromotions[0], t)
+                : t('discovery.business.otherBranchPromotions');
             blocks.push({
                 key: 'promo',
                 node: (
                     <View style={styles.blockTight}>
-                        <PromotionLine title={promotionTitle(branchPromotions[0], t)} more={promotions.length > 1} onOpen={onOpenPromotions} />
+                        <PromotionLine title={line} more={promotions.length > 1 || branchPromotions.length === 0} onOpen={onOpenPromotions} />
                     </View>
                 ),
             });

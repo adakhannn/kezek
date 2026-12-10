@@ -67,7 +67,8 @@ jest.mock('../../screens/booking/useBookingStep5Slots', () => ({
 }));
 jest.mock('../../screens/booking/useBookingWorkLocations', () => ({ useBookingWorkLocationsAnswer: () => ({ data: undefined, isLoading: false }) }));
 jest.mock('../../screens/booking/useClientDayBookings', () => ({ useClientDayBookings: () => ({ data: 0, isError: false, refetch: jest.fn(), isFetching: false }) }));
-jest.mock('../../screens/booking/useBookingSessionUser', () => ({ useBookingSessionUser: () => ({ userId: 'user-1', ready: true }) }));
+let mockSessionUser: { userId: string | null; ready: boolean } = { userId: 'user-1', ready: true };
+jest.mock('../../screens/booking/useBookingSessionUser', () => ({ useBookingSessionUser: () => mockSessionUser }));
 jest.mock('../../screens/booking/useNearestSlotDay', () => ({ useNearestSlotDay: () => 'idle' }));
 let mockCreateSuccess: ((id: string) => void) | undefined;
 const mockCreate = jest.fn();
@@ -84,7 +85,10 @@ const TWO_BRANCHES = [
     { id: 'br-2', name: 'Юг', address: null, review_avg: null, review_count: 0 },
 ];
 
-type Seed = { branches?: typeof TWO_BRANCHES; branchId?: string; serviceIds?: string[]; staffId?: string; date?: string; slot?: (typeof mockSlots)[number] };
+type Seed = {
+    branches?: typeof TWO_BRANCHES; branchId?: string; serviceIds?: string[]; staffId?: string; date?: string; slot?: (typeof mockSlots)[number];
+    promotions?: Record<string, unknown>[];
+};
 
 /** The real booking state seeded as the earlier steps would leave it, then the step under test. */
 function Seeded({ seed, children }: { seed: Seed; children: React.ReactNode }) {
@@ -99,6 +103,7 @@ function Seeded({ seed, children }: { seed: Seed; children: React.ReactNode }) {
         if (seed.staffId) booking.setStaffId(seed.staffId);
         if (seed.date) booking.setSelectedDate(seed.date);
         if (seed.slot) booking.setSelectedSlot(seed.slot);
+        if (seed.promotions) booking.setPromotions(seed.promotions as never);
         setReady(true);
         // Seeded once.
         // eslint-disable-next-line react-hooks/exhaustive-deps
@@ -130,6 +135,7 @@ beforeEach(() => {
     jest.clearAllMocks();
     mockParams = {};
     mockSlots = [];
+    mockSessionUser = { userId: 'user-1', ready: true };
 });
 
 afterEach(() => jest.useRealTimers());
@@ -211,6 +217,26 @@ describe('«Проверка»', () => {
         expect(mockNav.popTo).toHaveBeenCalledWith('Business', {
             slug: 'low-fade', previewName: 'Low Fade', branch: 'br-1', service: ['sv-1'], staff: 'st-1', day: '2026-12-09',
         });
+    });
+
+    test('R9: branch promotions are an info block with their conditions and the rules, not a promise', async () => {
+        const promotions = [
+            { id: 'p1', branch_id: 'br-1', promotion_type: 'free_after_n_visits', title_ru: null, params: { visit_count: 7 } },
+            { id: 'p2', branch_id: 'br-1', promotion_type: 'first_visit_discount', title_ru: 'Новым', params: { discount_percent: 20 } },
+            { id: 'p3', branch_id: 'br-2', promotion_type: 'first_visit_discount', title_ru: 'Юг', params: { discount_percent: 5 } },
+        ];
+        const view = renderStep(<BookingStep6Confirm />, { ...seed, promotions });
+        expect(await screen.findByText('Акции филиала')).toBeTruthy();
+        expect(screen.getByText([
+            '• Каждый 7-й визит в этом филиале — бесплатно\n• Новым — Скидка 20% на первый визит в салон',
+            'Скидка учитывается при оплате визита, если выполнены условия. Действует одна акция на визит, только для клиентов с аккаунтом.',
+        ].join('\n\n'))).toBeTruthy();
+        expect(screen.queryByText(/Юг —/)).toBeNull();
+        view.unmount();
+
+        mockSessionUser = { userId: null, ready: true };
+        renderStep(<BookingStep6Confirm />, { ...seed, promotions });
+        expect(await screen.findByText(/Войдите, чтобы получить скидку по акции/)).toBeTruthy();
     });
 
     test('«Записаться» calls the create mock; success opens «Вы записаны» in place of the flow', async () => {

@@ -26,6 +26,7 @@ import { manageDaysOffRu } from './manageDaysOff.ru';
 import { suppliesRu } from './supplies.ru';
 import { manageSuppliesRu } from './manageSupplies.ru';
 import { favoritesRu } from './favorites.ru';
+import { promotionRu } from './promotion.ru';
 import { returnRemindersRu } from './returnReminders.ru';
 
 export const ru = {
@@ -53,6 +54,7 @@ export const ru = {
     ...suppliesRu,
     ...manageSuppliesRu,
     ...favoritesRu,
+    ...promotionRu,
     ...returnRemindersRu,
 } as const;
 

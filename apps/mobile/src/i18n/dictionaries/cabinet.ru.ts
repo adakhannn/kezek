@@ -182,7 +182,7 @@ export const cabinetRu = {
     'cabinet.details.serviceLine': '{name} · {minutes} мин',
     'cabinet.details.promotion': 'Акция: {title}',
     'cabinet.details.promotionDiscount': 'Скидка {percent}%',
-    'cabinet.details.finalAmount': 'Итого: {amount} сом',
+    'cabinet.details.finalAmount': 'Итого: {amount}',
     'cabinet.details.paidWithPackage': 'По пакету визитов',
     'cabinet.details.paidWithPackageNamed': 'По пакету визитов «{name}»',
     'cabinet.details.benefit': 'Акция и оплата',

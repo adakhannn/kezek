@@ -492,6 +492,14 @@ describe('MapScreen — free time from S3 (M6)', () => {
         }, undefined], today);
         expect(map.get('ok')).toEqual({ nearest: { kind: 'none' }, hasPromotion: false, freeToday: false });
         expect(map.has('down')).toBe(false);
+        // R12: a newer server flags each branch; the business flag is only the fallback for older servers.
+        const perBranch = branchAvailabilityMap([{
+            day: today, generatedAt: '', businesses: [{
+                bizId: 'x', tz: 'Asia/Bishkek', hasPromotion: true, nearest: null,
+                branches: [{ branchId: 'promo', status: 'ok', nearest: null, hasPromotion: true }, { branchId: 'plain', status: 'ok', nearest: null, hasPromotion: false }, { branchId: 'old', status: 'ok', nearest: null }],
+            }],
+        }], today);
+        expect(['promo', 'plain', 'old'].map((id) => perBranch.get(id)?.hasPromotion)).toEqual([true, false, true]);
     });
 
     test('Kyrgyz: the row label says «жакынкы убакыт бүгүн 14:00» and «2 жумага орун жок»', () => {

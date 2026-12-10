@@ -152,7 +152,7 @@ export default function BookingStep5Time() {
     // The services and masters of the branch (the old service and master steps' reads and rules).
     const services = useBookingStep2Services({ bookingData, setServices, setServiceId });
     const staff = useBookingStep3Staff({ bookingData, setStaff, setStaffId });
-    useBookingPromotions(bizId, bookingData.branches.map((branch) => branch.id));
+    useBookingPromotions(bizId, bookingData.branches.map((branch) => branch.id), bookingData.business?.tz);
 
     // «Любой мастер» whenever no master is chosen (or the chosen one does not do these services here).
     useEffect(() => {
