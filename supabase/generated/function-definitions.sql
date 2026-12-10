@@ -239,6 +239,26 @@ AS $function$
 $function$
 ;
 
+-- signature: private.booking_benefit_discount(uuid)
+CREATE OR REPLACE FUNCTION private.booking_benefit_discount(p_booking_id uuid)
+ RETURNS numeric
+ LANGUAGE sql
+ STABLE SECURITY DEFINER
+ SET search_path TO 'pg_catalog', 'public'
+AS $function$
+    select case
+        when b.subscription_applied is not null then
+            case when coalesce((b.subscription_applied ->> 'prepaid')::boolean, false) then 0
+                else greatest(coalesce(private.booking_catalog_amount(b.id), 0)
+                    - coalesce((b.subscription_applied ->> 'final_amount')::numeric, 0), 0) end
+        when b.promotion_applied is not null then
+            greatest(coalesce((b.promotion_applied ->> 'original_amount')::numeric, private.booking_catalog_amount(b.id), 0)
+                - coalesce((b.promotion_applied ->> 'final_amount')::numeric, 0), 0)
+        else 0 end
+    from public.bookings b where b.id = p_booking_id;
+$function$
+;
+
 -- signature: private.booking_catalog_amount(uuid)
 CREATE OR REPLACE FUNCTION private.booking_catalog_amount(p_booking_id uuid)
  RETURNS numeric
@@ -316,6 +336,28 @@ begin
         array_remove(array[old.branch_id, new.branch_id], null),
         array_remove(array[old.biz_id, new.biz_id], null));
     return null;
+end;
+$function$
+;
+
+-- signature: private.branch_promotions_track_deactivation()
+CREATE OR REPLACE FUNCTION private.branch_promotions_track_deactivation()
+ RETURNS trigger
+ LANGUAGE plpgsql
+ SET search_path TO 'pg_catalog', 'public'
+AS $function$
+begin
+    if new.is_active then
+        new.deactivated_at := null;
+    elsif tg_op = 'UPDATE' and old.is_active then
+        new.deactivated_at := now();
+    elsif tg_op = 'INSERT' then
+        -- Created switched off: it was never active, nothing to keep.
+        new.deactivated_at := null;
+    else
+        new.deactivated_at := old.deactivated_at;
+    end if;
+    return new;
 end;
 $function$
 ;
@@ -885,6 +927,22 @@ end;
 $function$
 ;
 
+-- signature: private.discount_card_benefit(uuid,uuid)
+CREATE OR REPLACE FUNCTION private.discount_card_benefit(p_booking_id uuid, p_package_id uuid)
+ RETURNS numeric
+ LANGUAGE sql
+ STABLE SECURITY DEFINER
+ SET search_path TO 'pg_catalog', 'public'
+AS $function$
+    select greatest(base - greatest(0, case when p.discount_type = 'percent'
+            then round(base * (1 - least(p.discount_value, 100) / 100), 2)
+            else least(p.discount_value, base) end), 0)
+    from (select coalesce(private.booking_catalog_amount(p_booking_id), 0) as base) x
+    join public.client_visit_packages cvp on cvp.id = p_package_id
+    join public.visit_package_plans p on p.id = cvp.plan_id;
+$function$
+;
+
 -- signature: private.enforce_plan_feature()
 CREATE OR REPLACE FUNCTION private.enforce_plan_feature()
  RETURNS trigger
@@ -1234,6 +1292,130 @@ begin
                   from public.staff st
                  where st.biz_id = p_biz and st.is_active is true) ranked
          where ranked.rank > v_limit), '{}'::uuid[]);
+end;
+$function$
+;
+
+-- signature: private.promotion_base_amount(uuid)
+CREATE OR REPLACE FUNCTION private.promotion_base_amount(p_booking_id uuid)
+ RETURNS numeric
+ LANGUAGE plpgsql
+ SECURITY DEFINER
+ SET search_path TO 'pg_catalog', 'public'
+AS $function$
+declare v_map text; v_amount numeric; v_line record;
+begin
+    v_map := nullif(current_setting('kezek.promotion_base', true), '');
+    if v_map is not null and (v_map::jsonb) ? p_booking_id::text then
+        v_amount := ((v_map::jsonb) ->> p_booking_id::text)::numeric;
+        if v_amount is not null and v_amount > 0 then return v_amount; end if;
+        return coalesce(private.booking_catalog_amount(p_booking_id), 0);
+    end if;
+    select i.service_amount, i.benefit_price, i.discount_amount into v_line
+      from public.staff_shift_items i where i.booking_id = p_booking_id limit 1;
+    if found then
+        if v_line.benefit_price is not null and v_line.service_amount = v_line.benefit_price
+            and coalesce(v_line.benefit_price, 0) + coalesce(v_line.discount_amount, 0) > 0 then
+            return v_line.benefit_price + coalesce(v_line.discount_amount, 0);
+        end if;
+        if v_line.benefit_price is null and coalesce(v_line.service_amount, 0) > 0 then
+            return v_line.service_amount;
+        end if;
+    end if;
+    return coalesce(private.booking_catalog_amount(p_booking_id), 0);
+end;
+$function$
+;
+
+-- signature: private.promotion_candidate(uuid)
+CREATE OR REPLACE FUNCTION private.promotion_candidate(p_booking_id uuid)
+ RETURNS jsonb
+ LANGUAGE plpgsql
+ SECURITY DEFINER
+ SET search_path TO 'pg_catalog', 'public'
+AS $function$
+declare
+    v_booking public.bookings;
+    v_promotion public.branch_promotions;
+    v_base numeric; v_final numeric; v_percent integer;
+begin
+    select * into v_booking from public.bookings where id = p_booking_id;
+    if not found or v_booking.client_id is null then return null; end if;
+    select p.* into v_promotion
+      from public.branch_promotions p
+     where p.branch_id = v_booking.branch_id and p.biz_id = v_booking.biz_id
+       and p.promotion_type in ('free_after_n_visits', 'first_visit_discount')
+       and public.can_use_promotion(v_booking.client_id, v_booking.branch_id, p.id, p_booking_id)
+     order by case p.promotion_type when 'first_visit_discount' then 1 else 2 end, p.id
+     limit 1;
+    if not found then return null; end if;
+    v_base := greatest(coalesce(private.promotion_base_amount(p_booking_id), 0), 0);
+    if v_promotion.promotion_type = 'free_after_n_visits' then
+        v_percent := 100; v_final := 0;
+    else
+        v_percent := private.promotion_int_param(v_promotion.params, 'discount_percent', 1, 100);
+        v_final := round(v_base * (100 - v_percent) / 100, 2);
+    end if;
+    return jsonb_build_object(
+        'promotion_id', v_promotion.id,
+        'promotion_type', v_promotion.promotion_type,
+        'promotion_title', v_promotion.title_ru,
+        'original_amount', v_base,
+        'final_amount', v_final,
+        'discount_percent', v_percent,
+        'discount_amount', v_base - v_final);
+end;
+$function$
+;
+
+-- signature: private.promotion_int_param(jsonb,text,integer,integer)
+CREATE OR REPLACE FUNCTION private.promotion_int_param(p_params jsonb, p_key text, p_min integer, p_max integer)
+ RETURNS integer
+ LANGUAGE plpgsql
+ IMMUTABLE
+ SET search_path TO 'pg_catalog'
+AS $function$
+declare v numeric;
+begin
+    if p_params is null or jsonb_typeof(p_params -> p_key) is distinct from 'number' then return null; end if;
+    v := (p_params ->> p_key)::numeric;
+    if v <> trunc(v) or v < p_min or v > p_max then return null; end if;
+    return v::integer;
+exception when others then
+    return null;
+end;
+$function$
+;
+
+-- signature: private.recompute_open_shift_totals(uuid)
+CREATE OR REPLACE FUNCTION private.recompute_open_shift_totals(p_shift_id uuid)
+ RETURNS void
+ LANGUAGE plpgsql
+ SECURITY DEFINER
+ SET search_path TO 'pg_catalog', 'public'
+AS $function$
+declare v_shift public.staff_shifts%rowtype; v_staff record; v_total numeric; v_consumables numeric; v_discount numeric;
+    v_pm numeric; v_ps numeric; v_sum numeric; v_master numeric;
+begin
+    select * into v_shift from public.staff_shifts where id = p_shift_id for update;
+    if not found or v_shift.status <> 'open' then return; end if;
+    select * into v_staff from public.staff where id = v_shift.staff_id;
+    select coalesce(sum(service_amount),0), coalesce(sum(consumables_amount),0), coalesce(sum(discount_amount),0)
+      into v_total, v_consumables, v_discount from public.staff_shift_items where shift_id = p_shift_id;
+    -- The same split as save_staff_shift_command_internal_v1.
+    if private.shift_uses_own_terms(v_shift) then
+        v_pm:=coalesce(v_shift.percent_master,60); v_ps:=coalesce(v_shift.percent_salon,40);
+    else
+        v_pm:=coalesce(v_staff.percent_master,60); v_ps:=coalesce(v_staff.percent_salon,40);
+    end if;
+    if v_pm<0 or v_pm::text in ('NaN','Infinity','-Infinity') then v_pm:=60; end if;
+    if v_ps<0 or v_ps::text in ('NaN','Infinity','-Infinity') then v_ps:=40; end if;
+    v_sum:=case when v_pm+v_ps=0 then 100 else v_pm+v_ps end;
+    v_master:=round((v_total+v_discount)*v_pm/v_sum);
+    update public.staff_shifts set total_amount=v_total, consumables_amount=v_consumables, discount_amount=v_discount,
+        percent_master=v_pm*100/v_sum, percent_salon=v_ps*100/v_sum,
+        master_share=v_master, salon_share=v_total-v_master+v_consumables
+     where id = p_shift_id;
 end;
 $function$
 ;
@@ -3928,172 +4110,39 @@ CREATE OR REPLACE FUNCTION public.apply_promotion_to_booking(p_booking_id uuid)
  SECURITY DEFINER
  SET search_path TO 'pg_catalog', 'public'
 AS $function$
-declare
-    v_booking record;
-    v_base_price numeric;
-    v_client_id uuid;
-    v_branch_id uuid;
-    v_biz_id uuid;
-    v_service_id uuid;
-    v_promotions public.branch_promotions[];
-    v_applied_promotion public.branch_promotions;
-    v_discount_percent numeric;
-    v_final_amount numeric;
-    v_visit_count integer;
-    v_promotion_type text;
-    v_result jsonb;
-    v_usage_data jsonb;
-    v_has_referral boolean;
-    v_referral_id uuid;
-    v_tz text;
-    v_day date;
+declare v_booking public.bookings; v_candidate jsonb; v_usage jsonb;
 begin
-    perform 1 from public.bookings where id=p_booking_id for update;
+    select * into v_booking from public.bookings where id = p_booking_id for update;
     perform public.assert_booking_finance_access(p_booking_id);
-    if exists(select 1 from public.bookings where id=p_booking_id and promotion_applied is not null) then
-        return (select jsonb_build_object('applied',true)||promotion_applied from public.bookings where id=p_booking_id);
+    if v_booking.promotion_applied is not null then
+        return jsonb_build_object('applied', true) || v_booking.promotion_applied;
     end if;
-    -- Получаем данные бронирования
-    select b.id, b.client_id, b.branch_id, b.biz_id, b.service_id, b.status, b.start_at
-    into v_booking
-    from public.bookings b
-    where b.id = p_booking_id;
-
-    if v_booking is null then
-        raise exception 'Booking not found';
-    end if;
-
-    -- Проверяем, что статус = 'paid' (услуга выполнена)
-    if v_booking.status != 'paid' then
+    if v_booking.id is null then raise exception 'Booking not found'; end if;
+    if v_booking.status <> 'paid' then
         return jsonb_build_object('applied', false, 'reason', 'Booking status is not paid');
     end if;
-
-    -- Проверяем, что есть client_id (только для авторизованных клиентов)
     if v_booking.client_id is null then
         return jsonb_build_object('applied', false, 'reason', 'No client_id (guest booking)');
     end if;
-
-    v_client_id := v_booking.client_id;
-    v_branch_id := v_booking.branch_id;
-    v_biz_id := v_booking.biz_id;
-    v_service_id := v_booking.service_id;
-    -- 20261220090000: a promotion valid on the visit's business-local date applies, even when the
-    -- forgotten-shift cron settles the visit after midnight; without a visit time, the business's today.
-    v_tz := coalesce((select nullif(btrim(z.tz),'') from public.businesses z where z.id=v_biz_id),'Asia/Bishkek');
-    v_day := coalesce((v_booking.start_at at time zone v_tz)::date, (now() at time zone v_tz)::date);
-
-    -- Получаем все активные и допустимые по условиям использования акции для этого филиала
-    select array_agg(p order by case p.promotion_type
-        when 'first_visit_discount' then 1 when 'birthday_discount' then 2
-        when 'referral_free' then 3 when 'referral_discount_50' then 4 when 'free_after_n_visits' then 5 else 99 end,p.id)
-    into v_promotions from public.branch_promotions p
-    where p.branch_id=v_branch_id and p.biz_id=v_biz_id and p.is_active=true
-        and (p.valid_from is null or p.valid_from<=v_day)
-        and (p.valid_to is null or p.valid_to>=v_day)
-        and public.can_use_promotion(v_client_id,v_branch_id,p.id,p_booking_id);
-
-    -- Если нет доступных акций, возвращаем без изменений
-    if v_promotions is null or array_length(v_promotions, 1) = 0 then
+    -- R3: one promotion decision at a time per client and business.
+    perform pg_advisory_xact_lock(hashtextextended('promotion:' || v_booking.client_id::text || ':' || v_booking.biz_id::text, 0));
+    v_candidate := private.promotion_candidate(p_booking_id);
+    if v_candidate is null then
         return jsonb_build_object('applied', false, 'reason', 'No applicable promotions');
     end if;
-
-    -- Берем первую подходящую акцию (с наивысшим приоритетом)
-    v_applied_promotion := v_promotions[1];
-    v_promotion_type := v_applied_promotion.promotion_type;
-
-    -- Проверяем, не использована ли уже эта акция для этого бронирования
-    if exists (
-        select 1 from public.client_promotion_usage
-        where booking_id = p_booking_id and promotion_id = v_applied_promotion.id
-    ) then
-        return jsonb_build_object('applied', false, 'reason', 'Promotion already applied to this booking');
+    v_usage := jsonb_build_object('original_amount', v_candidate -> 'original_amount',
+        'final_amount', v_candidate -> 'final_amount', 'discount_percent', v_candidate -> 'discount_percent',
+        'applied_at', now());
+    if v_candidate ->> 'promotion_type' = 'free_after_n_visits' then
+        v_usage := v_usage || jsonb_build_object('visit_count',
+            public.get_client_visit_count(v_booking.client_id, v_booking.branch_id, p_booking_id) + 1);
     end if;
-
-    -- R25-04: the catalog price of every service of the booking (booking_services), not only the
-    -- primary one; a range price counts at its exact midpoint.
-        v_base_price := private.booking_catalog_amount(p_booking_id);
-
-        -- Применяем акцию
-        case v_promotion_type
-            when 'free_after_n_visits', 'referral_free' then
-                -- Бесплатная услуга
-                v_final_amount := 0;
-                v_discount_percent := 100;
-
-            when 'referral_discount_50' then
-                -- Скидка 50%
-                v_final_amount := round(v_base_price * 0.5, 2);
-                v_discount_percent := 50;
-
-            when 'first_visit_discount', 'birthday_discount' then
-                -- Скидка в процентах из параметров
-                v_discount_percent := (v_applied_promotion.params->>'discount_percent')::numeric;
-                if v_discount_percent is null or v_discount_percent < 0 or v_discount_percent > 100 then
-                    v_discount_percent := 0;
-                end if;
-                v_final_amount := round(v_base_price * (1 - v_discount_percent / 100), 2);
-
-            else
-                v_final_amount := v_base_price;
-                v_discount_percent := 0;
-        end case;
-
-    -- Записываем использование акции
-    v_usage_data := jsonb_build_object(
-        'original_amount', v_base_price,
-        'final_amount', v_final_amount,
-        'discount_percent', v_discount_percent,
-        'applied_at', now()
-    );
-
-    -- Для free_after_n_visits добавляем счетчик посещений
-    if v_promotion_type = 'free_after_n_visits' then
-        v_visit_count := public.get_client_visit_count(v_client_id, v_branch_id, p_booking_id);
-        v_usage_data := v_usage_data || jsonb_build_object('visit_count', v_visit_count + 1);
-    end if;
-
-    -- Для реферальных акций - отмечаем реферальную связь как использованную
-    if v_promotion_type in ('referral_free', 'referral_discount_50') then
-        -- Находим неиспользованную реферальную связь
-        select id into v_referral_id
-        from public.client_referrals
-        where referrer_id = v_client_id
-          and branch_id = v_branch_id
-          and referrer_bonus_used = false
-        order by id limit 1 for update;
-
-        if v_referral_id is null then raise exception using errcode='40001',message='PROMOTION_CHANGED'; end if;
-        if v_referral_id is not null then
-            -- Отмечаем реферальную связь как использованную
-            update public.client_referrals
-            set referrer_bonus_used = true, referrer_booking_id = p_booking_id
-            where id = v_referral_id;
-        end if;
-    end if;
-
-    -- Сохраняем факт использования акции
-    insert into public.client_promotion_usage (
-        client_id, branch_id, biz_id, promotion_id, promotion_type,
-        booking_id, usage_data
-    ) values (
-        v_client_id, v_branch_id, v_biz_id, v_applied_promotion.id, v_applied_promotion.promotion_type,
-        p_booking_id, v_usage_data
-    );
-
-    -- Формируем результат
-    v_result := jsonb_build_object(
-        'applied', true,
-        'promotion_id', v_applied_promotion.id,
-        'promotion_type', v_promotion_type,
-        'promotion_title', v_applied_promotion.title_ru,
-        'original_amount', v_base_price,
-        'final_amount', v_final_amount,
-        'discount_percent', v_discount_percent,
-        'discount_amount', v_base_price - v_final_amount
-    );
-
-    update public.bookings set promotion_applied=(v_result-'applied')||jsonb_build_object('applied_at',now()) where id=p_booking_id;
-    return v_result;
+    insert into public.client_promotion_usage(client_id, branch_id, biz_id, promotion_id, promotion_type, booking_id, usage_data)
+    values (v_booking.client_id, v_booking.branch_id, v_booking.biz_id, (v_candidate ->> 'promotion_id')::uuid,
+        (v_candidate ->> 'promotion_type')::public.promotion_type, p_booking_id, v_usage);
+    update public.bookings set promotion_applied = v_candidate || jsonb_build_object('applied_at', now())
+     where id = p_booking_id;
+    return jsonb_build_object('applied', true) || v_candidate;
 end;
 $function$
 ;
@@ -4911,6 +4960,24 @@ END;
 $function$
 ;
 
+-- signature: public.branch_promotion_is_public(uuid,uuid,public.promotion_type,jsonb,date,date)
+CREATE OR REPLACE FUNCTION public.branch_promotion_is_public(p_biz_id uuid, p_branch_id uuid, p_type public.promotion_type, p_params jsonb, p_valid_from date, p_valid_to date)
+ RETURNS boolean
+ LANGUAGE sql
+ STABLE SECURITY DEFINER
+ SET search_path TO 'pg_catalog', 'public'
+AS $function$
+    select p_type in ('free_after_n_visits', 'first_visit_discount')
+       and case p_type when 'free_after_n_visits' then private.promotion_int_param(p_params, 'visit_count', 2, 1000) is not null
+                       else private.promotion_int_param(p_params, 'discount_percent', 1, 100) is not null end
+       and exists (select 1 from public.branches br where br.id = p_branch_id and br.biz_id = p_biz_id and br.is_active is true)
+       and public.business_is_bookable(p_biz_id)
+       and (select (p_valid_from is null or p_valid_from <= d) and (p_valid_to is null or p_valid_to >= d)
+              from (select (now() at time zone coalesce((select nullif(btrim(z.tz), '') from public.businesses z where z.id = p_biz_id),
+                    'Asia/Bishkek'))::date as d) t);
+$function$
+;
+
 -- signature: public.bump_shift_ledger_revision()
 CREATE OR REPLACE FUNCTION public.bump_shift_ledger_revision()
  RETURNS trigger
@@ -5595,74 +5662,58 @@ CREATE OR REPLACE FUNCTION public.can_use_promotion(p_client_id uuid, p_branch_i
 AS $function$
 declare
     v_promotion public.branch_promotions;
-    v_visit_count integer;
-    v_has_referral boolean;
-    v_is_first_visit boolean;
-    v_today_birthday boolean;
-    v_tz text;
-    v_day date;
+    v_booking public.bookings;
+    v_tz text; v_day date; v_n integer; v_count integer;
 begin
-    -- 20261220090000: valid on the business-local date of the booking being priced, else today.
-    select coalesce((select nullif(btrim(z.tz),'') from public.businesses z where z.id=p.biz_id),'Asia/Bishkek')
-      into v_tz from public.branch_promotions p where p.id = p_promotion_id;
-    v_tz := coalesce(v_tz, 'Asia/Bishkek');
-    select (b.start_at at time zone v_tz)::date into v_day from public.bookings b where b.id = p_booking_id;
-    v_day := coalesce(v_day, (now() at time zone v_tz)::date);
-
-    -- Получаем акцию
-    select * into v_promotion
-    from public.branch_promotions
-    where id = p_promotion_id
-      and branch_id = p_branch_id
-      and is_active = true
-      and (valid_from is null or valid_from <= v_day)
-      and (valid_to is null or valid_to >= v_day);
-
-    if v_promotion is null then
-        return false; -- Акция не найдена или неактивна
+    if p_client_id is null then return false; end if;
+    select * into v_promotion from public.branch_promotions where id = p_promotion_id and branch_id = p_branch_id;
+    if not found or v_promotion.promotion_type not in ('free_after_n_visits', 'first_visit_discount') then
+        return false;
+    end if;
+    select * into v_booking from public.bookings where id = p_booking_id;
+    v_tz := coalesce((select nullif(btrim(z.tz), '') from public.businesses z where z.id = v_promotion.biz_id), 'Asia/Bishkek');
+    v_day := coalesce((v_booking.start_at at time zone v_tz)::date, (now() at time zone v_tz)::date);
+    -- Active, or switched off after the visit started (R6).
+    if not (v_promotion.is_active
+            or (v_booking.id is not null and v_promotion.deactivated_at is not null
+                and v_promotion.deactivated_at > v_booking.start_at)) then
+        return false;
+    end if;
+    if (v_promotion.valid_from is not null and v_promotion.valid_from > v_day)
+        or (v_promotion.valid_to is not null and v_promotion.valid_to < v_day) then
+        return false;
     end if;
 
-    -- Проверяем по типу акции
-    case v_promotion.promotion_type
-        when 'free_after_n_visits' then
-            -- Для free_after_n_visits: проверяем, что текущее количество посещений кратно N-1
-            -- Например, для 7-й услуги бесплатно: visit_count должно быть 6, 13, 20, и т.д.
-            v_visit_count := public.get_client_visit_count(p_client_id, p_branch_id, p_booking_id);
-            declare
-                v_n integer := (v_promotion.params->>'visit_count')::integer;
-            begin
-                if v_n is null or v_n < 1 then
-                    return false;
-                end if;
-                -- Проверяем, что следующее посещение будет N-м (например, 7-м)
-                return (v_visit_count + 1) % v_n = 0;
-            end;
-
-        when 'referral_free', 'referral_discount_50' then
-            -- Для реферальных акций: проверяем, что у клиента есть неиспользованный бонус
-            select exists (
-                select 1
-                from public.client_referrals
-                where referrer_id = p_client_id
-                  and branch_id = p_branch_id
-                  and referrer_bonus_used = false
-            ) into v_has_referral;
-            return v_has_referral;
-
-        when 'first_visit_discount' then
-            -- Для скидки за первый визит: проверяем, что это первый визит в этот филиал
-            v_visit_count := public.get_client_visit_count(p_client_id, p_branch_id, p_booking_id);
-            return v_visit_count = 0;
-
-        when 'birthday_discount' then
-            -- Для скидки в день рождения: проверяем, что сегодня день рождения клиента
-            -- TODO: Нужно добавить поле birthday в profiles или clients
-            -- Пока возвращаем false
+    if v_promotion.promotion_type = 'free_after_n_visits' then
+        v_n := private.promotion_int_param(v_promotion.params, 'visit_count', 2, 1000);
+        if v_n is null then return false; end if;
+        v_count := public.get_client_visit_count(p_client_id, p_branch_id, p_booking_id);
+        if (v_count + 1) % v_n <> 0 then return false; end if;
+        -- The same promotion already given to a parallel booking (same start) of this client.
+        if v_booking.id is not null and exists (
+            select 1 from public.client_promotion_usage u join public.bookings ob on ob.id = u.booking_id
+             where u.client_id = p_client_id and u.promotion_id = p_promotion_id
+               and u.booking_id <> v_booking.id and ob.start_at = v_booking.start_at) then
             return false;
+        end if;
+        return true;
+    end if;
 
-        else
-            return false;
-    end case;
+    -- first_visit_discount: the first paid visit to the business, given once per business.
+    if private.promotion_int_param(v_promotion.params, 'discount_percent', 1, 100) is null then return false; end if;
+    if exists (
+        select 1 from public.bookings b
+         where b.client_id = p_client_id and b.biz_id = v_promotion.biz_id and b.status = 'paid'
+           and b.id is distinct from p_booking_id
+           and (v_booking.id is null or b.start_at < v_booking.start_at
+                or (b.start_at = v_booking.start_at and b.id < v_booking.id))) then
+        return false;
+    end if;
+    return not exists (
+        select 1 from public.client_promotion_usage u
+         where u.client_id = p_client_id and u.biz_id = v_promotion.biz_id
+           and u.promotion_type = 'first_visit_discount'
+           and u.booking_id is distinct from p_booking_id);
 end;
 $function$
 ;
@@ -9467,19 +9518,18 @@ CREATE OR REPLACE FUNCTION public.get_client_visit_count(p_client_id uuid, p_bra
  SECURITY DEFINER
  SET search_path TO 'public', 'pg_temp'
 AS $function$
-declare
-    v_count integer;
+declare v_start timestamptz; v_count integer;
 begin
-    -- Считаем только завершенные (paid) бронирования в этом филиале, кроме оцениваемой брони
-    select count(*)::integer
-    into v_count
-    from public.bookings
-    where client_id = p_client_id
-      and branch_id = p_branch_id
-      and status = 'paid'
-      and end_at < now()
-      and id is distinct from p_exclude_booking_id;
-    
+    -- 20261226090400: paid visits of the client in the branch that start before the booking being priced
+    -- (equal start: lower booking id first), whatever their end time; without a booking, every paid visit.
+    select start_at into v_start from public.bookings where id = p_exclude_booking_id;
+    select count(*)::integer into v_count
+      from public.bookings b
+     where b.client_id = p_client_id
+       and b.branch_id = p_branch_id
+       and b.status = 'paid'
+       and b.id is distinct from p_exclude_booking_id
+       and (v_start is null or b.start_at < v_start or (b.start_at = v_start and b.id < p_exclude_booking_id));
     return coalesce(v_count, 0);
 end;
 $function$
@@ -14248,6 +14298,48 @@ AS $function$
 $function$
 ;
 
+-- signature: public.revert_promotion_use(uuid,uuid,uuid,text)
+CREATE OR REPLACE FUNCTION public.revert_promotion_use(p_biz_id uuid, p_actor_id uuid, p_booking_id uuid, p_reason text)
+ RETURNS jsonb
+ LANGUAGE plpgsql
+ SECURITY DEFINER
+ SET search_path TO 'pg_catalog', 'public'
+AS $function$
+declare v_booking public.bookings; v_reason text; v_line record; v_original numeric;
+begin
+    if coalesce(nullif(current_setting('role',true),'none'),session_user) not in ('service_role','postgres','supabase_admin') then
+        raise exception using errcode='42501',message='FINANCE_FORBIDDEN';
+    end if;
+    if p_biz_id is null or p_booking_id is null then raise exception using errcode='P0002',message='PROMOTION_NOT_APPLIED'; end if;
+    if not public.finance_can_manage_business(p_actor_id,p_biz_id) then raise exception using errcode='42501',message='FINANCE_FORBIDDEN'; end if;
+    v_reason:=btrim(coalesce(p_reason,''));
+    if length(v_reason)<3 or length(v_reason)>500 then raise exception using errcode='22023',message='PROMOTION_REVERT_REASON_REQUIRED'; end if;
+    -- Lock order of save/close: the booking first, then the shift (through the line trigger).
+    select * into v_booking from public.bookings where id=p_booking_id and biz_id=p_biz_id for update;
+    if not found or v_booking.promotion_applied is null then
+        raise exception using errcode='P0002',message='PROMOTION_NOT_APPLIED';
+    end if;
+    select i.id, i.shift_id, sh.status into v_line from public.staff_shift_items i
+      join public.staff_shifts sh on sh.id=i.shift_id where i.booking_id=p_booking_id;
+    if found and v_line.status='closed' then
+        raise exception using errcode='22023',message='PROMOTION_REVERT_SHIFT_CLOSED';
+    end if;
+    v_original:=coalesce((v_booking.promotion_applied->>'original_amount')::numeric, private.booking_catalog_amount(p_booking_id), 0);
+    insert into public.promotion_use_reverts(booking_id,biz_id,client_id,promotion_id,promotion_applied,reason,reverted_by)
+    values(p_booking_id,p_biz_id,v_booking.client_id,nullif(v_booking.promotion_applied->>'promotion_id','')::uuid,
+        v_booking.promotion_applied,v_reason,p_actor_id);
+    delete from public.client_promotion_usage where booking_id=p_booking_id;
+    update public.bookings set promotion_applied=null where id=p_booking_id;
+    if v_line.id is not null then
+        update public.staff_shift_items set service_amount=v_original, benefit_price=null, discount_amount=0
+         where id=v_line.id;
+        perform private.recompute_open_shift_totals(v_line.shift_id);
+    end if;
+    return jsonb_build_object('bookingId',p_booking_id,'restoredAmount',v_original,'shiftId',v_line.shift_id);
+end;
+$function$
+;
+
 -- signature: public.revert_visit_package_use(uuid,uuid,uuid,text)
 CREATE OR REPLACE FUNCTION public.revert_visit_package_use(p_biz_id uuid, p_actor_id uuid, p_use_id uuid, p_reason text)
  RETURNS jsonb
@@ -14560,6 +14652,9 @@ declare
     v_ids uuid[]:='{}'; v_booking_ids uuid[]:='{}'; v_position integer:=0; v_existing_count integer; v_written integer;
     v_prices jsonb:='{}'; v_price numeric; v_discounts jsonb:='{}'; v_packages jsonb:='{}'; v_prepaid boolean;
     v_pending uuid[]:='{}'; v_settled boolean;
+    -- 20261226090400 (R4): the amount each booking line is being saved with, as the promotion base, and the
+    -- amounts the master typed anew (not the echo of a saved benefit price).
+    v_bases jsonb:='{}'; v_typed jsonb:='{}'; v_existing record; v_promo jsonb; v_new_final numeric;
 begin
     v_actor:=case when auth.role()='service_role' then p_actor_id else auth.uid() end;
     if v_actor is null then raise exception using errcode='42501',message='FINANCE_FORBIDDEN'; end if;
@@ -14614,6 +14709,17 @@ begin
             or v_amount<0 or v_consumables<0 or v_tip<0 or v_amount>100000000 or v_consumables>100000000 or v_tip>100000000
             or v_method not in ('cash','card','transfer','package')
             or length(v_name)>200 or length(v_service)>200 then raise exception using errcode='22023',message='SHIFT_ITEMS_INVALID'; end if;
+        if v_booking_id is not null then
+            select benefit_price,discount_amount into v_existing from public.staff_shift_items where id=v_id and shift_id=v_shift.id;
+            if v_existing.benefit_price is not null and v_amount=v_existing.benefit_price then
+                v_bases:=v_bases||jsonb_build_object(v_booking_id::text,v_existing.benefit_price+coalesce(v_existing.discount_amount,0));
+            elsif v_amount>0 then
+                v_bases:=v_bases||jsonb_build_object(v_booking_id::text,v_amount);
+                v_typed:=v_typed||jsonb_build_object(v_booking_id::text,v_amount);
+            else
+                v_bases:=v_bases||jsonb_build_object(v_booking_id::text,null);
+            end if;
+        end if;
         if v_amount>0 or v_consumables>0 or v_tip>0 or v_booking_id is not null or v_name is not null
             or exists(select 1 from public.staff_shift_items where id=v_id and shift_id=v_shift.id) then
             v_items:=v_items||jsonb_build_array(jsonb_build_object('id',v_id,'booking_id',v_booking_id,
@@ -14648,13 +14754,26 @@ begin
     -- client's method).
     for v_booking_id in select unnest(v_booking_ids) order by 1 loop
         select * into v_booking from public.bookings where id=v_booking_id;
+        -- R4: a settled promotion follows a new amount the master typed on the open shift; never the catalog.
+        if v_booking.subscription_applied is null and v_booking.promotion_applied is not null and v_typed ? (v_booking_id::text)
+            and (v_typed->>(v_booking_id::text))::numeric is distinct from (v_booking.promotion_applied->>'final_amount')::numeric then
+            v_amount:=(v_typed->>(v_booking_id::text))::numeric;
+            v_new_final:=case when v_booking.promotion_applied->>'promotion_type'='free_after_n_visits' then 0
+                else round(v_amount*(100-least(greatest(coalesce((v_booking.promotion_applied->>'discount_percent')::numeric,0),0),100))/100,2) end;
+            v_promo:=v_booking.promotion_applied||jsonb_build_object('original_amount',v_amount,'final_amount',v_new_final,
+                'discount_amount',v_amount-v_new_final);
+            update public.bookings set promotion_applied=v_promo where id=v_booking_id returning * into v_booking;
+            update public.client_promotion_usage set usage_data=coalesce(usage_data,'{}'::jsonb)
+                ||jsonb_build_object('original_amount',v_amount,'final_amount',v_new_final,'rebased_at',now())
+             where booking_id=v_booking_id;
+        end if;
         v_price:=(coalesce(v_booking.subscription_applied,v_booking.promotion_applied)->>'final_amount')::numeric;
         v_prepaid:=coalesce((v_booking.subscription_applied->>'prepaid')::boolean,false);
         if v_price is not null then
             v_prices:=v_prices||jsonb_build_object(v_booking_id::text,v_price);
             v_discounts:=v_discounts||jsonb_build_object(v_booking_id::text,
-                -- A prepaid package visit is paid in full by the sale: no discount for the salon to cover.
-                case when v_prepaid then 0 else greatest(coalesce(private.booking_catalog_amount(v_booking_id),0)-v_price,0) end);
+                -- A prepaid package visit 0; a card catalog - price; a promotion original - final (R4, P13).
+                private.booking_benefit_discount(v_booking_id));
             if v_prepaid then v_packages:=v_packages||jsonb_build_object(v_booking_id::text,true); end if;
         elsif v_booking.status not in ('paid','no_show') then
             v_pending:=array_append(v_pending,v_booking_id);
@@ -14667,6 +14786,8 @@ begin
     -- wait is retryable and fails the save.
     if cardinality(v_pending)>0 then
         begin
+            -- Rolled back with this subtransaction (R4): the promotion is priced on the amounts being saved.
+            perform set_config('kezek.promotion_base',v_bases::text,true);
             foreach v_booking_id in array v_pending loop
                 v_settled:=true;
                 begin
@@ -14682,7 +14803,7 @@ begin
                     if v_price is not null then
                         v_prices:=v_prices||jsonb_build_object(v_booking_id::text,v_price);
                         v_discounts:=v_discounts||jsonb_build_object(v_booking_id::text,
-                            case when v_prepaid then 0 else greatest(coalesce(private.booking_catalog_amount(v_booking_id),0)-v_price,0) end);
+                            private.booking_benefit_discount(v_booking_id));
                         if v_prepaid then v_packages:=v_packages||jsonb_build_object(v_booking_id::text,true); end if;
                     end if;
                 end if;
@@ -14702,7 +14823,7 @@ begin
     select i.id,v_shift.id,i.client_name,i.service_name,
         case when v_prices ? (i.booking_id::text) then (v_prices->>(i.booking_id::text))::numeric
             when e.benefit_price is not null and e.booking_id is not null and i.service_amount=e.benefit_price
-                then coalesce(nullif(private.booking_catalog_amount(e.booking_id),0),i.service_amount)
+                then coalesce(nullif(e.benefit_price+coalesce(e.discount_amount,0),0),nullif(private.booking_catalog_amount(e.booking_id),0),i.service_amount)
             else i.service_amount end,
         i.consumables_amount,i.booking_id,i.created_at,(v_prices->>(i.booking_id::text))::numeric,
         i.tip_amount,
@@ -16603,7 +16724,7 @@ CREATE OR REPLACE FUNCTION public.update_booking_status_with_promotion(p_booking
  SECURITY DEFINER
  SET search_path TO 'pg_catalog', 'public'
 AS $function$
-declare v_booking record; v_result jsonb;
+declare v_booking record; v_result jsonb; v_package uuid; v_candidate jsonb; v_skip_package boolean := false;
 begin
     select * into v_booking from public.bookings where id=p_booking_id for update;
     if not found then raise exception using errcode='42501',message='FINANCE_FORBIDDEN'; end if;
@@ -16614,21 +16735,26 @@ begin
     end if;
     perform public.update_booking_status_no_check(p_booking_id,p_new_status);
     if p_new_status<>'paid' then return jsonb_build_object('applied',false,'reason','Status is not paid'); end if;
-    v_result:=public.apply_visit_package_to_booking(p_booking_id);
-    if v_result->>'applied'='true' then return v_result; end if;
-    -- A failed concurrent package debit is an operational failure, not permission to grant another benefit.
-    if v_result->>'reason'='Package visit count race' then
-        raise exception using errcode='40001',message='PACKAGE_CHANGED';
+    if v_booking.client_id is not null
+        and not exists(select 1 from public.client_visit_package_uses where booking_id=p_booking_id) then
+        v_package:=public.get_applicable_visit_package_for_booking(p_booking_id);
+        if v_package is not null and exists(select 1 from public.client_visit_packages where id=v_package and sale_price is null) then
+            perform pg_advisory_xact_lock(hashtextextended('promotion:'||v_booking.client_id::text||':'||v_booking.biz_id::text,0));
+            v_candidate:=private.promotion_candidate(p_booking_id);
+            v_skip_package:=v_candidate is not null
+                and (v_candidate->>'discount_amount')::numeric>private.discount_card_benefit(p_booking_id,v_package);
+        end if;
+    end if;
+    if not v_skip_package then
+        v_result:=public.apply_visit_package_to_booking(p_booking_id);
+        if v_result->>'applied'='true' then return v_result; end if;
+        -- A failed concurrent package debit is an operational failure, not permission to grant another benefit.
+        if v_result->>'reason'='Package visit count race' then
+            raise exception using errcode='40001',message='PACKAGE_CHANGED';
+        end if;
     end if;
     v_result:=public.apply_promotion_to_booking(p_booking_id);
     if v_result ? 'error' then raise exception using errcode='P0001',message='PROMOTION_APPLICATION_FAILED'; end if;
-    if v_result->>'applied'='true' then
-        update public.bookings set promotion_applied=jsonb_build_object(
-            'promotion_id',v_result->>'promotion_id','promotion_type',v_result->>'promotion_type',
-            'promotion_title',v_result->>'promotion_title','original_amount',(v_result->>'original_amount')::numeric,
-            'final_amount',(v_result->>'final_amount')::numeric,'discount_percent',(v_result->>'discount_percent')::numeric,
-            'discount_amount',(v_result->>'discount_amount')::numeric,'applied_at',now()) where id=p_booking_id;
-    end if;
     return coalesce(v_result,jsonb_build_object('applied',false));
 end;
 $function$

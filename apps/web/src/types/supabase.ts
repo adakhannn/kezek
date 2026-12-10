@@ -1335,6 +1335,7 @@ export type Database = {
                     "biz_id": string;
                     "branch_id": string;
                     "created_at": string;
+                    "deactivated_at": string | null;
                     "description_en": string | null;
                     "description_ky": string | null;
                     "description_ru": string | null;
@@ -1354,6 +1355,7 @@ export type Database = {
                     "biz_id": string;
                     "branch_id": string;
                     "created_at"?: string;
+                    "deactivated_at"?: string | null;
                     "description_en"?: string | null;
                     "description_ky"?: string | null;
                     "description_ru"?: string | null;
@@ -1372,6 +1374,7 @@ export type Database = {
                     "biz_id"?: string;
                     "branch_id"?: string;
                     "created_at"?: string;
+                    "deactivated_at"?: string | null;
                     "description_en"?: string | null;
                     "description_ky"?: string | null;
                     "description_ru"?: string | null;
@@ -3195,6 +3198,66 @@ export type Database = {
                         ];
                         isOneToOne: true;
                         referencedRelation: "auth_users_view";
+                        referencedColumns: [
+                            "id"
+                        ];
+                    }
+                ];
+            };
+            "promotion_use_reverts": {
+                Row: {
+                    "biz_id": string;
+                    "booking_id": string;
+                    "client_id": string | null;
+                    "id": string;
+                    "promotion_applied": NonNullable<Json>;
+                    "promotion_id": string | null;
+                    "reason": string;
+                    "reverted_at": string;
+                    "reverted_by": string;
+                };
+                ComputedFields: never;
+                Insert: {
+                    "biz_id": string;
+                    "booking_id": string;
+                    "client_id"?: string | null;
+                    "id"?: string;
+                    "promotion_applied": NonNullable<Json>;
+                    "promotion_id"?: string | null;
+                    "reason": string;
+                    "reverted_at"?: string;
+                    "reverted_by": string;
+                };
+                Update: {
+                    "biz_id"?: string;
+                    "booking_id"?: string;
+                    "client_id"?: string | null;
+                    "id"?: string;
+                    "promotion_applied"?: NonNullable<Json>;
+                    "promotion_id"?: string | null;
+                    "reason"?: string;
+                    "reverted_at"?: string;
+                    "reverted_by"?: string;
+                };
+                Relationships: [
+                    {
+                        foreignKeyName: "promotion_use_reverts_biz_id_fkey";
+                        columns: [
+                            "biz_id"
+                        ];
+                        isOneToOne: false;
+                        referencedRelation: "businesses";
+                        referencedColumns: [
+                            "id"
+                        ];
+                    },
+                    {
+                        foreignKeyName: "promotion_use_reverts_booking_id_fkey";
+                        columns: [
+                            "booking_id"
+                        ];
+                        isOneToOne: false;
+                        referencedRelation: "bookings";
                         referencedColumns: [
                             "id"
                         ];
@@ -7793,6 +7856,17 @@ export type Database = {
                     "user_id": string;
                 }[];
             };
+            "branch_promotion_is_public": {
+                Args: {
+                    "p_biz_id": string;
+                    "p_branch_id": string;
+                    "p_params": Json;
+                    "p_type": Database["public"]['Enums']["promotion_type"];
+                    "p_valid_from": string;
+                    "p_valid_to": string;
+                };
+                Returns: boolean;
+            };
             "business_entitlements": {
                 Args: {
                     "p_biz": string;
@@ -9764,6 +9838,15 @@ export type Database = {
             "return_reminders_account": {
                 Args: {
                     "p_client": string;
+                };
+                Returns: Json;
+            };
+            "revert_promotion_use": {
+                Args: {
+                    "p_actor_id": string;
+                    "p_biz_id": string;
+                    "p_booking_id": string;
+                    "p_reason": string;
                 };
                 Returns: Json;
             };

@@ -494,6 +494,7 @@ jobs:
           - test-supplies-db.mjs
           - test-favorites-db.mjs
           - test-return-reminders-db.mjs
+          - test-promotions-db.mjs
     steps:
       - name: Checkout
         uses: actions/checkout@v4

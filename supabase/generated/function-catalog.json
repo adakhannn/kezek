@@ -267,6 +267,26 @@
       "strict": false,
       "volatility": "s"
     },
+    "private.booking_benefit_discount(uuid)": {
+      "arguments": "p_booking_id uuid",
+      "body": "82feee6a94ae25bfaaf99fc109d6b082",
+      "config": [
+        "search_path=pg_catalog, public"
+      ],
+      "definer": true,
+      "execute": {
+        "anon": false,
+        "authenticated": false,
+        "public": false,
+        "service_role": false
+      },
+      "kind": "f",
+      "language": "sql",
+      "owner": "postgres",
+      "result": "numeric",
+      "strict": false,
+      "volatility": "s"
+    },
     "private.booking_catalog_amount(uuid)": {
       "arguments": "p_booking_id uuid",
       "body": "9b947cc174f2401e6a7efd4ad4e5a6d7",
@@ -314,6 +334,26 @@
         "search_path=pg_catalog, public"
       ],
       "definer": true,
+      "execute": {
+        "anon": false,
+        "authenticated": false,
+        "public": false,
+        "service_role": false
+      },
+      "kind": "f",
+      "language": "plpgsql",
+      "owner": "postgres",
+      "result": "trigger",
+      "strict": false,
+      "volatility": "v"
+    },
+    "private.branch_promotions_track_deactivation()": {
+      "arguments": "",
+      "body": "f4bb941fe77e43d5ac0f1430c35ac478",
+      "config": [
+        "search_path=pg_catalog, public"
+      ],
+      "definer": false,
       "execute": {
         "anon": false,
         "authenticated": false,
@@ -887,6 +927,26 @@
       "strict": false,
       "volatility": "s"
     },
+    "private.discount_card_benefit(uuid,uuid)": {
+      "arguments": "p_booking_id uuid, p_package_id uuid",
+      "body": "0747ab4c338838919ee4f54b67375cf7",
+      "config": [
+        "search_path=pg_catalog, public"
+      ],
+      "definer": true,
+      "execute": {
+        "anon": false,
+        "authenticated": false,
+        "public": false,
+        "service_role": false
+      },
+      "kind": "f",
+      "language": "sql",
+      "owner": "postgres",
+      "result": "numeric",
+      "strict": false,
+      "volatility": "s"
+    },
     "private.enforce_plan_feature()": {
       "arguments": "",
       "body": "a1c5c0ee35c1451c0f4ea387b6c07add",
@@ -1146,6 +1206,86 @@
       "result": "uuid[]",
       "strict": false,
       "volatility": "s"
+    },
+    "private.promotion_base_amount(uuid)": {
+      "arguments": "p_booking_id uuid",
+      "body": "1c6b017493628d5cff414b0b437e213e",
+      "config": [
+        "search_path=pg_catalog, public"
+      ],
+      "definer": true,
+      "execute": {
+        "anon": false,
+        "authenticated": false,
+        "public": false,
+        "service_role": false
+      },
+      "kind": "f",
+      "language": "plpgsql",
+      "owner": "postgres",
+      "result": "numeric",
+      "strict": false,
+      "volatility": "v"
+    },
+    "private.promotion_candidate(uuid)": {
+      "arguments": "p_booking_id uuid",
+      "body": "97473af7de587f96d6ba14aaf51eb024",
+      "config": [
+        "search_path=pg_catalog, public"
+      ],
+      "definer": true,
+      "execute": {
+        "anon": false,
+        "authenticated": false,
+        "public": false,
+        "service_role": false
+      },
+      "kind": "f",
+      "language": "plpgsql",
+      "owner": "postgres",
+      "result": "jsonb",
+      "strict": false,
+      "volatility": "v"
+    },
+    "private.promotion_int_param(jsonb,text,integer,integer)": {
+      "arguments": "p_params jsonb, p_key text, p_min integer, p_max integer",
+      "body": "c53d43eae78ec560fbdc91f2d83eec47",
+      "config": [
+        "search_path=pg_catalog"
+      ],
+      "definer": false,
+      "execute": {
+        "anon": false,
+        "authenticated": false,
+        "public": false,
+        "service_role": false
+      },
+      "kind": "f",
+      "language": "plpgsql",
+      "owner": "postgres",
+      "result": "integer",
+      "strict": false,
+      "volatility": "i"
+    },
+    "private.recompute_open_shift_totals(uuid)": {
+      "arguments": "p_shift_id uuid",
+      "body": "6ba991b478677224edfb64da551ddbcc",
+      "config": [
+        "search_path=pg_catalog, public"
+      ],
+      "definer": true,
+      "execute": {
+        "anon": false,
+        "authenticated": false,
+        "public": false,
+        "service_role": false
+      },
+      "kind": "f",
+      "language": "plpgsql",
+      "owner": "postgres",
+      "result": "void",
+      "strict": false,
+      "volatility": "v"
     },
     "private.redact_return_reminder_deliveries()": {
       "arguments": "",
@@ -2871,7 +3011,7 @@
     },
     "public.apply_promotion_to_booking(uuid)": {
       "arguments": "p_booking_id uuid",
-      "body": "2465b5fad1c8a6a7f084a0915f2a71c8",
+      "body": "7f12f8e8c6f9f76e71fd5deed9b928cc",
       "config": [
         "search_path=pg_catalog, public"
       ],
@@ -3250,6 +3390,26 @@
       "strict": false,
       "volatility": "v"
     },
+    "public.branch_promotion_is_public(uuid,uuid,public.promotion_type,jsonb,date,date)": {
+      "arguments": "p_biz_id uuid, p_branch_id uuid, p_type public.promotion_type, p_params jsonb, p_valid_from date, p_valid_to date",
+      "body": "b11cd300b39b3c7d0f71cb5f78ed6487",
+      "config": [
+        "search_path=pg_catalog, public"
+      ],
+      "definer": true,
+      "execute": {
+        "anon": true,
+        "authenticated": true,
+        "public": false,
+        "service_role": true
+      },
+      "kind": "f",
+      "language": "sql",
+      "owner": "postgres",
+      "result": "boolean",
+      "strict": false,
+      "volatility": "s"
+    },
     "public.bump_shift_ledger_revision()": {
       "arguments": "",
       "body": "17317c96a3a901084d95802e34914698",
@@ -3520,7 +3680,7 @@
     },
     "public.can_use_promotion(uuid,uuid,uuid,uuid)": {
       "arguments": "p_client_id uuid, p_branch_id uuid, p_promotion_id uuid, p_booking_id uuid",
-      "body": "172fbcb2a4d80f8aced88f0d9d399932",
+      "body": "f1266aba5c83765f47e54b99f6e91fa5",
       "config": [
         "search_path=public, pg_temp"
       ],
@@ -5162,7 +5322,7 @@
     },
     "public.get_client_visit_count(uuid,uuid,uuid)": {
       "arguments": "p_client_id uuid, p_branch_id uuid, p_exclude_booking_id uuid",
-      "body": "0a6b21415705ad48909357051710afc6",
+      "body": "9e8c268b709d306ecd72f3518102ead1",
       "config": [
         "search_path=public, pg_temp"
       ],
@@ -7416,6 +7576,26 @@
       "strict": false,
       "volatility": "s"
     },
+    "public.revert_promotion_use(uuid,uuid,uuid,text)": {
+      "arguments": "p_biz_id uuid, p_actor_id uuid, p_booking_id uuid, p_reason text",
+      "body": "3dbc621df56691c0ff598b848ecfec84",
+      "config": [
+        "search_path=pg_catalog, public"
+      ],
+      "definer": true,
+      "execute": {
+        "anon": false,
+        "authenticated": false,
+        "public": false,
+        "service_role": true
+      },
+      "kind": "f",
+      "language": "plpgsql",
+      "owner": "postgres",
+      "result": "jsonb",
+      "strict": false,
+      "volatility": "v"
+    },
     "public.revert_visit_package_use(uuid,uuid,uuid,text)": {
       "arguments": "p_biz_id uuid, p_actor_id uuid, p_use_id uuid, p_reason text",
       "body": "6b42f211d5538826552fe5684128e9d4",
@@ -7618,7 +7798,7 @@
     },
     "public.save_staff_shift_command_internal_v1(uuid,uuid,date,jsonb,uuid,boolean,bigint)": {
       "arguments": "p_staff_id uuid, p_biz_id uuid, p_shift_date date, p_items jsonb, p_actor_id uuid DEFAULT NULL::uuid, p_allow_create boolean DEFAULT false, p_expected_revision bigint DEFAULT NULL::bigint",
-      "body": "75c45d139029843831c0847617fbaa78",
+      "body": "ad9dc28421f2234f0d6cc575354c9578",
       "config": [
         "search_path=pg_catalog, public"
       ],
@@ -8589,7 +8769,7 @@
     },
     "public.update_booking_status_with_promotion(uuid,public.booking_status)": {
       "arguments": "p_booking_id uuid, p_new_status public.booking_status",
-      "body": "5cf3be09d434f36ec6af9345a8122b2b",
+      "body": "ee10291b31f541d133f9f240249ae40a",
       "config": [
         "search_path=pg_catalog, public"
       ],

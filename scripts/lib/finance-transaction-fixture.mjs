@@ -129,6 +129,10 @@ export async function setupFinanceFixture(sql) {
  // 20261220090000/20261220090100: the architect's review fixes (prepaid-only "package" lines, one price
  // preview per save, benefits valid on the visit day, tips by method, payouts by recorded branch).
  for(const name of ['20261220090000_finance_review_fixes.sql','20261220090100_finance_review_reports.sql']) await sql(await migration(name));
+ // 20261226090400: the promotions fix pack (supported types, integer params, counting, line-amount base,
+ // card vs promotion, deactivation time, public read, revert). Its public-read helper calls
+ // business_is_bookable, which this fixture does not build: bodies are not checked at creation.
+ await sql(`set check_function_bodies=off;\n${await migration('20261226090400_promotions_fix_pack.sql')}`);
  await sql(`grant usage on schema public,auth to anon,authenticated,service_role;
  grant execute on function auth.uid(),auth.role() to anon,authenticated,service_role;
  grant all on all tables in schema public,auth to service_role;

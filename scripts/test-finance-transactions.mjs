@@ -162,13 +162,13 @@ try {
  // package in that business; an exact replay is read-only and returns the identical receipt.
  const promoClient=await sql(`select md5('promotion-client')::uuid`),promoBooking=await sql(`select md5('promotion-booking')::uuid`);
  await sql(`insert into auth.users values('${promoClient}');
- insert into branch_promotions(biz_id,branch_id,promotion_type,title_ru,params) values('${ids.otherBiz}','${ids.otherBranch}','free_after_n_visits','Synthetic free visit','{"visit_count":1}');
+ insert into branch_promotions(biz_id,branch_id,promotion_type,title_ru,params) values('${ids.otherBiz}','${ids.otherBranch}','first_visit_discount','Synthetic free visit','{"discount_percent":100}');
  insert into bookings(id,biz_id,branch_id,staff_id,service_id,client_id,start_at,end_at,status) values('${promoBooking}','${ids.otherBiz}','${ids.otherBranch}','${ids.otherStaff}','${ids.otherService}','${promoClient}','${day} 12:00+06','${day} 13:00+06','confirmed');`);
  const promotion=JSON.parse(await sql(`${asActor()} ${attendance(promoBooking,ids.otherBiz,ids.otherOwner)};`));
  assert.equal(promotion.status,'paid'); assert.equal(promotion.promotion_applied,true); assert.equal(promotion.subscription_applied,false);
  assert.deepEqual(promotion.promotion_info,{title:'Synthetic free visit',discount_percent:100,discount_amount:1000,final_amount:0});
  const applied=JSON.parse(await sql(`select promotion_applied from bookings where id='${promoBooking}'`));
- assert.equal(applied.promotion_type,'free_after_n_visits'); assert.equal(applied.original_amount,1000); assert.equal(applied.final_amount,0);
+ assert.equal(applied.promotion_type,'first_visit_discount'); assert.equal(applied.original_amount,1000); assert.equal(applied.final_amount,0);
  assert.deepEqual(JSON.parse(await sql(`${asActor()} ${attendance(promoBooking,ids.otherBiz,ids.otherOwner)};`)),promotion);
  assert.equal(await sql(`select count(*) from client_promotion_usage where booking_id='${promoBooking}'`),'1');
  console.log('PASS locked tenant recheck and actual promotion calculation/replay through the attendance command');
@@ -182,7 +182,9 @@ try {
  console.log('PASS absent-shift create/create overlap on the business-local today, required revision and canonical acknowledgement');
  // 20261215090000: save never settles a booking. It shows the price the close will charge (here the
  // free package visit of business B), the close settles, and a benefit that vanished in between stops it.
- await sql('update branch_promotions set is_active=false');
+ // Switched off after these visits started, a promotion would still apply to them (20261226090400 R6):
+ // end its validity before the shift day as well.
+ await sql("update branch_promotions set is_active=false,valid_to='2000-01-01'");
  const oItem={clientId:'20000000-0000-4000-8000-0000000000a1',bookingId:ids.otherBooking,clientName:'Synthetic B',serviceName:'Service',serviceAmount:1000,consumablesAmount:0};
  const oRev=async()=>Number(await sql(`select ledger_revision from staff_shifts where id='${ids.otherShift}'`));
  const oSave=async items=>JSON.parse((await sql(`${asActor()} select save_staff_shift_command('${ids.otherStaff}','${ids.otherBiz}','${day}',${lit(items)},'${ids.otherOwner}',false,${await oRev()},'${ids.otherShift}');`)).split('\n').at(-1));
@@ -469,6 +471,8 @@ try {
  // a prepaid visit stays "package".
  await sql(`alter table staff_shift_items disable trigger staff_shift_items_lock_parent; update staff_shift_items set payment_method='package' where id='${ids.item}'; alter table staff_shift_items enable trigger staff_shift_items_lock_parent;`);
  await sql(await migration('20261220090000_finance_review_fixes.sql'));
+ // Its functions are superseded by the promotions fix pack (20261226090400): restore the chain's end state.
+ await sql(`set check_function_bodies=off;\n${await migration('20261226090400_promotions_fix_pack.sql')}`);
  assert.equal(await sql(`select string_agg(payment_method,',' order by id) from staff_shift_items where id in ('${ids.item}','${rA}')`),'cash,package');
  console.log('PASS data fix: discount-card lines are cash, prepaid visits stay package');
  // The outbox gives up on a row whose worker crashed during the last attempt (P2-3).
