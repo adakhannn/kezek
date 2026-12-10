@@ -56,9 +56,9 @@ type BookingData = {
  * Хук для загрузки данных бизнеса с кэшированием
  * Использует React Query для автоматического кэширования и управления состоянием
  */
-export function useBookingData(bizId: string) {
+export function useBookingData(bizId: string, timeZone: string | null | undefined) {
     return useQuery<BookingData>({
-        queryKey: ['booking-data', bizId],
+        queryKey: ['booking-data', bizId, timeZone ?? null],
         queryFn: async () => {
             // Загружаем филиалы
             const { data: branches, error: branchesError } = await supabase
@@ -109,7 +109,8 @@ export function useBookingData(bizId: string) {
                 branches: branches || [],
                 services: servicesResult.data || [],
                 staff: staffResult.data || [],
-                promotions: clientVisiblePromotions((promotionsResult.data || []) as Promotion[], null),
+                // N7: the validity window is the business-local day (businesses.tz), as in useBranchPromotions.
+                promotions: clientVisiblePromotions((promotionsResult.data || []) as Promotion[], timeZone),
             };
         },
         staleTime: 5 * 60 * 1000, // 5 минут

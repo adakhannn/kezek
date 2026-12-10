@@ -167,7 +167,7 @@ export function ReviewStep({
                         ))}
                     </ul>
                     <p className="mt-2 text-[13px] leading-[18px] text-[var(--text-secondary)]">
-                        {t('promotion.confirm.note', 'Скидка учитывается при оплате визита, если выполнены условия. Действует одна акция на визит, только для клиентов с аккаунтом.')}
+                        {t('promotion.confirm.note')}
                     </p>
                     {!signedIn ? (
                         <p className="mt-1 text-[13px] font-medium leading-[18px] text-[var(--text-primary)]" data-testid="booking-promotions-guest">

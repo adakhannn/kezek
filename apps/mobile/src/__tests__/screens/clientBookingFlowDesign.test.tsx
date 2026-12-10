@@ -229,14 +229,17 @@ describe('«Проверка»', () => {
         expect(await screen.findByText('Акции филиала')).toBeTruthy();
         expect(screen.getByText([
             '• Каждый 7-й визит в этом филиале — бесплатно\n• Новым — Скидка 20% на первый визит в салон',
-            'Скидка учитывается при оплате визита, если выполнены условия. Действует одна акция на визит, только для клиентов с аккаунтом.',
+            'Скидка учитывается при оплате визита, если выполнены условия. Действует одна акция на визит, только для клиентов с аккаунтом. Оплаченный пакет визитов или более выгодная скидка по карте применяется вместо акции.',
         ].join('\n\n'))).toBeTruthy();
         expect(screen.queryByText(/Юг —/)).toBeNull();
+        expect(screen.queryByText(/Войдите, чтобы получить скидку по акции/)).toBeNull();
         view.unmount();
 
+        // N8: a signed-out person sees the same block as on the website, plus the sign-in line.
         mockSessionUser = { userId: null, ready: true };
         renderStep(<BookingStep6Confirm />, { ...seed, promotions });
         expect(await screen.findByText(/Войдите, чтобы получить скидку по акции/)).toBeTruthy();
+        expect(screen.getByText(/Действует одна акция на визит[\s\S]*Войдите, чтобы получить скидку по акции$/)).toBeTruthy();
     });
 
     test('«Записаться» calls the create mock; success opens «Вы записаны» in place of the flow', async () => {

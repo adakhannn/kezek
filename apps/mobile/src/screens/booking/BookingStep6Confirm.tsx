@@ -148,13 +148,14 @@ export default function BookingStep6Confirm() {
 
             {promotionNotes.length > 0 ? (
                 // R9: an offer with its conditions, not a promise: info style, the rules, and for a
-                // signed-out person the reminder that only clients with an account get the discount.
+                // signed-out person also the reminder to sign in (N8: the same block as the website's).
                 <FeedbackBanner
                     variant="info"
                     title={t('promotion.confirm.title')}
                     message={[
                         promotionNotes.map((note) => `• ${note}`).join('\n'),
-                        t(isSignedOut ? 'promotion.confirm.guest' : 'promotion.confirm.note'),
+                        t('promotion.confirm.note'),
+                        ...(isSignedOut ? [t('promotion.confirm.guest')] : []),
                     ].join('\n\n')}
                     style={bookingStepStyles.banner}
                 />
