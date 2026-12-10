@@ -48,7 +48,8 @@ test.describe('Пакеты визитов: план → продажа → бр
             await page.getByLabel(/Количество визитов/i).fill('5');
             await page.getByLabel(/Срок действия \(дней\)/i).fill('90');
             await page.getByRole('radio', { name: /Процент/ }).check();
-            await page.getByLabel(/Значение скидки/i).fill('20');
+            // A club card: the field is «Скидка, %» for a percent (visit packages fix pack).
+            await page.getByLabel(/Скидка, %/i).fill('20');
 
             await page.getByTestId('visit-package-plan-submit').click();
             await page.waitForURL(/\/dashboard\/visit-packages(?:\?|$)/, { timeout: 30_000 });
