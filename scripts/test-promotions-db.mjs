@@ -21,11 +21,11 @@ import { POSTGRES_IMAGE } from './lib/isolated-postgres.cjs';
 import { assertLiveFunctions } from './lib/live-schema.cjs';
 
 const container = `kezek-promotions-test-${randomUUID()}`;
-function docker(args, input = '') {
+function docker(args, input = '', { both = false } = {}) {
     return new Promise((resolve, reject) => {
         const p = spawn('docker', args, { windowsHide: true }); let out = '', err = '';
         p.stdout.on('data', (d) => { out += d; }); p.stderr.on('data', (d) => { err += d; }); p.on('error', reject);
-        p.on('close', (code) => (code === 0 ? resolve(out.trim()) : reject(new Error(err || out || `exit ${code}`))));
+        p.on('close', (code) => (code === 0 ? resolve((both ? out + err : out).trim()) : reject(new Error(err || out || `exit ${code}`))));
         p.stdin.end(input);
     });
 }
@@ -66,7 +66,14 @@ try {
     await docker(['info', '--format', '{{.ServerVersion}}']);
     await docker(['run', '--detach', '--rm', '--network', 'none', '--name', container, '-e', 'POSTGRES_HOST_AUTH_METHOD=trust', POSTGRES_IMAGE]); created = true;
     let ready = false;
-    for (let i = 0; i < 60; i++) { try { await sql('select 1'); ready = true; break; } catch { await delay(500); } }
+    // The image first runs a temporary init server and restarts: wait for the end of init, not the first answer.
+    for (let i = 0; i < 120 && !ready; i++) {
+        try {
+            const logs = await docker(['logs', container], '', { both: true });
+            if (logs.includes('PostgreSQL init process complete')) { await sql('select 1'); ready = true; }
+        } catch { /* not up yet */ }
+        if (!ready) await delay(500);
+    }
     assert.ok(ready, 'PostgreSQL failed to start');
     await setupFinanceFixture(sql);
     // A second master and a second branch of business A; services at 1000 and a 1000-2000 range.

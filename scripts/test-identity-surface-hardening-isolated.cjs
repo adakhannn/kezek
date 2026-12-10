@@ -79,10 +79,12 @@ let created = false;
             create table frontend_metrics(id integer);
             alter table frontend_metrics enable row level security;
             create policy "Allow read access to frontend metrics" on frontend_metrics for select using (true);
-            create table bookings(client_id uuid, branch_id uuid, status text, end_at timestamptz, id uuid primary key default gen_random_uuid(), start_at timestamptz);
+            create table bookings(client_id uuid, branch_id uuid, status text, end_at timestamptz, id uuid primary key default gen_random_uuid(), start_at timestamptz, biz_id uuid);
             create table businesses(id uuid primary key, tz text);
             create table branch_promotions(id uuid primary key, branch_id uuid, biz_id uuid, promotion_type text, params jsonb default '{}',
-                is_active boolean default true, valid_from date, valid_to date);
+                is_active boolean default true, valid_from date, valid_to date, deactivated_at timestamptz);
+            -- 20261226090400 (promotions fix pack): the usage table the same-start and first-visit guards read.
+            create table client_promotion_usage(client_id uuid, promotion_id uuid, booking_id uuid, biz_id uuid, promotion_type text);
             create table client_referrals(referrer_id uuid, branch_id uuid, referrer_bonus_used boolean default false);
             -- The promotion helpers exactly as the production baseline defines them: SECURITY DEFINER, no search_path.
             ${extract(baseline, 'CREATE OR REPLACE FUNCTION "public"."get_client_visit_count"', '\n$$;')}
@@ -91,7 +93,7 @@ let created = false;
                 begin update profiles set whatsapp_phone = p_phone, whatsapp_verified = true where id = auth.uid(); end; $$;
             grant all on all tables in schema public to anon,authenticated,service_role;
             insert into profiles(id, full_name) values ('${user}', 'Original'), ('${other}', 'Other');
-            insert into bookings values ('${client}', '${branch}', 'paid', now() - interval '1 day');
+            insert into bookings(client_id, branch_id, status, end_at, start_at) values ('${client}', '${branch}', 'paid', now() - interval '1 day', now() - interval '1 day 1 hour');
             -- Free 2nd visit: the client with one paid visit qualifies.
             insert into branch_promotions(id, branch_id, promotion_type, params) values ('${promo}', '${branch}', 'free_after_n_visits', '{"visit_count": 2}');
         `);
@@ -159,6 +161,10 @@ let created = false;
         await installLiveFunction(sql, 'public.apply_promotion_to_booking(uuid)');
         // 20261220090000: validity is checked on the business-local day of the booking being priced.
         await installLiveFunction(sql, 'public.can_use_promotion(uuid,uuid,uuid,uuid)');
+        // 20261226090400 (promotions fix pack): visits counted by start time, params read without a cast.
+        await sql('create schema if not exists private');
+        await installLiveFunction(sql, 'private.promotion_int_param(jsonb,text,integer,integer)');
+        await installLiveFunction(sql, 'public.get_client_visit_count(uuid,uuid,uuid)');
         for (const sig of ['get_client_visit_count(uuid,uuid)', 'can_use_promotion(uuid,uuid,uuid)']) {
             assert.equal(await sql(`select to_regprocedure('public.${sig}') is null`), 't', `${sig} is dropped`);
         }
