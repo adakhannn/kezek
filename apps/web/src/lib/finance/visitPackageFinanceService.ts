@@ -20,6 +20,15 @@ export type VisitPackageSale = {
     id: string; soldAt: string; clientName: string | null; planName: string | null; salePrice: number;
     paymentMethod: PackagePaymentMethod; branchId: string | null; visitsTotal: number; remainingVisits: number;
     validUntil: string; soldByName: string | null;
+    /** Set once the sale was cancelled (D2); the sale stays in the period, the refund is in refunds. */
+    cancelledAt?: string | null; refundAmount?: number | null;
+};
+
+/** A sale cancelled in the period, with what was returned to the client (D2). */
+export type VisitPackageRefund = {
+    id: string; cancelledAt: string; soldAt: string; clientName: string | null; planName: string | null;
+    salePrice: number | null; refundAmount: number; paymentMethod: PackagePaymentMethod | null; branchId: string | null;
+    reason: string | null; cancelledByName: string | null;
 };
 
 export type VisitPackageUse = {
@@ -34,6 +43,9 @@ export type VisitPackageFinance = {
     dateFrom: string; dateTo: string; branchId: string | null;
     /** Package sales of the period by the sale date («Продажи пакетов»); not service turnover. */
     sales: { count: number; total: number } & Record<PackagePaymentMethod, number>;
+    /** Refunds of the period by the cancel date (D2); sales stay gross. */
+    refunds?: { count: number; total: number } & Record<PackagePaymentMethod, number>;
+    refundsList?: VisitPackageRefund[];
     /** The day the advance balance is computed for: the end of the period, or today for a period running into the future. */
     asOf?: string;
     /** Sale price not yet used by visits, as of {@link asOf}: packages sold by then and still valid then (20261220090100). */

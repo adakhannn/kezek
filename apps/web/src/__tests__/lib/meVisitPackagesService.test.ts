@@ -1,3 +1,4 @@
+import { serverBookingRu } from '@/app/_components/i18n/dictionaries/serverBooking.ru';
 import { listCurrentUserVisitPackages } from '@/lib/meVisitPackagesService';
 
 type Result = { data: unknown; error?: { message: string } | null };
@@ -8,7 +9,7 @@ function adminFor(results: Record<string, Result>) {
     const from = jest.fn((table: string) => {
         const result = results[table] ?? { data: null, error: null };
         const chain: Record<string, unknown> = {};
-        for (const method of ['select', 'eq', 'order', 'in', 'gte', 'gt']) {
+        for (const method of ['select', 'eq', 'order', 'in', 'gte', 'gt', 'is']) {
             chain[method] = (...args: unknown[]) => {
                 calls.push({ table, method, args });
                 return chain;
@@ -54,7 +55,7 @@ describe('meVisitPackagesService', () => {
             visit_package_plans: {
                 data: [{ ...plan('plan-1', 'biz-1'), name_ru: 'Пакет 10', name_en: 'Package 10' }],
             },
-            businesses: { data: [{ id: 'biz-1', tz: 'Asia/Bishkek' }] },
+            businesses: { data: [{ id: 'biz-1', name: 'Салон', tz: 'Asia/Bishkek' }] },
         });
 
         const result = await listCurrentUserVisitPackages({
@@ -80,6 +81,16 @@ describe('meVisitPackagesService', () => {
                         purchased_at: '2026-03-01',
                         created_at: '2026-03-01',
                         is_active: true,
+                        biz_id: 'biz-1',
+                        biz_name: 'Салон',
+                        timezone: 'Asia/Bishkek',
+                        branches: null,
+                        service: null,
+                        kind: 'discount_card',
+                        discount_type: null,
+                        discount_value: null,
+                        visits_total: 10,
+                        status: 'active',
                     },
                 ],
             },
@@ -135,6 +146,38 @@ describe('meVisitPackagesService', () => {
 
         expect(calls).toContainEqual({ table: 'client_visit_packages', method: 'gte', args: ['valid_until', '2026-11-08'] });
         expect(calls).toContainEqual({ table: 'client_visit_packages', method: 'gt', args: ['remaining_visits', 0] });
+        // A cancelled sale is not an active package (D2).
+        expect(calls).toContainEqual({ table: 'client_visit_packages', method: 'is', args: ['cancelled_at', null] });
+    });
+
+    test('shows the terms as sold: kind, discount, service, branches and the sold name (D1)', async () => {
+        const { admin } = adminFor({
+            client_visit_packages: {
+                data: [{
+                    ...pkg('pkg-1', 'plan-1', '2026-04-10'), visits_total: 5, sale_price: null, kind: 'discount_card',
+                    service_id: 'svc-1', branch_ids: ['br-1'], discount_type: 'fixed_price', discount_value: '450.00',
+                    plan_name_ru: 'Клубная', plan_name_ky: null, plan_name_en: null, cancelled_at: null,
+                }, {
+                    ...pkg('pkg-2', 'plan-1', '2026-04-10'), visits_total: 3, sale_price: '900', kind: 'prepaid',
+                    service_id: null, branch_ids: null, discount_type: 'percent', discount_value: '0',
+                    plan_name_ru: 'Три', plan_name_ky: null, plan_name_en: null, cancelled_at: '2026-03-20T00:00:00Z',
+                }],
+            },
+            // The live plan was renamed and edited after the sale: the package keeps what was sold.
+            visit_package_plans: { data: [{ ...plan('plan-1', 'biz-1'), name_ru: 'Новое имя', name_en: 'New name', visit_count: 99 }] },
+            businesses: { data: [{ id: 'biz-1', name: 'Салон', tz: 'Asia/Bishkek' }] },
+            branches: { data: [{ id: 'br-1', name: 'Центр' }] },
+            services: { data: [{ id: 'svc-1', name_ru: 'Стрижка', name_ky: 'Чач кыркуу', name_en: null }] },
+        });
+        const result = await listCurrentUserVisitPackages({ admin, user: { id: 'user-1' }, includeAll: true, now: new Date('2026-03-27T10:00:00Z') });
+        if (!result.ok) throw new Error('expected ok');
+        const [card, prepaid] = result.data.packages;
+        expect(card).toMatchObject({
+            plan_name_ru: 'Клубная', plan_name_en: null, kind: 'discount_card', discount_type: 'fixed_price', discount_value: 450,
+            visits_total: 5, branches: [{ id: 'br-1', name: 'Центр' }],
+            service: { id: 'svc-1', name_ru: 'Стрижка', name_ky: 'Чач кыркуу', name_en: null }, status: 'active', is_active: true,
+        });
+        expect(prepaid).toMatchObject({ kind: 'prepaid', visits_total: 3, status: 'cancelled', is_active: false });
     });
 
     test('returns server error when packages query fails', async () => {
@@ -145,7 +188,7 @@ describe('meVisitPackagesService', () => {
         expect(result).toEqual({
             ok: false,
             error: 'server',
-            message: 'Не удалось загрузить пакеты',
+            message: serverBookingRu['server.booking.packagesLoadFailed'],
             status: 500,
         });
     });

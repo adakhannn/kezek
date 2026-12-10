@@ -152,7 +152,7 @@ describe('mobileBookingsService', () => {
         ]);
         expect(paid.promotion).toEqual({ title: 'Happy hour', discount_percent: 20, final_amount: 800 });
         expect(paid.can_review).toBe(true);
-        expect(reviewed.package).toEqual({ name: '10 визитов', final_amount: 0 });
+        expect(reviewed.package).toEqual({ name: '10 визитов', name_ky: null, name_en: null, kind: 'discount_card', prepaid: false, final_amount: 0, payable_amount: 0, discount_amount: null, remaining_after: null, visits_total: null });
         expect(reviewed.review).toEqual({ id: 'r-1', rating: 4, comment: 'ok' });
         expect(reviewed.can_review).toBe(false);
         // Not started yet: no review, as POST /api/reviews/create refuses it.
@@ -202,7 +202,7 @@ describe('mobileBookingsService', () => {
                     price_to: 1500,
                 },
                 promotion: null,
-                package: { name: null, final_amount: null },
+                package: { name: null, name_ky: null, name_en: null, kind: 'discount_card', prepaid: false, final_amount: null, payable_amount: null, discount_amount: null, remaining_after: null, visits_total: null },
                 staff: { full_name: 'Master' },
                 branch: { name: 'Branch', address: 'Addr', lat: null, lon: null },
                 business: { name: 'Biz', slug: 'biz', phones: ['+996555123456'], tz: 'Asia/Bishkek' },
@@ -442,7 +442,14 @@ describe('mobileBookingsService', () => {
         expect(mapAppliedPromotion(null)).toBeNull();
         expect(mapAppliedPromotion('x')).toBeNull();
         expect(mapAppliedPromotion({ promotion_type: 'birthday' })).toEqual({ title: 'birthday', discount_percent: null, final_amount: null });
-        expect(mapAppliedPackage({ promotion_title: 'Pack', final_amount: '0' })).toEqual({ name: 'Pack', final_amount: 0 });
+        expect(mapAppliedPackage({ promotion_title: 'Pack', final_amount: '0' })).toEqual({ name: 'Pack', name_ky: null, name_en: null, kind: 'discount_card', prepaid: false, final_amount: 0, payable_amount: 0, discount_amount: null, remaining_after: null, visits_total: null });
+        // Visit packages fix pack: a prepaid visit owes only the services the package does not cover.
+        expect(mapAppliedPackage({ kind: 'prepaid', plan_name_ru: 'Стрижки', plan_name_ky: 'Чач', final_amount: 5800, package_amount: 800, remaining_after: 4, visits_total: 5 }))
+            .toEqual({ name: 'Стрижки', name_ky: 'Чач', name_en: null, kind: 'prepaid', prepaid: true, final_amount: 5800, payable_amount: 5000, discount_amount: 0, remaining_after: 4, visits_total: 5 });
+        // An older prepaid snapshot (prepaid: true, visit_amount): nothing to pay.
+        expect(mapAppliedPackage({ prepaid: true, plan_name_ru: 'P', final_amount: 333.33, visit_amount: 333.33 })?.payable_amount).toBe(0);
+        expect(mapAppliedPackage({ kind: 'discount_card', plan_name_ru: 'Карта', final_amount: 900, discount_amount: 100 }))
+            .toMatchObject({ kind: 'discount_card', prepaid: false, payable_amount: 900, discount_amount: 100 });
     });
 
     test.each([

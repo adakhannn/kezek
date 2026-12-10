@@ -140,6 +140,12 @@ export const shiftItemSchema = z.object({
     discountAmount: z.number().nonnegative().max(1000000000000).optional().nullable(),
     // Read-only (promotions fix pack R11): whose discount it is; an echoed value is accepted and ignored.
     discountSource: z.enum(['package', 'promotion']).optional().nullable(),
+    // Read-only (visit packages fix pack): the line label and the prepaid part; echoed values are ignored.
+    benefitKind: z.enum(['prepaid', 'discount_card', 'promotion']).optional().nullable(),
+    benefitName: z.string().max(500).optional().nullable(),
+    benefitNameKy: z.string().max(500).optional().nullable(),
+    benefitNameEn: z.string().max(500).optional().nullable(),
+    packageAmount: z.number().nonnegative().max(1000000000000).optional().nullable(),
 }).strict();
 
 /**
@@ -352,6 +358,26 @@ export const staffFinanceByIdQuerySchema = z.object({
     date: dateStringSchema.optional(),
 }).strict();
 
+const visitPackagePlanPrice = z.number().positive().max(100000000)
+    .refine((value) => Math.abs(Math.round(value * 100) - value * 100) < 1e-6);
+const visitPackageDiscountValue = z.number().finite().nonnegative('Значение скидки не может быть отрицательным').max(100000);
+
+/**
+ * The terms of a discount card (a plan without a price): percent 1..100 or a price per visit above 0
+ * (20261227090000 visit_package_plans_card_discount_check). A prepaid plan (with a price) ignores them.
+ * Returns the problem code, or null.
+ */
+export function visitPackageCardTermsProblem(terms: {
+    price?: number | null;
+    discount_type?: 'percent' | 'fixed_price' | null;
+    discount_value?: number | null;
+}): 'PLAN_DISCOUNT_REQUIRED' | 'PLAN_DISCOUNT_INVALID' | null {
+    if (terms.price != null) return null;
+    if (!terms.discount_type || terms.discount_value == null) return 'PLAN_DISCOUNT_REQUIRED';
+    if (terms.discount_type === 'percent') return terms.discount_value >= 1 && terms.discount_value <= 100 ? null : 'PLAN_DISCOUNT_INVALID';
+    return terms.discount_value > 0 ? null : 'PLAN_DISCOUNT_INVALID';
+}
+
 /**
  * Схема для создания/редактирования типа пакета визитов (visit_package_plans)
  */
@@ -361,19 +387,17 @@ export const visitPackagePlanSchema = z.object({
     name_en: z.string().max(200).optional().nullable(),
     visit_count: z.number().int().positive('Количество визитов должно быть больше 0').max(1000),
     validity_days: z.number().int().positive('Срок действия в днях должен быть больше 0').max(3650),
-    discount_type: z.enum(['percent', 'fixed_price']),
-    discount_value: z.number().nonnegative('Значение скидки не может быть отрицательным').max(100000),
+    /**
+     * Required for a discount card; optional and ignored for a prepaid plan (stored as percent 0). The card terms
+     * are checked by the service (visitPackageCardTermsProblem), so the 400 carries details.code.
+     */
+    discount_type: z.enum(['percent', 'fixed_price']).optional(),
+    discount_value: visitPackageDiscountValue.optional(),
     service_id: uuidSchema.optional().nullable(),
-    branch_ids: z.array(uuidSchema).optional().nullable(),
+    branch_ids: z.array(uuidSchema).max(100).optional().nullable(),
     /** Sale price of the package (a prepayment); null or absent: a discount card (FINANCE_RULES «Пакеты визитов»). */
-    price: z.number().positive().max(100000000).refine((value) => Math.abs(Math.round(value * 100) - value * 100) < 1e-6).optional().nullable(),
-}).strict().refine(
-    (data) => {
-        if (data.discount_type === 'percent') return data.discount_value <= 100;
-        return true;
-    },
-    { message: 'При типе "percent" значение не должно превышать 100', path: ['discount_value'] }
-);
+    price: visitPackagePlanPrice.optional().nullable(),
+}).strict();
 
 /**
  * Схема для PATCH типа пакета (все поля опциональны, кроме is_active при деактивации)
@@ -385,11 +409,11 @@ export const visitPackagePlanPatchSchema = z.object({
     visit_count: z.number().int().positive().max(1000).optional(),
     validity_days: z.number().int().positive().max(3650).optional(),
     discount_type: z.enum(['percent', 'fixed_price']).optional(),
-    discount_value: z.number().nonnegative().max(100000).optional(),
+    discount_value: visitPackageDiscountValue.optional(),
     service_id: uuidSchema.optional().nullable(),
-    branch_ids: z.array(uuidSchema).optional().nullable(),
+    branch_ids: z.array(uuidSchema).max(100).optional().nullable(),
     /** Sale price of the package (a prepayment); null or absent: a discount card (FINANCE_RULES «Пакеты визитов»). */
-    price: z.number().positive().max(100000000).refine((value) => Math.abs(Math.round(value * 100) - value * 100) < 1e-6).optional().nullable(),
+    price: visitPackagePlanPrice.optional().nullable(),
     is_active: z.boolean().optional(),
 }).strict();
 
@@ -400,8 +424,21 @@ export const sellVisitPackageSchema = z.object({
     plan_id: uuidSchema,
     /** How the client paid for a priced package; cash when omitted. Ignored for a priceless plan. */
     payment_method: z.enum(['cash', 'card', 'transfer']).optional(),
-    /** Branch of the sale; otherwise the plan's only branch or the business's only branch. */
+    /** Branch of the sale: required when the business has more than one active branch (20261227090000). */
     branch_id: uuidSchema.optional(),
+    /** The plan price the seller saw (null: a priceless plan); a different current price answers 409 PACKAGE_PRICE_CHANGED. */
+    expected_price: z.number().finite().nonnegative().max(100000000).nullable().optional(),
+    /** The confirmed phone / e-mail the desk found the client by (a client with no visit here yet). */
+    client_phone: z.string().trim().min(5).max(32).optional(),
+    client_email: z.string().trim().email().max(254).optional(),
+}).strict();
+
+/** POST /api/dashboard/visit-packages/[id]/cancel: cancel a sale and refund it (D2, FINANCE_RULES «Пакеты визитов»). */
+export const cancelVisitPackageSchema = z.object({
+    reason: z.string().trim().min(3).max(500),
+    request_id: uuidSchema,
+    /** The refund the confirm dialog showed; a different refund now answers 409 PACKAGE_REFUND_CHANGED. */
+    expected_refund: z.number().finite().nonnegative().max(100000000).optional(),
 }).strict();
 
 /**
@@ -410,6 +447,7 @@ export const sellVisitPackageSchema = z.object({
 export const visitPackagesListQuerySchema = z.object({
     clientId: uuidSchema.optional(),
     branchId: uuidSchema.optional(),
-    status: z.enum(['active', 'expired', 'all']).optional().default('all'),
+    /** expired: everything not active (expired, used up or cancelled), kept for older clients. */
+    status: z.enum(['active', 'expired', 'used_up', 'cancelled', 'all']).optional().default('all'),
 }).strict();
 

@@ -2,11 +2,11 @@
 
 Статус: автоматически построенная карта исходников. Генератор читает TypeScript AST и локальные re-export; приложение и handlers не выполняются.
 
-В текущем дереве: **318 route-файлов, 385 явных METHOD/path**. Автоматические HEAD/OPTIONS framework не добавляются; middleware, rewrites и доступность deployment этой картой не проверяются.
+В текущем дереве: **319 route-файлов, 386 явных METHOD/path**. Автоматические HEAD/OPTIONS framework не добавляются; middleware, rewrites и доступность deployment этой картой не проверяются.
 
 Для каждой пары есть один api-contract marker в тематическом справочнике. Это контроль полноты навигации; факты контракта сверены чтением исходников, runtime NOT_RUN.
 
-Контрольная сумма 821 исходных файлов (routes и явно связанные из справочников TS/JS/SQL/config): `4608f185ae5acd82675fdf2719f79bc84f63a9b6f078bf71ed208b7147448b71`. Изменение этих файлов требует повторной сверки затронутого описания перед обновлением каталога. Транзитивные зависимости без прямой ссылки этим fingerprint не охвачены.
+Контрольная сумма 824 исходных файлов (routes и явно связанные из справочников TS/JS/SQL/config): `3af23438e2d63dfc1d0b75e3c8bfcee3666a1a91d770df55878248e6d2f9bee5`. Изменение этих файлов требует повторной сверки затронутого описания перед обновлением каталога. Транзитивные зависимости без прямой ссылки этим fingerprint не охвачены.
 
 [Руководство API](../../API_DOCUMENTATION.md) объясняет границы контрактов. Колонка «Делегирование» содержит вызванные из route функции с префиксом run и re-export; это указатель чтения, не полный граф вызовов или доказательство авторизации.
 
@@ -232,6 +232,7 @@
 | `/api/dashboard/supplies/suggest` | GET | [route](../../apps/web/src/app/api/dashboard/supplies/suggest/route.ts) | Внутри route; читать исходник | [справочник](BUSINESS_WORKFLOWS.md) |
 | `/api/dashboard/visit-package-plans/[id]` | PATCH | [route](../../apps/web/src/app/api/dashboard/visit-package-plans/[id]/route.ts) | [runVisitPackagePlanPatchHttp](../../apps/web/src/lib/visitPackagePlanPatchHttpService.ts) | [справочник](BUSINESS_WORKFLOWS.md) |
 | `/api/dashboard/visit-package-plans` | GET, POST | [route](../../apps/web/src/app/api/dashboard/visit-package-plans/route.ts) | [runCreateVisitPackagePlanHttp, runListVisitPackagePlansHttp](../../apps/web/src/lib/visitPackagePlansHttpService.ts) | [справочник](BUSINESS_WORKFLOWS.md) |
+| `/api/dashboard/visit-packages/[id]/cancel` | POST | [route](../../apps/web/src/app/api/dashboard/visit-packages/[id]/cancel/route.ts) | [runCancelVisitPackageHttp](../../apps/web/src/lib/visitPackagesHttpService.ts) | [справочник](BUSINESS_WORKFLOWS.md) |
 | `/api/dashboard/visit-packages` | GET | [route](../../apps/web/src/app/api/dashboard/visit-packages/route.ts) | [runListVisitPackagesHttp](../../apps/web/src/lib/visitPackagesHttpService.ts) | [справочник](BUSINESS_WORKFLOWS.md) |
 | `/api/dashboard/visit-packages/uses/[id]/revert` | POST | [route](../../apps/web/src/app/api/dashboard/visit-packages/uses/[id]/revert/route.ts) | [runRevertVisitPackageUseHttp](../../apps/web/src/lib/finance/visitPackageFinanceService.ts) | [справочник](STAFF_AND_FINANCE.md) |
 | `/api/funnel-events` | POST | [route](../../apps/web/src/app/api/funnel-events/route.ts) | [runFunnelEventsHttp](../../apps/web/src/lib/funnelEventsHttpService.ts) | [справочник](OPERATIONS_AND_TELEMETRY.md) |

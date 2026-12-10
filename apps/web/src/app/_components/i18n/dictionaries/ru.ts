@@ -47,6 +47,7 @@ import { staffRu } from './staff.ru';
 import { staffDaysOffRu } from './staffDaysOff.ru';
 import { suppliesRu } from './supplies.ru';
 import { timeRangeRu } from './timeRange.ru';
+import { visitPackagesRu } from './visitPackages.ru';
 import { walkInQueueRu } from './walkInQueue.ru';
 
 export const ru: Translations = Object.assign(
@@ -65,6 +66,7 @@ export const ru: Translations = Object.assign(
     servicesRu,
     branchesRu,
     financeRu,
+    visitPackagesRu,
     adminRu,
     adminAccessRu,
     adminAnalyticsRu,

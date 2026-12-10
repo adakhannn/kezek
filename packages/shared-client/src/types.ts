@@ -192,9 +192,23 @@ export type ClientBookingPromotionDto = {
 };
 
 /** The visit is paid with a visit package (bookings.subscription_applied). */
+/**
+ * bookings.subscription_applied as the client sees it (visit packages fix pack, 20261227090000).
+ * prepaid: the covered service is paid from the package; payable_amount is what is still paid at the salon
+ * (the services the package does not cover). A discount card: payable_amount = final_amount.
+ * The fields after final_amount are optional only for responses of older servers.
+ */
 export type ClientBookingPackageDto = {
     name: string | null;
+    name_ky?: string | null;
+    name_en?: string | null;
+    kind?: 'prepaid' | 'discount_card';
+    prepaid?: boolean;
     final_amount: number | null;
+    payable_amount?: number | null;
+    discount_amount?: number | null;
+    remaining_after?: number | null;
+    visits_total?: number | null;
 };
 
 /** The client's own review of the visit. */

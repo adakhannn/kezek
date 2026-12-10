@@ -22,6 +22,13 @@ export type StaffFinanceStatsShiftItem = {
     payment_method?: string | null;
     /** Promotions fix pack R11: whose discount it is; present only on discounted lines whose booking was read. */
     discount_source?: 'package' | 'promotion';
+    /** Visit packages fix pack: the booking's benefit for the line label (absent without one). */
+    benefit_kind?: 'prepaid' | 'discount_card' | 'promotion';
+    benefit_name?: string | null;
+    benefit_name_ky?: string | null;
+    benefit_name_en?: string | null;
+    /** The prepaid part of service_amount (paid from a package); 0 otherwise. */
+    package_amount?: number;
 };
 
 export type StaffFinanceStatsShift = {

@@ -8,7 +8,7 @@ import { fromMoneyCents, sumMoney, toMoneyCents } from '@core-domain/finance/mon
 import type { SupabaseClient } from '@supabase/supabase-js';
 
 import { readFinanceCalendar, type FinanceCalendar } from '@/lib/finance/calendar';
-import { readDiscountSources, withDiscountSource, type DiscountSource } from '@/lib/finance/discountSource';
+import { readDiscountSources, withDiscountSource, type BenefitKind, type DiscountSource } from '@/lib/finance/discountSource';
 import { readStaffHistory } from '@/lib/finance/staffHistory';
 import { logError, logDebug } from '@/lib/log';
 import { explicitSchedulingEnabled } from '@/lib/scheduling/config';
@@ -84,6 +84,11 @@ export interface ShiftDataServiceResult {
             tip_amount?: number | null;
             payment_method?: string | null;
             discount_source?: DiscountSource;
+            benefit_kind?: BenefitKind;
+            benefit_name?: string | null;
+            benefit_name_ky?: string | null;
+            benefit_name_en?: string | null;
+            package_amount?: number;
         }>;
     };
     bookings: Array<{
@@ -429,6 +434,11 @@ export async function getShiftData({
         payment_method?: string | null;
         /** R11: whose discount (a discount card or a promotion), on discounted lines only. */
         discount_source?: DiscountSource;
+        benefit_kind?: BenefitKind;
+        benefit_name?: string | null;
+        benefit_name_ky?: string | null;
+        benefit_name_en?: string | null;
+        package_amount?: number;
     }> = [];
     
     if (itemsFromJoin && Array.isArray(itemsFromJoin)) {
@@ -657,6 +667,13 @@ export type FinanceResponsePayloadItem = {
     discountAmount: number;
     /** R11: 'package' — a discount card, 'promotion' — a promotion; absent when there is no discount. */
     discountSource?: DiscountSource;
+    /** Visit packages fix pack: the booking's benefit for the line label; absent without one. */
+    benefitKind?: BenefitKind;
+    benefitName?: string | null;
+    benefitNameKy?: string | null;
+    benefitNameEn?: string | null;
+    /** The prepaid part of serviceAmount (paid from a package); 0 otherwise. Only serviceAmount - packageAmount is money. */
+    packageAmount: number;
     /** Tip: 100% to the master, outside the turnover. */
     tipAmount: number;
     paymentMethod: ShiftPaymentMethod;
@@ -697,6 +714,10 @@ export function buildFinanceResponsePayload(result: ShiftDataServiceResult): Fin
         consumablesAmount: item.consumables_amount || 0,
         discountAmount: Number(item.discount_amount ?? 0),
         ...(item.discount_source ? { discountSource: item.discount_source } : {}),
+        ...(item.benefit_kind
+            ? { benefitKind: item.benefit_kind, benefitName: item.benefit_name ?? null, benefitNameKy: item.benefit_name_ky ?? null, benefitNameEn: item.benefit_name_en ?? null }
+            : {}),
+        packageAmount: Number(item.package_amount ?? 0),
         tipAmount: Number(item.tip_amount ?? 0),
         paymentMethod: isShiftPaymentMethod(item.payment_method) ? item.payment_method : 'cash',
         bookingId: item.booking_id || null,

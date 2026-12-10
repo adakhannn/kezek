@@ -1,10 +1,12 @@
 import { NextResponse } from 'next/server';
 
 import { createErrorResponse, createSuccessResponse } from '@/lib/apiErrorHandler';
+import { planFeatureDenial } from '@/lib/billing/planAccess';
 import { getRouteParamUuid } from '@/lib/routeParams';
 import { validateRequest } from '@/lib/validation/apiValidation';
 import { visitPackagePlanPatchSchema } from '@/lib/validation/schemas';
 import {
+  isPlanTidyOnlyPatch,
   updateVisitPackagePlan,
 } from '@/lib/visitPackagePlansService';
 import { withManagerContext } from '@/lib/withManagerContext';
@@ -20,6 +22,11 @@ export async function runVisitPackagePlanPatchHttp(
   }
 
   return withManagerContext(req, 'VisitPackagePlanPatch', async ({ admin, bizId }) => {
+    // Changing the terms of a plan needs the paid feature, as creating one does; switching it off or renaming it does not.
+    if (!isPlanTidyOnlyPatch(validationResult.data)) {
+      const denied = await planFeatureDenial(admin, bizId, 'visit_packages');
+      if (denied) return denied;
+    }
     const result = await updateVisitPackagePlan({
       admin,
       planId,

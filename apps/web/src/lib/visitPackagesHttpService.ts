@@ -1,12 +1,14 @@
 import { isUuid } from '@shared-client/validation';
 import { NextResponse } from 'next/server';
 
+import { serverBookingRu } from '@/app/_components/i18n/dictionaries/serverBooking.ru';
 import { createErrorResponse, createSuccessResponse } from '@/lib/apiErrorHandler';
 import { planFeatureDenial } from '@/lib/billing/planAccess';
 import { getRouteParamUuid } from '@/lib/routeParams';
 import { validateQuery, validateRequest } from '@/lib/validation/apiValidation';
-import { sellVisitPackageSchema, visitPackagesListQuerySchema } from '@/lib/validation/schemas';
+import { cancelVisitPackageSchema, sellVisitPackageSchema, visitPackagesListQuerySchema } from '@/lib/validation/schemas';
 import {
+  cancelVisitPackage,
   listVisitPackages,
   sellVisitPackage,
 } from '@/lib/visitPackagesService';
@@ -42,7 +44,7 @@ export async function runSellVisitPackageHttp(
   // One key per sale attempt (API-11); requests from older pages without it are still accepted.
   const requestId = req.headers.get('idempotency-key')?.trim() || null;
   if (requestId && !isUuid(requestId)) {
-    return createErrorResponse('validation', 'Некорректный заголовок Idempotency-Key', undefined, 400);
+    return createErrorResponse('validation', serverBookingRu['server.booking.packageIdempotencyKeyInvalid'], undefined, 400);
   }
   const validationResult = await validateRequest(req, sellVisitPackageSchema);
   if (!validationResult.success) {
@@ -66,6 +68,26 @@ export async function runSellVisitPackageHttp(
       return createErrorResponse(result.error, result.message, result.details, result.status);
     }
 
+    return createSuccessResponse(result.data);
+  });
+}
+
+/** POST /api/dashboard/visit-packages/[id]/cancel: cancels a sale and refunds it (D2); the refund is computed in SQL. */
+export async function runCancelVisitPackageHttp(req: Request, context: unknown): Promise<NextResponse> {
+  const packageId = await getRouteParamUuid(context, 'id');
+  const validationResult = await validateRequest(req, cancelVisitPackageSchema);
+  if (!validationResult.success) {
+    return validationResult.response;
+  }
+
+  return withManagerContext(req, 'CancelVisitPackage', async ({ admin, bizId, userId }) => {
+    // Same gate as the sale: a business without the feature cannot change package money.
+    const denied = await planFeatureDenial(admin, bizId, 'visit_packages');
+    if (denied) return denied;
+    const result = await cancelVisitPackage({ admin, bizId, actorId: userId, packageId, body: validationResult.data });
+    if (!result.ok) {
+      return createErrorResponse(result.error, result.message, result.details, result.status);
+    }
     return createSuccessResponse(result.data);
   });
 }

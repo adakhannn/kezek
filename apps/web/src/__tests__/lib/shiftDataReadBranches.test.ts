@@ -210,7 +210,7 @@ test('open shift hours and joined-item order are read projections; payload prese
     expect(reads.some(read => read.table === 'staff_shift_items')).toBe(false);
     expect(buildFinanceResponsePayload(result).today.items[1]).toEqual({
         id: 'b', clientName: '', serviceName: '', serviceAmount: 0, consumablesAmount: 0,
-        bookingId: null, createdAt: item.created_at, discountAmount: 0, tipAmount: 0, paymentMethod: 'cash',
+        bookingId: null, createdAt: item.created_at, discountAmount: 0, tipAmount: 0, paymentMethod: 'cash', packageAmount: 0,
     });
 });
 

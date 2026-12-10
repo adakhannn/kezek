@@ -47,6 +47,7 @@ import { staffEn } from './staff.en';
 import { staffDaysOffEn } from './staffDaysOff.en';
 import { suppliesEn } from './supplies.en';
 import { timeRangeEn } from './timeRange.en';
+import { visitPackagesEn } from './visitPackages.en';
 import { walkInQueueEn } from './walkInQueue.en';
 
 export const en: Translations = Object.assign(
@@ -65,6 +66,7 @@ export const en: Translations = Object.assign(
     servicesEn,
     branchesEn,
     financeEn,
+    visitPackagesEn,
     adminEn,
     adminAccessEn,
     adminAnalyticsEn,

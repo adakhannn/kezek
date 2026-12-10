@@ -1,5 +1,7 @@
+import { serverBookingRu } from '@/app/_components/i18n/dictionaries/serverBooking.ru';
 import { reportDatabaseError } from '@/lib/apiErrorHandler';
 import type { DbTableClient, DbUpdate } from '@/lib/supabaseTypes';
+import { visitPackageCardTermsProblem } from '@/lib/validation/schemas';
 
 export type VisitPackagePlanRow = {
   id: string;
@@ -26,8 +28,9 @@ export type VisitPackagePlanCreateBody = {
   name_en?: string | null;
   visit_count: number;
   validity_days: number;
-  discount_type: 'percent' | 'fixed_price';
-  discount_value: number;
+  /** Required for a discount card; a prepaid plan without it is stored as percent 0. */
+  discount_type?: 'percent' | 'fixed_price';
+  discount_value?: number;
   service_id?: string | null;
   branch_ids?: string[] | null;
   price?: number | null;
@@ -43,11 +46,34 @@ export type VisitPackagePlansResult<T> =
   | { ok: true; data: T }
   | {
       ok: false;
-      error: 'server' | 'not_found';
+      error: 'server' | 'not_found' | 'validation';
       message: string;
       status: number;
-      details?: string;
+      details?: Record<string, unknown>;
     };
+
+type Failure = Extract<VisitPackagePlansResult<never>, { ok: false }>;
+
+const PLAN_MESSAGES = {
+  PLAN_DISCOUNT_REQUIRED: 'server.booking.planDiscountRequired',
+  PLAN_DISCOUNT_INVALID: 'server.booking.planDiscountInvalid',
+  PLAN_SERVICE_INVALID: 'server.booking.planServiceInvalid',
+  PLAN_BRANCH_INVALID: 'server.booking.planBranchInvalid',
+} as const;
+
+function planValidation(code: keyof typeof PLAN_MESSAGES): Failure {
+  return { ok: false, error: 'validation', status: 400, message: serverBookingRu[PLAN_MESSAGES[code]], details: { code } };
+}
+
+/** A CHECK of visit_package_plans (23514) is the user's input, not a server fault. */
+function planWriteFailure(error: unknown, fallback: string): Failure {
+  const code = (error as { code?: string } | null)?.code;
+  if (code === '23514') {
+    // visit_package_plans_card_discount_check / _percent_check / _price_range: the terms the user typed.
+    return planValidation('PLAN_DISCOUNT_INVALID');
+  }
+  return { ok: false, error: 'server', message: reportDatabaseError('VisitPackagePlans', error, fallback), status: 500 };
+}
 
 function mapVisitPackagePlan(row: VisitPackagePlanRow) {
   return {
@@ -88,36 +114,35 @@ function buildVisitPackagePlanUpdate(body: VisitPackagePlanPatchBody) {
   return update;
 }
 
-async function ensureVisitPackagePlanBelongsToBiz(params: {
-  admin: VisitPackagePlansAdminLike;
-  planId: string;
-  bizId: string;
-}) {
-  const { data, error } = await params.admin
-    .from('visit_package_plans')
-    .select('id, biz_id')
-    .eq('id', params.planId)
-    .maybeSingle();
+/**
+ * A PATCH that only switches the plan off or renames it: allowed without the paid feature
+ * (a business that lost the tariff can still tidy its plans; sold packages are untouched).
+ */
+export function isPlanTidyOnlyPatch(body: VisitPackagePlanPatchBody): boolean {
+  const keys = Object.keys(body) as Array<keyof VisitPackagePlanPatchBody>;
+  return keys.every((key) =>
+    key === 'name_ru' || key === 'name_ky' || key === 'name_en' || (key === 'is_active' && body.is_active === false),
+  );
+}
 
-  if (error) {
-    return {
-      ok: false as const,
-      error: 'server' as const,
-      message: reportDatabaseError('VisitPackagePlans', error, 'Failed to load visit package plan'),
-      status: 500,
-    };
+/** The plan's service and branches must be of this business (WEB H4); branches must be active. */
+async function checkPlanScope(
+  admin: VisitPackagePlansAdminLike,
+  bizId: string,
+  terms: { service_id?: string | null; branch_ids?: string[] | null },
+): Promise<Failure | null> {
+  if (terms.service_id) {
+    const { data, error } = await admin.from('services').select('id').eq('id', terms.service_id).eq('biz_id', bizId).maybeSingle();
+    if (error) return planWriteFailure(error, 'Failed to check the plan service');
+    if (!data) return planValidation('PLAN_SERVICE_INVALID');
   }
-
-  if (!data || data.biz_id !== params.bizId) {
-    return {
-      ok: false as const,
-      error: 'not_found' as const,
-      message: 'План пакета не найден или доступ запрещён',
-      status: 404,
-    };
+  const branchIds = [...new Set(terms.branch_ids ?? [])];
+  if (branchIds.length > 0) {
+    const { data, error } = await admin.from('branches').select('id').eq('biz_id', bizId).eq('is_active', true).in('id', branchIds);
+    if (error) return planWriteFailure(error, 'Failed to check the plan branches');
+    if ((data ?? []).length !== branchIds.length) return planValidation('PLAN_BRANCH_INVALID');
   }
-
-  return { ok: true as const };
+  return null;
 }
 
 export async function listVisitPackagePlans(params: {
@@ -166,6 +191,11 @@ export async function createVisitPackagePlan(params: {
     };
   }>
 > {
+  const problem = visitPackageCardTermsProblem(params.body);
+  if (problem) return planValidation(problem);
+  const scope = await checkPlanScope(params.admin, params.bizId, params.body);
+  if (scope) return scope;
+
   const { data, error } = await params.admin
     .from('visit_package_plans')
     .insert({
@@ -175,10 +205,11 @@ export async function createVisitPackagePlan(params: {
       name_en: params.body.name_en ?? null,
       visit_count: params.body.visit_count,
       validity_days: params.body.validity_days,
-      discount_type: params.body.discount_type,
-      discount_value: params.body.discount_value,
+      // A prepaid plan has no discount (the visit is paid from the package); stored as percent 0.
+      discount_type: params.body.discount_type ?? 'percent',
+      discount_value: params.body.discount_value ?? 0,
       service_id: params.body.service_id ?? null,
-      branch_ids: params.body.branch_ids ?? null,
+      branch_ids: params.body.branch_ids?.length ? [...new Set(params.body.branch_ids)] : null,
       price: params.body.price ?? null,
       is_active: true,
     })
@@ -186,12 +217,7 @@ export async function createVisitPackagePlan(params: {
     .single();
 
   if (error || !data) {
-    return {
-      ok: false,
-      error: 'server',
-      message: reportDatabaseError('VisitPackagePlans', error, 'Failed to create visit package plan'),
-      status: 500,
-    };
+    return planWriteFailure(error, 'Failed to create visit package plan');
   }
 
   return {
@@ -230,21 +256,46 @@ export async function updateVisitPackagePlan(params: {
       }
   >
 > {
-  const ownership = await ensureVisitPackagePlanBelongsToBiz(params);
-  if (!ownership.ok) {
-    return ownership;
+  const { data: current, error: loadError } = await params.admin
+    .from('visit_package_plans')
+    .select('id, biz_id, discount_type, discount_value, price, service_id, branch_ids')
+    .eq('id', params.planId)
+    .eq('biz_id', params.bizId)
+    .maybeSingle();
+
+  if (loadError) {
+    return {
+      ok: false,
+      error: 'server',
+      message: reportDatabaseError('VisitPackagePlans', loadError, 'Failed to load visit package plan'),
+      status: 500,
+    };
+  }
+  if (!current) {
+    return { ok: false, error: 'not_found', message: serverBookingRu['server.booking.packagePlanNotFoundOrForbidden'], status: 404 };
   }
 
   const update = buildVisitPackagePlanUpdate(params.body);
   if (Object.keys(update).length === 0) {
-    return {
-      ok: true,
-      data: {
-        plan_id: params.planId,
-        updated: false,
-      },
-    };
+    return { ok: true, data: { plan_id: params.planId, updated: false } };
   }
+
+  // The plan as it will be (WEB H3): a card left without a valid discount is refused before the write.
+  // A prepaid plan stores percent 0 as a placeholder: turning it into a card asks for a discount, not "invalid 0".
+  const storedDiscount = current.price == null;
+  const merged = {
+    price: update.price !== undefined ? update.price : current.price == null ? null : Number(current.price),
+    discount_type: update.discount_type ?? (storedDiscount ? current.discount_type : undefined),
+    discount_value: update.discount_value ?? (storedDiscount ? Number(current.discount_value) : undefined),
+  };
+  const problem = visitPackageCardTermsProblem(merged);
+  if (problem) return planValidation(problem);
+  const scope = await checkPlanScope(params.admin, params.bizId, {
+    service_id: params.body.service_id !== undefined ? params.body.service_id : null,
+    branch_ids: params.body.branch_ids !== undefined ? params.body.branch_ids : null,
+  });
+  if (scope) return scope;
+  if (update.branch_ids) update.branch_ids = update.branch_ids.length ? [...new Set(update.branch_ids)] : null;
 
   const { data, error } = await params.admin
     .from('visit_package_plans')
@@ -255,12 +306,7 @@ export async function updateVisitPackagePlan(params: {
     .single();
 
   if (error || !data) {
-    return {
-      ok: false,
-      error: 'server',
-      message: reportDatabaseError('VisitPackagePlans', error, 'Failed to update visit package plan'),
-      status: 500,
-    };
+    return planWriteFailure(error, 'Failed to update visit package plan');
   }
 
   return {

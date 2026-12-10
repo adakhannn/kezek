@@ -176,7 +176,7 @@ describe('/api/dashboard/visit-package-plans', () => {
                     select: jest.fn().mockReturnThis(),
                     eq: jest.fn().mockReturnThis(),
                     maybeSingle: jest.fn().mockResolvedValue({
-                        data: { id: planId, biz_id: bizId },
+                        data: { id: planId, biz_id: bizId, discount_type: 'percent', discount_value: 20, price: null, service_id: null, branch_ids: null },
                         error: null,
                     }),
                 })

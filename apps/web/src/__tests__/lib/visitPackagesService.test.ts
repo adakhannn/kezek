@@ -1,388 +1,210 @@
 jest.mock('@/lib/log', () => ({ logError: jest.fn(), logWarn: jest.fn() }));
 
+import { serverBookingRu } from '@/app/_components/i18n/dictionaries/serverBooking.ru';
+import type { DbQueryClient, DbTableClient } from '@/lib/supabaseTypes';
 import {
+  cancelVisitPackage,
   listVisitPackages,
+  mapVisitPackageRpcError,
+  refundPreview,
   sellVisitPackage,
-  type VisitPackagesAdminLike,
+  soldPackageKind,
+  soldPackageStatus,
 } from '@/lib/visitPackagesService';
 
-describe('visitPackagesService', () => {
-  const bizId = 'biz-uuid';
-  const clientId = 'client-uuid';
-  const planId = 'plan-uuid';
+type Result = { data: unknown; error: unknown };
 
-  function createAdmin() {
-    return {
-      from: jest.fn(),
-    } as unknown as jest.Mocked<VisitPackagesAdminLike>;
+/** A chainable query: every filter returns itself and records the call; awaiting it resolves the table's result. */
+function query(result: Result) {
+  const calls: Array<[string, unknown[]]> = [];
+  const builder: Record<string, unknown> = {};
+  for (const name of ['select', 'eq', 'in', 'is', 'not', 'gt', 'gte', 'lt', 'or', 'order', 'limit']) {
+    builder[name] = jest.fn((...args: unknown[]) => {
+      calls.push([name, args]);
+      return builder;
+    });
   }
+  builder.maybeSingle = jest.fn(async () => result);
+  builder.then = (resolve: (value: Result) => unknown, reject?: (error: unknown) => unknown) => Promise.resolve(result).then(resolve, reject);
+  return { builder, calls };
+}
 
-  /** A sale admin: from(table) answers from a queue per table (branches and profiles have defaults). */
-  function saleAdmin(tables: Record<string, unknown[]>) {
-    const queues: Record<string, unknown[]> = {
-      branches: [branchList([{ id: 'branch-only' }])],
-      profiles: [profileName('Иван Иванов')],
-      ...tables,
-    };
-    const from = jest.fn((table: string) => {
-      const queue = queues[table];
-      if (!queue || queue.length === 0) throw new Error('unexpected table ' + table);
-      return queue.length > 1 ? queue.shift() : queue[0];
-    });
-    return { from } as unknown as jest.Mocked<VisitPackagesAdminLike>;
-  }
+function tables(results: Record<string, Result[]>) {
+  const made: Record<string, Array<ReturnType<typeof query>>> = {};
+  const from = jest.fn((table: string) => {
+    const queue = results[table];
+    if (!queue?.length) throw new Error(`unexpected table ${table}`);
+    const q = query(queue.length > 1 ? queue.shift()! : queue[0]);
+    (made[table] ??= []).push(q);
+    return q.builder;
+  });
+  return { client: { from } as unknown as DbTableClient, made };
+}
 
-  test('returns empty list when business has no plans', async () => {
-    const admin = createAdmin();
-    admin.from.mockReturnValueOnce({
-      select: jest.fn().mockReturnThis(),
-      eq: jest.fn().mockResolvedValue({
-        data: [],
-        error: null,
-      }),
-    });
+const bizId = 'biz-uuid';
+const plan = { id: 'plan-1', name_ru: 'Живой план', name_ky: null, name_en: null, visit_count: 9 };
+const soldRow = {
+  id: 'pkg-1', client_id: 'client-1', plan_id: 'plan-1', remaining_visits: 3, valid_until: '2026-12-31',
+  purchased_at: '2026-12-01T05:00:00Z', created_at: '2026-12-01T05:00:00Z', sale_price: '1000.00', payment_method: 'card',
+  branch_id: 'branch-1', visits_total: 5, client_name: 'Имя при продаже', sold_by: 'seller-1', kind: 'prepaid',
+  service_id: 'svc-1', branch_ids: ['branch-1'], discount_type: 'percent', discount_value: '0.00',
+  plan_name_ru: 'Стрижки 5', plan_name_ky: 'Чач 5', plan_name_en: null,
+  cancelled_at: null, cancelled_by: null, cancel_reason: null, refund_amount: null,
+};
 
-    const result = await listVisitPackages({
-      admin,
-      bizId,
-      query: {},
-      today: '2026-03-27',
-    });
-
-    expect(result).toEqual({
-      ok: true,
-      data: {
-        packages: [],
-      },
-    });
+describe('visitPackagesService: list', () => {
+  test('no plans: an empty list without reading packages', async () => {
+    const { client, made } = tables({ visit_package_plans: [{ data: [], error: null }] });
+    expect(await listVisitPackages({ admin: client, bizId, query: {}, today: '2026-12-10' })).toEqual({ ok: true, data: { packages: [] } });
+    expect(made.client_visit_packages).toBeUndefined();
   });
 
-  test('filters listed packages by branch id', async () => {
-    const admin = createAdmin();
-    admin.from
-      .mockReturnValueOnce({
-        select: jest.fn().mockReturnThis(),
-        eq: jest.fn().mockResolvedValue({
-          data: [
-            {
-              id: planId,
-              name_ru: 'Пакет',
-              name_ky: null,
-              name_en: null,
-              visit_count: 5,
-              branch_ids: ['branch-1'],
-            },
-          ],
-          error: null,
-        }),
-      })
-      .mockReturnValueOnce({
-        select: jest.fn().mockReturnThis(),
-        in: jest.fn().mockReturnThis(),
-        order: jest.fn().mockResolvedValue({
-          data: [
-            {
-              id: 'pkg-1',
-              client_id: clientId,
-              plan_id: planId,
-              remaining_visits: 2,
-              valid_until: '2026-04-01',
-              purchased_at: '2026-03-01T00:00:00Z',
-              created_at: '2026-03-01T00:00:00Z',
-            },
-          ],
-          error: null,
-        }),
-      })
-      .mockReturnValueOnce({
-        select: jest.fn().mockReturnThis(),
-        in: jest.fn().mockResolvedValue({
-          data: [{ id: clientId, full_name: 'Иван Иванов' }],
-          error: null,
-        }),
-      });
-
-    const result = await listVisitPackages({
-      admin,
-      bizId,
-      query: { branchId: 'branch-1' },
-      today: '2026-03-27',
+  test('a sold package shows the terms as sold, its seller, branch, service, status and refund preview', async () => {
+    const { client, made } = tables({
+      visit_package_plans: [{ data: [plan], error: null }],
+      client_visit_packages: [{ data: [soldRow, { ...soldRow, id: 'pkg-2', client_id: null, client_name: null, kind: 'discount_card', sale_price: null,
+        payment_method: null, remaining_visits: 0, plan_name_ru: null, discount_type: 'fixed_price', discount_value: '450' }], error: null }],
+      profiles: [{ data: [{ id: 'client-1', full_name: 'Айгуль' }], error: null }, { data: [{ id: 'seller-1', full_name: 'Менеджер' }], error: null }],
+      branches: [{ data: [{ id: 'branch-1', name: 'Центр' }], error: null }],
+      services: [{ data: [{ id: 'svc-1', name_ru: 'Стрижка', name_ky: null, name_en: 'Haircut' }], error: null }],
+      client_visit_package_uses: [{ data: [{ client_visit_package_id: 'pkg-1', visit_amount: '200.00' }, { client_visit_package_id: 'pkg-1', visit_amount: '200.00' }], error: null }],
     });
-
-    expect(result).toEqual({
-      ok: true,
-      data: {
-        packages: [
-          {
-            id: 'pkg-1',
-            client_id: clientId,
-            client_name: 'Иван Иванов',
-            plan_id: planId,
-            remaining_visits: 2,
-            valid_until: '2026-04-01',
-            purchased_at: '2026-03-01T00:00:00Z',
-            created_at: '2026-03-01T00:00:00Z',
-            plan_name_ru: 'Пакет',
-            plan_name_ky: null,
-            plan_name_en: null,
-            plan_visit_count: 5,
-            sale_price: null,
-            payment_method: null,
-            visits_total: null,
-          },
-        ],
-      },
+    const result = await listVisitPackages({ admin: client, bizId, query: { branchId: 'branch-1', status: 'all' }, today: '2026-12-10' });
+    expect(result.ok).toBe(true);
+    if (!result.ok) return;
+    const [first, second] = result.data.packages;
+    expect(first).toMatchObject({
+      client_name: 'Айгуль', plan_name_ru: 'Стрижки 5', plan_name_ky: 'Чач 5', kind: 'prepaid', sale_price: 1000, payment_method: 'card',
+      branch_name: 'Центр', sold_by_name: 'Менеджер', service_name_ru: 'Стрижка', service_name_en: 'Haircut', visits_total: 5,
+      status: 'active', refund_preview: 600, plan_visit_count: 9,
     });
+    // A deleted account without a kept name: client_name null (the page says «Клиент удалён»); an old row falls back to the plan name.
+    expect(second).toMatchObject({ client_id: null, client_name: null, kind: 'discount_card', plan_name_ru: 'Живой план', status: 'used_up',
+      discount_type: 'fixed_price', discount_value: 450, refund_preview: 0 });
+    // M6: the branch filter is the sale branch, in the query.
+    expect(made.client_visit_packages[0].calls).toContainEqual(['eq', ['branch_id', 'branch-1']]);
+    // Uses are read for the open prepaid packages only, reverted ones excluded.
+    expect(made.client_visit_package_uses[0].calls).toContainEqual(['in', ['client_visit_package_id', ['pkg-1']]]);
+    expect(made.client_visit_package_uses[0].calls).toContainEqual(['is', ['reverted_at', null]]);
   });
 
-  test('rejects inactive plan on sale', async () => {
-    const admin = saleAdmin({
-      visit_package_plans: [planLookup({ ...activePlan, validity_days: 90, is_active: false })],
-    });
-
-    const result = await sellVisitPackage({
-      admin,
-      bizId,
-      clientId,
-      body: { plan_id: planId },
-      now: new Date('2026-03-27T10:00:00.000Z'),
-    });
-
-    expect(result).toEqual({
-      ok: false,
-      error: 'validation',
-      message: 'План пакета деактивирован',
-      status: 400,
-    });
+  test.each([
+    ['active', [['is', ['cancelled_at', null]], ['gte', ['valid_until', '2026-12-10']], ['gt', ['remaining_visits', 0]]]],
+    ['used_up', [['is', ['cancelled_at', null]], ['eq', ['remaining_visits', 0]]]],
+    ['cancelled', [['not', ['cancelled_at', 'is', null]]]],
+    ['expired', [['or', ['valid_until.lt.2026-12-10,remaining_visits.eq.0,cancelled_at.not.is.null']]]],
+  ] as const)('status %s filters in the query', async (status, expected) => {
+    const { client, made } = tables({ visit_package_plans: [{ data: [plan], error: null }], client_visit_packages: [{ data: [], error: null }] });
+    await listVisitPackages({ admin: client, bizId, query: { status }, today: '2026-12-10' });
+    for (const call of expected) expect(made.client_visit_packages[0].calls).toContainEqual(call);
   });
 
-  test('sells package with computed validity date', async () => {
-    const sold = { ...soldRow, purchased_at: '2026-03-27T10:00:00.000Z', created_at: '2026-03-27T10:00:00.000Z' };
-    const admin = saleAdmin({
-      visit_package_plans: [planLookup()],
-      businesses: [businessTimeZone()],
-      client_visit_packages: [insertReturning(sold)],
-    });
-
-    const result = await sellVisitPackage({
-      admin,
-      bizId,
-      clientId,
-      body: { plan_id: planId },
-      now: new Date('2026-03-27T10:00:00.000Z'),
-    });
-
-    expect(result).toEqual({
-      ok: true,
-      data: {
-        package: {
-          id: 'pkg-1',
-          client_id: clientId,
-          plan_id: planId,
-          remaining_visits: 5,
-          valid_until: '2026-04-26',
-          purchased_at: '2026-03-27T10:00:00.000Z',
-          created_at: '2026-03-27T10:00:00.000Z',
-          sale_price: null,
-          payment_method: null,
-          branch_id: null,
-          visits_total: null,
-        },
-      },
-    });
-  });
-
-  // API-11: a retried sale must not sell twice, and terms follow the business calendar.
-  const activePlan = { id: planId, biz_id: bizId, visit_count: 5, validity_days: 30, is_active: true, price: null, branch_ids: null };
-  const soldRow = {
-    id: 'pkg-1',
-    client_id: clientId,
-    plan_id: planId,
-    remaining_visits: 5,
-    valid_until: '2026-04-26',
-    purchased_at: '2026-03-26T19:30:00.000Z',
-    created_at: '2026-03-26T19:30:00.000Z',
-  };
-  const soldPackage = { ...soldRow, sale_price: null, payment_method: null, branch_id: null, visits_total: null };
-  function planLookup(plan: Record<string, unknown> = activePlan) {
-    return {
-      select: jest.fn().mockReturnThis(),
-      eq: jest.fn().mockReturnThis(),
-      maybeSingle: jest.fn().mockResolvedValue({ data: plan, error: null }),
-    };
-  }
-  function insertReturning(data: unknown, error: unknown = null) {
-    const insert = jest.fn().mockReturnThis();
-    return { insert, select: jest.fn().mockReturnThis(), single: jest.fn().mockResolvedValue({ data, error }) };
-  }
-  const byRequestId = (data: unknown) => ({
-    select: jest.fn().mockReturnThis(),
-    eq: jest.fn().mockReturnThis(),
-    maybeSingle: jest.fn().mockResolvedValue({ data, error: null }),
-  });
-
-  test('the term starts on the business date: 01:30 in Bishkek is already the next day', async () => {
-    const insert = insertReturning(soldRow);
-    const admin = saleAdmin({ visit_package_plans: [planLookup()], businesses: [businessTimeZone()], client_visit_packages: [insert] });
-
-    await sellVisitPackage({ admin, bizId, clientId, body: { plan_id: planId }, requestId: 'req-1', now: new Date('2026-03-26T19:30:00.000Z') });
-
-    // UTC says 2026-03-26 (+30 = 04-25); the business is on 2026-03-27 (+30 = 04-26).
-    expect(insert.insert).toHaveBeenCalledWith(expect.objectContaining({ valid_until: '2026-04-26', request_id: 'req-1' }));
-  });
-
-  test('a priceless plan stays a discount card: no sale price or method, but the snapshots are kept', async () => {
-    const insert = insertReturning(soldRow);
-    const admin = saleAdmin({ visit_package_plans: [planLookup()], businesses: [businessTimeZone()], client_visit_packages: [insert] });
-
-    await sellVisitPackage({ admin, bizId, clientId, body: { plan_id: planId, payment_method: 'card' }, actorId: 'manager-1' });
-
-    expect(insert.insert).toHaveBeenCalledWith(expect.objectContaining({
-      sale_price: null, payment_method: null, visits_total: 5, branch_id: 'branch-only', client_name: 'Иван Иванов', sold_by: 'manager-1',
-    }));
-  });
-
-  test('a priced plan is sold as a prepayment at the plan price, cash by default', async () => {
-    const insert = insertReturning({ ...soldRow, sale_price: '1500.00', payment_method: 'cash', branch_id: 'branch-1', visits_total: 5 });
-    const admin = saleAdmin({
-      visit_package_plans: [planLookup({ ...activePlan, price: '1500.00', branch_ids: ['branch-1'] })],
-      businesses: [businessTimeZone()],
-      client_visit_packages: [insert],
-    });
-
-    const result = await sellVisitPackage({ admin, bizId, clientId, body: { plan_id: planId }, actorId: 'manager-1' });
-
-    expect(insert.insert).toHaveBeenCalledWith(expect.objectContaining({ sale_price: 1500, payment_method: 'cash', branch_id: 'branch-1' }));
-    expect(result).toMatchObject({ ok: true, data: { package: { sale_price: 1500, payment_method: 'cash', branch_id: 'branch-1', visits_total: 5 } } });
-  });
-
-  test('the chosen payment method and branch are recorded; a branch of another business is refused', async () => {
-    const insert = insertReturning(soldRow);
-    const admin = saleAdmin({
-      visit_package_plans: [planLookup({ ...activePlan, price: 900 })],
-      businesses: [businessTimeZone()],
-      branches: [branchRow({ id: 'branch-2' })],
-      client_visit_packages: [insert],
-    });
-    await sellVisitPackage({ admin, bizId, clientId, body: { plan_id: planId, payment_method: 'transfer', branch_id: 'branch-2' } });
-    expect(insert.insert).toHaveBeenCalledWith(expect.objectContaining({ payment_method: 'transfer', branch_id: 'branch-2' }));
-
-    const foreign = saleAdmin({ visit_package_plans: [planLookup({ ...activePlan, price: 900 })], branches: [branchRow(null)] });
-    const refused = await sellVisitPackage({ admin: foreign, bizId, clientId, body: { plan_id: planId, branch_id: 'branch-x' } });
-    expect(refused).toEqual({ ok: false, error: 'validation', message: 'Филиал продажи не найден в этом бизнесе', status: 400 });
-  });
-
-  test('a business with several branches and a plan for all of them records the sale without a branch', async () => {
-    const insert = insertReturning(soldRow);
-    const admin = saleAdmin({
-      visit_package_plans: [planLookup({ ...activePlan, price: 900 })],
-      businesses: [businessTimeZone()],
-      branches: [branchList([{ id: 'a' }, { id: 'b' }])],
-      client_visit_packages: [insert],
-    });
-    await sellVisitPackage({ admin, bizId, clientId, body: { plan_id: planId } });
-    expect(insert.insert).toHaveBeenCalledWith(expect.objectContaining({ branch_id: null }));
-  });
-
-  test('the same sale request again returns the package it sold instead of selling another', async () => {
-    const admin = saleAdmin({
-      visit_package_plans: [planLookup()],
-      businesses: [businessTimeZone()],
-      client_visit_packages: [insertReturning(null, { code: '23505', message: 'duplicate key value violates unique constraint' }), byRequestId(soldRow)],
-    });
-
-    const result = await sellVisitPackage({ admin, bizId, clientId, body: { plan_id: planId }, requestId: 'req-1', now: new Date('2026-03-26T19:30:00.000Z') });
-
-    expect(result).toEqual({ ok: true, data: { replayed: true, package: soldPackage } });
-  });
-
-  test('a request key reused for another client or plan is a conflict', async () => {
-    const admin = saleAdmin({
-      visit_package_plans: [planLookup()],
-      businesses: [businessTimeZone()],
-      client_visit_packages: [insertReturning(null, { code: '23505', message: 'duplicate' }), byRequestId({ ...soldRow, client_id: 'someone-else' })],
-    });
-
-    const result = await sellVisitPackage({ admin, bizId, clientId, body: { plan_id: planId }, requestId: 'req-1' });
-
-    expect(result).toMatchObject({ ok: false, error: 'conflict', status: 409 });
-  });
-
-  test('a failed insert is a 500 without database text, and is logged', async () => {
-    const { logError } = jest.requireMock('@/lib/log');
-    const admin = saleAdmin({
-      visit_package_plans: [planLookup()],
-      businesses: [businessTimeZone()],
-      client_visit_packages: [insertReturning(null, { code: '42P01', message: 'relation secret_table does not exist' })],
-    });
-
-    const result = await sellVisitPackage({ admin, bizId, clientId, body: { plan_id: planId } });
-
-    expect(result).toEqual({ ok: false, error: 'server', message: 'Не удалось оформить пакет', status: 500 });
-    expect(logError).toHaveBeenCalledWith('VisitPackages', 'Visit package sale failed', expect.objectContaining({ code: '42P01' }));
-  });
-
-  test('without a stored time zone the platform default (Asia/Bishkek) is used', async () => {
-    const insert = insertReturning(soldRow);
-    const admin = saleAdmin({ visit_package_plans: [planLookup()], businesses: [businessTimeZone(null)], client_visit_packages: [insert] });
-
-    await sellVisitPackage({ admin, bizId, clientId, body: { plan_id: planId }, now: new Date('2026-03-26T19:30:00.000Z') });
-
-    expect(insert.insert).toHaveBeenCalledWith(expect.objectContaining({ valid_until: '2026-04-26' }));
-    expect(insert.insert.mock.calls[0][0]).not.toHaveProperty('request_id');
-  });
-
-  test('a package of a deleted account is listed with the name kept at the sale', async () => {
-    const admin = createAdmin();
-    admin.from
-      .mockReturnValueOnce({
-        select: jest.fn().mockReturnThis(),
-        eq: jest.fn().mockResolvedValue({ data: [{ id: planId, name_ru: 'Пакет', name_ky: null, name_en: null, visit_count: 3, branch_ids: null }], error: null }),
-      })
-      .mockReturnValueOnce({
-        select: jest.fn().mockReturnThis(),
-        in: jest.fn().mockReturnThis(),
-        order: jest.fn().mockResolvedValue({
-          data: [{ ...soldRow, client_id: null, client_name: 'Айжан', sale_price: '900.00', payment_method: 'card', visits_total: 3 }],
-          error: null,
-        }),
-      });
-
-    const result = await listVisitPackages({ admin, bizId, query: {}, today: '2026-03-27' });
-
-    expect(result).toMatchObject({ ok: true, data: { packages: [{ client_id: null, client_name: 'Айжан', sale_price: 900, payment_method: 'card', visits_total: 3 }] } });
-    expect(admin.from).toHaveBeenCalledTimes(2);
+  test('a read failure is a 500 with the fixed text, never the database text', async () => {
+    const { client } = tables({ visit_package_plans: [{ data: null, error: { message: 'relation secret does not exist' } }] });
+    const result = await listVisitPackages({ admin: client, bizId, query: {}, today: '2026-12-10' });
+    expect(result).toMatchObject({ ok: false, status: 500 });
+    expect(JSON.stringify(result)).not.toContain('secret');
   });
 });
 
-function businessTimeZone(tz: string | null = 'Asia/Bishkek') {
-  return {
-    select: jest.fn().mockReturnThis(),
-    eq: jest.fn().mockReturnThis(),
-    maybeSingle: jest.fn().mockResolvedValue({ data: { tz }, error: null }),
-  };
+describe('visitPackagesService: rules shared with SQL', () => {
+  test('status: cancelled, then used up, then expired', () => {
+    const row = { cancelled_at: null, remaining_visits: 2, valid_until: '2026-12-10' };
+    expect(soldPackageStatus(row, '2026-12-10')).toBe('active');
+    expect(soldPackageStatus(row, '2026-12-11')).toBe('expired');
+    expect(soldPackageStatus({ ...row, remaining_visits: 0 }, '2026-12-11')).toBe('used_up');
+    expect(soldPackageStatus({ ...row, cancelled_at: '2026-12-01' }, '2026-12-01')).toBe('cancelled');
+  });
+
+  test('kind: the snapshot, else a price with visits is prepaid', () => {
+    expect(soldPackageKind({ kind: 'discount_card', sale_price: 100, visits_total: 5 })).toBe('discount_card');
+    expect(soldPackageKind({ kind: null, sale_price: 100, visits_total: 5 })).toBe('prepaid');
+    expect(soldPackageKind({ kind: null, sale_price: null, visits_total: 5 })).toBe('discount_card');
+  });
+
+  test('refund (D2): prepaid = price - used; paid card = its share of the remaining visits; free card = 0', () => {
+    expect(refundPreview({ cancelled_at: null, sale_price: 1000, kind: 'prepaid', visits_total: 3, remaining_visits: 2 }, 333.33)).toBe(666.67);
+    expect(refundPreview({ cancelled_at: null, sale_price: 1000, kind: 'discount_card', visits_total: 3, remaining_visits: 2 }, 0)).toBe(666.67);
+    expect(refundPreview({ cancelled_at: null, sale_price: null, kind: 'discount_card', visits_total: 3, remaining_visits: 2 }, 0)).toBe(0);
+    expect(refundPreview({ cancelled_at: '2026-12-01', sale_price: 1000, kind: 'prepaid', visits_total: 3, remaining_visits: 0 }, 0)).toBeNull();
+  });
+});
+
+function rpcClient(response: Result) {
+  return { rpc: jest.fn(async () => response), from: jest.fn() } as unknown as DbQueryClient & { rpc: jest.Mock };
 }
 
-function branchList(rows: Array<{ id: string }>) {
-  return {
-    select: jest.fn().mockReturnThis(),
-    eq: jest.fn().mockReturnThis(),
-    limit: jest.fn().mockResolvedValue({ data: rows, error: null }),
-  };
-}
+describe('visitPackagesService: sale through sell_visit_package', () => {
+  test('passes every input to the one SQL transaction and maps the sold package', async () => {
+    const admin = rpcClient({ data: { replayed: false, package: soldRow }, error: null });
+    const result = await sellVisitPackage({
+      admin, bizId, clientId: 'client-1', actorId: 'seller-1', requestId: 'key-1',
+      body: { plan_id: 'plan-1', payment_method: 'card', branch_id: 'branch-1', expected_price: 1000, client_phone: '+996 700 000 001' },
+    });
+    expect(admin.rpc).toHaveBeenCalledWith('sell_visit_package', {
+      p_biz_id: bizId, p_actor_id: 'seller-1', p_client_id: 'client-1', p_plan_id: 'plan-1', p_payment_method: 'card',
+      p_branch_id: 'branch-1', p_request_id: 'key-1', p_check_price: true, p_expected_price: 1000, p_client_email: null,
+      p_client_phone: '+996 700 000 001',
+    });
+    expect(result).toEqual({ ok: true, data: { package: expect.objectContaining({ id: 'pkg-1', sale_price: 1000, kind: 'prepaid', visits_total: 5 }) } });
+  });
 
-function branchRow(row: { id: string } | null) {
-  return {
-    select: jest.fn().mockReturnThis(),
-    eq: jest.fn().mockReturnThis(),
-    maybeSingle: jest.fn().mockResolvedValue({ data: row, error: null }),
-  };
-}
+  test('an older page without expected_price does not check the price; a replay says so', async () => {
+    const admin = rpcClient({ data: { replayed: true, package: soldRow }, error: null });
+    const result = await sellVisitPackage({ admin, bizId, clientId: 'client-1', actorId: 'seller-1', body: { plan_id: 'plan-1' } });
+    expect(admin.rpc.mock.calls[0][1]).toMatchObject({ p_check_price: false, p_expected_price: null, p_request_id: null, p_branch_id: null });
+    expect(result).toMatchObject({ ok: true, data: { replayed: true } });
+  });
 
-function profileName(fullName: string | null) {
-  return {
-    select: jest.fn().mockReturnThis(),
-    eq: jest.fn().mockReturnThis(),
-    maybeSingle: jest.fn().mockResolvedValue({ data: fullName ? { full_name: fullName } : null, error: null }),
-  };
-}
+  test.each([
+    ['PACKAGE_CLIENT_NOT_FOUND', 'P0002', 404, 'server.booking.packageClientNotFound'],
+    ['PACKAGE_PLAN_NOT_FOUND', 'P0002', 404, 'server.booking.packagePlanUnavailable'],
+    ['PACKAGE_PLAN_INACTIVE', 'P0001', 400, 'server.booking.packagePlanInactive'],
+    ['PACKAGE_BRANCH_REQUIRED', '22023', 400, 'server.booking.packageBranchRequired'],
+    ['PACKAGE_BRANCH_INVALID', '22023', 400, 'server.booking.packageBranchInvalid'],
+    ['PACKAGE_SALE_REQUEST_REUSED', 'PT409', 409, 'server.booking.packageRequestUsedForOtherSale'],
+    ['FINANCE_FORBIDDEN', '42501', 403, 'server.booking.packageForbidden'],
+  ] as const)('%s answers %s with a fixed text and details.code', async (code, sqlstate, status, key) => {
+    const admin = rpcClient({ data: null, error: { code: sqlstate, message: code } });
+    const result = await sellVisitPackage({ admin, bizId, clientId: 'c', actorId: 'a', body: { plan_id: 'p' } });
+    expect(result).toEqual({ ok: false, error: expect.any(String), status, message: serverBookingRu[key], details: { code } });
+  });
+
+  test('a changed price is 409 with the current price', async () => {
+    const admin = rpcClient({ data: null, error: { code: 'PT409', message: 'PACKAGE_PRICE_CHANGED', details: '1500.00' } });
+    const result = await sellVisitPackage({ admin, bizId, clientId: 'c', actorId: 'a', body: { plan_id: 'p', expected_price: 1000 } });
+    expect(result).toMatchObject({ ok: false, status: 409, details: { code: 'PACKAGE_PRICE_CHANGED', price: 1500 } });
+  });
+
+  test('an unknown database failure is a 500 without its text', async () => {
+    const admin = rpcClient({ data: null, error: { code: 'XX000', message: 'internal secret' } });
+    const result = await sellVisitPackage({ admin, bizId, clientId: 'c', actorId: 'a', body: { plan_id: 'p' } });
+    expect(result).toEqual({ ok: false, error: 'server', status: 500, message: serverBookingRu['server.booking.packageSaleFailed'] });
+  });
+});
+
+describe('visitPackagesService: cancel through cancel_visit_package_sale', () => {
+  test('returns the refund the database computed', async () => {
+    const admin = rpcClient({ data: { packageId: 'pkg-1', refundAmount: '666.67', refundMethod: 'cash', cancelledAt: '2026-12-10T05:00:00Z', branchId: 'b', alreadyCancelled: false }, error: null });
+    const result = await cancelVisitPackage({ admin, bizId, actorId: 'm', packageId: 'pkg-1', body: { reason: 'Ошибка', request_id: 'r-1', expected_refund: 666.67 } });
+    expect(admin.rpc).toHaveBeenCalledWith('cancel_visit_package_sale', {
+      p_biz_id: bizId, p_actor_id: 'm', p_package_id: 'pkg-1', p_reason: 'Ошибка', p_request_id: 'r-1', p_expected_refund: 666.67,
+    });
+    expect(result).toEqual({ ok: true, data: { package_id: 'pkg-1', status: 'cancelled', refund_amount: 666.67, refund_method: 'cash',
+      cancelled_at: '2026-12-10T05:00:00Z', branch_id: 'b', already_cancelled: false } });
+  });
+
+  test('a moved refund is 409 with the new amount; other refusals are fixed texts', () => {
+    expect(mapVisitPackageRpcError({ code: 'PT409', message: 'PACKAGE_REFUND_CHANGED', details: '333.34' }, 'x'))
+      .toMatchObject({ status: 409, details: { code: 'PACKAGE_REFUND_CHANGED', refund: 333.34 } });
+    expect(mapVisitPackageRpcError({ code: 'PT409', message: 'PACKAGE_CANCEL_REQUEST_REUSED' }, 'x')).toMatchObject({ status: 409 });
+    expect(mapVisitPackageRpcError({ code: 'P0002', message: 'PACKAGE_NOT_FOUND' }, 'x')).toMatchObject({ status: 404 });
+    expect(mapVisitPackageRpcError({ code: '22023', message: 'PACKAGE_CANCEL_REASON_REQUIRED' }, 'x')).toMatchObject({ status: 400 });
+  });
+
+  test('an unexpected answer shape is a 500', async () => {
+    const admin = rpcClient({ data: { nope: true }, error: null });
+    const result = await cancelVisitPackage({ admin, bizId, actorId: 'm', packageId: 'pkg-1', body: { reason: 'abc', request_id: 'r' } });
+    expect(result).toMatchObject({ ok: false, status: 500 });
+  });
+});

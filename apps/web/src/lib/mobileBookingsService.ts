@@ -205,9 +205,26 @@ export function mapAppliedPromotion(value: unknown, titles?: PromotionTitles): C
 export function mapAppliedPackage(value: unknown): ClientBookingPackageDto | null {
     const record = asRecord(value);
     if (!record) return null;
+    const finalAmount = toNumberOrNull(record.final_amount);
+    // Snapshots before 20261227090000 have no kind: a prepaid one carries prepaid=true.
+    const prepaid = record.kind === 'prepaid' || record.prepaid === true || record.prepaid === 'true';
+    const packageAmount = toNumberOrNull(record.package_amount) ?? (prepaid ? toNumberOrNull(record.visit_amount) : null);
+    const payable = finalAmount == null
+        ? null
+        : prepaid
+          ? Math.max(0, Math.round((finalAmount - (packageAmount ?? finalAmount)) * 100) / 100)
+          : finalAmount;
     return {
         name: toTextOrNull(record.plan_name_ru) ?? toTextOrNull(record.promotion_title),
-        final_amount: toNumberOrNull(record.final_amount),
+        name_ky: toTextOrNull(record.plan_name_ky),
+        name_en: toTextOrNull(record.plan_name_en),
+        kind: prepaid ? 'prepaid' : 'discount_card',
+        prepaid,
+        final_amount: finalAmount,
+        payable_amount: payable,
+        discount_amount: prepaid ? 0 : toNumberOrNull(record.discount_amount),
+        remaining_after: toNumberOrNull(record.remaining_after),
+        visits_total: toNumberOrNull(record.visits_total),
     };
 }
 

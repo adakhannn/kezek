@@ -30,7 +30,10 @@ export type CashReportBranch = {
     /** Packages sold that day in the branch (all methods) and the cash part of it. */
     packageSales: number;
     packageSalesCash: number;
-    /** cash + packageSalesCash - cashPayouts: what should be in the register at the end of the day. */
+    /** Refunds of package sales cancelled that day (D2, 20261227090100), all methods and the cash part. */
+    packageRefunds?: number;
+    packageRefundsCash?: number;
+    /** cash + packageSalesCash - packageRefundsCash - cashPayouts: what should be in the register at the end of the day. */
     expectedCash: number;
     linesCount: number; shiftsCount: number; openShifts: number;
 };

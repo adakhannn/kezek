@@ -47,7 +47,9 @@ describe('/api/me/visit-packages', () => {
         eq: jest.fn().mockReturnThis(),
         order: jest.fn().mockReturnThis(),
         gte: jest.fn().mockReturnThis(),
-        gt: jest.fn().mockResolvedValue({
+        gt: jest.fn().mockReturnThis(),
+        // A cancelled sale is not active (D2): the last filter of the active list.
+        is: jest.fn().mockResolvedValue({
           data: [
             {
               id: 'pkg-1',

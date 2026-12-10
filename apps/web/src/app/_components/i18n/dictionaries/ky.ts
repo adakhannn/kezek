@@ -47,6 +47,7 @@ import { staffKy } from './staff.ky';
 import { staffDaysOffKy } from './staffDaysOff.ky';
 import { suppliesKy } from './supplies.ky';
 import { timeRangeKy } from './timeRange.ky';
+import { visitPackagesKy } from './visitPackages.ky';
 import { walkInQueueKy } from './walkInQueue.ky';
 
 export const ky: Translations = Object.assign(
@@ -65,6 +66,7 @@ export const ky: Translations = Object.assign(
     servicesKy,
     branchesKy,
     financeKy,
+    visitPackagesKy,
     adminKy,
     adminAccessKy,
     adminAnalyticsKy,
