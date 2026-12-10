@@ -220,7 +220,7 @@ export const financeEn = {
     'finance.packages.empty': 'No package sales or visits in this period',
     'finance.packages.failed': 'Could not load the package report',
     'finance.packages.prepaid': 'prepaid',
-    'finance.packages.discountCard': 'discount card',
+    'finance.packages.discountCard': 'club card',
     'finance.packages.revert': 'Undo the visit',
     'finance.packages.revertTitle': 'Return the visit to the package?',
     'finance.packages.revertMessage': 'The visit becomes available in the client\'s package again. The return and its reason stay in the log.',

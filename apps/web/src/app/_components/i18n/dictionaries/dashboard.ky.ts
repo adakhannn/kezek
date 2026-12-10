@@ -283,7 +283,7 @@ export const dashboardKy = {
     'dashboard.bookingLink.qrAlt': 'Жазылуу шилтемесинин QR-коду',
     'dashboard.bookingLink.qrDownload': 'QR-кодду жүктөп алуу',
     'dashboard.visitPackages.form.price': 'Пакеттин баасы, сом',
-    'dashboard.visitPackages.form.priceHint': 'Баасы бар пакет — алдын ала төлөм: визит баасы / визиттердин саны турат, чебер андан өз пайызын алат. Бош — арзандатуу картасы.',
+    'dashboard.visitPackages.form.priceHint': 'Баасы бар пакет — алдын ала төлөм: визит баасы / визиттердин саны турат, чебер андан өз пайызын алат. Бош — клубдук карта.',
     'dashboard.visitPackages.form.error.price': 'Пакеттин баасы: 0дөн көп жана 100 000 000дөн ашпайт, тыйынга чейин',
     'dashboard.visitPackages.sell.priceLabel': 'Баасы',
     'dashboard.visitPackages.sell.paymentMethod': 'Кантип төлөдү',

@@ -220,7 +220,7 @@ export const financeKy = {
     'finance.packages.empty': 'Бул мезгилде пакет сатуу жана эсептен чыгаруу жок',
     'finance.packages.failed': 'Пакеттер боюнча отчётту жүктөө мүмкүн болгон жок',
     'finance.packages.prepaid': 'алдын ала төлөм',
-    'finance.packages.discountCard': 'арзандатуу картасы',
+    'finance.packages.discountCard': 'клубдук карта',
     'finance.packages.revert': 'Эсептен чыгарууну жокко чыгаруу',
     'finance.packages.revertTitle': 'Визитти пакетке кайтарасызбы?',
     'finance.packages.revertMessage': 'Визит кардардын пакетинде кайра жеткиликтүү болот. Кайтаруу жана себеби журналда сакталат.',

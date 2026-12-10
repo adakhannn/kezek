@@ -220,7 +220,7 @@ export const financeRu = {
     'finance.packages.empty': 'За период нет продаж и списаний пакетов',
     'finance.packages.failed': 'Не удалось загрузить отчёт по пакетам',
     'finance.packages.prepaid': 'предоплата',
-    'finance.packages.discountCard': 'скидочная карта',
+    'finance.packages.discountCard': 'клубная карта',
     'finance.packages.revert': 'Отменить списание',
     'finance.packages.revertTitle': 'Вернуть визит в пакет?',
     'finance.packages.revertMessage': 'Визит снова будет доступен в пакете клиента. Возврат и причина сохранятся в журнале.',
