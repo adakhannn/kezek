@@ -1425,6 +1425,24 @@ end;
 $function$
 ;
 
+-- signature: private.return_reminder_account_phones(uuid)
+CREATE OR REPLACE FUNCTION private.return_reminder_account_phones(p_user_id uuid)
+ RETURNS text[]
+ LANGUAGE sql
+ STABLE SECURITY DEFINER
+ SET search_path TO 'pg_catalog', 'public'
+AS $function$
+    select coalesce(array_agg(distinct x.phone) filter (where x.phone is not null), '{}'::text[])
+      from (select public.normalize_booking_phone(u.phone::text) as phone
+              from auth.users u
+             where u.id = p_user_id and u.deleted_at is null and u.phone_confirmed_at is not null
+            union all
+            select public.normalize_booking_phone(p.whatsapp_phone)
+              from public.profiles p
+             where p.id = p_user_id and p.whatsapp_verified is true) x
+$function$
+;
+
 -- signature: private.return_reminder_defer(uuid,timestamp with time zone,text)
 CREATE OR REPLACE FUNCTION private.return_reminder_defer(p_event_id uuid, p_until timestamp with time zone, p_code text)
  RETURNS jsonb
@@ -1509,6 +1527,38 @@ end;
 $function$
 ;
 
+-- signature: private.return_reminder_newer_visit(uuid)
+CREATE OR REPLACE FUNCTION private.return_reminder_newer_visit(p_booking_id uuid)
+ RETURNS boolean
+ LANGUAGE plpgsql
+ STABLE SECURITY DEFINER
+ SET search_path TO 'pg_catalog', 'public'
+AS $function$
+declare
+    v_booking public.bookings;
+    v_phone text;
+    v_phones text[] := '{}'::text[];
+begin
+    select * into v_booking from public.bookings b where b.id = p_booking_id;
+    if not found then return false; end if;
+    if v_booking.client_id is null then
+        v_phone := public.normalize_booking_phone(v_booking.client_phone);
+        if v_phone is null then return false; end if;
+    else
+        v_phones := private.return_reminder_account_phones(v_booking.client_id);
+    end if;
+    return exists (
+        select 1 from public.bookings b2
+         where b2.biz_id = v_booking.biz_id and b2.status = 'paid' and b2.id <> v_booking.id
+           and (b2.start_at > v_booking.start_at or (b2.start_at = v_booking.start_at and b2.id > v_booking.id))
+           and ((v_booking.client_id is not null and b2.client_id = v_booking.client_id)
+                or (v_booking.client_id is not null and b2.client_id is null and cardinality(v_phones) > 0
+                    and public.normalize_booking_phone(b2.client_phone) = any (v_phones))
+                or (v_booking.client_id is null and b2.client_id is null and public.normalize_booking_phone(b2.client_phone) = v_phone)));
+end;
+$function$
+;
+
 -- signature: private.return_reminder_next_11(timestamp with time zone,text)
 CREATE OR REPLACE FUNCTION private.return_reminder_next_11(p_at timestamp with time zone, p_tz text)
  RETURNS timestamp with time zone
@@ -1544,6 +1594,7 @@ declare
     v_biz public.businesses;
     v_tz text;
     v_phone text;
+    v_phones text[] := '{}'::text[];
     v_due record;
     v_due_at timestamptz;
     v_own_created timestamptz;
@@ -1557,11 +1608,11 @@ begin
     if v_booking.status <> 'paid' then return 'booking_not_paid'; end if;
     v_phone := case when v_booking.client_id is null then public.normalize_booking_phone(v_booking.client_phone) end;
     if v_booking.client_id is null and v_phone is null then return 'no_recipient'; end if;
-    if exists (select 1 from public.bookings b2
-                where b2.biz_id = v_booking.biz_id and b2.status = 'paid' and b2.id <> v_booking.id
-                  and (b2.start_at > v_booking.start_at or (b2.start_at = v_booking.start_at and b2.id > v_booking.id))
-                  and ((v_booking.client_id is not null and b2.client_id = v_booking.client_id)
-                       or (v_booking.client_id is null and b2.client_id is null and public.normalize_booking_phone(b2.client_phone) = v_phone))) then
+    -- An account: its phone-only bookings (verified phones) are the same client (review S4).
+    if v_booking.client_id is not null then
+        v_phones := private.return_reminder_account_phones(v_booking.client_id);
+    end if;
+    if private.return_reminder_newer_visit(p_booking_id) then
         return 'newer_visit';
     end if;
     select * into v_biz from public.businesses z where z.id = v_booking.biz_id;
@@ -1584,6 +1635,8 @@ begin
                   and b2.status::text in ('hold', 'pending_hold', 'confirmed')
                   and (b2.status::text <> 'hold' or b2.expires_at is null or b2.expires_at > v_now)
                   and ((v_booking.client_id is not null and b2.client_id = v_booking.client_id)
+                       or (v_booking.client_id is not null and b2.client_id is null and cardinality(v_phones) > 0
+                           and public.normalize_booking_phone(b2.client_phone) = any (v_phones))
                        or (v_booking.client_id is null and b2.client_id is null and public.normalize_booking_phone(b2.client_phone) = v_phone))) then
         return 'future_booking';
     end if;
@@ -1601,7 +1654,8 @@ begin
     end if;
     -- Throttles: sent reminders count always; when queueing, queued ones too (a later scan re-judges); when
     -- sending, an earlier-queued reminder (created_at, id) being sent right now blocks this one, so two events
-    -- of one worker batch send only the earlier.
+    -- of one worker batch send only the earlier. A queued or processing one that is not prepared and whose anchor
+    -- has a newer visit will end newer_visit: it does not count (review S5).
     if p_stage = 'send' then
         select o.created_at, o.id into v_own_created, v_own_id
           from public.booking_notification_outbox o
@@ -1616,9 +1670,10 @@ begin
            and ((v_booking.client_id is not null and b2.client_id = v_booking.client_id)
                        or (v_booking.client_id is null and b2.client_id is null and public.normalize_booking_phone(b2.client_phone) = v_phone))
            and ((o.status = 'sent' and o.completed_at > v_now - interval '30 days')
-                or (p_stage = 'enqueue' and o.status in ('pending', 'processing'))
-                or (p_stage = 'send' and o.status = 'processing' and v_own_id is not null
-                    and (o.created_at, o.id) < (v_own_created, v_own_id)))) then
+                or (((p_stage = 'enqueue' and o.status in ('pending', 'processing'))
+                     or (p_stage = 'send' and o.status = 'processing' and v_own_id is not null
+                         and (o.created_at, o.id) < (v_own_created, v_own_id)))
+                    and (o.prepared_at is not null or not private.return_reminder_newer_visit(o.booking_id))))) then
         return 'throttled_business';
     end if;
     if (select count(*)
@@ -1628,9 +1683,10 @@ begin
            and ((v_booking.client_id is not null and b2.client_id = v_booking.client_id)
                        or (v_booking.client_id is null and b2.client_id is null and public.normalize_booking_phone(b2.client_phone) = v_phone))
            and ((o.status = 'sent' and o.completed_at > v_now - interval '7 days')
-                or (p_stage = 'enqueue' and o.status in ('pending', 'processing'))
-                or (p_stage = 'send' and o.status = 'processing' and v_own_id is not null
-                    and (o.created_at, o.id) < (v_own_created, v_own_id)))) >= 2 then
+                or (((p_stage = 'enqueue' and o.status in ('pending', 'processing'))
+                     or (p_stage = 'send' and o.status = 'processing' and v_own_id is not null
+                         and (o.created_at, o.id) < (v_own_created, v_own_id)))
+                    and (o.prepared_at is not null or not private.return_reminder_newer_visit(o.booking_id))))) >= 2 then
         return 'throttled_global';
     end if;
     return null;
@@ -8526,8 +8582,10 @@ begin
         select l.id, l.notification_revision, l.start_at, l.tz, l.enabled_at
           from latest l
          where (l.start_at at time zone l.tz)::date + 7 <= (v_now at time zone l.tz)::date
+           -- One event per cycle; an event that ended not_due (the term moved more than 3 days ahead) is re-armed.
            and not exists (select 1 from public.booking_notification_outbox o
-                            where o.booking_id = l.id and o.event_type = 'return_reminder')
+                            where o.booking_id = l.id and o.event_type = 'return_reminder'
+                              and not (o.status = 'obsolete' and o.last_error_code = 'not_due'))
            -- Guests only over WhatsApp, and only where the guest typed the phone into the online form.
            and (l.client_id is not null
                 or (p_guest_whatsapp and exists (
@@ -8546,17 +8604,33 @@ begin
          where (d.due_on + time '11:00') at time zone c.tz <= v_now
            and (d.due_on + time '11:00') at time zone c.tz >= greatest(v_now - interval '3 days', c.enabled_at)
     ),
-    due as (
+    due as materialized (
         select t.id, t.notification_revision
           from timed t
          where private.return_reminder_skip_reason(t.id, 'enqueue') is null
          order by t.start_at, t.id
          limit p_limit
+    ),
+    rearmed as (
+        update public.booking_notification_outbox o
+           set status = 'pending', booking_revision = due.notification_revision, available_at = v_now, attempts = 0,
+               lease_token = null, lease_until = null, prepared_at = null, last_error_code = null, completed_at = null,
+               payloads_pruned_at = null, created_at = now()
+          from due
+         where o.booking_id = due.id and o.event_type = 'return_reminder'
+           and o.status = 'obsolete' and o.last_error_code = 'not_due'
+        returning o.booking_id
+    ),
+    inserted as (
+        insert into public.booking_notification_outbox (booking_id, booking_revision, event_type, available_at)
+        select due.id, due.notification_revision, 'return_reminder', v_now
+          from due
+         where not exists (select 1 from public.booking_notification_outbox o
+                            where o.booking_id = due.id and o.event_type = 'return_reminder')
+        on conflict do nothing
+        returning 1
     )
-    insert into public.booking_notification_outbox (booking_id, booking_revision, event_type, available_at)
-    select due.id, due.notification_revision, 'return_reminder', v_now from due
-    on conflict do nothing;
-    get diagnostics v_count = row_count;
+    select (select count(*) from rearmed) + (select count(*) from inserted) into v_count;
     -- A full batch: the next run continues without waiting for the guard.
     if v_count >= p_limit then
         update private.return_reminder_scan_state set last_scan_at = '-infinity' where id = 1;
@@ -14067,6 +14141,7 @@ declare
     v_local timestamp;
     v_reason text;
     v_due record;
+    v_until timestamptz;
 begin
     select * into v_event from public.booking_notification_outbox where id = p_event_id for update;
     if not found or v_event.status <> 'processing' or v_event.lease_token is distinct from p_lease_token
@@ -14093,9 +14168,17 @@ begin
     end if;
     v_reason := private.return_reminder_skip_reason(v_event.booking_id, 'send');
     if v_reason = 'not_due' then
-        -- The term got longer after queueing: wait for the new due time.
+        -- The term got longer after queueing. Within 3 days: wait for the new due time. Further: end the event
+        -- (obsolete / not_due); the scan re-arms it when the cycle is due (review S5).
         select * into v_due from private.return_reminder_due(v_event.booking_id) d limit 1;
-        return private.return_reminder_defer(p_event_id, (v_due.due_on + time '11:00') at time zone v_tz, 'not_due');
+        if v_due.due_on is null then
+            return jsonb_build_object('action', 'skip', 'reason', 'no_due');
+        end if;
+        v_until := (v_due.due_on + time '11:00') at time zone v_tz;
+        if v_until > v_now + interval '3 days' then
+            return jsonb_build_object('action', 'skip', 'reason', 'not_due');
+        end if;
+        return private.return_reminder_defer(p_event_id, v_until, 'not_due');
     elsif v_reason in ('throttled_business', 'throttled_global') then
         return private.return_reminder_defer(p_event_id, private.return_reminder_next_11(v_now, v_tz), v_reason);
     elsif v_reason is not null then

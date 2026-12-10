@@ -7,8 +7,12 @@ import { FavoritesRoot } from '@/app/_components/favorites/FavoritesRoot';
 import { SalonRow } from '@/app/_components/home/SalonRow';
 import type { HomeRow } from '@/app/_components/home/homeModel';
 import {
+    consumeFavoriteSignInIntent,
+    FAVORITE_INTENT_STORAGE_KEY,
+    FAVORITE_INTENT_TTL_MS,
     favoriteSignInHref,
     favoritesNavigation,
+    rememberFavoriteSignInIntent,
     getFavoritesState,
     pathWithoutPendingFavorite,
     readPendingFavorite,
@@ -26,6 +30,7 @@ const assign = jest.fn();
 
 beforeEach(() => {
     resetFavoritesStore();
+    window.sessionStorage.clear();
     assign.mockClear();
     favoritesNavigation.assign = assign;
     window.history.replaceState(null, '', '/b/barber-x');
@@ -63,6 +68,8 @@ describe('signed out', () => {
         fireEvent.click(await screen.findByTestId('favorite-heart'));
         expect(assign).toHaveBeenCalledWith(`/auth/sign-in?redirect=${encodeURIComponent(`/b/barber-x?branch=x&fav=${BRANCH_A}#top`)}`);
         expect(screen.getByTestId('favorite-heart').getAttribute('aria-label')).toBe('Войдите, чтобы сохранять салоны');
+        const intent = JSON.parse(window.sessionStorage.getItem(FAVORITE_INTENT_STORAGE_KEY) ?? 'null');
+        expect(intent).toEqual({ branchId: BRANCH_A, at: expect.any(Number) });
     });
 
     test('several branches: the intent is kept only after a branch was picked', async () => {
@@ -156,7 +163,47 @@ describe('the favorite chosen before sign-in (?fav=)', () => {
         expect(pathWithoutPendingFavorite({ pathname: '/map', search: `?fav=${BRANCH_A}`, hash: '#x' })).toBe('/map#x');
     });
 
+    test('the sign-in intent: same branch within 30 minutes, used once', () => {
+        const t0 = 1_000_000;
+        rememberFavoriteSignInIntent(BRANCH_A.toUpperCase(), t0);
+        expect(consumeFavoriteSignInIntent(BRANCH_A, t0 + FAVORITE_INTENT_TTL_MS)).toBe(true);
+        expect(consumeFavoriteSignInIntent(BRANCH_A, t0 + 1)).toBe(false); // already used
+        rememberFavoriteSignInIntent(BRANCH_A, t0);
+        expect(consumeFavoriteSignInIntent(BRANCH_A, t0 + FAVORITE_INTENT_TTL_MS + 1)).toBe(false); // too old
+        expect(window.sessionStorage.getItem(FAVORITE_INTENT_STORAGE_KEY)).toBeNull();
+        rememberFavoriteSignInIntent(BRANCH_A, t0);
+        expect(consumeFavoriteSignInIntent(BRANCH_B, t0 + 1)).toBe(false); // another branch
+        expect(window.sessionStorage.getItem(FAVORITE_INTENT_STORAGE_KEY)).toBeNull();
+        window.sessionStorage.setItem(FAVORITE_INTENT_STORAGE_KEY, 'not json');
+        expect(consumeFavoriteSignInIntent(BRANCH_A, t0)).toBe(false);
+        expect(consumeFavoriteSignInIntent(BRANCH_A, t0)).toBe(false); // nothing stored
+    });
+
+    test('a crafted ?fav= link (no sign-in started here) sends nothing and drops fav', async () => {
+        window.history.replaceState(null, '', `/b/barber-x?branch=x&fav=${BRANCH_A}`);
+        const { calls } = routedFetch({
+            [`GET ${IDS}`]: ok({ branchIds: [] }),
+            [`PUT /api/me/favorites/${BRANCH_A}`]: ok({ favorite: true, added: true, count: 1 }),
+        });
+        render(<FavoritesRoot />);
+        await waitFor(() => expect(window.location.pathname + window.location.search).toBe('/b/barber-x?branch=x'));
+        expect(calls.filter((call) => call.method === 'PUT')).toHaveLength(0);
+        expect(screen.queryByText('Добавлено в избранное')).toBeNull();
+        expect(getFavoritesState().ids.has(BRANCH_A)).toBe(false);
+    });
+
+    test('an intent for another branch does not let a crafted fav through, and is spent', async () => {
+        rememberFavoriteSignInIntent(BRANCH_B);
+        window.history.replaceState(null, '', `/map?fav=${BRANCH_A}`);
+        const { calls } = routedFetch({ [`GET ${IDS}`]: ok({ branchIds: [] }) });
+        render(<FavoritesRoot />);
+        await waitFor(() => expect(window.location.search).toBe(''));
+        expect(calls.filter((call) => call.method === 'PUT')).toHaveLength(0);
+        expect(window.sessionStorage.getItem(FAVORITE_INTENT_STORAGE_KEY)).toBeNull();
+    });
+
     test('with a session: PUT, «Добавлено в избранное», fav removed from the address', async () => {
+        rememberFavoriteSignInIntent(BRANCH_A);
         window.history.replaceState(null, '', `/b/barber-x?branch=x&fav=${BRANCH_A}`);
         const { calls } = routedFetch({
             [`GET ${IDS}`]: ok({ branchIds: [] }),
@@ -170,6 +217,7 @@ describe('the favorite chosen before sign-in (?fav=)', () => {
     });
 
     test('without a session nothing is sent, fav is dropped', async () => {
+        rememberFavoriteSignInIntent(BRANCH_A);
         window.history.replaceState(null, '', `/map?fav=${BRANCH_A}`);
         const { calls } = routedFetch({ [`GET ${IDS}`]: fail(401, 'unauthorized') });
         render(<FavoritesRoot />);

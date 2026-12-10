@@ -1247,6 +1247,26 @@
       "strict": false,
       "volatility": "v"
     },
+    "private.return_reminder_account_phones(uuid)": {
+      "arguments": "p_user_id uuid",
+      "body": "41344b285951f5e9a10ff9102887f8d3",
+      "config": [
+        "search_path=pg_catalog, public"
+      ],
+      "definer": true,
+      "execute": {
+        "anon": false,
+        "authenticated": false,
+        "public": false,
+        "service_role": false
+      },
+      "kind": "f",
+      "language": "sql",
+      "owner": "postgres",
+      "result": "text[]",
+      "strict": false,
+      "volatility": "s"
+    },
     "private.return_reminder_defer(uuid,timestamp with time zone,text)": {
       "arguments": "p_event_id uuid, p_until timestamp with time zone, p_code text",
       "body": "9dfbb7db52419b4420222206ba6b0f44",
@@ -1284,6 +1304,26 @@
       "language": "plpgsql",
       "owner": "postgres",
       "result": "TABLE(due_on date, days integer, service_id uuid, source text)",
+      "strict": false,
+      "volatility": "s"
+    },
+    "private.return_reminder_newer_visit(uuid)": {
+      "arguments": "p_booking_id uuid",
+      "body": "b928eaef294d30d61244ed8256f50911",
+      "config": [
+        "search_path=pg_catalog, public"
+      ],
+      "definer": true,
+      "execute": {
+        "anon": false,
+        "authenticated": false,
+        "public": false,
+        "service_role": false
+      },
+      "kind": "f",
+      "language": "plpgsql",
+      "owner": "postgres",
+      "result": "boolean",
       "strict": false,
       "volatility": "s"
     },
@@ -1329,7 +1369,7 @@
     },
     "private.return_reminder_skip_reason(uuid,text)": {
       "arguments": "p_booking_id uuid, p_stage text",
-      "body": "102c1c9712983cd4e41fca4511213607",
+      "body": "f17e9cc2ea582541cc12d93b39f2516b",
       "config": [
         "search_path=pg_catalog, public"
       ],
@@ -4635,7 +4675,7 @@
     },
     "public.enqueue_return_reminders(integer,boolean)": {
       "arguments": "p_limit integer DEFAULT 200, p_guest_whatsapp boolean DEFAULT false",
-      "body": "cb3042795824181f50965018d40de4d2",
+      "body": "b8b6e4cd199fa0a887b8ca0f2d4ba80b",
       "config": [
         "lock_timeout=5s",
         "search_path=pg_catalog, public"
@@ -7298,7 +7338,7 @@
     },
     "public.return_reminder_check(uuid,uuid)": {
       "arguments": "p_event_id uuid, p_lease_token uuid",
-      "body": "c457453b6e5cf25b0ace058d42be177d",
+      "body": "2ba00f6fef0f2644a8a76531450a0f2f",
       "config": [
         "search_path=pg_catalog, public"
       ],

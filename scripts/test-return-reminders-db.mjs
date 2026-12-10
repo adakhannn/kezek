@@ -12,6 +12,9 @@
 //   - enqueue: 11:00-21:00 local, the 10-minute scan guard, a full batch continues, one event per cycle under
 //     two concurrent scans, guests only with an online (source = 'guest') booking and the WhatsApp switch,
 //     a new paid visit starts a new cycle;
+//   - review fixes (20261226090300): an account's phone-only bookings count by its verified phone (Auth confirmed,
+//     WhatsApp OTP; never profiles.phone) for newer_visit / future_booking; not_due further than 3 days ends the event
+//     and the scan re-arms that row when due; unprepared queued events of a superseded anchor do not throttle;
 //   - send-time check: quiet hours and not_due defer give the attempt back, throttles 1/30 d per business and
 //     2/7 d overall incl. two events of one batch, a prepared event is not judged again, lease and type checks;
 //   - links: hashed, 30 days, 3 per visit, the page writes nothing, opt-out scopes for an account and a guest
@@ -53,9 +56,10 @@ create role anon; create role authenticated; create role service_role bypassrls;
 ${SUPABASE_DEFAULT_PRIVILEGES}
 create schema auth; create schema private;
 grant usage on schema auth, public to anon, authenticated, service_role;
-create table auth.users(id uuid primary key);
+create table auth.users(id uuid primary key, phone text, phone_confirmed_at timestamptz, deleted_at timestamptz);
 create type public.booking_status as enum ('hold', 'confirmed', 'paid', 'cancelled', 'no_show');
-create table public.profiles(id uuid primary key references auth.users(id) on delete cascade, phone text);
+create table public.profiles(id uuid primary key references auth.users(id) on delete cascade, phone text, whatsapp_phone text,
+    whatsapp_verified boolean);
 create table public.roles(id uuid primary key default gen_random_uuid(), key text not null);
 create table public.user_roles(user_id uuid not null, biz_id uuid not null, role_id uuid not null references public.roles(id));
 create table public.businesses(id uuid primary key, name text not null, slug text not null, owner_id uuid, tz text default 'Asia/Bishkek',
@@ -130,7 +134,8 @@ insert into public.services(id, biz_id, branch_id, name_ru, name_ky, name_en) va
 insert into public.service_staff(service_id, staff_id) values ('${CUT1}', '${ST1}'), ('${NAIL}', '${ST21}'), ('${SPA}', '${ST31}');
 insert into public.working_hours(staff_id, biz_id) values ('${ST1}', '${BIZ}'), ('${ST21}', '${BIZ2}'), ('${ST31}', '${BIZ3}');
 `);
-    const files = [await migration('20261226090100_return_reminders.sql'), await migration('20261226090200_return_reminders_rpcs.sql')];
+    const files = [await migration('20261226090100_return_reminders.sql'), await migration('20261226090200_return_reminders_rpcs.sql'),
+        await migration('20261226090300_return_reminders_review_fixes.sql')];
     const migratedAt = await value('select now()::text');
     for (const file of files) await sql(file);
     assert.equal(await value(`select count(*) filter (where return_reminders_enabled and return_reminders_default_days = 30
@@ -315,6 +320,43 @@ update public.businesses set return_reminders_enabled_at = '2027-01-01 00:00+06'
         assert.equal(await both(planned), 'future_booking', 'a live hold');
         await sql(`update public.bookings set biz_id = '${BIZ2}', branch_id = '${BR21}', staff_id = '${ST21}', service_id = '${NAIL}' where id = '${ahead}'`);
         assert.equal(await both(planned), 'send', 'a booking in another business does not count');
+        // S4: an account and the phone-only bookings (client_id NULL) a master made with its verified phone.
+        const authPhone = await user();
+        await sql(`update auth.users set phone = '996555000501', phone_confirmed_at = now() where id = '${authPhone}'`);
+        const authAnchor = await fresh({ client: authPhone });
+        assert.equal(await both(authAnchor), 'send');
+        const phoneOnly = await visit({ phone: '0555 000 501', at: '2027-02-20 10:00+06' });
+        assert.equal(await both(authAnchor), 'newer_visit', 'a newer phone-only visit with the confirmed Auth phone');
+        await sql(`update public.bookings set biz_id = '${BIZ2}', branch_id = '${BR21}', staff_id = '${ST21}', service_id = '${NAIL}' where id = '${phoneOnly}'`);
+        assert.equal(await both(authAnchor), 'send', 'a phone-only visit in another business does not count');
+        await sql(`update public.bookings set biz_id = '${BIZ}', branch_id = '${BR1}', staff_id = '${ST1}', service_id = '${CUT1}', status = 'confirmed',
+            start_at = '2027-03-04 10:00+06' where id = '${phoneOnly}'`);
+        assert.equal(await both(authAnchor), 'future_booking', 'a phone-only booking ahead with the confirmed Auth phone');
+        await sql(`update auth.users set phone_confirmed_at = null where id = '${authPhone}'`);
+        assert.equal(await both(authAnchor), 'send', 'an unconfirmed Auth phone is not the account');
+        await sql(`update auth.users set phone_confirmed_at = now(), deleted_at = now() where id = '${authPhone}'`);
+        assert.equal(await both(authAnchor), 'send', 'a deleted Auth user has no verified phone');
+        await sql(`update auth.users set deleted_at = null where id = '${authPhone}'`);
+        await sql(`update public.bookings set client_id = '${await user()}' where id = '${phoneOnly}'`);
+        assert.equal(await both(authAnchor), 'send', 'the same phone on another account\'s booking is that account');
+        // The WhatsApp number linked by OTP; the unverified profile phone never counts.
+        const waAccount = await user('+996555000502');
+        const waAnchor = await fresh({ client: waAccount });
+        await visit({ phone: '+996 555 000 502', status: 'confirmed', at: '2027-03-05 10:00+06' });
+        await visit({ phone: '0555000502', at: '2027-02-21 10:00+06' });
+        assert.equal(await both(waAnchor), 'send', 'profiles.phone (no OTP) is not a verified phone');
+        await sql(`update public.profiles set whatsapp_phone = '+996555000502', whatsapp_verified = false where id = '${waAccount}'`);
+        assert.equal(await both(waAnchor), 'send', 'an unverified WhatsApp number');
+        await sql(`update public.profiles set whatsapp_verified = true where id = '${waAccount}'`);
+        assert.equal(await both(waAnchor), 'newer_visit', 'the verified WhatsApp number: the newer phone-only visit');
+        await sql(`delete from public.bookings where client_id is null and client_phone = '0555000502'`);
+        assert.equal(await both(waAnchor), 'future_booking', 'the verified WhatsApp number: the phone-only booking ahead');
+        // A guest anchor is still matched by its phone only.
+        const guestAnchor = await fresh({ phone: '+996555000503' });
+        const guestAccount = await user();
+        await sql(`update auth.users set phone = '996555000503', phone_confirmed_at = now() where id = '${guestAccount}'`);
+        await visit({ client: guestAccount, at: '2027-02-20 10:00+06' });
+        assert.equal(await both(guestAnchor), 'send', 'a guest anchor: account visits do not count (unchanged)');
         // Opt-outs: this business, all, another business.
         const optAccount = await fresh();
         const optClient = await value(`select client_id from public.bookings where id = '${optAccount}'`);
@@ -344,8 +386,19 @@ update public.businesses set return_reminders_enabled_at = '2027-01-01 00:00+06'
         await sql(`update public.booking_notification_outbox set completed_at = '2027-01-29 12:00+06' where id = '${t1Sent}'`);
         assert.equal(await both(t1Anchor), 'send', 'sent 31 days ago');
         await sql(`update public.booking_notification_outbox set status = 'pending', completed_at = null where id = '${t1Sent}'`);
-        assert.equal(await reason(t1Anchor, 'enqueue'), 'throttled_business', 'a queued one counts when queueing');
+        assert.equal(await reason(t1Anchor, 'enqueue'), 'send', 'a queued one of a superseded anchor (it ends newer_visit) does not count (S5)');
+        await sql(`update public.booking_notification_outbox set status = 'processing' where id = '${t1Sent}'`);
+        assert.equal(await reason(t1Anchor, 'enqueue'), 'send', '... nor while it is processing, unprepared');
+        await sql(`update public.booking_notification_outbox set status = 'pending', prepared_at = now() where id = '${t1Sent}'`);
+        assert.equal(await reason(t1Anchor, 'enqueue'), 'throttled_business', 'a prepared queued one counts when queueing');
         assert.equal(await reason(t1Anchor, 'send'), 'send', 'a queued (not processing) one does not count when sending');
+        // A queued one whose anchor is still the latest visit in its business counts when queueing.
+        const t3 = await user();
+        const t3Anchor = await visit({ client: t3, at: '2027-02-08 15:00+06' });
+        await sent(await visit({ client: t3, biz: BIZ2, branch: BR21, staff: ST21, services: [NAIL], at: '2027-01-01 10:00+06' }), '2027-02-27 12:00+06');
+        await queue(await visit({ client: t3, biz: BIZ3, branch: BR31, staff: ST31, services: [SPA], at: '2027-01-30 15:00+06' }));
+        assert.equal(await reason(t3Anchor, 'enqueue'), 'throttled_global', 'sent + queued (live anchor) in 7 days');
+        assert.equal(await reason(t3Anchor, 'send'), 'send', 'the queued one does not count when sending');
         const t2 = await user();
         const t2Anchor = await visit({ client: t2, at: '2027-02-08 15:00+06' });
         await sent(await visit({ client: t2, biz: BIZ2, branch: BR21, staff: ST21, services: [NAIL], at: '2027-01-01 10:00+06' }), '2027-02-25 12:00+06');
@@ -426,12 +479,36 @@ update public.businesses set return_reminders_enabled_at = '2027-01-01 00:00+06'
         assert.deepEqual(result, { action: 'send', due_on: '2027-03-01', days: 21, service_id: CUT1, elapsed_days: 22 });
 
         await setNow('2027-03-01 12:00+06');
-        // The term got longer after queueing: wait for the new due time.
-        const longer = await queue(await visit({ client: await user(), services: [BEARD], at: '2027-01-30 15:00+06' }));
-        await settings(null, 40, true);
+        // The term got longer after queueing: within 3 days wait for the new due time ...
+        const longerAnchor = await visit({ client: await user(), services: [BEARD], at: '2027-01-30 15:00+06' });
+        const longer = await queue(longerAnchor);
+        await settings(null, 33, true);
         result = await check(longer);
-        assert.deepEqual([result.action, result.reason, new Date(result.until).toISOString()], ['defer', 'not_due', new Date('2027-03-11T11:00:00+06:00').toISOString()]);
+        assert.deepEqual([result.action, result.reason, new Date(result.until).toISOString()], ['defer', 'not_due', new Date('2027-03-04T11:00:00+06:00').toISOString()],
+            'due in 2 days 23 hours: deferred');
         assert.equal(await value(`select attempts from public.booking_notification_outbox where id = '${longer}'`), '0');
+        await settings(null, 34, true);
+        result = await check(longer);
+        assert.deepEqual(result, { action: 'skip', reason: 'not_due' }, '... further away the event ends (S5), it is not parked');
+        await sql(`update public.booking_notification_outbox set status = 'obsolete', last_error_code = 'not_due', completed_at = now(),
+            lease_token = null, lease_until = null, payloads_pruned_at = now() where id = '${longer}'`);
+        // ... and the scan re-arms the same row when the cycle becomes due.
+        await settings(null, 40, true);
+        await setNow('2027-03-10 12:00+06');
+        await enqueue();
+        assert.equal(await value(`select status from public.booking_notification_outbox where id = '${longer}'`), 'obsolete', 'not due yet');
+        await setNow('2027-03-11 12:00+06');
+        await enqueue();
+        assert.equal(await value(`select concat_ws(':', status, attempts, coalesce(last_error_code, '-'), (completed_at is null)::text, (payloads_pruned_at is null)::text,
+            (available_at = '2027-03-11 12:00+06')::text, (created_at > now() - interval '1 minute')::text)
+            from public.booking_notification_outbox where id = '${longer}'`), 'pending:0:-:true:true:true:true', 're-armed: pending, fresh');
+        assert.equal(await value(`select count(*) from public.booking_notification_outbox where booking_id = '${longerAnchor}'`), '1', 'still one row per cycle');
+        assert.deepEqual(await check(longer), { action: 'send', due_on: '2027-03-11', days: 40, service_id: BEARD, elapsed_days: 40 });
+        // Only not_due rows come back: an event that ended for another reason stays closed.
+        await sql(`update public.booking_notification_outbox set status = 'obsolete', last_error_code = 'future_booking', lease_token = null where id = '${longer}'`);
+        await enqueue();
+        assert.equal(await value(`select status || ':' || last_error_code from public.booking_notification_outbox where id = '${longer}'`), 'obsolete:future_booking');
+        await setNow('2027-03-01 12:00+06');
         await settings(null, 30, true);
         // A reason that ends the cycle.
         const optedClient = await user();
@@ -617,9 +694,11 @@ select z.biz, z.branch, z.staff, z.service,
   join (values (0, '${BIZ}'::uuid, '${BR1}'::uuid, '${ST1}'::uuid, '${CUT1}'::uuid), (1, '${BIZ2}', '${BR21}', '${ST21}', '${NAIL}'),
                (2, '${BIZ3}', '${BR31}', '${ST31}', '${SPA}')) z(k, biz, branch, staff, service) on z.k = g % 3;
 analyze;`);
-        const file = files[1];
+        // The live scan (20261226090300): the whole statement, re-arm and insert included, without `into v_count`.
+        const file = files[2];
         const start = file.indexOf('    with biz as');
-        const end = file.indexOf('    on conflict do nothing;', start);
+        const end = file.indexOf(' into v_count;', start);
+        assert.ok(start > 0 && end > start, 'the enqueue statement is found');
         const statement = file.slice(start, end).replace(/\bv_now\b/g, 'private.return_reminder_now()').replace(/\bp_limit\b/g, '200')
             .replace(/\bp_guest_whatsapp\b/g, 'true');
         // EXPLAIN ANALYZE runs the insert: inside a transaction that is rolled back.
@@ -663,4 +742,4 @@ rollback;`);
         await assertLiveFunctions(sql, { suite: 'test-return-reminders-db.mjs' });
     }
 });
-console.log('PASS: return reminders: term (service, business, cleared default, off, min, rhythm), every skip reason at enqueue and send, launch rule and 3-day cap, enqueue window, scan guard, one event per cycle, guests, new cycle, quiet hours and not_due defer, throttles incl. one batch, prepared, links, page read-only, opt-out scopes, redaction, settings, group inheritance, profile switch, stats, grants, guard, cascades, re-run, EXPLAIN');
+console.log('PASS: return reminders: term (service, business, cleared default, off, min, rhythm), every skip reason at enqueue and send, launch rule and 3-day cap, enqueue window, scan guard, one event per cycle, guests, new cycle, quiet hours and not_due defer (<= 3 days) or end + re-arm, phone-only bookings of an account by verified phone, superseded queued events ignored by throttles, throttles incl. one batch, prepared, links, page read-only, opt-out scopes, redaction, settings, group inheritance, profile switch, stats, grants, guard, cascades, re-run, EXPLAIN');

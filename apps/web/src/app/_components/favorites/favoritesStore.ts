@@ -31,6 +31,14 @@ export const UUID_PATTERN = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0
 /** The query parameter that carries a favorite across sign-in (`?fav=<branchId>`). */
 export const PENDING_FAVORITE_PARAM = 'fav';
 
+/**
+ * The sign-in this tab started from a heart (`{ branchId, at }` in sessionStorage). `?fav=` is acted on only
+ * when it matches this record, so a crafted `?fav=<uuid>` link adds nothing (code review S3).
+ */
+export const FAVORITE_INTENT_STORAGE_KEY = 'kezek.favorites.signInIntent';
+/** How long the heart's sign-in intent stays valid (the app's SecureStore slot uses the same 30 min). */
+export const FAVORITE_INTENT_TTL_MS = 30 * 60 * 1000;
+
 const INITIAL: FavoritesState = { status: 'idle', ids: new Set(), toasts: [] };
 
 let state: FavoritesState = INITIAL;
@@ -183,8 +191,51 @@ export function pathWithoutPendingFavorite(location: Pick<Location, 'pathname' |
 /** The browser navigation, replaceable in tests (jsdom cannot navigate). */
 export const favoritesNavigation = { assign: (href: string) => window.location.assign(href) };
 
+function intentStorage(): Storage | null {
+    try {
+        return typeof window === 'undefined' ? null : window.sessionStorage;
+    } catch {
+        return null; // storage disabled: the intent is simply not kept
+    }
+}
+
+/** Remembers that this tab is going to sign in to add `branchId`. */
+export function rememberFavoriteSignInIntent(branchId: string, now: number = Date.now()) {
+    try {
+        intentStorage()?.setItem(FAVORITE_INTENT_STORAGE_KEY, JSON.stringify({ branchId: branchId.toLowerCase(), at: now }));
+    } catch {
+        // quota / privacy mode: no add after sign-in, the visitor taps the heart again
+    }
+}
+
+/**
+ * True when `branchId` is the branch this tab started sign-in for, at most 30 minutes ago. The record is
+ * removed in every case, so one sign-in adds at most one favorite.
+ */
+export function consumeFavoriteSignInIntent(branchId: string, now: number = Date.now()): boolean {
+    const storage = intentStorage();
+    if (!storage) return false;
+    let raw: string | null;
+    try {
+        raw = storage.getItem(FAVORITE_INTENT_STORAGE_KEY);
+        storage.removeItem(FAVORITE_INTENT_STORAGE_KEY);
+    } catch {
+        return false;
+    }
+    if (!raw) return false;
+    try {
+        const intent = JSON.parse(raw) as { branchId?: unknown; at?: unknown };
+        if (typeof intent.branchId !== 'string' || typeof intent.at !== 'number') return false;
+        const age = now - intent.at;
+        return intent.branchId === branchId.toLowerCase() && age >= 0 && age <= FAVORITE_INTENT_TTL_MS;
+    } catch {
+        return false;
+    }
+}
+
 /** Sends the visitor to sign in; the page adds the branch when they come back. */
 export function goToFavoriteSignIn(branchId: string) {
+    rememberFavoriteSignInIntent(branchId);
     favoritesNavigation.assign(favoriteSignInHref(branchId, window.location));
 }
 
