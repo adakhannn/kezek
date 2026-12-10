@@ -188,8 +188,45 @@ try {
         const guest = await booking({ client: null, start: '2026-10-08 15:00+06' });
         assert.equal((await attendance(guest)).promotion_applied, false);
         await off(every2);
+
+        // B1 (20261226090500): never more free visits than earned, whatever the settle order. Every 4th visit;
+        // the client has 3 paid visits, then A at 14:00 and B at 15:00 the same day. B's id sorts first, so a
+        // close settles B before A: B is the 4th by count and free; A must not be free as well.
+        const every4 = await promo('free_after_n_visits', { visit_count: 4 });
+        const late = await client();
+        for (const h of ['09', '10', '11']) await booking({ client: late, start: `2026-10-13 ${h}:00+06`, status: 'paid' });
+        const lateA = await booking({ client: late, start: '2026-10-13 14:00+06', id: uid(9302) });
+        const lateB = await booking({ client: late, staff: STAFF2, start: '2026-10-13 15:00+06', id: uid(9301) });
+        await settle(lateB); await settle(lateA);
+        assert.equal(await usages(`client_id='${late}'`), 1);
+        assert.equal((await applied(lateB)).final_amount, 0);
+        assert.equal(await applied(lateA), null);
+        // Two shifts closing at once (two sessions), the later visit's first: exactly one free visit.
+        const both = await client();
+        for (const h of ['09', '10', '11']) await booking({ client: both, start: `2026-10-14 ${h}:00+06`, status: 'paid' });
+        const bothA = await booking({ client: both, start: '2026-10-14 14:00+06', id: uid(9312) });
+        const bothB = await booking({ client: both, staff: STAFF2, start: '2026-10-14 15:00+06', id: uid(9311) });
+        const first4 = sql(`begin; set request.jwt.claim.role='service_role'; set request.jwt.claim.sub='${ids.owner}'; select update_booking_status_with_promotion('${bothB}','paid'); select pg_sleep(1.5); commit;`);
+        await delay(400);
+        const second4 = sql(`set request.jwt.claim.role='service_role'; set request.jwt.claim.sub='${ids.owner}'; select update_booking_status_with_promotion('${bothA}','paid');`);
+        await Promise.all([first4, second4]);
+        assert.equal(await sql(`select count(*) from bookings where id in ('${bothA}','${bothB}') and status='paid'`), '2');
+        assert.equal(await usages(`client_id='${both}'`), 1);
+        await off(every4);
+        // The normal cycle still gives every N-th visit: every 3rd of 7 visits settled in order -> the 3rd and the 6th.
+        const every3 = await promo('free_after_n_visits', { visit_count: 3 });
+        const cycle = await client();
+        const free = [];
+        for (let i = 1; i <= 7; i++) {
+            const b = await booking({ client: cycle, start: `2026-10-15 ${String(8 + i).padStart(2, '0')}:00+06` });
+            await settle(b);
+            if (await applied(b)) free.push(i);
+        }
+        assert.deepEqual(free, [3, 6]);
+        await off(every3);
     }
     console.log('PASS R3 counting: per-business first visit, N-th by start order, no double use sequentially or in parallel');
+    console.log('PASS B1 N-th visit: a later visit settled first, two closes at once -> one free visit; the cycle gives the 3rd and 6th');
 
     // ---------------------------------------------------------------- R6 deactivation time
     {
@@ -229,9 +266,23 @@ try {
         assert.equal(r2.promotion_applied, false); assert.equal(r2.subscription_applied, true);
         assert.equal(await usages(`client_id='${c2}'`), 0);
         assert.equal(await sql(`select remaining_visits from client_visit_packages where id='${card50}'`), '9');
+        // N5 (20261226090500): a prepaid package goes first, even when a card expires earlier and the promotion
+        // (20% = 200) beats the card (10% = 100).
+        const card10 = uid(7005), prepaid = uid(7006), plan10 = uid(7007), planPre = uid(7008);
+        await sql(`insert into visit_package_plans(id,biz_id,name_ru,visit_count,validity_days,discount_type,discount_value) values
+            ('${plan10}','${ids.biz}','Card 10',10,1000,'percent',10),('${planPre}','${ids.biz}','Prepaid 3',3,1000,'percent',100)`);
+        const c3 = await client();
+        await sql(`insert into client_visit_packages(id,client_id,plan_id,remaining_visits,valid_until,visits_total,sale_price,payment_method) values
+            ('${card10}','${c3}','${plan10}',10,'2099-01-01',10,null,null),('${prepaid}','${c3}','${planPre}',3,'2100-01-01',3,3000,'cash')`);
+        const b3 = await booking({ client: c3, start: '2026-10-10 14:00+06' });
+        const r3 = await attendance(b3);
+        assert.equal(r3.subscription_applied, true); assert.equal(r3.promotion_applied, false);
+        assert.equal(await sql(`select remaining_visits from client_visit_packages where id='${prepaid}'`), '2');
+        assert.equal(await sql(`select remaining_visits from client_visit_packages where id='${card10}'`), '10');
+        assert.equal(await usages(`client_id='${c3}'`), 0);
         await sql(`update branch_promotions set is_active=false,valid_to='2000-01-01' where id='${p}'`);
     }
-    console.log('PASS R5 discount card vs promotion: the larger benefit wins, the other one is untouched');
+    console.log('PASS R5 discount card vs promotion: the larger benefit wins, the other one is untouched; a prepaid package goes first');
 
     // ---------------------------------------------------------------- R4 base amount, R7 revert
     const rev = async () => Number(await sql(`select ledger_revision from staff_shifts where id='${ids.shift}'`));
@@ -309,6 +360,86 @@ try {
         await sql(`update branch_promotions set is_active=false,valid_to='2000-01-01' where id='${p}'`);
     }
     console.log('PASS R4 line amount as the base (typed, echoed, re-based, closed); R7 revert restores, journals, refuses a closed shift');
+
+    // ---------------------------------------------------------------- S1, S2 (20261226090500)
+    const revOf = async (shift) => Number(await sql(`select ledger_revision from staff_shifts where id='${shift}'`));
+    const saveOn = async (shift, staff, date, items) => JSON.parse(last(await sql(`${asActor()} select save_staff_shift_command('${staff}','${ids.biz}','${date}',${lit(items)},'${ids.owner}',false,${await revOf(shift)},'${shift}');`)));
+    const lineOf = (id) => sql(`select service_amount::numeric(12,2)||','||coalesce(benefit_price::numeric(12,2)::text,'null')||','||discount_amount::numeric(12,2) from staff_shift_items where id='${id}'`);
+    {
+        // S1, the reviewer's numbers: catalog 2000, the master types 1000, a 20% card and a 30% first-visit promotion.
+        // Both valued on the catalog (card 400, promotion 600): the promotion wins in the preview and in the close,
+        // and is priced on the typed 1000 (R4): 700. The close succeeds on the first try.
+        const CAT = uid(4), SHIFT2 = uid(5), cardPlan = uid(7010), card = uid(7011);
+        await sql(`insert into services values('${CAT}','${ids.biz}',2000,2000);
+            insert into staff_shifts(id,staff_id,biz_id,branch_id,shift_date,opened_at) values('${SHIFT2}','${STAFF2}','${ids.biz}','${ids.branch}','${day}','${day} 09:00+06');
+            insert into visit_package_plans(id,biz_id,name_ru,visit_count,validity_days,discount_type,discount_value) values('${cardPlan}','${ids.biz}','Card 20',10,1000,'percent',20);`);
+        const p = await promo('first_visit_discount', { discount_percent: 30 });
+        const c = await client();
+        await sql(`insert into client_visit_packages(id,client_id,plan_id,remaining_visits,valid_until,visits_total) values('${card}','${c}','${cardPlan}',10,'2100-01-01',10)`);
+        const b = await booking({ client: c, staff: STAFF2, service: CAT, start: `${day} 16:00+06`, end: `${day} 17:00+06` });
+        const item = uid(8101);
+        await saveOn(SHIFT2, STAFF2, day, [{ clientId: item, bookingId: b, clientName: 'C', serviceName: 'Catalog 2000', serviceAmount: 1000, consumablesAmount: 0 }]);
+        assert.equal(await lineOf(item), '700.00,700.00,300.00');
+        const snapshot = JSON.parse(last(await sql(`${asActor()} select read_staff_shift_close_snapshot('${ids.biz}','${STAFF2}','${SHIFT2}');`)));
+        await sql(`${asActor()} select close_staff_shift_command('${SHIFT2}','${ids.owner}',${await revOf(SHIFT2)},${lit(snapshot.staff)},${lit({ totalAmount: 700, totalConsumables: 0, totalDiscount: 300, normalizedPercentMaster: 60, normalizedPercentSalon: 40, finalMasterShare: 600, finalSalonShare: 100, hoursWorked: null, hourlyRate: null, guaranteedAmount: 0, topupAmount: 0, closedAt: `${day}T18:00:00+06:00` })});`);
+        assert.equal(await sql(`select status from staff_shifts where id='${SHIFT2}'`), 'closed');
+        assert.deepEqual([(await applied(b)).original_amount, (await applied(b)).final_amount], [1000, 700]);
+        assert.equal(await lineOf(item), '700.00,700.00,300.00');
+        assert.equal(await sql(`select remaining_visits from client_visit_packages where id='${card}'`), '10');
+
+        // S2: revert locks the master and the shift before the booking (the order of save and close). While
+        // another session holds the shift, the waiting revert has not locked the booking yet.
+        const DAY3 = '2026-10-16', SHIFT3 = uid(6);
+        await sql(`insert into staff_shifts(id,staff_id,biz_id,branch_id,shift_date,opened_at) values('${SHIFT3}','${ids.staff}','${ids.biz}','${ids.branch}','${DAY3}','${DAY3} 09:00+06')`);
+        const c2 = await client();
+        const b2 = await booking({ client: c2, start: `${DAY3} 10:00+06`, end: `${DAY3} 11:00+06` });
+        const item2 = uid(8102);
+        assert.equal((await attendance(b2)).promotion_applied, true);
+        await saveOn(SHIFT3, ids.staff, DAY3, [{ clientId: item2, bookingId: b2, clientName: 'C2', serviceName: 'Service', serviceAmount: 0, consumablesAmount: 0 }]);
+        assert.equal(await lineOf(item2), '700.00,700.00,300.00');
+        const holder = sql(`begin; select 1 from staff_shifts where id='${SHIFT3}' for update; select pg_sleep(2); commit;`);
+        await delay(400);
+        const reverting = sql(`${asActor(ids.owner, 'service_role')} select revert_promotion_use('${ids.biz}','${ids.owner}','${b2}','Applied by mistake');`);
+        await delay(600);
+        assert.equal(last(await sql(`begin; select 'free' from bookings where id='${b2}' for update nowait; rollback;`)), 'free');
+        await Promise.all([holder, reverting]);
+        assert.equal(await applied(b2), null);
+        assert.equal(await lineOf(item2), '1000.00,null,0.00');
+        await off(p);
+    }
+    console.log('PASS S1 card vs promotion on one base: typed 1000 / catalog 2000 closes first try at 700; S2 revert locks the shift before the booking');
+
+    // ---------------------------------------------------------------- S3, N10 plan gate on direct client writes
+    {
+        const live = await promo('first_visit_discount', { discount_percent: 10 });
+        const expired = await promo('first_visit_discount', { discount_percent: 10 }, { valid_to: '2000-01-01' });
+        const inactive = await promo('first_visit_discount', { discount_percent: 10 });
+        await off(inactive);
+        // A launched business whose plan lacks the feature; a client session (PostgREST) writes directly.
+        const asClient = (statement, features = '{}') => sql(`begin;
+            create or replace function private.business_effective_plan(p_biz uuid) returns table(launched boolean, plan_code text, status text,
+                max_active_staff integer, max_branches integer, whatsapp_monthly_quota integer, features text[])
+                language sql stable as $$ select true, 'start'::text, 'active'::text, 1, 1, 0, '${features}'::text[] $$;
+            set local request.jwt.claims = '{"role":"authenticated"}';
+            ${statement};
+            rollback;`);
+        const gated = /PLAN_FEATURE_REQUIRED:promotions/;
+        await assert.rejects(asClient(`update branch_promotions set params='{"discount_percent":50}' where id='${live}'`), gated);
+        await assert.rejects(asClient(`update branch_promotions set promotion_type='free_after_n_visits',params='{"visit_count":3}' where id='${live}'`), gated);
+        await assert.rejects(asClient(`update branch_promotions set valid_to=null where id='${expired}'`), gated);
+        await assert.rejects(asClient(`update branch_promotions set is_active=true where id='${inactive}'`), gated);
+        await assert.rejects(asClient(`insert into branch_promotions(biz_id,branch_id,promotion_type,title_ru,params) values('${ids.biz}','${ids.branch}','first_visit_discount','New','{"discount_percent":5}')`), gated);
+        // Texts, switching off, the dates of a promotion that is already live, an inactive row's params: allowed.
+        await asClient(`update branch_promotions set title_ru='Renamed' where id='${live}'`);
+        await asClient(`update branch_promotions set is_active=false where id='${live}'`);
+        await asClient(`update branch_promotions set valid_to='2100-01-01' where id='${live}'`);
+        await asClient(`update branch_promotions set valid_to='2001-01-01' where id='${expired}'`);
+        await asClient(`update branch_promotions set params='{"discount_percent":50}' where id='${inactive}'`);
+        // A plan with the feature: the same change passes.
+        await asClient(`update branch_promotions set params='{"discount_percent":50}' where id='${live}'`, '{promotions}');
+        await off(live); await off(expired);
+    }
+    console.log('PASS S3/N10 plan gate: type, params or reviving dates of an active promotion need the plan on direct writes');
 
     // ---------------------------------------------------------------- R6 public read
     {

@@ -133,6 +133,9 @@ export async function setupFinanceFixture(sql) {
  // card vs promotion, deactivation time, public read, revert). Its public-read helper calls
  // business_is_bookable, which this fixture does not build: bodies are not checked at creation.
  await sql(`set check_function_bodies=off;\n${await migration('20261226090400_promotions_fix_pack.sql')}`);
+ // 20261226090500: the review fixes (never more free visits than earned, one card-vs-promotion base, a prepaid
+ // package first, the revert lock order, the plan gate on type/params/revival of an active promotion).
+ await sql(`set check_function_bodies=off;\n${await migration('20261226090500_promotions_review_fixes.sql')}`);
  await sql(`grant usage on schema public,auth to anon,authenticated,service_role;
  grant execute on function auth.uid(),auth.role() to anon,authenticated,service_role;
  grant all on all tables in schema public,auth to service_role;

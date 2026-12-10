@@ -52,7 +52,9 @@ create table public.super_admins_legacy (user_id uuid primary key);
 create table public.bookings (id uuid primary key, biz_id uuid not null, client_id uuid, branch_id uuid, service_id uuid, status text not null, staff_id uuid, start_at timestamptz);
 create table public.visit_package_plans (id uuid primary key, biz_id uuid not null, service_id uuid, branch_ids uuid[], is_active boolean not null default true);
 create table public.client_visit_packages (id uuid primary key default gen_random_uuid(), client_id uuid not null, plan_id uuid not null,
-    remaining_visits integer not null, valid_until date not null, purchased_at timestamptz not null default now(), created_at timestamptz not null default now());
+    remaining_visits integer not null, valid_until date not null, purchased_at timestamptz not null default now(), created_at timestamptz not null default now(),
+    -- 20261219090000 prepaid packages; the live get_applicable_visit_package_for_booking picks them first (20261226090500).
+    sale_price numeric);
 create table public.client_visit_package_uses (id uuid primary key default gen_random_uuid(), booking_id uuid not null);
 ${['public.finance_is_platform_admin(uuid)', 'public.finance_can_manage_business(uuid,uuid)', 'public.assert_finance_access(uuid,uuid,uuid)',
         'public.assert_booking_finance_access(uuid)'].map(liveFunctionSql).join('\n')}

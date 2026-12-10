@@ -949,7 +949,7 @@
     },
     "private.enforce_plan_feature()": {
       "arguments": "",
-      "body": "a1c5c0ee35c1451c0f4ea387b6c07add",
+      "body": "66d6defbc230d1732c66bb2d1dda007b",
       "config": [
         "search_path=pg_catalog, public"
       ],
@@ -3680,7 +3680,7 @@
     },
     "public.can_use_promotion(uuid,uuid,uuid,uuid)": {
       "arguments": "p_client_id uuid, p_branch_id uuid, p_promotion_id uuid, p_booking_id uuid",
-      "body": "f1266aba5c83765f47e54b99f6e91fa5",
+      "body": "74a23692a2ceb50f8f955624e8252bbf",
       "config": [
         "search_path=public, pg_temp"
       ],
@@ -5262,7 +5262,7 @@
     },
     "public.get_applicable_visit_package_for_booking(uuid)": {
       "arguments": "p_booking_id uuid",
-      "body": "5e5b7558c9dd5dfaa9d542df68ad892e",
+      "body": "fd5963fceef87cc8f41900a89703e0a6",
       "config": [
         "search_path=pg_catalog, public"
       ],
@@ -7578,7 +7578,7 @@
     },
     "public.revert_promotion_use(uuid,uuid,uuid,text)": {
       "arguments": "p_biz_id uuid, p_actor_id uuid, p_booking_id uuid, p_reason text",
-      "body": "3dbc621df56691c0ff598b848ecfec84",
+      "body": "ec4c1075a1f38ba48a8f7aad922fe057",
       "config": [
         "search_path=pg_catalog, public"
       ],
@@ -8769,7 +8769,7 @@
     },
     "public.update_booking_status_with_promotion(uuid,public.booking_status)": {
       "arguments": "p_booking_id uuid, p_new_status public.booking_status",
-      "body": "ee10291b31f541d133f9f240249ae40a",
+      "body": "0a19b428bf5e8e66b3adc537b3737c9e",
       "config": [
         "search_path=pg_catalog, public"
       ],

@@ -471,8 +471,9 @@ try {
  // a prepaid visit stays "package".
  await sql(`alter table staff_shift_items disable trigger staff_shift_items_lock_parent; update staff_shift_items set payment_method='package' where id='${ids.item}'; alter table staff_shift_items enable trigger staff_shift_items_lock_parent;`);
  await sql(await migration('20261220090000_finance_review_fixes.sql'));
- // Its functions are superseded by the promotions fix pack (20261226090400): restore the chain's end state.
+ // Its functions are superseded by the promotions fix pack (20261226090400, 20261226090500): restore the chain's end state.
  await sql(`set check_function_bodies=off;\n${await migration('20261226090400_promotions_fix_pack.sql')}`);
+ await sql(`set check_function_bodies=off;\n${await migration('20261226090500_promotions_review_fixes.sql')}`);
  assert.equal(await sql(`select string_agg(payment_method,',' order by id) from staff_shift_items where id in ('${ids.item}','${rA}')`),'cash,package');
  console.log('PASS data fix: discount-card lines are cash, prepaid visits stay package');
  // The outbox gives up on a row whose worker crashed during the last attempt (P2-3).

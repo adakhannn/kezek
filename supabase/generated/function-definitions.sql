@@ -954,12 +954,30 @@ declare
     v_feature text := tg_argv[0];
     v_launched boolean;
     v_features text[];
+    v_gated boolean := false;
+    v_day date;
 begin
     -- Client sessions only: the server paths check the plan before writing.
     if coalesce(nullif(current_setting('request.jwt.claims', true), '')::jsonb ->> 'role', '') not in ('anon', 'authenticated') then
         return new;
     end if;
-    if new.is_active is not true or (tg_op = 'UPDATE' and old.is_active is true) then
+    if new.is_active is not true then
+        return new;
+    end if;
+    if tg_op = 'INSERT' or old.is_active is not true then
+        v_gated := true;
+    elsif tg_table_name = 'branch_promotions' then
+        -- 20261226090500 (S3): an active promotion whose type or params change gives something new.
+        v_gated := new.promotion_type is distinct from old.promotion_type or new.params is distinct from old.params;
+        -- N10: new dates that bring an active promotion back into its window on the business-local today.
+        if not v_gated and (new.valid_from is distinct from old.valid_from or new.valid_to is distinct from old.valid_to) then
+            v_day := (now() at time zone coalesce((select nullif(btrim(z.tz), '') from public.businesses z where z.id = new.biz_id),
+                'Asia/Bishkek'))::date;
+            v_gated := not ((old.valid_from is null or old.valid_from <= v_day) and (old.valid_to is null or old.valid_to >= v_day))
+                and (new.valid_from is null or new.valid_from <= v_day) and (new.valid_to is null or new.valid_to >= v_day);
+        end if;
+    end if;
+    if not v_gated then
         return new;
     end if;
     select e.launched, e.features into v_launched, v_features from private.business_effective_plan(new.biz_id) e;
@@ -5663,7 +5681,7 @@ AS $function$
 declare
     v_promotion public.branch_promotions;
     v_booking public.bookings;
-    v_tz text; v_day date; v_n integer; v_count integer;
+    v_tz text; v_day date; v_n integer; v_count integer; v_total integer; v_given integer;
 begin
     if p_client_id is null then return false; end if;
     select * into v_promotion from public.branch_promotions where id = p_promotion_id and branch_id = p_branch_id;
@@ -5696,6 +5714,16 @@ begin
                and u.booking_id <> v_booking.id and ob.start_at = v_booking.start_at) then
             return false;
         end if;
+        -- 20261226090500 (B1): never more free visits than earned. All paid visits of the client in the branch
+        -- other than this one (earlier or later: a later booking may have been settled first) plus this one
+        -- earn (total + 1) / N free visits; the ones this promotion already gave the client count against it.
+        select count(*)::integer into v_total from public.bookings b
+         where b.client_id = p_client_id and b.branch_id = p_branch_id and b.status = 'paid'
+           and b.id is distinct from p_booking_id;
+        select count(*)::integer into v_given from public.client_promotion_usage u
+         where u.client_id = p_client_id and u.promotion_id = p_promotion_id
+           and u.booking_id is distinct from p_booking_id;
+        if v_given >= (v_total + 1) / v_n then return false; end if;
         return true;
     end if;
 
@@ -9374,13 +9402,14 @@ begin
     -- 20261220090000: the package must be valid on the visit's business-local date (the cron settles a
     -- forgotten shift after midnight), else, without a visit time, on the business's today.
     v_day := coalesce((v_booking.start_at at time zone v_booking.tz)::date, (now() at time zone v_booking.tz)::date);
+    -- 20261226090500 (N5, R5): a prepaid package (sold at a price) before a discount card, then the earliest expiry.
     select cvp.id into v_package_id
     from public.client_visit_packages cvp join public.visit_package_plans p on p.id=cvp.plan_id
     where cvp.client_id=v_booking.client_id and p.biz_id=v_booking.biz_id
         and cvp.remaining_visits>0 and cvp.valid_until>=v_day and p.is_active=true
         and (p.service_id is null or p.service_id=v_booking.service_id)
         and (p.branch_ids is null or array_length(p.branch_ids,1) is null or v_booking.branch_id=any(p.branch_ids))
-    order by cvp.valid_until,cvp.id limit 1;
+    order by (cvp.sale_price is null),cvp.valid_until,cvp.id limit 1;
     return v_package_id;
 end;
 $function$
@@ -14305,7 +14334,7 @@ CREATE OR REPLACE FUNCTION public.revert_promotion_use(p_biz_id uuid, p_actor_id
  SECURITY DEFINER
  SET search_path TO 'pg_catalog', 'public'
 AS $function$
-declare v_booking public.bookings; v_reason text; v_line record; v_original numeric;
+declare v_booking public.bookings; v_reason text; v_line record; v_original numeric; v_shift_id uuid;
 begin
     if coalesce(nullif(current_setting('role',true),'none'),session_user) not in ('service_role','postgres','supabase_admin') then
         raise exception using errcode='42501',message='FINANCE_FORBIDDEN';
@@ -14314,7 +14343,15 @@ begin
     if not public.finance_can_manage_business(p_actor_id,p_biz_id) then raise exception using errcode='42501',message='FINANCE_FORBIDDEN'; end if;
     v_reason:=btrim(coalesce(p_reason,''));
     if length(v_reason)<3 or length(v_reason)>500 then raise exception using errcode='22023',message='PROMOTION_REVERT_REASON_REQUIRED'; end if;
-    -- Lock order of save/close: the booking first, then the shift (through the line trigger).
+    -- 20261226090500 (S2): the lock order of save and close: the master, the shift, then the booking. A
+    -- booking's line never moves to another shift (SHIFT_BOOKING_ROW_LOCKED), so the shift found here holds.
+    select i.shift_id into v_shift_id from public.staff_shift_items i
+      join public.staff_shifts sh on sh.id=i.shift_id
+     where i.booking_id=p_booking_id and sh.biz_id=p_biz_id limit 1;
+    if v_shift_id is not null then
+        perform 1 from public.staff s join public.staff_shifts sh on sh.staff_id=s.id where sh.id=v_shift_id for update of s;
+        perform 1 from public.staff_shifts where id=v_shift_id for update;
+    end if;
     select * into v_booking from public.bookings where id=p_booking_id and biz_id=p_biz_id for update;
     if not found or v_booking.promotion_applied is null then
         raise exception using errcode='P0002',message='PROMOTION_NOT_APPLIED';
@@ -16725,6 +16762,7 @@ CREATE OR REPLACE FUNCTION public.update_booking_status_with_promotion(p_booking
  SET search_path TO 'pg_catalog', 'public'
 AS $function$
 declare v_booking record; v_result jsonb; v_package uuid; v_candidate jsonb; v_skip_package boolean := false;
+    v_catalog numeric; v_promotion_benefit numeric;
 begin
     select * into v_booking from public.bookings where id=p_booking_id for update;
     if not found then raise exception using errcode='42501',message='FINANCE_FORBIDDEN'; end if;
@@ -16737,12 +16775,19 @@ begin
     if p_new_status<>'paid' then return jsonb_build_object('applied',false,'reason','Status is not paid'); end if;
     if v_booking.client_id is not null
         and not exists(select 1 from public.client_visit_package_uses where booking_id=p_booking_id) then
+        -- A prepaid package comes first (N5: it is picked before any card); only a discount card competes.
         v_package:=public.get_applicable_visit_package_for_booking(p_booking_id);
         if v_package is not null and exists(select 1 from public.client_visit_packages where id=v_package and sale_price is null) then
             perform pg_advisory_xact_lock(hashtextextended('promotion:'||v_booking.client_id::text||':'||v_booking.biz_id::text,0));
             v_candidate:=private.promotion_candidate(p_booking_id);
-            v_skip_package:=v_candidate is not null
-                and (v_candidate->>'discount_amount')::numeric>private.discount_card_benefit(p_booking_id,v_package);
+            if v_candidate is not null then
+                -- 20261226090500 (S1): both benefits valued on the catalog price, the same in the save preview
+                -- and in the close; the promotion that wins is then priced on the recorded amount (R4).
+                v_catalog:=greatest(coalesce(private.booking_catalog_amount(p_booking_id),0),0);
+                v_promotion_benefit:=case when v_candidate->>'promotion_type'='free_after_n_visits' then v_catalog
+                    else v_catalog-round(v_catalog*(100-least(greatest(coalesce((v_candidate->>'discount_percent')::numeric,0),0),100))/100,2) end;
+                v_skip_package:=v_promotion_benefit>private.discount_card_benefit(p_booking_id,v_package);
+            end if;
         end if;
     end if;
     if not v_skip_package then
