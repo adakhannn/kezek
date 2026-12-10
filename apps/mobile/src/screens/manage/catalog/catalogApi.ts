@@ -223,6 +223,11 @@ export type Promotion = {
     promotion_type: PromotionType;
     params: Record<string, unknown>;
     title_ru: string;
+    title_ky?: string | null;
+    title_en?: string | null;
+    description_ru?: string | null;
+    description_ky?: string | null;
+    description_en?: string | null;
     is_active: boolean;
     valid_from?: string | null;
     valid_to?: string | null;

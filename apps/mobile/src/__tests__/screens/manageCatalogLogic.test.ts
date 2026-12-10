@@ -27,7 +27,10 @@ import {
     newPromotionForm,
     promotionFormFrom,
     promotionParamsText,
+    promotionActionErrorText,
     promotionSaveErrorKey,
+    PROMOTION_TYPES,
+    validatePromotionForm,
 } from '../../screens/manage/catalog/promotions';
 import {
     buildServicePayload,
@@ -207,31 +210,61 @@ describe('branch schedule (BranchScheduleEditor / scheduling model)', () => {
     });
 });
 
-describe('branch promotions (BranchPromotionsPanel.tsx)', () => {
-    test('defaults: the type name as title, 7 visits, 20 % or 50 %', () => {
-        expect(buildPromotionPayload(newPromotionForm(), ru)).toEqual({
-            promotion_type: 'free_after_n_visits', params: { visit_count: 7 }, title_ru: 'Каждая N-я услуга бесплатно',
+describe('branch promotions (fix pack R1, R2, R10, P10, P11)', () => {
+    test('no silent defaults: empty, zero, 1 and 1001 visits or 0 / 101 % are inline errors', () => {
+        expect(validatePromotionForm(newPromotionForm())).toEqual({ visit_count: 'catalog.branches.promotions.validation.visitCount' });
+        for (const visit_count of ['0', '1', '1001', '7.5']) {
+            expect(validatePromotionForm({ ...newPromotionForm(), visit_count }).visit_count).toBe('catalog.branches.promotions.validation.visitCount');
+        }
+        expect(validatePromotionForm({ ...newPromotionForm(), visit_count: '2' })).toEqual({});
+        expect(validatePromotionForm({ ...newPromotionForm(), visit_count: '1000' })).toEqual({});
+        const first = changePromotionType({ ...newPromotionForm(), visit_count: '7' }, 'first_visit_discount');
+        expect(first).toMatchObject({ visit_count: '', discount_percent: '' });
+        for (const discount_percent of ['', '0', '101']) {
+            expect(validatePromotionForm({ ...first, discount_percent }).discount_percent).toBe('catalog.branches.promotions.validation.discount');
+        }
+        expect(validatePromotionForm({ ...first, discount_percent: '100' })).toEqual({});
+        expect(validatePromotionForm({ ...first, discount_percent: '5', valid_from: '2026-12-10', valid_to: '2026-12-01' }).valid_to)
+            .toBe('catalog.branches.promotions.validation.period');
+    });
+
+    test('only the two supported types are offered; an old hidden type has to be replaced', () => {
+        expect(PROMOTION_TYPES.map((type) => type.value)).toEqual(['free_after_n_visits', 'first_visit_discount']);
+        const legacy = promotionFormFrom({
+            id: 'p0', promotion_type: 'referral_free', params: {}, title_ru: 'Друг', is_active: true, created_at: '',
+        });
+        expect(legacy.promotion_type).toBeNull();
+        expect(validatePromotionForm(legacy)).toEqual({ promotion_type: 'promotion.typeUnavailable' });
+    });
+
+    test('payload: integers, an empty title becomes the condition in every language (never the UI language)', () => {
+        expect(buildPromotionPayload({ ...newPromotionForm(), visit_count: '7' })).toEqual({
+            promotion_type: 'free_after_n_visits',
+            params: { visit_count: 7 },
+            title_ru: 'Каждый 7-й визит в этом филиале — бесплатно',
+            title_ky: 'Бул филиалдагы ар бир 7-келүү — акысыз',
+            title_en: 'Every visit number 7 at this branch is free',
+            description_ru: null, description_ky: null, description_en: null,
             is_active: true, valid_from: null, valid_to: null,
         });
-        const referral = changePromotionType(newPromotionForm(), 'referral_discount_50');
-        expect(referral.discount_percent).toBe('50');
-        expect(buildPromotionPayload({ ...referral, discount_percent: '' }, ru).params).toEqual({ discount_percent: 50 });
         const first = changePromotionType(newPromotionForm(), 'first_visit_discount');
-        expect(buildPromotionPayload({ ...first, discount_percent: '15', title_ru: ' Новым ', valid_from: '2026-12-01' }, ru))
-            .toMatchObject({ params: { discount_percent: 15 }, title_ru: 'Новым', valid_from: '2026-12-01' });
-        expect(buildPromotionPayload(changePromotionType(newPromotionForm(), 'referral_free'), ru).params).toEqual({});
+        expect(buildPromotionPayload({
+            ...first, discount_percent: '15', title_ru: ' Новым ', title_en: 'New', description_ky: ' Жаңы ', valid_from: '2026-12-01',
+        })).toMatchObject({
+            params: { discount_percent: 15 }, title_ru: 'Новым', title_ky: null, title_en: 'New', description_ky: 'Жаңы', valid_from: '2026-12-01',
+        });
     });
 
-    test('editing keeps unknown params and the saved values', () => {
+    test('editing keeps unknown params and the saved values; an auto title opens empty', () => {
         const form = promotionFormFrom({
             id: 'p1', promotion_type: 'free_after_n_visits', params: { visit_count: 5, extra: 'x' }, title_ru: 'Пятый',
-            is_active: false, valid_from: null, valid_to: '2026-12-31', created_at: '',
+            title_en: 'Every visit number 5 at this branch is free', is_active: false, valid_from: null, valid_to: '2026-12-31', created_at: '',
         });
-        expect(form).toMatchObject({ visit_count: '5', extraParams: { extra: 'x' }, valid_to: '2026-12-31', is_active: false });
-        expect(buildPromotionPayload(form, ru).params).toEqual({ extra: 'x', visit_count: 5 });
+        expect(form).toMatchObject({ visit_count: '5', extraParams: { extra: 'x' }, title_ru: 'Пятый', title_en: '', valid_to: '2026-12-31', is_active: false });
+        expect(buildPromotionPayload(form).params).toEqual({ extra: 'x', visit_count: 5 });
     });
 
-    test('dates and API errors', () => {
+    test('dates and API errors become texts, never codes', () => {
         expect(isOptionalDate('')).toBe(true);
         expect(isOptionalDate('2026-02-28')).toBe(true);
         expect(isOptionalDate('2026-02-30')).toBe(false);
@@ -240,15 +273,23 @@ describe('branch promotions (BranchPromotionsPanel.tsx)', () => {
             .toBe('catalog.branches.promotions.validation.visitCount');
         expect(promotionSaveErrorKey(apiError(400, { error: 'validation', details: { field: 'params.discount_percent' } })))
             .toBe('catalog.branches.promotions.validation.discount');
+        expect(promotionSaveErrorKey(apiError(400, { error: 'promotion_type_unavailable' }))).toBe('promotion.typeUnavailable');
         expect(promotionSaveErrorKey(apiError(400, { error: 'validation' }))).toBe('catalog.branches.promotions.validation.general');
         expect(promotionSaveErrorKey(new Error('offline'))).toBe('catalog.branches.promotions.error.save');
+        expect(promotionActionErrorText(apiError(400, { error: 'promotion_type_unavailable', message: 'promotion_type_unavailable' }), 'x', ru))
+            .toBe('Этот тип акции пока недоступен');
+        expect(promotionActionErrorText(apiError(404, { error: 'not_found', message: 'not_found' }), 'Не удалось изменить акцию', ru))
+            .toBe('Не удалось изменить акцию');
     });
 
-    test('card parameter lines', () => {
+    test('card parameter lines: the condition, «недоступен» for a hidden type', () => {
         const base = { id: 'p', title_ru: 'x', is_active: true, created_at: '' };
-        expect(promotionParamsText({ ...base, promotion_type: 'free_after_n_visits', params: { visit_count: 7 } }, ru)).toBe('Каждая 7-я услуга бесплатно');
-        expect(promotionParamsText({ ...base, promotion_type: 'birthday_discount', params: { discount_percent: 20 } }, en)).toBe('20% discount');
-        expect(promotionParamsText({ ...base, promotion_type: 'referral_free', params: {} }, ru)).toBeNull();
+        expect(promotionParamsText({ ...base, promotion_type: 'free_after_n_visits', params: { visit_count: 7 } }, ru))
+            .toBe('Каждый 7-й визит в этом филиале — бесплатно');
+        expect(promotionParamsText({ ...base, promotion_type: 'first_visit_discount', params: { discount_percent: 20 } }, en))
+            .toBe('20% off your first visit to the salon');
+        expect(promotionParamsText({ ...base, promotion_type: 'birthday_discount', params: { discount_percent: 20 } }, ru))
+            .toBe('Этот тип акции пока недоступен');
     });
 });
 
