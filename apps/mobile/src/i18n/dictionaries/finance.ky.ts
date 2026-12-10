@@ -12,6 +12,8 @@ export const financeKy: Record<keyof typeof financeRu, string> = {
     'finance.tipHint': '100% чеберге, жүгүртүүгө кирбейт',
     'finance.tipLine': 'Чайпулдар: {amount}',
     'finance.discountLine': 'Акция боюнча арзандатуу: {amount} — салон төлөйт',
+    'finance.discountLineCard': 'Карта боюнча арзандатуу: {amount} — салон төлөйт',
+    'finance.benefitOnSave': 'Акция же карта боюнча арзандатуу тийиштүү болсо, система сактаганда эсептейт',
     'finance.bookingLocked': 'Жазылуу сменада сакталган — аны алмаштырууга болбойт',
     'finance.bookingRowLocked': 'Сакталгандан кийин кардардын жазылуусу бар сапты өчүрүүгө же башка жазылууга байлоого болбойт.',
     'finance.topup.master': 'Минимумга чейин кошумча төлөм',

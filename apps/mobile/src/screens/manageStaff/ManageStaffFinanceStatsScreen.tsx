@@ -386,7 +386,7 @@ function ShiftCard({ bizId, shift, onHoursUpdated }: { bizId: string; shift: Sta
                                     <Text style={ui.strong}>{money(item.service_amount)}</Text>
                                 </View>
                                 <Text style={ui.muted}>{item.service_name || '—'}</Text>
-                                {shiftLineNotes({ paymentMethod: item.payment_method, tipAmount: item.tip_amount, discountAmount: item.discount_amount }, money, t).map((note) => (
+                                {shiftLineNotes({ paymentMethod: item.payment_method, tipAmount: item.tip_amount, discountAmount: item.discount_amount, discountSource: (item as { discount_source?: unknown }).discount_source }, money, t).map((note) => (
                                     <Text key={note} style={ui.muted}>{note}</Text>
                                 ))}
                                 <Text style={ui.muted}>

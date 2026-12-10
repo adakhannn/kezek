@@ -65,18 +65,32 @@ export function isBookingRowLockedError(error: unknown): boolean {
     return LOCKED_TEXTS.some((text) => message === text || message.includes(text));
 }
 
-/** The short lines under a shift line: its method (when not cash), tip and promotion discount. */
+/**
+ * The short lines under a shift line: its method (when not cash), tip and discount. The discount says
+ * whose it is when the server tells (R11: «Скидка по карте» for a discount card, «Скидка по акции»
+ * otherwise); a booking line not saved yet says the benefit is computed on save (P5).
+ */
 export function shiftLineNotes(
-    item: { paymentMethod?: unknown; tipAmount?: unknown; discountAmount?: unknown },
+    item: {
+        paymentMethod?: unknown;
+        tipAmount?: unknown;
+        discountAmount?: unknown;
+        /** Newer servers: 'package' (a discount card) or 'promotion'. */
+        discountSource?: unknown;
+        id?: string | null;
+        bookingId?: string | null;
+    },
     money: (value: number) => string,
     t: Translate,
 ): string[] {
     const method = linePaymentMethod(item.paymentMethod);
     const tip = positiveAmount(item.tipAmount);
     const discount = positiveAmount(item.discountAmount);
+    const cardDiscount = item.discountSource === 'package' || item.discountSource === 'card';
     return [
         method !== 'cash' ? t(PAYMENT_METHOD_LABEL[method]) : null,
         tip > 0 ? t('finance.tipLine', { amount: money(tip) }) : null,
-        discount > 0 ? t('finance.discountLine', { amount: money(discount) }) : null,
+        discount > 0 ? t(cardDiscount ? 'finance.discountLineCard' : 'finance.discountLine', { amount: money(discount) }) : null,
+        item.bookingId && !item.id && discount === 0 ? t('finance.benefitOnSave') : null,
     ].filter((line): line is string => !!line);
 }

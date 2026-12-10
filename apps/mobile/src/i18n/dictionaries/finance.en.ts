@@ -12,6 +12,8 @@ export const financeEn: Record<keyof typeof financeRu, string> = {
     'finance.tipHint': '100% to the master, not part of the turnover',
     'finance.tipLine': 'Tips: {amount}',
     'finance.discountLine': 'Promotion discount: {amount}, paid by the salon',
+    'finance.discountLineCard': 'Card discount: {amount}, paid by the salon',
+    'finance.benefitOnSave': 'A promotion or card discount, if due, is computed when you save',
     'finance.bookingLocked': 'This booking is saved in the shift and cannot be replaced',
     'finance.bookingRowLocked': 'A row linked to a client booking cannot be removed or linked to another booking once saved.',
     'finance.topup.master': 'Top-up to the minimum',

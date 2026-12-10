@@ -15,6 +15,8 @@ export type ShiftItem = {
     tipAmount?: number;
     /** Read-only: the server derives it from the booking's benefit; the salon pays it. */
     discountAmount?: number;
+    /** Newer servers (R11): whose discount it is, 'package' (a discount card) or 'promotion'. */
+    discountSource?: 'package' | 'promotion' | null;
 };
 
 export type TodayShift = {

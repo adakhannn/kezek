@@ -280,6 +280,9 @@ export function ShiftQuickSections({
                             {metrics.totalTips > 0 ? (
                                 <StatTile label={t('finance.tips')} value={money(metrics.totalTips)} hint={t('finance.tipHint')} icon="heart-outline" tone="success" />
                             ) : null}
+                            {metrics.totalDiscount > 0 ? (
+                                <StatTile label={t('finance.discount')} value={money(metrics.totalDiscount)} icon="pricetag-outline" testID="shift-quick-discount" />
+                            ) : null}
                         </StatGrid>
                     </View>
                 </Section>
@@ -315,6 +318,9 @@ export function ShiftQuickSections({
                             ) : null}
                             {(shift.tips_amount ?? 0) > 0 ? (
                                 <KeyValueRow label={t('finance.tips')} value={money(shift.tips_amount ?? 0)} />
+                            ) : null}
+                            {(shift.discount_amount ?? 0) > 0 ? (
+                                <KeyValueRow label={t('finance.discount')} value={money(shift.discount_amount ?? 0)} />
                             ) : null}
                         </View>
                     </Card>

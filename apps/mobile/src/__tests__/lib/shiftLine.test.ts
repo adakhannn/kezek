@@ -37,6 +37,15 @@ describe('a shift line\'s payment, tip and discount (FINANCE_RULES wave 2a)', ()
         expect(shiftLineNotes({ tipAmount: 50 }, money, createTranslate('en'))).toEqual(['Tips: 50 сом']);
     });
 
+    test('R11: a discount card line says «Скидка по карте»; an unsaved booking line says the benefit comes on save (P5)', () => {
+        const ru = createTranslate('ru');
+        expect(shiftLineNotes({ discountAmount: 300, discountSource: 'package' }, money, ru)).toEqual(['Скидка по карте: 300 сом — оплачивает салон']);
+        expect(shiftLineNotes({ discountAmount: 300, discountSource: 'promotion' }, money, ru)).toEqual(['Скидка по акции: 300 сом — оплачивает салон']);
+        expect(shiftLineNotes({ bookingId: 'b1' }, money, ru)).toEqual(['Скидку по акции или карте, если она положена, система посчитает при сохранении']);
+        expect(shiftLineNotes({ bookingId: 'b1', id: 'line-1' }, money, ru)).toEqual([]);
+        expect(shiftLineNotes({ id: 'line-2' }, money, createTranslate('en'))).toEqual([]);
+    });
+
     test('the booking row refusal is recognised by its 409 text in any app language', () => {
         for (const locale of ['ru', 'ky', 'en'] as const) {
             const error = Object.assign(new Error(createTranslate(locale)('finance.bookingRowLocked')), { status: 409 });

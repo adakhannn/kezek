@@ -225,7 +225,7 @@ function ShiftCard({ shift, timeZone }: { shift: Shift; timeZone?: string | null
                                             {item.client_name || t('staff.shifts.clientNotSpecified')}
                                         </Text>
                                         <Text style={styles.meta} numberOfLines={1}>{item.service_name || '—'}</Text>
-                                        {shiftLineNotes({ paymentMethod: item.payment_method, tipAmount: item.tip_amount, discountAmount: item.discount_amount }, money, t).map((note) => (
+                                        {shiftLineNotes({ paymentMethod: item.payment_method, tipAmount: item.tip_amount, discountAmount: item.discount_amount, discountSource: (item as { discount_source?: unknown }).discount_source }, money, t).map((note) => (
                                             <Text key={note} style={styles.meta}>{note}</Text>
                                         ))}
                                     </View>

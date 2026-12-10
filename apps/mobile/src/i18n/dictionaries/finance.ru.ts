@@ -15,6 +15,8 @@ export const financeRu = {
     'finance.tipHint': '100% мастеру, не входит в оборот',
     'finance.tipLine': 'Чаевые: {amount}',
     'finance.discountLine': 'Скидка по акции: {amount} — оплачивает салон',
+    'finance.discountLineCard': 'Скидка по карте: {amount} — оплачивает салон',
+    'finance.benefitOnSave': 'Скидку по акции или карте, если она положена, система посчитает при сохранении',
     'finance.bookingLocked': 'Запись уже сохранена в смене — её нельзя заменить',
     'finance.bookingRowLocked': 'Строку с записью клиента нельзя удалить или привязать к другой записи после сохранения.',
     'finance.topup.master': 'Доплата до минимума',
