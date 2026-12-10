@@ -13,10 +13,10 @@ export const visitPackagesRu = {
     'ops.packages.form.futureSalesOnly': 'Изменения действуют только для новых продаж. Уже проданные пакеты сохраняют свои условия.',
     // Plan list and kinds
     'ops.packages.benefitPrepaid': 'Предоплата · {price}',
-    'ops.packages.benefitPercent': 'Скидочная карта · {value}%',
-    'ops.packages.benefitVisitPrice': 'Скидочная карта · цена за визит {price}',
+    'ops.packages.benefitPercent': 'Клубная карта · {value}%',
+    'ops.packages.benefitVisitPrice': 'Клубная карта · цена за визит {price}',
     'ops.packages.kindPrepaid': 'Предоплата',
-    'ops.packages.kindCard': 'Скидочная карта',
+    'ops.packages.kindCard': 'Клубная карта',
     // Sale
     'ops.packages.sell.branch': 'Филиал продажи',
     'ops.packages.sell.selectBranch': 'Выберите филиал продажи',

@@ -289,7 +289,7 @@ describe('business management screens', () => {
         renderScreen(ManageVisitPackagesScreen);
 
         expect(await screen.findByText('5 визитов')).toBeTruthy();
-        expect(screen.getByText('Скидочная карта · 10%')).toBeTruthy();
+        expect(screen.getByText('Клубная карта · 10%')).toBeTruthy();
         fireEvent.press(screen.getByLabelText('Деактивировать: 5 визитов'));
         await waitFor(() => expect(api).toHaveBeenCalledWith('/api/dashboard/visit-package-plans/p-1', expect.objectContaining({
             method: 'PATCH', body: JSON.stringify({ is_active: false }),

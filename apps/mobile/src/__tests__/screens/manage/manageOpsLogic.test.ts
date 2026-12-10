@@ -193,8 +193,8 @@ describe('visit packages', () => {
         expect(formatBinding(plan, ru)).toBe('любая услуга, 2 филиала');
         expect(planTerms(plan, ru)).toBe('Визиты: 5, Срок (дней): 30, Скидка: 10%');
         // MOBILE H1/M1: the list says what the plan gives.
-        expect(planBenefit({ ...plan, price: null }, ru)).toBe('Скидочная карта · 10%');
-        expect(planBenefit({ ...plan, price: null, discount_type: 'fixed_price', discount_value: 450 }, ru)).toBe('Скидочная карта · цена за визит 450 сом');
+        expect(planBenefit({ ...plan, price: null }, ru)).toBe('Клубная карта · 10%');
+        expect(planBenefit({ ...plan, price: null, discount_type: 'fixed_price', discount_value: 450 }, ru)).toBe('Клубная карта · цена за визит 450 сом');
         expect(planBenefit({ ...plan, price: 3000 }, ru)).toBe('Предоплата · 3\u00a0000 сом');
     });
 

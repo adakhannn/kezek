@@ -269,7 +269,7 @@ export const SOLD_STATUS_TONE: Record<SoldPackageStatus, 'success' | 'neutral' |
     cancelled: 'danger',
 };
 
-/** The sale terms line: "Предоплата · 3 000 сом · Наличные" or "Скидочная карта (бесплатно)". */
+/** The sale terms line: "Предоплата · 3 000 сом · Наличные" or "Клубная карта · бесплатно". */
 export function soldSaleLine(pkg: Pick<SoldPackage, 'kind' | 'sale_price' | 'payment_method'>, t: Translate): string | null {
     if (pkg.kind === undefined && pkg.sale_price === undefined) return null;
     if (pkg.sale_price != null && pkg.sale_price > 0) {
