@@ -2374,7 +2374,7 @@ begin
         values (p_biz, p_branch, 'open', p_actor)
         on conflict (branch_id) where status <> 'done' do nothing;
     end loop;
-    raise exception using errcode = '40001', message = 'SUPPLY_BUSY';
+    raise exception using errcode = 'PT409', message = 'SUPPLY_BUSY';
 end;
 $function$
 ;
@@ -3258,7 +3258,7 @@ begin
   if not found then raise exception using errcode='P0002',message='BOOKING_NOT_FOUND'; end if;
   if row(v_locked.client_id,v_locked.biz_id,v_locked.branch_id,v_locked.staff_id)
     is distinct from row(v_booking.client_id,v_booking.biz_id,v_booking.branch_id,v_booking.staff_id) then
-    raise exception using errcode='40001',message='BOOKING_CHANGED';
+    raise exception using errcode='PT409',message='BOOKING_CHANGED';
   end if;
   return v_locked;
 end;
@@ -3839,7 +3839,7 @@ begin
     if not found then raise exception using errcode='P0002',message='SHIFT_NOT_FOUND'; end if;
     select * into v_shift from public.staff_shifts where id=p_shift_id and biz_id=p_biz_id for update;
     if v_shift.status<>'closed' or p_expected_revision is distinct from v_shift.ledger_revision then
-        raise exception using errcode='40001',message='SHIFT_STALE_OR_REOPENED';
+        raise exception using errcode='PT409',message='SHIFT_STALE_OR_REOPENED';
     end if;
     v_tz:=public.finance_business_timezone(p_biz_id);
     v_day_hours:=extract(epoch from ((v_shift.shift_date+1)::timestamp at time zone v_tz)-(v_shift.shift_date::timestamp at time zone v_tz))/3600;
@@ -3858,7 +3858,7 @@ begin
     if (p_calculation->>'totalAmount')::numeric is distinct from coalesce(v_shift.total_amount,0)
         or (p_calculation->>'totalConsumables')::numeric is distinct from coalesce(v_shift.consumables_amount,0)
         or (p_calculation ? 'totalDiscount' and (p_calculation->>'totalDiscount')::numeric is distinct from coalesce(v_shift.discount_amount,0)) then
-        raise exception using errcode='40001',message='SHIFT_CALCULATION_CHANGED';
+        raise exception using errcode='PT409',message='SHIFT_CALCULATION_CHANGED';
     end if;
     -- A manager set the hours: the «closed automatically, check the hours» note is answered.
     update public.staff_shifts set hours_worked=p_hours_worked,
@@ -4616,7 +4616,7 @@ declare v_event public.booking_notification_outbox; v_delivery public.booking_no
 begin
     select * into v_event from public.booking_notification_outbox where id=p_event_id for update;
     if not found or v_event.status<>'processing' or v_event.lease_token is distinct from p_lease_token or v_event.lease_until<=clock_timestamp()+interval '15 seconds' then
-        raise exception 'OUTBOX_LEASE_LOST' using errcode='40001';
+        raise exception 'OUTBOX_LEASE_LOST' using errcode='PT409';
     end if;
     if not exists(select 1 from public.bookings where id=v_event.booking_id and notification_revision=v_event.booking_revision) then
         return 'obsolete';
@@ -6596,9 +6596,9 @@ begin
     if not found then raise exception using errcode='42501',message='FINANCE_FORBIDDEN'; end if;
     perform public.assert_finance_access(v_shift.biz_id,v_shift.staff_id,p_actor_id);
     if v_shift.status='closed' then return jsonb_build_object('ok',true,'action','already_closed','shift',to_jsonb(v_shift)); end if;
-    if v_shift.status<>'open' then raise exception using errcode='40001',message='SHIFT_CLOSED'; end if;
+    if v_shift.status<>'open' then raise exception using errcode='PT409',message='SHIFT_CLOSED'; end if;
     if p_expected_revision is null or v_shift.ledger_revision<>p_expected_revision then
-        raise exception using errcode='40001',message='SHIFT_STALE';
+        raise exception using errcode='PT409',message='SHIFT_STALE';
     end if;
     -- The settings the close snapshot reported (read_staff_shift_close_snapshot): terms frozen at open
     -- (or the split a reopened shift was closed with), otherwise the staff card.
@@ -6608,7 +6608,7 @@ begin
     else
         v_settings:=jsonb_build_object('percent_master',v_staff.percent_master,'percent_salon',v_staff.percent_salon,'hourly_rate',v_staff.hourly_rate);
     end if;
-    if v_settings is distinct from p_expected_settings then raise exception using errcode='40001',message='SHIFT_SETTINGS_CHANGED'; end if;
+    if v_settings is distinct from p_expected_settings then raise exception using errcode='PT409',message='SHIFT_SETTINGS_CHANGED'; end if;
     if jsonb_typeof(p_calculation) is distinct from 'object' then raise exception using errcode='22023',message='SHIFT_CALCULATION_INVALID'; end if;
     if (p_calculation->>'closedAt')::timestamptz < (v_shift.shift_date::timestamp at time zone public.finance_business_timezone(v_shift.biz_id))
         or (p_calculation->>'closedAt')::timestamptz > ((v_shift.shift_date+1)::timestamp at time zone public.finance_business_timezone(v_shift.biz_id))
@@ -6623,7 +6623,7 @@ begin
             -- The master's share is computed from turnover + discount (20261216090000): a calculation that
             -- carries the discount must have seen the saved one.
             or (p_calculation ? 'totalDiscount' and v_discount is distinct from (p_calculation->>'totalDiscount')::numeric) then
-            raise exception using errcode='40001',message='SHIFT_STALE';
+            raise exception using errcode='PT409',message='SHIFT_STALE';
         end if;
     end if;
     -- Validate every persisted relationship under the same transaction before finalizing.
@@ -6638,7 +6638,7 @@ begin
         order by b.id for update loop
         if p_actor_id is null and v_booking.status in ('paid','confirmed')
             and not exists(select 1 from public.staff_shift_items where shift_id=p_shift_id) then
-            raise exception using errcode='40001',message='SHIFT_NEEDS_REVIEW';
+            raise exception using errcode='PT409',message='SHIFT_NEEDS_REVIEW';
         end if;
         if exists(select 1 from public.staff_shift_items where shift_id=p_shift_id and booking_id=v_booking.id) then
             if v_booking.status='cancelled' then raise exception using errcode='22023',message='SHIFT_BOOKING_CANCELLED'; end if;
@@ -6658,7 +6658,7 @@ begin
             and i.service_amount is distinct from (coalesce(b.subscription_applied,b.promotion_applied)->>'final_amount')::numeric)
           or (i.benefit_price is not null
             and i.benefit_price is distinct from (coalesce(b.subscription_applied,b.promotion_applied)->>'final_amount')::numeric))) then
-        raise exception using errcode='40001',message='SHIFT_PRICING_CHANGED';
+        raise exception using errcode='PT409',message='SHIFT_PRICING_CHANGED';
     end if;
     v_result:=public.close_staff_shift_safe(p_shift_id,
         (p_calculation->>'totalAmount')::numeric,(p_calculation->>'totalConsumables')::numeric,
@@ -8122,7 +8122,7 @@ begin
     select * into v_event from public.booking_notification_outbox where id = p_event_id for update;
     if not found or v_event.status <> 'processing' or v_event.lease_token is distinct from p_lease_token
        or v_event.lease_until <= clock_timestamp() then
-        raise exception 'OUTBOX_LEASE_LOST' using errcode = '40001';
+        raise exception 'OUTBOX_LEASE_LOST' using errcode = 'PT409';
     end if;
     if v_event.event_type not in ('review_request', 'review_reminder') then
         raise exception 'INVALID_REVIEW_REQUEST_EVENT' using errcode = '22023';
@@ -8873,7 +8873,7 @@ declare v_event public.booking_notification_outbox;
 begin
     select * into v_event from public.booking_notification_outbox where id=p_event_id for update;
     if not found or v_event.status<>'processing' or v_event.lease_token is distinct from p_lease_token or v_event.lease_until<=clock_timestamp() then
-        raise exception 'OUTBOX_LEASE_LOST' using errcode='40001';
+        raise exception 'OUTBOX_LEASE_LOST' using errcode='PT409';
     end if;
     if p_outcome is null or p_outcome not in ('retry','failed','ambiguous') then raise exception 'INVALID_DELIVERY_OUTCOME' using errcode='22023'; end if;
     update public.booking_notification_deliveries set status=case when p_outcome='retry' then 'pending' else p_outcome end,
@@ -9170,7 +9170,7 @@ declare v_event public.booking_notification_outbox; v_status text;
 begin
     select * into v_event from public.booking_notification_outbox where id=p_event_id for update;
     if not found or v_event.status<>'processing' or v_event.lease_token is distinct from p_lease_token or v_event.lease_until<=clock_timestamp() then
-        raise exception 'OUTBOX_LEASE_LOST' using errcode='40001';
+        raise exception 'OUTBOX_LEASE_LOST' using errcode='PT409';
     end if;
     if p_outcome is null or p_outcome not in ('sent','retry','continue','obsolete','failed') then raise exception 'INVALID_OUTBOX_OUTCOME' using errcode='22023'; end if;
     if p_outcome='sent' and (v_event.prepared_at is null or exists(
@@ -9204,11 +9204,12 @@ begin
     if not found then raise exception using errcode='P0002',message='CRON_EXECUTION_NOT_FOUND'; end if;
     if v_run.outcome<>'running' then
         if v_run.outcome=p_outcome and v_run.http_status=p_http_status then return; end if;
-        raise exception using errcode='40001',message='CRON_EXECUTION_ALREADY_FINISHED';
+        raise exception using errcode='PT409',message='CRON_EXECUTION_ALREADY_FINISHED';
     end if;
     update public.cron_executions set outcome=p_outcome,http_status=p_http_status,error_code=p_error_code,
         completed_at=clock_timestamp() where id=p_id;
-end $function$
+end 
+$function$
 ;
 
 -- signature: public.finish_day_off_notification(uuid,uuid,text,text,uuid[])
@@ -9229,7 +9230,7 @@ begin
     end if;
     select * into v_row from public.day_off_notification_outbox where id = p_id for update;
     if not found or v_row.status <> 'processing' or v_row.lease_token is distinct from p_lease_token then
-        raise exception using errcode = '40001', message = 'OUTBOX_LEASE_LOST';
+        raise exception using errcode = 'PT409', message = 'OUTBOX_LEASE_LOST';
     end if;
     v_status := case when p_outcome = 'retry' and v_row.attempts >= 8 then 'failed'
         when p_outcome = 'retry' then 'pending' else p_outcome end;
@@ -9266,7 +9267,7 @@ begin
     end if;
     select * into v_row from public.shift_notification_outbox where id = p_id for update;
     if not found or v_row.status <> 'processing' or v_row.lease_token is distinct from p_lease_token then
-        raise exception using errcode = '40001', message = 'OUTBOX_LEASE_LOST';
+        raise exception using errcode = 'PT409', message = 'OUTBOX_LEASE_LOST';
     end if;
     v_status := case when p_outcome = 'retry' and v_row.attempts >= 8 then 'failed'
         when p_outcome = 'retry' then 'pending' else p_outcome end;
@@ -9304,7 +9305,7 @@ begin
     end if;
     select * into v_row from public.supply_notification_outbox where id = p_id for update;
     if not found or v_row.status <> 'processing' or v_row.lease_token is distinct from p_lease_token then
-        raise exception using errcode = '40001', message = 'OUTBOX_LEASE_LOST';
+        raise exception using errcode = 'PT409', message = 'OUTBOX_LEASE_LOST';
     end if;
     v_status := case when p_outcome = 'retry' and v_row.attempts >= 8 then 'failed'
         when p_outcome = 'retry' then 'pending' else p_outcome end;
@@ -11126,7 +11127,7 @@ begin
     select * into v_shift from public.staff_shifts where id=v_shift_id for update;
     if found then
         perform public.assert_finance_access(v_shift.biz_id,v_shift.staff_id);
-        if v_shift.status<>'open' then raise exception using errcode='40001',message='SHIFT_CLOSED'; end if;
+        if v_shift.status<>'open' then raise exception using errcode='PT409',message='SHIFT_CLOSED'; end if;
         if tg_op<>'DELETE' and new.booking_id is not null then
             select * into v_booking from public.bookings where id=new.booking_id for update;
             if not found or v_booking.biz_id is distinct from v_shift.biz_id or v_booking.staff_id is distinct from v_shift.staff_id
@@ -11588,7 +11589,7 @@ begin
         null;
     else
         if v_has_ledger or v_has_benefit or v_booking.status not in ('hold','confirmed') then
-            raise exception using errcode='40001',message='BOOKING_FINANCIAL_REVIEW_REQUIRED';
+            raise exception using errcode='PT409',message='BOOKING_FINANCIAL_REVIEW_REQUIRED';
         end if;
         if v_booking.start_at is null or v_booking.start_at>=statement_timestamp() then
             raise exception using errcode='22023',message='BOOKING_NOT_IN_PAST';
@@ -11726,7 +11727,7 @@ begin
     v_tz:=public.finance_business_timezone(p_biz_id);
     v_today:=(statement_timestamp() at time zone v_tz)::date;
     p_shift_date:=coalesce(p_shift_date,v_today);
-    if p_shift_date>v_today then raise exception using errcode='40001',message='SHIFT_FUTURE_DATE'; end if;
+    if p_shift_date>v_today then raise exception using errcode='PT409',message='SHIFT_FUTURE_DATE'; end if;
     if p_branch_id is not null and not exists(select 1 from public.branches where id=p_branch_id and biz_id=p_biz_id) then
         raise exception using errcode='42501',message='FINANCE_FORBIDDEN';
     end if;
@@ -11749,10 +11750,10 @@ begin
         perform public.update_shift_aggregates(p_staff_id,p_biz_id,p_shift_date,0,0,0,0,0,0);
         return jsonb_build_object('ok',true,'action','reopened','shift',to_jsonb(v_existing));
     end if;
-    if p_shift_date<>v_today then raise exception using errcode='40001',message='SHIFT_DATE_REQUIRES_EXISTING_SHIFT'; end if;
+    if p_shift_date<>v_today then raise exception using errcode='PT409',message='SHIFT_DATE_REQUIRES_EXISTING_SHIFT'; end if;
     -- The caller supplies schedule/late data, but cannot invent a historical opening time.
     if p_opened_at is null or (p_opened_at at time zone v_tz)::date<>v_today then
-        raise exception using errcode='40001',message='SHIFT_OPEN_TIME_MISMATCH';
+        raise exception using errcode='PT409',message='SHIFT_OPEN_TIME_MISMATCH';
     end if;
     -- 20261208090000: a master opens the day's shift only near the branch (the business's radius);
     -- managers opening it for a master and the server's own calls are not located.
@@ -11840,10 +11841,10 @@ declare v_event public.booking_notification_outbox; v_delivery jsonb;
 begin
     select * into v_event from public.booking_notification_outbox where id=p_event_id for update;
     if not found or v_event.status<>'processing' or v_event.lease_token is distinct from p_lease_token or v_event.lease_until<=clock_timestamp() then
-        raise exception 'OUTBOX_LEASE_LOST' using errcode='40001';
+        raise exception 'OUTBOX_LEASE_LOST' using errcode='PT409';
     end if;
     if not exists(select 1 from public.bookings where id=v_event.booking_id and notification_revision=v_event.booking_revision) then
-        raise exception 'OUTBOX_EVENT_OBSOLETE' using errcode='40001';
+        raise exception 'OUTBOX_EVENT_OBSOLETE' using errcode='PT409';
     end if;
     if v_event.prepared_at is not null then return; end if;
     if p_deliveries is null or jsonb_typeof(p_deliveries)<>'array' or jsonb_array_length(p_deliveries)>200 then
@@ -12345,7 +12346,7 @@ declare v_event public.booking_notification_outbox; v_result jsonb;
 begin
   select * into v_event from public.booking_notification_outbox where id=p_event_id for update;
   if not found or v_event.status<>'processing' or v_event.lease_token is distinct from p_lease_token or v_event.lease_until<=clock_timestamp() then
-    raise exception 'OUTBOX_LEASE_LOST' using errcode='40001';
+    raise exception 'OUTBOX_LEASE_LOST' using errcode='PT409';
   end if;
   select coalesce(jsonb_agg(jsonb_build_object('delivery_key',d.delivery_key,'channel',d.channel,'payload',d.payload,
     'status',d.status,'sent_at',d.sent_at,'first_attempt_at',d.first_attempt_at,'last_error_code',d.last_error_code) order by d.delivery_key),'[]')
@@ -13430,7 +13431,7 @@ declare v_event public.booking_notification_outbox;
 begin
     select * into v_event from public.booking_notification_outbox where id=p_event_id for update;
     if not found or v_event.status<>'processing' or v_event.lease_token is distinct from p_lease_token or v_event.lease_until<=clock_timestamp() then
-        raise exception 'OUTBOX_LEASE_LOST' using errcode='40001';
+        raise exception 'OUTBOX_LEASE_LOST' using errcode='PT409';
     end if;
     update public.booking_notification_deliveries set status='sent',sent_at=coalesce(sent_at,now()),provider_id=coalesce(provider_id,left(p_provider_id,200))
         where event_id=p_event_id and delivery_key=p_delivery_key and status in ('sending','sent');
@@ -13523,7 +13524,7 @@ begin
         and (p_branch_id is null or v_row.branch_id is not distinct from p_branch_id) then
         return private.staff_payout_json(v_row) || jsonb_build_object('replayed', true);
     end if;
-    raise exception using errcode = '40001', message = 'PAYOUT_REQUEST_CONFLICT';
+    raise exception using errcode = 'PT409', message = 'PAYOUT_REQUEST_CONFLICT';
 end;
 $function$
 ;
@@ -14009,7 +14010,7 @@ begin
   if not found then raise exception using errcode = 'P0002', message = 'BOOKING_NOT_FOUND'; end if;
   if row(v_locked.client_id, v_locked.biz_id, v_locked.branch_id, v_locked.staff_id)
     is distinct from row(v_booking.client_id, v_booking.biz_id, v_booking.branch_id, v_booking.staff_id) then
-    raise exception using errcode = '40001', message = 'BOOKING_CHANGED';
+    raise exception using errcode = 'PT409', message = 'BOOKING_CHANGED';
   end if;
   -- A place in the walk-in queue is left, not moved: leave the queue and book a time instead.
   if v_locked.source = 'walk_in' then
@@ -14225,7 +14226,7 @@ begin
     select * into v_event from public.booking_notification_outbox where id = p_event_id for update;
     if not found or v_event.status <> 'processing' or v_event.lease_token is distinct from p_lease_token
        or v_event.lease_until <= clock_timestamp() then
-        raise exception 'OUTBOX_LEASE_LOST' using errcode = '40001';
+        raise exception 'OUTBOX_LEASE_LOST' using errcode = 'PT409';
     end if;
     if v_event.event_type <> 'return_reminder' then
         raise exception 'INVALID_RETURN_REMINDER_EVENT' using errcode = '22023';
@@ -14713,9 +14714,9 @@ begin
         select * into v_shift from public.staff_shifts where staff_id=p_staff_id and shift_date=p_shift_date for update;
     end if;
     if v_shift.biz_id is distinct from p_biz_id then raise exception using errcode='42501',message='FINANCE_FORBIDDEN'; end if;
-    if v_shift.status<>'open' then raise exception using errcode='40001',message='SHIFT_CLOSED'; end if;
+    if v_shift.status<>'open' then raise exception using errcode='PT409',message='SHIFT_CLOSED'; end if;
     if p_expected_revision is not null and v_shift.ledger_revision<>p_expected_revision then
-        raise exception using errcode='40001',message='SHIFT_STALE';
+        raise exception using errcode='PT409',message='SHIFT_STALE';
     end if;
 
     -- Validate all supplied identities and amounts before any booking/ledger mutation.
@@ -14830,7 +14831,7 @@ begin
                 begin
                     perform public.update_booking_status_with_promotion(v_booking_id,'paid');
                 exception when others then
-                    if sqlstate in ('40001','40P01','55P03','57014') then raise; end if;
+                    if sqlstate in ('PT409','40001','40P01','55P03','57014') then raise; end if;
                     v_settled:=false;
                 end;
                 if v_settled then
@@ -14919,7 +14920,7 @@ begin
     if p_expected_shift_id is not null then
         select shift_date into v_date from public.staff_shifts where id=p_expected_shift_id and staff_id=p_staff_id and biz_id=p_biz_id;
         if not found or (p_shift_date is not null and p_shift_date<>v_date) then
-            raise exception using errcode='40001',message='SHIFT_DATE_MISMATCH';
+            raise exception using errcode='PT409',message='SHIFT_DATE_MISMATCH';
         end if;
         p_shift_date:=v_date;
     else
@@ -14931,16 +14932,16 @@ begin
         if v_shift.biz_id is distinct from p_biz_id then
             raise exception using errcode='42501',message='FINANCE_FORBIDDEN';
         end if;
-        if v_shift.status<>'open' then raise exception using errcode='40001',message='SHIFT_CLOSED'; end if;
+        if v_shift.status<>'open' then raise exception using errcode='PT409',message='SHIFT_CLOSED'; end if;
         if p_expected_shift_id is distinct from v_shift.id or
             p_expected_revision is distinct from v_shift.ledger_revision then
-            raise exception using errcode='40001',message='SHIFT_STALE';
+            raise exception using errcode='PT409',message='SHIFT_STALE';
         end if;
     elsif p_expected_shift_id is not null or p_expected_revision is not null then
-        raise exception using errcode='40001',message='SHIFT_STALE';
+        raise exception using errcode='PT409',message='SHIFT_STALE';
     end if;
     if p_shift_date>v_today or (v_shift.id is null and p_shift_date<>v_today) then
-        raise exception using errcode='40001',message='SHIFT_DATE_REQUIRES_EXISTING_SHIFT';
+        raise exception using errcode='PT409',message='SHIFT_DATE_REQUIRES_EXISTING_SHIFT';
     end if;
     v_result:=public.save_staff_shift_command_internal_v1(
         p_staff_id,p_biz_id,p_shift_date,p_items,p_actor_id,p_allow_create,p_expected_revision);
@@ -16795,7 +16796,7 @@ begin
         if v_result->>'applied'='true' then return v_result; end if;
         -- A failed concurrent package debit is an operational failure, not permission to grant another benefit.
         if v_result->>'reason'='Package visit count race' then
-            raise exception using errcode='40001',message='PACKAGE_CHANGED';
+            raise exception using errcode='PT409',message='PACKAGE_CHANGED';
         end if;
     end if;
     v_result:=public.apply_promotion_to_booking(p_booking_id);

@@ -29,7 +29,7 @@ import { createRequire } from 'node:module';
 import { withSchedulePostgres } from './lib/explicit-schedule-postgres.mjs';
 
 const require = createRequire(import.meta.url);
-const { SUPABASE_DEFAULT_PRIVILEGES, assertLiveFunctions, liveFunctionSql } = require('./lib/live-schema.cjs');
+const { SUPABASE_DEFAULT_PRIVILEGES, assertLiveFunctions, liveFunctionSql, migrationFunctionsWhereExistSql } = require('./lib/live-schema.cjs');
 
 const migration = async (name) => (await readFile(new URL(`../supabase/migrations/${name}`, import.meta.url), 'utf8')).replace(/\r/g, '');
 const id = (n) => `00000000-0000-4000-8000-${String(n).padStart(12, '0')}`;
@@ -135,7 +135,9 @@ insert into public.service_staff(service_id, staff_id) values ('${CUT1}', '${ST1
 insert into public.working_hours(staff_id, biz_id) values ('${ST1}', '${BIZ}'), ('${ST21}', '${BIZ2}'), ('${ST31}', '${BIZ3}');
 `);
     const files = [await migration('20261226090100_return_reminders.sql'), await migration('20261226090200_return_reminders_rpcs.sql'),
-        await migration('20261226090300_return_reminders_review_fixes.sql')];
+        await migration('20261226090300_return_reminders_review_fixes.sql'),
+        // 20261226090600: business refusals are PT409, not 40001 (PostgREST re-runs a 40001 transaction without end).
+        migrationFunctionsWhereExistSql('20261226090600_business_refusals_not_retryable.sql')];
     const migratedAt = await value('select now()::text');
     for (const file of files) await sql(file);
     assert.equal(await value(`select count(*) filter (where return_reminders_enabled and return_reminders_default_days = 30

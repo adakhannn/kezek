@@ -136,6 +136,8 @@ export async function setupFinanceFixture(sql) {
  // 20261226090500: the review fixes (never more free visits than earned, one card-vs-promotion base, a prepaid
  // package first, the revert lock order, the plan gate on type/params/revival of an active promotion).
  await sql(`set check_function_bodies=off;\n${await migration('20261226090500_promotions_review_fixes.sql')}`);
+ // 20261226090600: business refusals raise PT409, not 40001 (PostgREST re-runs a 40001 transaction without end).
+ await applyMigrationFunctionsWhereExist(sql,'20261226090600_business_refusals_not_retryable.sql');
  await sql(`grant usage on schema public,auth to anon,authenticated,service_role;
  grant execute on function auth.uid(),auth.role() to anon,authenticated,service_role;
  grant all on all tables in schema public,auth to service_role;

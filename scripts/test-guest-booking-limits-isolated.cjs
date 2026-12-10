@@ -18,7 +18,7 @@ const { randomUUID } = require('node:crypto');
 const assert = require('node:assert/strict');
 const path = require('node:path');
 const { POSTGRES_IMAGE } = require('./lib/isolated-postgres.cjs');
-const { assertLiveFunctions, installLiveFunction, SUPABASE_DEFAULT_PRIVILEGES } = require('./lib/live-schema.cjs');
+const { applyMigrationFunctionsWhereExist, assertLiveFunctions, installLiveFunction, SUPABASE_DEFAULT_PRIVILEGES } = require('./lib/live-schema.cjs');
 
 const root = path.resolve(__dirname, '..');
 const name = 'kezek-guest-limits-' + randomUUID();
@@ -312,6 +312,8 @@ const book = (input, guest = true, actor = user) => JSON.parse(sql(command(rando
     installLiveFunction(sql, 'private.online_hidden_staff(uuid,uuid)');
     // Walk-in bookings: no ordinary confirm/cancel, no client reschedule (the full-chain walk-in test covers them).
     sql(source('20261213090100_walk_in_queue_notifications.sql'));
+    // 20261226090600: business refusals are PT409, not 40001 (PostgREST re-runs a 40001 transaction without end).
+    applyMigrationFunctionsWhereExist(sql, '20261226090600_business_refusals_not_retryable.sql');
     await assertLiveFunctions(sql, { suite: 'test-guest-booking-limits-isolated.cjs', stubs: {
       'private.billing_launched()': { reason: 'tariffs not launched: the suite has no billing tables (billing_settings)', skip: ['body'] },
       'public.schedule_contains_booking(uuid,uuid,timestamp with time zone,timestamp with time zone)': {

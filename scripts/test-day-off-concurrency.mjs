@@ -26,7 +26,7 @@
 //     legacy-rule master on an absence day still links his branches (CONTRACT §11 #28);
 //   - timing of the claim checks on a 30-master group (printed).
 import assert from 'node:assert/strict';
-import { assertLiveFunctions, liveFunctionSql } from './lib/live-schema.cjs';
+import { applyMigrationFunctionsWhereExist, assertLiveFunctions, liveFunctionSql } from './lib/live-schema.cjs';
 import { withSchedulePostgres } from './lib/explicit-schedule-postgres.mjs';
 import { setupScheduleFixture, migration, id, biz, branch as B1, branch2 as B2, staff as M0, owner, other } from './lib/explicit-schedule-fixture.mjs';
 
@@ -69,6 +69,8 @@ alter table staff_schedule_versions add constraint staff_schedule_versions_staff
     await sql(await migration('20261224090000_staff_day_off.sql'));
     await sql(await migration('20261224090100_staff_day_off_rpcs.sql'));
     await sql(await migration('20261224100000_day_off_perf.sql'));
+    // 20261226090600: business refusals are PT409, not 40001 (PostgREST re-runs a 40001 transaction without end).
+    await applyMigrationFunctionsWhereExist(sql, '20261226090600_business_refusals_not_retryable.sql');
     // The test clock (the chain's private.day_off_now() is now()).
     await sql(`create table private.test_clock(t timestamptz);
 insert into private.test_clock values (null);

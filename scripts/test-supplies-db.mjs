@@ -23,7 +23,7 @@
 //     the date, once per date; inactive branch and notify_reminders off skipped; outbox claim/finish;
 //   - FK cascades on staff, branch and business delete; tenant guards.
 import assert from 'node:assert/strict';
-import { assertLiveFunctions, liveFunctionSql } from './lib/live-schema.cjs';
+import { applyMigrationFunctionsWhereExist, assertLiveFunctions, liveFunctionSql } from './lib/live-schema.cjs';
 import { withSchedulePostgres } from './lib/explicit-schedule-postgres.mjs';
 import { setupScheduleFixture, migration, id, biz, branch as B1, branch2 as B2, owner, other } from './lib/explicit-schedule-fixture.mjs';
 
@@ -56,6 +56,8 @@ alter table staff_branch_assignments add constraint staff_branch_assignments_sta
     await sql(liveFunctionSql('private.day_off_manager_ids(uuid)'));
     await sql(await migration('20261225090000_supplies.sql'));
     await sql(await migration('20261225090100_supplies_rpcs.sql'));
+    // 20261226090600: business refusals are PT409, not 40001 (PostgREST re-runs a 40001 transaction without end).
+    await applyMigrationFunctionsWhereExist(sql, '20261226090600_business_refusals_not_retryable.sql');
     await sql(`create table private.test_clock(t timestamptz);
 insert into private.test_clock values ('2099-03-10 12:00+06');
 create or replace function private.supply_now() returns timestamptz
@@ -578,7 +580,7 @@ commit;`);
     assert.equal(await count('supply_notification_outbox', `status = 'pending'`), 1, 'a row being sent is not appended to');
     assert.ok(Number(await value(`select extract(epoch from next_attempt_at - now()) from supply_notification_outbox where status = 'pending'`)) > 3500,
         'the next one waits an hour after the one being sent');
-    await assert.rejects(sql(`\\set VERBOSITY verbose\nset role service_role; select finish_supply_notification('${claimed[0].id}','${id(555)}','sent',null,'{}');`), /40001: OUTBOX_LEASE_LOST/);
+    await assert.rejects(sql(`\\set VERBOSITY verbose\nset role service_role; select finish_supply_notification('${claimed[0].id}','${id(555)}','sent',null,'{}');`), /PT409: OUTBOX_LEASE_LOST/);
     assert.equal(await value(`set role service_role; select finish_supply_notification('${claimed[0].id}','${claimed[0].lease_token}','retry','x','{}')`), 'pending');
     assert.equal(await count('supply_notification_outbox', `status = 'pending'`), 2, 'a retried row and a new one may both wait');
     // A row that reached some recipients and waits for a retry is never appended to: those recipients would

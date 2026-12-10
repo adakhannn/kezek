@@ -5,7 +5,7 @@ import { spawn } from 'node:child_process';
 import { setupFinanceFixture, ids, day, asActor, migration } from './lib/finance-transaction-fixture.mjs';
 import { race as raceSessions } from './lib/finance-race.mjs';
 import { POSTGRES_IMAGE } from './lib/isolated-postgres.cjs';
-import { assertLiveFunctions } from './lib/live-schema.cjs';
+import { applyMigrationFunctionsWhereExist, assertLiveFunctions } from './lib/live-schema.cjs';
 const container=`kezek-finance-test-${randomUUID()}`;
 function docker(args,input='') {
  return new Promise((resolve,reject)=>{
@@ -123,7 +123,8 @@ try {
  await race(`select id from staff where id='${ids.staff}' for update`,close(revision),/55P03: canceling statement due to lock timeout/,{holdSeconds:3,loserIdentity:`\\set VERBOSITY verbose\n${asActor()}`});
  assert.equal(await rev(),revision);
  assert.equal(await sql(`select status from staff_shifts where id='${ids.shift}'`),'open');
- await race(close(revision),save(),/SHIFT_CLOSED/);
+ // A business refusal is PT409, never 40001: PostgREST re-runs a 40001 transaction without end (20261226090600).
+ await race(close(revision),save(),/PT409: SHIFT_CLOSED/,{loserIdentity:`\\set VERBOSITY verbose\n${asActor()}`});
  await sql(`${asActor()} ${close(revision)};`);
  assert.equal(await sql(`select shifts_count from staff_shift_aggregates where period_type='day'`),'1');
  // The close settled the booking and used one package visit, at the price the save showed.
@@ -474,6 +475,7 @@ try {
  // Its functions are superseded by the promotions fix pack (20261226090400, 20261226090500): restore the chain's end state.
  await sql(`set check_function_bodies=off;\n${await migration('20261226090400_promotions_fix_pack.sql')}`);
  await sql(`set check_function_bodies=off;\n${await migration('20261226090500_promotions_review_fixes.sql')}`);
+ await applyMigrationFunctionsWhereExist(sql,'20261226090600_business_refusals_not_retryable.sql');
  assert.equal(await sql(`select string_agg(payment_method,',' order by id) from staff_shift_items where id in ('${ids.item}','${rA}')`),'cash,package');
  console.log('PASS data fix: discount-card lines are cash, prepaid visits stay package');
  // The outbox gives up on a row whose worker crashed during the last attempt (P2-3).

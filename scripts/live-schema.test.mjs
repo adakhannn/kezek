@@ -114,3 +114,16 @@ test('a migration of function redefinitions applies only to the functions the su
     // A migration that drops or creates anything else does not qualify.
     assert.throws(() => migrationFunctionsWhereExistSql('20261125100100_booking_receipt_time_zone.sql'), /only create or replace function blocks/);
 });
+
+// PostgREST (the v13 line on Supabase) re-runs a transaction that fails with 40001 again and again, so a
+// function that raised 40001 as a business refusal hung the request and held a connection (mark-attendance,
+// 10 Dec 2026). Business refusals raise PT409 (20261226090600, apps/web/src/lib/sqlConflict.ts).
+test('no function of the chain raises 40001 or 40P01 itself', () => {
+    const text = fs.readFileSync(new URL('../supabase/generated/function-definitions.sql', import.meta.url), 'utf8').replace(/\r\n/g, '\n');
+    const raises = /errcode\s*=\s*'(40001|40P01|serialization_failure|deadlock_detected)'|raise\s+(?:exception\s+)?(serialization_failure|deadlock_detected)\b/i;
+    const offenders = text.split(/^-- signature: /m).slice(1)
+        .filter((block) => raises.test(block))
+        .map((block) => block.slice(0, block.indexOf('\n')));
+    assert.deepEqual(offenders, []);
+    assert.ok(text.includes("errcode='PT409',message='BOOKING_FINANCIAL_REVIEW_REQUIRED'"));
+});

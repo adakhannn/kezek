@@ -1850,7 +1850,7 @@
     },
     "private.supply_current_round(uuid,uuid,boolean,uuid)": {
       "arguments": "p_biz uuid, p_branch uuid, p_create boolean, p_actor uuid",
-      "body": "24acc578bb09f74a680dc35b54892968",
+      "body": "195dd87db9324427abfb8606c1e061df",
       "config": [
         "search_path=pg_catalog, public"
       ],
@@ -2630,7 +2630,7 @@
     },
     "public._assert_booking_transition_access(uuid)": {
       "arguments": "p_booking_id uuid",
-      "body": "7414181d76b39c5f0ea6a1cc379d1cd3",
+      "body": "d62c5ce552b7e2b0abc8e7293b2d970f",
       "config": [
         "search_path=public, pg_temp"
       ],
@@ -2890,7 +2890,7 @@
     },
     "public.adjust_closed_shift_hours_command(uuid,uuid,uuid,bigint,numeric,jsonb)": {
       "arguments": "p_shift_id uuid, p_biz_id uuid, p_actor_id uuid, p_expected_revision bigint, p_hours_worked numeric, p_calculation jsonb",
-      "body": "5f685bce105f0dfe47cf0c2d83416602",
+      "body": "6df1909a617e4a7018fa286f36a79d53",
       "config": [
         "lock_timeout=5s",
         "search_path=pg_catalog, public"
@@ -3211,7 +3211,7 @@
     },
     "public.begin_booking_notification_delivery(uuid,uuid,text)": {
       "arguments": "p_event_id uuid, p_lease_token uuid, p_delivery_key text",
-      "body": "f665afd587ea8f367e7b9051e6670ce3",
+      "body": "13759f394bd929746fc49e0f7bc56aa3",
       "config": [
         "search_path=public, pg_temp"
       ],
@@ -4184,7 +4184,7 @@
     },
     "public.close_staff_shift_command(uuid,uuid,bigint,jsonb,jsonb)": {
       "arguments": "p_shift_id uuid, p_actor_id uuid, p_expected_revision bigint, p_expected_settings jsonb, p_calculation jsonb",
-      "body": "08d76fb5a907131d061d202f4507df57",
+      "body": "e324e04653f0343ddff8ff0485c36a72",
       "config": [
         "lock_timeout=2s",
         "search_path=pg_catalog, public",
@@ -4634,7 +4634,7 @@
     },
     "public.defer_review_request_quiet_hours(uuid,uuid)": {
       "arguments": "p_event_id uuid, p_lease_token uuid",
-      "body": "46ea812530e596bf3f776f10f953576d",
+      "body": "c67154b1a252d17df75fb70172260233",
       "config": [
         "search_path=pg_catalog, public"
       ],
@@ -4917,7 +4917,7 @@
     },
     "public.fail_booking_notification_delivery(uuid,uuid,text,text,text)": {
       "arguments": "p_event_id uuid, p_lease_token uuid, p_delivery_key text, p_outcome text, p_error_code text",
-      "body": "28a739c5e88d3a437e53a975668b9865",
+      "body": "09d286c6deb0a9b96c03f96bb530215f",
       "config": [
         "search_path=public, pg_temp"
       ],
@@ -5140,7 +5140,7 @@
     },
     "public.finish_booking_notification(uuid,uuid,text,text,integer)": {
       "arguments": "p_event_id uuid, p_lease_token uuid, p_outcome text, p_error_code text DEFAULT NULL::text, p_retry_after_seconds integer DEFAULT 0",
-      "body": "9ed719c59d384bbaec97f6023f408d5e",
+      "body": "e840c8553c4452949461b22aa54f9261",
       "config": [
         "search_path=public, pg_temp"
       ],
@@ -5160,7 +5160,7 @@
     },
     "public.finish_cron_execution(uuid,text,integer,text)": {
       "arguments": "p_id uuid, p_outcome text, p_http_status integer, p_error_code text DEFAULT NULL::text",
-      "body": "c858eb0a4fb62fbec722c63fc06c3423",
+      "body": "0a014a2253d8319d5399f53466f2d6fd",
       "config": [
         "search_path=pg_catalog, public"
       ],
@@ -5180,7 +5180,7 @@
     },
     "public.finish_day_off_notification(uuid,uuid,text,text,uuid[])": {
       "arguments": "p_id uuid, p_lease_token uuid, p_outcome text, p_error text DEFAULT NULL::text, p_sent_user_ids uuid[] DEFAULT '{}'::uuid[]",
-      "body": "23f229f6883c3de0447deea86f932d0e",
+      "body": "92f6d8205a397ad1edb06822d5f65b03",
       "config": [
         "lock_timeout=5s",
         "search_path=pg_catalog, public"
@@ -5201,7 +5201,7 @@
     },
     "public.finish_shift_notification(uuid,uuid,text,text,uuid[])": {
       "arguments": "p_id uuid, p_lease_token uuid, p_outcome text, p_error text DEFAULT NULL::text, p_sent_user_ids uuid[] DEFAULT '{}'::uuid[]",
-      "body": "bb39924c9022203ec9c736bcb62553de",
+      "body": "caed69b5f08fe93227565196a4716763",
       "config": [
         "search_path=pg_catalog, public"
       ],
@@ -5221,7 +5221,7 @@
     },
     "public.finish_supply_notification(uuid,uuid,text,text,uuid[])": {
       "arguments": "p_id uuid, p_lease_token uuid, p_outcome text, p_error text DEFAULT NULL::text, p_sent_user_ids uuid[] DEFAULT '{}'::uuid[]",
-      "body": "2ca44f06a95321917151a52185b7044b",
+      "body": "603e12d40681619e884bc1783c8b7a0a",
       "config": [
         "lock_timeout=5s",
         "search_path=pg_catalog, public"
@@ -5959,7 +5959,7 @@
     },
     "public.lock_shift_for_item_write()": {
       "arguments": "",
-      "body": "bcefa22ec5383d13730a662e1d7c92b6",
+      "body": "d81cb133e8c6532e921f3717ec7cbebb",
       "config": [
         "search_path=pg_catalog, public"
       ],
@@ -6113,7 +6113,7 @@
     },
     "public.mark_booking_attendance_command(uuid,uuid,uuid,boolean)": {
       "arguments": "p_booking_id uuid, p_biz_id uuid, p_actor_id uuid, p_attended boolean",
-      "body": "246a79a6443b754ba955c2ecfbba71b2",
+      "body": "fd2feb618618d38bdb31c95d9256c3d7",
       "config": [
         "lock_timeout=5s",
         "search_path=pg_catalog, public"
@@ -6214,7 +6214,7 @@
     },
     "public.open_staff_shift_safe(uuid,uuid,uuid,date,timestamp with time zone,timestamp with time zone,integer,double precision,double precision,double precision)": {
       "arguments": "p_staff_id uuid, p_biz_id uuid, p_branch_id uuid, p_shift_date date, p_opened_at timestamp with time zone, p_expected_start timestamp with time zone DEFAULT NULL::timestamp with time zone, p_late_minutes integer DEFAULT 0, p_lat double precision DEFAULT NULL::double precision, p_lon double precision DEFAULT NULL::double precision, p_accuracy_m double precision DEFAULT NULL::double precision",
-      "body": "73bc2e92a5509c116ed1fbf469fb7518",
+      "body": "76bbc23f5a23b40d7f2fcf1085839c06",
       "config": [
         "search_path=pg_catalog, public"
       ],
@@ -6274,7 +6274,7 @@
     },
     "public.prepare_booking_notification_deliveries(uuid,uuid,jsonb)": {
       "arguments": "p_event_id uuid, p_lease_token uuid, p_deliveries jsonb",
-      "body": "fdbfb7308300e18c301e8e94c220309f",
+      "body": "ce08f20b021c732277a169584280407a",
       "config": [
         "search_path=public, pg_temp"
       ],
@@ -6554,7 +6554,7 @@
     },
     "public.read_booking_notification_deliveries(uuid,uuid)": {
       "arguments": "p_event_id uuid, p_lease_token uuid",
-      "body": "9ad8440e6023737629d079642213c0af",
+      "body": "ceefc3d50ebce5b0f514857b0974f553",
       "config": [
         "search_path=public, pg_temp"
       ],
@@ -7073,7 +7073,7 @@
     },
     "public.record_booking_notification_delivery(uuid,uuid,text,text)": {
       "arguments": "p_event_id uuid, p_lease_token uuid, p_delivery_key text, p_provider_id text DEFAULT NULL::text",
-      "body": "3c60a736ca8d7ec9152b9e3cc0293b7f",
+      "body": "29b610d429f57b5586ee3ec708ebb7c0",
       "config": [
         "search_path=public, pg_temp"
       ],
@@ -7113,7 +7113,7 @@
     },
     "public.record_staff_payout(uuid,uuid,uuid,text,numeric,text,text,timestamp with time zone,uuid,uuid)": {
       "arguments": "p_biz_id uuid, p_actor_id uuid, p_staff_id uuid, p_kind text, p_amount numeric, p_method text, p_reason text DEFAULT NULL::text, p_paid_at timestamp with time zone DEFAULT NULL::timestamp with time zone, p_branch_id uuid DEFAULT NULL::uuid, p_request_id uuid DEFAULT NULL::uuid",
-      "body": "73560baf5f9e7bfc2d8bfa9712bf1855",
+      "body": "7c5ac545e580512a0a36cf71c1aef21f",
       "config": [
         "lock_timeout=5s",
         "search_path=pg_catalog, public"
@@ -7399,7 +7399,7 @@
     },
     "public.reschedule_booking_request(uuid,uuid,timestamp with time zone,uuid)": {
       "arguments": "p_request_id uuid, p_booking_id uuid, p_new_start timestamp with time zone, p_actor_id uuid",
-      "body": "349ea271aa6205f6b35c46df62d84883",
+      "body": "0b86a2236a5d5a6e6219b80b5700b598",
       "config": [
         "lock_timeout=5s",
         "search_path=public, pg_temp"
@@ -7498,7 +7498,7 @@
     },
     "public.return_reminder_check(uuid,uuid)": {
       "arguments": "p_event_id uuid, p_lease_token uuid",
-      "body": "2ba00f6fef0f2644a8a76531450a0f2f",
+      "body": "085d8e5b4799ce2892dd6f8d8d7ae526",
       "config": [
         "search_path=pg_catalog, public"
       ],
@@ -7778,7 +7778,7 @@
     },
     "public.save_staff_shift_command(uuid,uuid,date,jsonb,uuid,boolean,bigint,uuid)": {
       "arguments": "p_staff_id uuid, p_biz_id uuid, p_shift_date date, p_items jsonb, p_actor_id uuid DEFAULT NULL::uuid, p_allow_create boolean DEFAULT false, p_expected_revision bigint DEFAULT NULL::bigint, p_expected_shift_id uuid DEFAULT NULL::uuid",
-      "body": "112c77a22fb2278556523e9acc712c1e",
+      "body": "9afb8d45d073e9acdbc1d1ca39d90e71",
       "config": [
         "search_path=pg_catalog, public"
       ],
@@ -7798,7 +7798,7 @@
     },
     "public.save_staff_shift_command_internal_v1(uuid,uuid,date,jsonb,uuid,boolean,bigint)": {
       "arguments": "p_staff_id uuid, p_biz_id uuid, p_shift_date date, p_items jsonb, p_actor_id uuid DEFAULT NULL::uuid, p_allow_create boolean DEFAULT false, p_expected_revision bigint DEFAULT NULL::bigint",
-      "body": "ad9dc28421f2234f0d6cc575354c9578",
+      "body": "2831fec77107a2154552b85f9b0a592e",
       "config": [
         "search_path=pg_catalog, public"
       ],
@@ -8769,7 +8769,7 @@
     },
     "public.update_booking_status_with_promotion(uuid,public.booking_status)": {
       "arguments": "p_booking_id uuid, p_new_status public.booking_status",
-      "body": "0a19b428bf5e8e66b3adc537b3737c9e",
+      "body": "ca2587cdd58125bb5fcc75383021cfb3",
       "config": [
         "search_path=pg_catalog, public"
       ],

@@ -44,6 +44,8 @@ try {
  await assert.rejects(call(command(await make('future','confirmed',true))),/BOOKING_NOT_IN_PAST/);
  const ledger=await make('ledger-inconsistent');await sql(asActor()+"insert into staff_shift_items(shift_id,booking_id,service_amount,consumables_amount) values('"+ids.shift+"','"+ledger+"',1000,0)");
  await assert.rejects(call(command(ledger)),/BOOKING_FINANCIAL_REVIEW_REQUIRED/);await assert.rejects(call(command(ledger,ids.biz,ids.owner,false)),/BOOKING_FINANCIAL_REVIEW_REQUIRED/);
+ // The refusal is PT409, not 40001: PostgREST re-ran a 40001 transaction without end and the request hung (20261226090600).
+ for(const attended of [true,false]) await assert.rejects(sql('\\set VERBOSITY verbose\n'+asActor()+command(ledger,ids.biz,ids.owner,attended)),/PT409: BOOKING_FINANCIAL_REVIEW_REQUIRED/);
  const rollback=await make('rollback');
  await sql("create function attendance_test_failure() returns trigger language plpgsql as $$begin if new.booking_id='"+rollback+"' then raise exception 'SYNTHETIC_DEBIT_FAILURE'; end if; return new; end$$; create trigger attendance_test_failure before insert on client_visit_package_uses for each row execute function attendance_test_failure();");
  await assert.rejects(call(command(rollback)),/SYNTHETIC_DEBIT_FAILURE/);

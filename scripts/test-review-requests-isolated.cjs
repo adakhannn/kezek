@@ -16,7 +16,7 @@ const { randomUUID, randomBytes } = require('node:crypto');
 const assert = require('node:assert/strict');
 const path = require('node:path');
 const { POSTGRES_IMAGE } = require('./lib/isolated-postgres.cjs');
-const { assertLiveFunctions, installLiveFunction, SUPABASE_DEFAULT_PRIVILEGES } = require('./lib/live-schema.cjs');
+const { applyMigrationFunctionsWhereExist, assertLiveFunctions, installLiveFunction, SUPABASE_DEFAULT_PRIVILEGES } = require('./lib/live-schema.cjs');
 
 const root = path.resolve(__dirname, '..');
 const migration = file => readFileSync(path.join(root, 'supabase/migrations', file), 'utf8');
@@ -103,6 +103,8 @@ grant select, insert, update on public.reviews to authenticated;
         // ---- 20261212090000: guest reviews ----
         sql(migration('20261212090000_guest_reviews.sql'));
         sql(migration('20261212090100_review_requests.sql'));
+        // 20261226090600: business refusals are PT409, not 40001 (PostgREST re-runs a 40001 transaction without end).
+        applyMigrationFunctionsWhereExist(sql, '20261226090600_business_refusals_not_retryable.sql');
 
         sql(`insert into auth.users(id) values ('${OWNER1}'), ('${OWNER2}'), ('${MASTER_USER}'), ('${MANAGER}');
             insert into public.businesses(id, name, tz, owner_id) values ('${B1}', 'Barber <Osh>', 'Asia/Bishkek', '${OWNER1}'), ('${B2}', 'Second', 'Europe/Moscow', '${OWNER2}');
@@ -494,6 +496,7 @@ grant select, insert, update on public.reviews to authenticated;
         const before = state();
         sql(migration('20261212090000_guest_reviews.sql'));
         sql(migration('20261212090100_review_requests.sql'));
+        applyMigrationFunctionsWhereExist(sql, '20261226090600_business_refusals_not_retryable.sql');
         assert.equal(state(), before);
         assert.equal(sql("select count(*) from pg_trigger where tgname like 'bookings_enqueue_review_request%';"), '2');
         assert.equal(sql("select count(*) from pg_trigger where tgname = 'booking_notification_outbox_redact_review_links';"), '1');

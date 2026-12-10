@@ -5,7 +5,7 @@ const path=require('node:path');
 const {spawn}=require('node:child_process');
 const {randomUUID}=require('node:crypto');
 const { POSTGRES_IMAGE } = require('./lib/isolated-postgres.cjs');
-const { assertLiveFunctions } = require('./lib/live-schema.cjs');
+const { applyMigrationFunctionsWhereExist, assertLiveFunctions } = require('./lib/live-schema.cjs');
 const container=`kezek-cron-test-${randomUUID()}`;
 const docker=(args,input='')=>new Promise((resolve,reject)=>{
  const child=spawn('docker',args,{windowsHide:true});let out='',err='';
@@ -23,6 +23,8 @@ let created=false;
   assert.ok(ready,'PostgreSQL did not start');
   await sql('create role anon; create role authenticated; create role service_role;');
   await sql(fs.readFileSync(path.join(__dirname,'../supabase/migrations/20261110113500_cron_execution_tracking.sql'),'utf8'));
+  // 20261226090600: the refusal is PT409, not 40001 (PostgREST re-runs a 40001 transaction without end).
+  await applyMigrationFunctionsWhereExist(sql,'20261226090600_business_refusals_not_retryable.sql');
   const id=randomUUID(),second=randomUUID();
   await Promise.all(Array.from({length:8},()=>sql(`set role service_role; select start_cron_execution('${id}','close-shifts');`)));
   assert.equal(await sql('select count(*) from cron_executions'),'1');
@@ -30,7 +32,7 @@ let created=false;
   await sql(`set role service_role; select finish_cron_execution('${id}','failed',500,'handler_failed'); select finish_cron_execution('${id}','failed',500,'handler_failed');`);
   const health=JSON.parse(await sql('set role service_role; select read_cron_execution_health();'));
   assert.equal(health.length,1);assert.ok(health[0].last_success_at);assert.ok(health[0].last_failure_at);assert.equal(health[0].running_count,0);
-  await assert.rejects(sql(`set role service_role; select finish_cron_execution('${id}','succeeded',200);`),/CRON_EXECUTION_ALREADY_FINISHED/);
+  await assert.rejects(sql(`\\set VERBOSITY verbose\nset role service_role; select finish_cron_execution('${id}','succeeded',200);`),/PT409: CRON_EXECUTION_ALREADY_FINISHED/);
   await assert.rejects(sql(`set role service_role; select start_cron_execution('${id}','data-retention');`),/CRON_EXECUTION_CONFLICT/);
   await assert.rejects(sql(`set role service_role; select finish_cron_execution('${second}','succeeded',500);`),/CRON_EXECUTION_INVALID/);
   await assert.rejects(sql(`set role authenticated; select start_cron_execution('${randomUUID()}','close-shifts');`),/permission denied/);
