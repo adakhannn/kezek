@@ -17,7 +17,7 @@ import { withManagerContext } from '@/lib/withManagerContext';
 
 export type RevertedPromotion = { bookingId: string; restoredAmount: number; shiftId: string | null };
 
-type Failure = { status: 400 | 403 | 404 | 500; error: 'validation' | 'forbidden' | 'not_found' | 'internal'; message: string; code?: string };
+type Failure = { status: 400 | 403 | 404 | 409 | 500; error: 'validation' | 'forbidden' | 'not_found' | 'conflict' | 'internal'; message: string; code?: string };
 type Result<T> = { ok: true; data: T } | ({ ok: false } & Failure);
 
 export function mapPromotionRevertError(error: { code?: string; message?: string } | null): Failure {
@@ -30,6 +30,11 @@ export function mapPromotionRevertError(error: { code?: string; message?: string
     }
     if (message.includes('PROMOTION_NOT_APPLIED')) {
         return { status: 404, error: 'not_found', message: serverStaffRu['server.staff.promotionNotApplied'], code: 'promotion_not_applied' };
+    }
+    // A deadlock, a serialization failure or a lock wait against a save or close of the same shift: nothing
+    // changed, the same request can simply be sent again (20261226090500 also takes the save/close lock order).
+    if (error?.code === '40P01' || error?.code === '40001' || error?.code === '55P03') {
+        return { status: 409, error: 'conflict', message: serverStaffRu['server.staff.promotionRevertRetry'], code: 'promotion_revert_retry' };
     }
     if (error?.code === '42501' || message.includes('FINANCE_FORBIDDEN')) {
         return { status: 403, error: 'forbidden', message: serverStaffRu['server.staff.promotionRevertForbidden'] };

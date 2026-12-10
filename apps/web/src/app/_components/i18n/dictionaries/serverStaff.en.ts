@@ -215,5 +215,6 @@ export const serverStaffEn = {
     'server.staff.promotionRevertShiftClosed': 'The visit is already counted in a closed shift; reopen the shift first.',
     'server.staff.promotionRevertForbidden': 'Only the business owner and managers can undo promotions',
     'server.staff.promotionRevertFailed': 'Could not undo the promotion',
+    'server.staff.promotionRevertRetry': 'The shift is being saved or closed right now. Please try again.',
     'server.staff.shiftPricingChanged': 'The booking price has changed. Check the amount and close again.',
 } as const;

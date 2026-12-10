@@ -215,5 +215,6 @@ export const serverStaffRu = {
     'server.staff.promotionRevertShiftClosed': 'Визит уже учтён в закрытой смене — сначала переоткройте смену.',
     'server.staff.promotionRevertForbidden': 'Отменять акции могут владелец и менеджеры бизнеса',
     'server.staff.promotionRevertFailed': 'Не удалось отменить акцию',
+    'server.staff.promotionRevertRetry': 'Смена сейчас сохраняется или закрывается. Попробуйте ещё раз.',
     'server.staff.shiftPricingChanged': 'Цена по записи изменилась — проверьте сумму и закройте снова.',
 } as const;

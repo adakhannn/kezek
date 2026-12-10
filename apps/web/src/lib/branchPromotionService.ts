@@ -1,3 +1,4 @@
+import { businessLocalDate } from '@shared-client/promotions';
 import type { SupabaseClient } from '@supabase/supabase-js';
 
 import { serverBookingRu } from '@/app/_components/i18n/dictionaries/serverBooking.ru';
@@ -33,12 +34,12 @@ export async function updateBranchPromotion<R>({
     promotionId: string;
     bizId: string;
     body: unknown;
-    /** R8: called only when the update switches the promotion on or changes its type or params. */
+    /** R8: called only when the update switches the promotion on, changes its type or params, or revives it by dates (N10). */
     planDenial?: () => Promise<R | null>;
 }): Promise<Failure | PlanDenied<R> | Success<{ promotion: Record<string, unknown> }>> {
     const { data: promotion, error: promotionError } = await admin
         .from('branch_promotions')
-        .select('id, branch_id, biz_id, promotion_type, params, is_active, valid_from, valid_to')
+        .select('id, branch_id, biz_id, promotion_type, params, is_active, valid_from, valid_to, businesses(tz)')
         .eq('id', promotionId)
         .eq('branch_id', branchId)
         .eq('biz_id', bizId)
@@ -59,7 +60,9 @@ export async function updateBranchPromotion<R>({
     if (!validation.ok) return validation;
     const { write } = validation;
 
-    if (planDenial && promotionUpdateNeedsPlan(write, current)) {
+    // N10: dates are compared with the business-local today, as the database compares them.
+    const businessTz = (promotion as { businesses?: { tz?: string | null } | null }).businesses?.tz ?? null;
+    if (planDenial && promotionUpdateNeedsPlan(write, current, businessLocalDate(businessTz))) {
         const denied = await planDenial();
         if (denied) return { ok: false, denied };
     }

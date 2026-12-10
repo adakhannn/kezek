@@ -123,6 +123,6 @@ export function businessLocalDate(timeZone: string | null | undefined, at: Date 
 
 /** Machine code of the revert command's errors (POST …/bookings/[id]/promotion/revert). */
 export const PROMOTION_REVERT_ERROR_CODES = [
-    'promotion_not_applied', 'promotion_revert_shift_closed', 'promotion_revert_reason_required',
+    'promotion_not_applied', 'promotion_revert_shift_closed', 'promotion_revert_reason_required', 'promotion_revert_retry',
 ] as const;
 export type PromotionRevertErrorCode = (typeof PROMOTION_REVERT_ERROR_CODES)[number];

@@ -34,6 +34,12 @@ describe('promotionRevertService (R7)', () => {
             status: 400, code: 'promotion_revert_shift_closed', message: 'Визит уже учтён в закрытой смене — сначала переоткройте смену.' });
         expect(mapPromotionRevertError({ message: 'PROMOTION_NOT_APPLIED' })).toMatchObject({ status: 404, code: 'promotion_not_applied' });
         expect(mapPromotionRevertError({ code: '42501', message: 'FINANCE_FORBIDDEN' })).toMatchObject({ status: 403, error: 'forbidden' });
+        // S2: a deadlock or lock conflict with a save/close of the same shift is a retryable 409, not a 500.
+        for (const code of ['40P01', '40001', '55P03']) {
+            expect(mapPromotionRevertError({ code, message: 'deadlock detected' })).toEqual({
+                status: 409, error: 'conflict', code: 'promotion_revert_retry',
+                message: 'Смена сейчас сохраняется или закрывается. Попробуйте ещё раз.' });
+        }
         expect(mapPromotionRevertError({ message: 'relation "x" does not exist' })).toEqual({
             status: 500, error: 'internal', message: 'Не удалось отменить акцию' });
     });
@@ -52,5 +58,10 @@ describe('promotionRevertService (R7)', () => {
         const closed = await runRevertPromotionUseHttp(new Request('http://localhost/x', { method: 'POST', body: JSON.stringify({ reason: 'Не та скидка' }) }), {});
         expect(closed.status).toBe(400);
         expect(await closed.json()).toMatchObject({ error: 'validation', details: { code: 'promotion_revert_shift_closed' } });
+
+        rpc.mockResolvedValue({ data: null, error: { code: '40P01', message: 'deadlock detected' } });
+        const retry = await runRevertPromotionUseHttp(new Request('http://localhost/x', { method: 'POST', body: JSON.stringify({ reason: 'Не та скидка' }) }), {});
+        expect(retry.status).toBe(409);
+        expect(await retry.json()).toMatchObject({ error: 'conflict', details: { code: 'promotion_revert_retry' } });
     });
 });

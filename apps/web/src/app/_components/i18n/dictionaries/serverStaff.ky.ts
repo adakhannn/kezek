@@ -215,5 +215,6 @@ export const serverStaffKy = {
     'server.staff.promotionRevertShiftClosed': 'Келүү жабык сменада эсептелген — адегенде сменаны кайра ачыңыз.',
     'server.staff.promotionRevertForbidden': 'Акцияларды бизнестин ээси жана менеджерлери гана жокко чыгара алат',
     'server.staff.promotionRevertFailed': 'Акцияны жокко чыгаруу мүмкүн болгон жок',
+    'server.staff.promotionRevertRetry': 'Смена азыр сакталып же жабылып жатат. Кайра аракет кылыңыз.',
     'server.staff.shiftPricingChanged': 'Жазылуунун баасы өзгөрдү — сумманы текшерип, кайра жабыңыз.',
 } as const;

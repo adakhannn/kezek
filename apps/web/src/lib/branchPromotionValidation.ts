@@ -6,6 +6,7 @@
  */
 import {
     PROMOTION_PARAM_KEY,
+    isPromotionValidOnDay,
     isSupportedPromotionType,
     validatePromotionTypeParams,
     type SupportedPromotionType,
@@ -155,13 +156,23 @@ export function validatePromotionWrite(
 }
 
 /**
- * R8: an update needs the plan feature when it switches the promotion on or changes its type or params.
- * Switching off, deleting and editing texts or dates never do.
+ * R8: an update needs the plan feature when it switches the promotion on or changes its type or params, or
+ * (N10, `today` = the business-local day) gives an active promotion dates that bring it back into its window:
+ * an ended or not yet started promotion becoming live again. Switching off, deleting, editing texts and other
+ * date edits never do. The database trigger enforce_plan_feature_promotions applies the same rule to direct
+ * client writes (20261226090500).
  */
-export function promotionUpdateNeedsPlan(write: PromotionWrite, current: PromotionRowLike): boolean {
+export function promotionUpdateNeedsPlan(write: PromotionWrite, current: PromotionRowLike, today: string | null = null): boolean {
     if (write.is_active === true && !current.is_active) return true;
     if (write.promotion_type !== undefined && write.promotion_type !== current.promotion_type) return true;
     if (write.params !== undefined && JSON.stringify(write.params) !== JSON.stringify(normalizedParams(current))) return true;
+    if (today && current.is_active && write.is_active !== false && (write.valid_from !== undefined || write.valid_to !== undefined)) {
+        const next = {
+            valid_from: write.valid_from !== undefined ? write.valid_from : current.valid_from,
+            valid_to: write.valid_to !== undefined ? write.valid_to : current.valid_to,
+        };
+        if (!isPromotionValidOnDay(current, today) && isPromotionValidOnDay(next, today)) return true;
+    }
     return false;
 }
 

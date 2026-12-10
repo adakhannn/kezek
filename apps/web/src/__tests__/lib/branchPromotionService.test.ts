@@ -82,6 +82,23 @@ describe('branchPromotionService', () => {
         expect(planDenial).toHaveBeenCalledTimes(2);
     });
 
+    test('N10: dates that bring an ended active promotion back into its window pass the plan gate', async () => {
+        const denied = { status: 403 };
+        const planDenial = jest.fn().mockResolvedValue(denied);
+        const ended = { ...freeRow, valid_to: '2000-01-01', businesses: { tz: 'Asia/Bishkek' } };
+        admin.from.mockReturnValueOnce(readChain(ended));
+        expect(await call(ended, { valid_to: null }, planDenial)).toEqual({ ok: false, denied });
+        admin.from.mockReturnValueOnce(readChain(ended));
+        expect(await call(ended, { valid_from: '1999-01-01', valid_to: '2999-01-01' }, planDenial)).toEqual({ ok: false, denied });
+        expect(planDenial).toHaveBeenCalledTimes(2);
+        // Still ended, or switched off at the same time: no plan needed.
+        admin.from.mockReturnValueOnce(readChain(ended)).mockReturnValueOnce(updateChain({ id: 'promo-1' }));
+        expect(await call(ended, { valid_to: '2001-01-01' }, planDenial)).toMatchObject({ ok: true });
+        admin.from.mockReturnValueOnce(readChain(ended)).mockReturnValueOnce(updateChain({ id: 'promo-1' }));
+        expect(await call(ended, { valid_to: null, is_active: false }, planDenial)).toMatchObject({ ok: true });
+        expect(planDenial).toHaveBeenCalledTimes(2);
+    });
+
     test('updates promotion when payload is valid', async () => {
         const update = jest.fn().mockReturnThis();
         admin.from
