@@ -2568,16 +2568,29 @@ export type Database = {
             "client_visit_packages": {
                 Row: {
                     "branch_id": string | null;
+                    "branch_ids": (string)[] | null;
+                    "cancel_reason": string | null;
+                    "cancel_request_id": string | null;
+                    "cancelled_at": string | null;
+                    "cancelled_by": string | null;
                     "client_id": string | null;
                     "client_name": string | null;
                     "created_at": string;
+                    "discount_type": Database["public"]['Enums']["visit_package_discount_type"];
+                    "discount_value": number;
                     "id": string;
+                    "kind": string;
                     "payment_method": string | null;
                     "plan_id": string;
+                    "plan_name_en": string | null;
+                    "plan_name_ky": string | null;
+                    "plan_name_ru": string;
                     "purchased_at": string;
+                    "refund_amount": number | null;
                     "remaining_visits": number;
                     "request_id": string | null;
                     "sale_price": number | null;
+                    "service_id": string | null;
                     "sold_by": string | null;
                     "valid_until": string;
                     "visits_total": number | null;
@@ -2585,32 +2598,58 @@ export type Database = {
                 ComputedFields: never;
                 Insert: {
                     "branch_id"?: string | null;
+                    "branch_ids"?: (string)[] | null;
+                    "cancel_reason"?: string | null;
+                    "cancel_request_id"?: string | null;
+                    "cancelled_at"?: string | null;
+                    "cancelled_by"?: string | null;
                     "client_id"?: string | null;
                     "client_name"?: string | null;
                     "created_at"?: string;
+                    "discount_type": Database["public"]['Enums']["visit_package_discount_type"];
+                    "discount_value": number;
                     "id"?: string;
+                    "kind": string;
                     "payment_method"?: string | null;
                     "plan_id": string;
+                    "plan_name_en"?: string | null;
+                    "plan_name_ky"?: string | null;
+                    "plan_name_ru": string;
                     "purchased_at"?: string;
+                    "refund_amount"?: number | null;
                     "remaining_visits": number;
                     "request_id"?: string | null;
                     "sale_price"?: number | null;
+                    "service_id"?: string | null;
                     "sold_by"?: string | null;
                     "valid_until": string;
                     "visits_total"?: number | null;
                 };
                 Update: {
                     "branch_id"?: string | null;
+                    "branch_ids"?: (string)[] | null;
+                    "cancel_reason"?: string | null;
+                    "cancel_request_id"?: string | null;
+                    "cancelled_at"?: string | null;
+                    "cancelled_by"?: string | null;
                     "client_id"?: string | null;
                     "client_name"?: string | null;
                     "created_at"?: string;
+                    "discount_type"?: Database["public"]['Enums']["visit_package_discount_type"];
+                    "discount_value"?: number;
                     "id"?: string;
+                    "kind"?: string;
                     "payment_method"?: string | null;
                     "plan_id"?: string;
+                    "plan_name_en"?: string | null;
+                    "plan_name_ky"?: string | null;
+                    "plan_name_ru"?: string;
                     "purchased_at"?: string;
+                    "refund_amount"?: number | null;
                     "remaining_visits"?: number;
                     "request_id"?: string | null;
                     "sale_price"?: number | null;
+                    "service_id"?: string | null;
                     "sold_by"?: string | null;
                     "valid_until"?: string;
                     "visits_total"?: number | null;
@@ -2623,6 +2662,17 @@ export type Database = {
                         ];
                         isOneToOne: false;
                         referencedRelation: "branches";
+                        referencedColumns: [
+                            "id"
+                        ];
+                    },
+                    {
+                        foreignKeyName: "client_visit_packages_cancelled_by_fkey";
+                        columns: [
+                            "cancelled_by"
+                        ];
+                        isOneToOne: false;
+                        referencedRelation: "auth_users_view";
                         referencedColumns: [
                             "id"
                         ];
@@ -5346,6 +5396,7 @@ export type Database = {
             };
             "staff_shift_items": {
                 Row: {
+                    "benefit_base": number | null;
                     "benefit_price": number | null;
                     "booking_id": string | null;
                     "client_name": string | null;
@@ -5354,6 +5405,7 @@ export type Database = {
                     "discount_amount": number;
                     "id": string;
                     "note": string | null;
+                    "package_amount": number;
                     "payment_method": string;
                     "service_amount": number;
                     "service_name": string | null;
@@ -5362,6 +5414,7 @@ export type Database = {
                 };
                 ComputedFields: never;
                 Insert: {
+                    "benefit_base"?: number | null;
                     "benefit_price"?: number | null;
                     "booking_id"?: string | null;
                     "client_name"?: string | null;
@@ -5370,6 +5423,7 @@ export type Database = {
                     "discount_amount"?: number;
                     "id"?: string;
                     "note"?: string | null;
+                    "package_amount"?: number;
                     "payment_method"?: string;
                     "service_amount"?: number;
                     "service_name"?: string | null;
@@ -5377,6 +5431,7 @@ export type Database = {
                     "tip_amount"?: number;
                 };
                 Update: {
+                    "benefit_base"?: number | null;
                     "benefit_price"?: number | null;
                     "booking_id"?: string | null;
                     "client_name"?: string | null;
@@ -5385,6 +5440,7 @@ export type Database = {
                     "discount_amount"?: number;
                     "id"?: string;
                     "note"?: string | null;
+                    "package_amount"?: number;
                     "payment_method"?: string;
                     "service_amount"?: number;
                     "service_name"?: string | null;
@@ -7979,6 +8035,17 @@ export type Database = {
                 };
                 Returns: Json;
             };
+            "cancel_visit_package_sale": {
+                Args: {
+                    "p_actor_id": string;
+                    "p_biz_id": string;
+                    "p_expected_refund"?: number;
+                    "p_package_id": string;
+                    "p_reason": string;
+                    "p_request_id": string;
+                };
+                Returns: Json;
+            };
             "cat_remove_slug": {
                 Args: {
                     "the_slug": string;
@@ -9973,6 +10040,22 @@ export type Database = {
                     "p_day": Json;
                 };
                 Returns: undefined;
+            };
+            "sell_visit_package": {
+                Args: {
+                    "p_actor_id": string;
+                    "p_biz_id": string;
+                    "p_branch_id"?: string;
+                    "p_check_price"?: boolean;
+                    "p_client_email"?: string;
+                    "p_client_id": string;
+                    "p_client_phone"?: string;
+                    "p_expected_price"?: number;
+                    "p_payment_method"?: string;
+                    "p_plan_id": string;
+                    "p_request_id"?: string;
+                };
+                Returns: Json;
             };
             "set_billing_buyer": {
                 Args: {

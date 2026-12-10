@@ -138,6 +138,8 @@ export async function setupFinanceFixture(sql) {
  await sql(`set check_function_bodies=off;\n${await migration('20261226090500_promotions_review_fixes.sql')}`);
  // 20261226090600: business refusals raise PT409, not 40001 (PostgREST re-runs a 40001 transaction without end).
  await applyMigrationFunctionsWhereExist(sql,'20261226090600_business_refusals_not_retryable.sql');
+ // 20261227090000/20261227090100: visit packages keep their sold terms, cover only their service, cancel/refund.
+ for(const name of ['20261227090000_visit_package_terms.sql','20261227090100_visit_package_cancel_and_reports.sql']) await sql(`set check_function_bodies=off;\n${await migration(name)}`);
  await sql(`grant usage on schema public,auth to anon,authenticated,service_role;
  grant execute on function auth.uid(),auth.role() to anon,authenticated,service_role;
  grant all on all tables in schema public,auth to service_role;
@@ -159,8 +161,9 @@ export async function setupFinanceFixture(sql) {
  insert into visit_package_plans(id,biz_id,name_ru,visit_count,validity_days,discount_type,discount_value) values
   ('${ids.plan}','${ids.biz}','Synthetic A package',3,1000,'percent',50),
   ('${ids.otherPlan}','${ids.otherBiz}','Synthetic B package',99,1000,'percent',100);
- insert into client_visit_packages(id,client_id,plan_id,remaining_visits,valid_until) values
-  ('${ids.pack}','${ids.client}','${ids.plan}',3,'2100-12-31'),
-  ('${ids.otherPack}','${ids.client}','${ids.otherPlan}',99,'2100-01-01');
+ -- Sold before the synthetic visits (20261227090000 debits only visits that start at or after the sale).
+ insert into client_visit_packages(id,client_id,plan_id,remaining_visits,valid_until,purchased_at) values
+  ('${ids.pack}','${ids.client}','${ids.plan}',3,'2100-12-31','2026-01-01'),
+  ('${ids.otherPack}','${ids.client}','${ids.otherPlan}',99,'2100-01-01','2026-01-01');
  `);
 }

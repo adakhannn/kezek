@@ -248,7 +248,8 @@ CREATE OR REPLACE FUNCTION private.booking_benefit_discount(p_booking_id uuid)
 AS $function$
     select case
         when b.subscription_applied is not null then
-            case when coalesce((b.subscription_applied ->> 'prepaid')::boolean, false) then 0
+            case when b.subscription_applied ? 'discount_amount' then greatest(coalesce((b.subscription_applied ->> 'discount_amount')::numeric, 0), 0)
+                when coalesce((b.subscription_applied ->> 'prepaid')::boolean, false) then 0
                 else greatest(coalesce(private.booking_catalog_amount(b.id), 0)
                     - coalesce((b.subscription_applied ->> 'final_amount')::numeric, 0), 0) end
         when b.promotion_applied is not null then
@@ -282,6 +283,31 @@ AS $function$
         when price_from is not null and price_to is not null then round((price_from::numeric + price_to::numeric) / 2, 2)
         else coalesce(price_from, price_to, 0)::numeric end), 0)
     from lines;
+$function$
+;
+
+-- signature: private.booking_line_benefit(uuid)
+CREATE OR REPLACE FUNCTION private.booking_line_benefit(p_booking_id uuid)
+ RETURNS jsonb
+ LANGUAGE sql
+ STABLE SECURITY DEFINER
+ SET search_path TO 'pg_catalog', 'public'
+AS $function$
+    select case when coalesce(b.subscription_applied, b.promotion_applied) ->> 'final_amount' is null then null
+        else jsonb_build_object(
+            'final', (coalesce(b.subscription_applied, b.promotion_applied) ->> 'final_amount')::numeric,
+            'discount', private.booking_benefit_discount(b.id),
+            'package_amount', x.package_amount,
+            'base', case when b.subscription_applied is not null then (b.subscription_applied ->> 'base_amount')::numeric
+                else (b.promotion_applied ->> 'original_amount')::numeric end,
+            'package_only', x.package_amount > 0
+                and x.package_amount >= (coalesce(b.subscription_applied, b.promotion_applied) ->> 'final_amount')::numeric) end
+    from public.bookings b
+    cross join lateral (select case when coalesce((b.subscription_applied ->> 'prepaid')::boolean, false)
+        then least(coalesce((b.subscription_applied ->> 'package_amount')::numeric, (b.subscription_applied ->> 'final_amount')::numeric, 0),
+                   coalesce((b.subscription_applied ->> 'final_amount')::numeric, 0))
+        else 0 end as package_amount) x
+    where b.id = p_booking_id;
 $function$
 ;
 
@@ -497,6 +523,33 @@ begin
     end if;
 
     return null;
+end;
+$function$
+;
+
+-- signature: private.client_visit_packages_snapshot_terms()
+CREATE OR REPLACE FUNCTION private.client_visit_packages_snapshot_terms()
+ RETURNS trigger
+ LANGUAGE plpgsql
+ SECURITY DEFINER
+ SET search_path TO 'pg_catalog', 'public'
+AS $function$
+declare v_plan public.visit_package_plans;
+begin
+    select * into v_plan from public.visit_package_plans where id = new.plan_id;
+    if found and new.kind is null then
+        new.service_id := v_plan.service_id;
+        new.branch_ids := v_plan.branch_ids;
+        new.discount_type := v_plan.discount_type;
+        new.discount_value := v_plan.discount_value;
+        new.plan_name_ru := v_plan.name_ru;
+        new.plan_name_ky := v_plan.name_ky;
+        new.plan_name_en := v_plan.name_en;
+    end if;
+    if new.kind is null then
+        new.kind := case when new.sale_price is not null and coalesce(new.visits_total, 0) > 0 then 'prepaid' else 'discount_card' end;
+    end if;
+    return new;
 end;
 $function$
 ;
@@ -934,12 +987,7 @@ CREATE OR REPLACE FUNCTION private.discount_card_benefit(p_booking_id uuid, p_pa
  STABLE SECURITY DEFINER
  SET search_path TO 'pg_catalog', 'public'
 AS $function$
-    select greatest(base - greatest(0, case when p.discount_type = 'percent'
-            then round(base * (1 - least(p.discount_value, 100) / 100), 2)
-            else least(p.discount_value, base) end), 0)
-    from (select coalesce(private.booking_catalog_amount(p_booking_id), 0) as base) x
-    join public.client_visit_packages cvp on cvp.id = p_package_id
-    join public.visit_package_plans p on p.id = cvp.plan_id;
+    select coalesce((private.visit_package_quote(p_booking_id, p_package_id) ->> 'discount_amount')::numeric, 0);
 $function$
 ;
 
@@ -1329,10 +1377,14 @@ begin
         if v_amount is not null and v_amount > 0 then return v_amount; end if;
         return coalesce(private.booking_catalog_amount(p_booking_id), 0);
     end if;
-    select i.service_amount, i.benefit_price, i.discount_amount into v_line
+    select i.service_amount, i.benefit_price, i.discount_amount, i.benefit_base, i.package_amount, i.payment_method into v_line
       from public.staff_shift_items i where i.booking_id = p_booking_id limit 1;
     if found then
+        if v_line.benefit_price is not null and v_line.service_amount = v_line.benefit_price and coalesce(v_line.benefit_base, 0) > 0 then
+            return v_line.benefit_base;
+        end if;
         if v_line.benefit_price is not null and v_line.service_amount = v_line.benefit_price
+            and v_line.payment_method <> 'package' and coalesce(v_line.package_amount, 0) = 0
             and coalesce(v_line.benefit_price, 0) + coalesce(v_line.discount_amount, 0) > 0 then
             return v_line.benefit_price + coalesce(v_line.discount_amount, 0);
         end if;
@@ -1401,6 +1453,60 @@ begin
     return v::integer;
 exception when others then
     return null;
+end;
+$function$
+;
+
+-- signature: private.reapply_visit_package(uuid)
+CREATE OR REPLACE FUNCTION private.reapply_visit_package(p_booking_id uuid)
+ RETURNS jsonb
+ LANGUAGE plpgsql
+ SECURITY DEFINER
+ SET search_path TO 'pg_catalog', 'public'
+AS $function$
+declare v_result jsonb;
+begin
+    perform 1 from public.bookings where id = p_booking_id for update;
+    if not private.visit_package_retry_due(p_booking_id) then return null; end if;
+    v_result := public.apply_visit_package_to_booking_impl_20261109(p_booking_id);
+    if v_result ->> 'reason' = 'Package visit count race' then
+        raise exception using errcode = 'PT409', message = 'PACKAGE_CHANGED';
+    end if;
+    return v_result;
+end;
+$function$
+;
+
+-- signature: private.rebase_visit_package_benefit(uuid,numeric)
+CREATE OR REPLACE FUNCTION private.rebase_visit_package_benefit(p_booking_id uuid, p_base numeric)
+ RETURNS void
+ LANGUAGE plpgsql
+ SECURITY DEFINER
+ SET search_path TO 'pg_catalog', 'public'
+AS $function$
+declare v_sub jsonb; v_package uuid; v_quote jsonb; v_visit numeric;
+begin
+    select subscription_applied into v_sub from public.bookings where id = p_booking_id;
+    v_package := nullif(v_sub ->> 'client_visit_package_id', '')::uuid;
+    if v_package is null or p_base is null or p_base <= 0 then return; end if;
+    v_quote := private.visit_package_quote(p_booking_id, v_package, p_base);
+    if v_quote is null then return; end if;
+    if coalesce((v_sub ->> 'prepaid')::boolean, false) then
+        v_visit := coalesce((v_sub ->> 'visit_amount')::numeric, (v_sub ->> 'package_amount')::numeric, (v_sub ->> 'final_amount')::numeric, 0);
+        v_sub := v_sub || jsonb_build_object('base_amount', (v_quote ->> 'base_amount')::numeric,
+            'covered_amount', (v_quote ->> 'covered_amount')::numeric, 'uncovered_amount', (v_quote ->> 'uncovered_amount')::numeric,
+            'visit_amount', v_visit, 'package_amount', v_visit, 'discount_amount', 0,
+            'final_amount', v_visit + (v_quote ->> 'uncovered_amount')::numeric, 'rebased_at', now());
+    else
+        v_sub := v_sub || jsonb_build_object('base_amount', (v_quote ->> 'base_amount')::numeric,
+            'covered_amount', (v_quote ->> 'covered_amount')::numeric, 'uncovered_amount', (v_quote ->> 'uncovered_amount')::numeric,
+            'visit_amount', (v_quote ->> 'final_covered')::numeric, 'package_amount', 0,
+            'discount_amount', (v_quote ->> 'discount_amount')::numeric,
+            'final_amount', (v_quote ->> 'final_amount')::numeric, 'rebased_at', now());
+        update public.client_visit_package_uses set visit_amount = (v_quote ->> 'final_covered')::numeric
+         where booking_id = p_booking_id and client_visit_package_id = v_package and reverted_at is null;
+    end if;
+    update public.bookings set subscription_applied = v_sub where id = p_booking_id;
 end;
 $function$
 ;
@@ -2724,6 +2830,71 @@ CREATE OR REPLACE FUNCTION private.viewer_booked_staff(p_staff_id uuid)
  SET search_path TO 'pg_catalog', 'public'
 AS $function$
     select exists (select 1 from public.bookings b where b.staff_id = p_staff_id and b.client_id = auth.uid());
+$function$
+;
+
+-- signature: private.visit_package_quote(uuid,uuid,numeric)
+CREATE OR REPLACE FUNCTION private.visit_package_quote(p_booking_id uuid, p_package_id uuid, p_base numeric DEFAULT NULL::numeric)
+ RETURNS jsonb
+ LANGUAGE plpgsql
+ SECURITY DEFINER
+ SET search_path TO 'pg_catalog', 'public'
+AS $function$
+declare v_pkg record; v_covered_catalog numeric; v_covered_lines integer; v_other_lines integer;
+    v_base numeric; v_covered numeric; v_uncovered numeric; v_final_covered numeric;
+begin
+    select cvp.id, cvp.kind, cvp.service_id, cvp.discount_type, cvp.discount_value into v_pkg
+      from public.client_visit_packages cvp where cvp.id = p_package_id;
+    if not found then return null; end if;
+    with lines as (
+        select bs.service_id, s.price_from, s.price_to
+          from public.booking_services bs left join public.services s on s.id = bs.service_id
+         where bs.booking_id = p_booking_id
+        union all
+        select b.service_id, s.price_from, s.price_to
+          from public.bookings b left join public.services s on s.id = b.service_id
+         where b.id = p_booking_id
+           and not exists (select 1 from public.booking_services bs where bs.booking_id = p_booking_id)
+    ), priced as (
+        select service_id,
+            case when price_from is not null and price_to is not null then round((price_from::numeric + price_to::numeric) / 2, 2)
+                else coalesce(price_from, price_to, 0)::numeric end as price,
+            (v_pkg.service_id is null or service_id = v_pkg.service_id) as covered
+        from lines
+    )
+    select coalesce(sum(price) filter (where covered), 0), count(*) filter (where covered), count(*) filter (where not covered)
+      into v_covered_catalog, v_covered_lines, v_other_lines
+      from priced;
+    if v_covered_lines = 0 then return null; end if;
+    v_base := greatest(coalesce(p_base, private.promotion_base_amount(p_booking_id), 0), 0);
+    v_covered := case when v_other_lines = 0 then v_base else least(v_covered_catalog, v_base) end;
+    v_uncovered := v_base - v_covered;
+    if v_pkg.kind = 'prepaid' then
+        return jsonb_build_object('kind', 'prepaid', 'base_amount', v_base, 'covered_amount', v_covered,
+            'uncovered_amount', v_uncovered, 'discount_amount', 0);
+    end if;
+    v_final_covered := greatest(0, case when v_pkg.discount_type = 'percent'
+        then round(v_covered * (1 - least(greatest(v_pkg.discount_value, 0), 100) / 100), 2)
+        else least(greatest(v_pkg.discount_value, 0), v_covered) end);
+    return jsonb_build_object('kind', 'discount_card', 'base_amount', v_base, 'covered_amount', v_covered,
+        'uncovered_amount', v_uncovered, 'discount_amount', v_covered - v_final_covered,
+        'final_covered', v_final_covered, 'final_amount', v_final_covered + v_uncovered);
+end;
+$function$
+;
+
+-- signature: private.visit_package_retry_due(uuid)
+CREATE OR REPLACE FUNCTION private.visit_package_retry_due(p_booking_id uuid)
+ RETURNS boolean
+ LANGUAGE sql
+ STABLE SECURITY DEFINER
+ SET search_path TO 'pg_catalog', 'public'
+AS $function$
+    select exists (select 1 from public.bookings b
+        where b.id = p_booking_id and b.status = 'paid' and b.client_id is not null
+          and b.subscription_applied is null and b.promotion_applied is null
+          and exists (select 1 from public.client_visit_package_uses u where u.booking_id = b.id and u.reverted_at is not null)
+          and not exists (select 1 from public.client_visit_package_uses u where u.booking_id = b.id and u.reverted_at is null));
 $function$
 ;
 
@@ -4210,98 +4381,87 @@ CREATE OR REPLACE FUNCTION public.apply_visit_package_to_booking_impl_20261109(p
 AS $function$
 declare
     v_cvp_id uuid;
-    v_booking record;
-    v_plan record;
-    v_base_price numeric;
+    v_pkg public.client_visit_packages%rowtype;
+    v_quote jsonb;
     v_final_amount numeric;
+    v_visit_amount numeric;
+    v_package_amount numeric := 0;
+    v_discount numeric := 0;
     v_remaining_after int;
-    v_plan_name_ru text;
-    v_sale_price numeric;
-    v_visits_total int;
     v_used numeric;
-    v_prepaid boolean := false;
+    v_prepaid boolean;
 begin
     v_cvp_id := public.get_applicable_visit_package_for_booking(p_booking_id);
     if v_cvp_id is null then
         return jsonb_build_object('applied', false, 'reason', 'No applicable visit package');
     end if;
-
-    select b.id, b.client_id, b.branch_id, b.service_id
-    into v_booking
-    from public.bookings b
-    where b.id = p_booking_id;
-
-    select p.id, p.name_ru, p.discount_type, p.discount_value
-    into v_plan
-    from public.visit_package_plans p
-    join public.client_visit_packages cvp on cvp.plan_id = p.id
-    where cvp.id = v_cvp_id;
-
-    -- 20261219090000: a package sold at a price is a prepayment.
-    select cvp.sale_price, cvp.visits_total into v_sale_price, v_visits_total
-    from public.client_visit_packages cvp where cvp.id = v_cvp_id;
-
-    -- R25-04: the catalog price of every service of the booking (booking_services), not only the
-    -- primary one; a range price counts at its exact midpoint.
-    v_base_price := private.booking_catalog_amount(p_booking_id);
-
-    if v_base_price is null then
-        v_base_price := 0;
+    select * into v_pkg from public.client_visit_packages where id = v_cvp_id;
+    v_quote := private.visit_package_quote(p_booking_id, v_cvp_id);
+    if v_quote is null then
+        return jsonb_build_object('applied', false, 'reason', 'No applicable visit package');
     end if;
-
-    if v_plan.discount_type = 'percent' then
-        v_final_amount := round(v_base_price * (1 - least(v_plan.discount_value, 100) / 100), 2);
-    else
-        v_final_amount := least(v_plan.discount_value, v_base_price);
-    end if;
-    v_final_amount := greatest(0, v_final_amount);
+    v_prepaid := v_pkg.kind = 'prepaid';
 
     update public.client_visit_packages
     set remaining_visits = remaining_visits - 1
     where id = v_cvp_id
       and remaining_visits > 0
+      and cancelled_at is null
     returning remaining_visits into v_remaining_after;
 
     if v_remaining_after is null then
         return jsonb_build_object('applied', false, 'reason', 'Package visit count race');
     end if;
 
-    -- A prepaid visit is worth sale_price / visits (rounded to the tyiyn, half up); the last visit takes
-    -- the remainder, so the visits of a package add up to its sale price exactly.
-    if v_sale_price is not null and coalesce(v_visits_total, 0) > 0 then
-        v_prepaid := true;
+    if v_prepaid then
+        -- A prepaid visit is worth sale_price / visits (rounded to the tyiyn, half up); the last visit takes
+        -- the remainder, so the visits of a package add up to its sale price exactly. The other services of
+        -- the booking are paid as usual (H1).
         if v_remaining_after = 0 then
             select coalesce(sum(u.visit_amount), 0) into v_used
             from public.client_visit_package_uses u
             where u.client_visit_package_id = v_cvp_id and u.reverted_at is null;
-            v_final_amount := greatest(0, v_sale_price - v_used);
+            v_visit_amount := greatest(0, v_pkg.sale_price - v_used);
         else
-            v_final_amount := least(v_sale_price, round(v_sale_price / v_visits_total, 2));
+            v_visit_amount := least(v_pkg.sale_price, round(v_pkg.sale_price / v_pkg.visits_total, 2));
         end if;
+        v_package_amount := v_visit_amount;
+        v_final_amount := v_visit_amount + (v_quote ->> 'uncovered_amount')::numeric;
+    else
+        v_visit_amount := (v_quote ->> 'final_covered')::numeric;
+        v_discount := (v_quote ->> 'discount_amount')::numeric;
+        v_final_amount := (v_quote ->> 'final_amount')::numeric;
     end if;
 
     insert into public.client_visit_package_uses (client_visit_package_id, booking_id, visit_amount)
-    values (v_cvp_id, p_booking_id, v_final_amount);
-
-    v_plan_name_ru := v_plan.name_ru;
+    values (v_cvp_id, p_booking_id, v_visit_amount);
 
     update public.bookings
     set subscription_applied = jsonb_build_object(
-        'plan_id', v_plan.id,
-        'plan_name_ru', v_plan_name_ru,
+        'plan_id', v_pkg.plan_id,
+        'plan_name_ru', v_pkg.plan_name_ru,
+        'plan_name_ky', v_pkg.plan_name_ky,
+        'plan_name_en', v_pkg.plan_name_en,
         'client_visit_package_id', v_cvp_id,
+        'kind', v_pkg.kind,
         'final_amount', v_final_amount,
+        'visit_amount', v_visit_amount,
+        'package_amount', v_package_amount,
+        'discount_amount', v_discount,
+        'base_amount', (v_quote ->> 'base_amount')::numeric,
+        'covered_amount', (v_quote ->> 'covered_amount')::numeric,
+        'uncovered_amount', (v_quote ->> 'uncovered_amount')::numeric,
         'remaining_after', v_remaining_after,
+        'visits_total', v_pkg.visits_total,
         'applied_at', now()
-    ) || case when v_prepaid then jsonb_build_object('prepaid', true, 'sale_price', v_sale_price, 'visits_total', v_visits_total)
-              else '{}'::jsonb end
+    ) || case when v_prepaid then jsonb_build_object('prepaid', true, 'sale_price', v_pkg.sale_price) else '{}'::jsonb end
     where id = p_booking_id;
 
     return jsonb_build_object(
         'applied', true,
-        'plan_id', v_plan.id,
-        'plan_name_ru', v_plan_name_ru,
-        'promotion_title', v_plan_name_ru,
+        'plan_id', v_pkg.plan_id,
+        'plan_name_ru', v_pkg.plan_name_ru,
+        'promotion_title', v_pkg.plan_name_ru,
         'final_amount', v_final_amount,
         'remaining_after', v_remaining_after,
         'prepaid', v_prepaid
@@ -4324,7 +4484,7 @@ begin
     if not found then raise exception using errcode='42501',message='FINANCE_FORBIDDEN'; end if;
     perform public.assert_finance_access(v_booking.biz_id,v_booking.staff_id);
     v_existing:=v_booking.subscription_applied;
-    if exists(select 1 from public.client_visit_package_uses where booking_id=p_booking_id) then
+    if exists(select 1 from public.client_visit_package_uses where booking_id=p_booking_id and reverted_at is null) then
         return jsonb_build_object('applied',true)||coalesce(v_existing,'{}'::jsonb);
     end if;
     return public.apply_visit_package_to_booking_impl_20261109(p_booking_id);
@@ -5862,6 +6022,62 @@ end;
 $function$
 ;
 
+-- signature: public.cancel_visit_package_sale(uuid,uuid,uuid,text,uuid,numeric)
+CREATE OR REPLACE FUNCTION public.cancel_visit_package_sale(p_biz_id uuid, p_actor_id uuid, p_package_id uuid, p_reason text, p_request_id uuid, p_expected_refund numeric DEFAULT NULL::numeric)
+ RETURNS jsonb
+ LANGUAGE plpgsql
+ SECURITY DEFINER
+ SET search_path TO 'pg_catalog', 'public'
+ SET lock_timeout TO '5s'
+AS $function$
+declare v_pkg public.client_visit_packages; v_reason text; v_used numeric; v_refund numeric;
+begin
+    if coalesce(nullif(current_setting('role',true),'none'),session_user) not in ('service_role','postgres','supabase_admin') then
+        raise exception using errcode='42501',message='FINANCE_FORBIDDEN';
+    end if;
+    if p_biz_id is null or p_package_id is null then raise exception using errcode='P0002',message='PACKAGE_NOT_FOUND'; end if;
+    if not public.finance_can_manage_business(p_actor_id,p_biz_id) then raise exception using errcode='42501',message='FINANCE_FORBIDDEN'; end if;
+    v_reason:=btrim(coalesce(p_reason,''));
+    if length(v_reason)<3 or length(v_reason)>500 or p_request_id is null then
+        raise exception using errcode='22023',message='PACKAGE_CANCEL_REASON_REQUIRED';
+    end if;
+    select cvp.* into v_pkg from public.client_visit_packages cvp
+      join public.visit_package_plans p on p.id=cvp.plan_id
+     where cvp.id=p_package_id and p.biz_id=p_biz_id
+     for update of cvp;
+    if not found then raise exception using errcode='P0002',message='PACKAGE_NOT_FOUND'; end if;
+    if v_pkg.cancelled_at is null and exists(select 1 from public.client_visit_packages where cancel_request_id=p_request_id) then
+        raise exception using errcode='PT409',message='PACKAGE_CANCEL_REQUEST_REUSED';
+    end if;
+    if v_pkg.cancelled_at is not null then
+        return jsonb_build_object('packageId',v_pkg.id,'refundAmount',v_pkg.refund_amount,
+            'refundMethod',case when v_pkg.refund_amount>0 then v_pkg.payment_method end,
+            'cancelledAt',v_pkg.cancelled_at,'branchId',v_pkg.branch_id,'alreadyCancelled',true);
+    end if;
+    if v_pkg.sale_price is null then
+        v_refund:=0;
+    elsif v_pkg.kind='prepaid' then
+        select coalesce(sum(u.visit_amount),0) into v_used from public.client_visit_package_uses u
+         where u.client_visit_package_id=v_pkg.id and u.reverted_at is null;
+        v_refund:=greatest(0,v_pkg.sale_price-v_used);
+    else
+        v_refund:=greatest(0,least(v_pkg.sale_price,round(v_pkg.sale_price*v_pkg.remaining_visits/greatest(coalesce(v_pkg.visits_total,1),1),2)));
+    end if;
+    if p_expected_refund is not null and p_expected_refund is distinct from v_refund then
+        raise exception using errcode='PT409',message='PACKAGE_REFUND_CHANGED',detail=v_refund::text;
+    end if;
+    update public.client_visit_packages
+       set cancelled_at=now(),cancelled_by=p_actor_id,cancel_reason=v_reason,refund_amount=v_refund,
+           cancel_request_id=p_request_id,remaining_visits=0
+     where id=v_pkg.id
+     returning * into v_pkg;
+    return jsonb_build_object('packageId',v_pkg.id,'refundAmount',v_refund,
+        'refundMethod',case when v_refund>0 then v_pkg.payment_method end,
+        'cancelledAt',v_pkg.cancelled_at,'branchId',v_pkg.branch_id,'alreadyCancelled',false);
+end;
+$function$
+;
+
 -- signature: public.cat_remove_slug(text)
 CREATE OR REPLACE FUNCTION public.cat_remove_slug(the_slug text)
  RETURNS integer
@@ -6646,7 +6862,10 @@ begin
                 or (v_booking.start_at at time zone public.finance_business_timezone(v_shift.biz_id))::date is distinct from v_shift.shift_date then
                 raise exception using errcode='42501',message='SHIFT_BOOKING_SCOPE';
             end if;
-            if v_booking.status not in ('paid','no_show') then perform public.update_booking_status_with_promotion(v_booking.id,'paid'); end if;
+            if v_booking.status not in ('paid','no_show') then perform public.update_booking_status_with_promotion(v_booking.id,'paid');
+            -- 20261227090000 (M2): a paid booking whose wrong package visit was reverted is settled again (the save previewed it).
+            elsif private.visit_package_retry_due(v_booking.id) then perform private.reapply_visit_package(v_booking.id);
+            end if;
         elsif v_booking.status='hold' then
             perform public.update_booking_status_no_check(v_booking.id,'no_show');
         end if;
@@ -8848,7 +9067,7 @@ begin
     select coalesce(jsonb_agg(jsonb_build_object(
         'shiftDate',sh.shift_date,'branchName',br.name,'staffName',st.full_name,'shiftStatus',sh.status,'autoClosed',sh.auto_closed,
         'clientName',i.client_name,'serviceName',i.service_name,'serviceAmount',i.service_amount,'discountAmount',i.discount_amount,
-        'consumablesAmount',i.consumables_amount,'tipAmount',i.tip_amount,'paymentMethod',i.payment_method,
+        'consumablesAmount',i.consumables_amount,'tipAmount',i.tip_amount,'paymentMethod',i.payment_method,'packageAmount',i.package_amount,
         'percentMaster',sh.percent_master,'bookingId',i.booking_id,'createdAt',i.created_at)
         order by sh.shift_date,br.name nulls last,st.full_name,i.created_at,i.id),'[]'::jsonb) into v_result
     from public.staff_shift_items i
@@ -9390,7 +9609,7 @@ CREATE OR REPLACE FUNCTION public.get_applicable_visit_package_for_booking(p_boo
  STABLE SECURITY DEFINER
  SET search_path TO 'pg_catalog', 'public'
 AS $function$
-declare v_booking record; v_package_id uuid; v_day date;
+declare v_booking record; v_package_id uuid; v_day date; v_services uuid[];
 begin
     perform public.assert_booking_finance_access(p_booking_id);
     select b.id, b.biz_id, b.client_id, b.branch_id, b.service_id, b.status, b.start_at, coalesce(z.tz, 'Asia/Bishkek') as tz
@@ -9399,18 +9618,34 @@ begin
       join public.businesses z on z.id = b.biz_id
      where b.id = p_booking_id;
     if v_booking.client_id is null or v_booking.status<>'paid'
-        or exists(select 1 from public.client_visit_package_uses where booking_id=p_booking_id) then return null; end if;
+        or exists(select 1 from public.client_visit_package_uses where booking_id=p_booking_id and reverted_at is null) then return null; end if;
     -- 20261220090000: the package must be valid on the visit's business-local date (the cron settles a
     -- forgotten shift after midnight), else, without a visit time, on the business's today.
     v_day := coalesce((v_booking.start_at at time zone v_booking.tz)::date, (now() at time zone v_booking.tz)::date);
-    -- 20261226090500 (N5, R5): a prepaid package (sold at a price) before a discount card, then the earliest expiry.
+    v_services := array(select bs.service_id from public.booking_services bs where bs.booking_id = p_booking_id
+        union select v_booking.service_id where v_booking.service_id is not null
+            and not exists (select 1 from public.booking_services bs where bs.booking_id = p_booking_id));
+    -- 20261227090000: the package's own terms (D1); a plan switched off still honours what it sold; a cancelled
+    -- package never matches. A prepaid package first (N5), then the card that gives the most, then the earliest
+    -- expiry. A card giving nothing does not use a visit (M4). Not a visit before the sale, nor a line saved
+    -- without a benefit before the sale (M5); not a package already reverted for this booking (M2).
     select cvp.id into v_package_id
-    from public.client_visit_packages cvp join public.visit_package_plans p on p.id=cvp.plan_id
-    where cvp.client_id=v_booking.client_id and p.biz_id=v_booking.biz_id
-        and cvp.remaining_visits>0 and cvp.valid_until>=v_day and p.is_active=true
-        and (p.service_id is null or p.service_id=v_booking.service_id)
-        and (p.branch_ids is null or array_length(p.branch_ids,1) is null or v_booking.branch_id=any(p.branch_ids))
-    order by (cvp.sale_price is null),cvp.valid_until,cvp.id limit 1;
+    from public.client_visit_packages cvp
+    join public.visit_package_plans p on p.id = cvp.plan_id
+    cross join lateral (select case when cvp.kind = 'prepaid' then null
+        else coalesce((private.visit_package_quote(p_booking_id, cvp.id) ->> 'discount_amount')::numeric, 0) end as card_benefit) q
+    where cvp.client_id = v_booking.client_id and p.biz_id = v_booking.biz_id
+        and cvp.cancelled_at is null and cvp.remaining_visits > 0 and cvp.valid_until >= v_day
+        and (v_booking.start_at is null or cvp.purchased_at <= v_booking.start_at)
+        and (cvp.service_id is null or cvp.service_id = any(v_services))
+        and (cvp.branch_ids is null or array_length(cvp.branch_ids, 1) is null or v_booking.branch_id = any(cvp.branch_ids))
+        and not exists (select 1 from public.client_visit_package_uses u
+            where u.booking_id = p_booking_id and u.client_visit_package_id = cvp.id)
+        and not exists (select 1 from public.staff_shift_items i
+            where i.booking_id = p_booking_id and i.benefit_price is null and i.created_at < cvp.purchased_at)
+        and (cvp.kind = 'prepaid' or q.card_benefit > 0)
+    order by (cvp.kind <> 'prepaid'), q.card_benefit desc nulls first, cvp.valid_until, cvp.id
+    limit 1;
     return v_package_id;
 end;
 $function$
@@ -12483,19 +12718,27 @@ begin
         select sh.id,sh.status,coalesce(sh.branch_id,st.branch_id) as branch_id
         from public.staff_shifts sh join public.staff st on st.id=sh.staff_id and st.biz_id=sh.biz_id
         where sh.biz_id=p_biz_id and sh.shift_date=p_date
+    ), raw_lines as materialized (
+        -- 20261227090000: the prepaid part of a line (package_amount) is not money of the day; a "package" line
+        -- is wholly prepaid, a line with other services keeps the client's method for the rest.
+        select s.branch_id,i.payment_method,coalesce(i.service_amount,0) as service,coalesce(i.consumables_amount,0) as consumables,
+            coalesce(i.tip_amount,0) as tip,
+            case when i.payment_method='package' then coalesce(i.service_amount,0)
+                else least(coalesce(i.package_amount,0),coalesce(i.service_amount,0)) end as prepaid
+        from shifts s join public.staff_shift_items i on i.shift_id=s.id
     ), lines as materialized (
         -- Where each part of a line's money went (FINANCE_RULES «Способ оплаты и касса»).
-        select s.branch_id,
-            case when i.payment_method='cash' then coalesce(i.service_amount,0) else 0 end
-                + case when i.payment_method in ('cash','package') then coalesce(i.consumables_amount,0) else 0 end as cash,
-            case when i.payment_method='card' then coalesce(i.service_amount,0)+coalesce(i.consumables_amount,0)+coalesce(i.tip_amount,0) else 0 end as card,
-            case when i.payment_method='transfer' then coalesce(i.service_amount,0)+coalesce(i.consumables_amount,0)+coalesce(i.tip_amount,0) else 0 end as transfer,
-            case when i.payment_method='package' then coalesce(i.service_amount,0) else 0 end as package_amount,
-            (i.payment_method='package') as package_visit,
-            coalesce(i.tip_amount,0) as tip,
-            case when i.payment_method in ('cash','package') then coalesce(i.tip_amount,0) else 0 end as tip_cash,
-            case when i.payment_method in ('card','transfer') then coalesce(i.tip_amount,0) else 0 end as tip_non_cash
-        from shifts s join public.staff_shift_items i on i.shift_id=s.id
+        select branch_id,
+            case when payment_method='cash' then service-prepaid else 0 end
+                + case when payment_method in ('cash','package') then consumables else 0 end as cash,
+            case when payment_method='card' then service-prepaid+consumables+tip else 0 end as card,
+            case when payment_method='transfer' then service-prepaid+consumables+tip else 0 end as transfer,
+            prepaid as package_amount,
+            (payment_method='package' or prepaid>0) as package_visit,
+            tip,
+            case when payment_method in ('cash','package') then tip else 0 end as tip_cash,
+            case when payment_method in ('card','transfer') then tip else 0 end as tip_non_cash
+        from raw_lines
     ), payouts as materialized (
         select p.branch_id,p.kind,p.amount
         from public.staff_payouts p
@@ -12504,6 +12747,12 @@ begin
         select cvp.branch_id,cvp.sale_price,cvp.payment_method
         from public.client_visit_packages cvp join public.visit_package_plans pl on pl.id=cvp.plan_id
         where pl.biz_id=p_biz_id and cvp.sale_price is not null and (cvp.purchased_at at time zone v_tz)::date=p_date
+    ), package_refunds as materialized (
+        -- D2: a cancelled sale's refund, on the cancel's business day, in the sale's branch and method.
+        select cvp.branch_id,cvp.refund_amount,cvp.payment_method
+        from public.client_visit_packages cvp join public.visit_package_plans pl on pl.id=cvp.plan_id
+        where pl.biz_id=p_biz_id and cvp.cancelled_at is not null and coalesce(cvp.refund_amount,0)>0
+          and (cvp.cancelled_at at time zone v_tz)::date=p_date
     ), buckets as (
         select b.id,b.name from public.branches b
         where b.biz_id=p_biz_id and (p_branch_id is null or b.id=p_branch_id)
@@ -12511,7 +12760,8 @@ begin
         -- «Без филиала»: money that has no branch, listed only when there is some and no filter is set.
         select null::uuid,null::text
         where p_branch_id is null and (exists(select 1 from shifts where branch_id is null)
-            or exists(select 1 from payouts where branch_id is null) or exists(select 1 from package_sales where branch_id is null))
+            or exists(select 1 from payouts where branch_id is null) or exists(select 1 from package_sales where branch_id is null)
+            or exists(select 1 from package_refunds where branch_id is null))
     ), per_branch as (
         select k.id,k.name,
             coalesce((select sum(cash) from lines l where l.branch_id is not distinct from k.id),0) as cash,
@@ -12526,6 +12776,8 @@ begin
             coalesce((select sum(amount) from payouts p where p.branch_id is not distinct from k.id and p.kind='correction'),0) as cash_corrections,
             coalesce((select sum(sale_price) from package_sales s where s.branch_id is not distinct from k.id),0) as package_sales,
             coalesce((select sum(sale_price) from package_sales s where s.branch_id is not distinct from k.id and s.payment_method='cash'),0) as package_sales_cash,
+            coalesce((select sum(refund_amount) from package_refunds r where r.branch_id is not distinct from k.id),0) as package_refunds,
+            coalesce((select sum(refund_amount) from package_refunds r where r.branch_id is not distinct from k.id and r.payment_method='cash'),0) as package_refunds_cash,
             (select count(*) from lines l where l.branch_id is not distinct from k.id) as lines_count,
             (select count(*) from shifts s where s.branch_id is not distinct from k.id) as shifts_count,
             (select count(*) from shifts s where s.branch_id is not distinct from k.id and s.status='open') as open_shifts
@@ -12538,11 +12790,13 @@ begin
             'tips',tips,'tipsCash',tips_cash,'tipsNonCash',tips_non_cash,
             'cashPayouts',cash_payouts,'cashCorrections',cash_corrections,
             'packageSales',package_sales,'packageSalesCash',package_sales_cash,
-            'expectedCash',cash+package_sales_cash-cash_payouts,
+            'packageRefunds',package_refunds,'packageRefundsCash',package_refunds_cash,
+            'expectedCash',cash+package_sales_cash-package_refunds_cash-cash_payouts,
             'linesCount',lines_count,'shiftsCount',shifts_count,'openShifts',open_shifts) order by id is null,name,id),'[]'::jsonb))
         into v_result from per_branch;
     -- Package sales recorded without a branch (also inside the «Без филиала» entry); kept for older clients.
     if p_branch_id is null then
+        -- Gross sales; refunds of the day are in the «Без филиала» entry (packageRefunds).
         select jsonb_build_object('total',coalesce(sum(cvp.sale_price),0),
                 'cash',coalesce(sum(cvp.sale_price) filter (where cvp.payment_method='cash'),0),'count',count(*))
           into v_unassigned
@@ -12992,11 +13246,16 @@ begin
     v_as_of:=least(p_date_to,(statement_timestamp() at time zone v_tz)::date);
     with pk as materialized (
         select cvp.id,cvp.client_id,cvp.client_name,cvp.sale_price,cvp.payment_method,cvp.branch_id,cvp.visits_total,
-            cvp.remaining_visits,cvp.valid_until,cvp.purchased_at,cvp.sold_by,p.name_ru as plan_name
+            cvp.remaining_visits,cvp.valid_until,cvp.purchased_at,cvp.sold_by,coalesce(cvp.plan_name_ru,p.name_ru) as plan_name,
+            cvp.cancelled_at,cvp.cancelled_by,cvp.cancel_reason,cvp.refund_amount
         from public.client_visit_packages cvp join public.visit_package_plans p on p.id=cvp.plan_id
         where p.biz_id=p_biz_id and (p_branch_id is null or cvp.branch_id=p_branch_id)
     ), sales as (
         select pk.* from pk where pk.sale_price is not null and (pk.purchased_at at time zone v_tz)::date between p_date_from and p_date_to
+    ), refunds as (
+        -- D2: cancelled sales, on the cancel's business day.
+        select pk.* from pk where pk.sale_price is not null and pk.cancelled_at is not null
+            and (pk.cancelled_at at time zone v_tz)::date between p_date_from and p_date_to
     ), balance as (
         -- Visits debited by the as-of day and not reverted by then.
         select pk.id,pk.valid_until,pk.visits_total,
@@ -13006,6 +13265,8 @@ begin
             and (u.used_at at time zone v_tz)::date<=v_as_of
             and (u.reverted_at is null or (u.reverted_at at time zone v_tz)::date>v_as_of)
         where pk.sale_price is not null and (pk.purchased_at at time zone v_tz)::date<=v_as_of
+            -- A sale cancelled by the as-of day was refunded: no advance is owed for it any more.
+            and (pk.cancelled_at is null or (pk.cancelled_at at time zone v_tz)::date>v_as_of)
         group by pk.id,pk.valid_until,pk.visits_total,pk.sale_price
     ), open_balance as (
         select * from balance where used_visits<coalesce(visits_total,used_visits+1)
@@ -13023,6 +13284,12 @@ begin
             'cash',coalesce((select sum(sale_price) from sales where payment_method='cash'),0),
             'card',coalesce((select sum(sale_price) from sales where payment_method='card'),0),
             'transfer',coalesce((select sum(sale_price) from sales where payment_method='transfer'),0)),
+        'refunds',jsonb_build_object(
+            'count',(select count(*) from refunds),
+            'total',coalesce((select sum(refund_amount) from refunds),0),
+            'cash',coalesce((select sum(refund_amount) from refunds where payment_method='cash'),0),
+            'card',coalesce((select sum(refund_amount) from refunds where payment_method='card'),0),
+            'transfer',coalesce((select sum(refund_amount) from refunds where payment_method='transfer'),0)),
         'advanceRemaining',coalesce((select sum(left_amount) from open_balance where valid_until>=v_as_of),0),
         'advancePackages',(select count(*) from open_balance where valid_until>=v_as_of),
         'expiredUnused',coalesce((select sum(left_amount) from open_balance where valid_until<v_as_of),0),
@@ -13030,10 +13297,17 @@ begin
                 'clientName',coalesce(nullif(btrim(pr.full_name),''),s.client_name),'planName',s.plan_name,
                 'salePrice',s.sale_price,'paymentMethod',s.payment_method,'branchId',s.branch_id,
                 'visitsTotal',s.visits_total,'remainingVisits',s.remaining_visits,'validUntil',s.valid_until,
-                'soldByName',sb.full_name) order by s.purchased_at desc,s.id)
+                'soldByName',sb.full_name,'cancelledAt',s.cancelled_at,'refundAmount',s.refund_amount) order by s.purchased_at desc,s.id)
             from (select * from sales order by purchased_at desc,id limit 500) s
             left join public.profiles pr on pr.id=s.client_id
             left join public.profiles sb on sb.id=s.sold_by),'[]'::jsonb),
+        'refundsList',coalesce((select jsonb_agg(jsonb_build_object('id',r.id,'cancelledAt',r.cancelled_at,'soldAt',r.purchased_at,
+                'clientName',coalesce(nullif(btrim(pr.full_name),''),r.client_name),'planName',r.plan_name,
+                'salePrice',r.sale_price,'refundAmount',r.refund_amount,'paymentMethod',r.payment_method,'branchId',r.branch_id,
+                'reason',r.cancel_reason,'cancelledByName',cb.full_name) order by r.cancelled_at desc,r.id)
+            from (select * from refunds order by cancelled_at desc,id limit 500) r
+            left join public.profiles pr on pr.id=r.client_id
+            left join public.profiles cb on cb.id=r.cancelled_by),'[]'::jsonb),
         'uses',coalesce((select jsonb_agg(jsonb_build_object('id',u.id,'packageId',u.package_id,'bookingId',u.booking_id,
                 'usedAt',u.used_at,'clientName',coalesce(nullif(btrim(pr.full_name),''),u.client_name),'planName',u.plan_name,
                 'visitAmount',u.visit_amount,'prepaid',u.prepaid,'revertedAt',u.reverted_at,'revertReason',u.revert_reason,
@@ -14385,7 +14659,8 @@ CREATE OR REPLACE FUNCTION public.revert_visit_package_use(p_biz_id uuid, p_acto
  SECURITY DEFINER
  SET search_path TO 'pg_catalog', 'public'
 AS $function$
-declare v_booking_id uuid; v_use record; v_reason text; v_remaining integer;
+declare v_booking_id uuid; v_use record; v_reason text; v_remaining integer; v_shift_id uuid; v_sub jsonb; v_line record;
+    v_restore numeric; v_tz text;
 begin
     if coalesce(nullif(current_setting('role',true),'none'),session_user) not in ('service_role','postgres','supabase_admin') then
         raise exception using errcode='42501',message='FINANCE_FORBIDDEN';
@@ -14394,10 +14669,21 @@ begin
     if not public.finance_can_manage_business(p_actor_id,p_biz_id) then raise exception using errcode='42501',message='FINANCE_FORBIDDEN'; end if;
     v_reason:=btrim(coalesce(p_reason,''));
     if length(v_reason)<3 or length(v_reason)>500 then raise exception using errcode='22023',message='PACKAGE_REVERT_REASON_REQUIRED'; end if;
-    -- Lock order of save/close: the booking first, then the package.
-    select u.booking_id into v_booking_id from public.client_visit_package_uses u where u.id=p_use_id;
-    if v_booking_id is not null then perform 1 from public.bookings where id=v_booking_id for update; end if;
-    select u.id,u.booking_id,u.reverted_at,u.client_visit_package_id as package_id into v_use
+    -- 20261227090000: the lock order of save and close - the master, the shift, the booking, then the package.
+    select u.booking_id into v_booking_id from public.client_visit_package_uses u
+      join public.client_visit_packages cvp on cvp.id=u.client_visit_package_id
+      join public.visit_package_plans p on p.id=cvp.plan_id
+     where u.id=p_use_id and p.biz_id=p_biz_id;
+    if v_booking_id is not null then
+        select i.shift_id into v_shift_id from public.staff_shift_items i join public.staff_shifts sh on sh.id=i.shift_id
+         where i.booking_id=v_booking_id and sh.biz_id=p_biz_id limit 1;
+        if v_shift_id is not null then
+            perform 1 from public.staff s join public.staff_shifts sh on sh.staff_id=s.id where sh.id=v_shift_id for update of s;
+            perform 1 from public.staff_shifts where id=v_shift_id for update;
+        end if;
+        perform 1 from public.bookings where id=v_booking_id for update;
+    end if;
+    select u.id,u.booking_id,u.reverted_at,u.used_at,u.client_visit_package_id as package_id,cvp.cancelled_at into v_use
       from public.client_visit_package_uses u
       join public.client_visit_packages cvp on cvp.id=u.client_visit_package_id
       join public.visit_package_plans p on p.id=cvp.plan_id
@@ -14408,10 +14694,20 @@ begin
         select remaining_visits into v_remaining from public.client_visit_packages where id=v_use.package_id;
         return jsonb_build_object('useId',v_use.id,'packageId',v_use.package_id,'remainingVisits',v_remaining,'alreadyReverted',true);
     end if;
-    -- A closed shift already counted the visit; its money is not edited after the close.
+    -- A cancelled sale was refunded with this visit counted; giving the visit back would change that money.
+    if v_use.cancelled_at is not null then raise exception using errcode='PT409',message='PACKAGE_CANCELLED'; end if;
+    -- A closed shift already counted the visit; its money is not edited after the close. A use whose booking
+    -- was deleted (L7): refused when a shift of the business closed on the use's business day.
     if v_use.booking_id is not null and exists(select 1 from public.staff_shift_items i join public.staff_shifts sh on sh.id=i.shift_id
         where i.booking_id=v_use.booking_id and sh.status='closed') then
         raise exception using errcode='22023',message='PACKAGE_USE_SHIFT_CLOSED';
+    end if;
+    if v_use.booking_id is null then
+        v_tz:=public.finance_business_timezone(p_biz_id);
+        if exists(select 1 from public.staff_shifts sh where sh.biz_id=p_biz_id and sh.status='closed'
+            and sh.shift_date=(v_use.used_at at time zone v_tz)::date) then
+            raise exception using errcode='22023',message='PACKAGE_USE_SHIFT_CLOSED';
+        end if;
     end if;
     update public.client_visit_packages
        set remaining_visits=case when visits_total is null then remaining_visits+1 else least(visits_total,remaining_visits+1) end
@@ -14420,12 +14716,25 @@ begin
     update public.client_visit_package_uses
        set reverted_at=now(),reverted_by=p_actor_id,revert_reason=v_reason
      where id=v_use.id;
-    -- The booking returns to its catalog price; the kept use row stops a second automatic debit.
     if v_use.booking_id is not null then
+        select subscription_applied into v_sub from public.bookings where id=v_use.booking_id;
         update public.bookings set subscription_applied=null
          where id=v_use.booking_id and subscription_applied->>'client_visit_package_id'=v_use.package_id::text;
+        -- M1: the open line returns at once to the price before the benefit (never the prepaid visit value).
+        select i.id,i.shift_id,i.service_amount,i.benefit_price,i.benefit_base into v_line
+          from public.staff_shift_items i join public.staff_shifts sh on sh.id=i.shift_id
+         where i.booking_id=v_use.booking_id and sh.status='open' limit 1;
+        if v_line.id is not null and v_line.benefit_price is not null then
+            v_restore:=coalesce(nullif(v_line.benefit_base,0),nullif((v_sub->>'base_amount')::numeric,0),
+                nullif(private.booking_catalog_amount(v_use.booking_id),0),v_line.service_amount);
+            update public.staff_shift_items set service_amount=v_restore,benefit_price=null,benefit_base=null,discount_amount=0,
+                package_amount=0,payment_method=case when payment_method='package' then 'cash' else payment_method end
+             where id=v_line.id;
+            perform private.recompute_open_shift_totals(v_line.shift_id);
+        end if;
     end if;
-    return jsonb_build_object('useId',v_use.id,'packageId',v_use.package_id,'remainingVisits',v_remaining,'alreadyReverted',false);
+    return jsonb_build_object('useId',v_use.id,'packageId',v_use.package_id,'remainingVisits',v_remaining,'alreadyReverted',false,
+        'restoredAmount',v_restore);
 end;
 $function$
 ;
@@ -14693,6 +15002,8 @@ declare
     -- 20261226090400 (R4): the amount each booking line is being saved with, as the promotion base, and the
     -- amounts the master typed anew (not the echo of a saved benefit price).
     v_bases jsonb:='{}'; v_typed jsonb:='{}'; v_existing record; v_promo jsonb; v_new_final numeric;
+    -- 20261227090000: per booking the benefit facts of its line (final, discount, package part, base, package only).
+    v_lines jsonb:='{}'; v_line jsonb;
 begin
     v_actor:=case when auth.role()='service_role' then p_actor_id else auth.uid() end;
     if v_actor is null then raise exception using errcode='42501',message='FINANCE_FORBIDDEN'; end if;
@@ -14748,9 +15059,11 @@ begin
             or v_method not in ('cash','card','transfer','package')
             or length(v_name)>200 or length(v_service)>200 then raise exception using errcode='22023',message='SHIFT_ITEMS_INVALID'; end if;
         if v_booking_id is not null then
-            select benefit_price,discount_amount into v_existing from public.staff_shift_items where id=v_id and shift_id=v_shift.id;
+            select benefit_price,discount_amount,benefit_base into v_existing from public.staff_shift_items where id=v_id and shift_id=v_shift.id;
             if v_existing.benefit_price is not null and v_amount=v_existing.benefit_price then
-                v_bases:=v_bases||jsonb_build_object(v_booking_id::text,v_existing.benefit_price+coalesce(v_existing.discount_amount,0));
+                -- 20261227090000: the base the benefit was priced on (a prepaid line's price is not its base).
+                v_bases:=v_bases||jsonb_build_object(v_booking_id::text,
+                    coalesce(v_existing.benefit_base,v_existing.benefit_price+coalesce(v_existing.discount_amount,0)));
             elsif v_amount>0 then
                 v_bases:=v_bases||jsonb_build_object(v_booking_id::text,v_amount);
                 v_typed:=v_typed||jsonb_build_object(v_booking_id::text,v_amount);
@@ -14804,16 +15117,19 @@ begin
             update public.client_promotion_usage set usage_data=coalesce(usage_data,'{}'::jsonb)
                 ||jsonb_build_object('original_amount',v_amount,'final_amount',v_new_final,'rebased_at',now())
              where booking_id=v_booking_id;
+        -- 20261227090000 (M4): a settled package benefit follows a new amount the master typed, as R4 does.
+        elsif v_booking.subscription_applied is not null and v_typed ? (v_booking_id::text)
+            and (v_typed->>(v_booking_id::text))::numeric is distinct from (v_booking.subscription_applied->>'final_amount')::numeric then
+            perform private.rebase_visit_package_benefit(v_booking_id,(v_typed->>(v_booking_id::text))::numeric);
+            select * into v_booking from public.bookings where id=v_booking_id;
         end if;
-        v_price:=(coalesce(v_booking.subscription_applied,v_booking.promotion_applied)->>'final_amount')::numeric;
-        v_prepaid:=coalesce((v_booking.subscription_applied->>'prepaid')::boolean,false);
-        if v_price is not null then
-            v_prices:=v_prices||jsonb_build_object(v_booking_id::text,v_price);
-            v_discounts:=v_discounts||jsonb_build_object(v_booking_id::text,
-                -- A prepaid package visit 0; a card catalog - price; a promotion original - final (R4, P13).
-                private.booking_benefit_discount(v_booking_id));
-            if v_prepaid then v_packages:=v_packages||jsonb_build_object(v_booking_id::text,true); end if;
-        elsif v_booking.status not in ('paid','no_show') then
+        -- A prepaid visit: discount 0, its value is the line's package part; a card: base - price; a promotion:
+        -- original - final (R4, P13).
+        v_line:=private.booking_line_benefit(v_booking_id);
+        if v_line is not null then
+            v_lines:=v_lines||jsonb_build_object(v_booking_id::text,v_line);
+        elsif v_booking.status not in ('paid','no_show') or private.visit_package_retry_due(v_booking_id) then
+            -- 20261227090000 (M2): a paid booking whose wrong package visit was reverted is settled again.
             v_pending:=array_append(v_pending,v_booking_id);
         end if;
     end loop;
@@ -14829,21 +15145,18 @@ begin
             foreach v_booking_id in array v_pending loop
                 v_settled:=true;
                 begin
-                    perform public.update_booking_status_with_promotion(v_booking_id,'paid');
+                    if exists(select 1 from public.bookings where id=v_booking_id and status='paid') then
+                        perform private.reapply_visit_package(v_booking_id);
+                    else
+                        perform public.update_booking_status_with_promotion(v_booking_id,'paid');
+                    end if;
                 exception when others then
                     if sqlstate in ('PT409','40001','40P01','55P03','57014') then raise; end if;
                     v_settled:=false;
                 end;
                 if v_settled then
-                    select (coalesce(subscription_applied,promotion_applied)->>'final_amount')::numeric,
-                            coalesce((subscription_applied->>'prepaid')::boolean,false)
-                        into v_price,v_prepaid from public.bookings where id=v_booking_id;
-                    if v_price is not null then
-                        v_prices:=v_prices||jsonb_build_object(v_booking_id::text,v_price);
-                        v_discounts:=v_discounts||jsonb_build_object(v_booking_id::text,
-                            private.booking_benefit_discount(v_booking_id));
-                        if v_prepaid then v_packages:=v_packages||jsonb_build_object(v_booking_id::text,true); end if;
-                    end if;
+                    v_line:=private.booking_line_benefit(v_booking_id);
+                    if v_line is not null then v_lines:=v_lines||jsonb_build_object(v_booking_id::text,v_line); end if;
                 end if;
             end loop;
             raise exception using errcode='P0001',message='SHIFT_PRICE_PREVIEW_ROLLBACK';
@@ -14855,25 +15168,33 @@ begin
     delete from public.staff_shift_items s where s.shift_id=v_shift.id
         and not exists(select 1 from jsonb_array_elements(v_items) i where (i->>'id')::uuid=s.id);
     -- A row whose benefit no longer applies but still carries the benefit price the client echoed back
-    -- returns to the booking's catalog price instead of keeping, say, a free package visit.
+    -- returns to the price before the benefit (20261227090000, M1: the base it was priced on - the typed
+    -- amount or the catalog - never a prepaid visit's value), else the booking's catalog price.
+    -- A prepaid visit is the row's package part (package_amount); the row is "package" only when the package
+    -- covers all of it, otherwise it keeps the client's method for the other services (H1).
     insert into public.staff_shift_items(id,shift_id,client_name,service_name,service_amount,consumables_amount,booking_id,created_at,
-        benefit_price,tip_amount,payment_method,discount_amount)
+        benefit_price,tip_amount,payment_method,discount_amount,package_amount,benefit_base)
     select i.id,v_shift.id,i.client_name,i.service_name,
-        case when v_prices ? (i.booking_id::text) then (v_prices->>(i.booking_id::text))::numeric
+        case when v_lines ? (i.booking_id::text) then (v_lines->(i.booking_id::text)->>'final')::numeric
             when e.benefit_price is not null and e.booking_id is not null and i.service_amount=e.benefit_price
-                then coalesce(nullif(e.benefit_price+coalesce(e.discount_amount,0),0),nullif(private.booking_catalog_amount(e.booking_id),0),i.service_amount)
+                then coalesce(nullif(e.benefit_base,0),
+                    case when e.payment_method<>'package' and coalesce(e.package_amount,0)=0 then nullif(e.benefit_price+coalesce(e.discount_amount,0),0) end,
+                    nullif(private.booking_catalog_amount(e.booking_id),0),i.service_amount)
             else i.service_amount end,
-        i.consumables_amount,i.booking_id,i.created_at,(v_prices->>(i.booking_id::text))::numeric,
+        i.consumables_amount,i.booking_id,i.created_at,(v_lines->(i.booking_id::text)->>'final')::numeric,
         i.tip_amount,
-        case when v_packages ? (i.booking_id::text) then 'package' when i.payment_method='package' then 'cash' else i.payment_method end,
-        coalesce((v_discounts->>(i.booking_id::text))::numeric,0)
+        case when coalesce((v_lines->(i.booking_id::text)->>'package_only')::boolean,false) then 'package'
+            when i.payment_method='package' then 'cash' else i.payment_method end,
+        coalesce((v_lines->(i.booking_id::text)->>'discount')::numeric,0),
+        coalesce((v_lines->(i.booking_id::text)->>'package_amount')::numeric,0),
+        (v_lines->(i.booking_id::text)->>'base')::numeric
     from jsonb_to_recordset(v_items) as i(id uuid,client_name text,service_name text,service_amount numeric,consumables_amount numeric,
         booking_id uuid,created_at timestamptz,tip_amount numeric,payment_method text)
     left join public.staff_shift_items e on e.id=i.id and e.shift_id=v_shift.id
     on conflict(id) do update set client_name=excluded.client_name,service_name=excluded.service_name,
         service_amount=excluded.service_amount,consumables_amount=excluded.consumables_amount,booking_id=excluded.booking_id,
         benefit_price=excluded.benefit_price,tip_amount=excluded.tip_amount,payment_method=excluded.payment_method,
-        discount_amount=excluded.discount_amount
+        discount_amount=excluded.discount_amount,package_amount=excluded.package_amount,benefit_base=excluded.benefit_base
     where public.staff_shift_items.shift_id=v_shift.id;
     get diagnostics v_written=row_count;
     if v_written<>jsonb_array_length(v_items) then raise exception using errcode='42501',message='SHIFT_ITEM_SCOPE'; end if;
@@ -14950,7 +15271,7 @@ begin
     select coalesce(jsonb_agg(jsonb_build_object(
         'id',id,'clientName',coalesce(client_name,''),'serviceName',coalesce(service_name,''),
         'serviceAmount',service_amount,'consumablesAmount',consumables_amount,
-        'tipAmount',tip_amount,'paymentMethod',payment_method,'discountAmount',discount_amount,
+        'tipAmount',tip_amount,'paymentMethod',payment_method,'discountAmount',discount_amount,'packageAmount',package_amount,
         'bookingId',booking_id,'note',note,'createdAt',created_at
     ) order by created_at desc,id),'[]'::jsonb) into v_items
     from public.staff_shift_items where shift_id=(v_result->>'shift_id')::uuid;
@@ -15110,6 +15431,94 @@ begin
             last_end:=z;
         end loop;
     end loop;
+end;
+$function$
+;
+
+-- signature: public.sell_visit_package(uuid,uuid,uuid,uuid,text,uuid,uuid,boolean,numeric,text,text)
+CREATE OR REPLACE FUNCTION public.sell_visit_package(p_biz_id uuid, p_actor_id uuid, p_client_id uuid, p_plan_id uuid, p_payment_method text DEFAULT NULL::text, p_branch_id uuid DEFAULT NULL::uuid, p_request_id uuid DEFAULT NULL::uuid, p_check_price boolean DEFAULT false, p_expected_price numeric DEFAULT NULL::numeric, p_client_email text DEFAULT NULL::text, p_client_phone text DEFAULT NULL::text)
+ RETURNS jsonb
+ LANGUAGE plpgsql
+ SECURITY DEFINER
+ SET search_path TO 'pg_catalog', 'public'
+ SET lock_timeout TO '5s'
+AS $function$
+declare v_plan public.visit_package_plans; v_row public.client_visit_packages; v_method text; v_branch uuid;
+    v_branches integer; v_tz text; v_today date; v_name text; v_digits text;
+begin
+    if coalesce(nullif(current_setting('role',true),'none'),session_user) not in ('service_role','postgres','supabase_admin') then
+        raise exception using errcode='42501',message='FINANCE_FORBIDDEN';
+    end if;
+    if p_biz_id is null or p_plan_id is null or p_client_id is null then
+        raise exception using errcode='22023',message='PACKAGE_SALE_INVALID';
+    end if;
+    if not public.finance_can_manage_business(p_actor_id,p_biz_id) then raise exception using errcode='42501',message='FINANCE_FORBIDDEN'; end if;
+    if p_payment_method is not null and p_payment_method not in ('cash','card','transfer') then
+        raise exception using errcode='22023',message='PACKAGE_SALE_INVALID';
+    end if;
+    select * into v_plan from public.visit_package_plans where id=p_plan_id and biz_id=p_biz_id for share;
+    if not found then raise exception using errcode='P0002',message='PACKAGE_PLAN_NOT_FOUND'; end if;
+    v_method:=case when v_plan.price is null then null else coalesce(p_payment_method,'cash') end;
+    -- The same request again (double click, retry after a lost answer) returns what it sold.
+    if p_request_id is not null then
+        select * into v_row from public.client_visit_packages where request_id=p_request_id;
+        if found then
+            if v_row.client_id is not distinct from p_client_id and v_row.plan_id=p_plan_id
+                and (p_payment_method is null or v_row.payment_method is not distinct from v_method)
+                and (p_branch_id is null or v_row.branch_id is not distinct from p_branch_id) then
+                return jsonb_build_object('replayed',true,'package',to_jsonb(v_row));
+            end if;
+            raise exception using errcode='PT409',message='PACKAGE_SALE_REQUEST_REUSED';
+        end if;
+    end if;
+    if not v_plan.is_active then raise exception using errcode='P0001',message='PACKAGE_PLAN_INACTIVE'; end if;
+    if p_check_price and v_plan.price is distinct from p_expected_price then
+        raise exception using errcode='PT409',message='PACKAGE_PRICE_CHANGED',detail=coalesce(v_plan.price::text,'');
+    end if;
+    -- Only a client of this business: a booking here, a package bought here, or the account whose confirmed
+    -- phone / e-mail the desk found them by (the walk-in rule of 20261214090000). No name is revealed otherwise.
+    v_digits:=nullif(regexp_replace(coalesce(p_client_phone,''),'\D','','g'),'');
+    if not exists(select 1 from auth.users where id=p_client_id)
+        or not (exists(select 1 from public.bookings b where b.biz_id=p_biz_id and b.client_id=p_client_id)
+            or exists(select 1 from public.client_visit_packages c join public.visit_package_plans pl on pl.id=c.plan_id
+                where pl.biz_id=p_biz_id and c.client_id=p_client_id)
+            or ((nullif(btrim(p_client_email),'') is not null or v_digits is not null)
+                and exists(select 1 from public.find_accounts_by_contact(p_client_email,v_digits) f where f.id=p_client_id))) then
+        raise exception using errcode='P0002',message='PACKAGE_CLIENT_NOT_FOUND';
+    end if;
+    -- The branch of the sale (its cash): an active branch of the business, one of the plan's when it lists any;
+    -- required when the business has more than one active branch.
+    select count(*) into v_branches from public.branches where biz_id=p_biz_id and is_active is true;
+    if p_branch_id is not null then
+        if not exists(select 1 from public.branches where id=p_branch_id and biz_id=p_biz_id and is_active is true)
+            or (coalesce(array_length(v_plan.branch_ids,1),0)>0 and not (p_branch_id=any(v_plan.branch_ids))) then
+            raise exception using errcode='22023',message='PACKAGE_BRANCH_INVALID';
+        end if;
+        v_branch:=p_branch_id;
+    elsif v_branches=1 then
+        select id into v_branch from public.branches where biz_id=p_biz_id and is_active is true;
+    elsif v_branches>1 then
+        raise exception using errcode='22023',message='PACKAGE_BRANCH_REQUIRED';
+    end if;
+    v_tz:=public.finance_business_timezone(p_biz_id);
+    v_today:=(statement_timestamp() at time zone v_tz)::date;
+    select left(nullif(btrim(full_name),''),200) into v_name from public.profiles where id=p_client_id;
+    insert into public.client_visit_packages(client_id,plan_id,remaining_visits,valid_until,purchased_at,visits_total,branch_id,
+        client_name,sold_by,sale_price,payment_method,request_id)
+    values(p_client_id,p_plan_id,v_plan.visit_count,
+        -- L1: a plan of N days sold today is valid today .. today + N - 1 (valid_until is the last valid day).
+        v_today+v_plan.validity_days-1,statement_timestamp(),v_plan.visit_count,v_branch,v_name,p_actor_id,v_plan.price,v_method,p_request_id)
+    on conflict (request_id) where request_id is not null do nothing
+    returning * into v_row;
+    if v_row.id is null then
+        -- A parallel request with the same key won.
+        select * into v_row from public.client_visit_packages where request_id=p_request_id;
+        if v_row.client_id is not distinct from p_client_id and v_row.plan_id=p_plan_id then
+            return jsonb_build_object('replayed',true,'package',to_jsonb(v_row));
+        end if;
+        raise exception using errcode='PT409',message='PACKAGE_SALE_REQUEST_REUSED';
+    end if;
+    return jsonb_build_object('replayed',false,'package',to_jsonb(v_row));
 end;
 $function$
 ;
@@ -16763,7 +17172,7 @@ CREATE OR REPLACE FUNCTION public.update_booking_status_with_promotion(p_booking
  SET search_path TO 'pg_catalog', 'public'
 AS $function$
 declare v_booking record; v_result jsonb; v_package uuid; v_candidate jsonb; v_skip_package boolean := false;
-    v_catalog numeric; v_promotion_benefit numeric;
+    v_promotion_benefit numeric;
 begin
     select * into v_booking from public.bookings where id=p_booking_id for update;
     if not found then raise exception using errcode='42501',message='FINANCE_FORBIDDEN'; end if;
@@ -16775,18 +17184,16 @@ begin
     perform public.update_booking_status_no_check(p_booking_id,p_new_status);
     if p_new_status<>'paid' then return jsonb_build_object('applied',false,'reason','Status is not paid'); end if;
     if v_booking.client_id is not null
-        and not exists(select 1 from public.client_visit_package_uses where booking_id=p_booking_id) then
+        and not exists(select 1 from public.client_visit_package_uses where booking_id=p_booking_id and reverted_at is null) then
         -- A prepaid package comes first (N5: it is picked before any card); only a discount card competes.
         v_package:=public.get_applicable_visit_package_for_booking(p_booking_id);
-        if v_package is not null and exists(select 1 from public.client_visit_packages where id=v_package and sale_price is null) then
+        if v_package is not null and exists(select 1 from public.client_visit_packages where id=v_package and kind='discount_card') then
             perform pg_advisory_xact_lock(hashtextextended('promotion:'||v_booking.client_id::text||':'||v_booking.biz_id::text,0));
             v_candidate:=private.promotion_candidate(p_booking_id);
             if v_candidate is not null then
-                -- 20261226090500 (S1): both benefits valued on the catalog price, the same in the save preview
-                -- and in the close; the promotion that wins is then priced on the recorded amount (R4).
-                v_catalog:=greatest(coalesce(private.booking_catalog_amount(p_booking_id),0),0);
-                v_promotion_benefit:=case when v_candidate->>'promotion_type'='free_after_n_visits' then v_catalog
-                    else v_catalog-round(v_catalog*(100-least(greatest(coalesce((v_candidate->>'discount_percent')::numeric,0),0),100))/100,2) end;
+                -- 20261227090000 (M4): both benefits on the same base - the promotion's discount on the recorded
+                -- amount (R4) against the card's discount of the covered lines on that amount. A tie keeps the card.
+                v_promotion_benefit:=coalesce((v_candidate->>'discount_amount')::numeric,0);
                 v_skip_package:=v_promotion_benefit>private.discount_card_benefit(p_booking_id,v_package);
             end if;
         end if;

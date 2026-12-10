@@ -70,5 +70,6 @@
   "test-supplies-db.mjs",
   "test-favorites-db.mjs",
   "test-return-reminders-db.mjs",
-  "test-promotions-db.mjs"
+  "test-promotions-db.mjs",
+  "test-visit-packages-db.mjs"
 ]
