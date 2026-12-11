@@ -80,11 +80,12 @@ export default function ManageClientCardScreen() {
 
     const query = useInfiniteQuery({
         queryKey: ['manage-client-card', params.bizId, key],
-        queryFn: ({ pageParam }) => fetchClientCard(params.bizId, key as string, pageParam),
-        initialPageParam: 0,
+        queryFn: ({ pageParam }) => fetchClientCard(params.bizId, pageParam.key ?? (key as string), pageParam.offset),
+        initialPageParam: { offset: 0, key: null as string | null },
         getNextPageParam: (last: ClientCard, all: ClientCard[]) => {
             const loaded = all.reduce((sum, page) => sum + page.history.length, 0);
-            return last.history.length > 0 && loaded < last.historyTotal ? loaded : undefined;
+            // The server's key is canonical (a guest phone of an account comes back as a:<user>): page with it.
+            return last.history.length > 0 && loaded < last.historyTotal ? { offset: loaded, key: all[0]?.client.key || null } : undefined;
         },
         enabled: !!key,
     });
@@ -119,7 +120,9 @@ export default function ManageClientCardScreen() {
     }
 
     const tz = card.timezone ?? params.tz;
-    const history = pages.flatMap((page) => page.history);
+    // A visit booked between two pages shifts the offsets: a row may come twice, keep the first.
+    const seen = new Set<string>();
+    const history = pages.flatMap((page) => page.history).filter((visit) => !seen.has(visit.bookingId) && !!seen.add(visit.bookingId));
     const name = clientDisplayName(card.client.name, t);
     const { summary } = card;
     const stale = isOffline || (!!query.error && !query.isFetchNextPageError);

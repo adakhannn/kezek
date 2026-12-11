@@ -185,19 +185,25 @@ describe('client card', () => {
         expect(screen.queryByTestId('client-card-more')).toBeNull();
     });
 
-    test('«Показать ещё» loads the next history page', async () => {
-        openCard();
+    test('«Показать ещё» loads the next history page with the canonical key of the server', async () => {
+        // A guest phone that is an account's confirmed phone: the server answers with a:<user>.
+        openCard('p:+996555123456');
         const offsets: unknown[] = [];
+        const keys: unknown[] = [];
         mockApi((_endpoint, body) => {
             offsets.push(body.historyOffset);
+            keys.push(body.key);
             return body.historyOffset === 0
                 ? card({ history: [visit({})], historyTotal: 2 })
-                : card({ history: [visit({ bookingId: 'b-older', startAt: '2026-10-01T05:00:00Z', services: ['Борода'] })], historyTotal: 2 });
+                : card({ history: [visit({}), visit({ bookingId: 'b-older', startAt: '2026-10-01T05:00:00Z', services: ['Борода'] })], historyTotal: 3 });
         });
         renderScreen(ManageClientCardScreen);
         fireEvent.press(await screen.findByTestId('client-card-more', undefined, { timeout: 5000 }));
         expect(await screen.findByText('Борода', undefined, { timeout: 5000 })).toBeTruthy();
         expect(offsets).toEqual([0, 1]);
+        expect(keys).toEqual(['p:+996555123456', 'a:u-1']);
+        // The repeated visit is shown once.
+        expect(screen.getAllByTestId('client-visit-b-1')).toHaveLength(1);
         expect(screen.queryByTestId('client-card-more')).toBeNull();
     });
 

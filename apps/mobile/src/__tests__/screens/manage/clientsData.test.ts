@@ -1,3 +1,5 @@
+import { normalizePhoneE164 } from '@shared-client/validation';
+
 import { createTranslate } from '../../../i18n';
 import { apiRequest } from '../../../lib/api';
 import { manageMenuFor } from '../../../screens/manage/manageMenu';
@@ -8,7 +10,6 @@ import {
     clientsFailure,
     fetchClientCard,
     fetchClientsPage,
-    normalizeBookingPhone,
     packageUntil,
     parseClientCard,
     parseClientsPage,
@@ -59,7 +60,8 @@ describe('client card data (client card step 1)', () => {
         expect(card.packages[0]).toEqual({ id: 'p-1', planName: '5 визитов', remaining: 3, total: 5, validUntil: '2026-12-31' });
     });
 
-    test('normalize_booking_phone: both forms of one guest give one key; implausible phones give none', () => {
+    test('guest keys use the shared normalizePhoneE164 (the SQL normalize_booking_phone rules): one key per guest', () => {
+        const normalizeBookingPhone = normalizePhoneE164;
         expect(normalizeBookingPhone('0555 12-34-56')).toBe('+996555123456');
         expect(normalizeBookingPhone('+996555123456')).toBe('+996555123456');
         expect(normalizeBookingPhone('555123456')).toBe('+996555123456');
@@ -88,6 +90,9 @@ describe('client card data (client card step 1)', () => {
         expect(clientsFailure({ status: 404 })).toBe('notFound');
         expect(clientsFailure({ status: 400 })).toBe('notFound');
         expect(clientsFailure(new Error('Network request failed'))).toBe('failed');
+        // The body's error code counts too (CLIENT_CARD_FORBIDDEN / _NOT_FOUND / _BAD_KEY on the server).
+        expect(clientsFailure({ details: { ok: false, error: 'forbidden' } })).toBe('forbidden');
+        expect(clientsFailure({ details: { ok: false, error: 'validation' } })).toBe('notFound');
     });
 
     test('dates in the business zone: «27 нояб. • 19:00», the package day without a shift', () => {

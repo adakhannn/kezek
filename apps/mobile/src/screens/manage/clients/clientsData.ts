@@ -1,3 +1,4 @@
+import { normalizePhoneE164 } from '@shared-client/validation';
 import { formatVisitDate, formatVisitWhen } from '@shared-client/visitFormat';
 
 import type { MobileI18nKey, Translate } from '../../../i18n';
@@ -52,7 +53,7 @@ export type CardBooking = {
     branchName: string | null;
     staffName: string | null;
     services: string[];
-    /** The visit's shift line (service − discount); null when the visit has no line (shown as «—»). */
+    /** The visit's shift line service_amount, already after the discount; null when the visit has no line (shown as «—»). */
     amount: number | null;
     paidByPackage: boolean;
     rating: number | null;
@@ -214,8 +215,11 @@ export async function fetchClientCard(bizId: string, key: string, historyOffset 
 export type ClientsFailure = 'forbidden' | 'notFound' | 'failed';
 export function clientsFailure(error: unknown): ClientsFailure {
     const status = getApiErrorStatus(error);
-    if (status === 403) return 'forbidden';
-    if (status === 404 || status === 400) return 'notFound';
+    // ApiError carries the JSON body as `details`: { ok: false, error: 'forbidden' | 'not_found' | 'validation', message }.
+    const details = isRecord(error) && isRecord(error.details) ? error.details : {};
+    const code = typeof details.error === 'string' ? details.error : null;
+    if (status === 403 || code === 'forbidden') return 'forbidden';
+    if (status === 404 || status === 400 || code === 'not_found' || code === 'validation') return 'notFound';
     return 'failed';
 }
 
@@ -224,27 +228,14 @@ export function clientsFailure(error: unknown): ClientsFailure {
 // ---------------------------------------------------------------------------------------------
 
 /**
- * public.normalize_booking_phone in TypeScript (migration 20261201090000_guest_booking_limits):
- * E.164 of a booking phone, or null when implausible. Kyrgyz local forms get +996.
+ * The card key of a booking's client: `a:<user>` for an account, `p:<E.164>` for a guest; null: no card.
+ * The guest phone goes through normalizePhoneE164, the website's copy of the SQL normalize_booking_phone
+ * (same rules: +996 local forms, 8..15 digits, exactly 9 national digits after 996). The server may answer
+ * with another, canonical key (a guest phone that is an account's confirmed phone becomes `a:<user>`).
  */
-export function normalizeBookingPhone(phone: string | null | undefined): string | null {
-    const raw = (phone ?? '').trim();
-    let digits = raw.replace(/[^0-9]/g, '');
-    if (!digits || /[A-Za-z]/.test(raw)) return null;
-    if (!raw.startsWith('+')) {
-        if (digits.startsWith('00')) digits = digits.slice(2);
-        else if (digits.length === 10 && digits.startsWith('0')) digits = `996${digits.slice(1)}`;
-        else if (digits.length === 9) digits = `996${digits}`;
-    }
-    if (digits.length < 8 || digits.length > 15 || digits.startsWith('0')) return null;
-    if (digits.startsWith('996') && digits.length !== 12) return null;
-    return `+${digits}`;
-}
-
-/** The card key of a booking's client: `a:<user>` for an account, `p:<E.164>` for a guest; null: no card. */
 export function clientKeyOf(booking: { client_id: string | null; client_phone: string | null }): string | null {
     if (booking.client_id) return `a:${booking.client_id}`;
-    const phone = normalizeBookingPhone(booking.client_phone);
+    const phone = normalizePhoneE164(booking.client_phone);
     return phone ? `p:${phone}` : null;
 }
 
