@@ -41,6 +41,19 @@ describe('/api/staff/shift/items', () => {
         expect(supabase.rpc).toHaveBeenCalledWith('save_staff_shift_command', expect.objectContaining({ p_items: [], p_expected_revision: 7 }));
     });
 
+    test('S6: a chosen package (packageId) reaches the command; a non-UUID is refused before it', async () => {
+        const booking = '22222222-2222-4222-8222-222222222222';
+        const pkg = '33333333-3333-4333-8333-333333333333';
+        const ok = await POST(request({ items: [{ ...items[0], bookingId: booking, packageId: pkg }] }));
+        expect(ok.status).toBe(200);
+        expect(supabase.rpc).toHaveBeenCalledWith('save_staff_shift_command', expect.objectContaining({
+            p_items: [expect.objectContaining({ bookingId: booking, packageId: pkg })] }));
+        expect((await POST(request({ items: [{ ...items[0], bookingId: booking, packageId: null }] }))).status).toBe(200);
+        supabase.rpc.mockClear();
+        expect((await POST(request({ items: [{ ...items[0], bookingId: booking, packageId: 'not-a-uuid' }] }))).status).toBe(400);
+        expect(supabase.rpc).not.toHaveBeenCalled();
+    });
+
     test('rejects missing items before any command', async () => {
         const response = await POST(request({}));
         expect(response.status).toBe(400);

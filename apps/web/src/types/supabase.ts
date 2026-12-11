@@ -5406,6 +5406,7 @@ export type Database = {
                     "id": string;
                     "note": string | null;
                     "package_amount": number;
+                    "package_requested_id": string | null;
                     "payment_method": string;
                     "service_amount": number;
                     "service_name": string | null;
@@ -5424,6 +5425,7 @@ export type Database = {
                     "id"?: string;
                     "note"?: string | null;
                     "package_amount"?: number;
+                    "package_requested_id"?: string | null;
                     "payment_method"?: string;
                     "service_amount"?: number;
                     "service_name"?: string | null;
@@ -5441,6 +5443,7 @@ export type Database = {
                     "id"?: string;
                     "note"?: string | null;
                     "package_amount"?: number;
+                    "package_requested_id"?: string | null;
                     "payment_method"?: string;
                     "service_amount"?: number;
                     "service_name"?: string | null;

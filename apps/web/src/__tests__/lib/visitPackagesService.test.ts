@@ -93,6 +93,8 @@ describe('visitPackagesService: list', () => {
     ['used_up', [['is', ['cancelled_at', null]], ['eq', ['remaining_visits', 0]]]],
     ['cancelled', [['not', ['cancelled_at', 'is', null]]]],
     ['expired', [['or', ['valid_until.lt.2026-12-10,remaining_visits.eq.0,cancelled_at.not.is.null']]]],
+    // N1: the «Истёкшие» filter: expired with visits left, not cancelled — used up and cancelled are not in it.
+    ['expired_only', [['is', ['cancelled_at', null]], ['lt', ['valid_until', '2026-12-10']], ['gt', ['remaining_visits', 0]]]],
   ] as const)('status %s filters in the query', async (status, expected) => {
     const { client, made } = tables({ visit_package_plans: [{ data: [plan], error: null }], client_visit_packages: [{ data: [], error: null }] });
     await listVisitPackages({ admin: client, bizId, query: { status }, today: '2026-12-10' });
@@ -123,10 +125,18 @@ describe('visitPackagesService: rules shared with SQL', () => {
   });
 
   test('refund (D2): prepaid = price - used; paid card = its share of the remaining visits; free card = 0', () => {
-    expect(refundPreview({ cancelled_at: null, sale_price: 1000, kind: 'prepaid', visits_total: 3, remaining_visits: 2 }, 333.33)).toBe(666.67);
-    expect(refundPreview({ cancelled_at: null, sale_price: 1000, kind: 'discount_card', visits_total: 3, remaining_visits: 2 }, 0)).toBe(666.67);
-    expect(refundPreview({ cancelled_at: null, sale_price: null, kind: 'discount_card', visits_total: 3, remaining_visits: 2 }, 0)).toBe(0);
-    expect(refundPreview({ cancelled_at: '2026-12-01', sale_price: 1000, kind: 'prepaid', visits_total: 3, remaining_visits: 0 }, 0)).toBeNull();
+    const live = { valid_until: '2026-12-31' };
+    expect(refundPreview({ ...live, cancelled_at: null, sale_price: 1000, kind: 'prepaid', visits_total: 3, remaining_visits: 2 }, 333.33, '2026-12-10')).toBe(666.67);
+    expect(refundPreview({ ...live, cancelled_at: null, sale_price: 1000, kind: 'discount_card', visits_total: 3, remaining_visits: 2 }, 0, '2026-12-10')).toBe(666.67);
+    expect(refundPreview({ ...live, cancelled_at: null, sale_price: null, kind: 'discount_card', visits_total: 3, remaining_visits: 2 }, 0, '2026-12-10')).toBe(0);
+    expect(refundPreview({ ...live, cancelled_at: '2026-12-01', sale_price: 1000, kind: 'prepaid', visits_total: 3, remaining_visits: 0 }, 0, '2026-12-10')).toBeNull();
+  });
+
+  test('N8: an expired package refunds 0 (unused visits are forfeited); its last day still refunds', () => {
+    const row = { cancelled_at: null, sale_price: 1000, kind: 'prepaid' as const, visits_total: 3, remaining_visits: 2, valid_until: '2026-12-10' };
+    expect(refundPreview(row, 333.33, '2026-12-10')).toBe(666.67);
+    expect(refundPreview(row, 333.33, '2026-12-11')).toBe(0);
+    expect(refundPreview({ ...row, kind: 'discount_card' as const }, 0, '2026-12-11')).toBe(0);
   });
 });
 

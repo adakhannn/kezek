@@ -215,6 +215,18 @@ describe('visitPackagePlansService', () => {
     expect(ok.writes).toEqual([expect.objectContaining({ discount_value: 15 })]);
   });
 
+  test('S8: a legacy card without a discount can be renamed and switched off; changing its discount is still checked', async () => {
+    const legacy = { ...prepaidPlan, price: null, discount_type: 'percent', discount_value: '0' };
+    const renamed = { id: planId, name_ru: 'Новое', is_active: false, updated_at: '2026-12-10T00:00:00Z' };
+    const ok = planAdmin({ visit_package_plans: [{ data: legacy, error: null }, { data: renamed, error: null }] });
+    expect(await updateVisitPackagePlan({ admin: ok.admin, planId, bizId, body: { name_ru: 'Новое', is_active: false } })).toMatchObject({ ok: true });
+    expect(ok.writes).toEqual([expect.objectContaining({ name_ru: 'Новое', is_active: false })]);
+    const bad = planAdmin({ visit_package_plans: [{ data: legacy, error: null }] });
+    expect(await updateVisitPackagePlan({ admin: bad.admin, planId, bizId, body: { discount_value: 0.5 } }))
+      .toMatchObject({ status: 400, details: { code: 'PLAN_DISCOUNT_INVALID' } });
+    expect(bad.writes).toEqual([]);
+  });
+
   test('PATCH: a service or branch of another business is refused (PLAN_SERVICE_INVALID / PLAN_BRANCH_INVALID)', async () => {
     const service = planAdmin({ visit_package_plans: [{ data: prepaidPlan, error: null }], services: [{ data: null, error: null }] });
     expect(await updateVisitPackagePlan({ admin: service.admin, planId, bizId, body: { service_id: '550e8400-e29b-41d4-a716-446655440001' } }))

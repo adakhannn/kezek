@@ -49,7 +49,9 @@ export function shiftLinesCsvRows(lines: ShiftLineExportRow[], t: Translate): st
 
 /** A branch with anything to show for the day: shift lines, cash payouts or corrections, or package sales. */
 function branchHasMoney(branch: CashReport['branches'][number]): boolean {
-    return branch.linesCount > 0 || branch.cashPayouts !== 0 || (branch.cashCorrections ?? 0) !== 0 || (branch.packageSales ?? 0) > 0;
+    return branch.linesCount > 0 || branch.cashPayouts !== 0 || (branch.cashCorrections ?? 0) !== 0 || (branch.packageSales ?? 0) > 0
+        // A branch whose only movement of the day is a package refund is still shown (as in the app).
+        || (branch.packageRefunds ?? 0) > 0;
 }
 
 export function FinanceCashReportSection({

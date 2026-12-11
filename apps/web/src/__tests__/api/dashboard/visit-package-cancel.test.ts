@@ -72,12 +72,27 @@ describe('POST /api/dashboard/visit-packages/[id]/cancel', () => {
         expect(admin.rpc).not.toHaveBeenCalledWith('cancel_visit_package_sale', expect.anything());
     });
 
-    test('without the packages feature the sale cannot be cancelled (403)', async () => {
-        rpc({ data: null, error: { message: 'must not be called' } },
+    test('N3: without the packages feature the sale can still be cancelled (a refund is not a paid feature)', async () => {
+        rpc({ data: { packageId, refundAmount: '0', refundMethod: 'cash', cancelledAt: '2026-12-10T05:00:00Z', branchId: null, alreadyCancelled: false }, error: null },
             { launched: true, plan_code: 'start', status: 'active', features: [], limits: { active_staff: 1, branches: 1, whatsapp_monthly: 0 } });
-        const res = await post({ reason: 'Ошибка', request_id: requestId });
-        expect(res.status).toBe(403);
-        expect(admin.rpc).not.toHaveBeenCalledWith('cancel_visit_package_sale', expect.anything());
+        await expectSuccessResponse(await post({ reason: 'Ошибка', request_id: requestId }), 200);
+        expect(admin.rpc).toHaveBeenCalledWith('cancel_visit_package_sale', expect.anything());
+        expect(admin.rpc).not.toHaveBeenCalledWith('business_plan_access', expect.anything());
+    });
+
+    test('S5: a visit of the package pending in an open shift is 409 PACKAGE_VISIT_PENDING with the readable text', async () => {
+        rpc({ data: null, error: { code: 'PT409', message: 'PACKAGE_VISIT_PENDING' } });
+        const json = await expectErrorResponse(await post({ reason: 'Ошибка', request_id: requestId }), 409, 'conflict');
+        expect(json.details).toEqual({ code: 'PACKAGE_VISIT_PENDING' });
+        expect(json.message).toBe(serverBookingRu['server.booking.packageVisitPending']);
+    });
+
+    test('S4: a lock timeout is 409 PACKAGE_BUSY (retry), not 500', async () => {
+        rpc({ data: null, error: { code: '55P03', message: 'canceling statement due to lock timeout' } });
+        const json = await expectErrorResponse(await post({ reason: 'Ошибка', request_id: requestId }), 409, 'conflict');
+        expect(json.details).toEqual({ code: 'PACKAGE_BUSY' });
+        expect(json.message).toBe(serverBookingRu['server.booking.packageBusy']);
+        expect(JSON.stringify(json)).not.toContain('lock timeout');
     });
 
     test('a staff member without manager rights is refused', async () => {

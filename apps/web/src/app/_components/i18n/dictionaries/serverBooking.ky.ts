@@ -79,6 +79,8 @@ export const serverBookingKy = {
     'server.booking.packageCancelReasonRequired': 'Сатууну жокко чыгаруунун себебин жазыңыз — 3 белгиден кем эмес.',
     'server.booking.packageCancelRequestReused': 'Бул суроо-талап башка пакетти жокко чыгарган. Баракты жаңылап, кайра аракет кылыңыз.',
     'server.booking.packageRefundChanged': 'Кайтарылуучу сумма өзгөрдү. Жаңы сумманы текшерип, жокко чыгарууну кайра ырастаңыз.',
+    'server.booking.packageVisitPending': 'Адегенде ушул пакет боюнча визити бар сменаны жабыңыз',
+    'server.booking.packageBusy': 'Пакет азыр башка операцияда өзгөрүүдө. Бир нече секунддан кийин кайталаңыз.',
     'server.booking.packageSaleInvalid': 'Сатуунун маалыматтарын текшериңиз',
     'server.booking.packageForbidden': 'Пакеттерди ээси жана менеджерлер гана сата жана жокко чыгара алат',
     'server.booking.packageCancelFailed': 'Пакеттин сатылышын жокко чыгаруу мүмкүн болгон жок',

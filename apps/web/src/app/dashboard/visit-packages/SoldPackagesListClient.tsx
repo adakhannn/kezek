@@ -73,7 +73,8 @@ export default function SoldPackagesListClient() {
         setError(null);
         try {
             const params = new URLSearchParams();
-            if (statusFilter !== 'all') params.set('status', statusFilter);
+            // N1: «Истёкшие» lists expired packages only (status=expired keeps its older meaning "not active" for the app).
+            if (statusFilter !== 'all') params.set('status', statusFilter === 'expired' ? 'expired_only' : statusFilter);
             if (branchId) params.set('branchId', branchId);
             const res = await fetch(`/api/dashboard/visit-packages?${params.toString()}`, {
                 cache: 'no-store',
@@ -370,7 +371,11 @@ export default function SoldPackagesListClient() {
                             ? t('ops.packages.cancel.refund', 'Вернуть клиенту: {amount}, {method}')
                                 .replace('{amount}', money(expectedRefund))
                                 .replace('{method}', method(cancelling?.payment_method ?? 'cash'))
-                            : t('ops.packages.cancel.noRefund', 'Возврата нет: пакет продан без оплаты или уже использован')}
+                            : cancelling?.status === 'expired' && cancelling.sale_price != null
+                              // N8: the unused visits of an expired package are forfeited.
+                              ? t('ops.packages.cancel.expiredRefund', 'Возврат: {amount} — срок пакета истёк, неиспользованные визиты не возвращаются')
+                                  .replace('{amount}', money(0))
+                              : t('ops.packages.cancel.noRefund', 'Возврата нет: пакет продан без оплаты или уже использован')}
                     </p>
                     <p className="text-sm text-gray-600 dark:text-gray-300">
                         {t('ops.packages.cancel.hint', 'Сумму считает система. Пакет перестанет действовать, списанные визиты останутся как есть.')}

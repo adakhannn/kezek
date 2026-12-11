@@ -16,6 +16,7 @@ import { buttonStyles } from '@/components/ui/Button';
 import { ConfirmDialog } from '@/components/ui/ConfirmDialog';
 import { PersonAvatar } from '@/components/ui/PersonAvatar';
 import { StatusChip } from '@/components/ui/StatusChip';
+import { formatMoneyAmount } from '@/lib/finance/financeFormat';
 import { getServiceName } from '@/lib/i18nHelpers';
 import { logError } from '@/lib/log';
 import { rebookBookingPath } from '@/lib/rebookPreset';
@@ -223,7 +224,7 @@ export default function BookingLayoutClient({
         : '';
     const finalAmountLine = (record: Record<string, unknown> | null | undefined) =>
         record && typeof record.final_amount === 'number'
-            ? [t('booking.finalAmount', 'Итоговая сумма:'), String(record.final_amount), t('booking.currency', 'сом')].join(' ')
+            ? [t('booking.finalAmount', 'Итоговая сумма:'), formatMoneyAmount(record.final_amount, locale), t('booking.currency', 'сом')].join(' ')
             : null;
     const promotionAmount = finalAmountLine(promotionApplied);
     // A prepaid visit owes nothing for the covered service (visit packages fix pack): say so, and what is still
@@ -235,7 +236,7 @@ export default function BookingLayoutClient({
         ? Math.max(0, Math.round((subscription.final_amount - Number(subscription.package_amount ?? subscription.visit_amount ?? subscription.final_amount)) * 100) / 100)
         : 0;
     const packageAmount = prepaid
-        ? (payable > 0 ? t('cabinet.details.payableOtherServices', 'К оплате за другие услуги: {amount}').replace('{amount}', [String(payable), t('booking.currency', 'сом')].join(' ')) : null)
+        ? (payable > 0 ? t('cabinet.details.payableOtherServices', 'К оплате за другие услуги: {amount}').replace('{amount}', [formatMoneyAmount(payable, locale), t('booking.currency', 'сом')].join(' ')) : null)
         : finalAmountLine(subscriptionApplied);
     const packageTitle = prepaid && packageName
         ? (remainingAfter != null

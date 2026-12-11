@@ -288,7 +288,13 @@ export async function updateVisitPackagePlan(params: {
     discount_type: update.discount_type ?? (storedDiscount ? current.discount_type : undefined),
     discount_value: update.discount_value ?? (storedDiscount ? Number(current.discount_value) : undefined),
   };
-  const problem = visitPackageCardTermsProblem(merged);
+  // S8 (20261227090200): checked only when the PATCH changes the terms, as the database trigger does, so a legacy card
+  // plan without a discount can still be renamed or switched off (a form that echoes the stored terms is not a change).
+  const storedPrice = current.price == null ? null : Number(current.price);
+  const termsChanged = merged.price !== storedPrice
+    || (update.discount_type !== undefined && update.discount_type !== current.discount_type)
+    || (update.discount_value !== undefined && Number(update.discount_value) !== Number(current.discount_value));
+  const problem = termsChanged ? visitPackageCardTermsProblem(merged) : null;
   if (problem) return planValidation(problem);
   const scope = await checkPlanScope(params.admin, params.bizId, {
     service_id: params.body.service_id !== undefined ? params.body.service_id : null,

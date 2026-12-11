@@ -222,6 +222,7 @@ export const financeKy = {
     'finance.packages.prepaid': 'алдын ала төлөм',
     'finance.packages.discountCard': 'клубдук карта',
     'finance.packages.revert': 'Эсептен чыгарууну жокко чыгаруу',
+    'finance.packages.packageCancelled': 'Пакет жокко чыгарылган — эсептен чыгаруу жокко чыгарылбайт',
     'finance.packages.revertTitle': 'Визитти пакетке кайтарасызбы?',
     'finance.packages.revertMessage': 'Визит кардардын пакетинде кайра жеткиликтүү болот. Кайтаруу жана себеби журналда сакталат.',
     'finance.packages.revertReason': 'Себеби',

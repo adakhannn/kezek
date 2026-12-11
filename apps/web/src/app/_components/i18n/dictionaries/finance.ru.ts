@@ -222,6 +222,7 @@ export const financeRu = {
     'finance.packages.prepaid': 'предоплата',
     'finance.packages.discountCard': 'клубная карта',
     'finance.packages.revert': 'Отменить списание',
+    'finance.packages.packageCancelled': 'Пакет отменён — списание не отменяется',
     'finance.packages.revertTitle': 'Вернуть визит в пакет?',
     'finance.packages.revertMessage': 'Визит снова будет доступен в пакете клиента. Возврат и причина сохранятся в журнале.',
     'finance.packages.revertReason': 'Причина',

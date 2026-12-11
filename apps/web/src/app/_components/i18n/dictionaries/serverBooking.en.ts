@@ -79,6 +79,8 @@ export const serverBookingEn = {
     'server.booking.packageCancelReasonRequired': 'Give a reason for cancelling the sale, at least 3 characters.',
     'server.booking.packageCancelRequestReused': 'This request has already cancelled another package. Refresh the page and try again.',
     'server.booking.packageRefundChanged': 'The refund amount has changed. Check the new amount and confirm the cancellation again.',
+    'server.booking.packageVisitPending': 'First close the shift with a visit on this package',
+    'server.booking.packageBusy': 'The package is being changed by another operation. Try again in a few seconds.',
     'server.booking.packageSaleInvalid': 'Check the sale details',
     'server.booking.packageForbidden': 'Only the owner and managers can sell and cancel packages',
     'server.booking.packageCancelFailed': 'Could not cancel the package sale',

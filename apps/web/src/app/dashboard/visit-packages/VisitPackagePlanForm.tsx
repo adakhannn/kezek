@@ -100,12 +100,16 @@ export default function VisitPackagePlanForm({ initial, branches, services }: Pr
                 return;
             }
             const prepaid = form.price != null;
-            if (!prepaid && form.discount_type === 'percent' && !(form.discount_value >= 1 && form.discount_value <= 100)) {
+            // A legacy card plan whose discount the owner does not touch can still be renamed or switched off (the server
+            // checks the discount only when it changes, 20261227090200).
+            const cardTermsUnchanged = isEdit && !prepaid && initial.price == null
+                && form.discount_type === initial.discount_type && form.discount_value === initial.discount_value;
+            if (!prepaid && !cardTermsUnchanged && form.discount_type === 'percent' && !(form.discount_value >= 1 && form.discount_value <= 100)) {
                 setErr(t('ops.packages.form.error.percentRange', 'Скидка в процентах: от 1 до 100'));
                 setSaving(false);
                 return;
             }
-            if (!prepaid && form.discount_type === 'fixed_price' && !(form.discount_value > 0 && form.discount_value <= 100000)) {
+            if (!prepaid && !cardTermsUnchanged && form.discount_type === 'fixed_price' && !(form.discount_value > 0 && form.discount_value <= 100000)) {
                 setErr(t('ops.packages.form.error.visitPrice', 'Цена за визит: больше 0 и не больше 100 000 сом'));
                 setSaving(false);
                 return;

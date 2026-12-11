@@ -43,6 +43,12 @@ describe('mapPackageFinanceError', () => {
     ])('%s is %i with a fixed message', (code, status, message) => {
         expect(mapPackageFinanceError({ message: code }, 'fallback')).toMatchObject({ status, message });
     });
+    test('S4: a use of a cancelled package is 409 PACKAGE_CANCELLED; a lock timeout is 409 PACKAGE_BUSY', () => {
+        expect(mapPackageFinanceError({ code: 'PT409', message: 'PACKAGE_CANCELLED' }, 'fallback')).toEqual({
+            status: 409, error: 'conflict', message: 'Пакет уже отменён. Обновите список.', details: { code: 'PACKAGE_CANCELLED' } });
+        expect(mapPackageFinanceError({ code: '55P03', message: 'canceling statement due to lock timeout' }, 'fallback'))
+            .toMatchObject({ status: 409, error: 'conflict', details: { code: 'PACKAGE_BUSY' } });
+    });
     test('anything else is 500 with the fallback, never the database text', () => {
         expect(mapPackageFinanceError({ message: 'relation "x" does not exist' }, 'fallback')).toEqual({ status: 500, error: 'internal', message: 'fallback' });
     });
@@ -84,6 +90,12 @@ describe('HTTP', () => {
         expect((await runVisitPackageFinanceHttp(new Request('http://localhost/x?dateFrom=2026-12-01'))).status).toBe(400);
         expect((await runVisitPackageFinanceHttp(new Request(`http://localhost/x?dateFrom=2026-12-01&dateTo=2026-12-31&bizId=${BIZ}`))).status).toBe(400);
         expect(admin.rpc).toHaveBeenCalledTimes(1);
+    });
+    test('POST the undo of a use of a cancelled package: 409 with details.code PACKAGE_CANCELLED', async () => {
+        withContext(client([{ data: null, error: { code: 'PT409', message: 'PACKAGE_CANCELLED' } }]));
+        const res = await runRevertVisitPackageUseHttp(new Request('http://localhost/x', { method: 'POST', body: JSON.stringify({ reason: 'Debited by mistake' }) }), params);
+        expect(res.status).toBe(409);
+        await expect(res.json()).resolves.toMatchObject({ ok: false, details: { code: 'PACKAGE_CANCELLED' } });
     });
     test('POST the undo: a reason of at least 3 characters; the closed-shift refusal is a 400', async () => {
         withContext(client([{ data: null, error: { code: '22023', message: 'PACKAGE_USE_SHIFT_CLOSED' } }]));

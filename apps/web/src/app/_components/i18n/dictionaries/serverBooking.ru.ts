@@ -79,6 +79,8 @@ export const serverBookingRu = {
     'server.booking.packageCancelReasonRequired': 'Укажите причину отмены продажи — не короче 3 символов.',
     'server.booking.packageCancelRequestReused': 'Этот запрос уже отменил другой пакет. Обновите страницу и повторите.',
     'server.booking.packageRefundChanged': 'Сумма возврата изменилась. Проверьте новую сумму и подтвердите отмену ещё раз.',
+    'server.booking.packageVisitPending': 'Сначала закройте смену с визитом по этому пакету',
+    'server.booking.packageBusy': 'Пакет сейчас изменяется в другой операции. Повторите через несколько секунд.',
     'server.booking.packageSaleInvalid': 'Проверьте данные продажи',
     'server.booking.packageForbidden': 'Продавать и отменять пакеты могут только владелец и менеджеры',
     'server.booking.packageCancelFailed': 'Не удалось отменить продажу пакета',

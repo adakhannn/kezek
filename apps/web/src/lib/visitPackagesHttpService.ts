@@ -81,9 +81,8 @@ export async function runCancelVisitPackageHttp(req: Request, context: unknown):
   }
 
   return withManagerContext(req, 'CancelVisitPackage', async ({ admin, bizId, userId }) => {
-    // Same gate as the sale: a business without the feature cannot change package money.
-    const denied = await planFeatureDenial(admin, bizId, 'visit_packages');
-    if (denied) return denied;
+    // N3: no plan gate. A business that lost the tariff can still refund the packages it sold (a refund is the
+    // client's money, not a premium feature); only new sales need the feature.
     const result = await cancelVisitPackage({ admin, bizId, actorId: userId, packageId, body: validationResult.data });
     if (!result.ok) {
       return createErrorResponse(result.error, result.message, result.details, result.status);

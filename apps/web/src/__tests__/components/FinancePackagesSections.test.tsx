@@ -76,6 +76,22 @@ test('the cash report counts a day with only package sales and shows sales witho
     expect(screen.getByText(/Продажи пакетов без филиала/)).toBeTruthy();
 });
 
+test('S4: a use of a cancelled package shows why instead of «Отменить списание»', async () => {
+    global.fetch = jest.fn().mockResolvedValue(answer({ ...report, uses: [{ ...use, packageCancelled: true, packageCancelledAt: '2026-12-06T08:00:00Z' }] })) as never;
+    render(<FinancePackagesSection period="month" date="2026-12-05" branchId="all" locale="ru" t={t} />);
+    expect(await screen.findByTestId('package-use-cancelled')).toBeTruthy();
+    expect(screen.queryByRole('button', { name: /^Отменить списание/ })).toBeNull();
+});
+
+test('the cash report shows a branch whose only movement of the day is a package refund', async () => {
+    const branch = { branchId: 'b', branchName: 'Центр', cash: 0, card: 0, transfer: 0, nonCash: 0, packageAmount: 0, packageVisits: 0, tips: 0,
+        cashPayouts: 0, packageSales: 0, packageSalesCash: 0, packageRefunds: 500, packageRefundsCash: 500, expectedCash: -500, linesCount: 0, shiftsCount: 0, openShifts: 0 };
+    global.fetch = jest.fn().mockResolvedValue(answer({ date: '2026-12-05', branches: [branch], unassignedPackageSales: { total: 0, cash: 0, count: 0 } })) as never;
+    render(<FinanceCashReportSection period="day" date="2026-12-05" branchId="all" locale="ru" t={t} />);
+    expect(await screen.findByText('Центр')).toBeTruthy();
+    expect(screen.getByTestId('cash-package-refunds')).toBeTruthy();
+});
+
 test('the cash report shows the «Без филиала» entry, the tips split and cash corrections apart from the register', async () => {
     const branch = { branchId: 'b', branchName: 'Центр', cash: 1100, card: 620, transfer: 0, nonCash: 620, packageAmount: 0, packageVisits: 0,
         tips: 150, tipsCash: 80, tipsNonCash: 70, cashPayouts: 210, cashCorrections: -50, packageSales: 0, packageSalesCash: 0,

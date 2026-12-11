@@ -9,8 +9,11 @@ import { nullableArg, type DbQueryClient, type DbTableClient } from '@/lib/supab
 export type VisitPackagesListQuery = {
   clientId?: string;
   branchId?: string;
-  /** expired: everything not active (expired, used up or cancelled), kept for older clients. */
-  status?: 'active' | 'expired' | 'used_up' | 'cancelled' | 'all';
+  /**
+   * expired: everything not active (expired, used up or cancelled), kept for older clients;
+   * expired_only: past the last day with visits left and not cancelled (the «Истёкшие» filter).
+   */
+  status?: 'active' | 'expired' | 'expired_only' | 'used_up' | 'cancelled' | 'all';
 };
 
 export type SellVisitPackageBody = {
@@ -103,15 +106,17 @@ export function soldPackageStatus(
 /**
  * What cancelling the sale would refund now (D2, the same rule as cancel_visit_package_sale): prepaid -> the sale
  * price minus the value of its visits that were not reverted; a paid card -> its share of the remaining visits;
- * a free card -> 0. Null once cancelled.
+ * a free card -> 0; an expired package -> 0 (N8: its unused visits are forfeited). Null once cancelled.
  */
 export function refundPreview(
-  row: Pick<ClientVisitPackageRow, 'cancelled_at' | 'sale_price' | 'kind' | 'visits_total' | 'remaining_visits'>,
+  row: Pick<ClientVisitPackageRow, 'cancelled_at' | 'sale_price' | 'kind' | 'visits_total' | 'remaining_visits' | 'valid_until'>,
   usedAmount: number,
+  today: string,
 ): number | null {
   if (row.cancelled_at) return null;
   const price = money(row.sale_price);
   if (price == null) return 0;
+  if (row.valid_until < today) return 0;
   if (soldPackageKind(row) === 'prepaid') return Math.max(0, Math.round((price - usedAmount) * 100) / 100);
   const total = Math.max(row.visits_total ?? 1, 1);
   return Math.max(0, Math.min(price, Math.round((price * row.remaining_visits * 100) / total) / 100));
@@ -243,6 +248,10 @@ export async function listVisitPackages(params: {
     case 'expired':
       packagesQuery = packagesQuery.or(`valid_until.lt.${today},remaining_visits.eq.0,cancelled_at.not.is.null`);
       break;
+    case 'expired_only':
+      // N1: only packages that ran out of time with visits left; used up and cancelled have their own filters.
+      packagesQuery = packagesQuery.is('cancelled_at', null).lt('valid_until', today).gt('remaining_visits', 0);
+      break;
     default:
       break;
   }
@@ -319,7 +328,7 @@ export async function listVisitPackages(params: {
       sold_by: row.sold_by ?? null,
       sold_by_name: row.sold_by ? staffNames.get(row.sold_by) ?? null : null,
       status: soldPackageStatus(row, today),
-      refund_preview: refundPreview(row, usedByPackage.get(row.id) ?? 0),
+      refund_preview: refundPreview(row, usedByPackage.get(row.id) ?? 0, today),
       cancelled_at: row.cancelled_at ?? null,
       cancel_reason: row.cancel_reason ?? null,
       cancelled_by_name: row.cancelled_by ? staffNames.get(row.cancelled_by) ?? null : null,
@@ -362,6 +371,8 @@ export function mapVisitPackageRpcError(
   const fixed: Array<[string, 'validation' | 'not_found' | 'conflict' | 'forbidden', number, string]> = [
     ['PACKAGE_SALE_REQUEST_REUSED', 'conflict', 409, ru['server.booking.packageRequestUsedForOtherSale']],
     ['PACKAGE_CANCEL_REQUEST_REUSED', 'conflict', 409, ru['server.booking.packageCancelRequestReused']],
+    // S5: a visit on this package is still pending in an open shift; close that shift first.
+    ['PACKAGE_VISIT_PENDING', 'conflict', 409, ru['server.booking.packageVisitPending']],
     ['PACKAGE_CLIENT_NOT_FOUND', 'not_found', 404, ru['server.booking.packageClientNotFound']],
     ['PACKAGE_PLAN_NOT_FOUND', 'not_found', 404, ru['server.booking.packagePlanUnavailable']],
     ['PACKAGE_NOT_FOUND', 'not_found', 404, ru['server.booking.packageNotFound']],
@@ -376,6 +387,8 @@ export function mapVisitPackageRpcError(
     if (has(code)) return { error: kind, status, message, details: { code } };
   }
   if (error?.code === '42501') return { error: 'forbidden', status: 403, message: ru['server.booking.packageForbidden'], details: { code: 'FINANCE_FORBIDDEN' } };
+  // S4: the 5 s lock_timeout of the sale/cancel (another operation holds the plan or the package): retryable.
+  if (error?.code === '55P03') return { error: 'conflict', status: 409, message: ru['server.booking.packageBusy'], details: { code: 'PACKAGE_BUSY' } };
   return { error: 'server', status: 500, message: fallback };
 }
 

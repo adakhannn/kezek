@@ -222,6 +222,7 @@ export const financeEn = {
     'finance.packages.prepaid': 'prepaid',
     'finance.packages.discountCard': 'club card',
     'finance.packages.revert': 'Undo the visit',
+    'finance.packages.packageCancelled': 'Package cancelled: the visit stays',
     'finance.packages.revertTitle': 'Return the visit to the package?',
     'finance.packages.revertMessage': 'The visit becomes available in the client\'s package again. The return and its reason stay in the log.',
     'finance.packages.revertReason': 'Reason',

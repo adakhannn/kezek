@@ -210,6 +210,7 @@ export const serverStaffEn = {
     'server.staff.packageRevertReasonRequired': 'Give a reason for the undo, at least 3 characters.',
     'server.staff.packageUseShiftClosed': 'The visit is already counted in a closed shift and cannot be undone.',
     'server.staff.packageRevertFailed': 'Could not undo the package visit',
+    'server.staff.packageCancelledNoRevert': 'The package has already been cancelled. Refresh the list.',
     'server.staff.promotionNotApplied': 'No promotion was applied to this booking',
     'server.staff.promotionRevertReasonRequired': 'Give a reason for undoing the promotion, at least 3 characters.',
     'server.staff.promotionRevertShiftClosed': 'The visit is already counted in a closed shift; reopen the shift first.',

@@ -5,6 +5,7 @@
  */
 import { NextResponse } from 'next/server';
 
+import { serverBookingRu } from '@/app/_components/i18n/dictionaries/serverBooking.ru';
 import { serverStaffRu } from '@/app/_components/i18n/dictionaries/serverStaff.ru';
 import { createErrorResponse, createSuccessResponse } from '@/lib/apiErrorHandler';
 import { logError } from '@/lib/log';
@@ -37,6 +38,9 @@ export type VisitPackageUse = {
     /** What the visit was worth: sale price / visits for a prepaid package, the charged price for a discount card. */
     visitAmount: number | null;
     prepaid: boolean; revertedAt: string | null; revertReason: string | null; revertedByName: string | null;
+    /** Set when the package's sale was cancelled (20261227090200): its visits cannot be reverted any more. */
+    packageCancelled?: boolean;
+    packageCancelledAt?: string | null;
 };
 
 export type VisitPackageFinance = {
@@ -59,7 +63,12 @@ export type VisitPackageFinance = {
 
 export type RevertedVisitPackageUse = { useId: string; packageId: string; remainingVisits: number; alreadyReverted: boolean };
 
-type Failure = { status: 400 | 403 | 404 | 500; error: 'validation' | 'forbidden' | 'not_found' | 'internal'; message: string };
+type Failure = {
+    status: 400 | 403 | 404 | 409 | 500;
+    error: 'validation' | 'forbidden' | 'not_found' | 'conflict' | 'internal';
+    message: string;
+    details?: { code: string };
+};
 type Result<T> = { ok: true; data: T } | ({ ok: false } & Failure);
 type RpcError = { code?: string; message?: string } | null;
 
@@ -71,6 +80,14 @@ export function mapPackageFinanceError(error: RpcError, fallback: string): Failu
     }
     if (message.includes('PACKAGE_USE_SHIFT_CLOSED')) return { status: 400, error: 'validation', message: serverStaffRu['server.staff.packageUseShiftClosed'] };
     if (message.includes('PACKAGE_USE_NOT_FOUND')) return { status: 404, error: 'not_found', message: serverStaffRu['server.staff.packageUseNotFound'] };
+    // S4: the sale of the package was cancelled (refunded with this visit counted): the visit stays.
+    if (message.includes('PACKAGE_CANCELLED')) {
+        return { status: 409, error: 'conflict', message: serverStaffRu['server.staff.packageCancelledNoRevert'], details: { code: 'PACKAGE_CANCELLED' } };
+    }
+    // S4: a lock wait ran out (another save, close or cancel holds the shift or the package): retryable.
+    if (error?.code === '55P03') {
+        return { status: 409, error: 'conflict', message: serverBookingRu['server.booking.packageBusy'], details: { code: 'PACKAGE_BUSY' } };
+    }
     if (message.includes('REPORT_SCOPE_OR_RANGE_INVALID')) return { status: 400, error: 'validation', message: serverStaffRu['server.staff.reportPeriodInvalid'] };
     if (error?.code === '42501' || message.includes('FINANCE_FORBIDDEN') || message.includes('REPORT_SCOPE_INVALID')) {
         return { status: 403, error: 'forbidden', message: serverStaffRu['server.staff.packagesFinanceForbidden'] };
@@ -126,7 +143,7 @@ async function invalidQuery(response: Response): Promise<NextResponse> {
 }
 
 function respond<T>(result: Result<T>): NextResponse {
-    if (!result.ok) return createErrorResponse(result.error, result.message, undefined, result.status);
+    if (!result.ok) return createErrorResponse(result.error, result.message, result.details, result.status);
     return createSuccessResponse(result.data);
 }
 

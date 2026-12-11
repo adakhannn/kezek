@@ -30,6 +30,7 @@ export const visitPackagesEn: Record<keyof typeof visitPackagesRu, string> = {
     'ops.packages.cancel.title': 'Cancel the sold package?',
     'ops.packages.cancel.refund': 'Refund to the client: {amount}, {method}',
     'ops.packages.cancel.noRefund': 'No refund: the package was free or is used up',
+    'ops.packages.cancel.expiredRefund': 'Refund: {amount}. The package has expired; unused visits are not refunded',
     'ops.packages.cancel.hint': 'The system computes the amount. The package stops working; visits already taken stay as they are.',
     'ops.packages.cancel.reason': 'Reason',
     'ops.packages.cancel.reasonPrompt': 'Give a reason for the cancellation, at least 3 characters.',

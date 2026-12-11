@@ -40,7 +40,7 @@ try {
  // 20261226090600: the outbox lease refusals are PT409, not 40001 (PostgREST re-runs a 40001 transaction without end).
  await applyMigrationFunctionsWhereExist(sql,'20261226090600_business_refusals_not_retryable.sql');
  // The visit packages fix pack redefines the shift save/close and the status command after it; both migrations re-run cleanly.
- for(const name of ['20261227090000_visit_package_terms.sql','20261227090100_visit_package_cancel_and_reports.sql']) await sql(`set check_function_bodies=off;\n${await migration(name)}`);
+ for(const name of ['20261227090000_visit_package_terms.sql','20261227090100_visit_package_cancel_and_reports.sql','20261227090200_visit_package_review_fixes.sql']) await sql(`set check_function_bodies=off;\n${await migration(name)}`);
  await race(cancel,save(await revision()),/SHIFT_BOOKING_CANCELLED/);
  assert.equal(await sql(`select status from bookings where id='${ids.booking}'`),'cancelled');
  assert.equal(await sql('select count(*) from staff_shift_items'),'0');

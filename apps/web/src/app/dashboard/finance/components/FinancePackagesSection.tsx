@@ -188,6 +188,11 @@ export function FinancePackagesSection({ period, date, branchId, locale, t }: {
                                                     {t('finance.packages.reverted', 'Отменено: {reason}').replace('{reason}', use.revertReason ?? '')}
                                                     {use.revertedByName ? ` (${use.revertedByName})` : ''}
                                                 </span>
+                                            ) : use.packageCancelledAt ? (
+                                                // The sale was cancelled and refunded with this visit counted: it cannot be undone (PACKAGE_CANCELLED).
+                                                <span className="text-xs text-gray-500 dark:text-gray-400" data-testid="package-use-cancelled">
+                                                    {t('finance.packages.packageCancelled', 'Пакет отменён — списание не отменяется')}
+                                                </span>
                                             ) : (
                                                 <Button
                                                     type="button"

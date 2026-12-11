@@ -113,6 +113,8 @@ let created = false;
 
         await sql(migration);
         await installLiveFunction(sql, 'private.visit_package_quote(uuid,uuid,numeric)');
+        // 20261227090200: the lookup checks access and the status, then asks the shared picker.
+        await installLiveFunction(sql, 'private.visit_package_pick(uuid,uuid)');
         await installLiveFunction(sql, 'public.get_applicable_visit_package_for_booking(uuid)');
 
         // A sale request key is unique; sales without a key are unaffected.

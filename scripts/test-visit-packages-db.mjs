@@ -14,6 +14,11 @@
 //   - plan terms CHECK, the sale RPC (client of the business, branch, expected price, idempotency, N days),
 //     the revert of a use whose booking was deleted, cancel / refund in the reports (D2);
 //   - every business refusal is P0001/P0002/22023/PT409, never 40001/40P01.
+// The review fixes (20261227090200): S1 "sold after the visit" by the line's created_at only; S3 the sale's default
+// branch; S5 no cancel while a visit on the package is pending in an open shift; S6 no automatic re-debit after a
+// revert, only from the package chosen on the line; S7 clients do not read the audit columns; S8 a legacy card plan
+// can be renamed and switched off; N5 one visit covers one line; N6 a promotion on the uncovered services; N8 an
+// expired package refunds 0; S4 a use of a cancelled package is marked in the report.
 import assert from 'node:assert/strict';
 import fs from 'node:fs/promises';
 import { randomUUID } from 'node:crypto';
@@ -106,7 +111,7 @@ try {
     console.log('PASS fixture with the visit packages fix pack');
 
     // ---------------------------------------------------------------- no 40001 refusals (docs/FINANCE_RULES.md)
-    for (const name of ['20261227090000_visit_package_terms.sql', '20261227090100_visit_package_cancel_and_reports.sql']) {
+    for (const name of ['20261227090000_visit_package_terms.sql', '20261227090100_visit_package_cancel_and_reports.sql', '20261227090200_visit_package_review_fixes.sql']) {
         const text = await fs.readFile(new URL(`../supabase/migrations/${name}`, import.meta.url), 'utf8');
         assert.doesNotMatch(text, /errcode\s*=\s*'40(001|P01)'/, name);
     }
@@ -277,8 +282,20 @@ try {
         assert.equal(r.restoredAmount, 1000);
         assert.equal(await line(item), '1000.00,null,0.00,0.00,cash');
         assert.equal(await remaining(wrong), 5);
-        // M2: the re-save takes the right package (the reverted one is skipped for this booking) ...
-        await save(s, [{ id: item, bookingId: b, clientName: 'C', serviceName: 'S', serviceAmount: 1000, consumablesAmount: 0 }]);
+        // S6: a re-save without a package chosen keeps the normal price - nothing is debited automatically ...
+        const resave = (extra = {}) => save(s, [{ id: item, bookingId: b, clientName: 'C', serviceName: 'S', serviceAmount: 1000, consumablesAmount: 0, ...extra }]);
+        await resave();
+        assert.equal(await line(item), '1000.00,null,0.00,0.00,cash');
+        // ... the reverted package cannot be chosen again, and a package of another business is refused ...
+        await resave({ packageId: wrong });
+        assert.equal(await line(item), '1000.00,null,0.00,0.00,cash');
+        await assert.rejects(resave({ packageId: ids.otherPack }), /22023: SHIFT_ITEMS_INVALID/);
+        await assert.rejects(resave({ packageId: 'not-a-uuid' }), /22023: SHIFT_ITEMS_INVALID/);
+        // M2: the re-save with the right package chosen takes it (the reverted one is skipped for this booking) ...
+        await resave({ packageId: right });
+        assert.equal(await line(item), '600.00,600.00,0.00,600.00,package');
+        // ... and a save that does not send the key keeps the choice.
+        await resave();
         assert.equal(await line(item), '600.00,600.00,0.00,600.00,package');
         assert.equal(await remaining(right), 5, 'the save only previews');
         // ... and the close debits it for real.
@@ -351,8 +368,9 @@ try {
 
         const c = await client();
         await booking({ client: c, start: '2026-09-01 10:00+06', status: 'paid' });
-        // Two active branches: the branch is required; foreign, inactive or outside the plan's branches is refused.
-        await assert.rejects(sell({ c, p }), /22023: PACKAGE_BRANCH_REQUIRED/);
+        // Two active branches and a plan of every branch: the branch is required (a plan of one branch takes it, S3,
+        // below); foreign, inactive or outside the plan's branches is refused.
+        await assert.rejects(sell({ c, p: await plan({ price: 1500, visits: 5 }) }), /22023: PACKAGE_BRANCH_REQUIRED/);
         await assert.rejects(sell({ c, p, branch: FOREIGN_BRANCH }), /22023: PACKAGE_BRANCH_INVALID/);
         await assert.rejects(sell({ c, p, branch: BRANCH2 }), /22023: PACKAGE_BRANCH_INVALID/);
         // The price the seller saw.
@@ -426,11 +444,172 @@ try {
         const fin = JSON.parse(await sql(`${asActor()} select read_visit_package_finance('${ids.biz}','${ids.owner}','${today}','${today}',null);`));
         assert.deepEqual([fin.refunds.total, fin.refunds.cash, fin.refunds.count], [666.67, 666.67, 1]);
         assert.equal(fin.refundsList[0].reason, 'Sold by mistake');
+        // S4: the use of the cancelled package is marked, so the site hides its «Отменить списание».
+        const cancelledUse = fin.uses.find((u) => u.packageId === k);
+        assert.ok(cancelledUse?.packageCancelled === true && cancelledUse.packageCancelledAt, 'packageCancelled on a use of a cancelled package');
         assert.ok(!fin.salesList.some((x) => x.id === k && x.cancelledAt === null));
         // The cancelled sale owes no advance any more: 1000 - 333.33 used = 666.67 less.
         assert.equal(Math.round((advanceBefore - fin.advanceRemaining) * 100) / 100, 666.67);
     }
     console.log('PASS D2 cancel: server-computed refund, idempotent, stops matching, in the cash and package reports');
+
+    // ---------------------------------------------------------------- 20261227090200: the review fixes
+    {
+        const cancel = (pk, { key = randomUUID(), expected = null } = {}) =>
+            sql(`${asActor()} select cancel_visit_package_sale('${ids.biz}','${ids.owner}','${pk}','Sold by mistake','${key}',${expected ?? 'null'});`).then((v) => JSON.parse(last(v)));
+        // A promotion of the second branch: the visits below in A2 get it, the scenarios above (branch A) do not.
+        const promo = next();
+        const addPromo = () => sql(`insert into branch_promotions(id,biz_id,branch_id,promotion_type,title_ru,params)
+            values('${promo}','${ids.biz}','${BRANCH2}','first_visit_discount','First visit','{"discount_percent":10}')`);
+
+        // S1, the review's scenario: the line is entered at 10:00 without a benefit, a prepaid package is sold at 10:30
+        // for a visit at 11:00, the save at 11:30 prices a promotion, the close keeps it (no flip, no refused close).
+        {
+            const c = await client();
+            const s = await newShift('2026-11-02');
+            const b = await booking({ client: c, staff: s.staff, branch: BRANCH2, start: '2026-11-02 11:00+06' });
+            const item = next();
+            await save(s, [{ clientId: item, bookingId: b, clientName: 'C', serviceName: 'S', serviceAmount: 1000, consumablesAmount: 0 }]);
+            assert.equal(await line(item), '1000.00,null,0.00,0.00,cash');
+            await sql(`${asActor()} update staff_shift_items set created_at='2026-11-02 10:00+06' where id='${item}'`);
+            const k = await pack({ client: c, plan: await plan({ price: 4000, visits: 5 }), price: 4000, purchased: '2026-11-02 10:30+06' });
+            await addPromo();
+            await save(s, [{ id: item, bookingId: b, clientName: 'C', serviceName: 'S', serviceAmount: 1000, consumablesAmount: 0 }]);
+            assert.equal(await line(item), '900.00,900.00,100.00,0.00,cash');
+            await close(s); // a manual close: no SHIFT_PRICING_CHANGED
+            assert.equal(await sql(`select status from staff_shifts where id='${s.shift}'`), 'closed');
+            assert.equal(await line(item), '900.00,900.00,100.00,0.00,cash');
+            assert.equal(await sub(b), null);
+            assert.equal(await sql(`select promotion_applied->>'final_amount' from bookings where id='${b}'`).then(Number), 900);
+            assert.equal(await remaining(k), 5);
+        }
+        console.log('PASS S1 a line entered before the sale never flips to the package, even once a promotion is saved on it');
+
+        // N6: the services a prepaid package does not cover get the promotion (10% of the colour 5000 = 4500).
+        {
+            const c = await client();
+            const k = await pack({ client: c, plan: await plan({ price: 4000, visits: 5, service: ids.service }), price: 4000 });
+            const s = await newShift('2026-11-03');
+            const b = await booking({ client: c, staff: s.staff, branch: BRANCH2, start: '2026-11-03 10:00+06', extra: [COLOR] });
+            await settle(b);
+            let st = await sub(b);
+            assert.deepEqual([st.kind, st.final_amount, st.package_amount, st.discount_amount, st.uncovered_amount, st.promotion?.final_amount],
+                ['prepaid', 5300, 800, 500, 5000, 4500]);
+            assert.equal(await sql(`select count(*) from client_promotion_usage where booking_id='${b}' and usage_data ? 'with_package'`), '1');
+            assert.equal(await sql(`select coalesce(promotion_applied::text,'null') from bookings where id='${b}'`), 'null');
+            // The master types the usual 6000: the line is 800 (package) + 4500, discount 500, cash for the rest.
+            const item = next();
+            await save(s, [{ clientId: item, bookingId: b, clientName: 'C', serviceName: 'Two', serviceAmount: 6000, consumablesAmount: 0, paymentMethod: 'cash' }]);
+            assert.equal(await line(item), '5300.00,5300.00,500.00,800.00,cash');
+            // Master 60% of turnover + discount: (5300 + 500) * 0.6.
+            assert.equal(await shiftRow(s), '5300.00,500.00,3480');
+            // A revert of the package visit takes the promotion given with it away too; the line is back at 6000.
+            const use = await sql(`select id from client_visit_package_uses where booking_id='${b}'`);
+            const r = JSON.parse(last(await sql(`${asActor()} select revert_visit_package_use('${ids.biz}','${ids.owner}','${use}','Wrong package');`)));
+            assert.equal(r.restoredAmount, 6000);
+            assert.equal(await line(item), '6000.00,null,0.00,0.00,cash');
+            assert.equal(await sql(`select count(*) from client_promotion_usage where booking_id='${b}'`), '0');
+            assert.equal(await remaining(k), 5);
+            await close(s);
+            assert.equal(await line(item), '6000.00,null,0.00,0.00,cash');
+            st = await sub(b);
+            assert.equal(st, null);
+
+            // A card ties with the promotion on the whole booking (10% of 6000 = 600 = 100 card + 500 promotion on the
+            // colour): the tie keeps the card, and the colour still gets the promotion.
+            const c2 = await client();
+            await pack({ client: c2, plan: await plan({ value: 10, service: ids.service }) });
+            const b2 = await booking({ client: c2, branch: BRANCH2, start: '2026-11-04 10:00+06', extra: [COLOR] });
+            await settle(b2);
+            const st2 = await sub(b2);
+            assert.deepEqual([st2.kind, st2.final_amount, st2.discount_amount, st2.promotion?.final_amount], ['discount_card', 5400, 600, 4500]);
+        }
+        console.log('PASS N6 the services a package does not cover get the promotion; a revert takes it back; the card ties fairly');
+
+        // N5: one prepaid visit covers one haircut of a booking with two haircuts; the second is paid as usual.
+        {
+            const c = await client();
+            await pack({ client: c, plan: await plan({ price: 4000, visits: 5, service: ids.service }), price: 4000 });
+            const b = await booking({ client: c, start: '2026-11-05 10:00+06', extra: [ids.service] });
+            await settle(b);
+            const st = await sub(b);
+            assert.deepEqual([st.final_amount, st.package_amount, st.covered_amount, st.uncovered_amount], [1800, 800, 1000, 1000]);
+        }
+        console.log('PASS N5 one package visit covers one line of its service');
+
+        // S5: a cancel waits for the close of a shift whose line the package will pay; N8: an expired package refunds 0.
+        {
+            const c = await client();
+            const k = await pack({ client: c, plan: await plan({ price: 4000, visits: 5 }), price: 4000 });
+            const s = await newShift('2026-11-06');
+            const b = await booking({ client: c, staff: s.staff, start: '2026-11-06 10:00+06' });
+            const item = next();
+            await save(s, [{ clientId: item, bookingId: b, clientName: 'C', serviceName: 'S', serviceAmount: 1000, consumablesAmount: 0 }]);
+            assert.equal(await line(item), '800.00,800.00,0.00,800.00,package');
+            await assert.rejects(cancel(k), /PT409: PACKAGE_VISIT_PENDING/);
+            await close(s);
+            assert.equal(await remaining(k), 4);
+            const r = await cancel(k, { expected: 3200 });
+            assert.deepEqual([r.refundAmount, r.alreadyCancelled], [3200, false]);
+            // N8: the unused visits of an expired package are forfeited.
+            const expired = await pack({ client: c, plan: await plan({ price: 1000, visits: 3 }), price: 1000, remaining: 3, until: '2026-01-05' });
+            const n8 = await cancel(expired, { expected: 0 });
+            assert.deepEqual([n8.refundAmount, n8.refundMethod], [0, null]);
+        }
+        console.log('PASS S5 a cancel waits for the open shift that will use the package; N8 an expired package refunds 0');
+
+        // S3: the sale without a branch takes the plan's only branch, else the business's only one; else it is required.
+        {
+            const c = await client();
+            await booking({ client: c, start: '2026-09-01 10:00+06', status: 'paid' });
+            const sell = (p, branch = null) => sql(`${asActor()} select sell_visit_package('${ids.biz}','${ids.owner}','${c}','${p}',null,${q(branch)},'${randomUUID()}',false,null,null,null);`)
+                .then((v) => JSON.parse(last(v)));
+            // The contact lookup the sale may call (the fixture has no Supabase auth schema): a stub finding nobody.
+            await sql(`create or replace function public.find_accounts_by_contact(p_email text default null, p_phone_digits text default null)
+                returns table(id uuid, email text, phone text, full_name text) language sql stable as $$ select null::uuid, null::text, null::text, null::text where false $$;`);
+            const p2 = await plan({ price: 1000, visits: 2, branches: [BRANCH2] });
+            assert.equal((await sell(p2)).package.branch_id, BRANCH2);
+            await assert.rejects(sell(await plan({ price: 1000, visits: 2 })), /22023: PACKAGE_BRANCH_REQUIRED/);
+            const BRANCH3 = next();
+            await sql(`insert into branches(id,biz_id,name,is_active) values('${BRANCH3}','${ids.biz}','A3',false)`);
+            await assert.rejects(sell(await plan({ price: 1000, visits: 2, branches: [BRANCH3] })), /22023: PACKAGE_BRANCH_INVALID/);
+            await sql('drop function public.find_accounts_by_contact(text,text);');
+        }
+        console.log('PASS S3 the sale without a branch: the plan\'s only branch, else required');
+
+        // S8: a legacy card plan without a discount can be renamed and switched off; a change of its discount is checked.
+        {
+            const p = next();
+            await sql(`alter table visit_package_plans disable trigger visit_package_plans_card_terms;
+                insert into visit_package_plans(id,biz_id,name_ru,visit_count,validity_days,discount_type,discount_value)
+                values('${p}','${ids.biz}','Legacy 0',5,30,'percent',0);
+                alter table visit_package_plans enable trigger visit_package_plans_card_terms;`);
+            await sql(`update visit_package_plans set name_ru='Legacy renamed', is_active=false, discount_type='percent', discount_value=0 where id='${p}'`);
+            assert.equal(await sql(`select name_ru||','||is_active from visit_package_plans where id='${p}'`), 'Legacy renamed,false');
+            await assert.rejects(sql(`update visit_package_plans set discount_value=0.5 where id='${p}'`), /23514: visit_package_plans_card_discount_check/);
+            await assert.rejects(sql(`update visit_package_plans set discount_type='fixed_price' where id='${p}'`), /visit_package_plans_card_discount_check/);
+            await sql(`update visit_package_plans set discount_value=15 where id='${p}'`);
+            await assert.rejects(sql(`update visit_package_plans set price=null, discount_value=0 where id='${p}'`), /visit_package_plans_card_discount_check/);
+        }
+        console.log('PASS S8 a legacy card plan is renamed and switched off; changing its discount is checked');
+
+        // S7: a client reads their packages without the audit columns (the grants of the migration; the fixture grants
+        // every table to authenticated, so they are applied again here).
+        {
+            const text = (await fs.readFile(new URL('../supabase/migrations/20261227090200_visit_package_review_fixes.sql', import.meta.url), 'utf8')).replace(/\r/g, '');
+            const grants = text.slice(text.indexOf('revoke select on table public.client_visit_packages'), text.indexOf('-- ---------------------------------------------------------------- S6'));
+            await sql(grants);
+            const asClient = (q2) => sql(`${asActor(ids.client, 'authenticated')} ${q2}`);
+            await asClient(`select count(*) from (select id, client_id, plan_id, remaining_visits, visits_total, valid_until, kind, plan_name_ru, cancelled_at, refund_amount, sale_price from client_visit_packages) x;`);
+            for (const column of ['cancel_reason', 'cancelled_by', 'cancel_request_id', 'request_id', 'sold_by']) {
+                await assert.rejects(asClient(`select ${column} from client_visit_packages;`), /permission denied/, column);
+            }
+            await assert.rejects(asClient('select * from client_visit_packages;'), /permission denied/);
+            await assert.rejects(sql(`${asActor(ids.client, 'anon')} select id from client_visit_packages;`), /permission denied/);
+            await sql('grant select on public.client_visit_packages to authenticated');
+        }
+        console.log('PASS S7 clients read their packages without cancel_reason, cancelled_by, sold_by and request ids');
+    }
 
     await assertLiveFunctions(sql, { suite: 'test-visit-packages-db.mjs' });
     console.log('PASS live function parity');

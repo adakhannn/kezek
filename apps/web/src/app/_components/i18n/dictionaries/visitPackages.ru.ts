@@ -32,6 +32,7 @@ export const visitPackagesRu = {
     'ops.packages.cancel.title': 'Отменить проданный пакет?',
     'ops.packages.cancel.refund': 'Вернуть клиенту: {amount}, {method}',
     'ops.packages.cancel.noRefund': 'Возврата нет: пакет продан без оплаты или уже использован',
+    'ops.packages.cancel.expiredRefund': 'Возврат: {amount} — срок пакета истёк, неиспользованные визиты не возвращаются',
     'ops.packages.cancel.hint': 'Сумму считает система. Пакет перестанет действовать, списанные визиты останутся как есть.',
     'ops.packages.cancel.reason': 'Причина отмены',
     'ops.packages.cancel.reasonPrompt': 'Укажите причину отмены — не короче 3 символов.',

@@ -146,6 +146,10 @@ export const shiftItemSchema = z.object({
     benefitNameKy: z.string().max(500).optional().nullable(),
     benefitNameEn: z.string().max(500).optional().nullable(),
     packageAmount: z.number().nonnegative().max(1000000000000).optional().nullable(),
+    // 20261227090200 (S6): after a package visit of this line's booking was reverted, the package to debit it from
+    // again (a package of this business). Absent keeps the saved choice; null clears it. Without a choice the line
+    // stays at its normal price.
+    packageId: z.string().uuid().optional().nullable(),
 }).strict();
 
 /**
@@ -447,7 +451,10 @@ export const cancelVisitPackageSchema = z.object({
 export const visitPackagesListQuerySchema = z.object({
     clientId: uuidSchema.optional(),
     branchId: uuidSchema.optional(),
-    /** expired: everything not active (expired, used up or cancelled), kept for older clients. */
-    status: z.enum(['active', 'expired', 'used_up', 'cancelled', 'all']).optional().default('all'),
+    /**
+     * expired: everything not active (expired, used up or cancelled), kept for older clients;
+     * expired_only: expired with visits left and not cancelled (the «Истёкшие» filter).
+     */
+    status: z.enum(['active', 'expired', 'expired_only', 'used_up', 'cancelled', 'all']).optional().default('all'),
 }).strict();
 

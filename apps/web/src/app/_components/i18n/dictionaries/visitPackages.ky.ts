@@ -30,6 +30,7 @@ export const visitPackagesKy: Record<keyof typeof visitPackagesRu, string> = {
     'ops.packages.cancel.title': 'Сатылган пакетти жокко чыгарасызбы?',
     'ops.packages.cancel.refund': 'Кардарга кайтаруу: {amount}, {method}',
     'ops.packages.cancel.noRefund': 'Кайтарым жок: пакет акысыз сатылган же колдонулуп бүткөн',
+    'ops.packages.cancel.expiredRefund': 'Кайтарым: {amount} — пакеттин мөөнөтү өттү, колдонулбаган визиттер кайтарылбайт',
     'ops.packages.cancel.hint': 'Сумманы система эсептейт. Пакет иштебей калат, эсептен чыгарылган визиттер ошол бойдон калат.',
     'ops.packages.cancel.reason': 'Жокко чыгаруунун себеби',
     'ops.packages.cancel.reasonPrompt': 'Жокко чыгаруунун себебин жазыңыз — 3 белгиден кем эмес.',
