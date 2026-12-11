@@ -48,6 +48,10 @@ export const IDS = {
     bookingClientFuture: 'e2e00000-0000-4000-8000-000000000054',
     bookingToCancel: 'e2e00000-0000-4000-8000-000000000055',
     bookingPackageVisit: 'e2e00000-0000-4000-8000-000000000056',
+    // A club card of the client account sold two days ago: it pays yesterday's «E2E Клиент пакет» visit
+    // (a package sold after a visit never pays it, 20261227090000 M5).
+    seedCardPlan: 'e2e00000-0000-4000-8000-000000000061',
+    seedCardPackage: 'e2e00000-0000-4000-8000-000000000062',
     users: {
         owner: 'e2e00000-0000-4000-8000-0000000000a1',
         staff: 'e2e00000-0000-4000-8000-0000000000a2',
@@ -291,6 +295,14 @@ on conflict (id) do update
 delete from public.client_visit_package_uses
  where client_visit_package_id in (select id from public.client_visit_packages where client_id = '${u.client}');
 delete from public.client_visit_packages where client_id = '${u.client}';
+
+-- The club card that pays yesterday's «E2E Клиент пакет» visit: 30% beats the 20% first-visit promotion.
+insert into public.visit_package_plans (id, biz_id, name_ru, visit_count, validity_days, discount_type, discount_value, is_active)
+values ('${IDS.seedCardPlan}', '${IDS.business}', 'E2E Клубная карта', 5, 90, 'percent', 30, true)
+on conflict (id) do nothing;
+insert into public.client_visit_packages (id, client_id, plan_id, remaining_visits, valid_until, visits_total, purchased_at, created_at)
+values ('${IDS.seedCardPackage}', '${u.client}', '${IDS.seedCardPlan}', 5,
+        (now() at time zone 'Asia/Bishkek')::date + 30, 5, now() - interval '2 days', now() - interval '2 days');
 
 -- Future bookings left by earlier runs free their slots again (local re-runs on one stack).
 update public.bookings

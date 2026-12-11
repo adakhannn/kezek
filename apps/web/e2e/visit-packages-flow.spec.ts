@@ -3,8 +3,10 @@
  * Владелец создаёт план → продаёт пакет клиенту в QuickDesk → записывает его → отмечает посещение
  * → в «Проданные пакеты» остаток уменьшился; в кабинете клиента визит «По пакету визитов».
  *
- * Фикстура (scripts/e2e-seed.mjs): клиент E2E_TEST_CLIENT_EMAIL и его вчерашний визит
- * «E2E Клиент пакет» (confirmed), который можно отметить.
+ * Фикстура (scripts/e2e-seed.mjs): клиент E2E_TEST_CLIENT_EMAIL, его вчерашний визит
+ * «E2E Клиент пакет» (confirmed), который можно отметить, и клубная карта «E2E Клубная карта» (5 визитов),
+ * проданная позавчера. Визит списывается с неё; пакет, проданный в тесте сегодня, этот визит не трогает
+ * (пакет, проданный после визита, его не оплачивает — FINANCE_RULES «Пакеты визитов»).
  *
  * Запуск: pnpm test:e2e e2e/visit-packages-flow.spec.ts
  */
@@ -103,16 +105,19 @@ test.describe('Пакеты визитов: план → продажа → бр
             await expect(row).toContainText('пришёл');
         });
 
-        await test.step('5. Проверить остаток по пакету в «Проданные пакеты»', async () => {
+        await test.step('5. Проверить остатки в «Проданные пакеты»: списана карта, проданная до визита', async () => {
             await page.goto('/dashboard/visit-packages');
             await page.getByRole('button', { name: /Проданные пакеты/ }).click();
 
             const table = page.getByTestId('sold-packages-table');
             await expect(table).toBeVisible();
 
+            const card = page.getByTestId('sold-package-row').filter({ hasText: 'E2E Клубная карта' }).first();
+            await expect(card).toHaveAttribute('data-remaining', '4');
+            // Sold today, after yesterday's visit: not used.
             const row = page.getByTestId('sold-package-row').filter({ hasText: planName }).first();
             await expect(row).toBeVisible();
-            await expect(row).toHaveAttribute('data-remaining', '4');
+            await expect(row).toHaveAttribute('data-remaining', '5');
         });
     });
 
