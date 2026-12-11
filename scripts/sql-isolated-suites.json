@@ -71,5 +71,6 @@
   "test-favorites-db.mjs",
   "test-return-reminders-db.mjs",
   "test-promotions-db.mjs",
-  "test-visit-packages-db.mjs"
+  "test-visit-packages-db.mjs",
+  "test-business-client-card-isolated.cjs"
 ]

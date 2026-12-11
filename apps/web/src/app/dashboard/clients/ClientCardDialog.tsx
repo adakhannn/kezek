@@ -1,0 +1,248 @@
+'use client';
+
+import { useEffect, useRef, useState } from 'react';
+
+import { fetchClientCard, type ClientCardFetchError, type ClientCardWithRole } from './clientCardApi';
+import {
+    formatClientCalendarDay,
+    formatClientDay,
+    formatClientMoney,
+    formatClientVisitMoment,
+    whatsAppHref,
+} from './clientCardFormat';
+
+import { useLanguage } from '@/app/_components/i18n/LanguageProvider';
+import { Badge } from '@/components/ui/Badge';
+import { Button } from '@/components/ui/Button';
+import { Dialog } from '@/components/ui/Dialog';
+import { EmptyState } from '@/components/ui/EmptyState';
+import { Skeleton } from '@/components/ui/Skeleton';
+import { StatusChip } from '@/components/ui/StatusChip';
+import { trackEvent } from '@/lib/analyticsTrackEvent';
+import { CLIENT_CARD_HISTORY_PAGE, type CardBooking } from '@/lib/clientCard/clientCardTypes';
+
+type Props = {
+    bizId: string;
+    /** The client key, kept in memory only (never in the address bar). Null: closed. */
+    clientKey: string | null;
+    onClose: () => void;
+};
+
+/**
+ * The client card (client card step 1, read only): header, summary, active packages, upcoming visits and the
+ * paged history, in the business time zone. Opening it sends client_card_opened with the business and the
+ * opener's role only.
+ */
+export function ClientCardDialog({ bizId, clientKey, onClose }: Props) {
+    const { t, locale } = useLanguage();
+    // The answer is stored with the key and attempt it belongs to: «loading» is derived, nothing is set
+    // synchronously in the effect.
+    const [attempt, setAttempt] = useState(0);
+    const [loaded, setLoaded] = useState<{ key: string; attempt: number; error: ClientCardFetchError | null } | null>(null);
+    const [card, setCard] = useState<ClientCardWithRole | null>(null);
+    const [loadingMore, setLoadingMore] = useState(false);
+    const [moreFailed, setMoreFailed] = useState(false);
+    const tracked = useRef<string | null>(null);
+
+    useEffect(() => {
+        if (!clientKey) return undefined;
+        let cancelled = false;
+        void fetchClientCard({ bizId, key: clientKey, historyLimit: CLIENT_CARD_HISTORY_PAGE, historyOffset: 0 }).then((result) => {
+            if (cancelled) return;
+            setCard(result.ok ? result.data : null);
+            setMoreFailed(false);
+            setLoaded({ key: clientKey, attempt, error: result.ok ? null : result.error });
+            if (result.ok && result.data.viewerRole && tracked.current !== clientKey) {
+                tracked.current = clientKey;
+                void trackEvent({ eventType: 'client_card_opened', bizId, source: 'web', metadata: { role: result.data.viewerRole } });
+            }
+        });
+        return () => { cancelled = true; };
+    }, [bizId, clientKey, attempt]);
+
+    const loading = clientKey !== null && (loaded?.key !== clientKey || loaded.attempt !== attempt);
+    const error = loading ? null : loaded?.error ?? null;
+    const shown = loading ? null : card;
+
+    const loadMore = async () => {
+        if (!card || !clientKey) return;
+        setLoadingMore(true);
+        setMoreFailed(false);
+        const result = await fetchClientCard({ bizId, key: clientKey, historyLimit: CLIENT_CARD_HISTORY_PAGE, historyOffset: card.history.length });
+        setLoadingMore(false);
+        if (!result.ok) {
+            setMoreFailed(true);
+            return;
+        }
+        setCard({ ...card, history: [...card.history, ...result.data.history], historyTotal: result.data.historyTotal });
+    };
+
+    const tz = shown?.timezone ?? 'Asia/Bishkek';
+    const money = (value: number | null | undefined) => formatClientMoney(value, locale, t);
+
+    const visitRow = (visit: CardBooking) => (
+        <li key={visit.bookingId} data-testid="client-card-visit" className="rounded-[var(--radius-md)] border border-[var(--border-subtle)] bg-[var(--surface-card)] px-3 py-3">
+            <div className="flex flex-wrap items-start justify-between gap-2">
+                <p className="type-label text-[var(--text-primary)]">{formatClientVisitMoment(visit.startAt, locale, tz)}</p>
+                <StatusChip status={visit.status} tone="soft" label={t(`clients.status.${visit.status}`, visit.status)} />
+            </div>
+            <p className="type-caption mt-1 text-[var(--text-secondary)]">
+                {[visit.branchName, visit.staffName].filter(Boolean).join(' · ') || '—'}
+            </p>
+            {visit.services.length > 0 ? <p className="type-caption mt-1 text-[var(--text-secondary)]">{visit.services.join(', ')}</p> : null}
+            <div className="mt-2 flex flex-wrap items-center gap-2 text-sm text-[var(--text-primary)]">
+                <span>{money(visit.amount)}</span>
+                {visit.paidByPackage ? <Badge variant="info" size="sm">{t('clients.card.visit.package', 'пакет')}</Badge> : null}
+                {visit.rating ? (
+                    <span aria-label={t('clients.card.visit.rating', 'Оценка {rating} из 5').replace('{rating}', String(visit.rating))} className="text-amber-500">
+                        {'★'.repeat(visit.rating)}
+                        <span className="text-[var(--text-muted)]">{'★'.repeat(Math.max(0, 5 - visit.rating))}</span>
+                    </span>
+                ) : null}
+            </div>
+            {visit.shiftNote ? (
+                <p className="type-caption mt-2 text-[var(--text-muted)]">{t('clients.card.visit.note', 'Заметка смены: {note}').replace('{note}', visit.shiftNote)}</p>
+            ) : null}
+        </li>
+    );
+
+    const tile = (label: string, value: string) => (
+        <div className="rounded-[var(--radius-md)] border border-[var(--border-subtle)] bg-[var(--surface-elevated)] px-3 py-2">
+            <p className="type-caption text-[var(--text-secondary)]">{label}</p>
+            <p className="type-label mt-1 text-[var(--text-primary)]">{value}</p>
+        </div>
+    );
+
+    const name = shown?.client.name || t('clients.noName', 'Без имени');
+    const phoneHref = shown?.client.phone ? `tel:${shown.client.phone.replace(/[^\d+]/g, '')}` : null;
+    const waHref = whatsAppHref(shown?.client.phone);
+
+    return (
+        <Dialog
+            open={clientKey !== null}
+            onClose={onClose}
+            size="lg"
+            variant="sheet"
+            title={shown ? name : t('clients.card.title', 'Карточка клиента')}
+            footer={(
+                <div className="flex justify-end">
+                    <Button type="button" variant="secondary" onClick={onClose}>{t('clients.card.close', 'Закрыть')}</Button>
+                </div>
+            )}
+        >
+            {loading ? (
+                <div role="status" aria-label={t('clients.loading', 'Загрузка…')} data-testid="client-card-skeleton" className="space-y-3">
+                    <Skeleton className="h-6 w-1/2" />
+                    <Skeleton className="h-4 w-1/3" />
+                    <div className="grid grid-cols-2 gap-2 sm:grid-cols-3">
+                        {Array.from({ length: 6 }).map((_, i) => <Skeleton key={i} className="h-14" />)}
+                    </div>
+                </div>
+            ) : null}
+
+            {!loading && error ? (
+                <EmptyState
+                    compact
+                    title={error === 'forbidden'
+                        ? t('clients.forbidden', 'Нет доступа к этому клиенту')
+                        : error === 'notFound'
+                          ? t('clients.card.notFound', 'Клиент не найден')
+                          : t('clients.error.title', 'Не удалось загрузить')}
+                    description={error === 'network' ? t('clients.error.description', 'Проверьте соединение и попробуйте ещё раз.') : undefined}
+                    action={error === 'network' && clientKey
+                        ? <Button type="button" onClick={() => setAttempt((value) => value + 1)}>{t('clients.retry', 'Повторить')}</Button>
+                        : undefined}
+                />
+            ) : null}
+
+            {!loading && shown ? (
+                <div className="space-y-5" data-testid="client-card">
+                    <section className="space-y-2">
+                        <div className="flex flex-wrap items-center gap-2">
+                            <Badge variant={shown.client.kind === 'guest' ? 'warning' : 'success'} size="sm">
+                                {shown.client.kind === 'guest' ? t('clients.badge.guest', 'Гость') : t('clients.badge.account', 'С аккаунтом')}
+                            </Badge>
+                            {shown.client.firstVisitAt ? (
+                                <span className="type-caption text-[var(--text-secondary)]">
+                                    {t('clients.card.since', 'Клиент с {date}').replace('{date}', formatClientDay(shown.client.firstVisitAt, locale, tz))}
+                                </span>
+                            ) : null}
+                        </div>
+                        {shown.client.phone || shown.client.email ? (
+                            <div className="flex flex-wrap items-center gap-3 text-sm">
+                                {shown.client.phone ? <span className="text-[var(--text-primary)]">{shown.client.phone}</span> : null}
+                                {phoneHref ? <a className="text-[var(--accent-primary)] hover:underline" href={phoneHref}>{t('clients.card.call', 'Позвонить')}</a> : null}
+                                {waHref ? <a className="text-[var(--accent-primary)] hover:underline" href={waHref} target="_blank" rel="noopener noreferrer">{t('clients.card.whatsapp', 'WhatsApp')}</a> : null}
+                                {shown.client.email ? (
+                                    <a className="text-[var(--accent-primary)] hover:underline" href={`mailto:${shown.client.email}`}>{shown.client.email}</a>
+                                ) : null}
+                            </div>
+                        ) : null}
+                    </section>
+
+                    <section className="grid grid-cols-2 gap-2 sm:grid-cols-3" data-testid="client-card-summary">
+                        {tile(t('clients.card.summary.lastVisit', 'Последний визит'), shown.summary.lastVisitAt
+                            ? formatClientDay(shown.summary.lastVisitAt, locale, tz)
+                            : t('clients.lastVisit.none', 'Визитов пока не было'))}
+                        {tile(t('clients.card.summary.visits', 'Визитов'), String(shown.summary.visits))}
+                        {tile(t('clients.card.summary.noShows', 'Неявок'), String(shown.summary.noShows))}
+                        {tile(t('clients.card.summary.cancellations', 'Отмен'), String(shown.summary.cancellations))}
+                        {tile(t('clients.card.summary.spent', 'Потрачено'), money(shown.summary.spent))}
+                        {shown.summary.favoriteStaffName ? tile(t('clients.card.summary.favoriteStaff', 'Любимый мастер'), shown.summary.favoriteStaffName) : null}
+                        {shown.summary.favoriteServiceName ? tile(t('clients.card.summary.favoriteService', 'Любимая услуга'), shown.summary.favoriteServiceName) : null}
+                    </section>
+
+                    {shown.packages.length > 0 ? (
+                        <section>
+                            <h3 className="type-label mb-2 text-[var(--text-primary)]">{t('clients.card.packages.title', 'Активные пакеты')}</h3>
+                            <ul className="space-y-2">
+                                {shown.packages.map((pkg) => (
+                                    <li key={pkg.id} data-testid="client-card-package" className="rounded-[var(--radius-md)] border border-[var(--border-subtle)] px-3 py-2 text-sm">
+                                        <span className="font-medium text-[var(--text-primary)]">{pkg.planName ?? '—'}</span>
+                                        <span className="text-[var(--text-secondary)]">
+                                            {' · '}
+                                            {pkg.total !== null
+                                                ? t('clients.card.packages.left', 'осталось {remaining} из {total}').replace('{remaining}', String(pkg.remaining)).replace('{total}', String(pkg.total))
+                                                : t('clients.card.packages.leftNoTotal', 'осталось {remaining}').replace('{remaining}', String(pkg.remaining))}
+                                            {pkg.validUntil ? ', ' : ''}
+                                            {pkg.validUntil
+                                                ? t('clients.card.packages.until', 'до {date}').replace('{date}', formatClientCalendarDay(pkg.validUntil, locale))
+                                                : null}
+                                        </span>
+                                    </li>
+                                ))}
+                            </ul>
+                        </section>
+                    ) : null}
+
+                    {shown.upcoming.length > 0 ? (
+                        <section>
+                            <h3 className="type-label mb-2 text-[var(--text-primary)]">{t('clients.card.upcoming.title', 'Будущие записи')}</h3>
+                            <ul className="space-y-2">{shown.upcoming.map(visitRow)}</ul>
+                        </section>
+                    ) : null}
+
+                    <section>
+                        <h3 className="type-label mb-2 text-[var(--text-primary)]">{t('clients.card.history.title', 'История визитов')}</h3>
+                        {shown.history.length === 0 ? (
+                            <p className="type-caption text-[var(--text-secondary)]">{t('clients.card.history.empty', 'Визитов пока не было')}</p>
+                        ) : (
+                            <ul className="space-y-2">{shown.history.map(visitRow)}</ul>
+                        )}
+                        {shown.history.length < shown.historyTotal ? (
+                            <div className="mt-3 flex flex-col items-start gap-2">
+                                <Button type="button" variant="outline" size="sm" isLoading={loadingMore} disabled={loadingMore} onClick={() => { void loadMore(); }}>
+                                    {t('clients.card.history.more', 'Показать ещё')}
+                                </Button>
+                                {moreFailed ? <p role="alert" className="type-caption text-[var(--text-danger,#dc2626)]">{t('clients.error.title', 'Не удалось загрузить')}</p> : null}
+                            </div>
+                        ) : null}
+                        <p className="type-caption mt-3 text-[var(--text-muted)]">
+                            {t('clients.card.history.hint', 'Визиты без записи (внесённые только строкой смены) в историю не попадают.')}
+                        </p>
+                    </section>
+                </div>
+            ) : null}
+        </Dialog>
+    );
+}

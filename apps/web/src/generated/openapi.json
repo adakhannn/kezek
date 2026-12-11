@@ -560,7 +560,7 @@
       }
     }
   },
-  "x-explicit-operation-count": 364,
+  "x-explicit-operation-count": 366,
   "x-reviewed-operation-count": 4,
   "paths": {
     "/.well-known/assetlinks.json": {
@@ -4682,6 +4682,25 @@
         "x-manual-contract": "docs/api/BUSINESS_WORKFLOWS.md"
       }
     },
+    "/api/dashboard/clients": {
+      "post": {
+        "tags": [
+          "Inventory only"
+        ],
+        "summary": "Inventory only — see the source-reviewed manual contract",
+        "description": "Authentication, inputs, errors and side effects are described in docs/api/BUSINESS_WORKFLOWS.md. No typed contract is declared here; absence of a security declaration does not imply public access.",
+        "x-contract-status": "inventory-only",
+        "parameters": [],
+        "responses": {
+          "default": {
+            "description": "Unmodeled response. Consult the linked manual contract and source."
+          }
+        },
+        "x-next-route": "/api/dashboard/clients",
+        "x-source-file": "apps/web/src/app/api/dashboard/clients/route.ts",
+        "x-manual-contract": "docs/api/BUSINESS_WORKFLOWS.md"
+      }
+    },
     "/api/dashboard/clients/{clientId}/visit-packages": {
       "post": {
         "tags": [
@@ -4708,6 +4727,25 @@
         },
         "x-next-route": "/api/dashboard/clients/[clientId]/visit-packages",
         "x-source-file": "apps/web/src/app/api/dashboard/clients/[clientId]/visit-packages/route.ts",
+        "x-manual-contract": "docs/api/BUSINESS_WORKFLOWS.md"
+      }
+    },
+    "/api/dashboard/clients/card": {
+      "post": {
+        "tags": [
+          "Inventory only"
+        ],
+        "summary": "Inventory only — see the source-reviewed manual contract",
+        "description": "Authentication, inputs, errors and side effects are described in docs/api/BUSINESS_WORKFLOWS.md. No typed contract is declared here; absence of a security declaration does not imply public access.",
+        "x-contract-status": "inventory-only",
+        "parameters": [],
+        "responses": {
+          "default": {
+            "description": "Unmodeled response. Consult the linked manual contract and source."
+          }
+        },
+        "x-next-route": "/api/dashboard/clients/card",
+        "x-source-file": "apps/web/src/app/api/dashboard/clients/card/route.ts",
         "x-manual-contract": "docs/api/BUSINESS_WORKFLOWS.md"
       }
     },

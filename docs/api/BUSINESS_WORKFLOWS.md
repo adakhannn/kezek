@@ -597,6 +597,40 @@ Manager-операции ниже используют manager wrapper. К ук�
 | Ограничения | client_id всегда user.id; «сегодня» — в часовом поясе бизнеса каждого пакета; без пагинации |
 
 Источники: [route](../../apps/web/src/app/api/me/visit-packages/route.ts), [HTTP](../../apps/web/src/lib/meVisitPackagesHttpService.ts), [service](../../apps/web/src/lib/meVisitPackagesService.ts).
+## Клиенты бизнеса (карточка клиента, шаг 1)
+
+Только чтение (с 2026-12-28, [SQL](../../supabase/migrations/20261228090000_business_client_card.sql)). Оба маршрута — POST с JSON-телом: ключ клиента может содержать телефон и не должен попадать в URL и логи. Вызывающий — cookie сайта или Bearer приложения; RPC вызывается от имени вызывающего и сама проверяет роль: владелец, admin/manager бизнеса (`user_roles`) или админ платформы (`finance_can_manage_business`, как `dashboard_bookings_page`). Мастер, другой бизнес и клиент получают 403. Ответы плоские `{ ok: true, ... }` с `Cache-Control: private, no-store`; ошибки — общий конверт `{ ok: false, error, message }` без текста БД, сообщения переводятся по `X-Kezek-Locale`/cookie.
+
+Ключ клиента в бизнесе: `a:<uuid аккаунта>` (bookings.client_id) или `p:<E.164>` — гость, `public.normalize_booking_phone(client_phone)`; гость без разборчивого телефона карточки не имеет. Карточка аккаунта забирает гостевые записи этого бизнеса с его **подтверждённым** телефоном (`auth.users.phone` при `phone_confirmed_at`; телефон профиля не используется); такой гостевой ключ в списке не появляется, а карточка по нему открывает аккаунт (`client.key` — канонический ключ). Команда бизнеса (владелец, карточки мастеров, роли owner/admin/manager/staff и их телефоны — правило `private.is_business_team_member`) в список не входит.
+
+«Потрачено» (`spent`, сом): сумма строк смен записей клиента — `service_amount` (цена после скидки акции/карты; `discount_amount` — скидка салона, а не деньги клиента) без предоплаченной части (строка «пакет» целиком, иначе `least(package_amount, service_amount)`), чаевые и расходники не входят, запись без строки смены ничего не добавляет; плюс продажи пакетов этого бизнеса клиенту: `sale_price − refund_amount` (отменённая продажа — то, что осталось оплаченным; бесплатная карта — 0). Пакет считается в момент продажи, визиты по нему — нет.
+
+### POST `/api/dashboard/clients`
+
+<!-- api-contract: POST /api/dashboard/clients -->
+
+| Часть | Контракт |
+| --- | --- |
+| Вход | Строгий JSON `{ bizId: UUID, search?: string ≤100, sort?: lastVisit \| visits \| spent (default lastVisit), limit?: 1..100 (default 30), offset?: 0..100000 }` |
+| Поиск | По всей истории бизнеса (без лимита 2000): имя (профиль и имена в записях), телефон от 3 цифр в любом написании (`0555 12` находит и `+996555 12…`), e-mail (записей и подтверждённый аккаунта); `%`/`_` — буквально |
+| Сортировка | lastVisit: последний «Выполнено» по убыванию (без визитов — в конце); visits / spent: по убыванию, затем последний визит; при равенстве — первый визит, ключ. Страницы не пересекаются |
+| Limiter/успех | normal; `{ ok: true, total, items }`; item: `key`, `kind` (`account`/`guest`), `name` (profiles.full_name аккаунта, иначе последнее непустое имя в записях; null — «Без имени»), `phone` (подтверждённый телефон аккаунта или последний из записей, E.164 когда разбирается; у гостя — E.164 ключа), `email`, `firstVisitAt` (первая запись любого статуса), `lastVisitAt` (последняя «Выполнено»), `visits` (paid), `noShows`, `cancellations`, `spent`, `activePackages` (остаток > 0, срок не истёк по дню бизнеса, не отменён) |
+| Ошибки | 400 validation (тело, `CLIENT_CARD_BAD_SORT`); 401 нет сессии; 403 не руководитель бизнеса; 429 limiter; 500 без текста БД |
+
+Источники: [route](../../apps/web/src/app/api/dashboard/clients/route.ts), [HTTP](../../apps/web/src/lib/clientCard/clientCardHttp.ts), [service](../../apps/web/src/lib/clientCard/clientCardService.ts), [SQL](../../supabase/migrations/20261228090000_business_client_card.sql).
+
+### POST `/api/dashboard/clients/card`
+
+<!-- api-contract: POST /api/dashboard/clients/card -->
+
+| Часть | Контракт |
+| --- | --- |
+| Вход | Строгий JSON `{ bizId: UUID, key: a:<uuid> \| p:+<8–15 цифр>, historyLimit?: 1..100 (default 50), historyOffset?: 0..100000 }`. Язык названий услуг и пакетов — заголовок `X-Kezek-Locale` (приложение), иначе cookie `kezek_lang` сайта, иначе ru |
+| Успех | `{ ok: true, timezone, client, summary, upcoming, history, historyTotal, packages, viewerRole }`. `timezone` — IANA бизнеса. `client`: key (канонический), kind, name, phone, email, firstVisitAt. `summary`: lastVisitAt, visits, noShows, cancellations, spent, favoriteStaffName, favoriteServiceName (чаще всего в «Выполнено», при равенстве — более поздний). `upcoming`: hold/confirmed с началом позже сейчас, по возрастанию, без пагинации. `history`: остальное по убыванию начала, страница historyLimit/historyOffset, `historyTotal` — всего. `packages`: активные пакеты этого бизнеса `{ id, planName (как продано, на языке запроса), remaining, total, validUntil (YYYY-MM-DD, последний день) }`; у гостя пусто. `viewerRole` (дополнение к контракту шага 1): `owner`/`admin`/`manager`/`platform_admin` или null — роль открывшего для события `client_card_opened` |
+| Визит | `{ bookingId, startAt, endAt, status (hold/confirmed/paid/cancelled/no_show; на экране «В ожидании / Подтверждено / Выполнено / Отменено / Не пришёл»), branchName, staffName, services (названия по языку запроса, порядок записи), amount (service_amount строки смены — цена визита после скидки; null без строки, экран пишет «—»), paidByPackage (строка «пакет», предоплаченная часть > 0 или неотменённое списание пакета), rating (reviews.rating), shiftNote (заметка строки смены) }` |
+| Ошибки | 400 validation (тело, формат ключа, `CLIENT_CARD_BAD_KEY`); 401; 403 не руководитель бизнеса; 404 у ключа нет записей в этом бизнесе; 429; 500 без текста БД |
+
+Визиты без записи (только строка смены) в карточку не попадают. Аналитика: сайт и приложение отправляют `client_card_opened` в `/admin/api/analytics/track` (biz_id и `metadata: { role }`, ничего о клиенте). Источники: [route](../../apps/web/src/app/api/dashboard/clients/card/route.ts), [HTTP](../../apps/web/src/lib/clientCard/clientCardHttp.ts), [service](../../apps/web/src/lib/clientCard/clientCardService.ts), [SQL](../../supabase/migrations/20261228090000_business_client_card.sql).
 ## Заявки на бизнес и роли
 
 ### GET `/api/business-applications`

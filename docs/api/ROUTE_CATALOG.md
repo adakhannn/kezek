@@ -2,11 +2,11 @@
 
 Статус: автоматически построенная карта исходников. Генератор читает TypeScript AST и локальные re-export; приложение и handlers не выполняются.
 
-В текущем дереве: **319 route-файлов, 386 явных METHOD/path**. Автоматические HEAD/OPTIONS framework не добавляются; middleware, rewrites и доступность deployment этой картой не проверяются.
+В текущем дереве: **321 route-файлов, 388 явных METHOD/path**. Автоматические HEAD/OPTIONS framework не добавляются; middleware, rewrites и доступность deployment этой картой не проверяются.
 
 Для каждой пары есть один api-contract marker в тематическом справочнике. Это контроль полноты навигации; факты контракта сверены чтением исходников, runtime NOT_RUN.
 
-Контрольная сумма 825 исходных файлов (routes и явно связанные из справочников TS/JS/SQL/config): `7e87232f99040dc0bed5e50aeebb6ce3ced6e401dc023b439deee23eb61b9584`. Изменение этих файлов требует повторной сверки затронутого описания перед обновлением каталога. Транзитивные зависимости без прямой ссылки этим fingerprint не охвачены.
+Контрольная сумма 830 исходных файлов (routes и явно связанные из справочников TS/JS/SQL/config): `9a4f764b7a267452cf3a099abe0ce79a06c8f0135fce7f7bba791a4638ea0f52`. Изменение этих файлов требует повторной сверки затронутого описания перед обновлением каталога. Транзитивные зависимости без прямой ссылки этим fingerprint не охвачены.
 
 [Руководство API](../../API_DOCUMENTATION.md) объясняет границы контрактов. Колонка «Делегирование» содержит вызванные из route функции с префиксом run и re-export; это указатель чтения, не полный граф вызовов или доказательство авторизации.
 
@@ -179,6 +179,8 @@
 | `/api/dashboard/business-cover` | POST, DELETE | [route](../../apps/web/src/app/api/dashboard/business-cover/route.ts) | Внутри route; читать исходник | [справочник](BUSINESS_WORKFLOWS.md) |
 | `/api/dashboard/business-logo` | POST, DELETE | [route](../../apps/web/src/app/api/dashboard/business-logo/route.ts) | Внутри route; читать исходник | [справочник](BUSINESS_WORKFLOWS.md) |
 | `/api/dashboard/clients/[clientId]/visit-packages` | POST | [route](../../apps/web/src/app/api/dashboard/clients/[clientId]/visit-packages/route.ts) | [runSellVisitPackageHttp](../../apps/web/src/lib/visitPackagesHttpService.ts) | [справочник](BUSINESS_WORKFLOWS.md) |
+| `/api/dashboard/clients/card` | POST | [route](../../apps/web/src/app/api/dashboard/clients/card/route.ts) | [runBusinessClientCardHttp](../../apps/web/src/lib/clientCard/clientCardHttp.ts) | [справочник](BUSINESS_WORKFLOWS.md) |
+| `/api/dashboard/clients` | POST | [route](../../apps/web/src/app/api/dashboard/clients/route.ts) | [runBusinessClientsHttp](../../apps/web/src/lib/clientCard/clientCardHttp.ts) | [справочник](BUSINESS_WORKFLOWS.md) |
 | `/api/dashboard/contact-settings` | GET, POST | [route](../../apps/web/src/app/api/dashboard/contact-settings/route.ts) | [runBusinessSettingsReadHttp](../../apps/web/src/lib/dashboardCatalogReadHttpService.ts) | [справочник](BUSINESS_WORKFLOWS.md) |
 | `/api/dashboard/days-off/[id]/cancel` | POST | [route](../../apps/web/src/app/api/dashboard/days-off/[id]/cancel/route.ts) | Внутри route; читать исходник | [справочник](BUSINESS_WORKFLOWS.md) |
 | `/api/dashboard/days-off/[id]/keep` | POST | [route](../../apps/web/src/app/api/dashboard/days-off/[id]/keep/route.ts) | Внутри route; читать исходник | [справочник](BUSINESS_WORKFLOWS.md) |

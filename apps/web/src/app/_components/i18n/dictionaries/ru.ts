@@ -21,6 +21,7 @@ import { branchesRu } from './branches.ru';
 import { businessRu } from './business.ru';
 import { cabinetRu } from './cabinet.ru';
 import { clientQueueRu } from './clientQueue.ru';
+import { clientsRu } from './clients.ru';
 import { commonRu } from './common.ru';
 import { dashboardRu } from './dashboard.ru';
 import { dashboardDaysOffRu } from './dashboardDaysOff.ru';
@@ -96,6 +97,7 @@ export const ru: Translations = Object.assign(
     suppliesRu,
     manageSuppliesRu,
     favoritesRu,
+    clientsRu,
     promotionRu,
     returnRemindersRu,
 );

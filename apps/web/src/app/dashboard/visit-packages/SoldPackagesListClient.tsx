@@ -3,6 +3,7 @@
 import { useCallback, useEffect, useId, useState } from 'react';
 
 import { useLanguage } from '@/app/_components/i18n/LanguageProvider';
+import { ClientCardLauncher } from '@/app/dashboard/clients/ClientCardLauncher';
 import { Button } from '@/components/ui/Button';
 import { Dialog } from '@/components/ui/Dialog';
 import { formatMoney } from '@/lib/finance/financeFormat';
@@ -286,6 +287,10 @@ export default function SoldPackagesListClient() {
                                 >
                                     <td className="py-3 px-2 text-gray-900 dark:text-gray-100 font-medium">
                                         {clientLabel(pkg)}
+                                        {/* A package is sold to an account; a deleted account has no card. */}
+                                        {pkg.client_id ? (
+                                            <ClientCardLauncher className="mt-1 block" clientId={pkg.client_id} clientName={pkg.client_name} />
+                                        ) : null}
                                     </td>
                                     <td className="py-3 px-2 text-gray-700 dark:text-gray-300">
                                         <div>{planName(pkg)}</div>

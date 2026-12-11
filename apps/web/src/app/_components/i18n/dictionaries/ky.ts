@@ -21,6 +21,7 @@ import { branchesKy } from './branches.ky';
 import { businessKy } from './business.ky';
 import { cabinetKy } from './cabinet.ky';
 import { clientQueueKy } from './clientQueue.ky';
+import { clientsKy } from './clients.ky';
 import { commonKy } from './common.ky';
 import { dashboardKy } from './dashboard.ky';
 import { dashboardDaysOffKy } from './dashboardDaysOff.ky';
@@ -96,6 +97,7 @@ export const ky: Translations = Object.assign(
     suppliesKy,
     manageSuppliesKy,
     favoritesKy,
+    clientsKy,
     promotionKy,
     returnRemindersKy,
 );

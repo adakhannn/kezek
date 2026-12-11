@@ -21,6 +21,7 @@ import { branchesEn } from './branches.en';
 import { businessEn } from './business.en';
 import { cabinetEn } from './cabinet.en';
 import { clientQueueEn } from './clientQueue.en';
+import { clientsEn } from './clients.en';
 import { commonEn } from './common.en';
 import { dashboardEn } from './dashboard.en';
 import { dashboardDaysOffEn } from './dashboardDaysOff.en';
@@ -96,6 +97,7 @@ export const en: Translations = Object.assign(
     suppliesEn,
     manageSuppliesEn,
     favoritesEn,
+    clientsEn,
     promotionEn,
     returnRemindersEn,
 );

@@ -1,0 +1,58 @@
+'use client';
+
+import { normalizePhoneE164 } from '@shared-client/validation';
+import { useId, useState } from 'react';
+
+import { ClientCardDialog } from './ClientCardDialog';
+
+import { useLanguage } from '@/app/_components/i18n/LanguageProvider';
+import { useDashboardBizId } from '@/app/dashboard/components/DashboardBizContext';
+import { clientKeyForBooking } from '@/lib/clientCard/clientCardTypes';
+
+type Props = {
+    /** A booking's client (client_id) or guest phone; a sold package passes its client_id. */
+    clientId?: string | null;
+    clientPhone?: string | null;
+    /** For the accessible name: «Открыть карточку клиента: {name}». */
+    clientName?: string | null;
+    className?: string;
+};
+
+/**
+ * «Карточка клиента» from a booking or a sold package (client card step 1). A guest without a usable phone has no
+ * card: the button is disabled with «Нет телефона — карточку не собрать». The key stays in memory.
+ */
+export function ClientCardLauncher({ clientId, clientPhone, clientName, className }: Props) {
+    const { t } = useLanguage();
+    const bizId = useDashboardBizId();
+    const [openKey, setOpenKey] = useState<string | null>(null);
+    const hintId = useId();
+    if (!bizId) return null;
+    const key = clientKeyForBooking({ client_id: clientId, client_phone: clientPhone }, normalizePhoneE164);
+    const label = t('clients.card.open', 'Карточка клиента');
+
+    if (!key) {
+        return (
+            <span className={className}>
+                <button type="button" disabled aria-describedby={hintId} className="type-caption cursor-not-allowed text-[var(--text-muted)]">
+                    {label}
+                </button>
+                <span id={hintId} className="type-caption block text-[var(--text-muted)]">{t('clients.card.noPhone', 'Нет телефона — карточку не собрать')}</span>
+            </span>
+        );
+    }
+
+    return (
+        <span className={className}>
+            <button
+                type="button"
+                onClick={() => setOpenKey(key)}
+                aria-label={clientName ? t('clients.card.openFor', 'Открыть карточку клиента: {name}').replace('{name}', clientName) : label}
+                className="type-caption font-medium text-[var(--accent-primary)] hover:underline"
+            >
+                {label}
+            </button>
+            {openKey ? <ClientCardDialog bizId={bizId} clientKey={openKey} onClose={() => setOpenKey(null)} /> : null}
+        </span>
+    );
+}

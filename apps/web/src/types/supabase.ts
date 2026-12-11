@@ -7926,6 +7926,26 @@ export type Database = {
                 };
                 Returns: boolean;
             };
+            "business_client_card": {
+                Args: {
+                    "p_biz_id": string;
+                    "p_history_limit"?: number;
+                    "p_history_offset"?: number;
+                    "p_key": string;
+                    "p_locale"?: string;
+                };
+                Returns: Json;
+            };
+            "business_clients_page": {
+                Args: {
+                    "p_biz_id": string;
+                    "p_limit"?: number;
+                    "p_offset"?: number;
+                    "p_search"?: string;
+                    "p_sort"?: string;
+                };
+                Returns: Json;
+            };
             "business_entitlements": {
                 Args: {
                     "p_biz": string;

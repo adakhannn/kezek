@@ -46,6 +46,16 @@ export function MobileSidebar({ bizId, suppliesEnabled = false }: { bizId: strin
                 ),
             },
             {
+                // Client card step 1: the business's clients and their cards (owners, admins, managers).
+                href: '/dashboard/clients',
+                label: t('clients.nav', 'Клиенты'),
+                icon: (
+                    <svg className="h-5 w-5" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                        <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M17 20h5v-2a3 3 0 00-5.36-1.86M17 20H7m10 0v-2c0-.66-.13-1.28-.36-1.86M7 20H2v-2a3 3 0 015.36-1.86M7 20v-2c0-.66.13-1.28.36-1.86m0 0a5 5 0 019.28 0M15 7a3 3 0 11-6 0 3 3 0 016 0zm6 3a2 2 0 11-4 0 2 2 0 014 0zM7 10a2 2 0 11-4 0 2 2 0 014 0z" />
+                    </svg>
+                ),
+            },
+            {
                 href: '/dashboard/staff',
                 label: t('dashboard.nav.staff', 'Сотрудники'),
                 mobilePrimary: true,

@@ -2,6 +2,7 @@
 import type { Metadata } from 'next';
 import { redirect } from 'next/navigation';
 
+import { DashboardBizProvider } from './components/DashboardBizContext';
 import { DashboardLayoutClient } from './components/DashboardLayoutClient';
 import { MobileSidebar } from './components/MobileSidebar';
 
@@ -72,7 +73,9 @@ export default async function DashboardLayout({ children }: { children: React.Re
                 <section className="min-h-screen min-w-0 flex-1 pb-24 pt-4 md:pb-0 lg:pt-0">
                     {/* A business change must discard the previous business's data and drafts. */}
                     <ErrorBoundary key={bizId}>
-                        <BusinessTimeZoneProvider timeZone={businessTz}>{children}</BusinessTimeZoneProvider>
+                        <DashboardBizProvider bizId={bizId}>
+                            <BusinessTimeZoneProvider timeZone={businessTz}>{children}</BusinessTimeZoneProvider>
+                        </DashboardBizProvider>
                     </ErrorBoundary>
                 </section>
             </div>

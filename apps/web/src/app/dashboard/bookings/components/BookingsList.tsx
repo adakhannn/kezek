@@ -6,6 +6,7 @@ import Link from 'next/link';
 import { QuickActions } from './QuickActions';
 
 import { useLanguage } from '@/app/_components/i18n/LanguageProvider';
+import { ClientCardLauncher } from '@/app/dashboard/clients/ClientCardLauncher';
 import { useBusinessTimeZone } from '@/components/BusinessTimeZoneContext';
 import { Button } from '@/components/ui/Button';
 import { EmptyState } from '@/components/ui/EmptyState';
@@ -160,6 +161,7 @@ export function BookingsList({
                                             {booking.client_phone ? (
                                                 <p className="type-caption mt-1 text-[var(--text-muted)]">{booking.client_phone}</p>
                                             ) : null}
+                                            <ClientCardLauncher className="mt-1 block" clientId={booking.client_id} clientPhone={booking.client_phone} clientName={booking.client_name} />
                                         </div>
                                     </td>
                                     <td className="px-4 py-4 text-sm text-[var(--text-secondary)]">{master?.full_name || '—'}</td>
@@ -228,6 +230,7 @@ export function BookingsList({
                                     {booking.client_phone ? (
                                         <p className="type-caption mt-1 text-[var(--text-muted)]">{booking.client_phone}</p>
                                     ) : null}
+                                    <ClientCardLauncher className="mt-1 block" clientId={booking.client_id} clientPhone={booking.client_phone} clientName={booking.client_name} />
                                 </div>
                                 <div className="rounded-[var(--radius-md)] border border-[var(--border-subtle)] bg-[var(--surface-elevated)] px-3 py-3">
                                     <p className="type-caption text-[var(--text-secondary)]">{t('bookings.list.master', 'Мастер')}</p>
