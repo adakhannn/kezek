@@ -1,7 +1,8 @@
 import { useState } from 'react';
 import { StyleSheet, Text, View } from 'react-native';
 import { Ionicons } from '@expo/vector-icons';
-import { useRoute, type RouteProp } from '@react-navigation/native';
+import { useNavigation, useRoute, type RouteProp } from '@react-navigation/native';
+import type { NativeStackNavigationProp } from '@react-navigation/native-stack';
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { resolveBusinessTimeZone } from '@shared-client/timezone';
 
@@ -23,6 +24,7 @@ import { formatDate, formatTime } from '../../../utils/format';
 import { runManagerBookingAction } from '../../dashboard/managerBookings';
 import type { ManagerBookingAction } from '../../dashboard/types';
 import { BookingStatusPill } from '../../staff/bookingStatusPill';
+import { clientCardRef, clientKeyOf } from '../clients/clientsData';
 import { LoadError, ScreenSkeleton } from '../opsKit/ui';
 import {
     bookingRowActions,
@@ -50,6 +52,7 @@ export const manageBookingDetailsKey = (bizId: string, bookingId: string) => ['m
  * (BookingDetails) stays for the client and the master's push.
  */
 export default function ManageBookingDetailsScreen() {
+    const navigation = useNavigation<NativeStackNavigationProp<RootStackParamList>>();
     const { params } = useRoute<RouteProp<RootStackParamList, 'ManageBookingDetails'>>();
     const { bizId, bookingId } = params;
     const timezone = resolveBusinessTimeZone(params.tz);
@@ -116,6 +119,8 @@ export default function ManageBookingDetailsScreen() {
     const actions = bookingRowActions(row.status, row.start_at, now);
     const branchName = options.data?.branches.find((branch) => branch.id === row.branch_id)?.name ?? null;
     const staffNote = row.staff_id ? staffNotes.get(row.staff_id) : undefined;
+    // The client card (step 1): an account, or a guest with a phone the server can normalise.
+    const clientKey = clientKeyOf(row);
     const minutes = Math.round((new Date(row.end_at).getTime() - new Date(row.start_at).getTime()) / 60000);
 
     return (
@@ -144,6 +149,17 @@ export default function ManageBookingDetailsScreen() {
                     />
                     {branchName ? <KeyValueRow label={t('ops.bookings.filters.branch')} value={branchName} /> : null}
                     <KeyValueRow label={t('ops.bookings.details.number')} value={`#${row.id.slice(0, 8)}`} />
+                </ListGroup>
+                <ListGroup inset>
+                    <ListRow
+                        icon="person-circle-outline"
+                        title={t('clientCard.open')}
+                        subtitle={clientKey ? t('clientCard.open.hint') : t('clientCard.open.noPhone')}
+                        subtitleNumberOfLines={2}
+                        disabled={!clientKey}
+                        onPress={() => { if (clientKey) navigation.navigate('ManageClientCard', { bizId, bizName: params.bizName, tz: params.tz ?? null, clientRef: clientCardRef(clientKey) }); }}
+                        testID="manage-booking-client-card"
+                    />
                 </ListGroup>
                 <ClientContactActions phone={row.client_phone} />
             </Section>

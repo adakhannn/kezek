@@ -26,6 +26,7 @@ import { shortDate, useCurrentBusinessReady } from '../opsKit/format';
 import { formatMoney } from '../opsKit/money';
 import { LoadError, ScreenSkeleton, ui } from '../opsKit/ui';
 import { usePlanFeatureGate } from '../billing/planErrors';
+import { clientCardRef } from '../clients/clientsData';
 import {
     deactivatePlan,
     fetchDashboardBranches,
@@ -226,6 +227,10 @@ export default function ManageVisitPackagesScreen() {
                                             title={client}
                                             subtitle={lines.join('\n')}
                                             subtitleNumberOfLines={lines.length}
+                                            // A sold package opens its client's card (a deleted account has none).
+                                            onPress={pkg.client_id ? () => navigation.navigate('ManageClientCard', { ...routeParams, clientRef: clientCardRef(`a:${pkg.client_id}`) }) : undefined}
+                                            accessibilityHint={pkg.client_id ? t('clientCard.list.openHint') : undefined}
+                                            testID={`sold-open-card-${pkg.id}`}
                                             trailing={(
                                                 <View style={styles.remaining}>
                                                     <View accessible accessibilityLabel={`${t('ops.packages.sold.colRemaining')}: ${remaining}`}>

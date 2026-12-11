@@ -106,6 +106,13 @@ export type RootStackParamList = {
     ManageBookings: ManageRouteParams & { tab?: 'calendar' | 'list' | 'desk'; deskView?: 'booking' | 'queue' };
     /** One booking in the business cabinet: details and the owner's / manager's actions. */
     ManageBookingDetails: ManageRouteParams & { bookingId: string };
+    /** «Клиенты» (the website's /dashboard/clients): owner, admin and manager. */
+    ManageClients: ManageRouteParams;
+    /**
+     * One client's card. `clientRef` is an in-memory reference to the client key (clientsData.clientCardRef):
+     * a guest's key is a phone number and never goes into navigation state.
+     */
+    ManageClientCard: ManageRouteParams & { clientRef: string };
     ManageAnalytics: ManageRouteParams;
     ManageFinance: ManageRouteParams;
     ManageCashReport: ManageRouteParams;
