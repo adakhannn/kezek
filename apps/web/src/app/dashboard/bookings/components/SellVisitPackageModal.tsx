@@ -257,6 +257,7 @@ export function SellVisitPackageModal({
                             {t('dashboard.visitPackages.sell.choosePlan', 'Выберите тип пакета')}
                         </label>
                         <select
+                            data-testid="sell-package-plan"
                             value={selectedPlanId}
                             onChange={(e) => setSelectedPlanId(e.target.value)}
                             className="min-h-[44px] w-full rounded-[var(--radius-md)] border border-[var(--border-default)] bg-[var(--surface-card)] px-4 py-3 text-sm text-[var(--text-primary)]"

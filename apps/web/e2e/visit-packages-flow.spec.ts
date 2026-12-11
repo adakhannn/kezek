@@ -66,7 +66,10 @@ test.describe('Пакеты визитов: план → продажа → бр
             const modal = page.getByRole('dialog');
             await expect(modal).toBeVisible();
             const plan = await modal.locator('option', { hasText: planName }).getAttribute('value');
-            await modal.locator('select').selectOption(plan ?? '');
+            await modal.getByTestId('sell-package-plan').selectOption(plan ?? '');
+            // With several active branches the sale branch is required (visit packages fix pack); the visit is in «Центр».
+            const branch = modal.getByTestId('sell-package-branch');
+            if (await branch.count()) await branch.selectOption({ label: 'E2E Филиал Центр' });
             const sale = page.waitForResponse(
                 (r) => r.url().includes('/visit-packages') && r.request().method() === 'POST',
             );
