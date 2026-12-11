@@ -72,4 +72,9 @@ export const financeLedgerRu = {
     'finance.cash.correctionsLine': 'Корректировки выплат наличными: {amount} — в «Ожидается в кассе» не входят',
     'finance.cash.noBranch': 'Без филиала',
     'finance.cash.unassignedPackageSales': 'Продажи пакетов без филиала: {amount}, из них наличными {cash}',
+    'finance.packages.refunds': 'Возвраты по отменённым пакетам',
+    'finance.packages.refundsHint': 'Возвращено клиентам: {count}. Наличными: {cash}.',
+    'finance.packages.refundsList': 'Отменённые продажи за период',
+    'finance.cash.packageRefunds': 'Возвраты за пакеты',
+    'finance.cash.packageRefundsHint': 'Наличными: {cash} — вычтено из ожидаемой суммы в кассе',
 } as const;

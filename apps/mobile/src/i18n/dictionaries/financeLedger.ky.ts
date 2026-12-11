@@ -70,4 +70,9 @@ export const financeLedgerKy: Record<keyof typeof financeLedgerRu, string> = {
     'finance.cash.correctionsLine': 'Накталай төлөмдөрдү оңдоо: {amount} — «Кассада күтүлөт» дегенге кирбейт',
     'finance.cash.noBranch': 'Филиалсыз',
     'finance.cash.unassignedPackageSales': 'Филиалы жок пакет сатуулары: {amount}, анын ичинен накталай {cash}',
+    'finance.packages.refunds': 'Жокко чыгарылган пакеттер боюнча кайтарымдар',
+    'finance.packages.refundsHint': 'Кардарларга кайтарылды: {count}. Накталай: {cash}.',
+    'finance.packages.refundsList': 'Мезгилдеги жокко чыгарылган сатуулар',
+    'finance.cash.packageRefunds': 'Пакеттер үчүн кайтарымдар',
+    'finance.cash.packageRefundsHint': 'Накталай: {cash} — кассадагы күтүлгөн суммадан кемитилди',
 };

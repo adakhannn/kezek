@@ -70,4 +70,9 @@ export const financeLedgerEn: Record<keyof typeof financeLedgerRu, string> = {
     'finance.cash.correctionsLine': 'Cash payout corrections: {amount}, not part of "Expected in the register"',
     'finance.cash.noBranch': 'No branch',
     'finance.cash.unassignedPackageSales': 'Package sales without a branch: {amount}, cash {cash}',
+    'finance.packages.refunds': 'Refunds for cancelled packages',
+    'finance.packages.refundsHint': 'Refunded to clients: {count}. In cash: {cash}.',
+    'finance.packages.refundsList': 'Sales cancelled in the period',
+    'finance.cash.packageRefunds': 'Package refunds',
+    'finance.cash.packageRefundsHint': 'In cash: {cash}, taken off the expected cash',
 };

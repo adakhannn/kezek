@@ -35,6 +35,7 @@ import {
     canCancelSold,
     planBenefit,
     planName,
+    SOLD_STATUS_FILTERS,
     SOLD_STATUS_LABEL,
     SOLD_STATUS_TONE,
     soldClientName,
@@ -56,6 +57,8 @@ type Tab = 'plans' | 'sold';
 const SOLD_STATUS: Record<SoldStatusFilter, MobileI18nKey> = {
     active: 'ops.packages.sold.statusActive',
     expired: 'ops.packages.sold.statusExpired',
+    used_up: 'ops.packages.sold.statusUsedUp',
+    cancelled: 'ops.packages.sold.statusCancelled',
     all: 'ops.packages.sold.statusAll',
 };
 
@@ -175,7 +178,7 @@ export default function ManageVisitPackagesScreen() {
             ) : (
                 <Section gap={space.md}>
                     <ChipGroup
-                        options={(['active', 'expired', 'all'] as const).map((key) => ({ key, label: t(SOLD_STATUS[key]) }))}
+                        options={SOLD_STATUS_FILTERS.map((key) => ({ key, label: t(SOLD_STATUS[key]) }))}
                         value={soldStatus}
                         onChange={setSoldStatus}
                         accessibilityLabel={t('ops.packages.sold.filterStatus')}

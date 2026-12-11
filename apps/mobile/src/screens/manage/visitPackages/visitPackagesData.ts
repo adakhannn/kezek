@@ -2,6 +2,7 @@ import * as Crypto from 'expo-crypto';
 
 import { translatePlural, type MobileI18nKey, type Translate } from '../../../i18n';
 import { apiRequest } from '../../../lib/api';
+import { getApiErrorStatus, getErrorMessage } from '../../../lib/errors';
 import { supabase } from '../../../lib/supabase';
 import { formatMoney } from '../opsKit/money';
 
@@ -65,7 +66,13 @@ export type SoldPackage = {
     refund_amount?: number | null;
 };
 
-export type SoldStatusFilter = 'active' | 'expired' | 'all';
+/**
+ * The sold list filters. The server's `status=expired` once meant "not active" (expired + used up +
+ * cancelled) and may still for older deployments, so «Истёкшие» also keeps only rows whose own status is
+ * expired (N1); used up and cancelled have their own chips.
+ */
+export type SoldStatusFilter = 'active' | 'expired' | 'used_up' | 'cancelled' | 'all';
+export const SOLD_STATUS_FILTERS: SoldStatusFilter[] = ['active', 'expired', 'used_up', 'cancelled', 'all'];
 
 export type PlanForm = {
     name_ru: string;
@@ -228,12 +235,15 @@ export async function fetchSoldPackages(status: SoldStatusFilter, branchId: stri
     if (branchId) params.push(`branchId=${encodeURIComponent(branchId)}`);
     const response = await apiRequest<Envelope<{ packages?: SoldPackage[] }>>(`/api/dashboard/visit-packages${params.length ? `?${params.join('&')}` : ''}`);
     if (!response?.ok || !Array.isArray(response.data?.packages)) throw new Error('Unexpected packages response');
-    return response.data.packages.map((pkg) => ({
+    const packages = response.data.packages.map((pkg) => ({
         ...pkg,
         sale_price: numberOrNull(pkg.sale_price),
         refund_preview: pkg.refund_preview === undefined ? undefined : numberOrNull(pkg.refund_preview),
         refund_amount: numberOrNull(pkg.refund_amount),
     }));
+    // Only «Истёкшие» needs a second look (N1): an older server still adds used up and cancelled to it.
+    // A row without a status (an even older server) is kept as the server filtered it.
+    return status === 'expired' ? packages.filter((pkg) => !pkg.status || pkg.status === 'expired') : packages;
 }
 
 function numberOrNull(value: unknown): number | null {
@@ -325,6 +335,31 @@ export async function cancelSoldPackage(packageId: string, input: { reason: stri
         refundMethod: response.data?.refund_method ?? null,
         alreadyCancelled: response.data?.already_cancelled === true,
     };
+}
+
+const PACKAGE_REFUSALS: Record<string, MobileI18nKey> = {
+    PACKAGE_CANCELLED: 'ops.packages.error.packageCancelled',
+    PACKAGE_VISIT_PENDING: 'ops.packages.error.visitPending',
+};
+
+/** details.code of a package API refusal ({ ok: false, details: { code } }), or null. */
+export function packageErrorCode(error: unknown): string | null {
+    const code = (error as { details?: { details?: { code?: unknown } } } | null)?.details?.details?.code;
+    return typeof code === 'string' ? code : null;
+}
+
+/**
+ * A business refusal the manager has to act on, not retry (S4, S5): 409 PACKAGE_CANCELLED (a revert or a
+ * cancel on a cancelled package) and 409 PACKAGE_VISIT_PENDING (a cancel while a shift with a visit on the
+ * package is open). The server's own text when it is in the app language, else ours; null for other errors.
+ */
+export function packageRefusalMessage(error: unknown, t: Translate): string | null {
+    const key = PACKAGE_REFUSALS[packageErrorCode(error) ?? ''];
+    if (!key) return null;
+    const fallback = t(key);
+    if (getApiErrorStatus(error) !== 409) return fallback;
+    const message = getErrorMessage(error, fallback, t);
+    return message === t('cabinet.error.conflict') ? fallback : message;
 }
 
 /** The new refund of a 409 PACKAGE_REFUND_CHANGED (details.refund), or null for any other error. */

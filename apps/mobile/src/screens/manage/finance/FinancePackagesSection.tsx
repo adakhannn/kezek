@@ -22,6 +22,8 @@ import { formatYmd } from '../../../utils/format';
 import { formatMoney } from '../opsKit/money';
 import type { FinancePeriod } from './financeData';
 import {
+    canRevertUse,
+    cancelledPackageIds,
     fetchPackagesFinance,
     isPackagesFinanceEmpty,
     isValidRevertReason,
@@ -29,7 +31,7 @@ import {
     type PackageUse,
 } from './packagesFinanceData';
 import { financePeriodRange } from './payoutsData';
-import { invalidatePackageQueries } from '../visitPackages/visitPackagesData';
+import { invalidatePackageQueries, packageErrorCode, packageRefusalMessage } from '../visitPackages/visitPackagesData';
 
 const USES_SHOWN = 20;
 const METHOD_LABEL: Record<string, MobileI18nKey> = {
@@ -87,6 +89,9 @@ export default function FinancePackagesSection({ bizId, period, anchor, branchId
         body = <EmptyState compact icon="pricetags-outline" title={t('finance.packages.empty')} message={t('finance.packages.emptyHint')} />;
     } else {
         const uses = showAll ? report.uses : report.uses.slice(0, USES_SHOWN);
+        // A visit of a cancelled package cannot be returned to it (S4): no «Отменить списание» there.
+        const cancelled = cancelledPackageIds(report);
+        const method = (value: string | null) => (value && METHOD_LABEL[value] ? t(METHOD_LABEL[value]) : null);
         body = (
             <>
                 <StatGrid>
@@ -109,6 +114,16 @@ export default function FinancePackagesSection({ bizId, period, anchor, branchId
                         label={`${t('finance.payment.cash')} / ${t('finance.packages.nonCash')}`}
                         value={`${money(report.sales.cash)} / ${money(report.sales.card + report.sales.transfer)}`}
                     />
+                    {report.refunds.count > 0 ? (
+                        <StatTile
+                            icon="return-down-back-outline"
+                            tone="warning"
+                            label={t('finance.packages.refunds')}
+                            value={money(report.refunds.total)}
+                            hint={t('finance.packages.refundsHint', { count: String(report.refunds.count), cash: money(report.refunds.cash) })}
+                            testID="packages-refunds"
+                        />
+                    ) : null}
                     {report.expiredUnused > 0 ? (
                         <StatTile label={t('finance.packages.expired')} value={money(report.expiredUnused)} tone="warning" />
                     ) : null}
@@ -127,8 +142,36 @@ export default function FinancePackagesSection({ bizId, period, anchor, branchId
                                             <Text style={styles.amount}>{money(sale.salePrice)}</Text>
                                         </View>
                                         <Text style={styles.muted}>
-                                            {[day(sale.soldAt), sale.planName, METHOD_LABEL[sale.paymentMethod] ? t(METHOD_LABEL[sale.paymentMethod]) : null].filter(Boolean).join(' · ')}
+                                            {[day(sale.soldAt), sale.planName, method(sale.paymentMethod)].filter(Boolean).join(' · ')}
                                         </Text>
+                                    </View>
+                                </Fragment>
+                            ))}
+                        </View>
+                    </>
+                ) : null}
+
+                {report.refundsList.length > 0 ? (
+                    <>
+                        <Text style={styles.overline} accessibilityRole="header">{t('finance.packages.refundsList')}</Text>
+                        <View style={styles.list} testID="packages-refunds-list">
+                            {report.refundsList.map((refund, index) => (
+                                <Fragment key={refund.id || String(index)}>
+                                    {index > 0 ? <View style={styles.hairline} /> : null}
+                                    <View style={styles.row} testID={`package-refund-${refund.id}`}>
+                                        <View style={styles.top}>
+                                            <Text style={styles.strong} numberOfLines={1}>{refund.clientName ?? '—'}</Text>
+                                            <Text style={styles.amount}>{money(refund.refundAmount)}</Text>
+                                        </View>
+                                        <Text style={styles.muted}>
+                                            {[day(refund.cancelledAt), refund.planName, method(refund.paymentMethod)].filter(Boolean).join(' · ')}
+                                        </Text>
+                                        {refund.reason || refund.cancelledByName ? (
+                                            <Text style={styles.muted}>
+                                                {refund.reason ?? ''}
+                                                {refund.cancelledByName ? `${refund.reason ? ' ' : ''}(${refund.cancelledByName})` : ''}
+                                            </Text>
+                                        ) : null}
                                     </View>
                                 </Fragment>
                             ))}
@@ -158,7 +201,7 @@ export default function FinancePackagesSection({ bizId, period, anchor, branchId
                                                 {t('finance.packages.reverted', { reason: use.revertReason ?? '' })}
                                                 {use.revertedByName ? ` (${use.revertedByName})` : ''}
                                             </Text>
-                                        ) : (
+                                        ) : !canRevertUse(use, cancelled) ? null : (
                                             <View style={styles.revert}>
                                                 <Button
                                                     title={t('finance.packages.revert')}
@@ -208,6 +251,7 @@ export default function FinancePackagesSection({ bizId, period, anchor, branchId
 function RevertUseModal({ use, onClose, onReverted }: { use: PackageUse | null; onClose: () => void; onReverted: () => void }) {
     const { t } = useLanguage();
     const { showToast } = useToast();
+    const queryClient = useQueryClient();
     const insets = useContext(SafeAreaInsetsContext);
     const [reason, setReason] = useState('');
     const [saving, setSaving] = useState(false);
@@ -229,8 +273,10 @@ function RevertUseModal({ use, onClose, onReverted }: { use: PackageUse | null; 
             showToast(t('finance.packages.revertedOk'), 'success');
             onReverted();
         } catch (revertError) {
+            // The package was cancelled meanwhile (409 PACKAGE_CANCELLED): say so and refresh, so the button goes away.
+            if (packageErrorCode(revertError) === 'PACKAGE_CANCELLED') invalidatePackageQueries(queryClient);
             // A visit already in a closed shift: the server's own message says so (400).
-            setError(getErrorMessage(revertError, t('finance.packages.revertFailed'), t));
+            setError(packageRefusalMessage(revertError, t) ?? getErrorMessage(revertError, t('finance.packages.revertFailed'), t));
         } finally {
             setSaving(false);
         }

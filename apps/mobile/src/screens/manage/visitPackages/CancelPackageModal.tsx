@@ -20,6 +20,7 @@ import {
     invalidatePackageQueries,
     isValidCancelReason,
     newSaleKey,
+    packageRefusalMessage,
     paymentMethodLabel,
     type SoldPackage,
 } from './visitPackagesData';
@@ -77,8 +78,9 @@ export default function CancelPackageModal({ pkg, clientName, onClose }: { pkg: 
                 setRefund(changed);
                 setError(t('ops.packages.cancel.refundChanged', { amount: formatMoney(changed, t) }));
             } else {
+                // A refusal (already cancelled, a visit still in an open shift) is shown as is: no automatic retry.
                 if (getApiErrorStatus(cancelError) === 409) invalidatePackageQueries(queryClient);
-                setError(planErrorMessage(cancelError, t) ?? getErrorMessage(cancelError, t('ops.packages.cancel.failed'), t));
+                setError(packageRefusalMessage(cancelError, t) ?? planErrorMessage(cancelError, t) ?? getErrorMessage(cancelError, t('ops.packages.cancel.failed'), t));
             }
         } finally {
             setSaving(false);
@@ -86,9 +88,12 @@ export default function CancelPackageModal({ pkg, clientName, onClose }: { pkg: 
     };
 
     const method = paymentMethodLabel(pkg?.payment_method, t);
+    // The server decides the amount; an expired package says why there is nothing to return (N8).
     const refundText = refund != null && refund > 0
         ? t('ops.packages.cancel.refund', { amount: formatMoney(refund, t), method: method ?? '—' })
-        : t('ops.packages.cancel.noRefund');
+        : pkg?.status === 'expired'
+            ? t('ops.packages.cancel.expiredRefund', { amount: formatMoney(refund ?? 0, t) })
+            : t('ops.packages.cancel.noRefund');
 
     return (
         <Modal visible={!!pkg} animationType="slide" transparent onRequestClose={close}>

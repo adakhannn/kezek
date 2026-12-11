@@ -141,6 +141,12 @@ export type CashReportBranch = {
     /** Priced packages sold that day in the branch, all and in cash (wave 2b); cash is in expectedCash. */
     packageSales: number;
     packageSalesCash: number;
+    /**
+     * Refunds of package sales cancelled that day (D2), all methods and the cash part; the cash part is
+     * already taken off expectedCash (0 from an older server).
+     */
+    packageRefunds: number;
+    packageRefundsCash: number;
     expectedCash: number;
     linesCount: number;
     shiftsCount: number;
@@ -177,6 +183,8 @@ export async function fetchCashReport(date: string | null): Promise<CashReport> 
             cashCorrections: num(branch.cashCorrections),
             packageSales: num(branch.packageSales),
             packageSalesCash: num(branch.packageSalesCash),
+            packageRefunds: num(branch.packageRefunds),
+            packageRefundsCash: num(branch.packageRefundsCash),
             expectedCash: num(branch.expectedCash),
             linesCount: num(branch.linesCount),
             shiftsCount: num(branch.shiftsCount),

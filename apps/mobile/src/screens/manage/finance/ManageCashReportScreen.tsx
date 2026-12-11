@@ -23,8 +23,9 @@ import { formatMoney } from '../opsKit/money';
 import { LoadError, ScreenSkeleton } from '../opsKit/ui';
 import { fetchCashReport, type CashReportBranch } from './financeData';
 
-/** A branch has a day to show: shift lines, package sales, cash payouts or payout corrections. */
-const hasDay = (branch: CashReportBranch) => branch.linesCount > 0 || branch.packageSales > 0 || branch.cashPayouts !== 0 || branch.cashCorrections !== 0;
+/** A branch has a day to show: shift lines, package sales or refunds, cash payouts or payout corrections. */
+const hasDay = (branch: CashReportBranch) =>
+    branch.linesCount > 0 || branch.packageSales > 0 || branch.packageRefunds !== 0 || branch.cashPayouts !== 0 || branch.cashCorrections !== 0;
 
 /**
  * «Касса за день» (the website's daily cash on /dashboard/finance): per branch, how clients paid a
@@ -147,11 +148,24 @@ function BranchCash({ branch }: { branch: CashReportBranch }) {
                         testID={`cash-package-sales-${branch.branchId ?? 'none'}`}
                     />
                 ) : null}
+                {/* A cancelled package refunded that day (the website's line): its cash part is taken off «Ожидается в кассе». */}
+                {branch.packageRefunds !== 0 ? (
+                    <KeyValueRow
+                        label={t('finance.cash.packageRefunds')}
+                        value={money(branch.packageRefunds)}
+                        testID={`cash-package-refunds-${branch.branchId ?? 'none'}`}
+                    />
+                ) : null}
                 {branch.cashPayouts !== 0 ? (
                     <KeyValueRow label={t('finance.cash.payouts')} value={money(branch.cashPayouts)} />
                 ) : null}
                 <KeyValueRow label={t('finance.cash.expected')} value={money(branch.expectedCash)} emphasis tone={branch.expectedCash < 0 ? 'warning' : 'success'} />
             </View>
+            {branch.packageRefunds !== 0 ? (
+                <Text style={styles.muted} testID={`cash-package-refunds-hint-${branch.branchId ?? 'none'}`}>
+                    {t('finance.cash.packageRefundsHint', { cash: money(branch.packageRefundsCash) })}
+                </Text>
+            ) : null}
             {/* Cash tips the master took on the spot: neither in the register nor accrued. */}
             {splitTips && tipsCash > 0 ? (
                 <Text style={styles.muted} testID={`cash-tips-cash-${branch.branchId ?? 'none'}`}>{t('finance.cash.tipsCashLine', { amount: money(tipsCash) })}</Text>

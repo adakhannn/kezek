@@ -53,4 +53,9 @@ export const visitPackagesKy: Record<keyof typeof visitPackagesRu, string> = {
     'finance.discountLineClubCard': '«{plan}» клубдук картасы боюнча арзандатуу: {amount} — салон төлөйт',
     'finance.packageVisitLine': '«{plan}» пакети боюнча визит',
     'finance.packageVisitLineAmount': '«{plan}» пакети боюнча визит: {amount}',
+    'ops.packages.sold.statusUsedUp': 'Колдонулгандар',
+    'ops.packages.sold.statusCancelled': 'Жокко чыгарылгандар',
+    'ops.packages.cancel.expiredRefund': 'Кайтарым: {amount} — пакеттин мөөнөтү өттү, колдонулбаган визиттер кайтарылбайт',
+    'ops.packages.error.packageCancelled': 'Пакет буга чейин жокко чыгарылган. Тизмени жаңылаңыз.',
+    'ops.packages.error.visitPending': 'Адегенде ушул пакет боюнча визити бар сменаны жабыңыз',
 };

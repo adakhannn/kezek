@@ -64,4 +64,9 @@ export const visitPackagesRu = {
     'finance.discountLineClubCard': 'Скидка по клубной карте «{plan}»: {amount} — оплачивает салон',
     'finance.packageVisitLine': 'Визит по пакету «{plan}»',
     'finance.packageVisitLineAmount': 'Визит по пакету «{plan}»: {amount}',
+    'ops.packages.sold.statusUsedUp': 'Использованные',
+    'ops.packages.sold.statusCancelled': 'Отменённые',
+    'ops.packages.cancel.expiredRefund': 'Возврат: {amount} — срок пакета истёк, неиспользованные визиты не возвращаются',
+    'ops.packages.error.packageCancelled': 'Пакет уже отменён. Обновите список.',
+    'ops.packages.error.visitPending': 'Сначала закройте смену с визитом по этому пакету',
 } as const;

@@ -53,4 +53,9 @@ export const visitPackagesEn: Record<keyof typeof visitPackagesRu, string> = {
     'finance.discountLineClubCard': 'Club card discount “{plan}”: {amount}, paid by the salon',
     'finance.packageVisitLine': 'Visit on the “{plan}” package',
     'finance.packageVisitLineAmount': 'Visit on the “{plan}” package: {amount}',
+    'ops.packages.sold.statusUsedUp': 'Used up',
+    'ops.packages.sold.statusCancelled': 'Cancelled',
+    'ops.packages.cancel.expiredRefund': 'Refund: {amount}. The package has expired; unused visits are not refunded',
+    'ops.packages.error.packageCancelled': 'The package has already been cancelled. Refresh the list.',
+    'ops.packages.error.visitPending': 'First close the shift with a visit on this package',
 };
