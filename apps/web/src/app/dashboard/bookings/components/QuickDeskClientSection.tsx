@@ -112,8 +112,10 @@ export function QuickDeskClientSection({
                                                 .filter(Boolean).join(' · ')}
                                         </span>
                                     </button>
+                                    {/* no name in its label: the row button next to it already names the client, and a second control
+                                        named after the client made «pick the client» ambiguous for screen readers and the e2e suite */}
                                     {u.isClient ? (
-                                        <ClientCardLauncher className="shrink-0" clientId={u.accountId} clientPhone={u.accountId ? null : u.phone} clientName={u.full_name} />
+                                        <ClientCardLauncher className="shrink-0" clientId={u.accountId} clientPhone={u.accountId ? null : u.phone} />
                                     ) : null}
                                 </li>
                             ))}

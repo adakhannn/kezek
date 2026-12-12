@@ -64,14 +64,20 @@ test.describe('Пакеты визитов: план → продажа → бр
             await page.getByPlaceholder(/Поиск: \+996/).fill(clientSearch);
             await page.getByRole('button', { name: /E2E Клиент/ }).click();
 
+            const branches = page.waitForResponse((r) => r.url().includes('/api/dashboard/branches/list'));
             await page.getByRole('button', { name: 'Продать пакет' }).click();
             const modal = page.getByRole('dialog');
             await expect(modal).toBeVisible();
             const plan = await modal.locator('option', { hasText: planName }).getAttribute('value');
             await modal.getByTestId('sell-package-plan').selectOption(plan ?? '');
             // With several active branches the sale branch is required (visit packages fix pack); the visit is in «Центр».
-            const branch = modal.getByTestId('sell-package-branch');
-            if (await branch.count()) await branch.selectOption({ label: 'E2E Филиал Центр' });
+            // The branch select appears only after the branch list arrives: wait for it instead of racing it (other
+            // specs of the run add branches, so the select can be required).
+            const branchList = await branches;
+            const branchJson = (await branchList.json().catch(() => null)) as { data?: unknown[] } | null;
+            if ((branchJson?.data?.length ?? 0) > 1) {
+                await modal.getByTestId('sell-package-branch').selectOption({ label: 'E2E Филиал Центр' });
+            }
             const sale = page.waitForResponse(
                 (r) => r.url().includes('/visit-packages') && r.request().method() === 'POST',
             );
