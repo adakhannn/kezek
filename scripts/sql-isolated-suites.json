@@ -73,5 +73,6 @@
   "test-promotions-db.mjs",
   "test-visit-packages-db.mjs",
   "test-business-client-card-isolated.cjs",
-  "test-business-reports-isolated.cjs"
+  "test-business-reports-isolated.cjs",
+  "test-admin-launch-isolated.cjs"
 ]

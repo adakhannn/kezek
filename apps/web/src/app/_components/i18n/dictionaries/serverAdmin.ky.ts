@@ -37,4 +37,7 @@ export const serverAdminKy = {
     'server.admin.panelLoadFailed': 'Админканын маалыматын жүктөө мүмкүн болгон жок',
     'server.admin.invalidBusinessIdentifier': 'Бизнестин идентификатору туура эмес',
     'server.admin.invalidUserIdentifier': 'Колдонуучунун идентификатору туура эмес',
+    'server.admin.launchReportFailed': '«Ишке киргизүү» отчётун жүктөө мүмкүн болгон жок',
+    'server.admin.funnelReportFailed': 'Воронканы жүктөө мүмкүн болгон жок',
+    'server.admin.periodTooLong': 'Мезгил 366 күндөн узун болбошу керек',
 } as const;

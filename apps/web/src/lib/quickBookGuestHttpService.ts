@@ -5,6 +5,7 @@ import { NextResponse } from 'next/server';
 import { createErrorResponse, createSuccessResponse } from '@/lib/apiErrorHandler';
 import { readBookingRequestIdentity } from '@/lib/bookingRequestHttp';
 import { BOOKING_LIMIT_FAILURES } from '@/lib/bookingRequestService';
+import { recordServerBookingSuccess } from '@/lib/funnelEventsService';
 import { checkGuestBookingCaptcha, type BookingReceiptReader } from '@/lib/guestBookingCaptcha';
 import {
     type QuickBookGuestInput,
@@ -98,6 +99,15 @@ export async function runQuickBookGuestHttp(req: Request): Promise<NextResponse>
     if (result instanceof NextResponse) {
         return result;
     }
+
+    await recordServerBookingSuccess(admin, req, {
+        bookingId: result.bookingId,
+        bizId: normalized.biz_id,
+        branchId: normalized.branch_id,
+        serviceIds: normalized.services?.length ? normalized.services.map((service) => service.service_id) : [normalized.service_id],
+        staffId: normalized.staff_id,
+        startAt: normalized.start_at,
+    });
 
     return createSuccessResponse({
         booking_id: result.bookingId,

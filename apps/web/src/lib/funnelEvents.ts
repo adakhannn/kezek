@@ -17,6 +17,13 @@ export type FunnelEventType =
 
 export type FunnelSource = 'public' | 'quickdesk';
 
+/**
+ * The website sends its funnel session with a booking request; the server records the public
+ * booking_success itself when the booking is created (a browser beacon sent right before the
+ * redirect to the receipt was lost). The app does not send it, so app bookings stay out of the web funnel.
+ */
+export const FUNNEL_SESSION_HEADER = 'X-Funnel-Session';
+
 export type FunnelEvent = {
     event_type: FunnelEventType;
     source: FunnelSource;

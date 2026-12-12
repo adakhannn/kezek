@@ -2,11 +2,11 @@
 
 Статус: автоматически построенная карта исходников. Генератор читает TypeScript AST и локальные re-export; приложение и handlers не выполняются.
 
-В текущем дереве: **331 route-файлов, 398 явных METHOD/path**. Автоматические HEAD/OPTIONS framework не добавляются; middleware, rewrites и доступность deployment этой картой не проверяются.
+В текущем дереве: **327 route-файлов, 394 явных METHOD/path**. Автоматические HEAD/OPTIONS framework не добавляются; middleware, rewrites и доступность deployment этой картой не проверяются.
 
 Для каждой пары есть один api-contract marker в тематическом справочнике. Это контроль полноты навигации; факты контракта сверены чтением исходников, runtime NOT_RUN.
 
-Контрольная сумма 848 исходных файлов (routes и явно связанные из справочников TS/JS/SQL/config): `f28b34c0e68ce079ada8830a78d36ff0cd3104f8a894b199ab5e73900686e92d`. Изменение этих файлов требует повторной сверки затронутого описания перед обновлением каталога. Транзитивные зависимости без прямой ссылки этим fingerprint не охвачены.
+Контрольная сумма 845 исходных файлов (routes и явно связанные из справочников TS/JS/SQL/config): `6fe4924e950fab9031b791a0b79b190e03132e39e3480ecd4f842074b73c4ed5`. Изменение этих файлов требует повторной сверки затронутого описания перед обновлением каталога. Транзитивные зависимости без прямой ссылки этим fingerprint не охвачены.
 
 [Руководство API](../../API_DOCUMENTATION.md) объясняет границы контрактов. Колонка «Делегирование» содержит вызванные из route функции с префиксом run и re-export; это указатель чтения, не полный граф вызовов или доказательство авторизации.
 
@@ -23,10 +23,7 @@
 | Путь | Явные методы | Исходник | Делегирование | Контракт |
 | --- | --- | --- | --- | --- |
 | `/admin/api/[...path]` | GET, POST, PUT, PATCH, DELETE | [route](../../apps/web/src/app/admin/api/[...path]/route.ts) | Внутри route; читать исходник | [справочник](OPERATIONS_AND_TELEMETRY.md) |
-| `/admin/api/analytics/conversion-funnel` | GET | [route](../../apps/web/src/app/admin/api/analytics/conversion-funnel/route.ts) | Внутри route; читать исходник | [справочник](ADMIN_API.md) |
-| `/admin/api/analytics/load` | GET | [route](../../apps/web/src/app/admin/api/analytics/load/route.ts) | Внутри route; читать исходник | [справочник](ADMIN_API.md) |
-| `/admin/api/analytics/overview` | GET | [route](../../apps/web/src/app/admin/api/analytics/overview/route.ts) | Внутри route; читать исходник | [справочник](ADMIN_API.md) |
-| `/admin/api/analytics/promotions` | GET | [route](../../apps/web/src/app/admin/api/analytics/promotions/route.ts) | Внутри route; читать исходник | [справочник](ADMIN_API.md) |
+| `/admin/api/analytics/launch` | GET | [route](../../apps/web/src/app/admin/api/analytics/launch/route.ts) | Внутри route; читать исходник | [справочник](ADMIN_API.md) |
 | `/admin/api/analytics/track` | POST | [route](../../apps/web/src/app/admin/api/analytics/track/route.ts) | [runAnalyticsTrackHttp](../../apps/web/src/lib/analyticsTrackHttpService.ts) | [справочник](ADMIN_API.md) |
 | `/admin/api/billing/businesses/[bizId]` | GET | [route](../../apps/web/src/app/admin/api/billing/businesses/[bizId]/route.ts) | [runAdminBillingBusinessHttp](../../apps/web/src/lib/billing/billingAdminHttpService.ts) | [справочник](ADMIN_API.md) |
 | `/admin/api/billing/export` | GET | [route](../../apps/web/src/app/admin/api/billing/export/route.ts) | [runAdminBillingExportHttp](../../apps/web/src/lib/billing/billingAdminHttpService.ts) | [справочник](ADMIN_API.md) |
@@ -85,7 +82,6 @@
 | `/admin/api/roles/[id]/update` | POST, PUT, PATCH | [route](../../apps/web/src/app/admin/api/roles/[id]/update/route.ts) | Внутри route; читать исходник | [справочник](ADMIN_API.md) |
 | `/admin/api/roles/create` | POST | [route](../../apps/web/src/app/admin/api/roles/create/route.ts) | Внутри route; читать исходник | [справочник](ADMIN_API.md) |
 | `/admin/api/roles/list` | GET, POST | [route](../../apps/web/src/app/admin/api/roles/list/route.ts) | Внутри route; читать исходник | [справочник](ADMIN_API.md) |
-| `/admin/api/system-analytics/overview` | GET | [route](../../apps/web/src/app/admin/api/system-analytics/overview/route.ts) | Внутри route; читать исходник | [справочник](ADMIN_API.md) |
 | `/admin/api/system-health` | GET | [route](../../apps/web/src/app/admin/api/system-health/route.ts) | Внутри route; читать исходник | [справочник](ADMIN_API.md) |
 | `/admin/api/users/[id]/delete` | POST, DELETE | [route](../../apps/web/src/app/admin/api/users/[id]/delete/route.ts) | [runUserLifecycleHttp](../../apps/web/src/lib/userLifecycleHttpService.ts) | [справочник](ADMIN_API.md) |
 | `/admin/api/users/[id]/detail` | GET | [route](../../apps/web/src/app/admin/api/users/[id]/detail/route.ts) | [runAdminUserDetailHttp](../../apps/web/src/lib/adminPanelHttpService.ts) | [справочник](ADMIN_API.md) |

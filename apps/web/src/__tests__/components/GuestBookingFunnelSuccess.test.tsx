@@ -20,14 +20,13 @@ function setup() {
     }));
 }
 
-it('tracks a created guest booking in the same anonymous session without personal contacts', async () => {
+it('sends the anonymous funnel session with the booking; the server records booking_success (no browser beacon)', async () => {
     jest.mocked(createGuestBookingRequest).mockResolvedValue({ bookingId: 'created-id', confirmed: true });
     const { result } = setup();
     act(() => { result.current.openModal(new Date('2026-10-12T03:00:00Z'), 'actual-staff'); result.current.setForm({ client_name: 'LIVE TEST Guest', client_phone: '+996500574029', client_email: '' }); });
     await act(async () => { await result.current.createGuestBooking(); });
-    expect(trackFunnelEvent).toHaveBeenCalledTimes(1);
-    expect(trackFunnelEvent).toHaveBeenCalledWith({ event_type: 'booking_success', source: 'public', biz_id: 'biz', branch_id: 'branch', service_id: 'service', service_ids: ['service'], services_count: 1, staff_id: 'actual-staff', slot_start_at: '2026-10-12T09:00:00+06:00', booking_id: 'created-id', session_id: 'anonymous-session' });
-    expect(JSON.stringify(jest.mocked(trackFunnelEvent).mock.calls)).not.toMatch(/LIVE TEST Guest|500574029/);
+    expect(createGuestBookingRequest).toHaveBeenCalledWith(expect.anything(), { captchaToken: null, funnelSessionId: 'anonymous-session' });
+    expect(trackFunnelEvent).not.toHaveBeenCalled();
     expect(getSessionId).toHaveBeenCalledTimes(1);
     expect(created).toHaveBeenCalledTimes(1);
 });
@@ -57,5 +56,5 @@ it('submits only once when two clicks use the same render before loading updates
     expect(createGuestBookingRequest).toHaveBeenCalledTimes(1);
     await act(async () => { finish({ bookingId: 'one-booking' }); await first; });
     expect(created).toHaveBeenCalledTimes(1);
-    expect(trackFunnelEvent).toHaveBeenCalledTimes(1);
+    expect(trackFunnelEvent).not.toHaveBeenCalled();
 });

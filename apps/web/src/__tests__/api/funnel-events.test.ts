@@ -122,13 +122,17 @@ describe('/api/funnel-events flood guards (security package 1)', () => {
         (resolveOptionalRequestUser as jest.Mock).mockResolvedValue(null);
     });
 
-    test('an identical event of a session is stored once per 10 minutes; each booking success is its own', async () => {
+    test('an identical event of a session is stored once per 10 minutes', async () => {
         for (let i = 0; i < 4; i += 1) expect(await (await post(event())).json()).toEqual(i === 0 ? { ok: true } : { ok: true, data: { skipped: true } });
         expect(insert).toHaveBeenCalledTimes(1);
-        await post(event({ event_type: 'booking_success', booking_id: '123e4567-e89b-42d3-a456-426614174010' }));
-        await post(event({ event_type: 'booking_success', booking_id: '123e4567-e89b-42d3-a456-426614174011' }));
         await post(event({ session_id: 'session_other' }));
-        expect(insert).toHaveBeenCalledTimes(4);
+        expect(insert).toHaveBeenCalledTimes(2);
+    });
+
+    test('a public booking_success from the browser is not stored: the server records it with the booking', async () => {
+        const body = await (await post(event({ event_type: 'booking_success', booking_id: '123e4567-e89b-42d3-a456-426614174010' }))).json();
+        expect(body).toEqual({ ok: true, data: { skipped: true } });
+        expect(insert).not.toHaveBeenCalled();
     });
 
     test('public events of a business that is not approved are dropped silently', async () => {

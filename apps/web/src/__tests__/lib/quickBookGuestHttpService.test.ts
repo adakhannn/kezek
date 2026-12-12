@@ -72,3 +72,16 @@ test('forwards the phone in E.164 and accepts other countries', async () => {
     expect((await runQuickBookGuestHttp(request())).status).toBe(200);
     expect(runQuickBookGuest).toHaveBeenCalledWith(expect.anything(), expect.objectContaining({ client_phone: '+12025550143' }));
 });
+
+test('a guest booking from the website records booking_success under its funnel session, without contacts', async () => {
+    const insert = jest.fn().mockResolvedValue({ error: null });
+    jest.mocked(createSupabaseAdminClient).mockReturnValue({ ...supabase, from: jest.fn(() => ({ insert })) } as never);
+    const response = await runQuickBookGuestHttp(request({ 'Idempotency-Key': requestId, 'X-Booking-Client-Token': guestSecret, 'X-Funnel-Session': 'session_guest_1' }));
+    expect(response.status).toBe(200);
+    expect(insert).toHaveBeenCalledTimes(1);
+    expect(insert).toHaveBeenCalledWith(expect.objectContaining({
+        event_type: 'booking_success', source: 'public', booking_id: 'receipt-id', session_id: 'session_guest_1',
+        branch_id: payload.branch_id, biz_id: payload.biz_id,
+    }));
+    expect(JSON.stringify(insert.mock.calls)).not.toMatch(/Synthetic Guest|555000111/);
+});

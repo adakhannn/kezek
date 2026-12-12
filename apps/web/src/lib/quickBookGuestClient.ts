@@ -1,5 +1,6 @@
 import type { ApiErrorResponse } from './apiErrorHandler';
 import { acknowledgeBookingRequest, getBookingRequestHeaders } from './bookingRequestClient';
+import { FUNNEL_SESSION_HEADER } from './funnelEvents';
 
 export type QuickBookGuestClientInput = {
     biz_id: string;
@@ -70,6 +71,8 @@ export async function createGuestBookingRequest(
         acknowledgeRequest?: typeof acknowledgeBookingRequest;
         /** The Turnstile widget token (security package 2); sent only when the form has one. */
         captchaToken?: string | null;
+        /** The website's anonymous funnel session: the server records booking_success under it. */
+        funnelSessionId?: string | null;
     } = {},
 ): Promise<{ bookingId: string }> {
     const fetchImpl = deps.fetchImpl ?? fetch;
@@ -80,6 +83,7 @@ export async function createGuestBookingRequest(
             'content-type': 'application/json',
             ...requestHeaders,
             ...(deps.captchaToken ? { 'X-Turnstile-Token': deps.captchaToken } : {}),
+            ...(deps.funnelSessionId ? { [FUNNEL_SESSION_HEADER]: deps.funnelSessionId } : {}),
         },
         body: JSON.stringify(input),
     });

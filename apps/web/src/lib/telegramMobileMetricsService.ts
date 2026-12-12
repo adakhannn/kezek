@@ -25,7 +25,8 @@ export async function trackTelegramMobileMetric(
     eventType: TelegramMobileMetricType,
     params?: {
         nonce?: string | null;
-        telegramId?: number | null;
+        /** The signed-in account, stored in the client_id column. The Telegram id is never stored here. */
+        clientId?: string | null;
         metadata?: Record<string, unknown> | null;
     },
     options?: {
@@ -41,7 +42,6 @@ export async function trackTelegramMobileMetric(
     const metadata: Record<string, unknown> = {
         ...(params?.metadata ?? {}),
         nonce_hash: nonceHash,
-        telegram_id: params?.telegramId ?? null,
     };
 
     try {
@@ -50,6 +50,7 @@ export async function trackTelegramMobileMetric(
             event_type: eventType,
             source: 'mobile_auth_telegram',
             session_id: nonceHash,
+            client_id: params?.clientId ?? null,
             metadata: metadata as NonNullable<Json>,
         });
 

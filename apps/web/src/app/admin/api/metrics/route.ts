@@ -5,10 +5,13 @@ import { requireCurrentSuperAdmin } from '@/lib/adminHttpAccess';
 import { DATABASE_FAILURE_MESSAGES, databaseErrorMessage, publicErrorMessage } from '@/lib/apiErrorHandler';
 import { logError, logDebug } from '@/lib/log';
 import { getServiceClient } from '@/lib/supabaseService';
+import { dayBoundsInTz } from '@/lib/time';
 import { validateQuery } from '@/lib/validation/apiValidation';
 
 export const dynamic = 'force-dynamic';
 export const runtime = 'nodejs';
+
+const METRICS_TZ = 'Asia/Bishkek';
 
 const metricsQuerySchema = z.object({
     endpoint: z.string().max(255).optional(),
@@ -61,11 +64,12 @@ export async function GET(req: Request) {
         if (params.statusCode !== undefined) {
             query = query.eq('status_code', params.statusCode);
         }
+        // Dates are Bishkek days, half-open: endDate includes its whole day (it used to stop at its midnight).
         if (params.startDate) {
-            query = query.gte('created_at', params.startDate);
+            query = query.gte('created_at', dayBoundsInTz(params.startDate, METRICS_TZ).start.toISOString());
         }
         if (params.endDate) {
-            query = query.lte('created_at', params.endDate);
+            query = query.lt('created_at', dayBoundsInTz(params.endDate, METRICS_TZ).end.toISOString());
         }
         if (params.errorType) {
             query = query.eq('error_type', params.errorType);

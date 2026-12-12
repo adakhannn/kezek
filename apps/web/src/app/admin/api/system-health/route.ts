@@ -1,11 +1,10 @@
 import { formatInTimeZone } from 'date-fns-tz';
 
-import { checkCurrentUserIsSuperAdmin } from '@/lib/adminAccess';
-import { withErrorHandler, createErrorResponse, createSuccessResponse } from '@/lib/apiErrorHandler';
+import { requireCurrentSuperAdmin } from '@/lib/adminHttpAccess';
+import { withErrorHandler, createSuccessResponse } from '@/lib/apiErrorHandler';
 import { ratingsRecalcFreshness, readCronExecutionHealth } from '@/lib/cronExecutionHealth';
 import { getIntegrationsStatus } from '@/lib/integrationsStatusService';
 import { logDebug, logError } from '@/lib/log';
-import { createSupabaseServerClient } from '@/lib/supabaseHelpers';
 import { getServiceClient } from '@/lib/supabaseService';
 import { TZ } from '@/lib/time';
 
@@ -72,19 +71,9 @@ type SystemHealthResponse = {
  */
 export async function GET(_req: Request) {
     return withErrorHandler('SystemHealth', async () => {
-        const supabase = await createSupabaseServerClient();
-        const { data: { user }, error: authError } = await supabase.auth.getUser();
-
-        if (authError || !user) {
-            return createErrorResponse('auth', 'Не авторизован', undefined, 401);
-        }
-
-        // Проверяем, что пользователь — суперадмин
-        const { isSuperAdmin: superRow } = await checkCurrentUserIsSuperAdmin(supabase, user.id);
-
-        if (!superRow) {
-            return createErrorResponse('forbidden', 'Доступ запрещен', undefined, 403);
-        }
+        // Role lookup failures answer 503 (requireCurrentSuperAdmin), not 403.
+        const access = await requireCurrentSuperAdmin();
+        if (!access.ok) return access.response;
 
         const admin = getServiceClient();
         const now = new Date();
@@ -95,7 +84,7 @@ export async function GET(_req: Request) {
         const oneDayAgo = new Date(now.getTime() - 24 * 60 * 60 * 1000);
 
         // 1. Статус cron-задач (смены и рейтинги)
-        const { data: openShifts } = await admin
+        const { count: openShifts } = await admin
             .from('staff_shifts')
             .select('id', { count: 'exact', head: true })
             .eq('status', 'open')
@@ -134,7 +123,7 @@ export async function GET(_req: Request) {
 
         // 2. API-метрики (последний час)
 
-        const { data: recentApiErrors } = await admin
+        const { count: recentApiErrors } = await admin
             .from('api_request_metrics')
             .select('id', { count: 'exact', head: true })
             .gte('status_code', 500)
@@ -150,45 +139,37 @@ export async function GET(_req: Request) {
             .limit(1)
             .maybeSingle();
 
-        const { data: recentUiErrors } = await admin
+        const { count: recentUiErrors } = await admin
             .from('api_request_metrics')
             .select('id', { count: 'exact', head: true })
             .gte('status_code', 500)
             .gte('created_at', oneDayAgo.toISOString());
 
-        // 4. Состояние интеграций (WhatsApp и Telegram)
-        // Проверяем последние успешные отправки через метрики API
-        const { data: whatsappLastSuccess } = await admin
-            .from('api_request_metrics')
+        // 4. Integrations: the mobile sign-in metrics the WhatsApp and Telegram routes actually write
+        // (analytics_events). api_request_metrics has no rows for those endpoints.
+        const lastEvent = (eventType: string) => admin
+            .from('analytics_events')
             .select('created_at')
-            .eq('endpoint', '/api/whatsapp/send-otp')
-            .eq('status_code', 200)
+            .eq('event_type', eventType)
             .order('created_at', { ascending: false })
             .limit(1)
             .maybeSingle();
-
-        const { data: whatsappRecentFailures } = await admin
-            .from('api_request_metrics')
+        const failuresSince = (eventType: string) => admin
+            .from('analytics_events')
             .select('id', { count: 'exact', head: true })
-            .eq('endpoint', '/api/whatsapp/send-otp')
-            .gte('status_code', 400)
+            .eq('event_type', eventType)
             .gte('created_at', oneDayAgo.toISOString());
-
-        const { data: telegramLastSuccess } = await admin
-            .from('api_request_metrics')
-            .select('created_at')
-            .or('endpoint.eq./api/auth/telegram/login,endpoint.eq./api/auth/telegram/link')
-            .eq('status_code', 200)
-            .order('created_at', { ascending: false })
-            .limit(1)
-            .maybeSingle();
-
-        const { data: telegramRecentFailures } = await admin
-            .from('api_request_metrics')
-            .select('id', { count: 'exact', head: true })
-            .or('endpoint.eq./api/auth/telegram/login,endpoint.eq./api/auth/telegram/link')
-            .gte('status_code', 400)
-            .gte('created_at', oneDayAgo.toISOString());
+        const [
+            { data: whatsappLastSuccess },
+            { count: whatsappRecentFailures },
+            { data: telegramLastSuccess },
+            { count: telegramRecentFailures },
+        ] = await Promise.all([
+            lastEvent('mobile_whatsapp_login_success'),
+            failuresSince('mobile_whatsapp_login_failed'),
+            lastEvent('telegram_mobile_login_approved'),
+            failuresSince('telegram_mobile_login_failed'),
+        ]);
 
         // Global provider credentials and reachability belong to the super-admin
         // operational surface. Business dashboards must not expose this state.
@@ -225,8 +206,8 @@ export async function GET(_req: Request) {
             timestamp: now.toISOString(),
             cronJobs: {
                 shifts: {
-                    ok: (openShifts?.length ?? 0) === 0,
-                    openShiftsOlderThan2Days: openShifts?.length ?? 0,
+                    ok: (openShifts ?? 0) === 0,
+                    openShiftsOlderThan2Days: openShifts ?? 0,
                     lastCheckDate: formatInTimeZone(now, TZ, 'yyyy-MM-dd'),
                 },
                 ratings: {
@@ -239,35 +220,35 @@ export async function GET(_req: Request) {
                 },
             },
             apiMetrics: {
-                ok: apiStats.error_rate < 5 && (recentApiErrors?.length ?? 0) < 10,
+                ok: apiStats.error_rate < 5 && (recentApiErrors ?? 0) < 10,
                 totalRequests: apiStats.total_requests || 0,
                 errorRate: apiStats.error_rate || 0,
                 avgDuration: apiStats.avg_duration_ms || 0,
                 p95Duration: apiStats.p95_duration_ms || 0,
                 p99Duration: apiStats.p99_duration_ms || 0,
-                recentErrors: recentApiErrors?.length ?? 0,
+                recentErrors: recentApiErrors ?? 0,
             },
             uiErrors: {
-                ok: (recentUiErrors?.length ?? 0) < 5,
-                recentErrors: recentUiErrors?.length ?? 0,
+                ok: (recentUiErrors ?? 0) < 5,
+                recentErrors: recentUiErrors ?? 0,
                 lastErrorDate: uiErrors?.created_at ?? null,
             },
             integrations: {
                 whatsapp: {
-                    ok: providerHealth.whatsapp.ok && (whatsappRecentFailures?.length ?? 0) < 5,
+                    ok: providerHealth.whatsapp.ok && (whatsappRecentFailures ?? 0) < 5,
                     configured: providerHealth.whatsapp.configured,
                     providerReachable: providerHealth.whatsapp.ok,
                     providerMessage: providerHealth.whatsapp.message,
                     lastSuccessDate: whatsappLastSuccess?.created_at ?? null,
-                    recentFailures: whatsappRecentFailures?.length ?? 0,
+                    recentFailures: whatsappRecentFailures ?? 0,
                 },
                 telegram: {
-                    ok: providerHealth.telegram.ok && (telegramRecentFailures?.length ?? 0) < 5,
+                    ok: providerHealth.telegram.ok && (telegramRecentFailures ?? 0) < 5,
                     configured: providerHealth.telegram.configured,
                     providerReachable: providerHealth.telegram.ok,
                     providerMessage: providerHealth.telegram.message,
                     lastSuccessDate: telegramLastSuccess?.created_at ?? null,
-                    recentFailures: telegramRecentFailures?.length ?? 0,
+                    recentFailures: telegramRecentFailures ?? 0,
                 },
             },
         };

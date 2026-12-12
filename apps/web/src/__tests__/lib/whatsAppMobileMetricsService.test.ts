@@ -58,5 +58,18 @@ describe('whatsAppMobileMetricsService', () => {
             ),
         ).resolves.toBeUndefined();
     });
+
+    test('stores the signed-in account in client_id, not in metadata', async () => {
+        const { admin, insert } = createAdmin();
+        await trackWhatsAppMobileMetric(
+            'mobile_whatsapp_login_success',
+            { attemptId: 'attempt-ok', phoneHash: 'phone-hash-2', clientId: '11111111-1111-4111-8111-111111111111', metadata: { linkage: 'created' } },
+            { admin, allowInTests: true },
+        );
+        const payload = insert.mock.calls[0][0] as { client_id: string | null; metadata: Record<string, unknown> };
+        expect(payload.client_id).toBe('11111111-1111-4111-8111-111111111111');
+        expect(payload.metadata).not.toHaveProperty('userId');
+        expect(payload.metadata).toHaveProperty('linkage', 'created');
+    });
 });
 

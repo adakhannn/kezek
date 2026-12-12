@@ -11,7 +11,7 @@
       "description": "Same origin. SDK consumers must configure their own approved base URL."
     }
   ],
-  "x-reviewed-source-sha256": "10b01eb64a3a455568777e6afbfe13036e846eb8ae6d69186929eb10c917a67e",
+  "x-reviewed-source-sha256": "769cbfc2da003601bc892c665911047c19fc7100a5ab27df1c5c6e5efb4e708d",
   "x-reviewed-sources": [
     "apps/web/src/app/api/quick-book-guest/route.ts",
     "apps/web/src/app/api/quick-hold/route.ts",
@@ -560,7 +560,7 @@
       }
     }
   },
-  "x-explicit-operation-count": 376,
+  "x-explicit-operation-count": 372,
   "x-reviewed-operation-count": 4,
   "paths": {
     "/.well-known/assetlinks.json": {
@@ -582,7 +582,7 @@
         "x-manual-contract": "docs/api/OPERATIONS_AND_TELEMETRY.md"
       }
     },
-    "/admin/api/analytics/conversion-funnel": {
+    "/admin/api/analytics/launch": {
       "get": {
         "tags": [
           "Inventory only"
@@ -596,65 +596,8 @@
             "description": "Unmodeled response. Consult the linked manual contract and source."
           }
         },
-        "x-next-route": "/admin/api/analytics/conversion-funnel",
-        "x-source-file": "apps/web/src/app/admin/api/analytics/conversion-funnel/route.ts",
-        "x-manual-contract": "docs/api/ADMIN_API.md"
-      }
-    },
-    "/admin/api/analytics/load": {
-      "get": {
-        "tags": [
-          "Inventory only"
-        ],
-        "summary": "Inventory only — see the source-reviewed manual contract",
-        "description": "Authentication, inputs, errors and side effects are described in docs/api/ADMIN_API.md. No typed contract is declared here; absence of a security declaration does not imply public access.",
-        "x-contract-status": "inventory-only",
-        "parameters": [],
-        "responses": {
-          "default": {
-            "description": "Unmodeled response. Consult the linked manual contract and source."
-          }
-        },
-        "x-next-route": "/admin/api/analytics/load",
-        "x-source-file": "apps/web/src/app/admin/api/analytics/load/route.ts",
-        "x-manual-contract": "docs/api/ADMIN_API.md"
-      }
-    },
-    "/admin/api/analytics/overview": {
-      "get": {
-        "tags": [
-          "Inventory only"
-        ],
-        "summary": "Inventory only — see the source-reviewed manual contract",
-        "description": "Authentication, inputs, errors and side effects are described in docs/api/ADMIN_API.md. No typed contract is declared here; absence of a security declaration does not imply public access.",
-        "x-contract-status": "inventory-only",
-        "parameters": [],
-        "responses": {
-          "default": {
-            "description": "Unmodeled response. Consult the linked manual contract and source."
-          }
-        },
-        "x-next-route": "/admin/api/analytics/overview",
-        "x-source-file": "apps/web/src/app/admin/api/analytics/overview/route.ts",
-        "x-manual-contract": "docs/api/ADMIN_API.md"
-      }
-    },
-    "/admin/api/analytics/promotions": {
-      "get": {
-        "tags": [
-          "Inventory only"
-        ],
-        "summary": "Inventory only — see the source-reviewed manual contract",
-        "description": "Authentication, inputs, errors and side effects are described in docs/api/ADMIN_API.md. No typed contract is declared here; absence of a security declaration does not imply public access.",
-        "x-contract-status": "inventory-only",
-        "parameters": [],
-        "responses": {
-          "default": {
-            "description": "Unmodeled response. Consult the linked manual contract and source."
-          }
-        },
-        "x-next-route": "/admin/api/analytics/promotions",
-        "x-source-file": "apps/web/src/app/admin/api/analytics/promotions/route.ts",
+        "x-next-route": "/admin/api/analytics/launch",
+        "x-source-file": "apps/web/src/app/admin/api/analytics/launch/route.ts",
         "x-manual-contract": "docs/api/ADMIN_API.md"
       }
     },
@@ -2520,25 +2463,6 @@
         },
         "x-next-route": "/admin/api/roles/list",
         "x-source-file": "apps/web/src/app/admin/api/roles/list/route.ts",
-        "x-manual-contract": "docs/api/ADMIN_API.md"
-      }
-    },
-    "/admin/api/system-analytics/overview": {
-      "get": {
-        "tags": [
-          "Inventory only"
-        ],
-        "summary": "Inventory only — see the source-reviewed manual contract",
-        "description": "Authentication, inputs, errors and side effects are described in docs/api/ADMIN_API.md. No typed contract is declared here; absence of a security declaration does not imply public access.",
-        "x-contract-status": "inventory-only",
-        "parameters": [],
-        "responses": {
-          "default": {
-            "description": "Unmodeled response. Consult the linked manual contract and source."
-          }
-        },
-        "x-next-route": "/admin/api/system-analytics/overview",
-        "x-source-file": "apps/web/src/app/admin/api/system-analytics/overview/route.ts",
         "x-manual-contract": "docs/api/ADMIN_API.md"
       }
     },

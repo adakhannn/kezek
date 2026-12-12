@@ -3429,6 +3429,46 @@
       "strict": false,
       "volatility": "v"
     },
+    "public.admin_funnel_report(date,date,uuid,text)": {
+      "arguments": "p_from date, p_to date, p_biz_id uuid DEFAULT NULL::uuid, p_source text DEFAULT NULL::text",
+      "body": "05e21db0e5c0274efeb6490c56ceff29",
+      "config": [
+        "search_path=pg_catalog, public, pg_temp"
+      ],
+      "definer": true,
+      "execute": {
+        "anon": false,
+        "authenticated": false,
+        "public": false,
+        "service_role": true
+      },
+      "kind": "f",
+      "language": "plpgsql",
+      "owner": "postgres",
+      "result": "jsonb",
+      "strict": false,
+      "volatility": "s"
+    },
+    "public.admin_launch_report(integer)": {
+      "arguments": "p_days integer",
+      "body": "5803e5574f38239970e8ad5bab680454",
+      "config": [
+        "search_path=pg_catalog, public, pg_temp"
+      ],
+      "definer": true,
+      "execute": {
+        "anon": false,
+        "authenticated": false,
+        "public": false,
+        "service_role": true
+      },
+      "kind": "f",
+      "language": "plpgsql",
+      "owner": "postgres",
+      "result": "jsonb",
+      "strict": false,
+      "volatility": "s"
+    },
     "public.admin_list_users(uuid,text,text,integer,integer)": {
       "arguments": "p_actor_id uuid, p_q text DEFAULT NULL::text, p_status text DEFAULT 'all'::text, p_limit integer DEFAULT 50, p_offset integer DEFAULT 0",
       "body": "0ae63d4a36ae17ae867f87fe49e18aa7",
@@ -4865,9 +4905,9 @@
     },
     "public.cleanup_old_api_metrics(integer)": {
       "arguments": "p_keep_days integer DEFAULT 30",
-      "body": "c52fc6621e5c4485d3446e53c4872da6",
+      "body": "d1b220b7a246568662bd9cbbedbc1b74",
       "config": [
-        "search_path=public"
+        "search_path=pg_catalog, public, pg_temp"
       ],
       "definer": true,
       "execute": {

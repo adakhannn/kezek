@@ -1,5 +1,6 @@
 import type { ApiErrorResponse } from './apiErrorHandler';
 import { acknowledgeBookingRequest, getBookingRequestHeaders } from './bookingRequestClient';
+import { FUNNEL_SESSION_HEADER } from './funnelEvents';
 
 export type QuickHoldClientInput = {
     biz_id: string;
@@ -67,13 +68,19 @@ export async function createQuickHoldBooking(
         fetchImpl?: typeof fetch;
         requestHeaders?: (input: object, guest: boolean) => Promise<Record<string, string>>;
         acknowledgeRequest?: typeof acknowledgeBookingRequest;
+        /** The website's anonymous funnel session: the server records booking_success under it. */
+        funnelSessionId?: string | null;
     } = {},
 ): Promise<{ bookingId: string }> {
     const fetchImpl = deps.fetchImpl ?? fetch;
     const requestHeaders = await (deps.requestHeaders ?? getBookingRequestHeaders)(input, false);
     const response = await fetchImpl('/api/quick-hold', {
         method: 'POST',
-        headers: { 'content-type': 'application/json', ...requestHeaders },
+        headers: {
+            'content-type': 'application/json',
+            ...requestHeaders,
+            ...(deps.funnelSessionId ? { [FUNNEL_SESSION_HEADER]: deps.funnelSessionId } : {}),
+        },
         body: JSON.stringify(input),
     });
 

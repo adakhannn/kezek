@@ -116,9 +116,10 @@ let created=false;
   await sql(cron);
   for(const file of ['20261117190000_drop_dead_functions.sql','20261119020000_dead_functions_and_cleanup_jobs.sql']) await sql(migration(file));
   for(const sig of [...dropped,'dev_become_superadmin()']) assert.equal(await sql(`select to_regprocedure('public.${sig}') is null`),'t',`dropped: ${sig}`);
-  // Later migrations redefine two kept jobs (20261228100000 adds the client card cleanup): install the live bodies.
-  // Their private client_card_* helpers are not in this fixture, so the bodies are not checked at create time.
-  for(const sig of ['anonymize_old_bookings_pii(integer)','finalize_due_account_deletions(integer)']) {
+  // Later migrations redefine three kept jobs (20261228100000 adds the client card cleanup, 20261229110000 the
+  // api_request_metrics retention): install the live bodies. Their private client_card_* helpers and the metrics
+  // table are not in this fixture, so the bodies are not checked at create time.
+  for(const sig of ['anonymize_old_bookings_pii(integer)','finalize_due_account_deletions(integer)','cleanup_old_api_metrics(integer)']) {
    await installLiveFunction((text)=>sql(`set check_function_bodies = off;
 ${text}`),`public.${sig}`);
    for(const role of ['anon','authenticated']) assert.equal(await sql(`select has_function_privilege('${role}','public.${sig}','EXECUTE')`),'f',`${role} must not run ${sig}`);

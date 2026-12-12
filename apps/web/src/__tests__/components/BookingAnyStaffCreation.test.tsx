@@ -5,7 +5,7 @@ import { useBookingCreation } from '@/app/b/[slug]/hooks/useBookingCreation';
 import { createQuickHoldBooking, QuickHoldClientError } from '@/lib/quickHoldClient';
 
 jest.mock('@/lib/quickHoldClient', () => ({ ...jest.requireActual('@/lib/quickHoldClient'), createQuickHoldBooking: jest.fn() }));
-jest.mock('@/lib/funnelEvents', () => ({ trackFunnelEvent: jest.fn(), getSessionId: jest.fn() }));
+jest.mock('@/lib/funnelEvents', () => ({ trackFunnelEvent: jest.fn(), getSessionId: jest.fn(() => 'web-session') }));
 
 const slot = new Date('2026-10-19T03:00:00Z');
 function setup(isAuthed = true, selection: { staffId?: string; branchId?: string; noServices?: boolean; complex?: boolean } = {}) {
@@ -37,7 +37,8 @@ test('resolves the command staff without changing any-master selection during cr
     act(() => { pending = hook.result.current.createBooking(slot, 'resolved-staff'); });
     expect(hook.result.current.loading).toBe(true);
     expect(hook.selectionChanged).not.toHaveBeenCalled();
-    expect(createQuickHoldBooking).toHaveBeenCalledWith(expect.objectContaining({ staff_id: 'resolved-staff', start_at: '2026-10-19T09:00:00+06:00' }));
+    // The funnel session goes with the command: the server records booking_success (no browser beacon).
+    expect(createQuickHoldBooking).toHaveBeenCalledWith(expect.objectContaining({ staff_id: 'resolved-staff', start_at: '2026-10-19T09:00:00+06:00' }), { funnelSessionId: 'web-session' });
     await act(async () => { complete({ bookingId: 'booking' }); await pending; });
     expect(hook.onBookingCreated).toHaveBeenCalledTimes(1);
     expect(hook.selectionChanged).not.toHaveBeenCalled();
@@ -80,7 +81,7 @@ test('concrete staff and multiple services retain the complex command payload', 
     expect(createQuickHoldBooking).toHaveBeenCalledWith(expect.objectContaining({ staff_id: 'concrete-staff', services: [
         { service_id: 'service', duration_min: 60, order_index: 0 },
         { service_id: 'second', duration_min: 15, order_index: 1 },
-    ] }));
+    ] }), { funnelSessionId: 'web-session' });
     expect(hook.onBookingCreated).toHaveBeenCalledTimes(1);
 });
 
