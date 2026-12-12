@@ -38,6 +38,7 @@ describe('plural forms', () => {
             'cabinet.signOut.pending.message',
             'catalog.branches.new.limit.description',
             'catalog.branches.promotions.usageCount',
+            'clientCard.visits',
             'common.days',
             'discovery.salon.serviceCount',
             'favorites.count',

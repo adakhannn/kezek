@@ -33,6 +33,8 @@ export type ManageMenuItem = {
 export const MANAGE_MENU: ManageMenuItem[] = [
     { key: 'overview', icon: 'speedometer', label: 'ops.menu.overview', route: 'ManageOverview' },
     { key: 'bookings', icon: 'calendar', label: 'ops.menu.bookings', route: 'ManageBookings' },
+    // /dashboard/clients «Клиенты» (client card step 1): owner, admin and manager; masters get no entry.
+    { key: 'clients', icon: 'people-circle', label: 'clientCard.menu', route: 'ManageClients' },
     { key: 'services', icon: 'list', label: 'catalog.dashboard.nav.services', route: 'ManageServices' },
     // /dashboard/staff: every managing role (getBizContextForManagers).
     { key: 'staff', icon: 'people', label: 'manageStaff.menu.staff', route: 'ManageStaff' },
