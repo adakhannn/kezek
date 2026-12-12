@@ -37,4 +37,7 @@ export const serverAdminRu = {
     'server.admin.panelLoadFailed': 'Не удалось загрузить данные админки',
     'server.admin.invalidBusinessIdentifier': 'Неверный идентификатор бизнеса',
     'server.admin.invalidUserIdentifier': 'Неверный идентификатор пользователя',
+    'server.admin.launchReportFailed': 'Не удалось загрузить отчёт «Запуск»',
+    'server.admin.funnelReportFailed': 'Не удалось загрузить воронку',
+    'server.admin.periodTooLong': 'Период не должен быть длиннее 366 дней',
 } as const;

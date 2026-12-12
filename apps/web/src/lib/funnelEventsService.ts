@@ -1,6 +1,7 @@
 import { z } from 'zod';
 
-import { logDebug, logError } from '@/lib/log';
+import { FUNNEL_SESSION_HEADER } from '@/lib/funnelEvents';
+import { logDebug, logError, logWarn } from '@/lib/log';
 import type { DbQueryClient } from '@/lib/supabaseTypes';
 import { telemetryMetadata, telemetryReferrer, telemetrySessionId, telemetryUserAgent } from '@/lib/telemetryIngest';
 
@@ -69,6 +70,8 @@ export async function saveFunnelEvent(
         metadata: Object.keys(metadata).length > 0 ? metadata : null,
     });
 
+    // One booking_success per booking (funnel_events_booking_success_once): a repeat is already recorded.
+    if (error?.code === '23505' && event.event_type === 'booking_success') return { ok: true };
     if (error) {
         logError('FunnelEventsAPI', 'Error saving funnel event', { code: error.code, error: error.message, event_type: event.event_type });
         return { ok: false, error };
@@ -81,6 +84,53 @@ export async function saveFunnelEvent(
     });
 
     return { ok: true };
+}
+
+export type ServerBookingSuccess = {
+    bookingId: string;
+    bizId: string;
+    branchId?: string | null;
+    serviceIds: string[];
+    staffId?: string | null;
+    startAt?: string | null;
+};
+
+/**
+ * The public booking_success, recorded by the server when the website creates a booking (quick-hold,
+ * quick-book-guest). The browser beacon it replaces was sent right before the redirect to the receipt and
+ * was lost; the website now sends its funnel session in FUNNEL_SESSION_HEADER instead. Without the header
+ * (the app, other callers) nothing is recorded. Never fails the booking: errors are logged only.
+ */
+export async function recordServerBookingSuccess(
+    admin: FunnelEventsAdminLike,
+    req: Request,
+    booking: ServerBookingSuccess,
+): Promise<'recorded' | 'skipped' | 'failed'> {
+    const session = telemetrySessionId.safeParse(req.headers.get(FUNNEL_SESSION_HEADER) ?? '');
+    if (!session.success) return 'skipped';
+    try {
+        const serviceIds = booking.serviceIds.filter(Boolean).slice(0, 20);
+        const result = await saveFunnelEvent(admin, {
+            event_type: 'booking_success',
+            source: 'public',
+            biz_id: booking.bizId,
+            branch_id: booking.branchId ?? null,
+            service_id: serviceIds[0] ?? null,
+            service_ids: serviceIds,
+            services_count: serviceIds.length,
+            staff_id: booking.staffId ?? null,
+            slot_start_at: booking.startAt ?? null,
+            booking_id: booking.bookingId,
+            session_id: session.data,
+            metadata: { recorded_by: 'server' },
+        });
+        return result.ok ? 'recorded' : 'failed';
+    } catch (error) {
+        logWarn('FunnelEventsAPI', 'Server booking_success not recorded', {
+            error: error instanceof Error ? error.message : String(error),
+        });
+        return 'failed';
+    }
 }
 
 /**

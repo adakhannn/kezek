@@ -4,7 +4,7 @@ import { useRef, useState } from 'react';
 import type { Service } from '../types';
 import { fmtErr, isBookingLimitError, withNetworkRetry } from '../utils';
 
-import { trackFunnelEvent, getSessionId } from '@/lib/funnelEvents';
+import { getSessionId } from '@/lib/funnelEvents';
 import { logDebug, logError } from '@/lib/log';
 import { createQuickHoldBooking, QuickHoldClientError } from '@/lib/quickHoldClient';
 
@@ -130,23 +130,10 @@ export function useBookingCreation(params: UseBookingCreationParams) {
                       };
 
             const { bookingId } = await withNetworkRetry(
-                () => createQuickHoldBooking(requestBody),
+                // booking_success is recorded by the server under this session (FUNNEL_SESSION_HEADER).
+                () => createQuickHoldBooking(requestBody, { funnelSessionId: getSessionId() }),
                 { retries: 1, delayMs: 500, scope: 'BookingFlow' },
             );
-
-            trackFunnelEvent({
-                event_type: 'booking_success',
-                source: 'public',
-                biz_id: bizId,
-                branch_id: branchId,
-                service_id: services[0].id,
-                service_ids: services.map((service) => service.id),
-                services_count: services.length,
-                staff_id: actualStaffId,
-                slot_start_at: startISO,
-                booking_id: bookingId,
-                session_id: getSessionId(),
-            });
 
             logDebug('BookingFlow', 'Updating slots cache before redirect');
             if (onBookingCreated) {

@@ -5,7 +5,7 @@ import type { Service } from '../types';
 import { fmtErr, isBookingLimitError, isCaptchaError, isNetworkError, withNetworkRetry } from '../utils';
 
 import { getTurnstileSiteKey } from '@/components/TurnstileWidget';
-import { getSessionId, trackFunnelEvent } from '@/lib/funnelEvents';
+import { getSessionId } from '@/lib/funnelEvents';
 import { logDebug, logError } from '@/lib/log';
 import { createGuestBookingRequest } from '@/lib/quickBookGuestClient';
 import { validateEmail, validateName, validatePhone } from '@/lib/validation';
@@ -243,23 +243,10 @@ export function useGuestBooking(params: UseGuestBookingParams) {
             logDebug('GuestBooking', 'Sending booking request');
 
             const { bookingId } = await withNetworkRetry(
-                () => createGuestBookingRequest(requestBody, { captchaToken }),
+                // booking_success is recorded by the server under this session (FUNNEL_SESSION_HEADER).
+                () => createGuestBookingRequest(requestBody, { captchaToken, funnelSessionId: getSessionId() }),
                 { retries: 1, delayMs: 700, scope: 'GuestBooking' },
             );
-
-            void trackFunnelEvent({
-                event_type: 'booking_success',
-                source: 'public',
-                biz_id: bizId,
-                branch_id: branchId,
-                service_id: services[0].id,
-                service_ids: services.map((service) => service.id),
-                services_count: services.length,
-                staff_id: actualStaffId,
-                slot_start_at: startISO,
-                booking_id: bookingId,
-                session_id: getSessionId(),
-            });
 
             logDebug('GuestBooking', 'Updating slots cache before redirect');
             if (onBookingCreated) {

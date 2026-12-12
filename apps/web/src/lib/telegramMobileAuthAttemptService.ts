@@ -135,7 +135,6 @@ async function markExpiredIfNeeded(row: AttemptRow): Promise<AttemptRow> {
     if (data) {
         void trackTelegramMobileMetric('telegram_mobile_login_expired', {
             nonce: row.nonce,
-            telegramId: row.telegram_id ?? null,
             metadata: {
                 reason: 'ttl_read_attempt',
             },
@@ -281,7 +280,6 @@ export async function consumePendingTelegramMobileAuthAttempt(nonce: string): Pr
             .eq('nonce', nonce);
         void trackTelegramMobileMetric('telegram_mobile_login_expired', {
             nonce,
-            telegramId: current.telegram_id ?? null,
             metadata: {
                 reason: 'ttl_consume',
             },
@@ -319,7 +317,7 @@ export async function markTelegramMobileAuthAttemptApproved({
 
     void trackTelegramMobileMetric('telegram_mobile_login_approved', {
         nonce,
-        telegramId,
+        clientId: userId,
         metadata: {
             linkage,
         },
@@ -334,7 +332,6 @@ export async function markTelegramMobileAuthAttemptFailed({
     reason: string;
 }) {
     const admin = getAttemptsAdmin();
-    const current = await getAttemptRow(nonce);
     await admin
         .from('telegram_mobile_auth_attempts')
         .update({
@@ -344,7 +341,6 @@ export async function markTelegramMobileAuthAttemptFailed({
 
     void trackTelegramMobileMetric('telegram_mobile_login_failed', {
         nonce,
-        telegramId: current?.telegram_id ?? null,
         metadata: {
             reason,
         },

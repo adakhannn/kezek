@@ -332,9 +332,9 @@ export async function runWhatsAppMobileVerifyRoute({
     await trackWhatsAppMobileMetric('mobile_whatsapp_login_success', {
         attemptId: attempt.id,
         phoneHash: attempt.phone_hash,
+        clientId: resolvedUser.userId,
         metadata: {
             linkage: resolvedUser.linkage,
-            userId: resolvedUser.userId,
         },
     });
     logDebug('WhatsAppMobileVerify', 'Mobile WhatsApp login approved', {

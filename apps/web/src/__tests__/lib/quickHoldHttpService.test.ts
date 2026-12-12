@@ -68,3 +68,41 @@ test('passes command conflict through without a success envelope', async () => {
     jest.mocked(runQuickHold).mockResolvedValue(conflict);
     expect(await runQuickHoldHttp(request())).toBe(conflict);
 });
+
+describe('server-side booking_success (the website funnel)', () => {
+    const insert = jest.fn();
+    beforeEach(() => {
+        insert.mockResolvedValue({ error: null });
+        jest.mocked(createSupabaseAdminClient).mockReturnValue({ ...admin, from: jest.fn(() => ({ insert })) } as never);
+    });
+
+    test('a website request with its funnel session records booking_success once the booking exists', async () => {
+        const response = await runQuickHoldHttp(request({ 'Idempotency-Key': requestId, 'X-Funnel-Session': 'session_1765600000000_abc123' }));
+        expect(response.status).toBe(200);
+        expect(insert).toHaveBeenCalledWith(expect.objectContaining({
+            event_type: 'booking_success', source: 'public', biz_id: payload.biz_id, booking_id: 'receipt-id',
+            session_id: 'session_1765600000000_abc123', service_id: payload.service_id, staff_id: payload.staff_id,
+            slot_start_at: payload.start_at,
+        }));
+    });
+
+    test('the app (no funnel session) and a malformed session record nothing', async () => {
+        await runQuickHoldHttp(request());
+        await runQuickHoldHttp(request({ 'Idempotency-Key': requestId, 'X-Funnel-Session': 'not a session; drop table' }));
+        expect(insert).not.toHaveBeenCalled();
+    });
+
+    test('a failed funnel write never fails the booking', async () => {
+        insert.mockRejectedValue(new Error('network'));
+        const response = await runQuickHoldHttp(request({ 'Idempotency-Key': requestId, 'X-Funnel-Session': 'session_x' }));
+        expect(response.status).toBe(200);
+        insert.mockResolvedValue({ error: { code: '23505', message: 'duplicate' } });
+        expect((await runQuickHoldHttp(request({ 'Idempotency-Key': requestId, 'X-Funnel-Session': 'session_x' }))).status).toBe(200);
+    });
+
+    test('a refused booking records nothing', async () => {
+        jest.mocked(runQuickHold).mockResolvedValue(NextResponse.json({ ok: false }, { status: 409 }));
+        await runQuickHoldHttp(request({ 'Idempotency-Key': requestId, 'X-Funnel-Session': 'session_x' }));
+        expect(insert).not.toHaveBeenCalled();
+    });
+});

@@ -33,6 +33,14 @@ type FunnelAnalyticsResponse = {
     error?: string;
 };
 
+/** Today in Bishkek and the start of the default 30-day window (inclusive), as YYYY-MM-DD. */
+export function defaultFunnelPeriod(now: Date = new Date()) {
+    const endDate = new Intl.DateTimeFormat('en-CA', { timeZone: 'Asia/Bishkek' }).format(now);
+    const start = new Date(`${endDate}T00:00:00Z`);
+    start.setUTCDate(start.getUTCDate() - 29);
+    return { startDate: start.toISOString().slice(0, 10), endDate };
+}
+
 export default function FunnelAnalyticsClient() {
     const { t } = useLanguage();
     // The API sends Russian step names; known steps are named in the page language.
@@ -50,11 +58,11 @@ export default function FunnelAnalyticsClient() {
     const [data, setData] = useState<FunnelAnalyticsData | null>(null);
     const [loading, setLoading] = useState(true);
     const [error, setError] = useState<string | null>(null);
-    const [filters, setFilters] = useState({
-        startDate: '',
-        endDate: '',
+    // The last 30 days by default (the API uses the same window when no dates are sent).
+    const [filters, setFilters] = useState(() => ({
+        ...defaultFunnelPeriod(),
         source: '' as 'public' | 'quickdesk' | '',
-    });
+    }));
 
     const loadAnalytics = useCallback(async () => {
         try {

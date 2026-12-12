@@ -8003,6 +8003,21 @@ export type Database = {
                 };
                 Returns: Json;
             };
+            "admin_funnel_report": {
+                Args: {
+                    "p_biz_id"?: string;
+                    "p_from": string;
+                    "p_source"?: string;
+                    "p_to": string;
+                };
+                Returns: Json;
+            };
+            "admin_launch_report": {
+                Args: {
+                    "p_days": number;
+                };
+                Returns: Json;
+            };
             "admin_list_users": {
                 Args: {
                     "p_actor_id": string;

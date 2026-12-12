@@ -32,6 +32,12 @@ export async function runFunnelEventsHttp(req: Request): Promise<NextResponse> {
         return createSuccessResponse({ skipped: true });
     }
 
+    // The server records the public booking_success itself when the booking is created
+    // (recordServerBookingSuccess); a browser copy is not stored, so it can be neither lost nor forged.
+    if (event.source === 'public' && event.event_type === 'booking_success') {
+        return createSuccessResponse({ skipped: true });
+    }
+
     const admin = getServiceClient();
     // Security package 1: public events only for approved businesses, dropped silently otherwise.
     if (event.source === 'public') {

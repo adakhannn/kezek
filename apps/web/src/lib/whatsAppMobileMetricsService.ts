@@ -26,6 +26,8 @@ export async function trackWhatsAppMobileMetric(
     params?: {
         attemptId?: string | null;
         phoneHash?: string | null;
+        /** The signed-in account, stored in the client_id column (never in metadata). */
+        clientId?: string | null;
         metadata?: Record<string, unknown> | null;
     },
     options?: {
@@ -50,6 +52,7 @@ export async function trackWhatsAppMobileMetric(
             event_type: eventType,
             source: 'mobile_auth_whatsapp',
             session_id: attemptHash,
+            client_id: params?.clientId ?? null,
             metadata: metadata as NonNullable<Json>,
         });
 

@@ -3,6 +3,7 @@ import { NextResponse } from 'next/server';
 
 import { createErrorResponse, createSuccessResponse } from '@/lib/apiErrorHandler';
 import { readBookingRequestIdentity } from '@/lib/bookingRequestHttp';
+import { recordServerBookingSuccess } from '@/lib/funnelEventsService';
 import { runQuickHold } from '@/lib/quickHoldService';
 import { resolveRequestAuthContext } from '@/lib/requestAuthContext';
 import { createSupabaseAdminClient } from '@/lib/supabaseHelpers';
@@ -60,8 +61,18 @@ export async function runQuickHoldHttp(req: Request): Promise<NextResponse> {
         return normalized as NextResponse;
     }
 
-    const result = await runQuickHold({ admin: createSupabaseAdminClient(), actorId: authContext.user.id, identity }, normalized);
+    const admin = createSupabaseAdminClient();
+    const result = await runQuickHold({ admin, actorId: authContext.user.id, identity }, normalized);
     if (result instanceof NextResponse) return result;
+
+    await recordServerBookingSuccess(admin, req, {
+        bookingId: result.bookingId,
+        bizId: normalized.biz_id,
+        branchId: normalized.branch_id ?? null,
+        serviceIds: normalized.services?.length ? normalized.services.map((service) => service.service_id) : [normalized.service_id],
+        staffId: normalized.staff_id,
+        startAt: normalized.start_at,
+    });
 
     return createSuccessResponse({
         booking_id: result.bookingId,
