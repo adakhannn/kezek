@@ -10,7 +10,7 @@ import { fireEvent, render, screen, waitFor } from '@testing-library/react';
 import { clientsRu } from '@/app/_components/i18n/dictionaries/clients.ru';
 import { useLanguage } from '@/app/_components/i18n/LanguageProvider';
 import { ClientCardDialog } from '@/app/dashboard/clients/ClientCardDialog';
-import type { ClientCard } from '@/lib/clientCard/clientCardTypes';
+import { isDeletedClientName, type ClientCard } from '@/lib/clientCard/clientCardTypes';
 
 jest.mock('@/app/_components/i18n/LanguageProvider', () => ({ useLanguage: jest.fn() }));
 
@@ -120,4 +120,13 @@ test('a master sees no merge or deletion blocks; a deleted client is labelled', 
     expect(await screen.findAllByText('Удалённый клиент')).not.toHaveLength(0);
     expect(screen.queryByTestId('client-card-delete')).toBeNull();
     expect(screen.queryByTestId('client-card-suggestions')).toBeNull();
+});
+
+test.each(['Удалённый пользователь', 'удаленный  клиент', 'Anonymized', 'Anonymised', 'Deleted user'])('%s is a deleted client', (name) => {
+    expect(isDeletedClientName(name)).toBe(true);
+});
+
+test('a real name is not a deleted client', () => {
+    expect(isDeletedClientName('Удалова Айгуль')).toBe(false);
+    expect(isDeletedClientName(null)).toBe(false);
 });

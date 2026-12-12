@@ -186,8 +186,14 @@ export const DELETED_CLIENT_NAMES: readonly string[] = [
     'Anonymized',
 ];
 
+// The same markers in any case and spacing, «е» for «ё», and the spellings the app also recognises
+// («Удаленный клиент», «Anonymised», «Deleted user/client»).
+const DELETED_CLIENT_NAME = /^(удал[её]нный (пользователь|клиент)|anonymi[sz]ed|deleted (user|client))$/;
+
 export function isDeletedClientName(name: string | null | undefined): boolean {
-    return typeof name === 'string' && DELETED_CLIENT_NAMES.includes(name.trim());
+    if (typeof name !== 'string') return false;
+    const normalized = name.trim().replace(/\s+/g, ' ').toLowerCase();
+    return DELETED_CLIENT_NAMES.includes(name.trim()) || DELETED_CLIENT_NAME.test(normalized);
 }
 export type ClientAuditPage = { total: number; items: ClientAuditItem[] };
 

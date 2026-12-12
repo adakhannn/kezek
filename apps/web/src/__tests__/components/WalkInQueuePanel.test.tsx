@@ -132,8 +132,8 @@ test('adding a found account sends the contact it was found by, with an Idempote
     renderPanel();
     fireEvent.click(await screen.findByTestId('walk-in-add-open'));
     fireEvent.click(screen.getByRole('checkbox', { name: /Стрижка/ }));
-    fireEvent.click(screen.getByRole('radio', { name: 'Найти аккаунт' }));
-    fireEvent.change(screen.getByLabelText('Телефон или e-mail клиента'), { target: { value: '0700 111 222' } });
+    fireEvent.click(screen.getByRole('radio', { name: 'Из базы' }));
+    fireEvent.change(screen.getByLabelText('Имя, телефон или e-mail клиента'), { target: { value: '0700 111 222' } });
     fireEvent.click(screen.getByRole('button', { name: 'Найти' }));
     fireEvent.click(await screen.findByRole('option', { name: /Айбек/ }));
     fireEvent.click(screen.getByTestId('walk-in-add-submit'));
@@ -156,8 +156,8 @@ test('a guest found in the business\'s clients goes with its name and phone; the
     renderPanel();
     fireEvent.click(await screen.findByTestId('walk-in-add-open'));
     fireEvent.click(screen.getByRole('checkbox', { name: /Стрижка/ }));
-    fireEvent.click(screen.getByRole('radio', { name: 'Найти аккаунт' }));
-    fireEvent.change(screen.getByLabelText('Телефон или e-mail клиента'), { target: { value: 'Гуля' } });
+    fireEvent.click(screen.getByRole('radio', { name: 'Из базы' }));
+    fireEvent.change(screen.getByLabelText('Имя, телефон или e-mail клиента'), { target: { value: 'Гуля' } });
     fireEvent.click(screen.getByRole('button', { name: 'Найти' }));
     fireEvent.click(await screen.findByRole('option', { name: /Гуля/ }));
     fireEvent.click(screen.getByTestId('walk-in-add-submit'));

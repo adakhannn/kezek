@@ -96,7 +96,7 @@ export function WalkInQueueAddForm({
             return;
         }
         if (mode === 'account' && !selected) {
-            setMessage({ variant: 'danger', text: t('queue.add.needAccount', 'Выберите найденный аккаунт.') });
+            setMessage({ variant: 'danger', text: t('queue.add.needAccount', 'Выберите клиента из найденных.') });
             return;
         }
         const client: Partial<QueueAddInput> = mode === 'new'
@@ -179,7 +179,7 @@ export function WalkInQueueAddForm({
                             onClick={() => { touched(); setMode(value); }}
                         >
                             {value === 'none' ? t('queue.add.client.none', 'Клиент в зале')
-                                : value === 'new' ? t('queue.add.client.new', 'Имя и телефон') : t('queue.add.client.account', 'Найти аккаунт')}
+                                : value === 'new' ? t('queue.add.client.new', 'Имя и телефон') : t('queue.add.client.account', 'Из базы')}
                         </Button>
                     ))}
                 </div>
@@ -194,8 +194,8 @@ export function WalkInQueueAddForm({
                         <div className="flex flex-wrap items-end gap-2">
                             <Input
                                 containerClassName="flex-1 min-w-[220px]"
-                                label={t('queue.add.search', 'Телефон или e-mail клиента')}
-                                helperText={t('queue.add.searchHint', 'Полный номер телефона или e-mail, либо имя клиента, который уже записывался к вам.')}
+                                label={t('queue.add.search', 'Имя, телефон или e-mail клиента')}
+                                helperText={t('queue.add.searchHint', 'Клиенты вашего бизнеса по имени, телефону или e-mail; полный номер или e-mail найдёт и аккаунт, который ещё не записывался.')}
                                 value={query}
                                 maxLength={100}
                                 onChange={(event) => { touched(); setQuery(event.target.value); setFound(null); setSelected(null); }}
@@ -209,7 +209,7 @@ export function WalkInQueueAddForm({
                             <p className="type-caption text-[var(--text-muted)]">{t('queue.add.searchEmpty', 'Никого не нашли. Добавьте клиента по имени и телефону.')}</p>
                         ) : null}
                         {found && found.length > 0 ? (
-                            <ul className="space-y-1" role="listbox" aria-label={t('queue.add.client.account', 'Найти аккаунт')}>
+                            <ul className="space-y-1" role="listbox" aria-label={t('queue.add.client.account', 'Из базы')}>
                                 {found.map((user) => (
                                     <li key={user.id}>
                                         <button
