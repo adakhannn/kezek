@@ -1,7 +1,6 @@
 import { ALL_LAUNCH_STEPS, launchChecklistFixture } from '../../launchChecklistFixture';
 import { createTranslate } from '../../../i18n';
 import { apiRequest } from '../../../lib/api';
-import { fetchAnalytics, loadByHour, presetStart, promoShare, rangeError } from '../../../screens/manage/analytics/analyticsData';
 import {
     fetchAllStaffFinance,
     financeDateAnchor,
@@ -72,45 +71,6 @@ describe('csv', () => {
         expect(csvCell('=HYPERLINK("x")')).toBe('"\'=HYPERLINK(""x"")"');
         expect(csvCell('+996 555 123')).toBe('"+996 555 123"');
         expect(toCsv([['a', null], [1, 'b;=c']])).toBe('"a",""\n"1","b;\'=c"');
-    });
-});
-
-describe('analytics', () => {
-    test('presets include both ends; the period is checked like on the website', () => {
-        expect(presetStart('2026-11-26', 30)).toBe('2026-10-28');
-        expect(presetStart('2026-11-26', 7)).toBe('2026-11-20');
-        expect(rangeError('', '2026-11-26')).toBe('ops.analytics.dateRequired');
-        expect(rangeError('2026-11-31', '2026-12-01')).toBe('ops.analytics.dateFormat');
-        expect(rangeError('2026-11-27', '2026-11-26')).toBe('ops.analytics.dateOrder');
-        expect(rangeError('2026-11-01', '2026-11-26')).toBeNull();
-    });
-
-    test('promo share with two decimals and the load by hour', () => {
-        const summary = { period: { startDate: '', endDate: '' }, bookings: { created: 0, confirmedOrPaid: 0 },
-            funnel: { homeViews: 0, businessPageViews: 0, bookingFlowStarts: 0, conversionHomeToBooking: 0 },
-            revenue: { total: 3000, promoBookings: 1, promoRevenue: 1000 } };
-        expect(promoShare(summary)).toBe(33.33);
-        expect(promoShare({ ...summary, revenue: { ...summary.revenue, total: 0 } })).toBe(0);
-        const hours = loadByHour([
-            { date: '2026-11-25', hour: 10, bookingsCount: 2, promoBookingsCount: 1 },
-            { date: '2026-11-26', hour: 10, bookingsCount: 3, promoBookingsCount: 0 },
-            { date: '2026-11-26', hour: 15, bookingsCount: 1, promoBookingsCount: 0 },
-        ]);
-        expect(hours).toHaveLength(24);
-        expect(hours[10]).toEqual({ hour: 10, total: 5, promo: 1, intensity: 1 });
-        expect(hours[15].intensity).toBeCloseTo(1 / 3);
-        expect(hours[0]).toEqual({ hour: 0, total: 0, promo: 0, intensity: 0 });
-    });
-
-    test('reads the overview for the period and the load for the branch', async () => {
-        api.mockImplementation(async (endpoint: string) => endpoint.includes('/overview')
-            ? { ok: true, data: { summary: {}, byDay: [] } }
-            : { ok: true, data: { period: {}, points: [] } });
-        await fetchAnalytics('2026-11-01', '2026-11-26', 'br-1');
-        expect(api).toHaveBeenCalledWith('/api/dashboard/analytics/overview?startDate=2026-11-01&endDate=2026-11-26');
-        expect(api).toHaveBeenCalledWith('/api/dashboard/analytics/load?startDate=2026-11-01&endDate=2026-11-26&branchId=br-1');
-        api.mockResolvedValue({ ok: false });
-        await expect(fetchAnalytics('2026-11-01', '2026-11-26', 'all')).rejects.toThrow();
     });
 });
 

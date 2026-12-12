@@ -41,7 +41,7 @@ import QueueJoinScreen from '../screens/queue/QueueJoinScreen';
 import QueueLinkScreen from '../screens/queue/QueueLinkScreen';
 import ReviewRequestScreen from '../screens/reviewRequest/ReviewRequestScreen';
 import ReturnReminderScreen from '../screens/returnReminder/ReturnReminderScreen';
-import ManageAnalyticsScreen from '../screens/manage/analytics/ManageAnalyticsScreen';
+import ManageReportsScreen from '../screens/manage/analytics/ManageReportsScreen';
 import ManageBillingChooseScreen from '../screens/manage/billing/ManageBillingChooseScreen';
 import ManageBillingInvoiceScreen from '../screens/manage/billing/ManageBillingInvoiceScreen';
 import ManageBillingInvoicesScreen from '../screens/manage/billing/ManageBillingInvoicesScreen';
@@ -201,7 +201,7 @@ const MANAGE_OPS_SCREENS = [
     { name: 'ManageBookingDetails', component: withSessionGate(ManageBookingDetailsScreen, 'workspace'), title: 'ops.bookings.details.title' },
     { name: 'ManageClients', component: withSessionGate(ManageClientsScreen, 'workspace'), title: 'clientCard.menu' },
     { name: 'ManageClientCard', component: withSessionGate(ManageClientCardScreen, 'workspace'), title: 'clientCard.title' },
-    { name: 'ManageAnalytics', component: withSessionGate(ManageAnalyticsScreen, 'workspace'), title: 'ops.menu.analytics' },
+    { name: 'ManageAnalytics', component: withSessionGate(ManageReportsScreen, 'workspace'), title: 'ops.menu.reports' },
     { name: 'ManageFinance', component: withSessionGate(ManageFinanceScreen, 'workspace'), title: 'ops.menu.finance' },
     { name: 'ManageCashReport', component: withSessionGate(ManageCashReportScreen, 'workspace'), title: 'finance.cash.title' },
     { name: 'ManageFinanceStaff', component: withSessionGate(ManageFinanceStaffScreen, 'workspace'), title: 'ops.menu.financeStaff' },

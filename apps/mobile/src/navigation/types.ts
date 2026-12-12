@@ -114,6 +114,7 @@ export type RootStackParamList = {
      * master (step 2) from their own booking or shift line; bookingId: that booking, a new note is linked to it.
      */
     ManageClientCard: ManageRouteParams & { clientRef: string; bookingId?: string };
+    /** «Отчёты» (the website's /dashboard/analytics, GET /api/dashboard/reports). */
     ManageAnalytics: ManageRouteParams;
     ManageFinance: ManageRouteParams;
     ManageCashReport: ManageRouteParams;
