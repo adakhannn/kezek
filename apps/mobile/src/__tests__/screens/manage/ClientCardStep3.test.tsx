@@ -10,9 +10,11 @@ import { fireEvent, render, screen, waitFor, within } from '@testing-library/rea
 import { QueryClientProvider } from '@tanstack/react-query';
 
 import { apiRequest } from '../../../lib/api';
+import { supabase } from '../../../lib/supabase';
 import QuickDeskTab from '../../../screens/manage/bookings/QuickDeskTab';
 import ManageClientCardScreen from '../../../screens/manage/clients/ManageClientCardScreen';
 import { clientCardRef, clientKeyForRef } from '../../../screens/manage/clients/clientsData';
+import ManageStaffSlotsScreen from '../../../screens/manageStaff/ManageStaffSlotsScreen';
 import AddToQueueSheet from '../../../screens/queue/AddToQueueSheet';
 import QueueStaffCard from '../../../screens/queue/QueueStaffCard';
 import { createTestQueryClient } from '../../testQueryClient';
@@ -76,7 +78,7 @@ const card = (patch: Record<string, unknown> = {}) => ({
     ...patch,
 });
 const guestCard = (patch: Record<string, unknown> = {}) => card({
-    client: { key: `p:${GUEST_PHONE}`, kind: 'guest', name: 'Айпери', phone: GUEST_PHONE, email: null, firstVisitAt: '2026-03-01T06:00:00Z' },
+    client: { key: `p:${GUEST_PHONE}`, kind: 'guest', name: 'Айпери', phone: GUEST_PHONE, email: null, firstVisitAt: '2026-03-01T06:00:00Z', maskedPhone: '+996 *** 0456' },
     ...patch,
 });
 const openCard = (key: string) => { mockParams = { ...BASE, clientRef: clientCardRef(key) }; };
@@ -86,7 +88,7 @@ describe('merged cards', () => {
         openCard('a:u-1');
         let merged = [{ key: `p:${GUEST_PHONE}`, kind: 'guest', maskedPhone: '+996 *** *** 456', mergedAt: '2026-12-10T08:00:00Z', mergedByName: 'Айгуль' }];
         mockApi((endpoint) => {
-            if (endpoint === '/api/dashboard/clients/unmerge') { merged = []; return { ok: true }; }
+            if (endpoint === '/api/dashboard/clients/unmerge') { merged = []; return { ok: true, rootKey: 'a:u-1' }; }
             return card({ merged });
         });
         wrap(<ManageClientCardScreen />);
@@ -102,6 +104,19 @@ describe('merged cards', () => {
         expect(mockConfirm.mock.calls[0][0].message).toContain('«Айпери»');
         await waitFor(() => expect(screen.queryByTestId('client-merged')).toBeNull(), WAIT);
         expect(mockShowToast).toHaveBeenCalledWith('Карточки разъединены', 'success');
+        // The root is the open card: it is read again, not replaced.
+        expect(mockSetParams).not.toHaveBeenCalled();
+    });
+
+    test('an unmerge answer naming another root switches to it', async () => {
+        openCard('a:u-1');
+        mockApi((endpoint) => (endpoint === '/api/dashboard/clients/unmerge'
+            ? { ok: true, rootKey: 'a:u-9' }
+            : card({ merged: [{ key: `p:${GUEST_PHONE}`, kind: 'guest', maskedPhone: '+996 *** 0456', mergedAt: null, mergedByName: null }] })));
+        wrap(<ManageClientCardScreen />);
+        fireEvent.press(await screen.findByTestId('client-unmerge-0', undefined, WAIT));
+        await waitFor(() => expect(mockSetParams).toHaveBeenCalledTimes(1), WAIT);
+        expect(clientKeyForRef((mockSetParams.mock.calls[0][0] as { clientRef: string }).clientRef)).toBe('a:u-9');
     });
 
     test('a declined confirm sends nothing; a 409 shows the reason', async () => {
@@ -139,7 +154,7 @@ describe('«Возможно, тот же клиент»', () => {
         await waitFor(() => expect(callsTo('/api/dashboard/clients/merge')).toHaveLength(1), WAIT);
         expect(callsTo('/api/dashboard/clients/merge')[0].body).toEqual({ bizId: 'biz-1', sourceKey: `p:${GUEST_PHONE}`, targetKey: 'a:u-7' });
         expect(mockConfirm.mock.calls[0][0].message).toBe(
-            'Карточка «Айпери» (гость) войдёт в карточку «Айпери» (с аккаунтом, +996 *** *** 789). Записи, визиты, пакеты и заметки будут видны в одной карточке. Отменить можно кнопкой «Разъединить».',
+            'Карточка «Айпери» (гость, +996 *** 0456) войдёт в карточку «Айпери» (с аккаунтом, +996 *** *** 789). Записи, визиты, пакеты и заметки будут видны в одной карточке. Отменить можно кнопкой «Разъединить».',
         );
         await waitFor(() => expect(mockSetParams).toHaveBeenCalledTimes(1), WAIT);
         const { clientRef } = mockSetParams.mock.calls[0][0] as { clientRef: string };
@@ -237,6 +252,26 @@ describe('guest data deletion', () => {
         expect(await screen.findByText('Удалить данные можно только у гостя без аккаунта')).toBeTruthy();
     });
 
+    test('future bookings: 409 CLIENT_DELETE_HAS_UPCOMING; wrong digits on the server: 400 CLIENT_DELETE_CONFIRM_MISMATCH', async () => {
+        openCard(`p:${GUEST_PHONE}`);
+        let answer = httpError(409, { error: 'conflict', code: 'CLIENT_DELETE_HAS_UPCOMING', details: { code: 'CLIENT_DELETE_HAS_UPCOMING' } });
+        mockApi((endpoint) => {
+            if (endpoint === '/api/dashboard/clients/delete-guest-data') throw answer;
+            return guestCard();
+        });
+        wrap(<ManageClientCardScreen />);
+        fireEvent.press(await screen.findByTestId('client-delete-data', undefined, WAIT));
+        fireEvent.changeText(await screen.findByTestId('client-delete-digits'), '0456');
+        fireEvent.press(screen.getByTestId('client-delete-submit'));
+        expect(await screen.findByText('У клиента есть будущие записи — сначала отмените их или проведите')).toBeTruthy();
+        expect(screen.queryByTestId('client-delete-result')).toBeNull();
+
+        answer = httpError(400, { error: 'validation', code: 'CLIENT_DELETE_CONFIRM_MISMATCH', details: { code: 'CLIENT_DELETE_CONFIRM_MISMATCH' } });
+        fireEvent.changeText(screen.getByTestId('client-delete-digits'), '0456');
+        fireEvent.press(screen.getByTestId('client-delete-submit'));
+        expect(await screen.findByText('Цифры не совпадают с телефоном клиента')).toBeTruthy();
+    });
+
     test('a deleted client reads «Удалённый клиент», not the stored marker', async () => {
         openCard('a:u-1');
         mockApi(() => card({ client: { key: 'a:u-1', kind: 'account', name: 'Удалённый пользователь', phone: null, email: null, firstVisitAt: null } }));
@@ -250,7 +285,8 @@ const LOOKUP = {
     ok: true,
     items: [
         { key: `p:${GUEST_PHONE}`, kind: 'guest', name: 'Айпери', phone: GUEST_PHONE, email: null, visits: 3, lastVisitAt: '2026-11-27T13:00:00Z', accountId: null },
-        { key: 'a:u-1', kind: 'account', name: 'Айпери К.', phone: '+996555123456', email: 'a@b.kg', visits: 0, lastVisitAt: null, accountId: 'u-1' },
+        { key: 'a:u-1', kind: 'account', name: 'Айпери К.', phone: '+996555123456', email: 'a@b.kg', visits: 0, lastVisitAt: null, accountId: 'u-1', isClient: true },
+        { key: null, isClient: false, kind: 'account', name: 'Новый Клиент', phone: '+996700000000', email: null, visits: 0, lastVisitAt: null, accountId: 'u-5' },
     ],
 };
 
@@ -294,6 +330,19 @@ describe('reception «Из базы»: QuickDesk', () => {
         expect(await screen.findByText('Продать пакет')).toBeTruthy();
         expect(screen.queryByTestId('desk-client-name')).toBeNull();
     });
+
+    test('a platform account that is not a client: no «Открыть карточку», still picked as an account', async () => {
+        mockApi((endpoint) => (endpoint === '/api/dashboard/clients/lookup' ? LOOKUP : { ok: true, data: [] }));
+        wrap(<QuickDeskTab bizId="biz-1" timezone="Asia/Bishkek" options={options as never} staffNotes={new Map()} />);
+        fireEvent.press(await screen.findByText('Из базы', undefined, WAIT));
+        fireEvent.changeText(screen.getByTestId('desk-client-search'), '+996700000000');
+        const row = await screen.findByTestId('desk-client-found-2', undefined, WAIT);
+        expect(within(row).getByText(/Аккаунт Kezek — ещё не ваш клиент/)).toBeTruthy();
+        expect(screen.queryByTestId('desk-client-found-2-card')).toBeNull();
+        expect(screen.getByTestId('desk-client-found-1-card')).toBeTruthy();
+        fireEvent.press(row);
+        expect(await screen.findByText('Продать пакет')).toBeTruthy();
+    });
 });
 
 describe('reception «Из базы»: «Добавить в очередь»', () => {
@@ -335,6 +384,44 @@ describe('reception «Из базы»: «Добавить в очередь»', 
         fireEvent.press(await screen.findByTestId('queue-add-found-1-card', undefined, WAIT));
         expect(onClose).toHaveBeenCalled();
         expect(onOpenCard).toHaveBeenCalledWith('a:u-1');
+    });
+});
+
+describe('reception «Из базы»: a master\'s free slots (ManageStaffSlotsScreen)', () => {
+    test('searches through the lookup, not /api/users/search; a guest fills name + phone; a client opens the card', async () => {
+        mockParams = { bizId: 'biz-1', staffId: 'staff-1', staffName: 'Азамат', tz: 'Asia/Bishkek' };
+        const from = supabase.from as jest.Mock;
+        from.mockImplementation((table: string) => {
+            const builder: Record<string, jest.Mock> & { then?: unknown } = {} as never;
+            for (const method of ['select', 'eq', 'order', 'in']) builder[method] = jest.fn(() => builder);
+            const data = table === 'branches'
+                ? [{ id: 'br-1', name: 'Центр', is_active: true }]
+                : [{ id: 'svc-1', name_ru: 'Стрижка', duration_min: 30, branch_id: 'br-1', active: true }];
+            builder.then = (resolve: (value: unknown) => void) => resolve({ data, error: null });
+            return builder;
+        });
+        (supabase.rpc as jest.Mock).mockResolvedValue({ data: [{ staff_id: 'staff-1', branch_id: 'br-1', start_at: '2030-01-01T05:00:00Z', end_at: '2030-01-01T05:30:00Z' }], error: null });
+        mockApi((endpoint) => (endpoint === '/api/dashboard/clients/lookup' ? LOOKUP : { ok: true }));
+        wrap(<ManageStaffSlotsScreen />);
+
+        fireEvent.press(await screen.findByText('Центр', undefined, WAIT));
+        fireEvent.press(await screen.findByTestId('slots-service-svc-1', undefined, WAIT));
+        fireEvent.press(await screen.findByText(/–/, undefined, WAIT));
+        fireEvent.press(await screen.findByText('Существующий', undefined, WAIT));
+        fireEvent.changeText(screen.getByPlaceholderText('Поиск: +996..., email, ФИО'), 'Айпери');
+        const guest = await screen.findByTestId('slots-client-found-0', undefined, WAIT);
+        expect(callsTo('/api/dashboard/clients/lookup')[0].body).toEqual({ bizId: 'biz-1', q: 'Айпери' });
+        expect(calls.some((call) => call.endpoint === '/api/users/search')).toBe(false);
+        expect(screen.getByTestId('slots-client-found-0-guest')).toBeTruthy();
+        expect(screen.queryByTestId('slots-client-found-2-card')).toBeNull();
+
+        fireEvent.press(screen.getByTestId('slots-client-found-1-card'));
+        expect(clientKeyForRef((mockNavigate.mock.calls[0][1] as { clientRef: string }).clientRef)).toBe('a:u-1');
+
+        fireEvent.press(guest);
+        expect(await screen.findByText('Гость из базы: имя и телефон заполнены, запись будет гостевой.')).toBeTruthy();
+        expect(screen.getByDisplayValue(GUEST_PHONE)).toBeTruthy();
+        expect(screen.getByDisplayValue('Айпери')).toBeTruthy();
     });
 });
 

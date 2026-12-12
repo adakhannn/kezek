@@ -152,11 +152,13 @@ export const clientCardKy: Record<keyof typeof clientCardRu, string> = {
     'clientCard.deleteData.count.notes.few': '{count} эскертме өчүрүлдү',
     'clientCard.deleteData.count.notes.many': '{count} эскертме өчүрүлдү',
     'clientCard.deleteData.error.notGuest': 'Маалыматты аккаунту жок конокто гана өчүрсө болот',
+    'clientCard.deleteData.error.hasUpcoming': 'Кардардын келечектеги жазылуулары бар — адегенде аларды жокко чыгарыңыз же өткөрүңүз',
     'clientCard.deleteData.error.mismatch': 'Цифралар кардардын телефону менен дал келбейт',
     'clientCard.deleteData.error.forbidden': 'Маалыматты ээси, администратор жана менеджер өчүрө алат',
     'clientCard.deleteData.error.notFound': 'Карта табылган жок — балким, маалымат өчүрүлгөн',
     'clientCard.deleteData.error.failed': 'Маалыматты өчүрүү мүмкүн болгон жок. Кайра аракет кылыңыз.',
     'clientCard.lookup.openCard': 'Картаны ачуу',
     'clientCard.lookup.openCardA11y': '{name} кардарынын картасын ачуу',
+    'clientCard.lookup.notClient': 'Kezek аккаунту — азырынча сиздин кардар эмес',
     'clientCard.lookup.guestPicked': 'Базадагы конок: аты жана телефону толтурулду, жазылуу коноктуку болот.',
 };

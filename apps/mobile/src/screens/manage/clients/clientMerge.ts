@@ -13,7 +13,12 @@ export type MergedCard = { key: string; kind: ClientKind; maskedPhone: string | 
 export type MergeSuggestion = { key: string; kind: ClientKind; name: string | null; maskedPhone: string | null; visits: number; lastVisitAt: string | null };
 export type GuestDataDeleted = { bookings: number; reviews: number; queue: number; notes: number };
 export type LookupClient = {
-    key: string;
+    /** A stable row id: the card key, or «new:<account>» for a platform account that is not a client yet. */
+    id: string;
+    /** The card key; null for a platform account that is not a client of this business (no card). */
+    key: string | null;
+    /** false: a platform account found by the exact confirmed phone / e-mail typed, not a client yet. */
+    isClient: boolean;
     kind: ClientKind;
     name: string | null;
     phone: string | null;
@@ -56,14 +61,20 @@ export function parseLookup(raw: unknown): LookupClient[] {
     const seen = new Set<string>();
     return list(payload(raw).items).filter(isRecord).flatMap((item): LookupClient[] => {
         const key = str(item.key);
-        if (!key || seen.has(key)) return [];
-        seen.add(key);
-        const kind = kindOf(item.kind);
-        const accountId = str(item.accountId) ?? (key.startsWith('a:') ? key.slice(2) : null);
-        // An account result the desk cannot book (no account id) is useless here.
+        // An older server sends no isClient: every item with a key was a client.
+        const isClient = key !== null && item.isClient !== false;
+        const kind = isClient ? kindOf(item.kind) : 'account';
+        const accountId = str(item.accountId) ?? (key?.startsWith('a:') ? key.slice(2) : null);
+        // A guest needs its card key; an account result the desk cannot book (no account id) is useless here.
+        if (kind === 'guest' && !key) return [];
         if (kind === 'account' && !accountId) return [];
+        const id = isClient && key ? key : `new:${accountId}`;
+        if (seen.has(id)) return [];
+        seen.add(id);
         return [{
-            key,
+            id,
+            key: isClient ? key : null,
+            isClient,
             kind,
             name: str(item.name),
             phone: str(item.phone),
@@ -107,9 +118,10 @@ export async function mergeClientCards(input: { bizId: string; sourceKey: string
     return str(payload(raw).rootKey) ?? input.targetKey;
 }
 
-/** Splits a merged card (`key` is the merged source) off its root again. */
-export async function unmergeClientCard(input: { bizId: string; key: string }): Promise<void> {
-    await post('/api/dashboard/clients/unmerge', { bizId: input.bizId, key: input.key });
+/** Splits a merged card (`key` is the merged source) off its root again; resolves with the root's key (null from an older server). */
+export async function unmergeClientCard(input: { bizId: string; key: string }): Promise<string | null> {
+    const raw = await post('/api/dashboard/clients/unmerge', { bizId: input.bizId, key: input.key });
+    return str(payload(raw).rootKey);
 }
 
 export async function deleteGuestData(input: { bizId: string; key: string; confirmLast4: string }): Promise<GuestDataDeleted> {
@@ -143,7 +155,7 @@ const REASONS: readonly MergeInvalidReason[] = ['same_card', 'account_pair', 'so
 
 export type CardActionFailure =
     | { kind: 'invalid'; reason: MergeInvalidReason | null }
-    | { kind: 'forbidden' | 'notGuest' | 'confirmMismatch' | 'notFound' | 'network' | 'failed' };
+    | { kind: 'forbidden' | 'notGuest' | 'hasUpcoming' | 'confirmMismatch' | 'notFound' | 'network' | 'failed' };
 
 function errorCodes(error: unknown): string {
     if (!isRecord(error)) return '';
@@ -157,11 +169,13 @@ function errorCodes(error: unknown): string {
 export function cardActionFailure(error: unknown): CardActionFailure {
     const status = getApiErrorStatus(error);
     const codes = errorCodes(error);
+    // The deletion's own codes first: some of them come as 409 too.
+    if (/CLIENT_DELETE_HAS_UPCOMING/.test(codes)) return { kind: 'hasUpcoming' };
+    if (/CLIENT_DELETE_NOT_GUEST/.test(codes)) return { kind: 'notGuest' };
+    if (/CLIENT_DELETE_CONFIRM_MISMATCH|CONFIRM/.test(codes)) return { kind: 'confirmMismatch' };
     if (status === 409 || /CLIENT_MERGE_INVALID/.test(codes)) {
         return { kind: 'invalid', reason: REASONS.find((reason) => codes.includes(reason)) ?? null };
     }
-    if (/CLIENT_DELETE_NOT_GUEST/.test(codes)) return { kind: 'notGuest' };
-    if (/CONFIRM/.test(codes)) return { kind: 'confirmMismatch' };
     if (status === 403 || /FORBIDDEN/.test(codes)) return { kind: 'forbidden' };
     if (status === 404 || /NOT_FOUND/.test(codes)) return { kind: 'notFound' };
     if (status === undefined) return { kind: 'network' };
@@ -192,6 +206,7 @@ export function mergeFailureText(failure: CardActionFailure): MobileI18nKey {
 export function deleteFailureText(failure: CardActionFailure, status?: number): MobileI18nKey {
     switch (failure.kind) {
         case 'notGuest': return 'clientCard.deleteData.error.notGuest';
+        case 'hasUpcoming': return 'clientCard.deleteData.error.hasUpcoming';
         case 'confirmMismatch': return 'clientCard.deleteData.error.mismatch';
         case 'forbidden': return 'clientCard.deleteData.error.forbidden';
         case 'notFound': return 'clientCard.deleteData.error.notFound';

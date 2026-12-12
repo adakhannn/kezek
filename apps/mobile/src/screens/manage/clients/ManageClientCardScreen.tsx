@@ -204,7 +204,17 @@ export default function ManageClientCardScreen() {
                 onMerged={(rootKey) => navigation.setParams({ clientRef: clientCardRef(rootKey) })}
             />
 
-            <MergedCardsSection bizId={params.bizId} card={card} timeZone={tz} offline={isOffline} onChanged={() => query.refetch()} />
+            <MergedCardsSection
+                bizId={params.bizId}
+                card={card}
+                timeZone={tz}
+                offline={isOffline}
+                // The root card is read again (invalidated); a different root from the server is shown instead.
+                onChanged={(rootKey) => {
+                    if (rootKey && rootKey !== card.client.key) navigation.setParams({ clientRef: clientCardRef(rootKey) });
+                    else return query.refetch();
+                }}
+            />
 
             {card.packages.length > 0 ? (
                 <Section title={t('clientCard.packages.title')}>

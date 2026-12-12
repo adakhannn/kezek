@@ -152,11 +152,13 @@ export const clientCardEn: Record<keyof typeof clientCardRu, string> = {
     'clientCard.deleteData.count.notes.few': '{count} notes deleted',
     'clientCard.deleteData.count.notes.many': '{count} notes deleted',
     'clientCard.deleteData.error.notGuest': 'Only a guest without an account can have their data deleted here',
+    'clientCard.deleteData.error.hasUpcoming': 'The client has upcoming bookings — cancel or complete them first',
     'clientCard.deleteData.error.mismatch': 'The digits do not match the client\'s phone',
     'clientCard.deleteData.error.forbidden': 'Only the owner, admins and managers can delete data',
     'clientCard.deleteData.error.notFound': 'Card not found — the data may already be deleted',
     'clientCard.deleteData.error.failed': 'Could not delete the data. Please try again.',
     'clientCard.lookup.openCard': 'Open card',
     'clientCard.lookup.openCardA11y': 'Open the card of {name}',
+    'clientCard.lookup.notClient': 'Kezek account — not your client yet',
     'clientCard.lookup.guestPicked': 'A guest from your clients: the name and phone are filled in, the booking stays a guest booking.',
 };

@@ -54,8 +54,8 @@ type CardProps = {
     card: ClientCard;
     timeZone: string | null | undefined;
     offline: boolean;
-    /** Re-read the card after an unmerge. */
-    onChanged: () => Promise<unknown>;
+    /** After an unmerge: the root card's key from the server (null from an older one). */
+    onChanged: (rootKey: string | null) => Promise<unknown> | void;
 };
 
 /** «Склеенные карточки»: the guest cards merged into this one, each with «Разъединить» (confirmed). */
@@ -66,10 +66,10 @@ export function MergedCardsSection({ bizId, card, timeZone, offline, onChanged }
     const queryClient = useQueryClient();
     const unmerge = useMutation({
         mutationFn: (key: string) => unmergeClientCard({ bizId, key }),
-        onSuccess: async () => {
+        onSuccess: async (rootKey) => {
             showToast(t('clientCard.merged.done'), 'success');
             await invalidateClientViews(queryClient);
-            await onChanged().catch(() => null);
+            await Promise.resolve(onChanged(rootKey)).catch(() => null);
         },
         onError: (error) => showToast(t(mergeFailureText(cardActionFailure(error))), 'error'),
     });
@@ -140,7 +140,7 @@ export function MergeSuggestionsSection({ bizId, card, timeZone, offline, onMerg
     const ask = async (item: MergeSuggestion) => {
         const direction = mergeDirection(current, item);
         if (!direction) return;
-        const here = cardLabel({ name: card.client.name, kind: card.client.kind }, t);
+        const here = cardLabel({ name: card.client.name, kind: card.client.kind, maskedPhone: card.client.maskedPhone }, t);
         const there = cardLabel(item, t);
         const sourceIsHere = direction.sourceKey === current.key;
         const accepted = await confirm({
