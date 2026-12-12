@@ -89,6 +89,7 @@
 - Пока бизнес не одобрен, клиенты не могут к нему записаться.
 - Бизнес отвечает за то, чтобы каталог, цены, расписание, адреса и контакты были верными.
 - Бизнес получает данные клиентов только для записи и обслуживания. Использовать их для рассылок без согласия клиента нельзя.
+- Бизнес может вести заметки о клиентах. Клиент их не видит, другие салоны — тоже. Записывать в заметки сведения о здоровье (аллергии, диагнозы, лекарства) нельзя. Все правки заметок попадают в журнал, который видит владелец бизнеса. Когда клиент удаляет аккаунт, заметки о нём удаляются.
 - Бизнес сам добавляет мастеров и приглашает их. Бизнес отвечает за законность обработки данных своих мастеров.
 - Подробные условия для бизнеса — в [ДОГОВОР С БИЗНЕСОМ].
 
@@ -97,6 +98,7 @@
 - Мастера добавляет бизнес или мастер подаёт заявку в бизнес, и бизнес её одобряет.
 - Бизнес видит ваши записи, смены, выручку и выплаты по сменам.
 - Ваше фото и имя видны на странице салона.
+- Вы можете вести заметки о клиентах, которые записывались к вам, по правилам раздела 9. Ваши правки видит владелец бизнеса в журнале заметок.
 - Отношения мастера с салоном (оплата, график, увольнение) регулируются между ними. Kezek в них не участвует.
 
 ### 11. Что запрещено
@@ -215,6 +217,7 @@
 - Бизнес макулдана электе кардарлар ага жазыла алышпайт.
 - Каталог, баалар, график, даректер жана байланыштар туура болушу үчүн бизнес жооп берет.
 - Бизнес кардарлардын маалыматын жазылуу жана тейлөө үчүн гана алат. Кардардын макулдугусуз аларды жарнамалык билдирүүлөргө колдонууга болбойт.
+- Бизнес кардарлар жөнүндө эскертүүлөрдү (заметкаларды) жүргүзө алат. Кардар аларды көрбөйт, башка салондор да көрбөйт. Эскертүүлөргө ден соолук тууралуу маалыматты (аллергия, диагноз, дары-дармек) жазууга болбойт. Эскертүүлөрдүн бардык өзгөртүүлөрү журналга түшөт, аны бизнестин ээси көрөт. Кардар аккаунтун өчүргөндө, ал жөнүндө эскертүүлөр өчүрүлөт.
 - Бизнес чеберлерди өзү кошот жана чакырат. Өз чеберлеринин маалыматын мыйзамдуу иштетүү үчүн бизнес жооп берет.
 - Бизнес үчүн толук шарттар — [ДОГОВОР С БИЗНЕСОМ].
 
@@ -223,6 +226,7 @@
 - Чеберди бизнес кошот же чебер бизнеске арыз берет, бизнес аны макулдайт.
 - Бизнес сиздин жазылууларыңызды, сменаларыңызды, сменалар боюнча кирешеңизди жана төлөмдөрүңүздү көрөт.
 - Сүрөтүңүз жана атыңыз салондун барагында көрүнөт.
+- Өзүңүзгө жазылган кардарлар жөнүндө 9-бөлүмдүн эрежелери боюнча эскертүүлөрдү жүргүзө аласыз. Өзгөртүүлөрүңүздү бизнестин ээси эскертүүлөр журналында көрөт.
 - Чебер менен салондун мамилеси (төлөм, график, жумуштан кетүү) алардын ортосунда жөнгө салынат. Kezek ага катышпайт.
 
 ### 11. Эмнеге тыюу салынат
@@ -339,6 +343,7 @@ After the visit starts, the salon marks it "Completed" or "No-show". Kezek does 
 - Clients cannot book with a business until it is approved.
 - The business is responsible for an accurate catalog, prices, schedule, addresses and contacts.
 - The business receives client data only for booking and service. It may not use it for marketing messages without the client's consent.
+- The business can keep notes about clients. Clients cannot see them, and neither can other salons. Notes must not contain health information (allergies, diagnoses, medication). Every change to a note is logged, and the business owner can see the log. When a client deletes their account, the notes about them are deleted.
 - The business adds and invites its staff. The business is responsible for processing its staff's data lawfully.
 - Full terms for businesses: [ДОГОВОР С БИЗНЕСОМ].
 
@@ -347,6 +352,7 @@ After the visit starts, the salon marks it "Completed" or "No-show". Kezek does 
 - A business adds you, or you apply to a business and it approves you.
 - The business sees your bookings, shifts, shift revenue and pay.
 - Your photo and name are shown on the salon page.
+- You can keep notes about clients who booked with you, under the rules in section 9. The business owner sees your changes in the note log.
 - Your relationship with the salon (pay, schedule, leaving) is between you and the salon. Kezek is not part of it.
 
 ### 11. What is not allowed
