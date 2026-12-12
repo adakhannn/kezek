@@ -487,6 +487,186 @@
       "strict": false,
       "volatility": "v"
     },
+    "private.client_card_access(uuid,text,boolean)": {
+      "arguments": "p_biz_id uuid, p_key text, p_manager_only boolean, OUT o_role text, OUT o_staff_ids uuid[], OUT o_account uuid, OUT o_phone text, OUT o_canonical text, OUT o_ids uuid[]",
+      "body": "dd319de268dad3c3534ab4aa45e89fbd",
+      "config": [
+        "search_path=pg_catalog, public"
+      ],
+      "definer": false,
+      "execute": {
+        "anon": false,
+        "authenticated": false,
+        "public": false,
+        "service_role": false
+      },
+      "kind": "f",
+      "language": "plpgsql",
+      "owner": "postgres",
+      "result": "record",
+      "strict": false,
+      "volatility": "s"
+    },
+    "private.client_card_anonymize(uuid[])": {
+      "arguments": "p_card_ids uuid[]",
+      "body": "257996d70816b57744a3f1d329723d26",
+      "config": [
+        "search_path=pg_catalog, public"
+      ],
+      "definer": false,
+      "execute": {
+        "anon": false,
+        "authenticated": false,
+        "public": false,
+        "service_role": false
+      },
+      "kind": "f",
+      "language": "plpgsql",
+      "owner": "postgres",
+      "result": "integer",
+      "strict": false,
+      "volatility": "v"
+    },
+    "private.client_card_audit_guard()": {
+      "arguments": "",
+      "body": "6fa4b1bf476e4af4a0bba69360d7143b",
+      "config": [
+        "search_path=pg_catalog, public"
+      ],
+      "definer": false,
+      "execute": {
+        "anon": false,
+        "authenticated": false,
+        "public": false,
+        "service_role": false
+      },
+      "kind": "f",
+      "language": "plpgsql",
+      "owner": "postgres",
+      "result": "trigger",
+      "strict": false,
+      "volatility": "v"
+    },
+    "private.client_card_forget_account(uuid)": {
+      "arguments": "p_user_id uuid",
+      "body": "f2af40086c2150e7f4a660fd3ca79d6b",
+      "config": [
+        "search_path=pg_catalog, public"
+      ],
+      "definer": false,
+      "execute": {
+        "anon": false,
+        "authenticated": false,
+        "public": false,
+        "service_role": false
+      },
+      "kind": "f",
+      "language": "plpgsql",
+      "owner": "postgres",
+      "result": "integer",
+      "strict": false,
+      "volatility": "v"
+    },
+    "private.client_card_forget_lapsed_guests()": {
+      "arguments": "",
+      "body": "a84e29ef138c50f74054aaf591132bae",
+      "config": [
+        "search_path=pg_catalog, public"
+      ],
+      "definer": false,
+      "execute": {
+        "anon": false,
+        "authenticated": false,
+        "public": false,
+        "service_role": false
+      },
+      "kind": "f",
+      "language": "sql",
+      "owner": "postgres",
+      "result": "integer",
+      "strict": false,
+      "volatility": "v"
+    },
+    "private.client_card_note_json(public.business_client_notes,uuid,boolean)": {
+      "arguments": "p_note public.business_client_notes, p_actor uuid, p_manager boolean",
+      "body": "5c76e18812c5cb09643595ac5420b86e",
+      "config": [
+        "search_path=pg_catalog, public"
+      ],
+      "definer": false,
+      "execute": {
+        "anon": false,
+        "authenticated": false,
+        "public": false,
+        "service_role": false
+      },
+      "kind": "f",
+      "language": "sql",
+      "owner": "postgres",
+      "result": "jsonb",
+      "strict": false,
+      "volatility": "s"
+    },
+    "private.client_card_resolve(uuid,text)": {
+      "arguments": "p_biz_id uuid, p_key text, OUT o_account uuid, OUT o_phone text, OUT o_canonical text, OUT o_ids uuid[]",
+      "body": "10c2e8cb57e095c67ca506074116bf89",
+      "config": [
+        "search_path=pg_catalog, public"
+      ],
+      "definer": false,
+      "execute": {
+        "anon": false,
+        "authenticated": false,
+        "public": false,
+        "service_role": false
+      },
+      "kind": "f",
+      "language": "plpgsql",
+      "owner": "postgres",
+      "result": "record",
+      "strict": false,
+      "volatility": "s"
+    },
+    "private.client_card_rows(uuid,uuid,text)": {
+      "arguments": "p_biz_id uuid, p_account uuid, p_phone text",
+      "body": "c1646fe3f9bd348bb7c8eeeb89af415c",
+      "config": [
+        "search_path=pg_catalog, public"
+      ],
+      "definer": false,
+      "execute": {
+        "anon": false,
+        "authenticated": false,
+        "public": false,
+        "service_role": false
+      },
+      "kind": "f",
+      "language": "sql",
+      "owner": "postgres",
+      "result": "uuid[]",
+      "strict": false,
+      "volatility": "s"
+    },
+    "private.client_card_staff_ids(uuid,uuid)": {
+      "arguments": "p_biz_id uuid, p_actor uuid",
+      "body": "43b6103046020376513815944a92faa0",
+      "config": [
+        "search_path=pg_catalog, public"
+      ],
+      "definer": false,
+      "execute": {
+        "anon": false,
+        "authenticated": false,
+        "public": false,
+        "service_role": false
+      },
+      "kind": "f",
+      "language": "sql",
+      "owner": "postgres",
+      "result": "uuid[]",
+      "strict": false,
+      "volatility": "s"
+    },
     "private.client_visit_packages_snapshot_terms()": {
       "arguments": "",
       "body": "63c956504a950467ddf16cb5bcb58093",
@@ -3191,7 +3371,7 @@
     },
     "public.anonymize_old_bookings_pii(integer)": {
       "arguments": "p_older_than_days integer DEFAULT 2555",
-      "body": "01e36f34cfa1d9017280f6d85d9dea07",
+      "body": "684cf5c0020cfee3198cc347a54ea6ae",
       "config": [
         "search_path=public"
       ],
@@ -3630,9 +3810,109 @@
       "strict": false,
       "volatility": "v"
     },
+    "public.business_client_audit_page(uuid,text,integer,integer)": {
+      "arguments": "p_biz_id uuid, p_key text, p_limit integer DEFAULT 50, p_offset integer DEFAULT 0",
+      "body": "b6f1bb8c76616b82e7983852506f4872",
+      "config": [
+        "search_path=pg_catalog, public"
+      ],
+      "definer": true,
+      "execute": {
+        "anon": false,
+        "authenticated": true,
+        "public": false,
+        "service_role": true
+      },
+      "kind": "f",
+      "language": "plpgsql",
+      "owner": "postgres",
+      "result": "jsonb",
+      "strict": false,
+      "volatility": "s"
+    },
     "public.business_client_card(uuid,text,integer,integer,text)": {
       "arguments": "p_biz_id uuid, p_key text, p_history_limit integer DEFAULT 50, p_history_offset integer DEFAULT 0, p_locale text DEFAULT 'ru'::text",
-      "body": "a2190b101affa11f6ae4b3c0e992220e",
+      "body": "0a5a6451911c7bf8bcfaa3c49c6bb419",
+      "config": [
+        "search_path=pg_catalog, public"
+      ],
+      "definer": true,
+      "execute": {
+        "anon": false,
+        "authenticated": true,
+        "public": false,
+        "service_role": true
+      },
+      "kind": "f",
+      "language": "plpgsql",
+      "owner": "postgres",
+      "result": "jsonb",
+      "strict": false,
+      "volatility": "s"
+    },
+    "public.business_client_note_create(uuid,text,text,boolean,uuid)": {
+      "arguments": "p_biz_id uuid, p_key text, p_body text, p_pinned boolean DEFAULT false, p_booking_id uuid DEFAULT NULL::uuid",
+      "body": "a9a83d6f19802f391214950dcceb7a50",
+      "config": [
+        "search_path=pg_catalog, public"
+      ],
+      "definer": true,
+      "execute": {
+        "anon": false,
+        "authenticated": true,
+        "public": false,
+        "service_role": true
+      },
+      "kind": "f",
+      "language": "plpgsql",
+      "owner": "postgres",
+      "result": "jsonb",
+      "strict": false,
+      "volatility": "v"
+    },
+    "public.business_client_note_delete(uuid,uuid)": {
+      "arguments": "p_biz_id uuid, p_note_id uuid",
+      "body": "1c8399e2872ccf973fe8f28eb46a9234",
+      "config": [
+        "search_path=pg_catalog, public"
+      ],
+      "definer": true,
+      "execute": {
+        "anon": false,
+        "authenticated": true,
+        "public": false,
+        "service_role": true
+      },
+      "kind": "f",
+      "language": "plpgsql",
+      "owner": "postgres",
+      "result": "jsonb",
+      "strict": false,
+      "volatility": "v"
+    },
+    "public.business_client_note_update(uuid,uuid,text,boolean,timestamp with time zone)": {
+      "arguments": "p_biz_id uuid, p_note_id uuid, p_body text, p_pinned boolean, p_expected_updated_at timestamp with time zone",
+      "body": "d649bd74d0ebe2a82ef5eee08bddc35b",
+      "config": [
+        "search_path=pg_catalog, public"
+      ],
+      "definer": true,
+      "execute": {
+        "anon": false,
+        "authenticated": true,
+        "public": false,
+        "service_role": true
+      },
+      "kind": "f",
+      "language": "plpgsql",
+      "owner": "postgres",
+      "result": "jsonb",
+      "strict": false,
+      "volatility": "v"
+    },
+    "public.business_client_pinned(uuid,uuid[])": {
+      "arguments": "p_biz_id uuid, p_booking_ids uuid[]",
+      "body": "7b651ae6199caea3959e5306fd037170",
       "config": [
         "search_path=pg_catalog, public"
       ],
@@ -5301,7 +5581,7 @@
     },
     "public.finalize_due_account_deletions(integer)": {
       "arguments": "batch_limit integer DEFAULT 50",
-      "body": "f93c659bf764ec9cc51d570d78f5f509",
+      "body": "a73318b93c3765ce6d83e860685ef0e2",
       "config": [
         "search_path=public, auth"
       ],

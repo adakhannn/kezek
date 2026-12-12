@@ -1556,6 +1556,217 @@ export type Database = {
                     }
                 ];
             };
+            "business_client_audit": {
+                Row: {
+                    "action": string;
+                    "actor_user_id": string | null;
+                    "after_body": string | null;
+                    "after_pinned": boolean | null;
+                    "at": string;
+                    "before_body": string | null;
+                    "before_pinned": boolean | null;
+                    "biz_id": string;
+                    "business_client_id": string;
+                    "id": string;
+                    "note_id": string | null;
+                };
+                ComputedFields: never;
+                Insert: {
+                    "action": string;
+                    "actor_user_id"?: string | null;
+                    "after_body"?: string | null;
+                    "after_pinned"?: boolean | null;
+                    "at"?: string;
+                    "before_body"?: string | null;
+                    "before_pinned"?: boolean | null;
+                    "biz_id": string;
+                    "business_client_id": string;
+                    "id"?: string;
+                    "note_id"?: string | null;
+                };
+                Update: {
+                    "action"?: string;
+                    "actor_user_id"?: string | null;
+                    "after_body"?: string | null;
+                    "after_pinned"?: boolean | null;
+                    "at"?: string;
+                    "before_body"?: string | null;
+                    "before_pinned"?: boolean | null;
+                    "biz_id"?: string;
+                    "business_client_id"?: string;
+                    "id"?: string;
+                    "note_id"?: string | null;
+                };
+                Relationships: [
+                    {
+                        foreignKeyName: "business_client_audit_biz_id_fkey";
+                        columns: [
+                            "biz_id"
+                        ];
+                        isOneToOne: false;
+                        referencedRelation: "businesses";
+                        referencedColumns: [
+                            "id"
+                        ];
+                    },
+                    {
+                        foreignKeyName: "business_client_audit_business_client_id_fkey";
+                        columns: [
+                            "business_client_id"
+                        ];
+                        isOneToOne: false;
+                        referencedRelation: "business_clients";
+                        referencedColumns: [
+                            "id"
+                        ];
+                    }
+                ];
+            };
+            "business_client_notes": {
+                Row: {
+                    "author_staff_id": string | null;
+                    "author_user_id": string;
+                    "biz_id": string;
+                    "body": string;
+                    "booking_id": string | null;
+                    "business_client_id": string;
+                    "created_at": string;
+                    "deleted_at": string | null;
+                    "deleted_by": string | null;
+                    "id": string;
+                    "pinned": boolean;
+                    "updated_at": string;
+                };
+                ComputedFields: never;
+                Insert: {
+                    "author_staff_id"?: string | null;
+                    "author_user_id": string;
+                    "biz_id": string;
+                    "body": string;
+                    "booking_id"?: string | null;
+                    "business_client_id": string;
+                    "created_at"?: string;
+                    "deleted_at"?: string | null;
+                    "deleted_by"?: string | null;
+                    "id"?: string;
+                    "pinned"?: boolean;
+                    "updated_at"?: string;
+                };
+                Update: {
+                    "author_staff_id"?: string | null;
+                    "author_user_id"?: string;
+                    "biz_id"?: string;
+                    "body"?: string;
+                    "booking_id"?: string | null;
+                    "business_client_id"?: string;
+                    "created_at"?: string;
+                    "deleted_at"?: string | null;
+                    "deleted_by"?: string | null;
+                    "id"?: string;
+                    "pinned"?: boolean;
+                    "updated_at"?: string;
+                };
+                Relationships: [
+                    {
+                        foreignKeyName: "business_client_notes_author_staff_id_fkey";
+                        columns: [
+                            "author_staff_id"
+                        ];
+                        isOneToOne: false;
+                        referencedRelation: "staff";
+                        referencedColumns: [
+                            "id"
+                        ];
+                    },
+                    {
+                        foreignKeyName: "business_client_notes_biz_id_fkey";
+                        columns: [
+                            "biz_id"
+                        ];
+                        isOneToOne: false;
+                        referencedRelation: "businesses";
+                        referencedColumns: [
+                            "id"
+                        ];
+                    },
+                    {
+                        foreignKeyName: "business_client_notes_booking_id_fkey";
+                        columns: [
+                            "booking_id"
+                        ];
+                        isOneToOne: false;
+                        referencedRelation: "bookings";
+                        referencedColumns: [
+                            "id"
+                        ];
+                    },
+                    {
+                        foreignKeyName: "business_client_notes_business_client_id_fkey";
+                        columns: [
+                            "business_client_id"
+                        ];
+                        isOneToOne: false;
+                        referencedRelation: "business_clients";
+                        referencedColumns: [
+                            "id"
+                        ];
+                    }
+                ];
+            };
+            "business_clients": {
+                Row: {
+                    "anonymized_at": string | null;
+                    "biz_id": string;
+                    "client_id": string | null;
+                    "created_at": string;
+                    "created_by": string | null;
+                    "id": string;
+                    "phone_e164": string | null;
+                };
+                ComputedFields: never;
+                Insert: {
+                    "anonymized_at"?: string | null;
+                    "biz_id": string;
+                    "client_id"?: string | null;
+                    "created_at"?: string;
+                    "created_by"?: string | null;
+                    "id"?: string;
+                    "phone_e164"?: string | null;
+                };
+                Update: {
+                    "anonymized_at"?: string | null;
+                    "biz_id"?: string;
+                    "client_id"?: string | null;
+                    "created_at"?: string;
+                    "created_by"?: string | null;
+                    "id"?: string;
+                    "phone_e164"?: string | null;
+                };
+                Relationships: [
+                    {
+                        foreignKeyName: "business_clients_biz_id_fkey";
+                        columns: [
+                            "biz_id"
+                        ];
+                        isOneToOne: false;
+                        referencedRelation: "businesses";
+                        referencedColumns: [
+                            "id"
+                        ];
+                    },
+                    {
+                        foreignKeyName: "business_clients_client_id_fkey";
+                        columns: [
+                            "client_id"
+                        ];
+                        isOneToOne: false;
+                        referencedRelation: "auth_users_view";
+                        referencedColumns: [
+                            "id"
+                        ];
+                    }
+                ];
+            };
             "business_creation_audit_log": {
                 Row: {
                     "actor_user_id": string | null;
@@ -7926,6 +8137,15 @@ export type Database = {
                 };
                 Returns: boolean;
             };
+            "business_client_audit_page": {
+                Args: {
+                    "p_biz_id": string;
+                    "p_key": string;
+                    "p_limit"?: number;
+                    "p_offset"?: number;
+                };
+                Returns: Json;
+            };
             "business_client_card": {
                 Args: {
                     "p_biz_id": string;
@@ -7933,6 +8153,40 @@ export type Database = {
                     "p_history_offset"?: number;
                     "p_key": string;
                     "p_locale"?: string;
+                };
+                Returns: Json;
+            };
+            "business_client_note_create": {
+                Args: {
+                    "p_biz_id": string;
+                    "p_body": string;
+                    "p_booking_id"?: string;
+                    "p_key": string;
+                    "p_pinned"?: boolean;
+                };
+                Returns: Json;
+            };
+            "business_client_note_delete": {
+                Args: {
+                    "p_biz_id": string;
+                    "p_note_id": string;
+                };
+                Returns: Json;
+            };
+            "business_client_note_update": {
+                Args: {
+                    "p_biz_id": string;
+                    "p_body": string;
+                    "p_expected_updated_at": string;
+                    "p_note_id": string;
+                    "p_pinned": boolean;
+                };
+                Returns: Json;
+            };
+            "business_client_pinned": {
+                Args: {
+                    "p_biz_id": string;
+                    "p_booking_ids": (string)[];
                 };
                 Returns: Json;
             };

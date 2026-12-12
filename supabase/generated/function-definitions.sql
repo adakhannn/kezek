@@ -527,6 +527,283 @@ end;
 $function$
 ;
 
+-- signature: private.client_card_access(uuid,text,boolean)
+CREATE OR REPLACE FUNCTION private.client_card_access(p_biz_id uuid, p_key text, p_manager_only boolean, OUT o_role text, OUT o_staff_ids uuid[], OUT o_account uuid, OUT o_phone text, OUT o_canonical text, OUT o_ids uuid[])
+ RETURNS record
+ LANGUAGE plpgsql
+ STABLE
+ SET search_path TO 'pg_catalog', 'public'
+AS $function$
+declare
+    v_actor uuid := auth.uid();
+begin
+    if p_biz_id is null then
+        raise exception 'CLIENT_CARD_FORBIDDEN' using errcode = '42501';
+    end if;
+    o_staff_ids := private.client_card_staff_ids(p_biz_id, v_actor);
+    if coalesce(auth.role(), '') = 'service_role' or coalesce(public.finance_can_manage_business(v_actor, p_biz_id), false) then
+        o_role := 'manager';
+    elsif not coalesce(p_manager_only, false) and cardinality(o_staff_ids) > 0 then
+        o_role := 'staff';
+    else
+        raise exception 'CLIENT_CARD_FORBIDDEN' using errcode = '42501';
+    end if;
+
+    if o_role = 'manager' then
+        select r.o_account, r.o_phone, r.o_canonical, r.o_ids
+          into o_account, o_phone, o_canonical, o_ids
+          from private.client_card_resolve(p_biz_id, p_key) r;
+        return;
+    end if;
+
+    begin
+        select r.o_account, r.o_phone, r.o_canonical, r.o_ids
+          into o_account, o_phone, o_canonical, o_ids
+          from private.client_card_resolve(p_biz_id, p_key) r;
+    exception when sqlstate 'P0002' then
+        raise exception 'CLIENT_CARD_FORBIDDEN' using errcode = '42501';
+    end;
+    if not exists (select 1 from public.bookings b
+                    where b.id = any (o_ids) and b.staff_id = any (o_staff_ids) and b.status <> 'hold') then
+        raise exception 'CLIENT_CARD_FORBIDDEN' using errcode = '42501';
+    end if;
+end;
+$function$
+;
+
+-- signature: private.client_card_anonymize(uuid[])
+CREATE OR REPLACE FUNCTION private.client_card_anonymize(p_card_ids uuid[])
+ RETURNS integer
+ LANGUAGE plpgsql
+ SET search_path TO 'pg_catalog', 'public'
+AS $function$
+declare
+    v_ids uuid[];
+begin
+    select array_agg(c.id) into v_ids
+      from public.business_clients c
+     where c.id = any (coalesce(p_card_ids, '{}'::uuid[])) and c.anonymized_at is null;
+    if v_ids is null then
+        return 0;
+    end if;
+    delete from public.business_client_notes n where n.business_client_id = any (v_ids);
+    update public.business_client_audit a
+       set before_body = null, after_body = null
+     where a.business_client_id = any (v_ids) and (a.before_body is not null or a.after_body is not null);
+    update public.business_clients c
+       set anonymized_at = now(), client_id = null, phone_e164 = null
+     where c.id = any (v_ids);
+    insert into public.business_client_audit (biz_id, business_client_id, actor_user_id, action)
+    select c.biz_id, c.id, null, 'card_anonymized'
+      from public.business_clients c
+     where c.id = any (v_ids);
+    return cardinality(v_ids);
+end;
+$function$
+;
+
+-- signature: private.client_card_audit_guard()
+CREATE OR REPLACE FUNCTION private.client_card_audit_guard()
+ RETURNS trigger
+ LANGUAGE plpgsql
+ SET search_path TO 'pg_catalog', 'public'
+AS $function$
+begin
+    if tg_op = 'UPDATE'
+       and new.before_body is null and new.after_body is null
+       and new.id = old.id and new.biz_id = old.biz_id and new.business_client_id = old.business_client_id
+       and new.note_id is not distinct from old.note_id
+       and new.actor_user_id is not distinct from old.actor_user_id
+       and new.action = old.action
+       and new.before_pinned is not distinct from old.before_pinned
+       and new.after_pinned is not distinct from old.after_pinned
+       and new.at = old.at then
+        return new;
+    end if;
+    if tg_op = 'DELETE' and not exists (select 1 from public.businesses z where z.id = old.biz_id) then
+        return old;
+    end if;
+    raise exception using errcode = 'P0001', message = 'CLIENT_CARD_AUDIT_IMMUTABLE';
+end;
+$function$
+;
+
+-- signature: private.client_card_forget_account(uuid)
+CREATE OR REPLACE FUNCTION private.client_card_forget_account(p_user_id uuid)
+ RETURNS integer
+ LANGUAGE plpgsql
+ SET search_path TO 'pg_catalog', 'public'
+AS $function$
+declare
+    v_phone text;
+begin
+    select public.normalize_booking_phone(u.phone) into v_phone
+      from auth.users u
+     where u.id = p_user_id and u.phone_confirmed_at is not null;
+    return private.client_card_anonymize(array(
+        select c.id from public.business_clients c
+         where c.anonymized_at is null
+           and (c.client_id = p_user_id
+                or (v_phone is not null and c.client_id is null and c.phone_e164 = v_phone))));
+end;
+$function$
+;
+
+-- signature: private.client_card_forget_lapsed_guests()
+CREATE OR REPLACE FUNCTION private.client_card_forget_lapsed_guests()
+ RETURNS integer
+ LANGUAGE sql
+ SET search_path TO 'pg_catalog', 'public'
+AS $function$
+    select private.client_card_anonymize(array(
+        select c.id from public.business_clients c
+         where c.client_id is null
+           and c.phone_e164 is not null
+           and c.anonymized_at is null
+           and not exists (select 1 from public.bookings b
+                            where b.biz_id = c.biz_id and b.client_id is null
+                              and public.normalize_booking_phone(b.client_phone) = c.phone_e164)));
+$function$
+;
+
+-- signature: private.client_card_note_json(public.business_client_notes,uuid,boolean)
+CREATE OR REPLACE FUNCTION private.client_card_note_json(p_note public.business_client_notes, p_actor uuid, p_manager boolean)
+ RETURNS jsonb
+ LANGUAGE sql
+ STABLE
+ SET search_path TO 'pg_catalog', 'public'
+AS $function$
+    select jsonb_build_object(
+        'id', p_note.id,
+        'body', p_note.body,
+        'pinned', p_note.pinned,
+        'bookingId', p_note.booking_id,
+        'createdAt', p_note.created_at,
+        'updatedAt', p_note.updated_at,
+        'edited', p_note.updated_at > p_note.created_at,
+        'author', jsonb_build_object(
+            'name', coalesce((select nullif(btrim(s.full_name), '') from public.staff s where s.id = p_note.author_staff_id),
+                             (select nullif(btrim(pr.full_name), '') from public.profiles pr where pr.id = p_note.author_user_id)),
+            'isMe', p_actor is not null and p_note.author_user_id = p_actor),
+        'canEdit', coalesce(p_manager, false) or (p_actor is not null and p_note.author_user_id = p_actor),
+        'canDelete', coalesce(p_manager, false) or (p_actor is not null and p_note.author_user_id = p_actor));
+$function$
+;
+
+-- signature: private.client_card_resolve(uuid,text)
+CREATE OR REPLACE FUNCTION private.client_card_resolve(p_biz_id uuid, p_key text, OUT o_account uuid, OUT o_phone text, OUT o_canonical text, OUT o_ids uuid[])
+ RETURNS record
+ LANGUAGE plpgsql
+ STABLE
+ SET search_path TO 'pg_catalog', 'public'
+AS $function$
+declare
+    v_key text := btrim(coalesce(p_key, ''));
+begin
+    if v_key ~* '^a:[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$' then
+        o_account := substr(v_key, 3)::uuid;
+        if not exists (select 1 from public.bookings b where b.biz_id = p_biz_id and b.client_id = o_account)
+           and not exists (select 1 from public.client_visit_packages cvp
+                             join public.visit_package_plans pl on pl.id = cvp.plan_id
+                            where cvp.client_id = o_account and pl.biz_id = p_biz_id) then
+            raise exception 'CLIENT_CARD_NOT_FOUND' using errcode = 'P0002';
+        end if;
+    elsif v_key ~ '^p:\+[1-9][0-9]{7,14}$' and public.normalize_booking_phone(substr(v_key, 3)) = substr(v_key, 3) then
+        o_phone := substr(v_key, 3);
+        select u.id into o_account
+          from auth.users u
+         where u.phone in (substr(o_phone, 2), o_phone)
+           and u.phone_confirmed_at is not null
+           and u.deleted_at is null
+           and (exists (select 1 from public.bookings b where b.biz_id = p_biz_id and b.client_id = u.id)
+                or exists (select 1 from public.client_visit_packages cvp
+                             join public.visit_package_plans pl on pl.id = cvp.plan_id
+                            where cvp.client_id = u.id and pl.biz_id = p_biz_id))
+         order by u.id
+         limit 1;
+    else
+        raise exception 'CLIENT_CARD_BAD_KEY' using errcode = '22023';
+    end if;
+
+    if o_account is not null then
+        select case when u.phone_confirmed_at is not null and u.deleted_at is null
+                    then public.normalize_booking_phone(u.phone) end
+          into o_phone
+          from auth.users u
+         where u.id = o_account;
+        if not found then
+            o_phone := null;
+        end if;
+        o_canonical := 'a:' || o_account::text;
+    else
+        o_canonical := 'p:' || o_phone;
+    end if;
+
+    select array_agg(x.id) into o_ids
+      from (select b.id from public.bookings b
+             where o_account is not null and b.biz_id = p_biz_id and b.client_id = o_account
+            union all
+            select b.id from public.bookings b
+             where o_phone is not null and b.biz_id = p_biz_id and b.client_id is null
+               and public.normalize_booking_phone(b.client_phone) = o_phone) x;
+
+    if o_ids is null and o_account is null then
+        raise exception 'CLIENT_CARD_NOT_FOUND' using errcode = 'P0002';
+    end if;
+    o_ids := coalesce(o_ids, '{}'::uuid[]);
+
+    if exists (
+        with team as (
+            select z.owner_id as id from public.businesses z where z.id = p_biz_id and z.owner_id is not null
+            union
+            select s.user_id from public.staff s where s.biz_id = p_biz_id and s.user_id is not null
+            union
+            select ur.user_id from public.user_roles ur join public.roles ro on ro.id = ur.role_id
+             where ur.biz_id = p_biz_id and ro.key in ('owner', 'admin', 'manager', 'staff')
+        )
+        select 1 from team t where o_account is not null and t.id = o_account
+        union all
+        select 1 from public.staff s
+         where o_phone is not null and s.biz_id = p_biz_id and public.normalize_booking_phone(s.phone) = o_phone
+        union all
+        select 1 from team t join public.profiles pr on pr.id = t.id
+         where o_phone is not null and public.normalize_booking_phone(pr.phone) = o_phone
+    ) then
+        raise exception 'CLIENT_CARD_NOT_FOUND' using errcode = 'P0002';
+    end if;
+end;
+$function$
+;
+
+-- signature: private.client_card_rows(uuid,uuid,text)
+CREATE OR REPLACE FUNCTION private.client_card_rows(p_biz_id uuid, p_account uuid, p_phone text)
+ RETURNS uuid[]
+ LANGUAGE sql
+ STABLE
+ SET search_path TO 'pg_catalog', 'public'
+AS $function$
+    select coalesce(array_agg(c.id order by c.created_at, c.id), '{}'::uuid[])
+      from public.business_clients c
+     where c.biz_id = p_biz_id
+       and c.anonymized_at is null
+       and ((p_account is not null and c.client_id = p_account)
+            or (p_phone is not null and c.client_id is null and c.phone_e164 = p_phone));
+$function$
+;
+
+-- signature: private.client_card_staff_ids(uuid,uuid)
+CREATE OR REPLACE FUNCTION private.client_card_staff_ids(p_biz_id uuid, p_actor uuid)
+ RETURNS uuid[]
+ LANGUAGE sql
+ STABLE
+ SET search_path TO 'pg_catalog', 'public'
+AS $function$
+    select coalesce(array_agg(s.id order by s.id), '{}'::uuid[])
+      from public.staff s
+     where p_actor is not null and s.biz_id = p_biz_id and s.user_id = p_actor and coalesce(s.is_active, false);
+$function$
+;
+
 -- signature: private.client_visit_packages_snapshot_terms()
 CREATE OR REPLACE FUNCTION private.client_visit_packages_snapshot_terms()
  RETURNS trigger
@@ -4521,6 +4798,8 @@ begin
     where start_at < timezone('utc'::text, now()) - (p_older_than_days || ' days')::interval
       and (client_name is not null or client_phone is not null or client_email is not null);
     get diagnostics v_updated_count = row_count;
+    -- Client card notes (20261228100000): a guest card whose phone is on no guest booking of its business any more.
+    perform private.client_card_forget_lapsed_guests();
     return v_updated_count;
 end;
 $function$
@@ -5321,6 +5600,56 @@ begin new.ledger_revision:=old.ledger_revision+1; return new; end;
 $function$
 ;
 
+-- signature: public.business_client_audit_page(uuid,text,integer,integer)
+CREATE OR REPLACE FUNCTION public.business_client_audit_page(p_biz_id uuid, p_key text, p_limit integer DEFAULT 50, p_offset integer DEFAULT 0)
+ RETURNS jsonb
+ LANGUAGE plpgsql
+ STABLE SECURITY DEFINER
+ SET search_path TO 'pg_catalog', 'public'
+AS $function$
+declare
+    v_limit integer := least(greatest(coalesce(p_limit, 50), 1), 100);
+    v_offset integer := least(greatest(coalesce(p_offset, 0), 0), 100000);
+    v_account uuid;
+    v_phone text;
+    v_rows uuid[];
+    v_total integer;
+    v_items jsonb;
+begin
+    select a.o_account, a.o_phone
+      into v_account, v_phone
+      from private.client_card_access(p_biz_id, p_key, true) a;
+    v_rows := private.client_card_rows(p_biz_id, v_account, v_phone);
+
+    select count(*)::integer into v_total
+      from public.business_client_audit a
+     where a.biz_id = p_biz_id and a.business_client_id = any (v_rows);
+
+    select coalesce(jsonb_agg(jsonb_build_object(
+               'action', x.action,
+               'at', x.at,
+               'actorName', coalesce(
+                   (select nullif(btrim(s.full_name), '') from public.staff s
+                     where s.biz_id = p_biz_id and s.user_id = x.actor_user_id
+                     order by coalesce(s.is_active, false) desc, s.id limit 1),
+                   (select nullif(btrim(pr.full_name), '') from public.profiles pr where pr.id = x.actor_user_id)),
+               'beforeBody', x.before_body,
+               'afterBody', x.after_body,
+               'beforePinned', x.before_pinned,
+               'afterPinned', x.after_pinned)
+               order by x.at desc, x.id desc), '[]'::jsonb)
+      into v_items
+      from (select a.*
+              from public.business_client_audit a
+             where a.biz_id = p_biz_id and a.business_client_id = any (v_rows)
+             order by a.at desc, a.id desc
+             limit v_limit offset v_offset) x;
+
+    return jsonb_build_object('total', v_total, 'items', v_items);
+end;
+$function$
+;
+
 -- signature: public.business_client_card(uuid,text,integer,integer,text)
 CREATE OR REPLACE FUNCTION public.business_client_card(p_biz_id uuid, p_key text, p_history_limit integer DEFAULT 50, p_history_offset integer DEFAULT 0, p_locale text DEFAULT 'ru'::text)
  RETURNS jsonb
@@ -5330,10 +5659,12 @@ CREATE OR REPLACE FUNCTION public.business_client_card(p_biz_id uuid, p_key text
 AS $function$
 declare
     v_actor uuid := auth.uid();
-    v_key text := btrim(coalesce(p_key, ''));
     v_locale text := case when p_locale in ('ky', 'en') then p_locale else 'ru' end;
     v_limit integer := least(greatest(coalesce(p_history_limit, 50), 1), 100);
     v_offset integer := least(greatest(coalesce(p_history_offset, 0), 0), 100000);
+    v_role text;
+    v_manager boolean;
+    v_staff_ids uuid[];
     v_tz text;
     v_today date;
     v_now timestamptz := now();
@@ -5352,52 +5683,20 @@ declare
     v_history jsonb;
     v_history_total integer;
     v_packages jsonb;
+    v_notes jsonb;
 begin
-    if p_biz_id is null
-       or not (coalesce(auth.role(), '') = 'service_role'
-               or coalesce(public.finance_can_manage_business(v_actor, p_biz_id), false)) then
-        raise exception 'CLIENT_CARD_FORBIDDEN' using errcode = '42501';
-    end if;
-
-    if v_key ~* '^a:[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$' then
-        v_account := substr(v_key, 3)::uuid;
-        -- an account is a client here by its own bookings or a package of this business, never only through guest
-        -- bookings with its confirmed phone (those open by the guest key, which resolves to the account below)
-        if not exists (select 1 from public.bookings b where b.biz_id = p_biz_id and b.client_id = v_account)
-           and not exists (select 1 from public.client_visit_packages cvp
-                             join public.visit_package_plans pl on pl.id = cvp.plan_id
-                            where cvp.client_id = v_account and pl.biz_id = p_biz_id) then
-            raise exception 'CLIENT_CARD_NOT_FOUND' using errcode = 'P0002';
-        end if;
-    elsif v_key ~ '^p:\+[1-9][0-9]{7,14}$' and public.normalize_booking_phone(substr(v_key, 3)) = substr(v_key, 3) then
-        v_phone := substr(v_key, 3);
-        -- A guest phone that is the confirmed phone of an account that is a client here (own bookings or a package of
-        -- this business) belongs to that account's card, as in the list.
-        select u.id into v_account
-          from auth.users u
-         where u.phone in (substr(v_phone, 2), v_phone)
-           and u.phone_confirmed_at is not null
-           and u.deleted_at is null
-           and (exists (select 1 from public.bookings b where b.biz_id = p_biz_id and b.client_id = u.id)
-                or exists (select 1 from public.client_visit_packages cvp
-                             join public.visit_package_plans pl on pl.id = cvp.plan_id
-                            where cvp.client_id = u.id and pl.biz_id = p_biz_id))
-         order by u.id
-         limit 1;
-    else
-        raise exception 'CLIENT_CARD_BAD_KEY' using errcode = '22023';
-    end if;
+    select a.o_role, a.o_staff_ids, a.o_account, a.o_phone, a.o_canonical, a.o_ids
+      into v_role, v_staff_ids, v_account, v_phone, v_canonical, v_ids
+      from private.client_card_access(p_biz_id, p_key, false) a;
+    v_manager := v_role = 'manager';
 
     if v_account is not null then
-        select case when u.phone_confirmed_at is not null and u.deleted_at is null
-                    then public.normalize_booking_phone(u.phone) end,
-               case when u.email_confirmed_at is not null and u.deleted_at is null
+        select case when u.email_confirmed_at is not null and u.deleted_at is null
                     then nullif(btrim(u.email), '') end
-          into v_phone, v_email
+          into v_email
           from auth.users u
          where u.id = v_account;
         if not found then
-            v_phone := null;
             v_email := null;
         end if;
         select nullif(btrim(pr.full_name), '') into v_profile_name from public.profiles pr where pr.id = v_account;
@@ -5407,44 +5706,6 @@ begin
          where cvp.client_id = v_account and pl.biz_id = p_biz_id and nullif(btrim(cvp.client_name), '') is not null
          order by cvp.purchased_at desc, cvp.id desc
          limit 1;
-        v_canonical := 'a:' || v_account::text;
-    else
-        v_canonical := 'p:' || v_phone;
-    end if;
-
-    select array_agg(x.id) into v_ids
-      from (select b.id from public.bookings b
-             where v_account is not null and b.biz_id = p_biz_id and b.client_id = v_account
-            union all
-            select b.id from public.bookings b
-             where v_phone is not null and b.biz_id = p_biz_id and b.client_id is null
-               and public.normalize_booking_phone(b.client_phone) = v_phone) x;
-
-    -- a guest key needs bookings here; an account key was checked above (a package buyer may have none)
-    if v_ids is null and v_account is null then
-        raise exception 'CLIENT_CARD_NOT_FOUND' using errcode = 'P0002';
-    end if;
-    v_ids := coalesce(v_ids, '{}'::uuid[]);
-
-    -- The business's own team has no card (the list's rule): the account itself or the client's phone.
-    if exists (
-        with team as (
-            select z.owner_id as id from public.businesses z where z.id = p_biz_id and z.owner_id is not null
-            union
-            select s.user_id from public.staff s where s.biz_id = p_biz_id and s.user_id is not null
-            union
-            select ur.user_id from public.user_roles ur join public.roles ro on ro.id = ur.role_id
-             where ur.biz_id = p_biz_id and ro.key in ('owner', 'admin', 'manager', 'staff')
-        )
-        select 1 from team t where v_account is not null and t.id = v_account
-        union all
-        select 1 from public.staff s
-         where v_phone is not null and s.biz_id = p_biz_id and public.normalize_booking_phone(s.phone) = v_phone
-        union all
-        select 1 from team t join public.profiles pr on pr.id = t.id
-         where v_phone is not null and public.normalize_booking_phone(pr.phone) = v_phone
-    ) then
-        raise exception 'CLIENT_CARD_NOT_FOUND' using errcode = 'P0002';
     end if;
 
     v_tz := public.finance_business_timezone(p_biz_id);
@@ -5484,22 +5745,25 @@ begin
       into v_client, v_summary
       from latest l;
 
-    select coalesce(sum(case when i.payment_method = 'package' then 0
-                             else greatest(coalesce(i.service_amount, 0)
-                                           - least(coalesce(i.package_amount, 0), coalesce(i.service_amount, 0)), 0) end), 0)
-      into v_line_spent
-      from public.staff_shift_items i
-     where i.booking_id = any (v_ids);
+    if v_manager then
+        select coalesce(sum(case when i.payment_method = 'package' then 0
+                                 else greatest(coalesce(i.service_amount, 0)
+                                               - least(coalesce(i.package_amount, 0), coalesce(i.service_amount, 0)), 0) end), 0)
+          into v_line_spent
+          from public.staff_shift_items i
+         where i.booking_id = any (v_ids);
 
-    select coalesce(sum(case when cvp.sale_price is null then 0
-                             else greatest(cvp.sale_price - coalesce(cvp.refund_amount, 0), 0) end), 0)
-      into v_package_spent
-      from public.client_visit_packages cvp
-      join public.visit_package_plans pl on pl.id = cvp.plan_id
-     where v_account is not null and cvp.client_id = v_account and pl.biz_id = p_biz_id;
+        select coalesce(sum(case when cvp.sale_price is null then 0
+                                 else greatest(cvp.sale_price - coalesce(cvp.refund_amount, 0), 0) end), 0)
+          into v_package_spent
+          from public.client_visit_packages cvp
+          join public.visit_package_plans pl on pl.id = cvp.plan_id
+         where v_account is not null and cvp.client_id = v_account and pl.biz_id = p_biz_id;
+    end if;
 
     v_summary := v_summary || jsonb_build_object(
-        'spent', v_line_spent + v_package_spent,
+        -- the business's money is the owner's: a master sees no total
+        'spent', case when v_manager then v_line_spent + v_package_spent end,
         'favoriteStaffName', (
             select st.full_name
               from public.bookings b
@@ -5521,7 +5785,8 @@ begin
              order by count(*) desc, max(x.start_at) desc, s.id
              limit 1));
 
-    -- Visits: upcoming (pending or confirmed, still ahead) and the history (everything else).
+    -- Visits: upcoming (pending or confirmed, still ahead) and the history (everything else). A master sees the
+    -- amount of their own visits only.
     with rows as (
         select b.id, b.start_at,
                (b.status in ('hold', 'confirmed') and b.start_at > v_now) as upcoming,
@@ -5544,7 +5809,7 @@ begin
                             else jsonb_build_array(case v_locale when 'ky' then coalesce(nullif(btrim(sv.name_ky), ''), sv.name_ru)
                                                                  when 'en' then coalesce(nullif(btrim(sv.name_en), ''), sv.name_ru)
                                                                  else sv.name_ru end) end),
-                   'amount', li.amount,
+                   'amount', case when v_manager or b.staff_id = any (v_staff_ids) then li.amount end,
                    'paidByPackage', coalesce(li.by_package, false)
                        or exists (select 1 from public.client_visit_package_uses u
                                    where u.booking_id = b.id and u.reverted_at is null),
@@ -5575,7 +5840,7 @@ begin
            (select count(*) from rows r where not r.upcoming)::integer
       into v_upcoming, v_history, v_history_total;
 
-    -- Active packages of this business (accounts only: a package is sold to an account).
+    -- Active packages of this business (accounts only: a package is sold to an account). No prices.
     select coalesce(jsonb_agg(jsonb_build_object(
                'id', cvp.id,
                'planName', case v_locale
@@ -5596,14 +5861,273 @@ begin
        and cvp.remaining_visits > 0
        and cvp.valid_until >= v_today;
 
+    -- Notes: pinned first, then the newest; at most 200.
+    select coalesce(jsonb_agg(private.client_card_note_json(n, v_actor, v_manager)
+                              order by n.pinned desc, n.created_at desc, n.id), '[]'::jsonb)
+      into v_notes
+      from (select x.*
+              from public.business_client_notes x
+             where x.business_client_id = any (private.client_card_rows(p_biz_id, v_account, v_phone))
+               and x.deleted_at is null
+             order by x.pinned desc, x.created_at desc, x.id
+             limit 200) n;
+
     return jsonb_build_object(
         'timezone', v_tz,
+        'viewer', jsonb_build_object('role', v_role, 'canSeeMoney', v_manager, 'canManageAllNotes', v_manager),
         'client', v_client,
         'summary', v_summary,
         'upcoming', v_upcoming,
         'history', v_history,
         'historyTotal', v_history_total,
-        'packages', v_packages);
+        'packages', v_packages,
+        'notes', v_notes);
+end;
+$function$
+;
+
+-- signature: public.business_client_note_create(uuid,text,text,boolean,uuid)
+CREATE OR REPLACE FUNCTION public.business_client_note_create(p_biz_id uuid, p_key text, p_body text, p_pinned boolean DEFAULT false, p_booking_id uuid DEFAULT NULL::uuid)
+ RETURNS jsonb
+ LANGUAGE plpgsql
+ SECURITY DEFINER
+ SET search_path TO 'pg_catalog', 'public'
+AS $function$
+declare
+    v_actor uuid := auth.uid();
+    v_role text;
+    v_staff_ids uuid[];
+    v_account uuid;
+    v_phone text;
+    v_canonical text;
+    v_ids uuid[];
+    v_body text := btrim(coalesce(p_body, ''));
+    v_card uuid;
+    v_note public.business_client_notes;
+begin
+    select a.o_role, a.o_staff_ids, a.o_account, a.o_phone, a.o_canonical, a.o_ids
+      into v_role, v_staff_ids, v_account, v_phone, v_canonical, v_ids
+      from private.client_card_access(p_biz_id, p_key, false) a;
+    -- a note has an author: the service role alone cannot write one
+    if v_actor is null then
+        raise exception 'CLIENT_NOTE_FORBIDDEN' using errcode = '42501';
+    end if;
+    if char_length(v_body) < 1 or char_length(v_body) > 1000 then
+        raise exception 'CLIENT_NOTE_BAD_BODY' using errcode = '22023';
+    end if;
+    if p_booking_id is not null and not (p_booking_id = any (v_ids)) then
+        raise exception 'CLIENT_NOTE_BAD_BOOKING' using errcode = '22023';
+    end if;
+
+    -- The carrier row: the account's (a guest key of an account's confirmed phone resolves to the account), else the
+    -- guest phone's. Created by the first note.
+    if v_account is not null then
+        insert into public.business_clients (biz_id, client_id, created_by)
+        values (p_biz_id, v_account, v_actor)
+        on conflict (biz_id, client_id) where client_id is not null do nothing;
+        select c.id into v_card from public.business_clients c where c.biz_id = p_biz_id and c.client_id = v_account;
+    else
+        insert into public.business_clients (biz_id, phone_e164, created_by)
+        values (p_biz_id, v_phone, v_actor)
+        on conflict (biz_id, phone_e164) where client_id is null and phone_e164 is not null do nothing;
+        select c.id into v_card from public.business_clients c
+         where c.biz_id = p_biz_id and c.client_id is null and c.phone_e164 = v_phone;
+    end if;
+
+    insert into public.business_client_notes (biz_id, business_client_id, booking_id, body, pinned, author_user_id, author_staff_id)
+    values (p_biz_id, v_card, p_booking_id, v_body, coalesce(p_pinned, false), v_actor, v_staff_ids[1])
+    returning * into v_note;
+
+    insert into public.business_client_audit (biz_id, business_client_id, note_id, actor_user_id, action, after_body, after_pinned)
+    values (p_biz_id, v_card, v_note.id, v_actor, 'note_created', v_note.body, v_note.pinned);
+
+    return jsonb_build_object('note', private.client_card_note_json(v_note, v_actor, v_role = 'manager'));
+end;
+$function$
+;
+
+-- signature: public.business_client_note_delete(uuid,uuid)
+CREATE OR REPLACE FUNCTION public.business_client_note_delete(p_biz_id uuid, p_note_id uuid)
+ RETURNS jsonb
+ LANGUAGE plpgsql
+ SECURITY DEFINER
+ SET search_path TO 'pg_catalog', 'public'
+AS $function$
+declare
+    v_actor uuid := auth.uid();
+    v_manager boolean;
+    v_before public.business_client_notes;
+begin
+    if p_biz_id is null or v_actor is null then
+        raise exception 'CLIENT_NOTE_FORBIDDEN' using errcode = '42501';
+    end if;
+    v_manager := coalesce(public.finance_can_manage_business(v_actor, p_biz_id), false);
+    if not v_manager and cardinality(private.client_card_staff_ids(p_biz_id, v_actor)) = 0 then
+        raise exception 'CLIENT_NOTE_FORBIDDEN' using errcode = '42501';
+    end if;
+
+    select n.* into v_before
+      from public.business_client_notes n
+     where n.id = p_note_id and n.biz_id = p_biz_id and n.deleted_at is null
+     for update;
+    if not found then
+        raise exception 'CLIENT_NOTE_NOT_FOUND' using errcode = 'P0002';
+    end if;
+    if not v_manager and v_before.author_user_id <> v_actor then
+        raise exception 'CLIENT_NOTE_FORBIDDEN' using errcode = '42501';
+    end if;
+
+    update public.business_client_notes n
+       set deleted_at = now(), deleted_by = v_actor
+     where n.id = v_before.id;
+
+    insert into public.business_client_audit (biz_id, business_client_id, note_id, actor_user_id, action, before_body, before_pinned)
+    values (p_biz_id, v_before.business_client_id, v_before.id, v_actor, 'note_deleted', v_before.body, v_before.pinned);
+
+    return jsonb_build_object('ok', true);
+end;
+$function$
+;
+
+-- signature: public.business_client_note_update(uuid,uuid,text,boolean,timestamp with time zone)
+CREATE OR REPLACE FUNCTION public.business_client_note_update(p_biz_id uuid, p_note_id uuid, p_body text, p_pinned boolean, p_expected_updated_at timestamp with time zone)
+ RETURNS jsonb
+ LANGUAGE plpgsql
+ SECURITY DEFINER
+ SET search_path TO 'pg_catalog', 'public'
+AS $function$
+declare
+    v_actor uuid := auth.uid();
+    v_manager boolean;
+    v_body text := btrim(coalesce(p_body, ''));
+    v_note public.business_client_notes;
+    v_before public.business_client_notes;
+begin
+    if p_biz_id is null or v_actor is null then
+        raise exception 'CLIENT_NOTE_FORBIDDEN' using errcode = '42501';
+    end if;
+    v_manager := coalesce(public.finance_can_manage_business(v_actor, p_biz_id), false);
+    if not v_manager and cardinality(private.client_card_staff_ids(p_biz_id, v_actor)) = 0 then
+        raise exception 'CLIENT_NOTE_FORBIDDEN' using errcode = '42501';
+    end if;
+
+    select n.* into v_before
+      from public.business_client_notes n
+     where n.id = p_note_id and n.biz_id = p_biz_id and n.deleted_at is null
+     for update;
+    if not found then
+        raise exception 'CLIENT_NOTE_NOT_FOUND' using errcode = 'P0002';
+    end if;
+    -- a master changes only their own notes
+    if not v_manager and v_before.author_user_id <> v_actor then
+        raise exception 'CLIENT_NOTE_FORBIDDEN' using errcode = '42501';
+    end if;
+    if p_expected_updated_at is null or v_before.updated_at <> p_expected_updated_at then
+        raise exception 'CLIENT_NOTE_CONFLICT' using errcode = 'P0001';
+    end if;
+    if char_length(v_body) < 1 or char_length(v_body) > 1000 or p_pinned is null then
+        raise exception 'CLIENT_NOTE_BAD_BODY' using errcode = '22023';
+    end if;
+
+    if v_body = v_before.body and p_pinned = v_before.pinned then
+        return jsonb_build_object('note', private.client_card_note_json(v_before, v_actor, v_manager));
+    end if;
+
+    -- strictly later than what the editor saw, even within one transaction: the next stale save is a conflict
+    update public.business_client_notes n
+       set body = v_body, pinned = p_pinned, updated_at = greatest(now(), v_before.updated_at + interval '1 microsecond')
+     where n.id = v_before.id
+    returning * into v_note;
+
+    insert into public.business_client_audit (biz_id, business_client_id, note_id, actor_user_id, action,
+                                              before_body, after_body, before_pinned, after_pinned)
+    values (p_biz_id, v_note.business_client_id, v_note.id, v_actor, 'note_edited',
+            v_before.body, v_note.body, v_before.pinned, v_note.pinned);
+
+    return jsonb_build_object('note', private.client_card_note_json(v_note, v_actor, v_manager));
+end;
+$function$
+;
+
+-- signature: public.business_client_pinned(uuid,uuid[])
+CREATE OR REPLACE FUNCTION public.business_client_pinned(p_biz_id uuid, p_booking_ids uuid[])
+ RETURNS jsonb
+ LANGUAGE plpgsql
+ STABLE SECURITY DEFINER
+ SET search_path TO 'pg_catalog', 'public'
+AS $function$
+declare
+    v_actor uuid := auth.uid();
+    v_manager boolean;
+    v_staff_ids uuid[];
+    v_result jsonb;
+begin
+    if p_biz_id is null then
+        raise exception 'CLIENT_CARD_FORBIDDEN' using errcode = '42501';
+    end if;
+    v_staff_ids := private.client_card_staff_ids(p_biz_id, v_actor);
+    v_manager := coalesce(auth.role(), '') = 'service_role' or coalesce(public.finance_can_manage_business(v_actor, p_biz_id), false);
+    if not v_manager and cardinality(v_staff_ids) = 0 then
+        raise exception 'CLIENT_CARD_FORBIDDEN' using errcode = '42501';
+    end if;
+    if p_booking_ids is null or cardinality(p_booking_ids) < 1 or cardinality(p_booking_ids) > 200 then
+        raise exception 'CLIENT_CARD_BAD_BOOKINGS' using errcode = '22023';
+    end if;
+
+    with bk as (
+        select b.id, b.client_id,
+               case when b.client_id is null then public.normalize_booking_phone(b.client_phone) end as guest_phone
+          from public.bookings b
+         where b.id = any (p_booking_ids)
+           and b.biz_id = p_biz_id
+           and (v_manager or b.staff_id = any (v_staff_ids))
+    ), guest_owner as (
+        -- a guest phone that is the confirmed phone of an account that is a client here belongs to that account
+        select distinct on (g.phone) g.phone, u.id as account_id
+          from (select distinct k.guest_phone as phone from bk k where k.guest_phone is not null) g
+          join auth.users u on u.phone in (substr(g.phone, 2), g.phone)
+                           and u.phone_confirmed_at is not null
+                           and u.deleted_at is null
+         where exists (select 1 from public.bookings b2 where b2.biz_id = p_biz_id and b2.client_id = u.id)
+            or exists (select 1 from public.client_visit_packages cvp
+                         join public.visit_package_plans pl on pl.id = cvp.plan_id
+                        where cvp.client_id = u.id and pl.biz_id = p_biz_id)
+         order by g.phone, u.id
+    ), resolved as (
+        select k.id as booking_id,
+               coalesce(k.client_id, go.account_id) as account_id,
+               k.guest_phone
+          from bk k
+          left join guest_owner go on go.phone = k.guest_phone
+    ), keyed as (
+        select r.booking_id, r.account_id,
+               case when r.account_id is not null
+                    then (select case when u.phone_confirmed_at is not null and u.deleted_at is null
+                                      then public.normalize_booking_phone(u.phone) end
+                            from auth.users u where u.id = r.account_id)
+                    else r.guest_phone end as phone
+          from resolved r
+    ), cards as (
+        select k.booking_id, c.id as card_id
+          from keyed k
+          join public.business_clients c
+            on c.biz_id = p_biz_id
+           and c.anonymized_at is null
+           and ((k.account_id is not null and c.client_id = k.account_id)
+                or (k.phone is not null and c.client_id is null and c.phone_e164 = k.phone))
+    ), pinned as (
+        select cd.booking_id,
+               jsonb_agg(jsonb_build_object('id', n.id, 'body', n.body) order by n.created_at desc, n.id) as notes
+          from cards cd
+          join public.business_client_notes n
+            on n.biz_id = p_biz_id and n.business_client_id = cd.card_id and n.deleted_at is null and n.pinned
+         group by cd.booking_id
+    )
+    select coalesce(jsonb_agg(jsonb_build_object('bookingId', p.booking_id, 'notes', p.notes) order by p.booking_id), '[]'::jsonb)
+      into v_result
+      from pinned p;
+
+    return jsonb_build_object('items', v_result);
 end;
 $function$
 ;
@@ -9969,6 +10493,10 @@ begin
             where user_id = request_row.user_id;
             continue;
         end if;
+
+        -- Client card notes (20261228100000): the salons' notes about this person go, their cards are anonymised.
+        -- Before the phone and the auth user are wiped below.
+        perform private.client_card_forget_account(request_row.user_id);
 
         delete from public.reviews where client_id = request_row.user_id;
         update public.bookings
