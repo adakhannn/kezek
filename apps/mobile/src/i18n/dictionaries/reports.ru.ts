@@ -1,6 +1,6 @@
 /**
  * The owner's «Отчёты» (GET /api/dashboard/reports, docs/analytics/REPORTS.md): bookings, money,
- * clients, services, masters and load of a period. «Выручка» is the Finance turnover.
+ * clients, services, masters and load of a period. «Оборот» is the Finance turnover.
  */
 export const reportsRu = {
     'reports.title': 'Отчёты',
@@ -30,11 +30,11 @@ export const reportsRu = {
     'reports.bookings.sourceUnknown': 'Источник неизвестен для старых записей: {count}',
     'reports.bookings.byDay': 'Записи по дням',
     'reports.money.title': 'Деньги',
-    'reports.money.caption': 'Выручка считается так же, как оборот в «Финансах»',
-    'reports.money.turnover': 'Выручка',
+    'reports.money.caption': 'Оборот считается так же, как в «Финансах»',
+    'reports.money.turnover': 'Оборот',
     'reports.money.visits': 'Визиты',
     'reports.money.avgCheck': 'Средний чек',
-    'reports.money.byDay': 'Выручка по дням',
+    'reports.money.byDay': 'Оборот по дням',
     'reports.clients.title': 'Клиенты',
     'reports.clients.served': 'Обслужено',
     'reports.clients.new': 'Новые',
@@ -46,7 +46,7 @@ export const reportsRu = {
     'reports.clients.lapsedEmpty': 'Таких клиентов нет',
     'reports.clients.openCard': 'Открыть карточку клиента',
     'reports.services.title': 'Услуги',
-    'reports.services.caption': 'Десять услуг с наибольшей выручкой',
+    'reports.services.caption': 'Десять услуг с наибольшим оборотом',
     'reports.services.visits': 'Визитов: {count}',
     'reports.services.empty': 'За период нет оказанных услуг',
     'reports.staff.title': 'Мастера',

@@ -58,7 +58,8 @@ beforeEach(() => {
     jest.clearAllMocks();
     resetCurrentBusiness();
     jest.useFakeTimers({ doNotFake: ['nextTick', 'setImmediate', 'setTimeout', 'setInterval', 'clearTimeout', 'clearInterval', 'queueMicrotask'] });
-    jest.setSystemTime(new Date('2026-12-13T08:00:00Z'));
+    // The device clock is months away from the business today (2026-12-13): presets must not read it.
+    jest.setSystemTime(new Date('2027-03-05T08:00:00Z'));
 });
 afterEach(() => jest.useRealTimers());
 
@@ -68,10 +69,11 @@ describe('«Отчёты»', () => {
         renderScreen();
 
         expect(await screen.findByLabelText('Всего записей, 20', undefined, { timeout: 5000 })).toBeTruthy();
-        expect(reportCalls()[0]).toBe('/api/dashboard/reports?from=2026-11-14&to=2026-12-13&locale=ru');
+        // The first read asks for the server's default period, in the app language.
+        expect(reportCalls()[0]).toBe('/api/dashboard/reports?locale=ru');
         expect(screen.getByText('Онлайн: 8 · Через кабинет: 10\nИсточник неизвестен для старых записей: 2')).toBeTruthy();
         expect(screen.getByLabelText(/^Не пришли, 2, Доля неявок: 14%/)).toBeTruthy();
-        expect(screen.getByLabelText(/^Выручка, 15\s000 сом/)).toBeTruthy();
+        expect(screen.getByLabelText(/^Оборот, 15\s000 сом/)).toBeTruthy();
         expect(screen.getByText('Стрижка')).toBeTruthy();
         expect(screen.getByTestId('reports-staff-st-1')).toBeTruthy();
         // The load grid: Monday's 10:00 is the busiest cell, Sunday is empty.
@@ -85,7 +87,7 @@ describe('«Отчёты»', () => {
         expect(screen.queryByTestId('reports-locked-money')).toBeNull();
     });
 
-    test('presets and filters change the request', async () => {
+    test('presets come from the server today, filters change the request', async () => {
         mockApi(() => ({ ok: true, data: reportsFixture() }));
         renderScreen();
         await screen.findByLabelText('Всего записей, 20', undefined, { timeout: 5000 });

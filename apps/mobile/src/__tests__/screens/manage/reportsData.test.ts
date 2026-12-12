@@ -4,6 +4,7 @@ import {
     isEmptyReport,
     loadGrid,
     parseReports,
+    presetQueryRange,
     presetRange,
     reportsPath,
     ReportsShapeError,
@@ -15,6 +16,13 @@ jest.mock('../../../lib/api', () => ({ apiRequest: jest.fn() }));
 const api = apiRequest as jest.MockedFunction<typeof apiRequest>;
 
 describe('reports presets', () => {
+    test('30 days is the server default; other presets wait for the server today', () => {
+        expect(presetQueryRange('30', null)).toBeNull();
+        expect(presetQueryRange('30', '2026-12-13')).toBeNull();
+        expect(presetQueryRange('7', null)).toBe('wait');
+        expect(presetQueryRange('7', '2026-12-13')).toEqual({ from: '2026-12-07', to: '2026-12-13' });
+    });
+
     test('7 and 30 days end today and include both ends', () => {
         expect(presetRange('7', '2026-12-13')).toEqual({ from: '2026-12-07', to: '2026-12-13' });
         expect(presetRange('30', '2026-12-13')).toEqual({ from: '2026-11-14', to: '2026-12-13' });
@@ -69,6 +77,14 @@ describe('reports shaping', () => {
         expect(grid.rows[6].cells[2]).toEqual({ hour: 12, visits: 0, share: 0 });
     });
 
+    test('the full grid of the server (zeros included) keeps the same scale', () => {
+        const cells = [1, 2, 3, 4, 5, 6, 7].flatMap((weekday) => [9, 10].map((hour) => ({ weekday, hour, visits: weekday === 2 && hour === 10 ? 5 : 0 })));
+        const grid = loadGrid({ hourFrom: 9, hourTo: 10, cells });
+        expect(grid.max).toBe(5);
+        expect(grid.rows[1].cells[1]).toEqual({ hour: 10, visits: 5, share: 1 });
+        expect(grid.rows[0].cells[0]).toEqual({ hour: 9, visits: 0, share: 0 });
+    });
+
     test('an empty load grid is all zeros (no division by zero)', () => {
         const grid = loadGrid({ hourFrom: 9, hourTo: 21, cells: [] });
         expect(grid.hours).toHaveLength(13);
@@ -91,16 +107,18 @@ describe('reports shaping', () => {
 
 describe('reports request', () => {
     test('the path carries the period, the filters and the locale', () => {
-        expect(reportsPath({ from: '2026-11-01', to: '2026-11-30', branchId: null, staffId: null, locale: 'ky' }))
+        expect(reportsPath({ range: { from: '2026-11-01', to: '2026-11-30' }, branchId: null, staffId: null, locale: 'ky' }))
             .toBe('/api/dashboard/reports?from=2026-11-01&to=2026-11-30&locale=ky');
-        expect(reportsPath({ from: '2026-11-01', to: '2026-11-30', branchId: 'br 1', staffId: 'st-1', locale: 'ru' }))
+        expect(reportsPath({ range: { from: '2026-11-01', to: '2026-11-30' }, branchId: 'br 1', staffId: 'st-1', locale: 'ru' }))
             .toBe('/api/dashboard/reports?from=2026-11-01&to=2026-11-30&branchId=br%201&staffId=st-1&locale=ru');
+        // No range: the server's default period (30 days up to the business's today).
+        expect(reportsPath({ range: null, branchId: null, staffId: null, locale: 'en' })).toBe('/api/dashboard/reports?locale=en');
     });
 
     test('ok answers are parsed; a failed one throws', async () => {
         api.mockResolvedValueOnce({ ok: true, data: reportsFixture() });
-        await expect(fetchReports({ from: '2026-11-14', to: '2026-12-13', branchId: null, staffId: null, locale: 'ru' })).resolves.toEqual(reportsFixture());
+        await expect(fetchReports({ range: null, branchId: null, staffId: null, locale: 'ru' })).resolves.toEqual(reportsFixture());
         api.mockResolvedValueOnce({ ok: false, message: 'nope' });
-        await expect(fetchReports({ from: '2026-11-14', to: '2026-12-13', branchId: null, staffId: null, locale: 'ru' })).rejects.toThrow('nope');
+        await expect(fetchReports({ range: null, branchId: null, staffId: null, locale: 'ru' })).rejects.toThrow('nope');
     });
 });

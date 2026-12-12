@@ -64,6 +64,16 @@ export type ReportsResponse = {
 export type ReportsPreset = '7' | '30' | 'month' | 'lastMonth';
 export const REPORT_PRESETS: readonly ReportsPreset[] = ['7', '30', 'month', 'lastMonth'];
 
+/**
+ * The period to ask for: «30 дней» is the server's default (no from/to, so the device clock never
+ * matters); the other presets are built from the business `today` the server answered with
+ * (`period.today`), and wait for it ('wait') until the first answer arrives.
+ */
+export function presetQueryRange(preset: ReportsPreset, serverToday: string | null): { from: string; to: string } | null | 'wait' {
+    if (preset === '30') return null;
+    return serverToday ? presetRange(preset, serverToday) : 'wait';
+}
+
 /** The inclusive `from`..`to` of a preset for a business `today` (YYYY-MM-DD). */
 export function presetRange(preset: ReportsPreset, today: string): { from: string; to: string } {
     if (preset === '7') return { from: addDaysToDate(today, -6), to: today };
@@ -276,10 +286,11 @@ export function chartDay(date: string): string {
 // Request
 // ---------------------------------------------------------------------------------------------
 
-export type ReportsQuery = { from: string; to: string; branchId: string | null; staffId: string | null; locale: Locale };
+/** `range` null: the server's default period (the last 30 days up to the business's today). */
+export type ReportsQuery = { range: { from: string; to: string } | null; branchId: string | null; staffId: string | null; locale: Locale };
 
 export function reportsPath(query: ReportsQuery): string {
-    const params = [`from=${query.from}`, `to=${query.to}`];
+    const params = query.range ? [`from=${query.range.from}`, `to=${query.range.to}`] : [];
     if (query.branchId) params.push(`branchId=${encodeURIComponent(query.branchId)}`);
     if (query.staffId) params.push(`staffId=${encodeURIComponent(query.staffId)}`);
     params.push(`locale=${query.locale}`);

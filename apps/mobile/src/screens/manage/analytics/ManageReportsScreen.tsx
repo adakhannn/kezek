@@ -1,4 +1,4 @@
-import { useState } from 'react';
+import { useEffect, useState } from 'react';
 import { StyleSheet, Text, View } from 'react-native';
 import { Ionicons } from '@expo/vector-icons';
 import { useNavigation, useRoute, type RouteProp } from '@react-navigation/native';
@@ -23,7 +23,6 @@ import { formatYmd } from '../../../utils/format';
 import { fetchStaffList } from '../../manageStaff/api';
 import type { PlanFeature } from '../billing/billingData';
 import { clientCardRef, clientDisplayName } from '../clients/clientsData';
-import { todayInTz } from '../opsKit/dates';
 import { useCurrentBusinessReady } from '../opsKit/format';
 import { formatMoney, formatNumber } from '../opsKit/money';
 import { BarList, CHART_COLOR, Field, LoadError, ScreenSkeleton } from '../opsKit/ui';
@@ -33,7 +32,7 @@ import {
     fetchReports,
     isEmptyReport,
     loadGrid,
-    presetRange,
+    presetQueryRange,
     REPORT_PRESETS,
     unknownSourceCount,
     type ReportsLock,
@@ -152,21 +151,26 @@ export default function ManageReportsScreen() {
     const [branchId, setBranchId] = useState('all');
     const [staffId, setStaffId] = useState('all');
     const [refreshing, setRefreshing] = useState(false);
-    const range = presetRange(preset, todayInTz(params.tz));
+    // The business's today as the server named it (period.today): presets never read the device clock.
+    const [serverToday, setServerToday] = useState<string | null>(null);
+    const range = presetQueryRange(preset, serverToday);
     const routeParams = { bizId: params.bizId, bizName: params.bizName, tz: params.tz ?? null };
 
     const query = useQuery({
-        queryKey: ['manage-reports', params.bizId, range.from, range.to, branchId, staffId, locale],
+        queryKey: ['manage-reports', params.bizId, range === 'wait' ? null : range?.from ?? null, range === 'wait' ? null : range?.to ?? null, branchId, staffId, locale],
         queryFn: () => fetchReports({
-            from: range.from,
-            to: range.to,
+            range: range === 'wait' ? null : range,
             branchId: branchId === 'all' ? null : branchId,
             staffId: staffId === 'all' ? null : staffId,
             locale,
         }),
-        enabled: business.ready,
+        enabled: business.ready && range !== 'wait',
         placeholderData: keepPreviousData,
     });
+    const answeredToday = query.data?.period.today ?? null;
+    useEffect(() => {
+        if (answeredToday) setServerToday(answeredToday);
+    }, [answeredToday]);
     const filtersOpen = !!query.data && !query.data.locked.includes('filters');
     const branches = useQuery({
         queryKey: ['manage-branches-list', params.bizId],
