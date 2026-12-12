@@ -1116,6 +1116,7 @@ export type Database = {
                     "client_name": string | null;
                     "client_phone": string | null;
                     "created_at": string | null;
+                    "created_via": string | null;
                     "end_at": string;
                     "expires_at": string | null;
                     "id": string;
@@ -1138,6 +1139,7 @@ export type Database = {
                     "client_name"?: string | null;
                     "client_phone"?: string | null;
                     "created_at"?: string | null;
+                    "created_via"?: string | null;
                     "end_at": string;
                     "expires_at"?: string | null;
                     "id"?: string;
@@ -1159,6 +1161,7 @@ export type Database = {
                     "client_name"?: string | null;
                     "client_phone"?: string | null;
                     "created_at"?: string | null;
+                    "created_via"?: string | null;
                     "end_at"?: string;
                     "expires_at"?: string | null;
                     "id"?: string;
@@ -7604,6 +7607,7 @@ export type Database = {
                     "client_name": string | null;
                     "client_phone": string | null;
                     "created_at": string | null;
+                    "created_via": string | null;
                     "end_at": string;
                     "expires_at": string | null;
                     "id": string;
@@ -8272,6 +8276,19 @@ export type Database = {
             "business_plan_access": {
                 Args: {
                     "p_biz": string;
+                };
+                Returns: Json;
+            };
+            "business_reports": {
+                Args: {
+                    "p_actor_id": string;
+                    "p_biz_id": string;
+                    "p_branch_id"?: string;
+                    "p_from": string;
+                    "p_locale"?: string;
+                    "p_sections"?: (string)[];
+                    "p_staff_id"?: string;
+                    "p_to": string;
                 };
                 Returns: Json;
             };

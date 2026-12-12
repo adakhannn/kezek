@@ -327,6 +327,26 @@
       "strict": false,
       "volatility": "s"
     },
+    "private.bookings_created_via()": {
+      "arguments": "",
+      "body": "2509096101b2ae8ac320b58ad9f505b8",
+      "config": [
+        "search_path=pg_catalog"
+      ],
+      "definer": false,
+      "execute": {
+        "anon": false,
+        "authenticated": false,
+        "public": false,
+        "service_role": false
+      },
+      "kind": "f",
+      "language": "plpgsql",
+      "owner": "postgres",
+      "result": "trigger",
+      "strict": false,
+      "volatility": "v"
+    },
     "private.bookings_enqueue_review_request()": {
       "arguments": "",
       "body": "7931f578f630f376b7dc5d8ec2386aa2",
@@ -1767,6 +1787,26 @@
       "strict": false,
       "volatility": "v"
     },
+    "private.report_client_keys(uuid)": {
+      "arguments": "p_biz_id uuid",
+      "body": "c00fe715fa8c699c3e739c49fbf01fe5",
+      "config": [
+        "search_path=pg_catalog, public"
+      ],
+      "definer": false,
+      "execute": {
+        "anon": false,
+        "authenticated": false,
+        "public": false,
+        "service_role": false
+      },
+      "kind": "f",
+      "language": "sql",
+      "owner": "postgres",
+      "result": "TABLE(booking_id uuid, client_key text, account_id uuid)",
+      "strict": false,
+      "volatility": "s"
+    },
     "private.return_reminder_account_phones(uuid)": {
       "arguments": "p_user_id uuid",
       "body": "41344b285951f5e9a10ff9102887f8d3",
@@ -2905,6 +2945,26 @@
       "language": "plpgsql",
       "owner": "postgres",
       "result": "uuid",
+      "strict": false,
+      "volatility": "v"
+    },
+    "private.walk_in_entry_booking_created_via()": {
+      "arguments": "",
+      "body": "1142f383aa36c184052769153f8f0ea1",
+      "config": [
+        "search_path=pg_catalog, public"
+      ],
+      "definer": true,
+      "execute": {
+        "anon": false,
+        "authenticated": false,
+        "public": false,
+        "service_role": false
+      },
+      "kind": "f",
+      "language": "plpgsql",
+      "owner": "postgres",
+      "result": "trigger",
       "strict": false,
       "volatility": "v"
     },
@@ -4165,6 +4225,26 @@
       },
       "kind": "f",
       "language": "sql",
+      "owner": "postgres",
+      "result": "jsonb",
+      "strict": false,
+      "volatility": "s"
+    },
+    "public.business_reports(uuid,uuid,date,date,uuid,uuid,text,text[])": {
+      "arguments": "p_biz_id uuid, p_actor_id uuid, p_from date, p_to date, p_branch_id uuid DEFAULT NULL::uuid, p_staff_id uuid DEFAULT NULL::uuid, p_locale text DEFAULT 'ru'::text, p_sections text[] DEFAULT NULL::text[]",
+      "body": "9c9070bb461c6835953d9ca7376f307f",
+      "config": [
+        "search_path=pg_catalog, public"
+      ],
+      "definer": true,
+      "execute": {
+        "anon": false,
+        "authenticated": false,
+        "public": false,
+        "service_role": true
+      },
+      "kind": "f",
+      "language": "plpgsql",
       "owner": "postgres",
       "result": "jsonb",
       "strict": false,
