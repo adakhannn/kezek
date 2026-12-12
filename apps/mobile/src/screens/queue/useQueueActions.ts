@@ -3,6 +3,7 @@ import { useRef, useState } from 'react';
 import { useConfirm } from '../../contexts/ConfirmContext';
 import { useToast } from '../../contexts/ToastContext';
 import { useLanguage } from '../../i18n';
+import { localizedClientName } from '../../utils/clientName';
 import { formatTime } from '../../utils/format';
 import {
     callNextInQueue,
@@ -26,7 +27,7 @@ const RESULT_KEYS = {
 /** The name of a ticket's client as the salon calls them; a ticket without data is «Клиент в зале». */
 export function useEntryName() {
     const { t } = useLanguage();
-    return (entry: Pick<QueueEntry, 'client_name'>) => entry.client_name?.trim() || t('queue.walkInClient');
+    return (entry: Pick<QueueEntry, 'client_name'>) => localizedClientName(entry.client_name, t) ?? t('queue.walkInClient');
 }
 
 /**

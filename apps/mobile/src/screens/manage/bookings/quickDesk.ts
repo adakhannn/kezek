@@ -5,7 +5,7 @@ import type { Translate } from '../../../i18n';
 import { apiRequest } from '../../../lib/api';
 import { acknowledgeBookingRequest, getBookingRequestKey } from '../../../lib/bookingRequest';
 import { supabase } from '../../../lib/supabase';
-import type { FoundUser, ServiceOption, StaffOption, WorkLocation } from './bookingsData';
+import type { ServiceOption, StaffOption, WorkLocation } from './bookingsData';
 
 /*
  * QuickDesk of the website (/dashboard/bookings, tab "QuickDesk"): an internal booking made by
@@ -18,7 +18,8 @@ export type ClientMode = 'none' | 'existing' | 'new';
 export type ClientState = {
     mode: ClientMode;
     selectedClientId: string;
-    foundUsers: FoundUser[];
+    /** The accounts the search found (a guest pick fills the «new client» fields instead). */
+    foundUsers: readonly { id: string }[];
     searchLoading: boolean;
     newClientName: string;
     newClientPhone: string;

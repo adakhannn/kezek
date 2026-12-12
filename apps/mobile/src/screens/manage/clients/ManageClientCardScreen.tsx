@@ -1,6 +1,7 @@
 import { useState } from 'react';
 import { StyleSheet, Text, View } from 'react-native';
-import { useRoute, type RouteProp } from '@react-navigation/native';
+import { useNavigation, useRoute, type RouteProp } from '@react-navigation/native';
+import type { NativeStackNavigationProp } from '@react-navigation/native-stack';
 import { useInfiniteQuery } from '@tanstack/react-query';
 
 import ClientContactActions from '../../../components/ClientContactActions';
@@ -24,10 +25,12 @@ import type { RootStackParamList } from '../../../navigation/types';
 import { BookingStatusPill } from '../../staff/bookingStatusPill';
 import { formatMoney } from '../opsKit/money';
 import { LoadError } from '../opsKit/ui';
+import { DeleteGuestDataSection, MergedCardsSection, MergeSuggestionsSection } from './ClientMergeSections';
 import ClientNotesSection from './ClientNotesSection';
 import {
     clientDate,
     clientDisplayName,
+    clientCardRef,
     clientKeyForRef,
     clientsFailure,
     fetchClientCard,
@@ -76,6 +79,7 @@ function VisitRow({ visit, timeZone, withMoney, hideMissingAmount }: { visit: Ca
  */
 export default function ManageClientCardScreen() {
     const { params } = useRoute<RouteProp<RootStackParamList, 'ManageClientCard'>>();
+    const navigation = useNavigation<NativeStackNavigationProp<RootStackParamList, 'ManageClientCard'>>();
     const { t } = useLanguage();
     const { showToast } = useToast();
     const { isOffline } = useNetworkStatus();
@@ -191,6 +195,17 @@ export default function ManageClientCardScreen() {
                 ) : null}
             </Section>
 
+            <MergeSuggestionsSection
+                bizId={params.bizId}
+                card={card}
+                timeZone={tz}
+                offline={isOffline}
+                // After a merge the screen shows the root card (the guest card now resolves to it).
+                onMerged={(rootKey) => navigation.setParams({ clientRef: clientCardRef(rootKey) })}
+            />
+
+            <MergedCardsSection bizId={params.bizId} card={card} timeZone={tz} offline={isOffline} onChanged={() => query.refetch()} />
+
             {card.packages.length > 0 ? (
                 <Section title={t('clientCard.packages.title')}>
                     <ListGroup testID="client-card-packages">
@@ -256,6 +271,14 @@ export default function ManageClientCardScreen() {
                 ) : null}
                 <Text style={styles.hint} testID="client-card-hint">{t('clientCard.history.hint')}</Text>
             </Section>
+
+            <DeleteGuestDataSection
+                bizId={params.bizId}
+                card={card}
+                offline={isOffline}
+                // The guest's data is gone and the card with it: back to where the user came from.
+                onDeleted={() => { if (navigation.canGoBack()) navigation.goBack(); }}
+            />
         </Screen>
     );
 }

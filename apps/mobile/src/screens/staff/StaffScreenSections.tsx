@@ -15,6 +15,7 @@ import { MIN_TOUCH_TARGET } from '../../constants/accessibility';
 import { colors } from '../../constants/colors';
 import { radii, space, typeScale } from '../../constants/theme';
 import { useLanguage } from '../../i18n';
+import { localizedClientName } from '../../utils/clientName';
 import { formatDate, formatTime } from '../../utils/format';
 import { getServiceName } from '../../utils/i18n';
 import { PinnedMark } from '../manage/clients/PinnedNotesNotice';
@@ -245,7 +246,7 @@ function BookingItem({ booking, tz, important, onOpen }: { booking: UpcomingBook
                     <Text style={styles.bookingService} numberOfLines={2}>{service}</Text>
                     {booking.client_name ? (
                         <Text style={styles.bookingMeta} numberOfLines={1}>
-                            {t('staff.workspace.bookingClient', { name: booking.client_name })}
+                            {t('staff.workspace.bookingClient', { name: localizedClientName(booking.client_name, t) ?? booking.client_name })}
                         </Text>
                     ) : null}
                     <Text style={styles.bookingMeta}>

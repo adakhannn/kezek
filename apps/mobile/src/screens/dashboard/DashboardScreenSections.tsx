@@ -19,6 +19,7 @@ import { MIN_TOUCH_TARGET } from '../../constants/accessibility';
 import { colors } from '../../constants/colors';
 import { radii, space, typeScale } from '../../constants/theme';
 import { useLanguage, type MobileI18nKey } from '../../i18n';
+import { localizedClientName } from '../../utils/clientName';
 import { formatDate, formatTime } from '../../utils/format';
 import { getServiceName } from '../../utils/i18n';
 import { manageMenuFor, type ManageMenuItem } from '../manage/manageMenu';
@@ -192,7 +193,7 @@ export function DashboardScreenSections(props: Props) {
                                             {getServiceName(booking.service, locale) || t('staff.service')}
                                         </Text>
                                         <Text style={styles.bookingMeta} numberOfLines={1}>
-                                            {booking.client_name ? t('manager.feed.client', { name: booking.client_name }) : t('manager.feed.clientUnknown')}
+                                            {localizedClientName(booking.client_name, t) ? t('manager.feed.client', { name: localizedClientName(booking.client_name, t) as string }) : t('manager.feed.clientUnknown')}
                                         </Text>
                                         {booking.staff_name ? <Text style={styles.bookingMeta} numberOfLines={1}>{t('manager.feed.staff', { name: booking.staff_name })}</Text> : null}
                                         {booking.branch_name ? <Text style={styles.bookingMeta} numberOfLines={1}>{t('manager.feed.branch', { name: booking.branch_name })}</Text> : null}

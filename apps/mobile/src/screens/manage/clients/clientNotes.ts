@@ -16,7 +16,15 @@ export const CLIENT_NOTE_MAX = 1000;
 export const PINNED_BATCH_MAX = 200;
 
 export type CardViewerRole = 'manager' | 'staff';
-export type CardViewer = { role: CardViewerRole; canSeeMoney: boolean; canManageAllNotes: boolean };
+export type CardViewer = {
+    role: CardViewerRole;
+    canSeeMoney: boolean;
+    canManageAllNotes: boolean;
+    /** Step 3: «Склеить» / «Разъединить» (managers; only when the server says so). */
+    canMerge: boolean;
+    /** Step 3: «Удалить данные клиента» on a guest root card (managers; only when the server says so). */
+    canDeleteGuestData: boolean;
+};
 
 export type ClientNote = {
     id: string;
@@ -49,12 +57,15 @@ function payload(raw: unknown): Json {
  * A staff viewer never sees the business's money and manages only their own notes, whatever the flags say.
  */
 export function parseCardViewer(value: unknown): CardViewer {
-    if (!isRecord(value)) return { role: 'manager', canSeeMoney: true, canManageAllNotes: true };
+    if (!isRecord(value)) return { role: 'manager', canSeeMoney: true, canManageAllNotes: true, canMerge: false, canDeleteGuestData: false };
     const role: CardViewerRole = value.role === 'staff' ? 'staff' : 'manager';
     return {
         role,
         canSeeMoney: role === 'manager' && value.canSeeMoney !== false,
         canManageAllNotes: role === 'manager' && value.canManageAllNotes !== false,
+        // Irreversible or structural actions need the server's explicit yes (an older server sends no flag).
+        canMerge: role === 'manager' && value.canMerge === true,
+        canDeleteGuestData: role === 'manager' && value.canDeleteGuestData === true,
     };
 }
 

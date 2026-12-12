@@ -1,5 +1,6 @@
 import { useState } from 'react';
 import { StyleSheet, Text, View } from 'react-native';
+import { Ionicons } from '@expo/vector-icons';
 
 import ClientContactActions from '../../components/ClientContactActions';
 import { StatusPill } from '../../components/ui/Badge';
@@ -11,6 +12,7 @@ import { radii, space, tabular, type Tone, typeScale } from '../../constants/the
 import { translatePlural, useLanguage, type MobileI18nKey } from '../../i18n';
 import { formatTime } from '../../utils/format';
 import { getServiceName } from '../../utils/i18n';
+import { clientKeyOf } from '../manage/clients/clientsData';
 import { callTimedOut, minutesBetween, type QueueAction, type QueueEntry, type QueueStaff } from './queueApi';
 import { useEntryName } from './useQueueActions';
 
@@ -49,6 +51,11 @@ type Props = {
     onAction: (entry: QueueEntry, action: QueueAction) => void;
     onCallNext: (staffId: string) => void;
     onSkipAndNext: (entry: QueueEntry, hasNext: boolean) => void;
+    /**
+     * Ticket → client card (client card step 3): the reception for any ticket, the master only for their own
+     * booking (the server answers 403 otherwise). Absent: no button.
+     */
+    onOpenCard?: (entry: QueueEntry, key: string) => void;
 };
 
 /**
@@ -57,7 +64,7 @@ type Props = {
  * sees «Не подошёл?» (§4.6). Statuses are words and colours, never colour alone.
  */
 export default function QueueStaffCard({
-    member, timezone, callTimeoutMin, now, showName, canRemove, pending, conflict, onAction, onCallNext, onSkipAndNext,
+    member, timezone, callTimeoutMin, now, showName, canRemove, pending, conflict, onAction, onCallNext, onSkipAndNext, onOpenCard,
 }: Props) {
     const { t } = useLanguage();
     const shift = shiftLabel(member);
@@ -80,6 +87,7 @@ export default function QueueStaffCard({
             onAction={onAction}
             onSkipAndNext={() => onSkipAndNext(entry, waiting.length > 0)}
             onWaitMore={() => setSnoozed((value) => ({ ...value, [entry.id]: now.getTime() }))}
+            onOpenCard={onOpenCard}
         />
     );
 
@@ -135,7 +143,7 @@ const ACTION_KEYS: Record<QueueAction, MobileI18nKey> = {
 };
 
 function QueueEntryRow({
-    entry, timezone, now, canRemove, pending, busy, timedOut, onAction, onSkipAndNext, onWaitMore,
+    entry, timezone, now, canRemove, pending, busy, timedOut, onAction, onSkipAndNext, onWaitMore, onOpenCard,
 }: {
     entry: QueueEntry;
     timezone?: string | null;
@@ -147,6 +155,7 @@ function QueueEntryRow({
     onAction: (entry: QueueEntry, action: QueueAction) => void;
     onSkipAndNext: () => void;
     onWaitMore: () => void;
+    onOpenCard?: (entry: QueueEntry, key: string) => void;
 }) {
     const { t, locale } = useLanguage();
     const nameOf = useEntryName();
@@ -155,6 +164,8 @@ function QueueEntryRow({
     const services = entry.services.map((service) => getServiceName(service, locale)).filter(Boolean).join(', ');
     const waited = minutesBetween(entry.joined_at, now);
     const called = minutesBetween(entry.called_at, now);
+    // A walk-in without an account or a phone has no card.
+    const cardKey = onOpenCard ? clientKeyOf({ client_id: entry.client_id ?? null, client_phone: entry.client_phone ?? null }) : null;
 
     const line = entry.status === 'waiting'
         ? `${t('queue.entry.planned', { time: formatTime(entry.eta_start ?? entry.start_at, timezone) })} · ${waited > 0 ? t('queue.entry.waited', { minutes: String(waited) }) : t('queue.entry.waitedJustNow')}`
@@ -177,6 +188,17 @@ function QueueEntryRow({
             </View>
 
             {entry.client_phone ? <ClientContactActions phone={entry.client_phone} /> : null}
+            {cardKey && onOpenCard ? (
+                <Button
+                    title={t('clientCard.open')}
+                    onPress={() => onOpenCard(entry, cardKey)}
+                    size="sm"
+                    variant="ghost"
+                    leadingIcon={<Ionicons name="person-circle-outline" size={18} color={colors.text.primary} />}
+                    accessibilityLabel={t('clientCard.open.a11y', { client: name })}
+                    testID={`queue-card-${entry.id}`}
+                />
+            ) : null}
 
             {timedOut ? (
                 <FeedbackBanner

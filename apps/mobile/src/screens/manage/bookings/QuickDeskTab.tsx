@@ -1,6 +1,8 @@
 import { useEffect, useMemo, useRef, useState } from 'react';
 import { StyleSheet, Text, View, type TextInput } from 'react-native';
 import { Ionicons } from '@expo/vector-icons';
+import { useNavigation } from '@react-navigation/native';
+import type { NativeStackNavigationProp } from '@react-navigation/native-stack';
 import { useQuery, useQueryClient } from '@tanstack/react-query';
 import { addMinutes } from 'date-fns';
 import { formatInTimeZone } from 'date-fns-tz';
@@ -8,9 +10,9 @@ import { filterSlotsByContext, resolveScheduleContext } from '@core-domain/sched
 
 import SegmentedTabs from '../../../components/SegmentedTabs';
 import ActionBar from '../../../components/ui/ActionBar';
-import Avatar from '../../../components/ui/Avatar';
 import ChipGroup from '../../../components/ui/ChipGroup';
 import { DateNavigator } from '../../../components/ui/DateTimeFields';
+import FeedbackBanner from '../../../components/ui/FeedbackBanner';
 import FormField from '../../../components/ui/FormField';
 import Input from '../../../components/ui/Input';
 import ListRow, { ListGroup } from '../../../components/ui/ListRow';
@@ -21,18 +23,20 @@ import { colors } from '../../../constants/colors';
 import { space } from '../../../constants/theme';
 import { useToast } from '../../../contexts/ToastContext';
 import { useLanguage } from '../../../i18n';
+import type { RootStackParamList } from '../../../navigation/types';
 import { getErrorMessage } from '../../../lib/errors';
 import { getServiceName } from '../../../utils/i18n';
 import { todayInTz } from '../opsKit/dates';
 import { Field, LoadError, ui } from '../opsKit/ui';
 import SellPackageModal from '../visitPackages/SellPackageModal';
+import { lookupClients, type LookupClient } from '../clients/clientMerge';
+import { clientCardRef } from '../clients/clientsData';
+import LookupResultRow from '../clients/LookupResultRow';
 import {
     fetchFreeSlots,
     fetchServiceStaffMap,
     fetchWorkLocations,
-    searchClients,
     type BookingOptions,
-    type FoundUser,
 } from './bookingsData';
 import {
     canSubmitClient,
@@ -70,6 +74,7 @@ export default function QuickDeskTab({
     const planGate = usePlanFeatureGate({ bizId });
     const { showToast } = useToast();
     const queryClient = useQueryClient();
+    const navigation = useNavigation<NativeStackNavigationProp<RootStackParamList>>();
     const today = todayInTz(timezone);
     const [branchId, setBranchIdState] = useState(options.branches.length === 1 ? options.branches[0].id : '');
     const [date, setDateState] = useState(today);
@@ -81,7 +86,9 @@ export default function QuickDeskTab({
     const [clientMode, setClientModeState] = useState<ClientMode>('none');
     const [searchQ, setSearchQ] = useState('');
     const [debouncedQ, setDebouncedQ] = useState('');
-    const [selectedClientId, setSelectedClientId] = useState('');
+    const [selectedKey, setSelectedKey] = useState('');
+    // A guest picked «Из базы» filled the new-client fields: the booking stays a guest booking.
+    const [guestPicked, setGuestPicked] = useState(false);
     const [newClientName, setNewClientName] = useState('');
     const [newClientPhone, setNewClientPhone] = useState('');
     const [sellOpen, setSellOpen] = useState(false);
@@ -97,9 +104,18 @@ export default function QuickDeskTab({
     const setClientMode = (mode: ClientMode) => {
         setClientModeState(mode);
         setFieldError(null);
+        setGuestPicked(false);
         if (mode !== 'new') { setNewClientName(''); setNewClientPhone(''); }
-        if (mode !== 'existing') { setSearchQ(''); setDebouncedQ(''); setSelectedClientId(''); }
+        if (mode !== 'existing') { setSearchQ(''); setDebouncedQ(''); setSelectedKey(''); }
     };
+    const pickClient = (item: LookupClient) => {
+        if (item.kind === 'account') { setSelectedKey(item.key); return; }
+        setClientMode('new');
+        setNewClientName(item.name?.trim() ?? '');
+        setNewClientPhone(item.phone ?? '');
+        setGuestPicked(true);
+    };
+    const openCard = (item: LookupClient) => navigation.navigate('ManageClientCard', { bizId, tz: timezone, clientRef: clientCardRef(item.key) });
 
     const locations = useQuery({
         queryKey: ['manage-work-locations', bizId, date],
@@ -160,13 +176,15 @@ export default function QuickDeskTab({
         return () => clearTimeout(timer);
     }, [searchQ]);
     const search = useQuery({
-        queryKey: ['manage-desk-client-search', bizId, debouncedQ],
-        queryFn: ({ signal }) => searchClients(debouncedQ, signal),
+        queryKey: ['manage-desk-client-lookup', bizId, debouncedQ],
+        queryFn: ({ signal }) => lookupClients(bizId, debouncedQ, signal),
         enabled: clientMode === 'existing' && !!debouncedQ,
     });
-    const foundUsers: FoundUser[] = clientMode === 'existing' && debouncedQ === searchQ.trim() ? search.data ?? [] : [];
+    const found: LookupClient[] = clientMode === 'existing' && debouncedQ === searchQ.trim() ? search.data ?? [] : [];
+    const foundUsers = found.flatMap((item) => (item.kind === 'account' && item.accountId ? [{ id: item.accountId }] : []));
     const searchLoading = clientMode === 'existing' && !!searchQ.trim() && (debouncedQ !== searchQ.trim() || search.isFetching);
-    const selectedClient = foundUsers.find((user) => user.id === selectedClientId);
+    const selectedClient = found.find((item) => item.key === selectedKey && item.kind === 'account' && !!item.accountId);
+    const selectedClientId = selectedClient?.accountId ?? '';
     const clientState = { mode: clientMode, selectedClientId, foundUsers, searchLoading, newClientName, newClientPhone };
 
     const canCreate = !!(branchId && service && staffId && canSubmitClient(clientState)
@@ -325,7 +343,7 @@ export default function QuickDeskTab({
                     <>
                         <Input
                             value={searchQ}
-                            onChangeText={(value) => { setSearchQ(value); setSelectedClientId(''); }}
+                            onChangeText={(value) => { setSearchQ(value); setSelectedKey(''); }}
                             placeholder={t('ops.desk.searchPlaceholder')}
                             accessibilityLabel={t('ops.desk.searchPlaceholder')}
                             leadingIcon={<Ionicons name="search" size={18} color={colors.text.secondary} />}
@@ -336,25 +354,21 @@ export default function QuickDeskTab({
                         />
                         {searchLoading ? <Text style={ui.muted}>{t('ops.desk.searching')}</Text> : null}
                         {search.error && !searchLoading ? <Text style={[ui.muted, styles.danger]}>{t('ops.desk.errors.searchFailed')}</Text> : null}
-                        {!searchLoading && !search.error && debouncedQ && foundUsers.length === 0 ? <Text style={ui.muted}>{t('ops.desk.notFound')}</Text> : null}
-                        {foundUsers.length > 0 ? (
+                        {!searchLoading && !search.error && debouncedQ && found.length === 0 ? <Text style={ui.muted}>{t('ops.desk.notFound')}</Text> : null}
+                        {found.length > 0 ? (
                             <ListGroup testID="desk-client-found">
-                                {foundUsers.map((user) => {
-                                    const selected = user.id === selectedClientId;
-                                    return (
-                                        <ListRow
-                                            key={user.id}
-                                            leading={<Avatar name={user.full_name} size={40} ring={selected} />}
-                                            title={user.full_name}
-                                            subtitle={[user.phone, user.email].filter(Boolean).join(' · ') || undefined}
-                                            trailing={selected ? <Ionicons name="checkmark-circle" size={22} color={colors.tone.success.fg} /> : undefined}
-                                            chevron={false}
-                                            onPress={() => setSelectedClientId(user.id)}
-                                            disabled={creating}
-                                            testID={`desk-client-found-${user.id}`}
-                                        />
-                                    );
-                                })}
+                                {found.map((item, index) => (
+                                    <LookupResultRow
+                                        key={item.key}
+                                        item={item}
+                                        selected={item.key === selectedKey}
+                                        disabled={creating}
+                                        timeZone={timezone}
+                                        onPick={() => pickClient(item)}
+                                        onOpenCard={() => openCard(item)}
+                                        testID={`desk-client-found-${index}`}
+                                    />
+                                ))}
                             </ListGroup>
                         ) : null}
                         {selectedClient ? (
@@ -372,6 +386,7 @@ export default function QuickDeskTab({
                 ) : null}
                 {clientMode === 'new' ? (
                     <View>
+                        {guestPicked ? <FeedbackBanner variant="info" message={t('clientCard.lookup.guestPicked')} compact /> : null}
                         <FormField
                             ref={nameRef}
                             label={t('ops.desk.clientName')}
@@ -403,8 +418,8 @@ export default function QuickDeskTab({
                 <SellPackageModal
                     bizId={bizId}
                     visible={sellOpen}
-                    clientId={selectedClient.id}
-                    clientName={selectedClient.full_name}
+                    clientId={selectedClientId}
+                    clientName={selectedClient.name ?? ''}
                     clientPhone={selectedClient.phone}
                     clientEmail={selectedClient.email}
                     branches={options.branches}

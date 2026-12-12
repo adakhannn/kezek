@@ -27,8 +27,8 @@ describe('client card step 2: data', () => {
     beforeEach(() => api.mockReset());
 
     test('viewer: a step 1 answer is a manager; a staff viewer never sees money or manages all notes', () => {
-        expect(parseCardViewer(undefined)).toEqual({ role: 'manager', canSeeMoney: true, canManageAllNotes: true });
-        expect(parseCardViewer({ role: 'staff', canSeeMoney: true, canManageAllNotes: true })).toEqual({ role: 'staff', canSeeMoney: false, canManageAllNotes: false });
+        expect(parseCardViewer(undefined)).toEqual({ role: 'manager', canSeeMoney: true, canManageAllNotes: true, canMerge: false, canDeleteGuestData: false });
+        expect(parseCardViewer({ role: 'staff', canSeeMoney: true, canManageAllNotes: true })).toEqual({ role: 'staff', canSeeMoney: false, canManageAllNotes: false, canMerge: false, canDeleteGuestData: false });
         expect(parseCardViewer({ role: 'manager', canSeeMoney: false, canManageAllNotes: true })).toMatchObject({ canSeeMoney: false });
     });
 
