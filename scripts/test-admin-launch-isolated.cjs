@@ -81,7 +81,9 @@ let created = false;
                 status public.booking_status not null, created_at timestamptz not null, start_at timestamptz not null,
                 source text default 'web', client_id uuid);
             create table public.booking_creation_requests(request_id uuid primary key default gen_random_uuid(),
-                caller_hash text not null, booking_id uuid);
+                caller_hash text not null, booking_id uuid, created_at timestamptz not null default now());
+            create table public.walk_in_queue_entries(id uuid primary key default gen_random_uuid(), booking_id uuid not null unique,
+                origin text not null);
             create table public.staff_shifts(id uuid primary key default gen_random_uuid(), biz_id uuid not null);
             create table public.staff_shift_items(id uuid primary key default gen_random_uuid(), shift_id uuid not null,
                 created_at timestamptz not null default now());
@@ -134,10 +136,17 @@ let created = false;
                 ('00000000-0000-4000-8000-000000000004', '${bizActive}', 'paid', ${atBishkek(-3, '02:00')}, ${atBishkek(-2, '10:00')}, 'walk_in', null),
                 ('00000000-0000-4000-8000-000000000005', '${bizActive}', 'no_show', ${atBishkek(-3, '03:00')}, ${atBishkek(-1, '10:00')}, 'web', null),
                 ('00000000-0000-4000-8000-000000000006', '${bizActive}', 'hold', ${atBishkek(0, '03:00')}, now() + interval '1 day', 'web', '${client}'),
-                ('00000000-0000-4000-8000-000000000007', '${bizActive}', 'confirmed', ${atBishkek(-7, '23:00')}, now() + interval '1 day', 'web', '${client}');
+                ('00000000-0000-4000-8000-000000000007', '${bizActive}', 'confirmed', ${atBishkek(-7, '23:00')}, now() + interval '1 day', 'web', '${client}'),
+                ('00000000-0000-4000-8000-000000000008', '${bizActive}', 'confirmed', ${atBishkek(0, '04:00')}, now() + interval '1 hour', 'walk_in', '${client}');
+            -- the client joined the walk-in queue from the site: online
             insert into public.booking_creation_requests(caller_hash, booking_id) values
                 (${hash(`user:${client}`)}, '00000000-0000-4000-8000-000000000001'),
                 (${hash(`internal:${master}`)}, '00000000-0000-4000-8000-000000000003');
+            -- later reschedules by the client add a second receipt to the same bookings: counted once, by the first receipt
+            insert into public.booking_creation_requests(caller_hash, booking_id, created_at) values
+                (${hash(`reschedule:${client}`)}, '00000000-0000-4000-8000-000000000001', now() + interval '1 minute'),
+                (${hash(`reschedule:${client}`)}, '00000000-0000-4000-8000-000000000003', now() + interval '1 minute');
+            insert into public.walk_in_queue_entries(booking_id, origin) values ('00000000-0000-4000-8000-000000000008', 'client_web');
             -- the quiet business: an old booking and an old shift line only
             insert into public.bookings(biz_id, status, created_at, start_at) values
                 ('${bizQuiet}', 'paid', now() - interval '30 days', now() - interval '30 days');
@@ -196,8 +205,9 @@ let created = false;
         assert.equal(week.clientAccounts, 2, 'team, anonymous and out-of-period accounts are not clients');
         assert.equal(week.byDay[6].clientAccounts, 1, 'a 00:30 Bishkek account counts on the Bishkek day');
         assert.equal(week.byDay[0].clientAccounts, 1);
-        // created in the period without holds: 1 (user receipt), 2 (guest), 3 (internal receipt), 4 (walk-in), 5 (no receipt)
-        assert.deepEqual(week.bookings, { created: 5, online: 2, staffMade: 2, done: 1, noShow: 1 });
+        // created in the period without holds: 1 (user receipt, then rescheduled), 2 (guest), 3 (internal receipt, then
+        // rescheduled by the client), 4 (walk-in at the desk), 5 (no receipt), 8 (walk-in queue joined on the site)
+        assert.deepEqual(week.bookings, { created: 6, online: 3, staffMade: 2, done: 1, noShow: 1 });
         assert.equal(week.businesses.approved, 2);
         assert.equal(week.businesses.active, 1);
         assert.equal(week.businesses.quietTotal, 1);
@@ -207,7 +217,7 @@ let created = false;
         assert.deepEqual(week.health, { outboxStuck: 2, outboxFailed24h: 2, cronFailed24h: 1, api5xx24h: 1 });
         const month = await asService('select public.admin_launch_report(30);');
         assert.equal(month.byDay.length, 30);
-        assert.equal(month.bookings.created, 6, 'the 30-day period includes the booking of day −7');
+        assert.equal(month.bookings.created, 7, 'the 30-day period includes the booking of day −7');
 
         // ---- funnel report ----
         const today = await sql(`select ${bishkekToday}`);

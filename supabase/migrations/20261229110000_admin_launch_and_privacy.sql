@@ -10,8 +10,10 @@
 --                      super admins) and anonymous users;
 --       bookings       created = bookings created in the period (holds excluded); online = made by the client
 --                      (guest form: source 'guest'; signed-in client: its idempotency receipt is in the client's
---                      own 'user:' or 'reschedule:' namespace); staffMade = walk-in queue or a receipt of anyone
---                      else (reception, dashboard, master). Older rows without a receipt are neither, so
+--                      own 'user:' or 'reschedule:' namespace; walk-in queue: joined by the client in the app or
+--                      on the site); staffMade = a walk-in ticket of the reception or a master, or a receipt of
+--                      anyone else (reception, dashboard, master). Only the booking's earliest receipt counts: a
+--                      reschedule adds a second receipt to the same booking. Older rows without a receipt are neither, so
 --                      online + staffMade may be less than created. done / noShow = visits (start_at) in the
 --                      period with status paid / no_show;
 --       businesses     approved = businesses.is_approved; active = approved with a non-cancelled booking created
@@ -94,14 +96,23 @@ begin
          where b.created_at >= v_start and b.created_at < v_end and b.status <> 'hold'
     ),
     created_kind as (
+        -- One row per booking: a rescheduled booking holds a second receipt (the reschedule) on the same id,
+        -- so only the earliest receipt, the one that created the booking, says who made it.
         select c.day,
                coalesce(c.source = 'guest'
+                or w.origin in ('client_app', 'client_web')
                 or (c.client_id is not null and r.caller_hash in (
                     encode(sha256(convert_to('user:' || c.client_id::text, 'UTF8')), 'hex'),
                     encode(sha256(convert_to('reschedule:' || c.client_id::text, 'UTF8')), 'hex'))), false) as online,
-               (coalesce(c.source = 'walk_in', false) or r.caller_hash is not null) as has_origin
+               (coalesce(c.source = 'walk_in', false) or w.origin is not null or r.caller_hash is not null) as has_origin
           from created c
-          left join public.booking_creation_requests r on r.booking_id = c.id
+          left join lateral (
+                select q.caller_hash
+                  from public.booking_creation_requests q
+                 where q.booking_id = c.id
+                 order by q.created_at, q.request_id
+                 limit 1) r on true
+          left join public.walk_in_queue_entries w on w.booking_id = c.id
     ),
     visits as (
         select (b.start_at at time zone v_tz)::date as day, b.status

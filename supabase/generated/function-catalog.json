@@ -3391,7 +3391,7 @@
     },
     "public.admin_launch_report(integer)": {
       "arguments": "p_days integer",
-      "body": "57a0689339d02fba1e369e8ab0d89f9f",
+      "body": "5803e5574f38239970e8ad5bab680454",
       "config": [
         "search_path=pg_catalog, public, pg_temp"
       ],
