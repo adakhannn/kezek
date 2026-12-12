@@ -1,4 +1,4 @@
-import type { ClientCard, ClientsPage, ClientSort } from '@/lib/clientCard/clientCardTypes';
+import type { ClientAuditPage, ClientCard, ClientNote, ClientPinnedItem, ClientsPage, ClientSort } from '@/lib/clientCard/clientCardTypes';
 
 /**
  * Browser calls of the client card routes. POST with a JSON body: the client key (it can hold a phone) never goes
@@ -38,4 +38,60 @@ export function fetchClientsPage(args: { bizId: string; search: string; sort: Cl
 export function fetchClientCard(args: { bizId: string; key: string; historyLimit: number; historyOffset: number }) {
     // a key the server rejects (CLIENT_CARD_BAD_KEY) is «Клиент не найден», as in the app
     return post<ClientCard>('/api/dashboard/clients/card', args, 'notFound');
+}
+
+/** Why a note write failed, from the HTTP status and the CLIENT_* `code` (client card step 2). */
+export type ClientNoteWriteError = 'conflict' | 'gone' | 'forbidden' | 'badBody' | 'badBooking' | 'network';
+export type ClientNoteWriteResult<T> = { ok: true; data: T } | { ok: false; error: ClientNoteWriteError };
+
+async function write<T>(url: string, body: unknown, pick: (json: Record<string, unknown>) => T): Promise<ClientNoteWriteResult<T>> {
+    try {
+        const res = await fetch(url, {
+            method: 'POST',
+            headers: { 'Content-Type': 'application/json' },
+            body: JSON.stringify(body),
+            cache: 'no-store',
+        });
+        const json = await res.json().catch(() => null);
+        if (res.ok && json?.ok) return { ok: true, data: pick(json) };
+        const code = typeof json?.code === 'string' ? json.code : typeof json?.details?.code === 'string' ? json.details.code : '';
+        if (res.status === 409 || code === 'CLIENT_NOTE_CONFLICT') return { ok: false, error: 'conflict' };
+        if (code === 'CLIENT_NOTE_BAD_BOOKING') return { ok: false, error: 'badBooking' };
+        if (res.status === 400) return { ok: false, error: 'badBody' };
+        if (res.status === 403) return { ok: false, error: 'forbidden' };
+        if (res.status === 404) return { ok: false, error: 'gone' };
+        return { ok: false, error: 'network' };
+    } catch {
+        return { ok: false, error: 'network' };
+    }
+}
+
+const noteOf = (json: Record<string, unknown>) => json.note as ClientNote;
+
+export function createClientNote(args: { bizId: string; key: string; body: string; pinned: boolean; bookingId: string | null }) {
+    return write('/api/dashboard/clients/notes/create', args, noteOf);
+}
+
+export function updateClientNote(args: { bizId: string; noteId: string; body: string; pinned: boolean; expectedUpdatedAt: string }) {
+    return write('/api/dashboard/clients/notes/update', args, noteOf);
+}
+
+export function deleteClientNote(args: { bizId: string; noteId: string }) {
+    return write('/api/dashboard/clients/notes/delete', args, () => true as const);
+}
+
+export function fetchClientAudit(args: { bizId: string; key: string; limit: number; offset: number }) {
+    return post<ClientAuditPage>('/api/dashboard/clients/audit', args, 'notFound');
+}
+
+/** Pinned («Важно») notes by booking id; a failure is an empty map (no badge, the list never breaks). */
+export async function fetchPinnedNotes(bizId: string, bookingIds: string[]): Promise<Map<string, ClientPinnedItem['notes']>> {
+    const ids = [...new Set(bookingIds)].sort();
+    const result = new Map<string, ClientPinnedItem['notes']>();
+    for (let i = 0; i < ids.length; i += 200) {
+        const chunk = await post<{ items: ClientPinnedItem[] }>('/api/dashboard/clients/pinned', { bizId, bookingIds: ids.slice(i, i + 200) });
+        if (!chunk.ok) continue;
+        for (const item of chunk.data.items) result.set(item.bookingId, item.notes);
+    }
+    return result;
 }

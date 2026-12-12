@@ -16,15 +16,20 @@ type Props = {
     /** For the accessible name: «Открыть карточку клиента: {name}». */
     clientName?: string | null;
     className?: string;
+    /** Outside the business dashboard (the master's cabinet, the booking page): the booking's business. */
+    bizId?: string | null;
+    /** Opened from a booking: a new note is linked to it («к визиту», step 2). */
+    booking?: { id: string; startAt: string } | null;
 };
 
 /**
- * «Карточка клиента» from a booking or a sold package (client card step 1). A guest without a usable phone has no
+ * «Карточка клиента» from a booking or a sold package (client card step 1), and from a master's own booking (step 2). A guest without a usable phone has no
  * card: the button is disabled with «Нет телефона — карточку не собрать». The key stays in memory.
  */
-export function ClientCardLauncher({ clientId, clientPhone, clientName, className }: Props) {
+export function ClientCardLauncher({ clientId, clientPhone, clientName, className, bizId: bizIdProp, booking = null }: Props) {
     const { t } = useLanguage();
-    const bizId = useDashboardBizId();
+    const dashboardBizId = useDashboardBizId();
+    const bizId = bizIdProp ?? dashboardBizId;
     const [openKey, setOpenKey] = useState<string | null>(null);
     const hintId = useId();
     if (!bizId) return null;
@@ -52,7 +57,7 @@ export function ClientCardLauncher({ clientId, clientPhone, clientName, classNam
             >
                 {label}
             </button>
-            {openKey ? <ClientCardDialog bizId={bizId} clientKey={openKey} onClose={() => setOpenKey(null)} /> : null}
+            {openKey ? <ClientCardDialog bizId={bizId} clientKey={openKey} linkBooking={booking} onClose={() => setOpenKey(null)} /> : null}
         </span>
     );
 }

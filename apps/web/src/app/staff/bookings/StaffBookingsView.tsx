@@ -8,6 +8,9 @@ import { CreateBookingForm } from './CreateBookingForm';
 import { useStaffBookingListHistory } from './useStaffBookingListHistory';
 
 import { useLanguage } from '@/app/_components/i18n/LanguageProvider';
+import { ClientCardLauncher } from '@/app/dashboard/clients/ClientCardLauncher';
+import { ImportantBadge } from '@/app/dashboard/clients/ImportantNotes';
+import { usePinnedNotes } from '@/app/dashboard/clients/usePinnedNotes';
 import { useBusinessTimeZone } from '@/components/BusinessTimeZoneContext';
 import { Button } from '@/components/ui/Button';
 import { Card } from '@/components/ui/Card';
@@ -18,6 +21,7 @@ type Booking = {
     status: string;
     start_at: string;
     end_at: string;
+    client_id?: string | null;
     client_name: string | null;
     client_phone: string | null;
     services: { name_ru: string; name_ky?: string | null; name_en?: string | null; duration_min: number } | null | { name_ru: string; name_ky?: string | null; name_en?: string | null; duration_min: number }[];
@@ -113,6 +117,8 @@ export default function StaffBookingsView({
     }
 
     const bookings = tab === 'upcoming' ? upcoming : past;
+    // «Важно» on the master's own bookings (client card step 2): an icon here, the text in the client card
+    const pins = usePinnedNotes(bizId, tab === 'create' ? [] : bookings.map((booking) => booking.id));
 
     return (
         <main className="min-h-screen bg-gradient-to-br from-gray-50 via-white to-indigo-50/30 dark:from-gray-950 dark:via-gray-900 dark:to-indigo-950/30">
@@ -224,10 +230,21 @@ export default function StaffBookingsView({
                                                     <div className="text-gray-500 dark:text-gray-400 mb-1">
                                                         {t('staff.cabinet.bookings.card.client', 'Клиент')}
                                                     </div>
-                                                    <div className="font-medium text-gray-900 dark:text-gray-100">{clientName}</div>
+                                                    <div className="flex items-center gap-1.5 font-medium text-gray-900 dark:text-gray-100">
+                                                        {clientName}
+                                                        {pins.has(booking.id) ? <ImportantBadge /> : null}
+                                                    </div>
                                                     {booking.client_phone && (
                                                         <div className="text-sm text-gray-600 dark:text-gray-400">{booking.client_phone}</div>
                                                     )}
+                                                    <ClientCardLauncher
+                                                        className="mt-1 block"
+                                                        bizId={bizId}
+                                                        clientId={booking.client_id}
+                                                        clientPhone={booking.client_phone}
+                                                        clientName={booking.client_name}
+                                                        booking={{ id: booking.id, startAt: booking.start_at }}
+                                                    />
                                                 </div>
                                                 <div>
                                                     <div className="text-gray-500 dark:text-gray-400 mb-1">

@@ -7,6 +7,8 @@ import type { BookingItem as BookingViewItem, BranchRow as BookingViewBranchRow,
 import { useCalendarHistory } from './useCalendarHistory';
 
 import { useLanguage } from '@/app/_components/i18n/LanguageProvider';
+import { ImportantBadge } from '@/app/dashboard/clients/ImportantNotes';
+import { usePinnedNotes } from '@/app/dashboard/clients/usePinnedNotes';
 import { LoadFailedNotice } from '@/components/LoadFailedNotice';
 import { BookingCard } from '@/components/dashboard';
 import { Tabs } from '@/components/ui/Tabs';
@@ -243,6 +245,9 @@ export function CalendarDaySection({
         };
     }, [bizId, date, locale, t, timezone, reloadKey]);
 
+    // «Важно» (client card step 2): an icon on the pill of a client with a pinned note
+    const pins = usePinnedNotes(bizId, loadFailed ? [] : items.map((item) => item.id));
+
     const hours = hourRange(9, 21);
     const bookingsByStaff = useMemo(() => {
         const map = new Map<string, { id: string; staff_id: string; start_at: string; end_at: string; status: BookingViewItem['status']; servicesSummary?: string }[]>();
@@ -337,15 +342,18 @@ export function CalendarDaySection({
                                             <td key={cellKey(member.id, hour)} className="p-4">
                                                 {events.length === 0 && <span className="text-xs text-[var(--text-muted)]">—</span>}
                                                 {events.map((event) => (
-                                                    <div key={event.id} className="mb-1">
-                                                        <BookingPill
-                                                            id={event.id}
-                                                            startISO={event.start_at}
-                                                            endISO={event.end_at}
-                                                            status={event.status}
-                                                            timezone={timezone}
-                                                            title={event.servicesSummary}
-                                                        />
+                                                    <div key={event.id} className="mb-1 flex items-start gap-1">
+                                                        <div className="min-w-0 flex-1">
+                                                            <BookingPill
+                                                                id={event.id}
+                                                                startISO={event.start_at}
+                                                                endISO={event.end_at}
+                                                                status={event.status}
+                                                                timezone={timezone}
+                                                                title={event.servicesSummary}
+                                                            />
+                                                        </div>
+                                                        {pins.has(event.id) ? <ImportantBadge className="mt-1" /> : null}
                                                     </div>
                                                 ))}
                                             </td>

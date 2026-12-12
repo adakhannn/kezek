@@ -597,9 +597,9 @@ Manager-операции ниже используют manager wrapper. К ук�
 | Ограничения | client_id всегда user.id; «сегодня» — в часовом поясе бизнеса каждого пакета; без пагинации |
 
 Источники: [route](../../apps/web/src/app/api/me/visit-packages/route.ts), [HTTP](../../apps/web/src/lib/meVisitPackagesHttpService.ts), [service](../../apps/web/src/lib/meVisitPackagesService.ts).
-## Клиенты бизнеса (карточка клиента, шаг 1)
+## Клиенты бизнеса (карточка клиента, шаги 1–2)
 
-Только чтение (с 2026-12-28, [SQL](../../supabase/migrations/20261228090000_business_client_card.sql)). Оба маршрута — POST с JSON-телом: ключ клиента может содержать телефон и не должен попадать в URL и логи. Вызывающий — cookie сайта или Bearer приложения; RPC вызывается от имени вызывающего и сама проверяет роль: владелец, admin/manager бизнеса (`user_roles`) или админ платформы (`finance_can_manage_business`, как `dashboard_bookings_page`). Мастер, другой бизнес и клиент получают 403. Ответы плоские `{ ok: true, ... }` с `Cache-Control: private, no-store`; ошибки — общий конверт `{ ok: false, error, message }` без текста БД, сообщения переводятся по `X-Kezek-Locale`/cookie.
+Только чтение (с 2026-12-28, [SQL](../../supabase/migrations/20261228090000_business_client_card.sql)). Оба маршрута — POST с JSON-телом: ключ клиента может содержать телефон и не должен попадать в URL и логи. Вызывающий — cookie сайта или Bearer приложения; RPC вызывается от имени вызывающего и сама проверяет роль: владелец, admin/manager бизнеса (`user_roles`) или админ платформы (`finance_can_manage_business`, как `dashboard_bookings_page`). Мастер, другой бизнес и клиент получают 403 на список; карточку (шаг 2, [SQL step 2](../../supabase/migrations/20261228100000_business_client_notes.sql)) мастер открывает только для своих клиентов — у которых есть запись к нему не в статусе hold. Ответы плоские `{ ok: true, ... }` с `Cache-Control: private, no-store`; ошибки — общий конверт `{ ok: false, error, message }` без текста БД, сообщения переводятся по `X-Kezek-Locale`/cookie.
 
 Ключ клиента в бизнесе: `a:<uuid аккаунта>` — аккаунт со своими записями в бизнесе (bookings.client_id) или с пакетом этого бизнеса (пакет можно продать аккаунту без записей: такой клиент есть в списке с 0 визитов, в карточке — пакеты и «Потрачено», история пуста; аккаунт, известный бизнесу только по гостевым записям с его телефоном, открывается гостевым ключом) или `p:<E.164>` — гость, `public.normalize_booking_phone(client_phone)`; гость без разборчивого телефона карточки не имеет. Карточка аккаунта забирает гостевые записи этого бизнеса с его **подтверждённым** телефоном (`auth.users.phone` при `phone_confirmed_at`; телефон профиля не используется); такой гостевой ключ в списке не появляется, а карточка по нему открывает аккаунт (`client.key` — канонический ключ). Команда бизнеса (владелец, карточки мастеров, роли owner/admin/manager/staff и их телефоны — правило `private.is_business_team_member`) в список не входит, её карточка — 404.
 
@@ -626,11 +626,75 @@ Manager-операции ниже используют manager wrapper. К ук�
 | Часть | Контракт |
 | --- | --- |
 | Вход | Строгий JSON `{ bizId: UUID, key: a:<uuid> \| p:+<8–15 цифр>, historyLimit?: 1..100 (default 50), historyOffset?: 0..100000 }`. Язык названий услуг и пакетов — заголовок `X-Kezek-Locale` (приложение), иначе cookie `kezek_lang` сайта, иначе ru |
-| Успех | `{ ok: true, timezone, client, summary, upcoming, history, historyTotal, packages }`. `timezone` — IANA бизнеса. `client`: key (канонический), kind, name, phone, email, firstVisitAt. `summary`: lastVisitAt, visits, noShows, cancellations, spent, favoriteStaffName, favoriteServiceName (чаще всего в «Выполнено», при равенстве — более поздний). `upcoming`: hold/confirmed с началом позже сейчас, по возрастанию, без пагинации. `history`: остальное по убыванию начала, страница historyLimit/historyOffset, `historyTotal` — всего. `packages`: активные пакеты этого бизнеса `{ id, planName (как продано, на языке запроса), remaining, total, validUntil (YYYY-MM-DD, последний день) }`; у гостя пусто. |
-| Визит | `{ bookingId, startAt, endAt, status (hold/confirmed/paid/cancelled/no_show; на экране «В ожидании / Подтверждено / Выполнено / Отменено / Не пришёл»), branchName, staffName, services (названия по языку запроса, порядок записи), amount (service_amount строки смены — цена визита после скидки; null без строки, экран пишет «—»), paidByPackage (строка «пакет», предоплаченная часть > 0 или неотменённое списание пакета), rating (reviews.rating), shiftNote (заметка строки смены) }` |
-| Ошибки | 400 validation (тело, формат ключа, `CLIENT_CARD_BAD_KEY`; экраны показывают «Клиент не найден»); 401; 403 не руководитель бизнеса; 404 ключ не клиент этого бизнеса (нет своих записей и пакетов, у гостя — записей) или член команды; 429; 500 без текста БД |
+| Успех | `{ ok: true, timezone, viewer, client, summary, upcoming, history, historyTotal, packages, notes }`. `viewer` (шаг 2): `{ role: manager \| staff, canSeeMoney, canManageAllNotes }`. `notes` (шаг 2): заметки бизнеса о клиенте, «Важно» первыми, затем новые, до 200 — как в ответе `notes/create`. `timezone` — IANA бизнеса. `client`: key (канонический), kind, name, phone, email, firstVisitAt. `summary`: lastVisitAt, visits, noShows, cancellations, spent (null для мастера), favoriteStaffName, favoriteServiceName (чаще всего в «Выполнено», при равенстве — более поздний). `upcoming`: hold/confirmed с началом позже сейчас, по возрастанию, без пагинации. `history`: остальное по убыванию начала, страница historyLimit/historyOffset, `historyTotal` — всего. `packages`: активные пакеты этого бизнеса `{ id, planName (как продано, на языке запроса), remaining, total, validUntil (YYYY-MM-DD, последний день) }`; у гостя пусто. |
+| Визит | `{ bookingId, startAt, endAt, status (hold/confirmed/paid/cancelled/no_show; на экране «В ожидании / Подтверждено / Выполнено / Отменено / Не пришёл»), branchName, staffName, services (названия по языку запроса, порядок записи), amount (service_amount строки смены — цена визита после скидки; null без строки, экран пишет «—»; мастеру — только у его визитов, у чужих null и экран сумму не показывает), paidByPackage (строка «пакет», предоплаченная часть > 0 или неотменённое списание пакета), rating (reviews.rating), shiftNote (заметка строки смены) }` |
+| Ошибки | 400 validation (тело, формат ключа, `CLIENT_CARD_BAD_KEY`; экраны показывают «Клиент не найден»); 401; 403 не руководитель бизнеса и не мастер этого клиента; 404 ключ не клиент этого бизнеса (нет своих записей и пакетов, у гостя — записей) или член команды; 429; 500 без текста БД |
 
-Визиты без записи (только строка смены) в карточку не попадают. Аналитика: открытие карточки (успешное чтение с `historyOffset` 0) сервер записывает сам — `analytics_events` `client_card_opened` с biz_id, source (web для cookie, mobile для Bearer) и `metadata: { role: owner | admin | manager | platform_admin }`, без client_id и данных клиента; «Показать ещё» и ошибки не пишутся, сбой записи карточку не ломает. Клиенты событие не отправляют. Источники: [route](../../apps/web/src/app/api/dashboard/clients/card/route.ts), [HTTP](../../apps/web/src/lib/clientCard/clientCardHttp.ts), [service](../../apps/web/src/lib/clientCard/clientCardService.ts), [SQL](../../supabase/migrations/20261228090000_business_client_card.sql).
+Визиты без записи (только строка смены) в карточку не попадают. Аналитика: открытие карточки (успешное чтение с `historyOffset` 0) сервер записывает сам — `analytics_events` `client_card_opened` с biz_id, source (web для cookie, mobile для Bearer) и `metadata: { role: owner | admin | manager | platform_admin | staff }` (staff — мастер, по `viewer.role` ответа), без client_id и данных клиента; «Показать ещё» и ошибки не пишутся, сбой записи карточку не ломает. Клиенты событие не отправляют. Источники: [route](../../apps/web/src/app/api/dashboard/clients/card/route.ts), [HTTP](../../apps/web/src/lib/clientCard/clientCardHttp.ts), [service](../../apps/web/src/lib/clientCard/clientCardService.ts), [SQL](../../supabase/migrations/20261228090000_business_client_card.sql).
+
+### Заметки о клиенте (шаг 2)
+
+Заметки — общие для бизнеса тексты о клиенте (1..1000 символов после обрезки пробелов, без сведений о здоровье — предупреждение на экране), с отметкой «Важно» (`pinned`) и необязательной привязкой к визиту этого клиента. Пишут руководители бизнеса и мастера клиента (по правилу карточки); мастер меняет и удаляет только свои заметки, руководитель — любые. Удаление мягкое. Каждое действие пишется в журнал `business_client_audit` (только добавление; руководителю — «Журнал изменений»). Заметка: `{ id, body, pinned, bookingId, createdAt, updatedAt, edited, author: { name, isMe }, canEdit, canDelete }`; `updatedAt` — строка с микросекундами, её надо вернуть в `expectedUpdatedAt` без изменений. При удалении аккаунта клиента его заметки удаляются, а журнал обезличивается (тексты стираются, остаётся факт `card_anonymized`); то же для гостя, когда его гостевые записи удалены 7-летней очисткой. Таблицы закрыты для клиентов Supabase, только RPC ([SQL step 2](../../supabase/migrations/20261228100000_business_client_notes.sql)). Отказы 4xx несут код SQL дважды — в `code` верхнего уровня и в `details.code` (`{ ok: false, error, message, code, details: { code } }`); 500 — общий конверт без кода и без текста БД. Текст заметки не попадает в логи, Sentry и аналитику.
+
+### POST `/api/dashboard/clients/notes/create`
+
+<!-- api-contract: POST /api/dashboard/clients/notes/create -->
+
+| Часть | Контракт |
+| --- | --- |
+| Вход | Строгий JSON `{ bizId: UUID, key: a:<uuid> \| p:+E.164, body: string, pinned?: boolean (default false), bookingId?: UUID \| null }` |
+| Успех | `{ ok: true, note }` |
+| Ошибки | 400 `CLIENT_NOTE_BAD_BODY` (пусто или > 1000), `CLIENT_NOTE_BAD_BOOKING` (визит не этого клиента), validation (тело, `CLIENT_CARD_BAD_KEY`); 401; 403 `CLIENT_CARD_FORBIDDEN`; 404 `CLIENT_CARD_NOT_FOUND`; 429; 500 |
+
+Источники: [route](../../apps/web/src/app/api/dashboard/clients/notes/create/route.ts), [HTTP](../../apps/web/src/lib/clientCard/clientCardHttp.ts), [service](../../apps/web/src/lib/clientCard/clientNotesService.ts), [SQL step 2](../../supabase/migrations/20261228100000_business_client_notes.sql).
+
+### POST `/api/dashboard/clients/notes/update`
+
+<!-- api-contract: POST /api/dashboard/clients/notes/update -->
+
+| Часть | Контракт |
+| --- | --- |
+| Вход | Строгий JSON `{ bizId: UUID, noteId: UUID, body: string, pinned: boolean, expectedUpdatedAt: ISO-время из заметки }` |
+| Успех | `{ ok: true, note }`; без изменений — та же заметка, запись в журнал не добавляется |
+| Ошибки | 409 `CLIENT_NOTE_CONFLICT` (заметку изменили после `expectedUpdatedAt`: экран сохраняет набранный текст и предлагает «Обновить»); 400 `CLIENT_NOTE_BAD_BODY`, validation; 401; 403 `CLIENT_NOTE_FORBIDDEN` (чужая заметка мастера); 404 `CLIENT_NOTE_NOT_FOUND` (удалена или другого бизнеса); 429; 500 |
+
+Источники: [route](../../apps/web/src/app/api/dashboard/clients/notes/update/route.ts), [HTTP](../../apps/web/src/lib/clientCard/clientCardHttp.ts), [service](../../apps/web/src/lib/clientCard/clientNotesService.ts), [SQL step 2](../../supabase/migrations/20261228100000_business_client_notes.sql).
+
+### POST `/api/dashboard/clients/notes/delete`
+
+<!-- api-contract: POST /api/dashboard/clients/notes/delete -->
+
+| Часть | Контракт |
+| --- | --- |
+| Вход | Строгий JSON `{ bizId: UUID, noteId: UUID }` |
+| Успех | `{ ok: true }` (мягкое удаление, запись `note_deleted` в журнале) |
+| Ошибки | 400 validation; 401; 403 `CLIENT_NOTE_FORBIDDEN`; 404 `CLIENT_NOTE_NOT_FOUND`; 429; 500 |
+
+Источники: [route](../../apps/web/src/app/api/dashboard/clients/notes/delete/route.ts), [HTTP](../../apps/web/src/lib/clientCard/clientCardHttp.ts), [service](../../apps/web/src/lib/clientCard/clientNotesService.ts), [SQL step 2](../../supabase/migrations/20261228100000_business_client_notes.sql).
+
+### POST `/api/dashboard/clients/pinned`
+
+<!-- api-contract: POST /api/dashboard/clients/pinned -->
+
+| Часть | Контракт |
+| --- | --- |
+| Вход | Строгий JSON `{ bizId: UUID, bookingIds: UUID[1..200] }` (повторы схлопываются) — записи видимой страницы списка или календаря |
+| Успех | `{ ok: true, items: [{ bookingId, notes: [{ id, body }] }] }` — только записи, у клиента которых есть заметка «Важно» (новые первыми); значок в списке, текст — в деталях записи и карточке. Руководителю — любые записи бизнеса, мастеру — только свои (любой статус); чужие записи молча пропускаются |
+| Ошибки | 400 `CLIENT_CARD_BAD_BOOKINGS`; 401; 403 `CLIENT_CARD_FORBIDDEN` (не команда бизнеса); 429; 500. Экраны при ошибке просто не показывают значки |
+
+Источники: [route](../../apps/web/src/app/api/dashboard/clients/pinned/route.ts), [HTTP](../../apps/web/src/lib/clientCard/clientCardHttp.ts), [service](../../apps/web/src/lib/clientCard/clientNotesService.ts), [SQL step 2](../../supabase/migrations/20261228100000_business_client_notes.sql).
+
+### POST `/api/dashboard/clients/audit`
+
+<!-- api-contract: POST /api/dashboard/clients/audit -->
+
+| Часть | Контракт |
+| --- | --- |
+| Вход | Строгий JSON `{ bizId: UUID, key: a:<uuid> \| p:+E.164, limit?: 1..100 (default 50), offset?: 0..100000 }` |
+| Успех | `{ ok: true, total, items: [{ action: note_created \| note_edited \| note_deleted \| card_anonymized, at, actorName, beforeBody, afterBody, beforePinned, afterPinned }] }`, новые первыми; у `card_anonymized` и обезличенных строк тексты null |
+| Ошибки | 400 validation, `CLIENT_CARD_BAD_KEY`; 401; 403 `CLIENT_CARD_FORBIDDEN` (только владелец, admin/manager, админ платформы — не мастер); 404 `CLIENT_CARD_NOT_FOUND`; 429; 500 |
+
+Источники: [route](../../apps/web/src/app/api/dashboard/clients/audit/route.ts), [HTTP](../../apps/web/src/lib/clientCard/clientCardHttp.ts), [service](../../apps/web/src/lib/clientCard/clientNotesService.ts), [SQL step 2](../../supabase/migrations/20261228100000_business_client_notes.sql).
 ## Заявки на бизнес и роли
 
 ### GET `/api/business-applications`

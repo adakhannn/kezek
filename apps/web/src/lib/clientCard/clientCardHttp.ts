@@ -1,8 +1,18 @@
 import { NextResponse } from 'next/server';
 import { z } from 'zod';
 
-import { readClientCard, readClientsPage, readViewerRole, recordClientCardOpened, type ClientCardRpc } from './clientCardService';
-import { CLIENT_CARD_HISTORY_PAGE, CLIENTS_PAGE_SIZE, CLIENT_SORTS, isClientKey, type ClientSort } from './clientCardTypes';
+import { readClientCard, readClientsPage, readViewerRole, recordClientCardOpened, type ClientCardRpc, type ClientCardViewerRole } from './clientCardService';
+import {
+    CLIENT_AUDIT_PAGE,
+    CLIENT_CARD_HISTORY_PAGE,
+    CLIENT_NOTE_MAX_LENGTH,
+    CLIENT_PINNED_MAX_BOOKINGS,
+    CLIENTS_PAGE_SIZE,
+    CLIENT_SORTS,
+    isClientKey,
+    type ClientSort,
+} from './clientCardTypes';
+import { createClientNote, deleteClientNote, readClientAudit, readPinnedNotes, updateClientNote, type ClientNoteFailure } from './clientNotesService';
 
 import { serverClientsRu } from '@/app/_components/i18n/dictionaries/serverClients.ru';
 import { createErrorResponse } from '@/lib/apiErrorHandler';
@@ -11,7 +21,7 @@ import { requestLocale } from '@/lib/serverMessages';
 import { getServiceClient } from '@/lib/supabaseService';
 
 /**
- * HTTP boundary of the client card, step 1 (docs/api/BUSINESS_WORKFLOWS.md «Клиенты бизнеса»): POST with a JSON
+ * HTTP boundary of the client card, steps 1 and 2 (docs/api/BUSINESS_WORKFLOWS.md «Клиенты бизнеса»): POST with a JSON
  * body, so a guest's phone (inside the key) never appears in a URL or an access log. The caller is the website
  * session cookie or the app's Bearer token; the RPC checks the role in the business. Answers are flat
  * `{ ok: true, ... }` (the contract the app builds against) and never cached.
@@ -96,8 +106,139 @@ export async function runBusinessClientCardHttp(req: Request): Promise<NextRespo
     if (!result.ok) return noStore(createErrorResponse(result.error, result.message, undefined, result.status));
     if ((body.historyOffset ?? 0) === 0) {
         const admin = getServiceClient();
-        const role = await readViewerRole(admin, auth.userId, body.bizId);
+        // a master's card (step 2) says so itself; a manager's role is read for the event
+        const role: ClientCardViewerRole | null = result.data.viewer?.role === 'staff'
+            ? 'staff'
+            : await readViewerRole(admin, auth.userId, body.bizId);
         if (role) await recordClientCardOpened(admin as unknown as Parameters<typeof recordClientCardOpened>[0], { bizId: body.bizId, role, source: auth.source });
     }
     return noStore(NextResponse.json({ ok: true, ...result.data }));
+}
+
+// ---------------------------------------------------------------------------------------------------------------
+// Step 2: notes, pins and the journal. A refusal carries the SQL code twice, as the top-level `code` (what the app
+// reads) and as `details.code` (CLIENT_NOTE_CONFLICT with 409, CLIENT_NOTE_BAD_BOOKING, ...): the app and the site
+// tell the cases apart by it. Note texts are never logged.
+// ---------------------------------------------------------------------------------------------------------------
+
+/** An ISO timestamp exactly as the card sent it (microseconds and offset kept). */
+const TIMESTAMP = /^\d{4}-\d{2}-\d{2}T\d{2}:\d{2}:\d{2}(\.\d{1,6})?(Z|[+-]\d{2}(:?\d{2})?)$/;
+
+const noteText = z.string().max(CLIENT_NOTE_MAX_LENGTH * 4);
+
+const createSchema = z.object({
+    bizId: z.string().uuid(),
+    key: z.string().max(64).refine(isClientKey),
+    body: noteText,
+    pinned: z.boolean().optional(),
+    bookingId: z.string().uuid().nullable().optional(),
+}).strict();
+
+const updateSchema = z.object({
+    bizId: z.string().uuid(),
+    noteId: z.string().uuid(),
+    body: noteText,
+    pinned: z.boolean(),
+    expectedUpdatedAt: z.string().max(40).regex(TIMESTAMP),
+}).strict();
+
+const deleteSchema = z.object({ bizId: z.string().uuid(), noteId: z.string().uuid() }).strict();
+
+const pinnedSchema = z.object({
+    bizId: z.string().uuid(),
+    bookingIds: z.array(z.string().uuid()).min(1).max(CLIENT_PINNED_MAX_BOOKINGS),
+}).strict();
+
+const auditSchema = z.object({
+    bizId: z.string().uuid(),
+    key: z.string().max(64).refine(isClientKey),
+    limit: z.number().int().min(1).max(100).optional(),
+    offset: z.number().int().min(0).max(100000).optional(),
+}).strict();
+
+/** A 4xx refusal with its CLIENT_* code; the localizer keeps the extra `code` field. */
+const refusal = (error: ClientNoteFailure['error'], message: string, code: string, status: number) =>
+    noStore(NextResponse.json({ ok: false, error, message, code, details: { code } }, { status }));
+
+const noteFailed = (failure: ClientNoteFailure) => (failure.code
+    ? refusal(failure.error, failure.message, failure.code, failure.status)
+    : noStore(createErrorResponse(failure.error, failure.message, undefined, failure.status)));
+
+const badBody = () => refusal('validation', m['server.clients.noteInvalid'], 'CLIENT_NOTE_BAD_BODY', 400);
+
+/** Trimmed text of 1..1000 characters, else null. */
+function validNoteBody(raw: string): string | null {
+    const body = raw.trim();
+    return body.length >= 1 && body.length <= CLIENT_NOTE_MAX_LENGTH ? body : null;
+}
+
+/** POST /api/dashboard/clients/notes/create { bizId, key, body, pinned?, bookingId? } → { ok, note } */
+export async function runClientNoteCreateHttp(req: Request): Promise<NextResponse> {
+    const parsed = createSchema.safeParse(await readBody(req));
+    if (!parsed.success) return invalid();
+    const body = validNoteBody(parsed.data.body);
+    if (!body) return badBody();
+    const auth = await session(req, 'BusinessClientNoteCreate');
+    if (auth instanceof NextResponse) return auth;
+    const result = await createClientNote(auth.db, {
+        bizId: parsed.data.bizId,
+        key: parsed.data.key,
+        body,
+        pinned: parsed.data.pinned ?? false,
+        bookingId: parsed.data.bookingId ?? null,
+    });
+    if (!result.ok) return noteFailed(result);
+    return noStore(NextResponse.json({ ok: true, note: result.data }));
+}
+
+/** POST /api/dashboard/clients/notes/update { bizId, noteId, body, pinned, expectedUpdatedAt } → { ok, note }; 409 on a stale version. */
+export async function runClientNoteUpdateHttp(req: Request): Promise<NextResponse> {
+    const parsed = updateSchema.safeParse(await readBody(req));
+    if (!parsed.success) return invalid();
+    const body = validNoteBody(parsed.data.body);
+    if (!body) return badBody();
+    const auth = await session(req, 'BusinessClientNoteUpdate');
+    if (auth instanceof NextResponse) return auth;
+    const result = await updateClientNote(auth.db, { ...parsed.data, body });
+    if (!result.ok) return noteFailed(result);
+    return noStore(NextResponse.json({ ok: true, note: result.data }));
+}
+
+/** POST /api/dashboard/clients/notes/delete { bizId, noteId } → { ok: true } */
+export async function runClientNoteDeleteHttp(req: Request): Promise<NextResponse> {
+    const parsed = deleteSchema.safeParse(await readBody(req));
+    if (!parsed.success) return invalid();
+    const auth = await session(req, 'BusinessClientNoteDelete');
+    if (auth instanceof NextResponse) return auth;
+    const result = await deleteClientNote(auth.db, parsed.data);
+    if (!result.ok) return noteFailed(result);
+    return noStore(NextResponse.json({ ok: true }));
+}
+
+/** POST /api/dashboard/clients/pinned { bizId, bookingIds: uuid[1..200] } → { ok, items: { bookingId, notes: { id, body }[] }[] } */
+export async function runClientPinnedHttp(req: Request): Promise<NextResponse> {
+    const parsed = pinnedSchema.safeParse(await readBody(req));
+    if (!parsed.success) return refusal('validation', m['server.clients.pinnedInvalid'], 'CLIENT_CARD_BAD_BOOKINGS', 400);
+    const auth = await session(req, 'BusinessClientPinned');
+    if (auth instanceof NextResponse) return auth;
+    const bookingIds = [...new Set(parsed.data.bookingIds.map((id) => id.toLowerCase()))];
+    const result = await readPinnedNotes(auth.db, { bizId: parsed.data.bizId, bookingIds });
+    if (!result.ok) return noteFailed(result);
+    return noStore(NextResponse.json({ ok: true, items: result.data }));
+}
+
+/** POST /api/dashboard/clients/audit { bizId, key, limit?, offset? } → { ok, total, items } (owner/admin/manager). */
+export async function runClientAuditHttp(req: Request): Promise<NextResponse> {
+    const parsed = auditSchema.safeParse(await readBody(req));
+    if (!parsed.success) return invalid();
+    const auth = await session(req, 'BusinessClientAudit');
+    if (auth instanceof NextResponse) return auth;
+    const result = await readClientAudit(auth.db, {
+        bizId: parsed.data.bizId,
+        key: parsed.data.key,
+        limit: parsed.data.limit ?? CLIENT_AUDIT_PAGE,
+        offset: parsed.data.offset ?? 0,
+    });
+    if (!result.ok) return noteFailed(result);
+    return noStore(NextResponse.json({ ok: true, total: result.data.total, items: result.data.items }));
 }

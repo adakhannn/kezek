@@ -5,6 +5,7 @@ import Link from 'next/link';
 import { useRouter } from 'next/navigation';
 import { useMemo, useState, type ReactNode } from 'react';
 
+import { BookingClientCardBlock, type BookingClientCardInfo } from './BookingClientCardBlock';
 import { BookingSuccess } from './BookingSuccess';
 
 import { useLanguage } from '@/app/_components/i18n/LanguageProvider';
@@ -66,6 +67,8 @@ type BookingLayoutProps = {
     ids?: { bizId: string | null; branchId: string | null; staffId: string | null };
     /** The client's review of a completed visit. */
     review?: { id: string; rating: number; comment: string | null } | null;
+    /** The team's view (viewer staff): the client's «Важно» notes and «Карточка клиента» (client card step 2). */
+    clientCard?: BookingClientCardInfo | null;
 };
 
 type Place = { name: string | null; address: string | null; lat?: number | null; lon?: number | null };
@@ -132,6 +135,7 @@ export default function BookingLayoutClient({
     phones = [],
     ids,
     review = null,
+    clientCard = null,
 }: BookingLayoutProps) {
     const { t, locale } = useLanguage();
     const router = useRouter();
@@ -417,6 +421,10 @@ export default function BookingLayoutClient({
                         </div>
                     ) : null}
                 </dl>
+
+                {viewer === 'staff' && clientCard ? (
+                    <BookingClientCardBlock bookingId={bookingId} startAt={startAt.toISOString()} client={clientCard} />
+                ) : null}
 
                 {notice ? (
                     <p className="text-sm text-[var(--text-secondary)]" data-testid="booking-details-hint">{notice}</p>

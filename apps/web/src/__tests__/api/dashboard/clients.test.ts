@@ -122,6 +122,13 @@ describe('client card routes', () => {
         expect(JSON.stringify(insert.mock.calls)).not.toContain(USER);
     });
 
+    test('a master opening a card (viewer.role staff, step 2) is recorded as staff without reading the managers\' roles', async () => {
+        rpc.mockResolvedValue({ data: { ...cardData, viewer: { role: 'staff', canSeeMoney: false, canManageAllNotes: false } }, error: null });
+        expect((await card({ bizId: BIZ, key: KEY })).status).toBe(200);
+        expect(listManagedBusinessRoles).not.toHaveBeenCalled();
+        expect(insert).toHaveBeenCalledWith(expect.objectContaining({ event_type: 'client_card_opened', metadata: { role: 'staff' } }));
+    });
+
     test('«Показать ещё» pages record nothing and read no role', async () => {
         rpc.mockResolvedValue({ data: cardData, error: null });
         const res = await card({ bizId: BIZ, key: KEY, historyLimit: 20, historyOffset: 40 });

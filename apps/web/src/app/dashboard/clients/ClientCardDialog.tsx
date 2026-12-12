@@ -1,7 +1,9 @@
 'use client';
 
-import { useEffect, useState } from 'react';
+import { useEffect, useMemo, useState } from 'react';
 
+import { ClientAuditView } from './ClientAuditView';
+import { ClientNotesSection } from './ClientNotesSection';
 import { fetchClientCard, type ClientCardFetchError } from './clientCardApi';
 import {
     formatClientCalendarDay,
@@ -18,20 +20,23 @@ import { Dialog } from '@/components/ui/Dialog';
 import { EmptyState } from '@/components/ui/EmptyState';
 import { Skeleton } from '@/components/ui/Skeleton';
 import { StatusChip } from '@/components/ui/StatusChip';
-import { CLIENT_CARD_HISTORY_PAGE, type CardBooking, type ClientCard } from '@/lib/clientCard/clientCardTypes';
+import { CLIENT_CARD_HISTORY_PAGE, type CardBooking, type ClientCard, type ClientNote } from '@/lib/clientCard/clientCardTypes';
 
 type Props = {
     bizId: string;
     /** The client key, kept in memory only (never in the address bar). Null: closed. */
     clientKey: string | null;
     onClose: () => void;
+    /** Opened from a booking: a new note is linked to that visit («к визиту»), the user can untick it. */
+    linkBooking?: { id: string; startAt: string } | null;
 };
 
 /**
- * The client card (client card step 1, read only): header, summary, active packages, upcoming visits and the
- * paged history, in the business time zone. The server records client_card_opened when the first page is read.
+ * The client card: header, summary, active packages, upcoming visits, notes (step 2) and the paged history, in the
+ * business time zone. A master (viewer.role staff) sees no money but their own visits' amounts and no journal; a
+ * manager opens «Журнал изменений». The server records client_card_opened when the first page is read.
  */
-export function ClientCardDialog({ bizId, clientKey, onClose }: Props) {
+export function ClientCardDialog({ bizId, clientKey, onClose, linkBooking = null }: Props) {
     const { t, locale } = useLanguage();
     // The answer is stored with the key and attempt it belongs to: «loading» is derived, nothing is set
     // synchronously in the effect.
@@ -40,6 +45,7 @@ export function ClientCardDialog({ bizId, clientKey, onClose }: Props) {
     const [card, setCard] = useState<ClientCard | null>(null);
     const [loadingMore, setLoadingMore] = useState(false);
     const [moreFailed, setMoreFailed] = useState(false);
+    const [view, setView] = useState<'card' | 'audit'>('card');
 
     useEffect(() => {
         if (!clientKey) return undefined;
@@ -75,6 +81,25 @@ export function ClientCardDialog({ bizId, clientKey, onClose }: Props) {
 
     const tz = shown?.timezone ?? 'Asia/Bishkek';
     const money = (value: number | null | undefined) => formatClientMoney(value, locale, t);
+    // A card from a server before step 2 has no viewer: it was a manager's.
+    const isManager = (shown?.viewer?.role ?? 'manager') === 'manager';
+    const notes = shown?.notes;
+    const visitStarts = useMemo(
+        () => new Map([...(card?.upcoming ?? []), ...(card?.history ?? [])].map((visit) => [visit.bookingId, visit.startAt])),
+        [card],
+    );
+
+    const setNotes = (next: ClientNote[]) => {
+        setCard((current) => (current ? { ...current, notes: next } : current));
+    };
+
+    // Re-read the notes without the skeleton (the form keeps its typed text): after a conflict.
+    const refreshNotes = async () => {
+        if (!clientKey) return;
+        const result = await fetchClientCard({ bizId, key: clientKey, historyLimit: CLIENT_CARD_HISTORY_PAGE, historyOffset: 0 });
+        if (!result.ok) return;
+        setCard((current) => (current ? { ...current, notes: result.data.notes, viewer: result.data.viewer } : current));
+    };
 
     const visitRow = (visit: CardBooking) => (
         <li key={visit.bookingId} data-testid="client-card-visit" className="rounded-[var(--radius-md)] border border-[var(--border-subtle)] bg-[var(--surface-card)] px-3 py-3">
@@ -87,7 +112,8 @@ export function ClientCardDialog({ bizId, clientKey, onClose }: Props) {
             </p>
             {visit.services.length > 0 ? <p className="type-caption mt-1 text-[var(--text-secondary)]">{visit.services.join(', ')}</p> : null}
             <div className="mt-2 flex flex-wrap items-center gap-2 text-sm text-[var(--text-primary)]">
-                <span>{money(visit.amount)}</span>
+                {/* a master never sees «—» for another master's visit: the amount is simply not there */}
+                {visit.amount === null && !isManager ? null : <span>{money(visit.amount)}</span>}
                 {visit.paidByPackage ? <Badge variant="info" size="sm">{t('clients.card.visit.package', 'пакет')}</Badge> : null}
                 {visit.rating ? (
                     <span aria-label={t('clients.card.visit.rating', 'Оценка {rating} из 5').replace('{rating}', String(visit.rating))} className="text-amber-500">
@@ -144,14 +170,22 @@ export function ClientCardDialog({ bizId, clientKey, onClose }: Props) {
                         : error === 'notFound'
                           ? t('clients.card.notFound', 'Клиент не найден')
                           : t('clients.error.title', 'Не удалось загрузить')}
-                    description={error === 'network' ? t('clients.error.description', 'Проверьте соединение и попробуйте ещё раз.') : undefined}
+                    description={error === 'network'
+                        ? t('clients.error.description', 'Проверьте соединение и попробуйте ещё раз.')
+                        : error === 'forbidden'
+                          ? t('clients.forbidden.hint', 'Мастер видит карточки только своих клиентов — тех, кто к нему записывался.')
+                          : undefined}
                     action={error === 'network' && clientKey
                         ? <Button type="button" onClick={() => setAttempt((value) => value + 1)}>{t('clients.retry', 'Повторить')}</Button>
                         : undefined}
                 />
             ) : null}
 
-            {!loading && shown ? (
+            {!loading && shown && view === 'audit' && clientKey && isManager ? (
+                <ClientAuditView bizId={bizId} clientKey={shown.client.key} timezone={tz} onBack={() => setView('card')} />
+            ) : null}
+
+            {!loading && shown && view === 'card' ? (
                 <div className="space-y-5" data-testid="client-card">
                     <section className="space-y-2">
                         <div className="flex flex-wrap items-center gap-2">
@@ -183,7 +217,7 @@ export function ClientCardDialog({ bizId, clientKey, onClose }: Props) {
                         {tile(t('clients.card.summary.visits', 'Визитов'), String(shown.summary.visits))}
                         {tile(t('clients.card.summary.noShows', 'Неявок'), String(shown.summary.noShows))}
                         {tile(t('clients.card.summary.cancellations', 'Отмен'), String(shown.summary.cancellations))}
-                        {tile(t('clients.card.summary.spent', 'Потрачено'), money(shown.summary.spent))}
+                        {shown.summary.spent === null ? null : tile(t('clients.card.summary.spent', 'Потрачено'), money(shown.summary.spent))}
                         {shown.summary.favoriteStaffName ? tile(t('clients.card.summary.favoriteStaff', 'Любимый мастер'), shown.summary.favoriteStaffName) : null}
                         {shown.summary.favoriteServiceName ? tile(t('clients.card.summary.favoriteService', 'Любимая услуга'), shown.summary.favoriteServiceName) : null}
                     </section>
@@ -218,6 +252,19 @@ export function ClientCardDialog({ bizId, clientKey, onClose }: Props) {
                         </section>
                     ) : null}
 
+                    {notes ? (
+                        <ClientNotesSection
+                            bizId={bizId}
+                            clientKey={shown.client.key}
+                            notes={notes}
+                            timezone={tz}
+                            visitStarts={visitStarts}
+                            linkBooking={linkBooking}
+                            onNotesChange={setNotes}
+                            onRefresh={() => { void refreshNotes(); }}
+                        />
+                    ) : null}
+
                     <section>
                         <h3 className="type-label mb-2 text-[var(--text-primary)]">{t('clients.card.history.title', 'История визитов')}</h3>
                         {shown.history.length === 0 ? (
@@ -237,6 +284,14 @@ export function ClientCardDialog({ bizId, clientKey, onClose }: Props) {
                             {t('clients.card.history.hint', 'Визиты без записи (внесённые только строкой смены) в историю не попадают.')}
                         </p>
                     </section>
+
+                    {isManager && notes ? (
+                        <div>
+                            <button type="button" className="type-caption font-medium text-[var(--accent-primary)] hover:underline" onClick={() => setView('audit')} data-testid="client-audit-open">
+                                {t('clients.audit.open', 'Журнал изменений')}
+                            </button>
+                        </div>
+                    ) : null}
                 </div>
             ) : null}
         </Dialog>

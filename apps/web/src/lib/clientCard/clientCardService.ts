@@ -24,8 +24,8 @@ export type ClientCardRpc = {
 export type ClientCardFailure = { ok: false; status: 400 | 403 | 404 | 500; error: 'validation' | 'forbidden' | 'not_found' | 'internal'; message: string };
 export type ClientCardResult<T> = { ok: true; data: T } | ClientCardFailure;
 
-/** The opener's role in the business, for the client_card_opened analytics event. */
-export type ClientCardViewerRole = 'owner' | 'admin' | 'manager' | 'platform_admin';
+/** The opener's role in the business, for the client_card_opened analytics event (staff: a master, step 2). */
+export type ClientCardViewerRole = 'owner' | 'admin' | 'manager' | 'platform_admin' | 'staff';
 
 function failure(scope: string, error: RpcError): ClientCardFailure {
     const text = `${error?.message ?? ''}`;
