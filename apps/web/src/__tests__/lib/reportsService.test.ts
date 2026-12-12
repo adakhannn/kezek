@@ -63,6 +63,7 @@ describe('readBusinessReports', () => {
         ['REPORTS_SCOPE_INVALID', '22023', 400, 'Филиал или мастер не найден в вашем бизнесе.'],
         ['REPORTS_FORBIDDEN', '42501', 403, 'Отчёты доступны владельцу, администратору и менеджеру бизнеса.'],
         ['relation "x" does not exist', 'XX000', 500, 'Не удалось построить отчёт. Попробуйте ещё раз.'],
+        ['permission denied for function business_reports', '42501', 500, 'Не удалось построить отчёт. Попробуйте ещё раз.'],
     ])('%s -> %i without database text', async (message, code, status, text) => {
         const rpc = jest.fn().mockResolvedValue({ data: null, error: { message, code } });
         const result = await readBusinessReports({ rpc } as never, { ...scope, locked: [] });

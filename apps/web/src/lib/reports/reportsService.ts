@@ -33,7 +33,8 @@ function mapReportsError(error: { code?: string; message?: string }): Failure {
     const message = error.message ?? '';
     if (message.includes('REPORTS_RANGE_INVALID')) return { ok: false, status: 400, error: 'validation', message: serverReportsRu['server.reports.rangeInvalid'] };
     if (message.includes('REPORTS_SCOPE_INVALID')) return { ok: false, status: 400, error: 'validation', message: serverReportsRu['server.reports.scopeInvalid'] };
-    if (message.includes('REPORTS_FORBIDDEN') || error.code === '42501') {
+    // Only the report's own refusal: any other 42501 (a missing grant) is a server fault, logged as a 500.
+    if (message.includes('REPORTS_FORBIDDEN')) {
         return { ok: false, status: 403, error: 'forbidden', message: serverReportsRu['server.reports.forbidden'] };
     }
     return { ok: false, status: 500, error: 'internal', message: serverReportsRu['server.reports.failed'] };
