@@ -99,7 +99,8 @@ end;
             create table public.profiles(id uuid primary key, full_name text, phone text);
             create table public.staff(id uuid primary key, biz_id uuid, full_name text, user_id uuid, phone text, is_active boolean default true,
                 branch_id uuid, hourly_rate numeric, percent_master numeric default 60, percent_salon numeric default 40);
-            create table public.services(id uuid primary key, biz_id uuid, name_ru text not null, name_ky text, name_en text);
+            create table public.services(id uuid primary key, biz_id uuid, name_ru text not null, name_ky text, name_en text, branch_id uuid);
+            create table public.booking_services(booking_id uuid not null, service_id uuid not null, duration_min integer, order_index integer);
             create table public.bookings(id uuid primary key default gen_random_uuid(), biz_id uuid not null, branch_id uuid not null,
                 service_id uuid not null, staff_id uuid not null, client_id uuid, client_name text, client_phone text,
                 status public.booking_status not null, start_at timestamptz not null, end_at timestamptz not null, source text default 'web');
@@ -195,6 +196,7 @@ end;
                 values ('${sid}', '${biz}', '${staff}', '${branch}', '${day(k)}', '${status}', ${total});
                 ${lines.map((l) => `insert into public.staff_shift_items(shift_id, booking_id, service_amount, discount_amount, package_amount, payment_method, service_name)
                     values ('${sid}', ${lit(l.booking)}, ${l.amount}, ${l.discount ?? 0}, ${l.package ?? 0}, '${l.method ?? 'cash'}', ${lit(l.name)});`).join('\n')}`);
+        return sid;
         };
         await shift(m1, branchA1, 3, 'closed', 1900, [
             { booking: bk.b1, amount: 1000, name: 'Стрижка' },
@@ -280,7 +282,30 @@ end;
         ]);
         assert.equal((await report(owner, { locale: 'ky' })).services[0].name, 'Чач кыркуу');
         assert.equal((await report(owner, { locale: 'ky' })).services[1].name, 'Окрашивание', 'no Kyrgyz name: Russian');
-        console.log('PASS services: by booking service, walk-ins by typed name, localized names');
+        // A service kept per branch, a walk-in line typed in English (matched to the shift's branch copy) and a complex
+        // visit (several booking_services: its line goes by its typed name, not by its first service).
+        const haircut2 = id();
+        const complexVisit = id();
+        await sql(`insert into public.services values ('${haircut2}', '${bizA}', 'Стрижка', 'Чач кыркуу', 'Haircut', '${branchA2}');
+            insert into public.bookings(id, biz_id, branch_id, service_id, staff_id, client_name, client_phone, status, start_at, end_at)
+                values ('${complexVisit}', '${bizA}', '${branchA2}', '${haircut2}', '${m2}', 'Комплекс', '+996700000013', 'paid',
+                        ${at(1, '15:00')}, ${at(1, '16:00')});
+            insert into public.booking_services(booking_id, service_id) values ('${complexVisit}', '${haircut2}'), ('${complexVisit}', '${color}');`);
+        const extraShift = await shift(m2, branchA2, 1, 'open', 0, [
+            { booking: null, amount: 100, name: ' HAIRCUT ' },
+            { booking: complexVisit, amount: 900, name: 'Стрижка + Окрашивание' }]);
+        const extra = await report(owner);
+        assert.deepEqual(extra.services, [
+            { serviceId: null, name: 'Стрижка', visits: 4, turnover: 2700 },
+            { serviceId: color, name: 'Окрашивание', visits: 2, turnover: 1400 },
+            { serviceId: null, name: 'стрижка бороды', visits: 2, turnover: 1200 },
+            { serviceId: null, name: 'Стрижка + Окрашивание', visits: 1, turnover: 900 },
+        ], 'one row per shown name: the branch copies and the typed English name are «Стрижка»; a complex visit by its line');
+        assert.equal(extra.services.reduce((sum, row) => sum + row.turnover, 0), extra.money.turnover, 'services add up to the turnover');
+        await sql(`delete from public.staff_shift_items where shift_id = '${extraShift}'; delete from public.staff_shifts where id = '${extraShift}';
+            delete from public.booking_services where booking_id = '${complexVisit}'; delete from public.bookings where id = '${complexVisit}';
+            delete from public.services where id = '${haircut2}';`);
+        console.log('PASS services: by booking service, walk-ins by typed name, localized names, branch copies and complex visits');
 
         assert.deepEqual(r.staff, [
             { staffId: m1, name: 'Асель', visits: 5, turnover: 3400, avgCheck: 680, noShow: 0, noShowRate: 0, returningRate: 1 },

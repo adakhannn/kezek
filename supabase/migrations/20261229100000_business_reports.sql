@@ -16,8 +16,8 @@
 --                  phone; a guest phone merged into another card counts as the root; a guest phone that is an account's
 --                  confirmed phone counts as the account; the business's own team is never a client. A visit is a paid
 --                  booking. new = first visit ever in the business falls in the period;
---      services  - shift lines of the period grouped by the booking's service (a line without a booking by its typed
---                  name), top 10 by turnover;
+--      services  - shift lines of the period by the booking's service (a walk-in line or a complex visit by its typed
+--                  name, matched to the business's service of that name), grouped by the shown name, top 10 by turnover;
 --      staff     - per master: lines / turnover (as money), no-shows of their bookings, share of returning clients;
 --      load      - weekday x hour of the visit start (paid, confirmed, no_show bookings), a full grid hourFrom..hourTo.
 --    p_sections lists the optional sections to compute (money, clients, services, staff, load; null = all); the others
@@ -110,14 +110,30 @@ drop trigger if exists walk_in_queue_entries_booking_created_via on public.walk_
 create trigger walk_in_queue_entries_booking_created_via after insert on public.walk_in_queue_entries
     for each row execute function private.walk_in_entry_booking_created_via();
 
--- Backfill what is known for sure.
-select set_config('kezek.booking_created_via', 'walk_in_entry', true);
-update public.bookings set created_via = 'online' where source = 'guest' and created_via is null;
-update public.bookings b
-   set created_via = case when e.origin in ('client_app', 'client_web') then 'online' else 'staff' end
-  from public.walk_in_queue_entries e
- where e.booking_id = b.id and b.created_via is null;
-select set_config('kezek.booking_created_via', '', true);
+-- Backfill what is known for sure. Row by row: the update fires the bookings row triggers, and
+-- bookings_branch_guard re-checks the master's branch assignment on the visit day, which an old booking
+-- of a master who has since moved can fail. Such a row keeps null instead of failing the migration.
+do $$
+declare
+    r record;
+begin
+    perform set_config('kezek.booking_created_via', 'walk_in_entry', true);
+    for r in
+        select b.id,
+               case when b.source = 'guest' or e.origin in ('client_app', 'client_web') then 'online' else 'staff' end as via
+          from public.bookings b
+          left join public.walk_in_queue_entries e on e.booking_id = b.id
+         where b.created_via is null and (b.source = 'guest' or e.id is not null)
+    loop
+        begin
+            update public.bookings set created_via = r.via where id = r.id and created_via is null;
+        exception when others then
+            raise warning 'created_via backfill skipped booking %: %', r.id, sqlstate;
+        end;
+    end loop;
+    perform set_config('kezek.booking_created_via', '', true);
+end
+$$;
 
 -- ---------------------------------------------------------------------------------------------------------------
 -- Client identity of a booking (the client card's rule, business_clients_page of 20261228110000)
@@ -327,11 +343,17 @@ begin
           from totals t;
     end if;
 
-    -- Services: the period's shift lines by the booking's service, else by the typed name.
+    -- Services: the period's shift lines by service name. A line goes by its booking's service; a line without a booking
+    -- (a walk-in), or of a complex visit (several booking_services, not its first service), by its typed name, which
+    -- counts as the business's service of that name in any language (the shift's branch first). Lines are then grouped
+    -- by the shown name, so a service kept per branch, booked or typed, is one row. serviceId: the one catalog service
+    -- of the row, null for a typed name or a name several services share.
     if 'services' = any (v_sections) then
-        with l as (
-            select bk.service_id,
-                   case when bk.service_id is null then nullif(btrim(i.service_name), '') end as typed,
+        with raw as materialized (
+            select i.id as line_id, s.branch_id,
+                   case when (select count(*) from public.booking_services bs where bs.booking_id = bk.id) <= 1
+                        then bk.service_id end as booked,
+                   nullif(btrim(i.service_name), '') as typed,
                    i.service_amount, i.created_at
               from public.staff_shift_items i
               join public.staff_shifts s on s.id = i.shift_id
@@ -339,25 +361,40 @@ begin
              where s.biz_id = p_biz_id and s.shift_date between p_from and p_to
                and (p_branch_id is null or s.branch_id = p_branch_id)
                and (p_staff_id is null or s.staff_id = p_staff_id)
+        ), catalog as (
+            select distinct lower(btrim(x.name)) as name, sv.branch_id, sv.id
+              from public.services sv
+              cross join lateral (values (sv.name_ru), (sv.name_ky), (sv.name_en)) as x(name)
+             where sv.biz_id = p_biz_id and nullif(btrim(x.name), '') is not null
+        ), matched as (
+            select distinct on (r.line_id) r.line_id, c.id
+              from raw r
+              join catalog c on c.name = lower(r.typed)
+             where r.booked is null
+             order by r.line_id, (c.branch_id is not distinct from r.branch_id) desc, c.id
+        ), l as (
+            select coalesce(r.booked, m.id) as service_id,
+                   coalesce(case v_locale when 'ky' then nullif(btrim(sv.name_ky), '')
+                                          when 'en' then nullif(btrim(sv.name_en), '') end,
+                            nullif(btrim(sv.name_ru), ''), r.typed) as name,
+                   r.service_amount, r.created_at
+              from raw r
+              left join matched m on m.line_id = r.line_id
+              left join public.services sv on sv.id = coalesce(r.booked, m.id) and sv.biz_id = p_biz_id
         ), g as (
-            select l.service_id,
-                   (array_agg(l.typed order by l.created_at desc) filter (where l.typed is not null))[1] as typed,
+            select case when count(distinct l.service_id) = 1 and count(l.service_id) = count(*)
+                        then (array_agg(l.service_id))[1] end as service_id,
+                   (array_agg(l.name order by l.created_at desc))[1] as name,
                    count(*) as visits,
                    coalesce(sum(l.service_amount), 0) as turnover
               from l
-             group by l.service_id, case when l.service_id is null then lower(l.typed) end
-        ), named as (
-            select g.service_id, g.visits, g.turnover,
-                   coalesce(case v_locale when 'ky' then nullif(btrim(sv.name_ky), '')
-                                          when 'en' then nullif(btrim(sv.name_en), '') end,
-                            nullif(btrim(sv.name_ru), ''), g.typed) as name
-              from g left join public.services sv on sv.id = g.service_id
+             group by lower(l.name)
         )
         select coalesce(jsonb_agg(jsonb_build_object('serviceId', x.service_id, 'name', x.name, 'visits', x.visits,
                                                      'turnover', round(x.turnover, 2))
                                   order by x.turnover desc, x.visits desc, x.name nulls last), '[]'::jsonb)
           into v_services
-          from (select * from named order by turnover desc, visits desc, name nulls last limit 10) x;
+          from (select * from g order by turnover desc, visits desc, name nulls last limit 10) x;
     end if;
 
     -- Clients: card keys, a visit is a paid booking.
