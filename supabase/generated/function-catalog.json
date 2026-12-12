@@ -3912,7 +3912,7 @@
     },
     "public.business_client_card(uuid,text,integer,integer,text)": {
       "arguments": "p_biz_id uuid, p_key text, p_history_limit integer DEFAULT 50, p_history_offset integer DEFAULT 0, p_locale text DEFAULT 'ru'::text",
-      "body": "da00de4ab3df1587a891b8a1ae7357b3",
+      "body": "7207ed39d2ba185c22124558b8517792",
       "config": [
         "search_path=pg_catalog, public"
       ],
@@ -3932,7 +3932,7 @@
     },
     "public.business_client_delete_guest_data(uuid,text,text)": {
       "arguments": "p_biz_id uuid, p_key text, p_confirm_last4 text",
-      "body": "1bbc83d1c31307da47f27b6d07c2040e",
+      "body": "a33859b77e0cace5b14e9ea8ab095cde",
       "config": [
         "search_path=pg_catalog, public"
       ],

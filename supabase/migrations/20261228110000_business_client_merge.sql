@@ -28,7 +28,7 @@
 -- client_card_norm_name, client_card_mask_phone, client_card_actor_name, client_card_merged_guest.
 -- Errors: 42501 CLIENT_MERGE_FORBIDDEN / CLIENT_CARD_FORBIDDEN; P0001 CLIENT_MERGE_INVALID with the reason in DETAIL
 -- (same_card | account_pair | source_merged | source_has_children | target_merged | not_found); P0001
--- CLIENT_DELETE_NOT_GUEST; 22023 CLIENT_DELETE_BAD_CONFIRM; 22023 CLIENT_CARD_BAD_KEY.
+-- CLIENT_DELETE_NOT_GUEST; 22023 CLIENT_DELETE_CONFIRM_MISMATCH; 22023 CLIENT_CARD_BAD_KEY.
 --
 -- Rollback (before any merge or deletion was made: merges are data, a deletion cannot be undone):
 --   1. drop function public.business_client_merge(uuid, text, text), public.business_client_unmerge(uuid, text),
@@ -963,6 +963,10 @@ begin
              order by x.pinned desc, x.created_at desc, x.id
              limit 200) n;
 
+    -- Step 3, managers only: the open card's masked phone (the confirmation of a deletion names its last 4 digits).
+    if v_manager then
+        v_client := v_client || jsonb_build_object('maskedPhone', private.client_card_mask_phone(v_client->>'phone'));
+    end if;
     -- Step 3, managers only: the cards merged into this one and «возможно, тот же клиент».
     if v_manager then
         select coalesce(jsonb_agg(jsonb_build_object(
@@ -1399,7 +1403,7 @@ begin
         raise exception 'CLIENT_CARD_FORBIDDEN' using errcode = '42501';
     end if;
     if v_confirm !~ '^[0-9]{4}$' then
-        raise exception 'CLIENT_DELETE_BAD_CONFIRM' using errcode = '22023';
+        raise exception 'CLIENT_DELETE_CONFIRM_MISMATCH' using errcode = '22023';
     end if;
     perform pg_advisory_xact_lock(hashtextextended('business_client_merge:' || p_biz_id::text, 0));
 
@@ -1417,7 +1421,7 @@ begin
         raise exception 'CLIENT_DELETE_NOT_GUEST' using errcode = 'P0001';
     end if;
     if right(v_r.o_phone, 4) <> v_confirm then
-        raise exception 'CLIENT_DELETE_BAD_CONFIRM' using errcode = '22023';
+        raise exception 'CLIENT_DELETE_CONFIRM_MISMATCH' using errcode = '22023';
     end if;
 
     -- the journal row needs the root card

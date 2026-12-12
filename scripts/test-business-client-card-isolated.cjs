@@ -349,6 +349,7 @@ async function stepThree({ sql, as, page, R }) {
     const g1 = await card(G(1));
     assert.deepEqual([g1.viewer.canMerge, g1.viewer.canDeleteGuestData], [true, true]);
     assert.deepEqual(g1.merged, []);
+    assert.equal(g1.client.maskedPhone, '+996 *** 0001', 'managers get the open card\'s masked phone');
     const sugg = Object.fromEntries(g1.suggestions.map((s) => [s.key, s]));
     assert.deepEqual(Object.keys(sugg).sort(), [G(2), G(3), `a:${acc3}`, `a:${acc4}`].sort(), 'same normalized name, this business only');
     assert.deepEqual([sugg[G(2)].kind, sugg[G(2)].maskedPhone, sugg[G(2)].visits, sugg[G(2)].name], ['guest', '+996 *** 0002', 1, 'Нурлан Асанов']);
@@ -361,6 +362,7 @@ async function stepThree({ sql, as, page, R }) {
     assert.deepEqual((await card(G(6))).suggestions, [], 'the deleted-client marker never matches');
     const byMaster = await card(G(1), masterP);
     assert.deepEqual([byMaster.merged, byMaster.suggestions, byMaster.viewer.canMerge, byMaster.viewer.canDeleteGuestData], [[], [], false, false]);
+    assert.equal(byMaster.client.maskedPhone, undefined);
     console.log('PASS suggestions: same normalized name, no account pairs, no deleted markers; managers only');
 
     // ---------------------------------------------------------------- merge rules
@@ -467,9 +469,9 @@ async function stepThree({ sql, as, page, R }) {
         create trigger staff_shifts_revision_before_update before update on public.staff_shifts for each row execute function test.bump_revision();`);
     await assert.rejects(sql(`update public.staff_shift_items set client_name = 'x' where booking_id = '${B.g1a}'`), /SHIFT_CLOSED/, 'the fixture refuses closed shifts');
     await assert.rejects(erase(G(1), '0001', masterP), /CLIENT_CARD_FORBIDDEN/);
-    await assert.rejects(erase(G(1), '1234'), /CLIENT_DELETE_BAD_CONFIRM/);
-    await assert.rejects(erase(G(1), '01'), /CLIENT_DELETE_BAD_CONFIRM/);
-    await assert.rejects(erase(G(2), '0002'), /CLIENT_DELETE_BAD_CONFIRM/, 'the root phone confirms, not the merged one');
+    await assert.rejects(erase(G(1), '1234'), /CLIENT_DELETE_CONFIRM_MISMATCH/);
+    await assert.rejects(erase(G(1), '01'), /CLIENT_DELETE_CONFIRM_MISMATCH/);
+    await assert.rejects(erase(G(2), '0002'), /CLIENT_DELETE_CONFIRM_MISMATCH/, 'the root phone confirms, not the merged one');
     const notesBefore = await count(`select count(*) from public.business_client_notes n join public.business_clients c on c.id = n.business_client_id
         where c.phone_e164 in ('${PH(1)}', '${PH(2)}') and n.deleted_at is null`);
     const erased = await erase(G(1), '0001');

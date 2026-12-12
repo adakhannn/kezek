@@ -1569,6 +1569,8 @@ export type Database = {
                     "business_client_id": string;
                     "id": string;
                     "note_id": string | null;
+                    "other_kind": string | null;
+                    "other_masked_phone": string | null;
                 };
                 ComputedFields: never;
                 Insert: {
@@ -1583,6 +1585,8 @@ export type Database = {
                     "business_client_id": string;
                     "id"?: string;
                     "note_id"?: string | null;
+                    "other_kind"?: string | null;
+                    "other_masked_phone"?: string | null;
                 };
                 Update: {
                     "action"?: string;
@@ -1596,6 +1600,8 @@ export type Database = {
                     "business_client_id"?: string;
                     "id"?: string;
                     "note_id"?: string | null;
+                    "other_kind"?: string | null;
+                    "other_masked_phone"?: string | null;
                 };
                 Relationships: [
                     {
@@ -1721,6 +1727,9 @@ export type Database = {
                     "created_at": string;
                     "created_by": string | null;
                     "id": string;
+                    "merged_at": string | null;
+                    "merged_by": string | null;
+                    "merged_into_id": string | null;
                     "phone_e164": string | null;
                 };
                 ComputedFields: never;
@@ -1731,6 +1740,9 @@ export type Database = {
                     "created_at"?: string;
                     "created_by"?: string | null;
                     "id"?: string;
+                    "merged_at"?: string | null;
+                    "merged_by"?: string | null;
+                    "merged_into_id"?: string | null;
                     "phone_e164"?: string | null;
                 };
                 Update: {
@@ -1740,6 +1752,9 @@ export type Database = {
                     "created_at"?: string;
                     "created_by"?: string | null;
                     "id"?: string;
+                    "merged_at"?: string | null;
+                    "merged_by"?: string | null;
+                    "merged_into_id"?: string | null;
                     "phone_e164"?: string | null;
                 };
                 Relationships: [
@@ -1762,6 +1777,19 @@ export type Database = {
                         isOneToOne: false;
                         referencedRelation: "auth_users_view";
                         referencedColumns: [
+                            "id"
+                        ];
+                    },
+                    {
+                        foreignKeyName: "business_clients_merged_same_biz_fkey";
+                        columns: [
+                            "biz_id",
+                            "merged_into_id"
+                        ];
+                        isOneToOne: false;
+                        referencedRelation: "business_clients";
+                        referencedColumns: [
+                            "biz_id",
                             "id"
                         ];
                     }
@@ -8156,6 +8184,22 @@ export type Database = {
                 };
                 Returns: Json;
             };
+            "business_client_delete_guest_data": {
+                Args: {
+                    "p_biz_id": string;
+                    "p_confirm_last4": string;
+                    "p_key": string;
+                };
+                Returns: Json;
+            };
+            "business_client_merge": {
+                Args: {
+                    "p_biz_id": string;
+                    "p_source_key": string;
+                    "p_target_key": string;
+                };
+                Returns: Json;
+            };
             "business_client_note_create": {
                 Args: {
                     "p_biz_id": string;
@@ -8187,6 +8231,13 @@ export type Database = {
                 Args: {
                     "p_biz_id": string;
                     "p_booking_ids": (string)[];
+                };
+                Returns: Json;
+            };
+            "business_client_unmerge": {
+                Args: {
+                    "p_biz_id": string;
+                    "p_key": string;
                 };
                 Returns: Json;
             };
