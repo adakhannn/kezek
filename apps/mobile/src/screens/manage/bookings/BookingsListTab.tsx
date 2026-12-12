@@ -26,6 +26,8 @@ import type { RootStackParamList } from '../../../navigation/types';
 import { getServiceName } from '../../../utils/i18n';
 import { runManagerBookingAction } from '../../dashboard/managerBookings';
 import type { ManagerBookingAction } from '../../dashboard/types';
+import { PinnedMark } from '../clients/PinnedNotesNotice';
+import { usePinnedNotes } from '../clients/clientNotes';
 import { dayBoundsInTz, todayInTz } from '../opsKit/dates';
 import { shortDate } from '../opsKit/format';
 import { Field, LoadError, ui } from '../opsKit/ui';
@@ -159,6 +161,8 @@ export default function BookingsListTab({
     ];
 
     const rows = data?.rows ?? [];
+    // «Важно»: one pinned-notes call for the page shown.
+    const pinned = usePinnedNotes(bizId, rows.map((row) => row.id));
     const total = data?.total ?? 0;
     const pages = lastPage(total);
     const busy = listQuery.isFetching;
@@ -252,6 +256,7 @@ export default function BookingsListTab({
                                     <View style={styles.people}>
                                         <View style={styles.statusRow}>
                                             <StatusPill label={t(bookingStatusLabelKey(row.status, row.start_at, now))} tone={STATUS_TONE[row.status]} />
+                                            {pinned[row.id] ? <PinnedMark testID={`bookings-pinned-${row.id}`} /> : null}
                                         </View>
                                         {branchName ? (
                                             <View style={styles.person}>
@@ -307,7 +312,7 @@ const styles = StyleSheet.create({
         gap: space.sm,
     },
     people: { gap: space.xs },
-    statusRow: { flexDirection: "row", marginBottom: space.xs },
+    statusRow: { flexDirection: "row", alignItems: "center", gap: space.sm, marginBottom: space.xs },
     person: { flexDirection: 'row', alignItems: 'center', gap: space.sm },
     personText: { flexShrink: 1 },
     id: { marginTop: space.xxs },

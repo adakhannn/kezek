@@ -24,6 +24,8 @@ import { formatDate, formatTime } from '../../../utils/format';
 import { runManagerBookingAction } from '../../dashboard/managerBookings';
 import type { ManagerBookingAction } from '../../dashboard/types';
 import { BookingStatusPill } from '../../staff/bookingStatusPill';
+import PinnedNotesNotice from '../clients/PinnedNotesNotice';
+import { pinnedText, usePinnedNotes } from '../clients/clientNotes';
 import { clientCardRef, clientKeyOf } from '../clients/clientsData';
 import { LoadError, ScreenSkeleton } from '../opsKit/ui';
 import {
@@ -72,6 +74,8 @@ export default function ManageBookingDetailsScreen() {
         queryKey: ['manage-booking-options', bizId],
         queryFn: () => fetchBookingOptions(bizId),
     });
+    // «Важно»: the pinned notes of this booking's client (client card step 2).
+    const pinned = usePinnedNotes(bizId, [bookingId]);
     const staffNotes = useStaffNamesakeNotes(bizId, options.data?.staff ?? [], options.data?.branches ?? []);
 
     const action = useMutation({
@@ -141,6 +145,7 @@ export default function ManageBookingDetailsScreen() {
             </Card>
 
             <Section gap={space.md}>
+                <PinnedNotesNotice text={pinnedText(pinned, bookingId)} testID="manage-booking-pinned" />
                 <ListGroup>
                     <KeyValueRow label={t('ops.bookings.client')} value={bookingClientLabel(row, t)} testID="manage-booking-client" />
                     <KeyValueRow
@@ -157,7 +162,7 @@ export default function ManageBookingDetailsScreen() {
                         subtitle={clientKey ? t('clientCard.open.hint') : t('clientCard.open.noPhone')}
                         subtitleNumberOfLines={2}
                         disabled={!clientKey}
-                        onPress={() => { if (clientKey) navigation.navigate('ManageClientCard', { bizId, bizName: params.bizName, tz: params.tz ?? null, clientRef: clientCardRef(clientKey) }); }}
+                        onPress={() => { if (clientKey) navigation.navigate('ManageClientCard', { bizId, bizName: params.bizName, tz: params.tz ?? null, clientRef: clientCardRef(clientKey), bookingId }); }}
                         testID="manage-booking-client-card"
                     />
                 </ListGroup>

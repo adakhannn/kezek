@@ -17,6 +17,8 @@ import { radii, space, typeScale } from '../../constants/theme';
 import { useLanguage } from '../../i18n';
 import { formatDate, formatTime } from '../../utils/format';
 import { getServiceName } from '../../utils/i18n';
+import { PinnedMark } from '../manage/clients/PinnedNotesNotice';
+import type { PinnedByBooking } from '../manage/clients/clientNotes';
 import { BookingStatusPill } from './bookingStatusPill';
 import { StaffAvatarEditor } from './StaffAvatarEditor';
 import { StaffRankingBlock } from './StaffRankingBlock';
@@ -34,6 +36,8 @@ export type StaffBookingsList = {
     onLoadMore: () => void;
     onRetry: () => void;
     onOpenBooking: (bookingId: string) => void;
+    /** «Важно»: pinned client notes of the shown bookings (client card step 2); the text is in the details. */
+    pinned?: PinnedByBooking;
 };
 
 type Props = {
@@ -185,6 +189,7 @@ export function StaffScreenSections({
                                     key={booking.id}
                                     booking={booking}
                                     tz={tz}
+                                    important={!!list.pinned?.[booking.id]}
                                     onOpen={() => list.onOpenBooking(booking.id)}
                                 />
                             ))}
@@ -220,7 +225,7 @@ export function StaffScreenSections({
 }
 
 /** One booking: start time on the left, service and client, the status, and the client's contacts. */
-function BookingItem({ booking, tz, onOpen }: { booking: UpcomingBooking; tz: string | null | undefined; onOpen: () => void }) {
+function BookingItem({ booking, tz, important, onOpen }: { booking: UpcomingBooking; tz: string | null | undefined; important?: boolean; onOpen: () => void }) {
     const { t, locale } = useLanguage();
     const service = getServiceName(booking.service, locale) || t('staff.service');
     const start = formatTime(booking.start_at, tz);
@@ -247,7 +252,10 @@ function BookingItem({ booking, tz, onOpen }: { booking: UpcomingBooking; tz: st
                         {formatDate(booking.start_at, locale, tz)} · {start}–{formatTime(booking.end_at, tz)}
                     </Text>
                 </View>
-                <BookingStatusPill status={booking.status} />
+                <View style={styles.bookingTrailing}>
+                    <BookingStatusPill status={booking.status} />
+                    {important ? <PinnedMark testID={`staff-booking-pinned-${booking.id}`} /> : null}
+                </View>
             </Pressable>
             <ClientContactActions phone={booking.client_phone} />
         </View>
@@ -269,6 +277,7 @@ const styles = StyleSheet.create({
     },
     timeText: { ...typeScale.bodyStrong, color: colors.tone.accent.fg },
     bookingBody: { flex: 1, minWidth: 0, gap: space.xxs },
+    bookingTrailing: { alignItems: 'flex-end', gap: space.xs },
     bookingService: { ...typeScale.bodyStrong, color: colors.text.primary },
     bookingMeta: { ...typeScale.caption, color: colors.text.secondary },
 });

@@ -9,6 +9,7 @@ import { SkeletonBlock, SkeletonCard, SkeletonList } from '../components/ui/Skel
 import { useLanguage } from '../i18n';
 import { getErrorMessage } from '../lib/errors';
 import { RootStackParamList } from '../navigation/types';
+import { usePinnedNotes } from './manage/clients/clientNotes';
 import StaffQueueBlock from './queue/StaffQueueBlock';
 import { StaffBusinessPicker } from './staff/StaffBusinessPicker';
 import { StaffScreenSections } from './staff/StaffScreenSections';
@@ -37,6 +38,8 @@ export default function StaffScreen() {
     } = useStaffScreenData();
     const staffServices = useStaffServices(staffInfo?.id);
     const supplies = useSuppliesEntry(staffInfo?.id ? { kind: 'staff', staffId: staffInfo.id } : null);
+    // «Важно» on the master's own bookings: one pinned-notes call for the bookings loaded.
+    const pinned = usePinnedNotes(staffInfo?.biz_id, bookings.bookings.map((booking) => booking.id));
     const [choosingBusiness, setChoosingBusiness] = useState(false);
     const [selectingId, setSelectingId] = useState<string | null>(null);
     const [selectionError, setSelectionError] = useState<string | null>(null);
@@ -123,6 +126,7 @@ export default function StaffScreen() {
                 onRetry: () => void bookings.refetch(),
                 // B1: the master reads their own booking (viewer_role 'staff').
                 onOpenBooking: (id) => navigation.navigate('BookingDetails', { id }),
+                pinned,
             }}
             refreshing={refreshing}
             onRefresh={onRefresh}

@@ -20,6 +20,8 @@ import { useToast } from '../../../contexts/ToastContext';
 import { useLanguage } from '../../../i18n';
 import type { RootStackParamList } from '../../../navigation/types';
 import { BookingStatusPill } from '../../staff/bookingStatusPill';
+import { PinnedMark } from '../clients/PinnedNotesNotice';
+import { usePinnedNotes } from '../clients/clientNotes';
 import { toCsv } from '../opsKit/csv';
 import { todayInTz } from '../opsKit/dates';
 import { LoadError } from '../opsKit/ui';
@@ -76,6 +78,8 @@ export default function BookingsCalendarTab({
         [options.staff, branchId],
     );
     const groups = useMemo(() => groupByStaff(staff, query.data ?? []), [staff, query.data]);
+    // «Важно»: one pinned-notes call for the bookings shown.
+    const pinned = usePinnedNotes(bizId, groups.flatMap((group) => group.bookings.map((booking) => booking.id)));
 
     const exportCsv = async () => {
         if (!query.data) return;
@@ -144,7 +148,12 @@ export default function BookingsCalendarTab({
                                         title={bookingServiceNames(booking, locale) || client}
                                         subtitle={`${start}–${end} · ${client}`}
                                         numberOfLines={2}
-                                        trailing={<BookingStatusPill status={booking.status} />}
+                                        trailing={pinned[booking.id] ? (
+                                            <View style={styles.trailing}>
+                                                <PinnedMark testID={`calendar-pinned-${booking.id}`} />
+                                                <BookingStatusPill status={booking.status} />
+                                            </View>
+                                        ) : <BookingStatusPill status={booking.status} />}
                                         onPress={() => navigation.navigate('ManageBookingDetails', { bizId, tz: timezone, bookingId: booking.id })}
                                         accessibilityHint={t('ops.bookings.calendar.openBooking')}
                                         testID={`calendar-booking-${booking.id}`}
@@ -167,5 +176,6 @@ const styles = StyleSheet.create({
         backgroundColor: colors.tone.accent.bg,
         alignItems: 'center',
     },
+    trailing: { flexDirection: 'row', alignItems: 'center', gap: space.xs },
     timeStart: { ...typeScale.bodyStrong, color: colors.tone.accent.fg, fontVariant: ['tabular-nums'] },
 });

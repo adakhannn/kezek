@@ -18,6 +18,8 @@ import { styles as detailStyles } from './bookingDetails/bookingDetailsStyles';
 import { RescheduleSheet } from './bookingDetails/RescheduleSheet';
 import { useBookingDetailsData } from './bookingDetails/useBookingDetailsData';
 import { ReviewSheet } from './cabinet/ReviewSheet';
+import { openClientCardOf, useBookingClient } from './manage/clients/bookingClient';
+import { pinnedText, usePinnedNotes } from './manage/clients/clientNotes';
 import { useBookingSessionUser } from './booking/useBookingSessionUser';
 import { openRebook, rebookTargetForVisit, useRebookCandidates } from './rebook/rebookApi';
 
@@ -80,6 +82,11 @@ export default function BookingDetailsScreen() {
             });
         },
     });
+
+    // The master's view (client card step 2): the client's «Важно» notes and «Карточка клиента».
+    const staffBizId = isStaffView && !offlineSavedAt ? booking?.biz_id ?? null : null;
+    const pinned = usePinnedNotes(staffBizId, [booking?.id]);
+    const bookingClient = useBookingClient(staffBizId ? booking?.id : null);
 
     // A completed visit repeats with «Записаться снова» (docs/REBOOK.md): same branch, master and services.
     const { userId } = useBookingSessionUser();
@@ -207,6 +214,14 @@ export default function BookingDetailsScreen() {
                 canShowMap={canShowMap}
                 onShowMap={openMap}
                 onDirections={openDirections}
+                pinnedText={pinnedText(pinned, booking.id)}
+                clientCard={staffBizId && bookingClient.data ? {
+                    available: !!bookingClient.data.key,
+                    onOpen: () => {
+                        const client = bookingClient.data;
+                        if (client?.key) openClientCardOf(navigation, { bizId: client.bizId, key: client.key }, { bookingId: booking.id, tz: booking.business?.tz ?? null });
+                    },
+                } : undefined}
                 onManage={booking.viewer_role === 'manager' && booking.biz_id
                     ? () => navigation.replace('ManageBookingDetails', {
                           bizId: booking.biz_id as string,
