@@ -5341,6 +5341,7 @@ declare
     v_phone text;
     v_email text;
     v_profile_name text;
+    v_package_name text;
     v_ids uuid[];
     v_canonical text;
     v_line_spent numeric;
@@ -5360,15 +5361,27 @@ begin
 
     if v_key ~* '^a:[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$' then
         v_account := substr(v_key, 3)::uuid;
+        -- an account is a client here by its own bookings or a package of this business, never only through guest
+        -- bookings with its confirmed phone (those open by the guest key, which resolves to the account below)
+        if not exists (select 1 from public.bookings b where b.biz_id = p_biz_id and b.client_id = v_account)
+           and not exists (select 1 from public.client_visit_packages cvp
+                             join public.visit_package_plans pl on pl.id = cvp.plan_id
+                            where cvp.client_id = v_account and pl.biz_id = p_biz_id) then
+            raise exception 'CLIENT_CARD_NOT_FOUND' using errcode = 'P0002';
+        end if;
     elsif v_key ~ '^p:\+[1-9][0-9]{7,14}$' and public.normalize_booking_phone(substr(v_key, 3)) = substr(v_key, 3) then
         v_phone := substr(v_key, 3);
-        -- A guest phone that is the confirmed phone of an account with bookings here belongs to that account's card.
+        -- A guest phone that is the confirmed phone of an account that is a client here (own bookings or a package of
+        -- this business) belongs to that account's card, as in the list.
         select u.id into v_account
           from auth.users u
          where u.phone in (substr(v_phone, 2), v_phone)
            and u.phone_confirmed_at is not null
            and u.deleted_at is null
-           and exists (select 1 from public.bookings b where b.biz_id = p_biz_id and b.client_id = u.id)
+           and (exists (select 1 from public.bookings b where b.biz_id = p_biz_id and b.client_id = u.id)
+                or exists (select 1 from public.client_visit_packages cvp
+                             join public.visit_package_plans pl on pl.id = cvp.plan_id
+                            where cvp.client_id = u.id and pl.biz_id = p_biz_id))
          order by u.id
          limit 1;
     else
@@ -5388,6 +5401,12 @@ begin
             v_email := null;
         end if;
         select nullif(btrim(pr.full_name), '') into v_profile_name from public.profiles pr where pr.id = v_account;
+        select btrim(cvp.client_name) into v_package_name
+          from public.client_visit_packages cvp
+          join public.visit_package_plans pl on pl.id = cvp.plan_id
+         where cvp.client_id = v_account and pl.biz_id = p_biz_id and nullif(btrim(cvp.client_name), '') is not null
+         order by cvp.purchased_at desc, cvp.id desc
+         limit 1;
         v_canonical := 'a:' || v_account::text;
     else
         v_canonical := 'p:' || v_phone;
@@ -5401,7 +5420,30 @@ begin
              where v_phone is not null and b.biz_id = p_biz_id and b.client_id is null
                and public.normalize_booking_phone(b.client_phone) = v_phone) x;
 
-    if v_ids is null then
+    -- a guest key needs bookings here; an account key was checked above (a package buyer may have none)
+    if v_ids is null and v_account is null then
+        raise exception 'CLIENT_CARD_NOT_FOUND' using errcode = 'P0002';
+    end if;
+    v_ids := coalesce(v_ids, '{}'::uuid[]);
+
+    -- The business's own team has no card (the list's rule): the account itself or the client's phone.
+    if exists (
+        with team as (
+            select z.owner_id as id from public.businesses z where z.id = p_biz_id and z.owner_id is not null
+            union
+            select s.user_id from public.staff s where s.biz_id = p_biz_id and s.user_id is not null
+            union
+            select ur.user_id from public.user_roles ur join public.roles ro on ro.id = ur.role_id
+             where ur.biz_id = p_biz_id and ro.key in ('owner', 'admin', 'manager', 'staff')
+        )
+        select 1 from team t where v_account is not null and t.id = v_account
+        union all
+        select 1 from public.staff s
+         where v_phone is not null and s.biz_id = p_biz_id and public.normalize_booking_phone(s.phone) = v_phone
+        union all
+        select 1 from team t join public.profiles pr on pr.id = t.id
+         where v_phone is not null and public.normalize_booking_phone(pr.phone) = v_phone
+    ) then
         raise exception 'CLIENT_CARD_NOT_FOUND' using errcode = 'P0002';
     end if;
 
@@ -5428,7 +5470,7 @@ begin
     select jsonb_build_object(
                'key', v_canonical,
                'kind', case when v_account is not null then 'account' else 'guest' end,
-               'name', coalesce(v_profile_name, l.name),
+               'name', coalesce(v_profile_name, l.name, v_package_name),
                'phone', case when v_account is not null
                              then coalesce(v_phone, public.normalize_booking_phone(l.phone), l.phone)
                              else v_phone end,
@@ -5608,10 +5650,18 @@ begin
         end if;
     end if;
 
-    with acc as (
-        select distinct b.client_id as id
+    with pkg_acc as (
+        -- accounts with a visit package of this business, booked here or not
+        select distinct cvp.client_id as id
+          from public.client_visit_packages cvp
+          join public.visit_package_plans pl on pl.id = cvp.plan_id
+         where pl.biz_id = p_biz_id and cvp.client_id is not null
+    ), acc as (
+        select b.client_id as id
           from public.bookings b
          where b.biz_id = p_biz_id and b.client_id is not null
+        union
+        select pa.id from pkg_acc pa
     ), acc_contact as (
         select a.id,
                case when u.phone_confirmed_at is not null and u.deleted_at is null
@@ -5687,20 +5737,31 @@ begin
           ) li on true
          where k.account_id is not null or k.guest_phone is not null
          group by 1, 2
+    ), all_clients as (
+        select c.* from clients c
+        union all
+        -- a package buyer without bookings here: no visits, its packages only
+        select 'a:' || pa.id::text, pa.id, null::text, null::timestamptz, null::timestamptz, 0::bigint, 0::bigint, 0::bigint,
+               null::text, null::text, null::text, 0::numeric, false
+          from pkg_acc pa
+         where not exists (select 1 from clients c where c.account_id = pa.id)
     ), enriched as (
         select c.*,
                ac.phone as account_phone,
                ac.email as account_email,
                ac.profile_name,
                coalesce(pk.net, 0) as package_spent,
-               coalesce(pk.active, 0) as active_packages
-          from clients c
+               coalesce(pk.active, 0) as active_packages,
+               pk.client_name as package_name
+          from all_clients c
           left join acc_contact ac on ac.id = c.account_id
           left join lateral (
               select sum(case when cvp.sale_price is null then 0
                               else greatest(cvp.sale_price - coalesce(cvp.refund_amount, 0), 0) end) as net,
                      count(*) filter (where cvp.cancelled_at is null and cvp.remaining_visits > 0
-                                        and cvp.valid_until >= v_today) as active
+                                        and cvp.valid_until >= v_today) as active,
+                     (array_agg(btrim(cvp.client_name) order by cvp.purchased_at desc, cvp.id desc)
+                          filter (where nullif(btrim(cvp.client_name), '') is not null))[1] as client_name
                 from public.client_visit_packages cvp
                 join public.visit_package_plans pl on pl.id = cvp.plan_id
                where c.account_id is not null and cvp.client_id = c.account_id and pl.biz_id = p_biz_id
@@ -5708,7 +5769,7 @@ begin
     ), shaped as (
         select e.key,
                case when e.account_id is not null then 'account' else 'guest' end as kind,
-               coalesce(e.profile_name, e.booking_name) as name,
+               coalesce(e.profile_name, e.booking_name, e.package_name) as name,
                case when e.account_id is not null
                     then coalesce(e.account_phone, public.normalize_booking_phone(e.booking_phone), e.booking_phone)
                     else e.guest_phone end as phone,
@@ -5737,7 +5798,7 @@ begin
          order by case when v_sort = 'visits' then m.visits end desc nulls last,
                   case when v_sort = 'spent' then m.spent end desc nulls last,
                   m.last_visit_at desc nulls last,
-                  m.first_visit_at desc,
+                  m.first_visit_at desc nulls last,
                   m.key
          limit v_limit offset v_offset
     )
@@ -5760,7 +5821,7 @@ begin
                    order by case when v_sort = 'visits' then p.visits end desc nulls last,
                             case when v_sort = 'spent' then p.spent end desc nulls last,
                             p.last_visit_at desc nulls last,
-                            p.first_visit_at desc,
+                            p.first_visit_at desc nulls last,
                             p.key)
               from page p), '[]'::jsonb))
       into v_result;

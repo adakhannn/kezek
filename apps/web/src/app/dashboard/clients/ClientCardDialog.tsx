@@ -1,8 +1,8 @@
 'use client';
 
-import { useEffect, useRef, useState } from 'react';
+import { useEffect, useState } from 'react';
 
-import { fetchClientCard, type ClientCardFetchError, type ClientCardWithRole } from './clientCardApi';
+import { fetchClientCard, type ClientCardFetchError } from './clientCardApi';
 import {
     formatClientCalendarDay,
     formatClientDay,
@@ -18,8 +18,7 @@ import { Dialog } from '@/components/ui/Dialog';
 import { EmptyState } from '@/components/ui/EmptyState';
 import { Skeleton } from '@/components/ui/Skeleton';
 import { StatusChip } from '@/components/ui/StatusChip';
-import { trackEvent } from '@/lib/analyticsTrackEvent';
-import { CLIENT_CARD_HISTORY_PAGE, type CardBooking } from '@/lib/clientCard/clientCardTypes';
+import { CLIENT_CARD_HISTORY_PAGE, type CardBooking, type ClientCard } from '@/lib/clientCard/clientCardTypes';
 
 type Props = {
     bizId: string;
@@ -30,8 +29,7 @@ type Props = {
 
 /**
  * The client card (client card step 1, read only): header, summary, active packages, upcoming visits and the
- * paged history, in the business time zone. Opening it sends client_card_opened with the business and the
- * opener's role only.
+ * paged history, in the business time zone. The server records client_card_opened when the first page is read.
  */
 export function ClientCardDialog({ bizId, clientKey, onClose }: Props) {
     const { t, locale } = useLanguage();
@@ -39,10 +37,9 @@ export function ClientCardDialog({ bizId, clientKey, onClose }: Props) {
     // synchronously in the effect.
     const [attempt, setAttempt] = useState(0);
     const [loaded, setLoaded] = useState<{ key: string; attempt: number; error: ClientCardFetchError | null } | null>(null);
-    const [card, setCard] = useState<ClientCardWithRole | null>(null);
+    const [card, setCard] = useState<ClientCard | null>(null);
     const [loadingMore, setLoadingMore] = useState(false);
     const [moreFailed, setMoreFailed] = useState(false);
-    const tracked = useRef<string | null>(null);
 
     useEffect(() => {
         if (!clientKey) return undefined;
@@ -52,10 +49,6 @@ export function ClientCardDialog({ bizId, clientKey, onClose }: Props) {
             setCard(result.ok ? result.data : null);
             setMoreFailed(false);
             setLoaded({ key: clientKey, attempt, error: result.ok ? null : result.error });
-            if (result.ok && result.data.viewerRole && tracked.current !== clientKey) {
-                tracked.current = clientKey;
-                void trackEvent({ eventType: 'client_card_opened', bizId, source: 'web', metadata: { role: result.data.viewerRole } });
-            }
         });
         return () => { cancelled = true; };
     }, [bizId, clientKey, attempt]);
@@ -74,7 +67,10 @@ export function ClientCardDialog({ bizId, clientKey, onClose }: Props) {
             setMoreFailed(true);
             return;
         }
-        setCard({ ...card, history: [...card.history, ...result.data.history], historyTotal: result.data.historyTotal });
+        // a visit that moved between pages while reading is shown once
+        const seen = new Set(card.history.map((visit) => visit.bookingId));
+        const next = result.data.history.filter((visit) => !seen.has(visit.bookingId));
+        setCard({ ...card, history: [...card.history, ...next], historyTotal: result.data.historyTotal });
     };
 
     const tz = shown?.timezone ?? 'Asia/Bishkek';

@@ -60,28 +60,6 @@ describe('/admin/api/analytics/track (API-09)', () => {
         expect(insert).not.toHaveBeenCalled();
     });
 
-    test('client_card_opened keeps the business and the opener\'s role only, never who was opened or who opened it', async () => {
-        (resolveOptionalRequestUser as jest.Mock).mockResolvedValue({ id: 'manager-1' });
-
-        await expectSuccessResponse(await post({ event_type: 'client_card_opened', source: 'web', biz_id: BIZ, session_id: 's_card', metadata: { role: 'manager' } }), 200);
-
-        expect(insert).toHaveBeenCalledWith({
-            event_type: 'client_card_opened', biz_id: BIZ, branch_id: null, booking_id: null, client_id: null,
-            source: 'web', session_id: 's_card', metadata: { role: 'manager' },
-        });
-    });
-
-    test.each([
-        ['without a business', { event_type: 'client_card_opened', source: 'mobile', metadata: { role: 'owner' } }],
-        ['without a role', { event_type: 'client_card_opened', source: 'mobile', biz_id: BIZ }],
-        ['with a role that cannot open cards', { event_type: 'client_card_opened', source: 'web', biz_id: BIZ, metadata: { role: 'staff' } }],
-        ['with anything besides the role', { event_type: 'client_card_opened', source: 'web', biz_id: BIZ, metadata: { role: 'owner', phone: '+996555123456' } }],
-        ['tied to a branch', { event_type: 'client_card_opened', source: 'web', biz_id: BIZ, branch_id: BIZ, metadata: { role: 'owner' } }],
-    ])('rejects client_card_opened %s', async (_label, body) => {
-        await expectErrorResponse(await post(body), 400, 'validation');
-        expect(insert).not.toHaveBeenCalled();
-    });
-
     test('a refused row is 400 and an outage 500, never with the database text', async () => {
         insert.mockResolvedValue({ error: { code: '23503', message: 'TENANT_REFERENCE_MISMATCH detail secret' } });
         const refused = await post({ event_type: 'business_page_view', source: 'web', biz_id: BIZ, branch_id: BIZ });

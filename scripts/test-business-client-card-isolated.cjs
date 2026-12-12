@@ -3,7 +3,8 @@
 // predicates, the business time zone, the team-member rule) checks: who may read (owner, admin, manager and the
 // platform admin; never a master, another business, a client or anon), one card per guest phone across formats,
 // guest bookings joining an account only through its CONFIRMED phone, the «Потрачено» rule (lines after the
-// discount without their prepaid part, tips out, package sales net of refunds), the business's own team hidden,
+// discount without their prepaid part, tips out, package sales net of refunds), a package buyer who never booked,
+// the business's own team hidden (no row, no card),
 // search, sort, pages and the card's upcoming / history / packages. Synthetic data only; no Supabase connection.
 const assert = require('node:assert/strict');
 const fs = require('node:fs');
@@ -35,6 +36,8 @@ const [bizA, bizB, branchA, branchB] = [id(), id(), id(), id()];
 const [owner, admin, manager, master, managerB, superAdmin, stranger] = [id(), id(), id(), id(), id(), id(), id()];
 // Clients: an account with a confirmed phone, one with an unconfirmed phone, one with only a profile phone.
 const [confirmed, unconfirmed, profileOnly, teamClient] = [id(), id(), id(), id()];
+// A package buyer who never booked here (S1) and an account known here only by guest bookings with its confirmed phone (N1).
+const [packageOnly, guestOnly] = [id(), id()];
 const [staffA, staffA2, staffMaster, staffB] = [id(), id(), id(), id()];
 const [haircut, color, serviceB] = [id(), id(), id()];
 const [planA, planB] = [id(), id()];
@@ -87,7 +90,8 @@ let created = false;
             create table public.visit_package_plans(id uuid primary key, biz_id uuid, name_ru text, name_ky text, name_en text, visit_count integer);
             create table public.client_visit_packages(id uuid primary key default gen_random_uuid(), client_id uuid, plan_id uuid,
                 remaining_visits integer, visits_total integer, valid_until date, sale_price numeric, refund_amount numeric,
-                cancelled_at timestamptz, plan_name_ru text, plan_name_ky text, plan_name_en text);
+                cancelled_at timestamptz, plan_name_ru text, plan_name_ky text, plan_name_en text, client_name text,
+                purchased_at timestamptz default now());
             create table public.client_visit_package_uses(id uuid primary key default gen_random_uuid(), booking_id uuid, reverted_at timestamptz);
             create table public.reviews(id uuid primary key default gen_random_uuid(), booking_id uuid, rating smallint, created_at timestamptz default now());
             grant select on all tables in schema public to anon, authenticated;`);
@@ -126,6 +130,8 @@ let created = false;
         // The team: the master's own account and a guest booking with a staff card's phone.
         booking({ client: teamClient, name: 'Мастер как клиент', status: 'paid', day: -3 });
         booking({ name: 'Телефон мастера', phone: '0777 000 111', status: 'paid', day: -3 });
+        // An account with no bookings of its own and no package here: only a guest booking with its confirmed phone.
+        booking({ name: 'Гость с аккаунтом', phone: '0700 999 888', status: 'paid', day: -4 });
         // Business B: the same confirmed account and the same guest phone.
         booking({ biz: bizB, branch: branchB, service: serviceB, staff: staffB, client: confirmed, status: 'paid', day: -1 });
         booking({ biz: bizB, branch: branchB, service: serviceB, staff: staffB, name: 'Айгерим', phone: '+996555123456', status: 'paid', day: -1 });
@@ -143,7 +149,9 @@ let created = false;
                 ('${confirmed}', '996700111222', now(), 'zhyldyz@example.test', now(), null),
                 ('${unconfirmed}', '996700333444', null, null, null, null),
                 ('${profileOnly}', null, null, null, null, null),
-                ('${teamClient}', null, null, null, null, null);
+                ('${teamClient}', null, null, null, null, null),
+                ('${packageOnly}', null, null, null, null, null),
+                ('${guestOnly}', '996700999888', now(), null, null, null);
             insert into public.profiles values ('${confirmed}', 'Жылдыз Профиль', null), ('${profileOnly}', 'Профиль', '+996700555666');
             insert into public.staff values ('${staffA}', '${bizA}', 'Адахан', null, null), ('${staffA2}', '${bizA}', 'Второй', null, '+996777000111'),
                 ('${staffMaster}', '${bizA}', 'Мастер', '${teamClient}', null), ('${staffB}', '${bizB}', 'Мастер B', null, null);
@@ -171,7 +179,10 @@ let created = false;
                 ('${confirmed}', '${planA}', 0, 5, current_date + 30, 3000, 1000, now(), 'Пять стрижек', null),
                 ('${confirmed}', '${planA}', 2, null, current_date + 10, null, null, null, 'Клубная карта', null),
                 ('${confirmed}', '${planA}', 4, 5, current_date - 1, 500, null, null, 'Старый', null),
-                ('${confirmed}', '${planB}', 5, 5, current_date + 30, 9999, null, null, 'B plan', null);`);
+                ('${confirmed}', '${planB}', 5, 5, current_date + 30, 9999, null, null, 'B plan', null);
+            -- S1: a package sold to an account that never booked here.
+            insert into public.client_visit_packages(client_id, plan_id, remaining_visits, visits_total, valid_until, sale_price, plan_name_ru, client_name) values
+                ('${packageOnly}', '${planA}', 5, 5, current_date + 60, 2500, 'Пять стрижек', 'Пакетный клиент');`);
         console.log('PASS fixture');
 
         const page = async (args = '', who = manager) => JSON.parse(await sql(`${as('authenticated', who)} select public.business_clients_page('${bizA}'${args ? `, ${args}` : ''})::text`));
@@ -265,7 +276,27 @@ let created = false;
         // ---------------------------------------------------------------- the team is hidden
         assert.equal(items[`a:${teamClient}`], undefined, 'a master of the business booked as a client');
         assert.equal(items['p:+996777000111'], undefined, 'a guest booking with a staff card phone');
-        console.log('PASS team members are not listed');
+        await assert.rejects(card(`a:${teamClient}`), /CLIENT_CARD_NOT_FOUND/, 'a team account has no card');
+        await assert.rejects(card('p:+996777000111'), /CLIENT_CARD_NOT_FOUND/, 'a staff card phone has no card');
+        console.log('PASS team members are not listed and have no card');
+
+        // ---------------------------------------------------------------- a package buyer without bookings (S1, N1)
+        const buyer = items[`a:${packageOnly}`];
+        assert.deepEqual([buyer.kind, buyer.name, buyer.visits, buyer.spent, buyer.activePackages, buyer.firstVisitAt, buyer.lastVisitAt],
+            ['account', 'Пакетный клиент', 0, 2500, 1, null, null]);
+        const buyerCard = await card(`a:${packageOnly}`);
+        assert.deepEqual([buyerCard.client.name, buyerCard.summary.visits, buyerCard.summary.spent, buyerCard.historyTotal,
+            buyerCard.history.length, buyerCard.upcoming.length, buyerCard.packages.length, buyerCard.summary.favoriteStaffName],
+            ['Пакетный клиент', 0, 2500, 0, 0, 0, 1, null]);
+        // N1: an account is never opened only through guest bookings with its confirmed phone; the guest key opens them.
+        await assert.rejects(card(`a:${guestOnly}`), /CLIENT_CARD_NOT_FOUND/);
+        assert.equal(items[`a:${guestOnly}`], undefined);
+        assert.equal(items['p:+996700999888'].kind, 'guest');
+        const guestOnlyCard = await card('p:+996700999888');
+        assert.deepEqual([guestOnlyCard.client.key, guestOnlyCard.client.kind, guestOnlyCard.summary.visits], ['p:+996700999888', 'guest', 1]);
+        // Another business never sees the buyer.
+        await assert.rejects(sql(`${as('authenticated', managerB)} select public.business_client_card('${bizB}', 'a:${packageOnly}')`), /CLIENT_CARD_NOT_FOUND/);
+        console.log('PASS a package buyer without bookings has a row and a card; an account is not opened through guest bookings alone');
 
         // ---------------------------------------------------------------- search, sort, pages
         const keys = async (args) => (await page(args)).items.map((item) => item.key).sort();
@@ -281,7 +312,7 @@ let created = false;
         const pages = await Promise.all([0, 2, 4].map((offset) => page(`p_limit => 2, p_offset => ${offset}`)));
         assert.equal(new Set(pages.flatMap((p) => p.items.map((item) => item.key))).size, Math.min(6, all.total));
         assert.ok(pages.every((p) => p.total === all.total));
-        assert.equal(all.total, 6, 'guest 555, the account, unconfirmed + its guest, profile-only + its guest');
+        assert.equal(all.total, 8, 'guest 555, the account, unconfirmed + its guest, profile-only + its guest, the package buyer, guest 999');
         console.log('PASS search over name, phone formats and e-mail; sort; disjoint pages with the total');
 
         // ---------------------------------------------------------------- definer settings and a large business
@@ -297,7 +328,7 @@ let created = false;
         const listed = await page('');
         const elapsed = Date.now() - started;
         assert.equal(heavy.total, 11);
-        assert.equal(listed.total, 4006);
+        assert.equal(listed.total, 4008);
         assert.ok(elapsed < 10000, `two list reads took ${elapsed} ms`);
 
         await assertLiveFunctions(sql, { suite: 'test-business-client-card-isolated.cjs' });

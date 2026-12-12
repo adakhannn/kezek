@@ -3,6 +3,7 @@ import type { ClientCard, ClientsPage, ClientSort } from './clientCardTypes';
 import { serverClientsRu } from '@/app/_components/i18n/dictionaries/serverClients.ru';
 import { reportDatabaseError } from '@/lib/apiErrorHandler';
 import { BusinessAccessReadError, listManagedBusinessRoles } from '@/lib/businessManagerAccess';
+import { logWarn } from '@/lib/log';
 import type { DbTableClient } from '@/lib/supabaseTypes';
 
 /**
@@ -80,15 +81,44 @@ export async function readClientCard(
 }
 
 /**
- * The caller's role in the business: the owner, an admin or manager role, else the platform admin (the RPC has
- * already let the caller in). Null when the roles cannot be read: the card still opens.
+ * The caller's role in the business, for client_card_opened: the owner, an admin or manager role, else the platform
+ * admin (the RPC has already let the caller in). Null when the roles cannot be read: no event, the card still opens.
  */
 export async function readViewerRole(admin: DbTableClient, userId: string, bizId: string): Promise<ClientCardViewerRole | null> {
     try {
         const roles = await listManagedBusinessRoles(admin, userId);
         return roles.get(bizId) ?? 'platform_admin';
     } catch (error) {
-        if (error instanceof BusinessAccessReadError) return null;
-        throw error;
+        // only the analytics event needs the role: an unreadable role never fails the card
+        if (!(error instanceof BusinessAccessReadError)) {
+            logWarn('BusinessClientCard', 'viewer role was not read', { error: error instanceof Error ? error.message : 'unknown' });
+        }
+        return null;
+    }
+}
+
+type AnalyticsInsertClient = {
+    from: (table: 'analytics_events') => { insert: (row: Record<string, unknown>) => PromiseLike<{ error: RpcError }> };
+};
+
+/**
+ * client_card_opened, written by the server when a card's first page was read: the business and the opener's role
+ * only (no client, no opener id, no key). A failed write is a warning and never fails the card.
+ */
+export async function recordClientCardOpened(
+    admin: AnalyticsInsertClient,
+    event: { bizId: string; role: ClientCardViewerRole; source: 'web' | 'mobile' },
+): Promise<void> {
+    try {
+        const { error } = await admin.from('analytics_events').insert({
+            event_type: 'client_card_opened',
+            biz_id: event.bizId,
+            source: event.source,
+            client_id: null,
+            metadata: { role: event.role },
+        });
+        if (error) logWarn('BusinessClientCard', 'client_card_opened was not recorded', { code: error.code ?? 'unknown' });
+    } catch (error) {
+        logWarn('BusinessClientCard', 'client_card_opened was not recorded', { error: error instanceof Error ? error.message : 'unknown' });
     }
 }

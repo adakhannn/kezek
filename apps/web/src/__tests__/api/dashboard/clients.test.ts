@@ -14,7 +14,9 @@ import { getServiceClient } from '@/lib/supabaseService';
 import { createMockRequest } from '../testHelpers';
 
 jest.mock('@/lib/requestAuthContext', () => ({ resolveRequestAuthContext: jest.fn() }));
-jest.mock('@/lib/supabaseService', () => ({ getServiceClient: jest.fn(() => ({})) }));
+const insert = jest.fn();
+const admin = { from: jest.fn(() => ({ insert })) };
+jest.mock('@/lib/supabaseService', () => ({ getServiceClient: jest.fn(() => admin) }));
 jest.mock('@/lib/businessManagerAccess', () => ({
     ...jest.requireActual('@/lib/businessManagerAccess'),
     listManagedBusinessRoles: jest.fn(),
@@ -52,6 +54,7 @@ describe('client card routes', () => {
         (resolveRequestAuthContext as jest.Mock).mockResolvedValue({ supabase: { rpc }, user: { id: USER }, authSource: 'bearer' });
         (listManagedBusinessRoles as jest.Mock).mockResolvedValue(new Map([[BIZ, 'manager']]));
         rpc.mockResolvedValue({ data: { total: 1, items: [{ key: KEY }] }, error: null });
+        insert.mockResolvedValue({ error: null });
     });
 
     test('the list calls the RPC with the caller\'s session and answers flat, never cached', async () => {
@@ -104,23 +107,55 @@ describe('client card routes', () => {
         expect(JSON.stringify(body)).not.toContain('CLIENT_CARD');
     });
 
-    test('the card is localized by X-Kezek-Locale and carries the opener\'s role', async () => {
+    test('opening a card (first page) records client_card_opened with the business and the role only', async () => {
         headers.mockResolvedValue(new Headers({ 'x-kezek-locale': 'ky' }));
+        rpc.mockResolvedValue({ data: cardData, error: null });
+        const res = await card({ bizId: BIZ, key: KEY });
+        expect(res.status).toBe(200);
+        expect(await res.json()).toEqual({ ok: true, ...cardData });
+        expect(rpc).toHaveBeenCalledWith('business_client_card', { p_biz_id: BIZ, p_key: KEY, p_history_limit: 50, p_history_offset: 0, p_locale: 'ky' });
+        expect(listManagedBusinessRoles).toHaveBeenCalledWith(getServiceClient(), USER);
+        expect(admin.from).toHaveBeenCalledWith('analytics_events');
+        expect(insert).toHaveBeenCalledTimes(1);
+        expect(insert).toHaveBeenCalledWith({ event_type: 'client_card_opened', biz_id: BIZ, source: 'mobile', client_id: null, metadata: { role: 'manager' } });
+        expect(JSON.stringify(insert.mock.calls)).not.toContain('+996700111222');
+        expect(JSON.stringify(insert.mock.calls)).not.toContain(USER);
+    });
+
+    test('«Показать ещё» pages record nothing and read no role', async () => {
         rpc.mockResolvedValue({ data: cardData, error: null });
         const res = await card({ bizId: BIZ, key: KEY, historyLimit: 20, historyOffset: 40 });
         expect(res.status).toBe(200);
-        expect(await res.json()).toEqual({ ok: true, ...cardData, viewerRole: 'manager' });
-        expect(rpc).toHaveBeenCalledWith('business_client_card', { p_biz_id: BIZ, p_key: KEY, p_history_limit: 20, p_history_offset: 40, p_locale: 'ky' });
-        expect(listManagedBusinessRoles).toHaveBeenCalledWith(getServiceClient(), USER);
+        expect(rpc).toHaveBeenCalledWith('business_client_card', { p_biz_id: BIZ, p_key: KEY, p_history_limit: 20, p_history_offset: 40, p_locale: 'ru' });
+        expect(listManagedBusinessRoles).not.toHaveBeenCalled();
+        expect(insert).not.toHaveBeenCalled();
     });
 
-    test('the site\'s cookie language is used without the header; a platform admin has no business role', async () => {
+    test('the site\'s cookie language without the header; a platform admin is recorded as platform_admin from the web', async () => {
         getLocaleFromCookieServer.mockResolvedValue('en');
+        (resolveRequestAuthContext as jest.Mock).mockResolvedValue({ supabase: { rpc }, user: { id: USER }, authSource: 'cookie' });
         (listManagedBusinessRoles as jest.Mock).mockResolvedValue(new Map());
         rpc.mockResolvedValue({ data: { ...cardData, client: { ...cardData.client, key: 'p:+996555123456', kind: 'guest' } }, error: null });
-        const res = await card({ bizId: BIZ, key: 'p:+996555123456' });
-        expect((await res.json()).viewerRole).toBe('platform_admin');
+        await card({ bizId: BIZ, key: 'p:+996555123456' });
         expect(rpc).toHaveBeenCalledWith('business_client_card', { p_biz_id: BIZ, p_key: 'p:+996555123456', p_history_limit: 50, p_history_offset: 0, p_locale: 'en' });
+        expect(insert).toHaveBeenCalledWith(expect.objectContaining({ source: 'web', metadata: { role: 'platform_admin' } }));
+    });
+
+    test('a failed card or an unreadable role records nothing; a failed write never fails the card', async () => {
+        rpc.mockResolvedValue({ data: null, error: { code: 'P0002', message: 'CLIENT_CARD_NOT_FOUND' } });
+        expect((await card({ bizId: BIZ, key: KEY })).status).toBe(404);
+        expect(insert).not.toHaveBeenCalled();
+
+        rpc.mockResolvedValue({ data: cardData, error: null });
+        (listManagedBusinessRoles as jest.Mock).mockRejectedValue(new Error('roles down'));
+        expect((await card({ bizId: BIZ, key: KEY })).status).toBe(200);
+        expect(insert).not.toHaveBeenCalled();
+
+        (listManagedBusinessRoles as jest.Mock).mockResolvedValue(new Map([[BIZ, 'owner']]));
+        insert.mockResolvedValue({ error: { code: 'XX000', message: 'disk full' } });
+        expect((await card({ bizId: BIZ, key: KEY })).status).toBe(200);
+        insert.mockRejectedValue(new Error('network'));
+        expect((await card({ bizId: BIZ, key: KEY })).status).toBe(200);
     });
 
     test.each([

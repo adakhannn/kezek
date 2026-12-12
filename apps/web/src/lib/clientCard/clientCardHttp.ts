@@ -1,7 +1,7 @@
 import { NextResponse } from 'next/server';
 import { z } from 'zod';
 
-import { readClientCard, readClientsPage, readViewerRole, type ClientCardRpc } from './clientCardService';
+import { readClientCard, readClientsPage, readViewerRole, recordClientCardOpened, type ClientCardRpc } from './clientCardService';
 import { CLIENT_CARD_HISTORY_PAGE, CLIENTS_PAGE_SIZE, CLIENT_SORTS, isClientKey, type ClientSort } from './clientCardTypes';
 
 import { serverClientsRu } from '@/app/_components/i18n/dictionaries/serverClients.ru';
@@ -76,8 +76,9 @@ export async function runBusinessClientsHttp(req: Request): Promise<NextResponse
 
 /**
  * POST /api/dashboard/clients/card { bizId, key, historyLimit?, historyOffset? } → { ok, timezone, client, summary,
- * upcoming, history, historyTotal, packages, viewerRole }. Service names are in the request language
- * (X-Kezek-Locale of the app, else the site's kezek_lang cookie).
+ * upcoming, history, historyTotal, packages }. Service names are in the request language (X-Kezek-Locale of the
+ * app, else the site's kezek_lang cookie). Opening a card (its first history page) records client_card_opened on
+ * the server with the business and the opener's role; «Показать ещё» pages record nothing.
  */
 export async function runBusinessClientCardHttp(req: Request): Promise<NextResponse> {
     const parsed = cardSchema.safeParse(await readBody(req));
@@ -93,6 +94,10 @@ export async function runBusinessClientCardHttp(req: Request): Promise<NextRespo
         locale: await requestLocale(),
     });
     if (!result.ok) return noStore(createErrorResponse(result.error, result.message, undefined, result.status));
-    const viewerRole = await readViewerRole(getServiceClient(), auth.userId, body.bizId);
-    return noStore(NextResponse.json({ ok: true, ...result.data, viewerRole }));
+    if ((body.historyOffset ?? 0) === 0) {
+        const admin = getServiceClient();
+        const role = await readViewerRole(admin, auth.userId, body.bizId);
+        if (role) await recordClientCardOpened(admin as unknown as Parameters<typeof recordClientCardOpened>[0], { bizId: body.bizId, role, source: auth.source });
+    }
+    return noStore(NextResponse.json({ ok: true, ...result.data }));
 }

@@ -6,9 +6,7 @@ import type { ClientCard, ClientsPage, ClientSort } from '@/lib/clientCard/clien
  */
 export type ClientCardFetchError = 'forbidden' | 'notFound' | 'network';
 export type ClientCardFetchResult<T> = { ok: true; data: T } | { ok: false; error: ClientCardFetchError };
-export type ClientCardWithRole = ClientCard & { viewerRole: 'owner' | 'admin' | 'manager' | 'platform_admin' | null };
-
-async function post<T>(url: string, body: unknown): Promise<ClientCardFetchResult<T>> {
+async function post<T>(url: string, body: unknown, badRequest: ClientCardFetchError = 'network'): Promise<ClientCardFetchResult<T>> {
     try {
         const res = await fetch(url, {
             method: 'POST',
@@ -20,6 +18,7 @@ async function post<T>(url: string, body: unknown): Promise<ClientCardFetchResul
         if (res.ok && json?.ok) return { ok: true, data: json as T };
         if (res.status === 403) return { ok: false, error: 'forbidden' };
         if (res.status === 404) return { ok: false, error: 'notFound' };
+        if (res.status === 400) return { ok: false, error: badRequest };
         return { ok: false, error: 'network' };
     } catch {
         return { ok: false, error: 'network' };
@@ -37,5 +36,6 @@ export function fetchClientsPage(args: { bizId: string; search: string; sort: Cl
 }
 
 export function fetchClientCard(args: { bizId: string; key: string; historyLimit: number; historyOffset: number }) {
-    return post<ClientCardWithRole>('/api/dashboard/clients/card', args);
+    // a key the server rejects (CLIENT_CARD_BAD_KEY) is «Клиент не найден», as in the app
+    return post<ClientCard>('/api/dashboard/clients/card', args, 'notFound');
 }

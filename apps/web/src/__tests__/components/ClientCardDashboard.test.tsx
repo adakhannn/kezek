@@ -1,8 +1,8 @@
 /** @jest-environment jsdom */
 /**
  * «Клиенты» and the client card of the business dashboard (client card step 1): the list states, the card in the
- * business time zone with the standard statuses, the key kept out of the address bar, client_card_opened with the
- * role only, and the entry from a booking (a guest without a phone has no card).
+ * business time zone with the standard statuses, the key kept out of the address bar, no analytics from the browser
+ * (the server records client_card_opened), and the entries from a booking and a sold package.
  */
 import { act, fireEvent, render, screen, waitFor, within } from '@testing-library/react';
 
@@ -14,6 +14,7 @@ import { ClientCardDialog } from '@/app/dashboard/clients/ClientCardDialog';
 import { ClientCardLauncher } from '@/app/dashboard/clients/ClientCardLauncher';
 import ClientsPageClient from '@/app/dashboard/clients/ClientsPageClient';
 import { DashboardBizProvider } from '@/app/dashboard/components/DashboardBizContext';
+import SoldPackagesListClient from '@/app/dashboard/visit-packages/SoldPackagesListClient';
 import { trackEvent } from '@/lib/analyticsTrackEvent';
 
 jest.mock('@/app/_components/i18n/LanguageProvider', () => ({ useLanguage: jest.fn() }));
@@ -52,7 +53,6 @@ const card = {
     ],
     historyTotal: 5,
     packages: [{ id: 'p-1', planName: '5 стрижек', remaining: 2, total: 5, validUntil: '2027-01-31' }],
-    viewerRole: 'owner',
 };
 
 function respond(status: number, body: unknown) {
@@ -97,14 +97,14 @@ describe('client card dialog', () => {
         expect(init.method).toBe('POST');
         expect(JSON.parse(init.body)).toEqual({ bizId: BIZ, key: `a:${ACCOUNT}`, historyLimit: 50, historyOffset: 0 });
         expect(window.location.href).not.toContain(ACCOUNT);
-        expect(trackEvent).toHaveBeenCalledTimes(1);
-        expect(trackEvent).toHaveBeenCalledWith({ eventType: 'client_card_opened', bizId: BIZ, source: 'web', metadata: { role: 'owner' } });
+        expect(trackEvent).not.toHaveBeenCalled();
     });
 
-    test('«Показать ещё» appends the next page of the history', async () => {
+    test('«Показать ещё» appends the next page of the history once per visit', async () => {
         fetchMock
             .mockImplementationOnce(() => respond(200, card))
-            .mockImplementationOnce(() => respond(200, { ...card, history: [visit({ bookingId: 'b-5', startAt: '2026-10-01T04:00:00Z' })] }));
+            // b-4 moved to the next page while reading: it is shown once
+            .mockImplementationOnce(() => respond(200, { ...card, history: [visit({ bookingId: 'b-4' }), visit({ bookingId: 'b-5', startAt: '2026-10-01T04:00:00Z' })] }));
         render(<ClientCardDialog bizId={BIZ} clientKey={`a:${ACCOUNT}`} onClose={jest.fn()} />);
         await screen.findByTestId('client-card');
         expect(screen.getAllByTestId('client-card-visit')).toHaveLength(5);
@@ -113,13 +113,14 @@ describe('client card dialog', () => {
         await waitFor(() => expect(screen.getAllByTestId('client-card-visit')).toHaveLength(6));
         expect(JSON.parse(fetchMock.mock.calls[1][1].body).historyOffset).toBe(4);
         expect(screen.queryByRole('button', { name: 'Показать ещё' })).toBeNull();
-        expect(trackEvent).toHaveBeenCalledTimes(1);
+        expect(trackEvent).not.toHaveBeenCalled();
     });
 
     test.each([
         [403, { ok: false, error: 'forbidden' }, 'Нет доступа к этому клиенту'],
         [404, { ok: false, error: 'not_found' }, 'Клиент не найден'],
-    ])('a %s answer is a plain state and no analytics', async (status, body, text) => {
+        [400, { ok: false, error: 'validation' }, 'Клиент не найден'],
+    ])('a %s answer is a plain state without a retry', async (status, body, text) => {
         fetchMock.mockImplementation(() => respond(status, body));
         render(<ClientCardDialog bizId={BIZ} clientKey="p:+996555123456" onClose={jest.fn()} />);
         expect(await screen.findByText(text)).toBeTruthy();
@@ -228,6 +229,23 @@ describe('entry from a booking or a sold package', () => {
         expect(button.hasAttribute('disabled')).toBe(true);
         expect(screen.getByText('Нет телефона — карточку не собрать')).toBeTruthy();
         expect(fetchMock).not.toHaveBeenCalled();
+    });
+
+    test('a sold package of a deleted account has no card entry and no «Нет телефона» hint', async () => {
+        const sold = (id: string, clientId: string | null, name: string | null) => ({
+            id, client_id: clientId, client_name: name, plan_id: 'plan-1', plan_name_ru: '5 стрижек', plan_name_ky: null, plan_name_en: null,
+            kind: 'visits', discount_type: null, discount_value: null, service_id: null, service_name_ru: null, service_name_ky: null,
+            service_name_en: null, branch_ids: null, visits_total: 5, remaining_visits: 3, valid_until: '2027-01-31',
+            purchased_at: '2026-11-01T04:00:00Z', created_at: '2026-11-01T04:00:00Z', sale_price: 4000, payment_method: 'cash',
+            branch_id: null, branch_name: null, cancelled_at: null, refund_amount: null, status: 'active',
+        });
+        fetchMock.mockImplementation((url: string) => respond(200, url.startsWith('/api/dashboard/visit-packages')
+            ? { ok: true, data: { packages: [sold('p-1', ACCOUNT, 'Жылдыз'), sold('p-2', null, null)] } }
+            : { ok: true, data: [] }));
+        inDashboard(<SoldPackagesListClient />);
+        expect(await screen.findByRole('button', { name: 'Открыть карточку клиента: Жылдыз' })).toBeTruthy();
+        expect(screen.getAllByRole('button', { name: /Карточка клиента|Открыть карточку клиента/ })).toHaveLength(1);
+        expect(screen.queryByText('Нет телефона — карточку не собрать')).toBeNull();
     });
 
     test('outside the business dashboard there is no entry', () => {
