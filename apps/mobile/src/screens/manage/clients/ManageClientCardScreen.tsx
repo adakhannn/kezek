@@ -24,6 +24,7 @@ import type { RootStackParamList } from '../../../navigation/types';
 import { BookingStatusPill } from '../../staff/bookingStatusPill';
 import { formatMoney } from '../opsKit/money';
 import { LoadError } from '../opsKit/ui';
+import ClientNotesSection from './ClientNotesSection';
 import {
     clientDate,
     clientDisplayName,
@@ -37,22 +38,25 @@ import {
     type ClientCard,
 } from './clientsData';
 
-/** One visit: when, branch and master, amount (or «—», «пакет»), rating, what was done. */
-function visitLines(visit: CardBooking, t: Translate, timeZone: string | null | undefined, withMoney: boolean): string[] {
-    const amount = visit.amount === null ? '—' : formatMoney(visit.amount, t);
+/**
+ * One visit: when, branch and master, amount (or «—», «пакет»), rating, what was done. A master gets no
+ * amount of another master's visit (null): the line is left out, not shown as «—».
+ */
+function visitLines(visit: CardBooking, t: Translate, timeZone: string | null | undefined, withMoney: boolean, hideMissingAmount = false): string[] {
+    const amount = visit.amount === null ? (hideMissingAmount ? null : '—') : formatMoney(visit.amount, t);
     const money = [amount, visit.paidByPackage ? t('clientCard.visit.package') : null].filter(Boolean).join(' · ');
     return [
         visitWhen(visit.startAt, t, timeZone),
         [visit.branchName, visit.staffName].filter(Boolean).join(' · ') || null,
-        withMoney ? money : null,
+        withMoney && money ? money : null,
         visit.rating !== null ? t('clientCard.visit.rating', { stars: ratingStars(visit.rating) }) : null,
         visit.shiftNote ? t('clientCard.visit.note', { note: visit.shiftNote }) : null,
     ].filter((line): line is string => !!line);
 }
 
-function VisitRow({ visit, timeZone, withMoney }: { visit: CardBooking; timeZone: string | null | undefined; withMoney: boolean }) {
+function VisitRow({ visit, timeZone, withMoney, hideMissingAmount }: { visit: CardBooking; timeZone: string | null | undefined; withMoney: boolean; hideMissingAmount?: boolean }) {
     const { t } = useLanguage();
-    const lines = visitLines(visit, t, timeZone, withMoney);
+    const lines = visitLines(visit, t, timeZone, withMoney, hideMissingAmount);
     return (
         <ListRow
             title={visit.services.join(', ') || t('cabinet.ui.serviceFallback')}
@@ -124,7 +128,10 @@ export default function ManageClientCardScreen() {
     const seen = new Set<string>();
     const history = pages.flatMap((page) => page.history).filter((visit) => !seen.has(visit.bookingId) && !!seen.add(visit.bookingId));
     const name = clientDisplayName(card.client.name, t);
-    const { summary } = card;
+    const { summary, viewer } = card;
+    const isStaff = viewer.role === 'staff';
+    // The date of a note's visit: the visits the card has loaded.
+    const visitStarts = new Map<string, string>([...card.upcoming, ...history].map((visit) => [visit.bookingId, visit.startAt]));
     const stale = isOffline || (!!query.error && !query.isFetchNextPageError);
 
     const onRefresh = async () => {
@@ -172,7 +179,9 @@ export default function ManageClientCardScreen() {
                     <StatTile label={t('clientCard.summary.visits')} value={String(summary.visits)} icon="checkmark-done-outline" tone="success" />
                     <StatTile label={t('clientCard.summary.noShows')} value={String(summary.noShows)} icon="person-remove-outline" tone={summary.noShows > 0 ? 'warning' : undefined} />
                     <StatTile label={t('clientCard.summary.cancellations')} value={String(summary.cancellations)} icon="close-circle-outline" />
-                    <StatTile label={t('clientCard.summary.spent')} value={formatMoney(summary.spent, t)} icon="wallet-outline" testID="client-card-spent" />
+                    {summary.spent !== null ? (
+                        <StatTile label={t('clientCard.summary.spent')} value={formatMoney(summary.spent, t)} icon="wallet-outline" testID="client-card-spent" />
+                    ) : null}
                 </StatGrid>
                 {summary.favoriteStaffName || summary.favoriteServiceName ? (
                     <ListGroup>
@@ -209,12 +218,29 @@ export default function ManageClientCardScreen() {
                 </Section>
             ) : null}
 
+            {card.notes ? (
+                <ClientNotesSection
+                    bizId={params.bizId}
+                    clientKey={card.client.key || key}
+                    notes={card.notes}
+                    timeZone={tz}
+                    bookingId={params.bookingId ?? null}
+                    visitStarts={visitStarts}
+                    offline={isOffline}
+                    onRefresh={async () => {
+                        const result = await query.refetch();
+                        if (result.isError) throw result.error;
+                        return result.data?.pages[0]?.notes ?? null;
+                    }}
+                />
+            ) : null}
+
             <Section title={t('clientCard.history.title')} gap={space.md}>
                 {history.length === 0 ? (
                     <EmptyState compact icon="calendar-outline" title={t('clientCard.history.empty')} />
                 ) : (
                     <ListGroup testID="client-card-history">
-                        {history.map((visit) => <VisitRow key={visit.bookingId} visit={visit} timeZone={tz} withMoney />)}
+                        {history.map((visit) => <VisitRow key={visit.bookingId} visit={visit} timeZone={tz} withMoney hideMissingAmount={isStaff} />)}
                     </ListGroup>
                 )}
                 {query.hasNextPage ? (

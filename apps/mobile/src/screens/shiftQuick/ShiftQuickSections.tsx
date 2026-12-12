@@ -29,6 +29,8 @@ import { layout, radii, space, typeScale } from '../../constants/theme';
 import { translatePlural, useLanguage, type Translate } from '../../i18n';
 import { shiftLineNotes, type ManualPaymentMethod, type ShiftPaymentMethod } from '../../lib/shiftLine';
 import { formatDate, formatHours, formatPrice, formatTime } from '../../utils/format';
+import PinnedNotesNotice from '../manage/clients/PinnedNotesNotice';
+import { pinnedText, type PinnedByBooking } from '../manage/clients/clientNotes';
 import type { FinanceData, ShiftItem, ShiftQuickMetrics } from './types';
 
 type AddClientFormState = {
@@ -91,6 +93,11 @@ type ShiftQuickSectionsProps = {
     /** S4: remove a manually added client (with confirmation in the screen). */
     onDeleteClient?: (item: ShiftItem) => void;
     deletingClient?: boolean;
+    /** «Важно»: pinned client notes of the lines with a booking (client card step 2). */
+    pinned?: PinnedByBooking;
+    /** «Карточка клиента» of a line with a booking. */
+    onOpenClientCard?: (bookingId: string) => void;
+    openingClientCardFor?: string | null;
 };
 
 type ShiftStatusMeta = {
@@ -122,6 +129,9 @@ export function ShiftQuickSections({
     onEditClient,
     onDeleteClient,
     deletingClient,
+    pinned,
+    onOpenClientCard,
+    openingClientCardFor,
 }: ShiftQuickSectionsProps) {
     const { t, locale } = useLanguage();
     const money = (amount: number) => formatPrice(amount, locale);
@@ -483,6 +493,9 @@ export function ShiftQuickSections({
                                 canEdit={isOpen && !commandsBlocked && !deletingClient}
                                 onEditClient={onEditClient}
                                 onDeleteClient={onDeleteClient}
+                                important={pinned ? pinnedText(pinned, item.bookingId) : null}
+                                onOpenClientCard={onOpenClientCard}
+                                openingClientCard={!!item.bookingId && openingClientCardFor === item.bookingId}
                             />
                         ))}
                     </ListGroup>
@@ -568,7 +581,13 @@ function ClientRow({
     onEditClient,
     onDeleteClient,
     timeZone,
+    important,
+    onOpenClientCard,
+    openingClientCard,
 }: {
+    important?: string | null;
+    onOpenClientCard?: (bookingId: string) => void;
+    openingClientCard?: boolean;
     item: ShiftItem;
     itemIndex: number;
     canEdit: boolean;
@@ -612,22 +631,41 @@ function ClientRow({
                     ) : null}
                 </View>
             </View>
+            {important ? (
+                <View style={styles.clientNotes}>
+                    <PinnedNotesNotice text={important} compact testID={`shift-line-pinned-${item.bookingId}`} />
+                </View>
+            ) : null}
             {notes.length > 0 ? (
                 <View style={styles.clientNotes}>
                     {notes.map((note) => <Text key={note} style={styles.clientMeta}>{note}</Text>)}
                 </View>
             ) : null}
-            {canEditItem ? (
+            {canEditItem || (item.bookingId && onOpenClientCard) ? (
                 <View style={styles.clientActions}>
-                    <Button
-                        title={t('staff.shiftQuick.edit')}
-                        onPress={() => onEditClient(item, itemIndex)}
-                        variant="ghost"
-                        size="sm"
-                        leadingIcon={<Ionicons name="create-outline" size={16} color={colors.tone.accent.fg} />}
-                        accessibilityLabel={t('staff.shiftQuick.edit')}
-                    />
-                    {item.id && onDeleteClient && !fromBooking ? (
+                    {item.bookingId && onOpenClientCard ? (
+                        <Button
+                            title={t('clientCard.open')}
+                            onPress={() => onOpenClientCard(item.bookingId as string)}
+                            variant="ghost"
+                            size="sm"
+                            loading={openingClientCard}
+                            leadingIcon={<Ionicons name="person-circle-outline" size={16} color={colors.tone.accent.fg} />}
+                            accessibilityLabel={t('clientCard.open.a11y', { client: item.clientName || t('staff.client') })}
+                            testID={`shift-line-card-${item.bookingId}`}
+                        />
+                    ) : null}
+                    {canEditItem ? (
+                        <Button
+                            title={t('staff.shiftQuick.edit')}
+                            onPress={() => onEditClient(item, itemIndex)}
+                            variant="ghost"
+                            size="sm"
+                            leadingIcon={<Ionicons name="create-outline" size={16} color={colors.tone.accent.fg} />}
+                            accessibilityLabel={t('staff.shiftQuick.edit')}
+                        />
+                    ) : null}
+                    {canEditItem && item.id && onDeleteClient && !fromBooking ? (
                         <Button
                             title={t('staff.shiftQuick.delete')}
                             onPress={() => onDeleteClient(item)}

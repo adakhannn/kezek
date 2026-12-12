@@ -4,6 +4,7 @@ import { formatVisitDate, formatVisitWhen } from '@shared-client/visitFormat';
 import type { MobileI18nKey, Translate } from '../../../i18n';
 import { apiRequest } from '../../../lib/api';
 import { getApiErrorStatus } from '../../../lib/errors';
+import { parseCardViewer, parseClientNotes, type CardViewer, type ClientNote } from './clientNotes';
 
 /*
  * The client card, step 1 (read-only, owner / admin / manager): the «Клиенты» list
@@ -70,7 +71,8 @@ export type ClientCard = {
         visits: number;
         noShows: number;
         cancellations: number;
-        spent: number;
+        /** null for a master (step 2): the business's money is not theirs to see. */
+        spent: number | null;
         favoriteStaffName: string | null;
         favoriteServiceName: string | null;
     };
@@ -78,6 +80,10 @@ export type ClientCard = {
     history: CardBooking[];
     historyTotal: number;
     packages: ClientPackage[];
+    /** Step 2: who reads the card (a step 1 server sends none: a manager). */
+    viewer: CardViewer;
+    /** Step 2: the salon's notes, pinned first; null from a server without notes. */
+    notes: ClientNote[] | null;
 };
 
 // ---------------------------------------------------------------------------------------------
@@ -155,6 +161,7 @@ export function parseClientCard(raw: unknown): ClientCard {
     const client = isRecord(body.client) ? body.client : {};
     const summary = isRecord(body.summary) ? body.summary : {};
     const history = bookingsOf(body.history);
+    const viewer = parseCardViewer(body.viewer);
     return {
         timezone: str(body.timezone),
         client: {
@@ -170,7 +177,7 @@ export function parseClientCard(raw: unknown): ClientCard {
             visits: num(summary.visits),
             noShows: num(summary.noShows),
             cancellations: num(summary.cancellations),
-            spent: num(summary.spent),
+            spent: viewer.canSeeMoney ? num(summary.spent) : null,
             favoriteStaffName: str(summary.favoriteStaffName),
             favoriteServiceName: str(summary.favoriteServiceName),
         },
@@ -181,6 +188,8 @@ export function parseClientCard(raw: unknown): ClientCard {
             const id = str(item.id);
             return id ? [{ id, planName: str(item.planName) ?? '', remaining: num(item.remaining), total: num(item.total), validUntil: str(item.validUntil) }] : [];
         }),
+        viewer,
+        notes: parseClientNotes(body.notes),
     };
 }
 

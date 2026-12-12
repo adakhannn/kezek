@@ -15,6 +15,8 @@ import { getErrorMessage } from '../lib/errors';
 import { linePaymentFields, linePaymentMethod, parseTipAmount, type ShiftPaymentMethod } from '../lib/shiftLine';
 import { formatPrice } from '../utils/format';
 import type { RootStackParamList } from '../navigation/types';
+import { fetchBookingClient, openClientCardOf } from './manage/clients/bookingClient';
+import { usePinnedNotes } from './manage/clients/clientNotes';
 import { readStaffQueueWaiting } from './queue/queueApi';
 import { useStaffServices } from './staff/useStaffServices';
 import { applyServiceSelection, bookingPicks, localizedServiceName, selectedServiceIds } from './shiftQuick/addClientPicks';
@@ -67,6 +69,26 @@ export default function ShiftQuickScreen() {
         deleteClientMutation,
         onRefresh,
     } = useShiftQuickScreenData();
+
+    // «Важно» on the shift lines with a booking: one pinned-notes call for the lines shown (client card step 2).
+    const pinned = usePinnedNotes(staffInfo?.biz_id, (financeData?.today.items ?? []).map(item => item.bookingId));
+    const [openingCardFor, setOpeningCardFor] = useState<string | null>(null);
+    const openClientCard = async (bookingId: string) => {
+        if (openingCardFor) return;
+        setOpeningCardFor(bookingId);
+        try {
+            const client = await fetchBookingClient(bookingId);
+            if (!client?.key) {
+                showToast(t('clientCard.open.noPhone'), 'info');
+                return;
+            }
+            openClientCardOf(navigation, { bizId: client.bizId, key: client.key }, { bookingId, tz: staffInfo?.business?.tz ?? null });
+        } catch (cause) {
+            showToast(getErrorMessage(cause, t('clientCard.loadError'), t), 'error');
+        } finally {
+            setOpeningCardFor(null);
+        }
+    };
 
     // The master's own services for the chips; without them (loading, offline) the text fields still work.
     const staffServices = useStaffServices(staffInfo?.id).data;
@@ -442,6 +464,9 @@ export default function ShiftQuickScreen() {
                 resetForm: resetAddClientForm,
                 submit: handleSaveClient,
             }}
+            pinned={pinned}
+            onOpenClientCard={(bookingId) => void openClientCard(bookingId)}
+            openingClientCardFor={openingCardFor}
             onEditClient={startEditClient}
             onDeleteClient={(item) => void handleDeleteClient(item)}
             onRefresh={onRefresh}

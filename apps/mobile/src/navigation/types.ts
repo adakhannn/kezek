@@ -110,9 +110,10 @@ export type RootStackParamList = {
     ManageClients: ManageRouteParams;
     /**
      * One client's card. `clientRef` is an in-memory reference to the client key (clientsData.clientCardRef):
-     * a guest's key is a phone number and never goes into navigation state.
+     * a guest's key is a phone number and never goes into navigation state. Also opened by the client's
+     * master (step 2) from their own booking or shift line; bookingId: that booking, a new note is linked to it.
      */
-    ManageClientCard: ManageRouteParams & { clientRef: string };
+    ManageClientCard: ManageRouteParams & { clientRef: string; bookingId?: string };
     ManageAnalytics: ManageRouteParams;
     ManageFinance: ManageRouteParams;
     ManageCashReport: ManageRouteParams;

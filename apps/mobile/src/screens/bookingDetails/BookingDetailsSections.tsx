@@ -18,6 +18,7 @@ import { formatDate, formatPrice, formatTime } from '../../utils/format';
 import { getLocalizedText, getServiceName, getStatusText } from '../../utils/i18n';
 import { formatBookingWhen } from '../booking/bookingFormat';
 import { bookingStatusTone } from '../cabinet/CabinetScreenSections';
+import PinnedNotesNotice from '../manage/clients/PinnedNotesNotice';
 import { styles } from './bookingDetailsStyles';
 import { trackEndOf, type BookingDetails, type TimelineStep } from './types';
 
@@ -54,6 +55,10 @@ type Props = {
     onDirections?: () => void;
     /** An owner or manager read the booking: open it in the business cabinet with their actions. */
     onManage?: () => void;
+    /** The master's view (client card step 2): the client's «Важно» notes. */
+    pinnedText?: string | null;
+    /** The master's view: «Карточка клиента»; disabled for a guest without a phone. */
+    clientCard?: { available: boolean; onOpen: () => void };
 };
 
 /**
@@ -87,6 +92,8 @@ export function BookingDetailsSections({
     onShowMap,
     onDirections,
     onManage,
+    pinnedText = null,
+    clientCard,
 }: Props) {
     const { t, locale } = useLanguage();
     const tz = booking.business?.tz || DEFAULT_TZ;
@@ -220,6 +227,7 @@ export function BookingDetailsSections({
                 </View>
             )}
 
+            {isStaffView ? <PinnedNotesNotice text={pinnedText} testID="booking-details-pinned" /> : null}
             <ListGroup>
                 {isStaffView ? (
                     <View testID="booking-details-client">
@@ -320,6 +328,19 @@ export function BookingDetailsSections({
 
             {isStaffView ? (
                 <Notice text={t('cabinet.details.staffViewNotice')} testID="booking-staff-view-notice" />
+            ) : null}
+            {isStaffView && clientCard ? (
+                <ListGroup inset>
+                    <ListRow
+                        icon="person-circle-outline"
+                        title={t('clientCard.open')}
+                        subtitle={clientCard.available ? t('clientCard.open.staffHint') : t('clientCard.open.noPhone')}
+                        subtitleNumberOfLines={2}
+                        disabled={!clientCard.available}
+                        onPress={() => { if (clientCard.available) clientCard.onOpen(); }}
+                        testID="booking-details-client-card"
+                    />
+                </ListGroup>
             ) : null}
             {isStaffView && onManage ? (
                 <ListGroup inset>
