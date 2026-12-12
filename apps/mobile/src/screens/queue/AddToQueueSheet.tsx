@@ -5,18 +5,18 @@ import { Ionicons } from '@expo/vector-icons';
 import { useQuery } from '@tanstack/react-query';
 
 import SegmentedTabs from '../../components/SegmentedTabs';
-import Avatar from '../../components/ui/Avatar';
 import Button from '../../components/ui/Button';
 import ChipGroup from '../../components/ui/ChipGroup';
 import FeedbackBanner from '../../components/ui/FeedbackBanner';
 import FormField from '../../components/ui/FormField';
 import Input from '../../components/ui/Input';
-import ListRow, { ListGroup } from '../../components/ui/ListRow';
+import { ListGroup } from '../../components/ui/ListRow';
 import { colors } from '../../constants/colors';
 import { layout, radii, space, typeScale } from '../../constants/theme';
 import { useLanguage } from '../../i18n';
-import { searchClients, type FoundUser } from '../manage/bookings/bookingsData';
 import { quickDeskClientPayload } from '../manage/bookings/quickDesk';
+import { lookupClients, type LookupClient } from '../manage/clients/clientMerge';
+import LookupResultRow from '../manage/clients/LookupResultRow';
 import { queueErrorMessage, type QueueClient, type QueueEntry } from './queueApi';
 
 export const ANY_MASTER = 'any';
@@ -31,7 +31,7 @@ export type SheetOption = { key: string; label: string };
  * walk_in_client_unknown): an e-mail query as client_email, a phone query as client_phone; a name query uses the
  * account's own phone, else its e-mail.
  */
-export function accountClient(user: FoundUser, query: string): QueueClient {
+export function accountClient(user: { id: string; phone: string | null; email: string | null }, query: string): QueueClient {
     const q = query.trim();
     if (q.includes('@')) return { client_id: user.id, client_email: q };
     if ((q.match(/\d/g) ?? []).length >= 7) return { client_id: user.id, client_phone: q };
@@ -49,15 +49,20 @@ type Props = {
     servicesLoading?: boolean;
     servicesError?: boolean;
     onRetryServices?: () => void;
-    /** Only the reception links an account (GET /api/users/search is for managers). */
+    /** Only the reception picks a client «Из базы» (POST /api/dashboard/clients/lookup is for managers). */
     allowAccount: boolean;
+    /** The business whose clients «Из базы» searches (the reception). */
+    bizId?: string;
+    timezone?: string | null;
+    /** «Открыть карточку» of a found client; the sheet closes first. */
+    onOpenCard?: (key: string) => void;
     onSubmit: (input: { staffId: string | null; serviceIds: string[]; client: QueueClient }) => Promise<QueueEntry>;
     onAdded: (entry: QueueEntry) => void;
 };
 
 /** «Добавить в очередь»: master (reception), services the master performs, then who the client is. */
 export default function AddToQueueSheet({
-    visible, onClose, masters, servicesFor, servicesLoading, servicesError, onRetryServices, allowAccount, onSubmit, onAdded,
+    visible, onClose, masters, servicesFor, servicesLoading, servicesError, onRetryServices, allowAccount, bizId, timezone, onOpenCard, onSubmit, onAdded,
 }: Props) {
     const { t } = useLanguage();
     const insets = useContext(SafeAreaInsetsContext);
@@ -66,7 +71,9 @@ export default function AddToQueueSheet({
     const [mode, setMode] = useState<QueueClientMode>('none');
     const [searchQ, setSearchQ] = useState('');
     const [debouncedQ, setDebouncedQ] = useState('');
-    const [selectedId, setSelectedId] = useState('');
+    const [selectedKey, setSelectedKey] = useState('');
+    // A guest picked «Из базы» filled the name and phone: the ticket stays a guest ticket.
+    const [guestPicked, setGuestPicked] = useState(false);
     const [name, setName] = useState('');
     const [phone, setPhone] = useState('');
     const [fieldError, setFieldError] = useState<{ field: 'name' | 'phone'; message: string } | null>(null);
@@ -82,7 +89,8 @@ export default function AddToQueueSheet({
         setMode('none');
         setSearchQ('');
         setDebouncedQ('');
-        setSelectedId('');
+        setSelectedKey('');
+        setGuestPicked(false);
         setName('');
         setPhone('');
         setFieldError(null);
@@ -97,13 +105,22 @@ export default function AddToQueueSheet({
         return () => clearTimeout(timer);
     }, [searchQ]);
     const search = useQuery({
-        queryKey: ['queue-client-search', debouncedQ],
-        queryFn: ({ signal }) => searchClients(debouncedQ, signal),
-        enabled: visible && allowAccount && mode === 'account' && !!debouncedQ,
+        queryKey: ['queue-client-lookup', bizId, debouncedQ],
+        queryFn: ({ signal }) => lookupClients(bizId as string, debouncedQ, signal),
+        enabled: visible && allowAccount && !!bizId && mode === 'account' && !!debouncedQ,
     });
-    const found: FoundUser[] = mode === 'account' && debouncedQ === searchQ.trim() ? search.data ?? [] : [];
+    const found: LookupClient[] = mode === 'account' && debouncedQ === searchQ.trim() ? search.data ?? [] : [];
     const searching = mode === 'account' && !!searchQ.trim() && (debouncedQ !== searchQ.trim() || search.isFetching);
-    const selected = found.find((user) => user.id === selectedId);
+    const selected = found.find((item) => item.key === selectedKey && item.kind === 'account' && !!item.accountId);
+    const pick = (item: LookupClient) => {
+        setError(null);
+        if (item.kind === 'account') { setSelectedKey(item.key); return; }
+        setMode('new');
+        setName(item.name?.trim() ?? '');
+        setPhone(item.phone ?? '');
+        setFieldError(null);
+        setGuestPicked(true);
+    };
 
     const needsMaster = !!masters;
     const services = needsMaster && !master ? [] : servicesFor(needsMaster ? master : null);
@@ -115,7 +132,7 @@ export default function AddToQueueSheet({
         let client: QueueClient = {};
         if (mode === 'account') {
             if (!selected) { setError(t('ops.desk.errors.selectClient')); return; }
-            client = accountClient(selected, debouncedQ);
+            client = accountClient({ id: selected.accountId as string, phone: selected.phone, email: selected.email }, debouncedQ);
         } else if (mode === 'new') {
             const checked = quickDeskClientPayload({
                 mode: 'new', selectedClientId: '', foundUsers: [], searchLoading: false, newClientName: name, newClientPhone: phone,
@@ -208,7 +225,7 @@ export default function AddToQueueSheet({
                                     { key: 'new', label: t('queue.addSheet.clientNew') },
                                 ]}
                                 value={mode}
-                                onChange={(value) => { if (!saving) { setMode(value); setFieldError(null); setError(null); } }}
+                                onChange={(value) => { if (!saving) { setMode(value); setFieldError(null); setError(null); setGuestPicked(false); } }}
                                 testID="queue-add-client-mode"
                             />
                             <Text style={styles.muted}>{t(clientHint)}</Text>
@@ -216,7 +233,7 @@ export default function AddToQueueSheet({
                                 <>
                                     <Input
                                         value={searchQ}
-                                        onChangeText={(value) => { setSearchQ(value); setSelectedId(''); }}
+                                        onChangeText={(value) => { setSearchQ(value); setSelectedKey(''); }}
                                         placeholder={t('ops.desk.searchPlaceholder')}
                                         accessibilityLabel={t('ops.desk.searchPlaceholder')}
                                         leadingIcon={<Ionicons name="search" size={18} color={colors.text.secondary} />}
@@ -230,17 +247,16 @@ export default function AddToQueueSheet({
                                     {!searching && !search.error && debouncedQ && found.length === 0 ? <Text style={styles.muted}>{t('ops.desk.notFound')}</Text> : null}
                                     {found.length > 0 ? (
                                         <ListGroup>
-                                            {found.map((user) => (
-                                                <ListRow
-                                                    key={user.id}
-                                                    leading={<Avatar name={user.full_name} size={40} ring={user.id === selectedId} />}
-                                                    title={user.full_name}
-                                                    subtitle={[user.phone, user.email].filter(Boolean).join(' · ') || undefined}
-                                                    trailing={user.id === selectedId ? <Ionicons name="checkmark-circle" size={22} color={colors.tone.success.fg} /> : undefined}
-                                                    chevron={false}
-                                                    onPress={() => setSelectedId(user.id)}
+                                            {found.map((item, index) => (
+                                                <LookupResultRow
+                                                    key={item.key}
+                                                    item={item}
+                                                    selected={item.key === selectedKey}
                                                     disabled={saving}
-                                                    testID={`queue-add-found-${user.id}`}
+                                                    timeZone={timezone}
+                                                    onPick={() => pick(item)}
+                                                    onOpenCard={onOpenCard ? () => { onClose(); onOpenCard(item.key); } : undefined}
+                                                    testID={`queue-add-found-${index}`}
                                                 />
                                             ))}
                                         </ListGroup>
@@ -249,6 +265,7 @@ export default function AddToQueueSheet({
                             ) : null}
                             {mode === 'new' ? (
                                 <View>
+                                    {guestPicked ? <FeedbackBanner variant="info" message={t('clientCard.lookup.guestPicked')} compact /> : null}
                                     <FormField
                                         ref={nameRef}
                                         label={t('ops.desk.clientName')}

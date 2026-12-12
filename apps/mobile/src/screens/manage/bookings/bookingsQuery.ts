@@ -1,4 +1,5 @@
 import type { Translate } from '../../../i18n';
+import { localizedClientName } from '../../../utils/clientName';
 import { getServiceName } from '../../../utils/i18n';
 
 /*
@@ -151,7 +152,7 @@ export function servicesSummary(
  * "Клиент у стойки" for a booking made at the desk without a client.
  */
 export function bookingClientLabel(row: { client_name: string | null; client_id: string | null }, t: Translate): string {
-    const name = row.client_name?.trim();
+    const name = localizedClientName(row.client_name, t);
     if (name) return name;
     return row.client_id ? t('ops.bookings.client') : t('ops.bookings.walkIn');
 }

@@ -15,6 +15,7 @@ import { colors } from '../../constants/colors';
 import { space, typeScale } from '../../constants/theme';
 import { translatePlural, useLanguage } from '../../i18n';
 import { rowBenefit, shiftLineNotes } from '../../lib/shiftLine';
+import { localizedClientName } from '../../utils/clientName';
 import { formatHours, formatNumber, formatPrice, formatTime, formatYmd } from '../../utils/format';
 import FinancePeriodPicker from '../manage/finance/FinancePeriodPicker';
 import MyPayoutsSection from './MyPayoutsSection';
@@ -222,7 +223,7 @@ function ShiftCard({ shift, timeZone }: { shift: Shift; timeZone?: string | null
                                     />
                                     <View style={styles.itemBody}>
                                         <Text style={styles.itemClient} numberOfLines={1}>
-                                            {item.client_name || t('staff.shifts.clientNotSpecified')}
+                                            {localizedClientName(item.client_name, t) ?? t('staff.shifts.clientNotSpecified')}
                                         </Text>
                                         <Text style={styles.meta} numberOfLines={1}>{item.service_name || '—'}</Text>
                                         {shiftLineNotes({ paymentMethod: item.payment_method, tipAmount: item.tip_amount, discountAmount: item.discount_amount, discountSource: (item as { discount_source?: unknown }).discount_source, serviceAmount: item.service_amount, ...rowBenefit(item) }, money, t).map((note) => (

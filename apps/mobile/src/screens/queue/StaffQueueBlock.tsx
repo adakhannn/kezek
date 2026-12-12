@@ -1,5 +1,7 @@
 import { useState } from 'react';
 import { Ionicons } from '@expo/vector-icons';
+import { useNavigation } from '@react-navigation/native';
+import type { NativeStackNavigationProp } from '@react-navigation/native-stack';
 import { useQuery, useQueryClient } from '@tanstack/react-query';
 
 import Button from '../../components/ui/Button';
@@ -10,8 +12,10 @@ import { useToast } from '../../contexts/ToastContext';
 import { useNow } from '../../hooks/useNow';
 import { useScreenFocused } from '../../hooks/useScreenFocused';
 import { useLanguage } from '../../i18n';
+import type { RootStackParamList } from '../../navigation/types';
 import { formatTime } from '../../utils/format';
 import { getServiceName } from '../../utils/i18n';
+import { openClientCardOf } from '../manage/clients/bookingClient';
 import type { StaffInfo } from '../staff/types';
 import type { StaffService } from '../staff/useStaffServices';
 import AddToQueueSheet from './AddToQueueSheet';
@@ -39,6 +43,7 @@ export default function StaffQueueBlock({ staffInfo, services, servicesLoading, 
     const { t, locale } = useLanguage();
     const { showToast } = useToast();
     const queryClient = useQueryClient();
+    const navigation = useNavigation<NativeStackNavigationProp<RootStackParamList>>();
     const focused = useScreenFocused();
     const { now } = useNow(15_000);
     const [adding, setAdding] = useState(false);
@@ -82,6 +87,11 @@ export default function StaffQueueBlock({ staffInfo, services, servicesLoading, 
                 onAction={(entry, action) => void actions.act(entry, action)}
                 onCallNext={(staffId) => void actions.callNext(staffId)}
                 onSkipAndNext={(entry, hasNext) => void actions.skipAndCallNext(entry, hasNext)}
+                // The master opens the card only from their own booking (the step 2 rule; the server checks it too).
+                onOpenCard={(entry, key) => {
+                    if (entry.staff_id !== staffInfo.id) return;
+                    openClientCardOf(navigation, { bizId: staffInfo.biz_id, key }, { tz: timezone, bookingId: entry.booking_id });
+                }}
             />
             {/* Turned off with tickets left: they are served to the end of the day, nobody new joins. */}
             {data.settings.mode === 'off' ? null : (

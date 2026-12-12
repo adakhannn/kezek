@@ -158,6 +158,5 @@ export const clientCardKy: Record<keyof typeof clientCardRu, string> = {
     'clientCard.deleteData.error.failed': 'Маалыматты өчүрүү мүмкүн болгон жок. Кайра аракет кылыңыз.',
     'clientCard.lookup.openCard': 'Картаны ачуу',
     'clientCard.lookup.openCardA11y': '{name} кардарынын картасын ачуу',
-    'clientCard.lookup.newAccount': 'Kezek аккаунту, сизде али болгон эмес',
     'clientCard.lookup.guestPicked': 'Базадагы конок: аты жана телефону толтурулду, жазылуу коноктуку болот.',
 };

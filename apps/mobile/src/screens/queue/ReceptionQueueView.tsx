@@ -1,5 +1,7 @@
 import { useMemo, useState } from 'react';
 import { Ionicons } from '@expo/vector-icons';
+import { useNavigation } from '@react-navigation/native';
+import type { NativeStackNavigationProp } from '@react-navigation/native-stack';
 import { useQuery, useQueryClient, type UseQueryResult } from '@tanstack/react-query';
 import { filterServicesForStaff } from '@core-domain/schedule';
 
@@ -15,10 +17,12 @@ import { colors } from '../../constants/colors';
 import { useToast } from '../../contexts/ToastContext';
 import { useNow } from '../../hooks/useNow';
 import { useLanguage } from '../../i18n';
+import type { RootStackParamList } from '../../navigation/types';
 import { formatTime } from '../../utils/format';
 import { getServiceName } from '../../utils/i18n';
 import { fetchServiceStaffMap, type BookingOptions } from '../manage/bookings/bookingsData';
 import { staffPickerLabel } from '../manage/bookings/staffNames';
+import { openClientCardOf } from '../manage/clients/bookingClient';
 import AddToQueueSheet, { ANY_MASTER, type SheetOption } from './AddToQueueSheet';
 import { addToQueue, queueVisible, type QueueBoard } from './queueApi';
 import QueueStaffCard from './QueueStaffCard';
@@ -52,6 +56,7 @@ export default function ReceptionQueueView({
     const { t, locale } = useLanguage();
     const { showToast } = useToast();
     const queryClient = useQueryClient();
+    const navigation = useNavigation<NativeStackNavigationProp<RootStackParamList>>();
     const { now } = useNow(15_000);
     const [adding, setAdding] = useState(false);
     // A command moves, shortens or cancels the ticket's booking: the calendar and the list read again too.
@@ -61,6 +66,7 @@ export default function ReceptionQueueView({
         void queryClient.invalidateQueries({ queryKey: ['manage-bookings-list'] });
     };
     const actions = useQueueActions({ actor: { kind: 'reception' }, timezone, onChanged: refresh });
+    const openCard = (key: string, bookingId?: string) => openClientCardOf(navigation, { bizId, key }, { tz: timezone, bookingId });
 
     const staffIds = useMemo(() => options.staff.map((member) => member.id), [options.staff]);
     const serviceStaff = useQuery({
@@ -141,6 +147,7 @@ export default function ReceptionQueueView({
                         onAction={(entry, action) => void actions.act(entry, action)}
                         onCallNext={(staffId) => void actions.callNext(staffId)}
                         onSkipAndNext={(entry, hasNext) => void actions.skipAndCallNext(entry, hasNext)}
+                        onOpenCard={(entry, key) => openCard(key, entry.booking_id)}
                     />
                 ))}
             </>
@@ -173,6 +180,9 @@ export default function ReceptionQueueView({
                 servicesError={!!serviceStaff.error}
                 onRetryServices={() => void serviceStaff.refetch()}
                 allowAccount
+                bizId={bizId}
+                timezone={timezone}
+                onOpenCard={(key) => openCard(key)}
                 onSubmit={({ staffId, serviceIds, client }) => addToQueue({
                     actor: { kind: 'reception' },
                     body: { branch_id: branchId, staff_id: staffId, service_ids: serviceIds, ...client },

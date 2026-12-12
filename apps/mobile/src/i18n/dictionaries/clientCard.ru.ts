@@ -163,6 +163,5 @@ export const clientCardRu = {
     'clientCard.deleteData.error.failed': 'Не удалось удалить данные. Попробуйте ещё раз.',
     'clientCard.lookup.openCard': 'Открыть карточку',
     'clientCard.lookup.openCardA11y': 'Открыть карточку клиента {name}',
-    'clientCard.lookup.newAccount': 'Аккаунт Kezek, ещё не был у вас',
     'clientCard.lookup.guestPicked': 'Гость из базы: имя и телефон заполнены, запись будет гостевой.',
 } as const;

@@ -170,16 +170,3 @@ export async function fetchFreeSlots(params: { bizId: string; serviceId: string;
     if (error) throw error;
     return (data ?? []) as DashboardSlot[];
 }
-
-export type FoundUser = { id: string; full_name: string; email: string | null; phone: string | null };
-
-/** Account lookup of QuickDesk (POST /api/users/search): exact contact or the business's own clients. */
-export async function searchClients(q: string, signal?: AbortSignal): Promise<FoundUser[]> {
-    const response = await apiRequest<{ ok?: boolean; items?: FoundUser[] }>('/api/users/search', {
-        method: 'POST',
-        body: JSON.stringify({ q }),
-        signal,
-    });
-    if (!response?.ok) throw new Error('SEARCH_FAILED');
-    return Array.isArray(response.items) ? response.items : [];
-}

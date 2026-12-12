@@ -158,6 +158,5 @@ export const clientCardEn: Record<keyof typeof clientCardRu, string> = {
     'clientCard.deleteData.error.failed': 'Could not delete the data. Please try again.',
     'clientCard.lookup.openCard': 'Open card',
     'clientCard.lookup.openCardA11y': 'Open the card of {name}',
-    'clientCard.lookup.newAccount': 'Kezek account, not your client yet',
     'clientCard.lookup.guestPicked': 'A guest from your clients: the name and phone are filled in, the booking stays a guest booking.',
 };
