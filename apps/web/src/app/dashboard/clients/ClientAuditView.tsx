@@ -48,6 +48,13 @@ export function ClientAuditView({ bizId, clientKey, timezone, onBack }: Props) {
         setState({ ...state, items: [...state.items, ...result.data.items], total: result.data.total });
     };
 
+    // step 3: the other card of a merge or an unmerge (its kind and masked phone)
+    const otherCard = (item: ClientAuditItem) => {
+        if (item.action !== 'card_merged' && item.action !== 'card_unmerged') return null;
+        if (item.otherKind === 'account') return t('clients.audit.other.account', 'Вторая карточка: аккаунт');
+        return item.otherMaskedPhone ? t('clients.audit.other.guest', 'Вторая карточка: {phone}').replace('{phone}', item.otherMaskedPhone) : null;
+    };
+
     const pinChange = (item: ClientAuditItem) => {
         if (item.action !== 'note_edited' || item.beforePinned === item.afterPinned) return null;
         return item.afterPinned ? t('clients.audit.pinnedOn', 'Отмечена «Важно»') : t('clients.audit.pinnedOff', 'Отметка «Важно» снята');
@@ -81,7 +88,7 @@ export function ClientAuditView({ bizId, clientKey, timezone, onBack }: Props) {
                             <li key={`${item.at}-${index}`} data-testid="client-audit-row" className="rounded-[var(--radius-md)] border border-[var(--border-subtle)] px-3 py-2">
                                 <p className="type-label text-[var(--text-primary)]">{t(`clients.audit.action.${item.action}`, item.action)}</p>
                                 <p className="type-caption text-[var(--text-muted)]">
-                                    {[item.actorName || t('clients.audit.system', 'Система'), formatClientVisitMoment(item.at, locale, timezone), pinChange(item)]
+                                    {[item.actorName || t('clients.audit.system', 'Система'), formatClientVisitMoment(item.at, locale, timezone), pinChange(item), otherCard(item)]
                                         .filter(Boolean).join(' · ')}
                                 </p>
                                 {item.action === 'note_edited' && item.beforeBody !== null && item.beforeBody === item.afterBody ? (

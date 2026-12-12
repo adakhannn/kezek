@@ -14,6 +14,7 @@ import { useBusinessTimeZone } from '@/components/BusinessTimeZoneContext';
 import { Button } from '@/components/ui/Button';
 import { EmptyState } from '@/components/ui/EmptyState';
 import { StatusChip } from '@/components/ui/StatusChip';
+import { isDeletedClientName } from '@/lib/clientCard/clientCardTypes';
 
 type BranchRow = { id: string; name: string };
 
@@ -162,7 +163,7 @@ export function BookingsList({
                                     </td>
                                     <td className="px-4 py-4">
                                         <div className="min-w-[12rem]">
-                                            <p className="type-label flex items-center gap-1.5 text-[var(--text-primary)]">{booking.client_name || (booking.client_id ? t('bookings.workspace.client', 'Клиент') : t('bookings.workspace.walkIn', 'Клиент у стойки'))}{pins.has(booking.id) ? <ImportantBadge /> : null}</p>
+                                            <p className="type-label flex items-center gap-1.5 text-[var(--text-primary)]">{isDeletedClientName(booking.client_name) ? t('clients.deleted', 'Удалённый клиент') : booking.client_name || (booking.client_id ? t('bookings.workspace.client', 'Клиент') : t('bookings.workspace.walkIn', 'Клиент у стойки'))}{pins.has(booking.id) ? <ImportantBadge /> : null}</p>
                                             {booking.client_phone ? (
                                                 <p className="type-caption mt-1 text-[var(--text-muted)]">{booking.client_phone}</p>
                                             ) : null}
@@ -231,7 +232,7 @@ export function BookingsList({
                             <div className="mt-4 grid gap-3 sm:grid-cols-2">
                                 <div className="rounded-[var(--radius-md)] border border-[var(--border-subtle)] bg-[var(--surface-elevated)] px-3 py-3">
                                     <p className="type-caption text-[var(--text-secondary)]">{t('bookings.workspace.client', 'Клиент')}</p>
-                                    <p className="type-label mt-1 flex items-center gap-1.5 text-[var(--text-primary)]">{booking.client_name || (booking.client_id ? t('bookings.workspace.client', 'Клиент') : t('bookings.workspace.walkIn', 'Клиент у стойки'))}{pins.has(booking.id) ? <ImportantBadge /> : null}</p>
+                                    <p className="type-label mt-1 flex items-center gap-1.5 text-[var(--text-primary)]">{isDeletedClientName(booking.client_name) ? t('clients.deleted', 'Удалённый клиент') : booking.client_name || (booking.client_id ? t('bookings.workspace.client', 'Клиент') : t('bookings.workspace.walkIn', 'Клиент у стойки'))}{pins.has(booking.id) ? <ImportantBadge /> : null}</p>
                                     {booking.client_phone ? (
                                         <p className="type-caption mt-1 text-[var(--text-muted)]">{booking.client_phone}</p>
                                     ) : null}

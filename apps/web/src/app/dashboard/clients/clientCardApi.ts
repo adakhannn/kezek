@@ -1,4 +1,13 @@
-import type { ClientAuditPage, ClientCard, ClientNote, ClientPinnedItem, ClientsPage, ClientSort } from '@/lib/clientCard/clientCardTypes';
+import type {
+    ClientAuditPage,
+    ClientCard,
+    ClientDeleteGuestDataResult,
+    ClientLookupItem,
+    ClientNote,
+    ClientPinnedItem,
+    ClientsPage,
+    ClientSort,
+} from '@/lib/clientCard/clientCardTypes';
 
 /**
  * Browser calls of the client card routes. POST with a JSON body: the client key (it can hold a phone) never goes
@@ -94,4 +103,57 @@ export async function fetchPinnedNotes(bizId: string, bookingIds: string[]): Pro
         for (const item of chunk.data.items) result.set(item.bookingId, item.notes);
     }
     return result;
+}
+
+/** Why a step 3 action failed: `invalid` (CLIENT_MERGE_INVALID, with its reason), `mismatch` (the last 4 digits). */
+export type ClientMergeActionError = 'invalid' | 'mismatch' | 'notGuest' | 'forbidden' | 'notFound' | 'network';
+export type ClientMergeActionResult<T> = { ok: true; data: T } | { ok: false; error: ClientMergeActionError; reason?: string };
+
+async function act<T>(url: string, body: unknown): Promise<ClientMergeActionResult<T>> {
+    try {
+        const res = await fetch(url, {
+            method: 'POST',
+            headers: { 'Content-Type': 'application/json' },
+            body: JSON.stringify(body),
+            cache: 'no-store',
+        });
+        const json = await res.json().catch(() => null);
+        if (res.ok && json?.ok) return { ok: true, data: json as T };
+        const code = typeof json?.code === 'string' ? json.code : typeof json?.details?.code === 'string' ? json.details.code : '';
+        if (code === 'CLIENT_MERGE_INVALID') return { ok: false, error: 'invalid', reason: typeof json?.details?.reason === 'string' ? json.details.reason : undefined };
+        if (code === 'CLIENT_DELETE_CONFIRM_MISMATCH') return { ok: false, error: 'mismatch' };
+        if (code === 'CLIENT_DELETE_NOT_GUEST') return { ok: false, error: 'notGuest' };
+        if (res.status === 403) return { ok: false, error: 'forbidden' };
+        if (res.status === 404) return { ok: false, error: 'notFound' };
+        return { ok: false, error: 'network' };
+    } catch {
+        return { ok: false, error: 'network' };
+    }
+}
+
+export function mergeClientCards(args: { bizId: string; sourceKey: string; targetKey: string }) {
+    return act<{ rootKey: string }>('/api/dashboard/clients/merge', args);
+}
+
+export function unmergeClientCard(args: { bizId: string; key: string }) {
+    return act<{ rootKey: string | null }>('/api/dashboard/clients/unmerge', args);
+}
+
+export function deleteClientGuestData(args: { bizId: string; key: string; confirmLast4: string }) {
+    return act<ClientDeleteGuestDataResult>('/api/dashboard/clients/delete-guest-data', args);
+}
+
+/** «Из базы» at the reception and the queue (owner/admin/manager). */
+export function lookupClients(args: { bizId: string; q: string }, signal?: AbortSignal) {
+    return fetch('/api/dashboard/clients/lookup', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify(args),
+        cache: 'no-store',
+        signal,
+    }).then(async (res) => {
+        const json = await res.json().catch(() => null);
+        if (!res.ok || !json?.ok || !Array.isArray(json.items)) throw new Error('LOOKUP_FAILED');
+        return json.items as ClientLookupItem[];
+    });
 }

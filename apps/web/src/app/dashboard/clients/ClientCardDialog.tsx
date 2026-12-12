@@ -3,6 +3,7 @@
 import { useEffect, useMemo, useState } from 'react';
 
 import { ClientAuditView } from './ClientAuditView';
+import { ClientMergeSections } from './ClientMergeSections';
 import { ClientNotesSection } from './ClientNotesSection';
 import { fetchClientCard, type ClientCardFetchError } from './clientCardApi';
 import {
@@ -20,7 +21,7 @@ import { Dialog } from '@/components/ui/Dialog';
 import { EmptyState } from '@/components/ui/EmptyState';
 import { Skeleton } from '@/components/ui/Skeleton';
 import { StatusChip } from '@/components/ui/StatusChip';
-import { CLIENT_CARD_HISTORY_PAGE, type CardBooking, type ClientCard, type ClientNote } from '@/lib/clientCard/clientCardTypes';
+import { CLIENT_CARD_HISTORY_PAGE, isDeletedClientName, type CardBooking, type ClientCard, type ClientNote } from '@/lib/clientCard/clientCardTypes';
 
 type Props = {
     bizId: string;
@@ -36,7 +37,7 @@ type Props = {
  * business time zone. A master (viewer.role staff) sees no money but their own visits' amounts and no journal; a
  * manager opens «Журнал изменений». The server records client_card_opened when the first page is read.
  */
-export function ClientCardDialog({ bizId, clientKey, onClose, linkBooking = null }: Props) {
+export function ClientCardDialog({ bizId, clientKey: openedKey, onClose, linkBooking = null }: Props) {
     const { t, locale } = useLanguage();
     // The answer is stored with the key and attempt it belongs to: «loading» is derived, nothing is set
     // synchronously in the effect.
@@ -46,6 +47,9 @@ export function ClientCardDialog({ bizId, clientKey, onClose, linkBooking = null
     const [loadingMore, setLoadingMore] = useState(false);
     const [moreFailed, setMoreFailed] = useState(false);
     const [view, setView] = useState<'card' | 'audit'>('card');
+    // Step 3: after a merge or an unmerge the dialog shows the root card; a new key from the parent wins again.
+    const [switched, setSwitched] = useState<{ from: string; key: string } | null>(null);
+    const clientKey = openedKey !== null && switched?.from === openedKey ? switched.key : openedKey;
 
     useEffect(() => {
         if (!clientKey) return undefined;
@@ -135,7 +139,15 @@ export function ClientCardDialog({ bizId, clientKey, onClose, linkBooking = null
         </div>
     );
 
-    const name = shown?.client.name || t('clients.noName', 'Без имени');
+    const name = isDeletedClientName(shown?.client.name)
+        ? t('clients.deleted', 'Удалённый клиент')
+        : shown?.client.name || t('clients.noName', 'Без имени');
+    const openKey = (key: string) => {
+        if (openedKey === null) return;
+        setSwitched({ from: openedKey, key });
+        setView('card');
+        setAttempt((value) => value + 1);
+    };
     const phoneHref = shown?.client.phone ? `tel:${shown.client.phone.replace(/[^\d+]/g, '')}` : null;
     const waHref = whatsAppHref(shown?.client.phone);
 
@@ -284,6 +296,8 @@ export function ClientCardDialog({ bizId, clientKey, onClose, linkBooking = null
                             {t('clients.card.history.hint', 'Визиты без записи (внесённые только строкой смены) в историю не попадают.')}
                         </p>
                     </section>
+
+                    <ClientMergeSections bizId={bizId} card={shown} timezone={tz} onOpenKey={openKey} onDeleted={onClose} />
 
                     {isManager && notes ? (
                         <div>

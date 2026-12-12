@@ -7,12 +7,14 @@ import { walkInQueueKy } from '@/app/_components/i18n/dictionaries/walkInQueue.k
 import { walkInQueueRu } from '@/app/_components/i18n/dictionaries/walkInQueue.ru';
 import { QUEUE_POLL_MS } from '@/app/dashboard/bookings/components/useWalkInQueue';
 import { WalkInQueuePanel } from '@/app/dashboard/bookings/components/WalkInQueuePanel';
+import { DashboardBizProvider } from '@/app/dashboard/components/DashboardBizContext';
 
 jest.mock('@/app/_components/i18n/LanguageProvider', () => ({ useLanguage: jest.fn() }));
 
 const BRANCH = '11111111-1111-4111-8111-111111111111';
 const STAFF = '22222222-2222-4222-8222-222222222222';
 const SERVICE = '33333333-3333-4333-8333-333333333333';
+const BIZ = '44444444-4444-4444-8444-444444444444';
 const service = { id: SERVICE, name_ru: 'Стрижка', name_ky: 'Чач кыркуу', name_en: 'Haircut', duration_min: 30 };
 const entry = (id: string, status: string, extra: Record<string, unknown> = {}) => ({
     id, status, booking_id: `b-${id}`, staff_id: STAFF, start_at: '2026-12-04T08:40:00Z', end_at: '2026-12-04T09:10:00Z',
@@ -38,7 +40,11 @@ function setLocale(dictionary: Record<string, string>, locale = 'ru') {
 }
 
 function renderPanel() {
-    return render(<WalkInQueuePanel branches={[{ id: BRANCH, name: 'Центр' }]} services={[{ ...service, branch_id: BRANCH }]} timezone="Asia/Bishkek" />);
+    return render(
+        <DashboardBizProvider bizId={BIZ}>
+            <WalkInQueuePanel branches={[{ id: BRANCH, name: 'Центр' }]} services={[{ ...service, branch_id: BRANCH }]} timezone="Asia/Bishkek" />
+        </DashboardBizProvider>,
+    );
 }
 
 beforeEach(() => {
@@ -117,8 +123,8 @@ test('polls every 15 seconds only while the tab is visible', async () => {
 test('adding a found account sends the contact it was found by, with an Idempotency-Key', async () => {
     fetchMock.mockImplementation((url: string, init?: RequestInit) => {
         if (String(url).startsWith('/api/dashboard/queue?')) return ok(board());
-        if (url === '/api/users/search') {
-            return reply(200, { ok: true, items: [{ id: 'acc-1', full_name: 'Айбек', email: null, phone: '+996700111222' }] });
+        if (url === '/api/dashboard/clients/lookup') {
+            return reply(200, { ok: true, items: [{ key: null, kind: 'account', name: 'Айбек', email: null, phone: '+996700111222', visits: 0, lastVisitAt: null, accountId: 'acc-1', isClient: false }] });
         }
         if (url === '/api/dashboard/queue' && init?.method === 'POST') return ok({ entry: entry('e2', 'waiting', { client_name: 'Айбек' }), replayed: false });
         return ok({});
@@ -136,6 +142,30 @@ test('adding a found account sends the contact it was found by, with an Idempote
     expect(JSON.parse(init.body)).toEqual({ branch_id: BRANCH, staff_id: null, service_ids: [SERVICE], client_id: 'acc-1', client_phone: '+996700111222' });
     expect(init.headers['Idempotency-Key']).toMatch(/^[0-9a-f-]{36}$/);
     expect(await screen.findByText(/Айбек в очереди к мастеру Азамат/)).toBeTruthy();
+});
+
+test('a guest found in the business\'s clients goes with its name and phone; the lookup gets the business', async () => {
+    fetchMock.mockImplementation((url: string, init?: RequestInit) => {
+        if (String(url).startsWith('/api/dashboard/queue?')) return ok(board());
+        if (url === '/api/dashboard/clients/lookup') {
+            return reply(200, { ok: true, items: [{ key: 'p:+996555000111', kind: 'guest', name: 'Гуля', email: null, phone: '+996555000111', visits: 2, lastVisitAt: null, accountId: null, isClient: true }] });
+        }
+        if (url === '/api/dashboard/queue' && init?.method === 'POST') return ok({ entry: entry('e3', 'waiting', { client_name: 'Гуля' }), replayed: false });
+        return ok({});
+    });
+    renderPanel();
+    fireEvent.click(await screen.findByTestId('walk-in-add-open'));
+    fireEvent.click(screen.getByRole('checkbox', { name: /Стрижка/ }));
+    fireEvent.click(screen.getByRole('radio', { name: 'Найти аккаунт' }));
+    fireEvent.change(screen.getByLabelText('Телефон или e-mail клиента'), { target: { value: 'Гуля' } });
+    fireEvent.click(screen.getByRole('button', { name: 'Найти' }));
+    fireEvent.click(await screen.findByRole('option', { name: /Гуля/ }));
+    fireEvent.click(screen.getByTestId('walk-in-add-submit'));
+    await waitFor(() => expect(fetchMock).toHaveBeenCalledWith('/api/dashboard/queue', expect.objectContaining({ method: 'POST' })));
+    const lookupCall = fetchMock.mock.calls.find(([url]) => url === '/api/dashboard/clients/lookup')!;
+    expect(JSON.parse(lookupCall[1].body)).toEqual({ bizId: BIZ, q: 'Гуля' });
+    const [, init] = fetchMock.mock.calls.find(([url, request]) => url === '/api/dashboard/queue' && request?.method === 'POST')!;
+    expect(JSON.parse(init.body)).toEqual({ branch_id: BRANCH, staff_id: null, service_ids: [SERVICE], client_name: 'Гуля', client_phone: '+996555000111' });
 });
 
 test('adding without services is refused before any request', async () => {

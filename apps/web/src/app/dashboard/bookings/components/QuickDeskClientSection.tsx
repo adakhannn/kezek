@@ -6,6 +6,8 @@ import { SellVisitPackageModal } from './SellVisitPackageModal';
 import type { QuickDeskClientMode } from './useQuickDeskClient';
 import type { FoundUser } from './useQuickDeskClient';
 
+import { ClientCardLauncher } from '@/app/dashboard/clients/ClientCardLauncher';
+
 type TranslateFn = (key: string, fallback: string) => string;
 
 type QuickDeskClientSectionProps = {
@@ -43,7 +45,8 @@ export function QuickDeskClientSection({
 }: QuickDeskClientSectionProps) {
     const [showSellPackageModal, setShowSellPackageModal] = useState(false);
     const selectedClient = foundUsers.find((u) => u.id === selectedClientId);
-    const canSellPackage = clientMode === 'existing' && selectedClientId && selectedClient;
+    // a package is sold to an account only
+    const canSellPackage = clientMode === 'existing' && selectedClientId && selectedClient?.accountId;
 
     const modeBtn = (mode: QuickDeskClientMode, labelKey: string, hintKey: string) => (
         <button
@@ -90,23 +93,28 @@ export function QuickDeskClientSection({
                     {foundUsers.length > 0 && (
                         <ul className="max-h-40 space-y-1 overflow-y-auto rounded border border-gray-200 dark:border-gray-700">
                             {foundUsers.map((u) => (
-                                <li key={u.id}>
+                                <li key={u.id} className="flex flex-wrap items-center gap-2">
                                     <button
                                         type="button"
                                         onClick={() => setSelectedClientId(u.id)}
-                                        className={`w-full rounded px-2 py-1.5 text-left text-sm ${
+                                        className={`min-w-0 flex-1 rounded px-2 py-1.5 text-left text-sm ${
                                             selectedClientId === u.id
                                                 ? 'bg-indigo-100 dark:bg-indigo-900/30'
                                                 : 'hover:bg-gray-100 dark:hover:bg-gray-700'
                                         }`}
                                     >
-                                        {u.full_name}
-                                        {(u.phone || u.email) && (
-                                            <span className="ml-1 text-xs text-gray-500">
-                                                {[u.phone, u.email].filter(Boolean).join(' · ')}
-                                            </span>
-                                        )}
+                                        {u.full_name || t('clients.noName', 'Без имени')}
+                                        {u.kind === 'guest' ? (
+                                            <span className="ml-1 rounded bg-amber-100 px-1 text-xs text-amber-800 dark:bg-amber-900/30 dark:text-amber-300">{t('clients.badge.guest', 'Гость')}</span>
+                                        ) : null}
+                                        <span className="ml-1 text-xs text-gray-500">
+                                            {[u.phone, u.email, u.isClient ? t('clients.visitsCount', 'Визитов: {count}').replace('{count}', String(u.visits)) : t('clients.lookup.notClient', 'Аккаунт, ещё не клиент')]
+                                                .filter(Boolean).join(' · ')}
+                                        </span>
                                     </button>
+                                    {u.isClient ? (
+                                        <ClientCardLauncher className="shrink-0" clientId={u.accountId} clientPhone={u.accountId ? null : u.phone} clientName={u.full_name} />
+                                    ) : null}
                                 </li>
                             ))}
                         </ul>
@@ -116,24 +124,24 @@ export function QuickDeskClientSection({
                             <p className="text-xs text-green-600 dark:text-green-400">
                                 {t('bookings.desk.clientMode.found', '')}
                             </p>
-                            <button
+                            {selectedClient?.accountId ? <button
                                 type="button"
                                 onClick={() => setShowSellPackageModal(true)}
                                 className="text-xs font-medium text-indigo-600 dark:text-indigo-400 hover:underline"
                             >
                                 {t('dashboard.visitPackages.sell.button', 'Продать пакет')}
-                            </button>
+                            </button> : null}
                         </div>
                     )}
                 </div>
             )}
 
-            {canSellPackage && selectedClient && (
+            {canSellPackage && selectedClient?.accountId && (
                 <SellVisitPackageModal
                     isOpen={showSellPackageModal}
                     onClose={() => setShowSellPackageModal(false)}
-                    clientId={selectedClientId}
-                    clientName={selectedClient.full_name}
+                    clientId={selectedClient.accountId}
+                    clientName={selectedClient.full_name ?? ''}
                     clientPhone={selectedClient.phone ?? null}
                     clientEmail={selectedClient.email ?? null}
                     onSuccess={() => setShowSellPackageModal(false)}

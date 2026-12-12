@@ -120,7 +120,7 @@ export function QuickDesk({
         return (context.isTemporaryTransfer ? context.targetBranchId : context.homeBranchId) === branchId;
     }), [staff, date, branchId, temporaryTransfers, staffForSchedule, transfersError]);
 
-    const client = useQuickDeskClient();
+    const client = useQuickDeskClient(bizId);
 
     const quickBooking = useQuickBooking({
         getParams: () => {

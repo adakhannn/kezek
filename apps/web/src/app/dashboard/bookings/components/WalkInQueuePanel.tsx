@@ -21,6 +21,7 @@ import {
 } from './walkInQueueModel';
 
 import { useLanguage } from '@/app/_components/i18n/LanguageProvider';
+import { ClientCardLauncher } from '@/app/dashboard/clients/ClientCardLauncher';
 import { AlertBanner } from '@/components/ui/AlertBanner';
 import { Badge } from '@/components/ui/Badge';
 import { Button } from '@/components/ui/Button';
@@ -28,6 +29,7 @@ import { Card } from '@/components/ui/Card';
 import { EmptyState } from '@/components/ui/EmptyState';
 import { Select } from '@/components/ui/Select';
 import { SkeletonText } from '@/components/ui/Skeleton';
+import { isDeletedClientName } from '@/lib/clientCard/clientCardTypes';
 
 type Notice = { variant: 'warning' | 'danger' | 'info'; text: string };
 
@@ -103,7 +105,7 @@ export function WalkInQueuePanel({
 
     function renderEntry(entry: QueueEntry) {
         const timedOut = board ? callTimedOut(entry, board.settings.call_timeout_min, now) : false;
-        const who = entry.client_name || t('queue.walkInClient', 'Клиент в зале');
+        const who = isDeletedClientName(entry.client_name) ? t('clients.deleted', 'Удалённый клиент') : entry.client_name || t('queue.walkInClient', 'Клиент в зале');
         return (
             <li key={entry.id} className="rounded-[var(--radius-md)] border border-[var(--border-subtle)] px-3 py-2" data-testid="walk-in-entry">
                 <div className="flex flex-wrap items-center justify-between gap-2">
@@ -115,6 +117,15 @@ export function WalkInQueuePanel({
                         <p className="type-caption text-[var(--text-secondary)]">
                             {entry.services.map((service) => serviceName(service, locale)).join(', ')}
                         </p>
+                        {entry.client_id || entry.client_phone ? (
+                            <ClientCardLauncher
+                                className="block"
+                                clientId={entry.client_id}
+                                clientPhone={entry.client_phone}
+                                clientName={entry.client_name}
+                                booking={entry.booking_id ? { id: entry.booking_id, startAt: entry.start_at } : null}
+                            />
+                        ) : null}
                         <p className="type-caption text-[var(--text-muted)]">
                             {t('queue.planned', 'По плану {time}').replace('{time}', `${clockTime(entry.start_at, timezone)}–${clockTime(entry.end_at, timezone)}`)}
                             {entry.status === 'waiting' ? <>{' · '}{t('queue.waitedMin', 'ждёт {min} мин').replace('{min}', String(minutesSince(entry.joined_at, now)))}</> : null}

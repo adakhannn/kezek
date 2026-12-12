@@ -3,10 +3,13 @@
 import { useMemo, useRef, useState } from 'react';
 
 import type { ServiceRow } from './bookingsViewTypes';
+import { foundUserFromLookup, type FoundUser } from './useQuickDeskClient';
 import type { QueueAddInput } from './useWalkInQueue';
 import { clockTime, serviceName, type QueueEntry, type QueueStaff } from './walkInQueueModel';
 
 import { useLanguage } from '@/app/_components/i18n/LanguageProvider';
+import { lookupClients } from '@/app/dashboard/clients/clientCardApi';
+import { useDashboardBizId } from '@/app/dashboard/components/DashboardBizContext';
 import { AlertBanner } from '@/components/ui/AlertBanner';
 import { Button } from '@/components/ui/Button';
 import { Card } from '@/components/ui/Card';
@@ -14,14 +17,14 @@ import { Input } from '@/components/ui/Input';
 import { Select } from '@/components/ui/Select';
 
 type ClientMode = 'none' | 'new' | 'account';
-type FoundUser = { id: string; full_name: string; email: string | null; phone: string | null };
 
 const MAX_SERVICES = 5;
 
 /**
  * «Добавить в очередь» at the reception (docs/WALK_IN_QUEUE.md §11): a master or «Любой мастер», 1-5
- * services of the branch, and the client: «Клиент в зале», a name and phone, or an account found by
- * /api/users/search. An account goes with the confirmed phone/e-mail it was found by (20261214090000).
+ * services of the branch, and the client: «Клиент в зале», a name and phone, or one found by «Из базы»
+ * (POST /api/dashboard/clients/lookup, client card step 3). An account goes with the phone/e-mail the lookup returned
+ * (a client of the business, or the confirmed contact typed: 20261214090000); a guest goes with its name and phone.
  */
 export function WalkInQueueAddForm({
     branchId,
@@ -43,6 +46,7 @@ export function WalkInQueueAddForm({
     newRequestId: () => string;
 }) {
     const { t, locale } = useLanguage();
+    const bizId = useDashboardBizId();
     const [staffId, setStaffId] = useState('');
     const [serviceIds, setServiceIds] = useState<string[]>([]);
     const [mode, setMode] = useState<ClientMode>('none');
@@ -72,22 +76,13 @@ export function WalkInQueueAddForm({
 
     async function search() {
         const q = query.trim();
-        if (!q) return;
+        if (!q || !bizId) return;
         setSearching(true);
         setFound(null);
         setSelected(null);
         try {
-            const response = await fetch('/api/users/search', {
-                method: 'POST',
-                headers: { 'content-type': 'application/json' },
-                body: JSON.stringify({ q }),
-            });
-            const payload = await response.json().catch(() => null) as { ok?: boolean; items?: FoundUser[] } | null;
-            if (!response.ok || !payload?.ok) {
-                setMessage({ variant: 'danger', text: t('queue.add.searchFailed', 'Поиск не удался. Попробуйте ещё раз.') });
-                return;
-            }
-            setFound(payload.items ?? []);
+            const items = await lookupClients({ bizId, q });
+            setFound(items.map(foundUserFromLookup).filter((item): item is FoundUser => item !== null));
         } catch {
             setMessage({ variant: 'danger', text: t('queue.add.searchFailed', 'Поиск не удался. Попробуйте ещё раз.') });
         } finally {
@@ -107,7 +102,9 @@ export function WalkInQueueAddForm({
         const client: Partial<QueueAddInput> = mode === 'new'
             ? { client_name: name.trim() || null, client_phone: phone.trim() || null }
             : mode === 'account' && selected
-                ? { client_id: selected.id, ...(selected.phone ? { client_phone: selected.phone } : selected.email ? { client_email: selected.email } : {}) }
+                ? selected.accountId
+                    ? { client_id: selected.accountId, ...(selected.phone ? { client_phone: selected.phone } : selected.email ? { client_email: selected.email } : {}) }
+                    : { client_name: selected.full_name?.trim() || null, client_phone: selected.phone }
                 : {};
         requestId.current ??= newRequestId();
         const answer = await onAdd({ branch_id: branchId, staff_id: staffId || null, service_ids: serviceIds, ...client }, requestId.current);
@@ -222,8 +219,15 @@ export function WalkInQueueAddForm({
                                             onClick={() => { touched(); setSelected(user); }}
                                             className={`min-h-[44px] w-full rounded-[var(--radius-md)] border px-3 py-2 text-left ${selected?.id === user.id ? 'border-[var(--accent-primary)] bg-[var(--surface-emphasis)]' : 'border-[var(--border-subtle)]'}`}
                                         >
-                                            <span className="type-label block">{user.full_name}</span>
-                                            <span className="type-caption block text-[var(--text-muted)]">{user.phone || user.email || ''}</span>
+                                            <span className="type-label block">
+                                                {user.full_name || t('clients.noName', 'Без имени')}
+                                                {user.kind === 'guest' ? <span className="type-caption ml-2 text-[var(--text-muted)]">{t('clients.badge.guest', 'Гость')}</span> : null}
+                                            </span>
+                                            <span className="type-caption block text-[var(--text-muted)]">
+                                                {[user.phone || user.email, user.isClient
+                                                    ? t('clients.visitsCount', 'Визитов: {count}').replace('{count}', String(user.visits))
+                                                    : t('clients.lookup.notClient', 'Аккаунт, ещё не клиент')].filter(Boolean).join(' · ')}
+                                            </span>
                                         </button>
                                     </li>
                                 ))}

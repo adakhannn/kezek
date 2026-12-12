@@ -13,7 +13,7 @@ import { Badge } from '@/components/ui/Badge';
 import { Button } from '@/components/ui/Button';
 import { EmptyState } from '@/components/ui/EmptyState';
 import { Skeleton } from '@/components/ui/Skeleton';
-import { CLIENT_SORTS, CLIENTS_PAGE_SIZE, type ClientListItem, type ClientSort } from '@/lib/clientCard/clientCardTypes';
+import { CLIENT_SORTS, CLIENTS_PAGE_SIZE, isDeletedClientName, type ClientListItem, type ClientSort } from '@/lib/clientCard/clientCardTypes';
 
 const SEARCH_DELAY_MS = 300;
 
@@ -118,7 +118,7 @@ export default function ClientsPageClient({ bizId: bizIdProp }: { bizId?: string
             {!error && items.length > 0 ? (
                 <ul aria-busy={loading} data-testid="clients-list" className={`divide-y divide-[var(--border-subtle)] overflow-hidden rounded-[var(--radius-lg)] border border-[var(--border-subtle)] bg-[var(--surface-card)] ${loading ? 'opacity-60' : ''}`}>
                     {items.map((item) => {
-                        const name = item.name || t('clients.noName', 'Без имени');
+                        const name = isDeletedClientName(item.name) ? t('clients.deleted', 'Удалённый клиент') : item.name || t('clients.noName', 'Без имени');
                         return (
                             <li key={item.key}>
                                 <button

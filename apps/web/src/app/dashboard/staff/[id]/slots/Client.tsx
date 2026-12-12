@@ -43,7 +43,7 @@ export default function Client({
     const tz = useBusinessTimeZone();
     const { t } = useLanguage();
     const toast = useToast();
-    const client = useQuickDeskClient();
+    const client = useQuickDeskClient(bizId);
     const titleId = useId();
     // A click on a slot only selects it; the booking is created by the explicit confirmation
     // below, with a client (or an openly chosen walk-in). One stray click created an anonymous
