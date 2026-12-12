@@ -42,7 +42,7 @@ export const MANAGE_MENU: ManageMenuItem[] = [
     { key: 'supplies', icon: 'cart', label: 'manageSupplies.title', route: 'ManageSupplies' },
     { key: 'branches', icon: 'business', label: 'catalog.dashboard.nav.branches', route: 'ManageBranches' },
     { key: 'finance', icon: 'wallet', label: 'ops.menu.finance', route: 'ManageFinance' },
-    { key: 'analytics', icon: 'stats-chart', label: 'ops.menu.analytics', route: 'ManageAnalytics' },
+    { key: 'analytics', icon: 'stats-chart', label: 'ops.menu.reports', route: 'ManageAnalytics' },
     { key: 'visitPackages', icon: 'pricetags', label: 'ops.menu.visitPackages', route: 'ManageVisitPackages' },
     { key: 'roleApplications', icon: 'person-add', label: 'ops.menu.roleApplications', route: 'ManageRoleApplications' },
     // /dashboard/billing: owner, admin and manager see the plan; only the owner changes it (the server decides).
