@@ -1,7 +1,6 @@
 import { validateName, validatePhone } from '@shared-client/validation';
 
 import type { MobileI18nKey } from '../../i18n';
-import type { FoundUser } from './types';
 
 /**
  * The client of a booking made from the staff's free slots (the website's QuickDesk client
@@ -13,7 +12,8 @@ export type SlotClientMode = 'none' | 'existing' | 'new';
 export type SlotClientState = {
     mode: SlotClientMode;
     selectedClientId: string;
-    foundUsers: FoundUser[];
+    /** The accounts the search found (a guest pick fills the «new client» fields instead). */
+    foundUsers: readonly { id: string }[];
     searchLoading: boolean;
     newClientName: string;
     newClientPhone: string;

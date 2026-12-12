@@ -67,7 +67,16 @@ export type ClientPackage = { id: string; planName: string; remaining: number; t
 
 export type ClientCard = {
     timezone: string | null;
-    client: { key: string; kind: ClientKind; name: string | null; phone: string | null; email: string | null; firstVisitAt: string | null };
+    client: {
+        key: string;
+        kind: ClientKind;
+        name: string | null;
+        phone: string | null;
+        email: string | null;
+        firstVisitAt: string | null;
+        /** Step 3 (managers): «+996 *** 3456», to name this card in the merge confirm. */
+        maskedPhone: string | null;
+    };
     summary: {
         lastVisitAt: string | null;
         visits: number;
@@ -177,6 +186,7 @@ export function parseClientCard(raw: unknown): ClientCard {
             phone: str(client.phone),
             email: str(client.email),
             firstVisitAt: str(client.firstVisitAt),
+            maskedPhone: viewer.role === 'manager' ? str(client.maskedPhone) : null,
         },
         summary: {
             lastVisitAt: str(summary.lastVisitAt),

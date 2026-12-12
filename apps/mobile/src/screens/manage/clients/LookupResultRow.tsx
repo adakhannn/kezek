@@ -30,10 +30,10 @@ export default function LookupResultRow({
     const name = clientDisplayName(item.name, t);
     const lines = [
         [item.phone, item.email].filter(Boolean).join(' · ') || null,
-        [
+        item.isClient ? [
             translatePlural(t, 'clientCard.visits', item.visits),
             item.lastVisitAt ? t('clientCard.list.lastVisit', { date: clientDate(item.lastVisitAt, t, timeZone) }) : null,
-        ].filter(Boolean).join(' · '),
+        ].filter(Boolean).join(' · ') : t('clientCard.lookup.notClient'),
     ].filter((line): line is string => !!line);
     return (
         <ListRow

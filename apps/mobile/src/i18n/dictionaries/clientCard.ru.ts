@@ -157,11 +157,13 @@ export const clientCardRu = {
     'clientCard.deleteData.count.notes.few': 'Удалено {count} заметки',
     'clientCard.deleteData.count.notes.many': 'Удалено {count} заметок',
     'clientCard.deleteData.error.notGuest': 'Удалить данные можно только у гостя без аккаунта',
+    'clientCard.deleteData.error.hasUpcoming': 'У клиента есть будущие записи — сначала отмените их или проведите',
     'clientCard.deleteData.error.mismatch': 'Цифры не совпадают с телефоном клиента',
     'clientCard.deleteData.error.forbidden': 'Удалять данные могут владелец, администратор и менеджер',
     'clientCard.deleteData.error.notFound': 'Карточка не найдена — возможно, данные уже удалены',
     'clientCard.deleteData.error.failed': 'Не удалось удалить данные. Попробуйте ещё раз.',
     'clientCard.lookup.openCard': 'Открыть карточку',
     'clientCard.lookup.openCardA11y': 'Открыть карточку клиента {name}',
+    'clientCard.lookup.notClient': 'Аккаунт Kezek — ещё не ваш клиент',
     'clientCard.lookup.guestPicked': 'Гость из базы: имя и телефон заполнены, запись будет гостевой.',
 } as const;

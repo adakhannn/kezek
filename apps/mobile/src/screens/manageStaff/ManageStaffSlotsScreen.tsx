@@ -1,7 +1,8 @@
 import { useEffect, useMemo, useRef, useState } from 'react';
 import { StyleSheet, Text, View } from 'react-native';
 import { Ionicons } from '@expo/vector-icons';
-import { useRoute, type RouteProp } from '@react-navigation/native';
+import { useNavigation, useRoute, type RouteProp } from '@react-navigation/native';
+import type { NativeStackNavigationProp } from '@react-navigation/native-stack';
 import { useQuery } from '@tanstack/react-query';
 import { formatInTimeZone } from 'date-fns-tz';
 import { filterSlotsByContext } from '@core-domain/schedule';
@@ -16,7 +17,7 @@ import ErrorState from '../../components/ui/ErrorState';
 import FeedbackBanner from '../../components/ui/FeedbackBanner';
 import FormField from '../../components/ui/FormField';
 import Input from '../../components/ui/Input';
-import { KeyValueRow } from '../../components/ui/ListRow';
+import { KeyValueRow, ListGroup } from '../../components/ui/ListRow';
 import Screen from '../../components/ui/Screen';
 import ScreenIntro from '../../components/ui/ScreenIntro';
 import Section from '../../components/ui/Section';
@@ -31,12 +32,13 @@ import { acknowledgeBookingRequest, getBookingRequestKey } from '../../lib/booki
 import { supabase } from '../../lib/supabase';
 import type { RootStackParamList } from '../../navigation/types';
 import { businessTodayYmd } from '../../utils/businessWeek';
+import { lookupClients, type LookupClient } from '../manage/clients/clientMerge';
+import { clientCardRef } from '../manage/clients/clientsData';
+import LookupResultRow from '../manage/clients/LookupResultRow';
 import { ensureCurrentBusiness } from '../manage/currentBusiness';
-import { searchUsers } from './api';
 import { staffErrorMessage } from './errors';
 import { staffQueryKeys } from './queryKeys';
 import { canSubmitSlotClient, internalBookingInput, slotClientPayload, uniqueSlots, type SlotClientMode } from './slots';
-import type { FoundUser } from './types';
 import { DateStepper, OptionList, dmy, ui } from './ui';
 
 type Slot = { staff_id: string; branch_id: string; start_at: string; end_at: string };
@@ -48,6 +50,7 @@ type SlotService = { id: string; name: string; duration_min: number; branch_id: 
  */
 export default function ManageStaffSlotsScreen() {
     const { params } = useRoute<RouteProp<RootStackParamList, 'ManageStaffSlots'>>();
+    const navigation = useNavigation<NativeStackNavigationProp<RootStackParamList>>();
     const { t } = useLanguage();
     const { showToast } = useToast();
     const tz = resolveBusinessTimeZone(params.tz);
@@ -63,10 +66,12 @@ export default function ManageStaffSlotsScreen() {
 
     const [mode, setMode] = useState<SlotClientMode>('none');
     const [searchQ, setSearchQ] = useState('');
-    const [foundUsers, setFoundUsers] = useState<FoundUser[]>([]);
+    const [found, setFound] = useState<LookupClient[]>([]);
+    // A guest picked «Из базы» filled the new-client fields: the booking stays a guest booking.
+    const [guestPicked, setGuestPicked] = useState(false);
     const [searchLoading, setSearchLoading] = useState(false);
     const [searchErr, setSearchErr] = useState<string | null>(null);
-    const [selectedClientId, setSelectedClientId] = useState('');
+    const [selectedRow, setSelectedRow] = useState('');
     const [newClientName, setNewClientName] = useState('');
     const [newClientPhone, setNewClientPhone] = useState('');
 
@@ -133,9 +138,10 @@ export default function ManageStaffSlotsScreen() {
         if (mode !== 'existing' || !searchQ.trim()) return;
         let active = true;
         const timer = setTimeout(() => {
-            void searchUsers(params.bizId, searchQ.trim())
-                .then((items) => { if (active) setFoundUsers(items); })
-                .catch((error) => { if (active) { setSearchErr(staffErrorMessage(error, t('manageStaff.searchFailed'), t)); setFoundUsers([]); } })
+            // The business's clients (the website's lookup, as QuickDesk), not the platform-wide user search.
+            void lookupClients(params.bizId, searchQ.trim())
+                .then((items) => { if (active) setFound(items); })
+                .catch((error) => { if (active) { setSearchErr(staffErrorMessage(error, t('manageStaff.searchFailed'), t)); setFound([]); } })
                 .finally(() => { if (active) setSearchLoading(false); });
         }, 500);
         return () => { active = false; clearTimeout(timer); };
@@ -143,18 +149,29 @@ export default function ManageStaffSlotsScreen() {
 
     const changeMode = (next: SlotClientMode) => {
         setMode(next);
+        setGuestPicked(false);
         if (next !== 'new') { setNewClientName(''); setNewClientPhone(''); }
-        if (next !== 'existing') { setSearchQ(''); setFoundUsers([]); setSelectedClientId(''); setSearchErr(null); setSearchLoading(false); }
+        if (next !== 'existing') { setSearchQ(''); setFound([]); setSelectedRow(''); setSearchErr(null); setSearchLoading(false); }
     };
+    const pickClient = (item: LookupClient) => {
+        if (item.kind === 'account') { setSelectedRow(item.id); return; }
+        changeMode('new');
+        setNewClientName(item.name?.trim() ?? '');
+        setNewClientPhone(item.phone ?? '');
+        setGuestPicked(true);
+    };
+    const openCard = (key: string) => navigation.navigate('ManageClientCard', { bizId: params.bizId, tz, clientRef: clientCardRef(key) });
     const changeSearch = (value: string) => {
         setSearchQ(value);
-        setSelectedClientId('');
-        setFoundUsers([]);
+        setSelectedRow('');
+        setFound([]);
         setSearchErr(null);
         setSearchLoading(mode === 'existing' && !!value.trim());
     };
     const resetClient = () => changeMode('none');
 
+    const foundUsers = found.flatMap((item) => (item.kind === 'account' && item.accountId ? [{ id: item.accountId }] : []));
+    const selectedClientId = found.find((item) => item.id === selectedRow && item.kind === 'account')?.accountId ?? '';
     const clientState = { mode, selectedClientId, foundUsers, searchLoading, newClientName, newClientPhone };
     const slotList = slots.data ?? [];
     const selectedSlot = slotList.find((slot) => slot.start_at === selectedStart) ?? null;
@@ -356,21 +373,30 @@ export default function ManageStaffSlotsScreen() {
                             />
                             {searchLoading ? <SkeletonList rows={2} /> : null}
                             {searchErr ? <FeedbackBanner variant="danger" message={searchErr} compact /> : null}
-                            {!searchLoading && searchQ.trim() && foundUsers.length === 0 && !searchErr ? (
+                            {!searchLoading && searchQ.trim() && found.length === 0 && !searchErr ? (
                                 <Text style={ui.muted}>{t('manageStaff.bookings.desk.noResults')}</Text>
                             ) : null}
-                            {foundUsers.length > 0 ? (
-                                <OptionList
-                                    card
-                                    options={foundUsers.map((user) => ({ value: user.id, label: user.full_name, hint: user.phone || user.email || undefined }))}
-                                    value={selectedClientId}
-                                    onChange={setSelectedClientId}
-                                />
+                            {found.length > 0 ? (
+                                <ListGroup testID="slots-client-found">
+                                    {found.map((item, index) => (
+                                        <LookupResultRow
+                                            key={item.id}
+                                            item={item}
+                                            selected={item.id === selectedRow}
+                                            disabled={creating}
+                                            timeZone={tz}
+                                            onPick={() => pickClient(item)}
+                                            onOpenCard={item.isClient && item.key ? () => openCard(item.key as string) : undefined}
+                                            testID={`slots-client-found-${index}`}
+                                        />
+                                    ))}
+                                </ListGroup>
                             ) : null}
                         </>
                     ) : null}
                     {mode === 'new' ? (
                         <View>
+                            {guestPicked ? <FeedbackBanner variant="info" message={t('clientCard.lookup.guestPicked')} compact /> : null}
                             <FormField label={t('manageStaff.bookings.desk.clientName')} value={newClientName} onChangeText={setNewClientName} placeholder={t('manageStaff.bookings.desk.clientNamePlaceholder')} />
                             <FormField label={t('manageStaff.bookings.desk.clientPhone')} value={newClientPhone} onChangeText={setNewClientPhone} placeholder="+996555123456" keyboardType="phone-pad" containerStyle={styles.lastField} />
                         </View>

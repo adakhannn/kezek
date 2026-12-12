@@ -111,10 +111,10 @@ export default function AddToQueueSheet({
     });
     const found: LookupClient[] = mode === 'account' && debouncedQ === searchQ.trim() ? search.data ?? [] : [];
     const searching = mode === 'account' && !!searchQ.trim() && (debouncedQ !== searchQ.trim() || search.isFetching);
-    const selected = found.find((item) => item.key === selectedKey && item.kind === 'account' && !!item.accountId);
+    const selected = found.find((item) => item.id === selectedKey && item.kind === 'account' && !!item.accountId);
     const pick = (item: LookupClient) => {
         setError(null);
-        if (item.kind === 'account') { setSelectedKey(item.key); return; }
+        if (item.kind === 'account') { setSelectedKey(item.id); return; }
         setMode('new');
         setName(item.name?.trim() ?? '');
         setPhone(item.phone ?? '');
@@ -249,13 +249,13 @@ export default function AddToQueueSheet({
                                         <ListGroup>
                                             {found.map((item, index) => (
                                                 <LookupResultRow
-                                                    key={item.key}
+                                                    key={item.id}
                                                     item={item}
-                                                    selected={item.key === selectedKey}
+                                                    selected={item.id === selectedKey}
                                                     disabled={saving}
                                                     timeZone={timezone}
                                                     onPick={() => pick(item)}
-                                                    onOpenCard={onOpenCard ? () => { onClose(); onOpenCard(item.key); } : undefined}
+                                                    onOpenCard={onOpenCard && item.isClient && item.key ? () => { onClose(); onOpenCard(item.key as string); } : undefined}
                                                     testID={`queue-add-found-${index}`}
                                                 />
                                             ))}

@@ -109,13 +109,13 @@ export default function QuickDeskTab({
         if (mode !== 'existing') { setSearchQ(''); setDebouncedQ(''); setSelectedKey(''); }
     };
     const pickClient = (item: LookupClient) => {
-        if (item.kind === 'account') { setSelectedKey(item.key); return; }
+        if (item.kind === 'account') { setSelectedKey(item.id); return; }
         setClientMode('new');
         setNewClientName(item.name?.trim() ?? '');
         setNewClientPhone(item.phone ?? '');
         setGuestPicked(true);
     };
-    const openCard = (item: LookupClient) => navigation.navigate('ManageClientCard', { bizId, tz: timezone, clientRef: clientCardRef(item.key) });
+    const openCard = (key: string) => navigation.navigate('ManageClientCard', { bizId, tz: timezone, clientRef: clientCardRef(key) });
 
     const locations = useQuery({
         queryKey: ['manage-work-locations', bizId, date],
@@ -183,7 +183,7 @@ export default function QuickDeskTab({
     const found: LookupClient[] = clientMode === 'existing' && debouncedQ === searchQ.trim() ? search.data ?? [] : [];
     const foundUsers = found.flatMap((item) => (item.kind === 'account' && item.accountId ? [{ id: item.accountId }] : []));
     const searchLoading = clientMode === 'existing' && !!searchQ.trim() && (debouncedQ !== searchQ.trim() || search.isFetching);
-    const selectedClient = found.find((item) => item.key === selectedKey && item.kind === 'account' && !!item.accountId);
+    const selectedClient = found.find((item) => item.id === selectedKey && item.kind === 'account' && !!item.accountId);
     const selectedClientId = selectedClient?.accountId ?? '';
     const clientState = { mode: clientMode, selectedClientId, foundUsers, searchLoading, newClientName, newClientPhone };
 
@@ -359,13 +359,14 @@ export default function QuickDeskTab({
                             <ListGroup testID="desk-client-found">
                                 {found.map((item, index) => (
                                     <LookupResultRow
-                                        key={item.key}
+                                        key={item.id}
                                         item={item}
-                                        selected={item.key === selectedKey}
+                                        selected={item.id === selectedKey}
                                         disabled={creating}
                                         timeZone={timezone}
                                         onPick={() => pickClient(item)}
-                                        onOpenCard={() => openCard(item)}
+                                        // A platform account that is not a client yet has no card.
+                                        onOpenCard={item.isClient && item.key ? () => openCard(item.key as string) : undefined}
                                         testID={`desk-client-found-${index}`}
                                     />
                                 ))}
