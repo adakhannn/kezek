@@ -14,4 +14,12 @@ export const serverClientsRu = {
     'server.clients.noteConflict': 'Заметка изменилась, обновите.',
     'server.clients.noteFailed': 'Не удалось сохранить заметку. Попробуйте ещё раз.',
     'server.clients.pinnedInvalid': 'Передайте от 1 до 200 записей.',
+    'server.clients.mergeForbidden': 'Склеивать карточки могут владелец, администратор и менеджер.',
+    'server.clients.mergeInvalid': 'Эти карточки нельзя склеить.',
+    'server.clients.mergeFailed': 'Не удалось склеить карточки. Попробуйте ещё раз.',
+    'server.clients.unmergeFailed': 'Не удалось разъединить карточки. Попробуйте ещё раз.',
+    'server.clients.deleteNotGuest': 'Данные клиента с аккаунтом удаляются вместе с аккаунтом.',
+    'server.clients.deleteConfirmMismatch': 'Последние 4 цифры номера не совпадают.',
+    'server.clients.deleteFailed': 'Не удалось удалить данные клиента. Попробуйте ещё раз.',
+    'server.clients.lookupFailed': 'Поиск не удался. Попробуйте ещё раз.',
 } as const;

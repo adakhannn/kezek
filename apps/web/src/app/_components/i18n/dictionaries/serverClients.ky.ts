@@ -14,4 +14,12 @@ export const serverClientsKy: Record<keyof typeof serverClientsRu, string> = {
     'server.clients.noteConflict': 'Эскертме өзгөрдү, жаңыртыңыз.',
     'server.clients.noteFailed': 'Эскертмени сактоо мүмкүн болгон жок. Кайра аракет кылыңыз.',
     'server.clients.pinnedInvalid': '1ден 200гө чейин жазылуу жөнөтүңүз.',
+    'server.clients.mergeForbidden': 'Карточкаларды ээси, администратор жана менеджер гана бириктире алат.',
+    'server.clients.mergeInvalid': 'Бул карточкаларды бириктирүүгө болбойт.',
+    'server.clients.mergeFailed': 'Карточкаларды бириктирүү мүмкүн болгон жок. Кайра аракет кылыңыз.',
+    'server.clients.unmergeFailed': 'Карточкаларды ажыратуу мүмкүн болгон жок. Кайра аракет кылыңыз.',
+    'server.clients.deleteNotGuest': 'Аккаунту бар кардардын маалыматтары аккаунт менен кошо өчүрүлөт.',
+    'server.clients.deleteConfirmMismatch': 'Номердин акыркы 4 цифрасы дал келбейт.',
+    'server.clients.deleteFailed': 'Кардардын маалыматтарын өчүрүү мүмкүн болгон жок. Кайра аракет кылыңыз.',
+    'server.clients.lookupFailed': 'Издөө ишке ашкан жок. Кайра аракет кылыңыз.',
 };

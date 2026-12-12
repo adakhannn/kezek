@@ -57,7 +57,16 @@ export type ClientCardPackage = {
 
 export type ClientCard = {
     timezone: string;
-    client: { key: ClientKey; kind: ClientKind; name: string | null; phone: string | null; email: string | null; firstVisitAt: string | null };
+    client: {
+        key: ClientKey;
+        kind: ClientKind;
+        name: string | null;
+        phone: string | null;
+        email: string | null;
+        firstVisitAt: string | null;
+        /** Step 3, managers only: «+996 *** 3456» (the deletion dialog names the last 4 digits). */
+        maskedPhone?: string | null;
+    };
     summary: {
         lastVisitAt: string | null;
         visits: number;
@@ -76,9 +85,36 @@ export type ClientCard = {
     viewer: ClientCardViewer;
     /** Step 2: not deleted; pinned first, then the newest (at most 200). */
     notes: ClientNote[];
+    /** Step 3, managers only ([] for a master): the guest cards merged into this one. */
+    merged: ClientMergedCard[];
+    /** Step 3, managers only ([] for a master): «Возможно, тот же клиент», at most 5. */
+    suggestions: ClientSuggestion[];
 };
 
-export type ClientCardViewer = { role: 'manager' | 'staff'; canSeeMoney: boolean; canManageAllNotes: boolean };
+export type ClientMergedCard = { key: ClientKey; kind: 'guest'; maskedPhone: string | null; mergedAt: string; mergedByName: string | null };
+
+/**
+ * A card with the same name. Direction of «Склеить»: a guest goes into an account; of two guests the suggested card
+ * goes into the open one (source = suggestion, target = open card); account + guest: source = the guest card.
+ */
+export type ClientSuggestion = {
+    key: ClientKey;
+    kind: ClientKind;
+    name: string | null;
+    maskedPhone: string | null;
+    visits: number;
+    lastVisitAt: string | null;
+};
+
+export type ClientCardViewer = {
+    role: 'manager' | 'staff';
+    canSeeMoney: boolean;
+    canManageAllNotes: boolean;
+    /** Step 3: owner/admin/manager. */
+    canMerge: boolean;
+    /** Step 3: owner/admin/manager and the card is a guest's. */
+    canDeleteGuestData: boolean;
+};
 
 /** A note about a client (client card step 2). Its text never goes to logs, Sentry or analytics. */
 export type ClientNote = {
@@ -102,7 +138,14 @@ export const CLIENT_AUDIT_PAGE = 50;
 
 export type ClientPinnedItem = { bookingId: string; notes: { id: string; body: string }[] };
 
-export type ClientAuditAction = 'note_created' | 'note_edited' | 'note_deleted' | 'card_anonymized';
+export type ClientAuditAction =
+    | 'note_created'
+    | 'note_edited'
+    | 'note_deleted'
+    | 'card_anonymized'
+    | 'card_merged'
+    | 'card_unmerged'
+    | 'guest_data_deleted';
 export type ClientAuditItem = {
     action: ClientAuditAction;
     at: string;
@@ -111,7 +154,41 @@ export type ClientAuditItem = {
     afterBody: string | null;
     beforePinned: boolean | null;
     afterPinned: boolean | null;
+    /** Step 3, card_merged / card_unmerged: the other card. */
+    otherKind?: ClientKind | null;
+    otherMaskedPhone?: string | null;
 };
+
+export type ClientMergeResult = { rootKey: ClientKey };
+export type ClientUnmergeResult = { rootKey: ClientKey | null };
+export type ClientDeleteGuestDataResult = { bookings: number; reviews: number; queue: number; notes: number };
+
+/**
+ * «Из базы» at the reception and the queue (step 3). isClient=false: a platform account found by its exact confirmed
+ * phone/e-mail that is not a client of the business yet (key null, visits 0, no card to open).
+ */
+export type ClientLookupItem = {
+    key: ClientKey | null;
+    kind: ClientKind;
+    name: string | null;
+    phone: string | null;
+    email: string | null;
+    visits: number;
+    lastVisitAt: string | null;
+    accountId: string | null;
+    isClient: boolean;
+};
+export const CLIENT_LOOKUP_LIMIT = 20;
+/** The deleted-client marker the database writes into names (account deletion, a guest's data deletion, the 7-year job). */
+export const DELETED_CLIENT_NAMES: readonly string[] = [
+    // the database's own marker (not UI text): «Удалённый пользователь»
+    '\u0423\u0434\u0430\u043b\u0451\u043d\u043d\u044b\u0439 \u043f\u043e\u043b\u044c\u0437\u043e\u0432\u0430\u0442\u0435\u043b\u044c',
+    'Anonymized',
+];
+
+export function isDeletedClientName(name: string | null | undefined): boolean {
+    return typeof name === 'string' && DELETED_CLIENT_NAMES.includes(name.trim());
+}
 export type ClientAuditPage = { total: number; items: ClientAuditItem[] };
 
 const ACCOUNT_KEY = /^a:[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;

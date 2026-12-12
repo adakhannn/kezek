@@ -12,6 +12,7 @@ import {
     isClientKey,
     type ClientSort,
 } from './clientCardTypes';
+import { deleteGuestData, lookupBusinessClients, mergeClientCards, unmergeClientCard, type ClientLookupAdmin, type ClientMergeFailure } from './clientMergeService';
 import { createClientNote, deleteClientNote, readClientAudit, readPinnedNotes, updateClientNote, type ClientNoteFailure } from './clientNotesService';
 
 import { serverClientsRu } from '@/app/_components/i18n/dictionaries/serverClients.ru';
@@ -21,7 +22,7 @@ import { requestLocale } from '@/lib/serverMessages';
 import { getServiceClient } from '@/lib/supabaseService';
 
 /**
- * HTTP boundary of the client card, steps 1 and 2 (docs/api/BUSINESS_WORKFLOWS.md «Клиенты бизнеса»): POST with a JSON
+ * HTTP boundary of the client card, steps 1-3 (docs/api/BUSINESS_WORKFLOWS.md «Клиенты бизнеса»): POST with a JSON
  * body, so a guest's phone (inside the key) never appears in a URL or an access log. The caller is the website
  * session cookie or the app's Bearer token; the RPC checks the role in the business. Answers are flat
  * `{ ok: true, ... }` (the contract the app builds against) and never cached.
@@ -241,4 +242,81 @@ export async function runClientAuditHttp(req: Request): Promise<NextResponse> {
     });
     if (!result.ok) return noteFailed(result);
     return noStore(NextResponse.json({ ok: true, total: result.data.total, items: result.data.items }));
+}
+
+// ---------------------------------------------------------------------------------------------------------------
+// Step 3: merge, unmerge, a guest's data deletion and «Из базы». Refusals carry the SQL code as `code` and
+// `details.code`; a merge refusal adds `details.reason` (same_card | account_pair | source_merged |
+// source_has_children | target_merged | not_found). Keys and phones are never logged.
+// ---------------------------------------------------------------------------------------------------------------
+
+const mergeSchema = z.object({
+    bizId: z.string().uuid(),
+    sourceKey: z.string().max(64).refine(isClientKey),
+    targetKey: z.string().max(64).refine(isClientKey),
+}).strict();
+
+const unmergeSchema = z.object({ bizId: z.string().uuid(), key: z.string().max(64).refine(isClientKey) }).strict();
+
+const deleteGuestSchema = z.object({
+    bizId: z.string().uuid(),
+    key: z.string().max(64).refine(isClientKey),
+    confirmLast4: z.string().max(8),
+}).strict();
+
+const lookupSchema = z.object({ bizId: z.string().uuid(), q: z.string().max(100) }).strict();
+
+const mergeFailed = (failure: ClientMergeFailure) => {
+    if (!failure.code) return noStore(createErrorResponse(failure.error, failure.message, undefined, failure.status));
+    const details: Record<string, string> = { code: failure.code };
+    if (failure.reason) details.reason = failure.reason;
+    return noStore(NextResponse.json({ ok: false, error: failure.error, message: failure.message, code: failure.code, details }, { status: failure.status }));
+};
+
+/** POST /api/dashboard/clients/merge { bizId, sourceKey, targetKey } → { ok, rootKey } (owner/admin/manager). */
+export async function runClientMergeHttp(req: Request): Promise<NextResponse> {
+    const parsed = mergeSchema.safeParse(await readBody(req));
+    if (!parsed.success) return invalid();
+    const auth = await session(req, 'BusinessClientMerge');
+    if (auth instanceof NextResponse) return auth;
+    const result = await mergeClientCards(auth.db, parsed.data);
+    if (!result.ok) return mergeFailed(result);
+    return noStore(NextResponse.json({ ok: true, rootKey: result.data.rootKey }));
+}
+
+/** POST /api/dashboard/clients/unmerge { bizId, key } → { ok, rootKey } (owner/admin/manager; key: the merged guest card). */
+export async function runClientUnmergeHttp(req: Request): Promise<NextResponse> {
+    const parsed = unmergeSchema.safeParse(await readBody(req));
+    if (!parsed.success) return invalid();
+    const auth = await session(req, 'BusinessClientUnmerge');
+    if (auth instanceof NextResponse) return auth;
+    const result = await unmergeClientCard(auth.db, parsed.data);
+    if (!result.ok) return mergeFailed(result);
+    return noStore(NextResponse.json({ ok: true, rootKey: result.data.rootKey }));
+}
+
+/** POST /api/dashboard/clients/delete-guest-data { bizId, key, confirmLast4 } → { ok, bookings, reviews, queue, notes }. */
+export async function runClientDeleteGuestDataHttp(req: Request): Promise<NextResponse> {
+    const parsed = deleteGuestSchema.safeParse(await readBody(req));
+    if (!parsed.success) return invalid();
+    const confirmLast4 = parsed.data.confirmLast4.trim();
+    if (!/^[0-9]{4}$/.test(confirmLast4)) {
+        return mergeFailed({ ok: false, status: 400, error: 'validation', message: m['server.clients.deleteConfirmMismatch'], code: 'CLIENT_DELETE_CONFIRM_MISMATCH' });
+    }
+    const auth = await session(req, 'BusinessClientDeleteGuestData');
+    if (auth instanceof NextResponse) return auth;
+    const result = await deleteGuestData(auth.db, { bizId: parsed.data.bizId, key: parsed.data.key, confirmLast4 });
+    if (!result.ok) return mergeFailed(result);
+    return noStore(NextResponse.json({ ok: true, ...result.data }));
+}
+
+/** POST /api/dashboard/clients/lookup { bizId, q } → { ok, items } (owner/admin/manager): «Из базы» at the reception. */
+export async function runClientLookupHttp(req: Request): Promise<NextResponse> {
+    const parsed = lookupSchema.safeParse(await readBody(req));
+    if (!parsed.success) return invalid();
+    const auth = await session(req, 'BusinessClientLookup');
+    if (auth instanceof NextResponse) return auth;
+    const result = await lookupBusinessClients(auth.db, getServiceClient() as unknown as ClientLookupAdmin, parsed.data);
+    if (!result.ok) return mergeFailed(result);
+    return noStore(NextResponse.json({ ok: true, items: result.data }));
 }

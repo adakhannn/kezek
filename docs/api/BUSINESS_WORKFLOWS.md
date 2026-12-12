@@ -597,7 +597,7 @@ Manager-операции ниже используют manager wrapper. К ук�
 | Ограничения | client_id всегда user.id; «сегодня» — в часовом поясе бизнеса каждого пакета; без пагинации |
 
 Источники: [route](../../apps/web/src/app/api/me/visit-packages/route.ts), [HTTP](../../apps/web/src/lib/meVisitPackagesHttpService.ts), [service](../../apps/web/src/lib/meVisitPackagesService.ts).
-## Клиенты бизнеса (карточка клиента, шаги 1–2)
+## Клиенты бизнеса (карточка клиента, шаги 1–3)
 
 Только чтение (с 2026-12-28, [SQL](../../supabase/migrations/20261228090000_business_client_card.sql)). Оба маршрута — POST с JSON-телом: ключ клиента может содержать телефон и не должен попадать в URL и логи. Вызывающий — cookie сайта или Bearer приложения; RPC вызывается от имени вызывающего и сама проверяет роль: владелец, admin/manager бизнеса (`user_roles`) или админ платформы (`finance_can_manage_business`, как `dashboard_bookings_page`). Мастер, другой бизнес и клиент получают 403 на список; карточку (шаг 2, [SQL step 2](../../supabase/migrations/20261228100000_business_client_notes.sql)) мастер открывает только для своих клиентов — у которых есть запись к нему не в статусе hold. Ответы плоские `{ ok: true, ... }` с `Cache-Control: private, no-store`; ошибки — общий конверт `{ ok: false, error, message }` без текста БД, сообщения переводятся по `X-Kezek-Locale`/cookie.
 
@@ -626,7 +626,7 @@ Manager-операции ниже используют manager wrapper. К ук�
 | Часть | Контракт |
 | --- | --- |
 | Вход | Строгий JSON `{ bizId: UUID, key: a:<uuid> \| p:+<8–15 цифр>, historyLimit?: 1..100 (default 50), historyOffset?: 0..100000 }`. Язык названий услуг и пакетов — заголовок `X-Kezek-Locale` (приложение), иначе cookie `kezek_lang` сайта, иначе ru |
-| Успех | `{ ok: true, timezone, viewer, client, summary, upcoming, history, historyTotal, packages, notes }`. `viewer` (шаг 2): `{ role: manager \| staff, canSeeMoney, canManageAllNotes }`. `notes` (шаг 2): заметки бизнеса о клиенте, «Важно» первыми, затем новые, до 200 — как в ответе `notes/create`. `timezone` — IANA бизнеса. `client`: key (канонический), kind, name, phone, email, firstVisitAt. `summary`: lastVisitAt, visits, noShows, cancellations, spent (null для мастера), favoriteStaffName, favoriteServiceName (чаще всего в «Выполнено», при равенстве — более поздний). `upcoming`: hold/confirmed с началом позже сейчас, по возрастанию, без пагинации. `history`: остальное по убыванию начала, страница historyLimit/historyOffset, `historyTotal` — всего. `packages`: активные пакеты этого бизнеса `{ id, planName (как продано, на языке запроса), remaining, total, validUntil (YYYY-MM-DD, последний день) }`; у гостя пусто. |
+| Успех | `{ ok: true, timezone, viewer, client, summary, upcoming, history, historyTotal, packages, notes }`. `viewer` (шаг 2): `{ role: manager \| staff, canSeeMoney, canManageAllNotes, canMerge, canDeleteGuestData }` (шаг 3: canMerge — руководитель; canDeleteGuestData — руководитель и карточка гостя). Шаг 3: `merged` и `suggestions` (у мастера — `[]`), `client.maskedPhone` (только руководителю, «+996 *** 3456») — см. «Склейка карточек». `notes` (шаг 2): заметки бизнеса о клиенте, «Важно» первыми, затем новые, до 200 — как в ответе `notes/create`. `timezone` — IANA бизнеса. `client`: key (канонический), kind, name, phone, email, firstVisitAt. `summary`: lastVisitAt, visits, noShows, cancellations, spent (null для мастера), favoriteStaffName, favoriteServiceName (чаще всего в «Выполнено», при равенстве — более поздний). `upcoming`: hold/confirmed с началом позже сейчас, по возрастанию, без пагинации. `history`: остальное по убыванию начала, страница historyLimit/historyOffset, `historyTotal` — всего. `packages`: активные пакеты этого бизнеса `{ id, planName (как продано, на языке запроса), remaining, total, validUntil (YYYY-MM-DD, последний день) }`; у гостя пусто. |
 | Визит | `{ bookingId, startAt, endAt, status (hold/confirmed/paid/cancelled/no_show; на экране «В ожидании / Подтверждено / Выполнено / Отменено / Не пришёл»), branchName, staffName, services (названия по языку запроса, порядок записи), amount (service_amount строки смены — цена визита после скидки; null без строки, экран пишет «—»; мастеру — только у его визитов, у чужих null и экран сумму не показывает), paidByPackage (строка «пакет», предоплаченная часть > 0 или неотменённое списание пакета), rating (reviews.rating), shiftNote (заметка строки смены) }` |
 | Ошибки | 400 validation (тело, формат ключа, `CLIENT_CARD_BAD_KEY`; экраны показывают «Клиент не найден»); 401; 403 не руководитель бизнеса и не мастер этого клиента; 404 ключ не клиент этого бизнеса (нет своих записей и пакетов, у гостя — записей) или член команды; 429; 500 без текста БД |
 
@@ -691,10 +691,67 @@ Manager-операции ниже используют manager wrapper. К ук�
 | Часть | Контракт |
 | --- | --- |
 | Вход | Строгий JSON `{ bizId: UUID, key: a:<uuid> \| p:+E.164, limit?: 1..100 (default 50), offset?: 0..100000 }` |
-| Успех | `{ ok: true, total, items: [{ action: note_created \| note_edited \| note_deleted \| card_anonymized, at, actorName, beforeBody, afterBody, beforePinned, afterPinned }] }`, новые первыми; у `card_anonymized` и обезличенных строк тексты null |
+| Успех | `{ ok: true, total, items: [{ action: note_created \| note_edited \| note_deleted \| card_anonymized \| card_merged \| card_unmerged \| guest_data_deleted, at, actorName, beforeBody, afterBody, beforePinned, afterPinned, otherKind, otherMaskedPhone }] }`, новые первыми, включая строки карточек, склеенных с этой; у `card_anonymized`, `guest_data_deleted` и обезличенных строк тексты и телефон null; `otherKind` (account/guest) и `otherMaskedPhone` — вторая карточка склейки/разъединения |
 | Ошибки | 400 validation, `CLIENT_CARD_BAD_KEY`; 401; 403 `CLIENT_CARD_FORBIDDEN` (только владелец, admin/manager, админ платформы — не мастер); 404 `CLIENT_CARD_NOT_FOUND`; 429; 500 |
 
 Источники: [route](../../apps/web/src/app/api/dashboard/clients/audit/route.ts), [HTTP](../../apps/web/src/lib/clientCard/clientCardHttp.ts), [service](../../apps/web/src/lib/clientCard/clientNotesService.ts), [SQL step 2](../../supabase/migrations/20261228100000_business_client_notes.sql).
+
+### Склейка карточек и удаление данных гостя (шаг 3)
+
+Руководитель бизнеса (владелец, admin/manager, админ платформы; мастер — никогда) склеивает **гостевую** карточку (`p:`) с другой карточкой — аккаунтом или другим гостем — и разъединяет её ([SQL step 3](../../supabase/migrations/20261228110000_business_client_merge.sql)). Два аккаунта не склеиваются, цепочек нет: источник не склеен и в него ничего не вклеено, цель не склеена; оба ключа ищутся в этом бизнесе. Склеенное — один клиент везде: в карточке корня — записи, визиты, деньги, заметки, «Важно» и оценки корня и всех вклеенных телефонов; в списке только корень (поиск по вклеенному телефону находит корень); вклеенный ключ открывает корень (`client.key` — ключ корня); мастер с записью на вклеенный телефон открывает корень; «Важно» записи вклеенного телефона — заметки корня. Новые заметки пишутся на корень; при разъединении источник забирает свои записи и заметки, написанные на нём до склейки. Склейка и разъединение пишут в журнал `card_merged` / `card_unmerged` на обе карточки (с видом и маской телефона второй).
+
+В ответе `card` руководителю: `merged: [{ key (p:… вклеенной карточки — для «Разъединить»), kind: guest, maskedPhone, mergedAt, mergedByName }]` и `suggestions` «Возможно, тот же клиент» — до 5 других корней с тем же нормализованным именем (регистр, лишние пробелы, «ё» = «е»; пустые имена и метки удалённых не сравниваются): `[{ key, kind, name, maskedPhone, visits, lastVisitAt }]`. Направление «Склеить» из подсказки: гость уходит в аккаунт (аккаунт + гость: source — гостевая карточка); из двух гостей подсказанная карточка вклеивается в открытую (source = подсказка, target = открытая). Подсказки, которые нельзя склеить (два аккаунта, источник с вклеенными), не показываются. Действия видны только при `viewer.canMerge` / `viewer.canDeleteGuestData`.
+
+Удаление данных гостя (по его просьбе; только корневая гостевая карточка; необратимо; подтверждение — последние 4 цифры телефона корня): в этом бизнесе для телефона корня и всех вклеенных — у записей имя заменяется меткой удалённого клиента (экраны пишут «Удалённый клиент»), телефон и e-mail стираются; у их отзывов стирается телефон автора (оценка и текст остаются); у билетов живой очереди стирается телефон; у строк смен этих записей — набранное имя (деньги и визиты остаются, закрытые смены тоже); заметки удаляются, карточки обезличиваются, в журнал — одна строка `guest_data_deleted` без текстов и телефона. Повтор для ключа, данных которого уже нет, отвечает нулями. Другие бизнесы не затрагиваются.
+
+### POST `/api/dashboard/clients/merge`
+
+<!-- api-contract: POST /api/dashboard/clients/merge -->
+
+| Часть | Контракт |
+| --- | --- |
+| Вход | Строгий JSON `{ bizId: UUID, sourceKey: a:<uuid> \| p:+E.164, targetKey: то же }`; источник-аккаунт с целью-гостем разворачивается (гость всегда уходит в другую карточку) |
+| Успех | `{ ok: true, rootKey }` — ключ карточки, которую открыть после склейки |
+| Ошибки | 400 validation, `CLIENT_CARD_BAD_KEY`; 401; 403 `CLIENT_MERGE_FORBIDDEN` (не руководитель бизнеса); 409 `CLIENT_MERGE_INVALID` с `details.reason`: `same_card` \| `account_pair` \| `source_merged` \| `source_has_children` \| `target_merged` \| `not_found`; 429; 500 без текста БД |
+
+Источники: [route](../../apps/web/src/app/api/dashboard/clients/merge/route.ts), [HTTP](../../apps/web/src/lib/clientCard/clientCardHttp.ts), [service](../../apps/web/src/lib/clientCard/clientMergeService.ts), [SQL step 3](../../supabase/migrations/20261228110000_business_client_merge.sql).
+
+### POST `/api/dashboard/clients/unmerge`
+
+<!-- api-contract: POST /api/dashboard/clients/unmerge -->
+
+| Часть | Контракт |
+| --- | --- |
+| Вход | Строгий JSON `{ bizId: UUID, key: p:+E.164 }` — ключ вклеенной карточки (`merged[].key`) |
+| Успех | `{ ok: true, rootKey }` — корень, из которого её вынули |
+| Ошибки | 400 validation, `CLIENT_CARD_BAD_KEY` (не гостевой ключ); 401; 403 `CLIENT_MERGE_FORBIDDEN`; 409 `CLIENT_MERGE_INVALID` (`details.reason: not_found` — карточка не склеена); 429; 500 |
+
+Источники: [route](../../apps/web/src/app/api/dashboard/clients/unmerge/route.ts), [HTTP](../../apps/web/src/lib/clientCard/clientCardHttp.ts), [service](../../apps/web/src/lib/clientCard/clientMergeService.ts), [SQL step 3](../../supabase/migrations/20261228110000_business_client_merge.sql).
+
+### POST `/api/dashboard/clients/delete-guest-data`
+
+<!-- api-contract: POST /api/dashboard/clients/delete-guest-data -->
+
+| Часть | Контракт |
+| --- | --- |
+| Вход | Строгий JSON `{ bizId: UUID, key: a:<uuid> \| p:+E.164, confirmLast4: 4 цифры (пробелы по краям обрезаются) }`; вклеенный ключ ведёт к корню, подтверждают цифры телефона корня |
+| Успех | `{ ok: true, bookings, reviews, queue, notes }` — сколько записей, отзывов, билетов очереди изменено и заметок удалено |
+| Ошибки | 400 validation; 400 `CLIENT_DELETE_CONFIRM_MISMATCH` (не 4 цифры или не совпадают); 401; 403 `CLIENT_CARD_FORBIDDEN` (не руководитель); 404 `CLIENT_CARD_NOT_FOUND`; 409 `CLIENT_DELETE_NOT_GUEST` (корень — аккаунт: его данные удаляются с аккаунтом); 429; 500 |
+
+Источники: [route](../../apps/web/src/app/api/dashboard/clients/delete-guest-data/route.ts), [HTTP](../../apps/web/src/lib/clientCard/clientCardHttp.ts), [service](../../apps/web/src/lib/clientCard/clientMergeService.ts), [SQL step 3](../../supabase/migrations/20261228110000_business_client_merge.sql).
+
+### POST `/api/dashboard/clients/lookup`
+
+<!-- api-contract: POST /api/dashboard/clients/lookup -->
+
+| Часть | Контракт |
+| --- | --- |
+| Вход | Строгий JSON `{ bizId: UUID, q: string ≤100 }`; меньше 2 символов после обрезки — пустой ответ без запроса к БД |
+| Поиск | Клиенты бизнеса — тот же поиск, что `POST /api/dashboard/clients` (имя, телефон в любом написании, e-mail; склеенные — корнем), до 20, по последнему визиту. Если `q` — полный телефон (9–15 цифр; `0XXX…` — киргизский) или e-mail, добавляется аккаунт платформы с этим **подтверждённым** контактом (`find_accounts_by_contact`), если его ещё нет в списке; команда бизнеса (мастера, владелец) не предлагается |
+| Успех | `{ ok: true, items: [{ key, kind, name, phone, email, visits, lastVisitAt, accountId, isClient }] }`. Клиент бизнеса: `isClient: true`, `key` — ключ карточки, `accountId` — из `a:`-ключа, у гостя null. Аккаунт, ещё не клиент бизнеса: `isClient: false`, `key: null` (карточки нет — «Открыть карточку» не показывать), `visits: 0`, из контактов — только набранный (он подтверждён: живая очередь принимает аккаунт с ним, 20261214090000) |
+| Ошибки | 400 validation; 401; 403 `CLIENT_CARD_FORBIDDEN` (не руководитель); 429; 500 |
+
+На ресепшене: гость заполняет имя и телефон новой записи, аккаунт — выбирается как клиент; в живой очереди аккаунт уходит с `client_id` и телефоном (иначе e-mail) из ответа. Источники: [route](../../apps/web/src/app/api/dashboard/clients/lookup/route.ts), [HTTP](../../apps/web/src/lib/clientCard/clientCardHttp.ts), [service](../../apps/web/src/lib/clientCard/clientMergeService.ts), [SQL step 3](../../supabase/migrations/20261228110000_business_client_merge.sql).
 ## Заявки на бизнес и роли
 
 ### GET `/api/business-applications`
