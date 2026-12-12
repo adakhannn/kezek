@@ -4,6 +4,8 @@ import { formatVisitDate, formatVisitWhen } from '@shared-client/visitFormat';
 import type { MobileI18nKey, Translate } from '../../../i18n';
 import { apiRequest } from '../../../lib/api';
 import { getApiErrorStatus } from '../../../lib/errors';
+import { localizedClientName } from '../../../utils/clientName';
+import { parseMergedCards, parseMergeSuggestions, type MergedCard, type MergeSuggestion } from './clientMerge';
 import { parseCardViewer, parseClientNotes, type CardViewer, type ClientNote } from './clientNotes';
 
 /*
@@ -84,6 +86,10 @@ export type ClientCard = {
     viewer: CardViewer;
     /** Step 2: the salon's notes, pinned first; null from a server without notes. */
     notes: ClientNote[] | null;
+    /** Step 3 (managers): guest cards merged into this one; empty for a master or an older server. */
+    merged: MergedCard[];
+    /** Step 3 (managers): «Возможно, тот же клиент». */
+    suggestions: MergeSuggestion[];
 };
 
 // ---------------------------------------------------------------------------------------------
@@ -190,6 +196,8 @@ export function parseClientCard(raw: unknown): ClientCard {
         }),
         viewer,
         notes: parseClientNotes(body.notes),
+        merged: viewer.role === 'manager' ? parseMergedCards(body.merged) : [],
+        suggestions: viewer.role === 'manager' ? parseMergeSuggestions(body.suggestions) : [],
     };
 }
 
@@ -272,7 +280,7 @@ export function clientKeyForRef(ref: string | undefined): string | null {
 // ---------------------------------------------------------------------------------------------
 
 export function clientDisplayName(name: string | null, t: Translate): string {
-    return name?.trim() || t('clientCard.noName');
+    return localizedClientName(name, t) ?? t('clientCard.noName');
 }
 
 /** «27 нояб.» in the business zone (the year only when it is not this year). */
