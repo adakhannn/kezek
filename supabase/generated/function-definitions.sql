@@ -6116,8 +6116,6 @@ declare
     v_reviews integer := 0;
     v_queue integer := 0;
     v_notes integer := 0;
-    v_shift_ids uuid[];
-    v_trigger text;
 begin
     if p_biz_id is null
        or not (coalesce(auth.role(), '') = 'service_role'
@@ -6144,6 +6142,11 @@ begin
     end if;
     if right(v_r.o_phone, 4) <> v_confirm then
         raise exception 'CLIENT_DELETE_CONFIRM_MISMATCH' using errcode = '22023';
+    end if;
+    -- Lead decision A: not while the guest (root or a merged phone) still has a visit ahead here; cancel it first.
+    if exists (select 1 from public.bookings b
+                where b.id = any (v_r.o_ids) and b.status in ('hold', 'confirmed') and b.start_at > now()) then
+        raise exception 'CLIENT_DELETE_HAS_UPCOMING' using errcode = 'P0001';
     end if;
 
     -- the journal row needs the root card
@@ -6174,36 +6177,40 @@ begin
      where e.biz_id = p_biz_id and e.client_phone_e164 = any (v_r.o_phones);
     get diagnostics v_queue = row_count;
 
-    -- Shift lines of those bookings keep their money and lose the typed name. A closed shift refuses item writes
-    -- (lock_shift_for_item_write) and every item write is logged with its names (log_shift_items): both row triggers
-    -- are switched off for this one update inside this transaction (the table lock keeps other writers out until the
-    -- commit); open shifts get their ledger revision bumped so a stale draft cannot write the name back.
-    select array_agg(distinct i.shift_id) into v_shift_ids
-      from public.staff_shift_items i
+    -- Unsent messages of those bookings (lead decision B): events not under a live worker lease lose their prepared
+    -- payloads (prune_booking_notifications' rule) and a queued one becomes obsolete. A sent event keeps its row (no
+    -- payload). An event a worker holds right now (lease <= 300 s) is left to finish; the 30-day prune removes it.
+    with ev as (
+        select o.id from public.booking_notification_outbox o
+         where o.booking_id = any (v_r.o_ids)
+           and o.payloads_pruned_at is null
+           and (o.status <> 'processing' or o.lease_until <= now())
+         for update skip locked
+    ), dropped as (
+        delete from public.booking_notification_deliveries d using ev where d.event_id = ev.id
+    )
+    update public.booking_notification_outbox o
+       set payloads_pruned_at = now(),
+           status = case when o.status in ('pending', 'processing') then 'obsolete' else o.status end,
+           completed_at = coalesce(o.completed_at, now()),
+           last_error_code = case when o.status in ('pending', 'processing') then 'client_data_deleted' else o.last_error_code end,
+           lease_token = null, lease_until = null
+      from ev where o.id = ev.id;
+    -- Review and return-reminder links of those bookings stop working (they would show the booking and invite a review
+    -- that can no longer be attributed). The opt-out lists stay: they are the person's own «do not contact» choice.
+    delete from public.review_request_tokens t where t.booking_id = any (v_r.o_ids);
+    delete from public.return_reminder_tokens t where t.booking_id = any (v_r.o_ids);
+
+    -- Shift lines of those bookings keep their money and lose the typed name, closed shifts included. The item
+    -- triggers honour a transaction-local flag naming this business (lock_shift_for_item_write lets exactly this
+    -- change through without the closed-shift check; log_shift_items_trigger logs it without the old name), so no
+    -- trigger is switched off and no table lock is taken. Open shifts get their ledger revision bumped by the lock
+    -- trigger so a stale draft cannot write the name back. Earlier finance log rows keep their text (accounting).
+    perform set_config('kezek.client_data_erasure', p_biz_id::text, true);
+    update public.staff_shift_items i
+       set client_name = v_marker
      where i.booking_id = any (v_r.o_ids) and i.client_name is distinct from v_marker;
-    if v_shift_ids is not null then
-        perform set_config('lock_timeout', '5s', true);
-        for v_trigger in
-            select t.tgname from pg_trigger t
-             where t.tgrelid = 'public.staff_shift_items'::regclass and not t.tgisinternal
-               and t.tgname in ('staff_shift_items_lock_parent', 'log_shift_items')
-        loop
-            execute format('alter table public.staff_shift_items disable trigger %I', v_trigger);
-        end loop;
-        update public.staff_shift_items i
-           set client_name = v_marker
-         where i.booking_id = any (v_r.o_ids) and i.client_name is distinct from v_marker;
-        for v_trigger in
-            select t.tgname from pg_trigger t
-             where t.tgrelid = 'public.staff_shift_items'::regclass and not t.tgisinternal
-               and t.tgname in ('staff_shift_items_lock_parent', 'log_shift_items')
-        loop
-            execute format('alter table public.staff_shift_items enable trigger %I', v_trigger);
-        end loop;
-        update public.staff_shifts s
-           set ledger_revision = s.ledger_revision
-         where s.id = any (v_shift_ids) and s.status = 'open';
-    end if;
+    perform set_config('kezek.client_data_erasure', '', true);
 
     -- the cards: notes deleted, journal texts and masked phones erased, phone and merge cleared
     delete from public.business_client_notes n where n.business_client_id = any (v_cards);
@@ -13044,6 +13051,20 @@ begin
     if tg_op='UPDATE' and new.shift_id is distinct from old.shift_id then
         raise exception using errcode='42501',message='SHIFT_ITEM_SCOPE';
     end if;
+    -- Client card step 3 (20261228110000): a guest's data deletion blanks the typed client name of the lines of that
+    -- guest's bookings, closed shifts too. Only inside business_client_delete_guest_data (the transaction-local flag
+    -- names the shift's business) and only that one change: every other column stays as it was.
+    if tg_op='UPDATE' and new.client_name='Удалённый пользователь'
+       and nullif(current_setting('kezek.client_data_erasure',true),'') is not null
+       and (to_jsonb(new)-'client_name')=(to_jsonb(old)-'client_name') then
+        select * into v_shift from public.staff_shifts where id=new.shift_id for update;
+        if found and v_shift.biz_id::text=current_setting('kezek.client_data_erasure',true) then
+            if v_shift.status='open' then
+                update public.staff_shifts set ledger_revision=ledger_revision where id=new.shift_id;
+            end if;
+            return new;
+        end if;
+    end if;
     v_shift_id:=case when tg_op='DELETE' then old.shift_id else new.shift_id end;
     select * into v_shift from public.staff_shifts where id=v_shift_id for update;
     if found then
@@ -13385,6 +13406,22 @@ begin
                 'service_amount', old.service_amount
             ), -- before_data
             null -- after_data
+        );
+    elsif tg_op = 'UPDATE' and new.client_name = 'Удалённый пользователь'
+          and current_setting('kezek.client_data_erasure', true) = v_shift_record.biz_id::text
+          and (to_jsonb(new) - 'client_name') = (to_jsonb(old) - 'client_name') then
+        -- Client card step 3: a guest's data deletion is logged without the name it removes.
+        perform public.log_finance_operation(
+            v_shift_record.staff_id,
+            v_shift_record.biz_id,
+            'item_update',
+            'Обновлена позиция смены: данные клиента удалены по его запросу',
+            'info',
+            v_shift_record.id,
+            v_shift_record.shift_date,
+            jsonb_build_object('item_id', new.id, 'booking_id', new.booking_id, 'client_data_erased', true),
+            jsonb_build_object('id', old.id, 'service_amount', old.service_amount),
+            jsonb_build_object('id', new.id, 'service_amount', new.service_amount)
         );
     elsif tg_op = 'UPDATE' then
         v_operation_type := 'item_update';

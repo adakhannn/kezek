@@ -90,7 +90,11 @@ export function ClientMergeSections({ bizId, card, timezone, onOpenKey, onDelete
         const result = await deleteClientGuestData({ bizId, key: card.client.key, confirmLast4: last4.trim() });
         setBusy(false);
         if (!result.ok) {
-            setDeleteError(result.error === 'mismatch' ? t('clients.delete.mismatch', 'Последние 4 цифры не совпадают.') : t('clients.delete.failed', 'Не удалось удалить данные. Попробуйте ещё раз.'));
+            setDeleteError(result.error === 'mismatch'
+                ? t('clients.delete.mismatch', 'Последние 4 цифры не совпадают.')
+                : result.error === 'hasUpcoming'
+                    ? t('clients.delete.hasUpcoming', 'У клиента есть предстоящие записи. Сначала отмените их.')
+                    : t('clients.delete.failed', 'Не удалось удалить данные. Попробуйте ещё раз.'));
             return;
         }
         setDeleting(false);

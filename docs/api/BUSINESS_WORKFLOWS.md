@@ -735,10 +735,10 @@ Manager-операции ниже используют manager wrapper. К ук�
 | Часть | Контракт |
 | --- | --- |
 | Вход | Строгий JSON `{ bizId: UUID, key: a:<uuid> \| p:+E.164, confirmLast4: 4 цифры (пробелы по краям обрезаются) }`; вклеенный ключ ведёт к корню, подтверждают цифры телефона корня |
-| Успех | `{ ok: true, bookings, reviews, queue, notes }` — сколько записей, отзывов, билетов очереди изменено и заметок удалено |
-| Ошибки | 400 validation; 400 `CLIENT_DELETE_CONFIRM_MISMATCH` (не 4 цифры или не совпадают); 401; 403 `CLIENT_CARD_FORBIDDEN` (не руководитель); 404 `CLIENT_CARD_NOT_FOUND`; 409 `CLIENT_DELETE_NOT_GUEST` (корень — аккаунт: его данные удаляются с аккаунтом); 429; 500 |
+| Успех | `{ ok: true, bookings, reviews, queue, notes }` — сколько записей, отзывов, билетов очереди изменено и заметок удалено. Кроме того (без счётчиков): у неотправленных уведомлений этих записей удаляются подготовленные тексты (событие в очереди — `obsolete`), удаляются ссылки на отзыв и на «пора вернуться». Остаются: журнал финансовых операций смен (бухгалтерская запись, прежний текст), списки «больше не присылать» (выбор самого человека) |
+| Ошибки | 400 validation; 400 `CLIENT_DELETE_CONFIRM_MISMATCH` (не 4 цифры или не совпадают); 401; 403 `CLIENT_CARD_FORBIDDEN` (не руководитель); 404 `CLIENT_CARD_NOT_FOUND`; 409 `CLIENT_DELETE_NOT_GUEST` (корень — аккаунт: его данные удаляются с аккаунтом); 409 `CLIENT_DELETE_HAS_UPCOMING` (у гостя — корня или вклеенного номера — есть предстоящая запись в этом бизнесе: в ожидании или подтверждена, начало в будущем; сначала отменить); 429; 500 |
 
-Источники: [route](../../apps/web/src/app/api/dashboard/clients/delete-guest-data/route.ts), [HTTP](../../apps/web/src/lib/clientCard/clientCardHttp.ts), [service](../../apps/web/src/lib/clientCard/clientMergeService.ts), [SQL step 3](../../supabase/migrations/20261228110000_business_client_merge.sql).
+Источники: [route](../../apps/web/src/app/api/dashboard/clients/delete-guest-data/route.ts), [HTTP](../../apps/web/src/lib/clientCard/clientCardHttp.ts), [service](../../apps/web/src/lib/clientCard/clientMergeService.ts), [SQL step 3](../../supabase/migrations/20261228110000_business_client_merge.sql), [строки смен](../../supabase/migrations/20261228105900_client_erasure_shift_triggers.sql).
 
 ### POST `/api/dashboard/clients/lookup`
 

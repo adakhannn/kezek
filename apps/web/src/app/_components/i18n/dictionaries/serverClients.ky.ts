@@ -19,6 +19,7 @@ export const serverClientsKy: Record<keyof typeof serverClientsRu, string> = {
     'server.clients.mergeFailed': 'Карточкаларды бириктирүү мүмкүн болгон жок. Кайра аракет кылыңыз.',
     'server.clients.unmergeFailed': 'Карточкаларды ажыратуу мүмкүн болгон жок. Кайра аракет кылыңыз.',
     'server.clients.deleteNotGuest': 'Аккаунту бар кардардын маалыматтары аккаунт менен кошо өчүрүлөт.',
+    'server.clients.deleteHasUpcoming': 'Кардардын алдыдагы жазылуулары бар. Адегенде аларды жокко чыгарып, анан маалыматтарды өчүрүңүз.',
     'server.clients.deleteConfirmMismatch': 'Номердин акыркы 4 цифрасы дал келбейт.',
     'server.clients.deleteFailed': 'Кардардын маалыматтарын өчүрүү мүмкүн болгон жок. Кайра аракет кылыңыз.',
     'server.clients.lookupFailed': 'Издөө ишке ашкан жок. Кайра аракет кылыңыз.',

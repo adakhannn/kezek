@@ -19,6 +19,7 @@ export const serverClientsEn: Record<keyof typeof serverClientsRu, string> = {
     'server.clients.mergeFailed': 'Could not merge the cards. Please try again.',
     'server.clients.unmergeFailed': 'Could not unmerge the cards. Please try again.',
     'server.clients.deleteNotGuest': 'The data of a client with an account is deleted together with the account.',
+    'server.clients.deleteHasUpcoming': 'The client has upcoming bookings. Cancel them first, then delete the data.',
     'server.clients.deleteConfirmMismatch': 'The last 4 digits of the number do not match.',
     'server.clients.deleteFailed': 'Could not delete the client\'s data. Please try again.',
     'server.clients.lookupFailed': 'The search failed. Please try again.',

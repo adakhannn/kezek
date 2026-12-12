@@ -143,6 +143,7 @@ export const clientsEn: Record<keyof typeof clientsRu, string> = {
     'clients.delete.confirmLabel': 'Last 4 digits of {phone}',
     'clients.delete.confirm': 'Delete for good',
     'clients.delete.mismatch': 'The last 4 digits do not match.',
+    'clients.delete.hasUpcoming': 'The client has upcoming bookings. Cancel them first.',
     'clients.delete.failed': 'Could not delete the data. Please try again.',
     'clients.delete.doneTitle': 'The client\'s data is deleted',
     'clients.delete.done': 'Bookings changed: {bookings}, reviews: {reviews}, queue tickets: {queue}. Notes deleted: {notes}.',

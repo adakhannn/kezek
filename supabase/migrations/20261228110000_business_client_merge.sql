@@ -11,7 +11,10 @@
 --   * a guest's data deletion (guest root cards only, irreversible, the last 4 digits of the phone confirm it) blanks
 --     the name/phone/e-mail of the bookings of the root phone and every merged phone in this business, the author
 --     phone of their reviews, the phone of walk-in queue tickets and the typed name of the shift lines of those
---     bookings, deletes the notes and anonymises the cards; money, visits and shift lines stay;
+--     bookings, deletes the notes and anonymises the cards; money, visits and shift lines stay. Refused while the guest
+--     has a visit ahead here (hold/confirmed, start_at > now). Unsent message payloads of those bookings are pruned and
+--     their review / return-reminder links deleted; finance operation logs keep their earlier text (accounting
+--     records), the review / return-reminder opt-out lists stay (the person's own «do not contact»);
 --   * a merge, an unmerge and a deletion are journaled (card_merged / card_unmerged on both cards with the other
 --     card's kind and masked phone; guest_data_deleted once, no texts, no phone).
 --
@@ -22,13 +25,14 @@
 -- Redefined (signatures kept, answers extended additively): business_clients_page, business_client_card,
 -- business_client_pinned, business_client_audit_page; private helpers client_card_resolve and client_card_access
 -- (dropped and recreated: two more out parameters), client_card_rows, client_card_anonymize,
--- client_card_forget_account, client_card_forget_lapsed_guests, client_card_audit_guard. finalize_due_account_deletions
+-- client_card_forget_account, client_card_forget_lapsed_guests, client_card_audit_guard. The shift line triggers are
+-- redefined by 20261228105900_client_erasure_shift_triggers.sql (flag kezek.client_data_erasure). finalize_due_account_deletions
 -- and anonymize_old_bookings_pii are NOT changed (they call the private helpers).
 -- New: business_client_merge, business_client_unmerge, business_client_delete_guest_data; private
 -- client_card_norm_name, client_card_mask_phone, client_card_actor_name, client_card_merged_guest.
 -- Errors: 42501 CLIENT_MERGE_FORBIDDEN / CLIENT_CARD_FORBIDDEN; P0001 CLIENT_MERGE_INVALID with the reason in DETAIL
 -- (same_card | account_pair | source_merged | source_has_children | target_merged | not_found); P0001
--- CLIENT_DELETE_NOT_GUEST; 22023 CLIENT_DELETE_CONFIRM_MISMATCH; 22023 CLIENT_CARD_BAD_KEY.
+-- CLIENT_DELETE_NOT_GUEST; P0001 CLIENT_DELETE_HAS_UPCOMING; 22023 CLIENT_DELETE_CONFIRM_MISMATCH; 22023 CLIENT_CARD_BAD_KEY.
 --
 -- Rollback (before any merge or deletion was made: merges are data, a deletion cannot be undone):
 --   1. drop function public.business_client_merge(uuid, text, text), public.business_client_unmerge(uuid, text),
@@ -47,7 +51,8 @@
 --   4. alter table public.business_clients drop constraint business_clients_merged_same_biz_fkey,
 --      business_clients_biz_id_id_key, business_clients_not_merged_into_self, business_clients_merge_fields,
 --      drop column merged_into_id, merged_at, merged_by;
---   5. restore reviews_author_check of 20261212090000 (fails while a review with an erased guest author exists).
+--   5. restore reviews_author_check of 20261212090000 (fails while a review with an erased guest author exists);
+--   6. roll back 20261228105900_client_erasure_shift_triggers.sql as its header says.
 begin;
 set local lock_timeout = '5s';
 
@@ -1374,7 +1379,9 @@ $$;
 -- Within this business, for the root phone and every phone merged into it: bookings lose name (the deleted-client
 -- marker), phone and e-mail; their reviews lose the author phone; walk-in tickets lose the phone; shift lines of
 -- those bookings lose the typed name (the same marker); notes are deleted; the cards are anonymised; one journal row
--- guest_data_deleted. p_confirm_last4: the last 4 digits of the root phone. Repeating it for a key whose data is gone
+-- guest_data_deleted; their unsent message payloads and review / return-reminder links go too. Refused with
+-- CLIENT_DELETE_HAS_UPCOMING while a booking of them is still ahead (hold/confirmed). p_confirm_last4: the last 4
+-- digits of the root phone. Repeating it for a key whose data is gone
 -- returns zeros. -> { bookings, reviews, queue, notes } (rows changed).
 create function public.business_client_delete_guest_data(p_biz_id uuid, p_key text, p_confirm_last4 text)
 returns jsonb
@@ -1394,8 +1401,6 @@ declare
     v_reviews integer := 0;
     v_queue integer := 0;
     v_notes integer := 0;
-    v_shift_ids uuid[];
-    v_trigger text;
 begin
     if p_biz_id is null
        or not (coalesce(auth.role(), '') = 'service_role'
@@ -1422,6 +1427,11 @@ begin
     end if;
     if right(v_r.o_phone, 4) <> v_confirm then
         raise exception 'CLIENT_DELETE_CONFIRM_MISMATCH' using errcode = '22023';
+    end if;
+    -- Lead decision A: not while the guest (root or a merged phone) still has a visit ahead here; cancel it first.
+    if exists (select 1 from public.bookings b
+                where b.id = any (v_r.o_ids) and b.status in ('hold', 'confirmed') and b.start_at > now()) then
+        raise exception 'CLIENT_DELETE_HAS_UPCOMING' using errcode = 'P0001';
     end if;
 
     -- the journal row needs the root card
@@ -1452,36 +1462,40 @@ begin
      where e.biz_id = p_biz_id and e.client_phone_e164 = any (v_r.o_phones);
     get diagnostics v_queue = row_count;
 
-    -- Shift lines of those bookings keep their money and lose the typed name. A closed shift refuses item writes
-    -- (lock_shift_for_item_write) and every item write is logged with its names (log_shift_items): both row triggers
-    -- are switched off for this one update inside this transaction (the table lock keeps other writers out until the
-    -- commit); open shifts get their ledger revision bumped so a stale draft cannot write the name back.
-    select array_agg(distinct i.shift_id) into v_shift_ids
-      from public.staff_shift_items i
+    -- Unsent messages of those bookings (lead decision B): events not under a live worker lease lose their prepared
+    -- payloads (prune_booking_notifications' rule) and a queued one becomes obsolete. A sent event keeps its row (no
+    -- payload). An event a worker holds right now (lease <= 300 s) is left to finish; the 30-day prune removes it.
+    with ev as (
+        select o.id from public.booking_notification_outbox o
+         where o.booking_id = any (v_r.o_ids)
+           and o.payloads_pruned_at is null
+           and (o.status <> 'processing' or o.lease_until <= now())
+         for update skip locked
+    ), dropped as (
+        delete from public.booking_notification_deliveries d using ev where d.event_id = ev.id
+    )
+    update public.booking_notification_outbox o
+       set payloads_pruned_at = now(),
+           status = case when o.status in ('pending', 'processing') then 'obsolete' else o.status end,
+           completed_at = coalesce(o.completed_at, now()),
+           last_error_code = case when o.status in ('pending', 'processing') then 'client_data_deleted' else o.last_error_code end,
+           lease_token = null, lease_until = null
+      from ev where o.id = ev.id;
+    -- Review and return-reminder links of those bookings stop working (they would show the booking and invite a review
+    -- that can no longer be attributed). The opt-out lists stay: they are the person's own «do not contact» choice.
+    delete from public.review_request_tokens t where t.booking_id = any (v_r.o_ids);
+    delete from public.return_reminder_tokens t where t.booking_id = any (v_r.o_ids);
+
+    -- Shift lines of those bookings keep their money and lose the typed name, closed shifts included. The item
+    -- triggers honour a transaction-local flag naming this business (lock_shift_for_item_write lets exactly this
+    -- change through without the closed-shift check; log_shift_items_trigger logs it without the old name), so no
+    -- trigger is switched off and no table lock is taken. Open shifts get their ledger revision bumped by the lock
+    -- trigger so a stale draft cannot write the name back. Earlier finance log rows keep their text (accounting).
+    perform set_config('kezek.client_data_erasure', p_biz_id::text, true);
+    update public.staff_shift_items i
+       set client_name = v_marker
      where i.booking_id = any (v_r.o_ids) and i.client_name is distinct from v_marker;
-    if v_shift_ids is not null then
-        perform set_config('lock_timeout', '5s', true);
-        for v_trigger in
-            select t.tgname from pg_trigger t
-             where t.tgrelid = 'public.staff_shift_items'::regclass and not t.tgisinternal
-               and t.tgname in ('staff_shift_items_lock_parent', 'log_shift_items')
-        loop
-            execute format('alter table public.staff_shift_items disable trigger %I', v_trigger);
-        end loop;
-        update public.staff_shift_items i
-           set client_name = v_marker
-         where i.booking_id = any (v_r.o_ids) and i.client_name is distinct from v_marker;
-        for v_trigger in
-            select t.tgname from pg_trigger t
-             where t.tgrelid = 'public.staff_shift_items'::regclass and not t.tgisinternal
-               and t.tgname in ('staff_shift_items_lock_parent', 'log_shift_items')
-        loop
-            execute format('alter table public.staff_shift_items enable trigger %I', v_trigger);
-        end loop;
-        update public.staff_shifts s
-           set ledger_revision = s.ledger_revision
-         where s.id = any (v_shift_ids) and s.status = 'open';
-    end if;
+    perform set_config('kezek.client_data_erasure', '', true);
 
     -- the cards: notes deleted, journal texts and masked phones erased, phone and merge cleared
     delete from public.business_client_notes n where n.business_client_id = any (v_cards);
@@ -1528,6 +1542,6 @@ comment on function public.business_client_merge(uuid, text, text) is
 comment on function public.business_client_unmerge(uuid, text) is
     'Client card step 3: unmerge a merged guest card; owner/admin/manager; journal card_unmerged on both. 20261228110000.';
 comment on function public.business_client_delete_guest_data(uuid, text, text) is
-    'Client card step 3: erase a guest''s contacts in the business (bookings, reviews, queue, shift line names), delete notes, anonymise cards; irreversible; owner/admin/manager; journal guest_data_deleted. 20261228110000.';
+    'Client card step 3: erase a guest''s contacts in the business (bookings, reviews, queue, shift line names, unsent message payloads, review/return links), delete notes, anonymise cards; refused while a visit is ahead; irreversible; owner/admin/manager; journal guest_data_deleted. 20261228110000.';
 
 commit;

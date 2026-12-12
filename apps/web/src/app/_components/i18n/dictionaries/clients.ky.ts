@@ -143,6 +143,7 @@ export const clientsKy: Record<keyof typeof clientsRu, string> = {
     'clients.delete.confirmLabel': '{phone} номеринин акыркы 4 цифрасы',
     'clients.delete.confirm': 'Биротоло өчүрүү',
     'clients.delete.mismatch': 'Акыркы 4 цифра дал келбейт.',
+    'clients.delete.hasUpcoming': 'Кардардын алдыдагы жазылуулары бар. Адегенде аларды жокко чыгарыңыз.',
     'clients.delete.failed': 'Маалыматтарды өчүрүү мүмкүн болгон жок. Кайра аракет кылыңыз.',
     'clients.delete.doneTitle': 'Кардардын маалыматтары өчүрүлдү',
     'clients.delete.done': 'Өзгөртүлгөн жазылуулар: {bookings}, пикирлер: {reviews}, кезек билеттери: {queue}. Өчүрүлгөн эскертмелер: {notes}.',

@@ -106,7 +106,7 @@ export async function fetchPinnedNotes(bizId: string, bookingIds: string[]): Pro
 }
 
 /** Why a step 3 action failed: `invalid` (CLIENT_MERGE_INVALID, with its reason), `mismatch` (the last 4 digits). */
-export type ClientMergeActionError = 'invalid' | 'mismatch' | 'notGuest' | 'forbidden' | 'notFound' | 'network';
+export type ClientMergeActionError = 'invalid' | 'mismatch' | 'notGuest' | 'hasUpcoming' | 'forbidden' | 'notFound' | 'network';
 export type ClientMergeActionResult<T> = { ok: true; data: T } | { ok: false; error: ClientMergeActionError; reason?: string };
 
 async function act<T>(url: string, body: unknown): Promise<ClientMergeActionResult<T>> {
@@ -123,6 +123,7 @@ async function act<T>(url: string, body: unknown): Promise<ClientMergeActionResu
         if (code === 'CLIENT_MERGE_INVALID') return { ok: false, error: 'invalid', reason: typeof json?.details?.reason === 'string' ? json.details.reason : undefined };
         if (code === 'CLIENT_DELETE_CONFIRM_MISMATCH') return { ok: false, error: 'mismatch' };
         if (code === 'CLIENT_DELETE_NOT_GUEST') return { ok: false, error: 'notGuest' };
+        if (code === 'CLIENT_DELETE_HAS_UPCOMING') return { ok: false, error: 'hasUpcoming' };
         if (res.status === 403) return { ok: false, error: 'forbidden' };
         if (res.status === 404) return { ok: false, error: 'notFound' };
         return { ok: false, error: 'network' };

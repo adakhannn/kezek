@@ -19,6 +19,7 @@ export const serverClientsRu = {
     'server.clients.mergeFailed': 'Не удалось склеить карточки. Попробуйте ещё раз.',
     'server.clients.unmergeFailed': 'Не удалось разъединить карточки. Попробуйте ещё раз.',
     'server.clients.deleteNotGuest': 'Данные клиента с аккаунтом удаляются вместе с аккаунтом.',
+    'server.clients.deleteHasUpcoming': 'У клиента есть предстоящие записи. Сначала отмените их, потом удалите данные.',
     'server.clients.deleteConfirmMismatch': 'Последние 4 цифры номера не совпадают.',
     'server.clients.deleteFailed': 'Не удалось удалить данные клиента. Попробуйте ещё раз.',
     'server.clients.lookupFailed': 'Поиск не удался. Попробуйте ещё раз.',

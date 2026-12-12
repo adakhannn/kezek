@@ -3932,7 +3932,7 @@
     },
     "public.business_client_delete_guest_data(uuid,text,text)": {
       "arguments": "p_biz_id uuid, p_key text, p_confirm_last4 text",
-      "body": "a33859b77e0cace5b14e9ea8ab095cde",
+      "body": "4e4a992739642a7a685bbfd6b33b2a25",
       "config": [
         "search_path=pg_catalog, public"
       ],
@@ -6640,7 +6640,7 @@
     },
     "public.lock_shift_for_item_write()": {
       "arguments": "",
-      "body": "d81cb133e8c6532e921f3717ec7cbebb",
+      "body": "f261db2f43b7717a601f75400f5e9e23",
       "config": [
         "search_path=pg_catalog, public"
       ],
@@ -6738,7 +6738,7 @@
     },
     "public.log_shift_items_trigger()": {
       "arguments": "",
-      "body": "e31721fe8780694ca350efbdc702d2be",
+      "body": "ceae8c8e3eba74d2cfadf0644c00c8b3",
       "config": [],
       "definer": false,
       "execute": {

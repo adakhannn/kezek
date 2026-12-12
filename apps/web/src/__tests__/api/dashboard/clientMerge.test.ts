@@ -132,6 +132,7 @@ describe('client merge routes', () => {
     test.each([
         ['CLIENT_DELETE_CONFIRM_MISMATCH', '22023', 400],
         ['CLIENT_DELETE_NOT_GUEST', 'P0001', 409],
+        ['CLIENT_DELETE_HAS_UPCOMING', 'P0001', 409],
         ['CLIENT_CARD_FORBIDDEN', '42501', 403],
         ['CLIENT_CARD_NOT_FOUND', 'P0002', 404],
     ])('delete-guest-data maps %s', async (code, sqlState, status) => {
@@ -162,8 +163,11 @@ describe('client merge routes', () => {
 
     test('lookup: an exact phone adds the platform account (not a client: key null) and leaves out the team', async () => {
         rpc.mockResolvedValue({ data: { total: 0, items: [] }, error: null });
-        const admin = adminMock({ staff: [{ user_id: STAFF_USER }], businesses: [{ owner_id: USER }], profiles: [{ id: OTHER, full_name: ' Нурлан ' }], bookings: [] },
-            [{ id: OTHER, email: 'hidden@example.test', phone: '996700111222', full_name: null }, { id: STAFF_USER }, { id: USER }]);
+        const ADMIN_ROLE = '123e4567-e89b-42d3-a456-426614174004';
+        const CLIENT_ROLE = '123e4567-e89b-42d3-a456-426614174005';
+        const admin = adminMock({ staff: [{ user_id: STAFF_USER }], businesses: [{ owner_id: USER }], profiles: [{ id: OTHER, full_name: ' Нурлан ' }], bookings: [],
+            user_roles: [{ user_id: ADMIN_ROLE, roles: { key: 'admin' } }, { user_id: OTHER, roles: { key: 'client' } }, { user_id: CLIENT_ROLE, roles: [{ key: 'client' }] }] },
+            [{ id: OTHER, email: 'hidden@example.test', phone: '996700111222', full_name: null }, { id: STAFF_USER }, { id: USER }, { id: ADMIN_ROLE }]);
         (getServiceClient as jest.Mock).mockReturnValue(admin);
         const res = await lookup({ bizId: BIZ, q: '0700 111 222' });
         expect(await res.json()).toEqual({ ok: true, items: [

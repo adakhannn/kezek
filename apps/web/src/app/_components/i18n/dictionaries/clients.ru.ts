@@ -142,6 +142,7 @@ export const clientsRu = {
     'clients.delete.confirmLabel': 'Последние 4 цифры номера {phone}',
     'clients.delete.confirm': 'Удалить навсегда',
     'clients.delete.mismatch': 'Последние 4 цифры не совпадают.',
+    'clients.delete.hasUpcoming': 'У клиента есть предстоящие записи. Сначала отмените их.',
     'clients.delete.failed': 'Не удалось удалить данные. Попробуйте ещё раз.',
     'clients.delete.doneTitle': 'Данные клиента удалены',
     'clients.delete.done': 'Изменено записей: {bookings}, отзывов: {reviews}, билетов очереди: {queue}. Удалено заметок: {notes}.',

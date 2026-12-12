@@ -30,6 +30,7 @@ export type ClientMergeErrorCode =
     | 'CLIENT_MERGE_FORBIDDEN'
     | 'CLIENT_MERGE_INVALID'
     | 'CLIENT_DELETE_NOT_GUEST'
+    | 'CLIENT_DELETE_HAS_UPCOMING'
     | 'CLIENT_DELETE_CONFIRM_MISMATCH'
     | 'CLIENT_CARD_FORBIDDEN'
     | 'CLIENT_CARD_NOT_FOUND'
@@ -50,6 +51,7 @@ const KNOWN: { code: ClientMergeErrorCode; status: ClientMergeFailure['status'];
     { code: 'CLIENT_MERGE_FORBIDDEN', status: 403, error: 'forbidden', message: m['server.clients.mergeForbidden'] },
     { code: 'CLIENT_MERGE_INVALID', status: 409, error: 'conflict', message: m['server.clients.mergeInvalid'] },
     { code: 'CLIENT_DELETE_NOT_GUEST', status: 409, error: 'conflict', message: m['server.clients.deleteNotGuest'] },
+    { code: 'CLIENT_DELETE_HAS_UPCOMING', status: 409, error: 'conflict', message: m['server.clients.deleteHasUpcoming'] },
     { code: 'CLIENT_DELETE_CONFIRM_MISMATCH', status: 400, error: 'validation', message: m['server.clients.deleteConfirmMismatch'] },
     { code: 'CLIENT_CARD_FORBIDDEN', status: 403, error: 'forbidden', message: m['server.clients.forbidden'] },
     { code: 'CLIENT_CARD_NOT_FOUND', status: 404, error: 'not_found', message: m['server.clients.notFound'] },
@@ -130,6 +132,8 @@ export async function deleteGuestData(
 // role, only after the page answered, i.e. for a manager of this business). Team members are never offered.
 // ---------------------------------------------------------------------------------------------------------------
 
+// The business's team (private.is_business_team_member): never offered as a client.
+const TEAM_ROLE_KEYS = new Set(['owner', 'admin', 'manager', 'staff']);
 const EMAIL_RE = /^[^\s@]+@[^\s@]+\.[^\s@]+$/;
 const PHONE_RE = /^\+?[\d\s().-]+$/;
 
@@ -203,16 +207,22 @@ export async function lookupBusinessClients(
     if (accounts.length === 0) return { ok: true, data: items };
 
     const ids = accounts.map((row) => row.id);
-    const [staff, business, profiles] = await Promise.all([
+    const [staff, business, profiles, roles] = await Promise.all([
         admin.from('staff').select('user_id').eq('biz_id', args.bizId).in('user_id', ids),
         admin.from('businesses').select('owner_id').eq('id', args.bizId),
         admin.from('profiles').select('id,full_name').in('id', ids),
+        admin.from('user_roles').select('user_id,roles(key)').eq('biz_id', args.bizId).in('user_id', ids),
     ]);
-    if (staff.error || business.error || profiles.error) {
-        return mergeFailure('BusinessClientLookup', staff.error ?? business.error ?? profiles.error, m['server.clients.lookupFailed']);
+    if (staff.error || business.error || profiles.error || roles.error) {
+        return mergeFailure('BusinessClientLookup', staff.error ?? business.error ?? profiles.error ?? roles.error, m['server.clients.lookupFailed']);
     }
+    const teamRole = (row: { roles?: unknown }) => {
+        const list = Array.isArray(row.roles) ? row.roles : [row.roles];
+        return list.some((role) => typeof role === 'object' && role !== null && TEAM_ROLE_KEYS.has(String((role as { key?: unknown }).key)));
+    };
     const team = new Set<string>([
         ...((staff.data ?? []) as { user_id?: unknown }[]).map((row) => row.user_id),
+        ...((roles.data ?? []) as { user_id?: unknown; roles?: unknown }[]).filter(teamRole).map((row) => row.user_id),
         ...((business.data ?? []) as { owner_id?: unknown }[]).map((row) => row.owner_id),
     ].filter((id): id is string => typeof id === 'string'));
     const names = new Map(((profiles.data ?? []) as { id?: unknown; full_name?: unknown }[])

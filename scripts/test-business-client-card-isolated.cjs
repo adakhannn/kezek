@@ -447,35 +447,60 @@ async function stepThree({ sql, as, page, R }) {
     await merge(G(2), G(1));
     const n5 = await note(manager, G(1), 'Перед удалением');
     const [openShift, closedShift] = [id(), id()];
-    await sql(`insert into public.staff_shifts values ('${openShift}', 'open', 5), ('${closedShift}', 'closed', 9);
+    const [future2, gone] = [id(), id()];
+    await sql(`insert into public.bookings(id, biz_id, branch_id, service_id, staff_id, client_name, client_phone, status, start_at, end_at) values
+            ('${future2}', '${bizA}', '${branchA}', '${haircut}', '${staffQ}', 'Нурлан', '${PH(2)}', 'confirmed', now() + interval '3 days', now() + interval '3 days 1 hour');
+        create trigger staff_shift_items_lock_parent before insert or update or delete on public.staff_shift_items
+            for each row execute function public.lock_shift_for_item_write();
+        create trigger log_shift_items after insert or delete or update on public.staff_shift_items
+            for each row execute function public.log_shift_items_trigger();
+        create trigger staff_shifts_revision_before_update before update on public.staff_shifts
+            for each row execute function public.bump_shift_ledger_revision();
+        insert into public.staff_shifts(id, status, ledger_revision, biz_id, staff_id, shift_date) values
+            ('${openShift}', 'open', 5, '${bizA}', '${staffQ}', (now() - interval '8 days')::date),
+            ('${closedShift}', 'open', 9, '${bizA}', '${staffP}', (now() - interval '20 days')::date);
+        insert into public.staff_shift_items(id, booking_id, service_amount, payment_method, shift_id, client_name) values
+            ('${gone}', '${B.g1a}', 1200, 'cash', '${closedShift}', 'Нурлан');
+        alter table public.staff_shift_items disable trigger staff_shift_items_lock_parent;
+        -- a line of a booking cancelled after it was entered: an ordinary write of it is refused (SHIFT_BOOKING_CANCELLED)
         insert into public.staff_shift_items(booking_id, service_amount, payment_method, shift_id, client_name) values
-            ('${B.g1a}', 1200, 'cash', '${closedShift}', 'Нурлан'), ('${B.g2a}', 800, 'cash', '${openShift}', 'Нурлан А.');
+            ('${B.g2a}', 800, 'cash', '${openShift}', 'Нурлан А.');
+        alter table public.staff_shift_items enable trigger staff_shift_items_lock_parent;
+        update public.bookings set status = 'cancelled' where id = '${B.g2a}';
+        update public.staff_shifts set status = 'closed' where id = '${closedShift}';
+        insert into public.booking_notification_outbox(id, booking_id, status, completed_at) values
+            (gen_random_uuid(), '${B.g1b}', 'pending', null), (gen_random_uuid(), '${B.g2a}', 'sent', now() - interval '1 day');
+        insert into public.booking_notification_deliveries(event_id, delivery_key, payload)
+            select o.id, 'whatsapp:' || o.status, jsonb_build_object('to', '${PH(1)}', 'text', 'Нурлан') from public.booking_notification_outbox o;
+        insert into public.booking_notification_outbox(booking_id, status, lease_token, lease_until) values ('${B.g1a}', 'processing', gen_random_uuid(), now() + interval '2 minutes');
+        insert into public.review_request_tokens values (repeat('a', 64), '${B.g1b}');
+        insert into public.return_reminder_tokens values (repeat('b', 64), '${B.g1b}'), (repeat('c', 64), '${B.c1}');
         insert into public.reviews(booking_id, client_id, guest_phone, rating, comment) values
             ('${B.g1b}', null, '${PH(1)}', 5, 'Отлично'), ('${B.g2a}', null, '${PH(2)}', 4, null);
         insert into public.walk_in_queue_entries(biz_id, booking_id, client_phone_e164) values
-            ('${bizA}', '${B.g1b}', '${PH(1)}'), ('${bizA}', '${B.g2a}', '${PH(2)}'), ('${bizC}', '${B.c1}', '${PH(1)}');
-        create schema test;
-        create function test.lock_closed_shift() returns trigger language plpgsql as $$
-        begin
-            if exists (select 1 from public.staff_shifts s where s.id = new.shift_id and s.status <> 'open') then
-                raise exception 'SHIFT_CLOSED';
-            end if;
-            return new;
-        end $$;
-        create trigger staff_shift_items_lock_parent before update on public.staff_shift_items
-            for each row execute function test.lock_closed_shift();
-        -- production bumps the ledger revision on every update of a shift (bump_shift_ledger_revision)
-        create function test.bump_revision() returns trigger language plpgsql as $$ begin new.ledger_revision := old.ledger_revision + 1; return new; end $$;
-        create trigger staff_shifts_revision_before_update before update on public.staff_shifts for each row execute function test.bump_revision();`);
-    await assert.rejects(sql(`update public.staff_shift_items set client_name = 'x' where booking_id = '${B.g1a}'`), /SHIFT_CLOSED/, 'the fixture refuses closed shifts');
+            ('${bizA}', '${B.g1b}', '${PH(1)}'), ('${bizA}', '${B.g2a}', '${PH(2)}'), ('${bizC}', '${B.c1}', '${PH(1)}');`);
+    await assert.rejects(sql(`update public.staff_shift_items set client_name = 'x' where booking_id = '${B.g1a}'`), /SHIFT_CLOSED/, 'a closed shift refuses item writes');
+    await assert.rejects(sql(`update public.staff_shift_items set note = 'x' where booking_id = '${B.g2a}'`), /SHIFT_BOOKING_CANCELLED/, 'a cancelled booking\'s line refuses ordinary writes');
+    await assert.rejects(sql(`select set_config('kezek.client_data_erasure', '${bizA}', false);
+        update public.staff_shift_items set client_name = 'Удалённый пользователь', service_amount = 0 where booking_id = '${B.g1a}'`), /SHIFT_CLOSED/,
+        'the flag lets only the name blanking through, nothing else');
+    await assert.rejects(sql(`select set_config('kezek.client_data_erasure', '${bizC}', false);
+        update public.staff_shift_items set client_name = 'Удалённый пользователь' where booking_id = '${B.g1a}'`), /SHIFT_CLOSED/,
+        'the flag of another business does not open this one\'s closed shift');
+    const logsBefore = await count(`select count(*) from public.staff_finance_operation_logs`);
     await assert.rejects(erase(G(1), '0001', masterP), /CLIENT_CARD_FORBIDDEN/);
     await assert.rejects(erase(G(1), '1234'), /CLIENT_DELETE_CONFIRM_MISMATCH/);
     await assert.rejects(erase(G(1), '01'), /CLIENT_DELETE_CONFIRM_MISMATCH/);
     await assert.rejects(erase(G(2), '0002'), /CLIENT_DELETE_CONFIRM_MISMATCH/, 'the root phone confirms, not the merged one');
     const notesBefore = await count(`select count(*) from public.business_client_notes n join public.business_clients c on c.id = n.business_client_id
         where c.phone_e164 in ('${PH(1)}', '${PH(2)}') and n.deleted_at is null`);
+    await assert.rejects(erase(G(1), '0001'), /CLIENT_DELETE_HAS_UPCOMING/, 'a visit ahead (on the merged phone) blocks the deletion');
+    assert.equal(await count(`select count(*) from public.bookings where id in ('${B.g1a}', '${B.g2a}') and client_phone is not null`), 2, 'nothing was changed');
+    await sql(`update public.bookings set status = 'cancelled' where id = '${future2}'`);
+    const revisions = () => sql(`select string_agg(ledger_revision::text, ',' order by status desc) from public.staff_shifts where id in ('${openShift}', '${closedShift}')`);
+    const [openRev, closedRev] = (await revisions()).split(',').map(Number);
     const erased = await erase(G(1), '0001');
-    assert.deepEqual(erased, { bookings: 4, reviews: 2, queue: 2, notes: notesBefore });
+    assert.deepEqual(erased, { bookings: 5, reviews: 2, queue: 2, notes: notesBefore }, 'the cancelled future booking is erased too');
     assert.ok(notesBefore >= 3, 'n2, afterNote and n5');
     assert.equal(await sql(`select string_agg(format('%s|%s|%s', client_name, client_phone is null, client_email is null), ',' order by id)
         from public.bookings where id in ('${B.g1a}', '${B.g1b}', '${B.g2a}', '${B.g2b}')`),
@@ -486,9 +511,20 @@ async function stepThree({ sql, as, page, R }) {
     assert.equal(await count(`select count(*) from public.walk_in_queue_entries where biz_id = '${bizC}' and client_phone_e164 = '${PH(1)}'`), 1, 'another business keeps its ticket');
     assert.equal(await sql(`select string_agg(format('%s|%s', client_name, service_amount), ',' order by service_amount)
         from public.staff_shift_items where booking_id in ('${B.g1a}', '${B.g2a}')`), 'Удалённый пользователь|800,Удалённый пользователь|1200', 'money stays, the name goes');
-    assert.equal(await sql(`select string_agg(ledger_revision::text, ',' order by status desc) from public.staff_shifts where id in ('${openShift}', '${closedShift}')`), '6,9',
-        'the open shift\'s ledger revision moves');
-    assert.equal(await sql(`select tgenabled from pg_trigger where tgname = 'staff_shift_items_lock_parent'`), 'O', 'the trigger is on again');
+    assert.equal(await revisions(), `${openRev + 1},${closedRev}`,
+        'the open shift\'s ledger revision moves, the closed one\'s does not');
+    assert.equal(await sql(`select string_agg(tgenabled::text, '' order by tgname) from pg_trigger where tgname in ('staff_shift_items_lock_parent', 'log_shift_items')`), 'OO', 'no trigger was switched off');
+    assert.equal(await sql(`select current_setting('kezek.client_data_erasure', true) is null or current_setting('kezek.client_data_erasure', true) = ''`), 't');
+    const erasureLogs = await sql(`select string_agg(format('%s|%s|%s', operation_type, metadata->>'client_data_erased', l.before_data ? 'client_name'), ',')
+        from public.staff_finance_operation_logs l where l.created_at >= now() - interval '1 minute' and metadata ? 'client_data_erased'`);
+    assert.equal(erasureLogs, 'item_update|true|f,item_update|true|f', 'both lines logged, without the old name');
+    assert.equal(await count(`select count(*) from public.staff_finance_operation_logs`) - logsBefore, 2);
+    assert.ok(!(await sql(`select coalesce(string_agg(l.message || l.metadata::text || coalesce(l.before_data::text, '') || coalesce(l.after_data::text, ''), ' '), '') from public.staff_finance_operation_logs l where metadata ? 'client_data_erased'`)).includes('Нурлан'));
+    assert.equal(await sql(`select string_agg(format('%s|%s|%s|%s', status, payloads_pruned_at is not null, coalesce(last_error_code, '-'), (select count(*) from public.booking_notification_deliveries d where d.event_id = o.id)), ',' order by status)
+        from public.booking_notification_outbox o`), 'obsolete|t|client_data_deleted|0,processing|f|-|0,sent|t|-|0',
+        'unsent payloads pruned, the queued event obsolete, a sent one keeps its status; a live lease is left to its worker');
+    assert.equal(await sql(`select (select count(*) from public.review_request_tokens) || '|' || (select string_agg(booking_id::text, ',') from public.return_reminder_tokens)`), `0|${B.c1}`,
+        'review and return links of those bookings go; another business keeps its link');
     assert.equal(await count(`select count(*) from public.business_client_notes where id in ('${n2.id}', '${afterNote.id}', '${n5.id}')`), 0);
     assert.equal(await count(`select count(*) from public.business_clients where biz_id = '${bizA}' and phone_e164 in ('${PH(1)}', '${PH(2)}')`), 0, 'cards anonymised');
     const deletedRows = await sql(`select string_agg(format('%s|%s|%s|%s', action, before_body is null, after_body is null, other_masked_phone is null), ',')
@@ -571,8 +607,20 @@ async function stepThree({ sql, as, page, R }) {
             create table public.staff_shift_items(id uuid primary key default gen_random_uuid(), booking_id uuid,
                 service_amount numeric not null default 0, discount_amount numeric not null default 0, package_amount numeric not null default 0,
                 tip_amount numeric not null default 0, consumables_amount numeric not null default 0, payment_method text not null default 'cash',
-                note text, created_at timestamptz default now(), shift_id uuid, client_name text);
-            create table public.staff_shifts(id uuid primary key, status text not null default 'open', ledger_revision bigint not null default 0);
+                note text, created_at timestamptz default now(), shift_id uuid, client_name text, service_name text);
+            create table public.staff_shifts(id uuid primary key, status text not null default 'open', ledger_revision bigint not null default 0,
+                biz_id uuid, staff_id uuid, shift_date date);
+            create table public.staff_finance_operation_logs(id uuid primary key default gen_random_uuid(), staff_id uuid not null, biz_id uuid not null,
+                shift_id uuid, shift_date date, operation_type text not null, log_level text not null default 'info', message text not null,
+                metadata jsonb, before_data jsonb, after_data jsonb, error_message text, error_stack text, ip_address inet, user_agent text,
+                created_at timestamptz not null default now());
+            create table public.booking_notification_outbox(id uuid primary key default gen_random_uuid(), booking_id uuid not null,
+                status text not null default 'pending', lease_token uuid, lease_until timestamptz, completed_at timestamptz,
+                last_error_code text, payloads_pruned_at timestamptz);
+            create table public.booking_notification_deliveries(event_id uuid not null references public.booking_notification_outbox(id) on delete cascade,
+                delivery_key text not null, payload jsonb not null, primary key (event_id, delivery_key));
+            create table public.review_request_tokens(token_hash text primary key, booking_id uuid not null);
+            create table public.return_reminder_tokens(token_hash text primary key, booking_id uuid not null);
             create table public.walk_in_queue_entries(id uuid primary key default gen_random_uuid(), biz_id uuid not null, booking_id uuid,
                 client_phone_e164 text check (client_phone_e164 is null or client_phone_e164 ~ '^\\+[1-9][0-9]{7,14}$'));
             create table public.visit_package_plans(id uuid primary key, biz_id uuid, name_ru text, name_ky text, name_en text, visit_count integer);
@@ -593,9 +641,20 @@ async function stepThree({ sql, as, page, R }) {
             'public.finance_is_platform_admin(uuid)',
             'public.finance_can_manage_business(uuid,uuid)',
             'public.finance_business_timezone(uuid)',
+            'public.log_finance_operation(uuid,uuid,text,text,text,uuid,date,jsonb,jsonb,jsonb,text,text,inet,text)',
+            'public.bump_shift_ledger_revision()',
+            // redefined by 20261228105900 (create or replace keeps this ACL, as in production)
+            'public.lock_shift_for_item_write()',
+            'public.log_shift_items_trigger()',
         ].map(liveFunctionSql).join('\n'));
+        // The rights of the shift writer are the finance suites' subject: here every caller passes.
+        await sql(`create function public.assert_finance_access(p_biz_id uuid, p_staff_id uuid default null, p_actor_id uuid default null)
+            returns void language plpgsql stable security definer set search_path to 'pg_catalog', 'public' as $$ begin null; end $$;
+            revoke all on function public.assert_finance_access(uuid, uuid, uuid) from public, anon, authenticated;
+            grant execute on function public.assert_finance_access(uuid, uuid, uuid) to service_role;`);
         await sql(read('20261228090000_business_client_card.sql'));
         await sql(read('20261228100000_business_client_notes.sql'));
+        await sql(read('20261228105900_client_erasure_shift_triggers.sql'));
         await sql(read('20261228110000_business_client_merge.sql'));
         // The two retention functions it redefines exist here first: give them their production ACL (20261110132000).
         await sql(`revoke all on function public.anonymize_old_bookings_pii(integer), public.finalize_due_account_deletions(integer) from public, anon, authenticated;
@@ -832,7 +891,9 @@ async function stepThree({ sql, as, page, R }) {
         await stepTwo({ sql, as, card, R, bookings: { c1, c2, cGuest, g1, cFuture } });
         await stepThree({ sql, as, page, R });
 
-        await assertLiveFunctions(sql, { suite: 'test-business-client-card-isolated.cjs' });
+        await assertLiveFunctions(sql, { suite: 'test-business-client-card-isolated.cjs', stubs: {
+            'public.assert_finance_access(uuid,uuid,uuid)': { reason: 'finance rights are covered by the finance suites; the shift line triggers only need it to pass', skip: ['body'] },
+        } });
         console.log(`business client card: ok (20k bookings / 4k clients: search + list ${elapsed} ms incl. docker exec)`);
     } finally {
         if (created) await docker(['rm', '--force', container]).catch(() => undefined);
