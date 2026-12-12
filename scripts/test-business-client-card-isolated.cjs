@@ -263,14 +263,24 @@ async function stepTwo({ sql, as, card, R, bookings: { c1, cGuest, g1 } }) {
     // ---------------------------------------------------------------- the 7-year job: lapsed guest cards
     const lapsed = await create(manager, 'p:+996700444555', 'Старый гость, формула 5/0', `p_booking_id => '${oldGuest}'`);
     const fresh = await create(manager, 'p:+996555123456', 'Айгерим: аллергии нет', 'p_pinned => true');
+    assert.deepEqual((await pinned(masterX, [mXHold])).items, [], 'no pins for a master on a hold booking: the card is closed to them too');
+    assert.deepEqual(Object.keys(pins(await pinned(manager, [mXHold]))), [mXHold], 'a manager sees them');
+    // An account removed by the platform admin (Auth delete, FK set null): its card keeps neither account nor phone.
+    const [orphan, orphanBooking] = [id(), id()];
+    await sql(`insert into auth.users(id) values ('${orphan}');
+        insert into public.bookings(id, biz_id, branch_id, service_id, staff_id, client_id, client_name, client_phone, status, start_at, end_at)
+        values ${row(orphanBooking, bizA, branchA, haircut, staffX, orphan, null, null, 'paid', -3)}`);
+    const orphanNote = await create(manager, `a:${orphan}`, 'Заметка об аккаунте, удалённом администратором');
+    await sql(`delete from auth.users where id = '${orphan}'`);
     await sql(`update public.bookings set start_at = now() - interval '3000 days', end_at = now() - interval '2999 days' where id = '${oldGuest}'`);
     assert.equal(await sql(`select public.anonymize_old_bookings_pii(2555) > 0`), 't');
     assert.equal(await count(`select count(*) from public.business_client_notes where id = '${lapsed.id}'`), 0, 'a guest with no booking left loses notes');
     assert.equal(await count(`select count(*) from public.business_client_notes where id = '${fresh.id}'`), 1, 'a guest with recent bookings keeps them');
+    assert.equal(await count(`select count(*) from public.business_client_notes where id = '${orphanNote.id}'`), 0, 'an orphaned account card loses its notes');
     assert.equal(await count(`select count(*) from public.business_client_audit a join public.business_clients c on c.id = a.business_client_id
-        where a.action = 'card_anonymized' and c.anonymized_at is not null and c.biz_id = '${bizA}'`), 3, 'guestOnly\'s two cards and the lapsed one');
+        where a.action = 'card_anonymized' and c.anonymized_at is not null and c.biz_id = '${bizA}'`), 4, 'guestOnly\'s two cards, the lapsed one and the orphan');
     assert.equal((await card(ACCOUNT)).notes.length, 3, 'account cards are not touched by the job');
-    console.log('PASS the 7-year job anonymises guest cards whose phone is on no booking any more');
+    console.log('PASS the 7-year job anonymises guest cards whose phone is on no booking any more and orphaned account cards');
 }
 
 

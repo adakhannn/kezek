@@ -569,7 +569,7 @@
     },
     "private.client_card_forget_lapsed_guests()": {
       "arguments": "",
-      "body": "a84e29ef138c50f74054aaf591132bae",
+      "body": "6094c939d8fedce2b64b3c7c89cee1ba",
       "config": [
         "search_path=pg_catalog, public"
       ],
@@ -3912,7 +3912,7 @@
     },
     "public.business_client_pinned(uuid,uuid[])": {
       "arguments": "p_biz_id uuid, p_booking_ids uuid[]",
-      "body": "7b651ae6199caea3959e5306fd037170",
+      "body": "09fa5f5896506b53179897546edcaae5",
       "config": [
         "search_path=pg_catalog, public"
       ],

@@ -9,7 +9,7 @@
 --   * an account deleting itself loses every note about it (the account's cards and the guest cards of its confirmed
 --     phone): notes are deleted, the cards anonymised, the journal keeps only the fact (card_anonymized, no texts);
 --   * guest cards whose phone is on no guest booking of the business any more (after the 7-year PII job) go the
---     same way.
+--     same way, and so do the cards of an account removed by the platform admin (no account and no phone left).
 --
 -- Data (closed: RLS on without policies, no grants to anon/authenticated; only the definer functions below):
 --   public.business_clients       the carrier of notes: one row per (business, account) or (business, guest phone),
@@ -418,7 +418,9 @@ begin
 end;
 $$;
 
--- After the 7-year PII job: a guest card whose phone is on no guest booking of its business any more.
+-- After the 7-year PII job: a guest card whose phone is on no guest booking of its business any more, and an orphaned
+-- account card: an account removed outside finalize_due_account_deletions (the platform admin's Auth delete) leaves its
+-- card with neither account (FK on delete set null) nor phone, so no card shows its notes again: they go too.
 create function private.client_card_forget_lapsed_guests()
 returns integer
 language sql
@@ -427,11 +429,11 @@ as $$
     select private.client_card_anonymize(array(
         select c.id from public.business_clients c
          where c.client_id is null
-           and c.phone_e164 is not null
            and c.anonymized_at is null
-           and not exists (select 1 from public.bookings b
-                            where b.biz_id = c.biz_id and b.client_id is null
-                              and public.normalize_booking_phone(b.client_phone) = c.phone_e164)));
+           and (c.phone_e164 is null
+                or not exists (select 1 from public.bookings b
+                                where b.biz_id = c.biz_id and b.client_id is null
+                                  and public.normalize_booking_phone(b.client_phone) = c.phone_e164))));
 $$;
 
 revoke all on function private.client_card_staff_ids(uuid, uuid) from public;
@@ -866,7 +868,8 @@ $$;
 -- ---------------------------------------------------------------------------------------------------------------
 
 -- The pinned notes of each booking's client (the key resolved as in step 1, with the confirmed-phone auto-link).
--- Manager: any booking of the business; staff: only bookings with their own staff cards (others silently left out);
+-- Manager: any booking of the business; staff: only bookings with their own staff cards in a status other than hold
+-- (others silently left out: a master never reads a pinned note of a client whose card they cannot open);
 -- bookings of other businesses are left out. Only bookings with at least one pinned note are returned.
 create function public.business_client_pinned(p_biz_id uuid, p_booking_ids uuid[])
 returns jsonb
@@ -899,7 +902,8 @@ begin
           from public.bookings b
          where b.id = any (p_booking_ids)
            and b.biz_id = p_biz_id
-           and (v_manager or b.staff_id = any (v_staff_ids))
+           -- a master: own bookings, not hold (the card's access rule: a hold alone opens nothing)
+           and (v_manager or (b.staff_id = any (v_staff_ids) and b.status <> 'hold'))
     ), guest_owner as (
         -- a guest phone that is the confirmed phone of an account that is a client here belongs to that account
         select distinct on (g.phone) g.phone, u.id as account_id

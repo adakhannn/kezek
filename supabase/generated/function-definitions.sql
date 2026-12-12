@@ -658,11 +658,11 @@ AS $function$
     select private.client_card_anonymize(array(
         select c.id from public.business_clients c
          where c.client_id is null
-           and c.phone_e164 is not null
            and c.anonymized_at is null
-           and not exists (select 1 from public.bookings b
-                            where b.biz_id = c.biz_id and b.client_id is null
-                              and public.normalize_booking_phone(b.client_phone) = c.phone_e164)));
+           and (c.phone_e164 is null
+                or not exists (select 1 from public.bookings b
+                                where b.biz_id = c.biz_id and b.client_id is null
+                                  and public.normalize_booking_phone(b.client_phone) = c.phone_e164))));
 $function$
 ;
 
@@ -6080,7 +6080,8 @@ begin
           from public.bookings b
          where b.id = any (p_booking_ids)
            and b.biz_id = p_biz_id
-           and (v_manager or b.staff_id = any (v_staff_ids))
+           -- a master: own bookings, not hold (the card's access rule: a hold alone opens nothing)
+           and (v_manager or (b.staff_id = any (v_staff_ids) and b.status <> 'hold'))
     ), guest_owner as (
         -- a guest phone that is the confirmed phone of an account that is a client here belongs to that account
         select distinct on (g.phone) g.phone, u.id as account_id
