@@ -32,7 +32,7 @@ export const dashboardKy = {
     'dashboard.nav.bookings': 'Брондоолор',
     'dashboard.nav.branches': 'Филиалдар',
     'dashboard.nav.finance': 'Каржы',
-    'dashboard.nav.analytics': 'Аналитика',
+    'dashboard.nav.analytics': 'Отчёттор',
     'dashboard.nav.home': 'Башкы',
     'dashboard.nav.services': 'Кызматтар',
     'dashboard.nav.settings': 'Жөндөөлөр',

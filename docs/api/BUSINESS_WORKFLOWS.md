@@ -150,9 +150,27 @@ Limiter normal/critical означает вызванный preset. С 2026-11-1
 
 Страница и маршрут используют один загрузчик, поэтому числа и чек-лист запуска в приложении и на сайте совпадают. Источники: [route](../../apps/web/src/app/api/dashboard/overview/route.ts), [loader](../../apps/web/src/lib/dashboardHomeData.ts), [checklist](../../apps/web/src/lib/launchChecklist.ts), [page](../../apps/web/src/app/dashboard/page.tsx).
 
+### GET `/api/dashboard/reports`
+
+<!-- api-contract: GET /api/dashboard/reports -->
+
+«Отчёты» владельца (с 2026-12-29, [REPORTS](../analytics/REPORTS.md)): сайт `/dashboard/analytics` и экран приложения. Считается на запрос из `bookings`, строк смен и карточек клиентов, в часовом поясе бизнеса, полуоткрытые границы дней, сегодня включительно; снимков и кэша нет.
+
+| Часть | Контракт |
+| --- | --- |
+| Доступ | Manager wrapper (владелец, админ или менеджер текущего бизнеса; cookie или Bearer приложения), как касса Finance; SQL `business_reports` (только service role) проверяет актора ещё раз. Мастер — 403; limiter отсутствует |
+| Query | `reportsQuerySchema`: `from`, `to` — `YYYY-MM-DD` дни бизнеса включительно, по умолчанию последние 30 дней по сегодня бизнеса (`to` = сегодня, `from` = `to` − 29); не больше 366 дней, `from <= to`; необязательные `branchId`, `staffId` (UUID), `locale` (`ru`/`ky`/`en`, язык названий услуг; по умолчанию язык запроса). Неизвестные ключи отбрасываются |
+| Успех | `data`: `{ period: { from, to, today, tz }, filters: { branchId, staffId }, locked, bookings, money, clients, services, staff, load }` — поля и смысл в [REPORTS](../analytics/REPORTS.md#ответ-api). Деньги — числа в сомах, до 2 знаков; доли — 0..1 до 4 знаков или `null` |
+| Тарифы | `readPlanAccess`: без `analytics_full` — `money`, `clients`, `services` = `null` и в `locked`; без `branch_analytics` — `staff`, `load` = `null`, `filters` в `locked`, `branchId`/`staffId` игнорируются (`filters` возвращает `null`). До запуска тарифов и если доступ не прочитан — ничего не закрыто (fail open, предупреждение в лог) |
+| Ошибки | 400 validation: формат, период длиннее 366 дней или `from > to`, филиал или мастер не этого бизнеса (никогда 500); 401/403 wrapper; 403 «Отчёты доступны владельцу, администратору и менеджеру бизнеса.»; 500 «Не удалось построить отчёт. Попробуйте ещё раз.» (текст БД только в логе) |
+
+Источники: [route](../../apps/web/src/app/api/dashboard/reports/route.ts), [HTTP](../../apps/web/src/lib/reports/reportsHttpService.ts), [service](../../apps/web/src/lib/reports/reportsService.ts), [SQL `business_reports`](../../supabase/migrations/20261229100000_business_reports.sql), [изолированный тест](../../scripts/test-business-reports-isolated.cjs).
+
 ### GET `/api/dashboard/analytics/overview`
 
 <!-- api-contract: GET /api/dashboard/analytics/overview -->
+
+**Устарел (2026-12-29):** сайт его больше не вызывает, оставлен для установленных сборок приложения; новые клиенты используют [`/api/dashboard/reports`](#get-apidashboardreports).
 
 | Часть | Контракт |
 | --- | --- |
@@ -167,6 +185,8 @@ Limiter normal/critical означает вызванный preset. С 2026-11-1
 ### GET `/api/dashboard/analytics/load`
 
 <!-- api-contract: GET /api/dashboard/analytics/load -->
+
+**Устарел (2026-12-29):** как overview — только для установленных сборок приложения.
 
 | Часть | Контракт |
 | --- | --- |

@@ -11,7 +11,7 @@
       "description": "Same origin. SDK consumers must configure their own approved base URL."
     }
   ],
-  "x-reviewed-source-sha256": "0140646a0b9e0b68dc62981aa69b84085e602b8b315b32b585cd21e9ec15651e",
+  "x-reviewed-source-sha256": "10b01eb64a3a455568777e6afbfe13036e846eb8ae6d69186929eb10c917a67e",
   "x-reviewed-sources": [
     "apps/web/src/app/api/quick-book-guest/route.ts",
     "apps/web/src/app/api/quick-hold/route.ts",
@@ -560,7 +560,7 @@
       }
     }
   },
-  "x-explicit-operation-count": 375,
+  "x-explicit-operation-count": 376,
   "x-reviewed-operation-count": 4,
   "paths": {
     "/.well-known/assetlinks.json": {
@@ -5512,6 +5512,25 @@
         },
         "x-next-route": "/api/dashboard/rankings",
         "x-source-file": "apps/web/src/app/api/dashboard/rankings/route.ts",
+        "x-manual-contract": "docs/api/BUSINESS_WORKFLOWS.md"
+      }
+    },
+    "/api/dashboard/reports": {
+      "get": {
+        "tags": [
+          "Inventory only"
+        ],
+        "summary": "Inventory only — see the source-reviewed manual contract",
+        "description": "Authentication, inputs, errors and side effects are described in docs/api/BUSINESS_WORKFLOWS.md. No typed contract is declared here; absence of a security declaration does not imply public access.",
+        "x-contract-status": "inventory-only",
+        "parameters": [],
+        "responses": {
+          "default": {
+            "description": "Unmodeled response. Consult the linked manual contract and source."
+          }
+        },
+        "x-next-route": "/api/dashboard/reports",
+        "x-source-file": "apps/web/src/app/api/dashboard/reports/route.ts",
         "x-manual-contract": "docs/api/BUSINESS_WORKFLOWS.md"
       }
     },

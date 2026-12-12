@@ -9,7 +9,6 @@ import { adminAnalyticsKy } from './adminAnalytics.ky';
 import { adminBillingKy } from './adminBilling.ky';
 import { adminCatalogKy } from './adminCatalog.ky';
 import { adminOpsKy } from './adminOps.ky';
-import { analyticsKy } from './analytics';
 import { apiDocsKy } from './apiDocs.ky';
 import { applicationHistoryKy } from './applicationHistory';
 import { authKy } from './auth.ky';
@@ -39,6 +38,7 @@ import { notificationsKy } from './notifications.ky';
 import { pricingKy } from './pricing.ky';
 import { promotionKy } from './promotion.ky';
 import { ratingsKy } from './ratings.ky';
+import { reportsKy } from './reports.ky';
 import { returnRemindersKy } from './returnReminders.ky';
 import { scheduleFormKy } from './scheduleForm';
 import { schedulingKy } from './scheduling';
@@ -60,7 +60,7 @@ export const ky: Translations = Object.assign(
     businessKy,
     headerKy,
     dashboardKy,
-    analyticsKy,
+    reportsKy,
     staffKy,
     schedulingKy,
     scheduleFormKy,

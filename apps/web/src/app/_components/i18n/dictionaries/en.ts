@@ -9,7 +9,6 @@ import { adminAnalyticsEn } from './adminAnalytics.en';
 import { adminBillingEn } from './adminBilling.en';
 import { adminCatalogEn } from './adminCatalog.en';
 import { adminOpsEn } from './adminOps.en';
-import { analyticsEn } from './analytics';
 import { apiDocsEn } from './apiDocs.en';
 import { applicationHistoryEn } from './applicationHistory';
 import { authEn } from './auth.en';
@@ -39,6 +38,7 @@ import { notificationsEn } from './notifications.en';
 import { pricingEn } from './pricing.en';
 import { promotionEn } from './promotion.en';
 import { ratingsEn } from './ratings.en';
+import { reportsEn } from './reports.en';
 import { returnRemindersEn } from './returnReminders.en';
 import { scheduleFormEn } from './scheduleForm';
 import { schedulingEn } from './scheduling';
@@ -60,7 +60,7 @@ export const en: Translations = Object.assign(
     businessEn,
     headerEn,
     dashboardEn,
-    analyticsEn,
+    reportsEn,
     staffEn,
     schedulingEn,
     scheduleFormEn,

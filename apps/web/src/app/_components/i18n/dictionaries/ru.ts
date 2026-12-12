@@ -9,7 +9,6 @@ import { adminAnalyticsRu } from './adminAnalytics.ru';
 import { adminBillingRu } from './adminBilling.ru';
 import { adminCatalogRu } from './adminCatalog.ru';
 import { adminOpsRu } from './adminOps.ru';
-import { analyticsRu } from './analytics';
 import { apiDocsRu } from './apiDocs.ru';
 import { applicationHistoryRu } from './applicationHistory';
 import { authRu } from './auth.ru';
@@ -39,6 +38,7 @@ import { notificationsRu } from './notifications.ru';
 import { pricingRu } from './pricing.ru';
 import { promotionRu } from './promotion.ru';
 import { ratingsRu } from './ratings.ru';
+import { reportsRu } from './reports.ru';
 import { returnRemindersRu } from './returnReminders.ru';
 import { scheduleFormRu } from './scheduleForm';
 import { schedulingRu } from './scheduling';
@@ -60,7 +60,7 @@ export const ru: Translations = Object.assign(
     businessRu,
     headerRu,
     dashboardRu,
-    analyticsRu,
+    reportsRu,
     staffRu,
     schedulingRu,
     scheduleFormRu,

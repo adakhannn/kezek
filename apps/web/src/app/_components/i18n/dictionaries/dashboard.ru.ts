@@ -37,7 +37,7 @@ export const dashboardRu = {
     'dashboard.nav.bookings': 'Записи',
     'dashboard.nav.branches': 'Филиалы',
     'dashboard.nav.finance': 'Финансы',
-    'dashboard.nav.analytics': 'Аналитика',
+    'dashboard.nav.analytics': 'Отчёты',
     'dashboard.nav.home': 'Главная',
     'dashboard.nav.services': 'Услуги',
     'dashboard.nav.settings': 'Настройки',

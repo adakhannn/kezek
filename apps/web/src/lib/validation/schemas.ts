@@ -248,6 +248,15 @@ export const usersSearchSchema = z.object({
     perPage: z.number().int().optional().default(50),
 }).strict();
 
+/** GET /api/dashboard/reports: an inclusive period of business days (default: the last 30 days), optional filters. */
+export const reportsQuerySchema = z.object({
+    from: dateStringSchema.optional(),
+    to: dateStringSchema.optional(),
+    branchId: uuidSchema.optional(),
+    staffId: uuidSchema.optional(),
+    locale: z.enum(['ru', 'ky', 'en']).optional(),
+});
+
 /** GET /api/dashboard/finance/cash-report: one business day (default: today), one branch or all. */
 export const cashReportQuerySchema = z.object({
     date: dateStringSchema.optional(),
