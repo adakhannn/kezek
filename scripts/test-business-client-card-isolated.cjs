@@ -88,7 +88,7 @@ async function stepTwo({ sql, as, card, R, bookings: { c1, cGuest, g1 } }) {
 
     // ---------------------------------------------------------------- the master's access
     const asMaster = await cardAs(masterX, ACCOUNT);
-    assert.deepEqual(asMaster.viewer, { role: 'staff', canSeeMoney: false, canManageAllNotes: false });
+    assert.deepEqual(asMaster.viewer, { role: 'staff', canSeeMoney: false, canManageAllNotes: false, canMerge: false, canDeleteGuestData: false });
     assert.equal(asMaster.summary.spent, null, 'a master sees no total');
     assert.equal(asMaster.history.find((v) => v.bookingId === mX1).amount, 1500, 'the master\'s own visit keeps its amount');
     assert.equal(asMaster.history.find((v) => v.bookingId === c1).amount, null, 'another master\'s visit hides it');
@@ -96,7 +96,7 @@ async function stepTwo({ sql, as, card, R, bookings: { c1, cGuest, g1 } }) {
     assert.ok(asMaster.upcoming.some((v) => v.bookingId === mY1), 'upcoming bookings with other masters too');
     assert.equal((await cardAs(masterX, 'p:+996700111222')).client.key, ACCOUNT, 'the auto-linked guest key opens the account for a master');
     const asManager = await card(ACCOUNT);
-    assert.deepEqual(asManager.viewer, { role: 'manager', canSeeMoney: true, canManageAllNotes: true });
+    assert.deepEqual(asManager.viewer, { role: 'manager', canSeeMoney: true, canManageAllNotes: true, canMerge: true, canDeleteGuestData: false });
     assert.equal(asManager.summary.spent, 10700, 'step 1 total plus the master\'s 1500 visit');
     assert.equal(asManager.history.find((v) => v.bookingId === c1).amount, 1000);
     for (const [who, key, why] of [
@@ -283,6 +283,248 @@ async function stepTwo({ sql, as, card, R, bookings: { c1, cGuest, g1 } }) {
     console.log('PASS the 7-year job anonymises guest cards whose phone is on no booking any more and orphaned account cards');
 }
 
+// ------------------------------------------------------------------------------------------------ step 3
+// 20261228110000: manual merge and unmerge, «возможно, тот же клиент», the guest's data deletion, the merge-aware
+// list / card / pins / master access, account deletion and the 7-year job with merged cards, another business.
+async function stepThree({ sql, as, page, R }) {
+    const lit = (v) => (v === null || v === undefined ? 'null' : `'${String(v).replace(/'/g, "''")}'`);
+    const rpc = async (who, call) => JSON.parse(await sql(`${as('authenticated', who)} select ${call}::text`));
+    const count = async (query) => Number(await sql(query));
+    const [bizC, branchC, managerC, masterP, masterQ, staffP, staffQ, staffC] = [id(), id(), id(), id(), id(), id(), id(), id()];
+    const [acc3, acc4] = [id(), id()];
+    const PH = (n) => `+9967010000${String(n).padStart(2, '0')}`;
+    const G = (n) => `p:${PH(n)}`;
+    const at = (day) => `date_trunc('day', now()) + interval '${day} days' + interval '12 hours'`;
+    const bookingIds = {};
+    const book = (tag, { biz = bizA, branch = branchA, service = haircut, staff = staffP, client = null, name = null, phone = null,
+        email = null, status = 'paid', day = -5 }) => {
+        const bid = id();
+        bookingIds[tag] = bid;
+        return `('${bid}', '${biz}', '${branch}', '${service}', '${staff}', ${lit(client)}, ${lit(name)}, ${lit(phone)}, ${lit(email)}, '${status}', ${at(day)}, ${at(day)} + interval '1 hour')`;
+    };
+    const rows = [
+        book('g1a', { name: 'Нурлан Асанов', phone: '0701 000 001', email: 'nurlan@example.test', day: -20 }),
+        book('g1b', { name: 'Нурлан Асанов', phone: PH(1), day: -10 }),
+        book('g2a', { name: 'нурлан   асанов', phone: PH(2), staff: staffQ, day: -8 }),
+        book('g2b', { name: 'Нурлан Асанов', phone: PH(2), staff: staffQ, status: 'no_show', day: -6 }),
+        book('g3a', { name: 'Нурлан Асанов', phone: PH(3), day: -7 }),
+        book('acc3', { client: acc3, day: -4 }),
+        book('acc4', { client: acc4, day: -3 }),
+        book('g4', { name: 'Алёна', phone: PH(4), day: -2 }),
+        book('g5', { name: '  алена ', phone: PH(5), day: -2 }),
+        book('del', { name: 'Удалённый пользователь', phone: PH(6), day: -2 }),
+        book('del2', { name: 'Удалённый пользователь', phone: PH(7), day: -2 }),
+        book('old6', { name: 'Старый Шесть', phone: PH(8), day: -3000 }),
+        book('root7', { name: 'Корень Семь', phone: PH(9), day: -1 }),
+        book('old8', { name: 'Старый корень', phone: PH(10), day: -3000 }),
+        book('kid9', { name: 'Свежий ребёнок', phone: PH(11), day: -1 }),
+        book('c1', { biz: bizC, branch: branchC, service: haircut, staff: staffC, name: 'Нурлан Асанов', phone: PH(1), day: -1 }),
+    ];
+    await sql(`insert into public.businesses values ('${bizC}', '${managerC}', 'Asia/Bishkek');
+        insert into public.branches values ('${branchC}', '${bizC}', 'C');
+        insert into public.staff values ('${staffP}', '${bizA}', 'Мастер Пэ', '${masterP}', null, true),
+            ('${staffQ}', '${bizA}', 'Мастер Кью', '${masterQ}', null, true), ('${staffC}', '${bizC}', 'Мастер Це', null, null, true);
+        insert into public.user_roles values ('${masterP}', '${R.staff}', '${bizA}'), ('${masterQ}', '${R.staff}', '${bizA}');
+        insert into auth.users values ('${acc3}', null, null, null, null, null), ('${acc4}', null, null, null, null, null);
+        insert into public.profiles values ('${acc3}', 'Нурлан Асанов', null), ('${acc4}', 'Нурлан  Асанов', null);
+        insert into public.bookings(id, biz_id, branch_id, service_id, staff_id, client_id, client_name, client_phone, client_email, status, start_at, end_at) values
+        ${rows.join(',\n')};`);
+    const B = bookingIds;
+    const card = (key, who = manager, biz = bizA) => rpc(who, `public.business_client_card('${biz}', '${key}')`);
+    const merge = (src, dst, who = manager, biz = bizA) => rpc(who, `public.business_client_merge('${biz}', ${lit(src)}, ${lit(dst)})`);
+    const unmerge = (key, who = manager) => rpc(who, `public.business_client_unmerge('${bizA}', ${lit(key)})`);
+    const erase = (key, last4, who = manager) => rpc(who, `public.business_client_delete_guest_data('${bizA}', ${lit(key)}, ${lit(last4)})`);
+    const note = (who, key, body, extra = '') =>
+        rpc(who, `public.business_client_note_create('${bizA}', '${key}', ${lit(body)}${extra ? `, ${extra}` : ''})`).then((r) => r.note);
+    const pinned = (who, ids) => rpc(who, `public.business_client_pinned('${bizA}', array[${ids.map((x) => `'${x}'`).join(', ')}]::uuid[])`);
+    const pins = (answer) => Object.fromEntries(answer.items.map((i) => [i.bookingId, i.notes.map((n) => n.body)]));
+    const list = async (search) => Object.fromEntries((await page(`p_search => ${lit(search)}, p_limit => 100`)).items.map((i) => [i.key, i]));
+    const invalid = (reason) => (error) => {
+        assert.match(error.message, /CLIENT_MERGE_INVALID/);
+        assert.match(error.message, new RegExp(`DETAIL:\\s+${reason}`), `reason ${reason}: ${error.message}`);
+        return true;
+    };
+
+    // ---------------------------------------------------------------- «возможно, тот же клиент» and the rights
+    const g1 = await card(G(1));
+    assert.deepEqual([g1.viewer.canMerge, g1.viewer.canDeleteGuestData], [true, true]);
+    assert.deepEqual(g1.merged, []);
+    const sugg = Object.fromEntries(g1.suggestions.map((s) => [s.key, s]));
+    assert.deepEqual(Object.keys(sugg).sort(), [G(2), G(3), `a:${acc3}`, `a:${acc4}`].sort(), 'same normalized name, this business only');
+    assert.deepEqual([sugg[G(2)].kind, sugg[G(2)].maskedPhone, sugg[G(2)].visits, sugg[G(2)].name], ['guest', '+996 *** 0002', 1, 'Нурлан Асанов']);
+    assert.equal(sugg[`a:${acc3}`].kind, 'account');
+    assert.ok(g1.suggestions.length <= 5);
+    const a3 = await card(`a:${acc3}`);
+    assert.deepEqual([a3.viewer.canMerge, a3.viewer.canDeleteGuestData], [true, false]);
+    assert.ok(!a3.suggestions.some((s) => s.kind === 'account'), 'two accounts are never suggested');
+    assert.deepEqual((await card(G(4))).suggestions.map((s) => s.key), [G(5)], '«ё» as «е», case and spaces');
+    assert.deepEqual((await card(G(6))).suggestions, [], 'the deleted-client marker never matches');
+    const byMaster = await card(G(1), masterP);
+    assert.deepEqual([byMaster.merged, byMaster.suggestions, byMaster.viewer.canMerge, byMaster.viewer.canDeleteGuestData], [[], [], false, false]);
+    console.log('PASS suggestions: same normalized name, no account pairs, no deleted markers; managers only');
+
+    // ---------------------------------------------------------------- merge rules
+    const n2 = await note(manager, G(2), 'Заметка второго номера до склейки');
+    await assert.rejects(card(G(1), masterQ), /CLIENT_CARD_FORBIDDEN/, 'master Q has no booking with guest 1 yet');
+    await assert.rejects(merge(G(2), G(1), masterP), /CLIENT_MERGE_FORBIDDEN/, 'masters never merge');
+    await assert.rejects(merge(G(2), G(1), managerC), /CLIENT_MERGE_FORBIDDEN/, 'another business');
+    await assert.rejects(merge(G(2), G(1), stranger), /CLIENT_MERGE_FORBIDDEN/);
+    await assert.rejects(merge(G(1), G(1)), invalid('same_card'));
+    await assert.rejects(merge(`a:${acc3}`, `a:${acc4}`), invalid('account_pair'));
+    await assert.rejects(merge('p:+996709999999', G(1)), invalid('not_found'));
+    await assert.rejects(merge(G(1), `a:${teamClient}`), invalid('not_found'), 'a team member is no client');
+    await assert.rejects(merge('x', G(1)), /CLIENT_CARD_BAD_KEY/);
+    const merged = await merge(G(2), G(1));
+    assert.deepEqual(merged, { rootKey: G(1) });
+    await assert.rejects(merge(G(2), G(3)), invalid('source_merged'));
+    await assert.rejects(merge(G(3), G(2)), invalid('target_merged'));
+    await assert.rejects(merge(G(1), `a:${acc3}`), invalid('source_has_children'));
+    await assert.rejects(merge(G(1), G(2), managerC, bizC), invalid('not_found'), 'keys resolve within the business');
+    console.log('PASS merge rules: every CLIENT_MERGE_INVALID reason, forbidden for masters and other businesses');
+
+    // ---------------------------------------------------------------- one client everywhere
+    let found = await list('Нурлан');
+    assert.equal(found[G(2)], undefined, 'the merged guest is not listed');
+    assert.deepEqual([found[G(1)].visits, found[G(1)].noShows, found[G(1)].kind], [2 + 1, 1, 'guest']);
+    assert.ok((await list('701000002'))[G(1)], 'the merged phone finds the root');
+    const root = await card(G(2));
+    assert.equal(root.client.key, G(1), 'a merged key opens the root');
+    assert.deepEqual(root.history.map((v) => v.bookingId).sort(), [B.g1a, B.g1b, B.g2a, B.g2b].sort());
+    assert.deepEqual(root.merged.map((m) => [m.key, m.kind, m.maskedPhone, m.mergedByName]), [[G(2), 'guest', '+996 *** 0002', 'Менеджер Мира']]);
+    assert.ok(root.notes.some((n) => n.id === n2.id), 'notes of the merged card show on the root');
+    assert.ok(!root.suggestions.some((s) => s.key === G(2)), 'no suggestion of a card already merged');
+    const afterNote = await note(manager, G(2), 'После склейки', 'p_pinned => true');
+    assert.equal(await sql(`select c.phone_e164 from public.business_client_notes n join public.business_clients c on c.id = n.business_client_id
+        where n.id = '${afterNote.id}'`), PH(1), 'a new note lands on the root');
+    assert.deepEqual(pins(await pinned(manager, [B.g2a, B.g1a]))[B.g2a], ['После склейки'], 'a merged phone\'s booking shows the root\'s pins');
+    const masterView = await card(G(1), masterQ);
+    assert.equal(masterView.viewer.role, 'staff', 'master Q opens the root through the merged phone\'s booking');
+    assert.deepEqual(Object.keys(pins(await pinned(masterQ, [B.g2a, B.g1a]))), [B.g2a]);
+    const journal = await rpc(manager, `public.business_client_audit_page('${bizA}', '${G(1)}', 100)`);
+    const merges = journal.items.filter((i) => i.action === 'card_merged');
+    assert.deepEqual(merges.map((i) => [i.otherKind, i.otherMaskedPhone, i.actorName]).sort(),
+        [['guest', '+996 *** 0001', 'Менеджер Мира'], ['guest', '+996 *** 0002', 'Менеджер Мира']]);
+    assert.ok(!JSON.stringify(journal).includes('701000002'), 'no phone in clear in the journal');
+    console.log('PASS merged: one list row, summed visits, merged key opens the root, notes/pins/master access through the merged phone, journal');
+
+    // ---------------------------------------------------------------- unmerge
+    await assert.rejects(unmerge(G(2), masterP), /CLIENT_MERGE_FORBIDDEN/);
+    assert.deepEqual(await unmerge(G(2)), { ok: true, rootKey: G(1) });
+    await assert.rejects(unmerge(G(2)), invalid('not_found'));
+    const alone = await card(G(2));
+    assert.equal(alone.client.key, G(2));
+    assert.deepEqual(alone.notes.map((n) => n.id), [n2.id], 'the note written before the merge goes back with it');
+    const rootAgain = await card(G(1));
+    assert.ok(rootAgain.notes.some((n) => n.id === afterNote.id) && !rootAgain.notes.some((n) => n.id === n2.id), 'the later note stays on the root');
+    assert.deepEqual(rootAgain.history.map((v) => v.bookingId).sort(), [B.g1a, B.g1b].sort());
+    found = await list('Нурлан');
+    assert.ok(found[G(2)] && found[G(1)].visits === 2);
+    await assert.rejects(card(G(1), masterQ), /CLIENT_CARD_FORBIDDEN/, 'master Q loses the access with the unmerge');
+    assert.equal((await rpc(manager, `public.business_client_audit_page('${bizA}', '${G(2)}', 100)`)).items.filter((i) => i.action === 'card_unmerged').length, 1);
+    console.log('PASS unmerge: the source stands alone with its bookings and its pre-merge notes; later notes stay on the root');
+
+    // ---------------------------------------------------------------- a guest into an account (turned around), account deletion
+    const n3 = await note(manager, G(3), 'Заметка гостя три');
+    assert.deepEqual(await merge(`a:${acc3}`, G(3)), { rootKey: `a:${acc3}` }, 'the guest always goes into the other card');
+    const accCard = await card(G(3));
+    assert.deepEqual([accCard.client.key, accCard.client.kind, accCard.viewer.canDeleteGuestData], [`a:${acc3}`, 'account', false]);
+    assert.ok(accCard.notes.some((n) => n.id === n3.id));
+    assert.equal((await list('Нурлан'))[`a:${acc3}`].visits, 2);
+    await assert.rejects(erase(`a:${acc3}`, '0000'), /CLIENT_DELETE_NOT_GUEST/);
+    await assert.rejects(erase(G(3), '0003'), /CLIENT_DELETE_NOT_GUEST/, 'a merged guest key resolves to the account');
+    const n4 = await note(manager, `a:${acc3}`, 'Заметка аккаунта три');
+    const cards3 = (await sql(`select string_agg(id::text, ',') from public.business_clients where client_id = '${acc3}' or phone_e164 = '${PH(3)}'`)).split(',');
+    await sql(`insert into public.account_deletion_requests(user_id, scheduled_for) values ('${acc3}', now() - interval '1 day');`);
+    assert.equal(await sql(`select public.finalize_due_account_deletions(10)`), '1');
+    assert.equal(await count(`select count(*) from public.business_client_notes where id in ('${n3.id}', '${n4.id}')`), 0, 'notes of the merged guest go too');
+    assert.equal(await sql(`select string_agg(format('%s|%s|%s', anonymized_at is not null, merged_into_id is null, phone_e164 is null), ',')
+        from public.business_clients where id in ('${cards3.join("','")}')`), 't|t|t,t|t|t');
+    console.log('PASS a guest merged into an account: account card, no guest deletion there; account deletion anonymises the merged guest card');
+
+    // ---------------------------------------------------------------- the guest's data deletion
+    await merge(G(2), G(1));
+    const n5 = await note(manager, G(1), 'Перед удалением');
+    const [openShift, closedShift] = [id(), id()];
+    await sql(`insert into public.staff_shifts values ('${openShift}', 'open', 5), ('${closedShift}', 'closed', 9);
+        insert into public.staff_shift_items(booking_id, service_amount, payment_method, shift_id, client_name) values
+            ('${B.g1a}', 1200, 'cash', '${closedShift}', 'Нурлан'), ('${B.g2a}', 800, 'cash', '${openShift}', 'Нурлан А.');
+        insert into public.reviews(booking_id, client_id, guest_phone, rating, comment) values
+            ('${B.g1b}', null, '${PH(1)}', 5, 'Отлично'), ('${B.g2a}', null, '${PH(2)}', 4, null);
+        insert into public.walk_in_queue_entries(biz_id, booking_id, client_phone_e164) values
+            ('${bizA}', '${B.g1b}', '${PH(1)}'), ('${bizA}', '${B.g2a}', '${PH(2)}'), ('${bizC}', '${B.c1}', '${PH(1)}');
+        create schema test;
+        create function test.lock_closed_shift() returns trigger language plpgsql as $$
+        begin
+            if exists (select 1 from public.staff_shifts s where s.id = new.shift_id and s.status <> 'open') then
+                raise exception 'SHIFT_CLOSED';
+            end if;
+            return new;
+        end $$;
+        create trigger staff_shift_items_lock_parent before update on public.staff_shift_items
+            for each row execute function test.lock_closed_shift();
+        -- production bumps the ledger revision on every update of a shift (bump_shift_ledger_revision)
+        create function test.bump_revision() returns trigger language plpgsql as $$ begin new.ledger_revision := old.ledger_revision + 1; return new; end $$;
+        create trigger staff_shifts_revision_before_update before update on public.staff_shifts for each row execute function test.bump_revision();`);
+    await assert.rejects(sql(`update public.staff_shift_items set client_name = 'x' where booking_id = '${B.g1a}'`), /SHIFT_CLOSED/, 'the fixture refuses closed shifts');
+    await assert.rejects(erase(G(1), '0001', masterP), /CLIENT_CARD_FORBIDDEN/);
+    await assert.rejects(erase(G(1), '1234'), /CLIENT_DELETE_BAD_CONFIRM/);
+    await assert.rejects(erase(G(1), '01'), /CLIENT_DELETE_BAD_CONFIRM/);
+    await assert.rejects(erase(G(2), '0002'), /CLIENT_DELETE_BAD_CONFIRM/, 'the root phone confirms, not the merged one');
+    const notesBefore = await count(`select count(*) from public.business_client_notes n join public.business_clients c on c.id = n.business_client_id
+        where c.phone_e164 in ('${PH(1)}', '${PH(2)}') and n.deleted_at is null`);
+    const erased = await erase(G(1), '0001');
+    assert.deepEqual(erased, { bookings: 4, reviews: 2, queue: 2, notes: notesBefore });
+    assert.ok(notesBefore >= 3, 'n2, afterNote and n5');
+    assert.equal(await sql(`select string_agg(format('%s|%s|%s', client_name, client_phone is null, client_email is null), ',' order by id)
+        from public.bookings where id in ('${B.g1a}', '${B.g1b}', '${B.g2a}', '${B.g2b}')`),
+        Array(4).fill('Удалённый пользователь|t|t').join(','));
+    assert.equal(await sql(`select string_agg(format('%s|%s|%s', guest_phone is null, rating, coalesce(comment, '-')), ',' order by rating)
+        from public.reviews where booking_id in ('${B.g1b}', '${B.g2a}')`), 't|4|-,t|5|Отлично', 'rating and comment stay');
+    assert.equal(await count(`select count(*) from public.walk_in_queue_entries where biz_id = '${bizA}' and client_phone_e164 is not null`), 0);
+    assert.equal(await count(`select count(*) from public.walk_in_queue_entries where biz_id = '${bizC}' and client_phone_e164 = '${PH(1)}'`), 1, 'another business keeps its ticket');
+    assert.equal(await sql(`select string_agg(format('%s|%s', client_name, service_amount), ',' order by service_amount)
+        from public.staff_shift_items where booking_id in ('${B.g1a}', '${B.g2a}')`), 'Удалённый пользователь|800,Удалённый пользователь|1200', 'money stays, the name goes');
+    assert.equal(await sql(`select string_agg(ledger_revision::text, ',' order by status desc) from public.staff_shifts where id in ('${openShift}', '${closedShift}')`), '6,9',
+        'the open shift\'s ledger revision moves');
+    assert.equal(await sql(`select tgenabled from pg_trigger where tgname = 'staff_shift_items_lock_parent'`), 'O', 'the trigger is on again');
+    assert.equal(await count(`select count(*) from public.business_client_notes where id in ('${n2.id}', '${afterNote.id}', '${n5.id}')`), 0);
+    assert.equal(await count(`select count(*) from public.business_clients where biz_id = '${bizA}' and phone_e164 in ('${PH(1)}', '${PH(2)}')`), 0, 'cards anonymised');
+    const deletedRows = await sql(`select string_agg(format('%s|%s|%s|%s', action, before_body is null, after_body is null, other_masked_phone is null), ',')
+        from public.business_client_audit where action = 'guest_data_deleted'`);
+    assert.equal(deletedRows, 'guest_data_deleted|t|t|t', 'one journal row, no texts, no phone');
+    assert.equal(await count(`select count(*) from public.business_client_audit a join public.business_clients c on c.id = a.business_client_id
+        where c.biz_id = '${bizA}' and c.anonymized_at is not null and (a.before_body is not null or a.after_body is not null or a.other_masked_phone is not null)`), 0);
+    await assert.rejects(card(G(1)), /CLIENT_CARD_NOT_FOUND/);
+    assert.deepEqual(await erase(G(1), '0001'), { bookings: 0, reviews: 0, queue: 0, notes: 0 }, 'repeating it is harmless');
+    assert.equal(await sql(`select client_name || '|' || client_phone from public.bookings where id = '${B.c1}'`), `Нурлан Асанов|${PH(1)}`, 'business C keeps its booking');
+    console.log('PASS guest data deletion: bookings, reviews (rating kept), queue, shift line names (closed shift too), notes, cards; idempotent; other business untouched');
+
+    // ---------------------------------------------------------------- the 7-year job with merged cards
+    await merge(G(8), G(9));
+    await merge(G(11), G(10));
+    await note(manager, G(9), 'Корень семь');
+    assert.equal(await sql(`select public.anonymize_old_bookings_pii(2555) >= 0`), 't');
+    assert.equal(await sql(`select format('%s|%s', anonymized_at is not null, merged_into_id is null) from public.business_clients c
+        where c.biz_id = '${bizA}' and c.anonymized_at is not null and exists (select 1 from public.business_client_audit a
+          where a.business_client_id = c.id and a.action = 'card_merged' and a.other_masked_phone is null and a.other_kind = 'guest')
+        order by c.anonymized_at desc limit 1`), 't|t', 'the merged card without bookings is unmerged and anonymised');
+    assert.equal((await card(G(9))).merged.length, 0, 'the root stands alone');
+    const root10 = await card(G(10));
+    assert.deepEqual([root10.client.key, root10.merged.map((m) => m.key)], [G(10), [G(11)]], 'a root whose own bookings aged out stays while a merged card has some');
+    console.log('PASS 7-year job: merged cards without bookings are unmerged and anonymised; a root with live merged bookings stays');
+
+    // ---------------------------------------------------------------- the list at 4k clients / 20k bookings with merges
+    const elapsed = Number(await sql(`${as('authenticated', manager)}
+        do $$ declare t timestamptz := clock_timestamp(); begin perform public.business_clients_page('${bizA}'); perform set_config('test.ms', (extract(epoch from clock_timestamp() - t) * 1000)::int::text, false); end $$;
+        select current_setting('test.ms');`));
+    assert.ok(elapsed < 1500, `the list took ${elapsed} ms`);
+    const cardStarted = Number(await sql(`${as('authenticated', manager)}
+        do $$ declare t timestamptz := clock_timestamp(); begin perform public.business_client_card('${bizA}', '${G(10)}'); perform set_config('test.ms', (extract(epoch from clock_timestamp() - t) * 1000)::int::text, false); end $$;
+        select current_setting('test.ms');`));
+    assert.ok(cardStarted < 1500, `the card took ${cardStarted} ms`);
+    console.log(`PASS timing at 4k clients / 20k bookings: list ${elapsed} ms, card with suggestions ${cardStarted} ms`);
+}
+
 
 (async () => {
     try {
@@ -327,14 +569,19 @@ async function stepTwo({ sql, as, card, R, bookings: { c1, cGuest, g1 } }) {
             create table public.staff_shift_items(id uuid primary key default gen_random_uuid(), booking_id uuid,
                 service_amount numeric not null default 0, discount_amount numeric not null default 0, package_amount numeric not null default 0,
                 tip_amount numeric not null default 0, consumables_amount numeric not null default 0, payment_method text not null default 'cash',
-                note text, created_at timestamptz default now());
+                note text, created_at timestamptz default now(), shift_id uuid, client_name text);
+            create table public.staff_shifts(id uuid primary key, status text not null default 'open', ledger_revision bigint not null default 0);
+            create table public.walk_in_queue_entries(id uuid primary key default gen_random_uuid(), biz_id uuid not null, booking_id uuid,
+                client_phone_e164 text check (client_phone_e164 is null or client_phone_e164 ~ '^\\+[1-9][0-9]{7,14}$'));
             create table public.visit_package_plans(id uuid primary key, biz_id uuid, name_ru text, name_ky text, name_en text, visit_count integer);
             create table public.client_visit_packages(id uuid primary key default gen_random_uuid(), client_id uuid, plan_id uuid,
                 remaining_visits integer, visits_total integer, valid_until date, sale_price numeric, refund_amount numeric,
                 cancelled_at timestamptz, plan_name_ru text, plan_name_ky text, plan_name_en text, client_name text,
                 purchased_at timestamptz default now());
             create table public.client_visit_package_uses(id uuid primary key default gen_random_uuid(), booking_id uuid, reverted_at timestamptz);
-            create table public.reviews(id uuid primary key default gen_random_uuid(), booking_id uuid, client_id uuid, rating smallint, created_at timestamptz default now());
+            create table public.reviews(id uuid primary key default gen_random_uuid(), booking_id uuid, client_id uuid, rating smallint, created_at timestamptz default now(),
+                comment text, guest_phone text,
+                constraint reviews_author_check check (client_id is not null or (guest_phone is not null and guest_phone ~ '^\\+[1-9][0-9]{7,14}$')));
             create table public.account_deletion_requests(user_id uuid primary key, status text not null default 'pending',
                 scheduled_for timestamptz not null default now(), completed_at timestamptz, updated_at timestamptz);
             create table public.user_current_business(user_id uuid primary key, biz_id uuid);
@@ -347,6 +594,7 @@ async function stepTwo({ sql, as, card, R, bookings: { c1, cGuest, g1 } }) {
         ].map(liveFunctionSql).join('\n'));
         await sql(read('20261228090000_business_client_card.sql'));
         await sql(read('20261228100000_business_client_notes.sql'));
+        await sql(read('20261228110000_business_client_merge.sql'));
         // The two retention functions it redefines exist here first: give them their production ACL (20261110132000).
         await sql(`revoke all on function public.anonymize_old_bookings_pii(integer), public.finalize_due_account_deletions(integer) from public, anon, authenticated;
             grant execute on function public.anonymize_old_bookings_pii(integer), public.finalize_due_account_deletions(integer) to service_role;`);
@@ -580,6 +828,7 @@ async function stepTwo({ sql, as, card, R, bookings: { c1, cGuest, g1 } }) {
         assert.ok(elapsed < 10000, `two list reads took ${elapsed} ms`);
 
         await stepTwo({ sql, as, card, R, bookings: { c1, c2, cGuest, g1, cFuture } });
+        await stepThree({ sql, as, page, R });
 
         await assertLiveFunctions(sql, { suite: 'test-business-client-card-isolated.cjs' });
         console.log(`business client card: ok (20k bookings / 4k clients: search + list ${elapsed} ms incl. docker exec)`);

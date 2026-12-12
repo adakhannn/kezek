@@ -528,7 +528,7 @@ $function$
 ;
 
 -- signature: private.client_card_access(uuid,text,boolean)
-CREATE OR REPLACE FUNCTION private.client_card_access(p_biz_id uuid, p_key text, p_manager_only boolean, OUT o_role text, OUT o_staff_ids uuid[], OUT o_account uuid, OUT o_phone text, OUT o_canonical text, OUT o_ids uuid[])
+CREATE OR REPLACE FUNCTION private.client_card_access(p_biz_id uuid, p_key text, p_manager_only boolean, OUT o_role text, OUT o_staff_ids uuid[], OUT o_account uuid, OUT o_phone text, OUT o_canonical text, OUT o_ids uuid[], OUT o_rows uuid[], OUT o_phones text[])
  RETURNS record
  LANGUAGE plpgsql
  STABLE
@@ -550,15 +550,15 @@ begin
     end if;
 
     if o_role = 'manager' then
-        select r.o_account, r.o_phone, r.o_canonical, r.o_ids
-          into o_account, o_phone, o_canonical, o_ids
+        select r.o_account, r.o_phone, r.o_canonical, r.o_ids, r.o_rows, r.o_phones
+          into o_account, o_phone, o_canonical, o_ids, o_rows, o_phones
           from private.client_card_resolve(p_biz_id, p_key) r;
         return;
     end if;
 
     begin
-        select r.o_account, r.o_phone, r.o_canonical, r.o_ids
-          into o_account, o_phone, o_canonical, o_ids
+        select r.o_account, r.o_phone, r.o_canonical, r.o_ids, r.o_rows, r.o_phones
+          into o_account, o_phone, o_canonical, o_ids, o_rows, o_phones
           from private.client_card_resolve(p_biz_id, p_key) r;
     exception when sqlstate 'P0002' then
         raise exception 'CLIENT_CARD_FORBIDDEN' using errcode = '42501';
@@ -568,6 +568,21 @@ begin
         raise exception 'CLIENT_CARD_FORBIDDEN' using errcode = '42501';
     end if;
 end;
+$function$
+;
+
+-- signature: private.client_card_actor_name(uuid,uuid)
+CREATE OR REPLACE FUNCTION private.client_card_actor_name(p_biz_id uuid, p_user_id uuid)
+ RETURNS text
+ LANGUAGE sql
+ STABLE
+ SET search_path TO 'pg_catalog', 'public'
+AS $function$
+    select coalesce(
+        (select nullif(btrim(s.full_name), '') from public.staff s
+          where s.biz_id = p_biz_id and s.user_id = p_user_id
+          order by coalesce(s.is_active, false) desc, s.id limit 1),
+        (select nullif(btrim(pr.full_name), '') from public.profiles pr where pr.id = p_user_id));
 $function$
 ;
 
@@ -588,10 +603,15 @@ begin
     end if;
     delete from public.business_client_notes n where n.business_client_id = any (v_ids);
     update public.business_client_audit a
-       set before_body = null, after_body = null
-     where a.business_client_id = any (v_ids) and (a.before_body is not null or a.after_body is not null);
+       set before_body = null, after_body = null, other_masked_phone = null
+     where a.business_client_id = any (v_ids)
+       and (a.before_body is not null or a.after_body is not null or a.other_masked_phone is not null);
     update public.business_clients c
-       set anonymized_at = now(), client_id = null, phone_e164 = null
+       set merged_into_id = null, merged_at = null, merged_by = null
+     where c.merged_into_id = any (v_ids) and not (c.id = any (v_ids));
+    update public.business_clients c
+       set anonymized_at = now(), client_id = null, phone_e164 = null,
+           merged_into_id = null, merged_at = null, merged_by = null
      where c.id = any (v_ids);
     insert into public.business_client_audit (biz_id, business_client_id, actor_user_id, action)
     select c.biz_id, c.id, null, 'card_anonymized'
@@ -610,13 +630,14 @@ CREATE OR REPLACE FUNCTION private.client_card_audit_guard()
 AS $function$
 begin
     if tg_op = 'UPDATE'
-       and new.before_body is null and new.after_body is null
+       and new.before_body is null and new.after_body is null and new.other_masked_phone is null
        and new.id = old.id and new.biz_id = old.biz_id and new.business_client_id = old.business_client_id
        and new.note_id is not distinct from old.note_id
        and new.actor_user_id is not distinct from old.actor_user_id
        and new.action = old.action
        and new.before_pinned is not distinct from old.before_pinned
        and new.after_pinned is not distinct from old.after_pinned
+       and new.other_kind is not distinct from old.other_kind
        and new.at = old.at then
         return new;
     end if;
@@ -641,10 +662,16 @@ begin
       from auth.users u
      where u.id = p_user_id and u.phone_confirmed_at is not null;
     return private.client_card_anonymize(array(
-        select c.id from public.business_clients c
-         where c.anonymized_at is null
-           and (c.client_id = p_user_id
-                or (v_phone is not null and c.client_id is null and c.phone_e164 = v_phone))));
+        with own as (
+            select c.id from public.business_clients c
+             where c.anonymized_at is null
+               and (c.client_id = p_user_id
+                    or (v_phone is not null and c.client_id is null and c.phone_e164 = v_phone))
+        )
+        select o.id from own o
+        union
+        select k.id from public.business_clients k
+         where k.anonymized_at is null and k.merged_into_id in (select o.id from own o)));
 end;
 $function$
 ;
@@ -660,9 +687,53 @@ AS $function$
          where c.client_id is null
            and c.anonymized_at is null
            and (c.phone_e164 is null
-                or not exists (select 1 from public.bookings b
-                                where b.biz_id = c.biz_id and b.client_id is null
-                                  and public.normalize_booking_phone(b.client_phone) = c.phone_e164))));
+                or (not exists (select 1 from public.bookings b
+                                 where b.biz_id = c.biz_id and b.client_id is null
+                                   and public.normalize_booking_phone(b.client_phone) = c.phone_e164)
+                    and not exists (select 1 from public.business_clients k
+                                     where k.merged_into_id = c.id and k.anonymized_at is null and k.phone_e164 is not null
+                                       and exists (select 1 from public.bookings b
+                                                    where b.biz_id = k.biz_id and b.client_id is null
+                                                      and public.normalize_booking_phone(b.client_phone) = k.phone_e164))))));
+$function$
+;
+
+-- signature: private.client_card_mask_phone(text)
+CREATE OR REPLACE FUNCTION private.client_card_mask_phone(p_phone text)
+ RETURNS text
+ LANGUAGE sql
+ IMMUTABLE
+ SET search_path TO 'pg_catalog'
+AS $function$
+    select case when p_phone is null or length(p_phone) < 5 then null
+                when p_phone like '+996%' then '+996 *** ' || right(p_phone, 4)
+                else '+*** ' || right(p_phone, 4) end;
+$function$
+;
+
+-- signature: private.client_card_merged_guest(uuid,text)
+CREATE OR REPLACE FUNCTION private.client_card_merged_guest(p_biz_id uuid, p_key text)
+ RETURNS boolean
+ LANGUAGE sql
+ STABLE
+ SET search_path TO 'pg_catalog', 'public'
+AS $function$
+    select btrim(coalesce(p_key, '')) ~ '^p:\+[1-9][0-9]{7,14}$'
+       and exists (select 1 from public.business_clients g
+                    where g.biz_id = p_biz_id and g.client_id is null and g.anonymized_at is null
+                      and g.phone_e164 = substr(btrim(p_key), 3) and g.merged_into_id is not null);
+$function$
+;
+
+-- signature: private.client_card_norm_name(text)
+CREATE OR REPLACE FUNCTION private.client_card_norm_name(p_name text)
+ RETURNS text
+ LANGUAGE sql
+ IMMUTABLE
+ SET search_path TO 'pg_catalog'
+AS $function$
+    select case when x.n = '' or x.n in ('удаленный пользователь', 'удаленный клиент', 'anonymized') then null else x.n end
+      from (select lower(btrim(regexp_replace(translate(coalesce(p_name, ''), 'ёЁ', 'еЕ'), '\s+', ' ', 'g'))) as n) x;
 $function$
 ;
 
@@ -691,7 +762,7 @@ $function$
 ;
 
 -- signature: private.client_card_resolve(uuid,text)
-CREATE OR REPLACE FUNCTION private.client_card_resolve(p_biz_id uuid, p_key text, OUT o_account uuid, OUT o_phone text, OUT o_canonical text, OUT o_ids uuid[])
+CREATE OR REPLACE FUNCTION private.client_card_resolve(p_biz_id uuid, p_key text, OUT o_account uuid, OUT o_phone text, OUT o_canonical text, OUT o_ids uuid[], OUT o_rows uuid[], OUT o_phones text[])
  RETURNS record
  LANGUAGE plpgsql
  STABLE
@@ -699,28 +770,46 @@ CREATE OR REPLACE FUNCTION private.client_card_resolve(p_biz_id uuid, p_key text
 AS $function$
 declare
     v_key text := btrim(coalesce(p_key, ''));
+    v_root_account uuid;
+    v_root_phone text;
 begin
     if v_key ~* '^a:[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$' then
         o_account := substr(v_key, 3)::uuid;
         if not exists (select 1 from public.bookings b where b.biz_id = p_biz_id and b.client_id = o_account)
            and not exists (select 1 from public.client_visit_packages cvp
                              join public.visit_package_plans pl on pl.id = cvp.plan_id
-                            where cvp.client_id = o_account and pl.biz_id = p_biz_id) then
+                            where cvp.client_id = o_account and pl.biz_id = p_biz_id)
+           and not exists (select 1 from public.business_clients c
+                             join public.business_clients k on k.merged_into_id = c.id and k.anonymized_at is null
+                            where c.biz_id = p_biz_id and c.client_id = o_account and c.anonymized_at is null) then
             raise exception 'CLIENT_CARD_NOT_FOUND' using errcode = 'P0002';
         end if;
     elsif v_key ~ '^p:\+[1-9][0-9]{7,14}$' and public.normalize_booking_phone(substr(v_key, 3)) = substr(v_key, 3) then
         o_phone := substr(v_key, 3);
-        select u.id into o_account
-          from auth.users u
-         where u.phone in (substr(o_phone, 2), o_phone)
-           and u.phone_confirmed_at is not null
-           and u.deleted_at is null
-           and (exists (select 1 from public.bookings b where b.biz_id = p_biz_id and b.client_id = u.id)
-                or exists (select 1 from public.client_visit_packages cvp
-                             join public.visit_package_plans pl on pl.id = cvp.plan_id
-                            where cvp.client_id = u.id and pl.biz_id = p_biz_id))
-         order by u.id
-         limit 1;
+        select r.client_id, r.phone_e164 into v_root_account, v_root_phone
+          from public.business_clients g
+          join public.business_clients r on r.id = g.merged_into_id
+         where g.biz_id = p_biz_id and g.client_id is null and g.anonymized_at is null and g.phone_e164 = o_phone;
+        if found then
+            o_account := v_root_account;
+            if v_root_account is null then
+                o_phone := v_root_phone;
+            end if;
+        end if;
+        if o_account is null then
+            -- A guest phone that is the confirmed phone of an account that is a client here belongs to that account.
+            select u.id into o_account
+              from auth.users u
+             where u.phone in (substr(o_phone, 2), o_phone)
+               and u.phone_confirmed_at is not null
+               and u.deleted_at is null
+               and (exists (select 1 from public.bookings b where b.biz_id = p_biz_id and b.client_id = u.id)
+                    or exists (select 1 from public.client_visit_packages cvp
+                                 join public.visit_package_plans pl on pl.id = cvp.plan_id
+                                where cvp.client_id = u.id and pl.biz_id = p_biz_id))
+             order by u.id
+             limit 1;
+        end if;
     else
         raise exception 'CLIENT_CARD_BAD_KEY' using errcode = '22023';
     end if;
@@ -739,13 +828,24 @@ begin
         o_canonical := 'p:' || o_phone;
     end if;
 
+    o_rows := private.client_card_rows(p_biz_id, o_account, o_phone);
+    select coalesce(array_agg(distinct x.phone), '{}'::text[]) into o_phones
+      from (select o_phone as phone
+             where o_phone is not null
+               and not exists (select 1 from public.business_clients g
+                                where g.biz_id = p_biz_id and g.client_id is null and g.anonymized_at is null
+                                  and g.phone_e164 = o_phone and g.merged_into_id is not null)
+            union
+            select c.phone_e164 from public.business_clients c
+             where c.id = any (o_rows) and c.merged_into_id is not null and c.phone_e164 is not null) x;
+
     select array_agg(x.id) into o_ids
       from (select b.id from public.bookings b
              where o_account is not null and b.biz_id = p_biz_id and b.client_id = o_account
             union all
             select b.id from public.bookings b
-             where o_phone is not null and b.biz_id = p_biz_id and b.client_id is null
-               and public.normalize_booking_phone(b.client_phone) = o_phone) x;
+             where cardinality(o_phones) > 0 and b.biz_id = p_biz_id and b.client_id is null
+               and public.normalize_booking_phone(b.client_phone) = any (o_phones)) x;
 
     if o_ids is null and o_account is null then
         raise exception 'CLIENT_CARD_NOT_FOUND' using errcode = 'P0002';
@@ -782,12 +882,21 @@ CREATE OR REPLACE FUNCTION private.client_card_rows(p_biz_id uuid, p_account uui
  STABLE
  SET search_path TO 'pg_catalog', 'public'
 AS $function$
-    select coalesce(array_agg(c.id order by c.created_at, c.id), '{}'::uuid[])
-      from public.business_clients c
-     where c.biz_id = p_biz_id
-       and c.anonymized_at is null
-       and ((p_account is not null and c.client_id = p_account)
-            or (p_phone is not null and c.client_id is null and c.phone_e164 = p_phone));
+    with root as (
+        select c.id, c.created_at
+          from public.business_clients c
+         where c.biz_id = p_biz_id
+           and c.anonymized_at is null
+           and c.merged_into_id is null
+           and ((p_account is not null and c.client_id = p_account)
+                or (p_phone is not null and c.client_id is null and c.phone_e164 = p_phone))
+    )
+    select coalesce(array_agg(x.id order by x.ord, x.created_at, x.id), '{}'::uuid[])
+      from (select r.id, 0 as ord, r.created_at from root r
+            union all
+            select k.id, 1, k.created_at
+              from public.business_clients k
+             where k.merged_into_id in (select r.id from root r) and k.anonymized_at is null) x;
 $function$
 ;
 
@@ -5610,16 +5719,11 @@ AS $function$
 declare
     v_limit integer := least(greatest(coalesce(p_limit, 50), 1), 100);
     v_offset integer := least(greatest(coalesce(p_offset, 0), 0), 100000);
-    v_account uuid;
-    v_phone text;
     v_rows uuid[];
     v_total integer;
     v_items jsonb;
 begin
-    select a.o_account, a.o_phone
-      into v_account, v_phone
-      from private.client_card_access(p_biz_id, p_key, true) a;
-    v_rows := private.client_card_rows(p_biz_id, v_account, v_phone);
+    select a.o_rows into v_rows from private.client_card_access(p_biz_id, p_key, true) a;
 
     select count(*)::integer into v_total
       from public.business_client_audit a
@@ -5628,15 +5732,13 @@ begin
     select coalesce(jsonb_agg(jsonb_build_object(
                'action', x.action,
                'at', x.at,
-               'actorName', coalesce(
-                   (select nullif(btrim(s.full_name), '') from public.staff s
-                     where s.biz_id = p_biz_id and s.user_id = x.actor_user_id
-                     order by coalesce(s.is_active, false) desc, s.id limit 1),
-                   (select nullif(btrim(pr.full_name), '') from public.profiles pr where pr.id = x.actor_user_id)),
+               'actorName', private.client_card_actor_name(p_biz_id, x.actor_user_id),
                'beforeBody', x.before_body,
                'afterBody', x.after_body,
                'beforePinned', x.before_pinned,
-               'afterPinned', x.after_pinned)
+               'afterPinned', x.after_pinned,
+               'otherKind', x.other_kind,
+               'otherMaskedPhone', x.other_masked_phone)
                order by x.at desc, x.id desc), '[]'::jsonb)
       into v_items
       from (select a.*
@@ -5674,6 +5776,7 @@ declare
     v_profile_name text;
     v_package_name text;
     v_ids uuid[];
+    v_rows uuid[];
     v_canonical text;
     v_line_spent numeric;
     v_package_spent numeric;
@@ -5684,9 +5787,19 @@ declare
     v_history_total integer;
     v_packages jsonb;
     v_notes jsonb;
+    v_merged jsonb := '[]'::jsonb;
+    v_suggestions jsonb := '[]'::jsonb;
+    v_has_children boolean;
+    v_norm text;
+    v_seen text[] := '{}'::text[];
+    v_cand record;
+    v_r record;
+    v_cand_has_children boolean;
+    v_cand_name text;
+    v_cand_stats record;
 begin
-    select a.o_role, a.o_staff_ids, a.o_account, a.o_phone, a.o_canonical, a.o_ids
-      into v_role, v_staff_ids, v_account, v_phone, v_canonical, v_ids
+    select a.o_role, a.o_staff_ids, a.o_account, a.o_phone, a.o_canonical, a.o_ids, a.o_rows
+      into v_role, v_staff_ids, v_account, v_phone, v_canonical, v_ids, v_rows
       from private.client_card_access(p_biz_id, p_key, false) a;
     v_manager := v_role = 'manager';
 
@@ -5861,27 +5974,336 @@ begin
        and cvp.remaining_visits > 0
        and cvp.valid_until >= v_today;
 
-    -- Notes: pinned first, then the newest; at most 200.
+    -- Notes of the root and of every card merged into it: pinned first, then the newest; at most 200.
     select coalesce(jsonb_agg(private.client_card_note_json(n, v_actor, v_manager)
                               order by n.pinned desc, n.created_at desc, n.id), '[]'::jsonb)
       into v_notes
       from (select x.*
               from public.business_client_notes x
-             where x.business_client_id = any (private.client_card_rows(p_biz_id, v_account, v_phone))
+             where x.business_client_id = any (v_rows)
                and x.deleted_at is null
              order by x.pinned desc, x.created_at desc, x.id
              limit 200) n;
 
+    -- Step 3, managers only: the cards merged into this one and «возможно, тот же клиент».
+    if v_manager then
+        select coalesce(jsonb_agg(jsonb_build_object(
+                   'key', 'p:' || c.phone_e164,
+                   'kind', 'guest',
+                   'maskedPhone', private.client_card_mask_phone(c.phone_e164),
+                   'mergedAt', c.merged_at,
+                   'mergedByName', private.client_card_actor_name(p_biz_id, c.merged_by))
+                   order by c.merged_at desc, c.id), '[]'::jsonb),
+               count(*) > 0
+          into v_merged, v_has_children
+          from public.business_clients c
+         where c.id = any (v_rows) and c.merged_into_id is not null and c.phone_e164 is not null;
+
+        -- Up to 5 other root cards with the same normalized name that may merge with this one: the guest goes into the
+        -- other card; of two guests the candidate goes into this card. A candidate that would have to be the source
+        -- but has cards merged into it, and this card when it would be the source and has some, are left out.
+        v_norm := private.client_card_norm_name(v_client->>'name');
+        if v_norm is not null then
+            for v_cand in
+                select distinct x.k
+                  from (select case when b.client_id is not null then 'a:' || b.client_id::text
+                                    else 'p:' || public.normalize_booking_phone(b.client_phone) end as k
+                          from public.bookings b
+                         where b.biz_id = p_biz_id and private.client_card_norm_name(b.client_name) = v_norm
+                        union
+                        select 'a:' || pr.id::text
+                          from public.profiles pr
+                         where pr.id in (select b.client_id from public.bookings b where b.biz_id = p_biz_id and b.client_id is not null)
+                           and private.client_card_norm_name(pr.full_name) = v_norm
+                        union
+                        select 'a:' || cvp.client_id::text
+                          from public.client_visit_packages cvp
+                          join public.visit_package_plans pl on pl.id = cvp.plan_id
+                         where pl.biz_id = p_biz_id and cvp.client_id is not null
+                           and private.client_card_norm_name(cvp.client_name) = v_norm) x
+                 where x.k is not null
+                 order by x.k
+                 limit 30
+            loop
+                begin
+                    select r.o_account, r.o_phone, r.o_canonical, r.o_ids, r.o_rows into v_r
+                      from private.client_card_resolve(p_biz_id, v_cand.k) r;
+                exception when sqlstate 'P0002' or sqlstate '22023' then
+                    continue;
+                end;
+                if v_r.o_canonical = v_canonical or v_r.o_canonical = any (v_seen) then
+                    continue;
+                end if;
+                v_seen := v_seen || v_r.o_canonical;
+                if v_account is not null and v_r.o_account is not null then
+                    continue;
+                end if;
+                select exists (select 1 from public.business_clients c
+                                where c.id = any (v_r.o_rows) and c.merged_into_id is not null)
+                  into v_cand_has_children;
+                if (v_r.o_account is null and v_cand_has_children)
+                   or (v_account is null and v_r.o_account is not null and v_has_children) then
+                    continue;
+                end if;
+                select coalesce(
+                           (select nullif(btrim(pr.full_name), '') from public.profiles pr where v_r.o_account is not null and pr.id = v_r.o_account),
+                           (select btrim(b.client_name) from public.bookings b
+                             where b.id = any (v_r.o_ids) and nullif(btrim(b.client_name), '') is not null
+                             order by b.start_at desc, b.id desc limit 1),
+                           (select btrim(cvp.client_name) from public.client_visit_packages cvp
+                              join public.visit_package_plans pl on pl.id = cvp.plan_id
+                             where v_r.o_account is not null and cvp.client_id = v_r.o_account and pl.biz_id = p_biz_id
+                               and nullif(btrim(cvp.client_name), '') is not null
+                             order by cvp.purchased_at desc, cvp.id desc limit 1))
+                  into v_cand_name;
+                if private.client_card_norm_name(v_cand_name) is distinct from v_norm then
+                    continue;
+                end if;
+                select count(*) filter (where b.status = 'paid') as visits,
+                       max(b.start_at) filter (where b.status = 'paid') as last_visit_at
+                  into v_cand_stats
+                  from public.bookings b
+                 where b.id = any (v_r.o_ids);
+                v_suggestions := v_suggestions || jsonb_build_array(jsonb_build_object(
+                    'key', v_r.o_canonical,
+                    'kind', case when v_r.o_account is not null then 'account' else 'guest' end,
+                    'name', v_cand_name,
+                    'maskedPhone', private.client_card_mask_phone(v_r.o_phone),
+                    'visits', v_cand_stats.visits,
+                    'lastVisitAt', v_cand_stats.last_visit_at));
+                exit when jsonb_array_length(v_suggestions) >= 5;
+            end loop;
+        end if;
+    end if;
+
     return jsonb_build_object(
         'timezone', v_tz,
-        'viewer', jsonb_build_object('role', v_role, 'canSeeMoney', v_manager, 'canManageAllNotes', v_manager),
+        'viewer', jsonb_build_object('role', v_role, 'canSeeMoney', v_manager, 'canManageAllNotes', v_manager,
+                                     'canMerge', v_manager, 'canDeleteGuestData', v_manager and v_account is null),
         'client', v_client,
         'summary', v_summary,
         'upcoming', v_upcoming,
         'history', v_history,
         'historyTotal', v_history_total,
         'packages', v_packages,
-        'notes', v_notes);
+        'notes', v_notes,
+        'merged', v_merged,
+        'suggestions', v_suggestions);
+end;
+$function$
+;
+
+-- signature: public.business_client_delete_guest_data(uuid,text,text)
+CREATE OR REPLACE FUNCTION public.business_client_delete_guest_data(p_biz_id uuid, p_key text, p_confirm_last4 text)
+ RETURNS jsonb
+ LANGUAGE plpgsql
+ SECURITY DEFINER
+ SET search_path TO 'pg_catalog', 'public'
+AS $function$
+declare
+    v_actor uuid := auth.uid();
+    v_key text := btrim(coalesce(p_key, ''));
+    v_confirm text := btrim(coalesce(p_confirm_last4, ''));
+    v_marker constant text := 'Удалённый пользователь';
+    v_r record;
+    v_root_row uuid;
+    v_cards uuid[];
+    v_bookings integer := 0;
+    v_reviews integer := 0;
+    v_queue integer := 0;
+    v_notes integer := 0;
+    v_shift_ids uuid[];
+    v_trigger text;
+begin
+    if p_biz_id is null
+       or not (coalesce(auth.role(), '') = 'service_role'
+               or coalesce(public.finance_can_manage_business(v_actor, p_biz_id), false)) then
+        raise exception 'CLIENT_CARD_FORBIDDEN' using errcode = '42501';
+    end if;
+    if v_confirm !~ '^[0-9]{4}$' then
+        raise exception 'CLIENT_DELETE_BAD_CONFIRM' using errcode = '22023';
+    end if;
+    perform pg_advisory_xact_lock(hashtextextended('business_client_merge:' || p_biz_id::text, 0));
+
+    begin
+        select r.o_account, r.o_phone, r.o_canonical, r.o_ids, r.o_rows, r.o_phones into v_r
+          from private.client_card_resolve(p_biz_id, v_key) r;
+    exception when sqlstate 'P0002' then
+        -- already deleted (no booking carries the phone any more): nothing left to do
+        if v_key ~ '^p:\+[1-9][0-9]{7,14}$' and right(v_key, 4) = v_confirm then
+            return jsonb_build_object('bookings', 0, 'reviews', 0, 'queue', 0, 'notes', 0);
+        end if;
+        raise;
+    end;
+    if v_r.o_account is not null then
+        raise exception 'CLIENT_DELETE_NOT_GUEST' using errcode = 'P0001';
+    end if;
+    if right(v_r.o_phone, 4) <> v_confirm then
+        raise exception 'CLIENT_DELETE_BAD_CONFIRM' using errcode = '22023';
+    end if;
+
+    -- the journal row needs the root card
+    insert into public.business_clients (biz_id, phone_e164, created_by)
+    values (p_biz_id, v_r.o_phone, v_actor)
+    on conflict (biz_id, phone_e164) where client_id is null and phone_e164 is not null do nothing;
+    select c.id into v_root_row
+      from public.business_clients c
+     where c.biz_id = p_biz_id and c.client_id is null and c.anonymized_at is null and c.phone_e164 = v_r.o_phone;
+    v_cards := array(select distinct x from unnest(v_r.o_rows || v_root_row) x where x is not null);
+
+    select count(*)::integer into v_notes
+      from public.business_client_notes n
+     where n.business_client_id = any (v_cards) and n.deleted_at is null;
+
+    update public.bookings b
+       set client_name = v_marker, client_phone = null, client_email = null
+     where b.id = any (v_r.o_ids) and b.client_id is null;
+    get diagnostics v_bookings = row_count;
+
+    update public.reviews rv
+       set guest_phone = null
+     where rv.booking_id = any (v_r.o_ids) and rv.client_id is null and rv.guest_phone is not null;
+    get diagnostics v_reviews = row_count;
+
+    update public.walk_in_queue_entries e
+       set client_phone_e164 = null
+     where e.biz_id = p_biz_id and e.client_phone_e164 = any (v_r.o_phones);
+    get diagnostics v_queue = row_count;
+
+    -- Shift lines of those bookings keep their money and lose the typed name. A closed shift refuses item writes
+    -- (lock_shift_for_item_write) and every item write is logged with its names (log_shift_items): both row triggers
+    -- are switched off for this one update inside this transaction (the table lock keeps other writers out until the
+    -- commit); open shifts get their ledger revision bumped so a stale draft cannot write the name back.
+    select array_agg(distinct i.shift_id) into v_shift_ids
+      from public.staff_shift_items i
+     where i.booking_id = any (v_r.o_ids) and i.client_name is distinct from v_marker;
+    if v_shift_ids is not null then
+        perform set_config('lock_timeout', '5s', true);
+        for v_trigger in
+            select t.tgname from pg_trigger t
+             where t.tgrelid = 'public.staff_shift_items'::regclass and not t.tgisinternal
+               and t.tgname in ('staff_shift_items_lock_parent', 'log_shift_items')
+        loop
+            execute format('alter table public.staff_shift_items disable trigger %I', v_trigger);
+        end loop;
+        update public.staff_shift_items i
+           set client_name = v_marker
+         where i.booking_id = any (v_r.o_ids) and i.client_name is distinct from v_marker;
+        for v_trigger in
+            select t.tgname from pg_trigger t
+             where t.tgrelid = 'public.staff_shift_items'::regclass and not t.tgisinternal
+               and t.tgname in ('staff_shift_items_lock_parent', 'log_shift_items')
+        loop
+            execute format('alter table public.staff_shift_items enable trigger %I', v_trigger);
+        end loop;
+        update public.staff_shifts s
+           set ledger_revision = s.ledger_revision
+         where s.id = any (v_shift_ids) and s.status = 'open';
+    end if;
+
+    -- the cards: notes deleted, journal texts and masked phones erased, phone and merge cleared
+    delete from public.business_client_notes n where n.business_client_id = any (v_cards);
+    update public.business_client_audit a
+       set before_body = null, after_body = null, other_masked_phone = null
+     where a.business_client_id = any (v_cards)
+       and (a.before_body is not null or a.after_body is not null or a.other_masked_phone is not null);
+    update public.business_clients c
+       set anonymized_at = now(), client_id = null, phone_e164 = null,
+           merged_into_id = null, merged_at = null, merged_by = null
+     where c.id = any (v_cards);
+    insert into public.business_client_audit (biz_id, business_client_id, actor_user_id, action)
+    values (p_biz_id, v_root_row, v_actor, 'guest_data_deleted');
+
+    return jsonb_build_object('bookings', v_bookings, 'reviews', v_reviews, 'queue', v_queue, 'notes', v_notes);
+end;
+$function$
+;
+
+-- signature: public.business_client_merge(uuid,text,text)
+CREATE OR REPLACE FUNCTION public.business_client_merge(p_biz_id uuid, p_source_key text, p_target_key text)
+ RETURNS jsonb
+ LANGUAGE plpgsql
+ SECURITY DEFINER
+ SET search_path TO 'pg_catalog', 'public'
+AS $function$
+declare
+    v_actor uuid := auth.uid();
+    v_src record;
+    v_dst record;
+    v_tmp record;
+    v_src_row uuid;
+    v_dst_row uuid;
+begin
+    if p_biz_id is null
+       or not (coalesce(auth.role(), '') = 'service_role'
+               or coalesce(public.finance_can_manage_business(v_actor, p_biz_id), false)) then
+        raise exception 'CLIENT_MERGE_FORBIDDEN' using errcode = '42501';
+    end if;
+    -- one merge, unmerge or deletion of a business at a time
+    perform pg_advisory_xact_lock(hashtextextended('business_client_merge:' || p_biz_id::text, 0));
+
+    if private.client_card_merged_guest(p_biz_id, p_source_key) then
+        raise exception using errcode = 'P0001', message = 'CLIENT_MERGE_INVALID', detail = 'source_merged';
+    end if;
+    if private.client_card_merged_guest(p_biz_id, p_target_key) then
+        raise exception using errcode = 'P0001', message = 'CLIENT_MERGE_INVALID', detail = 'target_merged';
+    end if;
+    begin
+        select r.o_account, r.o_phone, r.o_canonical into v_src from private.client_card_resolve(p_biz_id, p_source_key) r;
+        select r.o_account, r.o_phone, r.o_canonical into v_dst from private.client_card_resolve(p_biz_id, p_target_key) r;
+    exception when sqlstate 'P0002' then
+        raise exception using errcode = 'P0001', message = 'CLIENT_MERGE_INVALID', detail = 'not_found';
+    end;
+    if v_src.o_canonical = v_dst.o_canonical then
+        raise exception using errcode = 'P0001', message = 'CLIENT_MERGE_INVALID', detail = 'same_card';
+    end if;
+    if v_src.o_account is not null and v_dst.o_account is not null then
+        raise exception using errcode = 'P0001', message = 'CLIENT_MERGE_INVALID', detail = 'account_pair';
+    end if;
+    if v_src.o_account is not null then
+        v_tmp := v_src;
+        v_src := v_dst;
+        v_dst := v_tmp;
+    end if;
+
+    -- the source: the guest row of its phone (created if it carried no notes yet)
+    insert into public.business_clients (biz_id, phone_e164, created_by)
+    values (p_biz_id, v_src.o_phone, v_actor)
+    on conflict (biz_id, phone_e164) where client_id is null and phone_e164 is not null do nothing;
+    select c.id into v_src_row
+      from public.business_clients c
+     where c.biz_id = p_biz_id and c.client_id is null and c.phone_e164 = v_src.o_phone
+     for update;
+    if exists (select 1 from public.business_clients k where k.merged_into_id = v_src_row and k.anonymized_at is null) then
+        raise exception using errcode = 'P0001', message = 'CLIENT_MERGE_INVALID', detail = 'source_has_children';
+    end if;
+
+    -- the target: the account's row, else the guest row of its phone
+    if v_dst.o_account is not null then
+        insert into public.business_clients (biz_id, client_id, created_by)
+        values (p_biz_id, v_dst.o_account, v_actor)
+        on conflict (biz_id, client_id) where client_id is not null do nothing;
+        select c.id into v_dst_row from public.business_clients c where c.biz_id = p_biz_id and c.client_id = v_dst.o_account;
+    else
+        insert into public.business_clients (biz_id, phone_e164, created_by)
+        values (p_biz_id, v_dst.o_phone, v_actor)
+        on conflict (biz_id, phone_e164) where client_id is null and phone_e164 is not null do nothing;
+        select c.id into v_dst_row
+          from public.business_clients c
+         where c.biz_id = p_biz_id and c.client_id is null and c.phone_e164 = v_dst.o_phone;
+    end if;
+
+    update public.business_clients c
+       set merged_into_id = v_dst_row, merged_at = now(), merged_by = v_actor
+     where c.id = v_src_row;
+
+    insert into public.business_client_audit (biz_id, business_client_id, actor_user_id, action, other_kind, other_masked_phone)
+    values (p_biz_id, v_src_row, v_actor, 'card_merged',
+            case when v_dst.o_account is not null then 'account' else 'guest' end,
+            case when v_dst.o_account is null then private.client_card_mask_phone(v_dst.o_phone) end),
+           (p_biz_id, v_dst_row, v_actor, 'card_merged', 'guest', private.client_card_mask_phone(v_src.o_phone));
+
+    return jsonb_build_object('rootKey', v_dst.o_canonical);
 end;
 $function$
 ;
@@ -6082,10 +6504,20 @@ begin
            and b.biz_id = p_biz_id
            -- a master: own bookings, not hold (the card's access rule: a hold alone opens nothing)
            and (v_manager or (b.staff_id = any (v_staff_ids) and b.status <> 'hold'))
+    ), routed as (
+        -- step 3: a merged guest phone belongs to its root
+        select k.id, k.client_id, r.client_id as root_account,
+               case when k.client_id is null then coalesce(r.phone_e164, k.guest_phone) end as guest_phone
+          from bk k
+          left join public.business_clients g
+            on k.client_id is null and g.biz_id = p_biz_id and g.client_id is null and g.anonymized_at is null
+           and g.phone_e164 = k.guest_phone and g.merged_into_id is not null
+          left join public.business_clients r on r.id = g.merged_into_id
     ), guest_owner as (
         -- a guest phone that is the confirmed phone of an account that is a client here belongs to that account
         select distinct on (g.phone) g.phone, u.id as account_id
-          from (select distinct k.guest_phone as phone from bk k where k.guest_phone is not null) g
+          from (select distinct k.guest_phone as phone from routed k
+                 where k.client_id is null and k.root_account is null and k.guest_phone is not null) g
           join auth.users u on u.phone in (substr(g.phone, 2), g.phone)
                            and u.phone_confirmed_at is not null
                            and u.deleted_at is null
@@ -6096,10 +6528,10 @@ begin
          order by g.phone, u.id
     ), resolved as (
         select k.id as booking_id,
-               coalesce(k.client_id, go.account_id) as account_id,
+               coalesce(k.client_id, k.root_account, go.account_id) as account_id,
                k.guest_phone
-          from bk k
-          left join guest_owner go on go.phone = k.guest_phone
+          from routed k
+          left join guest_owner go on k.client_id is null and k.root_account is null and go.phone = k.guest_phone
     ), keyed as (
         select r.booking_id, r.account_id,
                case when r.account_id is not null
@@ -6109,13 +6541,9 @@ begin
                     else r.guest_phone end as phone
           from resolved r
     ), cards as (
-        select k.booking_id, c.id as card_id
+        select k.booking_id, rows.card_id
           from keyed k
-          join public.business_clients c
-            on c.biz_id = p_biz_id
-           and c.anonymized_at is null
-           and ((k.account_id is not null and c.client_id = k.account_id)
-                or (k.phone is not null and c.client_id is null and c.phone_e164 = k.phone))
+          cross join lateral unnest(private.client_card_rows(p_biz_id, k.account_id, k.phone)) as rows(card_id)
     ), pinned as (
         select cd.booking_id,
                jsonb_agg(jsonb_build_object('id', n.id, 'body', n.body) order by n.created_at desc, n.id) as notes
@@ -6129,6 +6557,62 @@ begin
       from pinned p;
 
     return jsonb_build_object('items', v_result);
+end;
+$function$
+;
+
+-- signature: public.business_client_unmerge(uuid,text)
+CREATE OR REPLACE FUNCTION public.business_client_unmerge(p_biz_id uuid, p_key text)
+ RETURNS jsonb
+ LANGUAGE plpgsql
+ SECURITY DEFINER
+ SET search_path TO 'pg_catalog', 'public'
+AS $function$
+declare
+    v_actor uuid := auth.uid();
+    v_key text := btrim(coalesce(p_key, ''));
+    v_row public.business_clients;
+    v_root public.business_clients;
+    v_root_key text;
+begin
+    if p_biz_id is null
+       or not (coalesce(auth.role(), '') = 'service_role'
+               or coalesce(public.finance_can_manage_business(v_actor, p_biz_id), false)) then
+        raise exception 'CLIENT_MERGE_FORBIDDEN' using errcode = '42501';
+    end if;
+    if not (v_key ~ '^p:\+[1-9][0-9]{7,14}$') then
+        raise exception 'CLIENT_CARD_BAD_KEY' using errcode = '22023';
+    end if;
+    perform pg_advisory_xact_lock(hashtextextended('business_client_merge:' || p_biz_id::text, 0));
+
+    select c.* into v_row
+      from public.business_clients c
+     where c.biz_id = p_biz_id and c.client_id is null and c.anonymized_at is null
+       and c.phone_e164 = substr(v_key, 3) and c.merged_into_id is not null
+     for update;
+    if not found then
+        raise exception using errcode = 'P0001', message = 'CLIENT_MERGE_INVALID', detail = 'not_found';
+    end if;
+    select c.* into v_root from public.business_clients c where c.id = v_row.merged_into_id;
+
+    update public.business_clients c
+       set merged_into_id = null, merged_at = null, merged_by = null
+     where c.id = v_row.id;
+
+    insert into public.business_client_audit (biz_id, business_client_id, actor_user_id, action, other_kind, other_masked_phone)
+    values (p_biz_id, v_row.id, v_actor, 'card_unmerged',
+            case when v_root.client_id is not null then 'account' else 'guest' end,
+            case when v_root.client_id is null then private.client_card_mask_phone(v_root.phone_e164) end),
+           (p_biz_id, v_root.id, v_actor, 'card_unmerged', 'guest', private.client_card_mask_phone(v_row.phone_e164));
+
+    v_root_key := case when v_root.client_id is not null then 'a:' || v_root.client_id::text else 'p:' || v_root.phone_e164 end;
+    -- the root key as the card opens it (a guest root may be an account's confirmed phone)
+    begin
+        select r.o_canonical into v_root_key from private.client_card_resolve(p_biz_id, v_root_key) r;
+    exception when sqlstate 'P0002' or sqlstate '22023' then
+        null;
+    end;
+    return jsonb_build_object('ok', true, 'rootKey', v_root_key);
 end;
 $function$
 ;
@@ -6175,7 +6659,14 @@ begin
         end if;
     end if;
 
-    with pkg_acc as (
+    with merged_phone as (
+        -- step 3: a guest phone merged into another card belongs to that root
+        select g.phone_e164 as phone, r.client_id as root_account, r.phone_e164 as root_phone
+          from public.business_clients g
+          join public.business_clients r on r.id = g.merged_into_id
+         where g.biz_id = p_biz_id and g.client_id is null and g.anonymized_at is null
+           and g.merged_into_id is not null and g.phone_e164 is not null
+    ), pkg_acc as (
         -- accounts with a visit package of this business, booked here or not
         select distinct cvp.client_id as id
           from public.client_visit_packages cvp
@@ -6187,6 +6678,8 @@ begin
          where b.biz_id = p_biz_id and b.client_id is not null
         union
         select pa.id from pkg_acc pa
+        union
+        select mp.root_account from merged_phone mp where mp.root_account is not null
     ), acc_contact as (
         select a.id,
                case when u.phone_confirmed_at is not null and u.deleted_at is null
@@ -6208,12 +6701,18 @@ begin
                case when b.client_id is null then public.normalize_booking_phone(b.client_phone) end as guest_phone
           from public.bookings b
          where b.biz_id = p_biz_id
+    ), routed as (
+        select x.id, x.status, x.start_at, x.client_name, x.client_phone, x.client_email, x.client_id,
+               mp.root_account,
+               case when x.client_id is null then coalesce(mp.root_phone, x.guest_phone) end as guest_phone
+          from base x
+          left join merged_phone mp on x.client_id is null and mp.phone = x.guest_phone
     ), keyed as (
         select x.id, x.status, x.start_at, x.client_name, x.client_phone, x.client_email,
-               coalesce(x.client_id, po.id) as account_id,
+               coalesce(x.client_id, x.root_account, po.id) as account_id,
                x.guest_phone
-          from base x
-          left join phone_owner po on x.client_id is null and po.phone = x.guest_phone
+          from routed x
+          left join phone_owner po on x.client_id is null and x.root_account is null and po.phone = x.guest_phone
     ), team_ids as (
         -- private.is_business_team_member (20261212090000) as two sets, evaluated once per call:
         -- the owner, staff cards and owner/admin/manager/staff roles, and their phones.
