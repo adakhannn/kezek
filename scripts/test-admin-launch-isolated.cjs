@@ -1,7 +1,8 @@
-// Integration fixture for 20261229110000_admin_launch_and_privacy. A disposable PostgreSQL with the columns the
-// migration reads (analytics_events and funnel_events from the baseline) and the live super-admin helpers:
-// applies the real migration and checks the «Запуск» report (Bishkek day bounds, online vs staff-made by the
-// idempotency receipt, team accounts excluded, active / quiet businesses, health counters), the funnel report
+// Integration fixture for 20261229110000_admin_launch_and_privacy and its report change in
+// 20261229130000_bookings_created_via_backfill. A disposable PostgreSQL with the columns the migrations read
+// (analytics_events and funnel_events from the baseline) and the live super-admin helpers: applies the real
+// migrations and checks the «Запуск» report (Bishkek day bounds, online vs staff-made from bookings.created_via as
+// backfilled from the idempotency receipts, the guest form and walk-in entries, team accounts excluded, active / quiet businesses, health counters), the funnel report
 // (distinct sessions, Bishkek bounds, filters, period limits), the api_request_metrics retention, the one-off
 // privacy cleanup, the one-booking_success index and the ACL (service role only).
 const assert = require('node:assert/strict');
@@ -79,7 +80,8 @@ let created = false;
                 is_approved boolean, created_at timestamptz default now(), source_application_id uuid);
             create table public.bookings(id uuid primary key default gen_random_uuid(), biz_id uuid not null,
                 status public.booking_status not null, created_at timestamptz not null, start_at timestamptz not null,
-                source text default 'web', client_id uuid);
+                source text default 'web', client_id uuid, created_via text);
+            create table public.profiles(id uuid primary key);
             create table public.booking_creation_requests(request_id uuid primary key default gen_random_uuid(),
                 caller_hash text not null, booking_id uuid, created_at timestamptz not null default now());
             create table public.walk_in_queue_entries(id uuid primary key default gen_random_uuid(), booking_id uuid not null unique,
@@ -185,6 +187,7 @@ let created = false;
                 ('booking_success', 'public', '${bizActive}', 's1', null, '00000000-0000-4000-8000-000000000001', ${atBishkek(0, '00:11')});`);
 
         await sql(read('20261229110000_admin_launch_and_privacy.sql'));
+        await sql(read('20261229130000_bookings_created_via_backfill.sql'));
 
         // ---- ACL: service role only ----
         for (const role of ['anon', 'authenticated']) {
@@ -205,9 +208,10 @@ let created = false;
         assert.equal(week.clientAccounts, 2, 'team, anonymous and out-of-period accounts are not clients');
         assert.equal(week.byDay[6].clientAccounts, 1, 'a 00:30 Bishkek account counts on the Bishkek day');
         assert.equal(week.byDay[0].clientAccounts, 1);
-        // created in the period without holds: 1 (user receipt, then rescheduled), 2 (guest), 3 (internal receipt, then
-        // rescheduled by the client), 4 (walk-in at the desk), 5 (no receipt), 8 (walk-in queue joined on the site)
-        assert.deepEqual(week.bookings, { created: 6, online: 3, staffMade: 2, done: 1, noShow: 1 });
+        // created in the period without holds: 1 (user receipt, then rescheduled: online), 2 (guest: online), 3 (internal
+        // receipt, then rescheduled by the client: staff), 4 (walk-in without its queue entry: unknown), 5 (no receipt:
+        // unknown), 8 (walk-in queue joined on the site: online); created_via backfilled by 20261229130000
+        assert.deepEqual(week.bookings, { created: 6, online: 3, staffMade: 1, done: 1, noShow: 1 });
         assert.equal(week.businesses.approved, 2);
         assert.equal(week.businesses.active, 1);
         assert.equal(week.businesses.quietTotal, 1);
