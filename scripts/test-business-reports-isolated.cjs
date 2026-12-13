@@ -8,7 +8,8 @@
 // for the same filters, today included; client identity by card key (a merged guest phone counts as its account, the
 // team is never a client), new vs returning, lapsed clients; services, masters and the weekday x hour load; the day
 // bounds of the business time zone; bookings.created_via from the booking writers and walk-in entries, unchangeable
-// afterwards. Synthetic data only; no Supabase connection.
+// afterwards; the backfill of older bookings (20261229130000) from proven signals only, without notifications, a
+// failing row kept null, idempotent. Synthetic data only; no Supabase connection.
 const assert = require('node:assert/strict');
 const fs = require('node:fs');
 const path = require('node:path');
@@ -105,6 +106,8 @@ end;
                 service_id uuid not null, staff_id uuid not null, client_id uuid, client_name text, client_phone text,
                 status public.booking_status not null, start_at timestamptz not null, end_at timestamptz not null, source text default 'web');
             create table public.walk_in_queue_entries(id uuid primary key default gen_random_uuid(), booking_id uuid, origin text not null);
+            create table public.booking_creation_requests(request_id uuid primary key default gen_random_uuid(), caller_hash text not null,
+                booking_id uuid, created_at timestamptz not null default now());
             create table public.business_clients(id uuid primary key default gen_random_uuid(), biz_id uuid not null, client_id uuid,
                 phone_e164 text, anonymized_at timestamptz, merged_into_id uuid, created_at timestamptz default now());
             create table public.visit_package_plans(id uuid primary key, biz_id uuid);
@@ -355,6 +358,75 @@ end;
         assert.equal(await sql(`select string_agg(created_via, ',' order by id = '${walkDesk}') from public.bookings where id in ('${walkClient}', '${walkDesk}')`),
             'online,staff', 'a walk-in follows its entry\'s origin');
         console.log('PASS created_via: the six writers, walk-in entries, no claim on insert, no change afterwards');
+
+        // ---------------------------------------------------------------- created_via backfill (20261229130000)
+        const hash = (v) => `encode(sha256(convert_to(${lit(v)}, 'UTF8')), 'hex')`;
+        const old = {};
+        const oldBooking = async (key, { client = null, source = 'web', name = null } = {}) => {
+            old[key] = id();
+            await sql(`insert into public.bookings(id, biz_id, branch_id, service_id, staff_id, client_id, client_name, status, start_at, end_at, source)
+                values ('${old[key]}', '${bizA}', '${branchA1}', '${haircut}', '${m1}', ${lit(client)}, ${lit(name)}, 'cancelled',
+                        now() - interval '90 days', now() - interval '90 days' + interval '30 minutes', ${lit(source)})`);
+        };
+        await oldBooking('client', { client: acc1 });           // 'user:' receipt of its own client, then rescheduled
+        await oldBooking('desk', { client: acc1 });             // 'internal:' receipt of the manager
+        await oldBooking('deskGuest');                          // 'internal:' receipt of the owner, no account on the booking
+        await oldBooking('guest', { source: 'guest' });         // guest form
+        await oldBooking('rescheduleOnly', { client: acc1 });   // only a reschedule receipt: who made it is unknown
+        await oldBooking('otherUser', { client: acc1 });        // a 'user:' receipt of another account
+        await oldBooking('unknownHash');                        // a 'guest:' (or unknown) receipt
+        await oldBooking('both', { client: acc1 });             // receipts of both kinds: not provable
+        await oldBooking('walkNoEntry', { source: 'walk_in' }); // a walk-in whose entry is gone
+        await oldBooking('none', { client: acc1 });             // no signal
+        await oldBooking('failing', { client: acc1, name: 'FAIL' }); // a row trigger refuses the update
+        assert.equal(await sql(`select count(*) from public.bookings where id in (${Object.values(old).map(lit).join(', ')}) and created_via is null`),
+            String(Object.keys(old).length), 'plain inserts make null rows, as before 20261229100000');
+        await sql(`insert into public.booking_creation_requests(caller_hash, booking_id, created_at) values
+            (${hash(`user:${acc1}`)}, '${old.client}', now() - interval '90 days'),
+            (${hash(`reschedule:${acc1}`)}, '${old.client}', now() - interval '80 days'),
+            (${hash(`internal:${manager}`)}, '${old.desk}', now() - interval '90 days'),
+            (${hash(`internal:${owner}`)}, '${old.deskGuest}', now() - interval '90 days'),
+            (${hash(`reschedule:${acc1}`)}, '${old.rescheduleOnly}', now() - interval '80 days'),
+            (${hash(`user:${stranger}`)}, '${old.otherUser}', now() - interval '90 days'),
+            (${hash('guest:' + 'ab'.repeat(32))}, '${old.unknownHash}', now() - interval '90 days'),
+            (${hash(`user:${acc1}`)}, '${old.both}', now() - interval '90 days'),
+            (${hash(`internal:${manager}`)}, '${old.both}', now() - interval '90 days'),
+            (${hash(`user:${acc1}`)}, '${old.failing}', now() - interval '90 days'),
+            (${hash(`internal:${manager}`)}, '${bk.b10}', now());`);
+        // A row trigger that refuses one booking (as bookings_branch_guard can for a master who has moved), and a
+        // count of what an update would enqueue: the backfill must not touch other columns.
+        await sql(`create table public.backfill_side_effects(booking_id uuid);
+            create function public.backfill_test_guard() returns trigger language plpgsql as $t$
+            begin
+                if new.client_name = 'FAIL' then raise exception 'BOOKING_BRANCH_MISMATCH'; end if;
+                if (new.status, new.start_at, new.end_at, new.staff_id, new.branch_id, new.biz_id, new.service_id, new.client_id)
+                   is distinct from (old.status, old.start_at, old.end_at, old.staff_id, old.branch_id, old.biz_id, old.service_id, old.client_id)
+                then insert into public.backfill_side_effects values (new.id); end if;
+                return new;
+            end $t$;
+            create trigger backfill_test_guard before update on public.bookings for each row execute function public.backfill_test_guard();`);
+        const before = await sql(`select count(*) from public.bookings where created_via is not null`);
+        await sql(read('20261229130000_bookings_created_via_backfill.sql'));
+        const viaOf = async (key) => sql(`select coalesce(created_via, 'null') from public.bookings where id = '${old[key]}'`);
+        const got = {};
+        for (const key of Object.keys(old)) got[key] = await viaOf(key);
+        assert.deepEqual(got, {
+            client: 'online', desk: 'staff', deskGuest: 'staff', guest: 'online', rescheduleOnly: 'null', otherUser: 'null',
+            unknownHash: 'null', both: 'null', walkNoEntry: 'null', none: 'null', failing: 'null',
+        }, 'only proven origins are set');
+        assert.equal(await sql(`select created_via from public.bookings where id = '${bk.b10}'`), 'online', 'a set row is never changed');
+        assert.equal(Number(await sql(`select count(*) from public.bookings where created_via is not null`)), Number(before) + 4,
+            'nothing else is set');
+        assert.equal(await sql('select count(*) from public.backfill_side_effects'), '0', 'no other column changes');
+        await sql(`update public.bookings set created_via = 'staff' where id = '${old.none}'`);
+        assert.equal(await viaOf('none'), 'null', 'the guard is back on after the backfill');
+        await sql(`update public.bookings set client_name = null where id = '${old.failing}'`);
+        await sql(read('20261229130000_bookings_created_via_backfill.sql'));
+        assert.equal(await viaOf('failing'), 'online', 'a skipped row is set by a re-run once it passes');
+        assert.equal(await viaOf('client'), 'online', 'a re-run keeps what is set');
+        assert.equal(await sql("select count(*) from pg_proc where proname = 'bookings_created_via_backfill_rows'"), '0', 'no helper left behind');
+        await sql(`drop trigger backfill_test_guard on public.bookings; drop function public.backfill_test_guard(); drop table public.backfill_side_effects;`);
+        console.log('PASS created_via backfill: receipts by namespace, guest form, reschedule/unknown/conflicting receipts left null, failing row kept null, no side effects, idempotent');
 
         // ---------------------------------------------------------------- a year of a busy salon
         await sql(`insert into public.bookings(biz_id, branch_id, service_id, staff_id, client_name, client_phone, status, start_at, end_at)

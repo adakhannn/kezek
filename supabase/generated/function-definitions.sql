@@ -4875,29 +4875,12 @@ begin
            and u.is_anonymous is not true
            and not exists (select 1 from team t where t.id = u.id)
     ),
-    created as (
-        select b.id, (b.created_at at time zone v_tz)::date as day, b.source, b.client_id
+    created_kind as (
+        -- Who made the booking: bookings.created_via (20261229100000, backfilled by 20261229130000), as the owner
+        -- «Отчёты». Null (an older booking whose origin cannot be proven) counts in created only.
+        select (b.created_at at time zone v_tz)::date as day, b.created_via
           from public.bookings b
          where b.created_at >= v_start and b.created_at < v_end and b.status <> 'hold'
-    ),
-    created_kind as (
-        -- One row per booking: a rescheduled booking holds a second receipt (the reschedule) on the same id,
-        -- so only the earliest receipt, the one that created the booking, says who made it.
-        select c.day,
-               coalesce(c.source = 'guest'
-                or w.origin in ('client_app', 'client_web')
-                or (c.client_id is not null and r.caller_hash in (
-                    encode(sha256(convert_to('user:' || c.client_id::text, 'UTF8')), 'hex'),
-                    encode(sha256(convert_to('reschedule:' || c.client_id::text, 'UTF8')), 'hex'))), false) as online,
-               (coalesce(c.source = 'walk_in', false) or w.origin is not null or r.caller_hash is not null) as has_origin
-          from created c
-          left join lateral (
-                select q.caller_hash
-                  from public.booking_creation_requests q
-                 where q.booking_id = c.id
-                 order by q.created_at, q.request_id
-                 limit 1) r on true
-          left join public.walk_in_queue_entries w on w.booking_id = c.id
     ),
     visits as (
         select (b.start_at at time zone v_tz)::date as day, b.status
@@ -4909,8 +4892,8 @@ begin
                (select count(*) from apps a where a.day = d.day) as applications,
                (select count(*) from accounts a where a.day = d.day) as client_accounts,
                (select count(*) from created_kind k where k.day = d.day) as bookings_created,
-               (select count(*) from created_kind k where k.day = d.day and k.online) as online,
-               (select count(*) from created_kind k where k.day = d.day and not k.online and k.has_origin) as staff_made,
+               (select count(*) from created_kind k where k.day = d.day and k.created_via = 'online') as online,
+               (select count(*) from created_kind k where k.day = d.day and k.created_via = 'staff') as staff_made,
                (select count(*) from visits v where v.day = d.day and v.status = 'paid') as done,
                (select count(*) from visits v where v.day = d.day and v.status = 'no_show') as no_show
           from days d
@@ -4947,8 +4930,8 @@ begin
         'clientAccounts', (select count(*) from accounts),
         'bookings', jsonb_build_object(
             'created', (select count(*) from created_kind),
-            'online', (select count(*) from created_kind where online),
-            'staffMade', (select count(*) from created_kind where not online and has_origin),
+            'online', (select count(*) from created_kind where created_via = 'online'),
+            'staffMade', (select count(*) from created_kind where created_via = 'staff'),
             'done', (select count(*) from visits where status = 'paid'),
             'noShow', (select count(*) from visits where status = 'no_show')),
         'businesses', jsonb_build_object(

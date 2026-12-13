@@ -1,6 +1,7 @@
 {
   "serverVersionMajor": 17,
   "dropped": [
+    "private.bookings_created_via_backfill_rows",
     "public.apply_promotion_to_booking_impl_20261109",
     "public.assign_business_owner",
     "public.booking_view_public",
@@ -3451,7 +3452,7 @@
     },
     "public.admin_launch_report(integer)": {
       "arguments": "p_days integer",
-      "body": "5803e5574f38239970e8ad5bab680454",
+      "body": "096fd749266619fc9b7b70fe502ecb5c",
       "config": [
         "search_path=pg_catalog, public, pg_temp"
       ],
