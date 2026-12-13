@@ -1,9 +1,10 @@
 import { NextResponse } from 'next/server';
 
+import { requireCurrentSuperAdmin } from '@/lib/adminHttpAccess';
 import { DATABASE_FAILURE_MESSAGES, publicErrorMessage, reportDatabaseError } from '@/lib/apiErrorHandler';
 import { logError } from '@/lib/log';
 import { withLocalizedMessages } from '@/lib/serverMessages';
-import { createSupabaseAdminClient, createSupabaseServerClient } from '@/lib/supabaseHelpers';
+import { createSupabaseAdminClient } from '@/lib/supabaseHelpers';
 import { isE164, isEmail } from '@/lib/validation';
 
 export const runtime = 'nodejs';
@@ -25,14 +26,8 @@ export const POST = withLocalizedMessages(async function POST(req: Request) {
     try {
 
         // Проверка: только глобальный super_admin
-        const supa = await createSupabaseServerClient();
-
-        const { data: me } = await supa.auth.getUser();
-        if (!me.user) return NextResponse.json({ ok: false, error: 'auth' }, { status: 401 });
-
-        const { data: isSuper, error: eSuper } = await supa.rpc('is_super_admin');
-        if (eSuper) return NextResponse.json({ ok: false, error: reportDatabaseError('AdminUsersCreate', eSuper) }, { status: 400 });
-        if (!isSuper) return NextResponse.json({ ok: false, error: 'forbidden' }, { status: 403 });
+        const access = await requireCurrentSuperAdmin();
+        if (!access.ok) return access.response;
 
         // Тело запроса
         const raw = (await req.json().catch(() => ({}))) as Body;

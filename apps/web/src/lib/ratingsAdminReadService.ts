@@ -9,7 +9,7 @@ async function getCallerAdmin() {
   const { data: { user }, error: authError } = await supabase.auth.getUser();
   if (authError || !user) return { ok: false as const, error: 'auth', message: 'Не авторизован', status: 401 };
   const { isSuperAdmin, error } = await checkCurrentUserIsSuperAdmin(supabase, user.id);
-  if (error) return { ok: false as const, error: 'internal', message: 'Не удалось проверить права доступа', status: 400 };
+  if (error) return { ok: false as const, error: 'service_unavailable', message: 'Не удалось проверить права доступа', status: 503 };
   if (!isSuperAdmin) return { ok: false as const, error: 'forbidden', message: 'Доступ запрещен', status: 403 };
   return { ok: true as const, admin: getServiceClient() };
 }

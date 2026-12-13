@@ -3,18 +3,16 @@ export const dynamic = 'force-dynamic';
 
 import { NextResponse } from 'next/server';
 
+import { requireCurrentSuperAdmin } from '@/lib/adminHttpAccess';
 import { DATABASE_FAILURE_MESSAGES, reportDatabaseError } from '@/lib/apiErrorHandler';
 import { getRouteParamRequired } from '@/lib/routeParams';
 import { withLocalizedMessages } from '@/lib/serverMessages';
-import { createSupabaseAdminClient, createSupabaseServerClient } from '@/lib/supabaseHelpers';
+import { createSupabaseAdminClient } from '@/lib/supabaseHelpers';
 
 export const POST = withLocalizedMessages(async function POST(request: Request, context: unknown) {
     const businessId = await getRouteParamRequired(context, 'id');
-    const supabase = await createSupabaseServerClient();
-    const { data: { user } } = await supabase.auth.getUser();
-    if (!user) return NextResponse.json({ ok: false, error: 'auth' }, { status: 401 });
-    const { data: isSuper } = await supabase.rpc('is_super_admin');
-    if (!isSuper) return NextResponse.json({ ok: false, error: 'forbidden' }, { status: 403 });
+    const access = await requireCurrentSuperAdmin();
+    if (!access.ok) return access.response;
 
     const body = (await request.json().catch(() => ({}))) as { branch_limit?: unknown };
     const branchLimit = body.branch_limit;

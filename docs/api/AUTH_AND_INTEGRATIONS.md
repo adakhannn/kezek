@@ -107,7 +107,7 @@
 
 - **Auth:** подтверждённая cookie session + [checkCurrentUserIsSuperAdmin](../../apps/web/src/lib/adminAccess.ts): strict boolean от `is_super_admin()` через тот же session client, identity в SQL — `auth.uid()`. Input отсутствует.
 - **Success:** `200 S(HealthCheckResult)`: внутренний `data.ok`, ISO `timestamp`, `alerts[]`, `services` (`core`, `supabase`, `email`, `whatsapp`, `redis`) и `checks` (`shifts`, `ratings`, `promotions`, `cronExecutions`, `backgroundQueues`). Внешнее `ok:true` означает завершение handler, не отсутствие проблем: читайте `data.ok` и `alerts`.
-- **Errors:** 401 `auth`, 403 `forbidden`, 400 `internal` при ошибке проверки роли; остальные — общий handler. **Limiter:** `normal/route`.
+- **Errors:** 401 `auth`, 403 `forbidden`, 503 `service_unavailable` при ошибке проверки роли; остальные — общий handler. **Limiter:** `normal/route`.
 - **Side effects / ограничения:** читает DB, сообщений не отправляет. Ошибка источника/count/cron journal/queue health даёт 500; число смен и промо берётся из точного HEAD count. Свежесть ratings — последний успешный запуск `recalculate-ratings` в `cron_executions` (не старше 2 дней; Ratings v2: тихие дни не пишут строк метрик), последние `metric_date` уровней показываются только для справки. Cron учитывает пропущенные/неуспешные/зависшие запуски и выключенные worker. Это не liveness probe всех providers: `supabase.status` означает успешные DB reads, а email/WhatsApp/Redis остаются `degraded` с пояснением отдельной проверки. Подробнее — [MONITORING_AND_ALERTS.md](../../MONITORING_AND_ALERTS.md).
 
 <!-- api-contract: GET /api/admin/performance/stats -->
@@ -128,7 +128,7 @@
 - **Auth:** cookie session + текущий global super_admin.
 - **Input:** optional query `errors_days`; `parseInt`, затем диапазон 1..7, default 7. Невалидное значение и `0` дают default 7; отрицательное ограничивается до 1, больше 7 — до 7.
 - **Success:** `200 S(data)`. Поля: `staff_last_metric_date`, `branch_last_metric_date`, `biz_last_metric_date`; три соответствующих `*_last_rating_recalculated_at`; `staff_without_rating`, `branches_without_rating`, `businesses_without_rating`; `recent_errors_total`, `recent_errors_by_type`, `recent_errors_days`, `has_recent_errors`. Даты/счетчики могут быть null; точный shape — возврат `getRatingsStatus`.
-- **Errors:** 401 `auth`, 403 `forbidden`, 400 `internal` при проверке роли. **Limiter:** `normal/route`.
+- **Errors:** 401 `auth`, 403 `forbidden`, 503 `service_unavailable` при ошибке проверки роли. **Limiter:** `normal/route`.
 - **Side effects / ограничения:** только чтение. Часть query errors не проверяется; отсутствие данных превращается в null/0, ошибка чтения recent errors может выглядеть как отсутствие ошибок. Endpoint не запускает recalculation и не возвращает состояние фоновой job.
 
 <!-- api-contract: POST /api/admin/initialize-ratings -->
@@ -139,7 +139,7 @@
 - **Auth:** подтверждённая cookie session, затем общий [adminAccess](../../apps/web/src/lib/adminAccess.ts) вызывает `is_super_admin()` через тот же caller client. Принимается только boolean true без ошибки, actor-параметр отсутствует. Канонический predicate использует `auth.uid()` и [три поддерживаемых global role stores](../../supabase/migrations/20261110132000_privileged_maintenance_acl.sql).
 - **Input:** JSON с optional `days_back`, `start_date`, `end_date`, `finalize_only`; Zod нет. Invalid JSON заменяется `{}`. `finalize_only === true` имеет приоритет и вызывает `update_all_aggregated_ratings`. Если обе даты соответствуют форме `YYYY-MM-DD`, используется `recalculate_ratings_for_date_range`: start не больше end, диапазон не более 31 дня. Проверяется regex формы, не полноценная календарная валидность. Иначе `days_back` преобразуется через `Number` и `floor`, default 30, допустимо 1..365; вызывается `initialize_all_ratings`.
 - **Success:** `200 S({message})` после awaited RPC. Это не 202/job ID и не сообщение о поставленной в очередь задаче. Date-range режим сообщает о необходимости отдельного `finalize_only: true` для агрегированных рейтингов.
-- **Errors:** 401 `auth`, 403 `forbidden`; 400 `validation` для диапазонов, 400 `internal` для запроса роли; 500 `internal` для RPC error. TypeScript cast статуса в route service не меняет фактический 500.
+- **Errors:** 401 `auth`, 403 `forbidden`; 400 `validation` для диапазонов, 503 `service_unavailable` при ошибке проверки роли; 500 `internal` для RPC error. TypeScript cast статуса в route service не меняет фактический 500.
 - **Limiter:** `critical/route`. **Side effects / ограничения:** пересчитывает метрики/рейтинги в DB в рамках запроса; separate background job, checkpoint и request timeout в этой цепочке не предусмотрены. Сами функции пересчёта с 19 ноября 2026 исполняет только `service_role` ([ENG-122](../../supabase/migrations/20261119110000_rating_functions_service_only.sql)): ограничение диапазона в 31 день действует только в этом маршруте, а прямой вызов через REST API с ключом `anon` или сессией пользователя отклоняется.
 
 <!-- api-contract: GET /api/admin/promotions/debug -->
@@ -147,10 +147,10 @@
 
 Цепочка: [route](../../apps/web/src/app/api/admin/promotions/debug/route.ts) → [HTTP](../../apps/web/src/lib/promotionsDebugHttpService.ts) → [access/input](../../apps/web/src/lib/promotionsDebugRouteService.ts) → [PromotionsDebugResult](../../apps/web/src/lib/promotionsDebugService.ts).
 
-- **Auth:** cookie session и запись `user_roles` с текущим `user_id` + `roles.key = super_admin`. Здесь используется собственный query, не общий `adminAccess`.
+- **Auth:** cookie session и общий [adminAccess](../../apps/web/src/lib/adminAccess.ts): `is_super_admin()` тем же session client, принимается только boolean true без ошибки.
 - **Input:** query `clientId`, `branchId`, `bizId`; минимум одно непустое значение, каждое заданное должно соответствовать UUID regex (versions 1..5). Можно передать несколько; взаимная принадлежность объектов не проверяется этим debug route.
 - **Success:** `200 S(PromotionsDebugResult)`: optional `client`, `branch`, `biz`; массивы `promotionUsage`, `referrals`, `bookings`, `activePromotions`, `anomalies`. Это диагностические данные, а не агрегат `{usage_stats}`. С 10.12.2026 (пакет исправлений акций, R13) email и телефон клиента и участников реферальных связей отдаются только последними 4 символами (`•••3456`); полный контакт route не возвращает.
-- **Errors:** 401 `auth`, 403 `forbidden`, 400 `validation`; Ошибка любого чтения БД — 500 с общим сообщением (текст БД только в логе/Sentry), а не пустая секция. **Limiter:** `normal/route`.
+- **Errors:** 401 `auth`, 403 `forbidden`, 503 `service_unavailable` при ошибке проверки роли, 400 `validation`; Ошибка любого чтения БД — 500 с общим сообщением (текст БД только в логе/Sentry), а не пустая секция. **Limiter:** `normal/route`.
 - **Side effects / ограничения:** только чтение с service client. Для клиента limit 100 usages, 50 referrals, 50 bookings; отсутствие entity (`maybeSingle`) даёт успешный результат без этой секции. Anomaly `duplicate_usage` держит целые UUID записи и акции. Branch promotions не имеют явного limit и фильтра `is_active=true`, несмотря на имя `activePromotions`. Anomalies рассчитаны по выбранному/усеченному набору, это не полный аудит данных.
 
 ## Cron Jobs

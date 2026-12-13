@@ -3,11 +3,12 @@ export const dynamic = 'force-dynamic';
 
 import { NextResponse } from 'next/server';
 
+import { requireCurrentSuperAdmin } from '@/lib/adminHttpAccess';
 import { DATABASE_FAILURE_MESSAGES, publicErrorMessage, reportDatabaseError } from '@/lib/apiErrorHandler';
 import {logError} from '@/lib/log';
 import { explicitSchedulingEnabled } from '@/lib/scheduling/config';
 import { withLocalizedMessages } from '@/lib/serverMessages';
-import { createSupabaseAdminClient, createSupabaseServerClient } from '@/lib/supabaseHelpers';
+import { createSupabaseAdminClient } from '@/lib/supabaseHelpers';
 
 type ScheduleItem = {
     day_of_week: number;
@@ -29,13 +30,9 @@ export const POST = withLocalizedMessages(async function POST(req: Request) {
     try {
         const { id, branchId } = extractIds(req.url);
 
-        const supa = await createSupabaseServerClient();
-        const { data: { user } } = await supa.auth.getUser();
-        if (!user) return NextResponse.json({ ok: false, error: 'auth' }, { status: 401 });
-
-        const { data: isSuper, error: eSuper } = await supa.rpc('is_super_admin');
-        if (eSuper) return NextResponse.json({ ok: false, error: reportDatabaseError('BranchSchedule', eSuper) }, { status: 400 });
-        if (!isSuper) return NextResponse.json({ ok: false, error: 'forbidden' }, { status: 403 });
+        const access = await requireCurrentSuperAdmin();
+        if (!access.ok) return access.response;
+        const user = access.user;
 
         const admin = createSupabaseAdminClient();
         const body = (await req.json()) as Body;
@@ -106,13 +103,8 @@ export const GET = withLocalizedMessages(async function GET(req: Request) {
     try {
         const { id, branchId } = extractIds(req.url);
 
-        const supa = await createSupabaseServerClient();
-        const { data: { user } } = await supa.auth.getUser();
-        if (!user) return NextResponse.json({ ok: false, error: 'auth' }, { status: 401 });
-
-        const { data: isSuper, error: eSuper } = await supa.rpc('is_super_admin');
-        if (eSuper) return NextResponse.json({ ok: false, error: reportDatabaseError('BranchSchedule', eSuper) }, { status: 400 });
-        if (!isSuper) return NextResponse.json({ ok: false, error: 'forbidden' }, { status: 403 });
+        const access = await requireCurrentSuperAdmin();
+        if (!access.ok) return access.response;
 
         const admin = createSupabaseAdminClient();
 

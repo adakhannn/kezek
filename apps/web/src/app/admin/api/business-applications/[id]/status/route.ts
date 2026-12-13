@@ -1,23 +1,22 @@
 export const runtime = 'nodejs';
 export const dynamic = 'force-dynamic';
 
+import { requireCurrentSuperAdmin } from '@/lib/adminHttpAccess';
 import { DATABASE_FAILURE_MESSAGES, reportDatabaseError } from '@/lib/apiErrorHandler';
 import { rejectApplicationWithPolicy } from '@/lib/applicationPolicy';
 import { approveBusinessApplicationAndCreateBusiness } from '@/lib/businessApplicationService';
 import { notifyBusinessApplicationApproved, notifyBusinessApplicationRejected } from '@/lib/businessRoleApplicationNotificationService';
 import { logError } from '@/lib/log';
 import { getRouteParamRequired } from '@/lib/routeParams';
-import { createSupabaseAdminClient, createSupabaseServerClient } from '@/lib/supabaseHelpers';
+import { createSupabaseAdminClient } from '@/lib/supabaseHelpers';
 
 const statuses = new Set(['new', 'contacted', 'approved', 'rejected']);
 
 export async function POST(request: Request, context: unknown) {
     const id = await getRouteParamRequired(context, 'id');
-    const supabase = await createSupabaseServerClient();
-    const { data: { user } } = await supabase.auth.getUser();
-    if (!user) return Response.json({ ok: false, error: 'auth' }, { status: 401 });
-    const { data: isSuper } = await supabase.rpc('is_super_admin');
-    if (!isSuper) return Response.json({ ok: false, error: 'forbidden' }, { status: 403 });
+    const access = await requireCurrentSuperAdmin();
+    if (!access.ok) return access.response;
+    const user = access.user;
     const body = (await request.json().catch(() => ({}))) as {
         status?: unknown;
         note?: unknown;

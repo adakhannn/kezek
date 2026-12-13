@@ -1,3 +1,4 @@
+import { checkCurrentUserIsSuperAdmin } from '@/lib/adminAccess';
 import { loadPromotionsDebugData } from '@/lib/promotionsDebugService';
 import type { DbClient } from '@/lib/supabaseTypes';
 
@@ -7,7 +8,7 @@ export type PromotionsDebugRouteResult =
   | { ok: true; data: Awaited<ReturnType<typeof loadPromotionsDebugData>> }
   | {
       ok: false;
-      error: 'auth' | 'forbidden' | 'validation';
+      error: 'auth' | 'forbidden' | 'validation' | 'service_unavailable';
       message: string;
       status: number;
     };
@@ -36,9 +37,10 @@ export async function runPromotionsDebugRoute(params: {
 }): Promise<PromotionsDebugRouteResult> {
   const {
     data: { user },
+    error: authError,
   } = await params.authClient.auth.getUser();
 
-  if (!user) {
+  if (authError || !user) {
     return {
       ok: false,
       error: 'auth',
@@ -48,9 +50,18 @@ export async function runPromotionsDebugRoute(params: {
   }
 
   // The platform check: a business-scoped 'super_admin' role row must not open every tenant's data.
-  const { data: isSuperAdmin, error: superAdminError } = await params.authClient.rpc('is_super_admin');
+  const { isSuperAdmin, error: superAdminError } = await checkCurrentUserIsSuperAdmin(params.authClient, user.id);
 
-  if (superAdminError || isSuperAdmin !== true) {
+  if (superAdminError) {
+    return {
+      ok: false,
+      error: 'service_unavailable',
+      message: superAdminError.message,
+      status: 503,
+    };
+  }
+
+  if (!isSuperAdmin) {
     return {
       ok: false,
       error: 'forbidden',

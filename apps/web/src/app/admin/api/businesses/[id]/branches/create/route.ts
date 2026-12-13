@@ -4,13 +4,14 @@ export const dynamic = 'force-dynamic';
 
 import { NextResponse } from 'next/server';
 
-import { DATABASE_FAILURE_MESSAGES, publicErrorMessage, reportDatabaseError } from '@/lib/apiErrorHandler';
+import { requireCurrentSuperAdmin } from '@/lib/adminHttpAccess';
+import { DATABASE_FAILURE_MESSAGES, publicErrorMessage} from '@/lib/apiErrorHandler';
 import { branchCreateError, resolveInitialDirectoryLinks } from '@/lib/branchCreateService';
 import { validatePublicContacts, type PublicContactFields } from '@/lib/businessContacts';
 import {logError} from '@/lib/log';
 import { getRouteParamRequired } from '@/lib/routeParams';
 import { withLocalizedMessages } from '@/lib/serverMessages';
-import { createSupabaseAdminClient, createSupabaseServerClient } from '@/lib/supabaseHelpers';
+import { createSupabaseAdminClient } from '@/lib/supabaseHelpers';
 import { validateLatLon } from '@/lib/validation';
 
 type Body = PublicContactFields & {
@@ -32,14 +33,8 @@ export const POST = withLocalizedMessages(async function POST(req: Request, cont
     try {
         const bizId = await getRouteParamRequired(context, 'id');
 
-        const supa = await createSupabaseServerClient();
-
-        const { data: { user } } = await supa.auth.getUser();
-        if (!user) return NextResponse.json({ ok: false, error: 'auth' }, { status: 401 });
-
-        const { data: isSuper, error: eSuper } = await supa.rpc('is_super_admin');
-        if (eSuper) return NextResponse.json({ ok: false, error: reportDatabaseError('BranchCreate', eSuper) }, { status: 400 });
-        if (!isSuper) return NextResponse.json({ ok: false, error: 'forbidden' }, { status: 403 });
+        const access = await requireCurrentSuperAdmin();
+        if (!access.ok) return access.response;
 
         const admin = createSupabaseAdminClient();
         const body = (await req.json()) as Body;

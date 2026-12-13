@@ -10,16 +10,16 @@ export async function ensureSuperAdminAccess({
     userId: string;
 }): Promise<
     | { ok: true }
-    | { ok: false; error: 'internal' | 'forbidden'; message: string; status: 400 | 403 }
+    | { ok: false; error: 'service_unavailable' | 'forbidden'; message: string; status: 503 | 403 }
 > {
     const { isSuperAdmin: superRow, error: superErr } = await checkCurrentUserIsSuperAdmin(supabase, userId);
 
     if (superErr) {
         return {
             ok: false,
-            error: 'internal',
+            error: 'service_unavailable',
             message: reportDatabaseError('RatingsDebugEntities', superErr, 'Не удалось проверить права доступа'),
-            status: 400,
+            status: 503,
         };
     }
 

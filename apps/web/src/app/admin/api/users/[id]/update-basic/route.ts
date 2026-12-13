@@ -1,9 +1,9 @@
 import { NextResponse } from 'next/server';
 
-import { checkCurrentUserIsSuperAdmin } from '@/lib/adminAccess';
+import { requireCurrentSuperAdmin } from '@/lib/adminHttpAccess';
 import { DATABASE_FAILURE_MESSAGES, publicErrorMessage, reportDatabaseError } from '@/lib/apiErrorHandler';
 import { logError } from '@/lib/log';
-import { createSupabaseAdminClient, createSupabaseServerClient } from '@/lib/supabaseHelpers';
+import { createSupabaseAdminClient } from '@/lib/supabaseHelpers';
 
 export const runtime = 'nodejs';
 export const dynamic = 'force-dynamic';
@@ -31,14 +31,8 @@ export async function POST(req: Request, ctx: unknown) {
         const phone = body.phone?.trim() || null;
 
         // 1) Проверка авторизации и что вызывающий — global super_admin
-        const supa = await createSupabaseServerClient();
-
-        const { data: { user }, error: authError } = await supa.auth.getUser();
-        if (authError || !user) return NextResponse.json({ ok: false, error: 'auth' }, { status: 401 });
-
-        const { isSuperAdmin: superRow, error: superErr } = await checkCurrentUserIsSuperAdmin(supa, user.id);
-        if (superErr) return NextResponse.json({ ok: false, error: reportDatabaseError('AdminUserUpdateBasic', superErr) }, { status: 400 });
-        if (!superRow) return NextResponse.json({ ok: false, error: 'forbidden' }, { status: 403 });
+        const access = await requireCurrentSuperAdmin();
+        if (!access.ok) return access.response;
 
         // 2) Обновляем auth.users через service role
         const admin = createSupabaseAdminClient();

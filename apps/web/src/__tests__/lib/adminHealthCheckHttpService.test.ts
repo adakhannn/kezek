@@ -102,7 +102,7 @@ describe('adminHealthCheckHttpService', () => {
     mockSupabase.auth.getUser.mockResolvedValue({data:{user:{id:'current-user'}}});
     mockSupabase.rpc.mockResolvedValue({data:false,error:{message:'role read unavailable'}});
     const response=await runAdminHealthCheckHttp();
-    expect(response.status).toBe(400);expect((await response.json()).error).toBe('internal');
+    expect(response.status).toBe(503);expect((await response.json()).error).toBe('service_unavailable');
     expect(getServiceClient).not.toHaveBeenCalled();
   });
   test('preserves health read service failure in standard HTTP envelope',async()=>{

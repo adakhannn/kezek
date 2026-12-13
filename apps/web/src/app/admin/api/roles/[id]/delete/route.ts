@@ -1,12 +1,11 @@
 // apps/web/src/app/admin/api/roles/[id]/delete/route.ts
 import {NextResponse} from 'next/server';
 
-import { checkCurrentUserIsSuperAdmin } from '@/lib/adminAccess';
+import { requireCurrentSuperAdmin } from '@/lib/adminHttpAccess';
 import { DATABASE_FAILURE_MESSAGES, publicErrorMessage, reportDatabaseError } from '@/lib/apiErrorHandler';
 import { logError } from '@/lib/log';
 import { getRouteParam } from '@/lib/routeParams';
 import { withLocalizedMessages } from '@/lib/serverMessages';
-import { createSupabaseServerClient } from '@/lib/supabaseHelpers';
 
 export const runtime = 'nodejs';
 export const dynamic = 'force-dynamic';
@@ -19,18 +18,9 @@ export const POST = withLocalizedMessages(async function POST(_req: Request, con
             return NextResponse.json({ok: false, error: 'missing id'}, {status: 400});
         }
 
-        const supa = await createSupabaseServerClient();
-
-        // auth
-        const { data: { user }, error: authError } = await supa.auth.getUser();
-        if (authError || !user) return NextResponse.json({ok: false, error: 'auth'}, {status: 401});
-
-        // проверка super_admin (глобальная роль с biz_id IS NULL)
-        const { isSuperAdmin: superRow, error: roleErr } = await checkCurrentUserIsSuperAdmin(supa, user.id);
-
-        if (roleErr || !superRow) {
-            return NextResponse.json({ok: false, error: 'forbidden'}, {status: 403});
-        }
+        const access = await requireCurrentSuperAdmin();
+        if (!access.ok) return access.response;
+        const supa = access.supabase;
 
         // запретим удаление системных ролей
         const {data: roleRow, error: roleGetErr} = await supa

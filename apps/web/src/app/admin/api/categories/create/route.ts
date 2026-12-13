@@ -5,10 +5,11 @@ export const dynamic = 'force-dynamic';
 import {PostgrestError} from '@supabase/supabase-js';
 import {NextResponse} from 'next/server';
 
+import { requireCurrentSuperAdmin } from '@/lib/adminHttpAccess';
 import { DATABASE_FAILURE_MESSAGES, publicErrorMessage, reportDatabaseError } from '@/lib/apiErrorHandler';
 import {logError} from '@/lib/log';
 import { withLocalizedMessages } from '@/lib/serverMessages';
-import { createSupabaseAdminClient, createSupabaseServerClient } from '@/lib/supabaseHelpers';
+import { createSupabaseAdminClient } from '@/lib/supabaseHelpers';
 
 type Body = { name_ru: string; slug?: string | null; is_active?: boolean };
 type InsertedId = { id: string };
@@ -40,17 +41,8 @@ export const POST = withLocalizedMessages(async function POST(req: Request) {
     try {
 
  // без await
-        const supa = await createSupabaseServerClient();
-
-        // доступ только супер-админу
-        const {
-            data: {user},
-        } = await supa.auth.getUser();
-        if (!user) return NextResponse.json({ok: false, error: 'auth'}, {status: 401});
-
-        const {data: isSuper, error: eSuper} = await supa.rpc('is_super_admin');
-        if (eSuper) return NextResponse.json({ok: false, error: reportDatabaseError('CategoryCreate', eSuper)}, {status: 400});
-        if (!isSuper) return NextResponse.json({ok: false, error: 'forbidden'}, {status: 403});
+        const access = await requireCurrentSuperAdmin();
+        if (!access.ok) return access.response;
 
         const admin = createSupabaseAdminClient();
         const b = (await req.json()) as Body;

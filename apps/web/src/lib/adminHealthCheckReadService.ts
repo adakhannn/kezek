@@ -5,8 +5,8 @@ import { getServiceClient } from '@/lib/supabaseService';
 
 type CallerReadResult = Awaited<ReturnType<typeof runAdminHealthCheck>> | {
   ok: false;
-  statusCode: 400 | 401 | 403;
-  errorType: 'auth' | 'forbidden' | 'internal';
+  statusCode: 401 | 403 | 503;
+  errorType: 'auth' | 'forbidden' | 'service_unavailable';
   message: string;
 };
 
@@ -23,7 +23,7 @@ export async function readAdminHealthCheckForCaller(): Promise<CallerReadResult>
     user.id,
   );
   if (error) {
-    return { ok: false, statusCode: 400, errorType: 'internal', message: 'Не удалось проверить права доступа' };
+    return { ok: false, statusCode: 503, errorType: 'service_unavailable', message: 'Не удалось проверить права доступа' };
   }
   if (!isSuperAdmin) {
     return { ok: false, statusCode: 403, errorType: 'forbidden', message: 'Доступ запрещен' };

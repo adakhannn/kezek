@@ -1,11 +1,10 @@
 // apps/web/src/app/admin/api/roles/create/route.ts
 import { NextResponse } from 'next/server';
 
-import { checkCurrentUserIsSuperAdmin } from '@/lib/adminAccess';
+import { requireCurrentSuperAdmin } from '@/lib/adminHttpAccess';
 import { DATABASE_FAILURE_MESSAGES, publicErrorMessage, reportDatabaseError } from '@/lib/apiErrorHandler';
 import { logError } from '@/lib/log';
 import { withLocalizedMessages } from '@/lib/serverMessages';
-import { createSupabaseServerClient } from '@/lib/supabaseHelpers';
 
 export const runtime = 'nodejs';
 export const dynamic = 'force-dynamic';
@@ -15,16 +14,9 @@ type Body = { key: string; name: string; description?: string | null };
 export const POST = withLocalizedMessages(async function POST(req: Request) {
     try {
 
-        const supa = await createSupabaseServerClient();
-
-        const { data: { user }, error: authError } = await supa.auth.getUser();
-        if (authError || !user) return NextResponse.json({ ok:false, error:'auth' }, { status: 401 });
-
-        const { isSuperAdmin: superRow, error: roleErr } = await checkCurrentUserIsSuperAdmin(supa, user.id);
-
-        if (roleErr || !superRow) {
-            return NextResponse.json({ ok:false, error:'forbidden' }, { status: 403 });
-        }
+        const access = await requireCurrentSuperAdmin();
+        if (!access.ok) return access.response;
+        const supa = access.supabase;
 
         const body = (await req.json()) as Body;
         const key  = (body.key ?? '').trim();
