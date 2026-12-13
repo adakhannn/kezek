@@ -10,9 +10,12 @@
 //   * settle moves a row out of 'reserved' once (idempotent, scoped by business, validated);
 //   * only the owner / admin / manager of the business (or a platform admin) passes; a master, another owner and a client
 //     do not; anon and authenticated reach no table or function, service_role only the public functions;
-//   * upcoming load: confirmed bookings per business day and master, the business's own only, branch filter, bounds;
+//   * the monthly cost cap (micro-USD) per plan, before launch and in a trial: answered and failed spend at or over the cap
+//     refuses with reason 'cost_cap' and the next plan with a higher cap; the counter reports the cap and the reason;
+//   * upcoming load: hold, confirmed and paid bookings (per status) per business day and master, cancelled and no-show
+//     left out, the business's own only, branch filter, bounds;
 //   * lapsed clients: card keys (a merged account), the team left out, nothing booked ahead, first name only, an opaque
-//     ref and never a phone.
+//     ref and never a phone; a name with a digit or '@' gives no first name.
 // Synthetic data only; no Supabase connection.
 const assert = require('node:assert/strict');
 const fs = require('node:fs');
@@ -45,7 +48,7 @@ const fails = async (input, pattern, message) => {
 
 const id = () => randomUUID();
 const TZ = 'Asia/Bishkek';
-const biz = { start: id(), studio: id(), trial: id(), network: id(), utc: id(), race: id(), data: id(), other: id() };
+const biz = { start: id(), studio: id(), trial: id(), network: id(), utc: id(), race: id(), cap: id(), data: id(), other: id() };
 const owners = Object.fromEntries(Object.keys(biz).map((key) => [key, id()]));
 const [manager, masterUser, clientUser, platformAdmin] = [id(), id(), id(), id()];
 const [branch1, branch2, branchOther] = [id(), id(), id()];
@@ -157,6 +160,7 @@ const usage = (b, status, at = 'now()') => `insert into public.assistant_usage(b
         // ---------------------------------------------------------------- pre-launch
         let q = await quota('start');
         assert.deepEqual([q.enabled, q.quota, q.used, q.plan_code], [true, 50, 0, null], 'before launch: 50 for everyone');
+        assert.deepEqual([q.cost_cap_micro_usd, q.spent_micro_usd, q.exhausted_reason], [7000000, 0, null], 'before launch: $7 a month');
         await sql('update public.billing_settings set assistant_prelaunch_quota = 3');
         assert.equal((await quota('start')).quota, 3, 'the pre-launch quota is a setting');
         for (let i = 0; i < 3; i += 1) assert.equal((await reserve('start')).allowed, true);
@@ -181,6 +185,7 @@ const usage = (b, status, at = 'now()') => `insert into public.assistant_usage(b
         assert.deepEqual([q.quota, q.plan_code], [50, 'salon'], 'trial: least(plan, trial quota)');
         await sql('update public.billing_settings set assistant_trial_quota = 500');
         assert.equal((await quota('trial')).quota, 300, 'trial bound above the plan: the plan');
+        assert.equal((await quota('trial')).cost_cap_micro_usd, 7000000, 'trial: least(plan cap, trial cap)');
         await sql('update public.billing_settings set assistant_trial_quota = 50');
 
         await sql(`${usage('start', 'answered').repeat(9)} ${usage('start', 'failed').repeat(5)}`);
@@ -255,6 +260,26 @@ const usage = (b, status, at = 'now()') => `insert into public.assistant_usage(b
         assert.equal((await quota('race')).used, 9, 'a failed question frees its slot');
         console.log('PASS settle: once, scoped, validated; failed frees the slot');
 
+        // ---------------------------------------------------------------- the monthly cost cap
+        assert.equal(await sql(`select string_agg(code || '=' || assistant_monthly_cost_cap_micro_usd, ',' order by sort) from public.billing_plans`),
+            'start=2000000,studio=15000000,salon=40000000,network=120000000');
+        await sql(`insert into public.business_subscriptions(biz_id, plan_code, status) values ('${biz.cap}', 'start', 'free');
+            insert into public.assistant_usage(biz_id, actor_id, status, cost_micro_usd) values
+                ('${biz.cap}', '${owners.cap}', 'answered', 1500000), ('${biz.cap}', '${owners.cap}', 'failed', 499999);`);
+        q = await quota('cap');
+        assert.deepEqual([q.used, q.cost_cap_micro_usd, q.spent_micro_usd, q.exhausted_reason, q.enabled], [1, 2000000, 1999999, null, true],
+            'failed questions are money spent, not questions used');
+        r = await reserve('cap');
+        assert.equal(r.allowed, true, 'under the cap by one micro-dollar');
+        await svc(`select public.assistant_settle_question('${r.usage_id}', '${biz.cap}', 'answered', 10, 10, 0, 1, 0, null, 'm')`);
+        r = await reserve('cap');
+        assert.deepEqual([r.allowed, r.reason, r.used, r.quota, r.required_plan], [false, 'cost_cap', 2, 10, 'studio'],
+            'at the cap: refused although questions are left, with the plan of a higher cap');
+        assert.equal((await quota('cap')).exhausted_reason, 'cost_cap');
+        r = await reserve('start');
+        assert.equal(r.reason, 'quota', 'the question quota keeps its own reason');
+        console.log('PASS cost cap: $2/$15/$40/$120, $7 before launch and in a trial, failed spend counts, reason cost_cap');
+
         // ---------------------------------------------------------------- who may ask
         for (const [actor, ok] of [[owners.data, true], [manager, true], [platformAdmin, true], [masterUser, false], [clientUser, false], [owners.other, false]]) {
             for (const call of [
@@ -278,22 +303,26 @@ const usage = (b, status, at = 'now()') => `insert into public.assistant_usage(b
             ('${biz.data}', '${branch1}', '${m1}', 'confirmed', ${at(1, '12:00')}, ${at(1, '12:30')}),
             ('${biz.data}', '${branch2}', '${m2}', 'confirmed', ${at(1, '00:10')}, ${at(1, '01:10')}),
             ('${biz.data}', '${branch1}', '${m1}', 'cancelled', ${at(1, '13:00')}, ${at(1, '14:00')}),
+            ('${biz.data}', '${branch1}', '${m1}', 'no_show', ${at(1, '14:00')}, ${at(1, '15:00')}),
+            ('${biz.data}', '${branch1}', '${m1}', 'paid', ${at(1, '15:00')}, ${at(1, '15:30')}),
+            ('${biz.data}', '${branch2}', '${m2}', 'hold', ${at(1, '16:00')}, ${at(1, '16:30')}),
             ('${biz.data}', '${branch1}', '${m1}', 'confirmed', ${at(3, '10:00')}, ${at(3, '11:00')}),
             ('${biz.other}', '${branchOther}', '${mOther}', 'confirmed', ${at(1, '10:00')}, ${at(1, '11:00')});`);
         let load = await json(`select public.assistant_upcoming_load('${biz.data}', '${owners.data}', 3, null)`);
         assert.equal(load.days.length, 3);
         assert.equal(load.from, T);
         const d1 = load.days[1];
-        assert.deepEqual([d1.bookings, d1.bookedMinutes], [3, 150], 'confirmed only, the business day by its time zone (00:10 local is that day)');
-        assert.deepEqual(d1.staff.map((s) => [s.name, s.bookings, s.bookedMinutes]), [['Асель Мастерова', 2, 90], ['Бакыт', 1, 60]]);
+        assert.deepEqual([d1.bookings, d1.bookedMinutes, d1.pending, d1.confirmed, d1.done], [5, 210, 1, 3, 1],
+            'hold, confirmed and paid; cancelled and no-show left out; the business day by its time zone (00:10 local is that day)');
+        assert.deepEqual(d1.staff.map((s) => [s.name, s.bookings, s.bookedMinutes]), [['Асель Мастерова', 3, 120], ['Бакыт', 2, 90]]);
         assert.equal(load.days[2].bookings, 0, 'day 3 is outside 3 days from today');
         load = await json(`select public.assistant_upcoming_load('${biz.data}', '${owners.data}', 14, '${branch2}')`);
-        assert.equal(load.days.reduce((sum, day) => sum + day.bookings, 0), 1, 'branch filter');
+        assert.equal(load.days.reduce((sum, day) => sum + day.bookings, 0), 2, 'branch filter');
         await fails(`set role service_role; select public.assistant_upcoming_load('${biz.data}', '${owners.data}', 15, null);`, /ASSISTANT_ARGUMENT_INVALID/);
         await fails(`set role service_role; select public.assistant_upcoming_load('${biz.data}', '${owners.data}', 0, null);`, /ASSISTANT_ARGUMENT_INVALID/);
         await fails(`set role service_role; select public.assistant_upcoming_load('${biz.data}', '${owners.data}', 3, '${branchOther}');`, /ASSISTANT_ARGUMENT_INVALID/,
             'a branch of another business');
-        console.log('PASS upcoming load: confirmed, per day and master, own business, branch filter, 1..14 days');
+        console.log('PASS upcoming load: hold/confirmed/paid per status, per day and master, own business, branch filter, 1..14 days');
 
         // ---------------------------------------------------------------- lapsed clients
         const ago = (days) => `now() - interval '${days} days'`;
@@ -307,6 +336,7 @@ const usage = (b, status, at = 'now()') => `insert into public.assistant_usage(b
                 ('aaaaaaaa-0000-4000-8000-000000000001', '${biz.data}', '${branch1}', '${m1}', '${acc1}', 'Айгуль', null, 'paid', ${ago(40)}, ${ago(40)}),
                 ('aaaaaaaa-0000-4000-8000-000000000002', '${biz.data}', '${branch1}', '${m1}', null, 'Гость Телефонов', '0555 00-00-07', 'paid', ${ago(100)}, ${ago(100)}),
                 ('${id()}', '${biz.data}', '${branch1}', '${m1}', '${acc2}', 'Нурлан', null, 'paid', ${ago(10)}, ${ago(10)}),
+                ('${id()}', '${biz.data}', '${branch1}', '${m1}', null, '0700111222', '+996700111222', 'paid', ${ago(50)}, ${ago(50)}),
                 ('${id()}', '${biz.data}', '${branch1}', '${m1}', '${acc3}', 'Скоро', null, 'paid', ${ago(90)}, ${ago(90)}),
                 ('${id()}', '${biz.data}', '${branch1}', '${m1}', '${acc3}', 'Скоро', null, 'confirmed', now() + interval '2 days', now() + interval '2 days'),
                 ('${id()}', '${biz.data}', '${branch1}', '${m1}', '${masterUser}', 'Мастер Сама', null, 'paid', ${ago(80)}, ${ago(80)}),
@@ -316,18 +346,19 @@ const usage = (b, status, at = 'now()') => `insert into public.assistant_usage(b
                 ('aaaaaaaa-0000-4000-8000-000000000001', 800, 300, 'cash'),
                 ('aaaaaaaa-0000-4000-8000-000000000002', 700, 0, 'package');`);
         const lapsed = await json(`select public.assistant_lapsed_clients('${biz.data}', '${owners.data}', 30, 10)`);
-        assert.equal(lapsed.total, 2, 'a recent client, one with a booking ahead and the team are left out');
+        assert.equal(lapsed.total, 3, 'a recent client, one with a booking ahead and the team are left out');
         assert.deepEqual(lapsed.clients.map((c) => [c.firstName, c.visits, c.daysSinceLastVisit, c.spent]),
-            [['Айгуль', 3, 40, 2000], ['Гость', 1, 100, 0]], 'most visits first; spent on visits (a package line is not money)');
+            [['Айгуль', 3, 40, 2000], [null, 1, 50, 0], ['Гость', 1, 100, 0]],
+            'most visits first; spent on visits (a package line is not money); a phone typed as the name gives no first name');
         for (const c of lapsed.clients) assert.match(c.ref, /^c_[0-9a-f]{10}$/);
         const text = JSON.stringify(lapsed);
-        assert.ok(!/996|0555|Секретова|Телефонов|a:|p:/.test(text), `no phone, surname or raw card key: ${text}`);
+        assert.ok(!/996|0555|0700|Секретова|Телефонов|a:|p:/.test(text), `no phone, surname or raw card key: ${text}`);
         assert.deepEqual(Object.keys(lapsed.clients[0]).sort(), ['daysSinceLastVisit', 'firstName', 'lastVisit', 'ref', 'spent', 'visits']);
         const narrow = await json(`select public.assistant_lapsed_clients('${biz.data}', '${owners.data}', 60, 1)`);
         assert.deepEqual([narrow.total, narrow.clients.length, narrow.clients[0].firstName], [1, 1, 'Гость'], 'min days and limit');
         await fails(`set role service_role; select public.assistant_lapsed_clients('${biz.data}', '${owners.data}', 29, 5);`, /ASSISTANT_ARGUMENT_INVALID/);
         await fails(`set role service_role; select public.assistant_lapsed_clients('${biz.data}', '${owners.data}', 30, 21);`, /ASSISTANT_ARGUMENT_INVALID/);
-        console.log('PASS lapsed clients: card keys, team out, nothing ahead, first name and opaque ref only');
+        console.log('PASS lapsed clients: card keys, team out, nothing ahead, first name (never digits or @) and opaque ref only');
 
         await assertLiveFunctions(sql, { suite: 'test-assistant-quota-isolated.cjs' });
         console.log('assistant quota: ok');

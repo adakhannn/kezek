@@ -3,7 +3,7 @@
  * is an input error), inputs are validated, results are capped and carry no contacts, tariff-locked sections come back
  * as {locked, required_plan}.
  */
-import { boundedJson, compactReport, executeAssistantTool, type ToolContext } from '@/lib/assistant/assistantTools';
+import { boundedJson, compactReport, executeAssistantTool, firstName, fitReport, type ToolContext } from '@/lib/assistant/assistantTools';
 import { ASSISTANT_LIMITS } from '@/lib/assistant/assistantConfig';
 import type { ReportsResponse } from '@/lib/reports/reportsTypes';
 
@@ -142,6 +142,35 @@ describe('results', () => {
         const json = JSON.stringify(compactReport(data, ['clients'], []));
         expect(json).not.toMatch(/996|p:|Секретова/);
         expect(json).toContain('Айгуль');
+    });
+
+    test('first names: a phone or an e-mail typed as a name never reaches the model', async () => {
+        expect(firstName('Айгуль Секретова')).toBe('Айгуль');
+        expect(firstName('+996555000001 Айгуль')).toBeNull();
+        expect(firstName('aigul@example.test')).toBeNull();
+        expect(firstName('0555 000 001')).toBeNull();
+        expect(firstName('   ')).toBeNull();
+        rpc.mockResolvedValue({ data: { clients: [{ ref: 'c_1', firstName: '0555123', visits: 1 }, { ref: 'c_2', firstName: 'Нурлан', visits: 2 }] }, error: null });
+        const body = parse((await executeAssistantTool(ctx(), 'get_lapsed_clients', { min_days_since_last_visit: 60, limit: 5 })).content) as { clients: Array<{ firstName: unknown }> };
+        expect(body.clients.map((c) => c.firstName)).toEqual([null, 'Нурлан']);
+    });
+
+    test('a report over the size cap keeps the sections that fit and marks the rest truncated', () => {
+        const half = ASSISTANT_LIMITS.maxToolResultChars / 2;
+        const report = { period: { from: 'a', to: 'b' }, bookings: { x: 'b'.repeat(100) }, money: { x: 'm'.repeat(half) }, services: { x: 's'.repeat(half) } };
+        const body = JSON.parse(fitReport(report, ['bookings', 'money', 'services'])) as Record<string, unknown>;
+        expect(body.period).toEqual({ from: 'a', to: 'b' });
+        expect(body.bookings).toEqual(report.bookings);
+        expect(body.money).toEqual(report.money);
+        expect(body.services).toMatchObject({ truncated: true });
+        expect(fitReport({ bookings: { x: 1 } }, ['bookings'])).toBe(JSON.stringify({ bookings: { x: 1 } }));
+    });
+
+    test('upcoming load says which statuses it counts', async () => {
+        rpc.mockResolvedValue({ data: { from: '2026-12-14', to: '2026-12-14', days: [{ date: '2026-12-14', bookings: 3, pending: 1, confirmed: 1, done: 1, bookedMinutes: 90, staff: [] }] }, error: null });
+        const body = parse((await executeAssistantTool(ctx(), 'get_upcoming_load', { days: 1 })).content) as { note: string; days: Array<Record<string, unknown>> };
+        expect(body.note).toMatch(/pending, confirmed and done/);
+        expect(body.days[0]).toMatchObject({ pending: 1, confirmed: 1, done: 1 });
     });
 
     test('boundedJson cuts long results to valid JSON under the limit', () => {

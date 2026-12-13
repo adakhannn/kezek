@@ -6,6 +6,7 @@
  */
 import { GET as quotaGET } from '@/app/api/dashboard/assistant/quota/route';
 import { POST as chatPOST } from '@/app/api/dashboard/assistant/chat/route';
+import { isProviderCreditExhausted } from '@/lib/assistant/assistantHttpService';
 import { parseSseFrames, type AssistantSseEvent } from '@/lib/assistant/assistantSse';
 import { BizAccessError } from '@/lib/authDiagnostics';
 
@@ -35,11 +36,12 @@ const stream = jest.fn();
 const sent: Array<{ model: string; messages: Array<{ role: string; content: string }> }> = [];
 const ENV = { ...process.env };
 
-type Reply = { text?: string[]; stop?: string; error?: Error; tool?: string };
+/** hang: the call streams its text and then waits until its abort signal fires; onStart runs when the call starts. */
+type Reply = { text?: string[]; stop?: string; error?: Error; tool?: string; hang?: boolean; onStart?: () => void };
 
 function replies(list: Reply[]) {
     let index = 0;
-    stream.mockImplementation((params: unknown) => {
+    stream.mockImplementation((params: unknown, options?: { signal?: AbortSignal }) => {
         sent.push(JSON.parse(JSON.stringify(params)));
         const reply = list[Math.min(index, list.length - 1)];
         index += 1;
@@ -49,6 +51,14 @@ function replies(list: Reply[]) {
             async finalMessage() {
                 for (const t of reply.text ?? []) handlers.forEach((h) => h(t));
                 if (reply.error) throw reply.error;
+                if (reply.hang) {
+                    reply.onStart?.();
+                    await new Promise((_, reject) => {
+                        const fail = () => reject(Object.assign(new Error('Request was aborted.'), { name: 'APIUserAbortError' }));
+                        if (options?.signal?.aborted) fail();
+                        options?.signal?.addEventListener('abort', fail);
+                    });
+                }
                 return {
                     model: 'claude-opus-5-5',
                     stop_reason: reply.stop ?? (reply.tool ? 'tool_use' : 'end_turn'),
@@ -70,9 +80,9 @@ function rpcAnswers(answers: Record<string, { data?: unknown; error?: unknown }>
     });
 }
 
-const chat = (body: unknown = { messages: [{ role: 'user', content: 'Сколько записей на неделе?' }], locale: 'ru' }) =>
+const chat = (body: unknown = { messages: [{ role: 'user', content: 'Сколько записей на неделе?' }], locale: 'ru' }, signal?: AbortSignal) =>
     chatPOST(new Request('http://localhost/api/dashboard/assistant/chat', {
-        method: 'POST', headers: { 'content-type': 'application/json' }, body: typeof body === 'string' ? body : JSON.stringify(body),
+        method: 'POST', headers: { 'content-type': 'application/json' }, body: typeof body === 'string' ? body : JSON.stringify(body), signal,
     }));
 
 async function events(response: Response): Promise<AssistantSseEvent[]> {
@@ -106,7 +116,7 @@ describe('GET /api/dashboard/assistant/quota', () => {
     test('the counter of the business', async () => {
         const response = await quotaGET();
         expect(response.status).toBe(200);
-        expect(await response.json()).toEqual({ ok: true, enabled: true, used: 3, quota: 10, plan_code: 'start', resets_at: '2026-12-31T18:00:00+00:00' });
+        expect(await response.json()).toEqual({ ok: true, enabled: true, used: 3, quota: 10, plan_code: 'start', resets_at: '2026-12-31T18:00:00+00:00', exhausted_reason: null });
         expect(rpc).toHaveBeenCalledWith('assistant_quota', { p_biz: 'biz-1', p_actor: 'user-1' });
     });
 
@@ -271,5 +281,93 @@ describe('POST /api/dashboard/assistant/chat', () => {
         const frames = await events(await chat());
         expect(frames.filter((f) => f.event === 'delta')).toHaveLength(2);
         expect(settleCall()).toMatchObject({ p_status: 'answered', p_error_code: 'bounded' });
+    });
+
+    test('the hard deadline fires mid-stream: the partial answer counts, gets the note and done', async () => {
+        jest.useFakeTimers();
+        try {
+            replies([{ tool: 'get_upcoming_load' }, { text: ['Частично'], hang: true }]);
+            const response = await chat();
+            await jest.advanceTimersByTimeAsync(240_000);
+            jest.useRealTimers();
+            const frames = await events(response);
+            expect(frames[0]).toEqual({ event: 'tool', data: { name: 'get_upcoming_load' } });
+            expect(frames[1]).toEqual({ event: 'delta', data: { text: 'Частично' } });
+            expect(frames[2].event).toBe('delta');
+            expect(frames[3]).toEqual({ event: 'done', data: { used: 4, quota: 10 } });
+            expect(settleCall()).toMatchObject({ p_status: 'answered', p_error_code: 'bounded', p_tool_rounds: 1 });
+            expect(settleCall().p_cost_micro_usd).toBeGreaterThan(0);
+        } finally {
+            jest.useRealTimers();
+        }
+    });
+
+    test('a client abort after a tool round counts and keeps the cost', async () => {
+        const client = new AbortController();
+        replies([{ tool: 'get_upcoming_load' }, { hang: true, onStart: () => client.abort() }]);
+        await (await chat(undefined, client.signal)).text().catch(() => '');
+        await new Promise((resolve) => setTimeout(resolve, 0));
+        expect(settleCall()).toMatchObject({ p_status: 'answered', p_error_code: 'client_aborted', p_tool_rounds: 1, p_output_tokens: 100 });
+        expect(logError).not.toHaveBeenCalled();
+    });
+
+    test('a client abort before any model output is free', async () => {
+        const client = new AbortController();
+        replies([{ hang: true, onStart: () => client.abort() }]);
+        await (await chat(undefined, client.signal)).text().catch(() => '');
+        await new Promise((resolve) => setTimeout(resolve, 0));
+        expect(settleCall()).toMatchObject({ p_status: 'failed', p_error_code: 'client_aborted' });
+    });
+
+    test('max_tokens with nothing visible and no tool round is not counted', async () => {
+        replies([{ stop: 'max_tokens' }]);
+        const frames = await events(await chat());
+        expect(frames).toEqual([{ event: 'error', data: { code: 'assistant_failed', message: expect.any(String) } }]);
+        expect(settleCall()).toMatchObject({ p_status: 'failed', p_error_code: 'empty_answer' });
+    });
+
+    test('the monthly cost cap: 429 with reason cost_cap', async () => {
+        rpcAnswers({ assistant_reserve_question: { data: { allowed: false, reason: 'cost_cap', used: 3, quota: 10, plan_code: 'start', required_plan: 'studio' } } });
+        const response = await chat();
+        expect(response.status).toBe(429);
+        expect(await response.json()).toMatchObject({ error: 'assistant_quota_exhausted', details: { reason: 'cost_cap', used: 3, quota: 10 } });
+    });
+
+    test('a throw between reserve and the stream settles the question as failed', async () => {
+        const { readPlanAccess } = jest.requireMock('@/lib/billing/planAccess');
+        readPlanAccess.mockRejectedValueOnce(new Error('db down'));
+        const response = await chat();
+        expect(response.status).toBe(500);
+        expect(settleCall()).toMatchObject({ p_usage_id: USAGE, p_status: 'failed', p_error_code: 'setup_failed' });
+        expect(stream).not.toHaveBeenCalled();
+    });
+
+    test('an Anthropic error is logged by status and request id only', async () => {
+        replies([{ error: Object.assign(new Error('secret prompt text'), { status: 500, requestID: 'req_1', headers: { x: 1 } }) }]);
+        await events(await chat());
+        const [, , context] = logError.mock.calls.find(([, message]: [string, string]) => message === 'Assistant question failed');
+        expect(context).toEqual({ bizId: 'biz-1', code: 'api_500', status: 500, requestId: 'req_1', name: 'Error' });
+    });
+
+    test('Anthropic credits exhausted: not counted, not retried, unavailable message, alert logged', async () => {
+        const credit = Object.assign(new Error('400 {"type":"error","error":{"type":"invalid_request_error","message":"Your credit balance is too low to access the Anthropic API."}}'), {
+            status: 400, requestID: 'req_credit', error: { type: 'error', error: { type: 'invalid_request_error', message: 'Your credit balance is too low to access the Anthropic API. Please go to Plans & Billing.' } },
+        });
+        replies([{ tool: 'get_upcoming_load' }, { error: credit }]);
+        const frames = await events(await chat({ messages: [{ role: 'user', content: 'x' }], locale: 'en' }));
+        expect(frames[frames.length - 1]).toEqual({ event: 'error', data: { code: 'assistant_unavailable', message: 'The assistant is temporarily unavailable, please try again later.' } });
+        expect(settleCall()).toMatchObject({ p_status: 'failed', p_error_code: 'provider_credit_exhausted' });
+        expect(stream).toHaveBeenCalledTimes(2);
+        const logged = logError.mock.calls.filter(([, message]: [string, string]) => message === 'Anthropic credits exhausted');
+        expect(logged).toHaveLength(1);
+        expect(logged[0][2]).toEqual({ bizId: 'biz-1', status: 400, requestId: 'req_credit', name: 'Error' });
+    });
+
+    test('credit detection: billing type or the balance message on 400/402 only', () => {
+        expect(isProviderCreditExhausted({ status: 400, error: { error: { type: 'billing_error', message: '' } } })).toBe(true);
+        expect(isProviderCreditExhausted({ status: 402, message: 'Your credit balance is too low' })).toBe(true);
+        expect(isProviderCreditExhausted({ status: 400, error: { error: { type: 'invalid_request_error', message: 'messages: bad role' } } })).toBe(false);
+        expect(isProviderCreditExhausted({ status: 500, message: 'Your credit balance is too low' })).toBe(false);
+        expect(isProviderCreditExhausted(null)).toBe(false);
     });
 });

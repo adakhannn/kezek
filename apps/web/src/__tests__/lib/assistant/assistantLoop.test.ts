@@ -2,7 +2,9 @@
  * «Помощник» internals (docs/assistant/ASSISTANT.md): the cost table, SSE framing, the tool loop with a mocked Anthropic
  * client (bounds, refusal, fallback echo rules, failures carry what was spent) and the history bounds of the route.
  */
-import { AssistantLoopError, echoContent, runAssistantLoop, toolCallsOf, type AssistantClient } from '@/lib/assistant/assistantChatService';
+import {
+    ASSISTANT_DEADLINE_MS, AssistantLoopError, echoContent, questionCounts, runAssistantLoop, toolCallsOf, type AssistantClient,
+} from '@/lib/assistant/assistantChatService';
 import { ASSISTANT_LIMITS } from '@/lib/assistant/assistantConfig';
 import { costMicroUsd, priceOf } from '@/lib/assistant/assistantCost';
 import { boundedConversation, errorCodeOf } from '@/lib/assistant/assistantHttpService';
@@ -174,19 +176,87 @@ describe('tool loop', () => {
         expect(outcome).toMatchObject({ stop: 'bounded', toolRounds: ASSISTANT_LIMITS.maxToolRounds, textSent: true });
     });
 
-    test('a wall-clock deadline bounds the loop too', async () => {
+    test('the soft deadline ends tool rounds before the next call', async () => {
         let clock = 0;
         const { promise, requests } = await run([
             { content: [toolUse('t1')], stop_reason: 'tool_use' },
             { content: [text('Коротко')], stop_reason: 'end_turn' },
-        ], { now: () => { clock += 250_000; return clock; } });
-        await promise;
+        ], { now: () => { clock += 60_000; return clock; } });
+        const outcome = await promise;
         expect(requests[1].tool_choice).toEqual({ type: 'none' });
+        expect(outcome.stop).toBe('bounded');
+    });
+
+    test('no model call is started without enough time before the hard deadline', async () => {
+        let clock = 0;
+        const { promise, requests } = await run([
+            { content: [toolUse('t1')], stop_reason: 'tool_use' },
+            { content: [text('не будет')], stop_reason: 'end_turn' },
+        ], { now: () => { clock += ASSISTANT_DEADLINE_MS / 2; return clock; } });
+        const outcome = await promise;
+        expect(requests).toHaveLength(1);
+        expect(outcome).toMatchObject({ stop: 'bounded', cutOff: true, toolRounds: 1, completedCalls: 1 });
+    });
+
+    test(`at most ${ASSISTANT_LIMITS.maxToolCallsPerRound} tool calls run per round; the rest get an error result`, async () => {
+        const calls = Array.from({ length: 6 }, (_, i) => toolUse(`t${i}`));
+        const { promise, executeTool, requests, frames } = await run([
+            { content: calls, stop_reason: 'tool_use' },
+            { content: [text('Ответ')], stop_reason: 'end_turn' },
+        ]);
+        await promise;
+        expect(executeTool).toHaveBeenCalledTimes(ASSISTANT_LIMITS.maxToolCallsPerRound);
+        expect(frames.filter((f) => f.event === 'tool')).toHaveLength(ASSISTANT_LIMITS.maxToolCallsPerRound);
+        const results = (requests[1].messages as Array<{ content: unknown }>)[3].content as Array<Record<string, unknown>>;
+        expect(results).toHaveLength(6);
+        expect(results.slice(4)).toEqual([
+            expect.objectContaining({ tool_use_id: 't4', is_error: true, content: expect.stringContaining('too_many_calls') }),
+            expect.objectContaining({ tool_use_id: 't5', is_error: true, content: expect.stringContaining('too_many_calls') }),
+        ]);
+    });
+
+    test('tool data per question is capped: further tools answer an error and the model must answer', async () => {
+        const big = 'x'.repeat(ASSISTANT_LIMITS.maxToolResultCharsTotal / 2 + 1);
+        const executeTool = jest.fn(async () => ({ content: big, isError: false }));
+        const { promise, requests } = await run([
+            { content: [toolUse('a'), toolUse('b'), toolUse('c')], stop_reason: 'tool_use' },
+            { content: [text('Ответ')], stop_reason: 'end_turn' },
+        ], { executeTool });
+        await promise;
+        const results = (requests[1].messages as Array<{ content: unknown }>)[3].content as Array<Record<string, unknown>>;
+        // The three calls start together; the budget is checked as each finishes, so later rounds are the ones refused.
+        expect(results.filter((r) => r.is_error)).toHaveLength(0);
+        expect(requests[1].tool_choice).toEqual({ type: 'none' });
+    });
+
+    test('a call cut short still records the usage it reported', async () => {
+        const fake = fakeClient([{ content: [text('x')], stop_reason: 'end_turn' }]);
+        fake.stream.mockImplementationOnce(() => ({
+            on() { return this; },
+            currentMessage: { model: 'claude-opus-5-5', usage: { input_tokens: 2000, output_tokens: 50, cache_read_input_tokens: 0, cache_creation_input_tokens: 0 } },
+            async finalMessage() { throw Object.assign(new Error('aborted'), { name: 'APIUserAbortError' }); },
+        }) as never);
+        const error = await runAssistantLoop({
+            client: fake.client, model: 'claude-opus-5-5', messages: [{ role: 'user', content: 'q' }], context: 'c',
+            executeTool: jest.fn(), emit: jest.fn(),
+        }).catch((e: unknown) => e as AssistantLoopError);
+        expect(error.partial.usage.outputTokens).toBe(50);
+        expect(error.partial.costMicroUsd).toBe(2000 * 4 + 50 * 20);
+        expect(questionCounts(error.partial, false)).toBe(true);
     });
 
     test('max_tokens is a cut-off answer', async () => {
         const { promise } = await run([{ content: [text('Длинный')], stop_reason: 'max_tokens' }]);
         expect(await promise).toMatchObject({ stop: 'bounded', cutOff: true, textSent: true });
+    });
+
+    test('counting: a max_tokens turn with nothing visible and no tool round is free; any finished call otherwise counts', async () => {
+        const empty = await (await run([{ content: [], stop_reason: 'max_tokens' }])).promise;
+        expect(empty).toMatchObject({ maxTokens: true, textSent: false, toolRounds: 0 });
+        expect(questionCounts(empty, true)).toBe(false);
+        const refused = await (await run([{ content: [], stop_reason: 'refusal' }])).promise;
+        expect(questionCounts(refused, true)).toBe(true);
+        expect(questionCounts({ ...empty, maxTokens: false, completedCalls: 0, usage: { ...empty.usage, outputTokens: 0 } }, false)).toBe(false);
     });
 
     test('a refusal is reported as such', async () => {

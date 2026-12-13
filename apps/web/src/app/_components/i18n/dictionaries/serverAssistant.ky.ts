@@ -12,5 +12,6 @@ export const serverAssistantKy: Record<keyof typeof serverAssistantRu, string> =
     'server.assistant.stream.failed': 'Жардамчы жооп бере алган жок. Дагы бир жолу аракет кылыңыз — суроо эсептелген жок.',
     'server.assistant.stream.interrupted': 'Жооп үзүлүп калды. Кайра сурап көрүңүз.',
     'server.assistant.stream.tooBroad': 'Суроо өтө кенен болуп калды: көрүп үлгүргөн маалымат боюнча жооп бердим. Мезгилди, филиалды же чеберди тактаңыз.',
+    'server.assistant.stream.providerUnavailable': 'Жардамчы убактылуу жеткиликсиз, кийинчерээк аракет кылыңыз.',
     'server.assistant.stream.refused': 'Бул суроого жооп бере албайм. Бизнесиңиздин жазылуулары, акчасы, кардарлары же жүктөмү жөнүндө сураңыз.',
 };

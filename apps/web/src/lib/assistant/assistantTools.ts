@@ -84,8 +84,9 @@ export const ASSISTANT_TOOLS: BetaTool[] = [
     },
     {
         name: 'get_upcoming_load',
-        description: 'Confirmed bookings and booked minutes per day and master from today for the next days (1 = today only, '
-            + 'at most 14). Working hours and free windows are not included.',
+        description: 'Bookings that hold time (pending = awaiting confirmation, confirmed, done) and booked minutes per day and '
+            + 'master from today for the next days (1 = today only, at most 14); per day also pending / confirmed / done counts. '
+            + 'Cancelled and no-show bookings are left out. Working hours and free windows are not included.',
         strict: true,
         // Inputs are validated again below (zod), so a truncated streamed input is a tool error, never a call.
         eager_input_streaming: true,
@@ -174,7 +175,15 @@ function byPeriod<T extends { date: string }>(rows: T[], sum: (keyof T)[]): Arra
     });
 }
 
-const firstName = (name: string | null) => (name ? name.trim().split(/\s+/)[0] || null : null);
+/**
+ * The first word of a client name, or null. A digit or '@' means a phone or an e-mail was typed as the name: never sent.
+ * Exported for tests.
+ */
+export function firstName(name: string | null | undefined): string | null {
+    const first = name?.trim().split(/\s+/)[0];
+    if (!first || /[0-9@]/.test(first)) return null;
+    return first;
+}
 
 const SECTION_FEATURE_PLAN: Record<Exclude<RequestedSection, 'bookings'>, string> = {
     money: FEATURE_MIN_PLAN.analytics_full,
@@ -248,7 +257,25 @@ async function getReport(ctx: ToolContext, input: z.infer<typeof INPUTS.get_repo
         if (result.status === 403) return fail('forbidden', 'The user may not read reports.');
         return fail('report_failed', 'The report could not be built right now.');
     }
-    return ok(compactReport(result.data, requested, planLocked));
+    return { content: fitReport(compactReport(result.data, requested, planLocked), requested), isError: false };
+}
+
+/**
+ * A report within ASSISTANT_LIMITS.maxToolResultChars: the sections that fit, in the order asked, and {truncated: true}
+ * for the rest (the model can ask for them separately or for a shorter period). Exported for tests.
+ */
+export function fitReport(report: Record<string, unknown>, requested: readonly string[]): string {
+    const json = JSON.stringify(report);
+    if (json.length <= ASSISTANT_LIMITS.maxToolResultChars) return json;
+    const out: Record<string, unknown> = {};
+    for (const [key, value] of Object.entries(report)) if (!requested.includes(key)) out[key] = value;
+    const truncated = { truncated: true, hint: 'Too large together: ask for this section alone or for a shorter period.' };
+    for (const section of requested) {
+        if (!(section in report)) continue;
+        out[section] = report[section];
+        if (JSON.stringify(out).length > ASSISTANT_LIMITS.maxToolResultChars) out[section] = truncated;
+    }
+    return boundedJson(out);
 }
 
 async function listBranchesAndStaff(ctx: ToolContext): Promise<ToolResult> {
@@ -284,7 +311,7 @@ async function getUpcomingLoad(ctx: ToolContext, input: z.infer<typeof INPUTS.ge
     const days = Array.isArray(load?.days) ? load.days : [];
     return ok({
         from: load?.from, to: load?.to,
-        note: 'confirmed bookings only; working hours are not included',
+        note: 'pending, confirmed and done bookings; cancelled and no-show left out; working hours are not included',
         days: days.map((day) => ({ ...day, staff: Array.isArray(day.staff) ? day.staff.slice(0, ROWS) : [] })),
     });
 }
@@ -303,7 +330,7 @@ async function getLapsedClients(ctx: ToolContext, input: z.infer<typeof INPUTS.g
     const result = data as { today?: string; minDays?: number; total?: number; clients?: Array<Record<string, unknown>> } | null;
     // Allow-list the fields again: whatever the SQL returns, only these reach the model.
     const clients = (Array.isArray(result?.clients) ? result.clients : []).slice(0, ROWS).map((client) => ({
-        ref: client.ref, firstName: client.firstName, visits: client.visits, lastVisit: client.lastVisit,
+        ref: client.ref, firstName: typeof client.firstName === 'string' ? firstName(client.firstName) : null, visits: client.visits, lastVisit: client.lastVisit,
         daysSinceLastVisit: client.daysSinceLastVisit, spent: client.spent,
     }));
     return ok({ today: result?.today, minDays: result?.minDays, total: result?.total ?? clients.length, currency: 'som', clients });

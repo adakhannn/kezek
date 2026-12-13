@@ -12,7 +12,11 @@ export const ASSISTANT_LIMITS = {
     /** Rounds in which the model may call tools; after the last one it must answer with what it has. */
     maxToolRounds: 6,
     /** max_tokens of every model call. */
-    maxTokens: 4096,
+    maxTokens: 8192,
+    /** Tool calls the model may make in one round; extra ones get an error result. */
+    maxToolCallsPerRound: 4,
+    /** Characters of all tool results of one question; past it tools answer an error and the model must answer. */
+    maxToolResultCharsTotal: 40000,
     /** Earlier messages the client may send (older ones are dropped). */
     maxHistoryMessages: 12,
     /** Characters of one earlier message (longer ones are cut). */

@@ -8,11 +8,20 @@ import { nullableArg, type DbRpcClient } from '@/lib/supabaseTypes';
 
 export type ReserveResult =
     | { kind: 'allowed'; usageId: string; used: number; quota: number; planCode: string | null }
-    | { kind: 'exhausted'; used: number; quota: number; planCode: string | null; requiredPlan: string | null }
+    | { kind: 'exhausted'; reason: ExhaustedReason; used: number; quota: number; planCode: string | null; requiredPlan: string | null }
     | { kind: 'forbidden' }
     | { kind: 'unavailable' };
 
-export type QuotaState = { enabled: boolean; used: number; quota: number; plan_code: string | null; resets_at: string | null };
+/** 'quota': the questions of the month are used up; 'cost_cap': the month's model spend reached the hard ceiling. */
+export type ExhaustedReason = 'quota' | 'cost_cap';
+
+/** The counter of the page. The spend itself (micro-USD) stays on the server; only the reason it stopped is shown. */
+export type QuotaState = {
+    enabled: boolean; used: number; quota: number; plan_code: string | null; resets_at: string | null;
+    exhausted_reason: ExhaustedReason | null;
+};
+
+const reasonOf = (value: unknown): ExhaustedReason | null => (value === 'quota' || value === 'cost_cap' ? value : null);
 
 const isForbidden = (error: { message?: string } | null) => (error?.message ?? '').includes('ASSISTANT_FORBIDDEN');
 
@@ -32,7 +41,7 @@ export async function reserveAssistantQuestion(admin: DbRpcClient, bizId: string
             return { kind: 'allowed', usageId: row.usage_id, used: num(row.used), quota: num(row.quota), planCode: text(row.plan_code) };
         }
         if (row.allowed === false) {
-            return { kind: 'exhausted', used: num(row.used), quota: num(row.quota), planCode: text(row.plan_code), requiredPlan: text(row.required_plan) };
+            return { kind: 'exhausted', reason: reasonOf(row.reason) ?? 'quota', used: num(row.used), quota: num(row.quota), planCode: text(row.plan_code), requiredPlan: text(row.required_plan) };
         }
         logError('AssistantQuota', 'assistant_reserve_question returned an unexpected shape', { type: typeof data });
         return { kind: 'unavailable' };
@@ -93,7 +102,8 @@ export async function readAssistantQuota(admin: DbRpcClient, bizId: string, user
         const row = (data ?? {}) as Record<string, unknown>;
         return {
             ok: true,
-            data: { enabled: row.enabled === true, used: num(row.used), quota: num(row.quota), plan_code: text(row.plan_code), resets_at: text(row.resets_at) },
+            data: { enabled: row.enabled === true, used: num(row.used), quota: num(row.quota), plan_code: text(row.plan_code), resets_at: text(row.resets_at),
+                exhausted_reason: reasonOf(row.exhausted_reason) },
         };
     } catch (error) {
         logError('AssistantQuota', 'assistant_quota threw', error);

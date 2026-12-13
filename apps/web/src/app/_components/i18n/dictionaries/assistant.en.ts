@@ -36,6 +36,8 @@ export const assistantEn: Record<keyof typeof assistantRu, string> = {
     'assistant.exhausted.title': 'No questions left this month',
     'assistant.exhausted.text': '{used} of {quota} used. The limit renews on {date}.',
     'assistant.exhausted.upgrade': 'The {plan} plan has more questions.',
+    'assistant.exhausted.costCap': 'The assistant limit for this month is used up. It renews on {date}.',
+    'assistant.error.interrupted': 'The answer was interrupted. Please ask again.',
     'assistant.exhausted.action': 'Plan and billing',
     'assistant.unavailable': 'The assistant is not available yet.',
     'assistant.loading': 'Loading…',

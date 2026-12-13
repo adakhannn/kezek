@@ -1,11 +1,11 @@
 import type Anthropic from '@anthropic-ai/sdk';
-import type { NextResponse } from 'next/server';
+import { after, type NextResponse } from 'next/server';
 import { z } from 'zod';
 
 import { serverCommonRu } from '@/app/_components/i18n/dictionaries/serverCommon.ru';
 import { accessCheckUnavailableResponse } from '@/lib/adminHttpAccess';
 import { createErrorResponse, createSuccessResponse, featureDisabledResponse } from '@/lib/apiErrorHandler';
-import { AssistantLoopError, runAssistantLoop, type LoopOutcome } from '@/lib/assistant/assistantChatService';
+import { ASSISTANT_DEADLINE_MS, AssistantLoopError, questionCounts, runAssistantLoop, type LoopOutcome } from '@/lib/assistant/assistantChatService';
 import { createAssistantClient } from '@/lib/assistant/assistantClient';
 import { ASSISTANT_LIMITS, assistantEnabled, assistantModel } from '@/lib/assistant/assistantConfig';
 import { assistantText, serverAssistantRu as M } from '@/lib/assistant/assistantMessages';
@@ -61,7 +61,7 @@ export async function runAssistantQuotaHttp(): Promise<NextResponse> {
     const ctx = await resolveContext();
     if (isResponse(ctx)) return ctx;
     if (!assistantEnabled()) {
-        return createSuccessResponse(undefined, { enabled: false, used: 0, quota: 0, plan_code: null, resets_at: null });
+        return createSuccessResponse(undefined, { enabled: false, used: 0, quota: 0, plan_code: null, resets_at: null, exhausted_reason: null });
     }
     const quota = await readAssistantQuota(ctx.admin, ctx.manager.bizId, ctx.manager.userId);
     if (!quota.ok) {
@@ -115,8 +115,9 @@ function businessToday(tz: string): string {
 }
 
 /** A short, PII-free code for the ledger. */
-export function errorCodeOf(error: unknown, signal?: AbortSignal): string {
-    if (signal?.aborted) return 'client_aborted';
+export function errorCodeOf(error: unknown, signals: { client?: AbortSignal; deadline?: AbortSignal } = {}): string {
+    if (signals.deadline?.aborted) return 'deadline';
+    if (signals.client?.aborted) return 'client_aborted';
     const status = (error as { status?: unknown } | null)?.status;
     if (typeof status === 'number') return `api_${status}`;
     const name = (error as { name?: unknown } | null)?.name;
@@ -124,6 +125,44 @@ export function errorCodeOf(error: unknown, signal?: AbortSignal): string {
     if (name === 'APIConnectionTimeoutError') return 'api_timeout';
     if (name === 'APIConnectionError') return 'api_connection';
     return 'loop_error';
+}
+
+/**
+ * The Anthropic account is out of credits (monthly prepaid credits; the API answers 400 invalid_request_error / a billing
+ * error "Your credit balance is too low ..." until they are topped up). Not retried, never counted against the business.
+ */
+export function isProviderCreditExhausted(error: unknown): boolean {
+    type Body = { type?: unknown; message?: unknown; error?: Body };
+    const e = (error ?? {}) as { status?: unknown; message?: unknown; error?: Body };
+    if (e.status !== 400 && e.status !== 402) return false;
+    const body = e.error?.error ?? e.error;
+    if (body?.type === 'billing_error') return true;
+    const text = [e.message, body?.message].filter((v): v is string => typeof v === 'string').join(' ');
+    return /credit balance is too low/i.test(text);
+}
+
+/** What may be logged of a failure: the HTTP status and the Anthropic request id, never the error object or its text. */
+function errorFacts(error: unknown): { status: number | null; requestId: string | null; name: string | null } {
+    const e = (error ?? {}) as { status?: unknown; requestID?: unknown; name?: unknown };
+    return {
+        status: typeof e.status === 'number' ? e.status : null,
+        requestId: typeof e.requestID === 'string' ? e.requestID : null,
+        name: typeof e.name === 'string' ? e.name.slice(0, 60) : null,
+    };
+}
+
+const emptyOutcome = (model: string): LoopOutcome => ({
+    stop: 'other', cutOff: false, maxTokens: false, textSent: false, toolRounds: 0, completedCalls: 0,
+    usage: { inputTokens: 0, outputTokens: 0, cacheReadTokens: 0, cacheWriteTokens: 0 }, costMicroUsd: 0, model,
+});
+
+/** Keeps the function alive until the question is settled, also when the client goes away (Next `after`). */
+function keepAliveUntil(done: Promise<unknown>) {
+    try {
+        after(() => done);
+    } catch {
+        // Outside a request scope (tests): the stream itself awaits the work.
+    }
 }
 
 /** POST /api/dashboard/assistant/chat */
@@ -153,26 +192,51 @@ export async function runAssistantChatHttp(req: Request): Promise<Response> {
     if (reserve.kind === 'unavailable') return createErrorResponse('service_unavailable', M['server.assistant.quotaUnavailable'], undefined, 503);
     if (reserve.kind === 'exhausted') {
         return createErrorResponse('assistant_quota_exhausted', M['server.assistant.quotaExhausted'], {
-            used: reserve.used, quota: reserve.quota, plan_code: reserve.planCode, required_plan: reserve.requiredPlan,
+            reason: reserve.reason, used: reserve.used, quota: reserve.quota, plan_code: reserve.planCode, required_plan: reserve.requiredPlan,
         }, 429);
     }
-
-    const locale: ReportsLocale = parsed.data.locale ?? await requestLocale();
-    const tz = ctx.manager.business?.tz || 'Asia/Bishkek';
-    let today: string;
-    try {
-        today = await readFinanceReportToday(ctx.admin, bizId);
-    } catch (error) {
-        logWarn('Assistant', 'Business calendar unavailable; using the time zone', { bizId, error });
-        today = businessToday(tz);
-    }
-    const planAccess = await readPlanAccess(ctx.admin, bizId);
-    const toolContext: ToolContext = {
-        admin: ctx.admin, supabase: ctx.manager.supabase, bizId, userId, locale, planAccess, today,
-    };
+    const usageId = reserve.usageId;
     const model = assistantModel();
-    const usage = { usageId: reserve.usageId, used: reserve.used, quota: reserve.quota };
-    const signal = req.signal;
+    const settle = (status: 'answered' | 'failed', errorCode: string | null, spent: LoopOutcome) => settleAssistantQuestion(ctx.admin, {
+        usageId, bizId, status, model: spent.model,
+        inputTokens: spent.usage.inputTokens + spent.usage.cacheWriteTokens,
+        outputTokens: spent.usage.outputTokens,
+        cacheReadTokens: spent.usage.cacheReadTokens,
+        costMicroUsd: spent.costMicroUsd,
+        toolRounds: spent.toolRounds,
+        errorCode,
+    });
+
+    // From here on the question is reserved: whatever throws before the stream starts settles it as failed.
+    let locale: ReportsLocale;
+    let tz: string;
+    let today: string;
+    let toolContext: ToolContext;
+    try {
+        locale = parsed.data.locale ?? await requestLocale();
+        tz = ctx.manager.business?.tz || 'Asia/Bishkek';
+        try {
+            today = await readFinanceReportToday(ctx.admin, bizId);
+        } catch (error) {
+            logWarn('Assistant', 'Business calendar unavailable; using the time zone', { bizId, ...errorFacts(error) });
+            today = businessToday(tz);
+        }
+        const planAccess = await readPlanAccess(ctx.admin, bizId);
+        toolContext = { admin: ctx.admin, supabase: ctx.manager.supabase, bizId, userId, locale, planAccess, today };
+    } catch (error) {
+        await settle('failed', 'setup_failed', emptyOutcome(model));
+        throw error;
+    }
+
+    // The hard stop: every SDK call is aborted at ASSISTANT_DEADLINE_MS, well before Vercel ends the function at 300 s.
+    const deadline = new AbortController();
+    const timer = setTimeout(() => deadline.abort(), ASSISTANT_DEADLINE_MS);
+    const signal = AbortSignal.any([req.signal, deadline.signal]);
+    const signals = { client: req.signal, deadline: deadline.signal };
+    const counter = { used: reserve.used, quota: reserve.quota };
+
+    let finish: () => void = () => undefined;
+    keepAliveUntil(new Promise<void>((resolve) => { finish = resolve; }));
 
     const encoder = new TextEncoder();
     const body = new ReadableStream<Uint8Array>({
@@ -180,58 +244,75 @@ export async function runAssistantChatHttp(req: Request): Promise<Response> {
             const emit = (frame: AssistantSseEvent) => {
                 try { controller.enqueue(encoder.encode(sseFrame(frame))); } catch { /* the client went away */ }
             };
-            let outcome: LoopOutcome | null = null;
-            let failure: AssistantLoopError | null = null;
+            const note = (outcome: LoopOutcome, key: 'server.assistant.stream.refused' | 'server.assistant.stream.tooBroad') =>
+                emit({ event: 'delta', data: { text: (outcome.textSent ? '\n\n' : '') + assistantText(locale, key) } });
             try {
-                outcome = await runAssistantLoop({
-                    client: createAssistantClient(),
-                    model,
-                    messages: conversation.messages,
-                    context: assistantContextMessage({ today, tz, businessName: ctx.manager.business?.name ?? null, locale }),
-                    executeTool: (name, input) => executeAssistantTool(toolContext, name, input),
-                    emit,
-                    signal,
-                });
-            } catch (error) {
-                failure = error instanceof AssistantLoopError ? error : new AssistantLoopError(error, {
-                    stop: 'other', cutOff: false, textSent: false, toolRounds: 0,
-                    usage: { inputTokens: 0, outputTokens: 0, cacheReadTokens: 0, cacheWriteTokens: 0 }, costMicroUsd: 0, model,
-                });
-            }
-
-            const spent = (outcome ?? failure!.partial);
-            const settle = (status: 'answered' | 'failed', errorCode: string | null) => settleAssistantQuestion(ctx.admin, {
-                usageId: usage.usageId, bizId, status, model: spent.model,
-                inputTokens: spent.usage.inputTokens + spent.usage.cacheWriteTokens,
-                outputTokens: spent.usage.outputTokens,
-                cacheReadTokens: spent.usage.cacheReadTokens,
-                costMicroUsd: spent.costMicroUsd,
-                toolRounds: spent.toolRounds,
-                errorCode,
-            });
-
-            if (outcome) {
-                const prefix = outcome.textSent ? '\n\n' : '';
-                if (outcome.stop === 'refusal') {
-                    emit({ event: 'delta', data: { text: prefix + assistantText(locale, 'server.assistant.stream.refused') } });
-                } else if (outcome.cutOff || !outcome.textSent) {
-                    emit({ event: 'delta', data: { text: prefix + assistantText(locale, 'server.assistant.stream.tooBroad') } });
+                let outcome: LoopOutcome | null = null;
+                let failure: AssistantLoopError | null = null;
+                try {
+                    outcome = await runAssistantLoop({
+                        client: createAssistantClient(),
+                        model,
+                        messages: conversation.messages,
+                        context: assistantContextMessage({ today, tz, businessName: ctx.manager.business?.name ?? null, locale }),
+                        executeTool: (name, input) => executeAssistantTool(toolContext, name, input),
+                        emit,
+                        signal,
+                    });
+                } catch (error) {
+                    failure = error instanceof AssistantLoopError ? error : new AssistantLoopError(error, emptyOutcome(model));
                 }
-                await settle('answered', outcome.stop === 'refusal' ? 'refusal' : outcome.cutOff ? 'bounded' : null);
-                emit({ event: 'done', data: { used: usage.used, quota: usage.quota } });
-            } else if (failure) {
-                const code = errorCodeOf(failure.cause, signal);
-                if (code !== 'client_aborted') logError('Assistant', 'Assistant question failed', { bizId, code, error: failure.cause });
-                if (failure.partial.textSent) {
-                    // Some answer reached the user: the question counts.
-                    await settle('answered', code);
+
+                if (outcome) {
+                    if (!questionCounts(outcome, true)) {
+                        // A turn that ended with nothing to show (max_tokens before any text, no tool round): not counted.
+                        await settle('failed', 'empty_answer', outcome);
+                        emit({ event: 'error', data: { code: 'assistant_failed', message: assistantText(locale, 'server.assistant.stream.failed') } });
+                        return;
+                    }
+                    if (outcome.stop === 'refusal') note(outcome, 'server.assistant.stream.refused');
+                    else if (outcome.cutOff || !outcome.textSent) note(outcome, 'server.assistant.stream.tooBroad');
+                    await settle('answered', outcome.stop === 'refusal' ? 'refusal' : outcome.cutOff ? 'bounded' : null, outcome);
+                    emit({ event: 'done', data: counter });
+                    return;
+                }
+
+                const spent = failure!.partial;
+                if (isProviderCreditExhausted(failure!.cause)) {
+                    // Our provider account is empty, not the business's fault: free, and the alert must fire (logError = Sentry).
+                    logError('Assistant', 'Anthropic credits exhausted', { bizId, ...errorFacts(failure!.cause) });
+                    await settle('failed', 'provider_credit_exhausted', spent);
+                    emit({ event: 'error', data: { code: 'assistant_unavailable', message: assistantText(locale, 'server.assistant.stream.providerUnavailable') } });
+                    return;
+                }
+                const code = errorCodeOf(failure!.cause, signals);
+                const counts = questionCounts(spent, false);
+                if (code === 'deadline') {
+                    // Out of time: whatever was produced is the answer, with the "too broad" note.
+                    note(spent, 'server.assistant.stream.tooBroad');
+                    await settle(counts ? 'answered' : 'failed', counts ? 'bounded' : 'deadline', spent);
+                    if (counts) emit({ event: 'done', data: counter });
+                    else emit({ event: 'error', data: { code: 'assistant_failed', message: assistantText(locale, 'server.assistant.stream.failed') } });
+                    return;
+                }
+                if (code !== 'client_aborted') logError('Assistant', 'Assistant question failed', { bizId, code, ...errorFacts(failure!.cause) });
+                // Once a model call finished or produced output the question counts (its real cost is recorded).
+                await settle(counts ? 'answered' : 'failed', code, spent);
+                if (counts) {
                     emit({ event: 'error', data: { code: 'assistant_interrupted', message: assistantText(locale, 'server.assistant.stream.interrupted') } });
                 } else {
-                    await settle('failed', code);
                     emit({ event: 'error', data: { code: 'assistant_failed', message: assistantText(locale, 'server.assistant.stream.failed') } });
                 }
+            } catch (error) {
+                // A bug after the loop: the reservation must not stay open.
+                logError('Assistant', 'Assistant stream handling failed', { bizId, ...errorFacts(error) });
+                await settle('failed', 'stream_failed', emptyOutcome(model));
+                emit({ event: 'error', data: { code: 'assistant_failed', message: assistantText(locale, 'server.assistant.stream.failed') } });
+            } finally {
+                clearTimeout(timer);
+                try { controller.close(); } catch { /* already closed */ }
+                finish();
             }
-            try { controller.close(); } catch { /* already closed */ }
         },
     });
 

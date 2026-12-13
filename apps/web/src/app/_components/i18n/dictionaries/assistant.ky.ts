@@ -36,6 +36,8 @@ export const assistantKy: Record<keyof typeof assistantRu, string> = {
     'assistant.exhausted.title': 'Бул айга суроолор түгөндү',
     'assistant.exhausted.text': '{quota} суроодон {used} колдонулду. Лимит {date} жаңыланат.',
     'assistant.exhausted.upgrade': '«{plan}» тарифинде суроолор көбүрөөк.',
+    'assistant.exhausted.costCap': 'Жардамчынын бул айдагы лимити түгөндү. Ал {date} жаңыланат.',
+    'assistant.error.interrupted': 'Жооп үзүлүп калды. Дагы бир жолу сурап көрүңүз.',
     'assistant.exhausted.action': 'Тариф жана төлөм',
     'assistant.unavailable': 'Жардамчы азырынча жеткиликсиз.',
     'assistant.loading': 'Жүктөлүүдө…',

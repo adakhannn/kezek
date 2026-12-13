@@ -12,5 +12,6 @@ export const serverAssistantRu = {
     'server.assistant.stream.failed': 'Помощник не смог ответить. Попробуйте ещё раз — вопрос не засчитан.',
     'server.assistant.stream.interrupted': 'Ответ прервался. Попробуйте спросить ещё раз.',
     'server.assistant.stream.tooBroad': 'Вопрос получился слишком широким: я ответил по тому, что успел посмотреть. Уточните период, филиал или мастера.',
+    'server.assistant.stream.providerUnavailable': 'Помощник временно недоступен, попробуйте позже.',
     'server.assistant.stream.refused': 'На этот вопрос я ответить не могу. Спросите о записях, деньгах, клиентах или загрузке вашего бизнеса.',
 } as const;

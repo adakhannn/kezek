@@ -10,7 +10,7 @@ import { ASSISTANT_TOOLS, type ToolResult } from '@/lib/assistant/assistantTools
  * The tool loop of one question (docs/assistant/ASSISTANT.md §Model): Messages API (beta namespace for the server-side
  * refusal fallback), our own read-only tools run here, streamed text forwarded as `delta` events. The system prompt and
  * the tool definitions are the frozen, cached prefix; the per-question context is a mid-conversation system message.
- * Bounds: at most ASSISTANT_LIMITS.maxToolRounds tool rounds, max_tokens per call, a wall-clock deadline; when one is
+ * Bounds: ASSISTANT_LIMITS (tool rounds, calls per round, tool data per question, max_tokens) and the deadlines below; when one is
  * hit the model is told to answer with what it has (stop = 'bounded').
  */
 
@@ -26,11 +26,15 @@ export type LoopStop = 'end_turn' | 'refusal' | 'bounded' | 'other';
 
 export type LoopOutcome = {
     stop: LoopStop;
-    /** The answer stopped at a bound (max_tokens, or tools asked for after the last round) rather than finishing. */
+    /** The answer stopped at a bound (max_tokens, tools asked for after the last round, the deadline) rather than finishing. */
     cutOff: boolean;
+    /** The last model call stopped on max_tokens. */
+    maxTokens: boolean;
     /** Some answer text reached the client. */
     textSent: boolean;
     toolRounds: number;
+    /** Model calls that finished (a call cut by an abort is not counted, its partial usage is). */
+    completedCalls: number;
     usage: AssistantUsage;
     costMicroUsd: number;
     /** The model that served the last call (a refusal fallback may differ from the requested one). */
@@ -45,8 +49,15 @@ export class AssistantLoopError extends Error {
     }
 }
 
-/** Wall-clock budget of the model calls of one question (the route allows 300 s). */
-export const ASSISTANT_DEADLINE_MS = 200_000;
+/**
+ * Hard wall-clock limit of one question: the HTTP layer aborts every SDK call at this point (Vercel kills the function at
+ * 300 s), so the question is always settled before the platform ends the invocation.
+ */
+export const ASSISTANT_DEADLINE_MS = 240_000;
+/** After this much time no more tool rounds: the model answers with what it has. */
+export const ASSISTANT_SOFT_DEADLINE_MS = 150_000;
+/** A model call is not started with less time than this left before the hard deadline. */
+export const ASSISTANT_MIN_CALL_MS = 30_000;
 
 const REFUSAL_FALLBACK_BETA = 'server-side-fallback-2026-07-01';
 
@@ -71,6 +82,51 @@ export function toolCallsOf(content: BetaContentBlock[]): BetaToolUseBlock[] {
     return content.filter((block, i): block is BetaToolUseBlock => i > boundary && block.type === 'tool_use');
 }
 
+type ToolBudget = { calls: number; chars: number };
+
+/** Runs the tool calls of one round within the per-round and per-question budgets; over budget is a tool error. */
+async function runRound(
+    calls: BetaToolUseBlock[],
+    budget: ToolBudget,
+    executeTool: (name: string, input: unknown) => Promise<ToolResult>,
+): Promise<BetaToolResultBlockParam[]> {
+    return Promise.all(calls.map(async (call, index): Promise<BetaToolResultBlockParam> => {
+        const refuse = (error: string, hint: string): BetaToolResultBlockParam => ({
+            type: 'tool_result', tool_use_id: call.id, is_error: true, content: JSON.stringify({ error, hint }),
+        });
+        if (index >= ASSISTANT_LIMITS.maxToolCallsPerRound) {
+            return refuse('too_many_calls', `Too many calls in one step: at most ${ASSISTANT_LIMITS.maxToolCallsPerRound}.`);
+        }
+        if (budget.chars >= ASSISTANT_LIMITS.maxToolResultCharsTotal) {
+            return refuse('data_budget_exhausted', 'No more data for this question: answer with what you have.');
+        }
+        budget.calls += 1;
+        const result = await executeTool(call.name, call.input);
+        budget.chars += result.content.length;
+        return { type: 'tool_result', tool_use_id: call.id, content: result.content, ...(result.isError ? { is_error: true } : {}) };
+    }));
+}
+
+function addUsage(outcome: LoopOutcome, model: string, usage: Partial<Record<string, number | null>> | undefined) {
+    const call: AssistantUsage = {
+        inputTokens: usage?.input_tokens ?? 0,
+        outputTokens: usage?.output_tokens ?? 0,
+        cacheReadTokens: usage?.cache_read_input_tokens ?? 0,
+        cacheWriteTokens: usage?.cache_creation_input_tokens ?? 0,
+    };
+    outcome.usage.inputTokens += call.inputTokens;
+    outcome.usage.outputTokens += call.outputTokens;
+    outcome.usage.cacheReadTokens += call.cacheReadTokens;
+    outcome.usage.cacheWriteTokens += call.cacheWriteTokens;
+    outcome.costMicroUsd += costMicroUsd(model, call);
+}
+
+type StreamLike = {
+    on(event: 'text', handler: (delta: string) => void): unknown;
+    finalMessage(): Promise<Anthropic.Beta.Messages.BetaMessage>;
+    currentMessage?: Anthropic.Beta.Messages.BetaMessage | undefined;
+};
+
 export async function runAssistantLoop(params: {
     client: AssistantClient;
     model: string;
@@ -80,19 +136,39 @@ export async function runAssistantLoop(params: {
     context: string;
     executeTool: (name: string, input: unknown) => Promise<ToolResult>;
     emit: (frame: AssistantSseEvent) => void;
+    /** Client abort and the hard deadline, combined by the caller; passed to every SDK call. */
     signal?: AbortSignal;
     now?: () => number;
 }): Promise<LoopOutcome> {
     const now = params.now ?? Date.now;
     const started = now();
     const conversation: BetaMessageParam[] = [...params.messages, { role: 'system', content: params.context }];
-    const outcome: LoopOutcome = { stop: 'other', cutOff: false, textSent: false, toolRounds: 0, usage: emptyUsage(), costMicroUsd: 0, model: params.model };
+    const outcome: LoopOutcome = {
+        stop: 'other', cutOff: false, maxTokens: false, textSent: false, toolRounds: 0, completedCalls: 0,
+        usage: emptyUsage(), costMicroUsd: 0, model: params.model,
+    };
+    const budget: ToolBudget = { calls: 0, chars: 0 };
     let bounded = false;
+    let stream: StreamLike | null = null;
+
+    const bound = () => {
+        if (bounded) return;
+        bounded = true;
+        conversation.push({ role: 'system', content: ASSISTANT_BOUND_MESSAGE });
+    };
 
     try {
         for (;;) {
+            const elapsed = now() - started;
+            if (elapsed > ASSISTANT_DEADLINE_MS - ASSISTANT_MIN_CALL_MS) {
+                // No time for another call: stop here, the caller adds the "too broad" note.
+                outcome.stop = 'bounded';
+                outcome.cutOff = true;
+                break;
+            }
+            if (elapsed > ASSISTANT_SOFT_DEADLINE_MS && outcome.toolRounds > 0) bound();
             const toolsAllowed = !bounded;
-            const stream = params.client.beta.messages.stream({
+            const current = params.client.beta.messages.stream({
                 model: params.model,
                 max_tokens: ASSISTANT_LIMITS.maxTokens,
                 system: [{ type: 'text', text: ASSISTANT_SYSTEM_PROMPT, cache_control: { type: 'ephemeral' } }],
@@ -105,26 +181,18 @@ export async function runAssistantLoop(params: {
                 // Caches the growing conversation between the tool rounds of this question.
                 cache_control: { type: 'ephemeral' },
                 messages: conversation,
-            }, { signal: params.signal });
-            stream.on('text', (delta: string) => {
+            }, { signal: params.signal }) as unknown as StreamLike;
+            stream = current;
+            current.on('text', (delta: string) => {
                 if (!delta) return;
                 outcome.textSent = true;
                 params.emit({ event: 'delta', data: { text: delta } });
             });
-            const message = await stream.finalMessage();
-
-            const usage: AssistantUsage = {
-                inputTokens: message.usage?.input_tokens ?? 0,
-                outputTokens: message.usage?.output_tokens ?? 0,
-                cacheReadTokens: message.usage?.cache_read_input_tokens ?? 0,
-                cacheWriteTokens: message.usage?.cache_creation_input_tokens ?? 0,
-            };
+            const message = await current.finalMessage();
+            stream = null;
+            outcome.completedCalls += 1;
             outcome.model = message.model || params.model;
-            outcome.usage.inputTokens += usage.inputTokens;
-            outcome.usage.outputTokens += usage.outputTokens;
-            outcome.usage.cacheReadTokens += usage.cacheReadTokens;
-            outcome.usage.cacheWriteTokens += usage.cacheWriteTokens;
-            outcome.costMicroUsd += costMicroUsd(outcome.model, usage);
+            addUsage(outcome, outcome.model, message.usage as unknown as Record<string, number | null>);
 
             if (message.stop_reason === 'tool_use') {
                 const calls = toolCallsOf(message.content);
@@ -134,27 +202,42 @@ export async function runAssistantLoop(params: {
                     break;
                 }
                 outcome.toolRounds += 1;
-                for (const call of calls) params.emit({ event: 'tool', data: { name: call.name } });
-                const results = await Promise.all(calls.map(async (call): Promise<BetaToolResultBlockParam> => {
-                    const result = await params.executeTool(call.name, call.input);
-                    return { type: 'tool_result', tool_use_id: call.id, content: result.content, ...(result.isError ? { is_error: true } : {}) };
-                }));
+                for (const call of calls.slice(0, ASSISTANT_LIMITS.maxToolCallsPerRound)) params.emit({ event: 'tool', data: { name: call.name } });
+                const results = await runRound(calls, budget, params.executeTool);
                 conversation.push({ role: 'assistant', content: echoContent(message.content) });
                 conversation.push({ role: 'user', content: results });
-                if (outcome.toolRounds >= ASSISTANT_LIMITS.maxToolRounds || now() - started > ASSISTANT_DEADLINE_MS) {
-                    bounded = true;
-                    conversation.push({ role: 'system', content: ASSISTANT_BOUND_MESSAGE });
+                if (outcome.toolRounds >= ASSISTANT_LIMITS.maxToolRounds
+                    || budget.chars >= ASSISTANT_LIMITS.maxToolResultCharsTotal
+                    || now() - started > ASSISTANT_SOFT_DEADLINE_MS) {
+                    bound();
                 }
                 continue;
             }
+            outcome.maxTokens = message.stop_reason === 'max_tokens';
             if (message.stop_reason === 'refusal') outcome.stop = 'refusal';
-            else if (message.stop_reason === 'max_tokens') { outcome.stop = 'bounded'; outcome.cutOff = true; }
+            else if (outcome.maxTokens) { outcome.stop = 'bounded'; outcome.cutOff = true; }
             else if (message.stop_reason === 'end_turn' || message.stop_reason === 'stop_sequence') outcome.stop = bounded ? 'bounded' : 'end_turn';
             else outcome.stop = 'other';
             break;
         }
     } catch (error) {
+        // A call cut short (abort, network) still cost what it streamed: take the usage it reported so far.
+        const partial = stream?.currentMessage;
+        if (partial?.usage) {
+            outcome.model = partial.model || outcome.model;
+            addUsage(outcome, outcome.model, partial.usage as unknown as Record<string, number | null>);
+        }
         throw new AssistantLoopError(error, outcome);
     }
     return outcome;
+}
+
+/**
+ * A question counts once a model call has finished or produced something (text reached the user, a tool round ran,
+ * output tokens were spent). Only a failure before any model output is free. A completed turn that stopped on max_tokens with
+ * no visible text and no tool round is a failure too (the user got nothing).
+ */
+export function questionCounts(outcome: LoopOutcome, completed: boolean): boolean {
+    if (completed && outcome.maxTokens && !outcome.textSent && outcome.toolRounds === 0) return false;
+    return outcome.completedCalls > 0 || outcome.textSent || outcome.toolRounds > 0 || outcome.usage.outputTokens > 0;
 }

@@ -12,5 +12,6 @@ export const serverAssistantEn: Record<keyof typeof serverAssistantRu, string> =
     'server.assistant.stream.failed': 'The assistant could not answer. Please try again — the question was not counted.',
     'server.assistant.stream.interrupted': 'The answer was cut off. Please ask again.',
     'server.assistant.stream.tooBroad': 'The question was too broad: I answered from what I managed to look at. Narrow the period, branch or master.',
+    'server.assistant.stream.providerUnavailable': 'The assistant is temporarily unavailable, please try again later.',
     'server.assistant.stream.refused': 'I cannot answer this question. Ask about the bookings, money, clients or load of your business.',
 };

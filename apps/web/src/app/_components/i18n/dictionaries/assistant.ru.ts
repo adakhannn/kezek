@@ -34,6 +34,8 @@ export const assistantRu = {
     'assistant.exhausted.title': 'Вопросы на этот месяц закончились',
     'assistant.exhausted.text': 'Использовано {used} из {quota}. Лимит обновится {date}.',
     'assistant.exhausted.upgrade': 'На тарифе «{plan}» вопросов больше.',
+    'assistant.exhausted.costCap': 'Лимит помощника на этот месяц исчерпан. Он обновится {date}.',
+    'assistant.error.interrupted': 'Ответ прервался. Попробуйте спросить ещё раз.',
     'assistant.exhausted.action': 'Тариф и оплата',
     'assistant.unavailable': 'Помощник пока недоступен.',
     'assistant.loading': 'Загрузка…',

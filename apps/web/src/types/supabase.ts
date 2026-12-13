@@ -709,6 +709,7 @@ export type Database = {
             };
             "billing_plans": {
                 Row: {
+                    "assistant_monthly_cost_cap_micro_usd": number;
                     "assistant_monthly_quota": number;
                     "code": string;
                     "features": (string)[];
@@ -726,6 +727,7 @@ export type Database = {
                 };
                 ComputedFields: never;
                 Insert: {
+                    "assistant_monthly_cost_cap_micro_usd"?: number;
                     "assistant_monthly_quota"?: number;
                     "code": string;
                     "features"?: (string)[];
@@ -742,6 +744,7 @@ export type Database = {
                     "whatsapp_monthly_quota": number;
                 };
                 Update: {
+                    "assistant_monthly_cost_cap_micro_usd"?: number;
                     "assistant_monthly_quota"?: number;
                     "code"?: string;
                     "features"?: (string)[];
@@ -866,7 +869,9 @@ export type Database = {
             };
             "billing_settings": {
                 Row: {
+                    "assistant_prelaunch_cost_cap_micro_usd": number;
                     "assistant_prelaunch_quota": number;
+                    "assistant_trial_cost_cap_micro_usd": number;
                     "assistant_trial_quota": number;
                     "grace_days": number;
                     "id": boolean;
@@ -884,7 +889,9 @@ export type Database = {
                 };
                 ComputedFields: never;
                 Insert: {
+                    "assistant_prelaunch_cost_cap_micro_usd"?: number;
                     "assistant_prelaunch_quota"?: number;
+                    "assistant_trial_cost_cap_micro_usd"?: number;
                     "assistant_trial_quota"?: number;
                     "grace_days"?: number;
                     "id"?: boolean;
@@ -901,7 +908,9 @@ export type Database = {
                     "updated_by"?: string | null;
                 };
                 Update: {
+                    "assistant_prelaunch_cost_cap_micro_usd"?: number;
                     "assistant_prelaunch_quota"?: number;
+                    "assistant_trial_cost_cap_micro_usd"?: number;
                     "assistant_trial_quota"?: number;
                     "grace_days"?: number;
                     "id"?: boolean;

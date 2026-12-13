@@ -50,7 +50,7 @@
     },
     "private.assistant_quota_state(uuid)": {
       "arguments": "p_biz uuid",
-      "body": "5bfe0551421abd58d249f106db7c13d6",
+      "body": "562deefea4df7b9c2d4957e10bca6d14",
       "config": [
         "search_path=pg_catalog, public"
       ],
@@ -64,7 +64,7 @@
       "kind": "f",
       "language": "plpgsql",
       "owner": "postgres",
-      "result": "TABLE(plan_code text, status text, quota integer, used integer, month_start timestamp with time zone, resets_at timestamp with time zone)",
+      "result": "TABLE(plan_code text, status text, quota integer, used integer, month_start timestamp with time zone, resets_at timestamp with time zone, cost_cap bigint, spent bigint)",
       "strict": false,
       "volatility": "s"
     },
@@ -3772,7 +3772,7 @@
     },
     "public.assistant_lapsed_clients(uuid,uuid,integer,integer)": {
       "arguments": "p_biz uuid, p_actor uuid, p_min_days integer, p_limit integer",
-      "body": "5de11826a4956c2ab75a63c8c6d48d6c",
+      "body": "0a044851683a58d785401d94d625bd85",
       "config": [
         "search_path=pg_catalog, public"
       ],
@@ -3792,7 +3792,7 @@
     },
     "public.assistant_quota(uuid,uuid)": {
       "arguments": "p_biz uuid, p_actor uuid",
-      "body": "b315fce66500f66672072435b1715f2c",
+      "body": "997ff83a7ce3f46acba6b4b7cef4306c",
       "config": [
         "search_path=pg_catalog, public"
       ],
@@ -3812,7 +3812,7 @@
     },
     "public.assistant_reserve_question(uuid,uuid)": {
       "arguments": "p_biz uuid, p_actor uuid",
-      "body": "41cf94bd8c49ebb9dc6085c5312baba3",
+      "body": "cc96f10fcde8ba389136d12d352d1295",
       "config": [
         "search_path=pg_catalog, public"
       ],
@@ -3852,7 +3852,7 @@
     },
     "public.assistant_upcoming_load(uuid,uuid,integer,uuid)": {
       "arguments": "p_biz uuid, p_actor uuid, p_days integer, p_branch_id uuid DEFAULT NULL::uuid",
-      "body": "32454e08526e355054335d2cd0c14d76",
+      "body": "31470f9c2cd9626c1a8d390d740be9fa",
       "config": [
         "search_path=pg_catalog, public"
       ],

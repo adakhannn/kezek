@@ -13,8 +13,9 @@ import { parseSseFrames } from '@/lib/assistant/assistantSse';
 import { financeIntlLocale } from '@/lib/finance/financeFormat';
 
 type ChatMessage = { role: 'user' | 'assistant'; content: string };
-type Quota = { enabled: boolean; used: number; quota: number; plan_code: string | null; resets_at: string | null };
-type Exhausted = { used: number; quota: number; requiredPlan: string | null };
+type Reason = 'quota' | 'cost_cap';
+type Quota = { enabled: boolean; used: number; quota: number; plan_code: string | null; resets_at: string | null; exhausted_reason: Reason | null };
+type Exhausted = { reason: Reason; used: number; quota: number; requiredPlan: string | null };
 type Failure = { message: string; question: string };
 
 const SUGGESTIONS = ['assistant.suggestion.1', 'assistant.suggestion.2', 'assistant.suggestion.3', 'assistant.suggestion.4', 'assistant.suggestion.5'] as const;
@@ -72,7 +73,8 @@ export default function AssistantPageClient() {
             const response = await fetch('/api/dashboard/assistant/quota', { cache: 'no-store' });
             const json = (await response.json()) as Partial<Quota> & { ok?: boolean };
             if (!response.ok || !json.ok) throw new Error('quota');
-            setQuota({ enabled: !!json.enabled, used: json.used ?? 0, quota: json.quota ?? 0, plan_code: json.plan_code ?? null, resets_at: json.resets_at ?? null });
+            setQuota({ enabled: !!json.enabled, used: json.used ?? 0, quota: json.quota ?? 0, plan_code: json.plan_code ?? null, resets_at: json.resets_at ?? null,
+                exhausted_reason: json.exhausted_reason === 'quota' || json.exhausted_reason === 'cost_cap' ? json.exhausted_reason : null });
             setQuotaError(false);
         } catch {
             setQuotaError(true);
@@ -113,9 +115,9 @@ export default function AssistantPageClient() {
             });
             if (!response.ok || !response.body) {
                 const json = (await response.json().catch(() => null)) as
-                    { error?: string; message?: string; details?: { used?: number; quota?: number; required_plan?: string | null } } | null;
+                    { error?: string; message?: string; details?: { reason?: string; used?: number; quota?: number; required_plan?: string | null } } | null;
                 if (response.status === 429 && json?.error === 'assistant_quota_exhausted') {
-                    setExhausted({ used: json.details?.used ?? 0, quota: json.details?.quota ?? 0, requiredPlan: json.details?.required_plan ?? null });
+                    setExhausted({ reason: json.details?.reason === 'cost_cap' ? 'cost_cap' : 'quota', used: json.details?.used ?? 0, quota: json.details?.quota ?? 0, requiredPlan: json.details?.required_plan ?? null });
                     setMessages(history);
                     void loadQuota();
                     return;
@@ -125,10 +127,11 @@ export default function AssistantPageClient() {
                 const reader = response.body.getReader();
                 const decoder = new TextDecoder();
                 let buffer = '';
+                let finished = false;
                 for (;;) {
                     const { value, done } = await reader.read();
-                    if (done) break;
-                    buffer += decoder.decode(value, { stream: true });
+                    // The last read flushes the decoder (a multi-byte character split across chunks).
+                    buffer += done ? decoder.decode() + '\n\n' : decoder.decode(value, { stream: true });
                     const parsed = parseSseFrames(buffer);
                     buffer = parsed.rest;
                     for (const frame of parsed.frames) {
@@ -139,12 +142,17 @@ export default function AssistantPageClient() {
                         } else if (frame.event === 'tool') {
                             setStatus(t(TOOL_KEYS[frame.data.name] ?? 'assistant.tool.other'));
                         } else if (frame.event === 'done') {
+                            finished = true;
                             setQuota((current) => (current ? { ...current, used: frame.data.used, quota: frame.data.quota } : current));
                         } else if (frame.event === 'error') {
+                            finished = true;
                             failed = frame.data.message || t('assistant.error.generic');
                         }
                     }
+                    if (done) break;
                 }
+                // A stream that ends without done or error was cut (network, platform): show it as interrupted.
+                if (!finished) failed = t('assistant.error.interrupted');
             }
         } catch {
             if (controller.signal.aborted) return;
@@ -176,7 +184,8 @@ export default function AssistantPageClient() {
 
     const left = quota ? Math.max(0, quota.quota - quota.used) : null;
     const tooLong = input.trim().length > ASSISTANT_LIMITS.maxQuestionChars;
-    const outOfQuestions = !!exhausted || (quota !== null && quota.quota > 0 && left === 0);
+    const outOfQuestions = !!exhausted || (quota !== null && quota.quota > 0 && (left === 0 || quota.exhausted_reason !== null));
+    const costCapped = exhausted ? exhausted.reason === 'cost_cap' : quota?.exhausted_reason === 'cost_cap';
 
     if (quota && !quota.enabled) return <EmptyState title={t('assistant.unavailable')} />;
 
@@ -246,7 +255,7 @@ export default function AssistantPageClient() {
                 <div className="space-y-2 rounded-[var(--radius-card)] border border-[var(--border-subtle)] bg-[var(--surface-card)] px-4 py-4" data-testid="assistant-exhausted">
                     <p className="type-label text-[var(--text-primary)]">{t('assistant.exhausted.title')}</p>
                     <p className="type-body text-[var(--text-secondary)]">
-                        {fill(t('assistant.exhausted.text'), {
+                        {fill(t(costCapped ? 'assistant.exhausted.costCap' : 'assistant.exhausted.text'), {
                             used: exhausted?.used ?? quota?.used ?? 0,
                             quota: exhausted?.quota ?? quota?.quota ?? 0,
                             date: formatDate(quota?.resets_at ?? null),
