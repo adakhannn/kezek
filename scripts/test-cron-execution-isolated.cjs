@@ -27,6 +27,8 @@ let created=false;
   await applyMigrationFunctionsWhereExist(sql,'20261226090600_business_refusals_not_retryable.sql');
   // 20261229120000: partial index on running rows for the abandoned-run sweep.
   await sql(fs.readFileSync(path.join(__dirname,'../supabase/migrations/20261229120000_cron_execution_running_index.sql'),'utf8'));
+  // 20261229140000: the clock is read once into a variable, so retention and sweep bounds are index conditions.
+  await sql(fs.readFileSync(path.join(__dirname,'../supabase/migrations/20261229140000_cron_execution_retention_cutoff.sql'),'utf8'));
   const id=randomUUID(),second=randomUUID();
   await Promise.all(Array.from({length:8},()=>sql(`set role service_role; select start_cron_execution('${id}','close-shifts');`)));
   assert.equal(await sql('select count(*) from cron_executions'),'1');
@@ -56,11 +58,31 @@ let created=false;
     explain (analyze, buffers, costs off) execute sweep('whatsapp-inbox');`);
   assert.match(sweepPlan,/cron_executions_running/,sweepPlan);
   assert.doesNotMatch(sweepPlan,/Rows Removed by Filter: [1-9]/,sweepPlan);
+  // Retention removes at most 200 rows older than 30 days per start.
+  await sql(`insert into cron_executions(id,job,started_at,completed_at,outcome,http_status)
+    select gen_random_uuid(),'old-job',now()-interval '31 days'-make_interval(mins=>g),now()-interval '31 days','succeeded',200 from generate_series(1,300) g;`);
+  const oldCount=()=>sql("select count(*) from cron_executions where started_at<now()-interval '30 days'").then(Number);
+  const removedBefore=await oldCount();
+  await sql(`set role service_role;select start_cron_execution('${randomUUID()}','data-retention');`);
+  assert.equal(await oldCount(),removedBefore-200);
+  // With nothing old left (the usual state), the retention scan must stop at the bound instead of
+  // filtering the whole index (prod 2026-12-13: 46 377 rows removed by Filter, 7 570 buffers).
+  // Same statement as in the function; $1 stands for v_now, as plpgsql passes it.
+  await sql("delete from cron_executions where started_at<now()-interval '30 days'; analyze cron_executions;");
+  const retentionPlan=await sql(`set plan_cache_mode=force_generic_plan;
+    prepare retention(timestamptz) as select id from public.cron_executions where started_at<$1-interval '30 days' order by started_at limit 200;
+    explain (analyze, buffers, costs off) execute retention(clock_timestamp());`);
+  assert.match(retentionPlan,/Index Cond: \(started_at < /,retentionPlan);
+  assert.doesNotMatch(retentionPlan,/Rows Removed by Filter: [1-9]/,retentionPlan);
+  if(process.env.CRON_SUITE_SHOW_PLANS){
+    console.log(retentionPlan);
+    console.log(await sql(`explain (analyze, buffers, costs off) select id from public.cron_executions where started_at<clock_timestamp()-interval '30 days' order by started_at limit 200;`));
+  }
   const stuck=randomUUID();
   await sql(`insert into cron_executions(id,job,started_at) values('${stuck}','whatsapp-inbox',now()-interval '17 minutes');
     set role service_role;select start_cron_execution('${randomUUID()}','whatsapp-inbox');`);
   assert.equal(await sql(`select outcome||':'||error_code from cron_executions where id='${stuck}'`),'failed:execution_expired');
   await assertLiveFunctions(sql, { suite: 'test-cron-execution-isolated.cjs' });
-  console.log('PASS cron: concurrent idempotent starts, independent overlapping receipts, failure persistence, invalid transitions, ACL, bounded retention, abandoned-run recovery, indexed sweep over a long history');
+  console.log('PASS cron: concurrent idempotent starts, independent overlapping receipts, failure persistence, invalid transitions, ACL, bounded retention, abandoned-run recovery, indexed sweep over a long history, index-bounded retention cut-off');
  }finally{if(created){await docker(['rm','--force',container]);console.log('Removed owned isolated cron container');}}
 })().catch(error=>{console.error(error.message);process.exitCode=1;});

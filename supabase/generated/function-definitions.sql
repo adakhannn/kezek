@@ -18487,16 +18487,19 @@ CREATE OR REPLACE FUNCTION public.start_cron_execution(p_id uuid, p_job text)
  SECURITY DEFINER
  SET search_path TO 'pg_catalog', 'public'
 AS $function$
-declare v_job text;
+declare
+    v_job text;
+    -- One reading of the clock: a variable (not the volatile call) lets the planner use it as an index bound.
+    v_now timestamptz := clock_timestamp();
 begin
     if p_id is null or p_job is null or p_job !~ '^[a-z][a-z0-9-]{0,63}$' then
         raise exception using errcode='22023',message='CRON_EXECUTION_INVALID';
     end if;
     -- A terminated worker cannot leave a perpetual running badge after recovery.
     update public.cron_executions set outcome='failed',completed_at=clock_timestamp(),error_code='execution_expired'
-    where job=p_job and outcome='running' and started_at<clock_timestamp()-interval '15 minutes';
+    where job=p_job and outcome='running' and started_at<v_now-interval '15 minutes';
     delete from public.cron_executions where id in (
-        select id from public.cron_executions where started_at<clock_timestamp()-interval '30 days'
+        select id from public.cron_executions where started_at<v_now-interval '30 days'
         order by started_at limit 200
     );
     insert into public.cron_executions(id,job) values(p_id,p_job) on conflict(id) do nothing;
