@@ -18,13 +18,22 @@ type Result =
     | { ok: false; status: 500; error: 'internal'; message: string; details?: Summary };
 export const CLOSE_SHIFTS_BATCH_SIZE = 25;
 export const CLOSE_SHIFTS_BUDGET_MS = 45_000;
+/** Longest wait for one RPC inside the run (deadlineFinanceClient); the close command is the heaviest. */
+export const CLOSE_SHIFTS_RPC_MAX_MS = 10_000;
+/**
+ * Transport deadline of the service client: a backstop above CLOSE_SHIFTS_RPC_MAX_MS, so the run's own
+ * per-call deadline (with its outcome_unconfirmed message) always fires first and a normal close is never
+ * cut short; it only ends a request the per-call abort could not reach. 45 s budget + this stays under
+ * the route's maxDuration of 60 s.
+ */
+export const CLOSE_SHIFTS_REQUEST_TIMEOUT_MS = 12_000;
 
 export async function runCloseShiftsCron({ supabase, now = new Date(), clock = Date.now }: {
     supabase: Client; now?: Date; clock?: () => number;
 }): Promise<Result> {
     const started = clock();
     const deadline = Date.now() + CLOSE_SHIFTS_BUDGET_MS;
-    const bounded = deadlineFinanceClient(supabase, deadline, 10_000);
+    const bounded = deadlineFinanceClient(supabase, deadline, CLOSE_SHIFTS_RPC_MAX_MS);
     const claimToken = randomUUID();
     const { data, error } = await bounded.rpc('claim_overdue_staff_shifts', {
         p_claim_token: claimToken, p_limit: CLOSE_SHIFTS_BATCH_SIZE, p_now: now.toISOString(),
