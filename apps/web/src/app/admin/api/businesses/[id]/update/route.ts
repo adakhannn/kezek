@@ -3,11 +3,12 @@ export const dynamic = 'force-dynamic';
 
 import { NextResponse } from 'next/server';
 
+import { requireCurrentSuperAdmin } from '@/lib/adminHttpAccess';
 import { DATABASE_FAILURE_MESSAGES, publicErrorMessage, reportDatabaseError } from '@/lib/apiErrorHandler';
 import { validatePublicContactPatch } from '@/lib/businessContacts';
 import { logError } from '@/lib/log';
 import { getRouteParamRequired } from '@/lib/routeParams';
-import { createSupabaseAdminClient, createSupabaseServerClient } from '@/lib/supabaseHelpers';
+import { createSupabaseAdminClient } from '@/lib/supabaseHelpers';
 import { validateRequest } from '@/lib/validation/apiValidation';
 import { businessUpdateSchema } from '@/lib/validation/businessUpdateSchemas';
 import type { Database } from '@/types/supabase';
@@ -20,20 +21,8 @@ export async function PATCH(req: Request, context: unknown) {
     try {
         const bizId = await getRouteParamRequired(context, 'id');
 
-        const supa = await createSupabaseServerClient();
-
-        const {
-            data: { user },
-        } = await supa.auth.getUser();
-        if (!user) {
-            return NextResponse.json({ ok: false, error: 'auth' }, { status: 401 });
-        }
-
-        const { data: isSuper, error: superErr } = await supa.rpc('is_super_admin');
-
-        if (superErr || !isSuper) {
-            return NextResponse.json({ ok: false, error: 'forbidden' }, { status: 403 });
-        }
+        const access = await requireCurrentSuperAdmin();
+        if (!access.ok) return access.response;
 
         const validation = await validateRequest(req, businessUpdateSchema);
         if (!validation.success) return validation.response;

@@ -10,8 +10,8 @@ import {
 
 type Failure = {
     ok: false;
-    status: 400 | 401 | 403;
-    error: 'auth' | 'forbidden' | 'internal' | 'validation';
+    status: 400 | 401 | 403 | 503;
+    error: 'auth' | 'forbidden' | 'internal' | 'validation' | 'service_unavailable';
     message: string;
 };
 
@@ -49,8 +49,8 @@ export async function runInitializeRatingsRoute({
     if (superErr) {
         return {
             ok: false,
-            status: 400,
-            error: 'internal',
+            status: 503,
+            error: 'service_unavailable',
             message: reportDatabaseError('InitializeRatings', superErr, 'Не удалось проверить права доступа'),
         };
     }

@@ -2,12 +2,12 @@
 import { NextResponse } from 'next/server';
 import { z } from 'zod';
 
-import { checkCurrentUserIsSuperAdmin } from '@/lib/adminAccess';
+import { requireCurrentSuperAdmin } from '@/lib/adminHttpAccess';
 import { parseAdminUserPage } from '@/lib/adminUserStats';
-import { reportDatabaseError } from '@/lib/apiErrorHandler';
+import {} from '@/lib/apiErrorHandler';
 import { logError } from '@/lib/log';
 import { readPlatformAdminStates } from '@/lib/platformAdminState';
-import { createSupabaseAdminClient, createSupabaseServerClient } from '@/lib/supabaseHelpers';
+import { createSupabaseAdminClient } from '@/lib/supabaseHelpers';
 import { validateQuery } from '@/lib/validation/apiValidation';
 
 export const runtime = 'nodejs';
@@ -54,17 +54,9 @@ export async function GET(req: Request) {
         const { q, page, perPage, status } = queryValidation.data;
 
         // 1) Проверка прав (текущий запрос выполняется от имени пользователя по anon-cookie)
-        const supa = await createSupabaseServerClient();
-
-        const { data: meData, error: authError } = await supa.auth.getUser();
-        if (authError || !meData?.user) {
-            return NextResponse.json({ ok: false, error: 'UNAUTHORIZED' } satisfies ListErr, { status: 401 });
-        }
-
-        // доступ только глобальному супер-админу
-        const { isSuperAdmin: superRow, error: superErr } = await checkCurrentUserIsSuperAdmin(supa, meData.user.id);
-        if (superErr) return NextResponse.json({ ok: false, error: reportDatabaseError('AdminUsersList', superErr) } satisfies ListErr, { status: 400 });
-        if (!superRow) return NextResponse.json({ ok: false, error: 'FORBIDDEN' } satisfies ListErr, { status: 403 });
+        const access = await requireCurrentSuperAdmin();
+        if (!access.ok) return access.response;
+        const user = access.user;
 
         // 2) Админ-клиент (service role)
         const admin = createSupabaseAdminClient();
@@ -72,7 +64,7 @@ export async function GET(req: Request) {
         // 3) Поиск, фильтр, порядок, страница и честный total — в одной серверной выборке по всему
         // каталогу (ARCH-03): прежде фильтровалась одна страница listUsers.
         const { data: pageData, error: pageError } = await admin.rpc('admin_list_users', {
-            p_actor_id: meData.user.id,
+            p_actor_id: user.id,
             p_q: q || undefined,
             p_status: status,
             p_limit: perPage,
@@ -85,7 +77,7 @@ export async function GET(req: Request) {
         const directory = parseAdminUserPage(pageData);
 
         // 4) Флаг супера — каноническим чтением для строк этой страницы
-        const superStates = await readPlatformAdminStates(admin, meData.user.id, directory.items.map((item) => item.id));
+        const superStates = await readPlatformAdminStates(admin, user.id, directory.items.map((item) => item.id));
         const items: UserListItem[] = directory.items.map((item) => ({ ...item, is_super: superStates.get(item.id) === true }));
 
         const payload: ListOk = {

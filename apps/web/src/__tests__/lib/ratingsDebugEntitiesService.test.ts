@@ -17,16 +17,16 @@ describe('ratingsDebugEntitiesService', () => {
         });
     });
 
-    test('returns internal error when super admin lookup fails', async () => {
+    test('returns service_unavailable when super admin lookup fails', async () => {
         const rpc=jest.fn().mockResolvedValue({data:false,error:{message:'db failed'}});
         const result=await ensureSuperAdminAccess({supabase:{rpc},userId:'caller'});
         expect(rpc).toHaveBeenCalledWith('is_super_admin');
 
         expect(result).toEqual({
             ok: false,
-            error: 'internal',
+            error: 'service_unavailable',
             message: 'Не удалось проверить права доступа',
-            status: 400,
+            status: 503,
         });
     });
 

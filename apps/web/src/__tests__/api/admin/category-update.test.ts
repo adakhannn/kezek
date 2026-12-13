@@ -87,6 +87,6 @@ it('reports lookup and permission failures without update',async()=>{
     read.maybeSingle.mockResolvedValue({data:null,error:{message:'lookup failed'}});
     expect((await POST(request({}),{params:Promise.resolve({id})})).status).toBe(400);
     auth.rpc.mockResolvedValue({data:null,error:{message:'permission lookup failed'}});
-    expect((await POST(request({}),{params:Promise.resolve({id})})).status).toBe(400);
+    expect((await POST(request({}),{params:Promise.resolve({id})})).status).toBe(503);
     expect(query.update).not.toHaveBeenCalled();
 });

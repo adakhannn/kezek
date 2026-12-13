@@ -3,9 +3,9 @@ export const dynamic = 'force-dynamic';
 
 import { NextResponse } from 'next/server';
 
+import { requireCurrentSuperAdmin } from '@/lib/adminHttpAccess';
 import { DATABASE_FAILURE_MESSAGES, publicErrorMessage, reportDatabaseError } from '@/lib/apiErrorHandler';
 import { logError } from '@/lib/log';
-import { createSupabaseServerClient } from '@/lib/supabaseHelpers';
 
 /** простая защита от вредного запроса */
 function normQ(v: unknown): string {
@@ -14,15 +14,9 @@ function normQ(v: unknown): string {
 
 export async function GET(req: Request) {
     try {
-        const supa = await createSupabaseServerClient();
-
-        // доступ: только супер-админам
-        const { data: { user } } = await supa.auth.getUser();
-        if (!user) return NextResponse.json({ ok:false, error:'auth' }, { status:401 });
-        
-        const { data: isSuper, error: superErr } = await supa.rpc('is_super_admin');
-        if (superErr) return NextResponse.json({ ok:false, error: reportDatabaseError('AdminUsersSearch', superErr) }, { status:400 });
-        if (!isSuper) return NextResponse.json({ ok:false, error:'forbidden' }, { status:403 });
+        const access = await requireCurrentSuperAdmin();
+        if (!access.ok) return access.response;
+        const supa = access.supabase;
 
         // читаем q
         const url = new globalThis.URL(req.url);

@@ -1,10 +1,10 @@
 // apps/web/src/app/admin/api/rating-config/route.ts
 import { NextResponse } from 'next/server';
 
-import { checkCurrentUserIsSuperAdmin } from '@/lib/adminAccess';
+import { requireCurrentSuperAdmin } from '@/lib/adminHttpAccess';
 import { DATABASE_FAILURE_MESSAGES, databaseErrorMessage, publicErrorMessage, reportDatabaseError } from '@/lib/apiErrorHandler';
 import { logError } from '@/lib/log';
-import { createSupabaseAdminClient, createSupabaseServerClient } from '@/lib/supabaseHelpers';
+import { createSupabaseAdminClient } from '@/lib/supabaseHelpers';
 
 export const dynamic = 'force-dynamic';
 export const runtime = 'nodejs';
@@ -30,22 +30,9 @@ type RatingConfigBody = {
  */
 export async function GET() {
     try {
-        const supabase = await createSupabaseServerClient();
-
-        const { data: { user }, error: authError } = await supabase.auth.getUser();
-        if (authError || !user) {
-            return NextResponse.json({ ok: false, error: 'UNAUTHORIZED' }, { status: 401 });
-        }
-
-        // Проверяем, что пользователь - суперадмин
-        const { isSuperAdmin: superRow, error: superErr } = await checkCurrentUserIsSuperAdmin(supabase, user.id);
-
-        if (superErr) {
-            return NextResponse.json({ ok: false, error: reportDatabaseError('RatingConfig', superErr) }, { status: 400 });
-        }
-        if (!superRow) {
-            return NextResponse.json({ ok: false, error: 'FORBIDDEN' }, { status: 403 });
-        }
+        const access = await requireCurrentSuperAdmin();
+        if (!access.ok) return access.response;
+        const supabase = access.supabase;
 
         // Получаем активную конфигурацию
         const { data: config, error: configError } = await supabase
@@ -78,22 +65,8 @@ export async function GET() {
  */
 export async function POST(req: Request) {
     try {
-        const supabase = await createSupabaseServerClient();
-
-        const { data: { user }, error: authError } = await supabase.auth.getUser();
-        if (authError || !user) {
-            return NextResponse.json({ ok: false, error: 'UNAUTHORIZED' }, { status: 401 });
-        }
-
-        // Проверяем, что пользователь - суперадмин
-        const { isSuperAdmin: superRow, error: superErr } = await checkCurrentUserIsSuperAdmin(supabase, user.id);
-
-        if (superErr) {
-            return NextResponse.json({ ok: false, error: reportDatabaseError('RatingConfig', superErr) }, { status: 400 });
-        }
-        if (!superRow) {
-            return NextResponse.json({ ok: false, error: 'FORBIDDEN' }, { status: 403 });
-        }
+        const access = await requireCurrentSuperAdmin();
+        if (!access.ok) return access.response;
 
         const body = (await req.json().catch(() => ({}))) as RatingConfigBody;
 

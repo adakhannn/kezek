@@ -1,7 +1,7 @@
 export const runtime = 'nodejs';
 export const dynamic = 'force-dynamic';
 
-import { checkCurrentUserIsSuperAdmin } from '@/lib/adminAccess';
+import { requireCurrentSuperAdmin } from '@/lib/adminHttpAccess';
 import { DATABASE_FAILURE_MESSAGES, reportDatabaseError } from '@/lib/apiErrorHandler';
 import { releaseApplicationBlock } from '@/lib/applicationPolicy';
 import { notifyOwnerApplicationApproved } from '@/lib/businessRoleApplicationNotificationService';
@@ -13,7 +13,7 @@ import {
 import { logError } from '@/lib/log';
 import { getRouteParamRequired } from '@/lib/routeParams';
 import { withLocalizedMessages } from '@/lib/serverMessages';
-import { createSupabaseAdminClient, createSupabaseServerClient } from '@/lib/supabaseHelpers';
+import { createSupabaseAdminClient } from '@/lib/supabaseHelpers';
 
 type Body = {
     action?: 'approve' | 'reject' | 'unblock';
@@ -24,19 +24,9 @@ type Body = {
 
 export const POST = withLocalizedMessages(async function POST(request: Request, context: unknown) {
     const applicationId = await getRouteParamRequired(context, 'id');
-    const supabase = await createSupabaseServerClient();
-    const { data: { user }, error: authError } = await supabase.auth.getUser();
-    if (authError || !user) {
-        return Response.json({ ok: false, message: 'auth' }, { status: 401 });
-    }
-
-    const { isSuperAdmin, error } = await checkCurrentUserIsSuperAdmin(
-        supabase,
-        user.id,
-    );
-    if (error || !isSuperAdmin) {
-        return Response.json({ ok: false, message: 'forbidden' }, { status: 403 });
-    }
+    const access = await requireCurrentSuperAdmin();
+    if (!access.ok) return access.response;
+    const user = access.user;
 
     let body: Body;
     try {

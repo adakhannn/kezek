@@ -3,11 +3,12 @@ export const dynamic = 'force-dynamic';
 
 import { NextResponse } from 'next/server';
 
+import { requireCurrentSuperAdmin } from '@/lib/adminHttpAccess';
 import { DATABASE_FAILURE_MESSAGES, publicErrorMessage, reportDatabaseError } from '@/lib/apiErrorHandler';
 import { logError, logWarn } from '@/lib/log';
 import { getRouteParamRequired } from '@/lib/routeParams';
 import { withLocalizedMessages } from '@/lib/serverMessages';
-import { createSupabaseAdminClient, createSupabaseServerClient } from '@/lib/supabaseHelpers';
+import { createSupabaseAdminClient } from '@/lib/supabaseHelpers';
 
 type OwnerInfo = {
     id: string;
@@ -21,17 +22,8 @@ export const GET = withLocalizedMessages(async function GET(req: Request, ctx: u
         const bizId = await getRouteParamRequired(ctx, 'id');
 
         // Кто вызывает — должен быть супер
-        const supa = await createSupabaseServerClient();
-
-        const { data: { user } } = await supa.auth.getUser();
-        if (!user) {
-            return NextResponse.json({ ok: false, error: 'auth' }, { status: 401 });
-        }
-
-        const { data: isSuper, error: superErr } = await supa.rpc('is_super_admin');
-
-        if (superErr) return NextResponse.json({ ok: false, error: reportDatabaseError('OwnerList', superErr) }, { status: 400 });
-        if (!isSuper) return NextResponse.json({ ok: false, error: 'forbidden' }, { status: 403 });
+        const access = await requireCurrentSuperAdmin();
+        if (!access.ok) return access.response;
 
         // Сервис-клиент
         const admin = createSupabaseAdminClient();

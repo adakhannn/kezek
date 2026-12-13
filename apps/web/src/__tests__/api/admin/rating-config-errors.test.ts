@@ -44,9 +44,9 @@ describe('rating-config 5xx answers log their cause once and never echo it (ARCH
         expect(logError).toHaveBeenCalledWith('RatingConfig', 'Failed to load rating config', configError);
     });
 
-    test('GET: an unexpected exception answers 500 and logs it', async () => {
+    test('GET: an unexpected exception after the role gate answers 500 and logs it', async () => {
         const failure = new Error('session store down');
-        (createSupabaseServerClient as jest.Mock).mockRejectedValue(failure);
+        signedInSuperAdmin(jest.fn(() => { throw failure; }));
 
         const response = await GET();
 

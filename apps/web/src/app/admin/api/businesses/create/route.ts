@@ -3,38 +3,28 @@ export const dynamic = 'force-dynamic';
 
 import { NextResponse } from 'next/server';
 
-import { DATABASE_FAILURE_MESSAGES, publicErrorMessage, reportDatabaseError } from '@/lib/apiErrorHandler';
+import { requireCurrentSuperAdmin } from '@/lib/adminHttpAccess';
+import { DATABASE_FAILURE_MESSAGES, publicErrorMessage } from '@/lib/apiErrorHandler';
 import { logError } from '@/lib/log';
 import {
     createManualBusiness,
     type ManualBusinessCreationInput,
 } from '@/lib/manualBusinessCreationService';
-import { createSupabaseAdminClient, createSupabaseServerClient } from '@/lib/supabaseHelpers';
+import { createSupabaseAdminClient } from '@/lib/supabaseHelpers';
 
 export async function POST(request: Request) {
     try {
+        const access = await requireCurrentSuperAdmin();
+        if (!access.ok) {
+            // Keep the { ok, code, error } shape ManualBusinessCreateForm reads; the status comes from the gate.
+            const status = access.response.status;
+            const gateBody = (await access.response.json().catch(() => ({}))) as { message?: string };
+            const code = status === 401 ? 'unauthorized' : status === 403 ? 'forbidden' : 'role_check_failed';
+            return NextResponse.json({ ok: false, code, error: gateBody.message }, { status });
+        }
+        const user = access.user;
+
         const input = (await request.json()) as ManualBusinessCreationInput;
-
-        const supabase = await createSupabaseServerClient();
-
-        const {
-            data: { user },
-        } = await supabase.auth.getUser();
-
-        if (!user) {
-            return NextResponse.json({ ok: false, code: 'unauthorized' }, { status: 401 });
-        }
-
-        const { data: isSuperAdmin, error: roleError } = await supabase.rpc('is_super_admin');
-        if (roleError) {
-            return NextResponse.json(
-                { ok: false, code: 'role_check_failed', error: reportDatabaseError('AdminBusinessCreate', roleError) },
-                { status: 400 },
-            );
-        }
-        if (!isSuperAdmin) {
-            return NextResponse.json({ ok: false, code: 'forbidden' }, { status: 403 });
-        }
 
         const result = await createManualBusiness({
             admin: createSupabaseAdminClient(),

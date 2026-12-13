@@ -57,7 +57,7 @@ describe('promotionsDebugRouteService', () => {
     });
   });
 
-  test('rejects a business-scoped super_admin role and rpc errors', async () => {
+  test('answers 503 when the super admin lookup fails', async () => {
     const authClient = createAuthClient();
     authClient.auth.getUser.mockResolvedValue({
       data: { user: { id: 'user-id' } },
@@ -71,7 +71,8 @@ describe('promotionsDebugRouteService', () => {
     });
 
     expect(authClient.rpc).toHaveBeenCalledWith('is_super_admin');
-    expect(result).toMatchObject({ ok: false, error: 'forbidden', status: 403 });
+    expect(result).toMatchObject({ ok: false, error: 'service_unavailable', status: 503 });
+    expect(JSON.stringify(result)).not.toContain('boom');
     expect(loadPromotionsDebugData).not.toHaveBeenCalled();
   });
 

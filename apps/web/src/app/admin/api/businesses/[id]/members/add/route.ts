@@ -6,13 +6,14 @@ import crypto from 'crypto';
 import {NextResponse} from 'next/server';
 
 import { contactPhoneDigits, findAccountIdByConfirmedContact } from '@/lib/accountContactLookup';
+import { requireCurrentSuperAdmin } from '@/lib/adminHttpAccess';
 import { DATABASE_FAILURE_MESSAGES, publicErrorMessage, reportDatabaseError } from '@/lib/apiErrorHandler';
 import { logError } from '@/lib/log';
 import { getRouteParamRequired } from '@/lib/routeParams';
 import {sendEmailPassword} from '@/lib/senders/email';
 import {sendSMS} from '@/lib/senders/sms';
 import { withLocalizedMessages } from '@/lib/serverMessages';
-import { createSupabaseAdminClient, createSupabaseServerClient } from '@/lib/supabaseHelpers';
+import { createSupabaseAdminClient } from '@/lib/supabaseHelpers';
 
 type Body = {
     full_name?: string | null;
@@ -47,15 +48,8 @@ export const POST = withLocalizedMessages(async function POST(req: Request, cont
         
 
         // auth: только глобальный super_admin
-        const supa = await createSupabaseServerClient();
-        const {data: {user}} = await supa.auth.getUser();
-        if (!user) return NextResponse.json({ok: false, error: 'auth'}, {status: 401});
-
-        const {data: isSuper, error: roleErr} = await supa.rpc('is_super_admin');
-
-        if (roleErr || !isSuper) {
-            return NextResponse.json({ok: false, error: 'forbidden'}, {status: 403});
-        }
+        const access = await requireCurrentSuperAdmin();
+        if (!access.ok) return access.response;
 
         // body
         const raw = (await req.json()) as Body;

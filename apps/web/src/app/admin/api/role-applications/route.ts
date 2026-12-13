@@ -1,24 +1,13 @@
 export const runtime = 'nodejs';
 export const dynamic = 'force-dynamic';
 
-import { checkCurrentUserIsSuperAdmin } from '@/lib/adminAccess';
+import { requireCurrentSuperAdmin } from '@/lib/adminHttpAccess';
 import { DATABASE_FAILURE_MESSAGES, reportDatabaseError } from '@/lib/apiErrorHandler';
-import { createSupabaseAdminClient, createSupabaseServerClient } from '@/lib/supabaseHelpers';
+import { createSupabaseAdminClient } from '@/lib/supabaseHelpers';
 
 export async function GET(request: Request) {
-    const supabase = await createSupabaseServerClient();
-    const { data: { user }, error: authError } = await supabase.auth.getUser();
-    if (authError || !user) {
-        return Response.json({ ok: false, message: 'auth' }, { status: 401 });
-    }
-
-    const { isSuperAdmin, error } = await checkCurrentUserIsSuperAdmin(
-        supabase,
-        user.id,
-    );
-    if (error || !isSuperAdmin) {
-        return Response.json({ ok: false, message: 'forbidden' }, { status: 403 });
-    }
+    const access = await requireCurrentSuperAdmin();
+    if (!access.ok) return access.response;
 
     const url = new URL(request.url);
     const status = (url.searchParams.get('status') ?? '').trim();

@@ -34,12 +34,15 @@ function signedIn(client: Record<string, unknown>) {
 beforeEach(() => jest.clearAllMocks());
 
 test('categories list: a failed super-admin check and a failed read answer generic text', async () => {
-    signedIn({ rpc: jest.fn().mockResolvedValue({ data: null, error: dbError() }) });
+    const rpc = jest.fn();
+    signedIn({ rpc });
+    jest.mocked(checkCurrentUserIsSuperAdmin).mockResolvedValue({ isSuperAdmin: false, error: { message: 'Не удалось проверить права доступа' } } as never);
     const check = await categoriesList();
-    expect(check.status).toBe(400);
-    expect(await check.json()).toEqual({ ok: false, error: DATABASE_FAILURE_MESSAGES.internal });
+    expect(check.status).toBe(503);
+    expect(await check.json()).toEqual({ ok: false, error: 'service_unavailable', message: 'Не удалось проверить права доступа' });
+    expect(rpc).not.toHaveBeenCalled();
 
-    signedIn({ rpc: jest.fn().mockResolvedValueOnce({ data: true, error: null }).mockResolvedValueOnce({ data: null, error: dbError() }) });
+    signedIn({ rpc: jest.fn().mockResolvedValueOnce({ data: null, error: dbError() }) });
     const read = await categoriesList();
     expect(read.status).toBe(400);
     expect(await read.json()).toEqual({ ok: false, error: DATABASE_FAILURE_MESSAGES.load });

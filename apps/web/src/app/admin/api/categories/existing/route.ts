@@ -4,9 +4,10 @@ export const dynamic = 'force-dynamic';
 
 import {NextResponse} from 'next/server';
 
+import { requireCurrentSuperAdmin } from '@/lib/adminHttpAccess';
 import { DATABASE_FAILURE_MESSAGES, publicErrorMessage, reportDatabaseError } from '@/lib/apiErrorHandler';
 import {logError} from '@/lib/log';
-import { createSupabaseAdminClient, createSupabaseServerClient } from '@/lib/supabaseHelpers';
+import { createSupabaseAdminClient } from '@/lib/supabaseHelpers';
 
 type BizCategoriesRow = { categories: string[] | null };
 
@@ -14,16 +15,8 @@ export async function GET() {
     try {
         // проверяем, что вызвал супер-админ
  // без await
-        const supabase = await createSupabaseServerClient();
-
-        const {
-            data: {user},
-        } = await supabase.auth.getUser();
-        if (!user) return NextResponse.json({ok: false, error: 'auth'}, {status: 401});
-
-        const {data: isSuper, error: eSuper} = await supabase.rpc('is_super_admin');
-        if (eSuper) return NextResponse.json({ok: false, error: reportDatabaseError('CategorySuggest', eSuper)}, {status: 400});
-        if (!isSuper) return NextResponse.json({ok: false, error: 'forbidden'}, {status: 403});
+        const access = await requireCurrentSuperAdmin();
+        if (!access.ok) return access.response;
 
         // собираем уникальные категории из businesses.categories (text[])
         const admin = createSupabaseAdminClient();

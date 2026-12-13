@@ -25,7 +25,7 @@ describe('Ratings authorized read shared by SSR and HTTP',()=>{
     ['status guest','status',null,'current',null,null,401],['jobs guest','jobs',null,'current',null,null,401],
     ['status foreign','status','current','other',null,null,403],['jobs foreign','jobs','current','other',null,null,403],
     ['status businessscope','status','current','current','biz',null,403],['jobs businessscope','jobs','current','current','biz',null,403],
-    ['status roleerror','status','current','current',null,new Error('read failed'),400],['jobs roleerror','jobs','current','current',null,new Error('read failed'),400],
+    ['status roleerror','status','current','current',null,new Error('read failed'),503],['jobs roleerror','jobs','current','current',null,new Error('read failed'),503],
   ])('denies %s before privileged reads',async(_label,kind,user,rowUser,scope,error,status)=>{
     setup(user as string|null,rowUser as string,scope as string|null,error);
     const result=await(kind==='status'?readRatingsStatusForCaller():readRatingsJobsForCaller());
