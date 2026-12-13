@@ -28,6 +28,7 @@ describe('branchDeleteRouteService', () => {
             admin,
             branchId: 'branch-1',
             bizId: 'biz-1',
+            userId: 'user-1',
         });
 
         expect(result).toEqual({
@@ -36,6 +37,26 @@ describe('branchDeleteRouteService', () => {
             error: 'forbidden',
             message: 'Только суперадмин может удалять филиалы',
         });
+    });
+
+    test.each([
+        ['an RPC error', () => supabase.rpc.mockResolvedValue({ data: null, error: { message: 'connection reset' } })],
+        ['a thrown RPC', () => supabase.rpc.mockRejectedValue(new Error('socket hang up'))],
+    ])('answers 503 service_unavailable, not 403, when the super admin check fails with %s', async (_name, arrange) => {
+        jest.spyOn(console, 'error').mockImplementation(() => undefined);
+        arrange();
+
+        const result = await runBranchDeleteRoute({
+            supabase,
+            admin,
+            branchId: 'branch-1',
+            bizId: 'biz-1',
+            userId: 'user-1',
+        });
+
+        expect(result).toMatchObject({ ok: false, status: 503, error: 'service_unavailable' });
+        expect(runBranchDelete).not.toHaveBeenCalled();
+        jest.restoreAllMocks();
     });
 
     test('delegates to branch delete service for super admins', async () => {
@@ -52,6 +73,7 @@ describe('branchDeleteRouteService', () => {
             admin,
             branchId: 'branch-1',
             bizId: 'biz-1',
+            userId: 'user-1',
         });
 
         expect(runBranchDelete).toHaveBeenCalledWith({

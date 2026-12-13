@@ -1,5 +1,6 @@
 import type { SupabaseClient } from '@supabase/supabase-js';
 
+import { checkCurrentUserIsSuperAdmin } from '@/lib/adminAccess';
 import { logError } from '@/lib/log';
 
 /**
@@ -49,24 +50,43 @@ export function canChangeBusinessMember(
     return true;
 }
 
+/** Result of the caller lookup: `lookup_failed` means a role RPC errored, so access is unknown (503, not 403). */
+export type BusinessMemberActorResult =
+    | { ok: true; actor: BusinessMemberActorLevel | null }
+    | { ok: false; reason: 'lookup_failed' };
+
 /**
  * Resolves the caller's level for the business using the caller's own session
- * (RLS client). Returns null when the caller may not manage members at all.
+ * (RLS client). `actor: null` means the caller may not manage members at all;
+ * a failed role lookup is reported separately and never reads as "not allowed".
  */
 export async function resolveBusinessMemberActor(
     userClient: SupabaseClient,
     bizId: string,
-): Promise<BusinessMemberActorLevel | null> {
-    const { data: isSuper } = await userClient.rpc('is_super_admin');
-    if (isSuper === true) return 'super_admin';
+    userId: string,
+): Promise<BusinessMemberActorResult> {
+    const superCheck = await checkCurrentUserIsSuperAdmin(userClient, userId);
+    if (superCheck.error) {
+        logError('BusinessMemberRolePolicy', 'Super admin check failed', { bizId });
+        return { ok: false, reason: 'lookup_failed' };
+    }
+    if (superCheck.isSuperAdmin) return { ok: true, actor: 'super_admin' };
 
-    const { data: isOwner } = await userClient.rpc('has_role', { p_role_key: 'owner', p_biz_id: bizId });
-    if (isOwner === true) return 'owner';
+    for (const level of ['owner', 'admin'] as const) {
+        try {
+            const { data, error } = await userClient.rpc('has_role', { p_role_key: level, p_biz_id: bizId });
+            if (error) {
+                logError('BusinessMemberRolePolicy', 'Business role check failed', { bizId, level, error });
+                return { ok: false, reason: 'lookup_failed' };
+            }
+            if (data === true) return { ok: true, actor: level };
+        } catch (error) {
+            logError('BusinessMemberRolePolicy', 'Business role check threw', { bizId, level, error });
+            return { ok: false, reason: 'lookup_failed' };
+        }
+    }
 
-    const { data: isAdmin } = await userClient.rpc('has_role', { p_role_key: 'admin', p_biz_id: bizId });
-    if (isAdmin === true) return 'admin';
-
-    return null;
+    return { ok: true, actor: null };
 }
 
 /** Loads the role keys a user currently holds in the business (service client). */

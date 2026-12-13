@@ -1,25 +1,38 @@
 import { NextResponse } from 'next/server';
 
+import { checkCurrentUserIsSuperAdmin } from '@/lib/adminAccess';
+import { accessCheckUnavailableResponse } from '@/lib/adminHttpAccess';
 import { createErrorResponse, createSuccessResponse } from '@/lib/apiErrorHandler';
 import { getBizContextForManagers } from '@/lib/authBiz';
 import {
   createBranch,
   type BranchCreateBody,
 } from '@/lib/branchCreateService';
+import { logError } from '@/lib/log';
 import { getServiceClient } from '@/lib/supabaseService';
 
 export async function runBranchCreateHttp(req: Request): Promise<NextResponse> {
   const { supabase, userId, bizId } = await getBizContextForManagers();
 
-  const { data: isSuper } = await supabase.rpc('is_super_admin');
-  const { data: ownedBusiness } = await supabase
+  const superCheck = await checkCurrentUserIsSuperAdmin(supabase, userId);
+  const { data: ownedBusiness, error: ownedError } = await supabase
     .from('businesses')
     .select('id')
     .eq('id', bizId)
     .eq('owner_id', userId)
     .maybeSingle();
 
-  if (!isSuper && !ownedBusiness) {
+  const allowed = superCheck.isSuperAdmin || Boolean(ownedBusiness);
+  // A failed lookup that could have granted access is "unknown", not "denied".
+  if (!allowed && (superCheck.error || ownedError)) {
+    logError('BranchCreateHttp', 'Access check failed', {
+      superAdminCheckFailed: Boolean(superCheck.error),
+      ownerCheckError: ownedError ?? null,
+    });
+    return accessCheckUnavailableResponse();
+  }
+
+  if (!allowed) {
     return createErrorResponse(
       'forbidden',
       'Только владелец бизнеса или суперадминистратор может создавать филиалы',

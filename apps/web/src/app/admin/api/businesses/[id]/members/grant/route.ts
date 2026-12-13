@@ -4,6 +4,7 @@ export const dynamic = 'force-dynamic';
 
 import {NextResponse} from 'next/server';
 
+import { accessCheckUnavailableResponse } from '@/lib/adminHttpAccess';
 import { DATABASE_FAILURE_MESSAGES, publicErrorMessage, reportDatabaseError } from '@/lib/apiErrorHandler';
 import {
     canAssignBusinessRole,
@@ -26,7 +27,9 @@ export async function POST(req: Request, context: unknown) {
         if (!user) return NextResponse.json({ok: false, error: 'auth'}, {status: 401});
 
         // super_admin (global) ИЛИ owner/admin данного бизнеса; дальше — иерархия ролей
-        const actor = await resolveBusinessMemberActor(supa, biz_id);
+        const actorResult = await resolveBusinessMemberActor(supa, biz_id, user.id);
+        if (!actorResult.ok) return accessCheckUnavailableResponse();
+        const actor = actorResult.actor;
         if (!actor) return NextResponse.json({ok: false, error: 'forbidden'}, {status: 403});
 
         // входные данные

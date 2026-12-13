@@ -11,13 +11,14 @@ import { getServiceClient } from '@/lib/supabaseService';
 
 export async function runBranchDeleteHttp(context: unknown): Promise<NextResponse> {
     const branchId = await getRouteParamUuid(context, 'id');
-    const { supabase, bizId } = await getBizContextForManagers();
+    const { supabase, bizId, userId } = await getBizContextForManagers();
 
     const result = await runBranchDeleteRoute({
         supabase,
         admin: getServiceClient(),
         branchId,
         bizId,
+        userId,
     });
 
     if (!result.ok) {

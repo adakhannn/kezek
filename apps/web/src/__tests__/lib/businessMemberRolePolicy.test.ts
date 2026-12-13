@@ -58,21 +58,39 @@ describe('businessMemberRolePolicy', () => {
     });
 
     describe('resolveBusinessMemberActor', () => {
-        function clientWith(results: Record<string, boolean>) {
+        type Outcome = boolean | 'error' | 'throw';
+        function clientWith(results: Record<string, Outcome>) {
             const rpc = jest.fn(async (fn: string, args?: { p_role_key?: string }) => {
                 const key = fn === 'has_role' ? `has_role:${args?.p_role_key}` : fn;
-                return { data: results[key] ?? false, error: null };
+                const outcome = results[key] ?? false;
+                if (outcome === 'throw') throw new Error('socket hang up');
+                if (outcome === 'error') return { data: null, error: { message: 'connection reset', code: '08006' } };
+                return { data: outcome, error: null };
             });
             return { rpc } as unknown as Parameters<typeof resolveBusinessMemberActor>[0];
         }
+        const resolve = (results: Record<string, Outcome>) => resolveBusinessMemberActor(clientWith(results), 'b', 'u');
+
+        beforeEach(() => { jest.spyOn(console, 'error').mockImplementation(() => undefined); });
+        afterEach(() => { jest.restoreAllMocks(); });
 
         it('returns the highest level the caller holds', async () => {
-            await expect(resolveBusinessMemberActor(clientWith({ is_super_admin: true }), 'b')).resolves.toBe('super_admin');
-            await expect(
-                resolveBusinessMemberActor(clientWith({ 'has_role:owner': true, 'has_role:admin': true }), 'b'),
-            ).resolves.toBe('owner');
-            await expect(resolveBusinessMemberActor(clientWith({ 'has_role:admin': true }), 'b')).resolves.toBe('admin');
-            await expect(resolveBusinessMemberActor(clientWith({}), 'b')).resolves.toBeNull();
+            await expect(resolve({ is_super_admin: true })).resolves.toEqual({ ok: true, actor: 'super_admin' });
+            await expect(resolve({ 'has_role:owner': true, 'has_role:admin': true })).resolves.toEqual({ ok: true, actor: 'owner' });
+            await expect(resolve({ 'has_role:admin': true })).resolves.toEqual({ ok: true, actor: 'admin' });
+        });
+
+        it('reports a caller without a managing role as allowed-nothing, not as a failure', async () => {
+            await expect(resolve({})).resolves.toEqual({ ok: true, actor: null });
+        });
+
+        it.each([
+            ['is_super_admin error', { is_super_admin: 'error' }],
+            ['is_super_admin throw', { is_super_admin: 'throw' }],
+            ['owner check error', { 'has_role:owner': 'error' }],
+            ['admin check throw', { 'has_role:admin': 'throw' }],
+        ] as Array<[string, Record<string, Outcome>]>)('a failed lookup (%s) is lookup_failed, never a denial', async (_name, results) => {
+            await expect(resolve(results)).resolves.toEqual({ ok: false, reason: 'lookup_failed' });
         });
     });
 

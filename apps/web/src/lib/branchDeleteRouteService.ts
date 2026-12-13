@@ -1,11 +1,14 @@
 import type { SupabaseClient } from '@supabase/supabase-js';
 
+import { checkCurrentUserIsSuperAdmin } from '@/lib/adminAccess';
+import { ACCESS_CHECK_FAILED_MESSAGE } from '@/lib/adminHttpAccess';
 import { runBranchDelete } from '@/lib/branchDeleteService';
+import { logError } from '@/lib/log';
 
 type Failure = {
     ok: false;
-    status: 400 | 403 | 409 | 500;
-    error: 'validation' | 'forbidden' | 'conflict' | 'internal';
+    status: 400 | 403 | 409 | 500 | 503;
+    error: 'validation' | 'forbidden' | 'conflict' | 'internal' | 'service_unavailable';
     message: string;
     details?: Record<string, unknown>;
 };
@@ -21,14 +24,26 @@ export async function runBranchDeleteRoute({
     admin,
     branchId,
     bizId,
+    userId,
 }: {
     supabase: SupabaseClient;
     admin: SupabaseClient;
     branchId: string;
     bizId: string;
+    userId: string;
 }): Promise<BranchDeleteRouteResult> {
-    const { data: isSuper } = await supabase.rpc('is_super_admin');
-    if (!isSuper) {
+    const { isSuperAdmin, error: superError } = await checkCurrentUserIsSuperAdmin(supabase, userId);
+    if (superError) {
+        // Unknown is not "denied": a super admin must not be told they lack access.
+        logError('BranchDeleteRoute', 'Super admin check failed', { bizId });
+        return {
+            ok: false,
+            status: 503,
+            error: 'service_unavailable',
+            message: ACCESS_CHECK_FAILED_MESSAGE,
+        };
+    }
+    if (!isSuperAdmin) {
         return {
             ok: false,
             status: 403,

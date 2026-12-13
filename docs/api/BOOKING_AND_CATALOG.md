@@ -224,7 +224,7 @@ Browser сохраняет только request ID под хешем actor/actio
 
 Источники: [route](../../apps/web/src/app/api/branches/create/route.ts) → [HTTP](../../apps/web/src/lib/branchCreateHttpService.ts) → [service и тип BranchCreateBody](../../apps/web/src/lib/branchCreateService.ts), [контактный validator](../../apps/web/src/lib/businessContacts.ts).
 
-Доступ: management context, затем отдельная проверка `businesses.owner_id` или `is_super_admin`; одной роли manager/admin недостаточно. Limiter `critical`. JSON parse failure заменяется `{}`; полноценной Zod-схемы тела нет.
+Доступ: management context, затем отдельная проверка `businesses.owner_id` или `is_super_admin`; одной роли manager/admin недостаточно. Нет ни одной из ролей — `403 / forbidden`; если доступ не подтверждён и одна из проверок упала (ошибка RPC/БД), — `503 / service_unavailable` (не «нет доступа»). Limiter `critical`. JSON parse failure заменяется `{}`; полноценной Zod-схемы тела нет.
 
 | Поле | Текущая обработка |
 | --- | --- |
@@ -258,7 +258,7 @@ Browser сохраняет только request ID под хешем actor/actio
 
 Источники: [route](../../apps/web/src/app/api/branches/[id]/delete/route.ts) → [HTTP](../../apps/web/src/lib/branchDeleteHttpService.ts) → [проверка роли](../../apps/web/src/lib/branchDeleteRouteService.ts) → [delete service](../../apps/web/src/lib/branchDeleteService.ts).
 
-Доступ: management context и **superadmin**. `[id]` — UUID, тело не используется; локального limiter wrapper нет. Это физическое удаление, а не установка `is_active: false`.
+Доступ: management context и **superadmin** (не superadmin — `403 / forbidden`; сбой проверки `is_super_admin` — `503 / service_unavailable`). `[id]` — UUID, тело не используется; локального limiter wrapper нет. Это физическое удаление, а не установка `is_active: false`.
 
 Удаляет одна команда БД `delete_branch_without_history` в одной транзакции (DB-14, ARCH-08): филиал должен принадлежать текущему бизнесу, в нём не должно быть активных сотрудников и услуг и пакетов на его услуги (`BRANCH_IN_USE`), а также истории — записей (любых, в том числе отменённых), смен, опубликованных графиков, переводов, использованных акций, рефералов и неактивных сотрудников с историей (`BRANCH_HAS_HISTORY`).
 

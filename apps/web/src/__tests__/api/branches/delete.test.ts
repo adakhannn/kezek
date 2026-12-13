@@ -46,6 +46,7 @@ describe('/api/branches/[id]/delete', () => {
         (getBizContextForManagers as jest.Mock).mockResolvedValue({
             supabase: mockSupabase,
             bizId: 'biz-id',
+            userId: 'user-id',
         });
 
         (getRouteParamUuid as jest.Mock).mockResolvedValue(branchId);
@@ -61,6 +62,20 @@ describe('/api/branches/[id]/delete', () => {
 
             await expectErrorResponse(await deleteBranch(), 403, 'FORBIDDEN');
             expect(mockServiceClient.rpc).not.toHaveBeenCalled();
+        });
+
+        test('должен вернуть 503, а не 403, если проверка суперадмина упала', async () => {
+            jest.spyOn(console, 'error').mockImplementation(() => undefined);
+            mockSupabase.rpc.mockResolvedValueOnce({
+                data: null,
+                error: { message: 'connection reset', code: '08006' },
+            });
+
+            const response = await deleteBranch();
+            expect(JSON.stringify(await response.clone().json())).not.toContain('connection reset');
+            await expectErrorResponse(response, 503, 'service_unavailable');
+            expect(mockServiceClient.rpc).not.toHaveBeenCalled();
+            jest.restoreAllMocks();
         });
     });
 
