@@ -49,6 +49,29 @@ export function trackingErrorLogData(error: unknown): Record<string, unknown> {
     };
 }
 
+function trackingUnavailable(job: string, id: string, error: unknown): NextResponse {
+    // Nothing ran, and the scheduler calls again on the next tick; the health check flags a job
+    // that stays overdue. A single blip is a warning, and the 503 is not reported a second time.
+    logWarn('CronExecution', 'Execution tracking is unavailable; job not started',
+        { job, executionId: id, ...trackingErrorLogData(error) });
+    return alreadyReportedUnavailableResponse('Cron execution tracking is unavailable');
+}
+
+/**
+ * start_cron_execution is idempotent per id. An attempt that hit the client deadline may still
+ * commit its insert, so it is retried once with the same id: the retry inserts the row or finds the
+ * committed one, and the job then runs and finishes under that receipt.
+ */
+async function startWithRetry(store: CronExecutionStore, id: string, job: string): Promise<void> {
+    try {
+        await store.start(id, job);
+    } catch (first) {
+        await store.start(id, job);
+        logWarn('CronExecution', 'Execution tracking started on the second attempt',
+            { job, executionId: id, ...trackingErrorLogData(first) });
+    }
+}
+
 /** Call only after cron authentication. A success receipt must survive process exit. */
 export async function trackCronExecution(
     job: string,
@@ -60,13 +83,17 @@ export async function trackCronExecution(
     let store: CronExecutionStore;
     try {
         store = storeFactory();
-        await store.start(id, job);
     } catch (error) {
-        // Nothing ran, and the scheduler calls again on the next tick; the health check flags a job
-        // that stays overdue. A single blip is a warning, and the 503 is not reported a second time.
-        logWarn('CronExecution', 'Execution tracking is unavailable; job not started',
-            { job, executionId: id, ...trackingErrorLogData(error) });
-        return alreadyReportedUnavailableResponse('Cron execution tracking is unavailable');
+        return trackingUnavailable(job, id, error);
+    }
+    try {
+        await startWithRetry(store, id, job);
+    } catch (error) {
+        // A start that timed out on our side may still have committed: close that row now as a
+        // failed tick (the health page shows it) instead of leaving it «running» until the next
+        // start stamps it execution_expired. A missing row (nothing committed) is fine.
+        await store.finish(id, 'failed', 503, 'tracking_start_unconfirmed').catch(() => undefined);
+        return trackingUnavailable(job, id, error);
     }
     let response: NextResponse;
     try {

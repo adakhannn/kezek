@@ -28,11 +28,46 @@ test('missing tracking prevents unrecorded execution', async () => {
     const action = jest.fn();
     expect((await trackCronExecution('close-shifts', action, () => db)).status).toBe(503);
     expect(action).not.toHaveBeenCalled();
+    // Retried once with the same id; a row the timed-out start may have committed is closed as failed now.
+    expect(db.start).toHaveBeenCalledTimes(2);
+    expect(db.start.mock.calls[1][0]).toBe(db.start.mock.calls[0][0]);
+    expect(db.finish).toHaveBeenCalledWith(db.start.mock.calls[0][0], 'failed', 503, 'tracking_start_unconfirmed');
     // ARCH-04: the cause of the 503 is logged with the job name, flat (Sentry shows nested objects as [Object]).
     // A single blip is a warning: the job runs on the next tick and the health check flags an overdue job.
     expect(logWarn).toHaveBeenCalledWith('CronExecution', 'Execution tracking is unavailable; job not started',
         expect.objectContaining({ job: 'close-shifts', errorName: 'Error', errorMessage: 'network' }));
     // Reported once, not again as an ApiErrorResponse server error (KEZEK-WEB-8).
+    expect(logError).not.toHaveBeenCalled();
+});
+test('a start that timed out client-side is retried with the same id and the job runs under it', async () => {
+    // Prod 2026-12: start_cron_execution took 4-9 s at times, past the 3 s deadline, yet committed;
+    // the job was skipped and the orphan row was stamped execution_expired 16 minutes later.
+    const db = store();
+    db.start.mockRejectedValueOnce(new Error('TimeoutError'));
+    const action = jest.fn(async () => NextResponse.json({ ok: true }));
+    const response = await trackCronExecution('whatsapp-inbox', action, () => db);
+    expect(response.status).toBe(200);
+    expect(action).toHaveBeenCalledTimes(1);
+    const [[firstId], [retryId]] = db.start.mock.calls;
+    expect(retryId).toBe(firstId);
+    expect(db.finish).toHaveBeenCalledTimes(1);
+    expect(db.finish).toHaveBeenCalledWith(firstId, 'succeeded', 200, '');
+    expect(logWarn).toHaveBeenCalledWith('CronExecution', 'Execution tracking started on the second attempt',
+        expect.objectContaining({ job: 'whatsapp-inbox', executionId: firstId, errorMessage: 'TimeoutError' }));
+    expect(logError).not.toHaveBeenCalled();
+});
+test('an unavailable store factory skips the job without a receipt attempt', async () => {
+    const action = jest.fn();
+    const response = await trackCronExecution('close-shifts', action, () => { throw new Error('Missing config'); });
+    expect(response.status).toBe(503);
+    expect(action).not.toHaveBeenCalled();
+    expect(logWarn).toHaveBeenCalledWith('CronExecution', 'Execution tracking is unavailable; job not started',
+        expect.objectContaining({ job: 'close-shifts', errorMessage: 'Missing config' }));
+});
+test('a failed receipt for an unconfirmed start is swallowed and the 503 stays', async () => {
+    const db = store(); db.start.mockRejectedValue(new Error('network'));
+    db.finish.mockRejectedValue(new Error('CRON_EXECUTION_NOT_FOUND'));
+    expect((await trackCronExecution('close-shifts', jest.fn(), () => db)).status).toBe(503);
     expect(logError).not.toHaveBeenCalled();
 });
 test('the Supabase cause of a tracking failure is kept and logged at depth 1 (KEZEK-WEB-B/C)', async () => {

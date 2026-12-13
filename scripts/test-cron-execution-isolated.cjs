@@ -25,6 +25,8 @@ let created=false;
   await sql(fs.readFileSync(path.join(__dirname,'../supabase/migrations/20261110113500_cron_execution_tracking.sql'),'utf8'));
   // 20261226090600: the refusal is PT409, not 40001 (PostgREST re-runs a 40001 transaction without end).
   await applyMigrationFunctionsWhereExist(sql,'20261226090600_business_refusals_not_retryable.sql');
+  // 20261229120000: partial index on running rows for the abandoned-run sweep.
+  await sql(fs.readFileSync(path.join(__dirname,'../supabase/migrations/20261229120000_cron_execution_running_index.sql'),'utf8'));
   const id=randomUUID(),second=randomUUID();
   await Promise.all(Array.from({length:8},()=>sql(`set role service_role; select start_cron_execution('${id}','close-shifts');`)));
   assert.equal(await sql('select count(*) from cron_executions'),'1');
@@ -44,7 +46,21 @@ let created=false;
     set role service_role;select start_cron_execution('${randomUUID()}','close-shifts');`);
   assert.equal(await sql(`select outcome||':'||error_code from cron_executions where id='${abandoned}'`),'failed:execution_expired');
   assert.equal(await sql("select count(*) from cron_executions where job='old-job'"),'50');
+  // The sweep must not walk the job history (prod: 18 778 rows per call, 4.6 s max, orphaned receipts).
+  await sql(`insert into cron_executions(id,job,started_at,completed_at,outcome,http_status)
+    select gen_random_uuid(),'whatsapp-inbox',now()-make_interval(mins=>g*2),now()-make_interval(mins=>g*2),'succeeded',200 from generate_series(10,20009) g;
+    analyze cron_executions;`);
+  const sweepPlan=await sql(`set plan_cache_mode=force_generic_plan;
+    prepare sweep(text) as update public.cron_executions set outcome='failed',completed_at=clock_timestamp(),error_code='execution_expired'
+      where job=$1 and outcome='running' and started_at<clock_timestamp()-interval '15 minutes';
+    explain (analyze, buffers, costs off) execute sweep('whatsapp-inbox');`);
+  assert.match(sweepPlan,/cron_executions_running/,sweepPlan);
+  assert.doesNotMatch(sweepPlan,/Rows Removed by Filter: [1-9]/,sweepPlan);
+  const stuck=randomUUID();
+  await sql(`insert into cron_executions(id,job,started_at) values('${stuck}','whatsapp-inbox',now()-interval '17 minutes');
+    set role service_role;select start_cron_execution('${randomUUID()}','whatsapp-inbox');`);
+  assert.equal(await sql(`select outcome||':'||error_code from cron_executions where id='${stuck}'`),'failed:execution_expired');
   await assertLiveFunctions(sql, { suite: 'test-cron-execution-isolated.cjs' });
-  console.log('PASS cron: concurrent idempotent starts, independent overlapping receipts, failure persistence, invalid transitions, ACL, bounded retention, abandoned-run recovery');
+  console.log('PASS cron: concurrent idempotent starts, independent overlapping receipts, failure persistence, invalid transitions, ACL, bounded retention, abandoned-run recovery, indexed sweep over a long history');
  }finally{if(created){await docker(['rm','--force',container]);console.log('Removed owned isolated cron container');}}
 })().catch(error=>{console.error(error.message);process.exitCode=1;});
