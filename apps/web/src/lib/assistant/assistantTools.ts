@@ -1,0 +1,331 @@
+import type Anthropic from '@anthropic-ai/sdk';
+import type { SupabaseClient } from '@supabase/supabase-js';
+import { z } from 'zod';
+
+import { ASSISTANT_LIMITS } from '@/lib/assistant/assistantConfig';
+import { FEATURE_MIN_PLAN, type PlanAccess } from '@/lib/billing/planAccess';
+import { listDashboardBranches } from '@/lib/dashboardBranchesListService';
+import { loadDashboardStaffList } from '@/lib/dashboardStaffReadService';
+import { logError } from '@/lib/log';
+import { lockedReportSections, readBusinessReports } from '@/lib/reports/reportsService';
+import type { ReportSection, ReportsLocale, ReportsResponse } from '@/lib/reports/reportsTypes';
+import { nullableArg, type DbRpcClient } from '@/lib/supabaseTypes';
+
+/**
+ * The read-only tools of «Помощник» (docs/assistant/ASSISTANT.md §Tools). The business and the user always come from
+ * the authenticated context (ToolContext), never from the model: every input schema is closed (additionalProperties
+ * false, strict) and validated again here, so a `biz_id` the model makes up is an error, not a scope. Every tool reuses
+ * an existing service or a service-role RPC that checks finance_can_manage_business again. Results carry no phones,
+ * e-mails, notes or client surnames, and every list is cut to ASSISTANT_LIMITS.maxToolRows.
+ */
+
+export type ToolContext = {
+    /** Service-role client; every call below is scoped by bizId and checked again in SQL. */
+    admin: DbRpcClient & Pick<SupabaseClient, 'from'>;
+    /** The caller's own client (RLS), for the services that read as the manager. */
+    supabase: SupabaseClient;
+    bizId: string;
+    userId: string;
+    locale: ReportsLocale;
+    planAccess: PlanAccess | null;
+    /** The business's today, YYYY-MM-DD. */
+    today: string;
+};
+
+export type ToolResult = { content: string; isError: boolean };
+
+export const ASSISTANT_TOOL_NAMES = ['get_report', 'list_branches_and_staff', 'get_upcoming_load', 'get_lapsed_clients'] as const;
+export type AssistantToolName = typeof ASSISTANT_TOOL_NAMES[number];
+
+const REPORT_SECTIONS = ['bookings', 'money', 'clients', 'services', 'staff', 'load'] as const;
+type RequestedSection = typeof REPORT_SECTIONS[number];
+
+const MAX_REPORT_DAYS = 366;
+const ROWS = ASSISTANT_LIMITS.maxToolRows;
+
+type BetaTool = Anthropic.Beta.Messages.BetaTool;
+
+/** Frozen definitions: part of the cached prompt prefix, keep them byte-stable. */
+export const ASSISTANT_TOOLS: BetaTool[] = [
+    {
+        name: 'get_report',
+        description: 'Report of the business for a period of business-calendar days (the same numbers as the Reports page of the dashboard). '
+            + 'Sections: bookings (counts by status and by day), money (Finance turnover in som, visits, average check), '
+            + 'clients (served, new, returning, a few lapsed regulars), services (top by turnover), staff (per master), '
+            + 'load (visits by weekday and hour). Sections closed by the tariff come back as {locked:true, required_plan}. '
+            + 'Periods longer than 62 days give monthly instead of daily rows.',
+        strict: true,
+        // Inputs are validated again below (zod), so a truncated streamed input is a tool error, never a call.
+        eager_input_streaming: true,
+        input_schema: {
+            type: 'object',
+            additionalProperties: false,
+            properties: {
+                from: { type: 'string', description: 'First day, YYYY-MM-DD, inclusive.' },
+                to: { type: 'string', description: 'Last day, YYYY-MM-DD, inclusive; at most 366 days after from.' },
+                sections: {
+                    type: 'array',
+                    items: { type: 'string', enum: [...REPORT_SECTIONS] },
+                    description: 'Sections to return; ask only for what the question needs.',
+                },
+                branch_id: { type: 'string', description: 'Optional: one branch id from list_branches_and_staff.' },
+                staff_id: { type: 'string', description: 'Optional: one master id from list_branches_and_staff.' },
+            },
+            required: ['from', 'to', 'sections'],
+        },
+    },
+    {
+        name: 'list_branches_and_staff',
+        description: 'Branches and masters of the business with their ids, to filter get_report and get_upcoming_load.',
+        strict: true,
+        // Inputs are validated again below (zod), so a truncated streamed input is a tool error, never a call.
+        eager_input_streaming: true,
+        input_schema: { type: 'object', additionalProperties: false, properties: {}, required: [] },
+    },
+    {
+        name: 'get_upcoming_load',
+        description: 'Confirmed bookings and booked minutes per day and master from today for the next days (1 = today only, '
+            + 'at most 14). Working hours and free windows are not included.',
+        strict: true,
+        // Inputs are validated again below (zod), so a truncated streamed input is a tool error, never a call.
+        eager_input_streaming: true,
+        input_schema: {
+            type: 'object',
+            additionalProperties: false,
+            properties: {
+                days: { type: 'integer', description: 'Number of days from today, 1 to 14.' },
+                branch_id: { type: 'string', description: 'Optional: one branch id from list_branches_and_staff.' },
+            },
+            required: ['days'],
+        },
+    },
+    {
+        name: 'get_lapsed_clients',
+        description: 'Clients whose last visit was at least min_days_since_last_visit days ago and who have nothing booked ahead, '
+            + 'most loyal first: an opaque ref, first name only, visits, last visit date, money spent on visits. No contacts.',
+        strict: true,
+        // Inputs are validated again below (zod), so a truncated streamed input is a tool error, never a call.
+        eager_input_streaming: true,
+        input_schema: {
+            type: 'object',
+            additionalProperties: false,
+            properties: {
+                min_days_since_last_visit: { type: 'integer', description: '30 to 365.' },
+                limit: { type: 'integer', description: 'How many clients, 1 to 20.' },
+            },
+            required: ['min_days_since_last_visit', 'limit'],
+        },
+    },
+];
+
+const ymd = z.string().regex(/^\d{4}-\d{2}-\d{2}$/).refine((value) => {
+    const date = new Date(`${value}T00:00:00Z`);
+    return !Number.isNaN(date.getTime()) && date.toISOString().slice(0, 10) === value;
+});
+const uuid = z.string().uuid();
+
+const INPUTS = {
+    get_report: z.object({
+        from: ymd,
+        to: ymd,
+        sections: z.array(z.enum(REPORT_SECTIONS)).min(1).max(REPORT_SECTIONS.length),
+        branch_id: uuid.optional(),
+        staff_id: uuid.optional(),
+    }).strict(),
+    list_branches_and_staff: z.object({}).strict(),
+    get_upcoming_load: z.object({ days: z.number().int().min(1).max(14), branch_id: uuid.optional() }).strict(),
+    get_lapsed_clients: z.object({
+        min_days_since_last_visit: z.number().int().min(30).max(365),
+        limit: z.number().int().min(1).max(ROWS),
+    }).strict(),
+} as const;
+
+export function isAssistantToolName(name: string): name is AssistantToolName {
+    return (ASSISTANT_TOOL_NAMES as readonly string[]).includes(name);
+}
+
+const ok = (value: unknown): ToolResult => ({ content: boundedJson(value), isError: false });
+const fail = (code: string, hint: string): ToolResult => ({ content: JSON.stringify({ error: code, hint }), isError: true });
+
+/** JSON of a tool result, never longer than ASSISTANT_LIMITS.maxToolResultChars. */
+export function boundedJson(value: unknown): string {
+    const json = JSON.stringify(value);
+    if (json.length <= ASSISTANT_LIMITS.maxToolResultChars) return json;
+    return JSON.stringify({ error: 'result_too_large', hint: 'Ask for fewer sections or a shorter period.' });
+}
+
+function daysBetween(from: string, to: string): number {
+    return Math.round((Date.parse(`${to}T00:00:00Z`) - Date.parse(`${from}T00:00:00Z`)) / 86400000) + 1;
+}
+
+/** Daily rows, or monthly sums when the period is longer than 62 days (keeps the input bounded). */
+function byPeriod<T extends { date: string }>(rows: T[], sum: (keyof T)[]): Array<Record<string, unknown>> {
+    if (rows.length <= 62) return rows;
+    const months = new Map<string, Record<string, unknown>>();
+    for (const row of rows) {
+        const month = row.date.slice(0, 7);
+        const acc = months.get(month) ?? { month, ...Object.fromEntries(sum.map((key) => [key, 0])) };
+        for (const key of sum) acc[key as string] = Number(acc[key as string]) + Number(row[key] ?? 0);
+        months.set(month, acc);
+    }
+    return [...months.values()].map((row) => {
+        for (const key of sum) row[key as string] = Math.round(Number(row[key as string]) * 100) / 100;
+        return row;
+    });
+}
+
+const firstName = (name: string | null) => (name ? name.trim().split(/\s+/)[0] || null : null);
+
+const SECTION_FEATURE_PLAN: Record<Exclude<RequestedSection, 'bookings'>, string> = {
+    money: FEATURE_MIN_PLAN.analytics_full,
+    clients: FEATURE_MIN_PLAN.analytics_full,
+    services: FEATURE_MIN_PLAN.analytics_full,
+    staff: FEATURE_MIN_PLAN.branch_analytics,
+    load: FEATURE_MIN_PLAN.branch_analytics,
+};
+
+/** The report in a compact, privacy-safe shape for the model. Exported for tests. */
+export function compactReport(report: ReportsResponse, requested: RequestedSection[], planLocked: ReportSection[]) {
+    const out: Record<string, unknown> = { period: { from: report.period.from, to: report.period.to, today: report.period.today } };
+    if (report.filters.branchId || report.filters.staffId) out.filters = report.filters;
+    for (const section of requested) {
+        if (section !== 'bookings' && planLocked.includes(section)) {
+            out[section] = { locked: true, required_plan: SECTION_FEATURE_PLAN[section] };
+            continue;
+        }
+        if (section === 'bookings') {
+            const { byDay, ...totals } = report.bookings;
+            out.bookings = { ...totals, byPeriod: byPeriod(byDay, ['total', 'done', 'cancelled', 'noShow']) };
+        } else if (section === 'money' && report.money) {
+            const { byDay, ...totals } = report.money;
+            out.money = { ...totals, currency: 'som', byPeriod: byPeriod(byDay, ['turnover', 'visits']) };
+        } else if (section === 'clients' && report.clients) {
+            const { lapsed, ...totals } = report.clients;
+            // The report's keys can hold a guest phone ('p:+996...'): never sent; only the first name.
+            out.clients = {
+                ...totals,
+                lapsedRegulars: lapsed.slice(0, ROWS).map((client) => ({ firstName: firstName(client.name), lastVisit: client.lastVisit, visits: client.visits })),
+            };
+        } else if (section === 'services' && report.services) {
+            out.services = report.services.slice(0, ROWS).map(({ name, visits, turnover }) => ({ name, visits, turnover }));
+        } else if (section === 'staff' && report.staff) {
+            out.staff = report.staff.slice(0, ROWS);
+        } else if (section === 'load' && report.load) {
+            out.load = {
+                note: 'weekday 1 = Monday; only cells with visits',
+                cells: report.load.cells.filter((cell) => cell.visits > 0),
+            };
+        } else {
+            out[section] = null;
+        }
+    }
+    return out;
+}
+
+async function getReport(ctx: ToolContext, input: z.infer<typeof INPUTS.get_report>): Promise<ToolResult> {
+    if (input.from > input.to || daysBetween(input.from, input.to) > MAX_REPORT_DAYS) {
+        return fail('range_invalid', 'from must not be after to; at most 366 days.');
+    }
+    const planLocked = lockedReportSections(ctx.planAccess);
+    if ((input.branch_id || input.staff_id) && planLocked.includes('filters')) {
+        return ok({ filters: { locked: true, required_plan: FEATURE_MIN_PLAN.branch_analytics }, hint: 'Ask again without branch_id and staff_id.' });
+    }
+    const requested = [...new Set(input.sections)];
+    // Sections not asked for are not computed: the service treats them like locked ones.
+    const skip = (['money', 'clients', 'services', 'staff', 'load'] as const).filter((section) => !requested.includes(section));
+    const result = await readBusinessReports(ctx.admin, {
+        bizId: ctx.bizId,
+        actorId: ctx.userId,
+        from: input.from,
+        to: input.to,
+        branchId: input.branch_id ?? null,
+        staffId: input.staff_id ?? null,
+        locale: ctx.locale,
+        locked: [...new Set<ReportSection>([...planLocked, ...skip])],
+    });
+    if (!result.ok) {
+        if (result.status === 400) return fail('scope_invalid', 'Check the dates and use ids from list_branches_and_staff.');
+        if (result.status === 403) return fail('forbidden', 'The user may not read reports.');
+        return fail('report_failed', 'The report could not be built right now.');
+    }
+    return ok(compactReport(result.data, requested, planLocked));
+}
+
+async function listBranchesAndStaff(ctx: ToolContext): Promise<ToolResult> {
+    const [branches, staff] = await Promise.all([
+        listDashboardBranches({ supabase: ctx.admin as unknown as SupabaseClient, bizId: ctx.bizId }),
+        loadDashboardStaffList({ supabase: ctx.supabase, bizId: ctx.bizId, userId: ctx.userId }),
+    ]);
+    if (!branches.ok || !staff.ok) return fail('list_failed', 'Branches and masters could not be read right now.');
+    // Only ids, names, branch and the active flag: the staff list also holds contacts, which never leave the server.
+    const masters = staff.data.rows.map((row) => ({ id: row.id, name: row.full_name, branchId: row.branch_id, active: row.is_active !== false }));
+    return ok({
+        branches: branches.data.slice(0, 50),
+        staff: masters.slice(0, 50),
+        ...(masters.length > 50 ? { staffTruncated: masters.length } : {}),
+    });
+}
+
+type LoadDay = { date: string; bookings: number; bookedMinutes: number; staff: Array<Record<string, unknown>> };
+
+async function getUpcomingLoad(ctx: ToolContext, input: z.infer<typeof INPUTS.get_upcoming_load>): Promise<ToolResult> {
+    const { data, error } = await ctx.admin.rpc('assistant_upcoming_load', {
+        p_biz: ctx.bizId,
+        p_actor: ctx.userId,
+        p_days: input.days,
+        p_branch_id: nullableArg(input.branch_id ?? null),
+    });
+    if (error) {
+        if ((error.message ?? '').includes('ASSISTANT_ARGUMENT_INVALID')) return fail('scope_invalid', 'Use a branch id from list_branches_and_staff.');
+        logError('AssistantTools', 'assistant_upcoming_load failed', error);
+        return fail('load_failed', 'The schedule could not be read right now.');
+    }
+    const load = data as { from: string; to: string; days: LoadDay[] } | null;
+    const days = Array.isArray(load?.days) ? load.days : [];
+    return ok({
+        from: load?.from, to: load?.to,
+        note: 'confirmed bookings only; working hours are not included',
+        days: days.map((day) => ({ ...day, staff: Array.isArray(day.staff) ? day.staff.slice(0, ROWS) : [] })),
+    });
+}
+
+async function getLapsedClients(ctx: ToolContext, input: z.infer<typeof INPUTS.get_lapsed_clients>): Promise<ToolResult> {
+    const { data, error } = await ctx.admin.rpc('assistant_lapsed_clients', {
+        p_biz: ctx.bizId,
+        p_actor: ctx.userId,
+        p_min_days: input.min_days_since_last_visit,
+        p_limit: input.limit,
+    });
+    if (error) {
+        logError('AssistantTools', 'assistant_lapsed_clients failed', error);
+        return fail('clients_failed', 'Clients could not be read right now.');
+    }
+    const result = data as { today?: string; minDays?: number; total?: number; clients?: Array<Record<string, unknown>> } | null;
+    // Allow-list the fields again: whatever the SQL returns, only these reach the model.
+    const clients = (Array.isArray(result?.clients) ? result.clients : []).slice(0, ROWS).map((client) => ({
+        ref: client.ref, firstName: client.firstName, visits: client.visits, lastVisit: client.lastVisit,
+        daysSinceLastVisit: client.daysSinceLastVisit, spent: client.spent,
+    }));
+    return ok({ today: result?.today, minDays: result?.minDays, total: result?.total ?? clients.length, currency: 'som', clients });
+}
+
+/**
+ * Runs one tool call of the model. Unknown names and inputs that fail the schema are tool errors the model can read;
+ * nothing here throws (a thrown error is logged and becomes a tool error).
+ */
+export async function executeAssistantTool(ctx: ToolContext, name: string, input: unknown): Promise<ToolResult> {
+    if (!isAssistantToolName(name)) return fail('unknown_tool', 'Use one of the listed tools.');
+    const parsed = INPUTS[name].safeParse(input ?? {});
+    if (!parsed.success) return fail('invalid_input', 'Check the tool input against its schema.');
+    try {
+        switch (name) {
+            case 'get_report': return await getReport(ctx, parsed.data as z.infer<typeof INPUTS.get_report>);
+            case 'list_branches_and_staff': return await listBranchesAndStaff(ctx);
+            case 'get_upcoming_load': return await getUpcomingLoad(ctx, parsed.data as z.infer<typeof INPUTS.get_upcoming_load>);
+            case 'get_lapsed_clients': return await getLapsedClients(ctx, parsed.data as z.infer<typeof INPUTS.get_lapsed_clients>);
+        }
+    } catch (error) {
+        logError('AssistantTools', `Tool ${name} threw`, error);
+        return fail('tool_failed', 'This data could not be read right now.');
+    }
+}

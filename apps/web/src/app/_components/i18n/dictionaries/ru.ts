@@ -11,6 +11,7 @@ import { adminCatalogRu } from './adminCatalog.ru';
 import { adminOpsRu } from './adminOps.ru';
 import { apiDocsRu } from './apiDocs.ru';
 import { applicationHistoryRu } from './applicationHistory';
+import { assistantRu } from './assistant.ru';
 import { authRu } from './auth.ru';
 import { billingRu } from './billing.ru';
 import { bookingRu } from './booking.ru';
@@ -61,6 +62,7 @@ export const ru: Translations = Object.assign(
     headerRu,
     dashboardRu,
     reportsRu,
+    assistantRu,
     staffRu,
     schedulingRu,
     scheduleFormRu,

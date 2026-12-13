@@ -166,6 +166,35 @@ Limiter normal/critical означает вызванный preset. С 2026-11-1
 
 Источники: [route](../../apps/web/src/app/api/dashboard/reports/route.ts), [HTTP](../../apps/web/src/lib/reports/reportsHttpService.ts), [service](../../apps/web/src/lib/reports/reportsService.ts), [SQL `business_reports`](../../supabase/migrations/20261229100000_business_reports.sql), [изолированный тест](../../scripts/test-business-reports-isolated.cjs).
 
+### GET `/api/dashboard/assistant/quota`
+
+<!-- api-contract: GET /api/dashboard/assistant/quota -->
+
+Счётчик вопросов ИИ-помощника «Помощник» (с 2026-12-30, [ASSISTANT](../assistant/ASSISTANT.md)) на текущий календарный месяц бизнеса.
+
+| Часть | Контракт |
+| --- | --- |
+| Доступ | `getBizContextForManagers` (владелец, админ или менеджер текущего бизнеса; cookie или Bearer приложения); SQL `assistant_quota(p_biz, p_actor)` (только service role) проверяет роль ещё раз (`finance_can_manage_business`). Мастер — 403; limiter отсутствует |
+| Успех | `{ ok: true, enabled, used, quota, plan_code, resets_at }`: `enabled` — помощник включён в развёртывании (`ASSISTANT_ENABLED=true` и задан `ANTHROPIC_API_KEY`) и квота месяца больше нуля; `used` — вопросы месяца (`reserved` и `answered`, не `failed`), не больше `quota`; `plan_code` — тариф после запуска тарифов, `null` до запуска; `resets_at` — начало следующего месяца в часовом поясе бизнеса (ISO). Выключено в развёртывании — `enabled: false, used: 0, quota: 0`, RPC не вызывается |
+| Ошибки | 401 без входа; 403 нет доступа к бизнесу или SQL `ASSISTANT_FORBIDDEN`; 503 проверка роли или чтение квоты не удались (никогда «нет доступа») |
+
+### POST `/api/dashboard/assistant/chat`
+
+<!-- api-contract: POST /api/dashboard/assistant/chat -->
+
+Один вопрос «Помощнику»; ответ — поток server-sent events. Модель Anthropic (`ASSISTANT_MODEL`, по умолчанию `claude-opus-5-5`) вызывает только инструменты чтения этого бизнеса ([ASSISTANT](../assistant/ASSISTANT.md#инструменты)); бизнес и пользователь берутся из контекста, модель их не передаёт.
+
+| Часть | Контракт |
+| --- | --- |
+| Доступ | Как у quota. Перед всем остальным — выключатель развёртывания: `ASSISTANT_ENABLED !== 'true'` или нет `ANTHROPIC_API_KEY` → 503 `assistant_unavailable` (в Sentry не попадает) |
+| Тело | `{ messages: [{ role: 'user' \| 'assistant', content }], locale? }`; последний элемент — вопрос (`user`, после trim 1..1000 символов). Сервер берёт не больше 12 предыдущих сообщений, каждое обрезает до 2000 символов, историю начинает с `user`. `locale` (`ru`/`ky`/`en`) — язык ответа, по умолчанию язык запроса. Роль `system` от клиента — 400 |
+| Лимиты | 5 вопросов в минуту на пользователя и бизнес (Redis, `checkVerifiedPrincipalRateLimit`) → 429 `assistant_rate_limited`, `details.retryAfter`; limiter недоступен → 503. Месячная квота тарифа (старт 10, студия 100, салон 300, сеть 1000; до запуска тарифов 50; пробный период — меньшее из тарифа и 50): `assistant_reserve_question` резервирует вопрос под advisory lock бизнеса; исчерпана → 429 `assistant_quota_exhausted`, `details: { used, quota, plan_code, required_plan }` (`required_plan` — следующий тариф с большей квотой, у пробного — его тариф, до запуска и на «Сети» — `null`) |
+| Успех | 200 `text/event-stream`, `Cache-Control: no-cache, no-transform`, `X-Accel-Buffering: no`. События `event: <name>\ndata: <json>\n\n`: `delta` `{ text }` — кусок ответа; `tool` `{ name }` — помощник читает данные (`get_report`, `list_branches_and_staff`, `get_upcoming_load`, `get_lapsed_clients`); `done` `{ used, quota }` — счётчик после этого вопроса; `error` `{ code, message }` — `assistant_failed` (ответа не было, вопрос не засчитан) или `assistant_interrupted` (часть ответа показана, вопрос засчитан). Отказ модели и ответ, упёршийся в границы (6 раундов инструментов, 4096 токенов, 200 с), приходят текстом и засчитываются |
+| Учёт | Вопрос закрывается один раз (`assistant_settle_question`): `answered` (токены, кэш, стоимость в micro-USD, раунды, модель) или `failed` (ошибка до первого текста; квоту не тратит). Брошенный резерв через 10 минут становится `failed` при следующем резервировании. Текст вопросов и ответов не хранится |
+| Ошибки до потока | JSON `{ ok: false, error, message, details }`: 400 `validation`; 401; 403 (в т.ч. SQL `ASSISTANT_FORBIDDEN`); 429 как выше; 503 `assistant_unavailable`, проверка роли, limiter или резерв недоступны |
+
+Источники: [routes](../../apps/web/src/app/api/dashboard/assistant), [HTTP](../../apps/web/src/lib/assistant/assistantHttpService.ts), [цикл](../../apps/web/src/lib/assistant/assistantChatService.ts), [инструменты](../../apps/web/src/lib/assistant/assistantTools.ts), [SQL](../../supabase/migrations/20261230090000_assistant_quota.sql), [изолированный тест](../../scripts/test-assistant-quota-isolated.cjs).
+
 ### GET `/api/dashboard/analytics/overview`
 
 <!-- api-contract: GET /api/dashboard/analytics/overview -->

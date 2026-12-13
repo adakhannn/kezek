@@ -11,6 +11,7 @@ import { adminCatalogEn } from './adminCatalog.en';
 import { adminOpsEn } from './adminOps.en';
 import { apiDocsEn } from './apiDocs.en';
 import { applicationHistoryEn } from './applicationHistory';
+import { assistantEn } from './assistant.en';
 import { authEn } from './auth.en';
 import { billingEn } from './billing.en';
 import { bookingEn } from './booking.en';
@@ -61,6 +62,7 @@ export const en: Translations = Object.assign(
     headerEn,
     dashboardEn,
     reportsEn,
+    assistantEn,
     staffEn,
     schedulingEn,
     scheduleFormEn,

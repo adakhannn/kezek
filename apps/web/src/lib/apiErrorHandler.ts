@@ -148,10 +148,10 @@ export function createErrorResponse(
 /**
  * 503 for a feature that is switched off on this deployment. It is an expected answer (clients fall
  * back to the old path, e.g. the mobile schedule while the explicit model is off), so it is not
- * reported as a server error.
+ * reported as a server error. `error` names the switched-off feature when its clients need it (assistant_unavailable).
  */
-export function featureDisabledResponse(message: string): NextResponse<ApiErrorResponse> {
-    const response = buildErrorResponse('service_unavailable', message, undefined, 503);
+export function featureDisabledResponse(message: string, error: ApiErrorType = 'service_unavailable'): NextResponse<ApiErrorResponse> {
+    const response = buildErrorResponse(error, message, undefined, 503);
     reportedResponses.add(response);
     return response;
 }

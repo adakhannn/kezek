@@ -2,11 +2,11 @@
 
 Статус: автоматически построенная карта исходников. Генератор читает TypeScript AST и локальные re-export; приложение и handlers не выполняются.
 
-В текущем дереве: **327 route-файлов, 394 явных METHOD/path**. Автоматические HEAD/OPTIONS framework не добавляются; middleware, rewrites и доступность deployment этой картой не проверяются.
+В текущем дереве: **329 route-файлов, 396 явных METHOD/path**. Автоматические HEAD/OPTIONS framework не добавляются; middleware, rewrites и доступность deployment этой картой не проверяются.
 
 Для каждой пары есть один api-contract marker в тематическом справочнике. Это контроль полноты навигации; факты контракта сверены чтением исходников, runtime NOT_RUN.
 
-Контрольная сумма 846 исходных файлов (routes и явно связанные из справочников TS/JS/SQL/config): `744a6499dc6e1e3095d9c3a3e294943e44d03cca11ca88b6b769f9add033e70c`. Изменение этих файлов требует повторной сверки затронутого описания перед обновлением каталога. Транзитивные зависимости без прямой ссылки этим fingerprint не охвачены.
+Контрольная сумма 852 исходных файлов (routes и явно связанные из справочников TS/JS/SQL/config): `d5874b53285ef2390eb81e95e37bd03a6fd89352956889b30d94a76cd6d61dbf`. Изменение этих файлов требует повторной сверки затронутого описания перед обновлением каталога. Транзитивные зависимости без прямой ссылки этим fingerprint не охвачены.
 
 [Руководство API](../../API_DOCUMENTATION.md) объясняет границы контрактов. Колонка «Делегирование» содержит вызванные из route функции с префиксом run и re-export; это указатель чтения, не полный граф вызовов или доказательство авторизации.
 
@@ -156,6 +156,8 @@
 | `/api/cron/whatsapp-inbox` | GET | [route](../../apps/web/src/app/api/cron/whatsapp-inbox/route.ts) | [runWhatsAppInboxWorker](../../apps/web/src/lib/whatsappInbox/worker.ts) | [справочник](AUTH_AND_INTEGRATIONS.md) |
 | `/api/dashboard/analytics/load` | GET | [route](../../apps/web/src/app/api/dashboard/analytics/load/route.ts) | [runDashboardAnalyticsLoadHttp](../../apps/web/src/lib/dashboardAnalyticsHttpService.ts) | [справочник](BUSINESS_WORKFLOWS.md) |
 | `/api/dashboard/analytics/overview` | GET | [route](../../apps/web/src/app/api/dashboard/analytics/overview/route.ts) | [runDashboardAnalyticsOverviewHttp](../../apps/web/src/lib/dashboardAnalyticsHttpService.ts) | [справочник](BUSINESS_WORKFLOWS.md) |
+| `/api/dashboard/assistant/chat` | POST | [route](../../apps/web/src/app/api/dashboard/assistant/chat/route.ts) | [runAssistantChatHttp](../../apps/web/src/lib/assistant/assistantHttpService.ts) | [справочник](BUSINESS_WORKFLOWS.md) |
+| `/api/dashboard/assistant/quota` | GET | [route](../../apps/web/src/app/api/dashboard/assistant/quota/route.ts) | [runAssistantQuotaHttp](../../apps/web/src/lib/assistant/assistantHttpService.ts) | [справочник](BUSINESS_WORKFLOWS.md) |
 | `/api/dashboard/billing/accept-offer` | POST | [route](../../apps/web/src/app/api/dashboard/billing/accept-offer/route.ts) | [runBillingAcceptOfferHttp](../../apps/web/src/lib/billing/billingDashboardHttpService.ts) | [справочник](BUSINESS_WORKFLOWS.md) |
 | `/api/dashboard/billing/buyer` | POST | [route](../../apps/web/src/app/api/dashboard/billing/buyer/route.ts) | [runBillingBuyerHttp](../../apps/web/src/lib/billing/billingDashboardHttpService.ts) | [справочник](BUSINESS_WORKFLOWS.md) |
 | `/api/dashboard/billing/cancel-renewal` | POST | [route](../../apps/web/src/app/api/dashboard/billing/cancel-renewal/route.ts) | [runBillingRenewalHttp](../../apps/web/src/lib/billing/billingDashboardHttpService.ts) | [справочник](BUSINESS_WORKFLOWS.md) |

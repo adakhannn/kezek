@@ -8,7 +8,7 @@
 
 ## Руководства и справочники
 
-Документов: 127.
+Документов: 128.
 
 | Документ | Путь |
 | --- | --- |
@@ -119,6 +119,7 @@
 | [Полный каталог HTTP-маршрутов](api/ROUTE_CATALOG.md) | `docs/api/ROUTE_CATALOG.md` |
 | [API сотрудников, смен и финансов](api/STAFF_AND_FINANCE.md) | `docs/api/STAFF_AND_FINANCE.md` |
 | [История планов и аудитов Kezek](archive/README.md) | `docs/archive/README.md` |
+| [ИИ-помощник «Помощник» (v1, 30 декабря 2026)](assistant/ASSISTANT.md) | `docs/assistant/ASSISTANT.md` |
 | [Тарифы Kezek для бизнесов — правила и устройство](billing/TARIFFS.md) | `docs/billing/TARIFFS.md` |
 | [Kezek: рынок и тарифная модель для бизнеса](billing/research/01_market_and_tariffs.md) | `docs/billing/research/01_market_and_tariffs.md` |
 | [Юридическая записка: платные тарифы Kezek для бизнеса](billing/research/02_legal_memo.md) | `docs/billing/research/02_legal_memo.md` |

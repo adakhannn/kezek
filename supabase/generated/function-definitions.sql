@@ -39,6 +39,41 @@ end;
 $function$
 ;
 
+-- signature: private.assistant_quota_state(uuid)
+CREATE OR REPLACE FUNCTION private.assistant_quota_state(p_biz uuid)
+ RETURNS TABLE(plan_code text, status text, quota integer, used integer, month_start timestamp with time zone, resets_at timestamp with time zone)
+ LANGUAGE plpgsql
+ STABLE SECURITY DEFINER
+ SET search_path TO 'pg_catalog', 'public'
+AS $function$
+declare
+    v_tz text := private.billing_tz(p_biz);
+    v_local_month timestamp := date_trunc('month', now() at time zone v_tz);
+    v_eff record;
+    v_quota integer;
+begin
+    select e.launched, e.plan_code, e.status into v_eff from private.business_effective_plan(p_biz) e;
+    if not coalesce(v_eff.launched, false) then
+        select s.assistant_prelaunch_quota into v_quota from public.billing_settings s where s.id;
+    else
+        select p.assistant_monthly_quota into v_quota from public.billing_plans p where p.code = v_eff.plan_code;
+        if v_eff.status = 'trialing' then
+            v_quota := least(v_quota, (select s.assistant_trial_quota from public.billing_settings s where s.id));
+        end if;
+    end if;
+    plan_code := case when coalesce(v_eff.launched, false) then v_eff.plan_code end;
+    status := case when coalesce(v_eff.launched, false) then v_eff.status end;
+    quota := coalesce(v_quota, 0);
+    month_start := v_local_month at time zone v_tz;
+    resets_at := (v_local_month + interval '1 month') at time zone v_tz;
+    select count(*)::integer into used
+      from public.assistant_usage u
+     where u.biz_id = p_biz and u.created_at >= month_start and u.status in ('reserved', 'answered');
+    return next;
+end;
+$function$
+;
+
 -- signature: private.billing_add_cycle(timestamp with time zone,text,text)
 CREATE OR REPLACE FUNCTION private.billing_add_cycle(p_start timestamp with time zone, p_cycle text, p_tz text)
  RETURNS timestamp with time zone
@@ -5584,6 +5619,246 @@ begin
         and b.created_at >= v_day_start) >= 50 then
     raise exception using errcode = 'P0001', message = 'GUEST_BUSINESS_DAILY_LIMIT';
   end if;
+end;
+$function$
+;
+
+-- signature: public.assistant_lapsed_clients(uuid,uuid,integer,integer)
+CREATE OR REPLACE FUNCTION public.assistant_lapsed_clients(p_biz uuid, p_actor uuid, p_min_days integer, p_limit integer)
+ RETURNS jsonb
+ LANGUAGE plpgsql
+ STABLE SECURITY DEFINER
+ SET search_path TO 'pg_catalog', 'public'
+AS $function$
+declare
+    v_tz text;
+    v_today date;
+    v_now timestamptz := now();
+    v_result jsonb;
+begin
+    if coalesce(nullif(current_setting('role', true), 'none'), session_user) not in ('service_role', 'postgres', 'supabase_admin')
+       or p_biz is null or p_actor is null or not coalesce(public.finance_can_manage_business(p_actor, p_biz), false) then
+        raise exception using errcode = '42501', message = 'ASSISTANT_FORBIDDEN';
+    end if;
+    if p_min_days is null or p_min_days not between 30 and 365 or p_limit is null or p_limit not between 1 and 20 then
+        raise exception using errcode = '22023', message = 'ASSISTANT_ARGUMENT_INVALID';
+    end if;
+    v_tz := private.billing_tz(p_biz);
+    v_today := (v_now at time zone v_tz)::date;
+
+    with k as materialized (
+        select ck.client_key, ck.account_id, bk.id, bk.status, bk.start_at, bk.client_name
+          from private.report_client_keys(p_biz) ck
+          join public.bookings bk on bk.id = ck.booking_id
+    ), history as (
+        select k.client_key,
+               (array_agg(k.account_id) filter (where k.account_id is not null))[1] as account_id,
+               count(*) filter (where k.status = 'paid') as visits,
+               max(k.start_at) filter (where k.status = 'paid') as last_visit,
+               coalesce(bool_or(k.status in ('hold', 'confirmed') and k.start_at > v_now), false) as has_upcoming,
+               (array_agg(btrim(k.client_name) order by k.start_at desc, k.id desc)
+                    filter (where nullif(btrim(k.client_name), '') is not null))[1] as booking_name
+          from k
+         group by k.client_key
+    ), lapsed as (
+        select h.*, v_today - (h.last_visit at time zone v_tz)::date as days_since
+          from history h
+         where h.visits >= 1 and not h.has_upcoming
+           and v_today - (h.last_visit at time zone v_tz)::date >= p_min_days
+    ), spent as (
+        select k.client_key,
+               sum(case when i.payment_method = 'package' then 0
+                        else greatest(coalesce(i.service_amount, 0)
+                                      - least(coalesce(i.package_amount, 0), coalesce(i.service_amount, 0)), 0) end) as amount
+          from k
+          join lapsed l on l.client_key = k.client_key
+          join public.staff_shift_items i on i.booking_id = k.id
+         group by k.client_key
+    ), top as (
+        select l.client_key, l.visits, l.last_visit, l.days_since, coalesce(s.amount, 0) as spent,
+               split_part(coalesce(nullif(btrim(pr.full_name), ''), l.booking_name, ''), ' ', 1) as first_name
+          from lapsed l
+          left join spent s on s.client_key = l.client_key
+          left join public.profiles pr on pr.id = l.account_id
+         order by l.visits desc, coalesce(s.amount, 0) desc, l.last_visit desc, l.client_key
+         limit p_limit
+    )
+    select jsonb_build_object(
+               'today', to_char(v_today, 'YYYY-MM-DD'),
+               'minDays', p_min_days,
+               'total', (select count(*) from lapsed),
+               'clients', coalesce((
+                   select jsonb_agg(jsonb_build_object(
+                              'ref', 'c_' || left(md5(p_biz::text || ':' || t.client_key), 10),
+                              'firstName', nullif(t.first_name, ''),
+                              'visits', t.visits,
+                              'lastVisit', to_char((t.last_visit at time zone v_tz)::date, 'YYYY-MM-DD'),
+                              'daysSinceLastVisit', t.days_since,
+                              'spent', round(t.spent, 2))
+                          order by t.visits desc, t.spent desc, t.last_visit desc, t.client_key)
+                     from top t), '[]'::jsonb))
+      into v_result;
+    return v_result;
+end;
+$function$
+;
+
+-- signature: public.assistant_quota(uuid,uuid)
+CREATE OR REPLACE FUNCTION public.assistant_quota(p_biz uuid, p_actor uuid)
+ RETURNS jsonb
+ LANGUAGE plpgsql
+ STABLE SECURITY DEFINER
+ SET search_path TO 'pg_catalog', 'public'
+AS $function$
+declare
+    v_state record;
+begin
+    if coalesce(nullif(current_setting('role', true), 'none'), session_user) not in ('service_role', 'postgres', 'supabase_admin')
+       or p_biz is null or p_actor is null or not coalesce(public.finance_can_manage_business(p_actor, p_biz), false) then
+        raise exception using errcode = '42501', message = 'ASSISTANT_FORBIDDEN';
+    end if;
+    select * into v_state from private.assistant_quota_state(p_biz);
+    return jsonb_build_object('enabled', v_state.quota > 0, 'used', least(v_state.used, v_state.quota),
+                              'quota', v_state.quota, 'plan_code', v_state.plan_code, 'resets_at', v_state.resets_at);
+end;
+$function$
+;
+
+-- signature: public.assistant_reserve_question(uuid,uuid)
+CREATE OR REPLACE FUNCTION public.assistant_reserve_question(p_biz uuid, p_actor uuid)
+ RETURNS jsonb
+ LANGUAGE plpgsql
+ SECURITY DEFINER
+ SET search_path TO 'pg_catalog', 'public'
+AS $function$
+declare
+    v_state record;
+    v_id uuid;
+    v_required text;
+begin
+    if coalesce(nullif(current_setting('role', true), 'none'), session_user) not in ('service_role', 'postgres', 'supabase_admin')
+       or p_biz is null or p_actor is null or not coalesce(public.finance_can_manage_business(p_actor, p_biz), false) then
+        raise exception using errcode = '42501', message = 'ASSISTANT_FORBIDDEN';
+    end if;
+    perform pg_advisory_xact_lock(hashtextextended('assistant_quota:' || p_biz::text, 0));
+
+    -- A request that crashed between reserve and settle must not burn the quota for ever.
+    update public.assistant_usage u
+       set status = 'failed', settled_at = now(), error_code = 'stale_reservation'
+     where u.biz_id = p_biz and u.status = 'reserved' and u.created_at < now() - interval '10 minutes';
+
+    select * into v_state from private.assistant_quota_state(p_biz);
+    if v_state.used < v_state.quota then
+        insert into public.assistant_usage (biz_id, actor_id) values (p_biz, p_actor) returning id into v_id;
+        return jsonb_build_object('allowed', true, 'usage_id', v_id, 'used', v_state.used + 1, 'quota', v_state.quota,
+                                  'plan_code', v_state.plan_code);
+    end if;
+
+    -- The next plan up with more questions (a trialing business may buy its own plan to lift the trial bound).
+    -- Before launch nothing can be bought: null.
+    if v_state.plan_code is not null then
+        select p.code into v_required
+          from public.billing_plans p
+          join public.billing_plans cur on cur.code = v_state.plan_code
+         where p.is_public and p.assistant_monthly_quota > v_state.quota
+           and (p.sort > cur.sort or (v_state.status = 'trialing' and p.code = cur.code))
+         order by p.sort, p.code
+         limit 1;
+    end if;
+    return jsonb_build_object('allowed', false, 'used', v_state.used, 'quota', v_state.quota,
+                              'plan_code', v_state.plan_code, 'required_plan', v_required);
+end;
+$function$
+;
+
+-- signature: public.assistant_settle_question(uuid,uuid,text,integer,integer,integer,bigint,integer,text,text)
+CREATE OR REPLACE FUNCTION public.assistant_settle_question(p_usage_id uuid, p_biz uuid, p_status text, p_input_tokens integer DEFAULT 0, p_output_tokens integer DEFAULT 0, p_cache_read_tokens integer DEFAULT 0, p_cost_micro_usd bigint DEFAULT 0, p_tool_rounds integer DEFAULT 0, p_error_code text DEFAULT NULL::text, p_model text DEFAULT NULL::text)
+ RETURNS boolean
+ LANGUAGE plpgsql
+ SECURITY DEFINER
+ SET search_path TO 'pg_catalog', 'public'
+AS $function$
+declare
+    v_count integer;
+begin
+    if coalesce(nullif(current_setting('role', true), 'none'), session_user) not in ('service_role', 'postgres', 'supabase_admin') then
+        raise exception using errcode = '42501', message = 'ASSISTANT_FORBIDDEN';
+    end if;
+    if p_usage_id is null or p_biz is null or p_status is null or p_status not in ('answered', 'failed') then
+        raise exception using errcode = '22023', message = 'ASSISTANT_ARGUMENT_INVALID';
+    end if;
+    update public.assistant_usage u
+       set status = p_status,
+           settled_at = now(),
+           input_tokens = greatest(coalesce(p_input_tokens, 0), 0),
+           output_tokens = greatest(coalesce(p_output_tokens, 0), 0),
+           cache_read_tokens = greatest(coalesce(p_cache_read_tokens, 0), 0),
+           cost_micro_usd = greatest(coalesce(p_cost_micro_usd, 0), 0),
+           tool_rounds = least(greatest(coalesce(p_tool_rounds, 0), 0), 100),
+           error_code = case when p_error_code ~ '^[a-z0-9_]{1,60}$' then p_error_code end,
+           model = left(p_model, 100)
+     where u.id = p_usage_id and u.biz_id = p_biz and u.status = 'reserved';
+    get diagnostics v_count = row_count;
+    return v_count = 1;
+end;
+$function$
+;
+
+-- signature: public.assistant_upcoming_load(uuid,uuid,integer,uuid)
+CREATE OR REPLACE FUNCTION public.assistant_upcoming_load(p_biz uuid, p_actor uuid, p_days integer, p_branch_id uuid DEFAULT NULL::uuid)
+ RETURNS jsonb
+ LANGUAGE plpgsql
+ STABLE SECURITY DEFINER
+ SET search_path TO 'pg_catalog', 'public'
+AS $function$
+declare
+    v_tz text;
+    v_today date;
+    v_result jsonb;
+begin
+    if coalesce(nullif(current_setting('role', true), 'none'), session_user) not in ('service_role', 'postgres', 'supabase_admin')
+       or p_biz is null or p_actor is null or not coalesce(public.finance_can_manage_business(p_actor, p_biz), false) then
+        raise exception using errcode = '42501', message = 'ASSISTANT_FORBIDDEN';
+    end if;
+    if p_days is null or p_days not between 1 and 14
+       or p_branch_id is not null and not exists (select 1 from public.branches br where br.id = p_branch_id and br.biz_id = p_biz) then
+        raise exception using errcode = '22023', message = 'ASSISTANT_ARGUMENT_INVALID';
+    end if;
+    v_tz := private.billing_tz(p_biz);
+    v_today := (now() at time zone v_tz)::date;
+
+    with b as (
+        select (bk.start_at at time zone v_tz)::date as d, bk.staff_id,
+               greatest(extract(epoch from (bk.end_at - bk.start_at)) / 60, 0)::integer as minutes
+          from public.bookings bk
+         where bk.biz_id = p_biz and bk.status = 'confirmed'
+           and bk.start_at >= v_today::timestamp at time zone v_tz
+           and bk.start_at < (v_today + p_days)::timestamp at time zone v_tz
+           and (p_branch_id is null or bk.branch_id = p_branch_id)
+    ), per_staff as (
+        select b.d, b.staff_id, count(*) as bookings, sum(b.minutes) as minutes
+          from b group by b.d, b.staff_id
+    )
+    select jsonb_build_object(
+               'from', to_char(v_today, 'YYYY-MM-DD'),
+               'to', to_char(v_today + p_days - 1, 'YYYY-MM-DD'),
+               'tz', v_tz,
+               'days', coalesce((
+                   select jsonb_agg(jsonb_build_object(
+                              'date', to_char(d.d, 'YYYY-MM-DD'),
+                              'bookings', coalesce((select sum(ps.bookings) from per_staff ps where ps.d = d.d::date), 0),
+                              'bookedMinutes', coalesce((select sum(ps.minutes) from per_staff ps where ps.d = d.d::date), 0),
+                              'staff', coalesce((
+                                  select jsonb_agg(jsonb_build_object('staffId', ps.staff_id, 'name', st.full_name,
+                                                                      'bookings', ps.bookings, 'bookedMinutes', ps.minutes)
+                                                   order by ps.minutes desc, st.full_name)
+                                    from per_staff ps
+                                    left join public.staff st on st.id = ps.staff_id and st.biz_id = p_biz
+                                   where ps.d = d.d::date), '[]'::jsonb))
+                          order by d.d)
+                     from generate_series(v_today, v_today + p_days - 1, interval '1 day') as d(d)), '[]'::jsonb))
+      into v_result;
+    return v_result;
 end;
 $function$
 ;

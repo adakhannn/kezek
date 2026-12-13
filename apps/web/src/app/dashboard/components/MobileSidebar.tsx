@@ -8,8 +8,11 @@ import { BusinessSwitcher } from './BusinessSwitcher';
 import { useLanguage } from '@/app/_components/i18n/LanguageProvider';
 import { WorkspaceNavItem, WorkspaceSidebarShell } from '@/app/_components/workspace/WorkspaceNavigation';
 
-/** suppliesEnabled: SUPPLIES_ENABLED of the deployment; off, the «Закупки» item is not shown. */
-export function MobileSidebar({ bizId, suppliesEnabled = false }: { bizId: string; suppliesEnabled?: boolean }) {
+/**
+ * suppliesEnabled: SUPPLIES_ENABLED of the deployment; off, the «Закупки» item is not shown.
+ * assistantEnabled: ASSISTANT_ENABLED and the Anthropic key of the deployment; off, «Помощник» is not shown.
+ */
+export function MobileSidebar({ bizId, suppliesEnabled = false, assistantEnabled = false }: { bizId: string; suppliesEnabled?: boolean; assistantEnabled?: boolean }) {
     const pathname = usePathname();
     const { t } = useLanguage();
     const [isOpen, setIsOpen] = useState(false);
@@ -92,6 +95,15 @@ export function MobileSidebar({ bizId, suppliesEnabled = false }: { bizId: strin
                     </svg>
                 ),
             },
+            ...(assistantEnabled ? [{
+                href: '/dashboard/assistant',
+                label: t('assistant.nav'),
+                icon: (
+                    <svg className="h-5 w-5" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                        <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M8 10h8M8 14h5m-9 6l2.6-2.6A2 2 0 018 17h10a2 2 0 002-2V6a2 2 0 00-2-2H6a2 2 0 00-2 2v14z" />
+                    </svg>
+                ),
+            } satisfies WorkspaceNavItem] : []),
             {
                 href: '/dashboard/role-applications',
                 label: t('dashboard.nav.roleApplications', 'Заявки доступа'),
@@ -149,7 +161,7 @@ export function MobileSidebar({ bizId, suppliesEnabled = false }: { bizId: strin
                 ),
             },
         ],
-        [t, suppliesEnabled],
+        [t, suppliesEnabled, assistantEnabled],
     );
 
     return (

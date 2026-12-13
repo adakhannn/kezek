@@ -11,6 +11,7 @@ import { adminCatalogKy } from './adminCatalog.ky';
 import { adminOpsKy } from './adminOps.ky';
 import { apiDocsKy } from './apiDocs.ky';
 import { applicationHistoryKy } from './applicationHistory';
+import { assistantKy } from './assistant.ky';
 import { authKy } from './auth.ky';
 import { billingKy } from './billing.ky';
 import { bookingKy } from './booking.ky';
@@ -61,6 +62,7 @@ export const ky: Translations = Object.assign(
     headerKy,
     dashboardKy,
     reportsKy,
+    assistantKy,
     staffKy,
     schedulingKy,
     scheduleFormKy,

@@ -1,0 +1,36 @@
+/**
+ * Server-sent events of POST /api/dashboard/assistant/chat (docs/api/BUSINESS_WORKFLOWS.md): `delta` {text},
+ * `tool` {name}, `done` {used, quota}, `error` {code, message}. One frame = `event: <name>\ndata: <json>\n\n`; JSON
+ * never contains a raw newline, so one data line is enough.
+ */
+export type AssistantSseEvent =
+    | { event: 'delta'; data: { text: string } }
+    | { event: 'tool'; data: { name: string } }
+    | { event: 'done'; data: { used: number; quota: number } }
+    | { event: 'error'; data: { code: string; message: string } };
+
+export function sseFrame(frame: AssistantSseEvent): string {
+    return `event: ${frame.event}\ndata: ${JSON.stringify(frame.data)}\n\n`;
+}
+
+/** Parses complete frames out of a text buffer; returns the frames and the unfinished rest. Used by the page and tests. */
+export function parseSseFrames(buffer: string): { frames: AssistantSseEvent[]; rest: string } {
+    const frames: AssistantSseEvent[] = [];
+    const parts = buffer.replace(/\r\n/g, '\n').split('\n\n');
+    const rest = parts.pop() ?? '';
+    for (const part of parts) {
+        let event = '';
+        let data = '';
+        for (const line of part.split('\n')) {
+            if (line.startsWith('event:')) event = line.slice(6).trim();
+            else if (line.startsWith('data:')) data += line.slice(5).trim();
+        }
+        if (!event || !data) continue;
+        try {
+            frames.push({ event, data: JSON.parse(data) } as AssistantSseEvent);
+        } catch {
+            // A broken frame is skipped; the stream goes on.
+        }
+    }
+    return { frames, rest };
+}

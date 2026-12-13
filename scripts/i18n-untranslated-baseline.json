@@ -15,6 +15,7 @@
   "src/lib/adminHealthCheckService.ts": 6,
   "src/lib/alerts.ts": 5,
   "src/lib/apiErrorHandler.ts": 5,
+  "src/lib/assistant/assistantPrompt.ts": 8,
   "src/lib/businessApplicationService.ts": 7,
   "src/lib/businessDeleteService.ts": 1,
   "src/lib/businessRoleApplicationService.ts": 3,

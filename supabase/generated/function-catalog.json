@@ -48,6 +48,26 @@
       "strict": false,
       "volatility": "s"
     },
+    "private.assistant_quota_state(uuid)": {
+      "arguments": "p_biz uuid",
+      "body": "5bfe0551421abd58d249f106db7c13d6",
+      "config": [
+        "search_path=pg_catalog, public"
+      ],
+      "definer": true,
+      "execute": {
+        "anon": false,
+        "authenticated": false,
+        "public": false,
+        "service_role": false
+      },
+      "kind": "f",
+      "language": "plpgsql",
+      "owner": "postgres",
+      "result": "TABLE(plan_code text, status text, quota integer, used integer, month_start timestamp with time zone, resets_at timestamp with time zone)",
+      "strict": false,
+      "volatility": "s"
+    },
     "private.billing_add_cycle(timestamp with time zone,text,text)": {
       "arguments": "p_start timestamp with time zone, p_cycle text, p_tz text",
       "body": "b6c14bdd0648bc88a6058eab294e85e3",
@@ -3749,6 +3769,106 @@
       "result": "void",
       "strict": false,
       "volatility": "v"
+    },
+    "public.assistant_lapsed_clients(uuid,uuid,integer,integer)": {
+      "arguments": "p_biz uuid, p_actor uuid, p_min_days integer, p_limit integer",
+      "body": "5de11826a4956c2ab75a63c8c6d48d6c",
+      "config": [
+        "search_path=pg_catalog, public"
+      ],
+      "definer": true,
+      "execute": {
+        "anon": false,
+        "authenticated": false,
+        "public": false,
+        "service_role": true
+      },
+      "kind": "f",
+      "language": "plpgsql",
+      "owner": "postgres",
+      "result": "jsonb",
+      "strict": false,
+      "volatility": "s"
+    },
+    "public.assistant_quota(uuid,uuid)": {
+      "arguments": "p_biz uuid, p_actor uuid",
+      "body": "b315fce66500f66672072435b1715f2c",
+      "config": [
+        "search_path=pg_catalog, public"
+      ],
+      "definer": true,
+      "execute": {
+        "anon": false,
+        "authenticated": false,
+        "public": false,
+        "service_role": true
+      },
+      "kind": "f",
+      "language": "plpgsql",
+      "owner": "postgres",
+      "result": "jsonb",
+      "strict": false,
+      "volatility": "s"
+    },
+    "public.assistant_reserve_question(uuid,uuid)": {
+      "arguments": "p_biz uuid, p_actor uuid",
+      "body": "41cf94bd8c49ebb9dc6085c5312baba3",
+      "config": [
+        "search_path=pg_catalog, public"
+      ],
+      "definer": true,
+      "execute": {
+        "anon": false,
+        "authenticated": false,
+        "public": false,
+        "service_role": true
+      },
+      "kind": "f",
+      "language": "plpgsql",
+      "owner": "postgres",
+      "result": "jsonb",
+      "strict": false,
+      "volatility": "v"
+    },
+    "public.assistant_settle_question(uuid,uuid,text,integer,integer,integer,bigint,integer,text,text)": {
+      "arguments": "p_usage_id uuid, p_biz uuid, p_status text, p_input_tokens integer DEFAULT 0, p_output_tokens integer DEFAULT 0, p_cache_read_tokens integer DEFAULT 0, p_cost_micro_usd bigint DEFAULT 0, p_tool_rounds integer DEFAULT 0, p_error_code text DEFAULT NULL::text, p_model text DEFAULT NULL::text",
+      "body": "d1f29aaba0a0231dd331ba5399feb4b5",
+      "config": [
+        "search_path=pg_catalog, public"
+      ],
+      "definer": true,
+      "execute": {
+        "anon": false,
+        "authenticated": false,
+        "public": false,
+        "service_role": true
+      },
+      "kind": "f",
+      "language": "plpgsql",
+      "owner": "postgres",
+      "result": "boolean",
+      "strict": false,
+      "volatility": "v"
+    },
+    "public.assistant_upcoming_load(uuid,uuid,integer,uuid)": {
+      "arguments": "p_biz uuid, p_actor uuid, p_days integer, p_branch_id uuid DEFAULT NULL::uuid",
+      "body": "32454e08526e355054335d2cd0c14d76",
+      "config": [
+        "search_path=pg_catalog, public"
+      ],
+      "definer": true,
+      "execute": {
+        "anon": false,
+        "authenticated": false,
+        "public": false,
+        "service_role": true
+      },
+      "kind": "f",
+      "language": "plpgsql",
+      "owner": "postgres",
+      "result": "jsonb",
+      "strict": false,
+      "volatility": "s"
     },
     "public.audit_business_creation()": {
       "arguments": "",

@@ -343,6 +343,67 @@ export type Database = {
                     }
                 ];
             };
+            "assistant_usage": {
+                Row: {
+                    "actor_id": string;
+                    "biz_id": string;
+                    "cache_read_tokens": number;
+                    "cost_micro_usd": number;
+                    "created_at": string;
+                    "error_code": string | null;
+                    "id": string;
+                    "input_tokens": number;
+                    "model": string | null;
+                    "output_tokens": number;
+                    "settled_at": string | null;
+                    "status": string;
+                    "tool_rounds": number;
+                };
+                ComputedFields: never;
+                Insert: {
+                    "actor_id": string;
+                    "biz_id": string;
+                    "cache_read_tokens"?: number;
+                    "cost_micro_usd"?: number;
+                    "created_at"?: string;
+                    "error_code"?: string | null;
+                    "id"?: string;
+                    "input_tokens"?: number;
+                    "model"?: string | null;
+                    "output_tokens"?: number;
+                    "settled_at"?: string | null;
+                    "status"?: string;
+                    "tool_rounds"?: number;
+                };
+                Update: {
+                    "actor_id"?: string;
+                    "biz_id"?: string;
+                    "cache_read_tokens"?: number;
+                    "cost_micro_usd"?: number;
+                    "created_at"?: string;
+                    "error_code"?: string | null;
+                    "id"?: string;
+                    "input_tokens"?: number;
+                    "model"?: string | null;
+                    "output_tokens"?: number;
+                    "settled_at"?: string | null;
+                    "status"?: string;
+                    "tool_rounds"?: number;
+                };
+                Relationships: [
+                    {
+                        foreignKeyName: "assistant_usage_biz_id_fkey";
+                        columns: [
+                            "biz_id"
+                        ];
+                        isOneToOne: false;
+                        referencedRelation: "businesses";
+                        referencedColumns: [
+                            "id"
+                        ];
+                    }
+                ];
+            };
             "billing_events": {
                 Row: {
                     "actor": string | null;
@@ -648,6 +709,7 @@ export type Database = {
             };
             "billing_plans": {
                 Row: {
+                    "assistant_monthly_quota": number;
                     "code": string;
                     "features": (string)[];
                     "is_public": boolean;
@@ -664,6 +726,7 @@ export type Database = {
                 };
                 ComputedFields: never;
                 Insert: {
+                    "assistant_monthly_quota"?: number;
                     "code": string;
                     "features"?: (string)[];
                     "is_public"?: boolean;
@@ -679,6 +742,7 @@ export type Database = {
                     "whatsapp_monthly_quota": number;
                 };
                 Update: {
+                    "assistant_monthly_quota"?: number;
                     "code"?: string;
                     "features"?: (string)[];
                     "is_public"?: boolean;
@@ -802,6 +866,8 @@ export type Database = {
             };
             "billing_settings": {
                 Row: {
+                    "assistant_prelaunch_quota": number;
+                    "assistant_trial_quota": number;
                     "grace_days": number;
                     "id": boolean;
                     "launch_trial_days": number;
@@ -818,6 +884,8 @@ export type Database = {
                 };
                 ComputedFields: never;
                 Insert: {
+                    "assistant_prelaunch_quota"?: number;
+                    "assistant_trial_quota"?: number;
                     "grace_days"?: number;
                     "id"?: boolean;
                     "launch_trial_days"?: number;
@@ -833,6 +901,8 @@ export type Database = {
                     "updated_by"?: string | null;
                 };
                 Update: {
+                    "assistant_prelaunch_quota"?: number;
+                    "assistant_trial_quota"?: number;
                     "grace_days"?: number;
                     "id"?: boolean;
                     "launch_trial_days"?: number;
@@ -8120,6 +8190,53 @@ export type Database = {
                     "p_phone": string;
                 };
                 Returns: undefined;
+            };
+            "assistant_lapsed_clients": {
+                Args: {
+                    "p_actor": string;
+                    "p_biz": string;
+                    "p_limit": number;
+                    "p_min_days": number;
+                };
+                Returns: Json;
+            };
+            "assistant_quota": {
+                Args: {
+                    "p_actor": string;
+                    "p_biz": string;
+                };
+                Returns: Json;
+            };
+            "assistant_reserve_question": {
+                Args: {
+                    "p_actor": string;
+                    "p_biz": string;
+                };
+                Returns: Json;
+            };
+            "assistant_settle_question": {
+                Args: {
+                    "p_biz": string;
+                    "p_cache_read_tokens"?: number;
+                    "p_cost_micro_usd"?: number;
+                    "p_error_code"?: string;
+                    "p_input_tokens"?: number;
+                    "p_model"?: string;
+                    "p_output_tokens"?: number;
+                    "p_status": string;
+                    "p_tool_rounds"?: number;
+                    "p_usage_id": string;
+                };
+                Returns: boolean;
+            };
+            "assistant_upcoming_load": {
+                Args: {
+                    "p_actor": string;
+                    "p_biz": string;
+                    "p_branch_id"?: string;
+                    "p_days": number;
+                };
+                Returns: Json;
             };
             "begin_booking_notification_delivery": {
                 Args: {
