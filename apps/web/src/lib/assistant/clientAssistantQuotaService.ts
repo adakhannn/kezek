@@ -9,9 +9,16 @@ import { nullableArg, type DbRpcClient } from '@/lib/supabaseTypes';
 
 export type ClientReserveResult =
     | { kind: 'allowed'; usageId: string }
-    /** disabled: the salon turned the chat off; quota / cost_cap: nothing left this month. The client sees one message. */
-    | { kind: 'refused'; reason: 'disabled' | 'quota' | 'cost_cap' }
+    /**
+     * disabled: the salon turned the chat off; quota / cost_cap: nothing left this month (the client sees one message);
+     * client_busy: this client's previous message is still being answered (any salon); salon_busy: 3 messages of the
+     * salon in flight; client_month: 30 messages of this client to this salon this month.
+     */
+    | { kind: 'refused'; reason: RefusalReason }
     | { kind: 'unavailable' };
+
+export type RefusalReason = 'disabled' | 'quota' | 'cost_cap' | 'client_busy' | 'salon_busy' | 'client_month';
+const REASONS: readonly RefusalReason[] = ['disabled', 'quota', 'cost_cap', 'client_busy', 'salon_busy', 'client_month'];
 
 export type ClientExhaustedReason = 'not_in_plan' | 'quota' | 'cost_cap';
 
@@ -55,7 +62,7 @@ export async function reserveClientMessage(admin: DbRpcClient, bizId: string, cl
         const row = (data ?? {}) as Record<string, unknown>;
         if (row.allowed === true && typeof row.usage_id === 'string') return { kind: 'allowed', usageId: row.usage_id };
         if (row.allowed === false) {
-            const reason = row.reason === 'disabled' || row.reason === 'cost_cap' ? row.reason : 'quota';
+            const reason = REASONS.find((item) => item === row.reason) ?? 'quota';
             return { kind: 'refused', reason };
         }
         logError('ClientAssistantQuota', 'client_assistant_reserve_message returned an unexpected shape', { type: typeof data });

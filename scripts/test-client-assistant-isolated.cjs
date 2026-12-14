@@ -42,7 +42,7 @@ const fails = (input, pattern, message) => assert.rejects(sql(input), pattern, m
 const id = () => randomUUID();
 const biz = { a: id(), b: id(), studio: id(), start: id(), trial: id() };
 const owners = { a: id(), b: id(), studio: id(), start: id(), trial: id() };
-const [manager, master, client, client2, platformAdmin] = [id(), id(), id(), id(), id()];
+const [manager, master, client, client2, platformAdmin, client3, client4] = [id(), id(), id(), id(), id(), id(), id()];
 const R = { owner: id(), manager: id(), staff: id(), client: id(), superAdmin: id() };
 const q = (value) => `'${String(value).replace(/'/g, "''")}'`;
 let created = false;
@@ -134,7 +134,7 @@ const row = async (draft) => JSON.parse(await sql(`select row_to_json(d) from pu
         await sql(read('20261231090000_assistant_booking_drafts.sql'));
         await sql(read('20261231100000_client_assistant.sql'));
 
-        await sql(`insert into auth.users(id) values ${[...Object.values(owners), manager, master, client, client2, platformAdmin].map((u) => `('${u}')`).join(', ')};
+        await sql(`insert into auth.users(id) values ${[...Object.values(owners), manager, master, client, client2, platformAdmin, client3, client4].map((u) => `('${u}')`).join(', ')};
             ${Object.keys(biz).map((k) => `insert into public.businesses(id, owner_id, tz, name) values ('${biz[k]}', '${owners[k]}', 'Asia/Bishkek', 'Salon ${k}');`).join('\n')}
             insert into public.roles values ('${R.owner}', 'owner', 'business'), ('${R.manager}', 'manager', 'business'),
                 ('${R.staff}', 'staff', 'business'), ('${R.client}', 'client', 'business'), ('${R.superAdmin}', 'super_admin', 'platform');
@@ -194,12 +194,16 @@ const row = async (draft) => JSON.parse(await sql(`select row_to_json(d) from pu
         assert.equal((await settings('a')).used, 1, 'a failed message is not counted');
         const stale = await reserve('a');
         await sql(`update public.client_assistant_usage set created_at = now() - interval '11 minutes' where id = '${stale.usage_id}';`);
-        await reserve('a');
+        const afterStale = await reserve('a');
+        assert.equal(afterStale.allowed, true, 'a stale reservation does not block its client');
         assert.equal(await sql(`select status || ':' || error_code from public.client_assistant_usage where id = '${stale.usage_id}';`), 'failed:stale_reservation');
+        await settle(afterStale.usage_id, 'a', 'answered', 0);
         await sql(`insert into public.client_assistant_usage(biz_id, client_id, status) select '${biz.a}', '${client}', 'answered' from generate_series(1, 97);`);
         s = await settings('a');
         assert.deepEqual([s.used, s.quota, s.exhausted_reason], [99, 100, null]);
-        assert.equal((await reserve('a', client2)).allowed, true, 'the 100th message');
+        const hundredth = await reserve('a', client2);
+        assert.equal(hundredth.allowed, true, 'the 100th message');
+        await settle(hundredth.usage_id, 'a', 'answered', 0);
         assert.deepEqual(await reserve('a'), { allowed: false, reason: 'quota' });
         assert.deepEqual(await status('a'), { enabled: true, available: false }, 'exhausted: the page hides the chat');
         assert.equal((await settings('a')).exhausted_reason, 'quota');
@@ -233,6 +237,50 @@ const row = async (draft) => JSON.parse(await sql(`select row_to_json(d) from pu
         assert.equal(s.quota, 100, 'a trial: min(salon 1000, 100)');
         console.log('PASS tariffs: studio 200, start not in plan, trial capped at 100');
 
+        // ---------------------------------------------------------------- messages in flight: client, salon, cost
+        const r1 = await reserve('studio', client);
+        assert.equal(r1.allowed, true);
+        assert.deepEqual(await reserve('studio', client), { allowed: false, reason: 'client_busy' }, 'one message in flight per client');
+        assert.deepEqual(await reserve('trial', client), { allowed: false, reason: 'client_busy' }, 'across salons too');
+        const r2 = await reserve('studio', client2);
+        const r3 = await reserve('studio', client3);
+        assert.equal(r2.allowed && r3.allowed, true);
+        assert.deepEqual(await reserve('studio', client4), { allowed: false, reason: 'salon_busy' }, 'three messages in flight per salon');
+        await settle(r1.usage_id, 'studio', 'answered', 3_500_000);
+        // Spent $3.50 + 2 in flight x $0.30 >= the studio cap of $4: refused before the third model call starts.
+        assert.deepEqual(await reserve('studio', client4), { allowed: false, reason: 'cost_cap' }, 'in-flight messages count against the cap');
+        await settle(r2.usage_id, 'studio', 'answered', 0);
+        await settle(r3.usage_id, 'studio', 'failed', 0);
+        const r4 = await reserve('studio', client4);
+        assert.equal(r4.allowed, true, '$3.50 + 0 in flight is under $4');
+        await settle(r4.usage_id, 'studio', 'answered', 0);
+        const hung = await reserve('studio', client);
+        await sql(`update public.client_assistant_usage set created_at = now() - interval '11 minutes' where id = '${hung.usage_id}';`);
+        const elsewhere = await reserve('trial', client);
+        assert.equal(elsewhere.allowed, true, 'a stale reservation in another salon is swept for its client');
+        assert.equal(await sql(`select status from public.client_assistant_usage where id = '${hung.usage_id}';`), 'failed');
+        await settle(elsewhere.usage_id, 'trial', 'answered', 0);
+        console.log('PASS in flight: one per client across salons, three per salon, pessimistic cost');
+
+        // ---------------------------------------------------------------- 30 messages a month per client per salon
+        await sql(`insert into public.client_assistant_usage(biz_id, client_id, status) select '${biz.trial}', '${client}', 'answered' from generate_series(1, 28);
+            insert into public.client_assistant_usage(biz_id, client_id, status) values ('${biz.trial}', '${client}', 'failed');`);
+        const thirtieth = await reserve('trial', client);
+        assert.equal(thirtieth.allowed, true, 'the 30th message (failed ones do not count)');
+        await settle(thirtieth.usage_id, 'trial', 'answered', 0);
+        assert.deepEqual(await reserve('trial', client), { allowed: false, reason: 'client_month' });
+        const other = await reserve('trial', client3);
+        assert.equal(other.allowed, true, 'another client of the salon');
+        await settle(other.usage_id, 'trial', 'answered', 0);
+        const otherSalon = await reserve('studio', client);
+        assert.equal(otherSalon.allowed, true, 'the same client in another salon');
+        await settle(otherSalon.usage_id, 'studio', 'answered', 0);
+        await sql(`update public.client_assistant_usage set created_at = now() - interval '40 days' where biz_id = '${biz.trial}' and client_id = '${client}';`);
+        const nextMonth = await reserve('trial', client);
+        assert.equal(nextMonth.allowed, true, 'last month does not count');
+        await settle(nextMonth.usage_id, 'trial', 'answered', 0);
+        console.log('PASS monthly: 30 messages per client per salon');
+
         // ---------------------------------------------------------------- client drafts: scoping
         const d1 = (await createDraft('a')).id;
         const fresh = await row(d1);
@@ -242,6 +290,20 @@ const row = async (draft) => JSON.parse(await sql(`select row_to_json(d) from pu
         assert.deepEqual(await cancel(d1, 'a', client2), { outcome: 'not_found' });
         const ownerDraft = (await json(`select public.assistant_create_booking_draft('${biz.a}', '${owners.a}', ${q(payload())}::jsonb, ${q(summary)}::jsonb);`)).id;
         assert.deepEqual(await claim(ownerDraft, 'a', owners.a), { outcome: 'not_found' }, 'an owner draft is not a client draft');
+        // The owner as a client of the own salon: the dashboard functions (kind = 'owner') never touch that client draft.
+        const ownClientDraft = (await createDraft('a', owners.a)).id;
+        const ownerFns = [
+            `public.assistant_claim_booking_draft('${ownClientDraft}', '${biz.a}', '${owners.a}', null)`,
+            `public.assistant_cancel_booking_draft('${ownClientDraft}', '${biz.a}', '${owners.a}')`,
+        ];
+        for (const call of ownerFns) assert.deepEqual(await json(`select ${call};`), { outcome: 'not_found' }, call);
+        assert.equal((await claim(ownClientDraft, 'a', owners.a)).outcome, 'claimed');
+        assert.deepEqual(await json(`select public.assistant_finish_booking_draft('${ownClientDraft}', '${biz.a}', '${owners.a}', null);`),
+            { outcome: 'not_claimed' }, 'the dashboard finish skips a client draft');
+        assert.equal((await row(ownClientDraft)).status, 'confirming');
+        assert.deepEqual(await finish(ownClientDraft, null, 'a', owners.a), { outcome: 'released' });
+        const ownerClaim = await json(`select public.assistant_claim_booking_draft('${ownerDraft}', '${biz.a}', '${owners.a}', null);`);
+        assert.equal(ownerClaim.outcome, 'claimed', 'the dashboard still claims an owner draft');
         console.log('PASS draft scoping: own client, own salon, kind client only');
 
         // ---------------------------------------------------------------- claim, release, confirm, double confirm
@@ -275,14 +337,36 @@ const row = async (draft) => JSON.parse(await sql(`select row_to_json(d) from pu
         await sql(`update public.assistant_booking_drafts set claimed_at = now() - interval '61 seconds' where id = '${race}';`);
         const retry = await claim(race);
         assert.deepEqual([retry.outcome, retry.retry], ['claimed', true], 'a confirm that died: the same request again');
-        // Past expires_at + 10 minutes: settled from the booking receipt (the client's confirm books as internal:<client>).
+        // Past expires_at + 10 minutes: settled from the booking receipt. The client's confirm books through
+        // create_confirmed_booking, whose receipt hashes user:<client>.
         const lateBooking = id();
         await sql(`insert into public.bookings(id) values ('${lateBooking}');
             insert into public.booking_creation_requests(request_id, caller_hash, payload_hash, booking_id)
-                values ('${race}', '${hash(`internal:${client}`)}', 'x', '${lateBooking}');
+                values ('${race}', '${hash(`user:${client}`)}', 'x', '${lateBooking}');
             update public.assistant_booking_drafts set claimed_at = now() - interval '5 minutes', expires_at = now() - interval '11 minutes' where id = '${race}';`);
         assert.deepEqual(await claim(race), { outcome: 'confirmed', booking_id: lateBooking });
         console.log('PASS expiry, cancel, takeover and late settlement from the receipt');
+
+        // ---------------------------------------------------------------- settle by kind: the right caller hash only
+        const settleCase = async (draft, receiptHash) => {
+            const made = id();
+            await sql(`insert into public.bookings(id) values ('${made}');
+                insert into public.booking_creation_requests(request_id, caller_hash, payload_hash, booking_id)
+                    values ('${draft}', '${receiptHash}', 'x', '${made}');
+                update public.assistant_booking_drafts set status = 'confirming', claimed_at = now() - interval '11 minutes' where id = '${draft}';`);
+            await svc(`select public.assistant_sweep_booking_drafts(500);`);
+            const settled = await row(draft);
+            return [settled.status, settled.booking_id === made];
+        };
+        const ownerOk = (await json(`select public.assistant_create_booking_draft('${biz.a}', '${owners.a}', ${q(payload())}::jsonb, ${q(summary)}::jsonb);`)).id;
+        assert.deepEqual(await settleCase(ownerOk, hash(`internal:${owners.a}`)), ['confirmed', true], 'owner draft: internal receipt');
+        const ownerWrong = (await json(`select public.assistant_create_booking_draft('${biz.a}', '${owners.a}', ${q(payload())}::jsonb, ${q(summary)}::jsonb);`)).id;
+        assert.deepEqual(await settleCase(ownerWrong, hash(`user:${owners.a}`)), ['expired', false], 'owner draft: a user receipt is not its booking');
+        const clientOk = (await createDraft('a', client3)).id;
+        assert.deepEqual(await settleCase(clientOk, hash(`user:${client3}`)), ['confirmed', true], 'client draft: user receipt');
+        const clientWrong = (await createDraft('a', client3)).id;
+        assert.deepEqual(await settleCase(clientWrong, hash(`internal:${client3}`)), ['expired', false], 'client draft: an internal receipt is not its booking');
+        console.log('PASS settle by kind: owner drafts by the internal hash, client drafts by the user hash');
 
         // ---------------------------------------------------------------- the global sweep covers client drafts
         const stuck = (await createDraft('a', client2)).id;

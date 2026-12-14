@@ -59,13 +59,31 @@ export function formatClientDraft(summary: DraftSummary, locale: string, t: Tran
         .filter(Boolean).join(' · ');
 }
 
-function storageKey(slug: string) {
-    return `kezek.clientChat.${slug}`;
+const STORAGE_PREFIX = 'kezek.clientChat.';
+
+/** One person's history of one salon: the viewer key (a hash of the user id from the status GET) and the slug. */
+function storageKey(viewer: string, slug: string) {
+    return `${STORAGE_PREFIX}${viewer}.${slug}`;
 }
 
-function readHistory(slug: string): ChatMessage[] {
+/** Removes the chat history of everyone but this viewer (all of it when nobody is signed in): a shared browser. */
+export function purgeOtherChatHistory(viewer: string | null) {
     try {
-        const raw = window.sessionStorage.getItem(storageKey(slug));
+        const own = viewer ? `${STORAGE_PREFIX}${viewer}.` : null;
+        const stale: string[] = [];
+        for (let i = 0; i < window.sessionStorage.length; i++) {
+            const key = window.sessionStorage.key(i);
+            if (key?.startsWith(STORAGE_PREFIX) && (!own || !key.startsWith(own))) stale.push(key);
+        }
+        stale.forEach((key) => window.sessionStorage.removeItem(key));
+    } catch {
+        // Storage blocked: nothing was stored either.
+    }
+}
+
+function readHistory(viewer: string, slug: string): ChatMessage[] {
+    try {
+        const raw = window.sessionStorage.getItem(storageKey(viewer, slug));
         const parsed = raw ? (JSON.parse(raw) as unknown) : null;
         return Array.isArray(parsed) ? (parsed as ChatMessage[]).slice(-40) : [];
     } catch {
@@ -74,7 +92,8 @@ function readHistory(slug: string): ChatMessage[] {
 }
 
 /** Only text goes back to the server: draft cards stay on the page. */
-const textOnly = (list: ChatMessage[]) => list.filter((message) => message.content.trim()).map(({ role, content }) => ({ role, content }));
+const textOnly = (list: ChatMessage[]) => list.filter((message) => message.content.trim())
+    .map(({ role, content }) => ({ role, content: content.trim().slice(0, CLIENT_ASSISTANT_LIMITS.maxHistoryChars) }));
 
 function DraftCard({ draft, locale, t, onConfirm, onChange }: {
     draft: ClientDraftCard; locale: string; t: Translate; onConfirm: () => void; onChange: () => void;
@@ -123,6 +142,7 @@ function DraftCard({ draft, locale, t, onConfirm, onChange }: {
 export function ClientBookingChat({ slug, signedIn }: { slug: string; signedIn: boolean }) {
     const { t, locale } = useLanguage();
     const [enabled, setEnabled] = useState(false);
+    const [viewer, setViewer] = useState<string | null>(null);
     const [open, setOpen] = useState(false);
     const [messages, setMessages] = useState<ChatMessage[]>([]);
     const [input, setInput] = useState('');
@@ -138,8 +158,12 @@ export function ClientBookingChat({ slug, signedIn }: { slug: string; signedIn: 
         void (async () => {
             try {
                 const response = await fetch(base, { cache: 'no-store' });
-                const json = (await response.json().catch(() => null)) as { enabled?: boolean } | null;
-                if (!cancelled && response.ok && json?.enabled === true) setEnabled(true);
+                const json = (await response.json().catch(() => null)) as { enabled?: boolean; viewer?: string | null } | null;
+                if (cancelled || !response.ok) return;
+                const current = typeof json?.viewer === 'string' && /^[0-9a-f]{8,64}$/.test(json.viewer) ? json.viewer : null;
+                purgeOtherChatHistory(current);
+                setViewer(current);
+                if (json?.enabled === true) setEnabled(true);
             } catch {
                 // The chat stays hidden; the page is unchanged.
             }
@@ -148,18 +172,20 @@ export function ClientBookingChat({ slug, signedIn }: { slug: string; signedIn: 
     }, [base]);
 
     useEffect(() => {
-        if (open) setMessages(readHistory(slug));
-    }, [open, slug]);
+        if (open) setMessages(viewer ? readHistory(viewer, slug) : []);
+    }, [open, slug, viewer]);
 
     useEffect(() => {
         if (!open) return;
-        try {
-            window.sessionStorage.setItem(storageKey(slug), JSON.stringify(messages.slice(-40)));
-        } catch {
-            // Storage full or blocked: the chat works without it.
+        if (viewer) {
+            try {
+                window.sessionStorage.setItem(storageKey(viewer, slug), JSON.stringify(messages.slice(-40)));
+            } catch {
+                // Storage full or blocked: the chat works without it.
+            }
         }
         endRef.current?.scrollIntoView?.({ block: 'end' });
-    }, [messages, open, slug]);
+    }, [messages, open, slug, viewer]);
 
     useEffect(() => () => abortRef.current?.abort(), []);
 
@@ -188,8 +214,13 @@ export function ClientBookingChat({ slug, signedIn }: { slug: string; signedIn: 
             });
             if (!response.ok || !response.body) {
                 const json = (await response.json().catch(() => null)) as { error?: string; message?: string } | null;
-                const unavailable = response.status === 503 && json?.error === 'client_assistant_unavailable';
-                failed = { message: unavailable ? t('clientChat.error.unavailable') : json?.message || t('clientChat.error.generic'), unavailable };
+                const monthLimit = response.status === 429 && json?.error === 'client_assistant_month_limit';
+                const unavailable = monthLimit || (response.status === 503 && json?.error === 'client_assistant_unavailable');
+                failed = {
+                    message: monthLimit ? t('clientChat.error.monthLimit')
+                        : unavailable ? t('clientChat.error.unavailable') : json?.message || t('clientChat.error.generic'),
+                    unavailable,
+                };
             } else {
                 const reader = response.body.getReader();
                 const decoder = new TextDecoder();

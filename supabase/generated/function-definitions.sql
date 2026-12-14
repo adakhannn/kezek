@@ -88,7 +88,10 @@ begin
       join public.bookings b on b.id = r.booking_id
      where r.request_id = v_row.id
        and r.booking_id is not null
-       and r.caller_hash = encode(sha256(convert_to('internal:' || v_row.actor_id::text, 'UTF8')), 'hex');
+       -- The hash of the command that booked it: create_internal_booking_request for an owner draft,
+       -- create_confirmed_booking (the signed-in client) for a client draft.
+       and r.caller_hash = encode(sha256(convert_to(
+               case when v_row.kind = 'client' then 'user:' else 'internal:' end || v_row.actor_id::text, 'UTF8')), 'hex');
     update public.assistant_booking_drafts
        set status = case when v_booking is null then 'expired' else 'confirmed' end,
            booking_id = v_booking, finished_at = now(), contact = null, payload = private.assistant_draft_scrub(payload)
@@ -5790,7 +5793,7 @@ begin
         raise exception using errcode = '22023', message = 'ASSISTANT_ARGUMENT_INVALID';
     end if;
     select * into v_row from public.assistant_booking_drafts
-     where id = p_id and biz_id = p_biz and actor_id = p_actor
+     where id = p_id and biz_id = p_biz and actor_id = p_actor and kind = 'owner'
        for update;
     if not found then
         return jsonb_build_object('outcome', 'not_found');
@@ -5827,7 +5830,7 @@ begin
         raise exception using errcode = '22023', message = 'ASSISTANT_ARGUMENT_INVALID';
     end if;
     select * into v_row from public.assistant_booking_drafts
-     where id = p_id and biz_id = p_biz and actor_id = p_actor
+     where id = p_id and biz_id = p_biz and actor_id = p_actor and kind = 'owner'
        for update;
     if not found then
         return jsonb_build_object('outcome', 'not_found');
@@ -5913,11 +5916,11 @@ begin
         update public.assistant_booking_drafts
            set status = 'confirmed', booking_id = p_booking_id, finished_at = now(), contact = null,
                payload = private.assistant_draft_scrub(payload)
-         where id = p_id and biz_id = p_biz and actor_id = p_actor and status = 'confirming';
+         where id = p_id and biz_id = p_biz and actor_id = p_actor and kind = 'owner' and status = 'confirming';
     else
         update public.assistant_booking_drafts
            set status = 'proposed', claimed_at = null, contact = null
-         where id = p_id and biz_id = p_biz and actor_id = p_actor and status = 'confirming';
+         where id = p_id and biz_id = p_biz and actor_id = p_actor and kind = 'owner' and status = 'confirming';
     end if;
     get diagnostics v_count = row_count;
     return jsonb_build_object('outcome', case when v_count = 1 then (case when p_booking_id is null then 'released' else 'confirmed' end)
@@ -9981,24 +9984,47 @@ CREATE OR REPLACE FUNCTION public.client_assistant_reserve_message(p_biz uuid, p
  SET search_path TO 'pg_catalog', 'public'
 AS $function$
 declare
+    -- One message of the client chat costs at most about $0.30 under its bounds (4 tool rounds, max_tokens 4096,
+    -- effort low): a message still in flight is counted at that price against the cost cap.
+    c_in_flight_micro_usd constant bigint := 300000;
+    c_salon_in_flight constant integer := 3;
+    c_client_month constant integer := 30;
     v_state record;
     v_id uuid;
     v_reason text;
+    v_salon_in_flight integer;
+    v_client_busy boolean;
+    v_client_month integer;
 begin
     perform private.client_assistant_service_guard();
     if p_biz is null or p_client is null or not exists (select 1 from auth.users u where u.id = p_client) then
         raise exception using errcode = '22023', message = 'CLIENT_ASSISTANT_ARGUMENT_INVALID';
     end if;
+    -- Always the client lock first, then the business lock: no deadlock between two salons of one client.
+    perform pg_advisory_xact_lock(hashtextextended('client_assistant_client:' || p_client::text, 0));
     perform pg_advisory_xact_lock(hashtextextended('client_assistant_quota:' || p_biz::text, 0));
 
     update public.client_assistant_usage u
        set status = 'failed', settled_at = now(), error_code = 'stale_reservation'
-     where u.biz_id = p_biz and u.status = 'reserved' and u.created_at < now() - interval '10 minutes';
+     where u.status = 'reserved' and u.created_at < now() - interval '10 minutes'
+       and (u.biz_id = p_biz or u.client_id = p_client);
 
     select * into v_state from private.client_assistant_quota_state(p_biz);
+    select count(*)::integer into v_salon_in_flight
+      from public.client_assistant_usage u where u.biz_id = p_biz and u.status = 'reserved';
+    select exists (select 1 from public.client_assistant_usage u where u.client_id = p_client and u.status = 'reserved')
+      into v_client_busy;
+    select count(*)::integer into v_client_month
+      from public.client_assistant_usage u
+     where u.client_id = p_client and u.biz_id = p_biz and u.created_at >= v_state.month_start
+       and u.status in ('reserved', 'answered');
     v_reason := case when not v_state.enabled then 'disabled'
+                     when v_client_busy then 'client_busy'
                      when v_state.used >= v_state.quota then 'quota'
-                     when v_state.spent >= v_state.cost_cap then 'cost_cap' end;
+                     when v_state.spent + v_salon_in_flight * c_in_flight_micro_usd >= v_state.cost_cap
+                         then 'cost_cap'
+                     when v_salon_in_flight >= c_salon_in_flight then 'salon_busy'
+                     when v_client_month >= c_client_month then 'client_month' end;
     if v_reason is not null then
         return jsonb_build_object('allowed', false, 'reason', v_reason);
     end if;

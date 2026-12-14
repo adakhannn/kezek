@@ -1,4 +1,4 @@
-import { assistantEnabled } from '@/lib/assistant/assistantConfig';
+import { ASSISTANT_DEFAULT_MODEL, assistantEnabled } from '@/lib/assistant/assistantConfig';
 
 /**
  * The client booking chat «Записаться в чате» (AI assistant v3, docs/assistant/ASSISTANT.md §v3). The deployment gate is
@@ -9,16 +9,37 @@ export function clientAssistantEnabled(): boolean {
     return assistantEnabled();
 }
 
+/** The model unless CLIENT_ASSISTANT_MODEL names another one (the same check as ASSISTANT_MODEL). */
+export function clientAssistantModel(): string {
+    const configured = process.env.CLIENT_ASSISTANT_MODEL?.trim();
+    return configured && /^[a-z0-9][a-z0-9.-]{2,79}$/.test(configured) ? configured : ASSISTANT_DEFAULT_MODEL;
+}
+
 export const CLIENT_ASSISTANT_LIMITS = {
+    /** Rounds in which the model may call tools; after the last one it answers with what it has. */
+    maxToolRounds: 4,
+    /** max_tokens of every model call. */
+    maxTokens: 4096,
+    /** Effort of every model call (salon questions are short). */
+    effort: 'low',
     /** Earlier messages the client may send (older ones are dropped). */
-    maxHistoryMessages: 12,
+    maxHistoryMessages: 8,
     /** Characters of one earlier message. */
-    maxHistoryChars: 1500,
+    maxHistoryChars: 1000,
     /** Characters of the message itself (longer is a 400). */
     maxMessageChars: 500,
+    /** Bytes of a chat request body (checked before parsing). */
+    maxBodyBytes: 64 * 1024,
     /** Per client across all salons (the shared Redis limiter): messages a minute and a day. */
     messagesPerMinute: 5,
     messagesPerDay: 20,
+    /**
+     * Enforced in SQL (client_assistant_reserve_message, 20261231100000), listed here for the docs: messages a month per
+     * client in one salon, concurrent messages per salon, and the pessimistic cost of one message still in flight.
+     */
+    monthlyPerClientPerSalon: 30,
+    concurrentPerSalon: 3,
+    inFlightEstimateMicroUsd: 300_000,
     /** Confirm and cancel presses per client a minute. */
     draftActionsPerMinute: 20,
     /** Upcoming bookings my_bookings returns. */

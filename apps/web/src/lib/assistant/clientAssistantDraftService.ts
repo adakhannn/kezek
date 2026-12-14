@@ -1,5 +1,6 @@
 import type { NextResponse } from 'next/server';
 
+import { isFinalBookingFailure } from '@/lib/bookingRequestService';
 import { logError } from '@/lib/log';
 import { createSignedInQuickHold, type QuickHoldRequestBody } from '@/lib/quickHoldHttpService';
 import { quickHoldSchema } from '@/lib/validation/bookingSchemas';
@@ -88,8 +89,12 @@ export async function confirmClientDraft(params: Scope & {
 
     const result = await (params.book ?? createSignedInQuickHold)(params.req, { actorId: scope.clientId, identity: { requestId: scope.draftId } }, input);
     if (result instanceof Response) {
-        // 503: the outcome may be unknown (timeout): the draft stays claimed and a later confirm repeats the same request.
-        if (result.status === 503) return { kind: 'unavailable' };
+        // 503: a command that certainly rolled back (a SQL error) releases the draft; an unknown outcome (timeout, missing
+        // result) keeps it claimed, and a later confirm repeats the same request.
+        if (result.status === 503) {
+            if (isFinalBookingFailure(result)) await finish(params.admin, scope, null);
+            return { kind: 'unavailable' };
+        }
         await finish(params.admin, scope, null);
         const body = await result.clone().json().catch(() => null) as { error?: string } | null;
         if (result.status === 409 && body?.error === 'booking_slot_unavailable') return { kind: 'slot_taken' };

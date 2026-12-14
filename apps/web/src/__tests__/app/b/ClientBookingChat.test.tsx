@@ -39,6 +39,8 @@ function sseResponse(frames: string) {
 const json = (status: number, value: unknown) => ({ ok: status < 400, status, body: null, json: async () => value }) as unknown as Response;
 
 const fetchMock = jest.fn();
+const VIEWER = 'aaaaaaaaaaaaaaaaaaaaaaaa';
+const OTHER = 'bbbbbbbbbbbbbbbbbbbbbbbb';
 beforeEach(() => {
     fetchMock.mockReset();
     (global as unknown as { fetch: typeof fetch }).fetch = fetchMock as unknown as typeof fetch;
@@ -47,7 +49,7 @@ beforeEach(() => {
 });
 
 test('renders nothing when the salon has the chat off or the check fails', async () => {
-    fetchMock.mockResolvedValueOnce(json(200, { ok: true, enabled: false, signed_in: true }));
+    fetchMock.mockResolvedValueOnce(json(200, { ok: true, enabled: false, viewer: VIEWER }));
     const { container, unmount } = render(<ClientBookingChat slug="test-2" signedIn />);
     await waitFor(() => expect(fetchMock).toHaveBeenCalledWith('/api/public/salons/test-2/assistant', { cache: 'no-store' }));
     expect(container.innerHTML).toBe('');
@@ -59,7 +61,7 @@ test('renders nothing when the salon has the chat off or the check fails', async
 });
 
 test('a guest sees «Войдите, чтобы записаться в чате» with the way back to the salon', async () => {
-    fetchMock.mockResolvedValueOnce(json(200, { ok: true, enabled: true, signed_in: false }));
+    fetchMock.mockResolvedValueOnce(json(200, { ok: true, enabled: true, viewer: null }));
     render(<ClientBookingChat slug="test-2" signedIn={false} />);
     const link = await screen.findByTestId('client-chat-sign-in');
     expect(link.textContent).toContain('Войдите, чтобы записаться в чате');
@@ -67,7 +69,7 @@ test('a guest sees «Войдите, чтобы записаться в чате
 });
 
 test('chat → draft card → «Записаться» books and links the booking', async () => {
-    fetchMock.mockResolvedValueOnce(json(200, { ok: true, enabled: true, signed_in: true }));
+    fetchMock.mockResolvedValueOnce(json(200, { ok: true, enabled: true, viewer: VIEWER }));
     render(<ClientBookingChat slug="test-2" signedIn />);
     fireEvent.click(await screen.findByTestId('client-chat-open'));
     expect(screen.getByText('Отвечает ИИ, запись создаётся только после вашего подтверждения.')).toBeTruthy();
@@ -92,7 +94,7 @@ test('chat → draft card → «Записаться» books and links the booki
 });
 
 test('chat unavailable mid-way: the message and the way back to the usual booking', async () => {
-    fetchMock.mockResolvedValueOnce(json(200, { ok: true, enabled: true, signed_in: true }));
+    fetchMock.mockResolvedValueOnce(json(200, { ok: true, enabled: true, viewer: VIEWER }));
     render(<ClientBookingChat slug="test-2" signedIn />);
     fireEvent.click(await screen.findByTestId('client-chat-open'));
     fetchMock.mockResolvedValueOnce(json(503, { ok: false, error: 'client_assistant_unavailable', message: 'x' }));
@@ -102,8 +104,8 @@ test('chat unavailable mid-way: the message and the way back to the usual bookin
 });
 
 test('slot taken on confirm: the card says so', async () => {
-    fetchMock.mockResolvedValueOnce(json(200, { ok: true, enabled: true, signed_in: true }));
-    window.sessionStorage.setItem('kezek.clientChat.test-2', JSON.stringify([
+    fetchMock.mockResolvedValueOnce(json(200, { ok: true, enabled: true, viewer: VIEWER }));
+    window.sessionStorage.setItem(`kezek.clientChat.${VIEWER}.test-2`, JSON.stringify([
         { role: 'user', content: 'Хочу завтра' },
         { role: 'assistant', content: 'Вот', drafts: [{ id: 'd2', expires_at: new Date(Date.now() + 600_000).toISOString(), summary: SUMMARY, status: 'proposed' }] },
     ]));
@@ -112,6 +114,38 @@ test('slot taken on confirm: the card says so', async () => {
     fetchMock.mockResolvedValueOnce(json(409, { ok: false, error: 'client_assistant_slot_taken' }));
     fireEvent.click(await screen.findByTestId('client-chat-draft-book'));
     expect(await screen.findByText('Это время уже заняли. Попросите чат подобрать другое.')).toBeTruthy();
+});
+
+test('history is kept per person: another viewer\'s history is removed and never shown', async () => {
+    window.sessionStorage.setItem(`kezek.clientChat.${OTHER}.test-2`, JSON.stringify([{ role: 'user', content: 'Чужой вопрос' }]));
+    window.sessionStorage.setItem(`kezek.clientChat.${VIEWER}.other-salon`, JSON.stringify([{ role: 'user', content: 'Свой вопрос' }]));
+    window.sessionStorage.setItem('kezek.clientChat.test-2', JSON.stringify([{ role: 'user', content: 'Старый формат' }]));
+    fetchMock.mockResolvedValueOnce(json(200, { ok: true, enabled: true, viewer: VIEWER }));
+    render(<ClientBookingChat slug="test-2" signedIn />);
+    fireEvent.click(await screen.findByTestId('client-chat-open'));
+    expect(screen.queryByText('Чужой вопрос')).toBeNull();
+    expect(screen.queryByText('Старый формат')).toBeNull();
+    expect(window.sessionStorage.getItem(`kezek.clientChat.${OTHER}.test-2`)).toBeNull();
+    expect(window.sessionStorage.getItem('kezek.clientChat.test-2')).toBeNull();
+    expect(window.sessionStorage.getItem(`kezek.clientChat.${VIEWER}.other-salon`)).not.toBeNull();
+});
+
+test('signed out (viewer null): every stored chat history is removed', async () => {
+    window.sessionStorage.setItem(`kezek.clientChat.${VIEWER}.test-2`, JSON.stringify([{ role: 'user', content: 'Свой вопрос' }]));
+    fetchMock.mockResolvedValueOnce(json(200, { ok: true, enabled: true, viewer: null }));
+    render(<ClientBookingChat slug="test-2" signedIn={false} />);
+    await screen.findByTestId('client-chat-sign-in');
+    expect(window.sessionStorage.getItem(`kezek.clientChat.${VIEWER}.test-2`)).toBeNull();
+});
+
+test('the monthly limit of this salon: a friendly line and the way to the usual booking', async () => {
+    fetchMock.mockResolvedValueOnce(json(200, { ok: true, enabled: true, viewer: VIEWER }));
+    render(<ClientBookingChat slug="test-2" signedIn />);
+    fireEvent.click(await screen.findByTestId('client-chat-open'));
+    fetchMock.mockResolvedValueOnce(json(429, { ok: false, error: 'client_assistant_month_limit', message: 'x' }));
+    fireEvent.click(screen.getAllByTestId('client-chat-chip')[1]);
+    expect((await screen.findByTestId('client-chat-error')).textContent).toContain('Лимит сообщений в чат этого салона на месяц исчерпан');
+    expect(screen.getByTestId('client-chat-book-usual')).toBeTruthy();
 });
 
 test('the summary line: services, master, time range with an en dash, price in som; branch only for several branches', () => {

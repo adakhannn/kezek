@@ -17,10 +17,16 @@
 --    without a client part (the client is always the actor).
 -- 5. Service-role functions (the web API checks the session first):
 --      client_assistant_status(p_biz)                         {enabled, available}: visibility only, no tariff data;
---      client_assistant_reserve_message(p_biz, p_client)       business lock, stale reservations (> 10 min) swept,
---                                                             then 'reserved' if the salon opted in and is under the
---                                                             message quota and the cost cap; else allowed=false with
---                                                             reason 'disabled' | 'quota' | 'cost_cap';
+--      client_assistant_reserve_message(p_biz, p_client)       client lock, then business lock; stale reservations
+--                                                             (> 10 min) swept; then 'reserved' if the salon opted in,
+--                                                             the client has no message in flight (any salon), the
+--                                                             salon has fewer than 3 in flight, the client sent fewer
+--                                                             than 30 messages to this salon this month, the salon is
+--                                                             under its message quota and spent + in-flight x $0.30
+--                                                             stays under its cost cap (the order: disabled,
+--                                                             client_busy, quota, cost_cap, salon_busy, client_month); else allowed=false with reason
+--                                                             'disabled' | 'client_busy' | 'salon_busy' |
+--                                                             'client_month' | 'quota' | 'cost_cap';
 --      client_assistant_settle_message(...)                    'reserved' -> 'answered' | 'failed', once;
 --      client_assistant_settings(p_biz, p_actor)               the owner's counter {enabled, available, used, quota,
 --                                                             resets_at, exhausted_reason}; owner or platform admin;
@@ -35,10 +41,18 @@
 --                                                             to kind 'client', this business and this client.
 --                                                             The global sweep of 20261231090000
 --                                                             (assistant_sweep_booking_drafts) covers client drafts too.
+-- 6. Changes to 20261231090000 (already applied on prod), by create or replace:
+--      private.assistant_draft_settle_stale(uuid): the receipt's caller hash by draft kind - 'internal:'||actor for owner
+--          drafts (create_internal_booking_request), 'user:'||actor for client drafts (create_confirmed_booking);
+--      assistant_claim_booking_draft / assistant_finish_booking_draft / assistant_cancel_booking_draft: kind = 'owner'
+--          only, so a client draft is never confirmed through the dashboard path.
 --    Coded errors: 42501 CLIENT_ASSISTANT_FORBIDDEN, 22023 CLIENT_ASSISTANT_ARGUMENT_INVALID,
 --    55000 CLIENT_ASSISTANT_DISABLED.
 --
 -- Rollback (nothing else depends on these objects; client drafts are short-lived, the ledger holds no text):
+--   first restore the four 20261231090000 functions of section 6: re-run their create statements from
+--   20261231090000_assistant_booking_drafts.sql as create or replace (private.assistant_draft_settle_stale,
+--   public.assistant_claim_booking_draft, public.assistant_finish_booking_draft, public.assistant_cancel_booking_draft);
 --   drop function public.client_assistant_cancel_booking_draft(uuid, uuid, uuid);
 --   drop function public.client_assistant_finish_booking_draft(uuid, uuid, uuid, uuid);
 --   drop function public.client_assistant_claim_booking_draft(uuid, uuid, uuid);
@@ -127,7 +141,7 @@ create table public.client_assistant_usage (
     error_code text check (error_code is null or error_code ~ '^[a-z0-9_]{1,60}$')
 );
 create index client_assistant_usage_biz_created on public.client_assistant_usage (biz_id, created_at);
-create index client_assistant_usage_client on public.client_assistant_usage (client_id);
+create index client_assistant_usage_client on public.client_assistant_usage (client_id, biz_id, created_at);
 comment on table public.client_assistant_usage is
     'One row per client message to the client booking chat: status, model, tokens, cost in micro-USD. No message text. Service role only (20261231100000).';
 
@@ -260,24 +274,47 @@ security definer
 set search_path = pg_catalog, public
 as $$
 declare
+    -- One message of the client chat costs at most about $0.30 under its bounds (4 tool rounds, max_tokens 4096,
+    -- effort low): a message still in flight is counted at that price against the cost cap.
+    c_in_flight_micro_usd constant bigint := 300000;
+    c_salon_in_flight constant integer := 3;
+    c_client_month constant integer := 30;
     v_state record;
     v_id uuid;
     v_reason text;
+    v_salon_in_flight integer;
+    v_client_busy boolean;
+    v_client_month integer;
 begin
     perform private.client_assistant_service_guard();
     if p_biz is null or p_client is null or not exists (select 1 from auth.users u where u.id = p_client) then
         raise exception using errcode = '22023', message = 'CLIENT_ASSISTANT_ARGUMENT_INVALID';
     end if;
+    -- Always the client lock first, then the business lock: no deadlock between two salons of one client.
+    perform pg_advisory_xact_lock(hashtextextended('client_assistant_client:' || p_client::text, 0));
     perform pg_advisory_xact_lock(hashtextextended('client_assistant_quota:' || p_biz::text, 0));
 
     update public.client_assistant_usage u
        set status = 'failed', settled_at = now(), error_code = 'stale_reservation'
-     where u.biz_id = p_biz and u.status = 'reserved' and u.created_at < now() - interval '10 minutes';
+     where u.status = 'reserved' and u.created_at < now() - interval '10 minutes'
+       and (u.biz_id = p_biz or u.client_id = p_client);
 
     select * into v_state from private.client_assistant_quota_state(p_biz);
+    select count(*)::integer into v_salon_in_flight
+      from public.client_assistant_usage u where u.biz_id = p_biz and u.status = 'reserved';
+    select exists (select 1 from public.client_assistant_usage u where u.client_id = p_client and u.status = 'reserved')
+      into v_client_busy;
+    select count(*)::integer into v_client_month
+      from public.client_assistant_usage u
+     where u.client_id = p_client and u.biz_id = p_biz and u.created_at >= v_state.month_start
+       and u.status in ('reserved', 'answered');
     v_reason := case when not v_state.enabled then 'disabled'
+                     when v_client_busy then 'client_busy'
                      when v_state.used >= v_state.quota then 'quota'
-                     when v_state.spent >= v_state.cost_cap then 'cost_cap' end;
+                     when v_state.spent + v_salon_in_flight * c_in_flight_micro_usd >= v_state.cost_cap
+                         then 'cost_cap'
+                     when v_salon_in_flight >= c_salon_in_flight then 'salon_busy'
+                     when v_client_month >= c_client_month then 'client_month' end;
     if v_reason is not null then
         return jsonb_build_object('allowed', false, 'reason', v_reason);
     end if;
@@ -527,6 +564,166 @@ revoke all on function public.client_assistant_claim_booking_draft(uuid, uuid, u
 revoke all on function public.client_assistant_finish_booking_draft(uuid, uuid, uuid, uuid) from public, anon, authenticated;
 revoke all on function public.client_assistant_cancel_booking_draft(uuid, uuid, uuid) from public, anon, authenticated;
 grant execute on function public.client_assistant_status(uuid) to service_role;
+-- ---------------------------------------------------------------------------------------------------------------
+-- 6. Changes to 20261231090000 (applied on prod): create or replace, same signatures, grants kept
+-- ---------------------------------------------------------------------------------------------------------------
+
+-- A client draft is booked by create_confirmed_booking, whose receipt hashes 'user:'||client; an owner draft by
+-- create_internal_booking_request ('internal:'||actor). Without this a real client booking was settled as expired.
+create or replace function private.assistant_draft_settle_stale(p_id uuid)
+returns jsonb
+language plpgsql
+volatile
+security definer
+set search_path = pg_catalog, public
+as $$
+declare
+    v_row public.assistant_booking_drafts;
+    v_booking uuid;
+begin
+    select * into v_row from public.assistant_booking_drafts where id = p_id and status = 'confirming';
+    if not found then
+        return null;
+    end if;
+    select r.booking_id into v_booking
+      from public.booking_creation_requests r
+      join public.bookings b on b.id = r.booking_id
+     where r.request_id = v_row.id
+       and r.booking_id is not null
+       -- The hash of the command that booked it: create_internal_booking_request for an owner draft,
+       -- create_confirmed_booking (the signed-in client) for a client draft.
+       and r.caller_hash = encode(sha256(convert_to(
+               case when v_row.kind = 'client' then 'user:' else 'internal:' end || v_row.actor_id::text, 'UTF8')), 'hex');
+    update public.assistant_booking_drafts
+       set status = case when v_booking is null then 'expired' else 'confirmed' end,
+           booking_id = v_booking, finished_at = now(), contact = null, payload = private.assistant_draft_scrub(payload)
+     where id = v_row.id;
+    if v_booking is null then
+        return jsonb_build_object('outcome', 'expired');
+    end if;
+    return jsonb_build_object('outcome', 'confirmed', 'booking_id', v_booking);
+end;
+$$;
+
+-- The dashboard path handles owner drafts only (kind = 'owner'); client drafts have their own functions above.
+create or replace function public.assistant_claim_booking_draft(p_id uuid, p_biz uuid, p_actor uuid, p_contact jsonb default null)
+returns jsonb
+language plpgsql
+volatile
+security definer
+set search_path = pg_catalog, public
+as $$
+declare
+    v_row public.assistant_booking_drafts;
+begin
+    perform private.assistant_draft_guard(p_biz, p_actor);
+    if p_id is null or (p_contact is not null and (jsonb_typeof(p_contact) <> 'object' or octet_length(p_contact::text) > 512)) then
+        raise exception using errcode = '22023', message = 'ASSISTANT_ARGUMENT_INVALID';
+    end if;
+    select * into v_row from public.assistant_booking_drafts
+     where id = p_id and biz_id = p_biz and actor_id = p_actor and kind = 'owner'
+       for update;
+    if not found then
+        return jsonb_build_object('outcome', 'not_found');
+    end if;
+    if v_row.status = 'confirmed' then
+        return jsonb_build_object('outcome', 'confirmed', 'booking_id', v_row.booking_id);
+    end if;
+    if v_row.status = 'cancelled' then
+        return jsonb_build_object('outcome', 'cancelled');
+    end if;
+    if v_row.status = 'confirming' then
+        if v_row.claimed_at > now() - interval '60 seconds' then
+            return jsonb_build_object('outcome', 'busy');
+        end if;
+        -- Too late for a retry: settle it from the booking receipt (the booking made, or expired).
+        if now() > v_row.expires_at + interval '10 minutes' then
+            return private.assistant_draft_settle_stale(v_row.id);
+        end if;
+        -- A confirm that died with an unknown outcome: the same request again (the booking command is idempotent).
+        update public.assistant_booking_drafts set claimed_at = now() where id = v_row.id;
+        return jsonb_build_object('outcome', 'claimed', 'payload', v_row.payload, 'contact', v_row.contact, 'retry', true);
+    end if;
+    if v_row.status = 'expired' or v_row.expires_at <= now() then
+        update public.assistant_booking_drafts
+           set status = 'expired', finished_at = coalesce(finished_at, now()), contact = null,
+               payload = private.assistant_draft_scrub(payload)
+         where id = v_row.id;
+        return jsonb_build_object('outcome', 'expired');
+    end if;
+    update public.assistant_booking_drafts
+       set status = 'confirming', claimed_at = now(), contact = p_contact
+     where id = v_row.id;
+    return jsonb_build_object('outcome', 'claimed', 'payload', v_row.payload, 'contact', p_contact, 'retry', false);
+end;
+$$;
+
+create or replace function public.assistant_finish_booking_draft(p_id uuid, p_biz uuid, p_actor uuid, p_booking_id uuid)
+returns jsonb
+language plpgsql
+volatile
+security definer
+set search_path = pg_catalog, public
+as $$
+declare
+    v_count integer;
+begin
+    perform private.assistant_draft_guard(p_biz, p_actor);
+    if p_id is null then
+        raise exception using errcode = '22023', message = 'ASSISTANT_ARGUMENT_INVALID';
+    end if;
+    if p_booking_id is not null then
+        update public.assistant_booking_drafts
+           set status = 'confirmed', booking_id = p_booking_id, finished_at = now(), contact = null,
+               payload = private.assistant_draft_scrub(payload)
+         where id = p_id and biz_id = p_biz and actor_id = p_actor and kind = 'owner' and status = 'confirming';
+    else
+        update public.assistant_booking_drafts
+           set status = 'proposed', claimed_at = null, contact = null
+         where id = p_id and biz_id = p_biz and actor_id = p_actor and kind = 'owner' and status = 'confirming';
+    end if;
+    get diagnostics v_count = row_count;
+    return jsonb_build_object('outcome', case when v_count = 1 then (case when p_booking_id is null then 'released' else 'confirmed' end)
+                                              else 'not_claimed' end);
+end;
+$$;
+
+create or replace function public.assistant_cancel_booking_draft(p_id uuid, p_biz uuid, p_actor uuid)
+returns jsonb
+language plpgsql
+volatile
+security definer
+set search_path = pg_catalog, public
+as $$
+declare
+    v_row public.assistant_booking_drafts;
+begin
+    perform private.assistant_draft_guard(p_biz, p_actor);
+    if p_id is null then
+        raise exception using errcode = '22023', message = 'ASSISTANT_ARGUMENT_INVALID';
+    end if;
+    select * into v_row from public.assistant_booking_drafts
+     where id = p_id and biz_id = p_biz and actor_id = p_actor and kind = 'owner'
+       for update;
+    if not found then
+        return jsonb_build_object('outcome', 'not_found');
+    end if;
+    if v_row.status = 'confirmed' then
+        return jsonb_build_object('outcome', 'confirmed', 'booking_id', v_row.booking_id);
+    end if;
+    if v_row.status = 'confirming' then
+        return jsonb_build_object('outcome', 'busy');
+    end if;
+    if v_row.status in ('cancelled', 'expired') then
+        return jsonb_build_object('outcome', v_row.status);
+    end if;
+    update public.assistant_booking_drafts
+       set status = 'cancelled', finished_at = now(), contact = null, payload = private.assistant_draft_scrub(payload)
+     where id = v_row.id;
+    return jsonb_build_object('outcome', 'cancelled');
+end;
+$$;
+
 grant execute on function public.client_assistant_reserve_message(uuid, uuid) to service_role;
 grant execute on function public.client_assistant_settle_message(uuid, uuid, text, integer, integer, integer, bigint, integer, text, text)
     to service_role;

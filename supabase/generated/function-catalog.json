@@ -90,7 +90,7 @@
     },
     "private.assistant_draft_settle_stale(uuid)": {
       "arguments": "p_id uuid",
-      "body": "04b1a8aa8d91890544323d8e3d3c2fa1",
+      "body": "27124fe3ab6e5e8118d6e13e841d9c51",
       "config": [
         "search_path=pg_catalog, public"
       ],
@@ -3892,7 +3892,7 @@
     },
     "public.assistant_cancel_booking_draft(uuid,uuid,uuid)": {
       "arguments": "p_id uuid, p_biz uuid, p_actor uuid",
-      "body": "dbaa285dfc6cda69aacb8ed9ec9e647f",
+      "body": "c67879fb9a023ad3aef5a4289bf04f1e",
       "config": [
         "search_path=pg_catalog, public"
       ],
@@ -3912,7 +3912,7 @@
     },
     "public.assistant_claim_booking_draft(uuid,uuid,uuid,jsonb)": {
       "arguments": "p_id uuid, p_biz uuid, p_actor uuid, p_contact jsonb DEFAULT NULL::jsonb",
-      "body": "de3d665ec0a7ee071d40d07f41f5c50a",
+      "body": "782a3a6c3201b76b4835b8516b801317",
       "config": [
         "search_path=pg_catalog, public"
       ],
@@ -3952,7 +3952,7 @@
     },
     "public.assistant_finish_booking_draft(uuid,uuid,uuid,uuid)": {
       "arguments": "p_id uuid, p_biz uuid, p_actor uuid, p_booking_id uuid",
-      "body": "7dc8292acef6ee14c671ac56fc18948d",
+      "body": "8d40fe129d467703b7cef6fb24b9b23e",
       "config": [
         "search_path=pg_catalog, public"
       ],
@@ -5406,7 +5406,7 @@
     },
     "public.client_assistant_reserve_message(uuid,uuid)": {
       "arguments": "p_biz uuid, p_client uuid",
-      "body": "b9ea6e074e5467ebc2c728e257d90c51",
+      "body": "67f0ae98ab1b549a5acc9916f70dd00a",
       "config": [
         "search_path=pg_catalog, public"
       ],

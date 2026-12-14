@@ -630,8 +630,8 @@ Browser сохраняет только request ID под хешем actor/actio
 | Поле | Значение |
 | --- | --- |
 | Доступ | Публичный; limiter `publicRead` |
-| Успех | 200 `{ ok: true, enabled, signed_in }`: `enabled` — показывать ли вход в чат (переключатель включён, сообщения и бюджет месяца не исчерпаны, салон одобрен); `signed_in` — есть ли сессия (гостю страница показывает «Войдите, чтобы записаться в чате») |
-| Ошибки | Нет: неизвестный slug, выключенное развёртывание, ошибка чтения — `enabled: false`, страница выглядит как без чата |
+| Успех | 200 `{ ok: true, enabled, viewer }`: `enabled` — показывать ли вход в чат (переключатель включён, сообщения и бюджет месяца не исчерпаны, салон одобрен); `viewer` — ключ истории чата в браузере: 24 hex-символа односторонней свёртки id пользователя (не сам id) или `null` без сессии. Страница хранит историю по «viewer + slug» и стирает чужие |
+| Ошибки | Нет: неизвестный slug, выключенное развёртывание, ошибка чтения — `enabled: false`, страница выглядит как без чата. Выключенное развёртывание отвечает `{enabled: false, viewer: null}`, не читая сессию |
 
 ### POST `/api/public/salons/[slug]/assistant/chat`
 
@@ -640,9 +640,11 @@ Browser сохраняет только request ID под хешем actor/actio
 | Поле | Значение |
 | --- | --- |
 | Доступ | Вошедший клиент (cookie или Bearer) → иначе 401 `auth`; салон по `slug` как на его странице (`readPublicBusinessPage`, анонимный клиент): нет — 404 `client_assistant_not_found`; не принимает записи — 503 `client_assistant_unavailable` |
-| Тело | `{ messages: [{ role: 'user' \| 'assistant', content }], locale?: 'ru' \| 'ky' \| 'en' }`; последнее — сообщение клиента, не длиннее 500 символов (иначе 400 `validation`, `details.max`); из истории берутся последние 12 сообщений по 1500 символов |
-| Лимиты | На клиента во всех салонах: 5 сообщений в минуту и 20 за скользящие сутки (Redis, атомарно) → 429 `client_assistant_rate_limited`, `details.retryAfter`; limiter недоступен → 503 |
-| Квота | `client_assistant_reserve_message` до вызова модели: выключено, нет сообщений тарифа или исчерпан бюджет — одинаковый 503 `client_assistant_unavailable` («Чат временно недоступен, запишитесь обычным способом») без слов о тарифе; после ответа — `client_assistant_settle_message` один раз |
+| Тело | До 64 КБ (больше — 413 `payload_too_large` до разбора). `{ messages: [{ role: 'user' \| 'assistant', content }], locale?: 'ru' \| 'ky' \| 'en' }`: до 9 сообщений по 2000 символов (иначе 400); последнее — сообщение клиента, не длиннее 500 символов (иначе 400 `validation`, `details.max`); из истории берутся последние 8 сообщений по 1000 символов |
+| Порядок | Шлюз развёртывания → сессия → лимитер клиента → тело → салон → резерв |
+| Лимиты | На клиента во всех салонах: 5 сообщений в минуту и 20 за скользящие сутки (Redis, атомарно, до чтения салона) → 429 `client_assistant_rate_limited`, `details.retryAfter`; limiter недоступен → 503 |
+| Квота | `client_assistant_reserve_message` до вызова модели: выключено, нет сообщений тарифа или исчерпан бюджет (потрачено + сообщения в работе × $0,30) — одинаковый 503 `client_assistant_unavailable` («Чат временно недоступен, запишитесь обычным способом») без слов о тарифе; прошлое сообщение клиента ещё в работе (в любом салоне) или у салона 3 сообщения в работе — 429 `client_assistant_busy`; 30 сообщений клиента этому салону за месяц — 429 `client_assistant_month_limit`; после ответа — `client_assistant_settle_message` один раз |
+| Модель | `CLIENT_ASSISTANT_MODEL` (по умолчанию `claude-opus-5-5`), до 4 раундов инструментов, `max_tokens` 4096, effort `low` |
 | Успех | 200 `text/event-stream`: `delta {text}`, `tool {name}`, `draft {draft_id, expires_at, summary}`, `done {}` (без счётчиков), `error {code, message}` (`client_assistant_failed`, `client_assistant_interrupted`, `client_assistant_unavailable`) |
 | Данные | Только публичное (услуги, мастера, филиалы, часы, контакты страницы салона; свободное время — `get_free_slots_page_v1` от имени клиента; мастера, скрытые из онлайн-записи, не предлагаются) и свои будущие записи клиента в этом салоне (`client_id` = клиент, RLS) |
 
@@ -656,7 +658,7 @@ Browser сохраняет только request ID под хешем actor/actio
 | Лимиты | 20 нажатий в минуту на клиента (общий с cancel) → 429 `rate_limit`; квоту сообщений не тратит |
 | Запись | Та же серверная команда, что `POST /api/quick-hold` вошедшего клиента (`createSignedInQuickHold` → `create_confirmed_booking`, актор — клиент, ключ идемпотентности = id черновика): горизонт 60 дней, лимиты, уведомления, `created_via = 'online'`, серверный `booking_success` воронки с заголовком `X-Funnel-Session` этого запроса. Второй вставки записи нет |
 | Успех | 200 `{ ok: true, booking_id, already_confirmed }`; повтор — тот же `booking_id` |
-| Ошибки | 401; 404; 409 `client_assistant_draft_busy` / `client_assistant_draft_cancelled` / `client_assistant_slot_taken` (время заняли — черновик снова можно изменить); 410 `client_assistant_draft_expired`; прочие отказы команды записи — её ответ как есть; 503 — исход неизвестен, черновик остаётся захваченным (повтор через 60 с — тот же идемпотентный запрос; после `expires_at` + 10 минут решает квитанция команды записи) |
+| Ошибки | 401; 404; 409 `client_assistant_draft_busy` / `client_assistant_draft_cancelled` / `client_assistant_slot_taken` (время заняли — черновик снова можно изменить); 410 `client_assistant_draft_expired`; прочие отказы команды записи — её ответ как есть; 503 — команда точно откатилась (ошибка SQL) — черновик освобождён; исход неизвестен — черновик остаётся захваченным (повтор через 60 с — тот же идемпотентный запрос; после `expires_at` + 10 минут решает квитанция команды записи с хэшем `user:<клиент>`) |
 
 ### POST `/api/public/salons/[slug]/assistant/drafts/[id]/cancel`
 

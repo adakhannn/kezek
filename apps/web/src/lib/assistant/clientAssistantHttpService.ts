@@ -1,3 +1,5 @@
+import { createHash } from 'node:crypto';
+
 import type Anthropic from '@anthropic-ai/sdk';
 import { after, type NextResponse } from 'next/server';
 import { z } from 'zod';
@@ -7,15 +9,15 @@ import { createErrorResponse, createSuccessResponse, featureDisabledResponse } f
 import type { DraftEvent } from '@/lib/assistant/assistantBookingEngine';
 import { ASSISTANT_DEADLINE_MS, AssistantLoopError, questionCounts, runAssistantLoop, type LoopOutcome } from '@/lib/assistant/assistantChatService';
 import { createAssistantClient } from '@/lib/assistant/assistantClient';
-import { assistantModel } from '@/lib/assistant/assistantConfig';
 import { errorCodeOf, isProviderCreditExhausted } from '@/lib/assistant/assistantHttpService';
 import { sseFrame, type AssistantSseEvent } from '@/lib/assistant/assistantSse';
-import { CLIENT_ASSISTANT_LIMITS, clientAssistantEnabled } from '@/lib/assistant/clientAssistantConfig';
+import { CLIENT_ASSISTANT_LIMITS, clientAssistantEnabled, clientAssistantModel } from '@/lib/assistant/clientAssistantConfig';
 import { cancelClientDraft, confirmClientDraft, type ClientDraftRpc } from '@/lib/assistant/clientAssistantDraftService';
 import { clientAssistantText, serverClientAssistantRu as M } from '@/lib/assistant/clientAssistantMessages';
 import { CLIENT_ASSISTANT_BOUND_MESSAGE, CLIENT_ASSISTANT_SYSTEM_PROMPT, clientAssistantContextMessage } from '@/lib/assistant/clientAssistantPrompt';
 import {
     readClientAssistantSettings, readClientAssistantStatus, reserveClientMessage, setClientAssistantEnabled, settleClientMessage,
+    type RefusalReason,
 } from '@/lib/assistant/clientAssistantQuotaService';
 import { CLIENT_ASSISTANT_TOOLS, executeClientTool, type ClientToolContext } from '@/lib/assistant/clientAssistantTools';
 import { getBizContextForManagers } from '@/lib/authBiz';
@@ -35,7 +37,7 @@ import { getServiceClient } from '@/lib/supabaseService';
 /**
  * HTTP layer of the client booking chat «Записаться в чате» (docs/assistant/ASSISTANT.md §v3,
  * docs/api/BOOKING_AND_CATALOG.md):
- *   GET  /api/public/salons/[slug]/assistant                           {enabled, signed_in}: visibility only;
+ *   GET  /api/public/salons/[slug]/assistant                           {enabled, viewer}: visibility only;
  *   POST /api/public/salons/[slug]/assistant/chat                      one client message, answered as SSE;
  *   POST /api/public/salons/[slug]/assistant/drafts/[id]/confirm       «Записаться»: the salon page's booking command;
  *   POST /api/public/salons/[slug]/assistant/drafts/[id]/cancel        «Изменить»;
@@ -72,19 +74,30 @@ async function businessIdOf(slug: string): Promise<string | null> {
 // ------------------------------------------------------------------------------------------------ GET status
 
 /**
- * GET /api/public/salons/[slug]/assistant → {enabled, signed_in}. Never an error the page has to handle: anything that
- * goes wrong reads as enabled:false, and the page shows exactly what it showed before.
+ * The browser's key for the chat history of the signed-in person: a one-way hash of the user id (never the id), so the
+ * page keeps one person's history apart from the next one's on a shared browser. Null when nobody is signed in.
+ */
+export function clientChatViewerKey(userId: string): string {
+    return createHash('sha256').update(`kezek.clientChat:${userId}`, 'utf8').digest('hex').slice(0, 24);
+}
+
+/**
+ * GET /api/public/salons/[slug]/assistant → {enabled, viewer}. Never an error the page has to handle: anything that
+ * goes wrong reads as enabled:false, and the page shows exactly what it showed before. The deployment gate comes first:
+ * off, no session is read at all.
  */
 export async function runClientAssistantStatusHttp(req: Request, context: unknown): Promise<NextResponse> {
-    const signedIn = (await resolveOptionalRequestUser(req)) !== null;
-    const off = () => createSuccessResponse(undefined, { enabled: false, signed_in: signedIn });
+    const off = (viewer: string | null = null) => createSuccessResponse(undefined, { enabled: false, viewer });
+    if (!clientAssistantEnabled()) return off();
     const slug = await slugOf(context);
-    if (!slug || !clientAssistantEnabled()) return off();
+    if (!slug) return off();
     try {
+        const user = await resolveOptionalRequestUser(req);
+        const viewer = user ? clientChatViewerKey(user.id) : null;
         const bizId = await businessIdOf(slug);
-        if (!bizId) return off();
+        if (!bizId) return off(viewer);
         const status = await readClientAssistantStatus(getServiceClient(), bizId);
-        return createSuccessResponse(undefined, { enabled: status?.available === true, signed_in: signedIn });
+        return createSuccessResponse(undefined, { enabled: status?.available === true, viewer });
     } catch (error) {
         logError('ClientAssistant', 'Status check failed', { name: error instanceof Error ? error.name : typeof error });
         return off();
@@ -93,8 +106,13 @@ export async function runClientAssistantStatusHttp(req: Request, context: unknow
 
 // ------------------------------------------------------------------------------------------------ chat
 
+// The history the client may send: the bounded history and the message (the page trims each turn to maxHistoryChars;
+// twice that is accepted and cut, anything longer or more turns is a 400).
 const bodySchema = z.object({
-    messages: z.array(z.object({ role: z.enum(['user', 'assistant']), content: z.string().max(20_000) })).min(1).max(60),
+    messages: z.array(z.object({
+        role: z.enum(['user', 'assistant']),
+        content: z.string().max(Math.max(CLIENT_ASSISTANT_LIMITS.maxHistoryChars, CLIENT_ASSISTANT_LIMITS.maxMessageChars) * 2),
+    })).min(1).max(CLIENT_ASSISTANT_LIMITS.maxHistoryMessages + 1),
     locale: z.enum(['ru', 'ky', 'en']).optional(),
 });
 
@@ -165,33 +183,44 @@ async function resolveSalon(context: unknown): Promise<PublicBusinessPageData | 
     return salon;
 }
 
-async function resolveChatContext(req: Request, context: unknown): Promise<SalonContext | NextResponse> {
-    const auth = await resolveRequestAuthContext(req, 'ClientAssistant');
-    if (auth instanceof Response) return authRequired();
-    const salon = await resolveSalon(context);
-    if (isResponse(salon)) return salon;
-    return { salon, auth: { userId: auth.user.id, db: auth.supabase as unknown as ClientToolContext['db'] } };
+const tooLarge = () => createErrorResponse('payload_too_large', M['server.clientAssistant.invalidRequest'], undefined, 413);
+
+/** The JSON body, read only up to CLIENT_ASSISTANT_LIMITS.maxBodyBytes (declared length first, then the bytes read). */
+async function readBoundedJson(req: Request): Promise<{ ok: true; body: unknown } | { ok: false; response: NextResponse }> {
+    const max = CLIENT_ASSISTANT_LIMITS.maxBodyBytes;
+    const declared = Number(req.headers.get('content-length'));
+    if (Number.isFinite(declared) && declared > max) return { ok: false, response: tooLarge() };
+    let bytes: ArrayBuffer;
+    try {
+        bytes = await req.arrayBuffer();
+    } catch {
+        return { ok: true, body: undefined };
+    }
+    if (bytes.byteLength > max) return { ok: false, response: tooLarge() };
+    try {
+        return { ok: true, body: JSON.parse(new TextDecoder().decode(bytes)) as unknown };
+    } catch {
+        return { ok: true, body: undefined };
+    }
+}
+
+/** A refused reservation as the client sees it: busy and the month limit are 429s with their own lines, the rest 503. */
+function refusalResponse(reason: RefusalReason): NextResponse {
+    if (reason === 'client_busy') return createErrorResponse('client_assistant_busy', M['server.clientAssistant.busy'], { retryAfter: 10 }, 429);
+    if (reason === 'salon_busy') return createErrorResponse('client_assistant_busy', M['server.clientAssistant.salonBusy'], { retryAfter: 30 }, 429);
+    if (reason === 'client_month') return createErrorResponse('client_assistant_month_limit', M['server.clientAssistant.monthLimit'], undefined, 429);
+    // Off, out of messages or out of money: one answer, no tariff words.
+    return unavailable();
 }
 
 /** POST /api/public/salons/[slug]/assistant/chat {messages, locale?} → SSE delta / tool / draft / done / error. */
 export async function runClientAssistantChatHttp(req: Request, context: unknown): Promise<Response> {
     if (!clientAssistantEnabled()) return unavailable();
-    const ctx = await resolveChatContext(req, context);
-    if (isResponse(ctx)) return ctx;
-    const { salon } = ctx;
-    const { userId } = ctx.auth;
-    const bizId = salon.biz.id;
+    const auth = await resolveRequestAuthContext(req, 'ClientAssistant');
+    if (auth instanceof Response) return authRequired();
+    const userId = auth.user.id;
 
-    const parsed = bodySchema.safeParse(await req.json().catch(() => undefined));
-    if (!parsed.success) return createErrorResponse('validation', M['server.clientAssistant.invalidRequest'], undefined, 400);
-    const conversation = boundedClientConversation(parsed.data.messages);
-    if (!conversation.ok) {
-        return createErrorResponse('validation',
-            conversation.reason === 'too_long' ? M['server.clientAssistant.messageTooLong'] : M['server.clientAssistant.invalidRequest'],
-            { max: CLIENT_ASSISTANT_LIMITS.maxMessageChars }, 400);
-    }
-
-    // Per client across every salon: 5 a minute and 20 a day.
+    // Per client across every salon, before any salon read or body parse: 5 a minute and 20 a day.
     const limit = await checkVerifiedUserRateLimits(req, CLIENT_CHAT_ROUTE, userId, [
         { maxRequests: CLIENT_ASSISTANT_LIMITS.messagesPerMinute, windowMs: MINUTE },
         { maxRequests: CLIENT_ASSISTANT_LIMITS.messagesPerDay, windowMs: DAY },
@@ -201,12 +230,28 @@ export async function runClientAssistantChatHttp(req: Request, context: unknown)
         return createErrorResponse('client_assistant_rate_limited', M['server.clientAssistant.rateLimited'], { retryAfter: limit.retryAfter ?? 60 }, 429);
     }
 
+    const read = await readBoundedJson(req);
+    if (!read.ok) return read.response;
+    const parsed = bodySchema.safeParse(read.body);
+    if (!parsed.success) return createErrorResponse('validation', M['server.clientAssistant.invalidRequest'], undefined, 400);
+    const conversation = boundedClientConversation(parsed.data.messages);
+    if (!conversation.ok) {
+        return createErrorResponse('validation',
+            conversation.reason === 'too_long' ? M['server.clientAssistant.messageTooLong'] : M['server.clientAssistant.invalidRequest'],
+            { max: CLIENT_ASSISTANT_LIMITS.maxMessageChars }, 400);
+    }
+
+    const salon = await resolveSalon(context);
+    if (isResponse(salon)) return salon;
+    const ctx: SalonContext = { salon, auth: { userId, db: auth.supabase as unknown as ClientToolContext['db'] } };
+    const bizId = salon.biz.id;
+
     const admin = getServiceClient();
     const reserve = await reserveClientMessage(admin, bizId, userId);
-    // Off, out of messages or out of money: one answer, no tariff words.
-    if (reserve.kind !== 'allowed') return unavailable();
+    if (reserve.kind === 'unavailable') return unavailable();
+    if (reserve.kind === 'refused') return refusalResponse(reserve.reason);
     const usageId = reserve.usageId;
-    const model = assistantModel();
+    const model = clientAssistantModel();
     const settle = (status: 'answered' | 'failed', errorCode: string | null, spent: LoopOutcome) => settleClientMessage(admin, {
         usageId, bizId, status, model: spent.model,
         inputTokens: spent.usage.inputTokens + spent.usage.cacheWriteTokens,
@@ -273,6 +318,11 @@ export async function runClientAssistantChatHttp(req: Request, context: unknown)
                         tools: CLIENT_ASSISTANT_TOOLS,
                         system: CLIENT_ASSISTANT_SYSTEM_PROMPT,
                         boundMessage: CLIENT_ASSISTANT_BOUND_MESSAGE,
+                        bounds: {
+                            maxToolRounds: CLIENT_ASSISTANT_LIMITS.maxToolRounds,
+                            maxTokens: CLIENT_ASSISTANT_LIMITS.maxTokens,
+                            effort: CLIENT_ASSISTANT_LIMITS.effort,
+                        },
                         emit: (frame) => emit(frame.event === 'done' ? { event: 'done', data: {} } : frame),
                         signal,
                     });

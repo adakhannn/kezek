@@ -105,6 +105,17 @@ const row = async (draft) => JSON.parse(await sql(`select row_to_json(d) from pu
             'public.finance_can_manage_business(uuid,uuid)',
         ].map(liveFunctionSql).join('\n'));
         await sql(read('20261231090000_assistant_booking_drafts.sql'));
+        // 20261231100000 adds the draft kind and replaces four of these functions (owner drafts only, the receipt hash by
+        // kind): the suite runs the definitions that ship, without the rest of the client chat migration.
+        const later = read('20261231100000_client_assistant.sql');
+        const section = (from, to) => {
+            const start = later.indexOf(from);
+            const end = later.indexOf(to, start);
+            assert.ok(start >= 0 && end > start, `section ${from}`);
+            return later.slice(start, end);
+        };
+        await sql(section('-- 4. Client drafts', '-- 5. Functions')
+            + section('-- 6. Changes to 20261231090000 (applied on prod)', 'grant execute on function public.client_assistant_reserve_message'));
 
         await sql(`insert into auth.users values ${[ownerA, ownerB, managerA, masterA, clientA, platformAdmin].map((u) => `('${u}')`).join(', ')};
             insert into public.businesses values ('${bizA}', '${ownerA}'), ('${bizB}', '${ownerB}');

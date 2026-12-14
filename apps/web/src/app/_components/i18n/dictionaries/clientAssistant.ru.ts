@@ -28,6 +28,7 @@ export const clientAssistantRu = {
     'clientChat.error.generic': 'Не получилось ответить. Попробуйте ещё раз.',
     'clientChat.error.interrupted': 'Ответ прервался. Напишите ещё раз.',
     'clientChat.error.unavailable': 'Чат временно недоступен, запишитесь обычным способом.',
+    'clientChat.error.monthLimit': 'Лимит сообщений в чат этого салона на месяц исчерпан. Запишитесь обычным способом — это работает как всегда.',
     'clientChat.bookUsual': 'Записаться обычным способом',
     'clientChat.draft.title': 'Запись для вас',
     'clientChat.draft.book': 'Записаться',

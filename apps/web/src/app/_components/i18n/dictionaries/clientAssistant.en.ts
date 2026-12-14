@@ -30,6 +30,7 @@ export const clientAssistantEn: Record<keyof typeof clientAssistantRu, string> =
     'clientChat.error.generic': 'I could not answer. Please try again.',
     'clientChat.error.interrupted': 'The answer was interrupted. Please write again.',
     'clientChat.error.unavailable': 'The chat is temporarily unavailable, please book the usual way.',
+    'clientChat.error.monthLimit': 'You have reached this month\'s message limit for this salon chat. Please book the usual way, it works as always.',
     'clientChat.bookUsual': 'Book the usual way',
     'clientChat.draft.title': 'Your booking',
     'clientChat.draft.book': 'Book',

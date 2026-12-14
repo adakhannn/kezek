@@ -9,6 +9,7 @@ import { POST as confirmPOST } from '@/app/api/public/salons/[slug]/assistant/dr
 import { POST as cancelPOST } from '@/app/api/public/salons/[slug]/assistant/drafts/[id]/cancel/route';
 import { GET as settingsGET, POST as settingsPOST } from '@/app/api/dashboard/client-assistant/route';
 import { parseSseFrames, type AssistantSseEvent } from '@/lib/assistant/assistantSse';
+import { clientChatViewerKey } from '@/lib/assistant/clientAssistantHttpService';
 import { BizAccessError } from '@/lib/authDiagnostics';
 
 jest.mock('@/lib/authBiz', () => ({ getBizContextForManagers: jest.fn() }));
@@ -19,6 +20,7 @@ jest.mock('@/lib/publicBusinessPageData', () => ({ readPublicBusinessPage: jest.
 jest.mock('@/lib/publicBranchHours', () => ({ readBranchWeekHours: jest.fn(async () => ({})) }));
 jest.mock('@/lib/staffApplicationApprovalService', () => ({ isBusinessOwner: jest.fn() }));
 jest.mock('@/lib/quickHoldHttpService', () => ({ createSignedInQuickHold: jest.fn() }));
+jest.mock('@/lib/bookingRequestService', () => ({ isFinalBookingFailure: jest.fn(() => false) }));
 jest.mock('@/lib/rateLimit', () => ({
     checkVerifiedUserRateLimits: jest.fn(),
     withRateLimit: jest.fn((_req: Request, _config: unknown, handler: () => Promise<Response>) => handler()),
@@ -156,16 +158,26 @@ afterAll(() => { process.env = ENV; });
 describe('GET /api/public/salons/[slug]/assistant', () => {
     const status = (slug = 'test-2') => statusGET(new Request(`http://localhost/api/public/salons/${slug}/assistant`), ctx({ slug }));
 
-    test('on: enabled and signed_in, the business resolved from the slug', async () => {
+    test('on: enabled and the viewer key (a hash, never the user id), the business resolved from the slug', async () => {
         const response = await status();
-        expect(await response.json()).toEqual({ ok: true, enabled: true, signed_in: true });
+        const body = await response.json();
+        expect(body).toEqual({ ok: true, enabled: true, viewer: clientChatViewerKey(CLIENT) });
+        expect(body.viewer).toMatch(/^[0-9a-f]{24}$/);
+        expect(JSON.stringify(body)).not.toContain(CLIENT);
+        expect(clientChatViewerKey('00000000-0000-4000-8000-0000000000e2')).not.toBe(body.viewer);
         expect(rpc).toHaveBeenCalledWith('client_assistant_status', { p_biz: BIZ });
         expect(anonLog).toEqual(expect.arrayContaining([['eq', ['slug', 'test-2']], ['eq', ['is_approved', true]]]));
     });
 
-    test('a guest sees the entry too (signed_in false)', async () => {
+    test('a guest sees the entry too (viewer null)', async () => {
         resolveOptionalRequestUser.mockResolvedValue(null);
-        expect(await (await status()).json()).toEqual({ ok: true, enabled: true, signed_in: false });
+        expect(await (await status()).json()).toEqual({ ok: true, enabled: true, viewer: null });
+    });
+
+    test('deployment gate off: answered before the session is read', async () => {
+        process.env.ASSISTANT_ENABLED = 'false';
+        expect(await (await status()).json()).toEqual({ ok: true, enabled: false, viewer: null });
+        expect(resolveOptionalRequestUser).not.toHaveBeenCalled();
     });
 
     test('off, exhausted, unknown slug, deployment off or a failure: enabled false and never an error', async () => {
@@ -199,6 +211,53 @@ describe('POST /api/public/salons/[slug]/assistant/chat', () => {
         expect(sent[0].tools?.map((tool) => tool.name)).toEqual(['get_salon_info', 'list_services', 'list_masters', 'find_free_slots', 'my_bookings', 'propose_booking']);
         expect(JSON.stringify(sent[0].tools)).not.toContain('biz_id');
         expect(JSON.stringify(sent[0].system)).toContain('чат записи салона');
+        // The client chat's own bounds: max_tokens 4096, effort low, the default model.
+        expect(sent[0]).toMatchObject({ max_tokens: 4096, output_config: { effort: 'low' }, model: 'claude-opus-5-5' });
+    });
+
+    test('CLIENT_ASSISTANT_MODEL picks the model; an invalid value falls back to the default', async () => {
+        process.env.CLIENT_ASSISTANT_MODEL = 'claude-sonnet-5';
+        await events(await chat());
+        expect(sent[0]).toMatchObject({ model: 'claude-sonnet-5' });
+        sent.length = 0;
+        process.env.CLIENT_ASSISTANT_MODEL = 'bad model!';
+        await events(await chat());
+        expect(sent[0]).toMatchObject({ model: 'claude-opus-5-5' });
+    });
+
+    test('at most 4 tool rounds: after the fourth the model must answer without tools', async () => {
+        replies([
+            { tool: 'list_services' }, { tool: 'list_services' }, { tool: 'list_services' }, { tool: 'list_services' },
+            { text: ['Вот что есть.'] },
+        ]);
+        await events(await chat());
+        expect(sent).toHaveLength(5);
+        expect(sent[3]).toMatchObject({ tool_choice: { type: 'auto' } });
+        expect(sent[4]).toMatchObject({ tool_choice: { type: 'none' } });
+    });
+
+    test('history: at most 8 earlier messages; a longer list or an oversized body is refused before the salon is read', async () => {
+        const turns = Array.from({ length: 10 }, (_, i) => ({ role: i % 2 === 0 ? 'user' : 'assistant', content: `m${i}` }));
+        expect((await chat({ messages: [...turns, { role: 'user', content: 'ещё' }] })).status).toBe(400);
+        const big = await chatPOST(new Request('http://localhost/api/public/salons/test-2/assistant/chat', {
+            method: 'POST', headers: { 'content-type': 'application/json' },
+            body: JSON.stringify({ messages: [{ role: 'user', content: 'x'.repeat(70_000) }] }),
+        }), ctx({ slug: 'test-2' }));
+        expect(big.status).toBe(413);
+        expect(readPublicBusinessPage).not.toHaveBeenCalled();
+        expect(rpc).not.toHaveBeenCalled();
+        // 8 earlier messages of up to 2000 characters are accepted and cut to 1000.
+        const eight = Array.from({ length: 8 }, (_, i) => ({ role: i % 2 === 0 ? 'user' : 'assistant', content: 'я'.repeat(1500) }));
+        expect((await chat({ messages: [...eight, { role: 'user', content: 'ещё' }] })).status).toBe(200);
+        const history = sent[0].messages.filter((m) => m.role !== 'system');
+        expect(history).toHaveLength(9);
+        expect((history[0].content as string).length).toBe(1000);
+    });
+
+    test('the per-client limiter runs before the salon is read', async () => {
+        checkVerifiedUserRateLimits.mockResolvedValueOnce({ success: false, retryAfter: 30 });
+        expect((await chat()).status).toBe(429);
+        expect(readPublicBusinessPage).not.toHaveBeenCalled();
     });
 
     test('401 for a guest, 404 for an unknown salon, 503 when it cannot take bookings', async () => {
@@ -219,6 +278,21 @@ describe('POST /api/public/salons/[slug]/assistant/chat', () => {
         expect(response.status).toBe(503);
         expect(await response.json()).toMatchObject({ error: 'client_assistant_unavailable' });
         expect(rpc).not.toHaveBeenCalled();
+    });
+
+    test.each([
+        ['client_busy', 'client_assistant_busy', 'ещё отвечает'],
+        ['salon_busy', 'client_assistant_busy', 'занят'],
+        ['client_month', 'client_assistant_month_limit', '30 сообщений'],
+    ])('refused (%s): 429 %s with a friendly line, the model is not called', async (reason, error, text) => {
+        rpcAnswers({ client_assistant_reserve_message: { data: { allowed: false, reason } } });
+        const response = await chat();
+        expect(response.status).toBe(429);
+        const body = await response.json();
+        expect(body).toMatchObject({ error });
+        expect(body.message).toContain(text);
+        expect(JSON.stringify(body)).not.toMatch(/quota|plan|cost/);
+        expect(stream).not.toHaveBeenCalled();
     });
 
     test.each(['disabled', 'quota', 'cost_cap'])('refused (%s): one 503 without tariff words, the model is not called', async (reason) => {
@@ -356,6 +430,14 @@ describe('POST …/assistant/drafts/[id]/confirm and /cancel', () => {
         const response = await confirm();
         expect(response.status).toBe(409);
         expect(await response.json()).toMatchObject({ error: 'client_assistant_slot_taken' });
+        expect(rpc).toHaveBeenCalledWith('client_assistant_finish_booking_draft', expect.objectContaining({ p_booking_id: null }));
+    });
+
+    test('a 503 that certainly rolled back (SQL error) releases the draft', async () => {
+        const { isFinalBookingFailure } = jest.requireMock('@/lib/bookingRequestService');
+        isFinalBookingFailure.mockReturnValueOnce(true);
+        createSignedInQuickHold.mockResolvedValueOnce(Response.json({ ok: false, error: 'service_unavailable' }, { status: 503 }));
+        expect((await confirm()).status).toBe(503);
         expect(rpc).toHaveBeenCalledWith('client_assistant_finish_booking_draft', expect.objectContaining({ p_booking_id: null }));
     });
 

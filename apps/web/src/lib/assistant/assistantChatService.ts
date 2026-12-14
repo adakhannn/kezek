@@ -141,6 +141,8 @@ export async function runAssistantLoop(params: {
     system?: string;
     /** Sent after the last allowed tool round (default: the owner assistant's). */
     boundMessage?: string;
+    /** Tighter bounds of one caller (the client booking chat, v3); each defaults to ASSISTANT_LIMITS / 'medium'. */
+    bounds?: { maxToolRounds?: number; maxTokens?: number; effort?: 'low' | 'medium' | 'high' };
     emit: (frame: AssistantSseEvent) => void;
     /** Client abort and the hard deadline, combined by the caller; passed to every SDK call. */
     signal?: AbortSignal;
@@ -185,12 +187,12 @@ export async function runAssistantLoop(params: {
             const toolsAllowed = !bounded;
             const current = params.client.beta.messages.stream({
                 model: params.model,
-                max_tokens: ASSISTANT_LIMITS.maxTokens,
+                max_tokens: params.bounds?.maxTokens ?? ASSISTANT_LIMITS.maxTokens,
                 system: [{ type: 'text', text: params.system ?? ASSISTANT_SYSTEM_PROMPT, cache_control: { type: 'ephemeral' } }],
                 tools: params.tools ?? ASSISTANT_TOOLS,
                 tool_choice: toolsAllowed ? { type: 'auto' } : { type: 'none' },
                 thinking: { type: 'adaptive' },
-                output_config: { effort: 'medium' },
+                output_config: { effort: params.bounds?.effort ?? 'medium' },
                 betas: [REFUSAL_FALLBACK_BETA],
                 fallbacks: 'default',
                 // Caches the growing conversation between the tool rounds of this question.
@@ -230,7 +232,7 @@ export async function runAssistantLoop(params: {
                 });
                 conversation.push({ role: 'assistant', content: echoContent(message.content) });
                 conversation.push({ role: 'user', content: results });
-                if (outcome.toolRounds >= ASSISTANT_LIMITS.maxToolRounds
+                if (outcome.toolRounds >= (params.bounds?.maxToolRounds ?? ASSISTANT_LIMITS.maxToolRounds)
                     || budget.chars >= ASSISTANT_LIMITS.maxToolResultCharsTotal
                     || now() - started > ASSISTANT_SOFT_DEADLINE_MS) {
                     bound();

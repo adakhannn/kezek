@@ -312,7 +312,7 @@ Meta доставляет свободный текст только тому, �
    «Anthropic credits exhausted» — пополните баланс. Поставьте лимит расходов на workspace: **Settings → Limits**
    (spend limit) — это страховка сверх потолков в Kezek.
 2. **Ключ API.** **Settings → API keys → Create key**, название `kezek-prod`. Ключ показывается один раз — сразу вставьте его в Vercel (шаг 3) и нигде больше не храните; в репозиторий и в чаты не отправляйте.
-3. **Vercel → Settings → Environment Variables (Production):** `ANTHROPIC_API_KEY` = ключ из шага 2; `ASSISTANT_ENABLED` = `true`. Необязательно: `ASSISTANT_MODEL` (по умолчанию `claude-opus-5-5`; дешевле — `claude-sonnet-5-5`). Затем **Redeploy**.
+3. **Vercel → Settings → Environment Variables (Production):** `ANTHROPIC_API_KEY` = ключ из шага 2; `ASSISTANT_ENABLED` = `true`. Необязательно: `ASSISTANT_MODEL` (по умолчанию `claude-opus-5-5`; дешевле — `claude-sonnet-5-5`). Для клиентского чата «Записаться в чате» — своя `CLIENT_ASSISTANT_MODEL` (по умолчанию тоже `claude-opus-5-5`). Затем **Redeploy**.
 4. **Разрешить миграцию в проде** — `supabase/migrations/20261230090000_assistant_quota.sql` (квоты вопросов и журнал расхода без текста вопросов). Применяет ведущий после вашего «да»; до неё помощник отвечает 503 на каждый вопрос.
 5. **Юрист:** строка про Anthropic в [политике конфиденциальности](legal/PRIVACY_DRAFT.md#6-кому-мы-передаём-данные) — срок хранения у Anthropic и трансграничная передача.
 6. **Проверка:** кабинет → «Помощник» → задайте вопрос; счётчик «Осталось N из M в этом месяце» уменьшится на 1. Выключить — `ASSISTANT_ENABLED=false` и Redeploy (пункт меню пропадёт, данные не теряются).
