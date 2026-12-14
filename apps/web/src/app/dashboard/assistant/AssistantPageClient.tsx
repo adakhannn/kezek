@@ -5,6 +5,8 @@ import { useCallback, useEffect, useRef, useState, type FormEvent } from 'react'
 
 import { useDashboardBizId } from '../components/DashboardBizContext';
 
+import { AssistantDraftCard, formatDraftSummary, type DraftCardState } from './AssistantDraftCard';
+
 import { useLanguage } from '@/app/_components/i18n/LanguageProvider';
 import { Button } from '@/components/ui/Button';
 import { EmptyState } from '@/components/ui/EmptyState';
@@ -12,7 +14,8 @@ import { ASSISTANT_LIMITS } from '@/lib/assistant/assistantConfig';
 import { parseSseFrames } from '@/lib/assistant/assistantSse';
 import { financeIntlLocale } from '@/lib/finance/financeFormat';
 
-type ChatMessage = { role: 'user' | 'assistant'; content: string };
+/** drafts: the booking draft cards of an answer (v2); they stay on the page only, never in the history sent back. */
+type ChatMessage = { role: 'user' | 'assistant'; content: string; drafts?: DraftCardState[] };
 type Reason = 'quota' | 'cost_cap';
 type Quota = { enabled: boolean; used: number; quota: number; plan_code: string | null; resets_at: string | null; exhausted_reason: Reason | null };
 type Exhausted = { reason: Reason; used: number; quota: number; requiredPlan: string | null };
@@ -24,6 +27,10 @@ const TOOL_KEYS: Record<string, string> = {
     list_branches_and_staff: 'assistant.tool.list_branches_and_staff',
     get_upcoming_load: 'assistant.tool.get_upcoming_load',
     get_lapsed_clients: 'assistant.tool.get_lapsed_clients',
+    find_clients: 'assistant.tool.find_clients',
+    list_services: 'assistant.tool.list_services',
+    find_free_slots: 'assistant.tool.find_free_slots',
+    propose_booking: 'assistant.tool.propose_booking',
 };
 const PLANS = new Set(['start', 'studio', 'salon', 'network']);
 
@@ -35,12 +42,25 @@ function storageKey(bizId: string | null) {
     return `kezek_assistant_chat:${bizId ?? 'none'}`;
 }
 
+/** The history the chat API takes: text only (cards are not part of the conversation the model sees). */
+const textOnly = (list: ChatMessage[]) => list.filter((m) => m.content.length > 0).map(({ role, content }) => ({ role, content }));
+
+function validDrafts(value: unknown): DraftCardState[] | undefined {
+    if (!Array.isArray(value)) return undefined;
+    const list = value.filter((d): d is DraftCardState => !!d && typeof d.id === 'string' && typeof d.expires_at === 'string'
+        && !!d.summary && typeof d.summary === 'object' && typeof d.status === 'string')
+        // A card left mid-confirm by a reload: the server knows the outcome; the person can press again safely.
+        .map((d) => (d.status === 'confirming' ? { ...d, status: 'proposed' as const } : d));
+    return list.length > 0 ? list : undefined;
+}
+
 function readStored(bizId: string | null): ChatMessage[] {
     try {
         const raw = window.sessionStorage.getItem(storageKey(bizId));
         const parsed = raw ? (JSON.parse(raw) as unknown) : [];
         return Array.isArray(parsed)
             ? parsed.filter((m): m is ChatMessage => !!m && (m.role === 'user' || m.role === 'assistant') && typeof m.content === 'string')
+                .map((m) => ({ role: m.role, content: m.content, ...(validDrafts(m.drafts) ? { drafts: validDrafts(m.drafts) } : {}) }))
             : [];
     } catch {
         return [];
@@ -59,6 +79,7 @@ export default function AssistantPageClient() {
     const [failure, setFailure] = useState<Failure | null>(null);
     const [exhausted, setExhausted] = useState<Exhausted | null>(null);
     const abortRef = useRef<AbortController | null>(null);
+    const inputRef = useRef<HTMLTextAreaElement | null>(null);
     const endRef = useRef<HTMLDivElement | null>(null);
 
     useEffect(() => { setMessages(readStored(bizId)); }, [bizId]);
@@ -105,12 +126,14 @@ export default function AssistantPageClient() {
         const controller = new AbortController();
         abortRef.current = controller;
         let answer = '';
+        let drafts: DraftCardState[] = [];
+        const current = (): ChatMessage => ({ role: 'assistant', content: answer, ...(drafts.length ? { drafts } : {}) });
         let failed: string | null = null;
         try {
             const response = await fetch('/api/dashboard/assistant/chat', {
                 method: 'POST',
                 headers: { 'Content-Type': 'application/json' },
-                body: JSON.stringify({ messages: sent.slice(-(ASSISTANT_LIMITS.maxHistoryMessages + 1)), locale }),
+                body: JSON.stringify({ messages: textOnly(sent).slice(-(ASSISTANT_LIMITS.maxHistoryMessages + 1)), locale }),
                 signal: controller.signal,
             });
             if (!response.ok || !response.body) {
@@ -138,7 +161,10 @@ export default function AssistantPageClient() {
                         if (frame.event === 'delta') {
                             answer += frame.data.text;
                             setStatus(null);
-                            setMessages([...sent, { role: 'assistant', content: answer }]);
+                            setMessages([...sent, current()]);
+                        } else if (frame.event === 'draft') {
+                            drafts = [...drafts, { id: frame.data.draft_id, expires_at: frame.data.expires_at, summary: frame.data.summary, status: 'proposed' }];
+                            setMessages([...sent, current()]);
                         } else if (frame.event === 'tool') {
                             setStatus(t(TOOL_KEYS[frame.data.name] ?? 'assistant.tool.other'));
                         } else if (frame.event === 'done') {
@@ -164,15 +190,68 @@ export default function AssistantPageClient() {
         }
         if (failed) {
             // A partial answer stays on screen; an empty one is taken back so a retry asks the same question again.
-            setMessages(answer ? [...sent, { role: 'assistant', content: answer }] : history);
-            setFailure({ message: failed, question: answer ? '' : text });
+            const kept = answer || drafts.length > 0;
+            setMessages(kept ? [...sent, current()] : history);
+            setFailure({ message: failed, question: kept ? '' : text });
             void loadQuota();
         }
     }, [busy, loadQuota, locale, t]);
 
+    /** Updates one draft card wherever it is in the conversation. */
+    const updateDraft = useCallback((id: string, change: Partial<DraftCardState>) => {
+        setMessages((list) => list.map((message) => (message.drafts?.some((d) => d.id === id)
+            ? { ...message, drafts: message.drafts.map((d) => (d.id === id ? { ...d, ...change } : d)) }
+            : message)));
+    }, []);
+
+    /** «Записать»: the only way a booking is made from the assistant (the server books with this person's session). */
+    const confirmDraft = useCallback(async (draft: DraftCardState, contact: { phone: string; surname: string } | null) => {
+        updateDraft(draft.id, { status: 'confirming', error: null });
+        try {
+            const response = await fetch(`/api/dashboard/assistant/drafts/${draft.id}/confirm`, {
+                method: 'POST',
+                headers: { 'Content-Type': 'application/json' },
+                body: JSON.stringify(contact ? { client_phone: contact.phone, ...(contact.surname ? { client_surname: contact.surname } : {}) } : {}),
+            });
+            const json = (await response.json().catch(() => null)) as { ok?: boolean; booking_id?: string; error?: string; message?: string } | null;
+            if (response.ok && json?.ok && typeof json.booking_id === 'string') {
+                updateDraft(draft.id, { status: 'confirmed', bookingId: json.booking_id });
+            } else if (json?.error === 'assistant_slot_taken') {
+                updateDraft(draft.id, { status: 'slot_taken' });
+            } else if (json?.error === 'assistant_draft_expired') {
+                updateDraft(draft.id, { status: 'expired' });
+            } else if (json?.error === 'assistant_draft_cancelled') {
+                updateDraft(draft.id, { status: 'cancelled' });
+            } else {
+                updateDraft(draft.id, { status: 'error', error: json?.message || t('assistant.draft.error') });
+            }
+        } catch {
+            updateDraft(draft.id, { status: 'error', error: t('assistant.draft.error') });
+        }
+    }, [t, updateDraft]);
+
+    /** «Изменить/Отмена»: the draft can no longer be booked; the person writes what to change. */
+    const cancelDraft = useCallback(async (draft: DraftCardState) => {
+        updateDraft(draft.id, { status: 'cancelled' });
+        inputRef.current?.focus();
+        try {
+            const response = await fetch(`/api/dashboard/assistant/drafts/${draft.id}/cancel`, { method: 'POST' });
+            const json = (await response.json().catch(() => null)) as { error?: string; details?: { booking_id?: string | null } } | null;
+            if (json?.error === 'assistant_draft_confirmed') updateDraft(draft.id, { status: 'confirmed', bookingId: json.details?.booking_id ?? null });
+        } catch {
+            // The draft expires by itself in 30 minutes; nothing else to do.
+        }
+    }, [updateDraft]);
+
+    /** «Спросить другое время»: the question goes into the input, the person sends it (a question counts). */
+    const askOther = useCallback((draft: DraftCardState) => {
+        setInput(fill(t('assistant.draft.askOtherQuestion'), { summary: formatDraftSummary(draft.summary, locale, t) }).slice(0, ASSISTANT_LIMITS.maxQuestionChars));
+        inputRef.current?.focus();
+    }, [locale, t]);
+
     const submit = (event: FormEvent) => {
         event.preventDefault();
-        void ask(input, messages.filter((m) => m.content.length > 0));
+        void ask(input, messages.filter((m) => m.content.length > 0 || m.drafts));
     };
 
     const clear = () => {
@@ -224,7 +303,7 @@ export default function AssistantPageClient() {
             {messages.length > 0 && (
                 <ol className="space-y-3" aria-live="polite" data-testid="assistant-messages">
                     {messages.map((message, index) => (
-                        (message.content || message.role === 'user') && (
+                        (message.content || message.role === 'user' || message.drafts) && (
                             <li
                                 key={index}
                                 className={message.role === 'user'
@@ -232,7 +311,11 @@ export default function AssistantPageClient() {
                                     : 'max-w-[95%] rounded-[var(--radius-card)] border border-[var(--border-subtle)] bg-[var(--surface-card)] px-4 py-3'}
                             >
                                 <p className="type-caption mb-1 text-[var(--text-secondary)]">{message.role === 'user' ? t('assistant.you') : t('assistant.bot')}</p>
-                                <p className="type-body whitespace-pre-wrap text-[var(--text-primary)]">{message.content}</p>
+                                {message.content && <p className="type-body whitespace-pre-wrap text-[var(--text-primary)]">{message.content}</p>}
+                                {message.drafts?.map((draft) => (
+                                    <AssistantDraftCard key={draft.id} draft={draft} onConfirm={(d, contact) => void confirmDraft(d, contact)}
+                                        onCancel={(d) => void cancelDraft(d)} onAskOther={askOther} />
+                                ))}
                             </li>
                         )
                     ))}
@@ -271,12 +354,13 @@ export default function AssistantPageClient() {
                     <label htmlFor="assistant-question" className="sr-only">{t('assistant.input.label')}</label>
                     <textarea
                         id="assistant-question"
+                        ref={inputRef}
                         value={input}
                         onChange={(event) => setInput(event.target.value)}
                         onKeyDown={(event) => {
                             if (event.key === 'Enter' && !event.shiftKey && !event.nativeEvent.isComposing) {
                                 event.preventDefault();
-                                if (!tooLong) void ask(input, messages.filter((m) => m.content.length > 0));
+                                if (!tooLong) void ask(input, messages.filter((m) => m.content.length > 0 || m.drafts));
                             }
                         }}
                         rows={3}

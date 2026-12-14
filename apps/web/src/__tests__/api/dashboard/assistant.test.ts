@@ -33,11 +33,11 @@ const USAGE = '00000000-0000-4000-8000-0000000000aa';
 const rpc = jest.fn();
 const stream = jest.fn();
 /** Copies of the requests as sent (the loop keeps appending to its own array). */
-const sent: Array<{ model: string; messages: Array<{ role: string; content: string }> }> = [];
+const sent: Array<{ model: string; messages: Array<{ role: string; content: string }>; tools?: Array<{ name: string }> }> = [];
 const ENV = { ...process.env };
 
 /** hang: the call streams its text and then waits until its abort signal fires; onStart runs when the call starts. */
-type Reply = { text?: string[]; stop?: string; error?: Error; tool?: string; hang?: boolean; onStart?: () => void };
+type Reply = { text?: string[]; stop?: string; error?: Error; tool?: string; input?: unknown; hang?: boolean; onStart?: () => void };
 
 function replies(list: Reply[]) {
     let index = 0;
@@ -64,7 +64,7 @@ function replies(list: Reply[]) {
                     stop_reason: reply.stop ?? (reply.tool ? 'tool_use' : 'end_turn'),
                     content: [
                         ...(reply.text ?? []).map((t) => ({ type: 'text', text: t })),
-                        ...(reply.tool ? [{ type: 'tool_use', id: 'tu1', name: reply.tool, input: { biz_id: 'other' } }] : []),
+                        ...(reply.tool ? [{ type: 'tool_use', id: 'tu1', name: reply.tool, input: reply.input ?? { biz_id: 'other' } }] : []),
                     ],
                     usage: { input_tokens: 1000, output_tokens: 100, cache_read_input_tokens: 500, cache_creation_input_tokens: 0 },
                 };
@@ -361,6 +361,52 @@ describe('POST /api/dashboard/assistant/chat', () => {
         const logged = logError.mock.calls.filter(([, message]: [string, string]) => message === 'Anthropic credits exhausted');
         expect(logged).toHaveLength(1);
         expect(logged[0][2]).toEqual({ bizId: 'biz-1', status: 400, requestId: 'req_credit', name: 'Error' });
+    });
+
+    test('v2: propose_booking stores a draft and the stream carries a draft event; the tools are offered with it', async () => {
+        const SVC = '55555555-5555-4555-8555-555555555551';
+        const STAFF = '66666666-6666-4666-8666-666666666661';
+        const BRANCH = '33333333-3333-4333-8333-333333333333';
+        const START = '2026-12-17T08:00:00Z';
+        const table = (rows: Array<Record<string, unknown>>) => ({ select: () => {
+            const query = { eq: () => query, in: () => query, order: () => query, limit: () => query,
+                then: (resolve: (v: unknown) => unknown) => Promise.resolve({ data: rows, error: null }).then(resolve) };
+            return query;
+        } });
+        const tables: Record<string, Array<Record<string, unknown>>> = {
+            services: [{ id: SVC, name_ru: 'Стрижка', name_ky: null, name_en: null, duration_min: 60, price_from: 800, price_to: 800, branch_id: BRANCH }],
+            staff: [{ id: STAFF, full_name: 'Азамат' }],
+            branches: [{ id: BRANCH, name: 'Центр' }],
+        };
+        getServiceClient.mockReturnValue({ rpc, from: jest.fn((name: string) => table(tables[name] ?? [])) });
+        const dbRpc = jest.fn(async () => ({ data: { slots: [{ staff_id: STAFF, branch_id: BRANCH, start_at: START, end_at: '2026-12-17T09:00:00Z' }], next_cursor: null }, error: null }));
+        getBizContextForManagers.mockResolvedValue({
+            supabase: { rpc: dbRpc }, userId: 'user-1', bizId: 'biz-1', business: { id: 'biz-1', name: 'Салон', tz: 'Asia/Bishkek' },
+        });
+        rpcAnswers({
+            assistant_reserve_question: { data: { allowed: true, usage_id: USAGE, used: 4, quota: 10, plan_code: 'start' } },
+            assistant_settle_question: { data: true },
+            assistant_create_booking_draft: { data: { id: 'draft-1', expires_at: '2026-12-17T03:30:00Z' } },
+        });
+        const now = jest.spyOn(Date, 'now').mockReturnValue(Date.parse('2026-12-14T03:00:00Z'));
+        try {
+            replies([
+                { tool: 'propose_booking', input: { new_client_name: 'Айгуль', service_ids: [SVC], staff_id: STAFF, branch_id: BRANCH, start_at: START } },
+                { text: ['Подготовил черновик — нажмите «Записать».'] },
+            ]);
+            const frames = await events(await chat({ messages: [{ role: 'user', content: 'Запиши Айгуль на стрижку' }], locale: 'ru' }));
+            expect(frames.map((f) => f.event)).toEqual(['tool', 'draft', 'delta', 'done']);
+            const draft = frames[1] as Extract<AssistantSseEvent, { event: 'draft' }>;
+            expect(draft.data).toMatchObject({ draft_id: 'draft-1', expires_at: '2026-12-17T03:30:00Z', summary: {
+                client: { name: 'Айгуль', new: true }, staff_name: 'Азамат', branch_name: 'Центр', start_at: START, price_from: 800,
+            } });
+            expect(rpc).toHaveBeenCalledWith('assistant_create_booking_draft', expect.objectContaining({ p_biz: 'biz-1', p_actor: 'user-1' }));
+            expect(sent[0]).toMatchObject({ tools: expect.arrayContaining([expect.objectContaining({ name: 'propose_booking' })]) });
+            // Nothing booked: only the human's confirm calls the booking command.
+            expect(rpc.mock.calls.some(([name]) => name === 'create_internal_booking_request')).toBe(false);
+        } finally {
+            now.mockRestore();
+        }
     });
 
     test('credit detection: billing type or the balance message on 400/402 only', () => {

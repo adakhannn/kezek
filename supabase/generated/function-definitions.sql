@@ -39,6 +39,35 @@ end;
 $function$
 ;
 
+-- signature: private.assistant_draft_guard(uuid,uuid)
+CREATE OR REPLACE FUNCTION private.assistant_draft_guard(p_biz uuid, p_actor uuid)
+ RETURNS void
+ LANGUAGE plpgsql
+ STABLE SECURITY DEFINER
+ SET search_path TO 'pg_catalog', 'public'
+AS $function$
+begin
+    if coalesce(nullif(current_setting('role', true), 'none'), session_user) not in ('service_role', 'postgres', 'supabase_admin')
+       or p_biz is null or p_actor is null or not coalesce(public.finance_can_manage_business(p_actor, p_biz), false) then
+        raise exception using errcode = '42501', message = 'ASSISTANT_FORBIDDEN';
+    end if;
+end;
+$function$
+;
+
+-- signature: private.assistant_draft_scrub(jsonb)
+CREATE OR REPLACE FUNCTION private.assistant_draft_scrub(p_payload jsonb)
+ RETURNS jsonb
+ LANGUAGE sql
+ IMMUTABLE
+ SET search_path TO 'pg_catalog'
+AS $function$
+    select case when jsonb_typeof(p_payload -> 'client') = 'object'
+                then jsonb_set(p_payload, '{client}', (p_payload -> 'client') - 'phone')
+                else p_payload end;
+$function$
+;
+
 -- signature: private.assistant_quota_state(uuid)
 CREATE OR REPLACE FUNCTION private.assistant_quota_state(p_biz uuid)
  RETURNS TABLE(plan_code text, status text, quota integer, used integer, month_start timestamp with time zone, resets_at timestamp with time zone, cost_cap bigint, spent bigint)
@@ -5628,6 +5657,153 @@ begin
         and b.created_at >= v_day_start) >= 50 then
     raise exception using errcode = 'P0001', message = 'GUEST_BUSINESS_DAILY_LIMIT';
   end if;
+end;
+$function$
+;
+
+-- signature: public.assistant_cancel_booking_draft(uuid,uuid,uuid)
+CREATE OR REPLACE FUNCTION public.assistant_cancel_booking_draft(p_id uuid, p_biz uuid, p_actor uuid)
+ RETURNS jsonb
+ LANGUAGE plpgsql
+ SECURITY DEFINER
+ SET search_path TO 'pg_catalog', 'public'
+AS $function$
+declare
+    v_row public.assistant_booking_drafts;
+begin
+    perform private.assistant_draft_guard(p_biz, p_actor);
+    if p_id is null then
+        raise exception using errcode = '22023', message = 'ASSISTANT_ARGUMENT_INVALID';
+    end if;
+    select * into v_row from public.assistant_booking_drafts
+     where id = p_id and biz_id = p_biz and actor_id = p_actor
+       for update;
+    if not found then
+        return jsonb_build_object('outcome', 'not_found');
+    end if;
+    if v_row.status = 'confirmed' then
+        return jsonb_build_object('outcome', 'confirmed', 'booking_id', v_row.booking_id);
+    end if;
+    if v_row.status = 'confirming' then
+        return jsonb_build_object('outcome', 'busy');
+    end if;
+    if v_row.status in ('cancelled', 'expired') then
+        return jsonb_build_object('outcome', v_row.status);
+    end if;
+    update public.assistant_booking_drafts
+       set status = 'cancelled', finished_at = now(), contact = null, payload = private.assistant_draft_scrub(payload)
+     where id = v_row.id;
+    return jsonb_build_object('outcome', 'cancelled');
+end;
+$function$
+;
+
+-- signature: public.assistant_claim_booking_draft(uuid,uuid,uuid,jsonb)
+CREATE OR REPLACE FUNCTION public.assistant_claim_booking_draft(p_id uuid, p_biz uuid, p_actor uuid, p_contact jsonb DEFAULT NULL::jsonb)
+ RETURNS jsonb
+ LANGUAGE plpgsql
+ SECURITY DEFINER
+ SET search_path TO 'pg_catalog', 'public'
+AS $function$
+declare
+    v_row public.assistant_booking_drafts;
+begin
+    perform private.assistant_draft_guard(p_biz, p_actor);
+    if p_id is null or (p_contact is not null and (jsonb_typeof(p_contact) <> 'object' or octet_length(p_contact::text) > 512)) then
+        raise exception using errcode = '22023', message = 'ASSISTANT_ARGUMENT_INVALID';
+    end if;
+    select * into v_row from public.assistant_booking_drafts
+     where id = p_id and biz_id = p_biz and actor_id = p_actor
+       for update;
+    if not found then
+        return jsonb_build_object('outcome', 'not_found');
+    end if;
+    if v_row.status = 'confirmed' then
+        return jsonb_build_object('outcome', 'confirmed', 'booking_id', v_row.booking_id);
+    end if;
+    if v_row.status = 'cancelled' then
+        return jsonb_build_object('outcome', 'cancelled');
+    end if;
+    if v_row.status = 'confirming' then
+        if v_row.claimed_at > now() - interval '60 seconds' then
+            return jsonb_build_object('outcome', 'busy');
+        end if;
+        -- A confirm that died with an unknown outcome: the same request again (the booking command is idempotent).
+        update public.assistant_booking_drafts set claimed_at = now() where id = v_row.id;
+        return jsonb_build_object('outcome', 'claimed', 'payload', v_row.payload, 'contact', v_row.contact, 'retry', true);
+    end if;
+    if v_row.status = 'expired' or v_row.expires_at <= now() then
+        update public.assistant_booking_drafts
+           set status = 'expired', finished_at = coalesce(finished_at, now()), contact = null,
+               payload = private.assistant_draft_scrub(payload)
+         where id = v_row.id;
+        return jsonb_build_object('outcome', 'expired');
+    end if;
+    update public.assistant_booking_drafts
+       set status = 'confirming', claimed_at = now(), contact = p_contact
+     where id = v_row.id;
+    return jsonb_build_object('outcome', 'claimed', 'payload', v_row.payload, 'contact', p_contact, 'retry', false);
+end;
+$function$
+;
+
+-- signature: public.assistant_create_booking_draft(uuid,uuid,jsonb,jsonb)
+CREATE OR REPLACE FUNCTION public.assistant_create_booking_draft(p_biz uuid, p_actor uuid, p_payload jsonb, p_summary jsonb)
+ RETURNS jsonb
+ LANGUAGE plpgsql
+ SECURITY DEFINER
+ SET search_path TO 'pg_catalog', 'public'
+AS $function$
+declare
+    v_row public.assistant_booking_drafts;
+begin
+    perform private.assistant_draft_guard(p_biz, p_actor);
+    if p_payload is null or jsonb_typeof(p_payload) <> 'object' or octet_length(p_payload::text) > 8192
+       or p_summary is null or jsonb_typeof(p_summary) <> 'object' or octet_length(p_summary::text) > 8192 then
+        raise exception using errcode = '22023', message = 'ASSISTANT_ARGUMENT_INVALID';
+    end if;
+    -- Lazy sweep of this business, as the stale reserves of assistant_reserve_question.
+    update public.assistant_booking_drafts
+       set status = 'expired', finished_at = now(), contact = null, payload = private.assistant_draft_scrub(payload)
+     where biz_id = p_biz and status = 'proposed' and expires_at <= now();
+    delete from public.assistant_booking_drafts
+     where biz_id = p_biz and status in ('confirmed', 'cancelled', 'expired') and created_at < now() - interval '30 days';
+
+    insert into public.assistant_booking_drafts (biz_id, actor_id, payload, summary)
+    values (p_biz, p_actor, p_payload, p_summary)
+    returning * into v_row;
+    return jsonb_build_object('id', v_row.id, 'expires_at', v_row.expires_at);
+end;
+$function$
+;
+
+-- signature: public.assistant_finish_booking_draft(uuid,uuid,uuid,uuid)
+CREATE OR REPLACE FUNCTION public.assistant_finish_booking_draft(p_id uuid, p_biz uuid, p_actor uuid, p_booking_id uuid)
+ RETURNS jsonb
+ LANGUAGE plpgsql
+ SECURITY DEFINER
+ SET search_path TO 'pg_catalog', 'public'
+AS $function$
+declare
+    v_count integer;
+begin
+    perform private.assistant_draft_guard(p_biz, p_actor);
+    if p_id is null then
+        raise exception using errcode = '22023', message = 'ASSISTANT_ARGUMENT_INVALID';
+    end if;
+    if p_booking_id is not null then
+        update public.assistant_booking_drafts
+           set status = 'confirmed', booking_id = p_booking_id, finished_at = now(), contact = null,
+               payload = private.assistant_draft_scrub(payload)
+         where id = p_id and biz_id = p_biz and actor_id = p_actor and status = 'confirming';
+    else
+        update public.assistant_booking_drafts
+           set status = 'proposed', claimed_at = null, contact = null
+         where id = p_id and biz_id = p_biz and actor_id = p_actor and status = 'confirming';
+    end if;
+    get diagnostics v_count = row_count;
+    return jsonb_build_object('outcome', case when v_count = 1 then (case when p_booking_id is null then 'released' else 'confirmed' end)
+                                              else 'not_claimed' end);
 end;
 $function$
 ;

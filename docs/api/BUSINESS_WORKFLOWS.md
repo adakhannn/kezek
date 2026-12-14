@@ -182,18 +182,47 @@ Limiter normal/critical означает вызванный preset. С 2026-11-1
 
 <!-- api-contract: POST /api/dashboard/assistant/chat -->
 
-Один вопрос «Помощнику»; ответ — поток server-sent events. Модель Anthropic (`ASSISTANT_MODEL`, по умолчанию `claude-opus-5-5`) вызывает только инструменты чтения этого бизнеса ([ASSISTANT](../assistant/ASSISTANT.md#инструменты)); бизнес и пользователь берутся из контекста, модель их не передаёт.
+Один вопрос «Помощнику»; ответ — поток server-sent events. Модель Anthropic (`ASSISTANT_MODEL`, по умолчанию `claude-opus-5-5`) вызывает только инструменты чтения этого бизнеса ([ASSISTANT](../assistant/ASSISTANT.md#инструменты)) и с v2 может сохранить черновик записи (`propose_booking`) — запись создаёт только человек через `POST …/drafts/[id]/confirm`; бизнес и пользователь берутся из контекста, модель их не передаёт.
 
 | Часть | Контракт |
 | --- | --- |
 | Доступ | Как у quota. Перед всем остальным — выключатель развёртывания: `ASSISTANT_ENABLED !== 'true'` или нет `ANTHROPIC_API_KEY` → 503 `assistant_unavailable` (в Sentry не попадает) |
 | Тело | `{ messages: [{ role: 'user' \| 'assistant', content }], locale? }`; последний элемент — вопрос (`user`, после trim 1..1000 символов). Сервер берёт не больше 12 предыдущих сообщений, каждое обрезает до 2000 символов, историю начинает с `user`. `locale` (`ru`/`ky`/`en`) — язык ответа, по умолчанию язык запроса. Роль `system` от клиента — 400 |
 | Лимиты | 5 вопросов в минуту на пользователя и бизнес (Redis, `checkVerifiedPrincipalRateLimit`) → 429 `assistant_rate_limited`, `details.retryAfter`; limiter недоступен → 503. Месячная квота тарифа (старт 10, студия 100, салон 300, сеть 1000; до запуска тарифов 50; пробный период — меньшее из тарифа и 50): `assistant_reserve_question` резервирует вопрос под advisory lock бизнеса; плюс месячный потолок расходов на модель ($2 / $15 / $40 / $120, до запуска и в пробный период $7; считаются `answered` и `failed`). Исчерпана квота или достигнут потолок → 429 `assistant_quota_exhausted`, `details: { reason, used, quota, plan_code, required_plan }` (`reason` — `quota` или `cost_cap`; `required_plan` — следующий тариф с большей квотой или потолком, у пробного — его тариф, до запуска и на «Сети» — `null`) |
-| Успех | 200 `text/event-stream`, `Cache-Control: no-cache, no-transform`, `X-Accel-Buffering: no`. События `event: <name>\ndata: <json>\n\n`: `delta` `{ text }` — кусок ответа; `tool` `{ name }` — помощник читает данные (`get_report`, `list_branches_and_staff`, `get_upcoming_load`, `get_lapsed_clients`; не больше 4 за шаг, 40 000 символов данных на вопрос); `done` `{ used, quota }` — счётчик после этого вопроса; `error` `{ code, message }` — `assistant_failed` (модель ничего не выдала, вопрос не засчитан) или `assistant_interrupted` (вызов модели уже был, вопрос засчитан). Отказ модели и ответ, упёршийся в границы (6 раундов инструментов, 8192 токена, 150 с без новых инструментов, жёсткий обрыв в 240 с), приходят текстом с пометкой «слишком широкий вопрос» и `done` и засчитываются. Поток, закончившийся без `done`/`error`, клиент показывает как прерванный |
+| Успех | 200 `text/event-stream`, `Cache-Control: no-cache, no-transform`, `X-Accel-Buffering: no`. События `event: <name>\ndata: <json>\n\n`: `delta` `{ text }` — кусок ответа; `tool` `{ name }` — помощник читает данные (`get_report`, `list_branches_and_staff`, `get_upcoming_load`, `get_lapsed_clients`, `find_clients`, `list_services`, `find_free_slots`, `propose_booking`; не больше 4 за шаг, 40 000 символов данных на вопрос); `draft` `{ draft_id, expires_at, summary }` — черновик записи для карточки (`summary`: `client { name, new }`, `services [{ name, duration_min }]`, `staff_name`, `branch_name`, `start_at`, `end_at`, `tz`, `price_from`, `price_to`, `currency`; не больше 3 на вопрос), запись ещё не создана; `done` `{ used, quota }` — счётчик после этого вопроса; `error` `{ code, message }` — `assistant_failed` (модель ничего не выдала, вопрос не засчитан) или `assistant_interrupted` (вызов модели уже был, вопрос засчитан). Отказ модели и ответ, упёршийся в границы (6 раундов инструментов, 8192 токена, 150 с без новых инструментов, жёсткий обрыв в 240 с), приходят текстом с пометкой «слишком широкий вопрос» и `done` и засчитываются. Поток, закончившийся без `done`/`error`, клиент показывает как прерванный |
 | Учёт | Вопрос закрывается один раз (`assistant_settle_question`) до завершения функции: `answered` (токены, кэш, стоимость в micro-USD, раунды, модель), как только хоть один вызов модели завершился или что-то выдал — в том числе при обрыве клиентом, ошибке или дедлайне; `failed` — ошибка до любого результата модели, `max_tokens` без видимого текста и раундов, исключение до начала потока (квоту не тратит, расход учитывается в потолке). Брошенный резерв через 10 минут становится `failed` при следующем резервировании. Текст вопросов и ответов не хранится |
 | Ошибки до потока | JSON `{ ok: false, error, message, details }`: 400 `validation`; 401; 403 (в т.ч. SQL `ASSISTANT_FORBIDDEN`); 429 как выше; 503 `assistant_unavailable`, проверка роли, limiter или резерв недоступны |
 
 Источники: [routes](../../apps/web/src/app/api/dashboard/assistant), [HTTP](../../apps/web/src/lib/assistant/assistantHttpService.ts), [цикл](../../apps/web/src/lib/assistant/assistantChatService.ts), [инструменты](../../apps/web/src/lib/assistant/assistantTools.ts), [SQL](../../supabase/migrations/20261230090000_assistant_quota.sql), [изолированный тест](../../scripts/test-assistant-quota-isolated.cjs).
+
+### POST `/api/dashboard/assistant/drafts/[id]/confirm`
+
+<!-- api-contract: POST /api/dashboard/assistant/drafts/[id]/confirm -->
+
+«Записать» на карточке черновика «Помощника» v2 ([ASSISTANT](../assistant/ASSISTANT.md#v2-запись-клиента-из-чата-31-декабря-2026)): единственный путь, которым из помощника появляется запись. Модель этот маршрут не вызывает.
+
+| Поле | Значение |
+| --- | --- |
+| Доступ | Как у quota (`getBizContextForManagers`, владелец / админ / менеджер); выключенный помощник — 503 `assistant_unavailable`. SQL `assistant_claim_booking_draft` (только service role) проверяет роль ещё раз; черновик другого бизнеса или другого человека — 404 `assistant_draft_not_found` |
+| Тело | `{ client_phone?, client_surname? }` (strict). Телефон нужен только для нового клиента (карточка спрашивает его у человека, в модель он не уходит); нормализуется в E.164 (`0555…` → `+996555…`), плохой — 400 `assistant_phone_invalid`; фамилия до 60 символов |
+| Лимиты | 20 запросов в минуту на человека в бизнесе (общий с cancel) → 429 `rate_limit`, `details.retryAfter`; limiter недоступен → 503. Квоту вопросов не тратит |
+| Запись | Черновик захватывается один раз (под блокировкой строки, `proposed` → `confirming`), затем `createInternalBookingRequest` с service client, актором — этим человеком и ключом идемпотентности = id черновика: та же команда, что `POST /api/bookings/internal` (слот, рабочие часы, филиал, тариф, уведомления, `created_via = 'staff'`) |
+| Успех | 200 `{ ok: true, booking_id, already_confirmed }`; повторное подтверждение — тот же `booking_id` и `already_confirmed: true`, вторая запись не создаётся |
+| Ошибки | 400 `assistant_phone_required` (новый клиент без телефона; черновик освобождается), 400 `validation`; 401; 403; 404 `assistant_draft_not_found`; 409 `assistant_draft_busy` (подтверждение уже идёт), 409 `assistant_draft_cancelled`, 409 `assistant_slot_taken` (время заняли — черновик снова `proposed`); 410 `assistant_draft_expired` (старше 30 минут); прочие отказы команды записи — её ответ как есть (черновик освобождается); 503 — исход неизвестен, черновик остаётся захваченным, повтор через 60 с повторяет тот же идемпотентный запрос |
+
+### POST `/api/dashboard/assistant/drafts/[id]/cancel`
+
+<!-- api-contract: POST /api/dashboard/assistant/drafts/[id]/cancel -->
+
+«Изменить/Отмена» на карточке черновика: черновик больше нельзя подтвердить, человек пишет помощнику, что изменить.
+
+| Поле | Значение |
+| --- | --- |
+| Доступ и лимиты | Как у confirm; тела нет |
+| Успех | 200 `{ ok: true, status }`: `cancelled` или `expired` (уже истёк) |
+| Ошибки | 401; 403; 404 `assistant_draft_not_found`; 409 `assistant_draft_confirmed` с `details.booking_id` (уже записан — отменять запись нужно в кабинете), 409 `assistant_draft_busy`; 429; 503 |
+
+Источники: [routes](../../apps/web/src/app/api/dashboard/assistant/drafts), [HTTP](../../apps/web/src/lib/assistant/assistantDraftHttp.ts), [service](../../apps/web/src/lib/assistant/assistantDraftService.ts), [SQL](../../supabase/migrations/20261231090000_assistant_booking_drafts.sql), [изолированный тест](../../scripts/test-assistant-booking-drafts-isolated.cjs).
 
 ### GET `/api/dashboard/analytics/overview`
 

@@ -2,11 +2,11 @@
 
 Статус: автоматически построенная карта исходников. Генератор читает TypeScript AST и локальные re-export; приложение и handlers не выполняются.
 
-В текущем дереве: **329 route-файлов, 396 явных METHOD/path**. Автоматические HEAD/OPTIONS framework не добавляются; middleware, rewrites и доступность deployment этой картой не проверяются.
+В текущем дереве: **331 route-файлов, 398 явных METHOD/path**. Автоматические HEAD/OPTIONS framework не добавляются; middleware, rewrites и доступность deployment этой картой не проверяются.
 
 Для каждой пары есть один api-contract marker в тематическом справочнике. Это контроль полноты навигации; факты контракта сверены чтением исходников, runtime NOT_RUN.
 
-Контрольная сумма 852 исходных файлов (routes и явно связанные из справочников TS/JS/SQL/config): `3da08f8994f9ed9c4738f34007f3ac77bfae9a20533af72d4fe76d1aa6ffdde7`. Изменение этих файлов требует повторной сверки затронутого описания перед обновлением каталога. Транзитивные зависимости без прямой ссылки этим fingerprint не охвачены.
+Контрольная сумма 857 исходных файлов (routes и явно связанные из справочников TS/JS/SQL/config): `7a2fd8c6488ab9faa128d2e9a6689e27ccb9286a4f89a5d2fcee611e107551e4`. Изменение этих файлов требует повторной сверки затронутого описания перед обновлением каталога. Транзитивные зависимости без прямой ссылки этим fingerprint не охвачены.
 
 [Руководство API](../../API_DOCUMENTATION.md) объясняет границы контрактов. Колонка «Делегирование» содержит вызванные из route функции с префиксом run и re-export; это указатель чтения, не полный граф вызовов или доказательство авторизации.
 
@@ -157,6 +157,8 @@
 | `/api/dashboard/analytics/load` | GET | [route](../../apps/web/src/app/api/dashboard/analytics/load/route.ts) | [runDashboardAnalyticsLoadHttp](../../apps/web/src/lib/dashboardAnalyticsHttpService.ts) | [справочник](BUSINESS_WORKFLOWS.md) |
 | `/api/dashboard/analytics/overview` | GET | [route](../../apps/web/src/app/api/dashboard/analytics/overview/route.ts) | [runDashboardAnalyticsOverviewHttp](../../apps/web/src/lib/dashboardAnalyticsHttpService.ts) | [справочник](BUSINESS_WORKFLOWS.md) |
 | `/api/dashboard/assistant/chat` | POST | [route](../../apps/web/src/app/api/dashboard/assistant/chat/route.ts) | [runAssistantChatHttp](../../apps/web/src/lib/assistant/assistantHttpService.ts) | [справочник](BUSINESS_WORKFLOWS.md) |
+| `/api/dashboard/assistant/drafts/[id]/cancel` | POST | [route](../../apps/web/src/app/api/dashboard/assistant/drafts/[id]/cancel/route.ts) | [runAssistantDraftCancelHttp](../../apps/web/src/lib/assistant/assistantDraftHttp.ts) | [справочник](BUSINESS_WORKFLOWS.md) |
+| `/api/dashboard/assistant/drafts/[id]/confirm` | POST | [route](../../apps/web/src/app/api/dashboard/assistant/drafts/[id]/confirm/route.ts) | [runAssistantDraftConfirmHttp](../../apps/web/src/lib/assistant/assistantDraftHttp.ts) | [справочник](BUSINESS_WORKFLOWS.md) |
 | `/api/dashboard/assistant/quota` | GET | [route](../../apps/web/src/app/api/dashboard/assistant/quota/route.ts) | [runAssistantQuotaHttp](../../apps/web/src/lib/assistant/assistantHttpService.ts) | [справочник](BUSINESS_WORKFLOWS.md) |
 | `/api/dashboard/billing/accept-offer` | POST | [route](../../apps/web/src/app/api/dashboard/billing/accept-offer/route.ts) | [runBillingAcceptOfferHttp](../../apps/web/src/lib/billing/billingDashboardHttpService.ts) | [справочник](BUSINESS_WORKFLOWS.md) |
 | `/api/dashboard/billing/buyer` | POST | [route](../../apps/web/src/app/api/dashboard/billing/buyer/route.ts) | [runBillingBuyerHttp](../../apps/web/src/lib/billing/billingDashboardHttpService.ts) | [справочник](BUSINESS_WORKFLOWS.md) |

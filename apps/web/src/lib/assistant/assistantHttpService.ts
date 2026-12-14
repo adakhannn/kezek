@@ -5,6 +5,7 @@ import { z } from 'zod';
 import { serverCommonRu } from '@/app/_components/i18n/dictionaries/serverCommon.ru';
 import { accessCheckUnavailableResponse } from '@/lib/adminHttpAccess';
 import { createErrorResponse, createSuccessResponse, featureDisabledResponse } from '@/lib/apiErrorHandler';
+import type { DraftEvent } from '@/lib/assistant/assistantBookingEngine';
 import { ASSISTANT_DEADLINE_MS, AssistantLoopError, questionCounts, runAssistantLoop, type LoopOutcome } from '@/lib/assistant/assistantChatService';
 import { createAssistantClient } from '@/lib/assistant/assistantClient';
 import { ASSISTANT_LIMITS, assistantEnabled, assistantModel } from '@/lib/assistant/assistantConfig';
@@ -12,7 +13,7 @@ import { assistantText, serverAssistantRu as M } from '@/lib/assistant/assistant
 import { assistantContextMessage } from '@/lib/assistant/assistantPrompt';
 import { readAssistantQuota, reserveAssistantQuestion, settleAssistantQuestion } from '@/lib/assistant/assistantQuotaService';
 import { sseFrame, type AssistantSseEvent } from '@/lib/assistant/assistantSse';
-import { executeAssistantTool, type ToolContext } from '@/lib/assistant/assistantTools';
+import { assistantToolsFor, executeAssistantTool, type ToolContext } from '@/lib/assistant/assistantTools';
 import { getBizContextForManagers } from '@/lib/authBiz';
 import { BizAccessError } from '@/lib/authDiagnostics';
 import { readPlanAccess } from '@/lib/billing/planAccess';
@@ -32,6 +33,14 @@ import { getServiceClient } from '@/lib/supabaseService';
  */
 
 export const ASSISTANT_CHAT_ROUTE = '/api/dashboard/assistant/chat';
+
+/**
+ * Whether the people who may use the assistant may also book (propose_booking is offered only then). The assistant's
+ * roles are owner, admin and manager (finance_can_manage_business); the dashboard booking command admits exactly them
+ * too (_internal_booking_actor_allowed starts with finance_can_manage_business), so today every assistant user may book.
+ * If the two rules ever diverge, this becomes a per-person check.
+ */
+const ASSISTANT_CAN_BOOK = true;
 const PRINCIPAL_LIMIT = { maxRequests: ASSISTANT_LIMITS.questionsPerMinute, windowMs: 60_000 };
 
 type ManagerContext = Awaited<ReturnType<typeof getBizContextForManagers>>;
@@ -209,6 +218,7 @@ export async function runAssistantChatHttp(req: Request): Promise<Response> {
 
     // From here on the question is reserved: whatever throws before the stream starts settles it as failed.
     let locale: ReportsLocale;
+    let emitDraft: (draft: DraftEvent) => void = () => undefined;
     let tz: string;
     let today: string;
     let toolContext: ToolContext;
@@ -222,7 +232,11 @@ export async function runAssistantChatHttp(req: Request): Promise<Response> {
             today = businessToday(tz);
         }
         const planAccess = await readPlanAccess(ctx.admin, bizId);
-        toolContext = { admin: ctx.admin, supabase: ctx.manager.supabase, bizId, userId, locale, planAccess, today };
+        toolContext = {
+            admin: ctx.admin, supabase: ctx.manager.supabase, bizId, userId, locale, planAccess, today,
+            // v2 booking tools: per-question state; drafts reach the page as 'draft' events (set once the stream starts).
+            booking: { tz, clientRefs: new Map(), drafts: { count: 0 }, onDraft: (draft) => emitDraft(draft) },
+        };
     } catch (error) {
         await settle('failed', 'setup_failed', emptyOutcome(model));
         throw error;
@@ -244,6 +258,7 @@ export async function runAssistantChatHttp(req: Request): Promise<Response> {
             const emit = (frame: AssistantSseEvent) => {
                 try { controller.enqueue(encoder.encode(sseFrame(frame))); } catch { /* the client went away */ }
             };
+            emitDraft = (draft) => emit({ event: 'draft', data: draft });
             const note = (outcome: LoopOutcome, key: 'server.assistant.stream.refused' | 'server.assistant.stream.tooBroad') =>
                 emit({ event: 'delta', data: { text: (outcome.textSent ? '\n\n' : '') + assistantText(locale, key) } });
             try {
@@ -256,6 +271,7 @@ export async function runAssistantChatHttp(req: Request): Promise<Response> {
                         messages: conversation.messages,
                         context: assistantContextMessage({ today, tz, businessName: ctx.manager.business?.name ?? null, locale }),
                         executeTool: (name, input) => executeAssistantTool(toolContext, name, input),
+                        tools: assistantToolsFor(ASSISTANT_CAN_BOOK),
                         emit,
                         signal,
                     });

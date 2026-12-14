@@ -500,6 +500,7 @@ jobs:
           - test-business-reports-isolated.cjs
           - test-admin-launch-isolated.cjs
           - test-assistant-quota-isolated.cjs
+          - test-assistant-booking-drafts-isolated.cjs
     steps:
       - name: Checkout
         uses: actions/checkout@v4

@@ -135,6 +135,8 @@ export async function runAssistantLoop(params: {
     /** Per-question context (today, business, answer language). */
     context: string;
     executeTool: (name: string, input: unknown) => Promise<ToolResult>;
+    /** The tools offered (default: all; assistantToolsFor drops propose_booking for a person who may not book). */
+    tools?: typeof ASSISTANT_TOOLS;
     emit: (frame: AssistantSseEvent) => void;
     /** Client abort and the hard deadline, combined by the caller; passed to every SDK call. */
     signal?: AbortSignal;
@@ -172,7 +174,7 @@ export async function runAssistantLoop(params: {
                 model: params.model,
                 max_tokens: ASSISTANT_LIMITS.maxTokens,
                 system: [{ type: 'text', text: ASSISTANT_SYSTEM_PROMPT, cache_control: { type: 'ephemeral' } }],
-                tools: ASSISTANT_TOOLS,
+                tools: params.tools ?? ASSISTANT_TOOLS,
                 tool_choice: toolsAllowed ? { type: 'auto' } : { type: 'none' },
                 thinking: { type: 'adaptive' },
                 output_config: { effort: 'medium' },

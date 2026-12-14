@@ -343,6 +343,86 @@ export type Database = {
                     }
                 ];
             };
+            "assistant_booking_drafts": {
+                Row: {
+                    "actor_id": string;
+                    "biz_id": string;
+                    "booking_id": string | null;
+                    "claimed_at": string | null;
+                    "contact": Json | null;
+                    "created_at": string;
+                    "expires_at": string;
+                    "finished_at": string | null;
+                    "id": string;
+                    "payload": NonNullable<Json>;
+                    "status": string;
+                    "summary": NonNullable<Json>;
+                };
+                ComputedFields: never;
+                Insert: {
+                    "actor_id": string;
+                    "biz_id": string;
+                    "booking_id"?: string | null;
+                    "claimed_at"?: string | null;
+                    "contact"?: Json | null;
+                    "created_at"?: string;
+                    "expires_at"?: string;
+                    "finished_at"?: string | null;
+                    "id"?: string;
+                    "payload": NonNullable<Json>;
+                    "status"?: string;
+                    "summary": NonNullable<Json>;
+                };
+                Update: {
+                    "actor_id"?: string;
+                    "biz_id"?: string;
+                    "booking_id"?: string | null;
+                    "claimed_at"?: string | null;
+                    "contact"?: Json | null;
+                    "created_at"?: string;
+                    "expires_at"?: string;
+                    "finished_at"?: string | null;
+                    "id"?: string;
+                    "payload"?: NonNullable<Json>;
+                    "status"?: string;
+                    "summary"?: NonNullable<Json>;
+                };
+                Relationships: [
+                    {
+                        foreignKeyName: "assistant_booking_drafts_actor_id_fkey";
+                        columns: [
+                            "actor_id"
+                        ];
+                        isOneToOne: false;
+                        referencedRelation: "auth_users_view";
+                        referencedColumns: [
+                            "id"
+                        ];
+                    },
+                    {
+                        foreignKeyName: "assistant_booking_drafts_biz_id_fkey";
+                        columns: [
+                            "biz_id"
+                        ];
+                        isOneToOne: false;
+                        referencedRelation: "businesses";
+                        referencedColumns: [
+                            "id"
+                        ];
+                    },
+                    {
+                        foreignKeyName: "assistant_booking_drafts_booking_id_fkey";
+                        columns: [
+                            "booking_id"
+                        ];
+                        isOneToOne: false;
+                        referencedRelation: "bookings";
+                        referencedColumns: [
+                            "id"
+                        ];
+                    }
+                ];
+            };
             "assistant_usage": {
                 Row: {
                     "actor_id": string;
@@ -8199,6 +8279,41 @@ export type Database = {
                     "p_phone": string;
                 };
                 Returns: undefined;
+            };
+            "assistant_cancel_booking_draft": {
+                Args: {
+                    "p_actor": string;
+                    "p_biz": string;
+                    "p_id": string;
+                };
+                Returns: Json;
+            };
+            "assistant_claim_booking_draft": {
+                Args: {
+                    "p_actor": string;
+                    "p_biz": string;
+                    "p_contact"?: Json;
+                    "p_id": string;
+                };
+                Returns: Json;
+            };
+            "assistant_create_booking_draft": {
+                Args: {
+                    "p_actor": string;
+                    "p_biz": string;
+                    "p_payload": Json;
+                    "p_summary": Json;
+                };
+                Returns: Json;
+            };
+            "assistant_finish_booking_draft": {
+                Args: {
+                    "p_actor": string;
+                    "p_biz": string;
+                    "p_booking_id": string;
+                    "p_id": string;
+                };
+                Returns: Json;
             };
             "assistant_lapsed_clients": {
                 Args: {
