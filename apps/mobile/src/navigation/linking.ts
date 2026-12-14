@@ -80,6 +80,14 @@ export const linking: LinkingOptions<RootStackParamList> = {
                     bizId: (bizId: string) => bizId,
                 },
             },
+            // The weekly owner digest push ({ type: 'weekly_digest', bizId }): «Итоги недели» of that business; the screen
+            // and its API check that the viewer manages it.
+            ManageWeeklyDigest: {
+                path: 'weekly-digest/:bizId',
+                parse: {
+                    bizId: (bizId: string) => bizId,
+                },
+            },
             // A review request (push { type: 'review_request', token } or the /r/<token> link of an
             // e-mail or message): the anonymous review screen. kezek://review/<token> is the same.
             // Day-off pushes ({ type: 'day_off', event, bizId, staffId }, day-off CONTRACT §5): the master's

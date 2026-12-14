@@ -124,6 +124,8 @@ const usage = (b, status, at = 'now()') => `insert into public.assistant_usage(b
             'private.report_client_keys(uuid)',
         ].map(liveFunctionSql).join('\n'));
         await sql(read('20261230090000_assistant_quota.sql'));
+        // 20261231120000 (weekly digest) recreates assistant_lapsed_clients with the surname initial: the live one.
+        await sql(liveFunctionSql('public.assistant_lapsed_clients(uuid,uuid,integer,integer)'));
 
         // ---------------------------------------------------------------- fixture
         await sql(`${Object.entries(biz).map(([key, value]) => `insert into public.businesses values ('${value}', '${owners[key]}', '${key === 'utc' ? 'UTC' : TZ}', 'Salon ${key}');`).join('\n')}
@@ -353,7 +355,8 @@ const usage = (b, status, at = 'now()') => `insert into public.assistant_usage(b
         for (const c of lapsed.clients) assert.match(c.ref, /^c_[0-9a-f]{10}$/);
         const text = JSON.stringify(lapsed);
         assert.ok(!/996|0555|0700|Секретова|Телефонов|a:|p:/.test(text), `no phone, surname or raw card key: ${text}`);
-        assert.deepEqual(Object.keys(lapsed.clients[0]).sort(), ['daysSinceLastVisit', 'firstName', 'lastVisit', 'ref', 'spent', 'visits']);
+        assert.deepEqual(Object.keys(lapsed.clients[0]).sort(), ['daysSinceLastVisit', 'firstName', 'lastInitial', 'lastVisit', 'ref', 'spent', 'visits']);
+        assert.deepEqual(lapsed.clients.map((c) => c.lastInitial), ['С', null, 'Т'], 'the surname initial only, none without a first name');
         const narrow = await json(`select public.assistant_lapsed_clients('${biz.data}', '${owners.data}', 60, 1)`);
         assert.deepEqual([narrow.total, narrow.clients.length, narrow.clients[0].firstName], [1, 1, 'Гость'], 'min days and limit');
         await fails(`set role service_role; select public.assistant_lapsed_clients('${biz.data}', '${owners.data}', 29, 5);`, /ASSISTANT_ARGUMENT_INVALID/);

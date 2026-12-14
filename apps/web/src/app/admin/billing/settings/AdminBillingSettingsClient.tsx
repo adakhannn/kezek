@@ -50,6 +50,8 @@ const AI_SETTINGS = [
     { key: 'assistant_trial_cost_cap_micro_usd', kind: 'cap', label: 'adminBilling.ai.assistantTrialCap' },
     { key: 'client_assistant_prelaunch_cost_cap_micro_usd', kind: 'cap', label: 'adminBilling.ai.clientPrelaunchCap' },
     { key: 'client_assistant_trial_cost_cap_micro_usd', kind: 'cap', label: 'adminBilling.ai.clientTrialCap' },
+    // The global monthly bound of the weekly digest's AI tips (20261231120000, docs/digest/WEEKLY_DIGEST.md).
+    { key: 'weekly_digest_monthly_cost_cap_micro_usd', kind: 'cap', label: 'adminBilling.ai.weeklyDigestCap' },
 ] as const;
 type AiSettingKey = typeof AI_SETTINGS[number]['key'];
 

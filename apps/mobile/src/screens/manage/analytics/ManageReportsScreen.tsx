@@ -39,6 +39,7 @@ import {
     type ReportsPreset,
     type ReportsResponse,
 } from './reportsData';
+import { WeeklyDigestCard } from './WeeklyDigestCard';
 
 const PRESET_LABEL: Record<ReportsPreset, MobileI18nKey> = {
     '7': 'reports.preset.7',
@@ -202,6 +203,7 @@ export default function ManageReportsScreen() {
 
     return (
         <Screen refreshing={refreshing} onRefresh={onRefresh} testID="manage-reports-screen">
+            <WeeklyDigestCard bizId={params.bizId} enabled={business.ready} onOpen={() => navigation.navigate('ManageWeeklyDigest', routeParams)} />
             <Section gap={space.md}>
                 <ChipGroup
                     options={REPORT_PRESETS.map((key) => ({ key, label: t(PRESET_LABEL[key]) }))}

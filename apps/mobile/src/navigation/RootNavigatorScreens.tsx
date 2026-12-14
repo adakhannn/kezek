@@ -42,6 +42,7 @@ import QueueLinkScreen from '../screens/queue/QueueLinkScreen';
 import ReviewRequestScreen from '../screens/reviewRequest/ReviewRequestScreen';
 import ReturnReminderScreen from '../screens/returnReminder/ReturnReminderScreen';
 import ManageReportsScreen from '../screens/manage/analytics/ManageReportsScreen';
+import ManageWeeklyDigestScreen from '../screens/manage/analytics/ManageWeeklyDigestScreen';
 import ManageBillingChooseScreen from '../screens/manage/billing/ManageBillingChooseScreen';
 import ManageBillingInvoiceScreen from '../screens/manage/billing/ManageBillingInvoiceScreen';
 import ManageBillingInvoicesScreen from '../screens/manage/billing/ManageBillingInvoicesScreen';
@@ -203,6 +204,8 @@ const MANAGE_OPS_SCREENS = [
     { name: 'ManageClients', component: withSessionGate(ManageClientsScreen, 'workspace'), title: 'clientCard.menu' },
     { name: 'ManageClientCard', component: withSessionGate(ManageClientCardScreen, 'workspace'), title: 'clientCard.title' },
     { name: 'ManageAnalytics', component: withSessionGate(ManageReportsScreen, 'workspace'), title: 'ops.menu.reports' },
+    // «Итоги недели»: the same people as «Отчёты»; the server checks the role.
+    { name: 'ManageWeeklyDigest', component: withSessionGate(ManageWeeklyDigestScreen, 'workspace'), title: 'reports.digest.title' },
     { name: 'ManageFinance', component: withSessionGate(ManageFinanceScreen, 'workspace'), title: 'ops.menu.finance' },
     { name: 'ManageCashReport', component: withSessionGate(ManageCashReportScreen, 'workspace'), title: 'finance.cash.title' },
     { name: 'ManageFinanceStaff', component: withSessionGate(ManageFinanceStaffScreen, 'workspace'), title: 'ops.menu.financeStaff' },

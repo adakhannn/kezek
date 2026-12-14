@@ -303,4 +303,5 @@ export const billingEn = {
     'billing.upgrade.feature': '“{feature}” is available on the {plan} plan and higher.',
     'billing.upgrade.featureGeneric': '“{feature}” is not available on your plan.',
     'billing.upgrade.branchLimit': 'Your plan allows up to {limit} branches. More branches come with the Salon and Network plans.',
+    'billing.plans.weeklyDigest': 'Weekly summary by e-mail: included',
 } as const;

@@ -209,6 +209,16 @@
 - **Errors:** 401; 500 `internal`, если подсчёт или чтение не удались (подробность — в логе); 503 при недоступном учёте запусков.
 - **Side effects / ограничения:** период считается один раз и замораживается: все запуски после 1-го числа (1 января для года) отвечают `frozen` и ничего не меняют. После подсчёта новые места топ-10 атомарно помечаются (`notified_at`, update ... returning), и только захваченным мастерам уходит push (Expo, на языке `preferred_locale`; токен `DeviceNotRegistered` удаляется): параллельный запуск не пришлёт его дважды; без push место видно в кабинете мастера. Ошибка push только логируется и не повторяется.
 
+<!-- api-contract: GET /api/cron/weekly-digest -->
+### GET `/api/cron/weekly-digest`
+
+Цепочка: [route](../../apps/web/src/app/api/cron/weekly-digest/route.ts) → [HTTP](../../apps/web/src/lib/weeklyDigest/weeklyDigestHttpService.ts) → [runWeeklyDigest](../../apps/web/src/lib/weeklyDigest/weeklyDigestService.ts) ([WEEKLY_DIGEST](../digest/WEEKLY_DIGEST.md)).
+
+- **Input/auth/limiter:** общие cron правила (Bearer `CRON_SECRET`, учёт запуска `weekly-digest`). Каждый час в :05 из pg_cron (`kezek_weekly_digest`, [20261231120000](../../supabase/migrations/20261231120000_weekly_digest.sql)), запасной ежедневный запуск Vercel в 02:15 UTC (08:15 в Бишкеке по понедельникам). `maxDuration` 300 с.
+- **Success:** `200 S({claimed, built, skipped, buildFailed, advice: {written, refused, failed}, delivered, deliverySkipped, retried, deliveryFailed, errors: 0, hasMore})`; без функций в базе (миграция не применена) — `{…, unavailable: true, enabled: false}` без работы.
+- **Errors:** 401; 500 `internal` при ошибке claim или завершения доставки (частичный итог в `details`); 503 при недоступном учёте запусков.
+- **Side effects / ограничения:** `weekly_digest_claim` создаёт строку (бизнес, неделя) для одобренных бизнесов с владельцем, у которых по местному времени понедельник 08:00–08:59; уникальность (бизнес, неделя) — повторный запуск ничего не собирает дважды. Сборка — те же `business_reports`, `assistant_lapsed_clients`, `assistant_upcoming_load`, что у «Отчётов» и «Помощника»; совет ИИ — только при `ASSISTANT_ENABLED` и под общим месячным потолком `billing_settings.weekly_digest_monthly_cost_cap_micro_usd`; сбой модели письмо не задерживает. Доставка — письмо (Resend, `Idempotency-Key`, `List-Unsubscribe`) при включённой настройке и push владельцу; повтор с backoff 5 мин × 2^(n−1), до 8 попыток; доставленный канал не повторяется. Бюджет 200 с, волны по 4.
+
 <!-- api-contract: GET /api/cron/booking-notifications -->
 ### GET `/api/cron/booking-notifications`
 

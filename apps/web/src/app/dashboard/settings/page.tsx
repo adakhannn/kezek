@@ -11,6 +11,7 @@ import { ReturnReminderSettingsForm } from './ReturnReminderSettingsForm';
 import { ReviewRequestSettingsForm } from './ReviewRequestSettingsForm';
 import { ShiftLocationSettingsForm } from './ShiftLocationSettingsForm';
 import { WalkInQueueSettingsForm } from './WalkInQueueSettingsForm';
+import { WeeklyDigestSettingsForm } from './WeeklyDigestSettingsForm';
 
 import { getServerLocale, getT } from '@/app/_components/i18n/server';
 import { returnRemindersUiEnabled } from '@/app/_components/returnReminders/returnRemindersGate';
@@ -79,6 +80,7 @@ export default async function BusinessSettingsPage() {
             {returnRemindersUiEnabled() ? <ReturnReminderSettingsForm /> : null}
             <WalkInQueueSettingsForm initial={walkInQueue} />
             <ClientAssistantSettingsForm />
+            <WeeklyDigestSettingsForm />
             <BusinessContactSettingsForm
                 initial={{
                     contact_phone: data?.contact_phone ?? '',

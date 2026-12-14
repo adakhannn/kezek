@@ -52,9 +52,11 @@ beforeEach(() => {
     fetchMock.mockImplementation(async (url: string) => {
         const body = url.startsWith('/api/dashboard/branches/list')
             ? { ok: true, data: [{ id: 'b1', name: 'Центр' }, { id: 'b2', name: 'Юг' }] }
-            : url.startsWith('/api/dashboard/staff')
-                ? { ok: true, data: { rows: [{ id: 'm1', full_name: 'Асель', is_active: true }, { id: 'm2', full_name: 'Бакыт', is_active: false }] } }
-                : { ok: true, data: reports };
+            : url.startsWith('/api/dashboard/weekly-digest')
+                ? { ok: true, email_enabled: true, can_edit: true, digest: null }
+                : url.startsWith('/api/dashboard/staff')
+                    ? { ok: true, data: { rows: [{ id: 'm1', full_name: 'Асель', is_active: true }, { id: 'm2', full_name: 'Бакыт', is_active: false }] } }
+                    : { ok: true, data: reports };
         return { ok: true, json: async () => body } as Response;
     });
     global.fetch = fetchMock as unknown as typeof fetch;
@@ -148,7 +150,15 @@ test('a lapsed client opens the client card', async () => {
 });
 
 test('an error offers a retry that asks again', async () => {
-    fetchMock.mockImplementationOnce(async () => ({ ok: false, json: async () => ({ ok: false, message: 'Не удалось построить отчёт. Попробуйте ещё раз.' }) }) as Response);
+    const answer = fetchMock.getMockImplementation()!;
+    let failed = false;
+    fetchMock.mockImplementation(async (url: string) => {
+        if (!failed && url.startsWith('/api/dashboard/reports')) {
+            failed = true;
+            return { ok: false, json: async () => ({ ok: false, message: 'Не удалось построить отчёт. Попробуйте ещё раз.' }) } as Response;
+        }
+        return answer(url);
+    });
     render(<ReportsPageClient />);
     const retry = await screen.findByRole('button', { name: reportsRu['reports.retry'] });
     await act(async () => { fireEvent.click(retry); });

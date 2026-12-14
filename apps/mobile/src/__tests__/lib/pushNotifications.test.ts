@@ -190,6 +190,13 @@ describe('a tapped notification opens the booking', () => {
         expect(bookingUrlFromNotification(response({ type: 'other', bizId: BOOKING_ID }))).toBeNull();
     });
 
+    test('a weekly digest push opens «Итоги недели» of its business; a malformed id opens nothing', () => {
+        expect(bookingUrlFromNotification(response({ type: 'weekly_digest', bizId: BOOKING_ID }))).toBe(`kezek://weekly-digest/${BOOKING_ID}`);
+        expect(bookingUrlFromNotification(response({ type: 'weekly_digest', bizId: '../cabinet' }))).toBeNull();
+        expect(bookingUrlFromNotification(response({ type: 'weekly_digest', bizId: 42 }))).toBeNull();
+        expect(bookingUrlFromNotification(response({ type: 'weekly_digest' }))).toBeNull();
+    });
+
     test('a review request opens its review screen, not the booking; a malformed token opens nothing', () => {
         const token = 'A'.repeat(40) + '_-9';
         expect(bookingUrlFromNotification(response({ type: 'review_request', bookingId: BOOKING_ID, token }))).toBe(`kezek://r/${token}`);

@@ -560,7 +560,7 @@
       }
     }
   },
-  "x-explicit-operation-count": 382,
+  "x-explicit-operation-count": 386,
   "x-reviewed-operation-count": 4,
   "paths": {
     "/.well-known/assetlinks.json": {
@@ -4041,6 +4041,25 @@
         "x-manual-contract": "docs/api/AUTH_AND_INTEGRATIONS.md"
       }
     },
+    "/api/cron/weekly-digest": {
+      "get": {
+        "tags": [
+          "Inventory only"
+        ],
+        "summary": "Inventory only — see the source-reviewed manual contract",
+        "description": "Authentication, inputs, errors and side effects are described in docs/api/AUTH_AND_INTEGRATIONS.md. No typed contract is declared here; absence of a security declaration does not imply public access.",
+        "x-contract-status": "inventory-only",
+        "parameters": [],
+        "responses": {
+          "default": {
+            "description": "Unmodeled response. Consult the linked manual contract and source."
+          }
+        },
+        "x-next-route": "/api/cron/weekly-digest",
+        "x-source-file": "apps/web/src/app/api/cron/weekly-digest/route.ts",
+        "x-manual-contract": "docs/api/AUTH_AND_INTEGRATIONS.md"
+      }
+    },
     "/api/cron/whatsapp-inbox": {
       "get": {
         "tags": [
@@ -6456,6 +6475,42 @@
         "x-next-route": "/api/dashboard/visit-packages/uses/[id]/revert",
         "x-source-file": "apps/web/src/app/api/dashboard/visit-packages/uses/[id]/revert/route.ts",
         "x-manual-contract": "docs/api/STAFF_AND_FINANCE.md"
+      }
+    },
+    "/api/dashboard/weekly-digest": {
+      "get": {
+        "tags": [
+          "Inventory only"
+        ],
+        "summary": "Inventory only — see the source-reviewed manual contract",
+        "description": "Authentication, inputs, errors and side effects are described in docs/api/BUSINESS_WORKFLOWS.md. No typed contract is declared here; absence of a security declaration does not imply public access.",
+        "x-contract-status": "inventory-only",
+        "parameters": [],
+        "responses": {
+          "default": {
+            "description": "Unmodeled response. Consult the linked manual contract and source."
+          }
+        },
+        "x-next-route": "/api/dashboard/weekly-digest",
+        "x-source-file": "apps/web/src/app/api/dashboard/weekly-digest/route.ts",
+        "x-manual-contract": "docs/api/BUSINESS_WORKFLOWS.md"
+      },
+      "put": {
+        "tags": [
+          "Inventory only"
+        ],
+        "summary": "Inventory only — see the source-reviewed manual contract",
+        "description": "Authentication, inputs, errors and side effects are described in docs/api/BUSINESS_WORKFLOWS.md. No typed contract is declared here; absence of a security declaration does not imply public access.",
+        "x-contract-status": "inventory-only",
+        "parameters": [],
+        "responses": {
+          "default": {
+            "description": "Unmodeled response. Consult the linked manual contract and source."
+          }
+        },
+        "x-next-route": "/api/dashboard/weekly-digest",
+        "x-source-file": "apps/web/src/app/api/dashboard/weekly-digest/route.ts",
+        "x-manual-contract": "docs/api/BUSINESS_WORKFLOWS.md"
       }
     },
     "/api/funnel-events": {
@@ -9281,6 +9336,35 @@
         "x-next-route": "/api/webhooks/whatsapp",
         "x-source-file": "apps/web/src/app/api/webhooks/whatsapp/route.ts",
         "x-manual-contract": "docs/api/AUTH_AND_INTEGRATIONS.md"
+      }
+    },
+    "/api/weekly-digest/unsubscribe/{token}": {
+      "post": {
+        "tags": [
+          "Inventory only"
+        ],
+        "summary": "Inventory only — see the source-reviewed manual contract",
+        "description": "Authentication, inputs, errors and side effects are described in docs/api/BUSINESS_WORKFLOWS.md. No typed contract is declared here; absence of a security declaration does not imply public access.",
+        "x-contract-status": "inventory-only",
+        "parameters": [
+          {
+            "name": "token",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string"
+            },
+            "description": "Route segment only; semantic validation is not modeled."
+          }
+        ],
+        "responses": {
+          "default": {
+            "description": "Unmodeled response. Consult the linked manual contract and source."
+          }
+        },
+        "x-next-route": "/api/weekly-digest/unsubscribe/[token]",
+        "x-source-file": "apps/web/src/app/api/weekly-digest/unsubscribe/[token]/route.ts",
+        "x-manual-contract": "docs/api/BUSINESS_WORKFLOWS.md"
       }
     },
     "/api/whatsapp/diagnose": {

@@ -256,6 +256,7 @@ function ChooseFlow({ data, plan, onRefetch }: { data: BillingOverview; plan: Bi
                         })}
                     </Text>
                     {aiPlanLines(plan, t).map((line) => <Text key={line} style={styles.text}>{line}</Text>)}
+                    <Text style={styles.text} testID="billing-choose-weekly-digest">{t('billing.plans.weeklyDigest')}</Text>
                     <Text style={styles.muted}>{t('billing.plans.includes')}</Text>
                 </Card>
             </Section>

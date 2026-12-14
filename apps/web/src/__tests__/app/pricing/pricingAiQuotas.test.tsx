@@ -88,6 +88,7 @@ describe('AI quota copy', () => {
         expect(planLimitLines(PLANS[3], tRu, 'ru')).toEqual([
             'Активные мастера: без лимита', 'Филиалы: до 5', `WhatsApp клиентам: 1${NBSP}500 в месяц`,
             `ИИ-помощник: 1${NBSP}000 вопросов в месяц`, `Чат-запись для клиентов: 3${NBSP}000 сообщений в месяц`,
+            'Итоги недели на почту: входит',
         ]);
         expect(planLimitLines(PLANS[0], tRu, 'ru')[2]).toBe('WhatsApp клиентам: не входит');
     });

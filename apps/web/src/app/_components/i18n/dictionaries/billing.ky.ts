@@ -303,4 +303,5 @@ export const billingKy = {
     'billing.upgrade.feature': '«{feature}» «{plan}» тарифинде жана андан жогору жеткиликтүү.',
     'billing.upgrade.featureGeneric': '«{feature}» сиздин тарифте жеткиликсиз.',
     'billing.upgrade.branchLimit': 'Сиздин тарифте {limit} филиалга чейин болот. Көбүрөөк филиал — «Салон» жана «Тармак» тарифтеринде.',
+    'billing.plans.weeklyDigest': 'Жуманын жыйынтыгы почтага: кирет',
 } as const;

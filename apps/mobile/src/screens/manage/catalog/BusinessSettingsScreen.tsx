@@ -28,6 +28,7 @@ import { apiErrorBody, catalogErrorText } from './catalogErrors';
 import { QueryState } from './catalogUi';
 import { ReturnReminderSettingsSection } from './ReturnReminderSettingsSection';
 import { timeZoneLabel, timeZoneOptions } from './settings';
+import { WeeklyDigestSettingsSection } from './WeeklyDigestSettingsSection';
 
 type Props = NativeStackScreenProps<RootStackParamList, 'ManageSettings'>;
 type Message = { variant: 'success' | 'danger'; text: string } | null;
@@ -86,6 +87,8 @@ export default function BusinessSettingsScreen({ navigation, route }: Props) {
                         tz={tz ?? query.data!.tz}
                         onOpenBilling={() => navigation.navigate('ManageBilling', { bizId, bizName, tz: tz ?? null })}
                     />
+                    {/* «Итоги недели на почту»: its own read; hidden while it loads and on an older server. */}
+                    <WeeklyDigestSettingsSection bizId={bizId} />
                     {typeof query.data!.ranking_opt_out === 'boolean' ? (
                         <SwitchSettingForm
                             bizId={bizId}

@@ -7,6 +7,8 @@
 
 Что нужно от владельца для включения — [OWNER_ACTIONS](../OWNER_ACTIONS.md#ии-помощник-помощник-в-кабинете-бизнеса).
 API — [BUSINESS_WORKFLOWS](../api/BUSINESS_WORKFLOWS.md#get-apidashboardassistantquota).
+Еженедельная сводка владельцу «Итоги недели» с советом ИИ (та же модель, отдельный потолок расходов, только агрегаты) —
+[WEEKLY_DIGEST](../digest/WEEKLY_DIGEST.md).
 
 ## Включение
 

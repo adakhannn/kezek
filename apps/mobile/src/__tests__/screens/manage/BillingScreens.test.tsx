@@ -130,6 +130,10 @@ describe('the plan screen', () => {
         expect(textOf(screen.getByTestId('billing-plan-start'))).toMatch('ИИ-помощник: 10 вопросов в месяцЧат-запись для клиентов: не входит');
         expect(textOf(screen.getByTestId('billing-plan-salon'))).toMatch('ИИ-помощник: 300 вопросов в месяцЧат-запись для клиентов: 1\u00a0000 сообщений в месяц');
         expect(screen.getByTestId('billing-plans-ai-note')).toBeTruthy();
+        // «Итоги недели на почту» is in every plan, Start included.
+        for (const code of ['start', 'studio', 'salon']) {
+            expect(textOf(screen.getByTestId(`billing-plan-${code}-weekly-digest`))).toBe('Итоги недели на почту: входит');
+        }
     });
 
     test('a paid plan: status, period end, usage over the limit, renewal and choices', async () => {
@@ -282,6 +286,8 @@ describe('choosing a plan', () => {
         expect(screen.getByText('Активные мастера: 12. Филиалы: 3. WhatsApp-уведомления в месяц: 500.')).toBeTruthy();
         expect(screen.getByText('ИИ-помощник: 300 вопросов в месяц')).toBeTruthy();
         expect(screen.getByText('Чат-запись для клиентов: 1\u00a0000 сообщений в месяц')).toBeTruthy();
+        expect(screen.getByTestId('billing-choose-weekly-digest')).toBeTruthy();
+        expect(screen.getByText('Итоги недели на почту: входит')).toBeTruthy();
         expect(screen.getByText('НДС не облагается')).toBeTruthy();
         expect(screen.getByText(/ещё 7 дней всё работает/)).toBeTruthy();
         expect(screen.getByText(/в течение 14 дней после первой оплаты/)).toBeTruthy();

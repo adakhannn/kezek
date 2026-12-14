@@ -49,6 +49,12 @@ describe('sanitizeText', () => {
         expect(sanitizeText('/rr/short')).toBe('/rr/short');
         expect(sanitizeText(`/rr/${token}x`)).toBe(`/rr/${token}x`);
     });
+    test('a weekly digest unsubscribe link loses its token (docs/digest/WEEKLY_DIGEST.md)', () => {
+        const token = 'Re04bhYe-KmzjSiTjVkvOr-2KXCGXwXGbfqlC_6lXhc';
+        expect(sanitizeText(`POST https://kezek.vercel.app/api/weekly-digest/unsubscribe/${token} failed`)).toBe('POST https://kezek.vercel.app/api/weekly-digest/unsubscribe/[REDACTED] failed');
+        expect(sanitizeText(`/weekly-digest/unsubscribe/${token}`)).toBe('/weekly-digest/unsubscribe/[REDACTED]');
+        expect(sanitizeText('/weekly-digest/unsubscribe/short')).toBe('/weekly-digest/unsubscribe/short');
+    });
     test('masks contacts, including their URL-encoded forms, and keeps ids, statuses and dates', () => {
         const text = sanitizeText('user ada.l@example.kg phone +996555123456 query email=eq.ada%40example.kg&phone=eq.%2B996555123456 id 6f1c2a3b-1111-4222-8333-444455556666 status 503 at 2026-11-18T10:00:00Z');
 

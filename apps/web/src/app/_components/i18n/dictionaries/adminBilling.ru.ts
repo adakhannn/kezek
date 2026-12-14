@@ -196,4 +196,5 @@ export const adminBillingRu = {
     'adminBilling.promo.percentInvalid': 'Процент — целое число от 1 до 99.',
     'adminBilling.promo.fixedInvalid': 'Укажите сумму скидки в сомах больше нуля.',
     'adminBilling.promo.maxUsesInvalid': 'Лимит бизнесов — целое число от 1.',
+    'adminBilling.ai.weeklyDigestCap': 'Потолок советов ИИ в «Итогах недели» на всю платформу, $ в месяц (0 — итоги приходят без совета)',
 } as const;

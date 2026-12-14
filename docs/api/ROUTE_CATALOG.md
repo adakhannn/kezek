@@ -2,11 +2,11 @@
 
 Статус: автоматически построенная карта исходников. Генератор читает TypeScript AST и локальные re-export; приложение и handlers не выполняются.
 
-В текущем дереве: **336 route-файлов, 404 явных METHOD/path**. Автоматические HEAD/OPTIONS framework не добавляются; middleware, rewrites и доступность deployment этой картой не проверяются.
+В текущем дереве: **339 route-файлов, 408 явных METHOD/path**. Автоматические HEAD/OPTIONS framework не добавляются; middleware, rewrites и доступность deployment этой картой не проверяются.
 
 Для каждой пары есть один api-contract marker в тематическом справочнике. Это контроль полноты навигации; факты контракта сверены чтением исходников, runtime NOT_RUN.
 
-Контрольная сумма 869 исходных файлов (routes и явно связанные из справочников TS/JS/SQL/config): `ecb031ab55857d33891e76a5f2ffdd13683cb14844d51a9a7fb013e14d65ef19`. Изменение этих файлов требует повторной сверки затронутого описания перед обновлением каталога. Транзитивные зависимости без прямой ссылки этим fingerprint не охвачены.
+Контрольная сумма 875 исходных файлов (routes и явно связанные из справочников TS/JS/SQL/config): `94b0d7f6986c5c42c7090efa574752945e8aef567f9758539fc03b0c8e2df568`. Изменение этих файлов требует повторной сверки затронутого описания перед обновлением каталога. Транзитивные зависимости без прямой ссылки этим fingerprint не охвачены.
 
 [Руководство API](../../API_DOCUMENTATION.md) объясняет границы контрактов. Колонка «Делегирование» содержит вызванные из route функции с префиксом run и re-export; это указатель чтения, не полный граф вызовов или доказательство авторизации.
 
@@ -153,6 +153,7 @@
 | `/api/cron/health-check-alerts` | GET | [route](../../apps/web/src/app/api/cron/health-check-alerts/route.ts) | [runHealthCheckAlertsCronHttp](../../apps/web/src/lib/healthCheckAlertsCronHttpService.ts) | [справочник](AUTH_AND_INTEGRATIONS.md) |
 | `/api/cron/recalculate-ratings` | GET | [route](../../apps/web/src/app/api/cron/recalculate-ratings/route.ts) | [runRecalculateRatingsCronHttp](../../apps/web/src/lib/recalculateRatingsCronHttpService.ts) | [справочник](AUTH_AND_INTEGRATIONS.md) |
 | `/api/cron/staff-rankings` | GET | [route](../../apps/web/src/app/api/cron/staff-rankings/route.ts) | [runStaffRankingsCronHttp](../../apps/web/src/lib/rankings/rankingsHttpService.ts) | [справочник](AUTH_AND_INTEGRATIONS.md) |
+| `/api/cron/weekly-digest` | GET | [route](../../apps/web/src/app/api/cron/weekly-digest/route.ts) | [runWeeklyDigestCronHttp](../../apps/web/src/lib/weeklyDigest/weeklyDigestHttpService.ts) | [справочник](AUTH_AND_INTEGRATIONS.md) |
 | `/api/cron/whatsapp-inbox` | GET | [route](../../apps/web/src/app/api/cron/whatsapp-inbox/route.ts) | [runWhatsAppInboxWorker](../../apps/web/src/lib/whatsappInbox/worker.ts) | [справочник](AUTH_AND_INTEGRATIONS.md) |
 | `/api/dashboard/analytics/load` | GET | [route](../../apps/web/src/app/api/dashboard/analytics/load/route.ts) | [runDashboardAnalyticsLoadHttp](../../apps/web/src/lib/dashboardAnalyticsHttpService.ts) | [справочник](BUSINESS_WORKFLOWS.md) |
 | `/api/dashboard/analytics/overview` | GET | [route](../../apps/web/src/app/api/dashboard/analytics/overview/route.ts) | [runDashboardAnalyticsOverviewHttp](../../apps/web/src/lib/dashboardAnalyticsHttpService.ts) | [справочник](BUSINESS_WORKFLOWS.md) |
@@ -248,6 +249,7 @@
 | `/api/dashboard/visit-packages/[id]/cancel` | POST | [route](../../apps/web/src/app/api/dashboard/visit-packages/[id]/cancel/route.ts) | [runCancelVisitPackageHttp](../../apps/web/src/lib/visitPackagesHttpService.ts) | [справочник](BUSINESS_WORKFLOWS.md) |
 | `/api/dashboard/visit-packages` | GET | [route](../../apps/web/src/app/api/dashboard/visit-packages/route.ts) | [runListVisitPackagesHttp](../../apps/web/src/lib/visitPackagesHttpService.ts) | [справочник](BUSINESS_WORKFLOWS.md) |
 | `/api/dashboard/visit-packages/uses/[id]/revert` | POST | [route](../../apps/web/src/app/api/dashboard/visit-packages/uses/[id]/revert/route.ts) | [runRevertVisitPackageUseHttp](../../apps/web/src/lib/finance/visitPackageFinanceService.ts) | [справочник](STAFF_AND_FINANCE.md) |
+| `/api/dashboard/weekly-digest` | GET, PUT | [route](../../apps/web/src/app/api/dashboard/weekly-digest/route.ts) | [runWeeklyDigestReadHttp, runWeeklyDigestWriteHttp](../../apps/web/src/lib/weeklyDigest/weeklyDigestHttpService.ts) | [справочник](BUSINESS_WORKFLOWS.md) |
 | `/api/funnel-events` | POST | [route](../../apps/web/src/app/api/funnel-events/route.ts) | [runFunnelEventsHttp](../../apps/web/src/lib/funnelEventsHttpService.ts) | [справочник](OPERATIONS_AND_TELEMETRY.md) |
 | `/api/me/current-business` | GET, POST | [route](../../apps/web/src/app/api/me/current-business/route.ts) | [runGetCurrentBusinessHttp, runSetCurrentBusinessHttp](../../apps/web/src/lib/currentBusinessHttpService.ts) | [справочник](BUSINESS_WORKFLOWS.md) |
 | `/api/me/current-staff` | POST | [route](../../apps/web/src/app/api/me/current-staff/route.ts) | [runSetCurrentStaffHttp](../../apps/web/src/lib/currentStaffHttpService.ts) | [справочник](BUSINESS_WORKFLOWS.md) |
@@ -346,6 +348,7 @@
 | `/api/users/search` | POST | [route](../../apps/web/src/app/api/users/search/route.tsx) | [runUsersSearchHttp](../../apps/web/src/lib/usersSearchHttpService.ts) | [справочник](CLIENT_AND_AUTH_FLOWS.md) |
 | `/api/webhooks/telegram` | POST | [route](../../apps/web/src/app/api/webhooks/telegram/route.ts) | [runTelegramWebhookPostHttp](../../apps/web/src/lib/telegramWebhookHttpService.ts) | [справочник](OPERATIONS_AND_TELEMETRY.md) |
 | `/api/webhooks/whatsapp` | GET, POST | [route](../../apps/web/src/app/api/webhooks/whatsapp/route.ts) | [runWhatsAppWebhookGetHttp, runWhatsAppWebhookPostHttp](../../apps/web/src/lib/whatsAppWebhookHttpService.ts) | [справочник](AUTH_AND_INTEGRATIONS.md) |
+| `/api/weekly-digest/unsubscribe/[token]` | POST | [route](../../apps/web/src/app/api/weekly-digest/unsubscribe/[token]/route.ts) | [runWeeklyDigestUnsubscribeHttp](../../apps/web/src/lib/weeklyDigest/weeklyDigestHttpService.ts) | [справочник](BUSINESS_WORKFLOWS.md) |
 | `/api/whatsapp/diagnose` | GET | [route](../../apps/web/src/app/api/whatsapp/diagnose/route.ts) | [runWhatsAppDiagnoseHttp](../../apps/web/src/lib/whatsAppDiagnoseHttpService.ts) | [справочник](OPERATIONS_AND_TELEMETRY.md) |
 | `/api/whatsapp/get-business-account` | GET | [route](../../apps/web/src/app/api/whatsapp/get-business-account/route.ts) | [runWhatsAppBusinessAccountLookupHttp](../../apps/web/src/lib/whatsAppAccountLookupHttpService.ts) | [справочник](OPERATIONS_AND_TELEMETRY.md) |
 | `/api/whatsapp/get-phone-numbers` | GET | [route](../../apps/web/src/app/api/whatsapp/get-phone-numbers/route.ts) | [runWhatsAppPhoneNumbersLookupHttp](../../apps/web/src/lib/whatsAppAccountLookupHttpService.ts) | [справочник](OPERATIONS_AND_TELEMETRY.md) |

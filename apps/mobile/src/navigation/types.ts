@@ -116,6 +116,11 @@ export type RootStackParamList = {
     ManageClientCard: ManageRouteParams & { clientRef: string; bookingId?: string };
     /** «Отчёты» (the website's /dashboard/analytics, GET /api/dashboard/reports). */
     ManageAnalytics: ManageRouteParams;
+    /**
+     * «Итоги недели» (GET /api/dashboard/weekly-digest): last week, lapsed regulars, next week's load, the AI advice.
+     * kezek://weekly-digest/<bizId> of the Monday push ({ type: 'weekly_digest', bizId }).
+     */
+    ManageWeeklyDigest: ManageRouteParams;
     ManageFinance: ManageRouteParams;
     ManageCashReport: ManageRouteParams;
     /** One master's finance stats of the period (the website's /api/dashboard/finance/[id]/stats). */

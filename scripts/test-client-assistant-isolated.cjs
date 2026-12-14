@@ -138,6 +138,8 @@ const row = async (draft) => JSON.parse(await sql(`select row_to_json(d) from pu
         await sql(read('20261231100000_client_assistant.sql'));
         // 20261231110000 recreates the owner's settings card (required_plan, a 0 cost cap reads not_in_plan): the live one.
         await sql(liveFunctionSql('public.client_assistant_settings(uuid,uuid)'));
+        // 20261231120000 (weekly digest) recreates assistant_lapsed_clients with the surname initial: the live one.
+        await sql(liveFunctionSql('public.assistant_lapsed_clients(uuid,uuid,integer,integer)'));
 
         await sql(`insert into auth.users(id) values ${[...Object.values(owners), manager, master, client, client2, platformAdmin, client3, client4].map((u) => `('${u}')`).join(', ')};
             ${Object.keys(biz).map((k) => `insert into public.businesses(id, owner_id, tz, name) values ('${biz[k]}', '${owners[k]}', 'Asia/Bishkek', 'Salon ${k}');`).join('\n')}

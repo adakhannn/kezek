@@ -101,6 +101,7 @@ export const billingRu = {
     'billing.plans.noAssistant': 'ИИ-помощник: не входит',
     'billing.plans.clientChat': 'Чат-запись для клиентов: {value} в месяц',
     'billing.plans.noClientChat': 'Чат-запись для клиентов: не входит',
+    'billing.plans.weeklyDigest': 'Итоги недели на почту: входит',
     'billing.plans.aiNote': 'Лимиты ИИ-помощника и чат-записи считаются по календарному месяцу. При очень длинных вопросах лимит может закончиться раньше.',
     'billing.count.questions.one': '{count} вопрос',
     'billing.count.questions.few': '{count} вопроса',

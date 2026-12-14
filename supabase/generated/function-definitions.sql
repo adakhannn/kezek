@@ -4327,6 +4327,41 @@ AS $function$
 $function$
 ;
 
+-- signature: private.weekly_digest_owner_guard(uuid,uuid)
+CREATE OR REPLACE FUNCTION private.weekly_digest_owner_guard(p_biz uuid, p_actor uuid)
+ RETURNS void
+ LANGUAGE plpgsql
+ STABLE SECURITY DEFINER
+ SET search_path TO 'pg_catalog', 'public'
+AS $function$
+begin
+    perform private.weekly_digest_service_guard();
+    if p_biz is null or p_actor is null or not (
+           exists (select 1 from public.businesses b where b.id = p_biz and b.owner_id = p_actor)
+        or exists (select 1 from public.user_roles ur join public.roles r on r.id = ur.role_id
+                    where ur.user_id = p_actor and ur.biz_id = p_biz and r.key = 'owner')
+        or coalesce(public.finance_is_platform_admin(p_actor), false)) then
+        raise exception using errcode = '42501', message = 'WEEKLY_DIGEST_FORBIDDEN';
+    end if;
+end;
+$function$
+;
+
+-- signature: private.weekly_digest_service_guard()
+CREATE OR REPLACE FUNCTION private.weekly_digest_service_guard()
+ RETURNS void
+ LANGUAGE plpgsql
+ STABLE
+ SET search_path TO 'pg_catalog'
+AS $function$
+begin
+    if coalesce(nullif(current_setting('role', true), 'none'), session_user) not in ('service_role', 'postgres', 'supabase_admin') then
+        raise exception using errcode = '42501', message = 'WEEKLY_DIGEST_FORBIDDEN';
+    end if;
+end;
+$function$
+;
+
 -- signature: public._assert_booking_transition_access(uuid)
 CREATE OR REPLACE FUNCTION public._assert_booking_transition_access(p_booking_id uuid)
  RETURNS public.bookings
@@ -5980,13 +6015,18 @@ begin
           join lapsed l on l.client_key = k.client_key
           join public.staff_shift_items i on i.booking_id = k.id
          group by k.client_key
-    ), top as (
+    ), named as (
         select l.client_key, l.visits, l.last_visit, l.days_since, coalesce(s.amount, 0) as spent,
-               split_part(coalesce(nullif(btrim(pr.full_name), ''), l.booking_name, ''), ' ', 1) as first_name
+               regexp_replace(coalesce(nullif(btrim(pr.full_name), ''), l.booking_name, ''), '\s+', ' ', 'g') as full_name
           from lapsed l
           left join spent s on s.client_key = l.client_key
           left join public.profiles pr on pr.id = l.account_id
-         order by l.visits desc, coalesce(s.amount, 0) desc, l.last_visit desc, l.client_key
+    ), top as (
+        select n.client_key, n.visits, n.last_visit, n.days_since, n.spent,
+               split_part(n.full_name, ' ', 1) as first_name,
+               split_part(n.full_name, ' ', 2) as second_word
+          from named n
+         order by n.visits desc, n.spent desc, n.last_visit desc, n.client_key
          limit p_limit
     )
     select jsonb_build_object(
@@ -5997,6 +6037,10 @@ begin
                    select jsonb_agg(jsonb_build_object(
                               'ref', 'c_' || left(md5(p_biz::text || ':' || t.client_key), 10),
                               'firstName', case when t.first_name ~ '[0-9@]' then null else nullif(t.first_name, '') end,
+                              -- Only a letter: a phone, an e-mail or a symbol typed as the surname is never shown.
+                              'lastInitial', case when t.first_name ~ '[0-9@]' or t.second_word ~ '[0-9@+]'
+                                                       or upper(left(t.second_word, 1)) = lower(left(t.second_word, 1)) then null
+                                                  else upper(left(t.second_word, 1)) end,
                               'visits', t.visits,
                               'lastVisit', to_char((t.last_visit at time zone v_tz)::date, 'YYYY-MM-DD'),
                               'daysSinceLastVisit', t.days_since,
@@ -20529,7 +20573,8 @@ begin
             'assistant_prelaunch_quota', 'assistant_trial_quota',
             'assistant_prelaunch_cost_cap_micro_usd', 'assistant_trial_cost_cap_micro_usd',
             'client_assistant_prelaunch_quota', 'client_assistant_trial_quota',
-            'client_assistant_prelaunch_cost_cap_micro_usd', 'client_assistant_trial_cost_cap_micro_usd') then
+            'client_assistant_prelaunch_cost_cap_micro_usd', 'client_assistant_trial_cost_cap_micro_usd',
+            'weekly_digest_monthly_cost_cap_micro_usd') then
             raise exception using errcode = 'P0001', message = format('BILLING_INVALID_INPUT:%s', v_key);
         end if;
     end loop;
@@ -20574,6 +20619,8 @@ begin
             s.client_assistant_prelaunch_cost_cap_micro_usd),
         client_assistant_trial_cost_cap_micro_usd = coalesce((p_patch ->> 'client_assistant_trial_cost_cap_micro_usd')::bigint,
             s.client_assistant_trial_cost_cap_micro_usd),
+        weekly_digest_monthly_cost_cap_micro_usd = coalesce((p_patch ->> 'weekly_digest_monthly_cost_cap_micro_usd')::bigint,
+            s.weekly_digest_monthly_cost_cap_micro_usd),
         updated_at = now(),
         updated_by = p_actor
      where s.id
@@ -21602,6 +21649,340 @@ begin
                and (p_as = 'staff' or d.branch_id is not null
                     or exists (select 1 from public.walk_in_queue_entries e where e.staff_id = st.id and e.queue_day = v_day
                                  and e.branch_id = p_branch and e.status in ('waiting', 'called', 'serving')))), '[]'::jsonb));
+end;
+$function$
+;
+
+-- signature: public.weekly_digest_claim_deliveries(integer,integer,uuid)
+CREATE OR REPLACE FUNCTION public.weekly_digest_claim_deliveries(p_limit integer DEFAULT 20, p_lease_seconds integer DEFAULT 90, p_id uuid DEFAULT NULL::uuid)
+ RETURNS TABLE(id uuid, biz_id uuid, week_start date, lease_token uuid, attempts integer, unsubscribe_token text)
+ LANGUAGE plpgsql
+ SECURITY DEFINER
+ SET search_path TO 'pg_catalog', 'public'
+AS $function$
+#variable_conflict use_column
+begin
+    perform private.weekly_digest_service_guard();
+    if p_limit is null or p_limit not between 1 and 200 or p_lease_seconds is null or p_lease_seconds not between 10 and 600 then
+        raise exception using errcode = '22023', message = 'WEEKLY_DIGEST_ARGUMENT_INVALID';
+    end if;
+    return query
+    update public.weekly_digests d set
+        status = 'processing', lease_token = gen_random_uuid(),
+        lease_expires_at = now() + make_interval(secs => p_lease_seconds),
+        attempts = least(d.attempts + 1, 100), updated_at = now()
+     where d.id in (
+         select c.id from public.weekly_digests c
+          where (p_id is null or c.id = p_id)
+            and ((c.status = 'pending' and c.next_attempt_at <= now())
+              or (c.status = 'processing' and c.lease_expires_at < now()))
+          order by c.next_attempt_at, c.id
+          limit p_limit
+            for update skip locked)
+    returning d.id, d.biz_id, d.week_start, d.lease_token, d.attempts, d.unsubscribe_token;
+end;
+$function$
+;
+
+-- signature: public.weekly_digest_claim(timestamp with time zone,integer,integer)
+CREATE OR REPLACE FUNCTION public.weekly_digest_claim(p_now timestamp with time zone DEFAULT now(), p_limit integer DEFAULT 20, p_lease_seconds integer DEFAULT 120)
+ RETURNS TABLE(id uuid, biz_id uuid, week_start date, lease_token uuid, owner_id uuid, tz text, attempts integer)
+ LANGUAGE plpgsql
+ SECURITY DEFINER
+ SET search_path TO 'pg_catalog', 'public'
+AS $function$
+#variable_conflict use_column
+begin
+    perform private.weekly_digest_service_guard();
+    if p_now is null or p_limit is null or p_limit not between 1 and 200
+       or p_lease_seconds is null or p_lease_seconds not between 10 and 900 then
+        raise exception using errcode = '22023', message = 'WEEKLY_DIGEST_ARGUMENT_INVALID';
+    end if;
+
+    -- Housekeeping, bounded: old digests go (180 days); a build stuck past its day gives up.
+    delete from public.weekly_digests d
+     where d.id in (select o.id from public.weekly_digests o where o.created_at < now() - interval '180 days' limit 500);
+    update public.weekly_digests d set status = 'failed', lease_token = null, lease_expires_at = null,
+           last_error = coalesce(d.last_error, 'build_expired'), updated_at = now()
+     where d.status = 'building' and d.created_at < now() - interval '1 day';
+
+    insert into public.weekly_digests (biz_id, week_start)
+    select b.id, (p_now at time zone coalesce(nullif(b.tz, ''), 'Asia/Bishkek'))::date - 7
+      from public.businesses b
+     where b.is_approved is true and b.owner_id is not null
+       and extract(isodow from p_now at time zone coalesce(nullif(b.tz, ''), 'Asia/Bishkek')) = 1
+       and extract(hour from p_now at time zone coalesce(nullif(b.tz, ''), 'Asia/Bishkek')) = 8
+    on conflict on constraint weekly_digests_biz_week_key do nothing;
+
+    return query
+    update public.weekly_digests d set
+        lease_token = gen_random_uuid(),
+        lease_expires_at = now() + make_interval(secs => p_lease_seconds),
+        attempts = least(d.attempts + 1, 100),
+        updated_at = now()
+      from public.businesses b
+     where b.id = d.biz_id
+       and d.id in (
+           select c.id from public.weekly_digests c
+            where c.status = 'building' and (c.lease_expires_at is null or c.lease_expires_at < now())
+            order by c.created_at, c.id
+            limit p_limit
+              for update skip locked)
+    returning d.id, d.biz_id, d.week_start, d.lease_token, b.owner_id, coalesce(nullif(b.tz, ''), 'Asia/Bishkek'), d.attempts;
+end;
+$function$
+;
+
+-- signature: public.weekly_digest_finish_delivery(uuid,uuid,text,text,text[])
+CREATE OR REPLACE FUNCTION public.weekly_digest_finish_delivery(p_id uuid, p_lease uuid, p_outcome text, p_error text DEFAULT NULL::text, p_channels text[] DEFAULT '{}'::text[])
+ RETURNS text
+ LANGUAGE plpgsql
+ SECURITY DEFINER
+ SET search_path TO 'pg_catalog', 'public'
+AS $function$
+declare
+    v_row public.weekly_digests;
+    v_status text;
+begin
+    perform private.weekly_digest_service_guard();
+    if p_outcome is null or p_outcome not in ('sent', 'skipped', 'retry', 'failed')
+       or exists (select 1 from unnest(coalesce(p_channels, '{}')) c where c not in ('email', 'push')) then
+        raise exception using errcode = '22023', message = 'WEEKLY_DIGEST_ARGUMENT_INVALID';
+    end if;
+    select * into v_row from public.weekly_digests d where d.id = p_id for update;
+    if not found or v_row.status <> 'processing' or v_row.lease_token is distinct from p_lease then
+        raise exception using errcode = 'PT409', message = 'WEEKLY_DIGEST_LEASE_LOST';
+    end if;
+    v_status := case when p_outcome = 'retry' and v_row.attempts >= 8 then 'failed'
+        when p_outcome = 'retry' then 'pending' else p_outcome end;
+    update public.weekly_digests set
+        status = v_status,
+        channels = (select coalesce(array_agg(distinct c order by c), '{}')
+                      from unnest(channels || coalesce(p_channels, '{}')) c),
+        next_attempt_at = case when v_status = 'pending'
+            then now() + least(interval '12 hours', interval '5 minutes' * power(2, greatest(v_row.attempts - 1, 0)))
+            else next_attempt_at end,
+        lease_token = null, lease_expires_at = null,
+        last_error = case when v_status in ('sent', 'skipped') then null else left(p_error, 200) end,
+        sent_at = case when v_status = 'sent' then now() else sent_at end,
+        unsubscribe_token = case when v_status = 'pending' then unsubscribe_token end,
+        updated_at = now()
+     where id = p_id;
+    return v_status;
+end;
+$function$
+;
+
+-- signature: public.weekly_digest_latest(uuid,uuid)
+CREATE OR REPLACE FUNCTION public.weekly_digest_latest(p_biz uuid, p_actor uuid)
+ RETURNS jsonb
+ LANGUAGE plpgsql
+ STABLE SECURITY DEFINER
+ SET search_path TO 'pg_catalog', 'public'
+AS $function$
+declare
+    v_enabled boolean;
+    v_row public.weekly_digests;
+begin
+    perform private.weekly_digest_service_guard();
+    if p_biz is null or p_actor is null or not coalesce(public.finance_can_manage_business(p_actor, p_biz), false) then
+        raise exception using errcode = '42501', message = 'WEEKLY_DIGEST_FORBIDDEN';
+    end if;
+    select b.weekly_digest_email into v_enabled from public.businesses b where b.id = p_biz;
+    select * into v_row from public.weekly_digests d
+     where d.biz_id = p_biz and d.data is not null and d.status in ('pending', 'processing', 'sent', 'skipped', 'failed')
+     order by d.week_start desc
+     limit 1;
+    return jsonb_build_object(
+        'email_enabled', coalesce(v_enabled, true),
+        'digest', case when v_row.id is null then null else jsonb_build_object(
+            'id', v_row.id,
+            'week_start', to_char(v_row.week_start, 'YYYY-MM-DD'),
+            'week_end', to_char(v_row.week_start + 6, 'YYYY-MM-DD'),
+            'created_at', v_row.created_at,
+            'data', v_row.data,
+            'advice', v_row.advice) end);
+end;
+$function$
+;
+
+-- signature: public.weekly_digest_release(uuid,uuid,text)
+CREATE OR REPLACE FUNCTION public.weekly_digest_release(p_id uuid, p_lease uuid, p_error text)
+ RETURNS text
+ LANGUAGE plpgsql
+ SECURITY DEFINER
+ SET search_path TO 'pg_catalog', 'public'
+AS $function$
+declare
+    v_row public.weekly_digests;
+    v_status text;
+begin
+    perform private.weekly_digest_service_guard();
+    select * into v_row from public.weekly_digests d where d.id = p_id for update;
+    if not found or v_row.status <> 'building' or v_row.lease_token is distinct from p_lease then
+        raise exception using errcode = 'PT409', message = 'WEEKLY_DIGEST_LEASE_LOST';
+    end if;
+    v_status := case when v_row.attempts >= 5 then 'failed' else 'building' end;
+    update public.weekly_digests set status = v_status, lease_token = null, lease_expires_at = null,
+           advice_status = case when advice_status = 'reserved' then 'failed' else advice_status end,
+           last_error = left(p_error, 200), updated_at = now()
+     where id = p_id;
+    return v_status;
+end;
+$function$
+;
+
+-- signature: public.weekly_digest_reserve_advice(uuid,uuid)
+CREATE OR REPLACE FUNCTION public.weekly_digest_reserve_advice(p_id uuid, p_lease uuid)
+ RETURNS boolean
+ LANGUAGE plpgsql
+ SECURITY DEFINER
+ SET search_path TO 'pg_catalog', 'public'
+AS $function$
+declare
+    v_row public.weekly_digests;
+    v_cap bigint;
+    v_spent bigint;
+    v_inflight bigint;
+    v_worst constant bigint := 100000;
+begin
+    perform private.weekly_digest_service_guard();
+    perform pg_advisory_xact_lock(hashtext('kezek.weekly_digest.advice'));
+    select * into v_row from public.weekly_digests d where d.id = p_id for update;
+    if not found or v_row.status <> 'building' or v_row.lease_token is distinct from p_lease then
+        raise exception using errcode = 'PT409', message = 'WEEKLY_DIGEST_LEASE_LOST';
+    end if;
+    if v_row.advice_status <> 'none' then
+        return false;
+    end if;
+    select coalesce(s.weekly_digest_monthly_cost_cap_micro_usd, 0) into v_cap from public.billing_settings s where s.id;
+    select coalesce(sum(d.cost_micro_usd), 0) into v_spent from public.weekly_digests d
+     where d.advice_settled_at >= date_trunc('month', now() at time zone 'UTC') at time zone 'UTC';
+    select count(*) * v_worst into v_inflight from public.weekly_digests d
+     where d.advice_status = 'reserved' and d.advice_reserved_at > now() - interval '15 minutes';
+    if coalesce(v_cap, 0) <= 0 or v_spent + v_inflight + v_worst > v_cap then
+        update public.weekly_digests set advice_status = 'refused', advice_error = 'cost_cap', updated_at = now() where id = p_id;
+        return false;
+    end if;
+    update public.weekly_digests set advice_status = 'reserved', advice_reserved_at = now(), updated_at = now() where id = p_id;
+    return true;
+end;
+$function$
+;
+
+-- signature: public.weekly_digest_save(uuid,uuid,jsonb,text,boolean,text)
+CREATE OR REPLACE FUNCTION public.weekly_digest_save(p_id uuid, p_lease uuid, p_data jsonb, p_advice text, p_skip boolean, p_unsubscribe_token text)
+ RETURNS text
+ LANGUAGE plpgsql
+ SECURITY DEFINER
+ SET search_path TO 'pg_catalog', 'public'
+AS $function$
+declare
+    v_row public.weekly_digests;
+    v_status text;
+begin
+    perform private.weekly_digest_service_guard();
+    if p_skip is null or (not p_skip and (p_data is null or jsonb_typeof(p_data) <> 'object'))
+       or (p_unsubscribe_token is not null and p_unsubscribe_token !~ '^[A-Za-z0-9_-]{43}$') then
+        raise exception using errcode = '22023', message = 'WEEKLY_DIGEST_ARGUMENT_INVALID';
+    end if;
+    select * into v_row from public.weekly_digests d where d.id = p_id for update;
+    if not found or v_row.status <> 'building' or v_row.lease_token is distinct from p_lease then
+        raise exception using errcode = 'PT409', message = 'WEEKLY_DIGEST_LEASE_LOST';
+    end if;
+    v_status := case when p_skip then 'skipped' else 'pending' end;
+    update public.weekly_digests set
+        status = v_status,
+        data = case when p_skip then null else p_data end,
+        advice = case when p_skip then null else nullif(btrim(p_advice), '') end,
+        -- A reservation the caller never settled (it crashed between the calls) is closed as failed, free.
+        advice_status = case when advice_status = 'reserved' then 'failed' else advice_status end,
+        advice_error = case when advice_status = 'reserved' then 'not_settled' else advice_error end,
+        unsubscribe_token = case when p_skip then null else p_unsubscribe_token end,
+        unsubscribe_token_hash = case when p_skip or p_unsubscribe_token is null then null
+            else encode(sha256(convert_to(p_unsubscribe_token, 'UTF8')), 'hex') end,
+        attempts = 0, next_attempt_at = now(), lease_token = null, lease_expires_at = null, last_error = null,
+        updated_at = now()
+     where id = p_id;
+    return v_status;
+end;
+$function$
+;
+
+-- signature: public.weekly_digest_set_email(uuid,uuid,boolean)
+CREATE OR REPLACE FUNCTION public.weekly_digest_set_email(p_biz uuid, p_actor uuid, p_enabled boolean)
+ RETURNS boolean
+ LANGUAGE plpgsql
+ SECURITY DEFINER
+ SET search_path TO 'pg_catalog', 'public'
+AS $function$
+begin
+    perform private.weekly_digest_owner_guard(p_biz, p_actor);
+    if p_enabled is null then
+        raise exception using errcode = '22023', message = 'WEEKLY_DIGEST_ARGUMENT_INVALID';
+    end if;
+    update public.businesses set weekly_digest_email = p_enabled where id = p_biz;
+    return p_enabled;
+end;
+$function$
+;
+
+-- signature: public.weekly_digest_settle_advice(uuid,uuid,text,text,integer,integer,integer,integer,bigint,text)
+CREATE OR REPLACE FUNCTION public.weekly_digest_settle_advice(p_id uuid, p_lease uuid, p_status text, p_model text, p_input_tokens integer, p_output_tokens integer, p_cache_read_tokens integer, p_cache_write_tokens integer, p_cost_micro_usd bigint, p_error text DEFAULT NULL::text)
+ RETURNS boolean
+ LANGUAGE plpgsql
+ SECURITY DEFINER
+ SET search_path TO 'pg_catalog', 'public'
+AS $function$
+declare
+    v_count integer;
+begin
+    perform private.weekly_digest_service_guard();
+    if p_status is null or p_status not in ('ok', 'failed')
+       or coalesce(p_input_tokens, -1) < 0 or coalesce(p_output_tokens, -1) < 0 or coalesce(p_cache_read_tokens, -1) < 0
+       or coalesce(p_cache_write_tokens, -1) < 0 or coalesce(p_cost_micro_usd, -1) < 0
+       or (p_error is not null and p_error !~ '^[a-z0-9_]{1,60}$')
+       or (p_model is not null and char_length(p_model) > 100) then
+        raise exception using errcode = '22023', message = 'WEEKLY_DIGEST_ARGUMENT_INVALID';
+    end if;
+    update public.weekly_digests set
+        advice_status = p_status, advice_model = p_model,
+        input_tokens = p_input_tokens, output_tokens = p_output_tokens,
+        cache_read_tokens = p_cache_read_tokens, cache_write_tokens = p_cache_write_tokens,
+        cost_micro_usd = p_cost_micro_usd, advice_error = p_error, advice_settled_at = now(), updated_at = now()
+     where id = p_id and advice_status = 'reserved' and lease_token is not distinct from p_lease;
+    get diagnostics v_count = row_count;
+    return v_count = 1;
+end;
+$function$
+;
+
+-- signature: public.weekly_digest_unsubscribe(text,boolean)
+CREATE OR REPLACE FUNCTION public.weekly_digest_unsubscribe(p_token_hash text, p_apply boolean)
+ RETURNS jsonb
+ LANGUAGE plpgsql
+ SECURITY DEFINER
+ SET search_path TO 'pg_catalog', 'public'
+AS $function$
+declare
+    v_biz uuid;
+    v_name text;
+    v_enabled boolean;
+begin
+    perform private.weekly_digest_service_guard();
+    if p_token_hash is null or p_token_hash !~ '^[0-9a-f]{64}$' or p_apply is null then
+        return jsonb_build_object('found', false);
+    end if;
+    select d.biz_id into v_biz from public.weekly_digests d
+     where d.unsubscribe_token_hash = p_token_hash and d.created_at > now() - interval '90 days';
+    if v_biz is null then
+        return jsonb_build_object('found', false);
+    end if;
+    if p_apply then
+        update public.businesses set weekly_digest_email = false where id = v_biz;
+    end if;
+    select b.name, b.weekly_digest_email into v_name, v_enabled from public.businesses b where b.id = v_biz;
+    return jsonb_build_object('found', true, 'business_name', v_name, 'email_enabled', coalesce(v_enabled, true));
 end;
 $function$
 ;

@@ -979,6 +979,7 @@ export type Database = {
                     "trial_days": number;
                     "updated_at": string;
                     "updated_by": string | null;
+                    "weekly_digest_monthly_cost_cap_micro_usd": number;
                 };
                 ComputedFields: never;
                 Insert: {
@@ -1003,6 +1004,7 @@ export type Database = {
                     "trial_days"?: number;
                     "updated_at"?: string;
                     "updated_by"?: string | null;
+                    "weekly_digest_monthly_cost_cap_micro_usd"?: number;
                 };
                 Update: {
                     "assistant_prelaunch_cost_cap_micro_usd"?: number;
@@ -1026,6 +1028,7 @@ export type Database = {
                     "trial_days"?: number;
                     "updated_at"?: string;
                     "updated_by"?: string | null;
+                    "weekly_digest_monthly_cost_cap_micro_usd"?: number;
                 };
                 Relationships: [
                 ];
@@ -2510,6 +2513,7 @@ export type Database = {
                     "walk_in_queue_mode": string;
                     "walk_in_requires_shift": boolean;
                     "website_url": string | null;
+                    "weekly_digest_email": boolean;
                 };
                 ComputedFields: never;
                 Insert: {
@@ -2557,6 +2561,7 @@ export type Database = {
                     "walk_in_queue_mode"?: string;
                     "walk_in_requires_shift"?: boolean;
                     "website_url"?: string | null;
+                    "weekly_digest_email"?: boolean;
                 };
                 Update: {
                     "address"?: string | null;
@@ -2603,6 +2608,7 @@ export type Database = {
                     "walk_in_queue_mode"?: string;
                     "walk_in_requires_shift"?: boolean;
                     "website_url"?: string | null;
+                    "weekly_digest_email"?: boolean;
                 };
                 Relationships: [
                     {
@@ -7343,6 +7349,109 @@ export type Database = {
                         ];
                         isOneToOne: false;
                         referencedRelation: "staff";
+                        referencedColumns: [
+                            "id"
+                        ];
+                    }
+                ];
+            };
+            "weekly_digests": {
+                Row: {
+                    "advice": string | null;
+                    "advice_error": string | null;
+                    "advice_model": string | null;
+                    "advice_reserved_at": string | null;
+                    "advice_settled_at": string | null;
+                    "advice_status": string;
+                    "attempts": number;
+                    "biz_id": string;
+                    "cache_read_tokens": number;
+                    "cache_write_tokens": number;
+                    "channels": (string)[];
+                    "cost_micro_usd": number;
+                    "created_at": string;
+                    "data": Json | null;
+                    "id": string;
+                    "input_tokens": number;
+                    "last_error": string | null;
+                    "lease_expires_at": string | null;
+                    "lease_token": string | null;
+                    "next_attempt_at": string;
+                    "output_tokens": number;
+                    "sent_at": string | null;
+                    "status": string;
+                    "unsubscribe_token": string | null;
+                    "unsubscribe_token_hash": string | null;
+                    "updated_at": string;
+                    "week_start": string;
+                };
+                ComputedFields: never;
+                Insert: {
+                    "advice"?: string | null;
+                    "advice_error"?: string | null;
+                    "advice_model"?: string | null;
+                    "advice_reserved_at"?: string | null;
+                    "advice_settled_at"?: string | null;
+                    "advice_status"?: string;
+                    "attempts"?: number;
+                    "biz_id": string;
+                    "cache_read_tokens"?: number;
+                    "cache_write_tokens"?: number;
+                    "channels"?: (string)[];
+                    "cost_micro_usd"?: number;
+                    "created_at"?: string;
+                    "data"?: Json | null;
+                    "id"?: string;
+                    "input_tokens"?: number;
+                    "last_error"?: string | null;
+                    "lease_expires_at"?: string | null;
+                    "lease_token"?: string | null;
+                    "next_attempt_at"?: string;
+                    "output_tokens"?: number;
+                    "sent_at"?: string | null;
+                    "status"?: string;
+                    "unsubscribe_token"?: string | null;
+                    "unsubscribe_token_hash"?: string | null;
+                    "updated_at"?: string;
+                    "week_start": string;
+                };
+                Update: {
+                    "advice"?: string | null;
+                    "advice_error"?: string | null;
+                    "advice_model"?: string | null;
+                    "advice_reserved_at"?: string | null;
+                    "advice_settled_at"?: string | null;
+                    "advice_status"?: string;
+                    "attempts"?: number;
+                    "biz_id"?: string;
+                    "cache_read_tokens"?: number;
+                    "cache_write_tokens"?: number;
+                    "channels"?: (string)[];
+                    "cost_micro_usd"?: number;
+                    "created_at"?: string;
+                    "data"?: Json | null;
+                    "id"?: string;
+                    "input_tokens"?: number;
+                    "last_error"?: string | null;
+                    "lease_expires_at"?: string | null;
+                    "lease_token"?: string | null;
+                    "next_attempt_at"?: string;
+                    "output_tokens"?: number;
+                    "sent_at"?: string | null;
+                    "status"?: string;
+                    "unsubscribe_token"?: string | null;
+                    "unsubscribe_token_hash"?: string | null;
+                    "updated_at"?: string;
+                    "week_start"?: string;
+                };
+                Relationships: [
+                    {
+                        foreignKeyName: "weekly_digests_biz_id_fkey";
+                        columns: [
+                            "biz_id"
+                        ];
+                        isOneToOne: false;
+                        referencedRelation: "businesses";
                         referencedColumns: [
                             "id"
                         ];
@@ -12562,6 +12671,110 @@ export type Database = {
                     "p_biz": string;
                     "p_branch": string;
                     "p_staff": string;
+                };
+                Returns: Json;
+            };
+            "weekly_digest_claim": {
+                Args: {
+                    "p_lease_seconds"?: number;
+                    "p_limit"?: number;
+                    "p_now"?: string;
+                };
+                Returns: {
+                    "attempts": number;
+                    "biz_id": string;
+                    "id": string;
+                    "lease_token": string;
+                    "owner_id": string;
+                    "tz": string;
+                    "week_start": string;
+                }[];
+            };
+            "weekly_digest_claim_deliveries": {
+                Args: {
+                    "p_id"?: string;
+                    "p_lease_seconds"?: number;
+                    "p_limit"?: number;
+                };
+                Returns: {
+                    "attempts": number;
+                    "biz_id": string;
+                    "id": string;
+                    "lease_token": string;
+                    "unsubscribe_token": string;
+                    "week_start": string;
+                }[];
+            };
+            "weekly_digest_finish_delivery": {
+                Args: {
+                    "p_channels"?: (string)[];
+                    "p_error"?: string;
+                    "p_id": string;
+                    "p_lease": string;
+                    "p_outcome": string;
+                };
+                Returns: string;
+            };
+            "weekly_digest_latest": {
+                Args: {
+                    "p_actor": string;
+                    "p_biz": string;
+                };
+                Returns: Json;
+            };
+            "weekly_digest_release": {
+                Args: {
+                    "p_error": string;
+                    "p_id": string;
+                    "p_lease": string;
+                };
+                Returns: string;
+            };
+            "weekly_digest_reserve_advice": {
+                Args: {
+                    "p_id": string;
+                    "p_lease": string;
+                };
+                Returns: boolean;
+            };
+            "weekly_digest_save": {
+                Args: {
+                    "p_advice": string;
+                    "p_data": Json;
+                    "p_id": string;
+                    "p_lease": string;
+                    "p_skip": boolean;
+                    "p_unsubscribe_token": string;
+                };
+                Returns: string;
+            };
+            "weekly_digest_set_email": {
+                Args: {
+                    "p_actor": string;
+                    "p_biz": string;
+                    "p_enabled": boolean;
+                };
+                Returns: boolean;
+            };
+            "weekly_digest_settle_advice": {
+                Args: {
+                    "p_cache_read_tokens": number;
+                    "p_cache_write_tokens": number;
+                    "p_cost_micro_usd": number;
+                    "p_error"?: string;
+                    "p_id": string;
+                    "p_input_tokens": number;
+                    "p_lease": string;
+                    "p_model": string;
+                    "p_output_tokens": number;
+                    "p_status": string;
+                };
+                Returns: boolean;
+            };
+            "weekly_digest_unsubscribe": {
+                Args: {
+                    "p_apply": boolean;
+                    "p_token_hash": string;
                 };
                 Returns: Json;
             };

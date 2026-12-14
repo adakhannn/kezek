@@ -248,7 +248,8 @@ function suppliesUrl(bizId: string, branchId: unknown, staffId: unknown): string
  * The link of a tapped notification: a day-off push opens «Выходные» (day-off CONTRACT §5); a review request ({ type: 'review_request', bookingId, token })
  * opens its review screen, not the booking; a live queue push opens the queue (queue_joined) or the client's ticket; a
  * booking push ({ bookingId, type }) opens the booking, a tariff
- * reminder ({ type: 'billing', bizId }) the «Тариф» screen of that business; anything else, nothing.
+ * reminder ({ type: 'billing', bizId }) the «Тариф» screen of that business, the weekly owner digest
+ * ({ type: 'weekly_digest', bizId }) «Итоги недели» of that business; anything else (a malformed id too), nothing.
  */
 export function bookingUrlFromNotification(response: Notifications.NotificationResponse | null | undefined): string | null {
     const data = response?.notification?.request?.content?.data as { bookingId?: unknown; type?: unknown; bizId?: unknown; token?: unknown; event?: unknown; entryId?: unknown } | undefined;
@@ -276,6 +277,7 @@ export function bookingUrlFromNotification(response: Notifications.NotificationR
         return `kezek://booking/${bookingId}`;
     }
     const bizId = typeof data?.bizId === 'string' ? data.bizId : '';
+    if (data?.type === 'weekly_digest') return UUID.test(bizId) ? `kezek://weekly-digest/${bizId}` : null;
     if (data?.type === 'day_off') return dayOffUrl(bizId, (data as { staffId?: unknown }).staffId);
     if (data?.type === 'supplies') {
         const supplies = data as { branchId?: unknown; staffId?: unknown };

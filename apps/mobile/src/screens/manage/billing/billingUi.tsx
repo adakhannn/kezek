@@ -123,6 +123,8 @@ export function PlanCard({ plan, cycle, badge, action, note }: {
                     {t('billing.plans.whatsapp', { value: plan.whatsapp_monthly_quota > 0 ? formatCount(plan.whatsapp_monthly_quota, t) : t('billing.plans.notIncluded') })}
                 </Text>
                 {aiPlanLines(plan, t).map((line) => <Text key={line} style={styles.line}>{line}</Text>)}
+                {/* «Итоги недели на почту» is in every plan, Start included: a static line, no server field. */}
+                <Text style={styles.line} testID={`billing-plan-${plan.code}-weekly-digest`}>{t('billing.plans.weeklyDigest')}</Text>
             </View>
             <View style={styles.features}>
                 {PLAN_FEATURES.map((feature) => {

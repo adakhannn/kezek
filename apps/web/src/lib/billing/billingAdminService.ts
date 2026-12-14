@@ -253,6 +253,8 @@ export const settingsPatchSchema = z.object({
     client_assistant_trial_quota: aiQuota.optional(),
     client_assistant_prelaunch_cost_cap_micro_usd: aiCostCap.optional(),
     client_assistant_trial_cost_cap_micro_usd: aiCostCap.optional(),
+    // The weekly digest advice, whole platform, a calendar month (20261231120000).
+    weekly_digest_monthly_cost_cap_micro_usd: aiCostCap.optional(),
 }).strict();
 
 export async function updateBillingSettings(admin: Admin, patch: z.infer<typeof settingsPatchSchema>, actor: string): Promise<Result<unknown>> {

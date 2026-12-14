@@ -124,6 +124,8 @@ const PHONE_ENCODED_RE = /%2B\d{9,15}(?!\d)/gi;
 const REVIEW_LINK_RE = /\/r\/[A-Za-z0-9_-]{43}(?![A-Za-z0-9_-])/g;
 // A return reminder link /rr/<token> (docs/RETURN_REMINDERS.md): the token opens the page and «Больше не напоминать».
 const RETURN_REMINDER_LINK_RE = /\/rr\/[A-Za-z0-9_-]{43}(?![A-Za-z0-9_-])/g;
+// A weekly digest unsubscribe link (docs/digest/WEEKLY_DIGEST.md): the token turns the owner's letter off.
+const DIGEST_UNSUBSCRIBE_LINK_RE = /\/unsubscribe\/[A-Za-z0-9_-]{43}(?![A-Za-z0-9_-])/g;
 const MAX_TEXT_LENGTH = 2000;
 
 /**
@@ -141,6 +143,7 @@ export function sanitizeText(value: string): string {
     return capped
         .replace(REVIEW_LINK_RE, '/r/[REDACTED]')
         .replace(RETURN_REMINDER_LINK_RE, '/rr/[REDACTED]')
+        .replace(DIGEST_UNSUBSCRIBE_LINK_RE, '/unsubscribe/[REDACTED]')
         .replace(BEARER_RE, 'Bearer [REDACTED]')
         .replace(SENSITIVE_ASSIGNMENT_RE, (_match, prefix: string) => `${prefix}[REDACTED]`)
         .replace(JWT_RE, '[REDACTED_JWT]')

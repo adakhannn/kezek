@@ -1,0 +1,187 @@
+'use client';
+
+import Link from 'next/link';
+import { useEffect, useState } from 'react';
+
+import { useReportFormat } from './ReportsSections';
+
+import { planDisplayName } from '@/lib/billing/billingFormat';
+import type { DigestMetric, WeeklyDigest, WeeklyDigestState } from '@/lib/weeklyDigest/weeklyDigestTypes';
+
+/**
+ * «Итоги недели» (docs/digest/WEEKLY_DIGEST.md): the latest weekly digest from GET /api/dashboard/weekly-digest. The full
+ * card heads «Отчёты»; the compact one sits on the dashboard home and links there. The app shows the same card
+ * (apps/mobile ManageWeeklyDigestScreen). Nothing is shown when the route fails on the home page.
+ */
+
+type Format = ReturnType<typeof useReportFormat>;
+
+export function useWeeklyDigest() {
+    const [state, setState] = useState<WeeklyDigestState | null>(null);
+    const [failed, setFailed] = useState(false);
+    useEffect(() => {
+        let cancelled = false;
+        void (async () => {
+            try {
+                const response = await fetch('/api/dashboard/weekly-digest', { cache: 'no-store' });
+                const json = (await response.json().catch(() => null)) as (WeeklyDigestState & { ok?: boolean }) | null;
+                if (cancelled) return;
+                if (response.ok && json?.ok) setState({ email_enabled: json.email_enabled, can_edit: json.can_edit, digest: json.digest ?? null });
+                else setFailed(true);
+            } catch {
+                if (!cancelled) setFailed(true);
+            }
+        })();
+        return () => { cancelled = true; };
+    }, []);
+    return { state, failed, setState };
+}
+
+function change(metric: DigestMetric): { text: string; tone: string } {
+    const pct = metric.change_pct;
+    if (pct === null) return { text: '—', tone: 'text-[var(--text-muted)]' };
+    if (pct > 0) return { text: `↑ ${pct}%`, tone: 'text-[var(--status-success-text,var(--text-primary))]' };
+    if (pct < 0) return { text: `↓ ${Math.abs(pct)}%`, tone: 'text-[var(--status-danger-text,var(--text-primary))]' };
+    return { text: '→ 0%', tone: 'text-[var(--text-secondary)]' };
+}
+
+export function bookedTime(f: Format, minutes: number): string {
+    const total = Math.max(0, Math.round(minutes));
+    const hours = Math.floor(total / 60);
+    const rest = total % 60;
+    if (hours && rest) return f.fill(f.t('reports.digest.hoursMinutes'), { hours, minutes: rest });
+    if (hours) return f.fill(f.t('reports.digest.hours'), { hours });
+    return f.fill(f.t('reports.digest.minutes'), { minutes: rest });
+}
+
+function weekRange(f: Format, digest: WeeklyDigest): string {
+    return `${f.day(digest.week_start)} – ${f.day(digest.week_end)}`;
+}
+
+function Metric({ f, label, metric, money, testId }: { f: Format; label: string; metric: DigestMetric; money?: boolean; testId: string }) {
+    const value = money ? f.money(metric.value) : f.count(metric.value);
+    const previous = money ? f.money(metric.previous) : f.count(metric.previous);
+    const delta = change(metric);
+    return (
+        <div className="rounded-[var(--radius-md)] border border-[var(--border-subtle)] p-3" data-testid={testId}>
+            <p className="type-caption text-[var(--text-secondary)]">{label}</p>
+            <p className="type-section-title mt-1 text-[var(--text-primary)]">
+                {value} <span className={`type-caption ${delta.tone}`}>{delta.text}</span>
+            </p>
+            <p className="type-caption text-[var(--text-muted)]">{f.fill(f.t('reports.digest.previous'), { value: previous })}</p>
+        </div>
+    );
+}
+
+function Metrics({ f, digest }: { f: Format; digest: WeeklyDigest }) {
+    const lockedNote = digest.money.locked
+        ? (digest.money.required_plan
+            ? f.fill(f.t('reports.digest.moneyLocked'), { plan: planDisplayName({ ...digest.money.required_plan, name_ky: digest.money.required_plan.name_ky ?? undefined, name_en: digest.money.required_plan.name_en ?? undefined }, f.locale) })
+            : f.t('reports.digest.moneyLockedNoPlan'))
+        : null;
+    return (
+        <>
+            <div className="grid grid-cols-2 gap-3 sm:grid-cols-3">
+                {!digest.money.locked ? (
+                    <>
+                        <Metric f={f} label={f.t('reports.digest.turnover')} metric={digest.money.turnover} money testId="weekly-digest-turnover" />
+                        <Metric f={f} label={f.t('reports.digest.visits')} metric={digest.money.visits} testId="weekly-digest-visits" />
+                    </>
+                ) : null}
+                <Metric f={f} label={f.t('reports.digest.bookings')} metric={digest.bookings.total} testId="weekly-digest-bookings" />
+                <Metric f={f} label={f.t('reports.digest.noShow')} metric={digest.bookings.no_show} testId="weekly-digest-no-show" />
+                <Metric f={f} label={f.t('reports.digest.cancelled')} metric={digest.bookings.cancelled} testId="weekly-digest-cancelled" />
+            </div>
+            {lockedNote ? <p className="type-caption text-[var(--text-secondary)]" data-testid="weekly-digest-money-locked">{lockedNote}</p> : null}
+        </>
+    );
+}
+
+function Advice({ f, advice }: { f: Format; advice: string }) {
+    return (
+        <div className="rounded-[var(--radius-md)] bg-[var(--surface-muted,var(--surface-card))] p-3" data-testid="weekly-digest-advice">
+            <p className="type-label text-[var(--text-primary)]">{f.t('reports.digest.adviceTitle')}</p>
+            <p className="type-body mt-1 text-[var(--text-primary)]">{advice}</p>
+            <p className="type-caption mt-1 text-[var(--text-muted)]">{f.t('reports.digest.adviceNote')}</p>
+        </div>
+    );
+}
+
+/** The full card at the top of «Отчёты». */
+export function WeeklyDigestPanel() {
+    const f = useReportFormat();
+    const { state, failed } = useWeeklyDigest();
+    if (!state && !failed) return null;
+    const digest = state?.digest ?? null;
+    return (
+        <section className="space-y-4 rounded-[var(--radius-lg)] border border-[var(--border-subtle)] bg-[var(--surface-card)] p-5" data-testid="weekly-digest-panel">
+            <header>
+                <h2 className="type-section-title text-[var(--text-primary)]">{f.t('reports.digest.title')}</h2>
+                {digest ? <p className="type-caption mt-1 text-[var(--text-secondary)]">{f.fill(f.t('reports.digest.week'), { range: weekRange(f, digest) })}</p> : null}
+            </header>
+            {failed ? <p role="alert" className="type-caption text-[var(--text-secondary)]">{f.t('reports.digest.loadError')}</p> : null}
+            {state && !digest ? <p className="type-caption text-[var(--text-secondary)]" data-testid="weekly-digest-empty">{f.t('reports.digest.empty')}</p> : null}
+            {digest ? (
+                <>
+                    <Metrics f={f} digest={digest} />
+                    <div className="grid gap-4 md:grid-cols-2">
+                        <div data-testid="weekly-digest-lapsed">
+                            <h3 className="type-label text-[var(--text-primary)]">{f.t('reports.digest.lapsedTitle')}</h3>
+                            {digest.lapsed.clients.length ? (
+                                <ul className="type-body mt-1 list-disc space-y-1 pl-5 text-[var(--text-primary)]">
+                                    {digest.lapsed.clients.map((client) => (
+                                        <li key={`${client.name}-${client.last_visit}`}>
+                                            {f.fill(f.t('reports.digest.lapsedLine'), { name: client.name, visits: client.visits, date: f.day(client.last_visit) })}
+                                        </li>
+                                    ))}
+                                </ul>
+                            ) : <p className="type-caption mt-1 text-[var(--text-secondary)]">{f.t('reports.digest.lapsedNone')}</p>}
+                            {digest.lapsed.total > digest.lapsed.clients.length ? (
+                                <p className="type-caption mt-1 text-[var(--text-secondary)]">{f.fill(f.t('reports.digest.lapsedMore'), { count: digest.lapsed.total })}</p>
+                            ) : null}
+                        </div>
+                        <div data-testid="weekly-digest-next-week">
+                            <h3 className="type-label text-[var(--text-primary)]">{f.t('reports.digest.nextWeekTitle')}</h3>
+                            <p className="type-caption mt-1 text-[var(--text-secondary)]">
+                                {f.fill(f.t('reports.digest.nextWeekTotal'), { count: digest.upcoming.bookings, time: bookedTime(f, digest.upcoming.booked_minutes) })}
+                            </p>
+                            <ul className="type-body mt-1 space-y-1 text-[var(--text-primary)]">
+                                {digest.upcoming.staff.map((row) => (
+                                    <li key={row.staff_id}>
+                                        {f.fill(f.t('reports.digest.staffLine'), { name: row.name, count: row.bookings, time: bookedTime(f, row.booked_minutes) })}
+                                        {row.level === 'busy' ? <span className="type-caption text-[var(--text-secondary)]"> · {f.t('reports.digest.staffBusy')}</span> : null}
+                                        {row.level === 'free' ? <span className="type-caption text-[var(--text-secondary)]"> · {f.t('reports.digest.staffFree')}</span> : null}
+                                    </li>
+                                ))}
+                            </ul>
+                        </div>
+                    </div>
+                    {digest.advice ? <Advice f={f} advice={digest.advice} /> : null}
+                </>
+            ) : null}
+        </section>
+    );
+}
+
+/** The compact card on the dashboard home: the numbers and the advice, a link to «Отчёты». Hidden until a digest exists. */
+export function WeeklyDigestHomeCard() {
+    const f = useReportFormat();
+    const { state } = useWeeklyDigest();
+    const digest = state?.digest;
+    if (!digest) return null;
+    return (
+        <section className="space-y-3 rounded-[var(--radius-lg)] border border-[var(--border-subtle)] bg-[var(--surface-card)] p-5" data-testid="weekly-digest-home">
+            <header className="flex flex-wrap items-baseline justify-between gap-2">
+                <div>
+                    <h2 className="type-section-title text-[var(--text-primary)]">{f.t('reports.digest.title')}</h2>
+                    <p className="type-caption mt-1 text-[var(--text-secondary)]">{f.fill(f.t('reports.digest.week'), { range: weekRange(f, digest) })}</p>
+                </div>
+                <Link href="/dashboard/analytics" className="type-label text-[var(--accent-primary)] underline" data-testid="weekly-digest-more">
+                    {f.t('reports.digest.more')}
+                </Link>
+            </header>
+            <Metrics f={f} digest={digest} />
+            {digest.advice ? <Advice f={f} advice={digest.advice} /> : null}
+        </section>
+    );
+}

@@ -7,4 +7,9 @@ export const serverReportsRu = {
     'server.reports.forbidden': 'Отчёты доступны владельцу, администратору и менеджеру бизнеса.',
     'server.reports.failed': 'Не удалось построить отчёт. Попробуйте ещё раз.',
     'server.reports.untitledService': 'Без названия',
+    'server.reports.weeklyDigest.unavailable': 'Итоги недели сейчас недоступны. Попробуйте позже.',
+    'server.reports.weeklyDigest.forbidden': 'Итоги недели доступны владельцу, администратору и менеджеру бизнеса.',
+    'server.reports.weeklyDigest.ownerOnly': 'Письмо с итогами недели включает и выключает владелец бизнеса.',
+    'server.reports.weeklyDigest.invalid': 'Передайте email_enabled: true или false.',
+    'server.reports.weeklyDigest.linkInvalid': 'Ссылка устарела или неверна. Выключить письмо можно в настройках бизнеса.',
 } as const;

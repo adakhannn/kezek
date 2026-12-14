@@ -6,6 +6,7 @@ import {
     BookingsSection, ClientsSection, LoadSection, LockedCard, LockedFiltersNote, MoneySection, ServicesSection, StaffSection,
     useReportFormat,
 } from './ReportsSections';
+import { WeeklyDigestPanel } from './WeeklyDigestCard';
 import { REPORTS_PRESETS, type ReportsPreset } from './reportsPeriod';
 import { useReportsData } from './useReportsData';
 
@@ -31,6 +32,7 @@ export default function ReportsPageClient() {
 
     return (
         <div className="space-y-5">
+            <WeeklyDigestPanel />
             <section className="space-y-3 rounded-[var(--radius-lg)] border border-[var(--border-subtle)] bg-[var(--surface-card)] p-4" aria-label={f.t('reports.period')}>
                 <SegmentedControl
                     ariaLabel={f.t('reports.period')}

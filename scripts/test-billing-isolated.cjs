@@ -179,6 +179,11 @@ const sub = n => json(svc(`select to_jsonb(s) from business_subscriptions s wher
     // are the live ones and create or replace keeps them, as on prod.
     installLiveFunction(sql, 'public.client_assistant_settings(uuid,uuid)');
     sql(source('20261231110000_billing_ai_quotas_in_plans.sql'));
+    // 20261231120000 (weekly digest) adds the platform cap of the digest advice and recreates update_billing_settings with
+    // it (test-weekly-digest-isolated.cjs covers the rest of that migration): the column and the live function.
+    sql(`alter table billing_settings add column weekly_digest_monthly_cost_cap_micro_usd bigint not null default 20000000
+      check (weekly_digest_monthly_cost_cap_micro_usd between 0 and 100000000000);`);
+    installLiveFunction(sql, 'public.update_billing_settings(jsonb,uuid)');
 
     // ---- Client roles reach nothing.
     const tables = ['billing_plans', 'billing_settings', 'business_subscriptions', 'billing_invoice_counters', 'billing_promo_codes',
@@ -574,6 +579,10 @@ const sub = n => json(svc(`select to_jsonb(s) from business_subscriptions s wher
     assert.equal(ai.usage.assistant_this_month, 1);
     expectFailure(svc(`select update_billing_settings('{"assistant_trial_quota":1000001}'::jsonb,'${admin}');`), /check constraint/);
     expectFailure(svc(`select update_billing_settings('{"assistant_launch_quota":1}'::jsonb,'${admin}');`), /BILLING_INVALID_INPUT:assistant_launch_quota/);
+    // The weekly digest's platform cap (20261231120000): editable, bounded, the rest unchanged.
+    const digestCap = json(svc(`select update_billing_settings('{"weekly_digest_monthly_cost_cap_micro_usd":5000000}'::jsonb,'${admin}');`));
+    assert.deepEqual([digestCap.weekly_digest_monthly_cost_cap_micro_usd, digestCap.assistant_trial_quota], [5000000, 40]);
+    expectFailure(svc(`select update_billing_settings('{"weekly_digest_monthly_cost_cap_micro_usd":-1}'::jsonb,'${admin}');`), /check constraint/);
 
     // ---- Manual change and rollback of the launch.
     expectFailure(svc(`select admin_set_subscription('${biz(26)}','salon','active','month',now() + interval '1 month','','${admin}');`), /BILLING_REASON_REQUIRED/);

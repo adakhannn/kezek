@@ -3289,6 +3289,46 @@
       "strict": false,
       "volatility": "s"
     },
+    "private.weekly_digest_owner_guard(uuid,uuid)": {
+      "arguments": "p_biz uuid, p_actor uuid",
+      "body": "5835e9431d34c078e9fdd9c9bf102a5a",
+      "config": [
+        "search_path=pg_catalog, public"
+      ],
+      "definer": true,
+      "execute": {
+        "anon": false,
+        "authenticated": false,
+        "public": false,
+        "service_role": false
+      },
+      "kind": "f",
+      "language": "plpgsql",
+      "owner": "postgres",
+      "result": "void",
+      "strict": false,
+      "volatility": "s"
+    },
+    "private.weekly_digest_service_guard()": {
+      "arguments": "",
+      "body": "71549b2b62456e27e23f61757e709109",
+      "config": [
+        "search_path=pg_catalog"
+      ],
+      "definer": false,
+      "execute": {
+        "anon": false,
+        "authenticated": false,
+        "public": false,
+        "service_role": false
+      },
+      "kind": "f",
+      "language": "plpgsql",
+      "owner": "postgres",
+      "result": "void",
+      "strict": false,
+      "volatility": "s"
+    },
     "public._assert_booking_transition_access(uuid)": {
       "arguments": "p_booking_id uuid",
       "body": "d62c5ce552b7e2b0abc8e7293b2d970f",
@@ -3972,7 +4012,7 @@
     },
     "public.assistant_lapsed_clients(uuid,uuid,integer,integer)": {
       "arguments": "p_biz uuid, p_actor uuid, p_min_days integer, p_limit integer",
-      "body": "0a044851683a58d785401d94d625bd85",
+      "body": "f16ec149bc46b4565a2be07eb308768b",
       "config": [
         "search_path=pg_catalog, public"
       ],
@@ -10072,7 +10112,7 @@
     },
     "public.update_billing_settings(jsonb,uuid)": {
       "arguments": "p_patch jsonb, p_actor uuid",
-      "body": "e2b6115bb7ec4a6fef19c1bdff272567",
+      "body": "fcad381abd817ad95a70fb5a5c78ecb7",
       "config": [
         "search_path=pg_catalog, public"
       ],
@@ -10476,6 +10516,206 @@
       "result": "jsonb",
       "strict": false,
       "volatility": "s"
+    },
+    "public.weekly_digest_claim(timestamp with time zone,integer,integer)": {
+      "arguments": "p_now timestamp with time zone DEFAULT now(), p_limit integer DEFAULT 20, p_lease_seconds integer DEFAULT 120",
+      "body": "9da328dfc24e5acb46f2817a5418386f",
+      "config": [
+        "search_path=pg_catalog, public"
+      ],
+      "definer": true,
+      "execute": {
+        "anon": false,
+        "authenticated": false,
+        "public": false,
+        "service_role": true
+      },
+      "kind": "f",
+      "language": "plpgsql",
+      "owner": "postgres",
+      "result": "TABLE(id uuid, biz_id uuid, week_start date, lease_token uuid, owner_id uuid, tz text, attempts integer)",
+      "strict": false,
+      "volatility": "v"
+    },
+    "public.weekly_digest_claim_deliveries(integer,integer,uuid)": {
+      "arguments": "p_limit integer DEFAULT 20, p_lease_seconds integer DEFAULT 90, p_id uuid DEFAULT NULL::uuid",
+      "body": "6806bf3dc7a215e0074da49840adbda5",
+      "config": [
+        "search_path=pg_catalog, public"
+      ],
+      "definer": true,
+      "execute": {
+        "anon": false,
+        "authenticated": false,
+        "public": false,
+        "service_role": true
+      },
+      "kind": "f",
+      "language": "plpgsql",
+      "owner": "postgres",
+      "result": "TABLE(id uuid, biz_id uuid, week_start date, lease_token uuid, attempts integer, unsubscribe_token text)",
+      "strict": false,
+      "volatility": "v"
+    },
+    "public.weekly_digest_finish_delivery(uuid,uuid,text,text,text[])": {
+      "arguments": "p_id uuid, p_lease uuid, p_outcome text, p_error text DEFAULT NULL::text, p_channels text[] DEFAULT '{}'::text[]",
+      "body": "8504c537bb0a398672e4b337442088ad",
+      "config": [
+        "search_path=pg_catalog, public"
+      ],
+      "definer": true,
+      "execute": {
+        "anon": false,
+        "authenticated": false,
+        "public": false,
+        "service_role": true
+      },
+      "kind": "f",
+      "language": "plpgsql",
+      "owner": "postgres",
+      "result": "text",
+      "strict": false,
+      "volatility": "v"
+    },
+    "public.weekly_digest_latest(uuid,uuid)": {
+      "arguments": "p_biz uuid, p_actor uuid",
+      "body": "9490b9f55ab7494878d31461c6a9e107",
+      "config": [
+        "search_path=pg_catalog, public"
+      ],
+      "definer": true,
+      "execute": {
+        "anon": false,
+        "authenticated": false,
+        "public": false,
+        "service_role": true
+      },
+      "kind": "f",
+      "language": "plpgsql",
+      "owner": "postgres",
+      "result": "jsonb",
+      "strict": false,
+      "volatility": "s"
+    },
+    "public.weekly_digest_release(uuid,uuid,text)": {
+      "arguments": "p_id uuid, p_lease uuid, p_error text",
+      "body": "221c501a7ffb70e317e4c19d52e3c7df",
+      "config": [
+        "search_path=pg_catalog, public"
+      ],
+      "definer": true,
+      "execute": {
+        "anon": false,
+        "authenticated": false,
+        "public": false,
+        "service_role": true
+      },
+      "kind": "f",
+      "language": "plpgsql",
+      "owner": "postgres",
+      "result": "text",
+      "strict": false,
+      "volatility": "v"
+    },
+    "public.weekly_digest_reserve_advice(uuid,uuid)": {
+      "arguments": "p_id uuid, p_lease uuid",
+      "body": "26139f567c3a58339dbb00aea68aae1d",
+      "config": [
+        "search_path=pg_catalog, public"
+      ],
+      "definer": true,
+      "execute": {
+        "anon": false,
+        "authenticated": false,
+        "public": false,
+        "service_role": true
+      },
+      "kind": "f",
+      "language": "plpgsql",
+      "owner": "postgres",
+      "result": "boolean",
+      "strict": false,
+      "volatility": "v"
+    },
+    "public.weekly_digest_save(uuid,uuid,jsonb,text,boolean,text)": {
+      "arguments": "p_id uuid, p_lease uuid, p_data jsonb, p_advice text, p_skip boolean, p_unsubscribe_token text",
+      "body": "b62db4fe625f8c58faa8155f844730e7",
+      "config": [
+        "search_path=pg_catalog, public"
+      ],
+      "definer": true,
+      "execute": {
+        "anon": false,
+        "authenticated": false,
+        "public": false,
+        "service_role": true
+      },
+      "kind": "f",
+      "language": "plpgsql",
+      "owner": "postgres",
+      "result": "text",
+      "strict": false,
+      "volatility": "v"
+    },
+    "public.weekly_digest_set_email(uuid,uuid,boolean)": {
+      "arguments": "p_biz uuid, p_actor uuid, p_enabled boolean",
+      "body": "7c1775089ee1f19ab5dd6e789b8ab24e",
+      "config": [
+        "search_path=pg_catalog, public"
+      ],
+      "definer": true,
+      "execute": {
+        "anon": false,
+        "authenticated": false,
+        "public": false,
+        "service_role": true
+      },
+      "kind": "f",
+      "language": "plpgsql",
+      "owner": "postgres",
+      "result": "boolean",
+      "strict": false,
+      "volatility": "v"
+    },
+    "public.weekly_digest_settle_advice(uuid,uuid,text,text,integer,integer,integer,integer,bigint,text)": {
+      "arguments": "p_id uuid, p_lease uuid, p_status text, p_model text, p_input_tokens integer, p_output_tokens integer, p_cache_read_tokens integer, p_cache_write_tokens integer, p_cost_micro_usd bigint, p_error text DEFAULT NULL::text",
+      "body": "367403053799154efc7d9edb0a4a771c",
+      "config": [
+        "search_path=pg_catalog, public"
+      ],
+      "definer": true,
+      "execute": {
+        "anon": false,
+        "authenticated": false,
+        "public": false,
+        "service_role": true
+      },
+      "kind": "f",
+      "language": "plpgsql",
+      "owner": "postgres",
+      "result": "boolean",
+      "strict": false,
+      "volatility": "v"
+    },
+    "public.weekly_digest_unsubscribe(text,boolean)": {
+      "arguments": "p_token_hash text, p_apply boolean",
+      "body": "279fa36479a630cf0f249c48565ba594",
+      "config": [
+        "search_path=pg_catalog, public"
+      ],
+      "definer": true,
+      "execute": {
+        "anon": false,
+        "authenticated": false,
+        "public": false,
+        "service_role": true
+      },
+      "kind": "f",
+      "language": "plpgsql",
+      "owner": "postgres",
+      "result": "jsonb",
+      "strict": false,
+      "volatility": "v"
     },
     "public.whatsapp_inbox_backlog_health()": {
       "arguments": "",

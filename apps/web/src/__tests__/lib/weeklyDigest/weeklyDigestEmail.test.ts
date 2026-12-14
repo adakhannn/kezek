@@ -1,0 +1,67 @@
+/**
+ * The weekly digest letter (docs/digest/WEEKLY_DIGEST.md): ru / ky / en from the dictionaries, arrows and percentages,
+ * escaped names, the Reports link, the unsubscribe link, the plan line instead of locked money, the push text.
+ */
+import { digest } from './fixtures';
+
+import { buildWeeklyDigestLetter, formatBookedTime, formatChange, formatDigestMoney, formatWeekRange } from '@/lib/weeklyDigest/weeklyDigestEmail';
+
+const params = { business: 'Barber <X>', origin: 'https://kezek.vercel.app', unsubscribeUrl: `https://kezek.vercel.app/weekly-digest/unsubscribe/${'a'.repeat(43)}` };
+
+describe('weekly digest letter', () => {
+    test('Russian: subject, numbers with arrows, names, next week, advice marked as AI, links', () => {
+        const letter = buildWeeklyDigestLetter(digest, { ...params, locale: 'ru' });
+        expect(letter.subject).toBe('Итоги недели 7–13.12.2026: Barber <X>');
+        expect(letter.text).toContain('Выручка: 15 400 сом ↑ 10% (неделей раньше: 14 000 сом)');
+        expect(letter.text).toContain('Визиты: 22 ↓ 12% (неделей раньше: 25)');
+        expect(letter.text).toContain('Записи: 30 → 0% (неделей раньше: 30)');
+        expect(letter.text).toContain('Не пришли: 2 — (неделей раньше: 0)');
+        expect(letter.text).toContain('- Айгуль Б. — визитов: 6, последний 20.10');
+        expect(letter.text).toContain('Всего постоянных клиентов, которые давно не были: 5.');
+        expect(letter.text).toContain('Записей: 18, занято 21 ч 30 мин.');
+        expect(letter.text).toContain('- Азамат: записей 12, 15 ч (занято плотно)');
+        expect(letter.text).toContain('- Мира: записей 0, 0 мин (есть свободное время)');
+        expect(letter.text).toContain('Совет: Мира свободна на неделе');
+        expect(letter.text).toContain('Совет написал ИИ по цифрам выше.');
+        expect(letter.text).toContain('Открыть отчёты: https://kezek.vercel.app/dashboard/analytics');
+        expect(letter.text).toContain(`Отписаться от итогов недели: ${params.unsubscribeUrl}`);
+        expect(letter.html).toContain('Barber &lt;X&gt;');
+        expect(letter.html).not.toContain('Barber <X>');
+        expect(letter.html).toContain(`href="${params.unsubscribeUrl}"`);
+        expect(letter.pushTitle).toBe('Итоги недели');
+        expect(letter.pushBody).toBe('Barber <X>: выручка 15 400 сом (↑ 10%), записей 30.');
+    });
+
+    test('Kyrgyz and English come from their dictionaries', () => {
+        const ky = buildWeeklyDigestLetter(digest, { ...params, locale: 'ky' });
+        expect(ky.subject).toBe('Жуманын жыйынтыгы 7–13.12.2026: Barber <X>');
+        expect(ky.text).toContain('Түшкөн акча: 15 400 сом ↑ 10%');
+        expect(ky.text).toContain('Кеңеш: ');
+        const en = buildWeeklyDigestLetter(digest, { ...params, locale: 'en' });
+        expect(en.subject).toBe('Weekly summary 7–13.12.2026: Barber <X>');
+        expect(en.text).toContain('Turnover: 15,400 som ↑ 10% (week before: 14,000 som)');
+        expect(en.text).toContain('- Азамат: 12 bookings, 15 h (fully booked)');
+        expect(en.text).toContain('Unsubscribe from the weekly summary');
+        for (const letter of [ky, en]) expect(letter.text).not.toMatch(/Выручка|Итоги недели/);
+    });
+
+    test('locked money names the plan; no advice and no unsubscribe link leave their blocks out', () => {
+        const locked = { ...digest, advice: null, money: { locked: true as const, required_plan: { code: 'salon', name_ru: 'Салон', name_ky: null, name_en: 'Salon' } } };
+        const ru = buildWeeklyDigestLetter(locked, { ...params, locale: 'ru', unsubscribeUrl: null });
+        expect(ru.text).toContain('Выручка и визиты — в тарифе «Салон» и выше.');
+        expect(ru.text).not.toContain('Выручка:');
+        expect(ru.text).not.toContain('Совет');
+        expect(ru.text).not.toContain('Отписаться');
+        expect(ru.pushBody).toBe('Barber <X>: записей 30 (→ 0%).');
+        expect(buildWeeklyDigestLetter(locked, { ...params, locale: 'en' }).text).toContain('in the Salon plan and above');
+    });
+
+    test('formatting helpers', () => {
+        expect(formatChange(null)).toBe('—');
+        expect(formatChange(-5)).toBe('↓ 5%');
+        expect(formatWeekRange('2026-11-30', '2026-12-06')).toBe('30.11–06.12.2026');
+        expect(formatWeekRange('2026-12-28', '2027-01-03')).toBe('28.12.2026–03.01.2027');
+        expect(formatBookedTime(45, 'ky')).toBe('45 мүн');
+        expect(formatDigestMoney(1234567.4, 'ru')).toBe('1 234 567 сом');
+    });
+});

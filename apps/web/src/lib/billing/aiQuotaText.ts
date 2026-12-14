@@ -47,7 +47,8 @@ export function limitText(value: number | null | undefined, t: T, locale: Locale
 
 /**
  * Everything a plan includes by count, in the order of the tariff table: masters, branches, WhatsApp, the two AI
- * features. The plan cards and the plan choice show the same lines (as the app's plan card and choose screen).
+ * features, and the weekly digest (every plan, docs/digest/WEEKLY_DIGEST.md). The plan cards and the plan choice show the
+ * same lines (as the app's plan card and choose screen).
  */
 export function planLimitLines(
     plan: Pick<BillingCatalogPlan, 'max_active_staff' | 'max_branches' | 'whatsapp_monthly_quota'>
@@ -62,5 +63,6 @@ export function planLimitLines(
             ? t('billing.plans.whatsapp').replace('{count}', formatCount(plan.whatsapp_monthly_quota, locale))
             : t('billing.plans.noWhatsapp'),
         ...aiPlanLines(plan, t, locale),
+        t('billing.plans.weeklyDigest'),
     ];
 }

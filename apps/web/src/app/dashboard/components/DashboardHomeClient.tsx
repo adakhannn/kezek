@@ -11,6 +11,7 @@ import { type DashboardHomeClientProps } from './home/types';
 
 import { FavoritesOwnerHomeStat } from '@/app/_components/favorites/FavoritesOwnerStats';
 import { useLanguage } from '@/app/_components/i18n/LanguageProvider';
+import { WeeklyDigestHomeCard } from '@/app/dashboard/analytics/WeeklyDigestCard';
 import { SelfStaffButton } from '@/app/dashboard/staff/SelfStaffButton';
 import { OwnerRankingsCard } from '@/components/rankings/RankingCards';
 
@@ -53,6 +54,8 @@ export function DashboardHomeClient(props: DashboardHomeClientProps) {
                 cards={viewModel.metricCards}
                 ariaLabel={t('dashboard.metrics.ariaLabel', 'Ключевые показатели')}
             />
+
+            <WeeklyDigestHomeCard />
 
             <DashboardLaunchChecklist
                 items={viewModel.launchItems}
