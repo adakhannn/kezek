@@ -179,7 +179,7 @@ export const serverNotificationsKy = {
     'server.notifications.weeklyDigest.bookings': 'Жазылуулар',
     'server.notifications.weeklyDigest.noShow': 'Келишкен жок',
     'server.notifications.weeklyDigest.cancelled': 'Жокко чыгарылды',
-    'server.notifications.weeklyDigest.previous': 'бир жума мурун: {value}',
+    'server.notifications.weeklyDigest.previous': 'өткөн жумада: {value}',
     'server.notifications.weeklyDigest.moneyLocked': 'Түшкөн акча жана келүүлөр — «{plan}» тарифинде жана андан жогору.',
     'server.notifications.weeklyDigest.moneyLockedNoPlan': 'Түшкөн акча жана келүүлөр — толук аналитикасы бар тарифтерде.',
     'server.notifications.weeklyDigest.lapsedTitle': 'Көптөн бери келишпеди',

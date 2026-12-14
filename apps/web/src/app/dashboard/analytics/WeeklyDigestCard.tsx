@@ -44,9 +44,10 @@ export function useWeeklyDigest() {
     return { state, failed, hidden, setState };
 }
 
-function change(metric: DigestMetric): { text: string; tone: string } {
+/** The arrow against the previous week; none when that week had 0 (the «на прошлой неделе: 0» line is enough). */
+function change(metric: DigestMetric): { text: string; tone: string } | null {
     const pct = metric.change_pct;
-    if (pct === null) return { text: '—', tone: 'text-[var(--text-muted)]' };
+    if (pct === null) return null;
     if (pct > 0) return { text: `↑ ${pct}%`, tone: 'text-[var(--status-success-text,var(--text-primary))]' };
     if (pct < 0) return { text: `↓ ${Math.abs(pct)}%`, tone: 'text-[var(--status-danger-text,var(--text-primary))]' };
     return { text: '→ 0%', tone: 'text-[var(--text-secondary)]' };
@@ -73,7 +74,7 @@ function Metric({ f, label, metric, money, testId }: { f: Format; label: string;
         <div className="rounded-[var(--radius-md)] border border-[var(--border-subtle)] p-3" data-testid={testId}>
             <p className="type-caption text-[var(--text-secondary)]">{label}</p>
             <p className="type-section-title mt-1 text-[var(--text-primary)]">
-                {value} <span className={`type-caption ${delta.tone}`}>{delta.text}</span>
+                {value}{delta ? <> <span className={`type-caption ${delta.tone}`}>{delta.text}</span></> : null}
             </p>
             <p className="type-caption text-[var(--text-muted)]">{f.fill(f.t('reports.digest.previous'), { value: previous })}</p>
         </div>

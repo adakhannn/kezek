@@ -110,12 +110,12 @@ describe('«Итоги недели» screen', () => {
 
         expect(await screen.findByText('Неделя 7–13 дек.', undefined, { timeout: 5000 })).toBeTruthy();
         expect(api).toHaveBeenCalledWith(ENDPOINT, { headers: HEADERS });
-        expect(screen.getByLabelText(/^Выручка, 15\s000 сом, ↑ 12% к прошлой неделе$/)).toBeTruthy();
-        expect(screen.getByLabelText('Визиты, 13, → 0% к прошлой неделе')).toBeTruthy();
-        expect(screen.getByLabelText('Записи, 20, ↑ 11% к прошлой неделе')).toBeTruthy();
-        expect(screen.getByLabelText('Не пришли, 1, ↓ 50% к прошлой неделе')).toBeTruthy();
-        // No previous week to compare with: a dash, not a percentage.
-        expect(screen.getByLabelText('Отмены, 3, — нет данных за прошлую неделю')).toBeTruthy();
+        expect(screen.getByLabelText(/^Выручка, 15\s000 сом, ↑ 12% · на прошлой неделе: 13\s400 сом$/)).toBeTruthy();
+        expect(screen.getByLabelText('Визиты, 13, → 0% · на прошлой неделе: 13')).toBeTruthy();
+        expect(screen.getByLabelText('Записи, 20, ↑ 11% · на прошлой неделе: 18')).toBeTruthy();
+        expect(screen.getByLabelText('Не пришли, 1, ↓ 50% · на прошлой неделе: 2')).toBeTruthy();
+        // 0 → 3: no percentage and no bare dash, only the previous week's 0.
+        expect(screen.getByLabelText('Отмены, 3, на прошлой неделе: 0')).toBeTruthy();
 
         // Up to three regulars by first name and initial; never a phone.
         expect(screen.getByLabelText('Айгуль Б., Визитов: 6 · последний 1 октября 2026, 74 дня назад')).toBeTruthy();
@@ -254,6 +254,13 @@ describe('the «Итоги недели» card in «Отчёты»', () => {
         expect(card.props.accessibilityLabel).toBe('Итоги недели · 7–13 дек., Записи: 20 ↑ 11%');
     });
 
+    test('the week before had 0: the value alone, no dash', async () => {
+        mockDigest(() => answer(digestFixture({ money: { locked: false, turnover: metric(1540, 0, null), visits: metric(2, 0, null) } })));
+        wrap(<ManageReportsScreen />);
+        const card = await screen.findByTestId('reports-weekly-digest', undefined, { timeout: 5000 });
+        expect(card.props.accessibilityLabel).toMatch(/^Итоги недели · 7–13 дек\., Выручка: 1\s540 сом$/);
+    });
+
     test('503 service_unavailable: no card, the reports still load', async () => {
         mockDigest(() => { throw new ApiError('Unavailable', 503, { ok: false, error: 'service_unavailable' }); });
         wrap(<ManageReportsScreen />);
@@ -378,7 +385,7 @@ describe('digest formatters', () => {
         expect(changeText(12, 'ru')).toBe('↑ 12%');
         expect(changeText(-5, 'ru')).toBe('↓ 5%');
         expect(changeText(0, 'ru')).toBe('→ 0%');
-        expect(changeText(null, 'ru')).toBe('—');
+        expect(changeText(null, 'ru')).toBe('');
         expect(changeText(1250, 'en')).toBe('↑ 1,250%');
     });
 

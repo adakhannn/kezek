@@ -179,7 +179,7 @@ export const serverNotificationsEn = {
     'server.notifications.weeklyDigest.bookings': 'Bookings',
     'server.notifications.weeklyDigest.noShow': 'No-shows',
     'server.notifications.weeklyDigest.cancelled': 'Cancellations',
-    'server.notifications.weeklyDigest.previous': 'week before: {value}',
+    'server.notifications.weeklyDigest.previous': 'last week: {value}',
     'server.notifications.weeklyDigest.moneyLocked': 'Turnover and visits are in the {plan} plan and above.',
     'server.notifications.weeklyDigest.moneyLockedNoPlan': 'Turnover and visits are in the plans with full analytics.',
     'server.notifications.weeklyDigest.lapsedTitle': 'Not seen for a while',

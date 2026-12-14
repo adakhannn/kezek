@@ -23,9 +23,12 @@ export function formatDigestMoney(amount: number, locale: NotificationLocale): s
     return text(locale, 'money', { amount: grouped });
 }
 
-/** «↑ 12%», «↓ 5%», «→ 0%»; «—» without a previous week. */
+/**
+ * «↑ 12%», «↓ 5%», «→ 0%»; empty when the previous week had 0 (no percentage to show; the «на прошлой неделе: 0»
+ * line says it, and a bare dash read like a broken value).
+ */
 export function formatChange(change: number | null): string {
-    if (change === null) return '—';
+    if (change === null) return '';
     if (change > 0) return `↑ ${change}%`;
     if (change < 0) return `↓ ${Math.abs(change)}%`;
     return '→ 0%';
@@ -102,7 +105,7 @@ export function buildWeeklyDigestLetter(digest: WeeklyDigest, params: {
 
     // ---------------------------------------------------------------- plain text
     const plain: string[] = [text(locale, 'heading', { range }), '', text(locale, 'intro', { business }), ''];
-    for (const row of rows) plain.push(`${row.label}: ${row.value} ${row.change} (${row.previous})`);
+    for (const row of rows) plain.push(`${row.label}: ${row.value}${row.change ? ` ${row.change}` : ''} (${row.previous})`);
     if (moneyNote) plain.push(moneyNote);
     plain.push('', text(locale, 'lapsedTitle'));
     if (lapsedLock) plain.push(lapsedLock);

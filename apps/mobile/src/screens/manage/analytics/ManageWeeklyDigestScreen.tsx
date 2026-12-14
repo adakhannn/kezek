@@ -155,7 +155,7 @@ function MetricTile({ label, metric, money = false, icon, testID }: {
             icon={icon}
             label={label}
             value={money ? formatMoney(metric.value, t) : formatNumber(metric.value, t.locale)}
-            hint={changeHint(metric, t)}
+            hint={changeHint(metric, t, money)}
             testID={testID}
         />
     );

@@ -94,7 +94,7 @@ export const reportsRu = {
     'reports.digest.bookings': 'Записи',
     'reports.digest.noShow': 'Не пришли',
     'reports.digest.cancelled': 'Отмены',
-    'reports.digest.previous': 'неделей раньше: {value}',
+    'reports.digest.previous': 'на прошлой неделе: {value}',
     'reports.digest.moneyLocked': 'Выручка и визиты — в тарифе «{plan}» и выше.',
     'reports.digest.moneyLockedNoPlan': 'Выручка и визиты — в тарифах с полной аналитикой.',
     'reports.digest.lapsedLocked': 'Постоянные клиенты, которые давно не приходили, — в тарифе «{plan}» и выше.',

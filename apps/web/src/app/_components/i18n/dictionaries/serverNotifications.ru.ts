@@ -179,7 +179,7 @@ export const serverNotificationsRu = {
     'server.notifications.weeklyDigest.bookings': 'Записи',
     'server.notifications.weeklyDigest.noShow': 'Не пришли',
     'server.notifications.weeklyDigest.cancelled': 'Отмены',
-    'server.notifications.weeklyDigest.previous': 'неделей раньше: {value}',
+    'server.notifications.weeklyDigest.previous': 'на прошлой неделе: {value}',
     'server.notifications.weeklyDigest.moneyLocked': 'Выручка и визиты — в тарифе «{plan}» и выше.',
     'server.notifications.weeklyDigest.moneyLockedNoPlan': 'Выручка и визиты — в тарифах с полной аналитикой.',
     'server.notifications.weeklyDigest.lapsedTitle': 'Давно не были',

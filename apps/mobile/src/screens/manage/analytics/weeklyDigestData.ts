@@ -181,22 +181,23 @@ export function isDigestUnavailable(status: number | null | undefined): boolean 
 }
 
 /**
- * «↑ 12%», «↓ 5%», «→ 0%» against the week before; «—» when that week had nothing to compare with. Neutral on purpose:
- * fewer no-shows is good, fewer visits is not, so the screen never colours it.
+ * «↑ 12%», «↓ 5%», «→ 0%» against the week before; empty when that week had 0 (no percentage, and a bare dash read
+ * like a broken value). Neutral on purpose: fewer no-shows is good, fewer visits is not, so the screen never colours it.
  */
 export function changeText(change: number | null, locale: Locale): string {
-    if (change === null) return '—';
+    if (change === null) return '';
     const value = `${formatNumber(Math.abs(change), locale, 0)}%`;
     if (change > 0) return `↑ ${value}`;
     if (change < 0) return `↓ ${value}`;
     return `→ ${value}`;
 }
 
-/** The hint under a number: «↑ 12% к прошлой неделе», or «— нет данных за прошлую неделю». */
-export function changeHint(row: DigestMetric, t: Translate): string {
+/** The hint under a number: «↑ 12% · на прошлой неделе: 14 000 сом», or «на прошлой неделе: 0» when that week had 0. */
+export function changeHint(row: DigestMetric, t: Translate, money = false): string {
+    const value = money ? formatMoney(row.previous, t) : formatNumber(row.previous, t.locale);
     return row.change_pct === null
-        ? t('reports.digest.noPrevious')
-        : t('reports.digest.vsPrevious', { change: changeText(row.change_pct, t.locale) });
+        ? t('reports.digest.previous', { value })
+        : t('reports.digest.vsPrevious', { change: changeText(row.change_pct, t.locale), value });
 }
 
 /** A business day «YYYY-MM-DD» as «13 дек.» (ky «13-декабрь», en «Dec 13»); empty for a malformed day. */

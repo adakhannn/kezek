@@ -35,7 +35,11 @@ describe('weekly digest on the site', () => {
         render(<WeeklyDigestPanel />);
         expect((await screen.findByTestId('weekly-digest-turnover')).textContent).toContain('↑ 10%');
         expect(screen.getByTestId('weekly-digest-visits').textContent).toContain('↓ 12%');
-        expect(screen.getByTestId('weekly-digest-no-show').textContent).toContain('—');
+        expect(screen.getByTestId('weekly-digest-turnover').textContent).toContain('на прошлой неделе: 14');
+        // 0 → 2: no change marker at all (a bare dash read like a broken value), only the previous week's 0.
+        const noShow = screen.getByTestId('weekly-digest-no-show').textContent ?? '';
+        expect(noShow).toContain('на прошлой неделе: 0');
+        expect(noShow).not.toMatch(/[—↑↓→]/);
         expect(screen.getByTestId('weekly-digest-lapsed').textContent).toContain('Айгуль Б. — визитов: 6');
         expect(screen.getByTestId('weekly-digest-lapsed').textContent).toContain('Всего: 5.');
         const next = screen.getByTestId('weekly-digest-next-week').textContent ?? '';

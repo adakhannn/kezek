@@ -95,7 +95,7 @@ export const reportsKy: Record<keyof typeof reportsRu, string> = {
     'reports.digest.bookings': 'Жазылуулар',
     'reports.digest.noShow': 'Келишкен жок',
     'reports.digest.cancelled': 'Жокко чыгарылды',
-    'reports.digest.previous': 'бир жума мурун: {value}',
+    'reports.digest.previous': 'өткөн жумада: {value}',
     'reports.digest.moneyLocked': 'Түшкөн акча жана келүүлөр — «{plan}» тарифинде жана андан жогору.',
     'reports.digest.moneyLockedNoPlan': 'Түшкөн акча жана келүүлөр — толук аналитикасы бар тарифтерде.',
     'reports.digest.lapsedLocked': 'Көптөн бери келбеген туруктуу кардарлар — «{plan}» тарифинде жана андан жогору.',

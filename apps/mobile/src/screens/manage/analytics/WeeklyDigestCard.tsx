@@ -25,7 +25,7 @@ export function WeeklyDigestCard({ bizId, enabled, onOpen }: { bizId: string; en
             <ListRow
                 icon="newspaper-outline"
                 title={`${t('reports.digest.title')} · ${weekRangeLabel(digest.week_start, digest.week_end, t.locale)}`}
-                subtitle={t('reports.digest.card.metric', headline)}
+                subtitle={t(headline.change ? 'reports.digest.card.metric' : 'reports.digest.card.metricNoChange', headline)}
                 onPress={onOpen}
                 accessibilityHint={t('reports.digest.card.hint')}
                 testID="reports-weekly-digest"

@@ -95,7 +95,7 @@ export const reportsEn: Record<keyof typeof reportsRu, string> = {
     'reports.digest.bookings': 'Bookings',
     'reports.digest.noShow': 'No-shows',
     'reports.digest.cancelled': 'Cancellations',
-    'reports.digest.previous': 'week before: {value}',
+    'reports.digest.previous': 'last week: {value}',
     'reports.digest.moneyLocked': 'Turnover and visits are in the {plan} plan and above.',
     'reports.digest.moneyLockedNoPlan': 'Turnover and visits are in the plans with full analytics.',
     'reports.digest.lapsedLocked': 'Regular clients not seen for a while are in the {plan} plan and above.',
