@@ -34,6 +34,8 @@ export type AdminBillingSettings = {
     trial_days: number;
     launch_trial_days: number;
     renewal_notice_days: number;
+    /** «Запись через WhatsApp» on the whole platform (20261231130000); absent on an older database. */
+    whatsapp_assistant_enabled?: boolean;
     updated_at?: string | null;
 } & Partial<Record<AiSettingKey, number>>;
 
@@ -106,6 +108,8 @@ type FormState = {
     launchTrialDays: string;
     noticeDays: string;
     ai: Record<AiSettingKey, string>;
+    /** The platform switch of «Запись через WhatsApp»; absent = the API did not return it. */
+    whatsapp?: boolean;
 };
 
 function toForm(settings: AdminBillingSettings): FormState {
@@ -127,6 +131,7 @@ function toForm(settings: AdminBillingSettings): FormState {
             const value = settings[key];
             return [key, kind === 'cap' ? microToUsd(value) : typeof value === 'number' ? String(value) : ''];
         })) as Record<AiSettingKey, string>,
+        whatsapp: settings.whatsapp_assistant_enabled === true,
     };
 }
 
@@ -159,6 +164,9 @@ export function settingsPatch(form: FormState, current: AdminBillingSettings): R
         if (typeof current[key] !== 'number') continue;
         const value = kind === 'cap' ? usdToMicro(form.ai[key]) : Number.parseInt(form.ai[key], 10);
         if (value !== current[key]) patch[key] = value;
+    }
+    if (typeof current.whatsapp_assistant_enabled === 'boolean' && typeof form.whatsapp === 'boolean' && form.whatsapp !== current.whatsapp_assistant_enabled) {
+        patch.whatsapp_assistant_enabled = form.whatsapp;
     }
     return patch;
 }
@@ -311,6 +319,21 @@ export function AdminBillingSettingsClient() {
                             <p className="type-caption text-[var(--text-muted)]" data-testid="admin-weekly-digest-stats">
                                 {weeklyDigestStatsLine(digestStats, t('adminBilling.ai.weeklyDigestStats'))}
                             </p>
+                        ) : null}
+                        {typeof settings.whatsapp_assistant_enabled === 'boolean' ? (
+                            <label className="flex items-start gap-2 type-body" data-testid="admin-whatsapp-assistant-switch">
+                                <input
+                                    type="checkbox"
+                                    name="whatsapp_assistant_enabled"
+                                    className="mt-1"
+                                    checked={form.whatsapp === true}
+                                    onChange={event => setForm(current => (current ? { ...current, whatsapp: event.target.checked } : current))}
+                                />
+                                <span>
+                                    {t('adminBilling.ai.whatsapp')}
+                                    <span className="block type-caption text-[var(--text-muted)]">{t('adminBilling.ai.whatsappHint')}</span>
+                                </span>
+                            </label>
                         ) : null}
                     </AdminFormSection>
                 ) : null}

@@ -116,7 +116,7 @@ Kezek — сервис онлайн-записи в салоны красоты 
 | Supabase | База данных, вход, хранение фото мастеров | Все данные сервиса |
 | Vercel | Хостинг сайта и API | Запросы к сайту, технические журналы |
 | Resend | Отправка писем | E-mail, текст письма, файл для календаря |
-| Meta (WhatsApp Business) | Коды входа, уведомления, ответы на них | Номер телефона, текст сообщения |
+| Meta (WhatsApp Business) | Коды входа, уведомления, ответы на них; «Запись через WhatsApp» — переписка с чатом записи салона на номере Kezek | Номер телефона, имя профиля WhatsApp, текст сообщения |
 | Telegram | Вход, уведомления | Telegram ID, текст сообщения |
 | Expo, Google (FCM), Apple (APNs) | Push-уведомления | Токен устройства, текст уведомления |
 | Sentry | Отчёты об ошибках | См. раздел 3, без IP |
@@ -125,6 +125,7 @@ Kezek — сервис онлайн-записи в салоны красоты 
 | Яндекс Карты | Карта филиалов | IP-адрес, область карты |
 | Anthropic | ИИ-помощник «Помощник» в кабинете бизнеса: отвечает владельцу и менеджерам салона на вопросы о записях, деньгах и загрузке | Вопрос сотрудника салона и сводные данные салона, нужные для ответа (числа, названия услуг, имена мастеров, только имена клиентов без телефонов и e-mail). Kezek не хранит текст вопросов и ответов. [Срок хранения у Anthropic и условия трансграничной передачи — уточнит юрист] |
 | Anthropic | Чат записи «Записаться в чате» на странице салона: отвечает клиенту об услугах, ценах и свободном времени салона и готовит запись, которую клиент подтверждает сам | Сообщения клиента в чате и публичные данные салона (услуги, цены, мастера, свободное время), а также будущие записи этого клиента в этом салоне, когда он о них спрашивает (дата, время, услуги, мастер; без телефона и e-mail). Kezek не хранит текст сообщений. [Срок хранения у Anthropic и условия трансграничной передачи — уточнит юрист] |
+| Anthropic | «Запись через WhatsApp»: тот же чат записи, когда вы пишете на номер Kezek в WhatsApp | Ваши сообщения и публичные данные салона, как у чата на странице салона; номер телефона модели не передаётся. Kezek хранит последние 8 сообщений разговора с салоном, чтобы продолжить его, — 7 дней после последнего сообщения. [Срок хранения у Anthropic и условия трансграничной передачи — уточнит юрист] |
 | Anthropic | Совет в еженедельной сводке «Итоги недели» владельцу салона | Только числа за неделю (выручка, визиты, записи, неявки, отмены, число давно не приходивших постоянных клиентов, загрузка следующей недели и число мастеров) — без имён клиентов и мастеров, телефонов, e-mail и названия салона. Kezek хранит сам совет и число использованных токенов. [Срок хранения у Anthropic и условия трансграничной передачи — уточнит юрист] |
 
 **Государственным органам** — только по законному требованию.
@@ -150,6 +151,8 @@ Kezek — сервис онлайн-записи в салоны красоты 
 | Адрес, номер, push-токен и текст в очереди уведомлений | 30 дней |
 | Ваше имя и первая буква фамилии в еженедельной сводке «Итоги недели» владельцу салона (если вы давно не приходили) | 30 дней, затем остаётся только число таких клиентов. При запросе на удаление аккаунта убираются сразу |
 | Входящие сообщения WhatsApp | 30 дней, затем остаётся только служебная отметка без текста |
+| «Запись через WhatsApp»: разговор с чатом записи салона | 7 дней после последнего сообщения |
+| «Запись через WhatsApp»: выбранный салон, язык и отказ «STOP» (по необратимому ключу номера, без самого номера) | 180 дней после последнего сообщения. Номер в этих таблицах хранится только как необратимый ключ; при удалении аккаунта разговоры и эти данные его номеров удаляются |
 | Шаги записи на сайте (статистика воронки) | 400 дней |
 | События статистики просмотров | 1 год |
 | Журналы запросов мастеров со сменой и кассой (с IP) | 90 дней |
@@ -305,7 +308,7 @@ Kezek — сулуулук салондоруна жана барбершопт�
 | Supabase | Маалымат базасы, кирүү, чеберлердин сүрөттөрүн сактоо | Кызматтын бардык маалыматы |
 | Vercel | Сайт жана API хостинги | Сайтка суроолор, техникалык журналдар |
 | Resend | Кат жөнөтүү | E-mail, каттын тексти, календарь файлы |
-| Meta (WhatsApp Business) | Кирүү коддору, билдирүүлөр, аларга жооптор | Телефон номери, билдирүүнүн тексти |
+| Meta (WhatsApp Business) | Кирүү коддору, билдирүүлөр, аларга жооптор; «WhatsApp аркылуу жазылуу» — Kezek номериндеги салондун жазылуу чаты менен кат алышуу | Телефон номери, WhatsApp профилинин аты, билдирүүнүн тексти |
 | Telegram | Кирүү, билдирүүлөр | Telegram ID, билдирүүнүн тексти |
 | Expo, Google (FCM), Apple (APNs) | Push-билдирүүлөр | Түзмөктүн токени, билдирүүнүн тексти |
 | Sentry | Ката отчёттору | 3-бөлүмдү караңыз, IP жок |
@@ -314,6 +317,7 @@ Kezek — сулуулук салондоруна жана барбершопт�
 | Яндекс Карталар | Филиалдардын картасы | IP-дарек, картанын аймагы |
 | Anthropic | Бизнес кабинетиндеги «Жардамчы» ИИ-жардамчысы: салондун ээсине жана менеджерлерине жазылуулар, акча жана жүктөм боюнча суроолорго жооп берет | Салон кызматкеринин суроосу жана жооп үчүн керектүү салондун жалпы маалыматы (сандар, кызматтардын аттары, чеберлердин аттары, кардарлардын телефонсуз жана e-mailсиз аттары гана). Kezek суроолордун жана жооптордун текстин сактабайт. [Anthropicте сактоо мөөнөтүн жана чек арадан тышкары берүү шарттарын юрист тактайт] |
 | Anthropic | Салондун барагындагы «Чатта жазылуу» чаты: кардарга салондун кызматтары, баалары жана бош убактысы жөнүндө жооп берип, кардар өзү ырастай турган жазылууну даярдайт | Кардардын чаттагы билдирүүлөрү жана салондун ачык маалыматы (кызматтар, баалар, чеберлер, бош убакыт), ошондой эле кардар сураганда анын ушул салондогу келечектеги жазылуулары (күн, убакыт, кызматтар, чебер; телефонсуз жана e-mailсиз). Kezek билдирүүлөрдүн текстин сактабайт. [Anthropicте сактоо мөөнөтүн жана чек арадан тышкары берүү шарттарын юрист тактайт] |
+| Anthropic | «WhatsApp аркылуу жазылуу»: Kezek номерине WhatsApp'та жазганыңызда ошол эле жазылуу чаты | Сиздин билдирүүлөрүңүз жана салондун ачык маалыматы, салондун барагындагы чаттагыдай; телефон номери моделге берилбейт. Kezek сүйлөшүүнү улантуу үчүн салон менен акыркы 8 билдирүүнү сактайт — акыркы билдирүүдөн кийин 7 күн. [Anthropicте сактоо мөөнөтүн жана чек арадан тышкары берүү шарттарын юрист тактайт] |
 | Anthropic | Салондун ээсине «Жуманын жыйынтыгы» жумалык сводкасындагы кеңеш | Жума боюнча сандар гана (түшкөн акча, келүүлөр, жазылуулар, келбей калгандар, жокко чыгарылгандар, көптөн бери келбеген туруктуу кардарлардын саны, кийинки жуманын жүгү жана чеберлердин саны) — кардарлардын жана чеберлердин аттары, телефондор, e-mail жана салондун аталышы жок. Kezek кеңештин өзүн жана колдонулган токендердин санын сактайт. [Anthropicте сактоо мөөнөтүн жана чек арадан тышкары берүү шарттарын юрист тактайт] |
 
 **Мамлекеттик органдарга** — мыйзамдуу талап боюнча гана.
@@ -339,6 +343,8 @@ Supabase маалымат базасы Европа Биримдигинде (Ш
 | Билдирүүлөр кезегиндеги дарек, номер, push-токен жана текст | 30 күн |
 | Салондун ээсине «Жуманын жыйынтыгы» жумалык сводкасындагы атыңыз жана фамилияңыздын биринчи тамгасы (көптөн бери келбесеңиз) | 30 күн, андан соң мындай кардарлардын саны гана калат. Аккаунтту өчүрүүгө суроо берилгенде дароо алынып салынат |
 | Кирген WhatsApp билдирүүлөрү | 30 күн, андан соң тексти жок кызматтык белги гана калат |
+| «WhatsApp аркылуу жазылуу»: салондун жазылуу чаты менен сүйлөшүү | Акыркы билдирүүдөн кийин 7 күн |
+| «WhatsApp аркылуу жазылуу»: тандалган салон, тил жана «STOP» баш тартуусу (номердин кайра калыбына келбеген ачкычы боюнча, номердин өзү жок) | Акыркы билдирүүдөн кийин 180 күн. Бул таблицаларда номер кайра калыбына келбеген ачкыч катары гана сакталат; аккаунт өчүрүлгөндө анын номерлеринин сүйлөшүүлөрү жана бул маалымат өчүрүлөт |
 | Сайттагы жазылуу кадамдары (воронка статистикасы) | 400 күн |
 | Көрүү статистикасынын окуялары | 1 жыл |
 | Чеберлердин смена жана касса суроолорунун журналдары (IP менен) | 90 күн |
@@ -492,7 +498,7 @@ Legal grounds: your consent and providing the service you ask for. [GROUNDS — 
 | Supabase | Database, sign-in, staff photo storage | All service data |
 | Vercel | Website and API hosting | Website requests, technical logs |
 | Resend | E-mail delivery | E-mail address, message text, calendar file |
-| Meta (WhatsApp Business) | Sign-in codes, notifications, replies | Phone number, message text |
+| Meta (WhatsApp Business) | Sign-in codes, notifications, replies; «Book via WhatsApp» — the conversation with a salon's booking chat on the Kezek number | Phone number, WhatsApp profile name, message text |
 | Telegram | Sign-in, notifications | Telegram ID, message text |
 | Expo, Google (FCM), Apple (APNs) | Push notifications | Device token, notification text |
 | Sentry | Error reports | See section 3, no IP |
@@ -501,6 +507,7 @@ Legal grounds: your consent and providing the service you ask for. [GROUNDS — 
 | Yandex Maps | Branch map | IP address, map area |
 | Anthropic | The «Assistant» AI in the business dashboard: answers salon owners and managers about bookings, money and load | The question of a salon employee and the salon summary data the answer needs (numbers, service names, master names, client first names only, no phones or e-mails). Kezek does not store the text of questions and answers. [Retention at Anthropic and cross-border transfer terms: to be confirmed by the lawyer] |
 | Anthropic | The «Book in chat» booking chat on the salon page: answers the client about the salon's services, prices and free times and prepares a booking the client confirms | The client's chat messages and the salon's public data (services, prices, masters, free times), and the client's own upcoming bookings in that salon when asked (date, time, services, master; no phone or e-mail). Kezek does not store the message text. [Retention at Anthropic and cross-border transfer terms: to be confirmed by the lawyer] |
+| Anthropic | «Book via WhatsApp»: the same booking chat when you write to the Kezek number in WhatsApp | Your messages and the salon's public data, as in the chat on the salon page; your phone number is not sent to the model. Kezek keeps the last 8 messages of your conversation with a salon to continue it, for 7 days after the last message. [Retention at Anthropic and cross-border transfer terms: to be confirmed by the lawyer] |
 | Anthropic | The tip in the weekly owner summary «Weekly summary» | Only the week's numbers (turnover, visits, bookings, no-shows, cancellations, the count of regular clients not seen for a while, next week's load and the number of masters), with no client or master names, phones, e-mails or salon name. Kezek stores the tip itself and the number of tokens used. [Retention at Anthropic and cross-border transfer terms: to be confirmed by the lawyer] |
 
 **Public authorities** — only on a lawful request.
@@ -526,6 +533,8 @@ The Supabase database is in the European Union (Sweden). The services in section
 | Address, number, push token and text in the notification queue | 30 days |
 | Your first name and surname initial in the weekly «Weekly summary» to the salon owner (if you have not visited for a while) | 30 days, then only the count of such clients remains. Removed at once when you request account deletion |
 | Incoming WhatsApp messages | 30 days, then only a service marker without text remains |
+| «Book via WhatsApp»: the conversation with a salon's booking chat | 7 days after the last message |
+| «Book via WhatsApp»: the chosen salon, language and a «STOP» opt-out (by a keyed hash of the number, not the number) | 180 days after the last message. In these tables the number is kept only as a one-way key; deleting the account deletes its numbers' conversations and these data |
 | Website booking steps (funnel statistics) | 400 days |
 | Page view statistics events | 1 year |
 | Logs of staff shift and cash requests (with IP) | 90 days |

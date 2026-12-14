@@ -76,10 +76,10 @@ describe('AI quota copy', () => {
 
     test('plan lines come from the plan values; 0 is «не входит»; no lines without the columns', () => {
         const tRu = translator(ru as Dictionary);
-        expect(aiPlanLines(PLANS[0], tRu, 'ru')).toEqual(['ИИ-помощник: 10 вопросов в месяц', 'Чат-запись для клиентов: не входит']);
-        expect(aiPlanLines(PLANS[1], tRu, 'ru')).toEqual(['ИИ-помощник: 100 вопросов в месяц', 'Чат-запись для клиентов: 200 сообщений в месяц']);
+        expect(aiPlanLines(PLANS[0], tRu, 'ru')).toEqual(['ИИ-помощник: 10 вопросов в месяц', 'Чат-запись для клиентов (сайт и WhatsApp): не входит']);
+        expect(aiPlanLines(PLANS[1], tRu, 'ru')).toEqual(['ИИ-помощник: 100 вопросов в месяц', 'Чат-запись для клиентов (сайт и WhatsApp): 200 сообщений в месяц']);
         expect(aiPlanLines({ assistant_monthly_quota: 0, client_assistant_monthly_quota: 3000 }, translator(en as Dictionary), 'en'))
-            .toEqual(['AI assistant: not included', 'Chat booking for clients: 3,000 messages per month']);
+            .toEqual(['AI assistant: not included', 'Chat booking for clients (site and WhatsApp): 3,000 messages per month']);
         expect(aiPlanLines({}, tRu, 'ru')).toEqual([]);
     });
 
@@ -87,7 +87,7 @@ describe('AI quota copy', () => {
         const tRu = translator(ru as Dictionary);
         expect(planLimitLines(PLANS[3], tRu, 'ru')).toEqual([
             'Активные мастера: без лимита', 'Филиалы: до 5', `WhatsApp клиентам: 1${NBSP}500 в месяц`,
-            `ИИ-помощник: 1${NBSP}000 вопросов в месяц`, `Чат-запись для клиентов: 3${NBSP}000 сообщений в месяц`,
+            `ИИ-помощник: 1${NBSP}000 вопросов в месяц`, `Чат-запись для клиентов (сайт и WhatsApp): 3${NBSP}000 сообщений в месяц`,
             'Итоги недели на почту: входит (состав зависит от тарифа)',
         ]);
         expect(planLimitLines(PLANS[0], tRu, 'ru')[2]).toBe('WhatsApp клиентам: не входит');
@@ -149,9 +149,9 @@ describe('/pricing', () => {
         jest.mocked(readPublicPlanCatalog).mockResolvedValue(catalog());
         render(await PricingPage());
         expect(screen.getByTestId('plan-card-start').textContent).toContain('ИИ-помощник: 10 вопросов в месяц');
-        expect(screen.getByTestId('plan-card-start').textContent).toContain('Чат-запись для клиентов: не входит');
+        expect(screen.getByTestId('plan-card-start').textContent).toContain('Чат-запись для клиентов (сайт и WhatsApp): не входит');
         expect(screen.getByTestId('plan-card-network').textContent).toContain(`ИИ-помощник: 1${NBSP}000 вопросов в месяц`);
-        expect(screen.getByTestId('plan-card-network').textContent).toContain(`Чат-запись для клиентов: 3${NBSP}000 сообщений в месяц`);
+        expect(screen.getByTestId('plan-card-network').textContent).toContain(`Чат-запись для клиентов (сайт и WhatsApp): 3${NBSP}000 сообщений в месяц`);
         expect(screen.getByTestId('plan-cards-ai-note').textContent).toBe(ru['billing.plans.aiNote']);
         expect(screen.getByText(ru['pricing.facts.ai'])).toBeTruthy();
         expect(screen.getByText('Пока тарифы не запущены, ИИ-помощник отвечает на 50 вопросов в месяц, а чат-запись для клиентов принимает 100 сообщений в месяц.')).toBeTruthy();

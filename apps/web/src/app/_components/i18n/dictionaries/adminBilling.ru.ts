@@ -198,4 +198,7 @@ export const adminBillingRu = {
     'adminBilling.promo.maxUsesInvalid': 'Лимит бизнесов — целое число от 1.',
     'adminBilling.ai.weeklyDigestCap': 'Потолок советов ИИ в «Итогах недели» на всю платформу, $ в месяц (0 — итоги приходят без совета)',
     'adminBilling.ai.weeklyDigestStats': '«Итоги недели» за {month} (UTC): отправлено {sent}, не доставлено {failed}, пропущено без активности {skipped}, в работе {inProgress}; советов ИИ {advice}, расход ${cost} из ${cap}.',
+    'adminBilling.ai.whatsapp': 'Запись через WhatsApp на всей платформе',
+    'adminBilling.ai.whatsappHint': 'Включайте, когда в Meta подписан webhook на messages и тестовая запись прошла. Выключение сразу останавливает ответы во всех салонах; сообщения снова обрабатывает прежний входящий ящик.',
+    'adminBilling.card.clientAssistantChannels': 'сайт {web} · WhatsApp {whatsapp}',
 } as const;

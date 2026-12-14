@@ -128,6 +128,9 @@ const data = JSON.stringify({ version: 1, tz: 'Asia/Bishkek', bookings: { total:
             'public.update_billing_settings(jsonb,uuid)',
         ].map(liveFunctionSql).join('\n'));
         await sql(read('20261231120000_weekly_digest.sql'));
+        // 20261231130000 («Запись через WhatsApp») recreates update_billing_settings again with its kill switch: the live one,
+        // so the parity check compares the function production has (this suite does not call it).
+        await sql(liveFunctionSql('public.update_billing_settings(jsonb,uuid)'));
 
         await sql(`insert into auth.users(id) values ${[...Object.values(owners), manager, master, client, platformAdmin].map((u) => `('${u}')`).join(', ')};
             insert into public.businesses(id, owner_id, tz, name, is_approved) values

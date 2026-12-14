@@ -24,6 +24,11 @@ type Settings = {
     exhausted_reason: 'not_in_plan' | 'quota' | 'cost_cap' | null;
     /** The cheapest public plan with the chat (from billing_plans), or null: then the line names no plan. */
     required_plan?: { code: string; name_ru: string; name_ky: string; name_en: string } | null;
+    /**
+     * «Запись через WhatsApp» (docs/assistant/WHATSAPP_ASSISTANT.md): connected = WhatsApp is set up in Kezek (otherwise
+     * «WhatsApp ещё не подключён»); in_plan = the tariff has the client chat; url = the salon's wa.me link. null = unread.
+     */
+    whatsapp?: { connected: boolean; enabled: boolean; in_plan: boolean; available: boolean; url: string | null } | null;
 };
 
 const fill = (text: string, values: Record<string, string | number>) =>
@@ -52,17 +57,18 @@ export function ClientAssistantSettingsForm() {
         return () => { cancelled = true; };
     }, []);
 
-    async function save(next: boolean) {
+    async function save(next: boolean, channel: 'site' | 'whatsapp' = 'site') {
         if (!settings) return;
         const previous = settings;
-        setSettings({ ...settings, enabled: next });
+        setSettings(channel === 'site' ? { ...settings, enabled: next }
+            : { ...settings, whatsapp: settings.whatsapp ? { ...settings.whatsapp, enabled: next } : settings.whatsapp });
         setSaving(true);
         setMessage(null);
         try {
             const response = await fetch('/api/dashboard/client-assistant', {
                 method: 'POST',
                 headers: { 'content-type': 'application/json' },
-                body: JSON.stringify({ enabled: next }),
+                body: JSON.stringify(channel === 'site' ? { enabled: next } : { whatsapp_enabled: next }),
             });
             const json = (await response.json().catch(() => null)) as (Settings & { ok?: boolean; message?: string }) | null;
             if (!response.ok || !json?.ok) {
@@ -139,8 +145,50 @@ export function ClientAssistantSettingsForm() {
                     {!settings.deployment_enabled ? (
                         <p className="type-caption mt-2 text-[var(--text-muted)]" data-testid="client-assistant-deployment-off">{t('clientChat.settings.deploymentOff')}</p>
                     ) : null}
+                    {settings.whatsapp ? <WhatsAppRow whatsapp={settings.whatsapp} saving={saving} onChange={(next) => void save(next, 'whatsapp')} /> : null}
                 </>
             ) : null}
         </Card>
+    );
+}
+
+/** «Запись через WhatsApp»: the toggle (owner), «WhatsApp ещё не подключён» until Kezek connects it, the clients' link. */
+function WhatsAppRow({ whatsapp, saving, onChange }: {
+    whatsapp: NonNullable<Settings['whatsapp']>;
+    saving: boolean;
+    onChange: (next: boolean) => void;
+}) {
+    const { t } = useLanguage();
+    // Turning on needs the connection and the tariff; turning off always works.
+    const blocked = !whatsapp.enabled && (!whatsapp.connected || !whatsapp.in_plan);
+    return (
+        <div className="mt-4 border-t border-[var(--border-subtle)] pt-3" data-testid="client-assistant-whatsapp">
+            <label className="flex items-start gap-3">
+                <input
+                    type="checkbox"
+                    className="mt-1 h-4 w-4"
+                    checked={whatsapp.enabled}
+                    disabled={saving || blocked}
+                    onChange={(event) => onChange(event.target.checked)}
+                    data-testid="client-assistant-whatsapp-toggle"
+                />
+                <span>
+                    <span className="type-label block text-[var(--text-primary)]">{t('clientChat.settings.whatsappToggle')}</span>
+                    <span className="type-caption block text-[var(--text-secondary)]">{t('clientChat.settings.whatsappHint')}</span>
+                </span>
+            </label>
+            {!whatsapp.connected ? (
+                <p className="type-caption mt-2 text-[var(--text-muted)]" data-testid="client-assistant-whatsapp-not-connected">{t('clientChat.settings.whatsappNotConnected')}</p>
+            ) : !whatsapp.in_plan ? (
+                <p className="type-caption mt-2 text-[var(--text-secondary)]" data-testid="client-assistant-whatsapp-not-in-plan">{t('clientChat.settings.whatsappNotInPlan')}</p>
+            ) : whatsapp.url ? (
+                <p className="type-caption mt-2 text-[var(--text-secondary)]">
+                    {t('clientChat.settings.whatsappLink')}:{' '}
+                    <a href={whatsapp.url} target="_blank" rel="noopener noreferrer" className="break-all text-[var(--accent-primary)] underline" data-testid="client-assistant-whatsapp-link">
+                        {whatsapp.url}
+                    </a>
+                </p>
+            ) : null}
+        </div>
     );
 }

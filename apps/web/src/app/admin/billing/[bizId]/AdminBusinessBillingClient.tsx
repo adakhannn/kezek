@@ -39,6 +39,8 @@ export type AdminBusinessBilling = {
     refunds: AdminRefund[];
     events: AdminEvent[];
     acceptances: AdminAcceptance[];
+    /** This month's client chat messages by channel (20261231130000); null on an older database. */
+    client_assistant_channels?: { web: number; whatsapp: number } | null;
 };
 
 function Field({ label, children }: { label: string; children: ReactNode }) {
@@ -138,6 +140,11 @@ export function AdminBusinessBillingClient({ bizId }: { bizId: string }) {
                     {typeof ent?.limits.client_assistant_monthly === 'number' ? (
                         <Field label={t('billing.usage.clientAssistant', 'Сообщения чат-записи для клиентов в этом месяце')}>
                             {`${ent.usage.client_assistant_this_month ?? 0} / ${ent.limits.client_assistant_monthly}`}
+                            {data.client_assistant_channels ? (
+                                <span className="block type-caption text-[var(--text-muted)]" data-testid="admin-client-assistant-channels">
+                                    {t('adminBilling.card.clientAssistantChannels').replace('{web}', String(data.client_assistant_channels.web)).replace('{whatsapp}', String(data.client_assistant_channels.whatsapp))}
+                                </span>
+                            ) : null}
                         </Field>
                     ) : null}
                     <Field label={t('adminBilling.card.priceLock', 'Цена зафиксирована до')}>{formatBillingDate(sub?.price_locked_until, locale)}</Field>

@@ -34,6 +34,7 @@ import { requestLocale } from '@/lib/serverMessages';
 import { isBusinessOwner } from '@/lib/staffApplicationApprovalService';
 import { createSupabaseAnonClient } from '@/lib/supabaseHelpers';
 import { getServiceClient } from '@/lib/supabaseService';
+import { readWhatsAppSalonUrl, readWhatsAppSettings, setWhatsAppEnabled, type WhatsAppSettings } from '@/lib/whatsappAssistant/settings';
 
 /**
  * HTTP layer of the client booking chat «Записаться в чате» (docs/assistant/ASSISTANT.md §v3,
@@ -66,10 +67,15 @@ async function slugOf(context: unknown): Promise<string | null> {
 
 /** The approved business of a slug (the anonymous client, as the salon page): its id, or null. Throws on a read error. */
 async function businessIdOf(slug: string): Promise<string | null> {
-    const { data, error } = await createSupabaseAnonClient().from('businesses').select('id').eq('slug', slug).eq('is_approved', true)
+    return (await businessOf(slug))?.id ?? null;
+}
+
+async function businessOf(slug: string): Promise<{ id: string; name: string } | null> {
+    const { data, error } = await createSupabaseAnonClient().from('businesses').select('id,name').eq('slug', slug).eq('is_approved', true)
         .limit(1).maybeSingle();
     if (error) throw new Error('business read failed');
-    return (data as { id?: string } | null)?.id ?? null;
+    const row = data as { id?: string; name?: string | null } | null;
+    return row?.id ? { id: row.id, name: row.name ?? '' } : null;
 }
 
 // ------------------------------------------------------------------------------------------------ GET status
@@ -83,22 +89,27 @@ export function clientChatViewerKey(userId: string): string {
 }
 
 /**
- * GET /api/public/salons/[slug]/assistant → {enabled, viewer}. Never an error the page has to handle: anything that
- * goes wrong reads as enabled:false, and the page shows exactly what it showed before. The deployment gate comes first:
- * off, no session is read at all.
+ * GET /api/public/salons/[slug]/assistant → {enabled, viewer, whatsapp_url}. Never an error the page has to handle:
+ * anything that goes wrong reads as enabled:false and whatsapp_url:null, and the page shows exactly what it showed
+ * before. The deployment gate comes first: off, no session is read at all. whatsapp_url is the salon's «Записаться через
+ * WhatsApp» link (docs/assistant/WHATSAPP_ASSISTANT.md), null unless WhatsApp is connected and the salon turned it on.
  */
 export async function runClientAssistantStatusHttp(req: Request, context: unknown): Promise<NextResponse> {
-    const off = (viewer: string | null = null) => createSuccessResponse(undefined, { enabled: false, viewer });
+    const off = (viewer: string | null = null) => createSuccessResponse(undefined, { enabled: false, viewer, whatsapp_url: null });
     if (!clientAssistantEnabled()) return off();
     const slug = await slugOf(context);
     if (!slug) return off();
     try {
         const user = await resolveOptionalRequestUser(req);
         const viewer = user ? clientChatViewerKey(user.id) : null;
-        const bizId = await businessIdOf(slug);
-        if (!bizId) return off(viewer);
-        const status = await readClientAssistantStatus(getServiceClient(), bizId);
-        return createSuccessResponse(undefined, { enabled: status?.available === true, viewer });
+        const business = await businessOf(slug);
+        if (!business) return off(viewer);
+        const admin = getServiceClient();
+        const [status, whatsappUrl] = await Promise.all([
+            readClientAssistantStatus(admin, business.id),
+            readWhatsAppSalonUrl(admin, business.id, business.name, await requestLocale()),
+        ]);
+        return createSuccessResponse(undefined, { enabled: status?.available === true, viewer, whatsapp_url: whatsappUrl });
     } catch (error) {
         logError('ClientAssistant', 'Status check failed', { name: error instanceof Error ? error.name : typeof error });
         return off();
@@ -496,29 +507,68 @@ async function resolveOwner(req?: Request): Promise<OwnerScope | NextResponse> {
     return { bizId: manager.bizId, userId: manager.userId, admin };
 }
 
-function settingsResponse(result: Awaited<ReturnType<typeof readClientAssistantSettings>>): NextResponse {
+function settingsResponse(result: Awaited<ReturnType<typeof readClientAssistantSettings>>, whatsapp: WhatsAppSettings | null): NextResponse {
     if (!result.ok) {
         return result.forbidden
             ? createErrorResponse('forbidden', M['server.clientAssistant.settings.forbidden'], undefined, 403)
             : createErrorResponse('service_unavailable', M['server.clientAssistant.settings.unavailable'], undefined, 503);
     }
-    return createSuccessResponse(undefined, { deployment_enabled: clientAssistantEnabled(), ...result.data });
+    return createSuccessResponse(undefined, { deployment_enabled: clientAssistantEnabled(), ...result.data, whatsapp });
 }
 
-/** GET /api/dashboard/client-assistant → {deployment_enabled, enabled, available, used, quota, plan_code, resets_at, exhausted_reason, required_plan} */
+/** The salon's name for the WhatsApp link's prefilled text ('' when it cannot be read: the link still carries the code). */
+async function salonNameOf(admin: OwnerScope['admin'], bizId: string): Promise<string> {
+    try {
+        const { data } = await admin.from('businesses').select('name').eq('id', bizId).maybeSingle();
+        return (data as { name?: string | null } | null)?.name ?? '';
+    } catch {
+        return '';
+    }
+}
+
+/** «Запись через WhatsApp» of the settings card; null when it could not be read (the card hides the row). */
+async function whatsAppSection(scope: OwnerScope): Promise<WhatsAppSettings | null> {
+    const result = await readWhatsAppSettings(scope.admin, scope.bizId, scope.userId, await salonNameOf(scope.admin, scope.bizId), await requestLocale());
+    return result.ok ? result.data : null;
+}
+
+/**
+ * GET /api/dashboard/client-assistant → {deployment_enabled, enabled, available, used, quota, plan_code, resets_at,
+ * exhausted_reason, required_plan, whatsapp: {connected, enabled, in_plan, available, url} | null}
+ */
 export async function runClientAssistantSettingsReadHttp(req?: Request): Promise<NextResponse> {
     const scope = await resolveOwner(req);
     if (isResponse(scope)) return scope;
-    return settingsResponse(await readClientAssistantSettings(scope.admin, scope.bizId, scope.userId));
+    const [settings, whatsapp] = await Promise.all([readClientAssistantSettings(scope.admin, scope.bizId, scope.userId), whatsAppSection(scope)]);
+    return settingsResponse(settings, whatsapp);
 }
 
-const toggleSchema = z.object({ enabled: z.boolean() }).strict();
+const toggleSchema = z.union([
+    z.object({ enabled: z.boolean() }).strict(),
+    z.object({ whatsapp_enabled: z.boolean() }).strict(),
+]);
 
-/** POST /api/dashboard/client-assistant {enabled} → the same body as GET. */
+/** POST /api/dashboard/client-assistant {enabled} | {whatsapp_enabled} → the same body as GET. */
 export async function runClientAssistantSettingsWriteHttp(req: Request): Promise<NextResponse> {
     const scope = await resolveOwner(req);
     if (isResponse(scope)) return scope;
     const parsed = toggleSchema.safeParse(await req.json().catch(() => undefined));
     if (!parsed.success) return createErrorResponse('validation', M['server.clientAssistant.settings.invalid'], undefined, 400);
-    return settingsResponse(await setClientAssistantEnabled(scope.admin, scope.bizId, scope.userId, parsed.data.enabled));
+    if ('whatsapp_enabled' in parsed.data) {
+        const changed = await setWhatsAppEnabled(scope.admin, scope.bizId, scope.userId, parsed.data.whatsapp_enabled,
+            await salonNameOf(scope.admin, scope.bizId), await requestLocale());
+        if (!changed.ok) {
+            switch (changed.reason) {
+                case 'forbidden': return createErrorResponse('forbidden', M['server.clientAssistant.settings.forbidden'], undefined, 403);
+                case 'not_connected': return createErrorResponse('whatsapp_not_connected', M['server.clientAssistant.settings.whatsappNotConnected'], undefined, 409);
+                case 'not_in_plan': return createErrorResponse('whatsapp_not_in_plan', M['server.clientAssistant.settings.whatsappNotInPlan'], undefined, 409);
+                default: return createErrorResponse('service_unavailable', M['server.clientAssistant.settings.unavailable'], undefined, 503);
+            }
+        }
+        return settingsResponse(await readClientAssistantSettings(scope.admin, scope.bizId, scope.userId), changed.data);
+    }
+    const [settings, whatsapp] = await Promise.all([
+        setClientAssistantEnabled(scope.admin, scope.bizId, scope.userId, parsed.data.enabled), whatsAppSection(scope),
+    ]);
+    return settingsResponse(settings, whatsapp);
 }

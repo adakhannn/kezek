@@ -1,0 +1,137 @@
+import { maskWhatsAppPhone, whatsAppAssistantDeployment, whatsAppPhoneHash } from '@/lib/whatsappAssistant/config';
+import { parseAssistantInbound } from '@/lib/whatsappAssistant/parse';
+import { salonWhatsAppUrl } from '@/lib/whatsappAssistant/settings';
+import {
+    detectLocale, guestNameOf, isCancelText, isStartText, isStopText, isSwitchSalonText, pickedIndex, salonCodeOf, textWithoutCode,
+    toWhatsAppText,
+} from '@/lib/whatsappAssistant/text';
+
+/* «Запись через WhatsApp»: the salon code of the wa.me link, the text rules and the inbound parse. */
+
+const ENV = { ...process.env };
+const READY = {
+    WHATSAPP_ASSISTANT_ENABLED: 'true', WHATSAPP_ACCESS_TOKEN: 'test-token-not-real', WHATSAPP_PHONE_NUMBER_ID: '1234567890',
+    WHATSAPP_ASSISTANT_NUMBER: '+996 555 000 111', WHATSAPP_APP_SECRET: 'test-secret-not-real', WHATSAPP_VERIFY_TOKEN: 'test-verify-not-real',
+    ASSISTANT_ENABLED: 'true', ANTHROPIC_API_KEY: 'test-key-not-real',
+};
+beforeEach(() => { process.env = { ...ENV, ...READY }; });
+afterAll(() => { process.env = ENV; });
+
+describe('salon code', () => {
+    test('#k- and six characters of [a-z2-9], case-insensitive, anywhere in the text', () => {
+        expect(salonCodeOf('Запись в «Тестовый бизнес 1» #k-abc234')).toBe('abc234');
+        expect(salonCodeOf('#K-ABC234 хочу на завтра')).toBe('abc234');
+        expect(salonCodeOf('#k-abc23')).toBeNull();
+        expect(salonCodeOf('#k-abc2345')).toBeNull();
+        expect(salonCodeOf('#k-abc0l1')).toBeNull();
+        expect(textWithoutCode('Запись #k-abc234  на завтра')).toBe('Запись на завтра');
+    });
+
+    test('the link carries the code in the prefilled text in the page language; no number or a bad code, no link', () => {
+        const url = salonWhatsAppUrl('abc234', 'Тестовый бизнес 1', 'ru');
+        expect(url).toMatch(/^https:\/\/wa\.me\/996555000111\?text=/);
+        expect(decodeURIComponent(url!.split('?text=')[1])).toBe('Запись в «Тестовый бизнес 1» #k-abc234');
+        const salonCode = (u: string | null) => salonCodeOf(decodeURIComponent(u!.split('?text=')[1]));
+        expect(salonCode(salonWhatsAppUrl('abc234', 'Salon', 'en'))).toBe('abc234');
+        expect(salonCode(salonWhatsAppUrl('abc234', 'Salon', 'ky'))).toBe('abc234');
+        expect(salonWhatsAppUrl('ABC', 'x', 'ru')).toBeNull();
+        delete process.env.WHATSAPP_ASSISTANT_NUMBER;
+        expect(salonWhatsAppUrl('abc234', 'x', 'ru')).toBeNull();
+    });
+});
+
+describe('commands and language', () => {
+    test('STOP / START / another salon / cancel / a picked number in three languages', () => {
+        for (const stop of ['STOP', 'стоп', 'Стоп!', 'токто', 'unsubscribe']) expect(isStopText(stop)).toBe(true);
+        expect(isStopText('стоп-кран')).toBe(false);
+        for (const start of ['START', 'старт', 'баштоо']) expect(isStartText(start)).toBe(true);
+        for (const another of ['Другой салон', 'another salon', 'башка салон']) expect(isSwitchSalonText(another)).toBe(true);
+        for (const cancel of ['отмена', 'Нет', 'cancel', 'жок']) expect(isCancelText(cancel)).toBe(true);
+        expect(pickedIndex('2')).toBe(1);
+        expect(pickedIndex('4')).toBeNull();
+    });
+
+    test('reply language from the message: Kyrgyz letters or words, Latin = English, Cyrillic = Russian, nothing = keep', () => {
+        expect(detectLocale('Эртең жазылууга болобу?')).toBe('ky');
+        expect(detectLocale('Салам, канча турат?')).toBe('ky');
+        expect(detectLocale('Hi, can I book tomorrow?')).toBe('en');
+        expect(detectLocale('Здравствуйте, можно завтра?')).toBe('ru');
+        expect(detectLocale('#k-abc234')).toBeNull();
+        expect(detectLocale('15:00')).toBeNull();
+    });
+
+    test('WhatsApp formatting: single-asterisk bold, no headings, clipped on a word', () => {
+        expect(toWhatsAppText('## Цены\n**Стрижка** — 800 сом', 4096)).toBe('Цены\n*Стрижка* — 800 сом');
+        const long = toWhatsAppText('слово '.repeat(1000), 100);
+        expect(long.length).toBeLessThanOrEqual(100);
+        expect(long.endsWith('…')).toBe(true);
+    });
+
+    test('a WhatsApp profile name as a booking name: printable letters only', () => {
+        expect(guestNameOf('  Айгерим 🌸 ')).toBe('Айгерим');
+        expect(guestNameOf('🌸🌸')).toBeNull();
+        expect(guestNameOf(null)).toBeNull();
+        expect(guestNameOf('A'.repeat(100))).toHaveLength(60);
+    });
+});
+
+describe('numbers in our tables and logs', () => {
+    test('the phone key is an HMAC keyed by the app secret: stable, not the number, none without the secret', () => {
+        const hash = whatsAppPhoneHash('+996555000111');
+        expect(hash).toMatch(/^[0-9a-f]{64}$/);
+        expect(whatsAppPhoneHash('+996555000111')).toBe(hash);
+        expect(hash).not.toContain('996555000111');
+        process.env.WHATSAPP_APP_SECRET = 'another-secret';
+        expect(whatsAppPhoneHash('+996555000111')).not.toBe(hash);
+        delete process.env.WHATSAPP_APP_SECRET;
+        expect(whatsAppPhoneHash('+996555000111')).toBeNull();
+        expect(maskWhatsAppPhone('+996555000111')).toBe('+996***11');
+    });
+
+    test('the deployment names what is missing (names only)', () => {
+        expect(whatsAppAssistantDeployment()).toEqual({ ready: true, missing: [] });
+        delete process.env.WHATSAPP_ASSISTANT_ENABLED;
+        delete process.env.WHATSAPP_ASSISTANT_NUMBER;
+        expect(whatsAppAssistantDeployment()).toEqual({ ready: false, missing: ['WHATSAPP_ASSISTANT_ENABLED', 'WHATSAPP_ASSISTANT_NUMBER'] });
+    });
+});
+
+describe('parseAssistantInbound', () => {
+    const receiver = '1234567890';
+    const body = (messages: unknown[], contacts: unknown[] = []) => ({
+        object: 'whatsapp_business_account',
+        entry: [{ changes: [{ value: { metadata: { phone_number_id: receiver }, contacts, messages } }] }],
+    });
+    const message = (overrides: Record<string, unknown>) => ({ id: 'wamid.1', from: '996555000111', timestamp: '1765778400', type: 'text', text: { body: 'Привет' }, ...overrides });
+
+    test('free text goes to the assistant, an exact inbox command is marked command, media is other', () => {
+        const parsed = parseAssistantInbound(body([
+            message({}),
+            message({ id: 'wamid.2', text: { body: 'отмена 2' } }),
+            message({ id: 'wamid.3', type: 'image', text: undefined, image: { id: 'm' } }),
+        ], [{ wa_id: '996555000111', profile: { name: 'Айгерим' } }]), receiver);
+        expect(parsed.map((m) => [m.message_id, m.kind, m.route])).toEqual([
+            ['wamid.1', 'text', 'assistant'], ['wamid.2', 'text', 'command'], ['wamid.3', 'other', 'other'],
+        ]);
+        expect(parsed[0]).toMatchObject({ sender: '+996555000111', profile_name: 'Айгерим', provider_timestamp: '2025-12-15T06:00:00.000Z' });
+        expect(parsed[0].phone_hash).toBe(whatsAppPhoneHash('+996555000111'));
+        expect(JSON.stringify(parsed.map((m) => m.phone_hash))).not.toContain('996555000111');
+    });
+
+    test('our reply buttons are the assistant\'s; someone else\'s button id is other', () => {
+        const parsed = parseAssistantInbound(body([
+            message({ type: 'interactive', text: undefined, interactive: { type: 'button_reply', button_reply: { id: 'wa1:c:00000000-0000-4000-8000-0000000000f1', title: 'Записаться' } } }),
+            message({ id: 'wamid.2', type: 'interactive', text: undefined, interactive: { type: 'button_reply', button_reply: { id: 'other-app', title: 'x' } } }),
+        ]), receiver);
+        expect(parsed.map((m) => [m.kind, m.route, m.button_id])).toEqual([
+            ['button', 'assistant', 'wa1:c:00000000-0000-4000-8000-0000000000f1'], ['other', 'other', null],
+        ]);
+    });
+
+    test('another receiver, malformed senders and no secret are skipped', () => {
+        expect(parseAssistantInbound(body([message({})]), '999')).toEqual([]);
+        expect(parseAssistantInbound(body([message({ from: 'abc' })]), receiver)).toEqual([]);
+        delete process.env.WHATSAPP_APP_SECRET;
+        expect(parseAssistantInbound(body([message({})]), receiver)).toEqual([]);
+    });
+});

@@ -980,6 +980,7 @@ export type Database = {
                     "updated_at": string;
                     "updated_by": string | null;
                     "weekly_digest_monthly_cost_cap_micro_usd": number;
+                    "whatsapp_assistant_enabled": boolean;
                 };
                 ComputedFields: never;
                 Insert: {
@@ -1005,6 +1006,7 @@ export type Database = {
                     "updated_at"?: string;
                     "updated_by"?: string | null;
                     "weekly_digest_monthly_cost_cap_micro_usd"?: number;
+                    "whatsapp_assistant_enabled"?: boolean;
                 };
                 Update: {
                     "assistant_prelaunch_cost_cap_micro_usd"?: number;
@@ -1029,6 +1031,7 @@ export type Database = {
                     "updated_at"?: string;
                     "updated_by"?: string | null;
                     "weekly_digest_monthly_cost_cap_micro_usd"?: number;
+                    "whatsapp_assistant_enabled"?: boolean;
                 };
                 Relationships: [
                 ];
@@ -2515,6 +2518,8 @@ export type Database = {
                     "website_url": string | null;
                     "weekly_digest_email": boolean;
                     "weekly_digest_push": boolean;
+                    "whatsapp_assistant_enabled": boolean;
+                    "whatsapp_code": string | null;
                 };
                 ComputedFields: never;
                 Insert: {
@@ -2564,6 +2569,8 @@ export type Database = {
                     "website_url"?: string | null;
                     "weekly_digest_email"?: boolean;
                     "weekly_digest_push"?: boolean;
+                    "whatsapp_assistant_enabled"?: boolean;
+                    "whatsapp_code"?: string | null;
                 };
                 Update: {
                     "address"?: string | null;
@@ -2612,6 +2619,8 @@ export type Database = {
                     "website_url"?: string | null;
                     "weekly_digest_email"?: boolean;
                     "weekly_digest_push"?: boolean;
+                    "whatsapp_assistant_enabled"?: boolean;
+                    "whatsapp_code"?: string | null;
                 };
                 Relationships: [
                     {
@@ -2679,6 +2688,7 @@ export type Database = {
                 Row: {
                     "biz_id": string;
                     "cache_read_tokens": number;
+                    "channel": string;
                     "client_id": string | null;
                     "cost_micro_usd": number;
                     "created_at": string;
@@ -2687,6 +2697,7 @@ export type Database = {
                     "input_tokens": number;
                     "model": string | null;
                     "output_tokens": number;
+                    "phone_hash": string | null;
                     "settled_at": string | null;
                     "status": string;
                     "tool_rounds": number;
@@ -2695,6 +2706,7 @@ export type Database = {
                 Insert: {
                     "biz_id": string;
                     "cache_read_tokens"?: number;
+                    "channel"?: string;
                     "client_id"?: string | null;
                     "cost_micro_usd"?: number;
                     "created_at"?: string;
@@ -2703,6 +2715,7 @@ export type Database = {
                     "input_tokens"?: number;
                     "model"?: string | null;
                     "output_tokens"?: number;
+                    "phone_hash"?: string | null;
                     "settled_at"?: string | null;
                     "status"?: string;
                     "tool_rounds"?: number;
@@ -2710,6 +2723,7 @@ export type Database = {
                 Update: {
                     "biz_id"?: string;
                     "cache_read_tokens"?: number;
+                    "channel"?: string;
                     "client_id"?: string | null;
                     "cost_micro_usd"?: number;
                     "created_at"?: string;
@@ -2718,6 +2732,7 @@ export type Database = {
                     "input_tokens"?: number;
                     "model"?: string | null;
                     "output_tokens"?: number;
+                    "phone_hash"?: string | null;
                     "settled_at"?: string | null;
                     "status"?: string;
                     "tool_rounds"?: number;
@@ -7461,6 +7476,237 @@ export type Database = {
                     }
                 ];
             };
+            "whatsapp_assistant_contacts": {
+                Row: {
+                    "biz_id": string | null;
+                    "created_at": string;
+                    "last_inbound_at": string;
+                    "locale": string;
+                    "offered": Json | null;
+                    "opted_out_at": string | null;
+                    "phone_hash": string;
+                    "updated_at": string;
+                };
+                ComputedFields: never;
+                Insert: {
+                    "biz_id"?: string | null;
+                    "created_at"?: string;
+                    "last_inbound_at"?: string;
+                    "locale"?: string;
+                    "offered"?: Json | null;
+                    "opted_out_at"?: string | null;
+                    "phone_hash": string;
+                    "updated_at"?: string;
+                };
+                Update: {
+                    "biz_id"?: string | null;
+                    "created_at"?: string;
+                    "last_inbound_at"?: string;
+                    "locale"?: string;
+                    "offered"?: Json | null;
+                    "opted_out_at"?: string | null;
+                    "phone_hash"?: string;
+                    "updated_at"?: string;
+                };
+                Relationships: [
+                    {
+                        foreignKeyName: "whatsapp_assistant_contacts_biz_id_fkey";
+                        columns: [
+                            "biz_id"
+                        ];
+                        isOneToOne: false;
+                        referencedRelation: "businesses";
+                        referencedColumns: [
+                            "id"
+                        ];
+                    }
+                ];
+            };
+            "whatsapp_assistant_conversations": {
+                Row: {
+                    "biz_id": string;
+                    "messages": NonNullable<Json>;
+                    "phone_hash": string;
+                    "updated_at": string;
+                };
+                ComputedFields: never;
+                Insert: {
+                    "biz_id": string;
+                    "messages"?: NonNullable<Json>;
+                    "phone_hash": string;
+                    "updated_at"?: string;
+                };
+                Update: {
+                    "biz_id"?: string;
+                    "messages"?: NonNullable<Json>;
+                    "phone_hash"?: string;
+                    "updated_at"?: string;
+                };
+                Relationships: [
+                    {
+                        foreignKeyName: "whatsapp_assistant_conversations_biz_id_fkey";
+                        columns: [
+                            "biz_id"
+                        ];
+                        isOneToOne: false;
+                        referencedRelation: "businesses";
+                        referencedColumns: [
+                            "id"
+                        ];
+                    }
+                ];
+            };
+            "whatsapp_assistant_drafts": {
+                Row: {
+                    "biz_id": string;
+                    "booking_id": string | null;
+                    "claimed_at": string | null;
+                    "client_id": string | null;
+                    "contact": Json | null;
+                    "created_at": string;
+                    "expires_at": string;
+                    "finished_at": string | null;
+                    "id": string;
+                    "payload": NonNullable<Json>;
+                    "phone_hash": string;
+                    "status": string;
+                    "summary": NonNullable<Json>;
+                };
+                ComputedFields: never;
+                Insert: {
+                    "biz_id": string;
+                    "booking_id"?: string | null;
+                    "claimed_at"?: string | null;
+                    "client_id"?: string | null;
+                    "contact"?: Json | null;
+                    "created_at"?: string;
+                    "expires_at"?: string;
+                    "finished_at"?: string | null;
+                    "id"?: string;
+                    "payload": NonNullable<Json>;
+                    "phone_hash": string;
+                    "status"?: string;
+                    "summary": NonNullable<Json>;
+                };
+                Update: {
+                    "biz_id"?: string;
+                    "booking_id"?: string | null;
+                    "claimed_at"?: string | null;
+                    "client_id"?: string | null;
+                    "contact"?: Json | null;
+                    "created_at"?: string;
+                    "expires_at"?: string;
+                    "finished_at"?: string | null;
+                    "id"?: string;
+                    "payload"?: NonNullable<Json>;
+                    "phone_hash"?: string;
+                    "status"?: string;
+                    "summary"?: NonNullable<Json>;
+                };
+                Relationships: [
+                    {
+                        foreignKeyName: "whatsapp_assistant_drafts_biz_id_fkey";
+                        columns: [
+                            "biz_id"
+                        ];
+                        isOneToOne: false;
+                        referencedRelation: "businesses";
+                        referencedColumns: [
+                            "id"
+                        ];
+                    },
+                    {
+                        foreignKeyName: "whatsapp_assistant_drafts_booking_id_fkey";
+                        columns: [
+                            "booking_id"
+                        ];
+                        isOneToOne: false;
+                        referencedRelation: "bookings";
+                        referencedColumns: [
+                            "id"
+                        ];
+                    },
+                    {
+                        foreignKeyName: "whatsapp_assistant_drafts_client_id_fkey";
+                        columns: [
+                            "client_id"
+                        ];
+                        isOneToOne: false;
+                        referencedRelation: "auth_users_view";
+                        referencedColumns: [
+                            "id"
+                        ];
+                    }
+                ];
+            };
+            "whatsapp_assistant_inbox": {
+                Row: {
+                    "attempts": number;
+                    "available_at": string;
+                    "button_id": string | null;
+                    "completed_at": string | null;
+                    "created_at": string;
+                    "id": string;
+                    "kind": string;
+                    "lease_token": string | null;
+                    "lease_until": string | null;
+                    "message_id": string;
+                    "message_text": string | null;
+                    "outcome": string | null;
+                    "phone_hash": string;
+                    "profile_name": string | null;
+                    "provider_timestamp": string;
+                    "replies": Json | null;
+                    "reply_started_at": string | null;
+                    "sender": string | null;
+                    "status": string;
+                };
+                ComputedFields: never;
+                Insert: {
+                    "attempts"?: number;
+                    "available_at"?: string;
+                    "button_id"?: string | null;
+                    "completed_at"?: string | null;
+                    "created_at"?: string;
+                    "id"?: string;
+                    "kind": string;
+                    "lease_token"?: string | null;
+                    "lease_until"?: string | null;
+                    "message_id": string;
+                    "message_text"?: string | null;
+                    "outcome"?: string | null;
+                    "phone_hash": string;
+                    "profile_name"?: string | null;
+                    "provider_timestamp": string;
+                    "replies"?: Json | null;
+                    "reply_started_at"?: string | null;
+                    "sender"?: string | null;
+                    "status"?: string;
+                };
+                Update: {
+                    "attempts"?: number;
+                    "available_at"?: string;
+                    "button_id"?: string | null;
+                    "completed_at"?: string | null;
+                    "created_at"?: string;
+                    "id"?: string;
+                    "kind"?: string;
+                    "lease_token"?: string | null;
+                    "lease_until"?: string | null;
+                    "message_id"?: string;
+                    "message_text"?: string | null;
+                    "outcome"?: string | null;
+                    "phone_hash"?: string;
+                    "profile_name"?: string | null;
+                    "provider_timestamp"?: string;
+                    "replies"?: Json | null;
+                    "reply_started_at"?: string | null;
+                    "sender"?: string | null;
+                    "status"?: string;
+                };
+                Relationships: [
+                ];
+            };
             "whatsapp_inbox": {
                 Row: {
                     "attempts": number;
@@ -7962,6 +8208,41 @@ export type Database = {
             };
         };
         Functions: {
+            "__plpgsql_show_dependency_tb": {
+                Args: {
+                    "anycompatiblerangetype"?: unknown;
+                    "anycompatibletype"?: unknown;
+                    "anyelememttype"?: unknown;
+                    "anyenumtype"?: unknown;
+                    "anyrangetype"?: unknown;
+                    "funcoid": unknown;
+                    "relid"?: unknown;
+                };
+                Returns: {
+                    "name": string;
+                    "oid": unknown;
+                    "params": string;
+                    "schema": string;
+                    "type": string;
+                }[];
+            } | {
+                Args: {
+                    "anycompatiblerangetype"?: unknown;
+                    "anycompatibletype"?: unknown;
+                    "anyelememttype"?: unknown;
+                    "anyenumtype"?: unknown;
+                    "anyrangetype"?: unknown;
+                    "name": string;
+                    "relid"?: unknown;
+                };
+                Returns: {
+                    "name": string;
+                    "oid": unknown;
+                    "params": string;
+                    "schema": string;
+                    "type": string;
+                }[];
+            };
             "_assert_booking_transition_access": {
                 Args: {
                     "p_booking_id": string;
@@ -9067,6 +9348,12 @@ export type Database = {
                     "p_biz": string;
                     "p_client": string;
                     "p_id": string;
+                };
+                Returns: Json;
+            };
+            "client_assistant_channel_usage": {
+                Args: {
+                    "p_biz": string;
                 };
                 Returns: Json;
             };
@@ -10192,6 +10479,311 @@ export type Database = {
                     "p_token_hash": string;
                 };
                 Returns: Json;
+            };
+            "plpgsql_check_function": {
+                Args: {
+                    "all_warnings"?: boolean;
+                    "anycompatiblerangetype"?: unknown;
+                    "anycompatibletype"?: unknown;
+                    "anyelememttype"?: unknown;
+                    "anyenumtype"?: unknown;
+                    "anyrangetype"?: unknown;
+                    "compatibility_warnings"?: boolean;
+                    "constant_tracing"?: boolean;
+                    "extra_warnings"?: boolean;
+                    "fatal_errors"?: boolean;
+                    "format"?: string;
+                    "funcoid": unknown;
+                    "incomment_options_usage_warning"?: boolean;
+                    "newtable"?: unknown;
+                    "oldtable"?: unknown;
+                    "other_warnings"?: boolean;
+                    "performance_warnings"?: boolean;
+                    "relid"?: unknown;
+                    "security_warnings"?: boolean;
+                    "use_incomment_options"?: boolean;
+                    "without_warnings"?: boolean;
+                };
+                Returns: string[];
+            } | {
+                Args: {
+                    "all_warnings"?: boolean;
+                    "anycompatiblerangetype"?: unknown;
+                    "anycompatibletype"?: unknown;
+                    "anyelememttype"?: unknown;
+                    "anyenumtype"?: unknown;
+                    "anyrangetype"?: unknown;
+                    "compatibility_warnings"?: boolean;
+                    "constant_tracing"?: boolean;
+                    "extra_warnings"?: boolean;
+                    "fatal_errors"?: boolean;
+                    "format"?: string;
+                    "incomment_options_usage_warning"?: boolean;
+                    "name": string;
+                    "newtable"?: unknown;
+                    "oldtable"?: unknown;
+                    "other_warnings"?: boolean;
+                    "performance_warnings"?: boolean;
+                    "relid"?: unknown;
+                    "security_warnings"?: boolean;
+                    "use_incomment_options"?: boolean;
+                    "without_warnings"?: boolean;
+                };
+                Returns: string[];
+            };
+            "plpgsql_check_function_tb": {
+                Args: {
+                    "all_warnings"?: boolean;
+                    "anycompatiblerangetype"?: unknown;
+                    "anycompatibletype"?: unknown;
+                    "anyelememttype"?: unknown;
+                    "anyenumtype"?: unknown;
+                    "anyrangetype"?: unknown;
+                    "compatibility_warnings"?: boolean;
+                    "constant_tracing"?: boolean;
+                    "extra_warnings"?: boolean;
+                    "fatal_errors"?: boolean;
+                    "funcoid": unknown;
+                    "incomment_options_usage_warning"?: boolean;
+                    "newtable"?: unknown;
+                    "oldtable"?: unknown;
+                    "other_warnings"?: boolean;
+                    "performance_warnings"?: boolean;
+                    "relid"?: unknown;
+                    "security_warnings"?: boolean;
+                    "use_incomment_options"?: boolean;
+                    "without_warnings"?: boolean;
+                };
+                Returns: {
+                    "context": string;
+                    "detail": string;
+                    "functionid": unknown;
+                    "hint": string;
+                    "level": string;
+                    "lineno": number;
+                    "message": string;
+                    "position": number;
+                    "query": string;
+                    "sqlstate": string;
+                    "statement": string;
+                }[];
+            } | {
+                Args: {
+                    "all_warnings"?: boolean;
+                    "anycompatiblerangetype"?: unknown;
+                    "anycompatibletype"?: unknown;
+                    "anyelememttype"?: unknown;
+                    "anyenumtype"?: unknown;
+                    "anyrangetype"?: unknown;
+                    "compatibility_warnings"?: boolean;
+                    "constant_tracing"?: boolean;
+                    "extra_warnings"?: boolean;
+                    "fatal_errors"?: boolean;
+                    "incomment_options_usage_warning"?: boolean;
+                    "name": string;
+                    "newtable"?: unknown;
+                    "oldtable"?: unknown;
+                    "other_warnings"?: boolean;
+                    "performance_warnings"?: boolean;
+                    "relid"?: unknown;
+                    "security_warnings"?: boolean;
+                    "use_incomment_options"?: boolean;
+                    "without_warnings"?: boolean;
+                };
+                Returns: {
+                    "context": string;
+                    "detail": string;
+                    "functionid": unknown;
+                    "hint": string;
+                    "level": string;
+                    "lineno": number;
+                    "message": string;
+                    "position": number;
+                    "query": string;
+                    "sqlstate": string;
+                    "statement": string;
+                }[];
+            };
+            "plpgsql_check_pragma": {
+                Args: {
+                    "name": (string)[];
+                };
+                Returns: number;
+            };
+            "plpgsql_check_profiler": {
+                Args: {
+                    "enable"?: boolean;
+                };
+                Returns: boolean;
+            };
+            "plpgsql_check_tracer": {
+                Args: {
+                    "enable"?: boolean;
+                    "verbosity"?: string;
+                };
+                Returns: boolean;
+            };
+            "plpgsql_coverage_branches": {
+                Args: {
+                    "funcoid": unknown;
+                };
+                Returns: number;
+            } | {
+                Args: {
+                    "name": string;
+                };
+                Returns: number;
+            };
+            "plpgsql_coverage_statements": {
+                Args: {
+                    "funcoid": unknown;
+                };
+                Returns: number;
+            } | {
+                Args: {
+                    "name": string;
+                };
+                Returns: number;
+            };
+            "plpgsql_profiler_function_statements_tb": {
+                Args: {
+                    "funcoid": unknown;
+                };
+                Returns: {
+                    "avg_time": number;
+                    "block_num": number;
+                    "exec_stmts": number;
+                    "exec_stmts_err": number;
+                    "lineno": number;
+                    "max_time": number;
+                    "parent_note": string;
+                    "parent_stmtid": number;
+                    "processed_rows": number;
+                    "queryid": number;
+                    "stmtid": number;
+                    "stmtname": string;
+                    "total_time": number;
+                }[];
+            } | {
+                Args: {
+                    "name": string;
+                };
+                Returns: {
+                    "avg_time": number;
+                    "block_num": number;
+                    "exec_stmts": number;
+                    "exec_stmts_err": number;
+                    "lineno": number;
+                    "max_time": number;
+                    "parent_note": string;
+                    "parent_stmtid": number;
+                    "processed_rows": number;
+                    "queryid": number;
+                    "stmtid": number;
+                    "stmtname": string;
+                    "total_time": number;
+                }[];
+            };
+            "plpgsql_profiler_function_tb": {
+                Args: {
+                    "funcoid": unknown;
+                };
+                Returns: {
+                    "avg_time": number;
+                    "cmds_on_row": number;
+                    "exec_stmts": number;
+                    "exec_stmts_err": number;
+                    "lineno": number;
+                    "max_time": (number)[];
+                    "processed_rows": (number)[];
+                    "queryids": (number)[];
+                    "source": string;
+                    "stmt_lineno": number;
+                    "total_time": number;
+                }[];
+            } | {
+                Args: {
+                    "name": string;
+                };
+                Returns: {
+                    "avg_time": number;
+                    "cmds_on_row": number;
+                    "exec_stmts": number;
+                    "exec_stmts_err": number;
+                    "lineno": number;
+                    "max_time": (number)[];
+                    "processed_rows": (number)[];
+                    "queryids": (number)[];
+                    "source": string;
+                    "stmt_lineno": number;
+                    "total_time": number;
+                }[];
+            };
+            "plpgsql_profiler_functions_all": {
+                Args: Record<PropertyKey, never>;
+                Returns: {
+                    "avg_time": number;
+                    "exec_count": number;
+                    "exec_stmts_err": number;
+                    "funcoid": unknown;
+                    "max_time": number;
+                    "min_time": number;
+                    "stddev_time": number;
+                    "total_time": number;
+                }[];
+            };
+            "plpgsql_profiler_install_fake_queryid_hook": {
+                Args: Record<PropertyKey, never>;
+                Returns: undefined;
+            };
+            "plpgsql_profiler_remove_fake_queryid_hook": {
+                Args: Record<PropertyKey, never>;
+                Returns: undefined;
+            };
+            "plpgsql_profiler_reset": {
+                Args: {
+                    "funcoid": unknown;
+                };
+                Returns: undefined;
+            };
+            "plpgsql_profiler_reset_all": {
+                Args: Record<PropertyKey, never>;
+                Returns: undefined;
+            };
+            "plpgsql_show_dependency_tb": {
+                Args: {
+                    "anycompatiblerangetype"?: unknown;
+                    "anycompatibletype"?: unknown;
+                    "anyelememttype"?: unknown;
+                    "anyenumtype"?: unknown;
+                    "anyrangetype"?: unknown;
+                    "fnname": string;
+                    "relid"?: unknown;
+                };
+                Returns: {
+                    "name": string;
+                    "oid": unknown;
+                    "params": string;
+                    "schema": string;
+                    "type": string;
+                }[];
+            } | {
+                Args: {
+                    "anycompatiblerangetype"?: unknown;
+                    "anycompatibletype"?: unknown;
+                    "anyelememttype"?: unknown;
+                    "anyenumtype"?: unknown;
+                    "anyrangetype"?: unknown;
+                    "funcoid": unknown;
+                    "relid"?: unknown;
+                };
+                Returns: {
+                    "name": string;
+                    "oid": unknown;
+                    "params": string;
+                    "schema": string;
+                    "type": string;
+                }[];
             };
             "populate_geometry_columns": {
                 Args: {
@@ -12800,6 +13392,146 @@ export type Database = {
                     "p_token_hash": string;
                 };
                 Returns: Json;
+            };
+            "whatsapp_assistant_begin_reply": {
+                Args: {
+                    "p_id": string;
+                    "p_replies": Json;
+                    "p_token": string;
+                };
+                Returns: Json;
+            };
+            "whatsapp_assistant_cancel_draft": {
+                Args: {
+                    "p_id": string;
+                    "p_phone_hash": string;
+                };
+                Returns: Json;
+            };
+            "whatsapp_assistant_cancel_open_drafts": {
+                Args: {
+                    "p_biz"?: string;
+                    "p_phone_hash": string;
+                };
+                Returns: number;
+            };
+            "whatsapp_assistant_claim": {
+                Args: {
+                    "p_limit"?: number;
+                };
+                Returns: {
+                    "attempts": number;
+                    "button_id": string;
+                    "id": string;
+                    "kind": string;
+                    "lease_token": string;
+                    "message_text": string;
+                    "phone_hash": string;
+                    "profile_name": string;
+                    "provider_timestamp": string;
+                    "replies": Json;
+                    "sender": string;
+                }[];
+            };
+            "whatsapp_assistant_claim_draft": {
+                Args: {
+                    "p_id": string;
+                    "p_phone_hash": string;
+                };
+                Returns: Json;
+            };
+            "whatsapp_assistant_create_draft": {
+                Args: {
+                    "p_biz": string;
+                    "p_client": string;
+                    "p_contact": Json;
+                    "p_payload": Json;
+                    "p_phone_hash": string;
+                    "p_summary": Json;
+                };
+                Returns: Json;
+            };
+            "whatsapp_assistant_finish": {
+                Args: {
+                    "p_id": string;
+                    "p_outcome": string;
+                    "p_retry_after"?: number;
+                    "p_status": string;
+                    "p_token": string;
+                };
+                Returns: undefined;
+            };
+            "whatsapp_assistant_finish_draft": {
+                Args: {
+                    "p_booking_id": string;
+                    "p_id": string;
+                    "p_phone_hash": string;
+                };
+                Returns: Json;
+            };
+            "whatsapp_assistant_forget": {
+                Args: {
+                    "p_phone_hashes": (string)[];
+                };
+                Returns: number;
+            };
+            "whatsapp_assistant_receive": {
+                Args: {
+                    "p_messages": Json;
+                };
+                Returns: Json;
+            };
+            "whatsapp_assistant_reserve_message": {
+                Args: {
+                    "p_biz": string;
+                    "p_phone_hash": string;
+                };
+                Returns: Json;
+            };
+            "whatsapp_assistant_salon": {
+                Args: {
+                    "p_biz": string;
+                };
+                Returns: Json;
+            };
+            "whatsapp_assistant_salon_by_code": {
+                Args: {
+                    "p_code": string;
+                };
+                Returns: Json;
+            };
+            "whatsapp_assistant_search_salons": {
+                Args: {
+                    "p_query": string;
+                };
+                Returns: Json;
+            };
+            "whatsapp_assistant_set_enabled": {
+                Args: {
+                    "p_actor": string;
+                    "p_biz": string;
+                    "p_enabled": boolean;
+                };
+                Returns: Json;
+            };
+            "whatsapp_assistant_settings": {
+                Args: {
+                    "p_actor": string;
+                    "p_biz": string;
+                };
+                Returns: Json;
+            };
+            "whatsapp_assistant_status": {
+                Args: {
+                    "p_biz": string;
+                };
+                Returns: Json;
+            };
+            "whatsapp_assistant_sweep": {
+                Args: {
+                    "p_limit"?: number;
+                };
+                Returns: number;
             };
             "whatsapp_inbox_backlog_health": {
                 Args: Record<PropertyKey, never>;

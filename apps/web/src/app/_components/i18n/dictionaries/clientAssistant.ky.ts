@@ -6,6 +6,8 @@ export const clientAssistantKy: Record<keyof typeof clientAssistantRu, string> =
     'clientChat.entry.text': 'Эмне жана качан каалаганыңызды жазыңыз — чат убакыт тандап берет.',
     'clientChat.entry.open': 'Чатты ачуу',
     'clientChat.entry.signIn': 'Чатта жазылуу үчүн кириңиз',
+    'clientChat.entry.whatsapp': 'WhatsApp аркылуу жазылуу',
+    'clientChat.entry.whatsappText': 'Салонго WhatsApp аркылуу жазыңыз: ЖИ жооп берет, жазылуу сиз ырастагандан кийин түзүлөт.',
     'clientChat.title': 'Чатта жазылуу',
     'clientChat.smallPrint': 'ИИ жооп берет, жазылуу сиз ырастагандан кийин гана түзүлөт.',
     'clientChat.greeting': 'Саламатсызбы! Бааларды жана бош убакытты айтып, жазылууну даярдап берем. Эмне каалайсыз?',
@@ -58,4 +60,9 @@ export const clientAssistantKy: Record<keyof typeof clientAssistantRu, string> =
     'clientChat.settings.saved': 'Сакталды',
     'clientChat.settings.error': 'Сактай алган жокпуз. Кайра аракет кылыңыз.',
     'clientChat.settings.loadError': 'Чатта жазылуунун жөндөөлөрүн жүктөй алган жокпуз.',
+    'clientChat.settings.whatsappToggle': 'WhatsApp аркылуу жазылуу',
+    'clientChat.settings.whatsappHint': 'Кардарлар Kezek\'тин WhatsApp номерине жазып, ошол эле чат аркылуу жазылышат. Билдирүүлөр ошол эле айлык чекке кирет. Билдирүүлөр Meta (WhatsApp) жана Anthropic ЖИ моделине берилет.',
+    'clientChat.settings.whatsappNotConnected': 'WhatsApp азырынча туташкан эмес',
+    'clientChat.settings.whatsappNotInPlan': 'WhatsApp аркылуу жазылуу тарифиңизге кирбейт.',
+    'clientChat.settings.whatsappLink': 'Кардарлар үчүн шилтеме',
 };

@@ -28,6 +28,7 @@ Service-only `whatsapp_inbox_backlog_health()` возвращает точные
 | Брони | Outbox ([BookingNotificationPlanner](apps/web/src/lib/notifications/BookingNotificationPlanner.ts), [получатели](apps/web/src/lib/notifications/whatsappRecipients.ts)) отправляет текст. Это не OTP-шаблон. Правила выбора получателей различаются по ролям — см. [предпочтения](NOTIFICATIONS_PREFERENCES.md) |
 | Заявки и согласования | Отдельные шаблоны из `getWhatsAppTemplateName`; это другая политика отправки, не booking orchestrator |
 | Входящие сообщения | `/api/webhooks/whatsapp`: GET проверяет verification token; POST проверяет HMAC/receiver и сохраняет inbox. Отдельный cron worker исполняет команды. Проверка GET не защищает POST |
+| «Запись через WhatsApp» (ИИ-чат записи) | Тот же POST webhook: при готовом развёртывании ассистент первым берёт свободный текст, коды салонов, STOP и свои кнопки (`whatsapp_assistant_receive`), остальное уходит в inbox команд без изменений. Ответ Meta сразу, обработка — `after()` и cron `/api/cron/whatsapp-assistant`. Подробно — [WHATSAPP_ASSISTANT](docs/assistant/WHATSAPP_ASSISTANT.md) |
 
 Сроки действующих протоколов подтверждены [profile OTP](apps/web/src/lib/whatsAppSendOtpService.ts) и [mobile start](apps/web/src/lib/whatsAppMobileStartRouteService.ts). Legacy auth больше не создаёт OTP: [ответ retirement](apps/web/src/lib/retiredWhatsAppAuth.ts).
 
@@ -49,6 +50,8 @@ Service-only `whatsapp_inbox_backlog_health()` возвращает точные
 | `WHATSAPP_OTP_TEMPLATE_TYPE` | `utility` по умолчанию либо `authentication`; в текущем mobile start записывается в metadata метрики. Сам по себе не меняет структуру компонентов или категорию шаблона у провайдера |
 | `MOBILE_WHATSAPP_AUTH` | Server flag, затем fallback `NEXT_PUBLIC_MOBILE_WHATSAPP_AUTH`; по коду default `true` |
 | `MOBILE_WHATSAPP_AUTH_ROLLOUT_PERCENT` | Доля запросов start, 0–100; отсутствие корректного значения означает полный rollout. Verify учитывает общий flag, без этого процента |
+| `WHATSAPP_ASSISTANT_ENABLED` | Точно `true` включает развёртывание «Записи через WhatsApp»; иначе вебхук и cron работают как без ассистента |
+| `WHATSAPP_ASSISTANT_NUMBER` | Публичный номер отправителя цифрами с кодом страны (8–15 цифр) для ссылок `wa.me`; без него «Запись через WhatsApp» не готова |
 
 Flag и rollout реализованы в [featureFlags.ts](apps/web/src/lib/featureFlags.ts). Они не отключают старые auth routes, profile OTP или общий mobile-exchange.
 

@@ -1,6 +1,7 @@
 import { releaseBlockedAccountDeletions } from '@/lib/accountDeletionService';
 import { logError } from '@/lib/log';
 import type { DbClient } from '@/lib/supabaseTypes';
+import { whatsAppAssistantRetention } from '@/lib/whatsappAssistant/privacy';
 
 type Summary = Record<string, number | string>;
 type RetentionClient = Pick<DbClient, 'rpc' | 'from' | 'auth'>;
@@ -94,6 +95,7 @@ const STEPS = [
     { task: anonymizeDeletedAccountsAnalytics, name: 'anonymize_deleted_accounts_analytics', count: 'deleted_accounts_analytics_anonymized', error: 'deleted_accounts_analytics_error' },
     { task: cleanupOldAnalyticsEvents, name: 'cleanup_old_analytics_events', count: 'analytics_events_deleted', error: 'analytics_events_error' },
     { task: weeklyDigestRetention, name: 'weekly_digest_retention', count: 'weekly_digest_names_cleared', error: 'weekly_digest_retention_error' },
+    { task: whatsAppAssistantRetention, name: 'whatsapp_assistant_retention', count: 'whatsapp_assistant_rows_swept', error: 'whatsapp_assistant_retention_error' },
 ] as const;
 
 /** Independent cleanup commands keep their own committed results on partial failure. */

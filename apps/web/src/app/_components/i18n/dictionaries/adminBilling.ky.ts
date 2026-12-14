@@ -198,4 +198,7 @@ export const adminBillingKy = {
     'adminBilling.promo.maxUsesInvalid': 'Бизнестер лимити — 1ден баштаган бүтүн сан.',
     'adminBilling.ai.weeklyDigestCap': '«Жуманын жыйынтыгындагы» ЖИ кеңештеринин бүт платформа үчүн чеги, $ айына (0 — жыйынтык кеңешсиз келет)',
     'adminBilling.ai.weeklyDigestStats': '«Жуманын жыйынтыгы» {month} (UTC): жөнөтүлдү {sent}, жеткирилген жок {failed}, аракетсиз өткөрүлдү {skipped}, иште {inProgress}; ЖИ кеңештери {advice}, чыгым ${cost} / ${cap}.',
+    'adminBilling.ai.whatsapp': 'Бүт платформада WhatsApp аркылуу жазылуу',
+    'adminBilling.ai.whatsappHint': 'Meta\'да webhook messages\'ке жазылып, сыноо жазылуусу өткөндө күйгүзүңүз. Өчүрүү бардык салондордо жоопторду дароо токтотот; билдирүүлөрдү кайра мурунку кирүүчү куту иштетет.',
+    'adminBilling.card.clientAssistantChannels': 'сайт {web} · WhatsApp {whatsapp}',
 } as const;

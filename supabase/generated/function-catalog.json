@@ -3329,6 +3329,66 @@
       "strict": false,
       "volatility": "s"
     },
+    "private.whatsapp_assistant_draft_settle_stale(uuid)": {
+      "arguments": "p_id uuid",
+      "body": "15834b7a9373191dec3261978109b0ba",
+      "config": [
+        "search_path=pg_catalog, public"
+      ],
+      "definer": true,
+      "execute": {
+        "anon": false,
+        "authenticated": false,
+        "public": false,
+        "service_role": false
+      },
+      "kind": "f",
+      "language": "plpgsql",
+      "owner": "postgres",
+      "result": "jsonb",
+      "strict": false,
+      "volatility": "v"
+    },
+    "private.whatsapp_assistant_service_guard()": {
+      "arguments": "",
+      "body": "246ac40ce67869b44886976a33e93851",
+      "config": [
+        "search_path=pg_catalog"
+      ],
+      "definer": false,
+      "execute": {
+        "anon": false,
+        "authenticated": false,
+        "public": false,
+        "service_role": false
+      },
+      "kind": "f",
+      "language": "plpgsql",
+      "owner": "postgres",
+      "result": "void",
+      "strict": false,
+      "volatility": "s"
+    },
+    "private.whatsapp_assistant_state(uuid)": {
+      "arguments": "p_biz uuid",
+      "body": "065ecb7f27ed7dc2eacce0e554e2500e",
+      "config": [
+        "search_path=pg_catalog, public"
+      ],
+      "definer": true,
+      "execute": {
+        "anon": false,
+        "authenticated": false,
+        "public": false,
+        "service_role": false
+      },
+      "kind": "f",
+      "language": "plpgsql",
+      "owner": "postgres",
+      "result": "TABLE(global boolean, enabled boolean, approved boolean, code text, in_plan boolean, available boolean)",
+      "strict": false,
+      "volatility": "s"
+    },
     "public._assert_booking_transition_access(uuid)": {
       "arguments": "p_booking_id uuid",
       "body": "d62c5ce552b7e2b0abc8e7293b2d970f",
@@ -5383,6 +5443,26 @@
       "result": "jsonb",
       "strict": false,
       "volatility": "v"
+    },
+    "public.client_assistant_channel_usage(uuid)": {
+      "arguments": "p_biz uuid",
+      "body": "33db5a6c878c87d8bf97c3d922aaefe4",
+      "config": [
+        "search_path=pg_catalog, public"
+      ],
+      "definer": true,
+      "execute": {
+        "anon": false,
+        "authenticated": false,
+        "public": false,
+        "service_role": true
+      },
+      "kind": "f",
+      "language": "plpgsql",
+      "owner": "postgres",
+      "result": "jsonb",
+      "strict": false,
+      "volatility": "s"
     },
     "public.client_assistant_claim_booking_draft(uuid,uuid,uuid)": {
       "arguments": "p_id uuid, p_biz uuid, p_client uuid",
@@ -10112,7 +10192,7 @@
     },
     "public.update_billing_settings(jsonb,uuid)": {
       "arguments": "p_patch jsonb, p_actor uuid",
-      "body": "fcad381abd817ad95a70fb5a5c78ecb7",
+      "body": "72265df73e94c53b4a0486231264fc96",
       "config": [
         "search_path=pg_catalog, public"
       ],
@@ -10774,6 +10854,370 @@
       "language": "plpgsql",
       "owner": "postgres",
       "result": "jsonb",
+      "strict": false,
+      "volatility": "v"
+    },
+    "public.whatsapp_assistant_begin_reply(uuid,uuid,jsonb)": {
+      "arguments": "p_id uuid, p_token uuid, p_replies jsonb",
+      "body": "b1c6fabd8feeb5639fe3c35dadc5497b",
+      "config": [
+        "search_path=pg_catalog, public",
+        "statement_timeout=4s"
+      ],
+      "definer": true,
+      "execute": {
+        "anon": false,
+        "authenticated": false,
+        "public": false,
+        "service_role": true
+      },
+      "kind": "f",
+      "language": "plpgsql",
+      "owner": "postgres",
+      "result": "jsonb",
+      "strict": false,
+      "volatility": "v"
+    },
+    "public.whatsapp_assistant_cancel_draft(uuid,text)": {
+      "arguments": "p_id uuid, p_phone_hash text",
+      "body": "a392d14f31519a095c13e68543485760",
+      "config": [
+        "search_path=pg_catalog, public"
+      ],
+      "definer": true,
+      "execute": {
+        "anon": false,
+        "authenticated": false,
+        "public": false,
+        "service_role": true
+      },
+      "kind": "f",
+      "language": "plpgsql",
+      "owner": "postgres",
+      "result": "jsonb",
+      "strict": false,
+      "volatility": "v"
+    },
+    "public.whatsapp_assistant_cancel_open_drafts(text,uuid)": {
+      "arguments": "p_phone_hash text, p_biz uuid DEFAULT NULL::uuid",
+      "body": "9a92b63a3319bf6d6b865be3b9e89dd8",
+      "config": [
+        "search_path=pg_catalog, public"
+      ],
+      "definer": true,
+      "execute": {
+        "anon": false,
+        "authenticated": false,
+        "public": false,
+        "service_role": true
+      },
+      "kind": "f",
+      "language": "plpgsql",
+      "owner": "postgres",
+      "result": "integer",
+      "strict": false,
+      "volatility": "v"
+    },
+    "public.whatsapp_assistant_claim(integer)": {
+      "arguments": "p_limit integer DEFAULT 4",
+      "body": "d477c59e5ad3c61bcf1407fe53994210",
+      "config": [
+        "search_path=pg_catalog, public",
+        "statement_timeout=4s"
+      ],
+      "definer": true,
+      "execute": {
+        "anon": false,
+        "authenticated": false,
+        "public": false,
+        "service_role": true
+      },
+      "kind": "f",
+      "language": "plpgsql",
+      "owner": "postgres",
+      "result": "TABLE(id uuid, lease_token uuid, attempts integer, phone_hash text, sender text, kind text, message_text text, button_id text, profile_name text, provider_timestamp timestamp with time zone, replies jsonb)",
+      "strict": false,
+      "volatility": "v"
+    },
+    "public.whatsapp_assistant_claim_draft(uuid,text)": {
+      "arguments": "p_id uuid, p_phone_hash text",
+      "body": "02a12f3f772596611ccd67dc60e004ab",
+      "config": [
+        "search_path=pg_catalog, public"
+      ],
+      "definer": true,
+      "execute": {
+        "anon": false,
+        "authenticated": false,
+        "public": false,
+        "service_role": true
+      },
+      "kind": "f",
+      "language": "plpgsql",
+      "owner": "postgres",
+      "result": "jsonb",
+      "strict": false,
+      "volatility": "v"
+    },
+    "public.whatsapp_assistant_create_draft(uuid,text,uuid,jsonb,jsonb,jsonb)": {
+      "arguments": "p_biz uuid, p_phone_hash text, p_client uuid, p_payload jsonb, p_summary jsonb, p_contact jsonb",
+      "body": "b4a1ab398737a3dafa36fc1adbf277b1",
+      "config": [
+        "search_path=pg_catalog, public"
+      ],
+      "definer": true,
+      "execute": {
+        "anon": false,
+        "authenticated": false,
+        "public": false,
+        "service_role": true
+      },
+      "kind": "f",
+      "language": "plpgsql",
+      "owner": "postgres",
+      "result": "jsonb",
+      "strict": false,
+      "volatility": "v"
+    },
+    "public.whatsapp_assistant_finish(uuid,uuid,text,text,integer)": {
+      "arguments": "p_id uuid, p_token uuid, p_status text, p_outcome text, p_retry_after integer DEFAULT 0",
+      "body": "9592394f24da93ba97be497ecb422d23",
+      "config": [
+        "search_path=pg_catalog, public",
+        "statement_timeout=4s"
+      ],
+      "definer": true,
+      "execute": {
+        "anon": false,
+        "authenticated": false,
+        "public": false,
+        "service_role": true
+      },
+      "kind": "f",
+      "language": "plpgsql",
+      "owner": "postgres",
+      "result": "void",
+      "strict": false,
+      "volatility": "v"
+    },
+    "public.whatsapp_assistant_finish_draft(uuid,text,uuid)": {
+      "arguments": "p_id uuid, p_phone_hash text, p_booking_id uuid",
+      "body": "9fd69d785489807e19e898167e7ee3a0",
+      "config": [
+        "search_path=pg_catalog, public"
+      ],
+      "definer": true,
+      "execute": {
+        "anon": false,
+        "authenticated": false,
+        "public": false,
+        "service_role": true
+      },
+      "kind": "f",
+      "language": "plpgsql",
+      "owner": "postgres",
+      "result": "jsonb",
+      "strict": false,
+      "volatility": "v"
+    },
+    "public.whatsapp_assistant_forget(text[])": {
+      "arguments": "p_phone_hashes text[]",
+      "body": "34d2ea0d1a506db08956c559bb586f2f",
+      "config": [
+        "search_path=pg_catalog, public"
+      ],
+      "definer": true,
+      "execute": {
+        "anon": false,
+        "authenticated": false,
+        "public": false,
+        "service_role": true
+      },
+      "kind": "f",
+      "language": "plpgsql",
+      "owner": "postgres",
+      "result": "integer",
+      "strict": false,
+      "volatility": "v"
+    },
+    "public.whatsapp_assistant_receive(jsonb)": {
+      "arguments": "p_messages jsonb",
+      "body": "ac2cd09d4000f398b43b6b0033b9215a",
+      "config": [
+        "search_path=pg_catalog, public",
+        "statement_timeout=4s"
+      ],
+      "definer": true,
+      "execute": {
+        "anon": false,
+        "authenticated": false,
+        "public": false,
+        "service_role": true
+      },
+      "kind": "f",
+      "language": "plpgsql",
+      "owner": "postgres",
+      "result": "jsonb",
+      "strict": false,
+      "volatility": "v"
+    },
+    "public.whatsapp_assistant_reserve_message(uuid,text)": {
+      "arguments": "p_biz uuid, p_phone_hash text",
+      "body": "c539a60f6cb87f9a4ffa3987baf5e4bb",
+      "config": [
+        "search_path=pg_catalog, public"
+      ],
+      "definer": true,
+      "execute": {
+        "anon": false,
+        "authenticated": false,
+        "public": false,
+        "service_role": true
+      },
+      "kind": "f",
+      "language": "plpgsql",
+      "owner": "postgres",
+      "result": "jsonb",
+      "strict": false,
+      "volatility": "v"
+    },
+    "public.whatsapp_assistant_salon(uuid)": {
+      "arguments": "p_biz uuid",
+      "body": "160cdf8e5e198cfcdec474bb96aa26ba",
+      "config": [
+        "search_path=pg_catalog, public"
+      ],
+      "definer": true,
+      "execute": {
+        "anon": false,
+        "authenticated": false,
+        "public": false,
+        "service_role": true
+      },
+      "kind": "f",
+      "language": "plpgsql",
+      "owner": "postgres",
+      "result": "jsonb",
+      "strict": false,
+      "volatility": "s"
+    },
+    "public.whatsapp_assistant_salon_by_code(text)": {
+      "arguments": "p_code text",
+      "body": "6f284fb50ffa0e2bdbf1e9dfc2ebaa9c",
+      "config": [
+        "search_path=pg_catalog, public"
+      ],
+      "definer": true,
+      "execute": {
+        "anon": false,
+        "authenticated": false,
+        "public": false,
+        "service_role": true
+      },
+      "kind": "f",
+      "language": "plpgsql",
+      "owner": "postgres",
+      "result": "jsonb",
+      "strict": false,
+      "volatility": "s"
+    },
+    "public.whatsapp_assistant_search_salons(text)": {
+      "arguments": "p_query text",
+      "body": "be8766b93dd9117f9235d3e4a5ad4d53",
+      "config": [
+        "search_path=pg_catalog, public"
+      ],
+      "definer": true,
+      "execute": {
+        "anon": false,
+        "authenticated": false,
+        "public": false,
+        "service_role": true
+      },
+      "kind": "f",
+      "language": "plpgsql",
+      "owner": "postgres",
+      "result": "jsonb",
+      "strict": false,
+      "volatility": "s"
+    },
+    "public.whatsapp_assistant_set_enabled(uuid,uuid,boolean)": {
+      "arguments": "p_biz uuid, p_actor uuid, p_enabled boolean",
+      "body": "528ae622018240cad2c6845c3686c5d2",
+      "config": [
+        "search_path=pg_catalog, public"
+      ],
+      "definer": true,
+      "execute": {
+        "anon": false,
+        "authenticated": false,
+        "public": false,
+        "service_role": true
+      },
+      "kind": "f",
+      "language": "plpgsql",
+      "owner": "postgres",
+      "result": "jsonb",
+      "strict": false,
+      "volatility": "v"
+    },
+    "public.whatsapp_assistant_settings(uuid,uuid)": {
+      "arguments": "p_biz uuid, p_actor uuid",
+      "body": "00f77f0acdb9c1262934b7ea5cab046f",
+      "config": [
+        "search_path=pg_catalog, public"
+      ],
+      "definer": true,
+      "execute": {
+        "anon": false,
+        "authenticated": false,
+        "public": false,
+        "service_role": true
+      },
+      "kind": "f",
+      "language": "plpgsql",
+      "owner": "postgres",
+      "result": "jsonb",
+      "strict": false,
+      "volatility": "s"
+    },
+    "public.whatsapp_assistant_status(uuid)": {
+      "arguments": "p_biz uuid",
+      "body": "8fe8c89782809f80912c3c3b99673200",
+      "config": [
+        "search_path=pg_catalog, public"
+      ],
+      "definer": true,
+      "execute": {
+        "anon": false,
+        "authenticated": false,
+        "public": false,
+        "service_role": true
+      },
+      "kind": "f",
+      "language": "plpgsql",
+      "owner": "postgres",
+      "result": "jsonb",
+      "strict": false,
+      "volatility": "s"
+    },
+    "public.whatsapp_assistant_sweep(integer)": {
+      "arguments": "p_limit integer DEFAULT 500",
+      "body": "0252346ebb4859f9689a2785676736b9",
+      "config": [
+        "search_path=pg_catalog, public"
+      ],
+      "definer": true,
+      "execute": {
+        "anon": false,
+        "authenticated": false,
+        "public": false,
+        "service_role": true
+      },
+      "kind": "f",
+      "language": "plpgsql",
+      "owner": "postgres",
+      "result": "integer",
       "strict": false,
       "volatility": "v"
     },

@@ -57,6 +57,17 @@ export type ClientToolContext = {
     now?: () => number;
     /** service_staff of the salon, read once per message. */
     links?: Promise<Array<{ service_id: string; staff_id: string }> | null>;
+    /**
+     * «Запись через WhatsApp» (docs/assistant/WHATSAPP_ASSISTANT.md): the client is a WhatsApp number, not a session.
+     * readBookings replaces the session read of my_bookings (the number's own bookings, scoped by the caller);
+     * bookingLink makes the booking page link absolute or drops it (a guest booking has no page for the client);
+     * saveDraft replaces client_assistant_create_booking_draft (whatsapp_assistant_create_draft by phone hash).
+     */
+    whatsapp?: {
+        readBookings: () => PromiseLike<{ data: unknown; error: { code?: string } | null }>;
+        bookingLink: (bookingId: string) => string | null;
+        saveDraft: (payload: Record<string, unknown>, summary: DraftSummary) => Promise<{ id: string; expires_at: string } | null>;
+    };
 };
 
 export type ToolResult = { content: string; isError: boolean };
@@ -342,12 +353,14 @@ type BookingRow = {
 };
 const single = <T>(value: T | T[] | null | undefined): T | null => (Array.isArray(value) ? value[0] ?? null : value ?? null);
 const STATUS: Record<string, string> = { hold: 'pending', confirmed: 'confirmed' };
+/** The columns my_bookings reads (also by the WhatsApp reader, which scopes the rows by the number's owner). */
+export const MY_BOOKINGS_COLUMNS = 'id,start_at,end_at,status,service:services(name_ru,name_ky,name_en),booking_services(order_index,service:services(name_ru,name_ky,name_en)),staff:staff(full_name),branch:branches(name)';
 
 /** The client's own upcoming bookings in this salon: the client's session (RLS) and client_id = the signed-in user. */
 async function myBookings(ctx: ClientToolContext): Promise<ToolResult> {
     const now = new Date((ctx.now ?? Date.now)()).toISOString();
-    const { data, error } = await ctx.db.from('bookings')
-        .select('id,start_at,end_at,status,service:services(name_ru,name_ky,name_en),booking_services(order_index,service:services(name_ru,name_ky,name_en)),staff:staff(full_name),branch:branches(name)')
+    const { data, error } = ctx.whatsapp ? await ctx.whatsapp.readBookings() : await ctx.db.from('bookings')
+        .select(MY_BOOKINGS_COLUMNS)
         .eq('biz_id', ctx.salon.biz.id)
         .eq('client_id', ctx.userId)
         .in('status', ['hold', 'confirmed'])
@@ -373,9 +386,12 @@ async function myBookings(ctx: ClientToolContext): Promise<ToolResult> {
             master: text(single(row.staff)?.full_name, 80),
             branch: text(single(row.branch)?.name, 120),
             status: STATUS[row.status] ?? row.status,
-            link: `/booking/${row.id}`,
+            link: ctx.whatsapp ? ctx.whatsapp.bookingLink(row.id) : `/booking/${row.id}`,
         };
     });
+    if (ctx.whatsapp && bookings.some((booking) => booking.link === null)) {
+        return ok({ tz: ctx.tz, bookings, note: 'Only this client\'s bookings in this salon. A booking without a link is changed or cancelled by calling the salon (phone in get_salon_info).' });
+    }
     return ok({ tz: ctx.tz, bookings, note: 'Only this client\'s bookings in this salon. Cancel or move a booking on its page (link).' });
 }
 
@@ -475,12 +491,17 @@ async function proposeChecked(ctx: ClientToolContext, input: z.infer<typeof INPU
         price_to: services.reduce((sum, service) => sum + Number(service.price_to ?? service.price_from ?? 0), 0),
         currency: 'som',
     };
-    const { data, error } = await ctx.admin.rpc('client_assistant_create_booking_draft', {
-        p_biz: ctx.salon.biz.id, p_client: ctx.userId, p_payload: payload, p_summary: summary,
-    });
-    const created = data as { id?: unknown; expires_at?: unknown } | null;
-    if (error || typeof created?.id !== 'string' || typeof created.expires_at !== 'string') {
+    let created: { id?: unknown; expires_at?: unknown } | null;
+    if (ctx.whatsapp) {
+        created = await ctx.whatsapp.saveDraft(payload, summary);
+    } else {
+        const { data, error } = await ctx.admin.rpc('client_assistant_create_booking_draft', {
+            p_biz: ctx.salon.biz.id, p_client: ctx.userId, p_payload: payload, p_summary: summary,
+        });
         if (error) logError('ClientAssistant', 'client_assistant_create_booking_draft failed', { code: error.code ?? null });
+        created = error ? null : data as { id?: unknown; expires_at?: unknown } | null;
+    }
+    if (typeof created?.id !== 'string' || typeof created.expires_at !== 'string') {
         return fail('draft_failed', 'The draft could not be saved right now.');
     }
     ctx.onDraft({ draft_id: created.id, expires_at: created.expires_at, summary });

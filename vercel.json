@@ -36,6 +36,10 @@
       "schedule": "30 0 * * *"
     },
     {
+      "path": "/api/cron/whatsapp-assistant",
+      "schedule": "40 0 * * *"
+    },
+    {
       "path": "/api/cron/billing-daily",
       "schedule": "0 2 * * *"
     },

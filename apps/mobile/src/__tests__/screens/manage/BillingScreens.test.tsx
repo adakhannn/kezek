@@ -127,8 +127,8 @@ describe('the plan screen', () => {
         expect(screen.getByLabelText('Вопросы ИИ-помощнику в этом месяце: 4 из 50')).toBeTruthy();
         expect(screen.getByLabelText('Сообщения чат-записи для клиентов в этом месяце: 0 из 100')).toBeTruthy();
         expect(screen.queryByLabelText(/Активные мастера/)).toBeNull();
-        expect(textOf(screen.getByTestId('billing-plan-start'))).toMatch('ИИ-помощник: 10 вопросов в месяцЧат-запись для клиентов: не входит');
-        expect(textOf(screen.getByTestId('billing-plan-salon'))).toMatch('ИИ-помощник: 300 вопросов в месяцЧат-запись для клиентов: 1\u00a0000 сообщений в месяц');
+        expect(textOf(screen.getByTestId('billing-plan-start'))).toMatch('ИИ-помощник: 10 вопросов в месяцЧат-запись для клиентов (сайт и WhatsApp): не входит');
+        expect(textOf(screen.getByTestId('billing-plan-salon'))).toMatch('ИИ-помощник: 300 вопросов в месяцЧат-запись для клиентов (сайт и WhatsApp): 1\u00a0000 сообщений в месяц');
         expect(screen.getByTestId('billing-plans-ai-note')).toBeTruthy();
         // «Итоги недели на почту» is in every plan, Start included.
         for (const code of ['start', 'studio', 'salon']) {
@@ -285,7 +285,7 @@ describe('choosing a plan', () => {
         // The same limits as the website's plan choice: masters, branches, WhatsApp and both AI features.
         expect(screen.getByText('Активные мастера: 12. Филиалы: 3. WhatsApp-уведомления в месяц: 500.')).toBeTruthy();
         expect(screen.getByText('ИИ-помощник: 300 вопросов в месяц')).toBeTruthy();
-        expect(screen.getByText('Чат-запись для клиентов: 1\u00a0000 сообщений в месяц')).toBeTruthy();
+        expect(screen.getByText('Чат-запись для клиентов (сайт и WhatsApp): 1\u00a0000 сообщений в месяц')).toBeTruthy();
         expect(screen.getByTestId('billing-choose-weekly-digest')).toBeTruthy();
         expect(screen.getByText('Итоги недели на почту: входит (состав зависит от тарифа)')).toBeTruthy();
         expect(screen.getByText('НДС не облагается')).toBeTruthy();

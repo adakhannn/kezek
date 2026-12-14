@@ -71,6 +71,12 @@ export async function listBillingSubscriptions(admin: Admin, query: z.infer<type
 }
 
 /** GET /admin/api/billing/businesses/[bizId]: everything about one business, receipts as 10-minute signed URLs. */
+/** client_assistant_channel_usage → {web, whatsapp} message counts of this month, or null when the answer is not that. */
+export function clientAssistantChannelsOf(data: unknown): { web: number; whatsapp: number } | null {
+    const row = data && typeof data === 'object' && !Array.isArray(data) ? data as { web?: unknown; whatsapp?: unknown } : null;
+    return row && Number.isInteger(row.web) && Number.isInteger(row.whatsapp) ? { web: row.web as number, whatsapp: row.whatsapp as number } : null;
+}
+
 export async function loadBusinessBilling(admin: Admin, bizId: string): Promise<Result<unknown>> {
     const [business, entitlements, invoices, payments, refunds, events, acceptances] = await Promise.all([
         admin.from('businesses').select('id,name,slug,owner_id,tz,branch_limit,is_approved').eq('id', bizId).maybeSingle(),
@@ -84,6 +90,10 @@ export async function loadBusinessBilling(admin: Admin, bizId: string): Promise<
     const failed = [business, entitlements, invoices, payments, refunds, events, acceptances].find(result => result.error);
     if (failed?.error) return loadFailed('AdminBillingBusiness', failed.error);
     if (!business.data) return { ok: false, status: 404, error: 'not_found', message: M['server.billing.businessNotFound'] };
+
+    // «Запись через WhatsApp»: the month's client chat messages by channel; null on a database without 20261231130000.
+    const channels = await admin.rpc('client_assistant_channel_usage', { p_biz: bizId });
+    const clientAssistantChannels = channels.error ? null : clientAssistantChannelsOf(channels.data);
 
     const paths = (payments.data ?? []).map(row => row.receipt_path).filter((value): value is string => Boolean(value));
     const urls = new Map<string, string>();
@@ -102,6 +112,7 @@ export async function loadBusinessBilling(admin: Admin, bizId: string): Promise<
             refunds: refunds.data ?? [],
             events: events.data ?? [],
             acceptances: acceptances.data ?? [],
+            client_assistant_channels: clientAssistantChannels,
         },
     };
 }
@@ -268,6 +279,8 @@ export const settingsPatchSchema = z.object({
     client_assistant_trial_cost_cap_micro_usd: aiCostCap.optional(),
     // The weekly digest advice, whole platform, a calendar month (20261231120000).
     weekly_digest_monthly_cost_cap_micro_usd: aiCostCap.optional(),
+    // «Запись через WhatsApp» on the whole platform: the kill switch (20261231130000, docs/assistant/WHATSAPP_ASSISTANT.md).
+    whatsapp_assistant_enabled: z.boolean().optional(),
 }).strict();
 
 export async function updateBillingSettings(admin: Admin, patch: z.infer<typeof settingsPatchSchema>, actor: string): Promise<Result<unknown>> {

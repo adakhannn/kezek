@@ -198,4 +198,7 @@ export const adminBillingEn = {
     'adminBilling.promo.maxUsesInvalid': 'The business limit is a whole number from 1.',
     'adminBilling.ai.weeklyDigestCap': 'Cap for AI tips in the weekly summary, whole platform, $ a month (0: summaries go without a tip)',
     'adminBilling.ai.weeklyDigestStats': 'Weekly summaries for {month} (UTC): sent {sent}, failed {failed}, skipped with no activity {skipped}, in progress {inProgress}; AI tips {advice}, spend ${cost} of ${cap}.',
+    'adminBilling.ai.whatsapp': 'WhatsApp booking on the whole platform',
+    'adminBilling.ai.whatsappHint': 'Turn on once the Meta webhook is subscribed to messages and a test booking went through. Turning off stops the answers in every salon at once; the old inbox handles the messages again.',
+    'adminBilling.card.clientAssistantChannels': 'site {web} · WhatsApp {whatsapp}',
 } as const;

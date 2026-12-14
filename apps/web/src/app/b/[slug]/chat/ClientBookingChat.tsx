@@ -64,6 +64,11 @@ export function formatClientDraft(summary: DraftSummary, locale: string, t: Tran
         .filter(Boolean).join(' · ');
 }
 
+/** Only a wa.me link with the prefilled text is followed (never an arbitrary URL from the response). */
+export function isWhatsAppUrl(value: unknown): value is string {
+    return typeof value === 'string' && /^https:\/\/wa\.me\/[1-9]\d{7,14}\?text=[^\s"'<>]{1,600}$/.test(value);
+}
+
 const STORAGE_PREFIX = 'kezek.clientChat.';
 
 /** One person's history of one salon: the viewer key (a hash of the user id from the status GET) and the slug. */
@@ -148,6 +153,8 @@ export function ClientBookingChat({ slug, signedIn }: { slug: string; signedIn: 
     const { t, locale } = useLanguage();
     const [enabled, setEnabled] = useState(false);
     const [viewer, setViewer] = useState<string | null>(null);
+    /** «Записаться через WhatsApp» (docs/assistant/WHATSAPP_ASSISTANT.md): the salon's wa.me link, or null. */
+    const [whatsappUrl, setWhatsappUrl] = useState<string | null>(null);
     const [open, setOpen] = useState(false);
     const [messages, setMessages] = useState<ChatMessage[]>([]);
     const [input, setInput] = useState('');
@@ -163,12 +170,13 @@ export function ClientBookingChat({ slug, signedIn }: { slug: string; signedIn: 
         void (async () => {
             try {
                 const response = await fetch(base, { cache: 'no-store' });
-                const json = (await response.json().catch(() => null)) as { enabled?: boolean; viewer?: string | null } | null;
+                const json = (await response.json().catch(() => null)) as { enabled?: boolean; viewer?: string | null; whatsapp_url?: string | null } | null;
                 if (cancelled || !response.ok) return;
                 const current = typeof json?.viewer === 'string' && /^[0-9a-f]{8,64}$/.test(json.viewer) ? json.viewer : null;
                 purgeOtherChatHistory(current);
                 setViewer(current);
                 if (json?.enabled === true) setEnabled(true);
+                if (isWhatsAppUrl(json?.whatsapp_url)) setWhatsappUrl(json.whatsapp_url);
             } catch {
                 // The chat stays hidden; the page is unchanged.
             }
@@ -350,7 +358,7 @@ export function ClientBookingChat({ slug, signedIn }: { slug: string; signedIn: 
         }
     }, [base, locale, t, updateDraft]);
 
-    if (!enabled) return null;
+    if (!enabled && !whatsappUrl) return null;
 
     const signInHref = `/auth/sign-in?redirect=${encodeURIComponent(`/b/${slug}`)}`;
     const onSubmit = (event: FormEvent) => {
@@ -361,16 +369,21 @@ export function ClientBookingChat({ slug, signedIn }: { slug: string; signedIn: 
     return (
         <>
             <div className="rounded-[var(--radius-card)] border border-[var(--border-subtle)] bg-[var(--surface-card)] p-4" data-testid="client-chat-entry">
-                <p className="type-label text-[var(--text-primary)]">{t('clientChat.entry.title')}</p>
-                <p className="kz-type-caption mt-1 text-[var(--text-muted)]">{t('clientChat.entry.text')}</p>
-                <div className="mt-3">
-                    {signedIn ? (
+                <p className="type-label text-[var(--text-primary)]">{t(enabled ? 'clientChat.entry.title' : 'clientChat.entry.whatsapp')}</p>
+                <p className="kz-type-caption mt-1 text-[var(--text-muted)]">{t(enabled ? 'clientChat.entry.text' : 'clientChat.entry.whatsappText')}</p>
+                <div className="mt-3 flex flex-wrap gap-2">
+                    {!enabled ? null : signedIn ? (
                         <Button size="sm" variant="outline" onClick={() => setOpen(true)} data-testid="client-chat-open">{t('clientChat.entry.open')}</Button>
                     ) : (
                         <Link href={signInHref} className={buttonStyles({ variant: 'outline', size: 'sm' })} data-testid="client-chat-sign-in">
                             {t('clientChat.entry.signIn')}
                         </Link>
                     )}
+                    {whatsappUrl ? (
+                        <a href={whatsappUrl} target="_blank" rel="noopener noreferrer" className={buttonStyles({ variant: 'outline', size: 'sm' })} data-testid="client-chat-whatsapp">
+                            {t('clientChat.entry.whatsapp')}
+                        </a>
+                    ) : null}
                 </div>
             </div>
             <Dialog

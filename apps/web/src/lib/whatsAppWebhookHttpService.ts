@@ -1,12 +1,22 @@
-﻿import { NextRequest, NextResponse } from 'next/server';
+﻿import { after, NextRequest, NextResponse } from 'next/server';
 
 import { createErrorResponse, createSuccessResponse } from '@/lib/apiErrorHandler';
 import { getWhatsAppVerifyToken } from '@/lib/env';
 import { logError } from '@/lib/log';
 import { processWhatsAppWebhookBody } from '@/lib/whatsAppWebhookService';
 import { verifyWhatsAppWebhookSignature } from '@/lib/whatsAppWebhookSignature';
+import { runWhatsAppAssistantInBackground } from '@/lib/whatsappAssistant/service';
+import { WhatsAppAssistantStoreError } from '@/lib/whatsappAssistant/store';
 import { InvalidWhatsAppPayload } from '@/lib/whatsappInbox/parse';
 import { WhatsAppInboxStoreError } from '@/lib/whatsappInbox/store';
+
+function startAssistantWorker() {
+    try {
+        after(runWhatsAppAssistantInBackground);
+    } catch {
+        // Outside a request scope (tests): the cron runs the worker.
+    }
+}
 
 async function readWebhookBytes(req: Request): Promise<Uint8Array> {
     const reader = req.body?.getReader();
@@ -65,9 +75,14 @@ export async function runWhatsAppWebhookPostHttp(req: NextRequest): Promise<Next
         return createErrorResponse('validation', 'Некорректный JSON', undefined, 400);
     }
 
-    try { await processWhatsAppWebhookBody(body); }
+    try {
+        const { assistantTaken } = await processWhatsAppWebhookBody(body);
+        // «Запись через WhatsApp»: answer Meta now, handle the messages after the response (the cron is the backstop).
+        if (assistantTaken > 0) startAssistantWorker();
+    }
     catch (error) {
-        if (error instanceof InvalidWhatsAppPayload || (error instanceof WhatsAppInboxStoreError && error.code === 'INBOX_INVALID_INPUT')) {
+        if (error instanceof InvalidWhatsAppPayload || (error instanceof WhatsAppInboxStoreError && error.code === 'INBOX_INVALID_INPUT')
+            || (error instanceof WhatsAppAssistantStoreError && error.code === 'WHATSAPP_ASSISTANT_ARGUMENT_INVALID')) {
             return createErrorResponse('validation', 'Некорректный webhook', undefined, 400);
         }
         if (error instanceof WhatsAppInboxStoreError && error.code === 'INBOX_PAYLOAD_CONFLICT') {

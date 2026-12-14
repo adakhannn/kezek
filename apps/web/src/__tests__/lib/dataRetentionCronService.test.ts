@@ -1,7 +1,9 @@
 import { releaseBlockedAccountDeletions } from '@/lib/accountDeletionService';
 import { ANALYTICS_EVENTS_RETENTION_DAYS, runDataRetention } from '@/lib/dataRetentionCronService';
+import { whatsAppAssistantRetention } from '@/lib/whatsappAssistant/privacy';
 
 jest.mock('@/lib/accountDeletionService', () => ({ releaseBlockedAccountDeletions: jest.fn() }));
+jest.mock('@/lib/whatsappAssistant/privacy', () => ({ whatsAppAssistantRetention: jest.fn() }));
 
 type Call = { method: string; args: unknown[] };
 type Result = { data?: unknown; count?: number | null; error?: unknown };
@@ -22,10 +24,11 @@ function tables(resolve: (table: string, calls: Call[]) => Result = () => ({ dat
     return { from, log };
 }
 
-const NEW_COUNTERS = { blocked_deletions_released: 0, deleted_accounts_analytics_anonymized: 0, analytics_events_deleted: 0 };
+const NEW_COUNTERS = { blocked_deletions_released: 0, deleted_accounts_analytics_anonymized: 0, analytics_events_deleted: 0, whatsapp_assistant_rows_swept: 0 };
 
 beforeEach(() => {
     jest.mocked(releaseBlockedAccountDeletions).mockReset().mockResolvedValue(0);
+    jest.mocked(whatsAppAssistantRetention).mockReset().mockResolvedValue({ data: 0, error: null });
 });
 
 describe('dataRetentionCronService', () => {
@@ -72,6 +75,15 @@ describe('dataRetentionCronService', () => {
         expect(rpc).toHaveBeenCalledWith('assistant_sweep_booking_drafts', { p_limit: 500 });
         // Weekly digests: names of overdue regulars kept 30 days, emptied for clients deleting the account.
         expect(rpc).toHaveBeenCalledWith('weekly_digest_retention', { p_lapsed_days: 30 });
+    });
+
+    test('«Запись через WhatsApp» retention is its own step: counted, and a failure is reported without stopping the others', async () => {
+        const supabase = { rpc: jest.fn(async () => ({ data: 0, error: null })), from: tables().from } as never;
+        jest.mocked(whatsAppAssistantRetention).mockResolvedValueOnce({ data: 7, error: null });
+        expect(await runDataRetention({ supabase })).toMatchObject({ ok: true, data: { whatsapp_assistant_rows_swept: 7, weekly_digest_names_cleared: 0 } });
+        expect(whatsAppAssistantRetention).toHaveBeenCalledWith(supabase);
+        jest.mocked(whatsAppAssistantRetention).mockResolvedValueOnce({ data: null, error: { message: 'wa sweep fail' } });
+        expect(await runDataRetention({ supabase })).toMatchObject({ ok: false, details: { whatsapp_assistant_retention_error: 'wa sweep fail', weekly_digest_names_cleared: 0 } });
     });
 
     test('weekly digest retention: a database without the digest counts 0, any other error is reported', async () => {

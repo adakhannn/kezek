@@ -27,4 +27,6 @@ export const serverClientAssistantRu = {
     'server.clientAssistant.settings.forbidden': 'Включать чат-запись может только владелец бизнеса.',
     'server.clientAssistant.settings.unavailable': 'Не удалось загрузить настройки чат-записи. Попробуйте позже.',
     'server.clientAssistant.settings.invalid': 'Не удалось сохранить настройку чат-записи. Обновите страницу.',
+    'server.clientAssistant.settings.whatsappNotConnected': 'WhatsApp ещё не подключён к Kezek. Включить запись через WhatsApp можно после подключения.',
+    'server.clientAssistant.settings.whatsappNotInPlan': 'Запись через WhatsApp входит в тарифы с чат-записью для клиентов.',
 } as const;

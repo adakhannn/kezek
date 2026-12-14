@@ -135,6 +135,48 @@ describe('«Чат-запись для клиентов»', () => {
     });
 });
 
+describe('«Запись через WhatsApp»', () => {
+    const WA = { connected: true, enabled: false, in_plan: true, available: false, url: null };
+    const serve = (whatsapp: unknown, onPost?: (body: unknown) => unknown) => api.mockImplementation(async (endpoint: string, options?: { method?: string; body?: unknown }) => {
+        if (endpoint === '/me/current-business') return { ok: true };
+        if (options?.method === 'POST') return onPost?.(JSON.parse(typeof options.body === 'string' ? options.body : '{}'));
+        return { ...SETTINGS, whatsapp };
+    });
+
+    test('not connected: «WhatsApp ещё не подключён», the switch cannot be turned on', async () => {
+        serve({ ...WA, connected: false });
+        renderSection();
+        expect(await screen.findByText('WhatsApp ещё не подключён', undefined, { timeout: 5000 })).toBeTruthy();
+        expect(screen.getByTestId('settings-client-assistant-whatsapp-switch').props.accessibilityState).toEqual(expect.objectContaining({ disabled: true }));
+    });
+
+    test('not in the plan: says so', async () => {
+        serve({ ...WA, in_plan: false });
+        renderSection();
+        expect(await screen.findByText('Запись через WhatsApp не входит в ваш тариф.', undefined, { timeout: 5000 })).toBeTruthy();
+    });
+
+    test('the owner turns it on: POST {whatsapp_enabled} for the current business, then the clients\' link opens WhatsApp', async () => {
+        const url = 'https://wa.me/996555000111?text=%23k-abc234';
+        serve(WA, () => ({ ...SETTINGS, whatsapp: { ...WA, enabled: true, available: true, url } }));
+        const open = jest.spyOn(Linking, 'openURL').mockResolvedValue(true);
+        renderSection();
+        fireEvent.press(await screen.findByTestId('settings-client-assistant-whatsapp-switch', undefined, { timeout: 5000 }));
+        expect(await screen.findByText('Сохранено')).toBeTruthy();
+        expect(api).toHaveBeenCalledWith('/api/dashboard/client-assistant', { method: 'POST', body: JSON.stringify({ whatsapp_enabled: true }), headers: { 'X-Kezek-Biz-Id': 'biz-1' } });
+        fireEvent.press(await screen.findByTestId('settings-client-assistant-whatsapp-link'));
+        expect(open).toHaveBeenCalledWith(url);
+        open.mockRestore();
+    });
+
+    test('an older server without the section: no WhatsApp row', async () => {
+        serve(undefined);
+        renderSection();
+        await screen.findByTestId('settings-client-assistant-switch', undefined, { timeout: 5000 });
+        expect(screen.queryByTestId('settings-client-assistant-whatsapp-switch')).toBeNull();
+    });
+});
+
 describe('«Поддержка» in the profile', () => {
     test('the website\'s support e-mail and WhatsApp open the mail app and WhatsApp', async () => {
         const open = jest.spyOn(Linking, 'openURL').mockResolvedValue(true);

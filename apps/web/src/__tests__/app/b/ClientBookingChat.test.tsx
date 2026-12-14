@@ -6,7 +6,7 @@
  */
 import { act, fireEvent, render, screen, waitFor } from '@testing-library/react';
 
-import { ClientBookingChat, formatClientDraft } from '@/app/b/[slug]/chat/ClientBookingChat';
+import { ClientBookingChat, formatClientDraft, isWhatsAppUrl } from '@/app/b/[slug]/chat/ClientBookingChat';
 import { sseFrame } from '@/lib/assistant/assistantSse';
 
 jest.mock('@/app/_components/i18n/LanguageProvider', () => {
@@ -189,4 +189,36 @@ test('the salon\'s answer renders **bold** and "- " lists, never raw markers', a
     const chat = strong.closest('[data-testid="chat-text"]')!;
     expect(Array.from(chat.querySelectorAll('li')).map((li) => li.textContent)).toEqual(['18:00 Азамат', '19:00 Бека']);
     expect(chat.textContent).not.toContain('**');
+});
+
+describe('«Записаться через WhatsApp»', () => {
+    const URL_OK = 'https://wa.me/996555000111?text=%D0%97%D0%B0%D0%BF%D0%B8%D1%81%D1%8C%20%23k-abc234';
+
+    test('next to the chat when the salon has both; opens WhatsApp in a new tab', async () => {
+        fetchMock.mockResolvedValueOnce(json(200, { ok: true, enabled: true, viewer: VIEWER, whatsapp_url: URL_OK }));
+        render(<ClientBookingChat slug="test-2" signedIn />);
+        const link = await screen.findByTestId('client-chat-whatsapp');
+        expect(link.textContent).toBe('Записаться через WhatsApp');
+        expect(link.getAttribute('href')).toBe(URL_OK);
+        expect(link.getAttribute('target')).toBe('_blank');
+        expect(screen.getByTestId('client-chat-open')).toBeTruthy();
+    });
+
+    test('WhatsApp only (the site chat off): the card offers just WhatsApp, also to a guest', async () => {
+        fetchMock.mockResolvedValueOnce(json(200, { ok: true, enabled: false, viewer: null, whatsapp_url: URL_OK }));
+        render(<ClientBookingChat slug="test-2" signedIn={false} />);
+        expect((await screen.findByTestId('client-chat-entry')).textContent).toContain('Записаться через WhatsApp');
+        expect(screen.queryByTestId('client-chat-sign-in')).toBeNull();
+        expect(screen.queryByTestId('client-chat-open')).toBeNull();
+    });
+
+    test('anything but a wa.me link is ignored: no button', async () => {
+        expect(isWhatsAppUrl(URL_OK)).toBe(true);
+        for (const bad of ['https://evil.example/?text=x', 'javascript:alert(1)', 'https://wa.me/0123?text=x', null, 42]) expect(isWhatsAppUrl(bad)).toBe(false);
+        fetchMock.mockResolvedValueOnce(json(200, { ok: true, enabled: false, viewer: null, whatsapp_url: 'https://evil.example/?text=x' }));
+        const { container } = render(<ClientBookingChat slug="test-2" signedIn />);
+        await waitFor(() => expect(fetchMock).toHaveBeenCalled());
+        await act(async () => { await Promise.resolve(); });
+        expect(container.innerHTML).toBe('');
+    });
 });

@@ -11,20 +11,26 @@ export const CLIENT_CHAT_LIMITS = { maxMessageChars: 500, maxHistoryMessages: 8,
 
 const base = (slug: string) => `/api/public/salons/${encodeURIComponent(slug)}/assistant`;
 
-export type ClientChatStatus = { enabled: boolean; viewer: string | null };
+/** whatsappUrl: «Записаться через WhatsApp» (docs/assistant/WHATSAPP_ASSISTANT.md), the salon's wa.me link or null. */
+export type ClientChatStatus = { enabled: boolean; viewer: string | null; whatsappUrl: string | null };
+
+/** Only a wa.me link with the prefilled text is opened (never an arbitrary URL from the response). */
+export function isWhatsAppUrl(value: unknown): value is string {
+    return typeof value === 'string' && /^https:\/\/wa\.me\/[1-9]\d{7,14}\?text=[^\s"'<>]{1,600}$/.test(value);
+}
 
 export const clientChatKeys = {
     status: (slug: string, userId: string | null) => ['client-chat', slug, userId ?? 'guest'] as const,
 };
 
-/** GET …/assistant → {enabled, viewer}. Any failure reads as off: the salon page stays exactly as it was. */
+/** GET …/assistant → {enabled, viewer, whatsapp_url}. Any failure reads as off: the salon page stays exactly as it was. */
 export async function fetchClientChatStatus(slug: string): Promise<ClientChatStatus> {
     try {
-        const json = await apiRequest<{ enabled?: boolean; viewer?: string | null }>(base(slug));
+        const json = await apiRequest<{ enabled?: boolean; viewer?: string | null; whatsapp_url?: string | null }>(base(slug));
         const viewer = typeof json?.viewer === 'string' && /^[0-9a-f]{8,64}$/.test(json.viewer) ? json.viewer : null;
-        return { enabled: json?.enabled === true, viewer };
+        return { enabled: json?.enabled === true, viewer, whatsappUrl: isWhatsAppUrl(json?.whatsapp_url) ? json.whatsapp_url : null };
     } catch {
-        return { enabled: false, viewer: null };
+        return { enabled: false, viewer: null, whatsappUrl: null };
     }
 }
 

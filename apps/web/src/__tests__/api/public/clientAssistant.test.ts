@@ -50,6 +50,11 @@ const USAGE = '00000000-0000-4000-8000-0000000000aa';
 const DRAFT = '00000000-0000-4000-8000-0000000000f1';
 const BOOKING = '00000000-0000-4000-8000-000000000b01';
 const ENV = { ...process.env };
+/** A configured «Запись через WhatsApp» deployment (test values only). */
+const WHATSAPP_ENV = {
+    WHATSAPP_ASSISTANT_ENABLED: 'true', WHATSAPP_ACCESS_TOKEN: 'test-token-not-real', WHATSAPP_PHONE_NUMBER_ID: '1234567890',
+    WHATSAPP_ASSISTANT_NUMBER: '+996 555 000 111', WHATSAPP_APP_SECRET: 'test-secret-not-real', WHATSAPP_VERIFY_TOKEN: 'test-verify-not-real',
+};
 
 const rpc = jest.fn();
 const userRpc = jest.fn();
@@ -161,7 +166,7 @@ describe('GET /api/public/salons/[slug]/assistant', () => {
     test('on: enabled and the viewer key (a hash, never the user id), the business resolved from the slug', async () => {
         const response = await status();
         const body = await response.json();
-        expect(body).toEqual({ ok: true, enabled: true, viewer: clientChatViewerKey(CLIENT) });
+        expect(body).toEqual({ ok: true, enabled: true, viewer: clientChatViewerKey(CLIENT), whatsapp_url: null });
         expect(body.viewer).toMatch(/^[0-9a-f]{24}$/);
         expect(JSON.stringify(body)).not.toContain(CLIENT);
         expect(clientChatViewerKey('00000000-0000-4000-8000-0000000000e2')).not.toBe(body.viewer);
@@ -171,13 +176,36 @@ describe('GET /api/public/salons/[slug]/assistant', () => {
 
     test('a guest sees the entry too (viewer null)', async () => {
         resolveOptionalRequestUser.mockResolvedValue(null);
-        expect(await (await status()).json()).toEqual({ ok: true, enabled: true, viewer: null });
+        expect(await (await status()).json()).toEqual({ ok: true, enabled: true, viewer: null, whatsapp_url: null });
     });
 
     test('deployment gate off: answered before the session is read', async () => {
         process.env.ASSISTANT_ENABLED = 'false';
-        expect(await (await status()).json()).toEqual({ ok: true, enabled: false, viewer: null });
+        expect(await (await status()).json()).toEqual({ ok: true, enabled: false, viewer: null, whatsapp_url: null });
         expect(resolveOptionalRequestUser).not.toHaveBeenCalled();
+    });
+
+    test('«Записаться через WhatsApp»: the wa.me link with the salon code once WhatsApp is connected and the salon has it on', async () => {
+        Object.assign(process.env, WHATSAPP_ENV);
+        businessRows = [{ id: BIZ, name: 'Тестовый бизнес 1' }];
+        rpcAnswers({
+            client_assistant_status: { data: { enabled: true, available: true } },
+            whatsapp_assistant_status: { data: { available: true, code: 'abc234' } },
+        });
+        const body = await (await status()).json();
+        expect(body.whatsapp_url).toMatch(/^https:\/\/wa\.me\/996555000111\?text=/);
+        expect(decodeURIComponent(body.whatsapp_url.split('?text=')[1])).toContain('#k-abc234');
+        expect(rpc).toHaveBeenCalledWith('whatsapp_assistant_status', { p_biz: BIZ });
+        // Turned off in the salon, by the platform switch or out of messages: no button; a failure is no button either.
+        rpcAnswers({ client_assistant_status: { data: { enabled: true, available: true } }, whatsapp_assistant_status: { data: { available: false, code: 'abc234' } } });
+        expect(await (await status()).json()).toMatchObject({ enabled: true, whatsapp_url: null });
+        rpcAnswers({ client_assistant_status: { data: { enabled: true, available: true } }, whatsapp_assistant_status: { error: { code: 'XX000', message: 'boom' } } });
+        expect(await (await status()).json()).toMatchObject({ enabled: true, whatsapp_url: null });
+        // Deployment not configured (no number): never asked.
+        delete process.env.WHATSAPP_ASSISTANT_NUMBER;
+        rpc.mockClear();
+        expect(await (await status()).json()).toMatchObject({ whatsapp_url: null });
+        expect(rpc).not.toHaveBeenCalledWith('whatsapp_assistant_status', expect.anything());
     });
 
     test('off, exhausted, unknown slug, deployment off or a failure: enabled false and never an error', async () => {
@@ -510,7 +538,10 @@ describe('GET/POST /api/dashboard/client-assistant', () => {
 
     test('the owner reads the toggle and the counter', async () => {
         const response = await settingsGET(settingsRequest());
-        expect(await response.json()).toEqual({ ok: true, deployment_enabled: true, ...settingsRow });
+        expect(await response.json()).toEqual({
+            ok: true, deployment_enabled: true, ...settingsRow,
+            whatsapp: { connected: false, enabled: false, in_plan: false, available: false, url: null },
+        });
         expect(rpc).toHaveBeenCalledWith('client_assistant_settings', { p_biz: BIZ, p_actor: 'owner-1' });
     });
 
@@ -539,6 +570,46 @@ describe('GET/POST /api/dashboard/client-assistant', () => {
         expect((await settingsGET(settingsRequest())).status).toBe(401);
         rpcAnswers({ client_assistant_settings: { error: { code: '42501', message: 'CLIENT_ASSISTANT_FORBIDDEN' } } });
         expect((await settingsGET(settingsRequest())).status).toBe(403);
+    });
+
+    test('«Запись через WhatsApp»: not connected until the deployment and the platform switch; then the owner turns it on', async () => {
+        const post = (body: unknown) => settingsPOST(new Request('http://localhost/api/dashboard/client-assistant', { method: 'POST', body: JSON.stringify(body) }));
+        const waRow = { global: true, enabled: false, approved: true, code: 'abc234', in_plan: true, available: false };
+        rpcAnswers({ client_assistant_settings: { data: settingsRow }, whatsapp_assistant_settings: { data: waRow } });
+        // The deployment is not configured: «WhatsApp ещё не подключён», turning on is refused before any write.
+        expect((await (await settingsGET(settingsRequest())).json()).whatsapp).toMatchObject({ connected: false, url: null });
+        const refused = await post({ whatsapp_enabled: true });
+        expect(refused.status).toBe(409);
+        expect(await refused.json()).toMatchObject({ error: 'whatsapp_not_connected' });
+        expect(rpc).not.toHaveBeenCalledWith('whatsapp_assistant_set_enabled', expect.anything());
+
+        Object.assign(process.env, WHATSAPP_ENV);
+        // The platform switch is off: still not connected.
+        rpcAnswers({ client_assistant_settings: { data: settingsRow }, whatsapp_assistant_settings: { data: { ...waRow, global: false } } });
+        expect((await (await settingsGET(settingsRequest())).json()).whatsapp).toMatchObject({ connected: false });
+        expect((await post({ whatsapp_enabled: true })).status).toBe(409);
+
+        rpcAnswers({
+            client_assistant_settings: { data: settingsRow },
+            whatsapp_assistant_settings: { data: waRow },
+            whatsapp_assistant_set_enabled: { data: { ...waRow, enabled: true, available: true } },
+        });
+        const on = await post({ whatsapp_enabled: true });
+        expect(on.status).toBe(200);
+        const body = await on.json();
+        expect(body.whatsapp).toMatchObject({ connected: true, enabled: true, in_plan: true, available: true });
+        expect(body.whatsapp.url).toMatch(/^https:\/\/wa\.me\/996555000111\?text=/);
+        expect(rpc).toHaveBeenCalledWith('whatsapp_assistant_set_enabled', { p_biz: BIZ, p_actor: 'owner-1', p_enabled: true });
+
+        // Not in the tariff: the database refuses, 409 with its own message; a non-owner: 403.
+        rpcAnswers({ whatsapp_assistant_settings: { data: waRow }, whatsapp_assistant_set_enabled: { error: { code: 'P0001', message: 'WHATSAPP_ASSISTANT_NOT_IN_PLAN' } } });
+        const notInPlan = await post({ whatsapp_enabled: true });
+        expect(notInPlan.status).toBe(409);
+        expect(await notInPlan.json()).toMatchObject({ error: 'whatsapp_not_in_plan' });
+        rpcAnswers({ whatsapp_assistant_set_enabled: { error: { code: '42501', message: 'CLIENT_ASSISTANT_FORBIDDEN' } } });
+        expect((await post({ whatsapp_enabled: false })).status).toBe(403);
+        // Both keys at once or another key: 400.
+        expect((await post({ enabled: true, whatsapp_enabled: true })).status).toBe(400);
     });
 
     test('X-Kezek-Biz-Id of another business: 409 business_mismatch, nothing read or written', async () => {

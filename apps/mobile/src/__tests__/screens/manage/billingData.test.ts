@@ -182,13 +182,13 @@ describe('billing state and money', () => {
     test('AI plan lines: counts from the plan with plurals, «не входит» for 0, nothing without the columns', () => {
         const studio = { ...plan('studio', 990, 5), assistant_monthly_quota: 100, client_assistant_monthly_quota: 200 };
         const start = { ...plan('start', 0, 2), assistant_monthly_quota: 10, client_assistant_monthly_quota: 0 };
-        expect(aiPlanLines(studio, tRu)).toEqual(['ИИ-помощник: 100 вопросов в месяц', 'Чат-запись для клиентов: 200 сообщений в месяц']);
-        expect(aiPlanLines(start, tRu)).toEqual(['ИИ-помощник: 10 вопросов в месяц', 'Чат-запись для клиентов: не входит']);
+        expect(aiPlanLines(studio, tRu)).toEqual(['ИИ-помощник: 100 вопросов в месяц', 'Чат-запись для клиентов (сайт и WhatsApp): 200 сообщений в месяц']);
+        expect(aiPlanLines(start, tRu)).toEqual(['ИИ-помощник: 10 вопросов в месяц', 'Чат-запись для клиентов (сайт и WhatsApp): не входит']);
         expect(aiPlanLines({ assistant_monthly_quota: 21, client_assistant_monthly_quota: 3 }, tRu))
-            .toEqual(['ИИ-помощник: 21 вопрос в месяц', 'Чат-запись для клиентов: 3 сообщения в месяц']);
+            .toEqual(['ИИ-помощник: 21 вопрос в месяц', 'Чат-запись для клиентов (сайт и WhatsApp): 3 сообщения в месяц']);
         expect(aiPlanLines({ assistant_monthly_quota: 1, client_assistant_monthly_quota: 0 }, tEn))
-            .toEqual(['AI assistant: 1 question per month', 'Chat booking for clients: not included']);
-        expect(aiPlanLines(studio, tKy)).toEqual(['ИИ-жардамчы: айына 100 суроо', 'Кардарлар үчүн чатта жазылуу: айына 200 билдирүү']);
+            .toEqual(['AI assistant: 1 question per month', 'Chat booking for clients (site and WhatsApp): not included']);
+        expect(aiPlanLines(studio, tKy)).toEqual(['ИИ-жардамчы: айына 100 суроо', 'Кардарлар үчүн чатта жазылуу (сайт жана WhatsApp): айына 200 билдирүү']);
         expect(aiPlanLines(plan('salon', 2490, 12), tRu)).toEqual([]);
     });
 

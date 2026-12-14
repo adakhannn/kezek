@@ -1,0 +1,101 @@
+import type { ReportsLocale } from '@/lib/reports/reportsTypes';
+
+/**
+ * Text rules of «Запись через WhatsApp» (docs/assistant/WHATSAPP_ASSISTANT.md): the salon code of a wa.me link, STOP and
+ * START, «другой салон», a bare «отмена» while a booking is proposed, the reply language and WhatsApp formatting.
+ * Pure functions, no I/O.
+ */
+
+/** The salon code: «#k-» and 6 characters of [a-z2-9] (no 0/1/l/o: read aloud and typed by hand). */
+export const SALON_CODE = /#k-([a-z2-9]{6})(?![a-z0-9])/i;
+
+export function salonCodeOf(text: string): string | null {
+    const match = SALON_CODE.exec(text);
+    return match ? match[1].toLowerCase() : null;
+}
+
+/** The text without the code and the prefilled «Запись в … » words: what the client added, if anything. */
+export function textWithoutCode(text: string): string {
+    return text.replace(SALON_CODE, ' ').replace(/\s+/g, ' ').trim();
+}
+
+const normalize = (text: string) => text.trim().toLowerCase().replace(/ё/g, '\u0435').replace(/[.!?,;:]+$/g, '').replace(/\s+/g, ' ');
+
+/** STOP in the three languages (and the WhatsApp convention STOP / UNSUBSCRIBE): no more answers until START. */
+export function isStopText(text: string): boolean {
+    return /^(?:stop|unsubscribe|стоп|отписаться|токто|токтот)$/.test(normalize(text));
+}
+
+export function isStartText(text: string): boolean {
+    return /^(?:start|subscribe|старт|начать|баштоо|башта)$/.test(normalize(text));
+}
+
+/** «Другой салон»: unbind and ask which salon. */
+export function isSwitchSalonText(text: string): boolean {
+    return /^(?:другой салон|сменить салон|выбрать салон|поменять салон|change salon|another salon|other salon|switch salon|башка салон|салонду алмаштыруу)$/.test(normalize(text));
+}
+
+/** A bare «отмена» / «нет» while a booking is proposed: the proposal is dropped, nothing reaches the model. */
+export function isCancelText(text: string): boolean {
+    return /^(?:отмена|отменить|не надо|нет|cancel|no|жок|керек эмес|жокко чыгаруу)$/.test(normalize(text));
+}
+
+/** A salon picked by its number in the list just offered («1», «2», «3»). */
+export function pickedIndex(text: string): number | null {
+    const match = /^([1-3])$/.exec(normalize(text));
+    return match ? Number(match[1]) - 1 : null;
+}
+
+/**
+ * The reply language from the message itself: Kyrgyz letters ң ө ү, a few common Kyrgyz words, Latin text without
+ * Cyrillic = English, otherwise Russian. Null when the message has no letters (a code, digits, an emoji): the caller keeps
+ * the last language.
+ */
+export function detectLocale(text: string): ReportsLocale | null {
+    const body = textWithoutCode(text).toLowerCase();
+    if (/[ңөү]/.test(body)) return 'ky';
+    if (/(?:^|\s)(?:салам|саламатсызбы|жазылгым|жазылайын|канча|качан|рахмат|ооба|кечээ|бүгүн|эртең)(?:\s|$|[.,!?])/.test(body)) return 'ky';
+    const cyrillic = /[а-яё]/.test(body);
+    const latin = /[a-z]/.test(body);
+    if (latin && !cyrillic) return 'en';
+    if (cyrillic) return 'ru';
+    return null;
+}
+
+/**
+ * The model writes the chat's markdown subset (short paragraphs, '- ' lists, **bold**): WhatsApp bolds with single
+ * asterisks and has no headings. Cut to the WhatsApp limit on a line or word boundary.
+ */
+export function toWhatsAppText(markdown: string, max: number): string {
+    const text = markdown
+        .replace(/\r\n/g, '\n')
+        .replace(/\*\*(.+?)\*\*/g, '*$1*')
+        .replace(/^#{1,6}\s+/gm, '')
+        .replace(/\n{3,}/g, '\n\n')
+        .trim();
+    return clip(text, max);
+}
+
+export function clip(text: string, max: number): string {
+    if (text.length <= max) return text;
+    const cut = text.slice(0, max - 1);
+    const boundary = Math.max(cut.lastIndexOf('\n'), cut.lastIndexOf(' '));
+    return `${(boundary > max * 0.6 ? cut.slice(0, boundary) : cut).trimEnd()}…`;
+}
+
+/** The salon's WhatsApp link: wa.me/<number>?text=<prefilled text with the code>. */
+export function whatsAppSalonLink(number: string, prefilled: string): string {
+    return `https://wa.me/${number}?text=${encodeURIComponent(prefilled)}`;
+}
+
+/** A WhatsApp profile name as a booking name: printable, one line, 1-60 characters; null when nothing usable is left. */
+export function guestNameOf(profileName: string | null | undefined): string | null {
+    const name = (profileName ?? '')
+        .normalize('NFC')
+        .replace(/[\p{C}\p{So}\p{Sk}]/gu, '')
+        .replace(/\s+/g, ' ')
+        .trim()
+        .slice(0, 60)
+        .trim();
+    return /\p{L}/u.test(name) ? name : null;
+}

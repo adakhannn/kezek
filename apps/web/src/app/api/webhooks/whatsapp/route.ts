@@ -1,5 +1,7 @@
 export const runtime = 'nodejs';
 export const dynamic = 'force-dynamic';
+// «Запись через WhatsApp» answers inside after() (the model may take up to 240 s).
+export const maxDuration = 300;
 
 import { NextRequest } from 'next/server';
 

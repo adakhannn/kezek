@@ -27,4 +27,6 @@ export const serverClientAssistantKy: Record<keyof typeof serverClientAssistantR
     'server.clientAssistant.settings.forbidden': 'Чат аркылуу жазылууну бизнестин ээси гана күйгүзө алат.',
     'server.clientAssistant.settings.unavailable': 'Чат аркылуу жазылуунун жөндөөлөрүн жүктөй алган жокпуз. Кийинчерээк аракет кылыңыз.',
     'server.clientAssistant.settings.invalid': 'Чат аркылуу жазылуунун жөндөөсүн сактай алган жокпуз. Баракты жаңылаңыз.',
+    'server.clientAssistant.settings.whatsappNotConnected': 'WhatsApp Kezek\'ке азырынча туташкан эмес. WhatsApp аркылуу жазылууну туташкандан кийин күйгүзсө болот.',
+    'server.clientAssistant.settings.whatsappNotInPlan': 'WhatsApp аркылуу жазылуу кардарлар үчүн чат аркылуу жазылуусу бар тарифтерге кирет.',
 };

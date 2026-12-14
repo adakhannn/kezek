@@ -2,7 +2,7 @@ import { useNavigation } from '@react-navigation/native';
 import type { NativeStackNavigationProp } from '@react-navigation/native-stack';
 import { useQuery } from '@tanstack/react-query';
 import { useCallback, useEffect, useRef, useState } from 'react';
-import { KeyboardAvoidingView, Platform, ScrollView, StyleSheet, Text, View, type StyleProp, type TextInput, type ViewStyle } from 'react-native';
+import { KeyboardAvoidingView, Linking, Platform, ScrollView, StyleSheet, Text, View, type StyleProp, type TextInput, type ViewStyle } from 'react-native';
 import { Ionicons } from '@expo/vector-icons';
 
 import { ChatMessageBubble, ChatStatusLine, SuggestionChips } from '../../../components/assistant/ChatParts';
@@ -131,6 +131,7 @@ export default function ClientBookingChat({ slug, style }: { slug: string; style
         staleTime: 60_000,
     });
     const enabled = statusQuery.data?.enabled === true;
+    const whatsappUrl = statusQuery.data?.whatsappUrl ?? null;
     const viewer = userId ? statusQuery.data?.viewer ?? null : null;
     const [open, setOpen] = useState(false);
     const [messages, setMessages] = useState<ChatMessage[]>([]);
@@ -306,7 +307,7 @@ export default function ClientBookingChat({ slug, style }: { slug: string; style
         navigation.navigate('BookingDetails', { id: bookingId });
     };
 
-    if (!enabled) return null;
+    if (!enabled && !whatsappUrl) return null;
 
     return (
         <>
@@ -316,11 +317,11 @@ export default function ClientBookingChat({ slug, style }: { slug: string; style
                         <Ionicons name="chatbubbles-outline" size={20} color={colors.text.primary} accessible={false} importantForAccessibility="no" />
                     </View>
                     <View style={styles.entryText}>
-                        <Text style={styles.entryTitle} accessibilityRole="header">{t('clientChat.entry.title')}</Text>
-                        <Text style={styles.caption}>{t('clientChat.entry.text')}</Text>
+                        <Text style={styles.entryTitle} accessibilityRole="header">{t(enabled ? 'clientChat.entry.title' : 'clientChat.entry.whatsapp')}</Text>
+                        <Text style={styles.caption}>{t(enabled ? 'clientChat.entry.text' : 'clientChat.entry.whatsappText')}</Text>
                     </View>
                 </View>
-                {userId ? (
+                {!enabled ? null : userId ? (
                     <Button title={t('clientChat.entry.open')} onPress={() => setOpen(true)} variant="outline" fullWidth testID="client-chat-open" />
                 ) : (
                     <Button
@@ -331,6 +332,15 @@ export default function ClientBookingChat({ slug, style }: { slug: string; style
                         testID="client-chat-sign-in"
                     />
                 )}
+                {whatsappUrl ? (
+                    <Button
+                        title={t('clientChat.entry.whatsapp')}
+                        onPress={() => { void Linking.openURL(whatsappUrl).catch(() => undefined); }}
+                        variant="outline"
+                        fullWidth
+                        testID="client-chat-whatsapp"
+                    />
+                ) : null}
             </Card>
             <Sheet visible={open} onClose={close} title={t('clientChat.title')} scrollable={false} testID="client-chat-sheet">
                 <KeyboardAvoidingView behavior={Platform.OS === 'ios' ? 'padding' : undefined} style={styles.sheetBody}>

@@ -6,6 +6,8 @@ export const clientAssistantEn: Record<keyof typeof clientAssistantRu, string> =
     'clientChat.entry.text': 'Write what you want and when — the chat will find a time.',
     'clientChat.entry.open': 'Open chat',
     'clientChat.entry.signIn': 'Sign in to book in the chat',
+    'clientChat.entry.whatsapp': 'Book via WhatsApp',
+    'clientChat.entry.whatsappText': 'Message the salon on WhatsApp: AI answers, and the booking is made after you confirm it.',
     'clientChat.title': 'Booking chat',
     'clientChat.smallPrint': 'Answers are by AI; a booking is made only after you confirm it.',
     'clientChat.greeting': 'Hello! I can tell you prices and free times and prepare a booking. What would you like?',
@@ -58,4 +60,9 @@ export const clientAssistantEn: Record<keyof typeof clientAssistantRu, string> =
     'clientChat.settings.saved': 'Saved',
     'clientChat.settings.error': 'Could not save. Please try again.',
     'clientChat.settings.loadError': 'Chat booking settings could not be loaded.',
+    'clientChat.settings.whatsappToggle': 'WhatsApp booking',
+    'clientChat.settings.whatsappHint': 'Clients write to the Kezek WhatsApp number and book through the same chat. Messages count against the same monthly limit. Messages are passed to Meta (WhatsApp) and to Anthropic\'s AI model.',
+    'clientChat.settings.whatsappNotConnected': 'WhatsApp is not connected yet',
+    'clientChat.settings.whatsappNotInPlan': 'WhatsApp booking is not included in your plan.',
+    'clientChat.settings.whatsappLink': 'Link for clients',
 };

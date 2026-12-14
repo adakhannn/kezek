@@ -4,6 +4,8 @@ export const clientAssistantRu = {
     'clientChat.entry.text': 'Напишите, что и когда хотите, — чат подберёт время.',
     'clientChat.entry.open': 'Открыть чат',
     'clientChat.entry.signIn': 'Войдите, чтобы записаться в чате',
+    'clientChat.entry.whatsapp': 'Записаться через WhatsApp',
+    'clientChat.entry.whatsappText': 'Напишите салону в WhatsApp: ответит ИИ, а запись появится после вашего подтверждения.',
     'clientChat.title': 'Запись в чате',
     'clientChat.smallPrint': 'Отвечает ИИ, запись создаётся только после вашего подтверждения.',
     'clientChat.greeting': 'Здравствуйте! Подскажу цены и свободное время и подготовлю запись. Что вы хотите?',
@@ -56,4 +58,9 @@ export const clientAssistantRu = {
     'clientChat.settings.saved': 'Сохранено',
     'clientChat.settings.error': 'Не удалось сохранить. Попробуйте ещё раз.',
     'clientChat.settings.loadError': 'Не удалось загрузить настройки чат-записи.',
+    'clientChat.settings.whatsappToggle': 'Запись через WhatsApp',
+    'clientChat.settings.whatsappHint': 'Клиенты пишут на номер Kezek в WhatsApp и записываются через тот же чат. Сообщения идут в тот же месячный лимит. Сообщения передаются Meta (WhatsApp) и ИИ-модели Anthropic.',
+    'clientChat.settings.whatsappNotConnected': 'WhatsApp ещё не подключён',
+    'clientChat.settings.whatsappNotInPlan': 'Запись через WhatsApp не входит в ваш тариф.',
+    'clientChat.settings.whatsappLink': 'Ссылка для клиентов',
 } as const;

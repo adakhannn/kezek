@@ -5,6 +5,7 @@
  * month-limit lines, and the history kept per viewer and slug.
  */
 import React from 'react';
+import { Linking } from 'react-native';
 import { act, fireEvent, render, screen, waitFor } from '@testing-library/react-native';
 import { QueryClientProvider } from '@tanstack/react-query';
 import type { Session } from '@supabase/supabase-js';
@@ -103,6 +104,29 @@ describe('«Записаться в чате»', () => {
         renderChat();
         await waitFor(() => expect(api).toHaveBeenCalledTimes(2));
         expect(screen.queryByTestId('client-chat-entry')).toBeNull();
+    });
+
+    test('«Записаться через WhatsApp» next to the chat opens WhatsApp; WhatsApp only also shows to a guest; a foreign URL is ignored', async () => {
+        const url = 'https://wa.me/996555000111?text=%23k-abc234';
+        const open = jest.spyOn(Linking, 'openURL').mockResolvedValue(true);
+        status = { ok: true, enabled: true, viewer: VIEWER, whatsapp_url: url };
+        const both = renderChat();
+        fireEvent.press(await screen.findByTestId('client-chat-whatsapp', undefined, { timeout: 5000 }));
+        expect(open).toHaveBeenCalledWith(url);
+        expect(screen.getByText('Открыть чат')).toBeTruthy();
+        both.unmount();
+
+        status = { ok: true, enabled: false, viewer: null, whatsapp_url: url };
+        const only = renderChat(false);
+        expect(await screen.findByTestId('client-chat-whatsapp', undefined, { timeout: 5000 })).toBeTruthy();
+        expect(screen.queryByText('Войдите, чтобы записаться в чате')).toBeNull();
+        only.unmount();
+
+        status = { ok: true, enabled: false, viewer: null, whatsapp_url: 'https://evil.example/?text=x' };
+        renderChat(false);
+        await waitFor(() => expect(api).toHaveBeenCalledTimes(3));
+        expect(screen.queryByTestId('client-chat-entry')).toBeNull();
+        open.mockRestore();
     });
 
     test('a guest is asked to sign in', async () => {

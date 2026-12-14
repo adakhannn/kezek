@@ -3,6 +3,7 @@ import { ACTIVE_BOOKING_STATUSES } from '@core-domain/booking';
 import { databaseFailure } from '@/lib/apiErrorHandler';
 import { logError } from '@/lib/log';
 import type { DbClient, DbUpdate } from '@/lib/supabaseTypes';
+import { forgetWhatsAppAssistantForUser } from '@/lib/whatsappAssistant/privacy';
 
 export type AccountDeletionBlocker = {
     code: 'super_admin' | 'owned_businesses' | 'business_roles' | 'active_staff' | 'active_bookings';
@@ -95,6 +96,8 @@ export async function requestAccountDeletion(admin: AdminLike, userId: string, c
     }).eq('id', userId);
 
     await forgetClientInWeeklyDigests(admin, userId);
+    // «Запись через WhatsApp»: the account's numbers lose their conversations, salon binding and open drafts now.
+    await forgetWhatsAppAssistantForUser(admin, userId);
 
     const { data: authData } = await admin.auth.admin.getUserById(userId);
     const { error: metadataError } = await admin.auth.admin.updateUserById(userId, {

@@ -1,5 +1,5 @@
 /** @jest-environment jsdom */
-import { render, screen } from '@testing-library/react';
+import { fireEvent, render, screen, waitFor } from '@testing-library/react';
 
 import { useLanguage } from '@/app/_components/i18n/LanguageProvider';
 import { getT } from '@/app/_components/i18n/server';
@@ -54,5 +54,44 @@ describe('ClientAssistantSettingsForm', () => {
         expect(reason.textContent).toBe('Лимит чата на этот месяц исчерпан: чат скрыт до 1 января.');
         expect(screen.queryByTestId('client-assistant-billing-link')).toBeNull();
         expect(document.body.textContent).not.toMatch(/\$|USD/);
+    });
+
+    describe('«Запись через WhatsApp»', () => {
+        const wa = { connected: true, enabled: false, in_plan: true, available: false, url: null };
+
+        test('not connected: «WhatsApp ещё не подключён» and the toggle cannot be turned on', async () => {
+            answer({ ...base, whatsapp: { ...wa, connected: false } });
+            render(<ClientAssistantSettingsForm />);
+            expect((await screen.findByTestId('client-assistant-whatsapp-not-connected')).textContent).toBe('WhatsApp ещё не подключён');
+            expect((screen.getByTestId('client-assistant-whatsapp-toggle') as HTMLInputElement).disabled).toBe(true);
+        });
+
+        test('not in the plan: says so and stays off', async () => {
+            answer({ ...base, whatsapp: { ...wa, in_plan: false } });
+            render(<ClientAssistantSettingsForm />);
+            expect((await screen.findByTestId('client-assistant-whatsapp-not-in-plan')).textContent).toBe('Запись через WhatsApp не входит в ваш тариф.');
+            expect((screen.getByTestId('client-assistant-whatsapp-toggle') as HTMLInputElement).disabled).toBe(true);
+        });
+
+        test('the owner turns it on: POST {whatsapp_enabled}, then the clients\' link is shown', async () => {
+            answer({ ...base, whatsapp: wa });
+            render(<ClientAssistantSettingsForm />);
+            const toggle = await screen.findByTestId('client-assistant-whatsapp-toggle') as HTMLInputElement;
+            expect(toggle.disabled).toBe(false);
+            const url = 'https://wa.me/996555000111?text=%23k-abc234';
+            jest.mocked(global.fetch).mockResolvedValueOnce({ ok: true, status: 200, json: async () => ({ ...base, whatsapp: { ...wa, enabled: true, available: true, url } }) } as Response);
+            fireEvent.click(toggle);
+            await waitFor(() => expect(screen.getByTestId('client-assistant-whatsapp-link').getAttribute('href')).toBe(url));
+            expect(jest.mocked(global.fetch)).toHaveBeenLastCalledWith('/api/dashboard/client-assistant', expect.objectContaining({
+                method: 'POST', body: JSON.stringify({ whatsapp_enabled: true }),
+            }));
+        });
+
+        test('an older server without the section: no WhatsApp row at all', async () => {
+            answer({ ...base });
+            render(<ClientAssistantSettingsForm />);
+            await screen.findByTestId('client-assistant-toggle');
+            expect(screen.queryByTestId('client-assistant-whatsapp')).toBeNull();
+        });
     });
 });

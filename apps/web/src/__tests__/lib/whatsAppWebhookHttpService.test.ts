@@ -3,8 +3,18 @@ jest.mock('@/lib/env', () => ({
 }));
 
 jest.mock('@/lib/whatsAppWebhookService', () => ({
-    processWhatsAppWebhookBody: jest.fn(),
+    processWhatsAppWebhookBody: jest.fn(async () => ({ assistantTaken: 0 })),
 }));
+
+jest.mock('@/lib/whatsappAssistant/service', () => ({
+    runWhatsAppAssistantInBackground: jest.fn(async () => undefined),
+}));
+
+const afterCallbacks: Array<() => unknown> = [];
+jest.mock('next/server', () => {
+    const actual = jest.requireActual('next/server');
+    return { ...actual, after: jest.fn((callback: () => unknown) => { afterCallbacks.push(callback); }) };
+});
 
 import { NextRequest } from 'next/server';
 import { createHmac } from 'node:crypto';
@@ -14,6 +24,8 @@ import {
     runWhatsAppWebhookPostHttp,
 } from '@/lib/whatsAppWebhookHttpService';
 import { processWhatsAppWebhookBody } from '@/lib/whatsAppWebhookService';
+import { runWhatsAppAssistantInBackground } from '@/lib/whatsappAssistant/service';
+import { WhatsAppAssistantStoreError } from '@/lib/whatsappAssistant/store';
 
 describe('whatsAppWebhookHttpService', () => {
     const previousSecret = process.env.WHATSAPP_APP_SECRET;
@@ -24,6 +36,8 @@ describe('whatsAppWebhookHttpService', () => {
     });
     beforeEach(() => {
         jest.clearAllMocks();
+        afterCallbacks.length = 0;
+        jest.mocked(processWhatsAppWebhookBody).mockResolvedValue({ assistantTaken: 0 });
         process.env.WHATSAPP_APP_SECRET = secret;
     });
     afterAll(() => {
@@ -65,6 +79,27 @@ describe('whatsAppWebhookHttpService', () => {
         expect(processWhatsAppWebhookBody).toHaveBeenCalledWith(payload);
         expect(response.status).toBe(200);
         expect(body.success).toBe(true);
+        // Nothing for «Запись через WhatsApp»: no background run.
+        expect(afterCallbacks).toHaveLength(0);
+    });
+
+    test('fast ack: messages for the assistant are answered after the response, never before it', async () => {
+        jest.mocked(processWhatsAppWebhookBody).mockResolvedValue({ assistantTaken: 2 });
+        const response = await runWhatsAppWebhookPostHttp(signedRequest(JSON.stringify({ object: 'whatsapp_business_account' })));
+        expect(response.status).toBe(200);
+        // Meta has its 200; the worker is only scheduled and has not run yet.
+        expect(runWhatsAppAssistantInBackground).not.toHaveBeenCalled();
+        expect(afterCallbacks).toHaveLength(1);
+        await afterCallbacks[0]();
+        expect(runWhatsAppAssistantInBackground).toHaveBeenCalledTimes(1);
+    });
+
+    test('an assistant argument the database rejects is 400, a storage failure 503 (Meta retries)', async () => {
+        jest.mocked(processWhatsAppWebhookBody).mockRejectedValueOnce(new WhatsAppAssistantStoreError('WHATSAPP_ASSISTANT_ARGUMENT_INVALID'));
+        expect((await runWhatsAppWebhookPostHttp(signedRequest('{}'))).status).toBe(400);
+        jest.mocked(processWhatsAppWebhookBody).mockRejectedValueOnce(new WhatsAppAssistantStoreError('WHATSAPP_ASSISTANT_UNAVAILABLE'));
+        expect((await runWhatsAppWebhookPostHttp(signedRequest('{}'))).status).toBe(503);
+        expect(afterCallbacks).toHaveLength(0);
     });
 
     test.each([undefined, 'sha1=123', 'sha256=bad', `sha256=${'0'.repeat(64)}`])('rejects missing/malformed/invalid signature %p before processing', async signature => {

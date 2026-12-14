@@ -56,9 +56,9 @@ describe('BillingPageClient', () => {
         expect(screen.getByTestId('usage-client-assistant').textContent).toContain('0 из 100');
         expect(screen.queryByTestId('usage-staff')).toBeNull();
         expect(screen.getByTestId('plan-card-start').textContent).toContain('ИИ-помощник: 10 вопросов в месяц');
-        expect(screen.getByTestId('plan-card-start').textContent).toContain('Чат-запись для клиентов: не входит');
+        expect(screen.getByTestId('plan-card-start').textContent).toContain('Чат-запись для клиентов (сайт и WhatsApp): не входит');
         expect(screen.getByTestId('plan-card-salon').textContent).toContain('ИИ-помощник: 300 вопросов в месяц');
-        expect(screen.getByTestId('plan-card-salon').textContent).toContain('Чат-запись для клиентов: 1\u00a0000 сообщений в месяц');
+        expect(screen.getByTestId('plan-card-salon').textContent).toContain('Чат-запись для клиентов (сайт и WhatsApp): 1\u00a0000 сообщений в месяц');
         expect(screen.getByTestId('plan-cards-ai-note').textContent).toBe(ru['billing.plans.aiNote']);
         expect(document.body.textContent).not.toMatch(/\$|USD|micro/);
     });
@@ -69,7 +69,7 @@ describe('BillingPageClient', () => {
         expect(screen.getByTestId('usage-client-assistant').textContent).toContain(ru['billing.usage.notIncluded']);
         expect(screen.getByTestId('usage-whatsapp').textContent).toContain(ru['billing.usage.notIncluded']);
         expect(screen.queryByTestId('usage-ai-note-assistant')).toBeNull();
-        expect(screen.getByTestId('plan-card-studio').textContent).toContain('Чат-запись для клиентов: 200 сообщений в месяц');
+        expect(screen.getByTestId('plan-card-studio').textContent).toContain('Чат-запись для клиентов (сайт и WhatsApp): 200 сообщений в месяц');
     });
 
     const trial = (limits: { assistant_monthly: number; client_assistant_monthly: number }) => {
@@ -175,7 +175,7 @@ describe('PlanChoiceFlow', () => {
         // The same limits as the app's choose screen: masters, branches, WhatsApp and both AI features.
         expect(screen.getByTestId('plan-flow-includes').textContent).toBe([
             ru['billing.offer.includes'], 'Активные мастера: до 5', 'Филиалы: до 1', 'WhatsApp клиентам: 150 в месяц',
-            'ИИ-помощник: 100 вопросов в месяц', 'Чат-запись для клиентов: 200 сообщений в месяц',
+            'ИИ-помощник: 100 вопросов в месяц', 'Чат-запись для клиентов (сайт и WhatsApp): 200 сообщений в месяц',
             'Итоги недели на почту: входит (состав зависит от тарифа)',
         ].join(''));
         const checkbox = screen.getByTestId('accept-offer') as HTMLInputElement;

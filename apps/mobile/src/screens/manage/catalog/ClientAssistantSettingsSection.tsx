@@ -1,5 +1,5 @@
 import { useState } from 'react';
-import { StyleSheet, Text } from 'react-native';
+import { Linking, StyleSheet, Text } from 'react-native';
 import { useQuery, useQueryClient } from '@tanstack/react-query';
 import { ApiError } from '@shared-client/api';
 
@@ -36,6 +36,11 @@ export type ClientAssistantSettings = {
     exhausted_reason: 'not_in_plan' | 'quota' | 'cost_cap' | null;
     /** The cheapest public plan with the chat (from billing_plans), or null: then the line names no plan. */
     required_plan?: { code: string; name_ru: string; name_ky: string | null; name_en: string | null } | null;
+    /**
+     * «Запись через WhatsApp» (docs/assistant/WHATSAPP_ASSISTANT.md), as on the website: connected = WhatsApp is set up in
+     * Kezek (otherwise «WhatsApp ещё не подключён»), in_plan = the tariff has the client chat, url = the salon's wa.me link.
+     */
+    whatsapp?: { connected: boolean; enabled: boolean; in_plan: boolean; available: boolean; url: string | null } | null;
 };
 
 type Answer = ClientAssistantSettings & { ok?: boolean; message?: string };
@@ -59,9 +64,9 @@ async function readSettings(bizId: string): Promise<ClientAssistantSettings> {
     return json;
 }
 
-async function saveSettings(bizId: string, enabled: boolean): Promise<ClientAssistantSettings> {
+async function saveSettings(bizId: string, body: { enabled: boolean } | { whatsapp_enabled: boolean }): Promise<ClientAssistantSettings> {
     const json = await onBusiness(bizId, () => apiRequest<Answer>('/api/dashboard/client-assistant', {
-        method: 'POST', body: JSON.stringify({ enabled }), headers: bizHeaders(bizId),
+        method: 'POST', body: JSON.stringify(body), headers: bizHeaders(bizId),
     }));
     if (!json?.ok) throw new Error('Client chat settings were not saved');
     return json;
@@ -81,15 +86,16 @@ export function ClientAssistantSettingsSection({ bizId, tz, onOpenBilling }: { b
 
     if (query.isLoading || getApiErrorStatus(query.error) === 404) return null;
 
-    const save = async (next: boolean) => {
+    const save = async (next: boolean, channel: 'site' | 'whatsapp' = 'site') => {
         if (!settings) return;
         const key = clientAssistantSettingsKey(bizId);
         const previous = settings;
-        queryClient.setQueryData<ClientAssistantSettings>(key, { ...settings, enabled: next });
+        queryClient.setQueryData<ClientAssistantSettings>(key, channel === 'site' ? { ...settings, enabled: next }
+            : { ...settings, whatsapp: settings.whatsapp ? { ...settings.whatsapp, enabled: next } : settings.whatsapp });
         setSaving(true);
         setMessage(null);
         try {
-            queryClient.setQueryData(key, await saveSettings(bizId, next));
+            queryClient.setQueryData(key, await saveSettings(bizId, channel === 'site' ? { enabled: next } : { whatsapp_enabled: next }));
             setMessage({ variant: 'success', text: t('clientChat.settings.saved') });
         } catch (error) {
             queryClient.setQueryData(key, previous);
@@ -151,6 +157,37 @@ export function ClientAssistantSettingsSection({ bizId, tz, onOpenBilling }: { b
                     ) : null}
                     {!settings.deployment_enabled ? (
                         <Text style={styles.muted} testID="settings-client-assistant-deployment-off">{t('clientChat.settings.deploymentOff')}</Text>
+                    ) : null}
+                    {settings.whatsapp ? (
+                        <>
+                            <ListGroup>
+                                <ListRow
+                                    icon="logo-whatsapp"
+                                    title={t('clientChat.settings.whatsappToggle')}
+                                    subtitle={t('clientChat.settings.whatsappHint')}
+                                    numberOfLines={2}
+                                    subtitleNumberOfLines={6}
+                                    switchValue={settings.whatsapp.enabled}
+                                    onSwitchChange={(value) => void save(value, 'whatsapp')}
+                                    // Turning on needs the connection and the tariff; turning off always works.
+                                    disabled={saving || (!settings.whatsapp.enabled && (!settings.whatsapp.connected || !settings.whatsapp.in_plan))}
+                                    testID="settings-client-assistant-whatsapp-switch"
+                                />
+                            </ListGroup>
+                            {!settings.whatsapp.connected ? (
+                                <Text style={styles.muted} testID="settings-client-assistant-whatsapp-not-connected">{t('clientChat.settings.whatsappNotConnected')}</Text>
+                            ) : !settings.whatsapp.in_plan ? (
+                                <Text style={styles.caption} testID="settings-client-assistant-whatsapp-not-in-plan">{t('clientChat.settings.whatsappNotInPlan')}</Text>
+                            ) : settings.whatsapp.url ? (
+                                <Button
+                                    title={t('clientChat.settings.whatsappLink')}
+                                    onPress={() => { void Linking.openURL(settings.whatsapp?.url ?? '').catch(() => undefined); }}
+                                    variant="ghost"
+                                    size="sm"
+                                    testID="settings-client-assistant-whatsapp-link"
+                                />
+                            ) : null}
+                        </>
                     ) : null}
                 </>
             ) : null}

@@ -140,6 +140,23 @@ describe('admin form helpers', () => {
         expect(line).not.toMatch(/\{[a-zA-Z]+\}/);
     });
 
+    test('«Запись через WhatsApp» platform switch: sent only when the API has it and it changed', () => {
+        const current: AdminBillingSettings = {
+            launched_at: null, seller: {}, tax_profile: { mode: 'none' }, offer_version: 'v1', offer_url: null, tariff_rules_url: null,
+            grace_days: 7, trial_days: 14, launch_trial_days: 90, renewal_notice_days: 7, whatsapp_assistant_enabled: false,
+        };
+        const form = {
+            seller: { name: '', inn: '', address: '', bank_name: '', bik: '', account: '', qr_payload: '', qr_image_url: '', phone: '', email: '' },
+            taxMode: 'none' as const, vat: '', salesTax: '', effectiveFrom: '2027-01-01', offerVersion: 'v1', offerUrl: '', rulesUrl: '',
+            graceDays: '7', trialDays: '14', launchTrialDays: '90', noticeDays: '7', ai: {} as never,
+        };
+        expect(settingsPatch({ ...form, whatsapp: true }, current).whatsapp_assistant_enabled).toBe(true);
+        expect('whatsapp_assistant_enabled' in settingsPatch({ ...form, whatsapp: false }, current)).toBe(false);
+        // A database without 20261231130000 returns no switch: nothing is sent.
+        const { whatsapp_assistant_enabled: _omit, ...older } = current;
+        expect('whatsapp_assistant_enabled' in settingsPatch({ ...form, whatsapp: true }, older)).toBe(false);
+    });
+
     test('settings patch: the AI prelaunch and trial values only when changed, caps in micro-USD', () => {
         const current: AdminBillingSettings = {
             launched_at: null, seller: {}, tax_profile: { mode: 'none' }, offer_version: 'v1', offer_url: null, tariff_rules_url: null,

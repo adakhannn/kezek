@@ -4362,6 +4362,84 @@ end;
 $function$
 ;
 
+-- signature: private.whatsapp_assistant_draft_settle_stale(uuid)
+CREATE OR REPLACE FUNCTION private.whatsapp_assistant_draft_settle_stale(p_id uuid)
+ RETURNS jsonb
+ LANGUAGE plpgsql
+ SECURITY DEFINER
+ SET search_path TO 'pg_catalog', 'public'
+AS $function$
+declare
+    v_row public.whatsapp_assistant_drafts;
+    v_booking uuid;
+    v_caller text;
+begin
+    select * into v_row from public.whatsapp_assistant_drafts where id = p_id and status = 'confirming';
+    if not found then
+        return null;
+    end if;
+    v_caller := case when v_row.client_id is not null then 'user:' || v_row.client_id::text
+                     when v_row.contact ->> 'secret' is not null then 'guest:' || (v_row.contact ->> 'secret') end;
+    if v_caller is not null then
+        select r.booking_id into v_booking
+          from public.booking_creation_requests r
+          join public.bookings b on b.id = r.booking_id
+         where r.request_id = v_row.id and r.booking_id is not null
+           and r.caller_hash = encode(sha256(convert_to(v_caller, 'UTF8')), 'hex');
+    end if;
+    update public.whatsapp_assistant_drafts
+       set status = case when v_booking is null then 'expired' else 'confirmed' end,
+           booking_id = v_booking, finished_at = now(), contact = null
+     where id = v_row.id;
+    if v_booking is null then
+        return jsonb_build_object('outcome', 'expired');
+    end if;
+    return jsonb_build_object('outcome', 'confirmed', 'booking_id', v_booking, 'biz_id', v_row.biz_id);
+end;
+$function$
+;
+
+-- signature: private.whatsapp_assistant_service_guard()
+CREATE OR REPLACE FUNCTION private.whatsapp_assistant_service_guard()
+ RETURNS void
+ LANGUAGE plpgsql
+ STABLE
+ SET search_path TO 'pg_catalog'
+AS $function$
+begin
+    if coalesce(nullif(current_setting('role', true), 'none'), session_user) not in ('service_role', 'postgres', 'supabase_admin') then
+        raise exception using errcode = '42501', message = 'WHATSAPP_ASSISTANT_FORBIDDEN';
+    end if;
+end;
+$function$
+;
+
+-- signature: private.whatsapp_assistant_state(uuid)
+CREATE OR REPLACE FUNCTION private.whatsapp_assistant_state(p_biz uuid)
+ RETURNS TABLE(global boolean, enabled boolean, approved boolean, code text, in_plan boolean, available boolean)
+ LANGUAGE plpgsql
+ STABLE SECURITY DEFINER
+ SET search_path TO 'pg_catalog', 'public'
+AS $function$
+declare
+    v_quota record;
+begin
+    select coalesce(s.whatsapp_assistant_enabled, false) into global from public.billing_settings s where s.id;
+    global := coalesce(global, false);
+    select coalesce(b.whatsapp_assistant_enabled, false), coalesce(b.is_approved, false), b.whatsapp_code
+      into enabled, approved, code
+      from public.businesses b where b.id = p_biz;
+    enabled := coalesce(enabled, false);
+    approved := coalesce(approved, false);
+    select * into v_quota from private.client_assistant_quota_state(p_biz);
+    in_plan := coalesce(v_quota.quota, 0) > 0 and coalesce(v_quota.cost_cap, 0) > 0;
+    available := global and enabled and approved and in_plan
+        and v_quota.used < v_quota.quota and v_quota.spent < v_quota.cost_cap;
+    return next;
+end;
+$function$
+;
+
 -- signature: public._assert_booking_transition_access(uuid)
 CREATE OR REPLACE FUNCTION public._assert_booking_transition_access(p_booking_id uuid)
  RETURNS public.bookings
@@ -9929,6 +10007,30 @@ begin
     end if;
     update public.assistant_booking_drafts set status = 'cancelled', finished_at = now() where id = v_row.id;
     return jsonb_build_object('outcome', 'cancelled');
+end;
+$function$
+;
+
+-- signature: public.client_assistant_channel_usage(uuid)
+CREATE OR REPLACE FUNCTION public.client_assistant_channel_usage(p_biz uuid)
+ RETURNS jsonb
+ LANGUAGE plpgsql
+ STABLE SECURITY DEFINER
+ SET search_path TO 'pg_catalog', 'public'
+AS $function$
+declare
+    v_state record;
+begin
+    perform private.whatsapp_assistant_service_guard();
+    if p_biz is null then
+        raise exception using errcode = '22023', message = 'WHATSAPP_ASSISTANT_ARGUMENT_INVALID';
+    end if;
+    select * into v_state from private.client_assistant_quota_state(p_biz);
+    return (select jsonb_build_object(
+                'web', count(*) filter (where u.channel = 'web'),
+                'whatsapp', count(*) filter (where u.channel = 'whatsapp'))
+              from public.client_assistant_usage u
+             where u.biz_id = p_biz and u.created_at >= v_state.month_start and u.status in ('reserved', 'answered'));
 end;
 $function$
 ;
@@ -20576,10 +20678,13 @@ begin
             'assistant_prelaunch_cost_cap_micro_usd', 'assistant_trial_cost_cap_micro_usd',
             'client_assistant_prelaunch_quota', 'client_assistant_trial_quota',
             'client_assistant_prelaunch_cost_cap_micro_usd', 'client_assistant_trial_cost_cap_micro_usd',
-            'weekly_digest_monthly_cost_cap_micro_usd') then
+            'weekly_digest_monthly_cost_cap_micro_usd', 'whatsapp_assistant_enabled') then
             raise exception using errcode = 'P0001', message = format('BILLING_INVALID_INPUT:%s', v_key);
         end if;
     end loop;
+    if p_patch ? 'whatsapp_assistant_enabled' and jsonb_typeof(p_patch -> 'whatsapp_assistant_enabled') <> 'boolean' then
+        raise exception using errcode = 'P0001', message = 'BILLING_INVALID_INPUT:whatsapp_assistant_enabled';
+    end if;
     select * into v_before from public.billing_settings s where s.id for update;
     if p_patch ? 'seller' and jsonb_typeof(p_patch -> 'seller') <> 'object' then
         raise exception using errcode = 'P0001', message = 'BILLING_INVALID_INPUT:seller';
@@ -20623,6 +20728,7 @@ begin
             s.client_assistant_trial_cost_cap_micro_usd),
         weekly_digest_monthly_cost_cap_micro_usd = coalesce((p_patch ->> 'weekly_digest_monthly_cost_cap_micro_usd')::bigint,
             s.weekly_digest_monthly_cost_cap_micro_usd),
+        whatsapp_assistant_enabled = coalesce((p_patch ->> 'whatsapp_assistant_enabled')::boolean, s.whatsapp_assistant_enabled),
         updated_at = now(),
         updated_by = p_actor
      where s.id
@@ -22086,6 +22192,691 @@ begin
     end if;
     select b.name, b.weekly_digest_email into v_name, v_enabled from public.businesses b where b.id = v_biz;
     return jsonb_build_object('found', true, 'business_name', v_name, 'email_enabled', coalesce(v_enabled, true));
+end;
+$function$
+;
+
+-- signature: public.whatsapp_assistant_begin_reply(uuid,uuid,jsonb)
+CREATE OR REPLACE FUNCTION public.whatsapp_assistant_begin_reply(p_id uuid, p_token uuid, p_replies jsonb)
+ RETURNS jsonb
+ LANGUAGE plpgsql
+ SECURITY DEFINER
+ SET search_path TO 'pg_catalog', 'public'
+ SET statement_timeout TO '4s'
+AS $function$
+declare
+    v_row public.whatsapp_assistant_inbox;
+begin
+    perform private.whatsapp_assistant_service_guard();
+    select * into v_row from public.whatsapp_assistant_inbox where id = p_id for update;
+    if not found or v_row.status <> 'processing' or v_row.lease_token is distinct from p_token or v_row.lease_until <= now() then
+        raise exception using errcode = 'P0001', message = 'WHATSAPP_ASSISTANT_LEASE_LOST';
+    end if;
+    if p_replies is null or jsonb_typeof(p_replies) <> 'array' or jsonb_array_length(p_replies) not between 1 and 5
+       or octet_length(p_replies::text) > 32768 then
+        raise exception using errcode = '22023', message = 'WHATSAPP_ASSISTANT_ARGUMENT_INVALID';
+    end if;
+    if v_row.reply_started_at is not null then
+        raise exception using errcode = 'P0001', message = 'WHATSAPP_ASSISTANT_REPLY_STARTED';
+    end if;
+    if v_row.provider_timestamp < now() - interval '23 hours 55 minutes' then
+        return null;
+    end if;
+    update public.whatsapp_assistant_inbox set reply_started_at = now(), replies = coalesce(replies, p_replies)
+     where id = p_id returning replies into v_row.replies;
+    return v_row.replies;
+end;
+$function$
+;
+
+-- signature: public.whatsapp_assistant_cancel_draft(uuid,text)
+CREATE OR REPLACE FUNCTION public.whatsapp_assistant_cancel_draft(p_id uuid, p_phone_hash text)
+ RETURNS jsonb
+ LANGUAGE plpgsql
+ SECURITY DEFINER
+ SET search_path TO 'pg_catalog', 'public'
+AS $function$
+declare
+    v_row public.whatsapp_assistant_drafts;
+begin
+    perform private.whatsapp_assistant_service_guard();
+    if p_id is null or p_phone_hash is null or p_phone_hash !~ '^[0-9a-f]{64}$' then
+        raise exception using errcode = '22023', message = 'WHATSAPP_ASSISTANT_ARGUMENT_INVALID';
+    end if;
+    select * into v_row from public.whatsapp_assistant_drafts where id = p_id and phone_hash = p_phone_hash for update;
+    if not found then
+        return jsonb_build_object('outcome', 'not_found');
+    end if;
+    if v_row.status = 'confirmed' then
+        return jsonb_build_object('outcome', 'confirmed', 'booking_id', v_row.booking_id);
+    end if;
+    if v_row.status = 'confirming' then
+        return jsonb_build_object('outcome', 'busy');
+    end if;
+    if v_row.status in ('cancelled', 'expired') then
+        return jsonb_build_object('outcome', v_row.status);
+    end if;
+    update public.whatsapp_assistant_drafts set status = 'cancelled', finished_at = now(), contact = null where id = v_row.id;
+    return jsonb_build_object('outcome', 'cancelled');
+end;
+$function$
+;
+
+-- signature: public.whatsapp_assistant_cancel_open_drafts(text,uuid)
+CREATE OR REPLACE FUNCTION public.whatsapp_assistant_cancel_open_drafts(p_phone_hash text, p_biz uuid DEFAULT NULL::uuid)
+ RETURNS integer
+ LANGUAGE plpgsql
+ SECURITY DEFINER
+ SET search_path TO 'pg_catalog', 'public'
+AS $function$
+declare
+    v_count integer;
+begin
+    perform private.whatsapp_assistant_service_guard();
+    if p_phone_hash is null or p_phone_hash !~ '^[0-9a-f]{64}$' then
+        raise exception using errcode = '22023', message = 'WHATSAPP_ASSISTANT_ARGUMENT_INVALID';
+    end if;
+    update public.whatsapp_assistant_drafts
+       set status = case when expires_at <= now() then 'expired' else 'cancelled' end, finished_at = now(), contact = null
+     where phone_hash = p_phone_hash and status = 'proposed' and (p_biz is null or biz_id = p_biz);
+    get diagnostics v_count = row_count;
+    return v_count;
+end;
+$function$
+;
+
+-- signature: public.whatsapp_assistant_claim_draft(uuid,text)
+CREATE OR REPLACE FUNCTION public.whatsapp_assistant_claim_draft(p_id uuid, p_phone_hash text)
+ RETURNS jsonb
+ LANGUAGE plpgsql
+ SECURITY DEFINER
+ SET search_path TO 'pg_catalog', 'public'
+AS $function$
+declare
+    v_row public.whatsapp_assistant_drafts;
+    v_settled jsonb;
+begin
+    perform private.whatsapp_assistant_service_guard();
+    if p_id is null or p_phone_hash is null or p_phone_hash !~ '^[0-9a-f]{64}$' then
+        raise exception using errcode = '22023', message = 'WHATSAPP_ASSISTANT_ARGUMENT_INVALID';
+    end if;
+    select * into v_row from public.whatsapp_assistant_drafts where id = p_id and phone_hash = p_phone_hash for update;
+    if not found then
+        return jsonb_build_object('outcome', 'not_found');
+    end if;
+    if v_row.status = 'confirmed' then
+        return jsonb_build_object('outcome', 'confirmed', 'booking_id', v_row.booking_id, 'biz_id', v_row.biz_id,
+                                  'client_id', v_row.client_id, 'summary', v_row.summary);
+    end if;
+    if v_row.status = 'cancelled' then
+        return jsonb_build_object('outcome', 'cancelled');
+    end if;
+    if v_row.status = 'confirming' then
+        if v_row.claimed_at > now() - interval '60 seconds' then
+            return jsonb_build_object('outcome', 'busy');
+        end if;
+        if now() > v_row.expires_at + interval '10 minutes' then
+            v_settled := private.whatsapp_assistant_draft_settle_stale(v_row.id);
+            if v_settled ->> 'outcome' = 'confirmed' then
+                return v_settled || jsonb_build_object('client_id', v_row.client_id, 'summary', v_row.summary);
+            end if;
+            return v_settled;
+        end if;
+        update public.whatsapp_assistant_drafts set claimed_at = now() where id = v_row.id;
+        return jsonb_build_object('outcome', 'claimed', 'retry', true, 'biz_id', v_row.biz_id, 'client_id', v_row.client_id,
+                                  'payload', v_row.payload, 'summary', v_row.summary, 'contact', v_row.contact);
+    end if;
+    if v_row.status = 'expired' or v_row.expires_at <= now() then
+        update public.whatsapp_assistant_drafts
+           set status = 'expired', finished_at = coalesce(finished_at, now()), contact = null
+         where id = v_row.id;
+        return jsonb_build_object('outcome', 'expired');
+    end if;
+    update public.whatsapp_assistant_drafts set status = 'confirming', claimed_at = now() where id = v_row.id;
+    return jsonb_build_object('outcome', 'claimed', 'retry', false, 'biz_id', v_row.biz_id, 'client_id', v_row.client_id,
+                              'payload', v_row.payload, 'summary', v_row.summary, 'contact', v_row.contact);
+end;
+$function$
+;
+
+-- signature: public.whatsapp_assistant_claim(integer)
+CREATE OR REPLACE FUNCTION public.whatsapp_assistant_claim(p_limit integer DEFAULT 4)
+ RETURNS TABLE(id uuid, lease_token uuid, attempts integer, phone_hash text, sender text, kind text, message_text text, button_id text, profile_name text, provider_timestamp timestamp with time zone, replies jsonb)
+ LANGUAGE plpgsql
+ SECURITY DEFINER
+ SET search_path TO 'pg_catalog', 'public'
+ SET statement_timeout TO '4s'
+AS $function$
+begin
+    perform private.whatsapp_assistant_service_guard();
+    if p_limit is null or p_limit not between 1 and 10 then
+        raise exception using errcode = '22023', message = 'WHATSAPP_ASSISTANT_ARGUMENT_INVALID';
+    end if;
+    update public.whatsapp_assistant_inbox i
+       set status = case when i.reply_started_at is not null then 'ambiguous'
+                         when i.attempts >= 5 then 'failed' else 'expired' end,
+           outcome = case when i.reply_started_at is not null then 'reply_outcome_unknown'
+                          when i.attempts >= 5 then 'attempts_exhausted' else 'window_closed' end,
+           completed_at = now(), lease_token = null, lease_until = null,
+           sender = null, message_text = null, profile_name = null, replies = null
+     where i.status in ('pending', 'processing')
+       and (i.status = 'pending' or i.lease_until <= now())
+       and (i.reply_started_at is not null or i.attempts >= 5 or i.provider_timestamp < now() - interval '23 hours 50 minutes');
+    return query
+    with busy as (
+        select distinct b.phone_hash from public.whatsapp_assistant_inbox b
+         where b.status = 'processing' and b.lease_until > now()
+    ), firsts as (
+        select distinct on (c.phone_hash) c.id
+          from public.whatsapp_assistant_inbox c
+         where c.status in ('pending', 'processing') and (c.status = 'pending' or c.lease_until <= now())
+           and c.phone_hash not in (select busy.phone_hash from busy)
+         order by c.phone_hash, c.provider_timestamp, c.created_at
+    ), candidates as (
+        select c.id from public.whatsapp_assistant_inbox c
+         where c.id in (select firsts.id from firsts) and c.available_at <= now()
+         order by c.created_at
+         for update skip locked
+         limit p_limit
+    )
+    update public.whatsapp_assistant_inbox i
+       set status = 'processing', attempts = i.attempts + 1, lease_token = gen_random_uuid(),
+           lease_until = now() + interval '280 seconds'
+      from candidates
+     where i.id = candidates.id
+    returning i.id, i.lease_token, i.attempts, i.phone_hash, i.sender, i.kind, i.message_text, i.button_id, i.profile_name,
+              i.provider_timestamp, i.replies;
+end;
+$function$
+;
+
+-- signature: public.whatsapp_assistant_create_draft(uuid,text,uuid,jsonb,jsonb,jsonb)
+CREATE OR REPLACE FUNCTION public.whatsapp_assistant_create_draft(p_biz uuid, p_phone_hash text, p_client uuid, p_payload jsonb, p_summary jsonb, p_contact jsonb)
+ RETURNS jsonb
+ LANGUAGE plpgsql
+ SECURITY DEFINER
+ SET search_path TO 'pg_catalog', 'public'
+AS $function$
+declare
+    v_row public.whatsapp_assistant_drafts;
+    v_state record;
+begin
+    perform private.whatsapp_assistant_service_guard();
+    if p_biz is null or p_phone_hash is null or p_phone_hash !~ '^[0-9a-f]{64}$'
+       or p_payload is null or jsonb_typeof(p_payload) <> 'object' or octet_length(p_payload::text) > 8192
+       or p_summary is null or jsonb_typeof(p_summary) <> 'object' or octet_length(p_summary::text) > 8192
+       or (p_client is null) = (p_contact is null)
+       or (p_contact is not null and (jsonb_typeof(p_contact) <> 'object' or octet_length(p_contact::text) > 512
+            or coalesce(p_contact ->> 'phone', '') !~ '^\+[0-9]{7,15}$'
+            or coalesce(p_contact ->> 'secret', '') !~ '^[0-9a-f]{64}$'
+            or char_length(coalesce(p_contact ->> 'name', '')) not between 1 and 60))
+       or (p_client is not null and not exists (select 1 from auth.users u where u.id = p_client)) then
+        raise exception using errcode = '22023', message = 'WHATSAPP_ASSISTANT_ARGUMENT_INVALID';
+    end if;
+    select * into v_state from private.whatsapp_assistant_state(p_biz);
+    if not (v_state.global and v_state.enabled and v_state.approved) then
+        raise exception using errcode = '55000', message = 'WHATSAPP_ASSISTANT_DISABLED';
+    end if;
+    -- Lazy sweep of this number's drafts in this business.
+    update public.whatsapp_assistant_drafts
+       set status = 'expired', finished_at = now(), contact = null
+     where biz_id = p_biz and phone_hash = p_phone_hash and status = 'proposed' and expires_at <= now();
+    insert into public.whatsapp_assistant_drafts (biz_id, phone_hash, client_id, payload, summary, contact)
+    values (p_biz, p_phone_hash, p_client, p_payload, p_summary, p_contact)
+    returning * into v_row;
+    return jsonb_build_object('id', v_row.id, 'expires_at', v_row.expires_at);
+end;
+$function$
+;
+
+-- signature: public.whatsapp_assistant_finish_draft(uuid,text,uuid)
+CREATE OR REPLACE FUNCTION public.whatsapp_assistant_finish_draft(p_id uuid, p_phone_hash text, p_booking_id uuid)
+ RETURNS jsonb
+ LANGUAGE plpgsql
+ SECURITY DEFINER
+ SET search_path TO 'pg_catalog', 'public'
+AS $function$
+declare
+    v_count integer;
+begin
+    perform private.whatsapp_assistant_service_guard();
+    if p_id is null or p_phone_hash is null or p_phone_hash !~ '^[0-9a-f]{64}$' then
+        raise exception using errcode = '22023', message = 'WHATSAPP_ASSISTANT_ARGUMENT_INVALID';
+    end if;
+    if p_booking_id is not null then
+        update public.whatsapp_assistant_drafts
+           set status = 'confirmed', booking_id = p_booking_id, finished_at = now(), contact = null
+         where id = p_id and phone_hash = p_phone_hash and status = 'confirming';
+    else
+        update public.whatsapp_assistant_drafts
+           set status = 'proposed', claimed_at = null
+         where id = p_id and phone_hash = p_phone_hash and status = 'confirming';
+    end if;
+    get diagnostics v_count = row_count;
+    return jsonb_build_object('outcome', case when v_count = 1 then (case when p_booking_id is null then 'released' else 'confirmed' end)
+                                              else 'not_claimed' end);
+end;
+$function$
+;
+
+-- signature: public.whatsapp_assistant_finish(uuid,uuid,text,text,integer)
+CREATE OR REPLACE FUNCTION public.whatsapp_assistant_finish(p_id uuid, p_token uuid, p_status text, p_outcome text, p_retry_after integer DEFAULT 0)
+ RETURNS void
+ LANGUAGE plpgsql
+ SECURITY DEFINER
+ SET search_path TO 'pg_catalog', 'public'
+ SET statement_timeout TO '4s'
+AS $function$
+declare
+    v_row public.whatsapp_assistant_inbox;
+    v_terminal boolean;
+begin
+    perform private.whatsapp_assistant_service_guard();
+    if p_status is null or p_status not in ('done', 'ignored', 'failed', 'ambiguous', 'retry')
+       or p_outcome is null or p_outcome !~ '^[a-z0-9_]{1,60}$'
+       or p_retry_after is null or p_retry_after not between 0 and 3600 then
+        raise exception using errcode = '22023', message = 'WHATSAPP_ASSISTANT_ARGUMENT_INVALID';
+    end if;
+    select * into v_row from public.whatsapp_assistant_inbox where id = p_id for update;
+    if not found or v_row.status <> 'processing' or v_row.lease_token is distinct from p_token then
+        raise exception using errcode = 'P0001', message = 'WHATSAPP_ASSISTANT_LEASE_LOST';
+    end if;
+    v_terminal := p_status <> 'retry' or v_row.attempts >= 5
+        or (v_row.reply_started_at is not null and p_outcome not in ('provider_rate_limited', 'provider_config_missing'));
+    update public.whatsapp_assistant_inbox set
+        status = case when not v_terminal then 'pending'
+                      when p_status = 'retry' and v_row.reply_started_at is not null
+                           and p_outcome not in ('provider_rate_limited', 'provider_config_missing') then 'ambiguous'
+                      when p_status = 'retry' then 'failed'
+                      else p_status end,
+        outcome = case when p_status = 'retry' and v_terminal and v_row.reply_started_at is null then 'attempts_exhausted' else p_outcome end,
+        available_at = case when v_terminal then available_at else now() + make_interval(secs => greatest(p_retry_after, 15)) end,
+        completed_at = case when v_terminal then now() end,
+        lease_token = null, lease_until = null,
+        reply_started_at = case when v_terminal then reply_started_at end,
+        replies = case when v_terminal then null else replies end,
+        sender = case when v_terminal then null else sender end,
+        message_text = case when v_terminal then null else message_text end,
+        profile_name = case when v_terminal then null else profile_name end
+     where id = p_id;
+end;
+$function$
+;
+
+-- signature: public.whatsapp_assistant_forget(text[])
+CREATE OR REPLACE FUNCTION public.whatsapp_assistant_forget(p_phone_hashes text[])
+ RETURNS integer
+ LANGUAGE plpgsql
+ SECURITY DEFINER
+ SET search_path TO 'pg_catalog', 'public'
+AS $function$
+declare
+    v_count integer := 0;
+    v_rows integer;
+begin
+    perform private.whatsapp_assistant_service_guard();
+    if p_phone_hashes is null or cardinality(p_phone_hashes) > 20
+       or exists (select 1 from unnest(p_phone_hashes) h where h is null or h !~ '^[0-9a-f]{64}$') then
+        raise exception using errcode = '22023', message = 'WHATSAPP_ASSISTANT_ARGUMENT_INVALID';
+    end if;
+    delete from public.whatsapp_assistant_conversations where phone_hash = any(p_phone_hashes);
+    get diagnostics v_rows = row_count; v_count := v_count + v_rows;
+    delete from public.whatsapp_assistant_contacts where phone_hash = any(p_phone_hashes);
+    get diagnostics v_rows = row_count; v_count := v_count + v_rows;
+    -- A draft being confirmed right now keeps what its confirm needs; the sweep finishes it.
+    delete from public.whatsapp_assistant_drafts where phone_hash = any(p_phone_hashes) and status <> 'confirming';
+    get diagnostics v_rows = row_count; v_count := v_count + v_rows;
+    update public.whatsapp_assistant_inbox
+       set sender = null, message_text = null, profile_name = null
+     where phone_hash = any(p_phone_hashes) and status not in ('pending', 'processing')
+       and (sender is not null or message_text is not null or profile_name is not null);
+    update public.client_assistant_usage set phone_hash = null where phone_hash = any(p_phone_hashes) and status <> 'reserved';
+    return v_count;
+end;
+$function$
+;
+
+-- signature: public.whatsapp_assistant_receive(jsonb)
+CREATE OR REPLACE FUNCTION public.whatsapp_assistant_receive(p_messages jsonb)
+ RETURNS jsonb
+ LANGUAGE plpgsql
+ SECURITY DEFINER
+ SET search_path TO 'pg_catalog', 'public'
+ SET statement_timeout TO '4s'
+AS $function$
+declare
+    v_global boolean;
+    v_message jsonb;
+    v_taken jsonb := '[]'::jsonb;
+    v_stamp timestamptz;
+    v_active boolean;
+    v_recent integer;
+begin
+    perform private.whatsapp_assistant_service_guard();
+    if p_messages is null or jsonb_typeof(p_messages) <> 'array' or jsonb_array_length(p_messages) > 100
+       or octet_length(p_messages::text) > 524288 then
+        raise exception using errcode = '22023', message = 'WHATSAPP_ASSISTANT_ARGUMENT_INVALID';
+    end if;
+    select coalesce(s.whatsapp_assistant_enabled, false) into v_global from public.billing_settings s where s.id;
+    if not coalesce(v_global, false) then
+        return v_taken;
+    end if;
+    for v_message in select value from jsonb_array_elements(p_messages) loop
+        if jsonb_typeof(v_message) <> 'object'
+           or coalesce(char_length(v_message ->> 'message_id'), 0) not between 1 and 512
+           or coalesce(v_message ->> 'phone_hash', '') !~ '^[0-9a-f]{64}$'
+           or coalesce(v_message ->> 'sender', '') !~ '^\+[0-9]{7,15}$'
+           or coalesce(v_message ->> 'kind', '') not in ('text', 'button', 'other')
+           or coalesce(v_message ->> 'route', '') not in ('assistant', 'command', 'other')
+           or char_length(coalesce(v_message ->> 'text', '')) > 4096
+           or (v_message ->> 'button_id' is not null and (v_message ->> 'button_id') !~ '^wa1:[a-z]:[0-9a-z-]{1,40}$')
+           or char_length(coalesce(v_message ->> 'profile_name', '')) > 120
+           or v_message ->> 'provider_timestamp' is null then
+            raise exception using errcode = '22023', message = 'WHATSAPP_ASSISTANT_ARGUMENT_INVALID';
+        end if;
+        v_stamp := (v_message ->> 'provider_timestamp')::timestamptz;
+        if not isfinite(v_stamp) or v_stamp > now() + interval '5 minutes' then
+            raise exception using errcode = '22023', message = 'WHATSAPP_ASSISTANT_ARGUMENT_INVALID';
+        end if;
+        -- A redelivery of a message already taken is answered as taken (and never stored twice).
+        if exists (select 1 from public.whatsapp_assistant_inbox i where i.message_id = v_message ->> 'message_id') then
+            v_taken := v_taken || to_jsonb(v_message ->> 'message_id');
+            continue;
+        end if;
+        if v_message ->> 'route' <> 'assistant' then
+            select exists (select 1 from public.whatsapp_assistant_contacts c
+                            where c.phone_hash = v_message ->> 'phone_hash' and c.opted_out_at is null
+                              and c.last_inbound_at > now() - interval '24 hours')
+              into v_active;
+            if not v_active then
+                continue;
+            end if;
+        end if;
+        -- A flood from one number: taken (so the old inbox does not answer either) but not handled.
+        select count(*)::integer into v_recent from public.whatsapp_assistant_inbox i
+         where i.phone_hash = v_message ->> 'phone_hash' and i.created_at > now() - interval '1 minute';
+        insert into public.whatsapp_assistant_inbox (message_id, phone_hash, sender, kind, message_text, button_id, profile_name,
+                                                     provider_timestamp, status, completed_at, outcome)
+        values (v_message ->> 'message_id', v_message ->> 'phone_hash',
+                case when v_recent < 10 and v_stamp >= now() - interval '24 hours' then v_message ->> 'sender' end,
+                v_message ->> 'kind',
+                case when v_recent < 10 and v_stamp >= now() - interval '24 hours' then nullif(v_message ->> 'text', '') end,
+                v_message ->> 'button_id',
+                case when v_recent < 10 and v_stamp >= now() - interval '24 hours' then nullif(v_message ->> 'profile_name', '') end,
+                v_stamp,
+                case when v_recent >= 10 then 'ignored' when v_stamp < now() - interval '24 hours' then 'expired' else 'pending' end,
+                case when v_recent >= 10 or v_stamp < now() - interval '24 hours' then now() end,
+                case when v_recent >= 10 then 'flood' when v_stamp < now() - interval '24 hours' then 'window_closed' end)
+        on conflict (message_id) do nothing;
+        v_taken := v_taken || to_jsonb(v_message ->> 'message_id');
+    end loop;
+    return v_taken;
+end;
+$function$
+;
+
+-- signature: public.whatsapp_assistant_reserve_message(uuid,text)
+CREATE OR REPLACE FUNCTION public.whatsapp_assistant_reserve_message(p_biz uuid, p_phone_hash text)
+ RETURNS jsonb
+ LANGUAGE plpgsql
+ SECURITY DEFINER
+ SET search_path TO 'pg_catalog', 'public'
+AS $function$
+declare
+    c_in_flight_micro_usd constant bigint := 300000;
+    c_salon_in_flight constant integer := 3;
+    c_client_month constant integer := 30;
+    c_client_day constant integer := 20;
+    v_wa record;
+    v_state record;
+    v_id uuid;
+    v_reason text;
+    v_salon_in_flight integer;
+    v_client_busy boolean;
+    v_client_month integer;
+    v_client_day integer;
+begin
+    perform private.whatsapp_assistant_service_guard();
+    if p_biz is null or p_phone_hash is null or p_phone_hash !~ '^[0-9a-f]{64}$' then
+        raise exception using errcode = '22023', message = 'WHATSAPP_ASSISTANT_ARGUMENT_INVALID';
+    end if;
+    -- The number first, then the business (the client chat's order: no deadlock).
+    perform pg_advisory_xact_lock(hashtextextended('whatsapp_assistant_phone:' || p_phone_hash, 0));
+    perform pg_advisory_xact_lock(hashtextextended('client_assistant_quota:' || p_biz::text, 0));
+
+    update public.client_assistant_usage u
+       set status = 'failed', settled_at = now(), error_code = 'stale_reservation'
+     where u.status = 'reserved' and u.created_at < now() - interval '10 minutes'
+       and (u.biz_id = p_biz or u.phone_hash = p_phone_hash);
+
+    select * into v_wa from private.whatsapp_assistant_state(p_biz);
+    select * into v_state from private.client_assistant_quota_state(p_biz);
+    select count(*)::integer into v_salon_in_flight
+      from public.client_assistant_usage u where u.biz_id = p_biz and u.status = 'reserved';
+    select exists (select 1 from public.client_assistant_usage u where u.phone_hash = p_phone_hash and u.status = 'reserved')
+      into v_client_busy;
+    select count(*)::integer into v_client_month
+      from public.client_assistant_usage u
+     where u.phone_hash = p_phone_hash and u.biz_id = p_biz and u.created_at >= v_state.month_start
+       and u.status in ('reserved', 'answered');
+    select count(*)::integer into v_client_day
+      from public.client_assistant_usage u
+     where u.phone_hash = p_phone_hash and u.created_at > now() - interval '24 hours' and u.status in ('reserved', 'answered');
+    v_reason := case when not (v_wa.global and v_wa.enabled and v_wa.approved) then 'disabled'
+                     when v_client_busy then 'client_busy'
+                     when v_state.used >= v_state.quota then 'quota'
+                     when v_state.spent + v_salon_in_flight * c_in_flight_micro_usd >= v_state.cost_cap then 'cost_cap'
+                     when v_salon_in_flight >= c_salon_in_flight then 'salon_busy'
+                     when v_client_month >= c_client_month then 'client_month'
+                     when v_client_day >= c_client_day then 'client_day' end;
+    if v_reason is not null then
+        return jsonb_build_object('allowed', false, 'reason', v_reason);
+    end if;
+    insert into public.client_assistant_usage (biz_id, client_id, channel, phone_hash)
+    values (p_biz, null, 'whatsapp', p_phone_hash) returning id into v_id;
+    return jsonb_build_object('allowed', true, 'usage_id', v_id);
+end;
+$function$
+;
+
+-- signature: public.whatsapp_assistant_salon_by_code(text)
+CREATE OR REPLACE FUNCTION public.whatsapp_assistant_salon_by_code(p_code text)
+ RETURNS jsonb
+ LANGUAGE plpgsql
+ STABLE SECURITY DEFINER
+ SET search_path TO 'pg_catalog', 'public'
+AS $function$
+declare
+    v_biz record;
+begin
+    perform private.whatsapp_assistant_service_guard();
+    if p_code is null or p_code !~ '^[a-z2-9]{6}$' then
+        return null;
+    end if;
+    select b.id, b.slug, b.name into v_biz from public.businesses b
+     where b.whatsapp_code = p_code and b.whatsapp_assistant_enabled and coalesce(b.is_approved, false);
+    if not found then
+        return null;
+    end if;
+    return jsonb_build_object('biz_id', v_biz.id, 'slug', v_biz.slug, 'name', v_biz.name, 'code', p_code);
+end;
+$function$
+;
+
+-- signature: public.whatsapp_assistant_salon(uuid)
+CREATE OR REPLACE FUNCTION public.whatsapp_assistant_salon(p_biz uuid)
+ RETURNS jsonb
+ LANGUAGE plpgsql
+ STABLE SECURITY DEFINER
+ SET search_path TO 'pg_catalog', 'public'
+AS $function$
+declare
+    v_biz record;
+begin
+    perform private.whatsapp_assistant_service_guard();
+    select b.id, b.slug, b.name, b.whatsapp_code into v_biz from public.businesses b
+     where b.id = p_biz and b.whatsapp_assistant_enabled and coalesce(b.is_approved, false);
+    if not found then
+        return null;
+    end if;
+    return jsonb_build_object('biz_id', v_biz.id, 'slug', v_biz.slug, 'name', v_biz.name, 'code', v_biz.whatsapp_code);
+end;
+$function$
+;
+
+-- signature: public.whatsapp_assistant_search_salons(text)
+CREATE OR REPLACE FUNCTION public.whatsapp_assistant_search_salons(p_query text)
+ RETURNS jsonb
+ LANGUAGE plpgsql
+ STABLE SECURITY DEFINER
+ SET search_path TO 'pg_catalog', 'public'
+AS $function$
+declare
+    v_query text := btrim(regexp_replace(coalesce(p_query, ''), '\s+', ' ', 'g'));
+    v_pattern text;
+begin
+    perform private.whatsapp_assistant_service_guard();
+    if char_length(v_query) not between 2 and 60 then
+        return '[]'::jsonb;
+    end if;
+    v_pattern := '%' || replace(replace(replace(lower(v_query), '\', '\\'), '%', '\%'), '_', '\_') || '%';
+    return coalesce((
+        select jsonb_agg(jsonb_build_object('code', s.whatsapp_code, 'name', s.name) order by s.name)
+          from (select b.whatsapp_code, b.name from public.businesses b
+                 where b.whatsapp_assistant_enabled and coalesce(b.is_approved, false) and b.whatsapp_code is not null
+                   and lower(b.name) like v_pattern
+                 order by b.name limit 3) s), '[]'::jsonb);
+end;
+$function$
+;
+
+-- signature: public.whatsapp_assistant_set_enabled(uuid,uuid,boolean)
+CREATE OR REPLACE FUNCTION public.whatsapp_assistant_set_enabled(p_biz uuid, p_actor uuid, p_enabled boolean)
+ RETURNS jsonb
+ LANGUAGE plpgsql
+ SECURITY DEFINER
+ SET search_path TO 'pg_catalog', 'public'
+AS $function$
+declare
+    v_state record;
+    v_code text;
+    v_alphabet constant text := 'abcdefghijkmnpqrstuvwxyz23456789';
+begin
+    perform private.client_assistant_manager_guard(p_biz, p_actor);
+    if p_enabled is null then
+        raise exception using errcode = '22023', message = 'WHATSAPP_ASSISTANT_ARGUMENT_INVALID';
+    end if;
+    if p_enabled then
+        select * into v_state from private.whatsapp_assistant_state(p_biz);
+        if not v_state.in_plan then
+            raise exception using errcode = 'P0001', message = 'WHATSAPP_ASSISTANT_NOT_IN_PLAN';
+        end if;
+        perform 1 from public.businesses where id = p_biz for update;
+        if v_state.code is null then
+            for attempt in 1..20 loop
+                select string_agg(substr(v_alphabet, 1 + floor(random() * char_length(v_alphabet))::integer, 1), '')
+                  into v_code from generate_series(1, 6);
+                exit when not exists (select 1 from public.businesses b where b.whatsapp_code = v_code);
+                v_code := null;
+            end loop;
+            if v_code is null then
+                raise exception using errcode = 'P0001', message = 'WHATSAPP_ASSISTANT_CODE_UNAVAILABLE';
+            end if;
+            update public.businesses set whatsapp_code = v_code where id = p_biz and whatsapp_code is null;
+        end if;
+    end if;
+    update public.businesses set whatsapp_assistant_enabled = p_enabled where id = p_biz;
+    return public.whatsapp_assistant_settings(p_biz, p_actor);
+end;
+$function$
+;
+
+-- signature: public.whatsapp_assistant_settings(uuid,uuid)
+CREATE OR REPLACE FUNCTION public.whatsapp_assistant_settings(p_biz uuid, p_actor uuid)
+ RETURNS jsonb
+ LANGUAGE plpgsql
+ STABLE SECURITY DEFINER
+ SET search_path TO 'pg_catalog', 'public'
+AS $function$
+declare
+    v_state record;
+begin
+    perform private.client_assistant_manager_guard(p_biz, p_actor);
+    select * into v_state from private.whatsapp_assistant_state(p_biz);
+    return jsonb_build_object('global', v_state.global, 'enabled', v_state.enabled, 'in_plan', v_state.in_plan,
+                              'available', v_state.available, 'code', v_state.code);
+end;
+$function$
+;
+
+-- signature: public.whatsapp_assistant_status(uuid)
+CREATE OR REPLACE FUNCTION public.whatsapp_assistant_status(p_biz uuid)
+ RETURNS jsonb
+ LANGUAGE plpgsql
+ STABLE SECURITY DEFINER
+ SET search_path TO 'pg_catalog', 'public'
+AS $function$
+declare
+    v_state record;
+begin
+    perform private.whatsapp_assistant_service_guard();
+    if p_biz is null then
+        raise exception using errcode = '22023', message = 'WHATSAPP_ASSISTANT_ARGUMENT_INVALID';
+    end if;
+    select * into v_state from private.whatsapp_assistant_state(p_biz);
+    return jsonb_build_object('global', v_state.global, 'enabled', v_state.global and v_state.enabled and v_state.approved,
+                              'available', v_state.available, 'code', v_state.code);
+end;
+$function$
+;
+
+-- signature: public.whatsapp_assistant_sweep(integer)
+CREATE OR REPLACE FUNCTION public.whatsapp_assistant_sweep(p_limit integer DEFAULT 500)
+ RETURNS integer
+ LANGUAGE plpgsql
+ SECURITY DEFINER
+ SET search_path TO 'pg_catalog', 'public'
+AS $function$
+declare
+    v_count integer := 0;
+    v_rows integer;
+    v_id uuid;
+begin
+    perform private.whatsapp_assistant_service_guard();
+    if p_limit is null or p_limit not between 1 and 5000 then
+        raise exception using errcode = '22023', message = 'WHATSAPP_ASSISTANT_ARGUMENT_INVALID';
+    end if;
+    with due as (select id from public.whatsapp_assistant_drafts
+                  where status = 'proposed' and expires_at <= now() order by expires_at limit p_limit for update skip locked)
+    update public.whatsapp_assistant_drafts d set status = 'expired', finished_at = now(), contact = null
+      from due where d.id = due.id;
+    get diagnostics v_rows = row_count; v_count := v_count + v_rows;
+    for v_id in select id from public.whatsapp_assistant_drafts
+                 where status = 'confirming' and claimed_at < now() - interval '10 minutes'
+                 order by claimed_at limit p_limit for update skip locked loop
+        perform private.whatsapp_assistant_draft_settle_stale(v_id);
+        v_count := v_count + 1;
+    end loop;
+    with old as (select id from public.whatsapp_assistant_drafts
+                  where status in ('confirmed', 'cancelled', 'expired') and created_at < now() - interval '30 days' limit p_limit)
+    delete from public.whatsapp_assistant_drafts d using old where d.id = old.id;
+    get diagnostics v_rows = row_count; v_count := v_count + v_rows;
+    with old as (select phone_hash, biz_id from public.whatsapp_assistant_conversations
+                  where updated_at < now() - interval '7 days' limit p_limit)
+    delete from public.whatsapp_assistant_conversations c using old where c.phone_hash = old.phone_hash and c.biz_id = old.biz_id;
+    get diagnostics v_rows = row_count; v_count := v_count + v_rows;
+    with old as (select phone_hash from public.whatsapp_assistant_contacts
+                  where last_inbound_at < now() - interval '180 days' limit p_limit)
+    delete from public.whatsapp_assistant_contacts c using old where c.phone_hash = old.phone_hash;
+    get diagnostics v_rows = row_count; v_count := v_count + v_rows;
+    with old as (select id from public.whatsapp_assistant_inbox
+                  where (completed_at < now() - interval '30 days')
+                     or (created_at < now() - interval '30 days' and status in ('pending', 'processing')
+                         and (lease_until is null or lease_until <= now()))
+                  limit p_limit)
+    delete from public.whatsapp_assistant_inbox i using old where i.id = old.id;
+    get diagnostics v_rows = row_count; v_count := v_count + v_rows;
+    return v_count;
 end;
 $function$
 ;

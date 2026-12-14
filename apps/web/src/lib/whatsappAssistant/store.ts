@@ -1,0 +1,242 @@
+import type { AssistantInbound } from './parse';
+
+import type { ReportsLocale } from '@/lib/reports/reportsTypes';
+import { nullableArg, type DbQueryClient } from '@/lib/supabaseTypes';
+import type { Json } from '@/types/supabase';
+
+/**
+ * Data access of «Запись через WhatsApp» (20261231130000_whatsapp_assistant.sql). Every call is the service role and
+ * every table is service-only (RLS on, no client grants). Errors surface as WhatsAppAssistantStoreError with a code, never
+ * the database text.
+ */
+
+export class WhatsAppAssistantStoreError extends Error {
+    constructor(readonly code: string) { super(code); this.name = 'WhatsAppAssistantStoreError'; }
+}
+
+export type InboundLease = {
+    id: string;
+    lease_token: string;
+    attempts: number;
+    phone_hash: string;
+    sender: string | null;
+    kind: 'text' | 'button' | 'other';
+    message_text: string | null;
+    button_id: string | null;
+    profile_name: string | null;
+    provider_timestamp: string;
+    /** Replies already worked out by an earlier attempt (sent as they are, the model is not asked again). */
+    replies: WhatsAppPayload[] | null;
+};
+
+/** A Cloud API message body (messaging_product, to, type text | interactive). */
+export type WhatsAppPayload = Record<string, unknown> & { messaging_product: 'whatsapp'; to: string; type: 'text' | 'interactive' };
+
+export type Contact = {
+    phone_hash: string;
+    biz_id: string | null;
+    locale: ReportsLocale;
+    offered: Array<{ code: string; name: string }> | null;
+    opted_out_at: string | null;
+    last_inbound_at: string;
+};
+
+export type SalonRef = { biz_id: string; slug: string; name: string; code: string };
+
+export type StoredTurn = { role: 'user' | 'assistant'; content: string };
+
+export type ReserveResult =
+    | { kind: 'allowed'; usageId: string }
+    | { kind: 'refused'; reason: 'disabled' | 'quota' | 'cost_cap' | 'client_busy' | 'salon_busy' | 'client_month' | 'client_day' }
+    | { kind: 'unavailable' };
+
+export type DraftClaim =
+    | { outcome: 'claimed'; retry: boolean; bizId: string; clientId: string | null; payload: unknown; summary: unknown; contact: { phone: string; name: string; secret: string } | null }
+    | { outcome: 'confirmed'; bookingId: string; bizId: string; clientId: string | null; summary: unknown }
+    | { outcome: 'not_found' | 'expired' | 'cancelled' | 'busy' };
+
+const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
+const LOCALES: readonly ReportsLocale[] = ['ru', 'ky', 'en'];
+const KNOWN_ERRORS = ['WHATSAPP_ASSISTANT_LEASE_LOST', 'WHATSAPP_ASSISTANT_REPLY_STARTED', 'WHATSAPP_ASSISTANT_DISABLED', 'WHATSAPP_ASSISTANT_ARGUMENT_INVALID'];
+const row = (value: unknown): Record<string, unknown> | null =>
+    value && typeof value === 'object' && !Array.isArray(value) ? value as Record<string, unknown> : null;
+const text = (value: unknown): string | null => (typeof value === 'string' && value ? value : null);
+
+function salonOf(value: unknown): SalonRef | null {
+    const r = row(value);
+    if (!r || typeof r.biz_id !== 'string' || !UUID.test(r.biz_id) || !text(r.slug) || !text(r.name) || !text(r.code)) return null;
+    return { biz_id: r.biz_id, slug: r.slug as string, name: r.name as string, code: r.code as string };
+}
+
+export function createWhatsAppAssistantStore(db: DbQueryClient) {
+    const rpc = async (name: string, args: Record<string, unknown>): Promise<unknown> => {
+        const call = db.rpc as unknown as (n: string, a: Record<string, unknown>) => {
+            abortSignal(signal: AbortSignal): PromiseLike<{ data: unknown; error: { message?: string } | null }>;
+        };
+        const { data, error } = await call.call(db, name, args).abortSignal(AbortSignal.timeout(8000));
+        if (error) {
+            const known = KNOWN_ERRORS.find((code) => (error.message ?? '').includes(code));
+            throw new WhatsAppAssistantStoreError(known ?? 'WHATSAPP_ASSISTANT_DATABASE_FAILED');
+        }
+        return data;
+    };
+    const check = (error: { message?: string } | null) => {
+        if (error) throw new WhatsAppAssistantStoreError('WHATSAPP_ASSISTANT_DATABASE_FAILED');
+    };
+
+    return {
+        /** The ids of the messages the assistant took (the webhook gives the rest to the existing inbox). */
+        receive: async (messages: AssistantInbound[]): Promise<Set<string>> => {
+            if (messages.length === 0) return new Set();
+            const data = await rpc('whatsapp_assistant_receive', { p_messages: messages });
+            if (!Array.isArray(data) || !data.every((id) => typeof id === 'string')) throw new WhatsAppAssistantStoreError('WHATSAPP_ASSISTANT_INVALID_RESULT');
+            return new Set(data as string[]);
+        },
+        claim: async (limit: number): Promise<InboundLease[]> => {
+            const data = await rpc('whatsapp_assistant_claim', { p_limit: limit });
+            if (!Array.isArray(data)) throw new WhatsAppAssistantStoreError('WHATSAPP_ASSISTANT_INVALID_RESULT');
+            return data.filter((item): item is InboundLease => {
+                const r = row(item);
+                return !!r && typeof r.id === 'string' && UUID.test(r.id) && typeof r.lease_token === 'string' && typeof r.phone_hash === 'string'
+                    && (r.kind === 'text' || r.kind === 'button' || r.kind === 'other');
+            });
+        },
+        /** Stores the replies once and answers the ones to send; null = the 24-hour window has closed. */
+        beginReply: async (lease: InboundLease, replies: WhatsAppPayload[]): Promise<WhatsAppPayload[] | null> => {
+            const data = await rpc('whatsapp_assistant_begin_reply', { p_id: lease.id, p_token: lease.lease_token, p_replies: replies });
+            if (data === null) return null;
+            if (!Array.isArray(data)) throw new WhatsAppAssistantStoreError('WHATSAPP_ASSISTANT_INVALID_RESULT');
+            return data as WhatsAppPayload[];
+        },
+        finish: async (lease: InboundLease, status: 'done' | 'ignored' | 'failed' | 'ambiguous' | 'retry', outcome: string, retryAfter = 0) => {
+            await rpc('whatsapp_assistant_finish', {
+                p_id: lease.id, p_token: lease.lease_token, p_status: status, p_outcome: outcome.slice(0, 60), p_retry_after: Math.min(3600, Math.max(0, Math.round(retryAfter))),
+            });
+        },
+
+        contact: async (phoneHash: string): Promise<Contact | null> => {
+            const { data, error } = await db.from('whatsapp_assistant_contacts')
+                .select('phone_hash,biz_id,locale,offered,opted_out_at,last_inbound_at').eq('phone_hash', phoneHash).maybeSingle();
+            check(error);
+            if (!data) return null;
+            const offered = Array.isArray(data.offered)
+                ? (data.offered as unknown[]).map(row).filter((item): item is Record<string, unknown> => !!item && !!text(item.code) && !!text(item.name))
+                    .map((item) => ({ code: item.code as string, name: item.name as string }))
+                : null;
+            return {
+                phone_hash: data.phone_hash,
+                biz_id: data.biz_id,
+                locale: LOCALES.find((locale) => locale === data.locale) ?? 'ru',
+                offered,
+                opted_out_at: data.opted_out_at,
+                last_inbound_at: data.last_inbound_at,
+            };
+        },
+        saveContact: async (contact: Omit<Contact, 'last_inbound_at'> & { last_inbound_at?: string }) => {
+            const { error } = await db.from('whatsapp_assistant_contacts').upsert({
+                phone_hash: contact.phone_hash,
+                biz_id: contact.biz_id,
+                locale: contact.locale,
+                offered: (contact.offered ?? null) as Json,
+                opted_out_at: contact.opted_out_at,
+                ...(contact.last_inbound_at ? { last_inbound_at: contact.last_inbound_at } : {}),
+                updated_at: new Date().toISOString(),
+            }, { onConflict: 'phone_hash' });
+            check(error);
+        },
+
+        history: async (phoneHash: string, bizId: string): Promise<StoredTurn[]> => {
+            const { data, error } = await db.from('whatsapp_assistant_conversations')
+                .select('messages').eq('phone_hash', phoneHash).eq('biz_id', bizId).maybeSingle();
+            check(error);
+            const messages = Array.isArray(data?.messages) ? data.messages as unknown[] : [];
+            return messages.map(row).filter((item): item is Record<string, unknown> => !!item
+                && (item.role === 'user' || item.role === 'assistant') && typeof item.content === 'string')
+                .map((item) => ({ role: item.role as StoredTurn['role'], content: item.content as string }));
+        },
+        saveHistory: async (phoneHash: string, bizId: string, messages: StoredTurn[]) => {
+            const { error } = await db.from('whatsapp_assistant_conversations').upsert({
+                phone_hash: phoneHash, biz_id: bizId, messages: messages as unknown as NonNullable<Json>, updated_at: new Date().toISOString(),
+            }, { onConflict: 'phone_hash,biz_id' });
+            check(error);
+        },
+        dropHistory: async (phoneHash: string) => {
+            const { error } = await db.from('whatsapp_assistant_conversations').delete().eq('phone_hash', phoneHash);
+            check(error);
+        },
+
+        salonByCode: async (code: string) => salonOf(await rpc('whatsapp_assistant_salon_by_code', { p_code: code })),
+        salon: async (bizId: string) => salonOf(await rpc('whatsapp_assistant_salon', { p_biz: bizId })),
+        searchSalons: async (query: string): Promise<Array<{ code: string; name: string }>> => {
+            const data = await rpc('whatsapp_assistant_search_salons', { p_query: query });
+            return (Array.isArray(data) ? data : []).map(row)
+                .filter((item): item is Record<string, unknown> => !!item && !!text(item.code) && !!text(item.name))
+                .map((item) => ({ code: item.code as string, name: item.name as string }));
+        },
+
+        reserve: async (bizId: string, phoneHash: string): Promise<ReserveResult> => {
+            let data: unknown;
+            try {
+                data = await rpc('whatsapp_assistant_reserve_message', { p_biz: bizId, p_phone_hash: phoneHash });
+            } catch {
+                return { kind: 'unavailable' };
+            }
+            const r = row(data);
+            if (r?.allowed === true && typeof r.usage_id === 'string') return { kind: 'allowed', usageId: r.usage_id };
+            const reasons = ['disabled', 'quota', 'cost_cap', 'client_busy', 'salon_busy', 'client_month', 'client_day'] as const;
+            if (r?.allowed === false) return { kind: 'refused', reason: reasons.find((reason) => reason === r.reason) ?? 'quota' };
+            return { kind: 'unavailable' };
+        },
+
+        createDraft: async (params: { bizId: string; phoneHash: string; clientId: string | null; payload: unknown; summary: unknown;
+            contact: { phone: string; name: string; secret: string } | null }): Promise<{ id: string; expires_at: string }> => {
+            const data = row(await rpc('whatsapp_assistant_create_draft', {
+                p_biz: params.bizId, p_phone_hash: params.phoneHash, p_client: nullableArg(params.clientId),
+                p_payload: params.payload, p_summary: params.summary, p_contact: nullableArg(params.contact),
+            }));
+            if (!data || typeof data.id !== 'string' || typeof data.expires_at !== 'string') throw new WhatsAppAssistantStoreError('WHATSAPP_ASSISTANT_INVALID_RESULT');
+            return { id: data.id, expires_at: data.expires_at };
+        },
+        claimDraft: async (draftId: string, phoneHash: string): Promise<DraftClaim> => {
+            const r = row(await rpc('whatsapp_assistant_claim_draft', { p_id: draftId, p_phone_hash: phoneHash }));
+            const bizId = typeof r?.biz_id === 'string' ? r.biz_id : null;
+            const clientId = typeof r?.client_id === 'string' ? r.client_id : null;
+            switch (r?.outcome) {
+                case 'claimed': {
+                    if (!bizId) break;
+                    const contact = row(r.contact);
+                    return {
+                        outcome: 'claimed', retry: r.retry === true, bizId, clientId, payload: r.payload, summary: r.summary,
+                        contact: contact && text(contact.phone) && text(contact.name) && text(contact.secret)
+                            ? { phone: contact.phone as string, name: contact.name as string, secret: contact.secret as string } : null,
+                    };
+                }
+                case 'confirmed':
+                    if (!bizId || typeof r.booking_id !== 'string') return { outcome: 'not_found' };
+                    return { outcome: 'confirmed', bookingId: r.booking_id, bizId, clientId, summary: r.summary };
+                case 'not_found': case 'expired': case 'cancelled': case 'busy':
+                    return { outcome: r.outcome };
+            }
+            throw new WhatsAppAssistantStoreError('WHATSAPP_ASSISTANT_INVALID_RESULT');
+        },
+        finishDraft: async (draftId: string, phoneHash: string, bookingId: string | null) => {
+            await rpc('whatsapp_assistant_finish_draft', { p_id: draftId, p_phone_hash: phoneHash, p_booking_id: nullableArg(bookingId) });
+        },
+        cancelDraft: async (draftId: string, phoneHash: string): Promise<string> => {
+            const r = row(await rpc('whatsapp_assistant_cancel_draft', { p_id: draftId, p_phone_hash: phoneHash }));
+            return typeof r?.outcome === 'string' ? r.outcome : 'not_found';
+        },
+        cancelOpenDrafts: async (phoneHash: string, bizId: string | null): Promise<number> => {
+            const data = await rpc('whatsapp_assistant_cancel_open_drafts', { p_phone_hash: phoneHash, p_biz: nullableArg(bizId) });
+            return typeof data === 'number' ? data : 0;
+        },
+        hasOpenDraft: async (phoneHash: string, bizId: string): Promise<boolean> => {
+            const { data, error } = await db.from('whatsapp_assistant_drafts').select('id')
+                .eq('phone_hash', phoneHash).eq('biz_id', bizId).eq('status', 'proposed').gt('expires_at', new Date().toISOString()).limit(1);
+            check(error);
+            return Array.isArray(data) && data.length > 0;
+        },
+    };
+}
+
+export type WhatsAppAssistantStore = ReturnType<typeof createWhatsAppAssistantStore>;
