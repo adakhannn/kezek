@@ -147,6 +147,8 @@ describe('tool loop', () => {
         expect(frames).toEqual([
             { event: 'tool', data: { name: 'list_branches_and_staff' } },
             { event: 'tool', data: { name: 'get_upcoming_load' } },
+            { event: 'tool_result', data: { name: 'list_branches_and_staff', ok: true } },
+            { event: 'tool_result', data: { name: 'get_upcoming_load', ok: true } },
             { event: 'delta', data: { text: 'Всего ' } },
             { event: 'delta', data: { text: '5 записей' } },
         ]);
@@ -271,9 +273,38 @@ describe('tool loop', () => {
         ]);
         const error = await promise.catch((e: unknown) => e);
         expect(error).toBeInstanceOf(AssistantLoopError);
-        expect((error as AssistantLoopError).partial).toMatchObject({ textSent: true, toolRounds: 1 });
+        // The text of the tool_use turn was held back, so nothing reached the page.
+        expect((error as AssistantLoopError).partial).toMatchObject({ textSent: false, toolRounds: 1 });
         expect((error as AssistantLoopError).partial.costMicroUsd).toBeGreaterThan(0);
         expect(errorCodeOf((error as AssistantLoopError).cause)).toBe('api_529');
+    });
+
+    test('text of a turn that ends in tool_use is never emitted; the final turn\'s text is', async () => {
+        const { promise, frames } = await run([
+            { content: [text('Adakhan is in branch 1, '), text('so service 51571512.'), toolUse('t1')], stop_reason: 'tool_use' },
+            { content: [text('Thinking aloud again'), toolUse('t2')], stop_reason: 'tool_use' },
+            { content: [text('Готово')], stop_reason: 'end_turn' },
+        ]);
+        const outcome = await promise;
+        expect(frames.filter((frame) => frame.event === 'delta')).toEqual([{ event: 'delta', data: { text: 'Готово' } }]);
+        expect(JSON.stringify(frames)).not.toMatch(/Adakhan|aloud/);
+        expect(outcome).toMatchObject({ textSent: true, toolRounds: 2 });
+    });
+
+    test('tool_result carries ok and the error code of a refused call only, never its hint or values', async () => {
+        const executeTool = jest.fn(async (name: string) => (name === 'propose_booking'
+            ? { content: JSON.stringify({ error: 'client_invalid', hint: 'SECRET hint Айгуль' }), isError: true }
+            : { content: JSON.stringify({ rows: ['SECRET'] }), isError: false }));
+        const { promise, frames } = await run([
+            { content: [toolUse('t1', 'find_clients', { query: 'Айгуль' }), toolUse('t2', 'propose_booking', {})], stop_reason: 'tool_use' },
+            { content: [text('Ответ')], stop_reason: 'end_turn' },
+        ], { executeTool });
+        await promise;
+        expect(frames.filter((frame) => frame.event === 'tool_result')).toEqual([
+            { event: 'tool_result', data: { name: 'find_clients', ok: true } },
+            { event: 'tool_result', data: { name: 'propose_booking', ok: false, error: 'client_invalid' } },
+        ]);
+        expect(JSON.stringify(frames)).not.toMatch(/SECRET|Айгуль/);
     });
 
     test('the abort signal reaches the SDK', async () => {

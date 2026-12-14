@@ -27,7 +27,7 @@ const { getBizContextForManagers } = jest.requireMock('@/lib/authBiz');
 const { getServiceClient } = jest.requireMock('@/lib/supabaseService');
 const { checkVerifiedPrincipalRateLimit } = jest.requireMock('@/lib/rateLimit');
 const { createAssistantClient } = jest.requireMock('@/lib/assistant/assistantClient');
-const { logError } = jest.requireMock('@/lib/log');
+const { logError, logWarn } = jest.requireMock('@/lib/log');
 
 const USAGE = '00000000-0000-4000-8000-0000000000aa';
 const rpc = jest.fn();
@@ -227,6 +227,8 @@ describe('POST /api/dashboard/assistant/chat', () => {
         expect(response.headers.get('cache-control')).toMatch(/no-cache/);
         expect(await events(response)).toEqual([
             { event: 'tool', data: { name: 'get_upcoming_load' } },
+            // Diagnostics: the refused call with its error code only (no values, no hint).
+            { event: 'tool_result', data: { name: 'get_upcoming_load', ok: false, error: 'invalid_input' } },
             { event: 'delta', data: { text: 'На неделе ' } },
             { event: 'delta', data: { text: '12 записей' } },
             { event: 'done', data: { used: 4, quota: 10 } },
@@ -243,6 +245,23 @@ describe('POST /api/dashboard/assistant/chat', () => {
         expect(request.messages.map((m) => m.role)).toEqual(['user', 'assistant', 'user', 'system']);
         expect(request.messages[3].content).toMatch(/2026-12-14/);
         expect(request.messages[3].content).toMatch(/Салон/);
+    });
+
+    test('text the model writes in a turn that ends in tool_use never reaches the page; the refusal is logged by key names', async () => {
+        replies([
+            { text: ['Adakhan is in branch 1, so service 51571512.'], tool: 'get_upcoming_load', input: { days: 0, branch_id: null } },
+            { text: ['Ответ'] },
+        ]);
+        const frames = await events(await chat());
+        expect(frames).toEqual([
+            { event: 'tool', data: { name: 'get_upcoming_load' } },
+            { event: 'tool_result', data: { name: 'get_upcoming_load', ok: false, error: 'invalid_input' } },
+            { event: 'delta', data: { text: 'Ответ' } },
+            { event: 'done', data: { used: 4, quota: 10 } },
+        ]);
+        expect(JSON.stringify(frames)).not.toMatch(/Adakhan|branch 1/);
+        // One server line per refusal: tool, code and the names of the filled keys, never the values.
+        expect(logWarn).toHaveBeenCalledWith('AssistantTools', 'refused get_upcoming_load invalid_input fields=days');
     });
 
     test('ASSISTANT_MODEL picks the model', async () => {
@@ -292,9 +311,10 @@ describe('POST /api/dashboard/assistant/chat', () => {
             jest.useRealTimers();
             const frames = await events(response);
             expect(frames[0]).toEqual({ event: 'tool', data: { name: 'get_upcoming_load' } });
-            expect(frames[1]).toEqual({ event: 'delta', data: { text: 'Частично' } });
-            expect(frames[2].event).toBe('delta');
-            expect(frames[3]).toEqual({ event: 'done', data: { used: 4, quota: 10 } });
+            expect(frames[1].event).toBe('tool_result');
+            expect(frames[2]).toEqual({ event: 'delta', data: { text: 'Частично' } });
+            expect(frames[3].event).toBe('delta');
+            expect(frames[4]).toEqual({ event: 'done', data: { used: 4, quota: 10 } });
             expect(settleCall()).toMatchObject({ p_status: 'answered', p_error_code: 'bounded', p_tool_rounds: 1 });
             expect(settleCall().p_cost_micro_usd).toBeGreaterThan(0);
         } finally {
@@ -395,7 +415,8 @@ describe('POST /api/dashboard/assistant/chat', () => {
                 { text: ['Подготовил черновик — нажмите «Записать».'] },
             ]);
             const frames = await events(await chat({ messages: [{ role: 'user', content: 'Запиши Айгуль на стрижку' }], locale: 'ru' }));
-            expect(frames.map((f) => f.event)).toEqual(['tool', 'draft', 'delta', 'done']);
+            expect(frames.map((f) => f.event)).toEqual(['tool', 'draft', 'tool_result', 'delta', 'done']);
+            expect(frames[2]).toEqual({ event: 'tool_result', data: { name: 'propose_booking', ok: true } });
             const draft = frames[1] as Extract<AssistantSseEvent, { event: 'draft' }>;
             expect(draft.data).toMatchObject({ draft_id: 'draft-1', expires_at: '2026-12-17T03:30:00Z', summary: {
                 client: { name: 'Айгуль', new: true }, staff_name: 'Азамат', branch_name: 'Центр', start_at: START, price_from: 800,

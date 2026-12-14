@@ -10,7 +10,7 @@ import { ASSISTANT_LIMITS } from '@/lib/assistant/assistantConfig';
 import { FEATURE_MIN_PLAN, type PlanAccess } from '@/lib/billing/planAccess';
 import { listDashboardBranches } from '@/lib/dashboardBranchesListService';
 import { loadDashboardStaffList } from '@/lib/dashboardStaffReadService';
-import { logError } from '@/lib/log';
+import { logError, logWarn } from '@/lib/log';
 import { lockedReportSections, readBusinessReports } from '@/lib/reports/reportsService';
 import type { ReportSection, ReportsLocale, ReportsResponse } from '@/lib/reports/reportsTypes';
 import { nullableArg, type DbRpcClient } from '@/lib/supabaseTypes';
@@ -154,8 +154,8 @@ export const ASSISTANT_TOOLS: BetaTool[] = [
         input_schema: {
             type: 'object',
             additionalProperties: false,
-            properties: { branch_id: { type: 'string', description: 'Optional: one branch id from list_branches_and_staff.' } },
-            required: [],
+            properties: { branch_id: { type: ['string', 'null'], description: 'One branch id from list_branches_and_staff, or null for all branches.' } },
+            required: ['branch_id'],
         },
     },
     {
@@ -171,20 +171,20 @@ export const ASSISTANT_TOOLS: BetaTool[] = [
             additionalProperties: false,
             properties: {
                 service_ids: { type: 'array', items: { type: 'string' }, description: '1 to 5 service ids from list_services, one branch.' },
-                staff_id: { type: 'string', description: 'Optional: one master id from list_branches_and_staff.' },
-                branch_id: { type: 'string', description: 'Optional: the branch of the services.' },
+                staff_id: { type: ['string', 'null'], description: 'One master id from list_branches_and_staff, or null for any master.' },
+                branch_id: { type: ['string', 'null'], description: 'The branch of the services, or null (taken from the services).' },
                 date_from: { type: 'string', description: 'First day, YYYY-MM-DD.' },
                 date_to: { type: 'string', description: 'Last day, YYYY-MM-DD, at most 14 days in all.' },
-                time_of_day: { type: 'string', enum: ['morning', 'afternoon', 'evening'], description: 'Optional part of the day.' },
+                time_of_day: { type: ['string', 'null'], enum: ['morning', 'afternoon', 'evening', null], description: 'Part of the day, or null for the whole day.' },
             },
-            required: ['service_ids', 'date_from', 'date_to'],
+            required: ['service_ids', 'staff_id', 'branch_id', 'date_from', 'date_to', 'time_of_day'],
         },
     },
     {
         name: 'propose_booking',
         description: 'Prepares a booking DRAFT and shows the user a card. It does NOT book: only the user\'s Book button on the '
-            + 'card creates the booking. Give client_ref from find_clients of this question, or new_client_name (name only; '
-            + 'the user types the phone on the card). start_at and staff_id must come from find_free_slots. At most 3 saved '
+            + 'card creates the booking. Fill exactly one of client_ref (a ref from find_clients of this question) and '
+            + 'new_client_name (the name of a client not found; the user types the phone on the card); the other is null. start_at and staff_id must come from find_free_slots. At most 3 saved '
             + 'drafts per question; a refused call saves nothing and does not count: fix the field the error names and call again.',
         strict: true,
         // Inputs are validated again below (zod), so a truncated streamed input is a tool error, never a call.
@@ -193,14 +193,14 @@ export const ASSISTANT_TOOLS: BetaTool[] = [
             type: 'object',
             additionalProperties: false,
             properties: {
-                client_ref: { type: 'string', description: 'An existing client: the ref from find_clients. Leave out for a new client.' },
-                new_client_name: { type: 'string', description: 'A client not found: the name the user said (e.g. "Aigul Bekova"), no phone. Leave out when client_ref is given.' },
+                client_ref: { type: ['string', 'null'], description: 'An existing client: the ref (c_...) from find_clients. null for a new client; never a name.' },
+                new_client_name: { type: ['string', 'null'], description: 'A new client not found by find_clients: the name the user said (e.g. "Aigul Bekova"), no phone. null when client_ref is given.' },
                 service_ids: { type: 'array', items: { type: 'string' }, description: '1 to 5 service ids, one branch.' },
                 staff_id: { type: 'string', description: 'The master, from find_free_slots.' },
                 branch_id: { type: 'string', description: 'The branch of the services.' },
                 start_at: { type: 'string', description: 'A start_at value from find_free_slots.' },
             },
-            required: ['service_ids', 'staff_id', 'branch_id', 'start_at'],
+            required: ['client_ref', 'new_client_name', 'service_ids', 'staff_id', 'branch_id', 'start_at'],
         },
     },
 ];
@@ -215,6 +215,8 @@ const ymd = z.string().regex(/^\d{4}-\d{2}-\d{2}$/).refine((value) => {
     return !Number.isNaN(date.getTime()) && date.toISOString().slice(0, 10) === value;
 });
 const uuid = z.string().uuid();
+/** A key the strict schema requires as "value or null": null (or a missing key) reaches the engine as undefined. */
+const orNull = <T extends z.ZodType>(schema: T) => schema.nullish().transform((value) => value ?? undefined);
 
 const INPUTS = {
     get_report: z.object({
@@ -231,18 +233,19 @@ const INPUTS = {
         limit: z.number().int().min(1).max(ROWS),
     }).strict(),
     find_clients: z.object({ query: z.string().max(200) }).strict(),
-    list_services: z.object({ branch_id: uuid.optional() }).strict(),
+    list_services: z.object({ branch_id: orNull(uuid) }).strict(),
     find_free_slots: z.object({
         service_ids: z.array(uuid).min(1).max(MAX_SERVICES_PER_BOOKING),
-        staff_id: uuid.optional(),
-        branch_id: uuid.optional(),
+        staff_id: orNull(uuid),
+        branch_id: orNull(uuid),
         date_from: ymd,
         date_to: ymd,
-        time_of_day: z.enum(['morning', 'afternoon', 'evening']).optional(),
+        time_of_day: orNull(z.enum(['morning', 'afternoon', 'evening'])),
     }).strict(),
     propose_booking: z.object({
-        client_ref: z.string().regex(/^c_[0-9a-f]{10}$/).optional(),
-        new_client_name: z.string().max(200).optional(),
+        // Not a pattern here: a name sent in client_ref is resolved by the engine (proposeBooking), not refused.
+        client_ref: orNull(z.string().max(200)),
+        new_client_name: orNull(z.string().max(200)),
         service_ids: z.array(uuid).min(1).max(MAX_SERVICES_PER_BOOKING),
         staff_id: uuid,
         branch_id: uuid,
@@ -518,11 +521,42 @@ function invalidInput(error: z.ZodError): ToolResult {
     return fail('invalid_input', `Fix and call again: ${issues.join('; ')}${more}.`);
 }
 
+/** The error code of a refused tool result ("tool_failed" when it cannot be read); null for a successful one. */
+export function toolErrorCode(result: ToolResult): string | null {
+    if (!result.isError) return null;
+    try {
+        const code = (JSON.parse(result.content) as { error?: unknown }).error;
+        return typeof code === 'string' && /^[a-z_]{1,40}$/.test(code) ? code : 'tool_failed';
+    } catch {
+        return 'tool_failed';
+    }
+}
+
+/** Names of the keys the model filled (not null, not blank): the diagnostics never carry values. */
+function presentKeys(input: unknown): string {
+    if (!input || typeof input !== 'object' || Array.isArray(input)) return '-';
+    const keys = Object.entries(input as Record<string, unknown>)
+        .filter(([, value]) => value !== null && value !== undefined && !(typeof value === 'string' && value.trim() === ''))
+        .map(([key]) => (/^[a-z_]{1,40}$/.test(key) ? key : '?'));
+    return keys.length > 0 ? keys.slice(0, 10).join(',') : '-';
+}
+
 /**
  * Runs one tool call of the model. Unknown names and inputs that fail the schema are tool errors the model can read;
- * nothing here throws (a thrown error is logged and becomes a tool error).
+ * nothing here throws (a thrown error is logged and becomes a tool error). Every refusal leaves one server log line
+ * with the tool, the error code and the names of the filled keys (never values): docs/api/BUSINESS_WORKFLOWS.md.
  */
 export async function executeAssistantTool(ctx: ToolContext, name: string, input: unknown): Promise<ToolResult> {
+    const result = await runAssistantTool(ctx, name, input);
+    const code = toolErrorCode(result);
+    if (code) {
+        const tool = isAssistantToolName(name) ? name : 'unknown';
+        logWarn('AssistantTools', `refused ${tool} ${code} fields=${presentKeys(input)}`);
+    }
+    return result;
+}
+
+async function runAssistantTool(ctx: ToolContext, name: string, input: unknown): Promise<ToolResult> {
     if (!isAssistantToolName(name)) return fail('unknown_tool', 'Use one of the listed tools.');
     const schema = INPUTS[name];
     const parsed = schema.safeParse(withoutEmptyOptionals(schema, input ?? {}));
