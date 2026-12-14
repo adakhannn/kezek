@@ -5,6 +5,6 @@ export const dynamic = 'force-dynamic';
 export const runtime = 'nodejs';
 
 /** The monthly question counter of «Помощник» (docs/assistant/ASSISTANT.md). */
-export async function GET() {
-    return withErrorHandler('AssistantQuota', async () => runAssistantQuotaHttp());
+export async function GET(req: Request) {
+    return withErrorHandler('AssistantQuota', async () => runAssistantQuotaHttp(req));
 }

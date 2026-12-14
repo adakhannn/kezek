@@ -8,8 +8,8 @@ export const dynamic = 'force-dynamic';
 export const runtime = 'nodejs';
 
 /** «Чат-запись для клиентов» in the business settings: the toggle and this month's counter (docs/assistant/ASSISTANT.md §v3). */
-export async function GET() {
-    return withErrorHandler('ClientAssistantSettings', async () => runClientAssistantSettingsReadHttp());
+export async function GET(req: Request) {
+    return withErrorHandler('ClientAssistantSettings', async () => runClientAssistantSettingsReadHttp(req));
 }
 
 export async function POST(req: Request) {

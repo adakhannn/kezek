@@ -118,6 +118,26 @@ test('slot taken on confirm: the card says so', async () => {
     expect(await screen.findByText('Это время уже заняли. Попросите чат подобрать другое.')).toBeTruthy();
 });
 
+test('«Записаться» twice sends one confirm; draft_busy keeps the card confirming and asks again', async () => {
+    fetchMock.mockResolvedValueOnce(json(200, { ok: true, enabled: true, viewer: VIEWER }));
+    window.sessionStorage.setItem(`kezek.clientChat.${VIEWER}.test-2`, JSON.stringify([
+        { role: 'user', content: 'Хочу завтра' },
+        { role: 'assistant', content: 'Вот', drafts: [{ id: 'd3', expires_at: new Date(Date.now() + 600_000).toISOString(), summary: SUMMARY, status: 'proposed' }] },
+    ]));
+    render(<ClientBookingChat slug="test-2" signedIn />);
+    fireEvent.click(await screen.findByTestId('client-chat-open'));
+    fetchMock.mockResolvedValueOnce(json(409, { ok: false, error: 'client_assistant_draft_busy', message: 'Запись уже оформляется' }));
+    fetchMock.mockResolvedValueOnce(json(200, { ok: true, booking_id: 'b-3', already_confirmed: true }));
+    const book = await screen.findByTestId('client-chat-draft-book');
+    fireEvent.click(book);
+    fireEvent.click(book);
+    expect(fetchMock.mock.calls.filter(([url]) => String(url).endsWith('/drafts/d3/confirm'))).toHaveLength(1);
+    expect(screen.getByTestId('client-chat-draft-book').textContent).toContain('Записываем');
+    expect(screen.queryByText('Запись уже оформляется')).toBeNull();
+    expect((await screen.findByTestId('client-chat-draft-booked', undefined, { timeout: 4000 })).textContent).toContain('Вы записаны');
+    expect(fetchMock.mock.calls.filter(([url]) => String(url).endsWith('/drafts/d3/confirm'))).toHaveLength(2);
+});
+
 test('history is kept per person: another viewer\'s history is removed and never shown', async () => {
     window.sessionStorage.setItem(`kezek.clientChat.${OTHER}.test-2`, JSON.stringify([{ role: 'user', content: 'Чужой вопрос' }]));
     window.sessionStorage.setItem(`kezek.clientChat.${VIEWER}.other-salon`, JSON.stringify([{ role: 'user', content: 'Свой вопрос' }]));

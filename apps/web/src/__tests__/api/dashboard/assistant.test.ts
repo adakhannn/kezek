@@ -85,6 +85,8 @@ const chat = (body: unknown = { messages: [{ role: 'user', content: 'Сколь�
         method: 'POST', headers: { 'content-type': 'application/json' }, body: typeof body === 'string' ? body : JSON.stringify(body), signal,
     }));
 
+const quotaRequest = (headers: Record<string, string> = {}) => new Request('http://localhost/api/dashboard/assistant/quota', { headers });
+
 async function events(response: Response): Promise<AssistantSseEvent[]> {
     return parseSseFrames(await response.text()).frames;
 }
@@ -114,7 +116,7 @@ afterAll(() => { process.env = ENV; });
 
 describe('GET /api/dashboard/assistant/quota', () => {
     test('the counter of the business', async () => {
-        const response = await quotaGET();
+        const response = await quotaGET(quotaRequest());
         expect(response.status).toBe(200);
         expect(await response.json()).toEqual({ ok: true, enabled: true, used: 3, quota: 10, plan_code: 'start', resets_at: '2026-12-31T18:00:00+00:00', exhausted_reason: null });
         expect(rpc).toHaveBeenCalledWith('assistant_quota', { p_biz: 'biz-1', p_actor: 'user-1' });
@@ -122,27 +124,27 @@ describe('GET /api/dashboard/assistant/quota', () => {
 
     test('switched off in the deployment: enabled false, no RPC', async () => {
         process.env.ASSISTANT_ENABLED = 'false';
-        expect(await (await quotaGET()).json()).toMatchObject({ ok: true, enabled: false });
+        expect(await (await quotaGET(quotaRequest())).json()).toMatchObject({ ok: true, enabled: false });
         delete process.env.ASSISTANT_ENABLED;
         process.env.ANTHROPIC_API_KEY = '';
-        expect(await (await quotaGET()).json()).toMatchObject({ enabled: false });
+        expect(await (await quotaGET(quotaRequest())).json()).toMatchObject({ enabled: false });
         expect(rpc).not.toHaveBeenCalled();
     });
 
     test('401 / 403 / 503 of the manager context', async () => {
         getBizContextForManagers.mockRejectedValueOnce(new BizAccessError('NOT_AUTHENTICATED'));
-        expect((await quotaGET()).status).toBe(401);
+        expect((await quotaGET(quotaRequest())).status).toBe(401);
         getBizContextForManagers.mockRejectedValueOnce(new BizAccessError('NO_BIZ_ACCESS'));
-        expect((await quotaGET()).status).toBe(403);
+        expect((await quotaGET(quotaRequest())).status).toBe(403);
         getBizContextForManagers.mockRejectedValueOnce(new BizAccessError('SERVICE_UNAVAILABLE'));
-        expect((await quotaGET()).status).toBe(503);
+        expect((await quotaGET(quotaRequest())).status).toBe(503);
     });
 
     test('SQL refuses the role: 403; SQL down: 503', async () => {
         rpcAnswers({ assistant_quota: { error: { message: 'ASSISTANT_FORBIDDEN' } } });
-        expect((await quotaGET()).status).toBe(403);
+        expect((await quotaGET(quotaRequest())).status).toBe(403);
         rpcAnswers({ assistant_quota: { error: { message: 'timeout' } } });
-        expect((await quotaGET()).status).toBe(503);
+        expect((await quotaGET(quotaRequest())).status).toBe(503);
     });
 });
 
@@ -436,5 +438,51 @@ describe('POST /api/dashboard/assistant/chat', () => {
         expect(isProviderCreditExhausted({ status: 400, error: { error: { type: 'invalid_request_error', message: 'messages: bad role' } } })).toBe(false);
         expect(isProviderCreditExhausted({ status: 500, message: 'Your credit balance is too low' })).toBe(false);
         expect(isProviderCreditExhausted(null)).toBe(false);
+    });
+});
+
+describe('X-Kezek-Biz-Id: the business on screen', () => {
+    const SCREEN = '11111111-1111-4111-8111-111111111111';
+    const OTHER = '22222222-2222-4222-8222-222222222222';
+    const chatWith = (bizHeader: string) => chatPOST(new Request('http://localhost/api/dashboard/assistant/chat', {
+        method: 'POST',
+        headers: { 'content-type': 'application/json', 'x-kezek-biz-id': bizHeader },
+        body: JSON.stringify({ messages: [{ role: 'user', content: 'Сколько записей?' }], locale: 'ru' }),
+    }));
+
+    beforeEach(() => {
+        getBizContextForManagers.mockResolvedValue({
+            supabase: {}, userId: 'user-1', bizId: SCREEN, business: { id: SCREEN, name: 'Салон', tz: 'Asia/Bishkek' },
+        });
+    });
+
+    test('another current business: 409 business_mismatch before the rate limit, the reserve and the model', async () => {
+        const response = await chatWith(OTHER);
+        expect(response.status).toBe(409);
+        expect(await response.json()).toMatchObject({ ok: false, error: 'business_mismatch', message: 'Открыт другой бизнес. Обновите экран и повторите.' });
+        expect(checkVerifiedPrincipalRateLimit).not.toHaveBeenCalled();
+        expect(rpc).not.toHaveBeenCalled();
+        expect(stream).not.toHaveBeenCalled();
+    });
+
+    test('a header that is not a uuid is a mismatch too', async () => {
+        expect((await chatWith('biz-1')).status).toBe(409);
+        expect((await quotaGET(quotaRequest({ 'x-kezek-biz-id': 'not-a-uuid' }))).status).toBe(409);
+        expect(rpc).not.toHaveBeenCalled();
+    });
+
+    test('the same business (any letter case) or no header: answered as before', async () => {
+        const response = await chatWith(SCREEN.toUpperCase());
+        expect(response.status).toBe(200);
+        expect((await events(response)).map((f) => f.event)).toContain('done');
+        expect((await quotaGET(quotaRequest({ 'x-kezek-biz-id': SCREEN }))).status).toBe(200);
+        expect((await quotaGET(quotaRequest())).status).toBe(200);
+    });
+
+    test('quota: another business is 409 without the quota RPC', async () => {
+        const response = await quotaGET(quotaRequest({ 'x-kezek-biz-id': OTHER }));
+        expect(response.status).toBe(409);
+        expect(await response.json()).toMatchObject({ error: 'business_mismatch' });
+        expect(rpc).not.toHaveBeenCalled();
     });
 });

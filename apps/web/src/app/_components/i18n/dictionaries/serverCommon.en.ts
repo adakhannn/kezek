@@ -31,4 +31,5 @@ export const serverCommonEn = {
     'server.common.rankingPeriodNotFinished': 'The period has not ended yet',
     'server.common.rankingConsentInvalid': 'Send optIn: true or false',
     'server.common.branchCityInvalid': 'Unknown city: use osh, bishkek, other or null',
+    'server.common.businessMismatch': 'Another business is open. Refresh the screen and try again.',
 } as const;

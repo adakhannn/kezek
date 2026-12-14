@@ -33,6 +33,8 @@ export function AssistantDraftCard(props: {
     onCancel: (draft: DraftCardState) => void;
     onAskOther: (draft: DraftCardState) => void;
     onOpenBooking: (bookingId: string) => void;
+    /** The business the booking goes to: named on the card, so «Записать» is never pressed for the wrong one. */
+    bizName?: string | null;
     now?: () => number;
 }) {
     const { t, locale } = useLanguage();
@@ -73,6 +75,9 @@ export function AssistantDraftCard(props: {
     return (
         <View style={styles.card} testID="assistant-draft" accessibilityLabel={t('assistant.draft.title')}>
             <Text style={styles.caption}>{t('assistant.draft.title')}</Text>
+            {props.bizName ? (
+                <Text style={styles.caption} testID="assistant-draft-business">{t('assistant.draft.business', { name: props.bizName })}</Text>
+            ) : null}
             <Text style={styles.summary} testID="assistant-draft-summary">{formatDraftSummary(draft.summary, locale, t)}</Text>
 
             {open && isNew ? (

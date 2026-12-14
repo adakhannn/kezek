@@ -10,6 +10,7 @@ import {
 } from '@/lib/assistant/assistantDraftService';
 import { serverAssistantRu as M } from '@/lib/assistant/assistantMessages';
 import { readAssistantQuota } from '@/lib/assistant/assistantQuotaService';
+import { businessMismatchResponse } from '@/lib/assistant/requestedBusiness';
 import { getBizContextForManagers } from '@/lib/authBiz';
 import { BizAccessError } from '@/lib/authDiagnostics';
 import type { BookingRequestSupabasePort } from '@/lib/bookingRequestService';
@@ -43,6 +44,8 @@ async function resolveScope(req: Request, context: unknown): Promise<Scope | Nex
         }
         throw error;
     }
+    const mismatch = businessMismatchResponse(req, manager.bizId);
+    if (mismatch) return mismatch;
     const draftId = await getRouteParam(context, 'id');
     if (!draftId || !UUID.test(draftId)) return createErrorResponse('assistant_draft_not_found', M['server.assistant.draft.notFound'], undefined, 404);
     const limit = await checkVerifiedPrincipalRateLimit(req, ASSISTANT_DRAFTS_ROUTE, { userId: manager.userId, bizId: manager.bizId }, DRAFT_LIMIT);

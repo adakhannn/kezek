@@ -20,6 +20,7 @@ import {
     type RefusalReason,
 } from '@/lib/assistant/clientAssistantQuotaService';
 import { CLIENT_ASSISTANT_TOOLS, executeClientTool, type ClientToolContext } from '@/lib/assistant/clientAssistantTools';
+import { businessMismatchResponse } from '@/lib/assistant/requestedBusiness';
 import { getBizContextForManagers } from '@/lib/authBiz';
 import { BizAccessError } from '@/lib/authDiagnostics';
 import { logError } from '@/lib/log';
@@ -466,7 +467,7 @@ export async function runClientDraftCancelHttp(req: Request, context: unknown): 
 type OwnerScope = { bizId: string; userId: string; admin: ReturnType<typeof getServiceClient> };
 
 /** The settings page's permission: the business owner or a platform admin (as /api/dashboard/contact-settings). */
-async function resolveOwner(): Promise<OwnerScope | NextResponse> {
+async function resolveOwner(req?: Request): Promise<OwnerScope | NextResponse> {
     let manager: Awaited<ReturnType<typeof getBizContextForManagers>>;
     try {
         manager = await getBizContextForManagers();
@@ -478,6 +479,8 @@ async function resolveOwner(): Promise<OwnerScope | NextResponse> {
         }
         throw error;
     }
+    const mismatch = businessMismatchResponse(req, manager.bizId);
+    if (mismatch) return mismatch;
     const admin = getServiceClient();
     let allowed: boolean;
     try {
@@ -503,8 +506,8 @@ function settingsResponse(result: Awaited<ReturnType<typeof readClientAssistantS
 }
 
 /** GET /api/dashboard/client-assistant → {deployment_enabled, enabled, available, used, quota, plan_code, resets_at, exhausted_reason} */
-export async function runClientAssistantSettingsReadHttp(): Promise<NextResponse> {
-    const scope = await resolveOwner();
+export async function runClientAssistantSettingsReadHttp(req?: Request): Promise<NextResponse> {
+    const scope = await resolveOwner(req);
     if (isResponse(scope)) return scope;
     return settingsResponse(await readClientAssistantSettings(scope.admin, scope.bizId, scope.userId));
 }
@@ -513,7 +516,7 @@ const toggleSchema = z.object({ enabled: z.boolean() }).strict();
 
 /** POST /api/dashboard/client-assistant {enabled} → the same body as GET. */
 export async function runClientAssistantSettingsWriteHttp(req: Request): Promise<NextResponse> {
-    const scope = await resolveOwner();
+    const scope = await resolveOwner(req);
     if (isResponse(scope)) return scope;
     const parsed = toggleSchema.safeParse(await req.json().catch(() => undefined));
     if (!parsed.success) return createErrorResponse('validation', M['server.clientAssistant.settings.invalid'], undefined, 400);

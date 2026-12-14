@@ -13,7 +13,8 @@ import { useLanguage } from '../../../i18n';
 import { apiRequest } from '../../../lib/api';
 import { formatDayMonth } from '../../../lib/assistant/draftFormat';
 import { getApiErrorStatus } from '../../../lib/errors';
-import { ensureCurrentBusiness } from '../currentBusiness';
+import { bizHeaders, isBusinessMismatch } from '../assistant/assistantApi';
+import { ensureCurrentBusiness, resetCurrentBusiness } from '../currentBusiness';
 
 /**
  * «Чат-запись для клиентов» (businesses.client_assistant_enabled, docs/assistant/ASSISTANT.md §v3), the website's
@@ -21,6 +22,8 @@ import { ensureCurrentBusiness } from '../currentBusiness';
  * this month's messages against the tariff. GET/POST /api/dashboard/client-assistant act on the current business;
  * owner or platform admin, as the website (the server answers 403 to anyone else).
  * Nothing is drawn while it loads or when the server does not have it (404): the other settings never wait for it.
+ * Both calls name the business on screen (`X-Kezek-Biz-Id`): if the website made another business current meanwhile the
+ * server answers 409 business_mismatch and changes nothing; the cached choice is dropped so «Повторить» sends it again.
  */
 export type ClientAssistantSettings = {
     deployment_enabled: boolean;
@@ -36,16 +39,27 @@ type Answer = ClientAssistantSettings & { ok?: boolean; message?: string };
 
 export const clientAssistantSettingsKey = (bizId: string) => ['manage', bizId, 'client-assistant'] as const;
 
-async function readSettings(bizId: string): Promise<ClientAssistantSettings> {
+/** Another business became current: forget the cached choice, so the next call makes this one current again. */
+async function onBusiness<T>(bizId: string, call: () => Promise<T>): Promise<T> {
     await ensureCurrentBusiness(bizId);
-    const json = await apiRequest<Answer>('/api/dashboard/client-assistant');
+    try {
+        return await call();
+    } catch (error) {
+        if (isBusinessMismatch(error)) resetCurrentBusiness();
+        throw error;
+    }
+}
+
+async function readSettings(bizId: string): Promise<ClientAssistantSettings> {
+    const json = await onBusiness(bizId, () => apiRequest<Answer>('/api/dashboard/client-assistant', { headers: bizHeaders(bizId) }));
     if (!json?.ok) throw new Error('Client chat settings were not read');
     return json;
 }
 
 async function saveSettings(bizId: string, enabled: boolean): Promise<ClientAssistantSettings> {
-    await ensureCurrentBusiness(bizId);
-    const json = await apiRequest<Answer>('/api/dashboard/client-assistant', { method: 'POST', body: JSON.stringify({ enabled }) });
+    const json = await onBusiness(bizId, () => apiRequest<Answer>('/api/dashboard/client-assistant', {
+        method: 'POST', body: JSON.stringify({ enabled }), headers: bizHeaders(bizId),
+    }));
     if (!json?.ok) throw new Error('Client chat settings were not saved');
     return json;
 }
@@ -94,7 +108,7 @@ export function ClientAssistantSettingsSection({ bizId, tz }: { bizId: string; t
             {!settings ? (
                 <FeedbackBanner
                     variant="danger"
-                    message={t('clientChat.settings.loadError')}
+                    message={isBusinessMismatch(query.error) ? t('assistant.error.businessMismatch') : t('clientChat.settings.loadError')}
                     compact
                     action={<Button title={t('clientChat.retry')} onPress={() => void query.refetch()} variant="ghost" size="sm" testID="settings-client-assistant-retry" />}
                 />

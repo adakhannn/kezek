@@ -14,6 +14,7 @@ import { assistantContextMessage } from '@/lib/assistant/assistantPrompt';
 import { readAssistantQuota, reserveAssistantQuestion, settleAssistantQuestion } from '@/lib/assistant/assistantQuotaService';
 import { sseFrame, type AssistantSseEvent } from '@/lib/assistant/assistantSse';
 import { assistantToolsFor, executeAssistantTool, type ToolContext } from '@/lib/assistant/assistantTools';
+import { businessMismatchResponse } from '@/lib/assistant/requestedBusiness';
 import { getBizContextForManagers } from '@/lib/authBiz';
 import { BizAccessError } from '@/lib/authDiagnostics';
 import { readPlanAccess } from '@/lib/billing/planAccess';
@@ -48,7 +49,7 @@ type Context = { manager: ManagerContext; admin: ReturnType<typeof getServiceCli
 
 const isResponse = (value: unknown): value is NextResponse => value instanceof Response;
 
-async function resolveContext(): Promise<Context | NextResponse> {
+async function resolveContext(req?: Request): Promise<Context | NextResponse> {
     let manager: ManagerContext;
     try {
         manager = await getBizContextForManagers();
@@ -60,14 +61,16 @@ async function resolveContext(): Promise<Context | NextResponse> {
         }
         throw error;
     }
+    const mismatch = businessMismatchResponse(req, manager.bizId);
+    if (mismatch) return mismatch;
     return { manager, admin: getServiceClient() };
 }
 
 const unavailable = () => featureDisabledResponse(M['server.assistant.unavailable'], 'assistant_unavailable');
 
 /** GET /api/dashboard/assistant/quota */
-export async function runAssistantQuotaHttp(): Promise<NextResponse> {
-    const ctx = await resolveContext();
+export async function runAssistantQuotaHttp(req?: Request): Promise<NextResponse> {
+    const ctx = await resolveContext(req);
     if (isResponse(ctx)) return ctx;
     if (!assistantEnabled()) {
         return createSuccessResponse(undefined, { enabled: false, used: 0, quota: 0, plan_code: null, resets_at: null, exhausted_reason: null });
@@ -177,7 +180,7 @@ function keepAliveUntil(done: Promise<unknown>) {
 /** POST /api/dashboard/assistant/chat */
 export async function runAssistantChatHttp(req: Request): Promise<Response> {
     if (!assistantEnabled()) return unavailable();
-    const ctx = await resolveContext();
+    const ctx = await resolveContext(req);
     if (isResponse(ctx)) return ctx;
     const { bizId, userId } = ctx.manager;
 

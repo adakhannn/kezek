@@ -18,7 +18,13 @@ import { parseSseFrames, type AssistantSseEvent } from './sse';
  *   http    — a JSON answer instead (4xx/5xx before the stream: quota, limits, auth), with its status and body;
  *   network — no answer (offline, DNS, the connection dropped before any status);
  *   aborted — the caller's signal stopped it.
+ *
+ * Idle watchdog: when no byte arrives for `idleMs` (90 s; every progress event restarts it) the request is aborted and
+ * the result is `stream` with `finished: false`, so a hung connection ends as «interrupted» instead of a spinner
+ * forever. Once the result is settled (or the signal aborted) no further frame reaches `onFrame`.
  */
+export const SSE_IDLE_MS = 90_000;
+
 export type SseResult =
     | { kind: 'stream'; finished: boolean }
     | { kind: 'http'; status: number; body: SseErrorBody | null }
@@ -38,6 +44,8 @@ export type SseRequest = {
     headers?: Record<string, string>;
     onFrame: (frame: AssistantSseEvent) => void;
     signal?: AbortSignal;
+    /** The idle watchdog (tests shorten it). */
+    idleMs?: number;
 };
 
 async function bearerToken(): Promise<string | null> {
@@ -71,12 +79,26 @@ export async function postSse(request: SseRequest): Promise<SseResult> {
         let finished = false;
         let settled = false;
         let isStream: boolean | null = null;
+        let idleTimer: ReturnType<typeof setTimeout> | null = null;
 
         const settle = (result: SseResult) => {
             if (settled) return;
             settled = true;
+            if (idleTimer) clearTimeout(idleTimer);
+            idleTimer = null;
             request.signal?.removeEventListener('abort', onAbort);
             resolve(result);
+        };
+        /** (Re)starts the idle watchdog: no byte for idleMs → abort, and the answer counts as cut off. */
+        const touch = () => {
+            if (settled) return;
+            if (idleTimer) clearTimeout(idleTimer);
+            idleTimer = setTimeout(() => {
+                if (settled) return;
+                if (streamAnswer()) drain(true);
+                settle({ kind: 'stream', finished: false });
+                xhr.abort();
+            }, request.idleMs ?? SSE_IDLE_MS);
         };
         const onAbort = () => {
             xhr.abort();
@@ -93,7 +115,7 @@ export async function postSse(request: SseRequest): Promise<SseResult> {
         };
 
         const drain = (flush: boolean) => {
-            if (!streamAnswer()) return;
+            if (settled || !streamAnswer()) return;
             const text = xhr.responseText ?? '';
             if (text.length > seen) {
                 buffer += text.slice(seen);
@@ -103,13 +125,19 @@ export async function postSse(request: SseRequest): Promise<SseResult> {
             const parsed = parseSseFrames(buffer);
             buffer = parsed.rest;
             for (const frame of parsed.frames) {
+                // Stopped meanwhile (the person pressed «Остановить», the screen closed): nothing more is shown.
+                if (request.signal?.aborted) return;
                 if (frame.event === 'done' || frame.event === 'error') finished = true;
                 request.onFrame(frame);
             }
         };
 
-        xhr.onprogress = () => drain(false);
+        xhr.onprogress = () => {
+            touch();
+            drain(false);
+        };
         xhr.onreadystatechange = () => {
+            if (xhr.readyState >= 2 && xhr.readyState < 4) touch();
             if (xhr.readyState === 3) drain(false);
         };
         xhr.onload = () => {
@@ -143,5 +171,6 @@ export async function postSse(request: SseRequest): Promise<SseResult> {
         });
         for (const [name, value] of Object.entries(headers)) xhr.setRequestHeader(name, value);
         xhr.send(JSON.stringify(request.body));
+        touch();
     });
 }

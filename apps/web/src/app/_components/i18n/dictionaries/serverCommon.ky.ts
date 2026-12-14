@@ -31,4 +31,5 @@ export const serverCommonKy = {
     'server.common.rankingPeriodNotFinished': 'Мезгил али бүткөн жок',
     'server.common.rankingConsentInvalid': 'optIn: true же false деп көрсөтүңүз',
     'server.common.branchCityInvalid': 'Белгисиз шаар: osh, bishkek, other же null гана болот',
+    'server.common.businessMismatch': 'Башка бизнес ачык. Экранды жаңыртып, кайра аракет кылыңыз.',
 } as const;

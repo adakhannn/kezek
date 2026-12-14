@@ -281,3 +281,30 @@ describe('helpers', () => {
         });
     });
 });
+
+describe('X-Kezek-Biz-Id: the business on screen', () => {
+    const OTHER = '22222222-2222-4222-8222-222222222222';
+    const post = (action: 'confirm' | 'cancel', biz: string) => {
+        const req = new Request(`http://localhost/api/dashboard/assistant/drafts/${DRAFT}/${action}`, {
+            method: 'POST', headers: { 'content-type': 'application/json', 'x-kezek-biz-id': biz }, body: '{}',
+        });
+        const context = { params: Promise.resolve({ id: DRAFT }) };
+        return action === 'confirm' ? confirmPOST(req, context) : cancelPOST(req, context);
+    };
+
+    test('another business: 409 business_mismatch, the draft is not touched', async () => {
+        for (const action of ['confirm', 'cancel'] as const) {
+            const response = await post(action, OTHER);
+            expect(response.status).toBe(409);
+            expect(await response.json()).toMatchObject({ ok: false, error: 'business_mismatch' });
+        }
+        expect(rpc).not.toHaveBeenCalled();
+        expect(checkVerifiedPrincipalRateLimit).not.toHaveBeenCalled();
+    });
+
+    test('the same business: confirmed as before', async () => {
+        const response = await post('confirm', BIZ);
+        expect(response.status).toBe(200);
+        expect(await response.json()).toMatchObject({ ok: true, booking_id: BOOKING });
+    });
+});

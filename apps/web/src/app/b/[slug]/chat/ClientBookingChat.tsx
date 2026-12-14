@@ -23,6 +23,10 @@ import { FUNNEL_SESSION_HEADER, getSessionId } from '@/lib/funnelEvents';
 
 type Translate = (key: string, fallback?: string) => string;
 type DraftStatus = 'proposed' | 'confirming' | 'confirmed' | 'slot_taken' | 'expired' | 'cancelled' | 'error';
+
+/** A draft another request is booking (409 client_assistant_draft_busy): asked again this many times, this far apart. */
+const DRAFT_BUSY_RETRIES = 3;
+const DRAFT_BUSY_RETRY_MS = 1500;
 export type ClientDraftCard = { id: string; expires_at: string; summary: DraftSummary; status: DraftStatus; bookingId?: string | null; error?: string | null };
 type ChatMessage = { role: 'user' | 'assistant'; content: string; drafts?: ClientDraftCard[] };
 type Failure = { message: string; question: string; unavailable: boolean };
@@ -188,7 +192,16 @@ export function ClientBookingChat({ slug, signedIn }: { slug: string; signedIn: 
         endRef.current?.scrollIntoView?.({ block: 'end' });
     }, [messages, open, slug, viewer]);
 
-    useEffect(() => () => abortRef.current?.abort(), []);
+    /** The draft_busy pauses still waiting: cleared when the chat goes away, so no timer outlives the page. */
+    const waitsRef = useRef(new Set<ReturnType<typeof setTimeout>>());
+    useEffect(() => {
+        const waits = waitsRef.current;
+        return () => {
+            abortRef.current?.abort();
+            waits.forEach(clearTimeout);
+            waits.clear();
+        };
+    }, []);
 
     const send = useCallback(async (raw: string) => {
         const text = raw.trim().slice(0, CLIENT_ASSISTANT_LIMITS.maxMessageChars);
@@ -278,27 +291,49 @@ export function ClientBookingChat({ slug, signedIn }: { slug: string; signedIn: 
             : message)));
     }, []);
 
+    /** Drafts with a «Записаться» request in flight: a second tap (or a fast double click) sends nothing. */
+    const confirmingRef = useRef(new Set<string>());
+
     const confirmDraft = useCallback(async (draft: ClientDraftCard) => {
+        if (confirmingRef.current.has(draft.id)) return;
+        confirmingRef.current.add(draft.id);
         updateDraft(draft.id, { status: 'confirming', error: null });
         try {
             let session = '';
             try { session = getSessionId(); } catch { /* no funnel session */ }
-            const response = await fetch(`${base}/drafts/${draft.id}/confirm`, {
-                method: 'POST',
-                headers: session ? { [FUNNEL_SESSION_HEADER]: session } : {},
-            });
-            const json = (await response.json().catch(() => null)) as { booking_id?: string; error?: string; message?: string } | null;
-            if (response.ok && json?.booking_id) {
-                updateDraft(draft.id, { status: 'confirmed', bookingId: json.booking_id });
+            for (let attempt = 0; ; attempt += 1) {
+                const response = await fetch(`${base}/drafts/${draft.id}/confirm`, {
+                    method: 'POST',
+                    headers: session ? { [FUNNEL_SESSION_HEADER]: session } : {},
+                });
+                const json = (await response.json().catch(() => null)) as { booking_id?: string; error?: string; message?: string } | null;
+                if (response.ok && json?.booking_id) {
+                    updateDraft(draft.id, { status: 'confirmed', bookingId: json.booking_id });
+                    return;
+                }
+                const code = json?.error;
+                // Another request (an earlier tap, another tab) is booking this draft right now: still confirming. A
+                // repeated confirm answers the same booking, so ask again shortly instead of showing an error.
+                if (code === 'client_assistant_draft_busy' && attempt < DRAFT_BUSY_RETRIES) {
+                    await new Promise<void>((resolve) => {
+                        const timer = setTimeout(() => {
+                            waitsRef.current.delete(timer);
+                            resolve();
+                        }, DRAFT_BUSY_RETRY_MS);
+                        waitsRef.current.add(timer);
+                    });
+                    continue;
+                }
+                if (code === 'client_assistant_slot_taken') updateDraft(draft.id, { status: 'slot_taken' });
+                else if (code === 'client_assistant_draft_expired' || code === 'client_assistant_draft_not_found') updateDraft(draft.id, { status: 'expired' });
+                else if (code === 'client_assistant_draft_cancelled') updateDraft(draft.id, { status: 'cancelled' });
+                else updateDraft(draft.id, { status: 'error', error: json?.message || null });
                 return;
             }
-            const code = json?.error;
-            if (code === 'client_assistant_slot_taken') updateDraft(draft.id, { status: 'slot_taken' });
-            else if (code === 'client_assistant_draft_expired' || code === 'client_assistant_draft_not_found') updateDraft(draft.id, { status: 'expired' });
-            else if (code === 'client_assistant_draft_cancelled') updateDraft(draft.id, { status: 'cancelled' });
-            else updateDraft(draft.id, { status: 'error', error: json?.message || null });
         } catch {
             updateDraft(draft.id, { status: 'error', error: null });
+        } finally {
+            confirmingRef.current.delete(draft.id);
         }
     }, [base, updateDraft]);
 

@@ -29,3 +29,12 @@ export function ensureCurrentBusiness(bizId: string): Promise<void> {
 export function resetCurrentBusiness(): void {
     pending.clear();
 }
+
+/**
+ * Sends the choice again, past the cache: before a step that acts on the business (a «Помощник» question, «Записать»),
+ * since the website or another device may have switched the current business since this app run chose it.
+ */
+export function refreshCurrentBusiness(bizId: string): Promise<void> {
+    pending.clear();
+    return ensureCurrentBusiness(bizId);
+}

@@ -5,6 +5,7 @@
 import { createTranslate } from '../../i18n';
 import {
     assistantHistoryKey,
+    chatHistoryGeneration,
     clearChatHistories,
     clientChatHistoryKey,
     purgeOtherClientChatHistory,
@@ -145,18 +146,72 @@ describe('postSse (XMLHttpRequest streaming)', () => {
         await expect(second).resolves.toEqual({ kind: 'aborted' });
         expect(xhr.aborted).toBe(true);
     });
+
+    test('no frame reaches the caller after an abort, even if text keeps arriving', async () => {
+        const frames: AssistantSseEvent[] = [];
+        const controller = new AbortController();
+        const pending = postSse({ path: '/x', body: {}, onFrame: (f) => frames.push(f), signal: controller.signal });
+        const xhr = await started();
+        xhr.respond(200, 'text/event-stream');
+        xhr.chunk(frame('delta', { text: 'Один' }));
+        controller.abort();
+        xhr.chunk(frame('delta', { text: 'Два' }) + frame('done', {}));
+        xhr.finish();
+        await expect(pending).resolves.toEqual({ kind: 'aborted' });
+        expect(frames).toEqual([{ event: 'delta', data: { text: 'Один' } }]);
+    });
+
+    test('idle watchdog: no byte for idleMs aborts as an unfinished stream; every chunk restarts it', async () => {
+        jest.useFakeTimers();
+        try {
+            const frames: AssistantSseEvent[] = [];
+            const pending = postSse({ path: '/x', body: {}, onFrame: (f) => frames.push(f), idleMs: 1000 });
+            const xhr = await started();
+            xhr.respond(200, 'text/event-stream');
+            jest.advanceTimersByTime(800);
+            xhr.chunk(frame('delta', { text: 'Начало' }));
+            jest.advanceTimersByTime(800);
+            expect(xhr.aborted).toBe(false);
+            jest.advanceTimersByTime(300);
+            expect(xhr.aborted).toBe(true);
+            await expect(pending).resolves.toEqual({ kind: 'stream', finished: false });
+            xhr.chunk(frame('delta', { text: 'поздно' }));
+            expect(frames).toEqual([{ event: 'delta', data: { text: 'Начало' } }]);
+        } finally {
+            jest.useRealTimers();
+        }
+    });
+
+    test('the watchdog is 90 s by default and is cleared when the answer ends', async () => {
+        jest.useFakeTimers();
+        try {
+            const pending = postSse({ path: '/x', body: {}, onFrame: () => undefined });
+            const xhr = await started();
+            jest.advanceTimersByTime(89_000);
+            expect(xhr.aborted).toBe(false);
+            xhr.respond(200, 'text/event-stream');
+            xhr.chunk(frame('done', {}));
+            xhr.finish();
+            await expect(pending).resolves.toEqual({ kind: 'stream', finished: true });
+            expect(jest.getTimerCount()).toBe(0);
+        } finally {
+            jest.useRealTimers();
+        }
+    });
 });
 
 describe('chat history (in memory, keyed as the website)', () => {
     beforeEach(() => clearChatHistories());
 
     test('keys, the 40-message cap, other viewers purged, sign-out clears', () => {
-        expect(assistantHistoryKey('biz-1')).toBe('kezek_assistant_chat:biz-1');
+        const gen = chatHistoryGeneration();
+        expect(assistantHistoryKey('user-1', 'biz-1')).toBe('kezek_assistant_chat:user-1:biz-1');
+        expect(assistantHistoryKey('user-2', 'biz-1')).not.toBe(assistantHistoryKey('user-1', 'biz-1'));
         expect(clientChatHistoryKey('abc123', 'salon')).toBe('kezek.clientChat.abc123.salon');
-        writeChatHistory('kezek_assistant_chat:biz-1', Array.from({ length: 45 }, (_, i) => ({ i })));
+        writeChatHistory('kezek_assistant_chat:biz-1', Array.from({ length: 45 }, (_, i) => ({ i })), gen);
         expect(readChatHistory<{ i: number }>('kezek_assistant_chat:biz-1')).toHaveLength(40);
-        writeChatHistory(clientChatHistoryKey('aaaa1111', 'salon'), [{ role: 'user' }]);
-        writeChatHistory(clientChatHistoryKey('bbbb2222', 'salon'), [{ role: 'user' }]);
+        writeChatHistory(clientChatHistoryKey('aaaa1111', 'salon'), [{ role: 'user' }], gen);
+        writeChatHistory(clientChatHistoryKey('bbbb2222', 'salon'), [{ role: 'user' }], gen);
         purgeOtherClientChatHistory('aaaa1111');
         expect(readChatHistory(clientChatHistoryKey('aaaa1111', 'salon'))).toHaveLength(1);
         expect(readChatHistory(clientChatHistoryKey('bbbb2222', 'salon'))).toEqual([]);
@@ -166,6 +221,16 @@ describe('chat history (in memory, keyed as the website)', () => {
         expect(readChatHistory(clientChatHistoryKey('aaaa1111', 'salon'))).toEqual([]);
         clearChatHistories();
         expect(readChatHistory('kezek_assistant_chat:biz-1')).toEqual([]);
+    });
+
+    test('a write from before a clear (an answer still streaming at sign-out) is ignored', () => {
+        const before = chatHistoryGeneration();
+        writeChatHistory('kezek_assistant_chat:u:b', [{ role: 'user' }], before);
+        clearChatHistories();
+        writeChatHistory('kezek_assistant_chat:u:b', [{ role: 'user' }, { role: 'assistant' }], before);
+        expect(readChatHistory('kezek_assistant_chat:u:b')).toEqual([]);
+        writeChatHistory('kezek_assistant_chat:u:b', [{ role: 'user' }], chatHistoryGeneration());
+        expect(readChatHistory('kezek_assistant_chat:u:b')).toHaveLength(1);
     });
 });
 

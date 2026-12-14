@@ -6,9 +6,12 @@
 import React from 'react';
 import { act, fireEvent, render, screen, waitFor } from '@testing-library/react-native';
 import { QueryClientProvider } from '@tanstack/react-query';
+import type { Session } from '@supabase/supabase-js';
+import { ApiError } from '@shared-client/api';
 
 import { apiRequest } from '../../../lib/api';
 import { clearChatHistories } from '../../../lib/assistant/chatHistory';
+import { NavigationSessionProvider } from '../../../navigation/NavigationSessionContext';
 import type { AssistantSseEvent, DraftSummary } from '../../../lib/assistant/sse';
 import { postSse, type SseRequest, type SseResult } from '../../../lib/assistant/streamSse';
 import ManageAssistantScreen from '../../../screens/manage/assistant/ManageAssistantScreen';
@@ -70,11 +73,17 @@ function stream(frames: AssistantSseEvent[], result: SseResult = { kind: 'stream
     });
 }
 
-const renderScreen = () => render(
+const renderScreen = (userId = 'owner-1') => render(
     <QueryClientProvider client={createTestQueryClient()}>
-        <ManageAssistantScreen />
+        <NavigationSessionProvider value={{ session: { user: { id: userId } } as unknown as Session, hasSession: true }}>
+            <ManageAssistantScreen />
+        </NavigationSessionProvider>
     </QueryClientProvider>,
 );
+
+const BIZ_HEADER = { 'X-Kezek-Biz-Id': 'biz-1' };
+const MISMATCH = { ok: false, error: 'business_mismatch', message: 'Открыт другой бизнес. Обновите экран и повторите.' };
+const selections = () => api.mock.calls.filter(([endpoint]) => endpoint === '/me/current-business').length;
 
 beforeEach(() => {
     jest.clearAllMocks();
@@ -173,7 +182,7 @@ describe('«Помощник»', () => {
         fireEvent.press(screen.getByTestId('assistant-draft-confirm'));
         expect(await screen.findByText('Записано')).toBeTruthy();
         expect(api).toHaveBeenCalledWith('/api/dashboard/assistant/drafts/d-new/confirm', {
-            method: 'POST', body: JSON.stringify({ client_phone: '0555 123 456', client_name: 'Нурлан' }),
+            method: 'POST', body: JSON.stringify({ client_phone: '0555 123 456', client_name: 'Нурлан' }), headers: BIZ_HEADER,
         });
         // The phone went to the confirm route only, never into the chat.
         expect(JSON.stringify(sse.mock.calls)).not.toContain('0555');
@@ -198,7 +207,7 @@ describe('«Помощник»', () => {
 
         fireEvent.press(screen.getByTestId('assistant-draft-cancel'));
         expect(await screen.findByText('Черновик отменён. Напишите, что изменить.')).toBeTruthy();
-        expect(api).toHaveBeenCalledWith('/api/dashboard/assistant/drafts/d-2/cancel', { method: 'POST', body: '{}' });
+        expect(api).toHaveBeenCalledWith('/api/dashboard/assistant/drafts/d-2/cancel', { method: 'POST', body: '{}', headers: BIZ_HEADER });
     });
 
     test('a failed cancel keeps the card with an error line; an expired draft says so', async () => {
@@ -298,5 +307,110 @@ describe('«Помощник»', () => {
         mockApi();
         fireEvent.press(screen.getByText('Повторить'));
         await waitFor(() => expect(screen.getByText('Осталось 47 из 50 в этом месяце')).toBeTruthy());
+    });
+
+    test('every call names the business on screen; each question and «Записать» make it current again; the card names it', async () => {
+        stream([draftFrame('d-1'), { event: 'delta', data: { text: 'Готово.' } }, { event: 'done', data: { used: 4, quota: 50 } }]);
+        draftAnswers['/api/dashboard/assistant/drafts/d-1/confirm'] = { ok: true, booking_id: 'bk-1' };
+        renderScreen();
+        fireEvent.changeText(await screen.findByTestId('assistant-input', undefined, { timeout: 5000 }), 'Запиши Айгуль');
+        // Reading the counter does not make the business current.
+        expect(selections()).toBe(0);
+        expect(api).toHaveBeenCalledWith('/api/dashboard/assistant/quota', { headers: BIZ_HEADER });
+        fireEvent.press(screen.getByTestId('assistant-send'));
+        expect(await screen.findByText('Готово.')).toBeTruthy();
+        expect(sse.mock.calls[0][0].headers).toEqual(BIZ_HEADER);
+        expect(selections()).toBe(1);
+        expect(screen.getByTestId('assistant-draft-business').props.children).toBe('Бизнес: Low Fade');
+
+        fireEvent.press(screen.getByTestId('assistant-draft-confirm'));
+        expect(await screen.findByText('Записано')).toBeTruthy();
+        // Sent again, past the cache: the website may have switched the business since the question.
+        expect(selections()).toBe(2);
+        expect(api).toHaveBeenLastCalledWith('/api/dashboard/assistant/drafts/d-1/confirm', { method: 'POST', body: '{}', headers: BIZ_HEADER });
+
+        stream([{ event: 'delta', data: { text: 'Ещё ответ' } }, { event: 'done', data: { used: 5, quota: 50 } }]);
+        fireEvent.changeText(screen.getByTestId('assistant-input'), 'Второй вопрос');
+        fireEvent.press(screen.getByTestId('assistant-send'));
+        expect(await screen.findByText('Ещё ответ')).toBeTruthy();
+        expect(selections()).toBe(3);
+    });
+
+    test('another business current on the server: the question says «Обновите экран», sends ours again, and retries', async () => {
+        stream([], { kind: 'http', status: 409, body: MISMATCH });
+        renderScreen();
+        fireEvent.changeText(await screen.findByTestId('assistant-input', undefined, { timeout: 5000 }), 'Сколько записей?');
+        fireEvent.press(screen.getByTestId('assistant-send'));
+        expect(await screen.findByText('Открыт другой бизнес. Обновите экран и повторите.')).toBeTruthy();
+        await waitFor(() => expect(selections()).toBe(2));
+        stream([{ event: 'delta', data: { text: 'Записей: 12' } }, { event: 'done', data: { used: 4, quota: 50 } }]);
+        fireEvent.press(screen.getByTestId('assistant-retry'));
+        expect(await screen.findByText('Записей: 12')).toBeTruthy();
+    });
+
+    test('«Записать» refused for another business: the card says so and can be pressed again', async () => {
+        stream([draftFrame('d-2'), { event: 'done', data: { used: 4, quota: 50 } }]);
+        draftAnswers['/api/dashboard/assistant/drafts/d-2/confirm'] = MISMATCH;
+        renderScreen();
+        fireEvent.changeText(await screen.findByTestId('assistant-input', undefined, { timeout: 5000 }), 'Запиши');
+        fireEvent.press(screen.getByTestId('assistant-send'));
+        fireEvent.press(await screen.findByTestId('assistant-draft-confirm'));
+        expect(await screen.findByText('Открыт другой бизнес. Обновите экран и повторите.')).toBeTruthy();
+        draftAnswers['/api/dashboard/assistant/drafts/d-2/confirm'] = { ok: true, booking_id: 'bk-2' };
+        fireEvent.press(screen.getByTestId('assistant-draft-confirm'));
+        expect(await screen.findByText('Записано')).toBeTruthy();
+    });
+
+    test('the counter refused for another business: «Обновить» makes this one current and reads again', async () => {
+        let mismatch = true;
+        api.mockImplementation(async (endpoint: string) => {
+            if (endpoint === '/api/dashboard/assistant/quota' && mismatch) throw new ApiError(MISMATCH.message, 409, MISMATCH);
+            if (endpoint === '/me/current-business') { mismatch = false; return { ok: true }; }
+            if (endpoint === '/api/dashboard/assistant/quota') return QUOTA;
+            return { ok: true };
+        });
+        renderScreen();
+        expect(await screen.findByText('Открыт другой бизнес. Обновите экран и повторите.', undefined, { timeout: 5000 })).toBeTruthy();
+        expect(selections()).toBe(0);
+        fireEvent.press(screen.getByText('Обновить'));
+        expect(await screen.findByText('Осталось 47 из 50 в этом месяце')).toBeTruthy();
+        expect(selections()).toBe(1);
+    });
+
+    test('«Остановить» ends the answer and keeps what arrived', async () => {
+        let finish: (result: SseResult) => void = () => undefined;
+        sse.mockImplementationOnce((request: SseRequest) => new Promise<SseResult>((resolve) => {
+            request.onFrame({ event: 'delta', data: { text: 'Сейчас посчитаю' } });
+            request.signal?.addEventListener('abort', () => resolve({ kind: 'aborted' }));
+            finish = resolve;
+        }));
+        renderScreen();
+        fireEvent.changeText(await screen.findByTestId('assistant-input', undefined, { timeout: 5000 }), 'Сколько записей?');
+        fireEvent.press(screen.getByTestId('assistant-send'));
+        expect(await screen.findByText('Сейчас посчитаю')).toBeTruthy();
+        fireEvent.press(screen.getByTestId('assistant-stop'));
+        expect(await screen.findByTestId('assistant-send')).toBeTruthy();
+        expect(screen.getByText('Сейчас посчитаю')).toBeTruthy();
+        expect(screen.queryByTestId('assistant-error')).toBeNull();
+        await act(async () => finish({ kind: 'aborted' }));
+    });
+
+    test('the conversation is kept per person: another account on the phone does not see it; a sign-out clears it', async () => {
+        stream([{ event: 'delta', data: { text: 'Ответ владельцу' } }, { event: 'done', data: { used: 4, quota: 50 } }]);
+        const first = renderScreen('owner-1');
+        fireEvent.changeText(await screen.findByTestId('assistant-input', undefined, { timeout: 5000 }), 'Вопрос');
+        fireEvent.press(screen.getByTestId('assistant-send'));
+        expect(await screen.findByText('Ответ владельцу')).toBeTruthy();
+        first.unmount();
+
+        const second = renderScreen('manager-2');
+        await screen.findByTestId('assistant-input', undefined, { timeout: 5000 });
+        expect(screen.queryByText('Ответ владельцу')).toBeNull();
+        second.unmount();
+
+        clearChatHistories();
+        renderScreen('owner-1');
+        await screen.findByTestId('assistant-input', undefined, { timeout: 5000 });
+        expect(screen.queryByText('Ответ владельцу')).toBeNull();
     });
 });

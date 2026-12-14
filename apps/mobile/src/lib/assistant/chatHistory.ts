@@ -1,20 +1,29 @@
 /**
  * The conversations of the two AI chats, kept only in memory for this app run — the app's equivalent of the website's
  * `sessionStorage` (docs/assistant/ASSISTANT.md: Kezek does not store conversations). Keys are the website's:
- *   «Помощник»          `kezek_assistant_chat:<bizId>`;
+ *   «Помощник»          `kezek_assistant_chat:<userId>:<bizId>` (the website's key plus the person: one phone, two accounts);
  *   «Записаться в чате» `kezek.clientChat.<viewer>.<slug>`, viewer = the status GET's one-way hash of the user id.
  * Sign-out and a session change clear everything (accountLocalState.ts); the client chat also drops other viewers'
  * histories when it learns who is signed in, as the website does on a shared browser.
+ *
+ * Generation: every clear starts a new one. A screen takes the generation when it reads its history and passes it on
+ * every write; a write of an older generation (a chat still open, or an answer still streaming, when the account
+ * signed out) is ignored, so a cleared conversation never comes back.
  */
 const store = new Map<string, unknown[]>();
+let generation = 0;
+
+export function chatHistoryGeneration(): number {
+    return generation;
+}
 
 /** At most this many messages are kept per conversation (the website keeps the client chat's last 40). */
 const MAX_MESSAGES = 40;
 
 export const CLIENT_CHAT_PREFIX = 'kezek.clientChat.';
 
-export function assistantHistoryKey(bizId: string): string {
-    return `kezek_assistant_chat:${bizId}`;
+export function assistantHistoryKey(userId: string | null, bizId: string): string {
+    return `kezek_assistant_chat:${userId ?? 'anon'}:${bizId}`;
 }
 
 export function clientChatHistoryKey(viewer: string, slug: string): string {
@@ -25,7 +34,8 @@ export function readChatHistory<T>(key: string): T[] {
     return (store.get(key) as T[] | undefined)?.slice() ?? [];
 }
 
-export function writeChatHistory<T>(key: string, messages: readonly T[]): void {
+export function writeChatHistory<T>(key: string, messages: readonly T[], since: number): void {
+    if (since !== generation) return;
     if (messages.length === 0) store.delete(key);
     else store.set(key, messages.slice(-MAX_MESSAGES));
 }
@@ -40,4 +50,5 @@ export function purgeOtherClientChatHistory(viewer: string | null): void {
 
 export function clearChatHistories(): void {
     store.clear();
+    generation += 1;
 }

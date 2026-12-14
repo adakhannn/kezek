@@ -10,7 +10,7 @@ import { QueryClientProvider } from '@tanstack/react-query';
 import type { Session } from '@supabase/supabase-js';
 
 import { apiRequest } from '../../../lib/api';
-import { clearChatHistories, clientChatHistoryKey, readChatHistory, writeChatHistory } from '../../../lib/assistant/chatHistory';
+import { chatHistoryGeneration, clearChatHistories, clientChatHistoryKey, readChatHistory, writeChatHistory } from '../../../lib/assistant/chatHistory';
 import type { AssistantSseEvent, DraftSummary } from '../../../lib/assistant/sse';
 import { postSse, type SseRequest, type SseResult } from '../../../lib/assistant/streamSse';
 import { NavigationSessionProvider } from '../../../navigation/NavigationSessionContext';
@@ -188,7 +188,7 @@ describe('«Записаться в чате»', () => {
     });
 
     test('the history is kept for this viewer and salon; another viewer\'s is dropped', async () => {
-        writeChatHistory(clientChatHistoryKey('ffffeeee', 'salon'), [{ role: 'user', content: 'чужое' }]);
+        writeChatHistory(clientChatHistoryKey('ffffeeee', 'salon'), [{ role: 'user', content: 'чужое' }], chatHistoryGeneration());
         stream([{ event: 'delta', data: { text: 'Стрижка — 600 сом.' } }, { event: 'done', data: {} }]);
         const first = renderChat();
         await openChat();
@@ -202,6 +202,51 @@ describe('«Записаться в чате»', () => {
         expect(screen.getByText('Стрижка — 600 сом.')).toBeTruthy();
         expect(screen.queryByText('Свободно сегодня вечером?')).toBeNull();
         expect(readChatHistory(clientChatHistoryKey(VIEWER, 'salon'))).toHaveLength(2);
+    });
+
+    test('«Записаться» twice sends one confirm; draft_busy keeps the card confirming and asks again', async () => {
+        stream([
+            { event: 'delta', data: { text: 'Готово.' } },
+            { event: 'draft', data: { draft_id: 'd-9', expires_at: '2099-01-01T00:00:00Z', summary: SUMMARY } },
+            { event: 'done', data: {} },
+        ]);
+        const confirmPath = '/api/public/salons/salon/assistant/drafts/d-9/confirm';
+        const answers: unknown[] = [
+            { ok: false, error: 'client_assistant_draft_busy', message: 'Запись уже оформляется' },
+            { ok: true, booking_id: 'bk-9', already_confirmed: true },
+        ];
+        let release: () => void = () => undefined;
+        const first = new Promise<void>((resolve) => { release = resolve; });
+        api.mockImplementation(async (endpoint: string) => {
+            if (endpoint === '/api/public/salons/salon/assistant') return status;
+            if (endpoint === confirmPath) {
+                if (answers.length === 2) await first;
+                return answers.shift();
+            }
+            return { ok: true };
+        });
+        renderChat();
+        await openChat();
+        fireEvent.press(screen.getByText('Свободно сегодня вечером?'));
+        await screen.findByText('Готово.');
+        const book = screen.getByTestId('client-chat-draft-book');
+        fireEvent.press(book);
+        fireEvent.press(book);
+        await act(async () => release());
+        expect(screen.queryByText('Запись уже оформляется')).toBeNull();
+        expect(screen.getByTestId('client-chat-draft-book')).toBeTruthy();
+        expect(await screen.findByText('Вы записаны', undefined, { timeout: 5000 })).toBeTruthy();
+        expect(api.mock.calls.filter(([endpoint]) => endpoint === confirmPath)).toHaveLength(2);
+    });
+
+    test('after a sign-out clears the histories, the open chat no longer writes its conversation back', async () => {
+        stream([{ event: 'delta', data: { text: 'Стрижка — 600 сом.' } }, { event: 'done', data: {} }]);
+        renderChat();
+        await openChat();
+        clearChatHistories();
+        fireEvent.press(screen.getByText('Сколько стоит стрижка?'));
+        expect(await screen.findByText('Стрижка — 600 сом.')).toBeTruthy();
+        expect(readChatHistory(clientChatHistoryKey(VIEWER, 'salon'))).toEqual([]);
     });
 
     test('«Остановить» stops the answer and keeps what arrived', async () => {

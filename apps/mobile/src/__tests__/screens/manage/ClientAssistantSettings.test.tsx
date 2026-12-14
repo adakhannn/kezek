@@ -51,7 +51,7 @@ describe('«Чат-запись для клиентов»', () => {
 
         fireEvent.press(screen.getByTestId('settings-client-assistant-switch'));
         expect(await screen.findByText('Сохранено')).toBeTruthy();
-        expect(api).toHaveBeenCalledWith('/api/dashboard/client-assistant', { method: 'POST', body: JSON.stringify({ enabled: true }) });
+        expect(api).toHaveBeenCalledWith('/api/dashboard/client-assistant', { method: 'POST', body: JSON.stringify({ enabled: true }), headers: { 'X-Kezek-Biz-Id': 'biz-1' } });
         expect(api).toHaveBeenCalledWith('/me/current-business', expect.objectContaining({ body: JSON.stringify({ bizId: 'biz-1' }) }));
     });
 
@@ -77,7 +77,7 @@ describe('«Чат-запись для клиентов»', () => {
             throw new ApiError('Not found', 404, null);
         });
         const first = renderSection();
-        await waitFor(() => expect(api).toHaveBeenCalledWith('/api/dashboard/client-assistant'));
+        await waitFor(() => expect(api).toHaveBeenCalledWith('/api/dashboard/client-assistant', { headers: { 'X-Kezek-Biz-Id': 'biz-1' } }));
         expect(screen.queryByTestId('settings-client-assistant')).toBeNull();
         first.unmount();
 
@@ -90,6 +90,24 @@ describe('«Чат-запись для клиентов»', () => {
         api.mockImplementation(async (endpoint: string) => (endpoint === '/me/current-business' ? { ok: true } : SETTINGS));
         fireEvent.press(screen.getByText('Повторить'));
         expect(await screen.findByTestId('settings-client-assistant-counter')).toBeTruthy();
+    });
+
+    test('another business current on the website: «Обновите экран», and «Повторить» makes this one current again', async () => {
+        let mismatch = true;
+        api.mockImplementation(async (endpoint: string) => {
+            if (endpoint === '/me/current-business') return { ok: true };
+            if (mismatch) throw new ApiError('Открыт другой бизнес', 409, { ok: false, error: 'business_mismatch' });
+            return SETTINGS;
+        });
+        renderSection();
+        expect(await screen.findByText('Открыт другой бизнес. Обновите экран и повторите.', undefined, { timeout: 5000 })).toBeTruthy();
+        const selections = () => api.mock.calls.filter(([endpoint]) => endpoint === '/me/current-business').length;
+        expect(selections()).toBe(1);
+        mismatch = false;
+        fireEvent.press(screen.getByText('Повторить'));
+        expect(await screen.findByTestId('settings-client-assistant-counter')).toBeTruthy();
+        // The cached choice was dropped: the business was sent again before the second read.
+        expect(selections()).toBe(2);
     });
 });
 

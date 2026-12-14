@@ -499,6 +499,7 @@ describe('POST …/assistant/drafts/[id]/confirm and /cancel', () => {
 });
 
 describe('GET/POST /api/dashboard/client-assistant', () => {
+    const settingsRequest = (headers: Record<string, string> = {}) => new Request('http://localhost/api/dashboard/client-assistant', { headers });
     const settingsRow = { enabled: true, available: true, used: 12, quota: 200, plan_code: 'studio', resets_at: '2026-12-31T18:00:00+00:00', exhausted_reason: null };
 
     beforeEach(() => {
@@ -508,7 +509,7 @@ describe('GET/POST /api/dashboard/client-assistant', () => {
     });
 
     test('the owner reads the toggle and the counter', async () => {
-        const response = await settingsGET();
+        const response = await settingsGET(settingsRequest());
         expect(await response.json()).toEqual({ ok: true, deployment_enabled: true, ...settingsRow });
         expect(rpc).toHaveBeenCalledWith('client_assistant_settings', { p_biz: BIZ, p_actor: 'owner-1' });
     });
@@ -521,12 +522,26 @@ describe('GET/POST /api/dashboard/client-assistant', () => {
 
     test('a manager who is not the owner: 403; invalid body: 400; no session: 401', async () => {
         isBusinessOwner.mockResolvedValue(false);
-        expect((await settingsGET()).status).toBe(403);
+        expect((await settingsGET(settingsRequest())).status).toBe(403);
         isBusinessOwner.mockResolvedValue(true);
         expect((await settingsPOST(new Request('http://localhost/x', { method: 'POST', body: JSON.stringify({ enabled: 'yes' }) }))).status).toBe(400);
         getBizContextForManagers.mockRejectedValueOnce(new BizAccessError('NOT_AUTHENTICATED'));
-        expect((await settingsGET()).status).toBe(401);
+        expect((await settingsGET(settingsRequest())).status).toBe(401);
         rpcAnswers({ client_assistant_settings: { error: { code: '42501', message: 'CLIENT_ASSISTANT_FORBIDDEN' } } });
-        expect((await settingsGET()).status).toBe(403);
+        expect((await settingsGET(settingsRequest())).status).toBe(403);
+    });
+
+    test('X-Kezek-Biz-Id of another business: 409 business_mismatch, nothing read or written', async () => {
+        const OTHER = '00000000-0000-4000-8000-00000000b999';
+        const read = await settingsGET(settingsRequest({ 'x-kezek-biz-id': OTHER }));
+        expect(read.status).toBe(409);
+        expect(await read.json()).toMatchObject({ ok: false, error: 'business_mismatch' });
+        const write = await settingsPOST(new Request('http://localhost/api/dashboard/client-assistant', {
+            method: 'POST', headers: { 'x-kezek-biz-id': OTHER }, body: JSON.stringify({ enabled: false }),
+        }));
+        expect(write.status).toBe(409);
+        expect(rpc).not.toHaveBeenCalled();
+        expect(isBusinessOwner).not.toHaveBeenCalled();
+        expect((await settingsGET(settingsRequest({ 'x-kezek-biz-id': BIZ }))).status).toBe(200);
     });
 });

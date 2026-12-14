@@ -17,15 +17,18 @@ import { SkeletonBlock, SkeletonCard } from '../../../components/ui/Skeleton';
 import { colors } from '../../../constants/colors';
 import { space, typeScale } from '../../../constants/theme';
 import { useLanguage, type MobileI18nKey } from '../../../i18n';
-import { assistantHistoryKey, readChatHistory, writeChatHistory } from '../../../lib/assistant/chatHistory';
+import { assistantHistoryKey, chatHistoryGeneration, readChatHistory, writeChatHistory } from '../../../lib/assistant/chatHistory';
 import { formatDayMonth, formatDraftSummary } from '../../../lib/assistant/draftFormat';
+import { useNavigationSession } from '../../../navigation/NavigationSessionContext';
 import type { RootStackParamList } from '../../../navigation/types';
+import { refreshCurrentBusiness } from '../currentBusiness';
 import {
     ASSISTANT_LIMITS,
     assistantKeys,
     cancelAssistantDraft,
     confirmAssistantDraft,
     fetchAssistantQuota,
+    isBusinessMismatch,
     streamAssistantChat,
     type AssistantQuota,
     type AssistantReason,
@@ -36,7 +39,11 @@ import { AssistantDraftCard, type DraftCardState } from './AssistantDraftCard';
  * «Помощник» of the business (docs/assistant/ASSISTANT.md), the website's /dashboard/assistant: the owner, an admin or
  * a manager asks about the business; the answer streams in (SSE), tool steps show as a status line, a booking draft is
  * a card the person confirms. The quota line, the suggestions, «Начать заново», the AI disclaimer and «Помощник пока
- * недоступен» are the page's. The conversation lives in memory for this app run (lib/assistant/chatHistory.ts).
+ * недоступен» are the page's. The conversation lives in memory for this app run (lib/assistant/chatHistory.ts), per
+ * person and business. Every call names this business (X-Kezek-Biz-Id); a question and «Записать» make it current
+ * again first; if the website switched the business in between, the server refuses (409 business_mismatch) and the
+ * screen says «Открыт другой бизнес. Обновите экран» with a retry that makes this business current again.
+ * «Остановить» ends an answer that is still coming; what arrived stays.
  */
 type ChatMessage = { role: 'user' | 'assistant'; content: string; drafts?: DraftCardState[] };
 type Exhausted = { reason: AssistantReason; used: number; quota: number; requiredPlan: string | null };
@@ -72,10 +79,13 @@ export default function ManageAssistantScreen() {
     const navigation = useNavigation<NativeStackNavigationProp<RootStackParamList>>();
     const { bizId, bizName, tz } = route.params;
     const { t, locale } = useLanguage();
+    const { session } = useNavigationSession();
     const queryClient = useQueryClient();
-    const quotaQuery = useQuery({ queryKey: assistantKeys.quota(bizId), queryFn: () => fetchAssistantQuota(bizId) });
+    const quotaQuery = useQuery({ queryKey: assistantKeys.quota(bizId), queryFn: () => fetchAssistantQuota(bizId), retry: (count, error) => !isBusinessMismatch(error) && count < 2 });
     const quota = quotaQuery.data ?? null;
-    const historyKey = assistantHistoryKey(bizId);
+    const historyKey = assistantHistoryKey(session?.user?.id ?? null, bizId);
+    // The history generation read here: after a sign-out (clearChatHistories) this screen's writes are ignored.
+    const generation = useRef(chatHistoryGeneration()).current;
     const [messages, setMessages] = useState<ChatMessage[]>(() => restored(readChatHistory<ChatMessage>(historyKey)));
     const [input, setInput] = useState('');
     const [busy, setBusy] = useState(false);
@@ -84,9 +94,11 @@ export default function ManageAssistantScreen() {
     const [exhausted, setExhausted] = useState<Exhausted | null>(null);
     const busyRef = useRef(false);
     const abortRef = useRef<AbortController | null>(null);
+    /** «Остановить» (keep what arrived) rather than «Начать заново» or leaving the screen. */
+    const stoppedRef = useRef(false);
     const inputRef = useRef<TextInput>(null);
 
-    useEffect(() => { writeChatHistory(historyKey, messages); }, [historyKey, messages]);
+    useEffect(() => { writeChatHistory(historyKey, messages, generation); }, [generation, historyKey, messages]);
     useEffect(() => () => abortRef.current?.abort(), []);
 
     const reloadQuota = useCallback(() => { void queryClient.invalidateQueries({ queryKey: assistantKeys.quota(bizId) }); }, [bizId, queryClient]);
@@ -139,9 +151,18 @@ export default function ManageAssistantScreen() {
         busyRef.current = false;
         setBusy(false);
         setStatus(null);
-        if (result.kind === 'aborted') return;
+        if (result.kind === 'aborted') {
+            // «Остановить»: what arrived stays; an empty answer is taken back.
+            if (stoppedRef.current) setMessages(answer || drafts.length ? [...sent, current()] : history);
+            stoppedRef.current = false;
+            return;
+        }
         if (result.kind === 'http') {
             const body = result.body;
+            if (result.status === 409 && isBusinessMismatch(body)) {
+                // The website made another business current between our request and the question: send ours again.
+                void refreshCurrentBusiness(bizId).catch(() => undefined);
+            }
             if (result.status === 429 && body?.error === 'assistant_quota_exhausted') {
                 const details = (body.details ?? {}) as { reason?: string; used?: number; quota?: number; required_plan?: string | null };
                 setExhausted({ reason: details.reason === 'cost_cap' ? 'cost_cap' : 'quota', used: details.used ?? 0, quota: details.quota ?? 0, requiredPlan: details.required_plan ?? null });
@@ -149,7 +170,7 @@ export default function ManageAssistantScreen() {
                 reloadQuota();
                 return;
             }
-            failed = body?.message || t('assistant.error.generic');
+            failed = isBusinessMismatch(body) ? t('assistant.error.businessMismatch') : body?.message || t('assistant.error.generic');
         } else if (result.kind === 'network') {
             failed = t('assistant.error.generic');
         } else if (!result.finished && !failed) {
@@ -180,6 +201,7 @@ export default function ManageAssistantScreen() {
             else if (json?.error === 'assistant_slot_taken') updateDraft(draft.id, { status: 'slot_taken' });
             else if (json?.error === 'assistant_draft_expired') updateDraft(draft.id, { status: 'expired' });
             else if (json?.error === 'assistant_draft_cancelled') updateDraft(draft.id, { status: 'cancelled' });
+            else if (isBusinessMismatch(json)) updateDraft(draft.id, { status: 'error', error: t('assistant.error.businessMismatch') });
             else updateDraft(draft.id, { status: 'error', error: json?.message || t('assistant.draft.error') });
         } catch {
             updateDraft(draft.id, { status: 'error', error: t('assistant.draft.error') });
@@ -199,6 +221,8 @@ export default function ManageAssistantScreen() {
                 inputRef.current?.focus();
             } else if (json?.error === 'assistant_draft_confirmed') {
                 updateDraft(draft.id, { status: 'confirmed', bookingId: json.details?.booking_id ?? null, pending: false });
+            } else if (isBusinessMismatch(json)) {
+                updateDraft(draft.id, { status: 'error', error: t('assistant.error.businessMismatch'), pending: false });
             } else {
                 updateDraft(draft.id, { status: 'error', error: json?.message || t('assistant.draft.cancelFailed'), pending: false });
             }
@@ -213,7 +237,13 @@ export default function ManageAssistantScreen() {
         inputRef.current?.focus();
     }, [locale, t]);
 
+    const stop = () => {
+        stoppedRef.current = true;
+        abortRef.current?.abort();
+    };
+
     const clear = () => {
+        stoppedRef.current = false;
         abortRef.current?.abort();
         setMessages([]);
         setFailure(null);
@@ -232,9 +262,20 @@ export default function ManageAssistantScreen() {
         );
     }
     if (!quota) {
+        const mismatch = isBusinessMismatch(quotaQuery.error);
+        const retry = async () => {
+            // Another business is current on the server: make this one current again, then read.
+            if (mismatch) await refreshCurrentBusiness(bizId).catch(() => undefined);
+            void quotaQuery.refetch();
+        };
         return (
-            <Screen>
-                <ErrorState title={t('assistant.error.title')} message={t('assistant.error.generic')} onRetry={() => void quotaQuery.refetch()} />
+            <Screen testID={mismatch ? 'manage-assistant-mismatch' : undefined}>
+                <ErrorState
+                    title={t('assistant.error.title')}
+                    message={mismatch ? t('assistant.error.businessMismatch') : t('assistant.error.generic')}
+                    onRetry={() => void retry()}
+                    retryLabel={mismatch ? t('assistant.error.refresh') : undefined}
+                />
             </Screen>
         );
     }
@@ -258,7 +299,9 @@ export default function ManageAssistantScreen() {
 
     const footer = outOfQuestions ? null : (
         <ActionBar
-            primary={{ title: t('assistant.send'), onPress: send, disabled: busy || !input.trim() || tooLong, testID: 'assistant-send' }}
+            primary={busy
+                ? { title: t('assistant.stop'), onPress: stop, testID: 'assistant-stop' }
+                : { title: t('assistant.send'), onPress: send, disabled: !input.trim() || tooLong, testID: 'assistant-send' }}
             testID="assistant-input-bar"
         >
             <FormField
@@ -316,6 +359,7 @@ export default function ManageAssistantScreen() {
                                         onCancel={(d) => void cancelDraft(d)}
                                         onAskOther={askOther}
                                         onOpenBooking={openBooking}
+                                        bizName={bizName}
                                     />
                                 ))}
                             </ChatMessageBubble>

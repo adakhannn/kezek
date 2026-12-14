@@ -14,6 +14,7 @@ import { colors } from '../../../constants/colors';
 import { radii, space, typeScale } from '../../../constants/theme';
 import { useLanguage, type MobileI18nKey } from '../../../i18n';
 import {
+    chatHistoryGeneration,
     clientChatHistoryKey,
     purgeOtherClientChatHistory,
     readChatHistory,
@@ -44,6 +45,10 @@ export type ClientDraftCard = { id: string; expires_at: string; summary: DraftSu
 type ChatMessage = { role: 'user' | 'assistant'; content: string; drafts?: ClientDraftCard[] };
 type Failure = { message: string; question: string; unavailable: boolean };
 
+/** A draft another request is booking (409 client_assistant_draft_busy): asked again this many times, this far apart. */
+const DRAFT_BUSY_RETRIES = 3;
+const DRAFT_BUSY_RETRY_MS = 1500;
+
 const CHIPS = ['clientChat.chip.evening', 'clientChat.chip.price', 'clientChat.chip.mine', 'clientChat.chip.tomorrow'] as const;
 const TOOL_KEYS: Record<string, MobileI18nKey> = {
     get_salon_info: 'clientChat.tool.info',
@@ -63,7 +68,7 @@ const restored = (list: ChatMessage[]) => list.map((message) => (message.drafts
     ? { ...message, drafts: message.drafts.map((d) => (d.status === 'confirming' ? { ...d, status: 'proposed' as const } : d)) }
     : message));
 
-function ClientDraftCardView({ draft, onConfirm, onChange, onOpen }: {
+export function ClientDraftCardView({ draft, onConfirm, onChange, onOpen }: {
     draft: ClientDraftCard; onConfirm: () => void; onChange: () => void; onOpen: (bookingId: string) => void;
 }) {
     const { t, locale } = useLanguage();
@@ -137,18 +142,36 @@ export default function ClientBookingChat({ slug, style }: { slug: string; style
     const abortRef = useRef<AbortController | null>(null);
     const scrollRef = useRef<ScrollView>(null);
     const inputRef = useRef<TextInput>(null);
+    /** The history generation this chat read (a sign-out meanwhile makes its later writes no-ops). */
+    const generationRef = useRef(chatHistoryGeneration());
+    /** Drafts with a «Записаться» in flight: a second tap sends nothing. */
+    const confirmingRef = useRef(new Set<string>());
+    const mountedRef = useRef(true);
+    /** The draft_busy pauses still waiting: cleared when the chat goes away, so no timer outlives the screen. */
+    const waitsRef = useRef(new Set<ReturnType<typeof setTimeout>>());
 
     // Another person's (or a signed-out) history on this phone is dropped once the server says who this is.
     useEffect(() => {
         if (statusQuery.data) purgeOtherClientChatHistory(viewer);
     }, [statusQuery.data, viewer]);
     useEffect(() => {
-        if (open) setMessages(viewer ? restored(readChatHistory<ChatMessage>(clientChatHistoryKey(viewer, slug))) : []);
+        if (!open) return;
+        generationRef.current = chatHistoryGeneration();
+        setMessages(viewer ? restored(readChatHistory<ChatMessage>(clientChatHistoryKey(viewer, slug))) : []);
     }, [open, slug, viewer]);
     useEffect(() => {
-        if (open && viewer) writeChatHistory(clientChatHistoryKey(viewer, slug), messages);
+        if (open && viewer) writeChatHistory(clientChatHistoryKey(viewer, slug), messages, generationRef.current);
     }, [messages, open, slug, viewer]);
-    useEffect(() => () => abortRef.current?.abort(), []);
+    useEffect(() => {
+        mountedRef.current = true;
+        const waits = waitsRef.current;
+        return () => {
+            mountedRef.current = false;
+            abortRef.current?.abort();
+            waits.forEach(clearTimeout);
+            waits.clear();
+        };
+    }, []);
 
     const send = useCallback(async (raw: string) => {
         const text = raw.trim().slice(0, CLIENT_CHAT_LIMITS.maxMessageChars);
@@ -223,20 +246,40 @@ export default function ClientBookingChat({ slug, style }: { slug: string; style
     }, []);
 
     const confirmDraft = useCallback(async (draft: ClientDraftCard) => {
+        if (confirmingRef.current.has(draft.id)) return;
+        confirmingRef.current.add(draft.id);
         updateDraft(draft.id, { status: 'confirming', error: null });
         try {
-            const json = await confirmClientDraft(slug, draft.id);
-            if (json?.ok !== false && typeof json?.booking_id === 'string') {
-                updateDraft(draft.id, { status: 'confirmed', bookingId: json.booking_id });
+            for (let attempt = 0; ; attempt += 1) {
+                const json = await confirmClientDraft(slug, draft.id);
+                if (json?.ok !== false && typeof json?.booking_id === 'string') {
+                    updateDraft(draft.id, { status: 'confirmed', bookingId: json.booking_id });
+                    return;
+                }
+                const code = json?.error;
+                // Another request (an earlier tap, another device) is booking this draft right now: still confirming.
+                // A repeated confirm answers the same booking, so ask again shortly instead of showing an error.
+                if (code === 'client_assistant_draft_busy' && attempt < DRAFT_BUSY_RETRIES) {
+                    await new Promise<void>((resolve) => {
+                        const timer = setTimeout(() => {
+                            waitsRef.current.delete(timer);
+                            resolve();
+                        }, DRAFT_BUSY_RETRY_MS);
+                        waitsRef.current.add(timer);
+                    });
+                    if (!mountedRef.current) return;
+                    continue;
+                }
+                if (code === 'client_assistant_slot_taken') updateDraft(draft.id, { status: 'slot_taken' });
+                else if (code === 'client_assistant_draft_expired' || code === 'client_assistant_draft_not_found') updateDraft(draft.id, { status: 'expired' });
+                else if (code === 'client_assistant_draft_cancelled') updateDraft(draft.id, { status: 'cancelled' });
+                else updateDraft(draft.id, { status: 'error', error: json?.message || null });
                 return;
             }
-            const code = json?.error;
-            if (code === 'client_assistant_slot_taken') updateDraft(draft.id, { status: 'slot_taken' });
-            else if (code === 'client_assistant_draft_expired' || code === 'client_assistant_draft_not_found') updateDraft(draft.id, { status: 'expired' });
-            else if (code === 'client_assistant_draft_cancelled') updateDraft(draft.id, { status: 'cancelled' });
-            else updateDraft(draft.id, { status: 'error', error: json?.message || null });
         } catch {
             updateDraft(draft.id, { status: 'error', error: null });
+        } finally {
+            confirmingRef.current.delete(draft.id);
         }
     }, [slug, updateDraft]);
 

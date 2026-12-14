@@ -2,6 +2,7 @@ import React from 'react';
 import { Alert, Linking } from 'react-native';
 import { fireEvent, render, screen, waitFor } from '@testing-library/react-native';
 import { QueryClientProvider } from '@tanstack/react-query';
+import { ApiError } from '@shared-client/api';
 
 import DashboardScreen from '../../screens/DashboardScreen';
 import { availableManagerActions } from '../../screens/dashboard/managerBookings';
@@ -201,7 +202,7 @@ describe('DashboardScreen (O1)', () => {
         mockApi({ businesses: [BIZ] });
         const { unmount } = renderScreen();
         expect(await screen.findByTestId('manage-overview')).toBeTruthy();
-        await waitFor(() => expect(api).toHaveBeenCalledWith('/api/dashboard/assistant/quota'));
+        await waitFor(() => expect(api).toHaveBeenCalledWith('/api/dashboard/assistant/quota', { headers: { 'X-Kezek-Biz-Id': 'biz-1' } }));
         // `{ ok: true }` without `enabled`: the deployment or the plan has it off.
         expect(screen.queryByTestId('manage-assistant')).toBeNull();
         unmount();
@@ -221,8 +222,24 @@ describe('DashboardScreen (O1)', () => {
         mockApi({ businesses: [BIZ], fail: '/api/dashboard/assistant/quota' });
         renderScreen();
         expect(await screen.findByTestId('manage-overview')).toBeTruthy();
-        await waitFor(() => expect(api).toHaveBeenCalledWith('/api/dashboard/assistant/quota'));
+        await waitFor(() => expect(api).toHaveBeenCalledWith('/api/dashboard/assistant/quota', { headers: { 'X-Kezek-Biz-Id': 'biz-1' } }));
         expect(screen.queryByTestId('manage-assistant')).toBeNull();
+    });
+
+    test('another business current on the website (409 business_mismatch): the tile stays, opening it makes ours current', async () => {
+        resetCurrentBusiness();
+        mockApi({ businesses: [BIZ] });
+        const base = api.getMockImplementation()!;
+        api.mockImplementation(async (endpoint: string, options?: unknown) => {
+            if (endpoint === '/api/dashboard/assistant/quota') {
+                throw new ApiError('Открыт другой бизнес', 409, { ok: false, error: 'business_mismatch' });
+            }
+            return base(endpoint, options as never);
+        });
+        renderScreen();
+        fireEvent.press(await screen.findByTestId('manage-assistant'));
+        await waitFor(() => expect(mockNavigate).toHaveBeenCalledWith('ManageAssistant', { bizId: 'biz-1', bizName: 'Low Fade', tz: 'Asia/Bishkek' }));
+        expect(api).toHaveBeenCalledWith('/me/current-business', expect.objectContaining({ body: JSON.stringify({ bizId: 'biz-1' }) }));
     });
 });
 

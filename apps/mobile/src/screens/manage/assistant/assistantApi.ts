@@ -2,13 +2,24 @@ import { ApiError } from '@shared-client/api';
 
 import { apiRequest } from '../../../lib/api';
 import { postSse, type SseRequest, type SseResult } from '../../../lib/assistant/streamSse';
-import { ensureCurrentBusiness } from '../currentBusiness';
+import { ensureCurrentBusiness, refreshCurrentBusiness } from '../currentBusiness';
 
 /**
  * «Помощник» of the business (docs/assistant/ASSISTANT.md, contracts in docs/api/BUSINESS_WORKFLOWS.md): the web
- * cabinet's routes, which act on the user's current business, so every call first makes the app's business current.
- * Owner, admin and manager; the server checks again.
+ * cabinet's routes, which act on the user's current business. Every call names the business on screen in
+ * `X-Kezek-Biz-Id`; when the current business is another one (switched on the website or another device) the server
+ * answers 409 business_mismatch and does nothing. A question and «Записать» first send the app's business as current
+ * again (past the cache), so they act on the business the person sees. Owner, admin and manager; the server checks again.
  */
+export const BIZ_HEADER = 'X-Kezek-Biz-Id';
+
+export const bizHeaders = (bizId: string): Record<string, string> => ({ [BIZ_HEADER]: bizId });
+
+/** The server's «another business is current» answer, from an ApiError or a JSON body. */
+export function isBusinessMismatch(value: unknown): boolean {
+    if (value instanceof ApiError) return value.status === 409 && isBusinessMismatch(value.details);
+    return !!value && typeof value === 'object' && (value as { error?: unknown }).error === 'business_mismatch';
+}
 export type AssistantReason = 'quota' | 'cost_cap';
 
 export type AssistantQuota = {
@@ -27,9 +38,12 @@ export const assistantKeys = {
 /** The history the chat takes: at most 12 earlier messages and the question (ASSISTANT_LIMITS of the website). */
 export const ASSISTANT_LIMITS = { maxHistoryMessages: 12, maxQuestionChars: 1000 } as const;
 
+/**
+ * The counter. It only reads: it does not make the business current (the Dashboard tile asks it too), the header lets
+ * the server refuse an answer about another business (409 business_mismatch, thrown as the ApiError).
+ */
 export async function fetchAssistantQuota(bizId: string): Promise<AssistantQuota> {
-    await ensureCurrentBusiness(bizId);
-    const json = await apiRequest<Partial<AssistantQuota> & { ok?: boolean }>('/api/dashboard/assistant/quota');
+    const json = await apiRequest<Partial<AssistantQuota> & { ok?: boolean }>('/api/dashboard/assistant/quota', { headers: bizHeaders(bizId) });
     if (!json?.ok) throw new Error('Assistant quota was not read');
     return {
         enabled: json.enabled === true,
@@ -47,11 +61,12 @@ export async function streamAssistantChat(
     handlers: Pick<SseRequest, 'onFrame' | 'signal'>,
 ): Promise<SseResult> {
     try {
-        await ensureCurrentBusiness(bizId);
+        await refreshCurrentBusiness(bizId);
     } catch {
         return { kind: 'network' };
     }
-    return postSse({ path: '/api/dashboard/assistant/chat', body, ...handlers });
+    if (handlers.signal?.aborted) return { kind: 'aborted' };
+    return postSse({ path: '/api/dashboard/assistant/chat', body, headers: bizHeaders(bizId), ...handlers });
 }
 
 /** The JSON answer of confirm/cancel, success or failure (the server's error code decides the card). */
@@ -64,10 +79,10 @@ export type DraftAnswer = {
     details?: { booking_id?: string | null } | null;
 };
 
-async function postDraft(bizId: string, path: string, body?: unknown): Promise<DraftAnswer> {
-    await ensureCurrentBusiness(bizId);
+async function postDraft(bizId: string, path: string, body: unknown, fresh: boolean): Promise<DraftAnswer> {
+    await (fresh ? refreshCurrentBusiness(bizId) : ensureCurrentBusiness(bizId));
     try {
-        return await apiRequest<DraftAnswer>(path, { method: 'POST', body: JSON.stringify(body ?? {}) });
+        return await apiRequest<DraftAnswer>(path, { method: 'POST', body: JSON.stringify(body ?? {}), headers: bizHeaders(bizId) });
     } catch (error) {
         // A 4xx/5xx with a JSON body is an answer, not a failure: its code decides the card.
         if (error instanceof ApiError && error.status && error.details && typeof error.details === 'object') {
@@ -80,10 +95,10 @@ async function postDraft(bizId: string, path: string, body?: unknown): Promise<D
 /** «Записать»: the only way a booking is made from the assistant (the server books with this person's session). */
 export function confirmAssistantDraft(bizId: string, draftId: string, contact: { phone: string; name: string } | null): Promise<DraftAnswer> {
     return postDraft(bizId, `/api/dashboard/assistant/drafts/${encodeURIComponent(draftId)}/confirm`,
-        contact ? { client_phone: contact.phone, client_name: contact.name } : {});
+        contact ? { client_phone: contact.phone, client_name: contact.name } : {}, true);
 }
 
 /** «Изменить/Отмена»: the draft can no longer be booked. */
 export function cancelAssistantDraft(bizId: string, draftId: string): Promise<DraftAnswer> {
-    return postDraft(bizId, `/api/dashboard/assistant/drafts/${encodeURIComponent(draftId)}/cancel`);
+    return postDraft(bizId, `/api/dashboard/assistant/drafts/${encodeURIComponent(draftId)}/cancel`, {}, false);
 }
