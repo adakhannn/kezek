@@ -36,7 +36,7 @@ const http = async (base, route, method = 'GET', body, jwt = service) => {
   return new Promise((resolve,reject)=>{
     const child=spawn('docker',['exec','-i',helper,'node','-e',code],{windowsHide:true});let out='';
     child.stdout.on('data',x=>out+=x);child.stderr.resume();child.on('error',reject);
-    child.on('exit',status=>{if(status!==0)return reject(Error('Isolated HTTP request failed'));try{resolve(JSON.parse(out))}catch(error){reject(error)}});
+    child.on('close',status=>{if(status!==0)return reject(Error('Isolated HTTP request failed'));try{resolve(JSON.parse(out))}catch(error){reject(error)}});
     child.stdin.end(JSON.stringify({url:base+route,method,body,jwt}));
   });
 };

@@ -18,7 +18,7 @@ const sql = text => run(['exec', '-i', name, 'psql', '-X', '-qAt', '-v', 'ON_ERR
 const asyncSql = text => new Promise((resolve, reject) => {
   const child = spawn('docker', ['exec', '-i', name, 'psql', '-X', '-qAt', '-v', 'ON_ERROR_STOP=1', '-U', 'postgres']);
   let out = '', err = ''; child.stdout.on('data', chunk => out += chunk); child.stderr.on('data', chunk => err += chunk);
-  child.on('error', reject); child.on('exit', code => code === 0 ? resolve(out.trim()) : reject(new Error(err)));
+  child.on('error', reject); child.on('close', code => code === 0 ? resolve(out.trim()) : reject(new Error(err)));
   child.stdin.end(text);
 });
 const quote = value => "'" + String(value).replaceAll("'", "''") + "'";

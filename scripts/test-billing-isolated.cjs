@@ -43,7 +43,7 @@ const asyncSql = text => new Promise(resolve => {
   let out = '', err = '';
   child.stdout.on('data', chunk => out += chunk);
   child.stderr.on('data', chunk => err += chunk);
-  child.on('exit', code => resolve({ code, out: out.trim(), err }));
+  child.on('close', code => resolve({ code, out: out.trim(), err }));
   child.stdin.end(text);
 });
 const source = filename => readFileSync(path.join(root, 'supabase/migrations', filename), 'utf8').replace(/\r\n/g, '\n');

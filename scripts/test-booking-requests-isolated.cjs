@@ -17,15 +17,29 @@ const run = (args, input, allowError = false) => {
 };
 const psqlArgs = ['exec', '-i', name, 'psql', '-X', '-qAt', '-v', 'ON_ERROR_STOP=1', '-U', 'postgres'];
 const sql = text => run(psqlArgs, text).stdout.trim();
-const asyncSql = text => new Promise((resolve, reject) => {
+// psql in a child process. Settles on 'close', not 'exit': 'exit' can fire before the child's stdout is
+// drained, and under load the reply came back empty (CI: "Unexpected end of JSON input" on e0199e91).
+const psqlReply = text => new Promise((resolve, reject) => {
   const child = spawn('docker', psqlArgs);
   let out = '', err = '';
   child.stdout.on('data', chunk => out += chunk);
   child.stderr.on('data', chunk => err += chunk);
   child.on('error', reject);
-  child.on('exit', code => code === 0 ? resolve(out.trim()) : reject(new Error(err)));
+  child.on('close', code => resolve({ code, out: out.trim(), err: err.trim(), text }));
   child.stdin.end(text);
 });
+const describeReply = ({ code, out, err, text }) => `exit ${code}; stdout: ${JSON.stringify(out)}; stderr: ${err || '(empty)'}; SQL: ${text}`;
+const asyncSql = text => psqlReply(text).then(reply => {
+  if (reply.code !== 0) throw new Error(`${reply.err}\n(${describeReply(reply)})`);
+  return reply.out;
+});
+// A command that must answer one JSON receipt: an empty or partial reply fails with stdout, stderr and the SQL.
+const asyncJson = text => asyncSql(text).then(out => {
+  try { return JSON.parse(out); } catch (error) {
+    throw new Error(`expected one JSON reply (${error.message}); stdout: ${JSON.stringify(out)}; SQL: ${text}`);
+  }
+});
+const sameReplies = (replies, label) => replies.forEach((reply, index) => assert.deepEqual(reply, replies[0], `${label}: reply ${index} differs`));
 const source = filename => readFileSync(path.join(root, existsSync(path.join(root, 'supabase/migrations', filename)) ? 'supabase/migrations' : 'supabase/migrations_archive', filename), 'utf8');
 const baseline = source('20261009110000_prod_baseline.sql').replace(/\r\n/g, '\n');
 // A function as production had it on 2026-10-09 (definition, owner and grants from the prod
@@ -141,11 +155,11 @@ const expectFailure = (statement, pattern) => {
     // Real first transaction overlaps concurrent retries; every caller gets the
     // identical committed receipt, not another attempt or an unavailable slot.
     const guestId = randomUUID();
-    const slowFirst = asyncSql('begin; ' + command(guestId, payload(1)) + ' select pg_sleep(0.35); commit;');
+    const slowFirst = asyncJson('begin; ' + command(guestId, payload(1)) + ' select pg_sleep(0.35); commit;');
     await new Promise(resolve => setTimeout(resolve, 80));
-    const guestRetries = await Promise.all(Array.from({ length: 8 }, () => asyncSql(command(guestId, payload(1)))));
-    const first = JSON.parse((await slowFirst).trim());
-    guestRetries.forEach(result => assert.deepEqual(JSON.parse(result), first));
+    const guestRetries = await Promise.all(Array.from({ length: 8 }, () => asyncJson(command(guestId, payload(1)))));
+    const first = await slowFirst;
+    guestRetries.forEach(result => assert.deepEqual(result, first));
     assert.equal(sql('select count(*) from bookings;'), '1');
     assert.equal(sql('select count(*) from booking_creation_requests;'), '1');
     assert.equal(sql("select status||':'||(expires_at is null) from bookings;"), 'confirmed:true');
@@ -157,9 +171,9 @@ const expectFailure = (statement, pattern) => {
     assert.equal(sql('select count(*) from bookings;'), '1');
 
     const authId = randomUUID();
-    const auth = await Promise.all(Array.from({ length: 8 }, () => asyncSql(command(authId, payload(2), false))));
-    assert.equal(new Set(auth).size, 1);
-    const authBooking = JSON.parse(auth[0]).booking_id;
+    const auth = await Promise.all(Array.from({ length: 8 }, () => asyncJson(command(authId, payload(2), false))));
+    sameReplies(auth, 'parallel authenticated replay');
+    const authBooking = auth[0].booking_id;
     assert.equal(sql(`select client_id from bookings where id='${authBooking}';`), user);
     expectFailure(command(authId, payload(2), false, other), /BOOKING_REQUEST_CONFLICT/);
 
@@ -169,17 +183,18 @@ const expectFailure = (statement, pattern) => {
         { service_id: service2, duration_min: 20, order_index: 1 },
       ] };
       const requestId = randomUUID();
-      const results = await Promise.all(Array.from({ length: 6 }, () => asyncSql(command(requestId, input, guest))));
-      assert.equal(new Set(results).size, 1);
-      const bookingId = JSON.parse(results[0]).booking_id;
+      const results = await Promise.all(Array.from({ length: 6 }, () => asyncJson(command(requestId, input, guest))));
+      sameReplies(results, 'parallel complex replay');
+      const bookingId = results[0].booking_id;
       assert.equal(sql(`select count(*) from booking_services where booking_id='${bookingId}';`), '2');
       assert.equal(sql(`select status from bookings where id='${bookingId}';`), 'confirmed');
     }
 
     // Different request identities still cannot book one staff/time twice.
     const competitors = await Promise.allSettled(Array.from({ length: 8 }, () => asyncSql(command(randomUUID(), payload(5)))));
-    assert.equal(competitors.filter(result => result.status === 'fulfilled').length, 1);
-    assert.equal(competitors.filter(result => result.status === 'rejected' && /time slot is already booked/.test(result.reason.message)).length, 7);
+    const settledText = competitors.map(result => result.status === 'fulfilled' ? 'ok: ' + result.value : 'rejected: ' + result.reason.message).join('\n');
+    assert.equal(competitors.filter(result => result.status === 'fulfilled').length, 1, settledText);
+    assert.equal(competitors.filter(result => result.status === 'rejected' && /time slot is already booked/.test(result.reason.message)).length, 7, settledText);
 
     // Replay must survive changes to availability and user-facing status.
     sql(`update branches set is_active=false where id='${branch}'; update bookings set status='cancelled' where id='${first.booking_id}';`);
@@ -413,11 +428,11 @@ const expectFailure = (statement, pattern) => {
     const legacyPlatformActor=id(45);
     sql(`insert into user_roles(user_id,biz_id,role_id) values('${legacyPlatformActor}',null,'${id(31)}');`);
     assert.equal(JSON.parse(sql(internalCommand(randomUUID(),{...internalPayload,start_at:'2039-01-05T10:00:00Z'},legacyPlatformActor))).confirmed,true);
-    const internalFirst=asyncSql('begin;'+internalCommand(internalRequest)+'select pg_sleep(0.35);commit;');
+    const internalFirst=asyncJson('begin;'+internalCommand(internalRequest)+'select pg_sleep(0.35);commit;');
     await new Promise(resolve=>setTimeout(resolve,80));
-    const internalReplies=await Promise.all(Array.from({length:8},()=>asyncSql(internalCommand(internalRequest))));
-    const internalReceipt=JSON.parse((await internalFirst).trim());
-    internalReplies.forEach(reply=>assert.deepEqual(JSON.parse(reply),internalReceipt));
+    const internalReplies=await Promise.all(Array.from({length:8},()=>asyncJson(internalCommand(internalRequest))));
+    const internalReceipt=await internalFirst;
+    internalReplies.forEach(reply=>assert.deepEqual(reply,internalReceipt));
     assert.equal(sql(`select client_id from bookings where id='${internalReceipt.booking_id}'`),user,'actor is not booking client');
     assert.equal(sql(`select count(*) from booking_notification_outbox where booking_id='${internalReceipt.booking_id}' and event_type='confirm'`),'1');
     assert.deepEqual(JSON.parse(sql(internalCommand(internalRequest,{...internalPayload,start_at:'2039-01-01T16:00:00+06:00'}))),internalReceipt);
@@ -437,9 +452,9 @@ const expectFailure = (statement, pattern) => {
     const complexInput={...internalPayload,mode:'complex',start_at:'2039-01-02T10:00:00Z',services:[{service_id:service,duration_min:30},{service_id:service2,duration_min:20}]};
     delete complexInput.service_id;delete complexInput.duration_min;
     const complexRequest=randomUUID();
-    const complexResults=await Promise.all(Array.from({length:6},()=>asyncSql(internalCommand(complexRequest,complexInput,worker))));
-    assert.equal(new Set(complexResults).size,1);
-    assert.equal(sql(`select count(*) from booking_services where booking_id='${JSON.parse(complexResults[0]).booking_id}'`),'2');
+    const complexResults=await Promise.all(Array.from({length:6},()=>asyncJson(internalCommand(complexRequest,complexInput,worker))));
+    sameReplies(complexResults,'parallel internal complex replay');
+    assert.equal(sql(`select count(*) from booking_services where booking_id='${complexResults[0].booking_id}'`),'2');
     const competingInternal=await Promise.allSettled(Array.from({length:5},()=>asyncSql(internalCommand(randomUUID(),{...internalPayload,start_at:'2039-01-04T10:00:00Z'}))));
     assert.equal(competingInternal.filter(result=>result.status==='fulfilled').length,1);
     assert.equal(sql("select count(*) from bookings where start_at='2039-01-04T10:00:00Z'"),'1');
@@ -502,8 +517,8 @@ const expectFailure = (statement, pattern) => {
     assert.equal(confirms(),'2','the new revision has its own confirmation event');
     assert.equal(sql(`select count(*) from booking_notification_outbox where booking_id='${moved}' and event_type='confirm' and booking_revision=${revision()};`),'1');
     // Replay: the same answer, no second move or event.
-    const replays=await Promise.all(Array.from({length:4},()=>asyncSql(reschedule(moveRequest,moved,'2040-01-01T12:00:00Z'))));
-    replays.forEach(reply=>assert.deepEqual(JSON.parse(reply),first));
+    const replays=await Promise.all(Array.from({length:4},()=>asyncJson(reschedule(moveRequest,moved,'2040-01-01T12:00:00Z'))));
+    replays.forEach(reply=>assert.deepEqual(reply,first));
     assert.equal(confirms(),'2');
     expectFailure(reschedule(moveRequest,moved,'2040-01-01T13:00:00Z'),/BOOKING_REQUEST_CONFLICT/);
     expectFailure(reschedule(moveRequest,moved,'2040-01-01T12:00:00Z',other),/BOOKING_REQUEST_CONFLICT/);
@@ -604,4 +619,4 @@ const expectFailure = (statement, pattern) => {
     // Only this run's UUID-named disposable container is removed.
     if (/^kezek-booking-regression-[0-9a-f-]{36}$/.test(name)) run(['rm', '-f', '-v', name], undefined, true);
   }
-})().catch(error => { console.error(error.message); process.exitCode = 1; });
+})().catch(error => { console.error(error.stack || error.message); process.exitCode = 1; });

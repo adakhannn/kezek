@@ -18,7 +18,7 @@ const sql = text => run(args,text).stdout.trim();
 const asyncSql = text => new Promise((resolve,reject) => {
   const child=spawn('docker',args,{windowsHide:true});let out='',err='';
   child.stdout.on('data',part=>out+=part);child.stderr.on('data',part=>err+=part);child.on('error',reject);
-  child.on('exit',code=>resolve({code,out:out.trim(),err}));child.stdin.end(text);
+  child.on('close',code=>resolve({code,out:out.trim(),err}));child.stdin.end(text);
 });
 const source=file=>readFileSync(path.join(root,existsSync(path.join(root,'supabase/migrations',file))?'supabase/migrations':'supabase/migrations_archive',file),'utf8');
 const definition=(file,name)=>{const text=source(file),start=text.indexOf('create or replace function public.'+name+'('),end=text.indexOf('$$;',start);assert(start>=0&&end>start);return text.slice(start,end+3);};
