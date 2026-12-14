@@ -155,3 +155,18 @@ test('the summary line: services, master, time range with an en dash, price in s
     expect(formatClientDraft(SUMMARY, 'ru', t)).toMatch(/^Стрижка · Азамат · .+, 14:00–15:00 · 800 сом$/);
     expect(formatClientDraft({ ...SUMMARY, multi_branch: true }, 'ru', t)).toContain('Азамат · Центр · ');
 });
+
+test('the salon\'s answer renders **bold** and "- " lists, never raw markers', async () => {
+    fetchMock.mockResolvedValueOnce(json(200, { ok: true, enabled: true, viewer: VIEWER }));
+    window.sessionStorage.setItem(`kezek.clientChat.${VIEWER}.test-2`, JSON.stringify([
+        { role: 'user', content: 'Что есть вечером?' },
+        { role: 'assistant', content: '**Свободно сегодня:**\n- 18:00 Азамат\n- 19:00 Бека\n\nВыберите время.' },
+    ]));
+    render(<ClientBookingChat slug="test-2" signedIn />);
+    fireEvent.click(await screen.findByTestId('client-chat-open'));
+    const strong = await screen.findByText('Свободно сегодня:');
+    expect(strong.tagName).toBe('STRONG');
+    const chat = strong.closest('[data-testid="chat-text"]')!;
+    expect(Array.from(chat.querySelectorAll('li')).map((li) => li.textContent)).toEqual(['18:00 Азамат', '19:00 Бека']);
+    expect(chat.textContent).not.toContain('**');
+});

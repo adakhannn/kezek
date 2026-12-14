@@ -117,6 +117,9 @@ $20 за 1 млн токенов, чтение кэша $0,20; Sonnet 5.5 $2 / $
 - Сайт: [страница](../../apps/web/src/app/dashboard/assistant/page.tsx),
   [чат](../../apps/web/src/app/dashboard/assistant/AssistantPageClient.tsx), пункт меню в
   [MobileSidebar](../../apps/web/src/app/dashboard/components/MobileSidebar.tsx).
+- Текст ответа (и здесь, и в клиентском чате на `/b/[slug]`) рисует [ChatText](../../apps/web/src/components/ChatText.tsx):
+  `**жирный**`, строки «- » — список, пустая строка — абзац; только React-узлы, без HTML и ссылок, незакрытые `**`
+  остаются как есть. Оба промпта просят модель писать только так (без заголовков, таблиц и ссылок).
 - Сервер: [HTTP](../../apps/web/src/lib/assistant/assistantHttpService.ts),
   [инструменты](../../apps/web/src/lib/assistant/assistantTools.ts),
   [квота](../../apps/web/src/lib/assistant/assistantQuotaService.ts),

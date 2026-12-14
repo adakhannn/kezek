@@ -8,6 +8,7 @@ import { useDashboardBizId } from '../components/DashboardBizContext';
 import { AssistantDraftCard, formatDraftSummary, type DraftCardState } from './AssistantDraftCard';
 
 import { useLanguage } from '@/app/_components/i18n/LanguageProvider';
+import { ChatText } from '@/components/ChatText';
 import { Button } from '@/components/ui/Button';
 import { EmptyState } from '@/components/ui/EmptyState';
 import { ASSISTANT_LIMITS } from '@/lib/assistant/assistantConfig';
@@ -323,7 +324,9 @@ export default function AssistantPageClient() {
                                     : 'max-w-[95%] rounded-[var(--radius-card)] border border-[var(--border-subtle)] bg-[var(--surface-card)] px-4 py-3'}
                             >
                                 <p className="type-caption mb-1 text-[var(--text-secondary)]">{message.role === 'user' ? t('assistant.you') : t('assistant.bot')}</p>
-                                {message.content && <p className="type-body whitespace-pre-wrap text-[var(--text-primary)]">{message.content}</p>}
+                                {message.content && (message.role === 'assistant'
+                                    ? <ChatText text={message.content} className="type-body text-[var(--text-primary)]" />
+                                    : <p className="type-body whitespace-pre-wrap text-[var(--text-primary)]">{message.content}</p>)}
                                 {message.drafts?.map((draft) => (
                                     <AssistantDraftCard key={draft.id} draft={draft} onConfirm={(d, contact) => void confirmDraft(d, contact)}
                                         onCancel={(d) => void cancelDraft(d)} onAskOther={askOther} />

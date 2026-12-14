@@ -4,6 +4,7 @@ import Link from 'next/link';
 import { useCallback, useEffect, useRef, useState, type FormEvent } from 'react';
 
 import { useLanguage } from '@/app/_components/i18n/LanguageProvider';
+import { ChatText } from '@/components/ChatText';
 import { Button } from '@/components/ui/Button';
 import { Dialog } from '@/components/ui/Dialog';
 import { buttonStyles } from '@/components/ui/buttonStyles';
@@ -394,7 +395,9 @@ export function ClientBookingChat({ slug, signedIn }: { slug: string; signedIn: 
                                 : 'max-w-full text-[var(--text-primary)]'}
                             >
                                 <span className="sr-only">{message.role === 'user' ? t('clientChat.you') : t('clientChat.salon')}: </span>
-                                {message.content ? <p className="whitespace-pre-wrap">{message.content}</p> : null}
+                                {message.content
+                                    ? (message.role === 'assistant' ? <ChatText text={message.content} /> : <p className="whitespace-pre-wrap">{message.content}</p>)
+                                    : null}
                                 {message.drafts?.map((draft) => (
                                     <DraftCard
                                         key={draft.id}
