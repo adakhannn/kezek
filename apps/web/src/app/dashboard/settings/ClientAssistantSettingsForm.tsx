@@ -1,10 +1,13 @@
 'use client';
 
+import Link from 'next/link';
 import { useEffect, useState } from 'react';
 
 import { useLanguage } from '@/app/_components/i18n/LanguageProvider';
 import { AlertBanner } from '@/components/ui/AlertBanner';
 import { Card } from '@/components/ui/Card';
+import { planDisplayName } from '@/lib/billing/billingFormat';
+import { BILLING_PAGE_HREF } from '@/lib/billing/planUpgrade';
 import { financeIntlLocale } from '@/lib/finance/financeFormat';
 
 /**
@@ -19,6 +22,8 @@ type Settings = {
     quota: number;
     resets_at: string | null;
     exhausted_reason: 'not_in_plan' | 'quota' | 'cost_cap' | null;
+    /** The cheapest public plan with the chat (from billing_plans), or null: then the line names no plan. */
+    required_plan?: { code: string; name_ru: string; name_ky: string; name_en: string } | null;
 };
 
 const fill = (text: string, values: Record<string, string | number>) =>
@@ -88,7 +93,9 @@ export function ClientAssistantSettingsForm() {
     const reason = settings?.exhausted_reason;
     const reasonText = reason === 'not_in_plan' ? t('clientChat.settings.notInPlan')
         : reason === 'quota' ? t('clientChat.settings.quota')
-            : reason === 'cost_cap' ? t('clientChat.settings.costCap') : null;
+            : reason === 'cost_cap' ? fill(t('clientChat.settings.costCap'), { date: resets }) : null;
+    // Not in the plan: the plan that has it comes from the catalog, never from the copy.
+    const requiredPlan = reason === 'not_in_plan' && settings?.required_plan ? planDisplayName(settings.required_plan, locale) : '';
 
     return (
         <Card variant="elevated" padding="lg" data-testid="client-assistant-settings">
@@ -115,7 +122,20 @@ export function ClientAssistantSettingsForm() {
                             {resets ? ` · ${fill(t('clientChat.settings.resetsAt'), { date: resets })}` : ''}
                         </p>
                     ) : null}
-                    {reasonText ? <p className="type-caption mt-2 text-[var(--text-secondary)]" data-testid="client-assistant-reason">{reasonText}</p> : null}
+                    {reasonText ? (
+                        <p className="type-caption mt-2 text-[var(--text-secondary)]" data-testid="client-assistant-reason">
+                            {reasonText}
+                            {requiredPlan ? ` ${fill(t('clientChat.settings.availableFrom'), { plan: requiredPlan })}` : ''}
+                            {reason === 'not_in_plan' ? (
+                                <>
+                                    {' '}
+                                    <Link href={BILLING_PAGE_HREF} className="text-[var(--accent-primary)] underline" data-testid="client-assistant-billing-link">
+                                        {t('clientChat.settings.billingLink')}
+                                    </Link>
+                                </>
+                            ) : null}
+                        </p>
+                    ) : null}
                     {!settings.deployment_enabled ? (
                         <p className="type-caption mt-2 text-[var(--text-muted)]" data-testid="client-assistant-deployment-off">{t('clientChat.settings.deploymentOff')}</p>
                     ) : null}

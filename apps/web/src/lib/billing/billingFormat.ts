@@ -22,6 +22,14 @@ export function formatSomNumber(tyiyn: number, locale: BillingLocale | string): 
     }).format(value / 100);
 }
 
+/**
+ * A count (quotas, limits, usage) with the same thousands separator as the money: «1 000» (no-break space) in ru and
+ * ky, «1,000» in en, as the app's formatNumber.
+ */
+export function formatCount(value: number, locale: BillingLocale | string): string {
+    return new Intl.NumberFormat(locale === 'en' ? 'en-US' : 'ru-RU', { maximumFractionDigits: 0 }).format(Number.isFinite(value) ? value : 0);
+}
+
 /** An amount in tyiyn as «990 сом» / «990 som». */
 export function formatTyiyn(tyiyn: number, locale: BillingLocale | string, t: Translate): string {
     return t('billing.money.som', '{amount} сом').replace('{amount}', formatSomNumber(tyiyn, locale));

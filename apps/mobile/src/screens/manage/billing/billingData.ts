@@ -4,7 +4,7 @@ import { resolveBusinessTimeZone } from '@shared-client/timezone';
 
 import type { Locale, MobileI18nKey, Translate } from '../../../i18n';
 import { withLocaleHeader } from '../../../i18n/locale';
-import { translatePlural } from '../../../i18n/plural';
+import { pluralForm } from '../../../i18n/plural';
 import { apiRequest } from '../../../lib/api';
 import { getMobileApiUrl } from '../../../lib/apiUrl';
 import { supabase } from '../../../lib/supabase';
@@ -80,7 +80,16 @@ export type Entitlements = {
     };
     over_limit: { active_staff: boolean; branches: boolean };
     features: PlanFeature[];
+    /**
+     * Whether each AI feature answers now, as its reserve function decides, without amounts: off (quota or cost cap 0),
+     * quota (used up), cost_cap (the month's spending limit reached), ok. Absent before 20261231110000.
+     */
+    ai_state?: { assistant: AiState; client_assistant: AiState };
+    /** When the month's AI limits renew (the next month start in the business time zone). */
+    ai_resets_at?: string | null;
 };
+
+export type AiState = 'ok' | 'quota' | 'cost_cap' | 'off';
 
 export type InvoiceStatus = 'issued' | 'paid' | 'void';
 
@@ -471,12 +480,21 @@ export type UsageRow = {
     share: number;
     over: boolean;
     full: boolean;
+    /** An AI feature that refuses now: off («не входит») or used up until resetsAt (quota or cost cap). */
+    state?: AiState;
+    resetsAt?: string | null;
 };
 
-function usageRow(key: UsageKey, used: number, limit: number | null, over: boolean): UsageRow {
+function usageRow(key: UsageKey, used: number, limit: number | null, over: boolean, state?: AiState, resetsAt?: string | null): UsageRow {
     const safeUsed = Number.isFinite(used) ? Math.max(0, used) : 0;
-    const share = limit === null ? 0 : limit <= 0 ? (safeUsed > 0 ? 1 : 0) : Math.min(1, safeUsed / limit);
-    return { key, used: safeUsed, limit, share, over: over || (limit !== null && safeUsed > limit), full: limit !== null && safeUsed >= limit };
+    const exhausted = state === 'quota' || state === 'cost_cap';
+    const share = limit === null ? 0 : exhausted ? 1 : limit <= 0 ? (safeUsed > 0 ? 1 : 0) : Math.min(1, safeUsed / limit);
+    const row: UsageRow = { key, used: safeUsed, limit, share, over: over || (limit !== null && safeUsed > limit), full: exhausted || (limit !== null && safeUsed >= limit) };
+    if (state) {
+        row.state = state;
+        row.resetsAt = resetsAt ?? null;
+    }
+    return row;
 }
 
 /**
@@ -487,10 +505,12 @@ export function aiUsageRows(entitlements: Entitlements | null | undefined): Usag
     const rows: UsageRow[] = [];
     const limits = entitlements?.limits;
     if (typeof limits?.assistant_monthly === 'number') {
-        rows.push(usageRow('assistant', entitlements?.usage?.assistant_this_month ?? 0, limits.assistant_monthly, false));
+        rows.push(usageRow('assistant', entitlements?.usage?.assistant_this_month ?? 0, limits.assistant_monthly, false,
+            entitlements?.ai_state?.assistant, entitlements?.ai_resets_at));
     }
     if (typeof limits?.client_assistant_monthly === 'number') {
-        rows.push(usageRow('client_assistant', entitlements?.usage?.client_assistant_this_month ?? 0, limits.client_assistant_monthly, false));
+        rows.push(usageRow('client_assistant', entitlements?.usage?.client_assistant_this_month ?? 0, limits.client_assistant_monthly, false,
+            entitlements?.ai_state?.client_assistant, entitlements?.ai_resets_at));
     }
     return rows;
 }
@@ -505,23 +525,60 @@ export function usageRows(entitlements: Entitlements): UsageRow[] {
     ];
 }
 
+/** A count with the thousands separator of the money («1 000», en «1,000»), as the site's formatCount. */
+export function formatCount(value: number, t: Translate): string {
+    return formatNumber(value, t.locale, 0);
+}
+
+/** «100 вопросов» / «1 000 сообщений»: an AI quota with its noun in the plural form of the count. */
+export function aiCountText(kind: 'questions' | 'messages', count: number, t: Translate): string {
+    const form = pluralForm(count, t.locale);
+    const key: MobileI18nKey = kind === 'questions' ? `billing.count.questions.${form}` : `billing.count.messages.${form}`;
+    return t(key, { count: formatCount(count, t) });
+}
+
 /**
  * The two AI lines of a plan, as on the site: «ИИ-помощник: 100 вопросов в месяц», «Чат-запись для клиентов: не
- * входит» when the quota is 0. No lines for a plan row without the columns.
+ * входит» when the quota is 0 (the server sends 0 for a cost cap of 0 too). No lines for a plan row without the columns.
  */
 export function aiPlanLines(plan: Pick<BillingPlan, 'assistant_monthly_quota' | 'client_assistant_monthly_quota'>, t: Translate): string[] {
     const lines: string[] = [];
     if (typeof plan.assistant_monthly_quota === 'number') {
         lines.push(plan.assistant_monthly_quota > 0
-            ? t('billing.plans.assistant', { value: translatePlural(t, 'billing.count.questions', plan.assistant_monthly_quota) })
+            ? t('billing.plans.assistant', { value: aiCountText('questions', plan.assistant_monthly_quota, t) })
             : t('billing.plans.noAssistant'));
     }
     if (typeof plan.client_assistant_monthly_quota === 'number') {
         lines.push(plan.client_assistant_monthly_quota > 0
-            ? t('billing.plans.clientChat', { value: translatePlural(t, 'billing.count.messages', plan.client_assistant_monthly_quota) })
+            ? t('billing.plans.clientChat', { value: aiCountText('messages', plan.client_assistant_monthly_quota, t) })
             : t('billing.plans.noClientChat'));
     }
     return lines;
+}
+
+/**
+ * During a trial, one note per AI feature whose trial limit is below the plan's own quota (as the site): none when they
+ * are equal, the feature is off, or the plan is not in the catalog.
+ */
+export function aiTrialNotes(overview: Pick<BillingOverview, 'entitlements' | 'plans'>, t: Translate): { key: 'assistant' | 'client_assistant'; text: string }[] {
+    const ent = overview.entitlements;
+    if (ent?.status !== 'trialing') return [];
+    const plan = overview.plans.find((item) => item.code === currentPlanCode(ent));
+    if (!plan) return [];
+    const notes: { key: 'assistant' | 'client_assistant'; text: string }[] = [];
+    const assistant = ent.limits?.assistant_monthly;
+    if (typeof assistant === 'number' && assistant > 0 && typeof plan.assistant_monthly_quota === 'number' && assistant < plan.assistant_monthly_quota) {
+        notes.push({ key: 'assistant', text: t('billing.usage.assistantTrialNote', {
+            limit: aiCountText('questions', assistant, t), plan: aiCountText('questions', plan.assistant_monthly_quota, t),
+        }) });
+    }
+    const chat = ent.limits?.client_assistant_monthly;
+    if (typeof chat === 'number' && chat > 0 && typeof plan.client_assistant_monthly_quota === 'number' && chat < plan.client_assistant_monthly_quota) {
+        notes.push({ key: 'client_assistant', text: t('billing.usage.clientAssistantTrialNote', {
+            limit: aiCountText('messages', chat, t), plan: aiCountText('messages', plan.client_assistant_monthly_quota, t),
+        }) });
+    }
+    return notes;
 }
 
 /** True when the business has more active masters or branches than the plan allows. */

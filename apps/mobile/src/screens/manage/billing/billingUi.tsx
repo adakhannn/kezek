@@ -12,6 +12,7 @@ import { dayLabel } from '../opsKit/format';
 import {
     aiPlanLines,
     businessDay,
+    formatCount,
     formatSom,
     formatTyiyn,
     PLAN_FEATURES,
@@ -56,25 +57,31 @@ export function dateText(iso: string | null | undefined, tz: string | null | und
     return day ? dayLabel(day, t.locale) : '';
 }
 
-/** «5 из 12», «3 · без лимита», «не входит» for WhatsApp on a plan without it. */
-export function usageValue(row: UsageRow, t: Translate): string {
-    if (row.limit === null) return t('billing.usage.unlimited', { used: row.used });
+/**
+ * «5 из 12», «3 · без лимита», «не входит» for WhatsApp on a plan without it and for an AI feature that is off,
+ * «исчерпан до 1 января 2027» for an AI feature that refuses now (its quota or the month's spending limit).
+ */
+export function usageValue(row: UsageRow, t: Translate, tz?: string | null): string {
+    if (row.state === 'off') return t('billing.usage.notIncluded');
+    if (row.state === 'quota' || row.state === 'cost_cap') return t('billing.usage.exhausted', { date: dateText(row.resetsAt, tz, t) });
+    if (row.limit === null) return t('billing.usage.unlimited', { used: formatCount(row.used, t) });
     if (row.limit === 0 && row.used === 0) return t('billing.usage.notIncluded');
-    return t('billing.usage.value', { used: row.used, limit: row.limit });
+    return t('billing.usage.value', { used: formatCount(row.used, t), limit: formatCount(row.limit, t) });
 }
 
-/** One limit: the label, «N из M» and a bar (warning when full, danger over the limit). */
-export function UsageMeter({ row }: { row: UsageRow }) {
+/** One limit: the label, «N из M» and a bar (warning when full, danger over the limit or used up). */
+export function UsageMeter({ row, tz }: { row: UsageRow; tz?: string | null }) {
     const { t } = useLanguage();
-    const value = usageValue(row, t);
-    const fill = row.over ? colors.tone.danger.fg : row.full ? colors.tone.warning.fg : colors.tone.accent.fg;
+    const value = usageValue(row, t, tz);
+    const exhausted = row.state === 'quota' || row.state === 'cost_cap';
+    const fill = row.over || exhausted ? colors.tone.danger.fg : row.full ? colors.tone.warning.fg : colors.tone.accent.fg;
     return (
         <View style={styles.usage} accessible accessibilityLabel={`${t(USAGE_LABEL[row.key])}: ${value}`} testID={`billing-usage-${row.key}`}>
             <View style={styles.usageHead}>
                 <Text style={styles.usageLabel}>{t(USAGE_LABEL[row.key])}</Text>
-                <Text style={[styles.usageValue, row.over ? styles.over : null]}>{value}</Text>
+                <Text style={[styles.usageValue, row.over || exhausted ? styles.over : null]}>{value}</Text>
             </View>
-            {row.limit !== null && row.limit > 0 ? (
+            {row.limit !== null && row.limit > 0 && row.state !== 'off' ? (
                 <View style={styles.track}>
                     {row.share > 0 ? <View style={[styles.fill, { width: `${row.share * 100}%`, backgroundColor: fill }]} /> : null}
                 </View>
@@ -83,7 +90,7 @@ export function UsageMeter({ row }: { row: UsageRow }) {
     );
 }
 
-const limitText = (value: number | null, t: Translate) => (value === null ? t('billing.plans.unlimited') : String(value));
+const limitText = (value: number | null, t: Translate) => (value === null ? t('billing.plans.unlimited') : formatCount(value, t));
 
 export type PlanAction = { title: string; onPress: () => void; loading?: boolean; variant?: 'primary' | 'outline' };
 
@@ -111,9 +118,9 @@ export function PlanCard({ plan, cycle, badge, action, note }: {
             {cycle === 'year' && price > 0 ? <Text style={styles.muted}>{t('billing.plans.yearHint')}</Text> : null}
             <View style={styles.planLines}>
                 <Text style={styles.line}>{t('billing.plans.staff', { value: limitText(plan.max_active_staff, t) })}</Text>
-                <Text style={styles.line}>{t('billing.plans.branches', { value: String(plan.max_branches) })}</Text>
+                <Text style={styles.line}>{t('billing.plans.branches', { value: formatCount(plan.max_branches, t) })}</Text>
                 <Text style={styles.line}>
-                    {t('billing.plans.whatsapp', { value: plan.whatsapp_monthly_quota > 0 ? String(plan.whatsapp_monthly_quota) : t('billing.plans.notIncluded') })}
+                    {t('billing.plans.whatsapp', { value: plan.whatsapp_monthly_quota > 0 ? formatCount(plan.whatsapp_monthly_quota, t) : t('billing.plans.notIncluded') })}
                 </Text>
                 {aiPlanLines(plan, t).map((line) => <Text key={line} style={styles.line}>{line}</Text>)}
             </View>

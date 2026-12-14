@@ -5,12 +5,15 @@ import { en } from '@/app/_components/i18n/dictionaries/en';
 import { ky } from '@/app/_components/i18n/dictionaries/ky';
 import { ru } from '@/app/_components/i18n/dictionaries/ru';
 import PricingPage from '@/app/pricing/page';
-import { aiCountText, aiPlanLines } from '@/lib/billing/aiQuotaText';
+import { effectiveAiQuota, publicPlanRow } from '@/lib/billing/aiPlanQuotas';
+import { aiCountText, aiPlanLines, planLimitLines } from '@/lib/billing/aiQuotaText';
+import { formatCount } from '@/lib/billing/billingFormat';
 import { readPublicPlanCatalog, type PublicPlanCatalog } from '@/lib/billing/publicCatalog';
 
 /*
  * The two AI features in the public tariffs (/pricing and the catalog it reads): the plan quotas come from
- * billing_plans, the prelaunch and trial values from billing_settings, and no dollar cost cap is read or shown.
+ * billing_plans, the prelaunch and trial values from billing_settings; a quota or cost cap of 0 is «не входит», and no
+ * dollar cost cap leaves the server. Counts carry the money's thousands separator.
  */
 
 jest.mock('@/lib/log', () => ({ logError: jest.fn(), logWarn: jest.fn(), logDebug: jest.fn() }));
@@ -32,6 +35,7 @@ const { getServiceClient } = jest.requireMock('@/lib/supabaseService');
 
 type Dictionary = Record<string, string>;
 const translator = (dictionary: Dictionary) => (key: string, fallback?: string) => dictionary[key] ?? fallback ?? key;
+const NBSP = ' ';
 
 function table(result: { data: unknown; error: unknown }) {
     const chain: Record<string, unknown> = {};
@@ -46,19 +50,28 @@ const PLANS = [
         whatsapp_monthly_quota: 0, assistant_monthly_quota: 10, client_assistant_monthly_quota: 0, features: [], sort: 10 },
     { code: 'studio', name_ru: 'Студия', name_ky: 'Студия', name_en: 'Studio', price_month_som: 990, price_year_som: 9900, max_active_staff: 5,
         max_branches: 1, whatsapp_monthly_quota: 150, assistant_monthly_quota: 100, client_assistant_monthly_quota: 200, features: ['finance'], sort: 20 },
+    { code: 'salon', name_ru: 'Салон', name_ky: 'Салон', name_en: 'Salon', price_month_som: 2490, price_year_som: 24900, max_active_staff: 12,
+        max_branches: 3, whatsapp_monthly_quota: 500, assistant_monthly_quota: 300, client_assistant_monthly_quota: 1000, features: ['finance'], sort: 30 },
     { code: 'network', name_ru: 'Сеть', name_ky: 'Тармак', name_en: 'Network', price_month_som: 4990, price_year_som: 49900, max_active_staff: null,
         max_branches: 5, whatsapp_monthly_quota: 1500, assistant_monthly_quota: 1000, client_assistant_monthly_quota: 3000, features: ['finance'], sort: 40 },
 ];
+const CAPS: Record<string, [number, number]> = { start: [2_000_000, 0], studio: [15_000_000, 4_000_000], salon: [40_000_000, 20_000_000], network: [120_000_000, 60_000_000] };
+const withCaps = (plans: typeof PLANS) => plans.map(plan => ({
+    ...plan,
+    assistant_monthly_cost_cap_micro_usd: CAPS[plan.code][0],
+    client_assistant_monthly_cost_cap_micro_usd: CAPS[plan.code][1],
+}));
 
 describe('AI quota copy', () => {
-    test('counts with their plural forms in ru, ky and en', () => {
+    test('counts with their plural forms and the thousands separator in ru, ky and en', () => {
         const tRu = translator(ru as Dictionary);
         expect([1, 3, 10, 21, 1000].map(count => aiCountText('questions', count, tRu, 'ru')))
-            .toEqual(['1 вопрос', '3 вопроса', '10 вопросов', '21 вопрос', '1000 вопросов']);
+            .toEqual(['1 вопрос', '3 вопроса', '10 вопросов', '21 вопрос', `1${NBSP}000 вопросов`]);
         expect([1, 2, 200].map(count => aiCountText('messages', count, tRu, 'ru'))).toEqual(['1 сообщение', '2 сообщения', '200 сообщений']);
         expect(aiCountText('messages', 1, translator(en as Dictionary), 'en')).toBe('1 message');
-        expect(aiCountText('questions', 300, translator(en as Dictionary), 'en')).toBe('300 questions');
+        expect(aiCountText('messages', 3000, translator(en as Dictionary), 'en')).toBe('3,000 messages');
         expect(aiCountText('questions', 300, translator(ky as Dictionary), 'ky')).toBe('300 суроо');
+        expect([formatCount(1500, 'ru'), formatCount(1500, 'ky'), formatCount(1500, 'en'), formatCount(999, 'ru')]).toEqual([`1${NBSP}500`, `1${NBSP}500`, '1,500', '999']);
     });
 
     test('plan lines come from the plan values; 0 is «не входит»; no lines without the columns', () => {
@@ -66,34 +79,60 @@ describe('AI quota copy', () => {
         expect(aiPlanLines(PLANS[0], tRu, 'ru')).toEqual(['ИИ-помощник: 10 вопросов в месяц', 'Чат-запись для клиентов: не входит']);
         expect(aiPlanLines(PLANS[1], tRu, 'ru')).toEqual(['ИИ-помощник: 100 вопросов в месяц', 'Чат-запись для клиентов: 200 сообщений в месяц']);
         expect(aiPlanLines({ assistant_monthly_quota: 0, client_assistant_monthly_quota: 3000 }, translator(en as Dictionary), 'en'))
-            .toEqual(['AI assistant: not included', 'Chat booking for clients: 3000 messages per month']);
+            .toEqual(['AI assistant: not included', 'Chat booking for clients: 3,000 messages per month']);
         expect(aiPlanLines({}, tRu, 'ru')).toEqual([]);
+    });
+
+    test('every count of a plan has the same separator, WhatsApp included; no WhatsApp reads «не входит»', () => {
+        const tRu = translator(ru as Dictionary);
+        expect(planLimitLines(PLANS[3], tRu, 'ru')).toEqual([
+            'Активные мастера: без лимита', 'Филиалы: до 5', `WhatsApp клиентам: 1${NBSP}500 в месяц`,
+            `ИИ-помощник: 1${NBSP}000 вопросов в месяц`, `Чат-запись для клиентов: 3${NBSP}000 сообщений в месяц`,
+        ]);
+        expect(planLimitLines(PLANS[0], tRu, 'ru')[2]).toBe('WhatsApp клиентам: не входит');
+    });
+});
+
+describe('effective AI quotas (server side)', () => {
+    test('a cost cap of 0 makes the quota 0; the caps never leave the row', () => {
+        expect([effectiveAiQuota(100, 4_000_000), effectiveAiQuota(100, 0), effectiveAiQuota(100, null), effectiveAiQuota(null, 5)]).toEqual([100, 0, 0, 0]);
+        const row = publicPlanRow({ ...withCaps(PLANS)[1], client_assistant_monthly_cost_cap_micro_usd: 0 });
+        expect([row.assistant_monthly_quota, row.client_assistant_monthly_quota]).toEqual([100, 0]);
+        expect(Object.keys(row).some(key => key.includes('cost_cap'))).toBe(false);
     });
 });
 
 describe('readPublicPlanCatalog', () => {
-    test('reads the plan quotas and the prelaunch / trial values, never a cost cap', async () => {
+    const settingsRow = {
+        launched_at: null, trial_days: 14, grace_days: 7, launch_trial_days: 90, tax_profile: { mode: 'none' },
+        assistant_prelaunch_quota: 50, assistant_trial_quota: 50, client_assistant_prelaunch_quota: 100, client_assistant_trial_quota: 100,
+        assistant_prelaunch_cost_cap_micro_usd: 7_000_000, assistant_trial_cost_cap_micro_usd: 7_000_000,
+        client_assistant_prelaunch_cost_cap_micro_usd: 3_000_000, client_assistant_trial_cost_cap_micro_usd: 3_000_000,
+    };
+    const read = async (plans: unknown[], settings: Record<string, unknown>) => {
         const tables: Record<string, ReturnType<typeof table>> = {};
         getServiceClient.mockReturnValue({
             from: jest.fn((name: string) => {
-                tables[name] = table({
-                    data: name === 'billing_plans' ? PLANS : {
-                        launched_at: null, trial_days: 14, grace_days: 7, launch_trial_days: 90, tax_profile: { mode: 'none' },
-                        assistant_prelaunch_quota: 50, assistant_trial_quota: 50, client_assistant_prelaunch_quota: 100, client_assistant_trial_quota: 100,
-                    },
-                    error: null,
-                });
+                tables[name] = table({ data: name === 'billing_plans' ? plans : settings, error: null });
                 return tables[name];
             }),
         });
         const actual = jest.requireActual<typeof import('@/lib/billing/publicCatalog')>('@/lib/billing/publicCatalog');
-        const catalog = await actual.readPublicPlanCatalog();
+        return { catalog: await actual.readPublicPlanCatalog(), tables };
+    };
+
+    test('plan quotas and the prelaunch / trial values; the trial is the smaller of Salon and the trial bound; caps never returned', async () => {
+        const { catalog } = await read(withCaps(PLANS), settingsRow);
         expect(catalog?.ai).toEqual({ prelaunch: { assistant: 50, clientAssistant: 100 }, trial: { assistant: 50, clientAssistant: 100 } });
         expect(catalog?.plans[1]).toMatchObject({ assistant_monthly_quota: 100, client_assistant_monthly_quota: 200 });
-        const planColumns = String((tables.billing_plans.select as jest.Mock).mock.calls[0][0]);
-        const settingsColumns = String((tables.billing_settings.select as jest.Mock).mock.calls[0][0]);
-        expect(planColumns.split(',')).toEqual(expect.arrayContaining(['assistant_monthly_quota', 'client_assistant_monthly_quota']));
-        expect(`${planColumns},${settingsColumns}`).not.toMatch(/cost_cap|seller/);
+        expect(JSON.stringify(catalog)).not.toMatch(/cost_cap|micro_usd/);
+    });
+
+    test('Salon below the trial bound wins; a cap of 0 turns a value into 0', async () => {
+        const plans = withCaps(PLANS).map(plan => (plan.code === 'salon' ? { ...plan, assistant_monthly_quota: 30, client_assistant_monthly_cost_cap_micro_usd: 0 } : plan));
+        const { catalog } = await read(plans, { ...settingsRow, client_assistant_prelaunch_cost_cap_micro_usd: 0, assistant_trial_quota: 40 });
+        expect(catalog?.ai).toEqual({ prelaunch: { assistant: 50, clientAssistant: 0 }, trial: { assistant: 30, clientAssistant: 0 } });
+        expect(catalog?.plans.find(plan => plan.code === 'salon')?.client_assistant_monthly_quota).toBe(0);
     });
 });
 
@@ -110,12 +149,15 @@ describe('/pricing', () => {
         render(await PricingPage());
         expect(screen.getByTestId('plan-card-start').textContent).toContain('ИИ-помощник: 10 вопросов в месяц');
         expect(screen.getByTestId('plan-card-start').textContent).toContain('Чат-запись для клиентов: не входит');
-        expect(screen.getByTestId('plan-card-network').textContent).toContain('ИИ-помощник: 1000 вопросов в месяц');
-        expect(screen.getByTestId('plan-card-network').textContent).toContain('Чат-запись для клиентов: 3000 сообщений в месяц');
+        expect(screen.getByTestId('plan-card-network').textContent).toContain(`ИИ-помощник: 1${NBSP}000 вопросов в месяц`);
+        expect(screen.getByTestId('plan-card-network').textContent).toContain(`Чат-запись для клиентов: 3${NBSP}000 сообщений в месяц`);
         expect(screen.getByTestId('plan-cards-ai-note').textContent).toBe(ru['billing.plans.aiNote']);
         expect(screen.getByText(ru['pricing.facts.ai'])).toBeTruthy();
         expect(screen.getByText('Пока тарифы не запущены, ИИ-помощник отвечает на 50 вопросов в месяц, а чат-запись для клиентов принимает 100 сообщений в месяц.')).toBeTruthy();
         expect(screen.getByText('В пробный период ИИ-помощник отвечает на 40 вопросов в месяц, а чат-запись для клиентов принимает 80 сообщений в месяц.')).toBeTruthy();
+        // The banner agrees with the facts: free, but the AI features are limited.
+        expect(screen.getByRole('status').textContent).toBe(ru['pricing.prelaunch'].replace('{days}', '90'));
+        expect(ru['pricing.prelaunch']).not.toMatch(/полностью бесплатен/);
         expect(document.body.textContent).not.toMatch(/\$|USD/);
     });
 
@@ -124,5 +166,15 @@ describe('/pricing', () => {
         render(await PricingPage());
         expect(screen.queryByText(/Пока тарифы не запущены/)).toBeNull();
         expect(screen.getByText(/В пробный период ИИ-помощник/)).toBeTruthy();
+    });
+
+    test('a value of 0 reads «не входит» in its fact; with both at 0 the fact is gone', async () => {
+        jest.mocked(readPublicPlanCatalog).mockResolvedValue(catalog({
+            ai: { prelaunch: { assistant: 0, clientAssistant: 100 }, trial: { assistant: 0, clientAssistant: 0 } },
+        }));
+        render(await PricingPage());
+        expect(screen.getByText('Пока тарифы не запущены, чат-запись для клиентов принимает 100 сообщений в месяц; ИИ-помощник не входит.')).toBeTruthy();
+        expect(screen.queryByText(/В пробный период/)).toBeNull();
+        expect(document.body.textContent).not.toMatch(/на 0 вопросов|принимает 0 сообщений/);
     });
 });

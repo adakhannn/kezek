@@ -79,9 +79,11 @@ export const billingRu = {
     'billing.usage.value': '{used} из {limit}',
     'billing.usage.unlimited': '{used} · без лимита',
     'billing.usage.notIncluded': 'не входит',
+    'billing.usage.exhausted': 'исчерпан до {date}',
+    'billing.usage.assistantTrialNote': 'В пробный период ИИ-помощник отвечает на {limit} в месяц, в тарифе — {plan}.',
+    'billing.usage.clientAssistantTrialNote': 'В пробный период чат-запись для клиентов принимает {limit} в месяц, в тарифе — {plan}.',
     'billing.usage.assistant': 'Вопросы ИИ-помощнику в этом месяце',
     'billing.usage.client_assistant': 'Сообщения чат-записи для клиентов в этом месяце',
-    'billing.usage.aiTrialNote': 'В пробный период лимиты ИИ меньше, чем в тарифе. При очень длинных вопросах лимит может закончиться раньше.',
     'billing.usage.aiPrelaunchTitle': 'ИИ-функции до запуска тарифов',
 
     'billing.plans.title': 'Тарифы',

@@ -128,7 +128,7 @@ describe('the plan screen', () => {
         expect(screen.getByLabelText('Сообщения чат-записи для клиентов в этом месяце: 0 из 100')).toBeTruthy();
         expect(screen.queryByLabelText(/Активные мастера/)).toBeNull();
         expect(textOf(screen.getByTestId('billing-plan-start'))).toMatch('ИИ-помощник: 10 вопросов в месяцЧат-запись для клиентов: не входит');
-        expect(textOf(screen.getByTestId('billing-plan-salon'))).toMatch('ИИ-помощник: 300 вопросов в месяцЧат-запись для клиентов: 1000 сообщений в месяц');
+        expect(textOf(screen.getByTestId('billing-plan-salon'))).toMatch('ИИ-помощник: 300 вопросов в месяцЧат-запись для клиентов: 1\u00a0000 сообщений в месяц');
         expect(screen.getByTestId('billing-plans-ai-note')).toBeTruthy();
     });
 
@@ -142,7 +142,7 @@ describe('the plan screen', () => {
         expect(screen.getByLabelText('WhatsApp в этом месяце: 12 из 150')).toBeTruthy();
         expect(screen.getByLabelText('Вопросы ИИ-помощнику в этом месяце: 7 из 100')).toBeTruthy();
         expect(screen.getByLabelText('Сообщения чат-записи для клиентов в этом месяце: 31 из 200')).toBeTruthy();
-        expect(screen.queryByTestId('billing-usage-ai-note')).toBeNull();
+        expect(screen.queryByTestId('billing-usage-ai-note-assistant')).toBeNull();
         expect(textOf(screen.getByTestId('billing-plan-studio'))).toMatch('ИИ-помощник: 100 вопросов в месяц');
         // Studio is current: «Продлить»; Salon is dearer: «Выбрать»; Start is free: no button.
         expect(textOf(screen.getByTestId('billing-plan-studio-action'))).toMatch('Продлить');
@@ -213,13 +213,35 @@ describe('the plan screen', () => {
         }));
         renderScreen(ManageBillingScreen);
         expect(await screen.findByText('Пробный период', undefined, { timeout: 5000 })).toBeTruthy();
-        // The trial bound, not Salon's 300 / 1000, with the note why.
+        // The trial bound, not Salon's 300 / 1000, with a note per feature why.
         expect(screen.getByLabelText('Вопросы ИИ-помощнику в этом месяце: 7 из 50')).toBeTruthy();
-        expect(screen.getByTestId('billing-usage-ai-note')).toBeTruthy();
+        expect(textOf(screen.getByTestId('billing-usage-ai-note-assistant'))).toBe('В пробный период ИИ-помощник отвечает на 50 вопросов в месяц, в тарифе — 300 вопросов.');
+        expect(textOf(screen.getByTestId('billing-usage-ai-note-client_assistant')))
+            .toBe('В пробный период чат-запись для клиентов принимает 100 сообщений в месяц, в тарифе — 1\u00a0000 сообщений.');
         expect(textOf(screen.getByTestId('billing-current-line'))).toMatch(/^Осталось 3 дня · до /);
         expect(screen.getByText('Тариф выбирает и оплачивает владелец бизнеса.')).toBeTruthy();
         expect(screen.queryByTestId('billing-plan-salon-action')).toBeNull();
         expect(screen.queryByTestId('billing-renewal-toggle')).toBeNull();
+    });
+
+    test('a feature that refuses now reads «исчерпан до …» even with questions left; an off one reads «не входит»; trial equal to the plan has no note', async () => {
+        mockApi(() => ({
+            ok: true,
+            data: overview({}, {
+                status: 'trialing',
+                plan: { code: 'salon', name_ru: 'Салон', name_ky: 'Салон', name_en: 'Salon' },
+                over_limit: { active_staff: false, branches: false },
+                limits: { active_staff: 12, branches: 3, whatsapp_monthly: 500, assistant_monthly: 300, client_assistant_monthly: 0 },
+                usage: { active_staff: 2, branches: 1, whatsapp_this_month: 0, assistant_this_month: 7, client_assistant_this_month: 0 },
+                ai_state: { assistant: 'cost_cap', client_assistant: 'off' },
+                ai_resets_at: '2026-12-31T18:00:00Z',
+            }),
+        }));
+        renderScreen(ManageBillingScreen);
+        expect(await screen.findByLabelText('Вопросы ИИ-помощнику в этом месяце: исчерпан до 1 января 2027', undefined, { timeout: 5000 })).toBeTruthy();
+        expect(screen.getByLabelText('Сообщения чат-записи для клиентов в этом месяце: не входит')).toBeTruthy();
+        expect(screen.queryByTestId('billing-usage-ai-note-assistant')).toBeNull();
+        expect(screen.queryByTestId('billing-usage-ai-note-client_assistant')).toBeNull();
     });
 
     test('a failed read is an error with retry', async () => {
@@ -256,6 +278,10 @@ describe('choosing a plan', () => {
 
         expect(await screen.findByTestId('billing-choose-terms')).toBeTruthy();
         expect(textOf(screen.getByTestId('billing-terms-price'))).toMatch(/2\s490 сом/);
+        // The same limits as the website's plan choice: masters, branches, WhatsApp and both AI features.
+        expect(screen.getByText('Активные мастера: 12. Филиалы: 3. WhatsApp-уведомления в месяц: 500.')).toBeTruthy();
+        expect(screen.getByText('ИИ-помощник: 300 вопросов в месяц')).toBeTruthy();
+        expect(screen.getByText('Чат-запись для клиентов: 1\u00a0000 сообщений в месяц')).toBeTruthy();
         expect(screen.getByText('НДС не облагается')).toBeTruthy();
         expect(screen.getByText(/ещё 7 дней всё работает/)).toBeTruthy();
         expect(screen.getByText(/в течение 14 дней после первой оплаты/)).toBeTruthy();

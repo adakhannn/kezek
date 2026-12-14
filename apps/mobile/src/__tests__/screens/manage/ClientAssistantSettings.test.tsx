@@ -26,11 +26,12 @@ const SETTINGS = {
     resets_at: '2027-01-01T00:00:00+06:00', exhausted_reason: null,
 };
 
-const renderSection = () => render(
+const renderSection = (onOpenBilling?: () => void) => render(
     <QueryClientProvider client={createTestQueryClient()}>
-        <ClientAssistantSettingsSection bizId="biz-1" tz="Asia/Bishkek" />
+        <ClientAssistantSettingsSection bizId="biz-1" tz="Asia/Bishkek" onOpenBilling={onOpenBilling} />
     </QueryClientProvider>,
 );
+const STUDIO = { code: 'studio', name_ru: 'Студия', name_ky: 'Студия', name_en: 'Studio' };
 
 beforeEach(() => {
     jest.clearAllMocks();
@@ -59,16 +60,39 @@ describe('«Чат-запись для клиентов»', () => {
         api.mockImplementation(async (endpoint: string, options?: { method?: string }) => {
             if (endpoint === '/me/current-business') return { ok: true };
             if (options?.method === 'POST') throw new ApiError('Нет доступа', 403, { ok: false, error: 'forbidden', message: 'Настройку меняет только владелец' });
-            return { ...SETTINGS, quota: 0, deployment_enabled: false, exhausted_reason: 'not_in_plan' };
+            return { ...SETTINGS, quota: 0, deployment_enabled: false, exhausted_reason: 'not_in_plan', required_plan: null };
         });
         renderSection();
-        expect(await screen.findByText('Чат-запись не входит в ваш тариф. Она есть в тарифах «Студия», «Салон» и «Сеть».', undefined, { timeout: 5000 })).toBeTruthy();
+        // No plan in the catalog has the chat: the generic sentence, no plan names from the copy.
+        expect(await screen.findByText('Чат-запись не входит в ваш тариф.', undefined, { timeout: 5000 })).toBeTruthy();
         expect(screen.getByTestId('settings-client-assistant-deployment-off')).toBeTruthy();
         expect(screen.queryByTestId('settings-client-assistant-counter')).toBeNull();
 
         fireEvent.press(screen.getByTestId('settings-client-assistant-switch'));
         expect(await screen.findByText('Настройку меняет только владелец')).toBeTruthy();
         expect(screen.getByTestId('settings-client-assistant-switch').props.accessibilityState).toEqual(expect.objectContaining({ checked: false }));
+    });
+
+    test('not in the plan: the plan from the catalog and a button to «Тариф и оплата»', async () => {
+        api.mockImplementation(async (endpoint: string) => {
+            if (endpoint === '/me/current-business') return { ok: true };
+            return { ...SETTINGS, quota: 0, exhausted_reason: 'not_in_plan', required_plan: STUDIO };
+        });
+        const onOpenBilling = jest.fn();
+        renderSection(onOpenBilling);
+        expect(await screen.findByText('Чат-запись не входит в ваш тариф. Есть в тарифе «Студия» и выше.', undefined, { timeout: 5000 })).toBeTruthy();
+        fireEvent.press(screen.getByTestId('settings-client-assistant-billing'));
+        expect(onOpenBilling).toHaveBeenCalledTimes(1);
+    });
+
+    test('the spending limit: the chat is hidden until the date, no amounts and no billing button', async () => {
+        api.mockImplementation(async (endpoint: string) => {
+            if (endpoint === '/me/current-business') return { ok: true };
+            return { ...SETTINGS, enabled: true, exhausted_reason: 'cost_cap', required_plan: STUDIO };
+        });
+        renderSection(jest.fn());
+        expect(await screen.findByText('Лимит чата на этот месяц исчерпан: чат скрыт до 1 января.', undefined, { timeout: 5000 })).toBeTruthy();
+        expect(screen.queryByTestId('settings-client-assistant-billing')).toBeNull();
     });
 
     test('an older server (404) shows nothing; a failed read shows the error with retry', async () => {

@@ -22,6 +22,7 @@ import type { RootStackParamList } from '../../../navigation/types';
 import { LoadError, ScreenSkeleton } from '../opsKit/ui';
 import {
     aiPlanLines,
+    aiTrialNotes,
     aiUsageRows,
     billingErrorMessage,
     billingKeys,
@@ -239,16 +240,16 @@ export default function ManageBillingScreen() {
             {launched ? (
                 <Section title={t('billing.usage.title')} gap={space.sm}>
                     <Card variant="plain" padding="md" style={styles.usage}>
-                        {usageRows(ent).map((row) => <UsageMeter key={row.key} row={row} />)}
+                        {usageRows(ent).map((row) => <UsageMeter key={row.key} row={row} tz={tz} />)}
                     </Card>
-                    {aiRows.length > 0 && ent?.status === 'trialing' ? (
-                        <Text style={styles.muted} testID="billing-usage-ai-note">{t('billing.usage.aiTrialNote')}</Text>
-                    ) : null}
+                    {aiTrialNotes(data, t).map((note) => (
+                        <Text key={note.key} style={styles.muted} testID={`billing-usage-ai-note-${note.key}`}>{note.text}</Text>
+                    ))}
                 </Section>
             ) : aiRows.length > 0 ? (
                 <Section title={t('billing.usage.aiPrelaunchTitle')} gap={space.sm}>
                     <Card variant="plain" padding="md" style={styles.usage} testID="billing-prelaunch-ai">
-                        {aiRows.map((row) => <UsageMeter key={row.key} row={row} />)}
+                        {aiRows.map((row) => <UsageMeter key={row.key} row={row} tz={tz} />)}
                     </Card>
                 </Section>
             ) : null}

@@ -177,6 +177,7 @@ describe('plan catalog editor', () => {
         expect((screen.getByLabelText(ru['adminBilling.plans.assistantCap']) as HTMLInputElement).value).toBe('15');
         expect((screen.getByLabelText(ru['adminBilling.plans.clientChatCap']) as HTMLInputElement).value).toBe('4');
         expect(screen.getAllByText(ru['adminBilling.plans.capHint'])).toHaveLength(2);
+        expect(ru['adminBilling.plans.capHint']).toMatch(/0 выключает функцию.*не входит/);
 
         fireEvent.change(quota, { target: { value: '150' } });
         fireEvent.change(screen.getByLabelText(ru['adminBilling.plans.clientChatCap']), { target: { value: '5' } });

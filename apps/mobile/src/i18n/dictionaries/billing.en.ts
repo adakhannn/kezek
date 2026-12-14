@@ -77,9 +77,11 @@ export const billingEn: Record<keyof typeof billingRu, string> = {
     'billing.usage.value': '{used} of {limit}',
     'billing.usage.unlimited': '{used} · unlimited',
     'billing.usage.notIncluded': 'not included',
+    'billing.usage.exhausted': 'used up until {date}',
+    'billing.usage.assistantTrialNote': 'During the trial the AI assistant answers {limit} per month; the plan has {plan}.',
+    'billing.usage.clientAssistantTrialNote': 'During the trial chat booking for clients takes {limit} per month; the plan has {plan}.',
     'billing.usage.assistant': 'AI assistant questions this month',
     'billing.usage.client_assistant': 'Chat booking messages from clients this month',
-    'billing.usage.aiTrialNote': 'During a trial the AI limits are lower than in the plan. With very long questions, the limit may run out sooner.',
     'billing.usage.aiPrelaunchTitle': 'AI features before plans start',
 
     'billing.plans.title': 'Plans',

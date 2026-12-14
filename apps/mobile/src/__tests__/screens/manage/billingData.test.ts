@@ -3,12 +3,15 @@ import { ApiError } from '@shared-client/api';
 import { createTranslate } from '../../../i18n';
 import { apiRequest } from '../../../lib/api';
 import {
+    aiCountText,
     aiPlanLines,
+    aiTrialNotes,
     aiUsageRows,
     billingErrorMessage,
     branchPlanLimitText,
     buyerFormErrors,
     daysUntil,
+    formatCount,
     fetchBillingOverview,
     firstChooseStep,
     formatTyiyn,
@@ -136,6 +139,44 @@ describe('billing state and money', () => {
         expect(usageRows(withAi).map((row) => row.key)).toEqual(['active_staff', 'branches', 'whatsapp', 'assistant', 'client_assistant']);
         expect(aiUsageRows(ent())).toEqual([]);
         expect(aiUsageRows(null)).toEqual([]);
+    });
+
+    test('AI usage rows carry the server state: refused now is full (also with questions left), off has no share', () => {
+        const refused = ent({
+            limits: { active_staff: 5, branches: 1, whatsapp_monthly: 150, assistant_monthly: 100, client_assistant_monthly: 200 },
+            usage: { active_staff: 3, branches: 1, whatsapp_this_month: 20, assistant_this_month: 4, client_assistant_this_month: 0 },
+            ai_state: { assistant: 'cost_cap', client_assistant: 'off' },
+            ai_resets_at: '2026-12-31T18:00:00Z',
+        });
+        expect(aiUsageRows(refused)).toEqual([
+            expect.objectContaining({ key: 'assistant', used: 4, limit: 100, share: 1, full: true, state: 'cost_cap', resetsAt: '2026-12-31T18:00:00Z' }),
+            expect.objectContaining({ key: 'client_assistant', state: 'off', share: 0 }),
+        ]);
+        expect(aiUsageRows({ ...refused, ai_state: { assistant: 'ok', client_assistant: 'quota' } })[0]).toEqual(expect.objectContaining({ state: 'ok', share: 0.04, full: false }));
+    });
+
+    test('counts carry the thousands separator of the app language', () => {
+        expect([formatCount(1500, tRu), formatCount(1500, tKy), formatCount(1500, tEn), formatCount(999, tRu)]).toEqual(['1\u00a0500', '1\u00a0500', '1,500', '999']);
+        expect(aiCountText('messages', 3000, tRu)).toBe('3\u00a0000 сообщений');
+        expect(aiCountText('questions', 1000, tEn)).toBe('1,000 questions');
+    });
+
+    test('trial notes: one per feature whose trial limit is below the plan, none when equal, off or not trialing', () => {
+        const salon = { ...plan('salon', 2490, 12), assistant_monthly_quota: 300, client_assistant_monthly_quota: 1000 };
+        const trial = (assistant: number, chat: number, status: Entitlements['status'] = 'trialing') => ({
+            plans: [salon],
+            entitlements: ent({
+                status, plan: { code: 'salon', name_ru: 'Салон', name_ky: 'Салон', name_en: 'Salon' },
+                limits: { active_staff: 12, branches: 3, whatsapp_monthly: 500, assistant_monthly: assistant, client_assistant_monthly: chat },
+            }),
+        });
+        expect(aiTrialNotes(trial(50, 100), tRu)).toEqual([
+            { key: 'assistant', text: 'В пробный период ИИ-помощник отвечает на 50 вопросов в месяц, в тарифе — 300 вопросов.' },
+            { key: 'client_assistant', text: 'В пробный период чат-запись для клиентов принимает 100 сообщений в месяц, в тарифе — 1\u00a0000 сообщений.' },
+        ]);
+        expect(aiTrialNotes(trial(300, 100), tRu).map((note) => note.key)).toEqual(['client_assistant']);
+        expect(aiTrialNotes(trial(50, 0), tRu).map((note) => note.key)).toEqual(['assistant']);
+        expect(aiTrialNotes(trial(50, 100, 'active'), tRu)).toEqual([]);
     });
 
     test('AI plan lines: counts from the plan with plurals, «не входит» for 0, nothing without the columns', () => {

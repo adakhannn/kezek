@@ -17,6 +17,8 @@
 //     of the plan and the trial value, a plan its own (Start 10 / 0, Studio 100 / 200); used counts reserved and answered
 //     questions of this month and is capped at the quota; the super-admin edits the four AI plan fields and the eight
 //     prelaunch / trial settings, unknown keys and out-of-range values are refused, and the next read shows the change;
+//     ai_state says what the reserve functions would answer without amounts: off for a quota or cost cap of 0 (the
+//     limit then reads 0), quota when used up, cost_cap when the month's spend reached the cap with questions left;
 //   * client roles reach no billing table or function.
 // Synthetic records only, no network, no project data.
 const { spawnSync, spawn } = require('node:child_process');
@@ -173,6 +175,9 @@ const sub = n => json(svc(`select to_jsonb(s) from business_subscriptions s wher
     `);
     installLiveFunction(sql, 'private.assistant_quota_state(uuid)');
     installLiveFunction(sql, 'private.client_assistant_quota_state(uuid)');
+    // The migration also recreates the owner's chat settings card (20261231100000): the live one first, so its grants
+    // are the live ones and create or replace keeps them, as on prod.
+    installLiveFunction(sql, 'public.client_assistant_settings(uuid,uuid)');
     sql(source('20261231110000_billing_ai_quotas_in_plans.sql'));
 
     // ---- Client roles reach nothing.
@@ -522,6 +527,17 @@ const sub = n => json(svc(`select to_jsonb(s) from business_subscriptions s wher
     assert.equal(ai.usage.client_assistant_this_month, 2);
     assert.equal(entitlements(29).usage.assistant_this_month, 10, 'used is capped at the quota');
     assert.equal(entitlements(26).usage.assistant_this_month, 0, 'another business counts nothing');
+    // ai_state: what the reserve functions would answer now, without amounts; ai_resets_at is the next month start.
+    assert.deepEqual(ai.ai_state, { assistant: 'ok', client_assistant: 'ok' }, 'Studio with room left');
+    assert.equal(new Date(ai.ai_resets_at).getTime() > Date.now(), true, 'the limits renew in the future');
+    assert.equal(sql(`select (business_entitlements('${biz(28)}') ->> 'ai_resets_at')::timestamptz = (select resets_at from private.assistant_quota_state('${biz(28)}'));`), 't');
+    assert.deepEqual(entitlements(29).ai_state, { assistant: 'quota', client_assistant: 'off' }, 'Start: 10 of 10 used, no client chat');
+    assert.doesNotMatch(JSON.stringify(entitlements(29)), /micro_usd|spent|cost_cap_/, 'no amounts in the entitlements');
+    // The spending limit refuses before the counter is full: Studio's $15 spent with 4 of 100 questions.
+    sql(`insert into assistant_usage(biz_id, status, cost_micro_usd) values ('${biz(28)}', 'failed', 15000000);`);
+    ai = entitlements(28);
+    assert.equal(ai.ai_state.assistant, 'cost_cap', 'spent >= cap: refused although questions are left');
+    assert.equal(ai.usage.assistant_this_month, 3, 'a failed question does not count, its money does');
 
     // The super-admin edits the AI plan fields; the next read shows them. Unknown keys and out-of-range values fail.
     const editedPlan = json(svc(`select update_billing_plan('studio','{"assistant_monthly_quota":150,"client_assistant_monthly_quota":250,
@@ -532,6 +548,13 @@ const sub = n => json(svc(`select to_jsonb(s) from business_subscriptions s wher
     assert.equal(editedPlan.whatsapp_monthly_quota, 150, 'other fields unchanged');
     ai = entitlements(28);
     assert.deepEqual([ai.limits.assistant_monthly, ai.limits.client_assistant_monthly], [150, 250]);
+    assert.equal(ai.ai_state.assistant, 'ok', 'the raised cap ($16) lets questions through again');
+    // A cost cap of 0 turns the feature off: limit 0, used 0, state off (the chat refuses every message then).
+    sql(svc(`select update_billing_plan('studio','{"client_assistant_monthly_cost_cap_micro_usd":0}'::jsonb,'${admin}');`));
+    ai = entitlements(28);
+    assert.deepEqual([ai.limits.client_assistant_monthly, ai.usage.client_assistant_this_month, ai.ai_state.client_assistant], [0, 0, 'off']);
+    sql(svc(`select update_billing_plan('studio','{"client_assistant_monthly_cost_cap_micro_usd":5000000}'::jsonb,'${admin}');`));
+    assert.equal(entitlements(28).ai_state.client_assistant, 'ok');
     assert.equal(sql(`select (payload -> 'after' ->> 'assistant_monthly_quota') from billing_events where kind = 'plan.updated' order by at desc limit 1;`), '150');
     expectFailure(svc(`select update_billing_plan('studio','{"assistant_monthly_quota":-1}'::jsonb,'${admin}');`), /check constraint/);
     expectFailure(svc(`select update_billing_plan('studio','{"client_assistant_monthly_cost_cap_micro_usd":100000000001}'::jsonb,'${admin}');`), /check constraint/);
@@ -557,6 +580,10 @@ const sub = n => json(svc(`select to_jsonb(s) from business_subscriptions s wher
     sql(`update billing_settings set launched_at = null;`);
     assert.equal(entitlements(2).launched, false);
     assert.deepEqual([entitlements(2).limits.assistant_monthly, entitlements(2).limits.client_assistant_monthly], [30, 60], 'the edited prelaunch values');
+    assert.deepEqual(entitlements(2).ai_state, { assistant: 'ok', client_assistant: 'ok' });
+    sql(svc(`select update_billing_settings('{"assistant_prelaunch_cost_cap_micro_usd":0}'::jsonb,'${admin}');`));
+    assert.deepEqual([entitlements(2).limits.assistant_monthly, entitlements(2).ai_state.assistant], [0, 'off'], 'a prelaunch cap of 0: off');
+    sql(svc(`select update_billing_settings('{"assistant_prelaunch_cost_cap_micro_usd":6000000}'::jsonb,'${admin}');`));
     addStaff(2); addStaff(2);
     assert.equal(json(svc(`select billing_daily_tick(now());`)).launched, false);
 
@@ -564,7 +591,7 @@ const sub = n => json(svc(`select to_jsonb(s) from business_subscriptions s wher
     expectFailure(source('20261203090000_billing_tariffs.sql'), /already exists/);
 
     await assertLiveFunctions(sql, { suite: 'test-billing-isolated.cjs' });
-    console.log('PASS billing tariffs: client roles closed; before launch no limits and no invoices; launch idempotent with 90-day trials, one 14-day trial after approval; active-master limit on insert, reactivation, move, definer approval and parallel requests; branch limit = max(manual, plan); seller/offer/buyer/acceptance required; gapless numbers under concurrency; immutable invoices, payments, refunds, acceptances and events; new/renewal/upgrade periods, rejection, promo, tax line, price lock, refunds; daily tick (trial end, past_due/grace/free, cancelled renewal, pending downgrade, one renewal invoice, reminders once); WhatsApp allowance per month; AI quotas per state and their admin edits.');
+    console.log('PASS billing tariffs: client roles closed; before launch no limits and no invoices; launch idempotent with 90-day trials, one 14-day trial after approval; active-master limit on insert, reactivation, move, definer approval and parallel requests; branch limit = max(manual, plan); seller/offer/buyer/acceptance required; gapless numbers under concurrency; immutable invoices, payments, refunds, acceptances and events; new/renewal/upgrade periods, rejection, promo, tax line, price lock, refunds; daily tick (trial end, past_due/grace/free, cancelled renewal, pending downgrade, one renewal invoice, reminders once); WhatsApp allowance per month; AI quotas per state, ai_state (off / quota / cost_cap / ok) and their admin edits.');
   } finally {
     if (/^kezek-billing-[0-9a-f-]{36}$/.test(name)) run(['rm', '-f', '-v', name], undefined, true);
   }

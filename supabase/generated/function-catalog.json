@@ -4533,7 +4533,7 @@
     },
     "public.business_entitlements(uuid)": {
       "arguments": "p_biz uuid",
-      "body": "6f5927d4f34e40609c6152e9cf08c7b6",
+      "body": "c7cb9fb93fcaa83b292530c986e19615",
       "config": [
         "search_path=pg_catalog, public"
       ],
@@ -5446,7 +5446,7 @@
     },
     "public.client_assistant_settings(uuid,uuid)": {
       "arguments": "p_biz uuid, p_actor uuid",
-      "body": "75ed690fec6b209372ad0fc0938e6618",
+      "body": "48ad41619f6392523dbebeba0852fcf1",
       "config": [
         "search_path=pg_catalog, public"
       ],

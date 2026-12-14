@@ -269,7 +269,7 @@ export function AdminBillingSettingsClient() {
                 </AdminFormSection>
 
                 {AI_SETTINGS.some(({ key }) => typeof settings[key] === 'number') ? (
-                    <AdminFormSection title={t('adminBilling.ai.title', 'ИИ-функции до запуска и в пробный период')} description={t('adminBilling.ai.hint', 'Количество вопросов и сообщений видят клиенты на странице тарифов. Потолки расходов в долларах — внутренние: клиентам не показываются, 0 выключает функцию.')}>
+                    <AdminFormSection title={t('adminBilling.ai.title', 'ИИ-функции до запуска и в пробный период')} description={t('adminBilling.ai.hint', 'Количество вопросов и сообщений видят клиенты на странице тарифов. Потолки расходов в долларах — внутренние: клиентам не показываются; 0 выключает функцию, и клиенты видят «не входит».')}>
                         <div className="grid gap-3 sm:grid-cols-4" data-testid="admin-billing-ai-settings">
                             {AI_SETTINGS.map(({ key, kind, label }) => (
                                 <Input

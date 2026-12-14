@@ -3,6 +3,7 @@ import { randomUUID } from 'node:crypto';
 import { z } from 'zod';
 
 import { serverBillingRu } from '@/app/_components/i18n/dictionaries/serverBilling.ru';
+import { PLAN_CATALOG_COLUMNS, publicPlanRow } from '@/lib/billing/aiPlanQuotas';
 import { billingFailure, type BillingFailure } from '@/lib/billing/billingErrors';
 import { offerUrlOrDefault, tariffRulesUrlOrDefault } from '@/lib/billing/billingLinks';
 import { checkImageUpload } from '@/lib/imageUpload';
@@ -94,7 +95,7 @@ export async function loadBillingOverview(admin: Admin, bizId: string, userId: s
             .select('launched_at,seller,tax_profile,offer_version,offer_url,tariff_rules_url,grace_days,trial_days,renewal_notice_days')
             .eq('id', true).maybeSingle(),
         admin.from('billing_plans')
-            .select('code,name_ru,name_ky,name_en,price_month_som,price_year_som,max_active_staff,max_branches,whatsapp_monthly_quota,assistant_monthly_quota,client_assistant_monthly_quota,features,sort')
+            .select(PLAN_CATALOG_COLUMNS)
             .eq('is_public', true).order('sort'),
         admin.from('billing_invoices').select(INVOICE_SUMMARY).eq('biz_id', bizId).order('issued_at', { ascending: false }).limit(24),
         admin.from('billing_payments').select(PAYMENT_SUMMARY).eq('biz_id', bizId).order('reported_at', { ascending: false }).limit(24),
@@ -126,7 +127,8 @@ export async function loadBillingOverview(admin: Admin, bizId: string, userId: s
             can_cancel_renewal: role === 'owner' || role === 'super_admin',
             can_report_payment: true,
             entitlements: entitlements.data,
-            plans: plans.data ?? [],
+            // Effective AI quotas (a cost cap of 0 reads «не входит»); the caps themselves stay here.
+            plans: (plans.data ?? []).map(row => publicPlanRow(row as Parameters<typeof publicPlanRow>[0])),
             offer: {
                 version: offerVersion,
                 // Empty settings point to the site's offer and rules pages (/legal/*).

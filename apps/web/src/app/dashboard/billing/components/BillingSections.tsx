@@ -15,8 +15,9 @@ import { Card } from '@/components/ui/Card';
 import { ConfirmDialog } from '@/components/ui/ConfirmDialog';
 import { SectionHeader } from '@/components/ui/SectionHeader';
 import { buttonStyles } from '@/components/ui/buttonStyles';
-import { daysUntil, formatBillingDate, formatBillingDay, formatTyiyn, planDisplayName, planNameByCode } from '@/lib/billing/billingFormat';
-import type { BillingEntitlements, BillingInvoiceSummary, BillingOverview, BillingPayment } from '@/lib/billing/billingTypes';
+import { aiCountText } from '@/lib/billing/aiQuotaText';
+import { daysUntil, formatBillingDate, formatBillingDay, formatCount, formatTyiyn, planDisplayName, planNameByCode } from '@/lib/billing/billingFormat';
+import type { BillingAiState, BillingEntitlements, BillingInvoiceSummary, BillingOverview, BillingPayment } from '@/lib/billing/billingTypes';
 
 /** The status line of the current plan (trial days left, paid until, grace end, free). */
 export function statusLine(overview: BillingOverview, t: (key: string, fallback?: string) => string, locale: string, now = Date.now()): string {
@@ -140,34 +141,46 @@ export function CurrentPlanCard({
     );
 }
 
-function UsageRow({ label, used, limit, testId }: { label: string; used: number; limit: number | null; testId: string }) {
-    const { t } = useLanguage();
+function UsageRow({ label, used, limit, testId, state, resetsAt }: {
+    label: string;
+    used: number;
+    limit: number | null;
+    testId: string;
+    /** An AI feature: off reads «не входит»; quota and cost_cap read «исчерпан до {date}» whatever the counter says. */
+    state?: BillingAiState;
+    resetsAt?: string | null;
+}) {
+    const { t, locale } = useLanguage();
     const unlimited = limit === null;
+    const off = state === 'off' || (!unlimited && limit === 0 && used === 0);
+    const exhausted = state === 'quota' || state === 'cost_cap';
     const over = !unlimited && used > limit;
-    const percent = unlimited ? 0 : limit === 0 ? (used > 0 ? 100 : 0) : Math.min(100, Math.round((used / limit) * 100));
+    const percent = unlimited ? 0 : exhausted ? 100 : limit === 0 ? (used > 0 ? 100 : 0) : Math.min(100, Math.round((used / limit) * 100));
+    const count = (value: number) => formatCount(value, locale);
+    let value: string;
+    if (off) value = t('billing.usage.notIncluded', 'не входит');
+    else if (exhausted) value = t('billing.usage.exhausted', 'исчерпан до {date}').replace('{date}', formatBillingDate(resetsAt, locale));
+    else if (unlimited) value = t('billing.usage.unlimited', '{used} · без лимита').replace('{used}', count(used));
+    else value = t('billing.usage.ofLimit', '{used} из {limit}').replace('{used}', count(used)).replace('{limit}', count(limit));
     return (
-        <div data-testid={testId}>
+        <div data-testid={testId} data-state={state}>
             <div className="flex items-baseline justify-between gap-2">
                 <span className="type-body text-[var(--text-primary)]">{label}</span>
-                <span className={clsx('type-caption', over ? 'font-semibold text-[var(--status-danger)]' : 'text-[var(--text-secondary)]')}>
-                    {unlimited
-                        ? t('billing.usage.unlimited', '{used} · без лимита').replace('{used}', String(used))
-                        : limit === 0 && used === 0
-                            ? t('billing.usage.notIncluded', 'не входит')
-                            : t('billing.usage.ofLimit', '{used} из {limit}').replace('{used}', String(used)).replace('{limit}', String(limit))}
+                <span className={clsx('type-caption', over || exhausted ? 'font-semibold text-[var(--status-danger)]' : 'text-[var(--text-secondary)]')}>
+                    {value}
                 </span>
             </div>
-            {!unlimited && limit > 0 ? (
+            {!unlimited && !off && limit > 0 ? (
                 <div
                     className="mt-1.5 h-2 w-full overflow-hidden rounded-full bg-[var(--surface-emphasis)]"
                     role="progressbar"
                     aria-label={label}
                     aria-valuemin={0}
                     aria-valuemax={limit}
-                    aria-valuenow={used}
+                    aria-valuenow={exhausted ? limit : used}
                 >
                     <div
-                        className={clsx('h-full rounded-full', over ? 'bg-[var(--status-danger)]' : percent >= 90 ? 'bg-[var(--status-warning)]' : 'bg-[var(--accent-primary)]')}
+                        className={clsx('h-full rounded-full', over || exhausted ? 'bg-[var(--status-danger)]' : percent >= 90 ? 'bg-[var(--status-warning)]' : 'bg-[var(--accent-primary)]')}
                         style={{ width: `${percent}%` }}
                     />
                 </div>
@@ -176,16 +189,33 @@ function UsageRow({ label, used, limit, testId }: { label: string; used: number;
     );
 }
 
-/** The AI rows of the usage (20261231110000): effective quotas, so the prelaunch and trial values show as they apply. */
+/**
+ * The AI rows of the usage (20261231110000): effective quotas, so the prelaunch and trial values show as they apply,
+ * and the state the assistants enforce (ai_state), so a feature that refuses never shows room left.
+ */
 function AiUsageRows({ ent }: { ent: BillingEntitlements }) {
     const { t } = useLanguage();
     return (
         <>
             {typeof ent.limits.assistant_monthly === 'number' ? (
-                <UsageRow testId="usage-assistant" label={t('billing.usage.assistant', 'Вопросы ИИ-помощнику в этом месяце')} used={ent.usage.assistant_this_month ?? 0} limit={ent.limits.assistant_monthly} />
+                <UsageRow
+                    testId="usage-assistant"
+                    label={t('billing.usage.assistant', 'Вопросы ИИ-помощнику в этом месяце')}
+                    used={ent.usage.assistant_this_month ?? 0}
+                    limit={ent.limits.assistant_monthly}
+                    state={ent.ai_state?.assistant}
+                    resetsAt={ent.ai_resets_at}
+                />
             ) : null}
             {typeof ent.limits.client_assistant_monthly === 'number' ? (
-                <UsageRow testId="usage-client-assistant" label={t('billing.usage.clientAssistant', 'Сообщения чат-записи для клиентов в этом месяце')} used={ent.usage.client_assistant_this_month ?? 0} limit={ent.limits.client_assistant_monthly} />
+                <UsageRow
+                    testId="usage-client-assistant"
+                    label={t('billing.usage.clientAssistant', 'Сообщения чат-записи для клиентов в этом месяце')}
+                    used={ent.usage.client_assistant_this_month ?? 0}
+                    limit={ent.limits.client_assistant_monthly}
+                    state={ent.ai_state?.client_assistant}
+                    resetsAt={ent.ai_resets_at}
+                />
             ) : null}
         </>
     );
@@ -193,9 +223,34 @@ function AiUsageRows({ ent }: { ent: BillingEntitlements }) {
 
 const hasAiUsage = (ent: BillingEntitlements) => typeof ent.limits.assistant_monthly === 'number' || typeof ent.limits.client_assistant_monthly === 'number';
 
+/**
+ * During a trial, one note per AI feature whose trial limit is below the plan's own quota (the trial plan from the
+ * catalog); none when they are equal or the feature is off.
+ */
+export function aiTrialNotes(overview: BillingOverview, t: (key: string, fallback?: string) => string, locale: 'ru' | 'ky' | 'en'): { key: 'assistant' | 'client-assistant'; text: string }[] {
+    const ent = overview.entitlements;
+    if (ent?.status !== 'trialing') return [];
+    const plan = overview.plans.find(item => item.code === (ent.plan?.code ?? ent.subscription?.plan_code));
+    if (!plan) return [];
+    const notes: { key: 'assistant' | 'client-assistant'; text: string }[] = [];
+    const assistant = ent.limits.assistant_monthly;
+    if (typeof assistant === 'number' && assistant > 0 && typeof plan.assistant_monthly_quota === 'number' && assistant < plan.assistant_monthly_quota) {
+        notes.push({ key: 'assistant', text: t('billing.usage.assistantTrialNote')
+            .replace('{limit}', aiCountText('questions', assistant, t, locale))
+            .replace('{plan}', aiCountText('questions', plan.assistant_monthly_quota, t, locale)) });
+    }
+    const chat = ent.limits.client_assistant_monthly;
+    if (typeof chat === 'number' && chat > 0 && typeof plan.client_assistant_monthly_quota === 'number' && chat < plan.client_assistant_monthly_quota) {
+        notes.push({ key: 'client-assistant', text: t('billing.usage.clientAssistantTrialNote')
+            .replace('{limit}', aiCountText('messages', chat, t, locale))
+            .replace('{plan}', aiCountText('messages', plan.client_assistant_monthly_quota, t, locale)) });
+    }
+    return notes;
+}
+
 /** Usage against the limits: active masters, branches, WhatsApp, AI questions and client chat messages this month. */
 export function UsageCard({ overview }: { overview: BillingOverview }) {
-    const { t } = useLanguage();
+    const { t, locale } = useLanguage();
     const ent = overview.entitlements;
     if (!ent) return null;
     return (
@@ -210,11 +265,9 @@ export function UsageCard({ overview }: { overview: BillingOverview }) {
             <p className="type-caption mt-4 text-[var(--text-muted)]">
                 {t('billing.usage.note', 'Telegram, e-mail и push-уведомления клиентам не ограничены на любом тарифе.')}
             </p>
-            {hasAiUsage(ent) && ent.status === 'trialing' ? (
-                <p className="type-caption mt-2 text-[var(--text-muted)]" data-testid="usage-ai-note">
-                    {t('billing.usage.aiTrialNote', 'В пробный период лимиты ИИ меньше, чем в тарифе. При очень длинных вопросах лимит может закончиться раньше.')}
-                </p>
-            ) : null}
+            {aiTrialNotes(overview, t, locale).map(note => (
+                <p key={note.key} className="type-caption mt-2 text-[var(--text-muted)]" data-testid={`usage-ai-note-${note.key}`}>{note.text}</p>
+            ))}
         </Card>
     );
 }

@@ -33,7 +33,7 @@ type Props = NativeStackScreenProps<RootStackParamList, 'ManageSettings'>;
 type Message = { variant: 'success' | 'danger'; text: string } | null;
 
 /** The website's /dashboard/settings: the business's public contacts and its time zone (owner only). */
-export default function BusinessSettingsScreen({ route }: Props) {
+export default function BusinessSettingsScreen({ navigation, route }: Props) {
     const { bizId, bizName, tz } = route.params;
     const { t } = useLanguage();
     const query = useQuery({ queryKey: catalogKeys.settings(bizId), queryFn: () => catalogApi.settings(bizId) });
@@ -81,7 +81,11 @@ export default function BusinessSettingsScreen({ route }: Props) {
                     {/* Its own read decides: hidden while the feature is off or the server is older. */}
                     <ReturnReminderSettingsSection bizId={bizId} />
                     {/* «Чат-запись для клиентов» (AI v3): its own read; hidden while it loads and on an older server. */}
-                    <ClientAssistantSettingsSection bizId={bizId} tz={tz ?? query.data!.tz} />
+                    <ClientAssistantSettingsSection
+                        bizId={bizId}
+                        tz={tz ?? query.data!.tz}
+                        onOpenBilling={() => navigation.navigate('ManageBilling', { bizId, bizName, tz: tz ?? null })}
+                    />
                     {typeof query.data!.ranking_opt_out === 'boolean' ? (
                         <SwitchSettingForm
                             bizId={bizId}

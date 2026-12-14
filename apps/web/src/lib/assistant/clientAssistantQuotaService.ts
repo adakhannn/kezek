@@ -30,6 +30,11 @@ export type ClientAssistantSettings = {
     plan_code: string | null;
     resets_at: string | null;
     exhausted_reason: ClientExhaustedReason | null;
+    /**
+     * The cheapest public plan with the client chat (quota and cost cap above 0), for «Есть в тарифе «…» и выше»;
+     * null when no public plan has it or the database predates 20261231110000.
+     */
+    required_plan: { code: string; name_ru: string; name_ky: string; name_en: string } | null;
 };
 
 const num = (value: unknown) => (typeof value === 'number' && Number.isFinite(value) ? value : 0);
@@ -112,6 +117,15 @@ export async function settleClientMessage(admin: DbRpcClient, params: ClientSett
     }
 }
 
+function planOf(value: unknown): ClientAssistantSettings['required_plan'] {
+    if (!value || typeof value !== 'object') return null;
+    const plan = value as Record<string, unknown>;
+    const code = str(plan.code);
+    const nameRu = str(plan.name_ru);
+    if (!code || !nameRu) return null;
+    return { code, name_ru: nameRu, name_ky: str(plan.name_ky) ?? nameRu, name_en: str(plan.name_en) ?? nameRu };
+}
+
 function settingsOf(data: unknown): ClientAssistantSettings {
     const row = (data ?? {}) as Record<string, unknown>;
     const reason = row.exhausted_reason;
@@ -123,6 +137,7 @@ function settingsOf(data: unknown): ClientAssistantSettings {
         plan_code: str(row.plan_code),
         resets_at: str(row.resets_at),
         exhausted_reason: reason === 'not_in_plan' || reason === 'quota' || reason === 'cost_cap' ? reason : null,
+        required_plan: planOf(row.required_plan),
     };
 }
 

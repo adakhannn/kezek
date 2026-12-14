@@ -77,9 +77,11 @@ export const billingKy: Record<keyof typeof billingRu, string> = {
     'billing.usage.value': '{limit} ичинен {used}',
     'billing.usage.unlimited': '{used} · чексиз',
     'billing.usage.notIncluded': 'кирбейт',
+    'billing.usage.exhausted': '{date} чейин бүттү',
+    'billing.usage.assistantTrialNote': 'Сыноо мөөнөтүндө ИИ-жардамчы айына {limit} жооп берет, тарифте — {plan}.',
+    'billing.usage.clientAssistantTrialNote': 'Сыноо мөөнөтүндө кардарлар үчүн чатта жазылуу айына {limit} кабыл алат, тарифте — {plan}.',
     'billing.usage.assistant': 'Ушул айдагы ИИ-жардамчыга суроолор',
     'billing.usage.client_assistant': 'Ушул айдагы чатта жазылуудагы кардарлардын билдирүүлөрү',
-    'billing.usage.aiTrialNote': 'Сыноо мөөнөтүндө ИИ лимиттери тарифтегиден азыраак. Суроолор өтө узун болсо, лимит эртерээк бүтүшү мүмкүн.',
     'billing.usage.aiPrelaunchTitle': 'Тарифтер ишке киргенге чейинки ИИ-функциялар',
 
     'billing.plans.title': 'Тарифтер',

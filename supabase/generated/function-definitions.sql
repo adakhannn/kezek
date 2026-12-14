@@ -7842,6 +7842,8 @@ declare
     v_branch_limit integer;
     v_assistant record;
     v_client_assistant record;
+    v_assistant_quota integer;
+    v_client_quota integer;
 begin
     if not exists (select 1 from public.businesses b where b.id = p_biz) then
         return null;
@@ -7854,8 +7856,12 @@ begin
     v_whatsapp := private.business_whatsapp_used(p_biz, now());
     v_branch_limit := private.business_branch_limit(p_biz);
     -- The AI quotas as the assistants enforce them: prelaunch, trial and plan values are resolved there.
-    select q.quota, q.used into v_assistant from private.assistant_quota_state(p_biz) q;
-    select q.quota, q.used into v_client_assistant from private.client_assistant_quota_state(p_biz) q;
+    select q.quota, q.used, q.cost_cap, q.spent, q.resets_at into v_assistant from private.assistant_quota_state(p_biz) q;
+    select q.quota, q.used, q.cost_cap, q.spent, q.resets_at into v_client_assistant
+      from private.client_assistant_quota_state(p_biz) q;
+    -- A feature is off when its quota or its cost cap is 0 (the assistants refuse every request then): its limit reads 0.
+    v_assistant_quota := case when coalesce(v_assistant.cost_cap, 0) > 0 then coalesce(v_assistant.quota, 0) else 0 end;
+    v_client_quota := case when coalesce(v_client_assistant.cost_cap, 0) > 0 then coalesce(v_client_assistant.quota, 0) else 0 end;
     return jsonb_build_object(
         'launched', v_eff.launched,
         'plan', case when v_plan.code is null then null else jsonb_build_object(
@@ -7878,14 +7884,26 @@ begin
             'active_staff', v_eff.max_active_staff,
             'branches', v_branch_limit,
             'whatsapp_monthly', v_eff.whatsapp_monthly_quota,
-            'assistant_monthly', coalesce(v_assistant.quota, 0),
-            'client_assistant_monthly', coalesce(v_client_assistant.quota, 0)),
+            'assistant_monthly', v_assistant_quota,
+            'client_assistant_monthly', v_client_quota),
         'usage', jsonb_build_object(
             'active_staff', v_staff,
             'branches', v_branches,
             'whatsapp_this_month', v_whatsapp,
-            'assistant_this_month', least(coalesce(v_assistant.used, 0), coalesce(v_assistant.quota, 0)),
-            'client_assistant_this_month', least(coalesce(v_client_assistant.used, 0), coalesce(v_client_assistant.quota, 0))),
+            'assistant_this_month', least(coalesce(v_assistant.used, 0), v_assistant_quota),
+            'client_assistant_this_month', least(coalesce(v_client_assistant.used, 0), v_client_quota)),
+        -- Whether each AI feature answers now, as its reserve function decides (quota first, then the cost cap), without
+        -- any amount: off (quota or cap 0), quota (questions or messages used up), cost_cap (spending limit reached), ok.
+        -- The client chat's in-flight allowance and the salon's own toggle are not tariff limits and are left out.
+        'ai_state', jsonb_build_object(
+            'assistant', case when v_assistant_quota = 0 then 'off'
+                              when v_assistant.used >= v_assistant.quota then 'quota'
+                              when v_assistant.spent >= v_assistant.cost_cap then 'cost_cap' else 'ok' end,
+            'client_assistant', case when v_client_quota = 0 then 'off'
+                                     when v_client_assistant.used >= v_client_assistant.quota then 'quota'
+                                     when v_client_assistant.spent >= v_client_assistant.cost_cap then 'cost_cap' else 'ok' end),
+        -- When the month's AI limits renew (start of the next calendar month in the business's time zone).
+        'ai_resets_at', v_assistant.resets_at,
         'over_limit', jsonb_build_object(
             'active_staff', v_eff.max_active_staff is not null and v_staff > v_eff.max_active_staff,
             'branches', v_branch_limit is not null and v_branches > v_branch_limit),
@@ -10070,9 +10088,15 @@ CREATE OR REPLACE FUNCTION public.client_assistant_settings(p_biz uuid, p_actor 
 AS $function$
 declare
     v_state record;
+    v_required jsonb;
 begin
     perform private.client_assistant_manager_guard(p_biz, p_actor);
     select * into v_state from private.client_assistant_quota_state(p_biz);
+    select jsonb_build_object('code', p.code, 'name_ru', p.name_ru, 'name_ky', p.name_ky, 'name_en', p.name_en) into v_required
+      from public.billing_plans p
+     where p.is_public and p.client_assistant_monthly_quota > 0 and p.client_assistant_monthly_cost_cap_micro_usd > 0
+     order by p.price_month_som, p.sort, p.code
+     limit 1;
     return jsonb_build_object(
         'enabled', v_state.enabled,
         'available', v_state.enabled and v_state.used < v_state.quota and v_state.spent < v_state.cost_cap,
@@ -10080,9 +10104,10 @@ begin
         'quota', v_state.quota,
         'plan_code', v_state.plan_code,
         'resets_at', v_state.resets_at,
-        'exhausted_reason', case when v_state.quota = 0 then 'not_in_plan'
+        'exhausted_reason', case when v_state.quota = 0 or v_state.cost_cap = 0 then 'not_in_plan'
                                  when v_state.used >= v_state.quota then 'quota'
-                                 when v_state.spent >= v_state.cost_cap then 'cost_cap' end);
+                                 when v_state.spent >= v_state.cost_cap then 'cost_cap' end,
+        'required_plan', v_required);
 end;
 $function$
 ;

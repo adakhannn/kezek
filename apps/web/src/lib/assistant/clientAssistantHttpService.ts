@@ -505,7 +505,7 @@ function settingsResponse(result: Awaited<ReturnType<typeof readClientAssistantS
     return createSuccessResponse(undefined, { deployment_enabled: clientAssistantEnabled(), ...result.data });
 }
 
-/** GET /api/dashboard/client-assistant → {deployment_enabled, enabled, available, used, quota, plan_code, resets_at, exhausted_reason} */
+/** GET /api/dashboard/client-assistant → {deployment_enabled, enabled, available, used, quota, plan_code, resets_at, exhausted_reason, required_plan} */
 export async function runClientAssistantSettingsReadHttp(req?: Request): Promise<NextResponse> {
     const scope = await resolveOwner(req);
     if (isResponse(scope)) return scope;

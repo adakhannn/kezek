@@ -500,7 +500,7 @@ describe('POST …/assistant/drafts/[id]/confirm and /cancel', () => {
 
 describe('GET/POST /api/dashboard/client-assistant', () => {
     const settingsRequest = (headers: Record<string, string> = {}) => new Request('http://localhost/api/dashboard/client-assistant', { headers });
-    const settingsRow = { enabled: true, available: true, used: 12, quota: 200, plan_code: 'studio', resets_at: '2026-12-31T18:00:00+00:00', exhausted_reason: null };
+    const settingsRow = { enabled: true, available: true, used: 12, quota: 200, plan_code: 'studio', resets_at: '2026-12-31T18:00:00+00:00', exhausted_reason: null, required_plan: null };
 
     beforeEach(() => {
         getBizContextForManagers.mockResolvedValue({ supabase: { rpc: jest.fn(async () => ({ data: false, error: null })) }, userId: 'owner-1', bizId: BIZ });
@@ -512,6 +512,16 @@ describe('GET/POST /api/dashboard/client-assistant', () => {
         const response = await settingsGET(settingsRequest());
         expect(await response.json()).toEqual({ ok: true, deployment_enabled: true, ...settingsRow });
         expect(rpc).toHaveBeenCalledWith('client_assistant_settings', { p_biz: BIZ, p_actor: 'owner-1' });
+    });
+
+    test('not in the plan: the cheapest plan with the chat comes from the catalog; a malformed one is dropped', async () => {
+        const studio = { code: 'studio', name_ru: 'Студия', name_ky: 'Студия', name_en: 'Studio' };
+        rpcAnswers({ client_assistant_settings: { data: { ...settingsRow, quota: 0, available: false, plan_code: 'start', exhausted_reason: 'not_in_plan', required_plan: studio } } });
+        expect(await (await settingsGET(settingsRequest())).json()).toMatchObject({ exhausted_reason: 'not_in_plan', required_plan: studio });
+        rpcAnswers({ client_assistant_settings: { data: { ...settingsRow, exhausted_reason: 'not_in_plan', required_plan: { code: 'x' } } } });
+        expect((await (await settingsGET(settingsRequest())).json()).required_plan).toBeNull();
+        rpcAnswers({ client_assistant_settings: { data: { ...settingsRow, required_plan: { code: 'salon', name_ru: 'Салон' } } } });
+        expect((await (await settingsGET(settingsRequest())).json()).required_plan).toEqual({ code: 'salon', name_ru: 'Салон', name_ky: 'Салон', name_en: 'Салон' });
     });
 
     test('the owner switches it off', async () => {

@@ -21,6 +21,7 @@ import { Button } from '@/components/ui/Button';
 import { Dialog } from '@/components/ui/Dialog';
 import { Input } from '@/components/ui/Input';
 import { buttonStyles } from '@/components/ui/buttonStyles';
+import { planLimitLines } from '@/lib/billing/aiQuotaText';
 import { billingErrorMessage, billingSend, type BillingApiFailure } from '@/lib/billing/billingClient';
 import { daysUntil, formatBillingDate, formatSom, planDisplayName, taxWording } from '@/lib/billing/billingFormat';
 import type { BillingCycle, BillingInvoiceFull, BillingOverview } from '@/lib/billing/billingTypes';
@@ -219,6 +220,14 @@ export function PlanChoiceFlow({
                             <div className="sm:col-span-2">
                                 <dt className="type-caption text-[var(--text-muted)]">{t('billing.offer.tax', 'Налоги')}</dt>
                                 <dd className="type-body text-[var(--text-primary)]">{taxWording(overview.tax_profile, t)}</dd>
+                            </div>
+                            <div className="sm:col-span-2" data-testid="plan-flow-includes">
+                                <dt className="type-caption text-[var(--text-muted)]">{t('billing.offer.includes', 'Что входит')}</dt>
+                                <dd className="type-body text-[var(--text-primary)]">
+                                    <ul className="space-y-0.5">
+                                        {planLimitLines(plan, t, locale).map(line => <li key={line}>{line}</li>)}
+                                    </ul>
+                                </dd>
                             </div>
                         </dl>
                         <ul className="type-body list-disc space-y-1.5 pl-5 text-[var(--text-secondary)]">

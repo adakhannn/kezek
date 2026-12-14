@@ -5,7 +5,7 @@ import type { ReactNode } from 'react';
 
 import { useLanguage } from '@/app/_components/i18n/LanguageProvider';
 import { Badge } from '@/components/ui/Badge';
-import { aiPlanLines } from '@/lib/billing/aiQuotaText';
+import { aiPlanLines, planLimitLines } from '@/lib/billing/aiQuotaText';
 import { formatSom, planDisplayName } from '@/lib/billing/billingFormat';
 import type { BillingCatalogPlan, BillingCycle } from '@/lib/billing/billingTypes';
 import { featureLabel } from '@/lib/billing/planUpgrade';
@@ -28,11 +28,6 @@ export function baseFeatures(t: T): string[] {
 export function yearGiftMonths(plan: Pick<BillingCatalogPlan, 'price_month_som' | 'price_year_som'>): number {
     if (!plan.price_month_som || !plan.price_year_som) return 0;
     return Math.max(0, Math.round(12 - plan.price_year_som / plan.price_month_som));
-}
-
-/** «до 5» / «без лимита» */
-export function limitText(value: number | null | undefined, t: T): string {
-    return value === null || value === undefined ? t('billing.limit.unlimited', 'без лимита') : t('billing.limit.upTo', 'до {count}').replace('{count}', String(value));
 }
 
 /** The month/year switch of the plan comparison. */
@@ -108,14 +103,7 @@ export function PlanCards({
                             </p>
                         ) : null}
                         <ul className="type-body mt-4 space-y-1.5 text-[var(--text-secondary)]">
-                            <li>{t('billing.plans.staff', 'Активные мастера: {value}').replace('{value}', limitText(plan.max_active_staff, t))}</li>
-                            <li>{t('billing.plans.branches', 'Филиалы: {value}').replace('{value}', limitText(plan.max_branches, t))}</li>
-                            <li>
-                                {plan.whatsapp_monthly_quota > 0
-                                    ? t('billing.plans.whatsapp', 'WhatsApp клиентам: {count} в месяц').replace('{count}', String(plan.whatsapp_monthly_quota))
-                                    : t('billing.plans.noWhatsapp', 'WhatsApp клиентам: нет')}
-                            </li>
-                            {aiPlanLines(plan, t, locale).map(line => <li key={line}>{line}</li>)}
+                            {planLimitLines(plan, t, locale).map(line => <li key={line}>{line}</li>)}
                         </ul>
                         <ul className="mt-3 space-y-1.5 border-t border-[var(--border-subtle)] pt-3 text-sm">
                             {base.map(text => (

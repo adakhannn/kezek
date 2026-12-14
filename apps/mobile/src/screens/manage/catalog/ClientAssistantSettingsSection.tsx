@@ -14,6 +14,7 @@ import { apiRequest } from '../../../lib/api';
 import { formatDayMonth } from '../../../lib/assistant/draftFormat';
 import { getApiErrorStatus } from '../../../lib/errors';
 import { bizHeaders, isBusinessMismatch } from '../assistant/assistantApi';
+import { planName } from '../billing/billingData';
 import { ensureCurrentBusiness, resetCurrentBusiness } from '../currentBusiness';
 
 /**
@@ -33,6 +34,8 @@ export type ClientAssistantSettings = {
     quota: number;
     resets_at: string | null;
     exhausted_reason: 'not_in_plan' | 'quota' | 'cost_cap' | null;
+    /** The cheapest public plan with the chat (from billing_plans), or null: then the line names no plan. */
+    required_plan?: { code: string; name_ru: string; name_ky: string | null; name_en: string | null } | null;
 };
 
 type Answer = ClientAssistantSettings & { ok?: boolean; message?: string };
@@ -64,7 +67,7 @@ async function saveSettings(bizId: string, enabled: boolean): Promise<ClientAssi
     return json;
 }
 
-export function ClientAssistantSettingsSection({ bizId, tz }: { bizId: string; tz?: string | null }) {
+export function ClientAssistantSettingsSection({ bizId, tz, onOpenBilling }: { bizId: string; tz?: string | null; onOpenBilling?: () => void }) {
     const { t, locale } = useLanguage();
     const queryClient = useQueryClient();
     const query = useQuery({
@@ -98,10 +101,13 @@ export function ClientAssistantSettingsSection({ bizId, tz }: { bizId: string; t
     };
 
     const reason = settings?.exhausted_reason;
-    const reasonText = reason === 'not_in_plan' ? t('clientChat.settings.notInPlan')
-        : reason === 'quota' ? t('clientChat.settings.quota')
-            : reason === 'cost_cap' ? t('clientChat.settings.costCap') : null;
     const resets = formatDayMonth(settings?.resets_at ?? null, locale, tz);
+    // Not in the plan: the plan that has it comes from the catalog, never from the copy.
+    const requiredPlan = reason === 'not_in_plan' && settings?.required_plan ? planName(settings.required_plan, locale) : '';
+    const reasonText = reason === 'not_in_plan'
+        ? [t('clientChat.settings.notInPlan'), requiredPlan ? t('clientChat.settings.availableFrom', { plan: requiredPlan }) : ''].filter(Boolean).join(' ')
+        : reason === 'quota' ? t('clientChat.settings.quota')
+            : reason === 'cost_cap' ? t('clientChat.settings.costCap', { date: resets }) : null;
 
     return (
         <Section title={t('clientChat.settings.title')} caption={t('clientChat.settings.description')} testID="settings-client-assistant">
@@ -134,6 +140,15 @@ export function ClientAssistantSettingsSection({ bizId, tz }: { bizId: string; t
                         </Text>
                     ) : null}
                     {reasonText ? <Text style={styles.caption} testID="settings-client-assistant-reason">{reasonText}</Text> : null}
+                    {reason === 'not_in_plan' && onOpenBilling ? (
+                        <Button
+                            title={t('clientChat.settings.billingLink')}
+                            onPress={onOpenBilling}
+                            variant="ghost"
+                            size="sm"
+                            testID="settings-client-assistant-billing"
+                        />
+                    ) : null}
                     {!settings.deployment_enabled ? (
                         <Text style={styles.muted} testID="settings-client-assistant-deployment-off">{t('clientChat.settings.deploymentOff')}</Text>
                     ) : null}

@@ -23,6 +23,7 @@ import { LoadError, ScreenSkeleton } from '../opsKit/ui';
 import {
     acceptOffer,
     aiPlanLines,
+    formatCount,
     billingErrorCode,
     billingErrorMessage,
     billingKeys,
@@ -249,9 +250,9 @@ function ChooseFlow({ data, plan, onRefetch }: { data: BillingOverview; plan: Bi
                 <Card variant="plain" padding="md" style={styles.card}>
                     <Text style={styles.text}>
                         {t('billing.terms.limits', {
-                            staff: plan.max_active_staff === null ? t('billing.plans.unlimited') : String(plan.max_active_staff),
-                            branches: String(plan.max_branches),
-                            whatsapp: String(plan.whatsapp_monthly_quota),
+                            staff: plan.max_active_staff === null ? t('billing.plans.unlimited') : formatCount(plan.max_active_staff, t),
+                            branches: formatCount(plan.max_branches, t),
+                            whatsapp: plan.whatsapp_monthly_quota > 0 ? formatCount(plan.whatsapp_monthly_quota, t) : t('billing.plans.notIncluded'),
                         })}
                     </Text>
                     {aiPlanLines(plan, t).map((line) => <Text key={line} style={styles.text}>{line}</Text>)}

@@ -73,7 +73,16 @@ export type BillingEntitlements = {
     };
     over_limit: { active_staff: boolean; branches: boolean };
     features: string[];
+    /**
+     * Whether each AI feature answers now, decided as its reserve function decides, without amounts: off (quota or cost
+     * cap 0), quota (used up), cost_cap (the month's spending limit reached), ok. Absent before 20261231110000.
+     */
+    ai_state?: { assistant: BillingAiState; client_assistant: BillingAiState };
+    /** When the month's AI limits renew (the next month start in the business time zone). */
+    ai_resets_at?: string | null;
 };
+
+export type BillingAiState = 'ok' | 'quota' | 'cost_cap' | 'off';
 
 export type BillingTaxLine = {
     mode: 'none' | 'vat_included';

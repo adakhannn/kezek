@@ -5,6 +5,8 @@
 //     ones; every function is SECURITY DEFINER with a pinned search_path;
 //   * the opt-in is off by default; status and reserve answer disabled until the owner turns it on;
 //   * the quota and cost cap per tariff: prelaunch 100 / $3, start 0 (not in plan), studio 200, a trial min(plan, 100);
+//     the settings card (as recreated by 20261231110000) names the cheapest public plan with the chat (required_plan)
+//     and reads a cost cap of 0 as not in the plan;
 //     the quota counts reserved and answered messages, failed ones never; the cost cap counts settled spend;
 //   * stale reservations (> 10 min) are swept as failed; settle happens once;
 //   * settings and the toggle: the owner or a platform admin only (a manager, a master, a client, another owner refused);
@@ -109,12 +111,13 @@ const row = async (draft) => JSON.parse(await sql(`select row_to_json(d) from pu
                 service_amount numeric not null default 0, package_amount numeric not null default 0, payment_method text not null default 'cash');
             create table public.booking_creation_requests(request_id uuid primary key, caller_hash text not null, payload_hash text not null,
                 booking_id uuid, response jsonb, created_at timestamptz not null default now());
-            create table public.billing_plans(code text primary key, max_active_staff integer, max_branches integer not null,
+            create table public.billing_plans(code text primary key, name_ru text not null, name_ky text not null, name_en text not null,
+                price_month_som integer not null default 0, max_active_staff integer, max_branches integer not null,
                 whatsapp_monthly_quota integer not null, features text[] not null default '{}', is_public boolean not null default true,
                 sort integer not null default 0);
-            insert into public.billing_plans(code, max_active_staff, max_branches, whatsapp_monthly_quota, features, sort) values
-                ('start', 2, 1, 0, '{}', 10), ('studio', 5, 1, 150, '{finance}', 20),
-                ('salon', 12, 3, 500, '{finance}', 30), ('network', null, 5, 1500, '{finance}', 40);
+            insert into public.billing_plans(code, name_ru, name_ky, name_en, price_month_som, max_active_staff, max_branches, whatsapp_monthly_quota, features, sort) values
+                ('start', 'Старт', 'Старт', 'Start', 0, 2, 1, 0, '{}', 10), ('studio', 'Студия', 'Студия', 'Studio', 990, 5, 1, 150, '{finance}', 20),
+                ('salon', 'Салон', 'Салон', 'Salon', 2490, 12, 3, 500, '{finance}', 30), ('network', 'Сеть', 'Тармак', 'Network', 4990, null, 5, 1500, '{finance}', 40);
             create table public.billing_settings(id boolean primary key default true check (id), launched_at timestamptz,
                 grace_days integer not null default 7);
             insert into public.billing_settings(id) values (true);
@@ -133,6 +136,8 @@ const row = async (draft) => JSON.parse(await sql(`select row_to_json(d) from pu
         await sql(read('20261230090000_assistant_quota.sql'));
         await sql(read('20261231090000_assistant_booking_drafts.sql'));
         await sql(read('20261231100000_client_assistant.sql'));
+        // 20261231110000 recreates the owner's settings card (required_plan, a 0 cost cap reads not_in_plan): the live one.
+        await sql(liveFunctionSql('public.client_assistant_settings(uuid,uuid)'));
 
         await sql(`insert into auth.users(id) values ${[...Object.values(owners), manager, master, client, client2, platformAdmin, client3, client4].map((u) => `('${u}')`).join(', ')};
             ${Object.keys(biz).map((k) => `insert into public.businesses(id, owner_id, tz, name) values ('${biz[k]}', '${owners[k]}', 'Asia/Bishkek', 'Salon ${k}');`).join('\n')}
@@ -235,7 +240,25 @@ const row = async (draft) => JSON.parse(await sql(`select row_to_json(d) from pu
         assert.deepEqual(await reserve('start'), { allowed: false, reason: 'quota' });
         s = await settings('trial');
         assert.equal(s.quota, 100, 'a trial: min(salon 1000, 100)');
-        console.log('PASS tariffs: studio 200, start not in plan, trial capped at 100');
+        // The plan that has the chat comes from the catalog: the cheapest public one with quota and cost cap above 0.
+        s = await settings('start');
+        assert.deepEqual(s.required_plan, { code: 'studio', name_ru: 'Студия', name_ky: 'Студия', name_en: 'Studio' }, 'start: from Studio up');
+        await sql(`update public.billing_plans set client_assistant_monthly_cost_cap_micro_usd = 0 where code = 'studio';`);
+        s = await settings('start');
+        assert.equal(s.required_plan.code, 'salon', 'a plan with cap 0 does not have the chat');
+        s = await settings('studio');
+        assert.deepEqual([s.exhausted_reason, s.available], ['not_in_plan', false], 'a cost cap of 0 reads not in the plan');
+        assert.deepEqual(await reserve('studio'), { allowed: false, reason: 'cost_cap' }, 'and the chat refuses');
+        await sql(`update public.billing_plans set is_public = false where code = 'salon';`);
+        assert.equal((await settings('start')).required_plan.code, 'network', 'only public plans');
+        await sql(`update public.billing_plans set client_assistant_monthly_quota = 0 where code = 'network';`);
+        assert.equal((await settings('start')).required_plan, null, 'no plan has it: null');
+        await sql(`update public.billing_plans set is_public = true, client_assistant_monthly_cost_cap_micro_usd = case code
+                when 'studio' then 4000000 else client_assistant_monthly_cost_cap_micro_usd end,
+                client_assistant_monthly_quota = case code when 'network' then 3000 else client_assistant_monthly_quota end;`);
+        assert.equal((await settings('studio')).exhausted_reason, null, 'restored');
+        assert.equal((await settings('studio')).required_plan.code, 'studio');
+        console.log('PASS tariffs: studio 200, start not in plan, trial capped at 100, required_plan from the catalog, cap 0 not in plan');
 
         // ---------------------------------------------------------------- messages in flight: client, salon, cost
         const r1 = await reserve('studio', client);

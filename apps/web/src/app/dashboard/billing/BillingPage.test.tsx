@@ -1,5 +1,5 @@
 /** @jest-environment jsdom */
-import { act, fireEvent, render, screen, waitFor } from '@testing-library/react';
+import { act, cleanup, fireEvent, render, screen, waitFor } from '@testing-library/react';
 
 import { BillingPageClient } from './BillingPageClient';
 import { PlanChoiceFlow } from './components/PlanChoiceFlow';
@@ -58,7 +58,7 @@ describe('BillingPageClient', () => {
         expect(screen.getByTestId('plan-card-start').textContent).toContain('ИИ-помощник: 10 вопросов в месяц');
         expect(screen.getByTestId('plan-card-start').textContent).toContain('Чат-запись для клиентов: не входит');
         expect(screen.getByTestId('plan-card-salon').textContent).toContain('ИИ-помощник: 300 вопросов в месяц');
-        expect(screen.getByTestId('plan-card-salon').textContent).toContain('Чат-запись для клиентов: 1000 сообщений в месяц');
+        expect(screen.getByTestId('plan-card-salon').textContent).toContain('Чат-запись для клиентов: 1\u00a0000 сообщений в месяц');
         expect(screen.getByTestId('plan-cards-ai-note').textContent).toBe(ru['billing.plans.aiNote']);
         expect(document.body.textContent).not.toMatch(/\$|USD|micro/);
     });
@@ -68,20 +68,56 @@ describe('BillingPageClient', () => {
         expect(screen.getByTestId('usage-assistant').textContent).toContain('4 из 10');
         expect(screen.getByTestId('usage-client-assistant').textContent).toContain(ru['billing.usage.notIncluded']);
         expect(screen.getByTestId('usage-whatsapp').textContent).toContain(ru['billing.usage.notIncluded']);
-        expect(screen.queryByTestId('usage-ai-note')).toBeNull();
+        expect(screen.queryByTestId('usage-ai-note-assistant')).toBeNull();
         expect(screen.getByTestId('plan-card-studio').textContent).toContain('Чат-запись для клиентов: 200 сообщений в месяц');
     });
 
-    test('during a trial the usage shows the trial bound and says why it is lower than the plan', () => {
+    const trial = (limits: { assistant_monthly: number; client_assistant_monthly: number }) => {
         const initial = billingOverviewFixture();
         initial.entitlements = {
             ...initial.entitlements!, status: 'trialing', plan: { code: 'salon', name_ru: 'Салон', name_ky: 'Салон', name_en: 'Salon' },
-            limits: { active_staff: 12, branches: 3, whatsapp_monthly: 500, assistant_monthly: 50, client_assistant_monthly: 100 },
+            limits: { active_staff: 12, branches: 3, whatsapp_monthly: 500, ...limits },
             over_limit: { active_staff: false, branches: false },
         };
-        render(<BillingPageClient initial={initial} />);
+        return initial;
+    };
+
+    test('during a trial the usage shows the trial bound and, per feature, that it is below the plan (Salon 300 / 1 000)', () => {
+        render(<BillingPageClient initial={trial({ assistant_monthly: 50, client_assistant_monthly: 100 })} />);
         expect(screen.getByTestId('usage-assistant').textContent).toContain('4 из 50');
-        expect(screen.getByTestId('usage-ai-note').textContent).toBe(ru['billing.usage.aiTrialNote']);
+        expect(screen.getByTestId('usage-ai-note-assistant').textContent).toBe('В пробный период ИИ-помощник отвечает на 50 вопросов в месяц, в тарифе — 300 вопросов.');
+        expect(screen.getByTestId('usage-ai-note-client-assistant').textContent)
+            .toBe('В пробный период чат-запись для клиентов принимает 100 сообщений в месяц, в тарифе — 1\u00a0000 сообщений.');
+    });
+
+    test('no trial note for a feature whose trial limit equals the plan, or that is off', () => {
+        render(<BillingPageClient initial={trial({ assistant_monthly: 300, client_assistant_monthly: 0 })} />);
+        expect(screen.queryByTestId('usage-ai-note-assistant')).toBeNull();
+        expect(screen.queryByTestId('usage-ai-note-client-assistant')).toBeNull();
+    });
+
+    test('a feature that refuses now reads «исчерпан до …» even with questions left; an off feature reads «не входит»', () => {
+        const initial = billingOverviewFixture();
+        initial.entitlements = {
+            ...initial.entitlements!,
+            limits: { ...initial.entitlements!.limits, assistant_monthly: 10, client_assistant_monthly: 200 },
+            usage: { ...initial.entitlements!.usage, assistant_this_month: 4, client_assistant_this_month: 12 },
+            ai_state: { assistant: 'cost_cap', client_assistant: 'off' },
+            ai_resets_at: '2026-12-31T19:00:00Z',
+        };
+        render(<BillingPageClient initial={initial} />);
+        expect(screen.getByTestId('usage-assistant').textContent).toContain('исчерпан до 1 января 2027');
+        expect(screen.getByTestId('usage-assistant').textContent).not.toContain('4 из 10');
+        expect(screen.getByTestId('usage-assistant').querySelector('[role=progressbar]')?.getAttribute('aria-valuenow')).toBe('10');
+        expect(screen.getByTestId('usage-client-assistant').textContent).toContain(ru['billing.usage.notIncluded']);
+        expect(screen.getByTestId('usage-client-assistant').querySelector('[role=progressbar]')).toBeNull();
+        initial.entitlements.ai_state = { assistant: 'quota', client_assistant: 'ok' };
+        initial.entitlements.usage = { ...initial.entitlements.usage, assistant_this_month: 10 };
+        cleanup();
+        render(<BillingPageClient initial={initial} />);
+        expect(screen.getByTestId('usage-assistant').textContent).toContain('исчерпан до 1 января 2027');
+        expect(screen.getByTestId('usage-client-assistant').textContent).toContain('12 из 200');
+        expect(document.body.textContent).not.toMatch(/\$|USD/);
     });
 
     test('an API answer without the AI fields shows no AI rows and no note', () => {
@@ -136,6 +172,11 @@ describe('PlanChoiceFlow', () => {
         expect(screen.getByTestId('plan-flow-offer')).toBeTruthy();
         expect(screen.getByTestId('plan-flow-price').textContent).toContain('990');
         expect(screen.getByText(ru['billing.tax.none'])).toBeTruthy();
+        // The same limits as the app's choose screen: masters, branches, WhatsApp and both AI features.
+        expect(screen.getByTestId('plan-flow-includes').textContent).toBe([
+            ru['billing.offer.includes'], 'Активные мастера: до 5', 'Филиалы: до 1', 'WhatsApp клиентам: 150 в месяц',
+            'ИИ-помощник: 100 вопросов в месяц', 'Чат-запись для клиентов: 200 сообщений в месяц',
+        ].join(''));
         const checkbox = screen.getByTestId('accept-offer') as HTMLInputElement;
         expect(checkbox.checked).toBe(false);
         expect((screen.getByTestId('plan-flow-issue') as HTMLButtonElement).disabled).toBe(true);
