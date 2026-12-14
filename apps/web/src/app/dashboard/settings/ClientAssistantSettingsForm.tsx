@@ -6,7 +6,7 @@ import { useEffect, useState } from 'react';
 import { useLanguage } from '@/app/_components/i18n/LanguageProvider';
 import { AlertBanner } from '@/components/ui/AlertBanner';
 import { Card } from '@/components/ui/Card';
-import { planDisplayName } from '@/lib/billing/billingFormat';
+import { BILLING_TIME_ZONE, planDisplayName } from '@/lib/billing/billingFormat';
 import { BILLING_PAGE_HREF } from '@/lib/billing/planUpgrade';
 import { financeIntlLocale } from '@/lib/finance/financeFormat';
 
@@ -85,7 +85,7 @@ export function ClientAssistantSettingsForm() {
     let resets = '';
     if (settings?.resets_at) {
         try {
-            resets = new Intl.DateTimeFormat(financeIntlLocale(locale as 'ru' | 'ky' | 'en'), { day: 'numeric', month: 'long' }).format(new Date(settings.resets_at));
+            resets = new Intl.DateTimeFormat(financeIntlLocale(locale as 'ru' | 'ky' | 'en'), { day: 'numeric', month: 'long', timeZone: BILLING_TIME_ZONE }).format(new Date(settings.resets_at));
         } catch {
             resets = '';
         }

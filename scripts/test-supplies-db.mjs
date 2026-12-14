@@ -219,8 +219,13 @@ insert into staff(id,biz_id,branch_id,user_id,is_active,full_name) values ('${M2
     b = await board(owner, B1);
     assert.equal(b.round.id, round1);
     assert.deepEqual(b.items.map((x) => x.name), ['Шампунь для волос', 'Ёршик']);
-    assert.ok(!JSON.stringify(b).includes('996') && !JSON.stringify(b).includes('@'), 'no phone numbers or e-mails');
-    assert.ok(!JSON.stringify(await board(U.MA, null, MA)).includes('996'));
+    // Looks for the fixture's phone and e-mail, not a bare '996': the board carries random UUIDs, and a hex
+    // UUID contains '996' now and then (a CI run failed on that). '+' and '@' never occur in a UUID.
+    const assertNoContacts = (json, label) => {
+        for (const leak of [PHONE, '+996', PHONE.slice(4), EMAIL, '@']) assert.ok(!json.includes(leak), `${label}: carries ${leak}`);
+    };
+    assertNoContacts(JSON.stringify(b), 'manager board');
+    assertNoContacts(JSON.stringify(await board(U.MA, null, MA)), 'master board');
 
     // Limit: 200 pending items per round (rolled back).
     const limit = await value(`begin; set role service_role;
