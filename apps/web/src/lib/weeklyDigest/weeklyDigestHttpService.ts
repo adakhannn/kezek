@@ -19,8 +19,9 @@ import type { WeeklyDigestState } from '@/lib/weeklyDigest/weeklyDigestTypes';
 /**
  * HTTP layer of the weekly digest «Итоги недели» (docs/digest/WEEKLY_DIGEST.md, docs/api/BUSINESS_WORKFLOWS.md):
  *   GET  /api/cron/weekly-digest                        hourly worker (cron secret);
- *   GET  /api/dashboard/weekly-digest                   the latest digest and the e-mail setting (owner, admin, manager);
- *   PUT  /api/dashboard/weekly-digest {email_enabled}   «Итоги недели на почту» (owner or platform admin);
+ *   GET  /api/dashboard/weekly-digest                   the latest digest and both settings (owner, admin, manager);
+ *   PUT  /api/dashboard/weekly-digest {email_enabled?, push_enabled?}  «Итоги недели на почту» / «в приложении»
+ *                                                       (owner or platform admin);
  *   POST /api/weekly-digest/unsubscribe/[token]         the letter's link (page button and RFC 8058 one-click).
  */
 
@@ -81,15 +82,15 @@ async function readState(scope: Scope): Promise<WeeklyDigestState | NextResponse
         logError('WeeklyDigest', 'weekly_digest_latest failed', { code: error.code });
         return unavailable();
     }
-    const value = (data ?? {}) as { email_enabled?: unknown; digest?: { id: string; week_start: string; created_at: string; data: unknown; advice: string | null } | null };
+    const value = (data ?? {}) as { email_enabled?: unknown; push_enabled?: unknown; digest?: { id: string; week_start: string; created_at: string; data: unknown; advice: string | null } | null };
     const digest = value.digest
         ? toWeeklyDigest({ id: value.digest.id, week_start: value.digest.week_start, created_at: value.digest.created_at,
             data: value.digest.data as never, advice: value.digest.advice })
         : null;
-    return { email_enabled: value.email_enabled !== false, can_edit: scope.canEdit, digest };
+    return { email_enabled: value.email_enabled !== false, push_enabled: value.push_enabled !== false, can_edit: scope.canEdit, digest };
 }
 
-/** GET /api/dashboard/weekly-digest → {email_enabled, can_edit, digest} */
+/** GET /api/dashboard/weekly-digest → {email_enabled, push_enabled, can_edit, digest} */
 export async function runWeeklyDigestReadHttp(req: Request): Promise<NextResponse> {
     const scope = await resolveScope(req);
     if (isResponse(scope)) return scope;
@@ -97,19 +98,22 @@ export async function runWeeklyDigestReadHttp(req: Request): Promise<NextRespons
     return isResponse(state) ? state : createSuccessResponse(undefined, state);
 }
 
-const settingSchema = z.object({ email_enabled: z.boolean() }).strict();
+const settingSchema = z.object({ email_enabled: z.boolean().optional(), push_enabled: z.boolean().optional() }).strict()
+    .refine((value) => value.email_enabled !== undefined || value.push_enabled !== undefined);
 
-/** PUT /api/dashboard/weekly-digest {email_enabled} → the same body as GET. */
+/** PUT /api/dashboard/weekly-digest {email_enabled?, push_enabled?} (at least one) → the same body as GET. */
 export async function runWeeklyDigestWriteHttp(req: Request): Promise<NextResponse> {
     const scope = await resolveScope(req);
     if (isResponse(scope)) return scope;
     if (!scope.canEdit) return createErrorResponse('forbidden', M['server.reports.weeklyDigest.ownerOnly'], undefined, 403);
     const parsed = settingSchema.safeParse(await req.json().catch(() => undefined));
     if (!parsed.success) return createErrorResponse('validation', M['server.reports.weeklyDigest.invalid'], undefined, 400);
-    const { error } = await scope.admin.rpc('weekly_digest_set_email', { p_biz: scope.bizId, p_actor: scope.userId, p_enabled: parsed.data.email_enabled });
+    const { error } = await scope.admin.rpc('weekly_digest_set_channels', {
+        p_biz: scope.bizId, p_actor: scope.userId, p_email: parsed.data.email_enabled, p_push: parsed.data.push_enabled,
+    });
     if (error) {
         if (String(error.message ?? '').includes('WEEKLY_DIGEST_FORBIDDEN')) return createErrorResponse('forbidden', M['server.reports.weeklyDigest.ownerOnly'], undefined, 403);
-        logError('WeeklyDigest', 'weekly_digest_set_email failed', { code: error.code });
+        logError('WeeklyDigest', 'weekly_digest_set_channels failed', { code: error.code });
         return unavailable();
     }
     const state = await readState(scope);

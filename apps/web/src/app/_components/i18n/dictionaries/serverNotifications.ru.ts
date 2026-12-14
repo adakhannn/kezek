@@ -202,7 +202,10 @@ export const serverNotificationsRu = {
     'server.notifications.weeklyDigest.unsubscribe': 'Отписаться от итогов недели',
     'server.notifications.weeklyDigest.settingsHint': 'Включить письмо снова можно в настройках бизнеса.',
     'server.notifications.weeklyDigest.pushTitle': 'Итоги недели',
-    'server.notifications.weeklyDigest.pushBody': '{business}: выручка {turnover} ({change}), записей {bookings}.',
-    'server.notifications.weeklyDigest.pushBodyNoMoney': '{business}: записей {bookings} ({change}).',
+    'server.notifications.weeklyDigest.pushBody': '{business}: итоги недели готовы, записей за неделю — {bookings}.',
+    'server.notifications.weeklyDigest.lapsedLocked': 'Постоянные клиенты, которые давно не приходили, — в тарифе «{plan}» и выше.',
+    'server.notifications.weeklyDigest.lapsedLockedNoPlan': 'Постоянные клиенты, которые давно не приходили, — в тарифах с полной аналитикой.',
+    'server.notifications.weeklyDigest.staffLocked': 'Загрузка по мастерам — в тарифе «{plan}» и выше.',
+    'server.notifications.weeklyDigest.staffLockedNoPlan': 'Загрузка по мастерам — в тарифах с аналитикой по мастерам.',
     'server.notifications.weeklyDigest.money': '{amount} сом',
 } as const;

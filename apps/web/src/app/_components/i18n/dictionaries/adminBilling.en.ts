@@ -197,4 +197,5 @@ export const adminBillingEn = {
     'adminBilling.promo.fixedInvalid': 'Enter a discount amount in som above zero.',
     'adminBilling.promo.maxUsesInvalid': 'The business limit is a whole number from 1.',
     'adminBilling.ai.weeklyDigestCap': 'Cap for AI tips in the weekly summary, whole platform, $ a month (0: summaries go without a tip)',
+    'adminBilling.ai.weeklyDigestStats': 'Weekly summaries for {month} (UTC): sent {sent}, failed {failed}, skipped with no activity {skipped}, in progress {inProgress}; AI tips {advice}, spend ${cost} of ${cap}.',
 } as const;

@@ -11,9 +11,9 @@ import { formatMoney, formatNumber } from '../opsKit/money';
 /*
  * «Итоги недели», the weekly owner digest (the website's weekly digest, GET/PUT /api/dashboard/weekly-digest): last
  * week's money and bookings against the week before, up to three regular clients who have not been for a while,
- * next week's load per master and one or two sentences of advice written by the model. The digest is built on
- * Monday morning on the server and also sent by e-mail (the owner's switch). Owner, admin and manager read it, as
- * «Отчёты»; only the owner (or a platform admin) changes the e-mail switch.
+ * next week's load per master (both by plan, as the Reports sections) and one or two sentences of advice written by the model. The digest is built on
+ * Monday morning on the server and also sent by e-mail and push (the owner's two switches). Owner, admin and manager read it, as
+ * «Отчёты»; only the owner (or a platform admin) changes the switches.
  * Every call names the business on screen (`X-Kezek-Biz-Id`); another current business answers 409 business_mismatch
  * and the cached choice is dropped, so the retry sends this business again.
  */
@@ -21,6 +21,8 @@ import { formatMoney, formatNumber } from '../opsKit/money';
 export type DigestMetric = { value: number; previous: number; change_pct: number | null };
 export type DigestRequiredPlan = { code: string; name_ru: string; name_ky: string | null; name_en: string | null };
 export type DigestLevel = 'busy' | 'normal' | 'free';
+export type DigestLapsedClient = { name: string; visits: number; last_visit: string; days_since: number };
+export type DigestStaffRow = { staff_id: string; name: string; bookings: number; booked_minutes: number; level: DigestLevel };
 
 export type WeeklyDigest = {
     id: string;
@@ -30,18 +32,22 @@ export type WeeklyDigest = {
     tz: string;
     money: { locked: false; turnover: DigestMetric; visits: DigestMetric } | { locked: true; required_plan: DigestRequiredPlan | null };
     bookings: { total: DigestMetric; no_show: DigestMetric; cancelled: DigestMetric };
-    lapsed: { total: number; clients: { name: string; visits: number; last_visit: string; days_since: number }[] };
+    lapsed:
+        | { locked: false; total: number; clients: DigestLapsedClient[] }
+        | { locked: true; required_plan: DigestRequiredPlan | null };
     upcoming: {
         from: string;
         to: string;
         bookings: number;
         booked_minutes: number;
-        staff: { staff_id: string; name: string; bookings: number; booked_minutes: number; level: DigestLevel }[];
+        // Next week's totals are in every plan; the load per master only where the plan has staff analytics.
+        staff: { locked: false; rows: DigestStaffRow[] } | { locked: true; required_plan: DigestRequiredPlan | null };
     };
     advice: string | null;
 };
 
-export type WeeklyDigestAnswer = { email_enabled: boolean; can_edit: boolean; digest: WeeklyDigest | null };
+export type WeeklyDigestAnswer = { email_enabled: boolean; push_enabled: boolean; can_edit: boolean; digest: WeeklyDigest | null };
+export type WeeklyDigestChannel = 'email_enabled' | 'push_enabled';
 
 export const weeklyDigestKey = (bizId: string) => ['manage', bizId, 'weekly-digest'] as const;
 
@@ -77,7 +83,12 @@ export function parseWeeklyDigest(value: unknown): WeeklyDigest | null {
     const lapsed = isRecord(value.lapsed) ? value.lapsed : {};
     const upcoming = isRecord(value.upcoming) ? value.upcoming : {};
     const clients = Array.isArray(lapsed.clients) ? lapsed.clients.filter(isRecord) : [];
-    const staff = Array.isArray(upcoming.staff) ? upcoming.staff.filter(isRecord) : [];
+    // Only an explicit «locked: false» with its list opens a section; anything else (an older or malformed answer)
+    // is treated as locked without a plan, so a section never shows half-read data.
+    const lapsedOpen = lapsed.locked === false && Array.isArray(lapsed.clients);
+    const staff = isRecord(upcoming.staff) ? upcoming.staff : {};
+    const staffOpen = staff.locked === false && Array.isArray(staff.rows);
+    const staffRows = staffOpen ? (staff.rows as unknown[]).filter(isRecord) : [];
     return {
         id: str(value.id),
         week_start: value.week_start,
@@ -88,28 +99,37 @@ export function parseWeeklyDigest(value: unknown): WeeklyDigest | null {
             ? { locked: true, required_plan: requiredPlan(money.required_plan) }
             : { locked: false, turnover: metric(money.turnover), visits: metric(money.visits) },
         bookings: { total: metric(bookings.total), no_show: metric(bookings.no_show), cancelled: metric(bookings.cancelled) },
-        lapsed: {
-            total: num(lapsed.total),
-            // Never more than three, and only the name the server wrote («Айгуль Б.»): no phone reaches the screen.
-            clients: clients.slice(0, 3).map((row) => ({
-                name: str(row.name),
-                visits: num(row.visits),
-                last_visit: str(row.last_visit),
-                days_since: num(row.days_since),
-            })),
-        },
+        lapsed: lapsedOpen
+            ? {
+                locked: false,
+                // The real count of overdue regulars; it may be more than the clients listed.
+                total: Math.max(num(lapsed.total), Math.min(clients.length, 3)),
+                // Never more than three, and only the name the server wrote («Айгуль Б.»): no phone reaches the screen.
+                clients: clients.slice(0, 3).map((row) => ({
+                    name: str(row.name),
+                    visits: num(row.visits),
+                    last_visit: str(row.last_visit),
+                    days_since: num(row.days_since),
+                })),
+            }
+            : { locked: true, required_plan: requiredPlan(lapsed.required_plan) },
         upcoming: {
             from: str(upcoming.from),
             to: str(upcoming.to),
             bookings: num(upcoming.bookings),
             booked_minutes: num(upcoming.booked_minutes),
-            staff: staff.map((row) => ({
-                staff_id: str(row.staff_id),
-                name: str(row.name),
-                bookings: num(row.bookings),
-                booked_minutes: num(row.booked_minutes),
-                level: LEVELS.includes(row.level as DigestLevel) ? (row.level as DigestLevel) : 'normal',
-            })),
+            staff: staffOpen
+                ? {
+                    locked: false,
+                    rows: staffRows.map((row) => ({
+                        staff_id: str(row.staff_id),
+                        name: str(row.name),
+                        bookings: num(row.bookings),
+                        booked_minutes: num(row.booked_minutes),
+                        level: LEVELS.includes(row.level as DigestLevel) ? (row.level as DigestLevel) : 'normal',
+                    })),
+                }
+                : { locked: true, required_plan: requiredPlan(staff.required_plan) },
         },
         advice: typeof value.advice === 'string' && value.advice.trim() ? value.advice.trim() : null,
     };
@@ -119,6 +139,7 @@ function parseAnswer(json: unknown, what: string): WeeklyDigestAnswer {
     if (!isRecord(json) || json.ok !== true) throw new Error(`Weekly digest was not ${what}`);
     return {
         email_enabled: json.email_enabled === true,
+        push_enabled: json.push_enabled === true,
         can_edit: json.can_edit === true,
         digest: parseWeeklyDigest(json.digest),
     };
@@ -140,12 +161,23 @@ export async function fetchWeeklyDigest(bizId: string): Promise<WeeklyDigestAnsw
     return parseAnswer(json, 'read');
 }
 
-/** The owner's e-mail switch; the answer is the whole state again. */
-export async function saveWeeklyDigestEmail(bizId: string, emailEnabled: boolean): Promise<WeeklyDigestAnswer> {
+/**
+ * One of the owner's switches (the Monday e-mail or the Monday push); only the toggled field is sent, so the other
+ * channel is never overwritten with a stale value. The answer is the whole state again.
+ */
+export async function saveWeeklyDigestChannel(bizId: string, channel: WeeklyDigestChannel, enabled: boolean): Promise<WeeklyDigestAnswer> {
     const json = await onBusiness(bizId, () => apiRequest<unknown>(ENDPOINT, {
-        method: 'PUT', body: JSON.stringify({ email_enabled: emailEnabled }), headers: bizHeaders(bizId),
+        method: 'PUT', body: JSON.stringify({ [channel]: enabled }), headers: bizHeaders(bizId),
     }));
     return parseAnswer(json, 'saved');
+}
+
+/**
+ * The digest is not there for this person or server: 403 (a role that does not read it), 404 (an older server) or
+ * 503 service_unavailable (the database change is not applied yet). The whole digest UI is hidden then, quietly.
+ */
+export function isDigestUnavailable(status: number | null | undefined): boolean {
+    return status === 403 || status === 404 || status === 503;
 }
 
 /**
@@ -205,6 +237,18 @@ export function bookedTimeText(minutes: number, t: Translate): string {
 export function moneyLockedText(plan: DigestRequiredPlan | null, t: Translate): string {
     const name = plan ? planName(plan, t.locale) : '';
     return name ? t('reports.digest.moneyLocked', { plan: name }) : t('reports.digest.moneyLockedGeneric');
+}
+
+/** The upsell line of locked lapsed regulars, named as the money one. */
+export function lapsedLockedText(plan: DigestRequiredPlan | null, t: Translate): string {
+    const name = plan ? planName(plan, t.locale) : '';
+    return name ? t('reports.digest.lapsedLocked', { plan: name }) : t('reports.digest.lapsedLockedNoPlan');
+}
+
+/** The upsell line of a locked load per master, named as the money one. */
+export function staffLockedText(plan: DigestRequiredPlan | null, t: Translate): string {
+    const name = plan ? planName(plan, t.locale) : '';
+    return name ? t('reports.digest.staffLocked', { plan: name }) : t('reports.digest.staffLockedNoPlan');
 }
 
 /** The headline of the Reports card: turnover with its arrow, or bookings when the plan has no money. */

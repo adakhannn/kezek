@@ -40,7 +40,7 @@ const LANGUAGE: Record<ReportsLocale, string> = { ru: 'Russian', ky: 'Kyrgyz', e
 
 /** The facts the model gets: aggregates only. Exported for tests (no names may appear here). */
 export function adviceFacts(data: WeeklyDigestData, week: { from: string; to: string }) {
-    const staff = data.upcoming.staff;
+    const staff = data.upcoming.staff.locked ? null : data.upcoming.staff.rows;
     return {
         week,
         turnover_som: data.money.locked ? 'not shown on this plan' : { this_week: data.money.turnover.value, previous_week: data.money.turnover.previous, change_pct: data.money.turnover.change_pct },
@@ -48,13 +48,15 @@ export function adviceFacts(data: WeeklyDigestData, week: { from: string; to: st
         bookings: { this_week: data.bookings.total.value, previous_week: data.bookings.total.previous },
         no_shows: { this_week: data.bookings.no_show.value, previous_week: data.bookings.no_show.previous },
         cancellations: { this_week: data.bookings.cancelled.value, previous_week: data.bookings.cancelled.previous },
-        overdue_regular_clients: data.lapsed.total,
+        overdue_regular_clients: data.lapsed.locked ? 'not shown on this plan' : data.lapsed.total,
         next_week: {
             bookings: data.upcoming.bookings,
             booked_hours: Math.round(data.upcoming.booked_minutes / 6) / 10,
-            masters: staff.length,
-            masters_busy: staff.filter((row) => row.level === 'busy').length,
-            masters_with_free_time: staff.filter((row) => row.level === 'free').length,
+            ...(staff ? {
+                masters: staff.length,
+                masters_busy: staff.filter((row) => row.level === 'busy').length,
+                masters_with_free_time: staff.filter((row) => row.level === 'free').length,
+            } : { per_master_load: 'not shown on this plan' }),
         },
     };
 }

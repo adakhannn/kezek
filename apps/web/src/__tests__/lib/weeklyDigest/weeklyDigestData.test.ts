@@ -9,6 +9,7 @@ jest.mock('@/lib/billing/planAccess', () => ({ readPlanAccess: jest.fn() }));
 jest.mock('@/lib/log', () => ({ logError: jest.fn(), logWarn: jest.fn(), logDebug: jest.fn() }));
 const { readPlanAccess } = jest.requireMock('@/lib/billing/planAccess');
 
+const NETWORK = { launched: true, plan_code: 'pro', status: 'active', features: ['analytics_full', 'branch_analytics'], limits: {} };
 const SALON = { launched: true, plan_code: 'salon', status: 'active', features: ['analytics_full'], limits: {} };
 const START = { launched: true, plan_code: 'start', status: 'free', features: [], limits: {} };
 
@@ -31,7 +32,7 @@ function makeAdmin(overrides: Partial<Record<string, unknown>> = {}) {
                 : { data: report('2026-11-30', '2026-12-06', { total: 25, noShow: 0, cancelled: 3 }, (args.p_sections as string[]).includes('money') ? { turnover: 14000, visits: 25 } : null), error: null };
         }
         if (name === 'assistant_lapsed_clients') {
-            return { data: { total: 4, clients: [
+            return { data: { total: 4, regulars: 7, clients: [
                 { ref: 'c1', firstName: 'Айгуль', lastInitial: 'Б', visits: 6, lastVisit: '2026-10-20', daysSinceLastVisit: 55, spent: 9000 },
                 { ref: 'c2', firstName: '+996555123456', lastInitial: null, visits: 5, lastVisit: '2026-10-01', daysSinceLastVisit: 74 },
                 { ref: 'c3', firstName: 'Бакыт', lastInitial: null, visits: 3, lastVisit: '2026-11-01', daysSinceLastVisit: 43 },
@@ -68,7 +69,7 @@ function makeAdmin(overrides: Partial<Record<string, unknown>> = {}) {
 const input = { bizId: 'biz-1', ownerId: 'owner-1', weekStart: '2026-12-07' };
 
 describe('weekly digest data', () => {
-    beforeEach(() => readPlanAccess.mockResolvedValue(SALON));
+    beforeEach(() => readPlanAccess.mockResolvedValue(NETWORK));
 
     test('this week and the week before through the Reports call (Monday–Sunday, owner as the actor)', async () => {
         const admin = makeAdmin();
@@ -90,11 +91,11 @@ describe('weekly digest data', () => {
 
     test('overdue regulars: 2+ visits, at most three, first name and initial, never a phone', async () => {
         const { data } = await buildWeeklyDigestData(makeAdmin(), input);
-        expect(data.lapsed.total).toBe(3);
-        expect(data.lapsed.clients).toEqual([
+        // total: the real count of overdue regulars from SQL, not only the rows read.
+        expect(data.lapsed).toEqual({ locked: false, total: 7, clients: [
             { name: 'Айгуль Б.', visits: 6, last_visit: '2026-10-20', days_since: 55 },
             { name: 'Бакыт', visits: 3, last_visit: '2026-11-01', days_since: 43 },
-        ]);
+        ] });
         expect(JSON.stringify(data)).not.toMatch(/996|555123456|spent|ref/);
     });
 
@@ -104,12 +105,30 @@ describe('weekly digest data', () => {
         expect(admin.rpc).toHaveBeenCalledWith('assistant_upcoming_load', expect.objectContaining({ p_biz: 'biz-1', p_actor: 'owner-1', p_days: 7 }));
         expect(data.upcoming).toEqual({
             from: '2026-12-14', to: '2026-12-20', bookings: 4, booked_minutes: 210,
-            staff: [
+            staff: { locked: false, rows: [
                 { staff_id: 's1', name: 'Азамат', bookings: 3, booked_minutes: 180, level: 'busy' },
                 { staff_id: 's2', name: 'Нурбек', bookings: 1, booked_minutes: 30, level: 'free' },
                 { staff_id: 's3', name: 'Мира', bookings: 0, booked_minutes: 0, level: 'free' },
-            ],
+            ] },
         });
+    });
+
+    test('a catch-up build on Tuesday reads the load from that day to the Sunday after the week', async () => {
+        const admin = makeAdmin();
+        await buildWeeklyDigestData(admin, { ...input, today: '2026-12-15' });
+        expect(admin.rpc).toHaveBeenCalledWith('assistant_upcoming_load', expect.objectContaining({ p_days: 6 }));
+    });
+
+    test('a plan without staff analytics: the per-master rows are not read; the totals stay', async () => {
+        readPlanAccess.mockResolvedValue(SALON);
+        const admin = makeAdmin();
+        const { data } = await buildWeeklyDigestData(admin, input);
+        expect(admin.from).not.toHaveBeenCalledWith('staff');
+        expect(data.upcoming).toEqual({ from: '2026-12-14', to: '2026-12-20', bookings: 4, booked_minutes: 210,
+            staff: { locked: true, required_plan: { code: 'pro', name_ru: 'Сеть', name_ky: null, name_en: null } } });
+        expect(JSON.stringify(data.upcoming)).not.toMatch(/Азамат|Нурбек/);
+        expect(data.lapsed.locked).toBe(false);
+        expect(data.money.locked).toBe(false);
     });
 
     test('a plan without full analytics: money is not computed and names the cheapest plan that has it', async () => {
@@ -119,6 +138,11 @@ describe('weekly digest data', () => {
         const sections = admin.rpc.mock.calls.filter(([name]) => name === 'business_reports').map(([, args]) => args.p_sections);
         expect(sections).toEqual([[], []]);
         expect(data.money).toEqual({ locked: true, required_plan: { code: 'salon', name_ru: 'Салон', name_ky: 'Салон', name_en: 'Salon' } });
+        // As in «Отчёты»: the clients section is locked too (not read at all); bookings stay.
+        expect(admin.rpc).not.toHaveBeenCalledWith('assistant_lapsed_clients', expect.anything());
+        expect(data.lapsed).toEqual({ locked: true, required_plan: { code: 'salon', name_ru: 'Салон', name_ky: 'Салон', name_en: 'Salon' } });
+        expect(data.upcoming.staff).toEqual({ locked: true, required_plan: { code: 'pro', name_ru: 'Сеть', name_ky: null, name_en: null } });
+        expect(data.bookings.total.value).toBe(30);
     });
 
     test('nothing in either week and nothing booked: empty (no letter)', async () => {

@@ -253,13 +253,13 @@ Limiter normal/critical означает вызванный preset. С 2026-11-1
 
 <!-- api-contract: GET /api/dashboard/weekly-digest -->
 
-«Итоги недели» в кабинете и в приложении ([WEEKLY_DIGEST](../digest/WEEKLY_DIGEST.md)): последняя собранная неделя и настройка «Итоги недели на почту».
+«Итоги недели» в кабинете и в приложении ([WEEKLY_DIGEST](../digest/WEEKLY_DIGEST.md)): последняя собранная неделя и настройки «Итоги недели на почту» и «Итоги недели в приложении».
 
 | Поле | Значение |
 | --- | --- |
-| Доступ | `getBizContextForManagers` (владелец, админ, менеджер, платформенный админ); SQL `weekly_digest_latest` ещё раз проверяет `finance_can_manage_business` → 403 `forbidden`. Заголовок `X-Kezek-Biz-Id` другого бизнеса → 409 `business_mismatch` до чтения |
-| Успех | 200 `{ ok: true, email_enabled, can_edit, digest }`. `can_edit` — владелец или платформенный админ. `digest` — `null` (ещё не было) или `{ id, week_start, week_end, created_at, tz, money, bookings, lapsed, upcoming, advice }`: `money` — `{ locked: false, turnover, visits }` или `{ locked: true, required_plan: {code, name_ru, name_ky, name_en} \| null }` (тариф без полной аналитики); метрики `{ value, previous, change_pct }` (`change_pct` — целые проценты к прошлой неделе или `null` без прошлой недели); `bookings` — `{ total, no_show, cancelled }`; `lapsed` — `{ total, clients: [{ name, visits, last_visit, days_since }] }` (до трёх постоянных клиентов, имя и первая буква фамилии, без телефонов); `upcoming` — `{ from, to, bookings, booked_minutes, staff: [{ staff_id, name, bookings, booked_minutes, level: busy\|normal\|free }] }`; `advice` — строка ИИ или `null` |
-| Ошибки | 401; 403; 409 `business_mismatch`; 503 `service_unavailable` (без текста базы) |
+| Доступ | `getBizContextForManagers` (владелец, админ, менеджер, платформенный админ); SQL `weekly_digest_latest` ещё раз проверяет `finance_can_manage_business` → 403 `forbidden`. Заголовок `X-Kezek-Biz-Id` другого бизнеса → 409 `business_mismatch` до чтения. Limiter `normal` |
+| Успех | 200 `{ ok: true, email_enabled, push_enabled, can_edit, digest }`. `can_edit` — владелец или платформенный админ. `digest` — `null` (ещё не было) или `{ id, week_start, week_end, created_at, tz, money, bookings, lapsed, upcoming, advice }`: `money` — `{ locked: false, turnover, visits }` или `{ locked: true, required_plan: {code, name_ru, name_ky, name_en} \| null }` (тариф без полной аналитики); метрики `{ value, previous, change_pct }` (`change_pct` — целые проценты к прошлой неделе или `null` без прошлой недели); `bookings` — `{ total, no_show, cancelled }`; `lapsed` — `{ locked: false, total, clients: [{ name, visits, last_visit, days_since }] }` (до трёх постоянных клиентов, имя и первая буква фамилии, без телефонов; `total` — все постоянные клиенты, которые давно не были; через 30 дней список имён пуст, число остаётся) или `{ locked: true, required_plan }` (тариф без `analytics_full`); `upcoming` — `{ from, to, bookings, booked_minutes, staff }`, где `staff` — `{ locked: false, rows: [{ staff_id, name, bookings, booked_minutes, level: busy\|normal\|free }] }` или `{ locked: true, required_plan }` (тариф без `branch_analytics`); записи и итог следующей недели — на всех тарифах; `advice` — строка ИИ или `null` |
+| Ошибки | 401; 403; 409 `business_mismatch`; 429; 503 `service_unavailable` (без текста базы; миграция не применена — сайт и приложение на 403/404/503 прячут карточку и настройки) |
 
 ### PUT `/api/dashboard/weekly-digest`
 
@@ -267,8 +267,8 @@ Limiter normal/critical означает вызванный preset. С 2026-11-1
 
 | Поле | Значение |
 | --- | --- |
-| Доступ | Как у GET, затем только владелец или платформенный админ (иначе 403 `forbidden`); SQL `weekly_digest_set_email` проверяет ещё раз. Limiter `normal` |
-| Тело | `{ email_enabled: boolean }` (strict), иначе 400 `validation` |
+| Доступ | Как у GET, затем только владелец или платформенный админ (иначе 403 `forbidden`); SQL `weekly_digest_set_channels` проверяет ещё раз. Limiter `normal` |
+| Тело | `{ email_enabled?: boolean, push_enabled?: boolean }` (strict, хотя бы одно поле; отсутствующее не меняется), иначе 400 `validation` |
 | Успех | 200 — то же тело, что у GET, после изменения |
 | Ошибки | 400; 401; 403; 409 `business_mismatch` (ничего не меняется); 429; 503 |
 
@@ -276,13 +276,13 @@ Limiter normal/critical означает вызванный preset. С 2026-11-1
 
 <!-- api-contract: POST /api/weekly-digest/unsubscribe/[token] -->
 
-Ссылка «Отписаться от итогов недели» из письма: страница `/weekly-digest/unsubscribe/<token>` только показывает бизнес и кнопку (открытие ссылки ничего не меняет), кнопка и почтовый клиент (RFC 8058 `List-Unsubscribe-Post: List-Unsubscribe=One-Click`) отправляют POST сюда.
+Ссылка «Отписаться от итогов недели» из письма: страница `/weekly-digest/unsubscribe/<token>` только показывает бизнес и кнопку (открытие ссылки ничего не меняет), кнопка и почтовый клиент отправляют POST сюда: заголовок письма `List-Unsubscribe` указывает прямо на этот адрес (RFC 8058, `List-Unsubscribe-Post: List-Unsubscribe=One-Click`), в тексте письма — ссылка на страницу.
 
 | Поле | Значение |
 | --- | --- |
 | Доступ | Анонимно, по токену в пути (`^[A-Za-z0-9_-]{43}$`; в базе только SHA-256). Limiter `normal`. Ссылка действует 90 дней |
-| Тело | Не читается (one-click присылает `List-Unsubscribe=One-Click`) |
-| Успех | 200 `{ ok: true, email_enabled: false, business_name }`: письмо выключено (та же настройка, что в кабинете); повтор безопасен |
+| Тело | Не читается (one-click присылает form-encoded `List-Unsubscribe=One-Click`; ответ всё равно 2xx) |
+| Успех | 200 `{ ok: true, email_enabled: false, business_name }`: письмо выключено (та же настройка, что в кабинете; push не меняется); повтор безопасен |
 | Ошибки | 404 `not_found` (неверный, неизвестный или старый токен; до базы не доходит неверный формат); 429; 503 |
 
 Источники: [routes](../../apps/web/src/app/api/dashboard/weekly-digest/route.ts), [unsubscribe](../../apps/web/src/app/api/weekly-digest/unsubscribe/[token]/route.ts), [HTTP](../../apps/web/src/lib/weeklyDigest/weeklyDigestHttpService.ts), [SQL](../../supabase/migrations/20261231120000_weekly_digest.sql), [изолированный тест](../../scripts/test-weekly-digest-isolated.cjs).

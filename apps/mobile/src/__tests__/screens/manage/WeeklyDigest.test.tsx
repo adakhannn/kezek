@@ -1,6 +1,6 @@
 /**
  * «Итоги недели», the weekly owner digest (GET/PUT /api/dashboard/weekly-digest): the screen, the card at the top of
- * «Отчёты», the e-mail switch in the business settings, and the formatters (week range, arrows, booked time).
+ * «Отчёты», the e-mail and push switches in the business settings, plan-locked sections, the hidden UI on 403/404/503, and the formatters (week range, arrows, booked time).
  */
 import React from 'react';
 import { fireEvent, render, screen, waitFor } from '@testing-library/react-native';
@@ -50,6 +50,7 @@ function digestFixture(overrides: Partial<WeeklyDigest> = {}): WeeklyDigest {
         money: { locked: false, turnover: metric(15000, 13400, 12), visits: metric(13, 13, 0) },
         bookings: { total: metric(20, 18, 11), no_show: metric(1, 2, -50), cancelled: metric(3, 0, null) },
         lapsed: {
+            locked: false,
             total: 5,
             clients: [
                 { name: 'Айгуль Б.', visits: 6, last_visit: '2026-10-01', days_since: 74 },
@@ -61,18 +62,22 @@ function digestFixture(overrides: Partial<WeeklyDigest> = {}): WeeklyDigest {
             to: '2026-12-20',
             bookings: 25,
             booked_minutes: 750,
-            staff: [
-                { staff_id: 'st-1', name: 'Азамат', bookings: 18, booked_minutes: 600, level: 'busy' },
-                { staff_id: 'st-2', name: 'Бакыт', bookings: 5, booked_minutes: 150, level: 'normal' },
-                { staff_id: 'st-3', name: 'Чолпон', bookings: 2, booked_minutes: 45, level: 'free' },
-            ],
+            staff: {
+                locked: false,
+                rows: [
+                    { staff_id: 'st-1', name: 'Азамат', bookings: 18, booked_minutes: 600, level: 'busy' },
+                    { staff_id: 'st-2', name: 'Бакыт', bookings: 5, booked_minutes: 150, level: 'normal' },
+                    { staff_id: 'st-3', name: 'Чолпон', bookings: 2, booked_minutes: 45, level: 'free' },
+                ],
+            },
         },
         advice: 'Во вторник у Чолпон свободно — предложите постоянным клиентам скидку на это время.',
         ...overrides,
     };
 }
 
-const answer = (digest: WeeklyDigest | null, extra: Record<string, unknown> = {}) => ({ ok: true, email_enabled: true, can_edit: true, digest, ...extra });
+const answer = (digest: WeeklyDigest | null, extra: Record<string, unknown> = {}) => ({ ok: true, email_enabled: true, push_enabled: true, can_edit: true, digest, ...extra });
+const STUDIO = { code: 'studio', name_ru: 'Студия', name_ky: 'Студия', name_en: 'Studio' };
 
 function mockDigest(read: () => unknown, write?: (body: unknown) => unknown) {
     api.mockImplementation(async (endpoint: string, options?: { method?: string; body?: unknown }) => {
@@ -163,7 +168,7 @@ describe('«Итоги недели» screen', () => {
     test('a failed read is an error with retry; 403 is the role notice', async () => {
         let fail = true;
         mockDigest(() => {
-            if (fail) throw new ApiError('Server', 503, null);
+            if (fail) throw new ApiError('Server', 500, null);
             return answer(digestFixture());
         });
         const first = wrap(<ManageWeeklyDigestScreen />);
@@ -176,6 +181,45 @@ describe('«Итоги недели» screen', () => {
         mockDigest(() => { throw new ApiError('Forbidden', 403, { ok: false, error: 'forbidden' }); });
         wrap(<ManageWeeklyDigestScreen />);
         expect(await screen.findByText('Итоги недели видят владелец и управляющие бизнеса.', undefined, { timeout: 5000 })).toBeTruthy();
+    });
+
+    test('lapsed regulars and the load per master not in the plan: upsell lines naming the plan; next week totals stay', async () => {
+        mockDigest(() => answer(digestFixture({
+            lapsed: { locked: true, required_plan: STUDIO },
+            upcoming: { from: '2026-12-14', to: '2026-12-20', bookings: 25, booked_minutes: 750, staff: { locked: true, required_plan: STUDIO } },
+        })));
+        wrap(<ManageWeeklyDigestScreen />);
+
+        expect(await screen.findByText('Постоянные клиенты, которые давно не приходили, — в тарифе «Студия» и выше.', undefined, { timeout: 5000 })).toBeTruthy();
+        expect(screen.getByText('Загрузка по мастерам — в тарифе «Студия» и выше.')).toBeTruthy();
+        expect(screen.getByText('14–20 дек. · записей: 25 · 12 ч 30 мин')).toBeTruthy();
+        expect(screen.queryByText('Айгуль Б.')).toBeNull();
+        expect(screen.queryByText('Азамат')).toBeNull();
+        expect(screen.queryByText('Все постоянные клиенты были недавно')).toBeNull();
+        expect(screen.queryByText('На следующую неделю записей пока нет')).toBeNull();
+        fireEvent.press(screen.getByTestId('weekly-digest-staff-plans'));
+        expect(mockNavigate).toHaveBeenCalledWith('ManageBilling', mockParams);
+    });
+
+    test('locked sections without a plan in the catalog read the generic lines', async () => {
+        mockDigest(() => answer(digestFixture({
+            lapsed: { locked: true, required_plan: null },
+            upcoming: { from: '2026-12-14', to: '2026-12-20', bookings: 0, booked_minutes: 0, staff: { locked: true, required_plan: null } },
+        })));
+        wrap(<ManageWeeklyDigestScreen />);
+        expect(await screen.findByText('Постоянные клиенты, которые давно не приходили, — в тарифах с полной аналитикой.', undefined, { timeout: 5000 })).toBeTruthy();
+        expect(screen.getByText('Загрузка по мастерам — в тарифах с аналитикой по мастерам.')).toBeTruthy();
+    });
+
+    test('503 (the database change not applied) and 404: no error box, the quiet «no digest yet» state', async () => {
+        for (const status of [503, 404]) {
+            mockDigest(() => { throw new ApiError('Unavailable', status, { ok: false, error: 'service_unavailable' }); });
+            const view = wrap(<ManageWeeklyDigestScreen />);
+            expect(await screen.findByTestId('weekly-digest-unavailable', undefined, { timeout: 5000 })).toBeTruthy();
+            expect(screen.queryByText('Не удалось загрузить итоги недели')).toBeNull();
+            expect(screen.queryByText('Повторить')).toBeNull();
+            view.unmount();
+        }
     });
 
     test('another business current on the website: the mismatch text, and retry sends this business again', async () => {
@@ -210,6 +254,14 @@ describe('the «Итоги недели» card in «Отчёты»', () => {
         expect(card.props.accessibilityLabel).toBe('Итоги недели · 7–13 дек., Записи: 20 ↑ 11%');
     });
 
+    test('503 service_unavailable: no card, the reports still load', async () => {
+        mockDigest(() => { throw new ApiError('Unavailable', 503, { ok: false, error: 'service_unavailable' }); });
+        wrap(<ManageReportsScreen />);
+        expect(await screen.findByLabelText('Всего записей, 20', undefined, { timeout: 5000 })).toBeTruthy();
+        await waitFor(() => expect(api).toHaveBeenCalledWith(ENDPOINT, { headers: HEADERS }));
+        expect(screen.queryByTestId('reports-weekly-digest')).toBeNull();
+    });
+
     test('no digest or a failed read: no card, the reports still load', async () => {
         mockDigest(() => answer(null));
         const first = wrap(<ManageReportsScreen />);
@@ -225,19 +277,43 @@ describe('the «Итоги недели» card in «Отчёты»', () => {
     });
 });
 
-describe('«Итоги недели на почту» in the business settings', () => {
+describe('«Итоги недели» switches in the business settings', () => {
     const switchState = () => screen.getByTestId('settings-weekly-digest-switch').props.accessibilityState;
+    const pushState = () => screen.getByTestId('settings-weekly-digest-push-switch').props.accessibilityState;
 
     test('the owner turns it off: saved at once with PUT for the business on screen', async () => {
         mockDigest(() => answer(null), (body) => answer(null, { email_enabled: (body as { email_enabled: boolean }).email_enabled }));
         wrap(<WeeklyDigestSettingsSection bizId="biz-1" />);
-        expect(await screen.findByText('Итоги недели на почту', undefined, { timeout: 5000 })).toBeTruthy();
+        expect(await screen.findByText('Итоги недели', undefined, { timeout: 5000 })).toBeTruthy();
         expect(screen.getByText('Каждый понедельник утром — выручка, записи, кто давно не был и загрузка на неделю. Входит во все тарифы.')).toBeTruthy();
         expect(switchState()).toEqual(expect.objectContaining({ checked: true, disabled: false }));
 
         fireEvent.press(screen.getByTestId('settings-weekly-digest-switch'));
         await waitFor(() => expect(api).toHaveBeenCalledWith(ENDPOINT, { method: 'PUT', body: JSON.stringify({ email_enabled: false }), headers: HEADERS }));
         await waitFor(() => expect(switchState()).toEqual(expect.objectContaining({ checked: false, disabled: false })));
+    });
+
+    test('the owner turns the push off: PUT carries only push_enabled; the e-mail switch is untouched', async () => {
+        mockDigest(() => answer(null), (body) => answer(null, body as Record<string, unknown>));
+        wrap(<WeeklyDigestSettingsSection bizId="biz-1" />);
+        expect(await screen.findByText('Итоги недели в приложении', undefined, { timeout: 5000 })).toBeTruthy();
+        expect(screen.getByText('Уведомление в понедельник утром, когда итоги готовы.')).toBeTruthy();
+        expect(pushState()).toEqual(expect.objectContaining({ checked: true, disabled: false }));
+
+        fireEvent.press(screen.getByTestId('settings-weekly-digest-push-switch'));
+        await waitFor(() => expect(api).toHaveBeenCalledWith(ENDPOINT, { method: 'PUT', body: JSON.stringify({ push_enabled: false }), headers: HEADERS }));
+        await waitFor(() => expect(pushState()).toEqual(expect.objectContaining({ checked: false, disabled: false })));
+        expect(switchState()).toEqual(expect.objectContaining({ checked: true }));
+    });
+
+    test('a failed push save puts the push switch back with the error text', async () => {
+        mockDigest(() => answer(null, { push_enabled: false }), () => { throw new Error('Network'); });
+        wrap(<WeeklyDigestSettingsSection bizId="biz-1" />);
+        expect(await screen.findByTestId('settings-weekly-digest-push-switch', undefined, { timeout: 5000 })).toBeTruthy();
+        fireEvent.press(screen.getByTestId('settings-weekly-digest-push-switch'));
+        expect(await screen.findByText('Не удалось сохранить. Попробуйте ещё раз.')).toBeTruthy();
+        expect(pushState()).toEqual(expect.objectContaining({ checked: false }));
+        expect(switchState()).toEqual(expect.objectContaining({ checked: true }));
     });
 
     test('a refused save puts the switch back and says why', async () => {
@@ -265,20 +341,26 @@ describe('«Итоги недели на почту» in the business settings',
         wrap(<WeeklyDigestSettingsSection bizId="biz-1" />);
         expect(await screen.findByText('Эту настройку меняет владелец бизнеса.', undefined, { timeout: 5000 })).toBeTruthy();
         expect(switchState()).toEqual(expect.objectContaining({ checked: true, disabled: true }));
+        expect(pushState()).toEqual(expect.objectContaining({ checked: true, disabled: true }));
         fireEvent.press(screen.getByTestId('settings-weekly-digest-switch'));
+        fireEvent.press(screen.getByTestId('settings-weekly-digest-push-switch'));
         expect(api.mock.calls.some(([, options]) => (options as { method?: string } | undefined)?.method === 'PUT')).toBe(false);
     });
 
-    test('an older server (404) shows nothing; another failure shows the error with retry', async () => {
-        mockDigest(() => { throw new ApiError('Not found', 404, null); });
-        const first = wrap(<WeeklyDigestSettingsSection bizId="biz-1" />);
-        await waitFor(() => expect(api).toHaveBeenCalledWith(ENDPOINT, { headers: HEADERS }));
-        expect(screen.queryByTestId('settings-weekly-digest')).toBeNull();
-        first.unmount();
+    test('404, 403 and 503 show nothing; another failure shows the error with retry', async () => {
+        for (const status of [404, 403, 503]) {
+            api.mockClear();
+            mockDigest(() => { throw new ApiError('Unavailable', status, null); });
+            const view = wrap(<WeeklyDigestSettingsSection bizId="biz-1" />);
+            await waitFor(() => expect(api).toHaveBeenCalledWith(ENDPOINT, { headers: HEADERS }));
+            await waitFor(() => expect(screen.queryByTestId('settings-weekly-digest-retry')).toBeNull());
+            expect(screen.queryByTestId('settings-weekly-digest')).toBeNull();
+            view.unmount();
+        }
 
         let fail = true;
         mockDigest(() => {
-            if (fail) throw new ApiError('Server', 503, null);
+            if (fail) throw new ApiError('Server', 500, null);
             return answer(null);
         });
         wrap(<WeeklyDigestSettingsSection bizId="biz-1" />);
@@ -319,13 +401,34 @@ describe('digest formatters', () => {
 
     test('the parser keeps at most three lapsed clients and drops a blank advice; a non-digest is null', () => {
         const many = digestFixture({
-            lapsed: { total: 9, clients: Array.from({ length: 5 }, (_, index) => ({ name: `К${index}.`, visits: 2, last_visit: '2026-10-01', days_since: 70 })) },
+            lapsed: { locked: false, total: 9, clients: Array.from({ length: 5 }, (_, index) => ({ name: `К${index}.`, visits: 2, last_visit: '2026-10-01', days_since: 70 })) },
             advice: '  ',
         });
         const parsed = parseWeeklyDigest(many);
-        expect(parsed?.lapsed.clients).toHaveLength(3);
+        expect(parsed?.lapsed).toEqual(expect.objectContaining({ locked: false, total: 9 }));
+        expect(parsed?.lapsed.locked === false && parsed.lapsed.clients).toHaveLength(3);
         expect(parsed?.advice).toBeNull();
         expect(parseWeeklyDigest(null)).toBeNull();
         expect(parseWeeklyDigest({ ok: true })).toBeNull();
+    });
+
+    test('the parser reads locked sections and treats an old or malformed shape as locked without a plan', () => {
+        const locked = parseWeeklyDigest({
+            ...digestFixture(),
+            lapsed: { locked: true, required_plan: STUDIO },
+            upcoming: { from: '2026-12-14', to: '2026-12-20', bookings: 3, booked_minutes: 90, staff: { locked: true, required_plan: { code: 7 } } },
+        });
+        expect(locked?.lapsed).toEqual({ locked: true, required_plan: STUDIO });
+        expect(locked?.upcoming.staff).toEqual({ locked: true, required_plan: null });
+        expect(locked?.upcoming.bookings).toBe(3);
+
+        // The old shape: lapsed without «locked», staff as a bare array.
+        const old = parseWeeklyDigest({
+            ...digestFixture(),
+            lapsed: { total: 1, clients: [] },
+            upcoming: { from: '2026-12-14', to: '2026-12-20', bookings: 0, booked_minutes: 0, staff: [] },
+        });
+        expect(old?.lapsed).toEqual({ locked: true, required_plan: null });
+        expect(old?.upcoming.staff).toEqual({ locked: true, required_plan: null });
     });
 });

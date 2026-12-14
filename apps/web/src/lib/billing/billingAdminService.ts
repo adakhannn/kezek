@@ -205,10 +205,23 @@ export async function setBillingInvoiceEsf(admin: Admin, invoiceId: string, esf:
     return { ok: true, data: { invoice: data } };
 }
 
+/** This UTC month of the weekly digests (docs/digest/WEEKLY_DIGEST.md) for the AI block; null when not available. */
+async function weeklyDigestMonthStats(admin: Admin): Promise<unknown> {
+    try {
+        const { data, error } = await admin.rpc('weekly_digest_month_stats', {});
+        return error ? null : data ?? null;
+    } catch {
+        return null;
+    }
+}
+
 export async function loadBillingSettings(admin: Admin): Promise<Result<unknown>> {
-    const { data, error } = await admin.from('billing_settings').select('*').eq('id', true).maybeSingle();
+    const [{ data, error }, weeklyDigestStats] = await Promise.all([
+        admin.from('billing_settings').select('*').eq('id', true).maybeSingle(),
+        weeklyDigestMonthStats(admin),
+    ]);
     if (error) return loadFailed('AdminBillingSettings', error);
-    return { ok: true, data: { settings: data } };
+    return { ok: true, data: { settings: data, weekly_digest_stats: weeklyDigestStats } };
 }
 
 const sellerSchema = z.object({

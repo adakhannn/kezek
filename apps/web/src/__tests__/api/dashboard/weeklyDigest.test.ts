@@ -33,7 +33,7 @@ const { runWeeklyDigest } = jest.requireMock('@/lib/weeklyDigest/weeklyDigestSer
 const BIZ = '00000000-0000-4000-8000-00000000b001';
 const TOKEN = 'A'.repeat(43);
 const rpc = jest.fn();
-const latest = { email_enabled: true, digest: { id: 'd1', week_start: '2026-12-07', created_at: '2026-12-14T02:05:00Z', data: digestData, advice: 'Совет.' } };
+const latest = { email_enabled: true, push_enabled: true, digest: { id: 'd1', week_start: '2026-12-07', created_at: '2026-12-14T02:05:00Z', data: digestData, advice: 'Совет.' } };
 const request = (init: RequestInit & { headers?: Record<string, string> } = {}) => new Request('http://localhost/api/dashboard/weekly-digest', init);
 
 function answers(map: Record<string, { data?: unknown; error?: unknown }>) {
@@ -45,7 +45,7 @@ beforeEach(() => {
     getServiceClient.mockReturnValue({ rpc });
     getBizContextForManagers.mockResolvedValue({ supabase: { rpc: jest.fn(async () => ({ data: false, error: null })) }, userId: 'owner-1', bizId: BIZ });
     isBusinessOwner.mockResolvedValue(true);
-    answers({ weekly_digest_latest: { data: latest }, weekly_digest_set_email: { data: false }, weekly_digest_unsubscribe: { data: { found: true, business_name: 'Barber X', email_enabled: false } } });
+    answers({ weekly_digest_latest: { data: latest }, weekly_digest_set_channels: { data: { email_enabled: false, push_enabled: true } }, weekly_digest_unsubscribe: { data: { found: true, business_name: 'Barber X', email_enabled: false } } });
 });
 
 describe('GET/PUT /api/dashboard/weekly-digest', () => {
@@ -53,22 +53,26 @@ describe('GET/PUT /api/dashboard/weekly-digest', () => {
         const response = await GET(request());
         expect(response.status).toBe(200);
         expect(rpc).toHaveBeenCalledWith('weekly_digest_latest', { p_biz: BIZ, p_actor: 'owner-1' });
+        expect(jest.requireMock('@/lib/rateLimit').withRateLimit).toHaveBeenCalledWith(expect.any(Request), expect.anything(), expect.any(Function), '/api/dashboard/weekly-digest');
         expect(await response.json()).toEqual({
-            ok: true, email_enabled: true, can_edit: true,
+            ok: true, email_enabled: true, push_enabled: true, can_edit: true,
             digest: { ...digestData, id: 'd1', week_start: '2026-12-07', week_end: '2026-12-13', created_at: '2026-12-14T02:05:00Z', advice: 'Совет.' },
         });
     });
 
     test('GET for a manager: read-only; no digest yet reads null', async () => {
         isBusinessOwner.mockResolvedValue(false);
-        answers({ weekly_digest_latest: { data: { email_enabled: false, digest: null } } });
-        expect(await (await GET(request())).json()).toEqual({ ok: true, email_enabled: false, can_edit: false, digest: null });
+        answers({ weekly_digest_latest: { data: { email_enabled: false, push_enabled: false, digest: null } } });
+        expect(await (await GET(request())).json()).toEqual({ ok: true, email_enabled: false, push_enabled: false, can_edit: false, digest: null });
     });
 
     test('PUT by the owner saves and answers like GET', async () => {
         const response = await PUT(request({ method: 'PUT', body: JSON.stringify({ email_enabled: false }) }));
         expect(response.status).toBe(200);
-        expect(rpc).toHaveBeenCalledWith('weekly_digest_set_email', { p_biz: BIZ, p_actor: 'owner-1', p_enabled: false });
+        expect(rpc).toHaveBeenCalledWith('weekly_digest_set_channels', { p_biz: BIZ, p_actor: 'owner-1', p_email: false, p_push: undefined });
+        // «Итоги недели в приложении»: the push alone, the e-mail left as it is.
+        expect((await PUT(request({ method: 'PUT', body: JSON.stringify({ push_enabled: false }) }))).status).toBe(200);
+        expect(rpc).toHaveBeenCalledWith('weekly_digest_set_channels', { p_biz: BIZ, p_actor: 'owner-1', p_email: undefined, p_push: false });
         expect(await response.json()).toMatchObject({ ok: true, can_edit: true });
     });
 
@@ -78,17 +82,17 @@ describe('GET/PUT /api/dashboard/weekly-digest', () => {
         expect(forbidden.status).toBe(403);
         expect(await forbidden.json()).toMatchObject({ ok: false, error: 'forbidden' });
         isBusinessOwner.mockResolvedValue(true);
-        for (const body of ['{"email_enabled":"no"}', '{"email_enabled":true,"x":1}', 'nope']) {
+        for (const body of ['{"email_enabled":"no"}', '{"email_enabled":true,"x":1}', '{}', '{"push_enabled":null}', 'nope']) {
             expect((await PUT(request({ method: 'PUT', body }))).status).toBe(400);
         }
-        expect(rpc).not.toHaveBeenCalledWith('weekly_digest_set_email', expect.anything());
+        expect(rpc).not.toHaveBeenCalledWith('weekly_digest_set_channels', expect.anything());
     });
 
     test('a platform admin may switch it; the database refusal is a 403', async () => {
         isBusinessOwner.mockResolvedValue(false);
         getBizContextForManagers.mockResolvedValue({ supabase: { rpc: jest.fn(async () => ({ data: true, error: null })) }, userId: 'admin-1', bizId: BIZ });
         expect((await PUT(request({ method: 'PUT', body: '{"email_enabled":true}' }))).status).toBe(200);
-        answers({ weekly_digest_set_email: { error: { code: '42501', message: 'WEEKLY_DIGEST_FORBIDDEN' } } });
+        answers({ weekly_digest_set_channels: { error: { code: '42501', message: 'WEEKLY_DIGEST_FORBIDDEN' } } });
         expect((await PUT(request({ method: 'PUT', body: '{"email_enabled":true}' }))).status).toBe(403);
     });
 
@@ -112,6 +116,15 @@ describe('POST /api/weekly-digest/unsubscribe/[token]', () => {
         expect(response.status).toBe(200);
         expect(rpc).toHaveBeenCalledWith('weekly_digest_unsubscribe', { p_token_hash: expect.stringMatching(/^[0-9a-f]{64}$/), p_apply: true });
         expect(await response.json()).toEqual({ ok: true, email_enabled: false, business_name: 'Barber X' });
+    });
+
+    test('RFC 8058 one-click: a form-encoded POST from a mail client answers 2xx', async () => {
+        const response = await unsubscribePOST(new Request(`http://localhost/api/weekly-digest/unsubscribe/${TOKEN}`, {
+            method: 'POST', headers: { 'content-type': 'application/x-www-form-urlencoded' }, body: 'List-Unsubscribe=One-Click',
+        }), { params: Promise.resolve({ token: TOKEN }) });
+        expect(response.status).toBeGreaterThanOrEqual(200);
+        expect(response.status).toBeLessThan(300);
+        expect(rpc).toHaveBeenCalledWith('weekly_digest_unsubscribe', expect.objectContaining({ p_apply: true }));
     });
 
     test('a malformed token never reaches the database; an unknown one is 404', async () => {

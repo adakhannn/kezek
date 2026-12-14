@@ -99,7 +99,7 @@ export const billingKy: Record<keyof typeof billingRu, string> = {
     'billing.plans.noAssistant': 'ИИ-жардамчы: кирбейт',
     'billing.plans.clientChat': 'Кардарлар үчүн чатта жазылуу: айына {value}',
     'billing.plans.noClientChat': 'Кардарлар үчүн чатта жазылуу: кирбейт',
-    'billing.plans.weeklyDigest': 'Жуманын жыйынтыгы почтага: кирет',
+    'billing.plans.weeklyDigest': 'Жуманын жыйынтыгы почтага: кирет (курамы тарифке жараша)',
     'billing.plans.aiNote': 'ИИ-жардамчынын жана чатта жазылуунун лимиттери календардык ай боюнча эсептелет. Суроолор өтө узун болсо, лимит эртерээк бүтүшү мүмкүн.',
     'billing.count.questions.one': '{count} суроо',
     'billing.count.questions.few': '{count} суроо',

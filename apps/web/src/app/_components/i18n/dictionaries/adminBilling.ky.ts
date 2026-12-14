@@ -197,4 +197,5 @@ export const adminBillingKy = {
     'adminBilling.promo.fixedInvalid': 'Арзандатуунун суммасын сом менен нөлдөн жогору жазыңыз.',
     'adminBilling.promo.maxUsesInvalid': 'Бизнестер лимити — 1ден баштаган бүтүн сан.',
     'adminBilling.ai.weeklyDigestCap': '«Жуманын жыйынтыгындагы» ЖИ кеңештеринин бүт платформа үчүн чеги, $ айына (0 — жыйынтык кеңешсиз келет)',
+    'adminBilling.ai.weeklyDigestStats': '«Жуманын жыйынтыгы» {month} (UTC): жөнөтүлдү {sent}, жеткирилген жок {failed}, аракетсиз өткөрүлдү {skipped}, иште {inProgress}; ЖИ кеңештери {advice}, чыгым ${cost} / ${cap}.',
 } as const;

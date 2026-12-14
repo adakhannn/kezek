@@ -6,7 +6,8 @@
 import { digestData } from './fixtures';
 
 import { DigestBuildError } from '@/lib/weeklyDigest/weeklyDigestData';
-import { runWeeklyDigest, unsubscribeTokenHash, UNSUBSCRIBE_TOKEN } from '@/lib/weeklyDigest/weeklyDigestService';
+import { ProviderDeliveryError } from '@/lib/notifications/outboxTypes';
+import { letterIdempotencyKey, runWeeklyDigest, unsubscribeTokenHash, UNSUBSCRIBE_TOKEN } from '@/lib/weeklyDigest/weeklyDigestService';
 
 jest.mock('@/lib/weeklyDigest/weeklyDigestData', () => ({
     ...jest.requireActual('@/lib/weeklyDigest/weeklyDigestData'),
@@ -27,11 +28,12 @@ const { listPushTokens } = jest.requireMock('@/lib/pushTokens');
 const { sendOutboxDelivery } = jest.requireMock('@/lib/notifications/outboxTransport');
 const { logError } = jest.requireMock('@/lib/log');
 
-const CLAIM = { id: 'd1', biz_id: 'biz-1', week_start: '2026-12-07', lease_token: 'lease-1', owner_id: 'owner-1', tz: 'Asia/Bishkek', attempts: 0 };
+const CLAIM: { id: string; biz_id: string; week_start: string; lease_token: string; owner_id: string; tz: string; attempts: number; advice: string | null } =
+    { id: 'd1', biz_id: 'biz-1', week_start: '2026-12-07', lease_token: 'lease-1', owner_id: 'owner-1', tz: 'Asia/Bishkek', attempts: 0, advice: null };
 
 type Row = { backoff?: boolean; status: string; data: unknown; advice: string | null; channels: string[]; unsubscribe_token: string | null; advice_status: string };
 
-function fakeDb(options: { claims?: Array<typeof CLAIM[]>; reserve?: boolean; emailEnabled?: boolean } = {}) {
+function fakeDb(options: { claims?: Array<typeof CLAIM[]>; reserve?: boolean; emailEnabled?: boolean; pushEnabled?: boolean } = {}) {
     const claims = [...(options.claims ?? [[CLAIM]])];
     const row: Row = { status: 'building', data: null, advice: null, channels: [], unsubscribe_token: null, advice_status: 'none' };
     const calls: Array<[string, Record<string, unknown>]> = [];
@@ -65,7 +67,7 @@ function fakeDb(options: { claims?: Array<typeof CLAIM[]>; reserve?: boolean; em
             select: () => chain, eq: () => chain,
             maybeSingle: async () => {
                 if (table === 'weekly_digests') return { data: { id: 'd1', biz_id: 'biz-1', week_start: '2026-12-07', created_at: '2026-12-14T02:05:00Z', data: row.data, advice: row.advice, channels: row.channels }, error: null };
-                if (table === 'businesses') return { data: { name: 'Barber X', owner_id: 'owner-1', weekly_digest_email: options.emailEnabled !== false }, error: null };
+                if (table === 'businesses') return { data: { name: 'Barber X', owner_id: 'owner-1', weekly_digest_email: options.emailEnabled !== false, weekly_digest_push: options.pushEnabled !== false }, error: null };
                 if (table === 'profiles') return { data: { preferred_locale: 'ru' }, error: null };
                 return { data: null, error: null };
             },
@@ -93,7 +95,12 @@ describe('weekly digest worker', () => {
         const create = jest.fn().mockResolvedValue({ model: 'claude-opus-5-5', stop_reason: 'end_turn', content: [{ type: 'text', text: 'Совет.' }], usage: { input_tokens: 1000, output_tokens: 200 } });
         const result = await runWeeklyDigest(db.admin, { anthropic: anthropicWith(create), fetchImpl });
         expect(result).toMatchObject({ claimed: 1, built: 1, delivered: 1, errors: 0, advice: { written: 1, refused: 0, failed: 0 } });
-        expect(db.calls.find(([name]) => name === 'weekly_digest_settle_advice')?.[1]).toMatchObject({ p_status: 'ok', p_input_tokens: 1000, p_output_tokens: 200, p_cost_micro_usd: 8000 });
+        // Settled by the reservation (no lease), with the text kept for a later attempt.
+        const settle = db.calls.find(([name]) => name === 'weekly_digest_settle_advice')?.[1];
+        expect(settle).toMatchObject({ p_status: 'ok', p_input_tokens: 1000, p_output_tokens: 200, p_cost_micro_usd: 8000, p_advice: 'Совет.' });
+        expect(settle).not.toHaveProperty('p_lease');
+        // The build gets its own day in the business time zone (the next-week load starts there).
+        expect(buildWeeklyDigestData).toHaveBeenCalledWith(expect.anything(), expect.objectContaining({ weekStart: '2026-12-07', today: expect.stringMatching(/^\d{4}-\d{2}-\d{2}$/) }));
         expect(db.row).toMatchObject({ status: 'sent', advice: 'Совет.', channels: ['email', 'push'] });
         expect(db.row.unsubscribe_token).toMatch(UNSUBSCRIBE_TOKEN);
         const [url, init] = fetchImpl.mock.calls[0] as unknown as [string, RequestInit];
@@ -101,9 +108,15 @@ describe('weekly digest worker', () => {
         const body = JSON.parse(String(init.body));
         expect(body.to).toEqual(['owner@example.test']);
         expect(body.subject).toBe('Итоги недели 7–13.12.2026: Barber X');
-        expect(body.headers['List-Unsubscribe']).toBe(`<https://kezek.vercel.app/weekly-digest/unsubscribe/${db.row.unsubscribe_token}>`);
+        // RFC 8058: the header points at the API route (a mail client POSTs there); the body links to the page.
+        expect(body.headers['List-Unsubscribe']).toBe(`<https://kezek.vercel.app/api/weekly-digest/unsubscribe/${db.row.unsubscribe_token}>`);
         expect(body.headers['List-Unsubscribe-Post']).toBe('List-Unsubscribe=One-Click');
-        expect((init.headers as Record<string, string>)['Idempotency-Key']).toBe('weekly-digest/d1/0');
+        expect(body.text).toContain(`https://kezek.vercel.app/weekly-digest/unsubscribe/${db.row.unsubscribe_token}`);
+        expect(body.html).not.toContain('/api/weekly-digest/unsubscribe/');
+        // One key per digest and address, the same on every attempt.
+        expect((init.headers as Record<string, string>)['Idempotency-Key']).toBe(letterIdempotencyKey('d1', 'owner@example.test'));
+        expect(letterIdempotencyKey('d1', ' Owner@Example.TEST ')).toBe(letterIdempotencyKey('d1', 'owner@example.test'));
+        expect(letterIdempotencyKey('d1', 'owner@example.test')).toMatch(/^weekly-digest\/d1\/[0-9a-f]{64}$/);
         expect(sendOutboxDelivery.mock.calls[0][1].payload).toMatchObject({ to: 'ExponentPushToken[abc]', title: 'Итоги недели', data: { type: 'weekly_digest', bizId: 'biz-1' } });
     });
 
@@ -146,6 +159,42 @@ describe('weekly digest worker', () => {
         await runWeeklyDigest(db.admin, { fetchImpl });
         expect(fetchImpl).not.toHaveBeenCalled();
         expect(db.row).toMatchObject({ status: 'sent', channels: ['push'] });
+    });
+
+    test('«Итоги недели в приложении» off: the letter only, no push', async () => {
+        const db = fakeDb({ pushEnabled: false });
+        await runWeeklyDigest(db.admin, { fetchImpl: okFetch() });
+        expect(sendOutboxDelivery).not.toHaveBeenCalled();
+        expect(listPushTokens).not.toHaveBeenCalled();
+        expect(db.row).toMatchObject({ status: 'sent', channels: ['email'] });
+    });
+
+    test('an advice paid for by an earlier attempt is reused: no reservation, no model call', async () => {
+        const db = fakeDb({ claims: [[{ ...CLAIM, advice: 'Старый совет.' }]] });
+        const create = jest.fn();
+        await runWeeklyDigest(db.admin, { anthropic: anthropicWith(create), fetchImpl: okFetch() });
+        expect(create).not.toHaveBeenCalled();
+        expect(db.calls.map(([name]) => name)).not.toContain('weekly_digest_reserve_advice');
+        expect(db.calls.find(([name]) => name === 'weekly_digest_save')?.[1]).toMatchObject({ p_advice: 'Старый совет.' });
+    });
+
+    test('Resend 409 (the same key still in flight) is retried, not given up', async () => {
+        const db = fakeDb({ pushEnabled: false });
+        const busy = jest.fn(async () => new Response('{"name":"concurrent_idempotent_requests"}', { status: 409 }));
+        const result = await runWeeklyDigest(db.admin, { fetchImpl: busy });
+        expect(result).toMatchObject({ retried: 1, deliveryFailed: 0 });
+        expect(db.row.status).toBe('pending');
+    });
+
+    test('push refused for a passing reason is retried; a gone device is final', async () => {
+        const transient = fakeDb({ emailEnabled: false });
+        sendOutboxDelivery.mockRejectedValue(new ProviderDeliveryError('provider_rate_limited', 'retry', 60));
+        expect(await runWeeklyDigest(transient.admin, { fetchImpl: okFetch() })).toMatchObject({ retried: 1 });
+        expect(transient.row.status).toBe('pending');
+
+        const gone = fakeDb({ emailEnabled: false });
+        sendOutboxDelivery.mockRejectedValue(new ProviderDeliveryError('push_device_not_registered', 'failed'));
+        expect(await runWeeklyDigest(gone.admin, { fetchImpl: okFetch() })).toMatchObject({ deliveryFailed: 1, retried: 0 });
     });
 
     test('nothing to say: the digest is skipped, no advice, no delivery', async () => {

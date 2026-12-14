@@ -148,6 +148,7 @@ Kezek — сервис онлайн-записи в салоны красоты 
 | Пакеты визитов | Пока салон работает в Kezek: это учёт оплаченных салону визитов. После удаления аккаунта пакет остаётся у салона с вашим именем на момент покупки, но без связи с аккаунтом |
 | Коды входа через WhatsApp, попытки входа через Telegram | 24 часа |
 | Адрес, номер, push-токен и текст в очереди уведомлений | 30 дней |
+| Ваше имя и первая буква фамилии в еженедельной сводке «Итоги недели» владельцу салона (если вы давно не приходили) | 30 дней, затем остаётся только число таких клиентов. При запросе на удаление аккаунта убираются сразу |
 | Входящие сообщения WhatsApp | 30 дней, затем остаётся только служебная отметка без текста |
 | Шаги записи на сайте (статистика воронки) | 400 дней |
 | События статистики просмотров | 1 год |
@@ -336,6 +337,7 @@ Supabase маалымат базасы Европа Биримдигинде (Ш
 | Баруу пакеттери | Салон Kezekте иштеп жатканда: бул салонго төлөнгөн баруулардын эсеби. Аккаунт өчүрүлгөндөн кийин пакет салондо сатып алган учурдагы атыңыз менен калат, бирок аккаунтка байланышпайт |
 | WhatsApp кирүү коддору, Telegram аркылуу кирүү аракеттери | 24 саат |
 | Билдирүүлөр кезегиндеги дарек, номер, push-токен жана текст | 30 күн |
+| Салондун ээсине «Жуманын жыйынтыгы» жумалык сводкасындагы атыңыз жана фамилияңыздын биринчи тамгасы (көптөн бери келбесеңиз) | 30 күн, андан соң мындай кардарлардын саны гана калат. Аккаунтту өчүрүүгө суроо берилгенде дароо алынып салынат |
 | Кирген WhatsApp билдирүүлөрү | 30 күн, андан соң тексти жок кызматтык белги гана калат |
 | Сайттагы жазылуу кадамдары (воронка статистикасы) | 400 күн |
 | Көрүү статистикасынын окуялары | 1 жыл |
@@ -522,6 +524,7 @@ The Supabase database is in the European Union (Sweden). The services in section
 | Visit packages | While the salon uses Kezek: they record visits paid to the salon. After you delete your account, the package stays with the salon under your name at the time of purchase, no longer linked to the account |
 | WhatsApp sign-in codes, Telegram sign-in attempts | 24 hours |
 | Address, number, push token and text in the notification queue | 30 days |
+| Your first name and surname initial in the weekly «Weekly summary» to the salon owner (if you have not visited for a while) | 30 days, then only the count of such clients remains. Removed at once when you request account deletion |
 | Incoming WhatsApp messages | 30 days, then only a service marker without text remains |
 | Website booking steps (funnel statistics) | 400 days |
 | Page view statistics events | 1 year |

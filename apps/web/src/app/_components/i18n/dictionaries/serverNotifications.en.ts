@@ -202,7 +202,10 @@ export const serverNotificationsEn = {
     'server.notifications.weeklyDigest.unsubscribe': 'Unsubscribe from the weekly summary',
     'server.notifications.weeklyDigest.settingsHint': 'You can turn the e-mail back on in the business settings.',
     'server.notifications.weeklyDigest.pushTitle': 'Weekly summary',
-    'server.notifications.weeklyDigest.pushBody': '{business}: turnover {turnover} ({change}), {bookings} bookings.',
-    'server.notifications.weeklyDigest.pushBodyNoMoney': '{business}: {bookings} bookings ({change}).',
+    'server.notifications.weeklyDigest.pushBody': '{business}: your weekly summary is ready, {bookings} bookings last week.',
+    'server.notifications.weeklyDigest.lapsedLocked': 'Regular clients not seen for a while are in the {plan} plan and above.',
+    'server.notifications.weeklyDigest.lapsedLockedNoPlan': 'Regular clients not seen for a while are in the plans with full analytics.',
+    'server.notifications.weeklyDigest.staffLocked': 'Each master\'s load is in the {plan} plan and above.',
+    'server.notifications.weeklyDigest.staffLockedNoPlan': 'Each master\'s load is in the plans with staff analytics.',
     'server.notifications.weeklyDigest.money': '{amount} som',
 } as const;

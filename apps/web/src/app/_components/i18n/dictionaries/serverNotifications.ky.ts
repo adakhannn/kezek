@@ -202,7 +202,10 @@ export const serverNotificationsKy = {
     'server.notifications.weeklyDigest.unsubscribe': 'Жуманын жыйынтыгынан баш тартуу',
     'server.notifications.weeklyDigest.settingsHint': 'Катты кайра бизнестин жөндөөлөрүнөн күйгүзсөңүз болот.',
     'server.notifications.weeklyDigest.pushTitle': 'Жуманын жыйынтыгы',
-    'server.notifications.weeklyDigest.pushBody': '{business}: түшкөн акча {turnover} ({change}), жазылуулар {bookings}.',
-    'server.notifications.weeklyDigest.pushBodyNoMoney': '{business}: жазылуулар {bookings} ({change}).',
+    'server.notifications.weeklyDigest.pushBody': '{business}: жуманын жыйынтыгы даяр, жума ичинде жазылуулар — {bookings}.',
+    'server.notifications.weeklyDigest.lapsedLocked': 'Көптөн бери келбеген туруктуу кардарлар — «{plan}» тарифинде жана андан жогору.',
+    'server.notifications.weeklyDigest.lapsedLockedNoPlan': 'Көптөн бери келбеген туруктуу кардарлар — толук аналитикасы бар тарифтерде.',
+    'server.notifications.weeklyDigest.staffLocked': 'Чеберлер боюнча жүктөм — «{plan}» тарифинде жана андан жогору.',
+    'server.notifications.weeklyDigest.staffLockedNoPlan': 'Чеберлер боюнча жүктөм — чеберлер боюнча аналитикасы бар тарифтерде.',
     'server.notifications.weeklyDigest.money': '{amount} сом',
 } as const;

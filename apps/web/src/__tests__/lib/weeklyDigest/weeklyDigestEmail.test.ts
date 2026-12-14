@@ -29,7 +29,9 @@ describe('weekly digest letter', () => {
         expect(letter.html).not.toContain('Barber <X>');
         expect(letter.html).toContain(`href="${params.unsubscribeUrl}"`);
         expect(letter.pushTitle).toBe('Итоги недели');
-        expect(letter.pushBody).toBe('Barber <X>: выручка 15 400 сом (↑ 10%), записей 30.');
+        // A lock screen: no money, no client names.
+        expect(letter.pushBody).toBe('Barber <X>: итоги недели готовы, записей за неделю — 30.');
+        expect(letter.pushBody).not.toMatch(/сом|Айгуль/);
     });
 
     test('Kyrgyz and English come from their dictionaries', () => {
@@ -52,8 +54,31 @@ describe('weekly digest letter', () => {
         expect(ru.text).not.toContain('Выручка:');
         expect(ru.text).not.toContain('Совет');
         expect(ru.text).not.toContain('Отписаться');
-        expect(ru.pushBody).toBe('Barber <X>: записей 30 (→ 0%).');
+        expect(ru.pushBody).toBe('Barber <X>: итоги недели готовы, записей за неделю — 30.');
         expect(buildWeeklyDigestLetter(locked, { ...params, locale: 'en' }).text).toContain('in the Salon plan and above');
+    });
+
+    test('locked overdue regulars and per-master load name their plans; the next-week total stays', () => {
+        const locked = { ...digest, advice: null,
+            lapsed: { locked: true as const, required_plan: { code: 'salon', name_ru: 'Салон', name_ky: null, name_en: 'Salon' } },
+            upcoming: { ...digest.upcoming, staff: { locked: true as const, required_plan: null } } };
+        const ru = buildWeeklyDigestLetter(locked, { ...params, locale: 'ru' });
+        expect(ru.text).toContain('Постоянные клиенты, которые давно не приходили, — в тарифе «Салон» и выше.');
+        expect(ru.text).toContain('Загрузка по мастерам — в тарифах с аналитикой по мастерам.');
+        expect(ru.text).not.toMatch(/Айгуль|Азамат|Нурбек|Мира/);
+        expect(ru.html).not.toMatch(/Айгуль|Азамат/);
+        expect(ru.text).toContain('18');
+        const en = buildWeeklyDigestLetter(locked, { ...params, locale: 'en' });
+        expect(en.text).toContain('Regular clients not seen for a while are in the Salon plan and above.');
+        expect(en.pushBody).toBe('Barber <X>: your weekly summary is ready, 30 bookings last week.');
+        expect(buildWeeklyDigestLetter(locked, { ...params, locale: 'ky' }).text).toContain('Чеберлер боюнча жүктөм — чеберлер боюнча аналитикасы бар тарифтерде.');
+    });
+
+    test('names emptied by the retention keep the count without «никого»', () => {
+        const emptied = { ...digest, lapsed: { locked: false as const, total: 5, clients: [] } };
+        const ru = buildWeeklyDigestLetter(emptied, { ...params, locale: 'ru' });
+        expect(ru.text).toContain('Всего постоянных клиентов, которые давно не были: 5.');
+        expect(ru.text).not.toContain('Айгуль');
     });
 
     test('formatting helpers', () => {

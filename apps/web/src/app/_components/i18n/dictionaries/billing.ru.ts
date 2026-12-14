@@ -303,5 +303,5 @@ export const billingRu = {
     'billing.upgrade.feature': '«{feature}» доступно на тарифе «{plan}» и выше.',
     'billing.upgrade.featureGeneric': '«{feature}» недоступно на вашем тарифе.',
     'billing.upgrade.branchLimit': 'На вашем тарифе можно до {limit} филиалов. Больше филиалов — на тарифах «Салон» и «Сеть».',
-    'billing.plans.weeklyDigest': 'Итоги недели на почту: входит',
+    'billing.plans.weeklyDigest': 'Итоги недели на почту: входит (состав зависит от тарифа)',
 } as const;

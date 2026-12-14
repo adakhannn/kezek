@@ -99,7 +99,7 @@ export const billingEn: Record<keyof typeof billingRu, string> = {
     'billing.plans.noAssistant': 'AI assistant: not included',
     'billing.plans.clientChat': 'Chat booking for clients: {value} per month',
     'billing.plans.noClientChat': 'Chat booking for clients: not included',
-    'billing.plans.weeklyDigest': 'Weekly summary by e-mail: included',
+    'billing.plans.weeklyDigest': 'Weekly summary by e-mail: included (contents depend on the plan)',
     'billing.plans.aiNote': 'AI assistant and chat booking limits count per calendar month. With very long questions, the limit may run out sooner.',
     'billing.count.questions.one': '{count} question',
     'billing.count.questions.few': '{count} questions',

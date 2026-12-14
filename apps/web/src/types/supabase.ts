@@ -2514,6 +2514,7 @@ export type Database = {
                     "walk_in_requires_shift": boolean;
                     "website_url": string | null;
                     "weekly_digest_email": boolean;
+                    "weekly_digest_push": boolean;
                 };
                 ComputedFields: never;
                 Insert: {
@@ -2562,6 +2563,7 @@ export type Database = {
                     "walk_in_requires_shift"?: boolean;
                     "website_url"?: string | null;
                     "weekly_digest_email"?: boolean;
+                    "weekly_digest_push"?: boolean;
                 };
                 Update: {
                     "address"?: string | null;
@@ -2609,6 +2611,7 @@ export type Database = {
                     "walk_in_requires_shift"?: boolean;
                     "website_url"?: string | null;
                     "weekly_digest_email"?: boolean;
+                    "weekly_digest_push"?: boolean;
                 };
                 Relationships: [
                     {
@@ -12681,6 +12684,7 @@ export type Database = {
                     "p_now"?: string;
                 };
                 Returns: {
+                    "advice": string;
                     "attempts": number;
                     "biz_id": string;
                     "id": string;
@@ -12715,10 +12719,22 @@ export type Database = {
                 };
                 Returns: string;
             };
+            "weekly_digest_forget_client": {
+                Args: {
+                    "p_user": string;
+                };
+                Returns: number;
+            };
             "weekly_digest_latest": {
                 Args: {
                     "p_actor": string;
                     "p_biz": string;
+                };
+                Returns: Json;
+            };
+            "weekly_digest_month_stats": {
+                Args: {
+                    "p_now"?: string;
                 };
                 Returns: Json;
             };
@@ -12737,6 +12753,12 @@ export type Database = {
                 };
                 Returns: boolean;
             };
+            "weekly_digest_retention": {
+                Args: {
+                    "p_lapsed_days"?: number;
+                };
+                Returns: number;
+            };
             "weekly_digest_save": {
                 Args: {
                     "p_advice": string;
@@ -12748,23 +12770,24 @@ export type Database = {
                 };
                 Returns: string;
             };
-            "weekly_digest_set_email": {
+            "weekly_digest_set_channels": {
                 Args: {
                     "p_actor": string;
                     "p_biz": string;
-                    "p_enabled": boolean;
+                    "p_email"?: boolean;
+                    "p_push"?: boolean;
                 };
-                Returns: boolean;
+                Returns: Json;
             };
             "weekly_digest_settle_advice": {
                 Args: {
+                    "p_advice"?: string;
                     "p_cache_read_tokens": number;
                     "p_cache_write_tokens": number;
                     "p_cost_micro_usd": number;
                     "p_error"?: string;
                     "p_id": string;
                     "p_input_tokens": number;
-                    "p_lease": string;
                     "p_model": string;
                     "p_output_tokens": number;
                     "p_status": string;

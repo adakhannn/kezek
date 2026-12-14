@@ -8,7 +8,7 @@ import { POST as reject } from '@/app/admin/api/billing/payments/[id]/reject/rou
 import { GET as getPlans, PUT as putPlans } from '@/app/admin/api/billing/plans/route';
 import { POST as createPromo } from '@/app/admin/api/billing/promo-codes/route';
 import { POST as refund } from '@/app/admin/api/billing/refunds/route';
-import { PUT as putSettings } from '@/app/admin/api/billing/settings/route';
+import { GET as getSettings, PUT as putSettings } from '@/app/admin/api/billing/settings/route';
 import { POST as setSubscription } from '@/app/admin/api/billing/subscriptions/[bizId]/set/route';
 import { GET as subscriptions } from '@/app/admin/api/billing/subscriptions/route';
 
@@ -46,6 +46,17 @@ beforeEach(() => {
 });
 
 describe('/admin/api/billing', () => {
+    it('settings carry this month of weekly digests for the AI block; a database without it reads null', async () => {
+        const stats = { month: '2026-12', sent: 4, failed: 1, skipped: 2, in_progress: 0, advice_written: 3, cost_micro_usd: 24_000, cap_micro_usd: 5_000_000 };
+        admin.from.mockReturnValue(table({ data: { id: true, offer_version: 'v1' }, error: null }));
+        admin.rpc.mockResolvedValue({ data: stats, error: null });
+        const response = await getSettings();
+        expect(admin.rpc).toHaveBeenCalledWith('weekly_digest_month_stats', {});
+        expect(await response.json()).toMatchObject({ ok: true, data: { settings: { offer_version: 'v1' }, weekly_digest_stats: stats } });
+        admin.rpc.mockResolvedValue({ data: null, error: { code: 'PGRST202' } });
+        expect(await (await getSettings()).json()).toMatchObject({ ok: true, data: { weekly_digest_stats: null } });
+    });
+
     it('passes the access answer through for a non super admin and does nothing', async () => {
         requireCurrentSuperAdmin.mockResolvedValue({ ok: false, response: new Response(JSON.stringify({ ok: false, error: 'forbidden' }), { status: 403 }) });
         for (const response of [

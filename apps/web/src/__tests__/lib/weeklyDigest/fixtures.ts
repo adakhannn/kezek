@@ -14,14 +14,17 @@ export const digestData: WeeklyDigestData = {
         no_show: { value: 2, previous: 0, change_pct: null },
         cancelled: { value: 1, previous: 3, change_pct: -67 },
     },
-    lapsed: { total: 5, clients: [{ name: 'Айгуль Б.', visits: 6, last_visit: '2026-10-20', days_since: 55 }] },
+    lapsed: { locked: false, total: 5, clients: [{ name: 'Айгуль Б.', visits: 6, last_visit: '2026-10-20', days_since: 55 }] },
     upcoming: {
         from: '2026-12-14', to: '2026-12-20', bookings: 18, booked_minutes: 1290,
-        staff: [
-            { staff_id: 's1', name: 'Азамат', bookings: 12, booked_minutes: 900, level: 'busy' },
-            { staff_id: 's2', name: 'Нурбек', bookings: 6, booked_minutes: 390, level: 'normal' },
-            { staff_id: 's3', name: 'Мира', bookings: 0, booked_minutes: 0, level: 'free' },
-        ],
+        staff: {
+            locked: false,
+            rows: [
+                { staff_id: 's1', name: 'Азамат', bookings: 12, booked_minutes: 900, level: 'busy' },
+                { staff_id: 's2', name: 'Нурбек', bookings: 6, booked_minutes: 390, level: 'normal' },
+                { staff_id: 's3', name: 'Мира', bookings: 0, booked_minutes: 0, level: 'free' },
+            ],
+        },
     },
 };
 

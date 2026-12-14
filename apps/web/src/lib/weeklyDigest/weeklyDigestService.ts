@@ -8,21 +8,25 @@ import { getRecipient, type AdminClient } from '@/lib/businessRoleApplicationNot
 import { getEmailFrom, getResendApiKey, getSiteOrigin } from '@/lib/env';
 import { logError, logWarn } from '@/lib/log';
 import { sendOutboxDelivery } from '@/lib/notifications/outboxTransport';
+import { ProviderDeliveryError } from '@/lib/notifications/outboxTypes';
 import { listPushTokens, removeInvalidPushToken } from '@/lib/pushTokens';
 import type { DbClient } from '@/lib/supabaseTypes';
 import { writeDigestAdvice, type AdviceOutcome } from '@/lib/weeklyDigest/weeklyDigestAdvice';
-import { addDays, buildWeeklyDigestData, DigestBuildError, type DigestBuildResult } from '@/lib/weeklyDigest/weeklyDigestData';
+import { addDays, buildWeeklyDigestData, DigestBuildError, localDate, type DigestBuildResult } from '@/lib/weeklyDigest/weeklyDigestData';
 import { buildWeeklyDigestLetter } from '@/lib/weeklyDigest/weeklyDigestEmail';
 import type { WeeklyDigest, WeeklyDigestData } from '@/lib/weeklyDigest/weeklyDigestTypes';
 
 /**
  * The weekly digest worker (docs/digest/WEEKLY_DIGEST.md), run by GET /api/cron/weekly-digest every hour:
- *   1. weekly_digest_claim inserts this week's row for every business whose local time is Monday 08:xx (unique per
- *      business and week: a re-run never builds twice) and leases due builds;
+ *   1. weekly_digest_claim inserts last week's row for every business whose local time is between Monday 08:00 and the
+ *      end of Tuesday (unique per business and week: a re-run never builds twice; a missed run is caught up) and leases
+ *      the builds that are due (a failed one waits 5 min x 2^(attempts-1));
  *   2. each build reads the numbers (weeklyDigestData), asks the model for the advice line when the global cost guard
  *      allows it (weekly_digest_reserve_advice), records its cost and saves the digest (pending delivery);
- *   3. the delivery sends the e-mail (owner's setting on) and the push, as an outbox: a provider failure is retried by
- *      the next runs, a channel already delivered is never sent again.
+ *   3. the delivery sends the e-mail and the push (each only with the owner's setting on), as an outbox: a provider
+ *      failure is retried by the next runs, a channel already recorded as delivered is never sent again. The e-mail has
+ *      a Resend idempotency key per digest and address; the push has none (Expo has no such key): a worker that loses
+ *      its lease after sending a push and before recording it can send that push twice.
  * Everything runs in waves against a deadline; whatever is left waits for the next run. Never throws.
  */
 
@@ -61,7 +65,8 @@ const SQL_NULL = null as unknown as string;
 const MISSING_FUNCTION_CODES = new Set(['PGRST202', '42883', '42P01']);
 const isMissing = (error: unknown) => MISSING_FUNCTION_CODES.has(String((error as { code?: unknown } | null)?.code ?? ''));
 
-type BuildClaim = { id: string; biz_id: string; week_start: string; lease_token: string; owner_id: string; tz: string; attempts: number };
+/** advice: the advice line an earlier attempt already paid for (reused, no second model call). */
+type BuildClaim = { id: string; biz_id: string; week_start: string; lease_token: string; owner_id: string; tz: string; attempts: number; advice?: string | null };
 type DeliveryClaim = { id: string; biz_id: string; week_start: string; lease_token: string; attempts: number; unsubscribe_token: string | null };
 
 /** 32 random bytes, base64url (43 characters); the database keeps its SHA-256. */
@@ -95,6 +100,7 @@ async function ownerLocale(admin: Admin, ownerId: string): Promise<'ru' | 'ky' |
 
 /** The advice under the cost guard; null when it is refused, off or fails. The digest never waits on it beyond one call. */
 async function adviceFor(admin: Admin, claim: BuildClaim, data: WeeklyDigestData, deps: WeeklyDigestDeps, result: WeeklyDigestRunResult): Promise<string | null> {
+    if (claim.advice) return claim.advice;
     const client = deps.anthropic ? deps.anthropic() : (assistantEnabled() ? createAssistantClient() : null);
     if (!client) return null;
     const { data: reserved, error } = await admin.rpc('weekly_digest_reserve_advice', { p_id: claim.id, p_lease: claim.lease_token });
@@ -118,11 +124,13 @@ async function adviceFor(admin: Admin, claim: BuildClaim, data: WeeklyDigestData
     } catch {
         outcome = { text: null, model: assistantModel(), usage: { inputTokens: 0, outputTokens: 0, cacheReadTokens: 0, cacheWriteTokens: 0 }, costMicroUsd: 0, error: 'api_error' };
     }
+    // By the reservation, not the lease: the money is recorded even if this build lost its lease meanwhile, and the text
+    // is kept for a later attempt of the same digest.
     const { error: settleError } = await admin.rpc('weekly_digest_settle_advice', {
-        p_id: claim.id, p_lease: claim.lease_token, p_status: outcome.text ? 'ok' : 'failed', p_model: outcome.model,
+        p_id: claim.id, p_status: outcome.text ? 'ok' : 'failed', p_model: outcome.model,
         p_input_tokens: outcome.usage.inputTokens, p_output_tokens: outcome.usage.outputTokens,
         p_cache_read_tokens: outcome.usage.cacheReadTokens, p_cache_write_tokens: outcome.usage.cacheWriteTokens,
-        p_cost_micro_usd: outcome.costMicroUsd, p_error: outcome.error ?? undefined,
+        p_cost_micro_usd: outcome.costMicroUsd, p_error: outcome.error ?? undefined, p_advice: outcome.text ?? undefined,
     });
     if (settleError) logError('WeeklyDigest', 'Advice cost could not be recorded', { digestId: claim.id, code: settleError.code });
     if (outcome.text) result.advice.written += 1;
@@ -137,7 +145,8 @@ async function adviceFor(admin: Admin, claim: BuildClaim, data: WeeklyDigestData
 async function buildOne(admin: Admin, claim: BuildClaim, deps: WeeklyDigestDeps, result: WeeklyDigestRunResult): Promise<string | null> {
     let built: DigestBuildResult;
     try {
-        built = await buildWeeklyDigestData(admin, { bizId: claim.biz_id, ownerId: claim.owner_id, weekStart: claim.week_start });
+        const now = deps.now ? deps.now() : new Date();
+        built = await buildWeeklyDigestData(admin, { bizId: claim.biz_id, ownerId: claim.owner_id, weekStart: claim.week_start, today: localDate(now, claim.tz) });
         const advice = built.empty ? null : await adviceFor(admin, claim, built.data, deps, result);
         const { data: status, error } = await admin.rpc('weekly_digest_save', {
             p_id: claim.id, p_lease: claim.lease_token, p_data: built.empty ? null : built.data, p_advice: advice ?? SQL_NULL,
@@ -172,6 +181,11 @@ export function toWeeklyDigest(row: Pick<DigestRow, 'id' | 'week_start' | 'creat
 
 type Outcome = { outcome: 'sent' | 'skipped' | 'retry' | 'failed'; channels: string[]; error?: string };
 
+/** Resend's idempotency key: one per digest and address (lower case), stable across attempts and lease losses. */
+export function letterIdempotencyKey(digestId: string, email: string): string {
+    return `weekly-digest/${digestId}/${createHash('sha256').update(email.trim().toLowerCase(), 'utf8').digest('hex')}`;
+}
+
 async function sendLetter(fetchImpl: typeof fetch, message: { to: string; subject: string; html: string; text: string; unsubscribeUrl: string | null; idempotencyKey: string }):
     Promise<'sent' | 'retry' | 'refused'> {
     const from = getEmailFrom();
@@ -179,7 +193,8 @@ async function sendLetter(fetchImpl: typeof fetch, message: { to: string; subjec
     if (!from || !key) return 'retry';
     const headers: Record<string, string> = {};
     if (message.unsubscribeUrl) {
-        // RFC 8058 one-click: mail clients POST «List-Unsubscribe=One-Click» to the same link.
+        // RFC 8058 one-click: mail clients POST «List-Unsubscribe=One-Click» (form-encoded) to the API route itself; the
+        // letter's body links to the page with a button.
         headers['List-Unsubscribe'] = `<${message.unsubscribeUrl}>`;
         headers['List-Unsubscribe-Post'] = 'List-Unsubscribe=One-Click';
     }
@@ -191,7 +206,8 @@ async function sendLetter(fetchImpl: typeof fetch, message: { to: string; subjec
             signal: AbortSignal.timeout(10_000),
         });
         if (response.ok) return 'sent';
-        return response.status === 429 || response.status >= 500 ? 'retry' : 'refused';
+        // 409: the same key still in flight or its earlier request not finished: the next attempt replays it.
+        return response.status === 409 || response.status === 429 || response.status >= 500 ? 'retry' : 'refused';
     } catch {
         return 'retry';
     }
@@ -202,17 +218,18 @@ export async function deliverWeeklyDigest(admin: Admin, claim: DeliveryClaim, fe
     try {
         const [{ data: row, error }, { data: business, error: bizError }] = await Promise.all([
             admin.from('weekly_digests').select('id,biz_id,week_start,created_at,data,advice,channels').eq('id', claim.id).eq('biz_id', claim.biz_id).maybeSingle(),
-            admin.from('businesses').select('name,owner_id,weekly_digest_email').eq('id', claim.biz_id).maybeSingle(),
+            admin.from('businesses').select('name,owner_id,weekly_digest_email,weekly_digest_push').eq('id', claim.biz_id).maybeSingle(),
         ]);
         if (error || bizError) return { outcome: 'retry', channels, error: 'read_failed' };
         const digest = row ? toWeeklyDigest(row as DigestRow) : null;
-        const biz = business as { name: string; owner_id: string | null; weekly_digest_email: boolean | null } | null;
+        const biz = business as { name: string; owner_id: string | null; weekly_digest_email: boolean | null; weekly_digest_push: boolean | null } | null;
         if (!digest || !biz?.owner_id) return { outcome: 'skipped', channels, error: 'no_digest_or_owner' };
         const done = new Set((row as DigestRow).channels ?? []);
         const recipient = await getRecipient(admin as unknown as AdminClient, biz.owner_id, {});
         const origin = getSiteOrigin();
-        const unsubscribeUrl = claim.unsubscribe_token && UNSUBSCRIBE_TOKEN.test(claim.unsubscribe_token)
-            ? `${origin}/weekly-digest/unsubscribe/${claim.unsubscribe_token}` : null;
+        const token = claim.unsubscribe_token && UNSUBSCRIBE_TOKEN.test(claim.unsubscribe_token) ? claim.unsubscribe_token : null;
+        const unsubscribeUrl = token ? `${origin}/weekly-digest/unsubscribe/${token}` : null;
+        const oneClickUrl = token ? `${origin}/api/weekly-digest/unsubscribe/${token}` : null;
         const letter = buildWeeklyDigestLetter(digest, { locale: recipient.locale, business: biz.name, origin, unsubscribeUrl });
         let retry = false;
         let wanted = 0;
@@ -220,16 +237,16 @@ export async function deliverWeeklyDigest(admin: Admin, claim: DeliveryClaim, fe
         if (!done.has('email') && biz.weekly_digest_email !== false && recipient.canReceiveEmail && recipient.emails.length > 0) {
             wanted += 1;
             let sent = 0;
-            for (const [index, email] of recipient.emails.entries()) {
-                const result = await sendLetter(fetchImpl, { to: email, subject: letter.subject, html: letter.html, text: letter.text, unsubscribeUrl,
-                    idempotencyKey: `weekly-digest/${claim.id}/${index}` });
+            for (const email of recipient.emails) {
+                const result = await sendLetter(fetchImpl, { to: email, subject: letter.subject, html: letter.html, text: letter.text,
+                    unsubscribeUrl: oneClickUrl, idempotencyKey: letterIdempotencyKey(claim.id, email) });
                 if (result === 'sent') sent += 1;
                 else if (result === 'retry') retry = true;
             }
             if (sent > 0) channels.push('email');
         }
 
-        if (!done.has('push')) {
+        if (!done.has('push') && biz.weekly_digest_push !== false) {
             let tokens: Array<{ token: string }> = [];
             try {
                 tokens = await listPushTokens(admin as DbClient, [biz.owner_id]);
@@ -247,6 +264,10 @@ export async function deliverWeeklyDigest(admin: Admin, claim: DeliveryClaim, fe
                 status: 'pending', sent_at: null, first_attempt_at: null, last_error_code: null,
             }, fetchImpl, { removePushToken: (gone) => removeInvalidPushToken(admin as DbClient, gone) })));
             if (pushes.some((push) => push.status === 'fulfilled')) channels.push('push');
+            // Every token refused for a passing reason (rate limit, Expo down, no answer): the next run tries again. A
+            // token Expo says is gone or invalid is final.
+            else if (pushes.some((push) => push.status === 'rejected'
+                && !(push.reason instanceof ProviderDeliveryError && push.reason.outcome === 'failed'))) retry = true;
         }
 
         const delivered = channels.length + done.size;

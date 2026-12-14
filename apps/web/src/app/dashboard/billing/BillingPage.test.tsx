@@ -176,7 +176,7 @@ describe('PlanChoiceFlow', () => {
         expect(screen.getByTestId('plan-flow-includes').textContent).toBe([
             ru['billing.offer.includes'], 'Активные мастера: до 5', 'Филиалы: до 1', 'WhatsApp клиентам: 150 в месяц',
             'ИИ-помощник: 100 вопросов в месяц', 'Чат-запись для клиентов: 200 сообщений в месяц',
-            'Итоги недели на почту: входит',
+            'Итоги недели на почту: входит (состав зависит от тарифа)',
         ].join(''));
         const checkbox = screen.getByTestId('accept-offer') as HTMLInputElement;
         expect(checkbox.checked).toBe(false);

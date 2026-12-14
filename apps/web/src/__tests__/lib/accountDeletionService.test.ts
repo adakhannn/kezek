@@ -96,7 +96,7 @@ function createLifecycleAdmin(options: {
         const calls: Call[] = [];
         log.push({ table, calls });
         const chain: Record<string, unknown> = {};
-        for (const method of ['select', 'update', 'eq', 'in', 'gte', 'is', 'order', 'limit', 'maybeSingle']) {
+        for (const method of ['select', 'update', 'upsert', 'eq', 'in', 'gte', 'is', 'order', 'limit', 'maybeSingle']) {
             chain[method] = (...args: unknown[]) => { calls.push({ method, args }); return chain; };
         }
         chain.then = (done: (value: unknown) => unknown) => {
@@ -117,6 +117,25 @@ function createLifecycleAdmin(options: {
     } };
     return { admin: { from, rpc: jest.fn().mockResolvedValue({ data: [], error: null }), auth }, log, auth };
 }
+
+describe('weekly digests forget a client who asks to delete the account', () => {
+    test('the request empties the overdue-regulars lists of the businesses they booked with', async () => {
+        const { admin } = createLifecycleAdmin({});
+        await expect(requestAccountDeletion(admin as never, 'u', 'УДАЛИТЬ')).resolves.toMatchObject({ ok: true });
+        expect(admin.rpc).toHaveBeenCalledWith('weekly_digest_forget_client', { p_user: 'u' });
+    });
+
+    test('a failure there does not block the request (the retention cron repeats it); no digest yet is not an error', async () => {
+        const failing = createLifecycleAdmin({});
+        failing.admin.rpc.mockImplementation(async (name: string) => (name === 'weekly_digest_forget_client'
+            ? { data: null, error: { code: '57014', message: 'timeout' } } : { data: [], error: null }));
+        await expect(requestAccountDeletion(failing.admin as never, 'u', 'DELETE')).resolves.toMatchObject({ ok: true });
+        const missing = createLifecycleAdmin({});
+        missing.admin.rpc.mockImplementation(async (name: string) => (name === 'weekly_digest_forget_client'
+            ? { data: null, error: { code: 'PGRST202' } } : { data: [], error: null }));
+        await expect(requestAccountDeletion(missing.admin as never, 'u', 'DELETE')).resolves.toMatchObject({ ok: true });
+    });
+});
 
 describe('blocked account deletion requests', () => {
     test('a newly blocked request gives the notifications back, clears the pending marks and is closed once', async () => {

@@ -12,13 +12,22 @@ import { typeScale } from '../../../constants/theme';
 import { useLanguage } from '../../../i18n';
 import { getApiErrorStatus } from '../../../lib/errors';
 import { isBusinessMismatch } from '../assistant/assistantApi';
-import { fetchWeeklyDigest, saveWeeklyDigestEmail, weeklyDigestKey, type WeeklyDigestAnswer } from '../analytics/weeklyDigestData';
+import {
+    fetchWeeklyDigest,
+    isDigestUnavailable,
+    saveWeeklyDigestChannel,
+    weeklyDigestKey,
+    type WeeklyDigestAnswer,
+    type WeeklyDigestChannel,
+} from '../analytics/weeklyDigestData';
 
 /**
- * «Итоги недели на почту» in the business settings, as on the website: the owner's switch for the Monday e-mail
- * (PUT /api/dashboard/weekly-digest { email_enabled }), saved at once; a refused save puts the switch back and says
- * why. In every plan. Read-only for someone who may read the digest but not change it (can_edit false). Nothing is
- * drawn while it loads or when the server does not have it yet (404), so the other settings never wait for it.
+ * «Итоги недели» in the business settings, as on the website: the owner's two switches, the Monday e-mail
+ * (PUT /api/dashboard/weekly-digest { email_enabled }) and the Monday push in the app ({ push_enabled }), each saved
+ * at once with only its own field; a refused save puts that switch back and says why. In every plan. Read-only for
+ * someone who may read the digest but not change it (can_edit false). Nothing is drawn while it loads, for a role
+ * that does not read the digest (403), on an older server (404) or before the database change (503), so the other
+ * settings never wait for it.
  */
 export function WeeklyDigestSettingsSection({ bizId }: { bizId: string }) {
     const { t } = useLanguage();
@@ -33,20 +42,20 @@ export function WeeklyDigestSettingsSection({ bizId }: { bizId: string }) {
     const settings = query.data;
 
     const status = getApiErrorStatus(query.error);
-    // 404: an older server; 403: this person does not read the digest at all. Neither is a failure to show.
-    if (query.isLoading || status === 404 || status === 403) return null;
+    // None of 403/404/503 is a failure to show: the digest simply is not there for this person or server.
+    if (query.isLoading || isDigestUnavailable(status)) return null;
 
-    const save = async (next: boolean) => {
+    const save = async (channel: WeeklyDigestChannel, next: boolean) => {
         if (!settings || !settings.can_edit) return;
         const key = weeklyDigestKey(bizId);
-        const previous = settings;
-        queryClient.setQueryData<WeeklyDigestAnswer>(key, { ...settings, email_enabled: next });
+        queryClient.setQueryData<WeeklyDigestAnswer>(key, { ...settings, [channel]: next });
         setSaving(true);
         setError(null);
         try {
-            queryClient.setQueryData(key, await saveWeeklyDigestEmail(bizId, next));
+            queryClient.setQueryData(key, await saveWeeklyDigestChannel(bizId, channel, next));
         } catch (failure) {
-            queryClient.setQueryData(key, previous);
+            // Only the toggled switch goes back; the other keeps whatever it shows now.
+            queryClient.setQueryData<WeeklyDigestAnswer>(key, (current) => (current ? { ...current, [channel]: !next } : current));
             const serverText = failure instanceof ApiError && failure.status ? (failure.details as { message?: string } | null)?.message : undefined;
             setError(isBusinessMismatch(failure) ? t('assistant.error.businessMismatch') : serverText || t('reports.digest.settings.error'));
         } finally {
@@ -73,9 +82,20 @@ export function WeeklyDigestSettingsSection({ bizId }: { bizId: string }) {
                             title={t('reports.digest.settings.toggle')}
                             numberOfLines={2}
                             switchValue={settings.email_enabled}
-                            onSwitchChange={(value) => void save(value)}
+                            onSwitchChange={(value) => void save('email_enabled', value)}
                             disabled={saving || !settings.can_edit}
                             testID="settings-weekly-digest-switch"
+                        />
+                        <ListRow
+                            icon="notifications-outline"
+                            title={t('reports.digest.settings.pushToggle')}
+                            subtitle={t('reports.digest.settings.pushCaption')}
+                            numberOfLines={2}
+                            subtitleNumberOfLines={2}
+                            switchValue={settings.push_enabled}
+                            onSwitchChange={(value) => void save('push_enabled', value)}
+                            disabled={saving || !settings.can_edit}
+                            testID="settings-weekly-digest-push-switch"
                         />
                     </ListGroup>
                     {!settings.can_edit ? (

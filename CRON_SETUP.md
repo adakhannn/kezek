@@ -35,7 +35,7 @@ select vault.create_secret('https://kezek.vercel.app', 'kezek_cron_origin', 'Ori
 | Hourly analytics | `analytics/hourly-load` | `40 3 * * *` | 27 часов |
 | Уведомления о брони | `booking-notifications` | `20 0 * * *` / `*/2 * * * *` | 30 минут, если worker включён |
 | WhatsApp inbox | `whatsapp-inbox` | `30 0 * * *` / `*/2 * * * *` | 30 минут, если worker включён |
-| Итоги недели ([WEEKLY_DIGEST](docs/digest/WEEKLY_DIGEST.md)) | `weekly-digest` | `15 2 * * *` / `5 * * * *` | 2 часа (без pg_cron — сутки: только понедельничные 08:15 Бишкека) |
+| Итоги недели ([WEEKLY_DIGEST](docs/digest/WEEKLY_DIGEST.md)) | `weekly-digest` | `15 2 * * *` / `5 * * * *` | 2 часа (без pg_cron — сутки: 08:15 Бишкека в понедельник и вторник; claim догоняет неделю до конца вторника) |
 
 Помимо HTTP-заданий pg_cron выполняет SQL-обслуживание без вызова приложения: `purge_expired_holds` (каждую минуту), `cleanup_expired_whatsapp_otp_codes_hourly` (`0 * * * *`, удаляет коды старше суток) и `kezek_cleanup_telegram_profile_links` (`17 3 * * *`, удаляет запросы привязки Telegram, истёкшие больше суток назад). С 18 ноября все они объявлены в миграциях (WhatsApp-задача до этого существовала только в проде, Telegram-очистка не запускалась вовсе — ENG-104).
 

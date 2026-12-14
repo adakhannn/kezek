@@ -4012,7 +4012,7 @@
     },
     "public.assistant_lapsed_clients(uuid,uuid,integer,integer)": {
       "arguments": "p_biz uuid, p_actor uuid, p_min_days integer, p_limit integer",
-      "body": "f16ec149bc46b4565a2be07eb308768b",
+      "body": "c16582f63c78199d0e8a22bf204bd9ca",
       "config": [
         "search_path=pg_catalog, public"
       ],
@@ -10519,7 +10519,7 @@
     },
     "public.weekly_digest_claim(timestamp with time zone,integer,integer)": {
       "arguments": "p_now timestamp with time zone DEFAULT now(), p_limit integer DEFAULT 20, p_lease_seconds integer DEFAULT 120",
-      "body": "9da328dfc24e5acb46f2817a5418386f",
+      "body": "dafda00b1df763cb1b42e40fe3f50d86",
       "config": [
         "search_path=pg_catalog, public"
       ],
@@ -10533,13 +10533,13 @@
       "kind": "f",
       "language": "plpgsql",
       "owner": "postgres",
-      "result": "TABLE(id uuid, biz_id uuid, week_start date, lease_token uuid, owner_id uuid, tz text, attempts integer)",
+      "result": "TABLE(id uuid, biz_id uuid, week_start date, lease_token uuid, owner_id uuid, tz text, attempts integer, advice text)",
       "strict": false,
       "volatility": "v"
     },
     "public.weekly_digest_claim_deliveries(integer,integer,uuid)": {
       "arguments": "p_limit integer DEFAULT 20, p_lease_seconds integer DEFAULT 90, p_id uuid DEFAULT NULL::uuid",
-      "body": "6806bf3dc7a215e0074da49840adbda5",
+      "body": "2fe1b9c90dd127b465a874f80d9222dd",
       "config": [
         "search_path=pg_catalog, public"
       ],
@@ -10577,9 +10577,49 @@
       "strict": false,
       "volatility": "v"
     },
+    "public.weekly_digest_forget_client(uuid)": {
+      "arguments": "p_user uuid",
+      "body": "01f9f8852451518a423f7456303c5f5a",
+      "config": [
+        "search_path=pg_catalog, public"
+      ],
+      "definer": true,
+      "execute": {
+        "anon": false,
+        "authenticated": false,
+        "public": false,
+        "service_role": true
+      },
+      "kind": "f",
+      "language": "plpgsql",
+      "owner": "postgres",
+      "result": "integer",
+      "strict": false,
+      "volatility": "v"
+    },
     "public.weekly_digest_latest(uuid,uuid)": {
       "arguments": "p_biz uuid, p_actor uuid",
-      "body": "9490b9f55ab7494878d31461c6a9e107",
+      "body": "f2e7b4641bfdcc5e1f4778b414b10f67",
+      "config": [
+        "search_path=pg_catalog, public"
+      ],
+      "definer": true,
+      "execute": {
+        "anon": false,
+        "authenticated": false,
+        "public": false,
+        "service_role": true
+      },
+      "kind": "f",
+      "language": "plpgsql",
+      "owner": "postgres",
+      "result": "jsonb",
+      "strict": false,
+      "volatility": "s"
+    },
+    "public.weekly_digest_month_stats(timestamp with time zone)": {
+      "arguments": "p_now timestamp with time zone DEFAULT now()",
+      "body": "c2ffa859145a2c443ab7d323e1a59cc1",
       "config": [
         "search_path=pg_catalog, public"
       ],
@@ -10599,7 +10639,7 @@
     },
     "public.weekly_digest_release(uuid,uuid,text)": {
       "arguments": "p_id uuid, p_lease uuid, p_error text",
-      "body": "221c501a7ffb70e317e4c19d52e3c7df",
+      "body": "50433886ec6ac4f88c556b88381bdae2",
       "config": [
         "search_path=pg_catalog, public"
       ],
@@ -10637,9 +10677,29 @@
       "strict": false,
       "volatility": "v"
     },
+    "public.weekly_digest_retention(integer)": {
+      "arguments": "p_lapsed_days integer DEFAULT 30",
+      "body": "3d1e96746a509aaa24beb4114f584043",
+      "config": [
+        "search_path=pg_catalog, public"
+      ],
+      "definer": true,
+      "execute": {
+        "anon": false,
+        "authenticated": false,
+        "public": false,
+        "service_role": true
+      },
+      "kind": "f",
+      "language": "plpgsql",
+      "owner": "postgres",
+      "result": "integer",
+      "strict": false,
+      "volatility": "v"
+    },
     "public.weekly_digest_save(uuid,uuid,jsonb,text,boolean,text)": {
       "arguments": "p_id uuid, p_lease uuid, p_data jsonb, p_advice text, p_skip boolean, p_unsubscribe_token text",
-      "body": "b62db4fe625f8c58faa8155f844730e7",
+      "body": "a8b4a1125e327c4d58fe154902365d59",
       "config": [
         "search_path=pg_catalog, public"
       ],
@@ -10657,9 +10717,9 @@
       "strict": false,
       "volatility": "v"
     },
-    "public.weekly_digest_set_email(uuid,uuid,boolean)": {
-      "arguments": "p_biz uuid, p_actor uuid, p_enabled boolean",
-      "body": "7c1775089ee1f19ab5dd6e789b8ab24e",
+    "public.weekly_digest_set_channels(uuid,uuid,boolean,boolean)": {
+      "arguments": "p_biz uuid, p_actor uuid, p_email boolean DEFAULT NULL::boolean, p_push boolean DEFAULT NULL::boolean",
+      "body": "ad7cc98a8134134d9441696ac4e8e137",
       "config": [
         "search_path=pg_catalog, public"
       ],
@@ -10673,13 +10733,13 @@
       "kind": "f",
       "language": "plpgsql",
       "owner": "postgres",
-      "result": "boolean",
+      "result": "jsonb",
       "strict": false,
       "volatility": "v"
     },
-    "public.weekly_digest_settle_advice(uuid,uuid,text,text,integer,integer,integer,integer,bigint,text)": {
-      "arguments": "p_id uuid, p_lease uuid, p_status text, p_model text, p_input_tokens integer, p_output_tokens integer, p_cache_read_tokens integer, p_cache_write_tokens integer, p_cost_micro_usd bigint, p_error text DEFAULT NULL::text",
-      "body": "367403053799154efc7d9edb0a4a771c",
+    "public.weekly_digest_settle_advice(uuid,text,text,integer,integer,integer,integer,bigint,text,text)": {
+      "arguments": "p_id uuid, p_status text, p_model text, p_input_tokens integer, p_output_tokens integer, p_cache_read_tokens integer, p_cache_write_tokens integer, p_cost_micro_usd bigint, p_error text DEFAULT NULL::text, p_advice text DEFAULT NULL::text",
+      "body": "76abca02fa6cc50e19640e95e758c041",
       "config": [
         "search_path=pg_catalog, public"
       ],

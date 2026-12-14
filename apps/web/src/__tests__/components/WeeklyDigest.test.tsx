@@ -18,7 +18,7 @@ jest.mock('@/app/_components/i18n/LanguageProvider', () => ({ useLanguage: jest.
 jest.mock('next/link', () => ({ __esModule: true, default: ({ href, children, ...rest }: { href: string; children: React.ReactNode }) => <a href={href} {...rest}>{children}</a> }));
 
 const originalFetch = global.fetch;
-const state = { ok: true, email_enabled: true, can_edit: true, digest };
+const state = { ok: true, email_enabled: true, push_enabled: true, can_edit: true, digest };
 
 function setup(body: Record<string, unknown>, locale: 'ru' | 'ky' | 'en' = 'ru', status = 200) {
     jest.mocked(useLanguage).mockReturnValue({ locale, t: getT(locale) } as ReturnType<typeof useLanguage>);
@@ -81,7 +81,40 @@ describe('weekly digest on the site', () => {
         setup({ ...state, can_edit: false }, 'ky');
         render(<WeeklyDigestSettingsForm />);
         expect(((await screen.findByTestId('weekly-digest-toggle')) as HTMLInputElement).disabled).toBe(true);
-        expect(screen.getByTestId('weekly-digest-owner-only').textContent).toBe('Катты бизнестин ээси күйгүзүп же өчүрөт.');
+        expect(((await screen.findByTestId('weekly-digest-push-toggle')) as HTMLInputElement).disabled).toBe(true);
+        expect(screen.getByTestId('weekly-digest-owner-only').textContent).toBe('Катты жана билдирүүнү бизнестин ээси күйгүзүп же өчүрөт.');
+    });
+
+    test('settings: «Итоги недели в приложении» sends only push_enabled', async () => {
+        const fetchMock = setup(state);
+        render(<WeeklyDigestSettingsForm />);
+        const push = await screen.findByTestId('weekly-digest-push-toggle') as HTMLInputElement;
+        expect(push.checked).toBe(true);
+        expect(screen.getByText('Итоги недели в приложении')).toBeTruthy();
+        fetchMock.mockResolvedValueOnce({ ok: true, status: 200, json: async () => ({ ...state, push_enabled: false }) });
+        fireEvent.click(push);
+        await waitFor(() => expect(push.checked).toBe(false));
+        expect(fetchMock).toHaveBeenLastCalledWith('/api/dashboard/weekly-digest', expect.objectContaining({ method: 'PUT', body: '{"push_enabled":false}' }));
+        expect((screen.getByTestId('weekly-digest-toggle') as HTMLInputElement).checked).toBe(true);
+    });
+
+    test.each([403, 404, 503])('%i (no access, or the migration is not applied): the panel, home card and settings stay hidden', async (status) => {
+        const fetchMock = setup({ ok: false, error: 'service_unavailable' }, 'ru', status);
+        const { container } = render(<><WeeklyDigestPanel /><WeeklyDigestHomeCard /><WeeklyDigestSettingsForm /></>);
+        await waitFor(() => expect(fetchMock).toHaveBeenCalledTimes(3));
+        await waitFor(() => expect(container.textContent).toBe(''));
+        expect(screen.queryByRole('alert')).toBeNull();
+    });
+
+    test('a locked plan: overdue regulars and per-master load show their plan lines, never names', async () => {
+        setup({ ...state, digest: { ...digest, advice: null,
+            lapsed: { locked: true, required_plan: { code: 'salon', name_ru: 'Салон', name_ky: null, name_en: 'Salon' } },
+            upcoming: { ...digest.upcoming, staff: { locked: true, required_plan: { code: 'pro', name_ru: 'Сеть', name_ky: null, name_en: null } } } } });
+        render(<WeeklyDigestPanel />);
+        expect((await screen.findByTestId('weekly-digest-lapsed-locked')).textContent).toBe('Постоянные клиенты, которые давно не приходили, — в тарифе «Салон» и выше.');
+        expect(screen.getByTestId('weekly-digest-staff-locked').textContent).toBe('Загрузка по мастерам — в тарифе «Сеть» и выше.');
+        expect(screen.getByTestId('weekly-digest-next-week').textContent).toContain('Записей: 18');
+        expect(screen.getByTestId('weekly-digest-panel').textContent).not.toMatch(/Айгуль|Азамат|Мира/);
     });
 
     test('a failed save puts the switch back', async () => {

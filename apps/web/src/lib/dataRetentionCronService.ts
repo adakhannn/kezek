@@ -48,6 +48,17 @@ async function anonymizeDeletedAccountsAnalytics(client: RetentionClient): Promi
     return { data: total, error: null };
 }
 
+/**
+ * Weekly digests (docs/digest/WEEKLY_DIGEST.md): names of overdue regulars are kept 30 days, and emptied for businesses
+ * of clients with a pending account deletion. A database without the digest functions counts 0.
+ */
+export const WEEKLY_DIGEST_NAMES_RETENTION_DAYS = 30;
+async function weeklyDigestRetention(client: RetentionClient): Promise<StepOutcome> {
+    const { data, error } = await client.rpc('weekly_digest_retention', { p_lapsed_days: WEEKLY_DIGEST_NAMES_RETENTION_DAYS });
+    if (error && ['PGRST202', '42883', '42P01'].includes(String((error as { code?: string }).code ?? ''))) return { data: 0, error: null };
+    return error ? { data: null, error } : { data, error: null };
+}
+
 async function cleanupOldAnalyticsEvents(client: RetentionClient): Promise<StepOutcome> {
     const cutoff = new Date(Date.now() - ANALYTICS_EVENTS_RETENTION_DAYS * DAY_MS).toISOString();
     const { count, error } = await client.from('analytics_events').delete({ count: 'exact' }).lt('created_at', cutoff);
@@ -82,6 +93,7 @@ const STEPS = [
     { task: releaseBlocked, name: 'release_blocked_account_deletions', count: 'blocked_deletions_released', error: 'blocked_deletions_error' },
     { task: anonymizeDeletedAccountsAnalytics, name: 'anonymize_deleted_accounts_analytics', count: 'deleted_accounts_analytics_anonymized', error: 'deleted_accounts_analytics_error' },
     { task: cleanupOldAnalyticsEvents, name: 'cleanup_old_analytics_events', count: 'analytics_events_deleted', error: 'analytics_events_error' },
+    { task: weeklyDigestRetention, name: 'weekly_digest_retention', count: 'weekly_digest_names_cleared', error: 'weekly_digest_retention_error' },
 ] as const;
 
 /** Independent cleanup commands keep their own committed results on partial failure. */

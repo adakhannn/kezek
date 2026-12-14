@@ -1,6 +1,7 @@
 import { ACTIVE_BOOKING_STATUSES } from '@core-domain/booking';
 
 import { databaseFailure } from '@/lib/apiErrorHandler';
+import { logError } from '@/lib/log';
 import type { DbClient, DbUpdate } from '@/lib/supabaseTypes';
 
 export type AccountDeletionBlocker = {
@@ -93,6 +94,8 @@ export async function requestAccountDeletion(admin: AdminLike, userId: string, c
         notify_whatsapp: false,
     }).eq('id', userId);
 
+    await forgetClientInWeeklyDigests(admin, userId);
+
     const { data: authData } = await admin.auth.admin.getUserById(userId);
     const { error: metadataError } = await admin.auth.admin.updateUserById(userId, {
         user_metadata: {
@@ -103,6 +106,23 @@ export async function requestAccountDeletion(admin: AdminLike, userId: string, c
     });
     if (metadataError) throw databaseFailure(metadataError, 'Не удалось пометить аккаунт на удаление');
     return { ok: true as const, scheduledFor: scheduledFor.toISOString() };
+}
+
+/**
+ * The owners' weekly digests (docs/digest/WEEKLY_DIGEST.md) name overdue regulars by first name and initial, without a
+ * client id: the lists of every business the client booked with are emptied (the count stays). Best effort: the
+ * data-retention cron repeats it daily while the deletion is pending (weekly_digest_retention).
+ */
+async function forgetClientInWeeklyDigests(admin: AdminLike, userId: string) {
+    try {
+        const { error } = await admin.rpc('weekly_digest_forget_client', { p_user: userId });
+        // A database without the digest (migration not applied) has nothing to forget.
+        if (error && !['PGRST202', '42883', '42P01'].includes(String(error.code ?? ''))) {
+            logError('AccountDeletion', 'Weekly digest names were not cleared; the retention cron retries', { code: error.code });
+        }
+    } catch (error) {
+        logError('AccountDeletion', 'Weekly digest names were not cleared; the retention cron retries', { error });
+    }
 }
 
 const NOTIFICATION_PREFERENCE_KEYS = ['notify_email', 'notify_sms', 'notify_telegram', 'notify_whatsapp'] as const;

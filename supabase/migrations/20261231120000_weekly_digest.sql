@@ -2,63 +2,78 @@
 -- zone the owner gets the past Monday..Sunday: turnover and visits (the «Отчёты» / Finance numbers), bookings, no-shows
 -- and cancellations against the week before, up to three regular clients who are overdue, next week's load per master
 -- and one or two sentences of advice written by the model from aggregates only. E-mail (the outbox below), push and the
--- «Итоги недели» view on the site and in the app; included in every plan.
+-- «Итоги недели» view on the site and in the app; included in every plan (the web build leaves out the parts the
+-- plan locks in «Отчёты»: money and overdue clients without analytics_full, per-master load without branch_analytics).
 --
--- 1. businesses.weekly_digest_email (default true): «Итоги недели на почту». The owner (or a platform admin) switches it
---    in the settings; the unsubscribe link of the letter turns it off. It only stops the e-mail: the digest is still
---    built and shown in the dashboard and the app.
+-- 1. businesses.weekly_digest_email and weekly_digest_push (default true): «Итоги недели на почту» and «Итоги недели в
+--    приложении». The owner (or a platform admin) switches them in the settings; the letter's unsubscribe link turns the
+--    e-mail off. They only stop a channel: the digest is still built and shown in the dashboard and the app.
 -- 2. billing_settings.weekly_digest_monthly_cost_cap_micro_usd (default $20): a global safety cap on the model spend of
 --    all digests in a UTC calendar month. Reached (or 0): the digest goes out without the advice line. Separate from the
 --    «Помощник» question quota and its ledger (assistant_usage): a digest never uses up an owner's questions.
 -- 3. public.weekly_digests: one row per business and week (unique (biz_id, week_start): idempotency and at most one digest
 --    a week), the stored numbers (data), the advice and its model cost (the ledger of the digest), the unsubscribe token
---    (the token only until delivery, its SHA-256 for 90 days) and the delivery outbox state (lease, attempts, backoff, channels). Rows older than 180 days are
---    deleted by the claim function. RLS on, service role only.
+--    (the token only until delivery, its SHA-256 for 90 days) and the delivery outbox state (lease, attempts, backoff,
+--    channels). Rows older than 180 days are deleted by the claim function; the names of overdue regulars are emptied
+--    after 30 days and for clients deleting their account (weekly_digest_retention / _forget_client). RLS on, service
+--    role only.
 -- 4. Service-role functions (each checks the caller role; the web API checks the session first):
---      weekly_digest_claim(p_now, p_limit, p_lease_seconds)  businesses whose local time is Monday 08:00-08:59, approved,
---                                                  with an owner: inserts the week's row (on conflict nothing), then
---                                                  leases due 'building' rows (a crashed build is retried after the lease,
---                                                  at most 5 attempts); sweeps old rows;
+--      weekly_digest_claim(p_now, p_limit, p_lease_seconds)  approved businesses with an owner whose local time is from
+--                                                  Monday 08:00 to the end of Tuesday (catch-up of a missed run or a
+--                                                  late approval; nothing stale from Wednesday): inserts last week's
+--                                                  row (on conflict nothing), then leases 'building' rows that are due;
+--                                                  sweeps old rows;
 --      weekly_digest_reserve_advice(p_id, p_lease)  the global cap under a lock: 'reserved' or 'refused' (once per row);
---      weekly_digest_settle_advice(p_id, p_lease, p_status, p_model, tokens, p_cost, p_error)  the cost, once;
+--      weekly_digest_settle_advice(p_id, p_status, p_model, tokens, p_cost, p_error, p_advice)  the cost and the text,
+--                                                  once per reservation (not tied to the lease);
 --      weekly_digest_save(p_id, p_lease, p_data, p_advice, p_skip, p_unsubscribe_token)  'pending' (due for delivery) or
 --                                                  'skipped' (no activity);
---      weekly_digest_release(p_id, p_lease, p_error)  a failed build: back to the queue, 'failed' after 5 attempts;
+--      weekly_digest_release(p_id, p_lease, p_error)  a failed build: retried after 5 min x 2^(attempts-1), 'failed'
+--                                                  after 5 attempts;
 --      weekly_digest_claim_deliveries(p_limit, p_lease_seconds, p_id) / weekly_digest_finish_delivery(...)  the outbox:
---                                                  retry after 5 min x 2^(attempt-1) (at most 12 h), failed after 8;
---      weekly_digest_latest(p_biz, p_actor)        the latest digest for owner/admin/manager (finance_can_manage_business);
---      weekly_digest_set_email(p_biz, p_actor, p_enabled)  owner or platform admin;
+--                                                  retry after 5 min x 2^(attempt-1) (at most 12 h), failed after 8
+--                                                  (also a lease that expired on the 8th attempt);
+--      weekly_digest_latest(p_biz, p_actor)        the latest digest and both settings for owner/admin/manager
+--                                                  (finance_can_manage_business);
+--      weekly_digest_set_channels(p_biz, p_actor, p_email, p_push)  owner or platform admin (null = unchanged);
 --      weekly_digest_unsubscribe(p_token_hash, p_apply)  the letter's link: shows the business (p_apply false) or turns the
---                                                  e-mail off (p_apply true); tokens of the last 90 days.
---    assistant_lapsed_clients is recreated with one more field, lastInitial (the surname initial, null when it is not a
---    letter): the digest names overdue regulars «Айгуль Б.». The assistant tool allow-lists its fields, so the initial
---    never reaches the model. The rest of the body is the 20261230090000 one.
+--                                                  e-mail off (p_apply true); tokens of the last 90 days;
+--      weekly_digest_month_stats(p_now)            the super-admin's monthly counts and model spend;
+--      weekly_digest_forget_client(p_user) / weekly_digest_retention(p_lapsed_days)  privacy (see 3).
+--    assistant_lapsed_clients is recreated with two more fields: lastInitial (the surname initial, null when it is not a
+--    letter; the digest names overdue regulars «Айгуль Б.») and regulars (how many of them have 2+ visits). The
+--    assistant tool allow-lists its fields, so neither reaches the model. The rest of the body is the 20261230090000 one.
 -- 5. pg_cron: kezek_weekly_digest calls /api/cron/weekly-digest at minute 5 of every hour (only where pg_cron exists and
 --    the Vault secrets are set, as 20261117090000).
--- Coded errors: 42501 WEEKLY_DIGEST_FORBIDDEN, 22023 WEEKLY_DIGEST_ARGUMENT_INVALID, PT409 WEEKLY_DIGEST_LEASE_LOST (HTTP 409; never 40001,
--- which PostgREST retries).
+-- Coded errors: 42501 WEEKLY_DIGEST_FORBIDDEN, 22023 WEEKLY_DIGEST_ARGUMENT_INVALID, PT409 WEEKLY_DIGEST_LEASE_LOST (HTTP
+-- 409; never 40001, which PostgREST retries).
 --
--- Deploy order: this migration, then the web build (the cron route answers unavailable until the functions exist, the
--- dashboard hides the card and the setting).
+-- Deploy order: this migration, then the web build. Code deployed first is harmless: the cron route answers
+-- unavailable, GET /api/dashboard/weekly-digest answers 503 and the site and the app hide the digest card and settings.
 --
 -- Rollback (the digests hold numbers, first names with an initial and master names; nothing else depends on them):
 --   select cron.unschedule('kezek_weekly_digest');
+--   drop function public.weekly_digest_retention(integer);
+--   drop function public.weekly_digest_forget_client(uuid);
+--   drop function public.weekly_digest_month_stats(timestamptz);
 --   drop function public.weekly_digest_unsubscribe(text, boolean);
---   drop function public.weekly_digest_set_email(uuid, uuid, boolean);
+--   drop function public.weekly_digest_set_channels(uuid, uuid, boolean, boolean);
 --   drop function public.weekly_digest_latest(uuid, uuid);
 --   drop function public.weekly_digest_finish_delivery(uuid, uuid, text, text, text[]);
 --   drop function public.weekly_digest_claim_deliveries(integer, integer, uuid);
 --   drop function public.weekly_digest_release(uuid, uuid, text);
 --   drop function public.weekly_digest_save(uuid, uuid, jsonb, text, boolean, text);
---   drop function public.weekly_digest_settle_advice(uuid, uuid, text, text, integer, integer, integer, integer, bigint, text);
+--   drop function public.weekly_digest_settle_advice(uuid, text, text, integer, integer, integer, integer, bigint, text, text);
 --   drop function public.weekly_digest_reserve_advice(uuid, uuid);
 --   drop function public.weekly_digest_claim(timestamptz, integer, integer);
 --   drop function private.weekly_digest_owner_guard(uuid, uuid);
 --   drop function private.weekly_digest_service_guard();
 --   drop table public.weekly_digests;
 --   alter table public.billing_settings drop column weekly_digest_monthly_cost_cap_micro_usd;
+--   alter table public.businesses drop column weekly_digest_push;
 --   alter table public.businesses drop column weekly_digest_email;
---   re-run the assistant_lapsed_clients statement of 20261230090000_assistant_quota.sql as create or replace;
+--   re-run the assistant_lapsed_clients statement and its comment of 20261230090000_assistant_quota.sql (create or
+--   replace);
 --   re-run the update_billing_settings statement of 20261231110000_billing_ai_quotas_in_plans.sql.
 begin;
 set local lock_timeout = '5s';
@@ -70,6 +85,10 @@ set local lock_timeout = '5s';
 alter table public.businesses add column weekly_digest_email boolean not null default true;
 comment on column public.businesses.weekly_digest_email is
     '«Итоги недели на почту»: the weekly digest e-mail to the owner; the owner, a platform admin or the letter''s unsubscribe link sets it (20261231120000).';
+
+alter table public.businesses add column weekly_digest_push boolean not null default true;
+comment on column public.businesses.weekly_digest_push is
+    '«Итоги недели в приложении»: the weekly digest push to the owner''s devices; the owner or a platform admin sets it (20261231120000).';
 
 alter table public.billing_settings
     add column weekly_digest_monthly_cost_cap_micro_usd bigint not null default 20000000
@@ -167,11 +186,14 @@ revoke all on function private.weekly_digest_owner_guard(uuid, uuid) from public
 -- 4. Building
 -- ---------------------------------------------------------------------------------------------------------------
 
--- Inserts this week's row for every business whose local time is Monday 08:00-08:59 (approved, with an owner), then
--- leases the due 'building' rows. A re-run in the same hour finds the rows already there: nothing is built twice.
+-- Inserts last week's row for every business whose local time is between Monday 08:00 and the end of Tuesday of the
+-- current ISO week (approved, with an owner): a missed hourly run or a business approved on Monday afternoon still gets
+-- its digest, and from Wednesday nothing stale is sent. unique (biz_id, week_start): a re-run never builds twice. Then
+-- leases the 'building' rows that are due (next_attempt_at: a failed build waits 5 min x 2^(attempts-1)).
+-- advice: the advice line a previous attempt already paid for (settled), reused instead of a second model call.
 create function public.weekly_digest_claim(p_now timestamptz default now(), p_limit integer default 20,
     p_lease_seconds integer default 120)
-returns table (id uuid, biz_id uuid, week_start date, lease_token uuid, owner_id uuid, tz text, attempts integer)
+returns table (id uuid, biz_id uuid, week_start date, lease_token uuid, owner_id uuid, tz text, attempts integer, advice text)
 language plpgsql
 volatile
 security definer
@@ -193,11 +215,12 @@ begin
      where d.status = 'building' and d.created_at < now() - interval '1 day';
 
     insert into public.weekly_digests (biz_id, week_start)
-    select b.id, (p_now at time zone coalesce(nullif(b.tz, ''), 'Asia/Bishkek'))::date - 7
-      from public.businesses b
-     where b.is_approved is true and b.owner_id is not null
-       and extract(isodow from p_now at time zone coalesce(nullif(b.tz, ''), 'Asia/Bishkek')) = 1
-       and extract(hour from p_now at time zone coalesce(nullif(b.tz, ''), 'Asia/Bishkek')) = 8
+    select l.id, date_trunc('week', l.local_now)::date - 7
+      from (select b.id, p_now at time zone coalesce(nullif(b.tz, ''), 'Asia/Bishkek') as local_now
+              from public.businesses b
+             where b.is_approved is true and b.owner_id is not null) l
+     where (extract(isodow from l.local_now) = 1 and extract(hour from l.local_now) >= 8)
+        or extract(isodow from l.local_now) = 2
     on conflict on constraint weekly_digests_biz_week_key do nothing;
 
     return query
@@ -210,11 +233,13 @@ begin
      where b.id = d.biz_id
        and d.id in (
            select c.id from public.weekly_digests c
-            where c.status = 'building' and (c.lease_expires_at is null or c.lease_expires_at < now())
-            order by c.created_at, c.id
+            where c.status = 'building' and c.next_attempt_at <= now()
+              and (c.lease_expires_at is null or c.lease_expires_at < now())
+            order by c.next_attempt_at, c.id
             limit p_limit
               for update skip locked)
-    returning d.id, d.biz_id, d.week_start, d.lease_token, b.owner_id, coalesce(nullif(b.tz, ''), 'Asia/Bishkek'), d.attempts;
+    returning d.id, d.biz_id, d.week_start, d.lease_token, b.owner_id, coalesce(nullif(b.tz, ''), 'Asia/Bishkek'), d.attempts,
+              case when d.advice_status = 'ok' then d.advice end;
 end;
 $$;
 revoke all on function public.weekly_digest_claim(timestamptz, integer, integer) from public, anon, authenticated;
@@ -261,10 +286,12 @@ $$;
 revoke all on function public.weekly_digest_reserve_advice(uuid, uuid) from public, anon, authenticated;
 grant execute on function public.weekly_digest_reserve_advice(uuid, uuid) to service_role;
 
--- The advice's model cost, once ('ok' or 'failed'; a failed call that spent tokens still costs).
-create function public.weekly_digest_settle_advice(p_id uuid, p_lease uuid, p_status text, p_model text,
+-- The advice's model cost and text, once ('ok' or 'failed'; a failed call that spent tokens still costs). By the
+-- reservation, not the lease: money spent is recorded even when the build lost its lease meanwhile; the stored text is
+-- reused by a later attempt of the same digest (weekly_digest_claim returns it) instead of a second model call.
+create function public.weekly_digest_settle_advice(p_id uuid, p_status text, p_model text,
     p_input_tokens integer, p_output_tokens integer, p_cache_read_tokens integer, p_cache_write_tokens integer,
-    p_cost_micro_usd bigint, p_error text default null)
+    p_cost_micro_usd bigint, p_error text default null, p_advice text default null)
 returns boolean
 language plpgsql
 volatile
@@ -279,22 +306,24 @@ begin
        or coalesce(p_input_tokens, -1) < 0 or coalesce(p_output_tokens, -1) < 0 or coalesce(p_cache_read_tokens, -1) < 0
        or coalesce(p_cache_write_tokens, -1) < 0 or coalesce(p_cost_micro_usd, -1) < 0
        or (p_error is not null and p_error !~ '^[a-z0-9_]{1,60}$')
-       or (p_model is not null and char_length(p_model) > 100) then
+       or (p_model is not null and char_length(p_model) > 100)
+       or (p_advice is not null and char_length(btrim(p_advice)) > 600) then
         raise exception using errcode = '22023', message = 'WEEKLY_DIGEST_ARGUMENT_INVALID';
     end if;
     update public.weekly_digests set
         advice_status = p_status, advice_model = p_model,
         input_tokens = p_input_tokens, output_tokens = p_output_tokens,
         cache_read_tokens = p_cache_read_tokens, cache_write_tokens = p_cache_write_tokens,
-        cost_micro_usd = p_cost_micro_usd, advice_error = p_error, advice_settled_at = now(), updated_at = now()
-     where id = p_id and advice_status = 'reserved' and lease_token is not distinct from p_lease;
+        cost_micro_usd = p_cost_micro_usd, advice_error = p_error, advice_settled_at = now(), updated_at = now(),
+        advice = case when p_status = 'ok' then nullif(btrim(p_advice), '') end
+     where id = p_id and advice_status = 'reserved';
     get diagnostics v_count = row_count;
     return v_count = 1;
 end;
 $$;
-revoke all on function public.weekly_digest_settle_advice(uuid, uuid, text, text, integer, integer, integer, integer, bigint, text)
+revoke all on function public.weekly_digest_settle_advice(uuid, text, text, integer, integer, integer, integer, bigint, text, text)
     from public, anon, authenticated;
-grant execute on function public.weekly_digest_settle_advice(uuid, uuid, text, text, integer, integer, integer, integer, bigint, text)
+grant execute on function public.weekly_digest_settle_advice(uuid, text, text, integer, integer, integer, integer, bigint, text, text)
     to service_role;
 
 -- The built digest: 'pending' (due for delivery now) or 'skipped' (nothing happened and nothing is booked).
@@ -323,7 +352,7 @@ begin
     update public.weekly_digests set
         status = v_status,
         data = case when p_skip then null else p_data end,
-        advice = case when p_skip then null else nullif(btrim(p_advice), '') end,
+        advice = case when p_skip then null else coalesce(nullif(btrim(p_advice), ''), advice) end,
         -- A reservation the caller never settled (it crashed between the calls) is closed as failed, free.
         advice_status = case when advice_status = 'reserved' then 'failed' else advice_status end,
         advice_error = case when advice_status = 'reserved' then 'not_settled' else advice_error end,
@@ -339,7 +368,8 @@ $$;
 revoke all on function public.weekly_digest_save(uuid, uuid, jsonb, text, boolean, text) from public, anon, authenticated;
 grant execute on function public.weekly_digest_save(uuid, uuid, jsonb, text, boolean, text) to service_role;
 
--- A build that failed (a report or the database): back to the queue for the next run, 'failed' after 5 attempts.
+-- A build that failed (a report or the database): back to the queue after 5 min x 2^(attempts-1) (one outage cannot use
+-- up every attempt in one run), 'failed' after 5 attempts.
 create function public.weekly_digest_release(p_id uuid, p_lease uuid, p_error text)
 returns text
 language plpgsql
@@ -358,6 +388,7 @@ begin
     end if;
     v_status := case when v_row.attempts >= 5 then 'failed' else 'building' end;
     update public.weekly_digests set status = v_status, lease_token = null, lease_expires_at = null,
+           next_attempt_at = now() + least(interval '12 hours', interval '5 minutes' * power(2, greatest(v_row.attempts - 1, 0))),
            advice_status = case when advice_status = 'reserved' then 'failed' else advice_status end,
            last_error = left(p_error, 200), updated_at = now()
      where id = p_id;
@@ -385,6 +416,10 @@ begin
     if p_limit is null or p_limit not between 1 and 200 or p_lease_seconds is null or p_lease_seconds not between 10 and 600 then
         raise exception using errcode = '22023', message = 'WEEKLY_DIGEST_ARGUMENT_INVALID';
     end if;
+    -- A worker that died on its last attempt: given up, not retried forever.
+    update public.weekly_digests d set status = 'failed', lease_token = null, lease_expires_at = null, unsubscribe_token = null,
+           last_error = coalesce(d.last_error, 'lease_expired'), updated_at = now()
+     where d.status = 'processing' and d.lease_expires_at < now() and d.attempts >= 8;
     return query
     update public.weekly_digests d set
         status = 'processing', lease_token = gen_random_uuid(),
@@ -461,19 +496,21 @@ set search_path = pg_catalog, public
 as $$
 declare
     v_enabled boolean;
+    v_push boolean;
     v_row public.weekly_digests;
 begin
     perform private.weekly_digest_service_guard();
     if p_biz is null or p_actor is null or not coalesce(public.finance_can_manage_business(p_actor, p_biz), false) then
         raise exception using errcode = '42501', message = 'WEEKLY_DIGEST_FORBIDDEN';
     end if;
-    select b.weekly_digest_email into v_enabled from public.businesses b where b.id = p_biz;
+    select b.weekly_digest_email, b.weekly_digest_push into v_enabled, v_push from public.businesses b where b.id = p_biz;
     select * into v_row from public.weekly_digests d
      where d.biz_id = p_biz and d.data is not null and d.status in ('pending', 'processing', 'sent', 'skipped', 'failed')
      order by d.week_start desc
      limit 1;
     return jsonb_build_object(
         'email_enabled', coalesce(v_enabled, true),
+        'push_enabled', coalesce(v_push, true),
         'digest', case when v_row.id is null then null else jsonb_build_object(
             'id', v_row.id,
             'week_start', to_char(v_row.week_start, 'YYYY-MM-DD'),
@@ -486,24 +523,33 @@ $$;
 revoke all on function public.weekly_digest_latest(uuid, uuid) from public, anon, authenticated;
 grant execute on function public.weekly_digest_latest(uuid, uuid) to service_role;
 
-create function public.weekly_digest_set_email(p_biz uuid, p_actor uuid, p_enabled boolean)
-returns boolean
+-- «Итоги недели на почту» / «Итоги недели в приложении»: null leaves a channel as it is; at least one is required.
+create function public.weekly_digest_set_channels(p_biz uuid, p_actor uuid, p_email boolean default null,
+    p_push boolean default null)
+returns jsonb
 language plpgsql
 volatile
 security definer
 set search_path = pg_catalog, public
 as $$
+declare
+    v_email boolean;
+    v_push boolean;
 begin
     perform private.weekly_digest_owner_guard(p_biz, p_actor);
-    if p_enabled is null then
+    if p_email is null and p_push is null then
         raise exception using errcode = '22023', message = 'WEEKLY_DIGEST_ARGUMENT_INVALID';
     end if;
-    update public.businesses set weekly_digest_email = p_enabled where id = p_biz;
-    return p_enabled;
+    update public.businesses set
+        weekly_digest_email = coalesce(p_email, weekly_digest_email),
+        weekly_digest_push = coalesce(p_push, weekly_digest_push)
+     where id = p_biz
+    returning weekly_digest_email, weekly_digest_push into v_email, v_push;
+    return jsonb_build_object('email_enabled', v_email, 'push_enabled', v_push);
 end;
 $$;
-revoke all on function public.weekly_digest_set_email(uuid, uuid, boolean) from public, anon, authenticated;
-grant execute on function public.weekly_digest_set_email(uuid, uuid, boolean) to service_role;
+revoke all on function public.weekly_digest_set_channels(uuid, uuid, boolean, boolean) from public, anon, authenticated;
+grant execute on function public.weekly_digest_set_channels(uuid, uuid, boolean, boolean) to service_role;
 
 -- The letter's unsubscribe link: the SHA-256 of its token. p_apply false only reads (the page shows the business and a
 -- button; opening a link never changes anything), true turns the e-mail off. Links of the last 90 days.
@@ -537,6 +583,101 @@ end;
 $$;
 revoke all on function public.weekly_digest_unsubscribe(text, boolean) from public, anon, authenticated;
 grant execute on function public.weekly_digest_unsubscribe(text, boolean) to service_role;
+
+-- ---------------------------------------------------------------------------------------------------------------
+-- 6a. Admin statistics and privacy
+-- ---------------------------------------------------------------------------------------------------------------
+
+-- The super-admin's line under the cap: digests of this UTC month by outcome and the model spend.
+create function public.weekly_digest_month_stats(p_now timestamptz default now())
+returns jsonb
+language plpgsql
+stable
+security definer
+set search_path = pg_catalog, public
+as $$
+declare
+    v_from timestamptz := date_trunc('month', p_now at time zone 'UTC') at time zone 'UTC';
+    v_result jsonb;
+begin
+    perform private.weekly_digest_service_guard();
+    select jsonb_build_object(
+               'month', to_char(v_from at time zone 'UTC', 'YYYY-MM'),
+               'sent', count(*) filter (where d.status = 'sent'),
+               'failed', count(*) filter (where d.status = 'failed'),
+               'skipped', count(*) filter (where d.status = 'skipped'),
+               'in_progress', count(*) filter (where d.status in ('building', 'pending', 'processing')),
+               'advice_written', count(*) filter (where d.advice_status = 'ok'),
+               'cost_micro_usd', (select coalesce(sum(s.cost_micro_usd), 0) from public.weekly_digests s
+                                   where s.advice_settled_at >= v_from),
+               'cap_micro_usd', (select coalesce(b.weekly_digest_monthly_cost_cap_micro_usd, 0) from public.billing_settings b where b.id))
+      into v_result
+      from public.weekly_digests d
+     where d.created_at >= v_from;
+    return v_result;
+end;
+$$;
+revoke all on function public.weekly_digest_month_stats(timestamptz) from public, anon, authenticated;
+grant execute on function public.weekly_digest_month_stats(timestamptz) to service_role;
+
+-- A client who asked to delete the account: the overdue-regulars list of the digests of every business they booked
+-- with is emptied (the stored names are first name + initial with no client id, so they cannot be matched one by one;
+-- the count stays). Called when the deletion is requested; weekly_digest_retention repeats it daily while it is pending.
+create function public.weekly_digest_forget_client(p_user uuid)
+returns integer
+language plpgsql
+volatile
+security definer
+set search_path = pg_catalog, public
+as $$
+declare
+    v_count integer;
+begin
+    perform private.weekly_digest_service_guard();
+    if p_user is null then
+        raise exception using errcode = '22023', message = 'WEEKLY_DIGEST_ARGUMENT_INVALID';
+    end if;
+    update public.weekly_digests d set data = jsonb_set(d.data, '{lapsed,clients}', '[]'::jsonb), updated_at = now()
+     where d.biz_id in (select distinct bk.biz_id from public.bookings bk where bk.client_id = p_user)
+       and jsonb_typeof(d.data #> '{lapsed,clients}') = 'array' and jsonb_array_length(d.data #> '{lapsed,clients}') > 0;
+    get diagnostics v_count = row_count;
+    return v_count;
+end;
+$$;
+revoke all on function public.weekly_digest_forget_client(uuid) from public, anon, authenticated;
+grant execute on function public.weekly_digest_forget_client(uuid) to service_role;
+
+-- The data-retention cron: names of overdue regulars are kept p_lapsed_days (the numbers stay 180 days), and the lists
+-- of businesses of clients with a pending account deletion are emptied again (a digest built after the request).
+create function public.weekly_digest_retention(p_lapsed_days integer default 30)
+returns integer
+language plpgsql
+volatile
+security definer
+set search_path = pg_catalog, public
+as $$
+declare
+    v_old integer;
+    v_deleting integer;
+begin
+    perform private.weekly_digest_service_guard();
+    if p_lapsed_days is null or p_lapsed_days not between 1 and 180 then
+        raise exception using errcode = '22023', message = 'WEEKLY_DIGEST_ARGUMENT_INVALID';
+    end if;
+    update public.weekly_digests d set data = jsonb_set(d.data, '{lapsed,clients}', '[]'::jsonb), updated_at = now()
+     where d.created_at < now() - make_interval(days => p_lapsed_days)
+       and jsonb_typeof(d.data #> '{lapsed,clients}') = 'array' and jsonb_array_length(d.data #> '{lapsed,clients}') > 0;
+    get diagnostics v_old = row_count;
+    update public.weekly_digests d set data = jsonb_set(d.data, '{lapsed,clients}', '[]'::jsonb), updated_at = now()
+     where d.biz_id in (select distinct bk.biz_id from public.bookings bk
+                          join public.account_deletion_requests r on r.user_id = bk.client_id and r.status = 'pending')
+       and jsonb_typeof(d.data #> '{lapsed,clients}') = 'array' and jsonb_array_length(d.data #> '{lapsed,clients}') > 0;
+    get diagnostics v_deleting = row_count;
+    return v_old + v_deleting;
+end;
+$$;
+revoke all on function public.weekly_digest_retention(integer) from public, anon, authenticated;
+grant execute on function public.weekly_digest_retention(integer) to service_role;
 
 -- ---------------------------------------------------------------------------------------------------------------
 -- 7. assistant_lapsed_clients: + lastInitial (the 20261230090000 body otherwise unchanged)
@@ -611,6 +752,8 @@ begin
                'today', to_char(v_today, 'YYYY-MM-DD'),
                'minDays', p_min_days,
                'total', (select count(*) from lapsed),
+               -- Regulars (2+ visits) among them: the weekly digest's «Всего» (20261231120000).
+               'regulars', (select count(*) from lapsed where lapsed.visits >= 2),
                'clients', coalesce((
                    select jsonb_agg(jsonb_build_object(
                               'ref', 'c_' || left(md5(p_biz::text || ':' || t.client_key), 10),
@@ -629,6 +772,9 @@ begin
     return v_result;
 end;
 $$;
+
+comment on function public.assistant_lapsed_clients(uuid, uuid, integer, integer) is
+    'Overdue clients of a business for «Помощник» and the weekly digest: total, regulars (2+ visits) and up to p_limit rows with first name and surname initial (lastInitial, a letter or null), never phones (20261230090000, 20261231120000).';
 
 -- ---------------------------------------------------------------------------------------------------------------
 -- 8. update_billing_settings: + weekly_digest_monthly_cost_cap_micro_usd (the 20261231110000 body otherwise unchanged)

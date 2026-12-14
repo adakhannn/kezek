@@ -55,6 +55,25 @@ const AI_SETTINGS = [
 ] as const;
 type AiSettingKey = typeof AI_SETTINGS[number]['key'];
 
+/** weekly_digest_month_stats: this UTC month of «Итоги недели», for the super-admin only (dollars are fine here). */
+export type WeeklyDigestMonthStats = {
+    month: string; sent: number; failed: number; skipped: number; in_progress: number; advice_written: number;
+    cost_micro_usd: number; cap_micro_usd: number;
+};
+
+export function isDigestStats(value: unknown): value is WeeklyDigestMonthStats {
+    const stats = value as Partial<WeeklyDigestMonthStats> | null;
+    return !!stats && typeof stats.month === 'string' && typeof stats.sent === 'number' && typeof stats.cost_micro_usd === 'number';
+}
+
+/** The line under the AI caps: the template adminBilling.ai.weeklyDigestStats filled in (dollars from micro-USD). */
+export function weeklyDigestStatsLine(stats: WeeklyDigestMonthStats, template: string): string {
+    return Object.entries({
+        month: stats.month, sent: stats.sent, failed: stats.failed, skipped: stats.skipped, inProgress: stats.in_progress,
+        advice: stats.advice_written, cost: microToUsd(stats.cost_micro_usd), cap: microToUsd(stats.cap_micro_usd),
+    }).reduce((line, [name, value]) => line.replace(`{${name}}`, String(value)), template);
+}
+
 const SETTINGS_URL = '/admin/api/billing/settings';
 
 const SELLER_FIELDS =['name', 'inn', 'address', 'bank_name', 'bik', 'account', 'qr_payload', 'qr_image_url', 'phone', 'email'] as const;
@@ -162,20 +181,22 @@ export function AdminBillingSettingsClient() {
     const [exportFrom, setExportFrom] = useState(`${today.slice(0, 8)}01`);
     const [exportTo, setExportTo] = useState(today);
 
-    const apply = useCallback((result: BillingApiResult<{ settings: AdminBillingSettings }>) => {
+    const [digestStats, setDigestStats] = useState<WeeklyDigestMonthStats | null>(null);
+    const apply = useCallback((result: BillingApiResult<{ settings: AdminBillingSettings; weekly_digest_stats?: unknown }>) => {
         if (!result.ok) { setLoadError(billingErrorMessage(result, t)); return; }
         setLoadError(null);
+        setDigestStats(isDigestStats(result.data.weekly_digest_stats) ? result.data.weekly_digest_stats : null);
         setSettings(result.data.settings);
         setForm(toForm(result.data.settings));
     }, [t]);
 
     useEffect(() => {
         let active = true;
-        void billingRequest<{ settings: AdminBillingSettings }>(SETTINGS_URL).then(result => { if (active) apply(result); });
+        void billingRequest<{ settings: AdminBillingSettings; weekly_digest_stats?: unknown }>(SETTINGS_URL).then(result => { if (active) apply(result); });
         return () => { active = false; };
     }, [apply]);
 
-    const load = () => billingRequest<{ settings: AdminBillingSettings }>(SETTINGS_URL).then(apply);
+    const load = () => billingRequest<{ settings: AdminBillingSettings; weekly_digest_stats?: unknown }>(SETTINGS_URL).then(apply);
 
     if (loadError) return <LoadFailedNotice message={loadError} onRetry={() => void load()} />;
     if (!settings || !form) return <p className="type-body p-6 text-[var(--text-muted)]">{t('adminBilling.table.loading', 'Загрузка…')}</p>;
@@ -286,6 +307,11 @@ export function AdminBillingSettingsClient() {
                                 />
                             ))}
                         </div>
+                        {digestStats ? (
+                            <p className="type-caption text-[var(--text-muted)]" data-testid="admin-weekly-digest-stats">
+                                {weeklyDigestStatsLine(digestStats, t('adminBilling.ai.weeklyDigestStats'))}
+                            </p>
+                        ) : null}
                     </AdminFormSection>
                 ) : null}
 

@@ -3,7 +3,7 @@ import { act, fireEvent, render, screen, waitFor } from '@testing-library/react'
 
 import { bishkekDayEnd, PaymentDecisionButtons, somToTyiyn } from './[bizId]/AdminBillingActions';
 import { promoBody } from './settings/AdminPromoCodes';
-import { settingsPatch, type AdminBillingSettings } from './settings/AdminBillingSettingsClient';
+import { isDigestStats, settingsPatch, weeklyDigestStatsLine, type AdminBillingSettings } from './settings/AdminBillingSettingsClient';
 import { AdminPlansEditor, microToUsd, planPatch, usdToMicro } from './settings/AdminPlansEditor';
 
 import { ru } from '@/app/_components/i18n/dictionaries/ru';
@@ -126,6 +126,18 @@ describe('admin form helpers', () => {
         expect(microToUsd(2_500_000)).toBe('2.5');
         expect(microToUsd(undefined)).toBe('');
         expect(usdToMicro('')).toBeNaN();
+    });
+
+    test('weekly digest month line: counts and model spend in dollars, from the dictionary template', () => {
+        const stats = { month: '2026-12', sent: 4, failed: 1, skipped: 2, in_progress: 0, advice_written: 3, cost_micro_usd: 24_000, cap_micro_usd: 5_000_000 };
+        expect(isDigestStats(stats)).toBe(true);
+        expect(isDigestStats({ month: '2026-12' })).toBe(false);
+        expect(isDigestStats(null)).toBe(false);
+        const line = weeklyDigestStatsLine(stats, ru['adminBilling.ai.weeklyDigestStats']);
+        expect(line).toContain('2026-12');
+        expect(line).toContain('$0.024');
+        expect(line).toContain('$5');
+        expect(line).not.toMatch(/\{[a-zA-Z]+\}/);
     });
 
     test('settings patch: the AI prelaunch and trial values only when changed, caps in micro-USD', () => {

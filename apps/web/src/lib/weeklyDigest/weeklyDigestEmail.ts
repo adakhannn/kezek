@@ -1,6 +1,6 @@
 import { escapeHtml } from '@/lib/htmlEscape';
 import { notificationText, type NotificationLocale, type NotificationTextKey } from '@/lib/notifications/notificationText';
-import type { DigestMetric, WeeklyDigest } from '@/lib/weeklyDigest/weeklyDigestTypes';
+import type { DigestMetric, DigestPlanRef, WeeklyDigest } from '@/lib/weeklyDigest/weeklyDigestTypes';
 
 /**
  * The weekly digest letter and push (docs/digest/WEEKLY_DIGEST.md §Письмо) in the owner's language
@@ -12,7 +12,7 @@ type Key = 'subject' | 'heading' | 'intro' | 'turnover' | 'visits' | 'bookings' 
     | 'moneyLocked' | 'moneyLockedNoPlan' | 'lapsedTitle' | 'lapsedLine' | 'lapsedMore' | 'lapsedNone' | 'nextWeekTitle'
     | 'nextWeekTotal' | 'staffLine' | 'staffBusy' | 'staffFree' | 'noStaff' | 'hoursMinutes' | 'hours' | 'minutes'
     | 'adviceTitle' | 'adviceNote' | 'openReports' | 'footer' | 'unsubscribe' | 'settingsHint' | 'pushTitle' | 'pushBody'
-    | 'pushBodyNoMoney' | 'money';
+    | 'money' | 'lapsedLocked' | 'lapsedLockedNoPlan' | 'staffLocked' | 'staffLockedNoPlan';
 
 const text = (locale: NotificationLocale, key: Key, values?: Record<string, string | number>) =>
     notificationText(locale, `server.notifications.weeklyDigest.${key}` as NotificationTextKey, values);
@@ -59,6 +59,11 @@ function planName(plan: { name_ru: string; name_ky: string | null; name_en: stri
     return (locale === 'ky' ? plan.name_ky : locale === 'en' ? plan.name_en : plan.name_ru) || plan.name_ru;
 }
 
+/** The upsell line of a part the plan does not open (as «Отчёты»): the cheapest plan with it, or the generic line. */
+function lockedLine(locale: NotificationLocale, withPlan: Key, noPlan: Key, plan: DigestPlanRef | null): string {
+    return plan ? text(locale, withPlan, { plan: planName(plan, locale) }) : text(locale, noPlan);
+}
+
 type Row = { label: string; value: string; change: string; previous: string };
 
 function metricRow(locale: NotificationLocale, label: Key, metric: DigestMetric, money = false): Row {
@@ -77,18 +82,18 @@ export function buildWeeklyDigestLetter(digest: WeeklyDigest, params: {
     const rows: Row[] = [];
     let moneyNote: string | null = null;
     if (digest.money.locked) {
-        moneyNote = digest.money.required_plan
-            ? text(locale, 'moneyLocked', { plan: planName(digest.money.required_plan, locale) })
-            : text(locale, 'moneyLockedNoPlan');
+        moneyNote = lockedLine(locale, 'moneyLocked', 'moneyLockedNoPlan', digest.money.required_plan);
     } else {
         rows.push(metricRow(locale, 'turnover', digest.money.turnover, true), metricRow(locale, 'visits', digest.money.visits));
     }
     rows.push(metricRow(locale, 'bookings', digest.bookings.total), metricRow(locale, 'noShow', digest.bookings.no_show),
         metricRow(locale, 'cancelled', digest.bookings.cancelled));
 
-    const lapsed = digest.lapsed.clients.map((client) => text(locale, 'lapsedLine', { name: client.name, visits: client.visits, date: dayMonth(client.last_visit) }));
-    const lapsedMore = digest.lapsed.total > digest.lapsed.clients.length ? text(locale, 'lapsedMore', { count: digest.lapsed.total }) : null;
-    const staff = digest.upcoming.staff.map((row) => {
+    const lapsedLock = digest.lapsed.locked ? lockedLine(locale, 'lapsedLocked', 'lapsedLockedNoPlan', digest.lapsed.required_plan) : null;
+    const lapsed = digest.lapsed.locked ? [] : digest.lapsed.clients.map((client) => text(locale, 'lapsedLine', { name: client.name, visits: client.visits, date: dayMonth(client.last_visit) }));
+    const lapsedMore = !digest.lapsed.locked && digest.lapsed.total > digest.lapsed.clients.length ? text(locale, 'lapsedMore', { count: digest.lapsed.total }) : null;
+    const staffLock = digest.upcoming.staff.locked ? lockedLine(locale, 'staffLocked', 'staffLockedNoPlan', digest.upcoming.staff.required_plan) : null;
+    const staff = (digest.upcoming.staff.locked ? [] : digest.upcoming.staff.rows).map((row) => {
         const line = text(locale, 'staffLine', { name: row.name, count: row.bookings, time: formatBookedTime(row.booked_minutes, locale) });
         const level = row.level === 'busy' ? text(locale, 'staffBusy') : row.level === 'free' ? text(locale, 'staffFree') : null;
         return level ? `${line} (${level})` : line;
@@ -100,10 +105,13 @@ export function buildWeeklyDigestLetter(digest: WeeklyDigest, params: {
     for (const row of rows) plain.push(`${row.label}: ${row.value} ${row.change} (${row.previous})`);
     if (moneyNote) plain.push(moneyNote);
     plain.push('', text(locale, 'lapsedTitle'));
-    if (lapsed.length) plain.push(...lapsed.map((line) => `- ${line}`)); else plain.push(text(locale, 'lapsedNone'));
+    if (lapsedLock) plain.push(lapsedLock);
+    else if (lapsed.length) plain.push(...lapsed.map((line) => `- ${line}`));
+    else if (!lapsedMore) plain.push(text(locale, 'lapsedNone'));
     if (lapsedMore) plain.push(lapsedMore);
     plain.push('', text(locale, 'nextWeekTitle'), nextTotal);
-    if (staff.length) plain.push(...staff.map((line) => `- ${line}`)); else plain.push(text(locale, 'noStaff'));
+    if (staffLock) plain.push(staffLock);
+    else if (staff.length) plain.push(...staff.map((line) => `- ${line}`)); else plain.push(text(locale, 'noStaff'));
     if (digest.advice) plain.push('', `${text(locale, 'adviceTitle')}: ${digest.advice}`, text(locale, 'adviceNote'));
     plain.push('', `${text(locale, 'openReports')}: ${reportsUrl}`, '', text(locale, 'footer', { business }));
     if (params.unsubscribeUrl) plain.push(`${text(locale, 'unsubscribe')}: ${params.unsubscribeUrl}`);
@@ -122,11 +130,14 @@ export function buildWeeklyDigestLetter(digest: WeeklyDigest, params: {
         '</table>',
         moneyNote ? `<p style="color:#555">${e(moneyNote)}</p>` : '',
         `<h3 style="margin:20px 0 6px">${e(text(locale, 'lapsedTitle'))}</h3>`,
-        lapsed.length ? `<ul style="margin:0;padding-left:20px">${lapsed.map((line) => `<li>${e(line)}</li>`).join('')}</ul>` : `<p style="margin:0">${e(text(locale, 'lapsedNone'))}</p>`,
+        lapsedLock ? `<p style="margin:0;color:#555">${e(lapsedLock)}</p>`
+            : lapsed.length ? `<ul style="margin:0;padding-left:20px">${lapsed.map((line) => `<li>${e(line)}</li>`).join('')}</ul>`
+                : lapsedMore ? '' : `<p style="margin:0">${e(text(locale, 'lapsedNone'))}</p>`,
         lapsedMore ? `<p style="margin:6px 0 0;color:#555">${e(lapsedMore)}</p>` : '',
         `<h3 style="margin:20px 0 6px">${e(text(locale, 'nextWeekTitle'))}</h3>`,
         `<p style="margin:0 0 6px">${e(nextTotal)}</p>`,
-        staff.length ? `<ul style="margin:0;padding-left:20px">${staff.map((line) => `<li>${e(line)}</li>`).join('')}</ul>` : `<p style="margin:0">${e(text(locale, 'noStaff'))}</p>`,
+        staffLock ? `<p style="margin:0;color:#555">${e(staffLock)}</p>`
+            : staff.length ? `<ul style="margin:0;padding-left:20px">${staff.map((line) => `<li>${e(line)}</li>`).join('')}</ul>` : `<p style="margin:0">${e(text(locale, 'noStaff'))}</p>`,
         digest.advice ? `<div style="margin:20px 0;padding:12px 14px;background:#f5f7fb;border-radius:8px"><strong>${e(text(locale, 'adviceTitle'))}</strong><br>${e(digest.advice)}`
             + `<div style="margin-top:6px;color:#777;font-size:12px">${e(text(locale, 'adviceNote'))}</div></div>` : '',
         `<p style="margin:20px 0"><a href="${e(reportsUrl)}" style="background:#111;color:#fff;padding:10px 16px;border-radius:8px;text-decoration:none">${e(text(locale, 'openReports'))}</a></p>`,
@@ -136,11 +147,8 @@ export function buildWeeklyDigestLetter(digest: WeeklyDigest, params: {
         '</div>',
     ].join('');
 
-    // ---------------------------------------------------------------- push
-    const pushBody = digest.money.locked
-        ? text(locale, 'pushBodyNoMoney', { business, bookings: digest.bookings.total.value, change: formatChange(digest.bookings.total.change_pct) })
-        : text(locale, 'pushBody', { business, turnover: formatDigestMoney(digest.money.turnover.value, locale),
-            change: formatChange(digest.money.turnover.change_pct), bookings: digest.bookings.total.value });
+    // ---------------------------------------------------------------- push (a lock screen: no money, no client names)
+    const pushBody = text(locale, 'pushBody', { business, bookings: digest.bookings.total.value });
 
     return { subject: text(locale, 'subject', { range, business }), html, text: plain.join('\n'), pushTitle: text(locale, 'pushTitle'), pushBody };
 }
