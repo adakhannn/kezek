@@ -74,6 +74,9 @@ const STEPS = [
     { rpc: 'finalize_due_account_deletions', params: { batch_limit: 50 }, count: 'accounts_deleted', error: 'account_deletions_error' },
     { rpc: 'prune_booking_notifications', params: { p_limit: 100 }, count: 'booking_notification_payloads_pruned', error: 'booking_notification_retention_error' },
     { rpc: 'prune_whatsapp_inbox', params: { p_limit: 100 }, count: 'whatsapp_inbox_payloads_pruned', error: 'whatsapp_inbox_retention_error' },
+    // «Помощник» booking drafts of every business (20261231090000): expired drafts lose their phones, a confirm that
+    // never finished is settled from the booking receipt, finished drafts go after 30 days.
+    { rpc: 'assistant_sweep_booking_drafts', params: { p_limit: 500 }, count: 'assistant_booking_drafts_swept', error: 'assistant_booking_drafts_error' },
     // After finalize_due_account_deletions, so a request it blocked or an account it deleted in this
     // run is handled in the same run. Plain table reads and writes: nothing here needs a migration.
     { task: releaseBlocked, name: 'release_blocked_account_deletions', count: 'blocked_deletions_released', error: 'blocked_deletions_error' },

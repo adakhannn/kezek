@@ -50,7 +50,7 @@ function validDrafts(value: unknown): DraftCardState[] | undefined {
     const list = value.filter((d): d is DraftCardState => !!d && typeof d.id === 'string' && typeof d.expires_at === 'string'
         && !!d.summary && typeof d.summary === 'object' && typeof d.status === 'string')
         // A card left mid-confirm by a reload: the server knows the outcome; the person can press again safely.
-        .map((d) => (d.status === 'confirming' ? { ...d, status: 'proposed' as const } : d));
+        .map((d) => (d.status === 'confirming' ? { ...d, status: 'proposed' as const, pending: false } : { ...d, pending: false }));
     return list.length > 0 ? list : undefined;
 }
 
@@ -205,13 +205,13 @@ export default function AssistantPageClient() {
     }, []);
 
     /** «Записать»: the only way a booking is made from the assistant (the server books with this person's session). */
-    const confirmDraft = useCallback(async (draft: DraftCardState, contact: { phone: string; surname: string } | null) => {
+    const confirmDraft = useCallback(async (draft: DraftCardState, contact: { phone: string; name: string } | null) => {
         updateDraft(draft.id, { status: 'confirming', error: null });
         try {
             const response = await fetch(`/api/dashboard/assistant/drafts/${draft.id}/confirm`, {
                 method: 'POST',
                 headers: { 'Content-Type': 'application/json' },
-                body: JSON.stringify(contact ? { client_phone: contact.phone, ...(contact.surname ? { client_surname: contact.surname } : {}) } : {}),
+                body: JSON.stringify(contact ? { client_phone: contact.phone, client_name: contact.name } : {}),
             });
             const json = (await response.json().catch(() => null)) as { ok?: boolean; booking_id?: string; error?: string; message?: string } | null;
             if (response.ok && json?.ok && typeof json.booking_id === 'string') {
@@ -230,18 +230,29 @@ export default function AssistantPageClient() {
         }
     }, [t, updateDraft]);
 
-    /** «Изменить/Отмена»: the draft can no longer be booked; the person writes what to change. */
+    /**
+     * «Изменить/Отмена»: the draft can no longer be booked; the person writes what to change. The card changes only on
+     * the server's answer: cancelled or expired → «Отменено»; already booked → «Записано» with the link; busy or a
+     * failure → the card stays as it was, with an error line.
+     */
     const cancelDraft = useCallback(async (draft: DraftCardState) => {
-        updateDraft(draft.id, { status: 'cancelled' });
-        inputRef.current?.focus();
+        updateDraft(draft.id, { pending: true, error: null });
         try {
             const response = await fetch(`/api/dashboard/assistant/drafts/${draft.id}/cancel`, { method: 'POST' });
-            const json = (await response.json().catch(() => null)) as { error?: string; details?: { booking_id?: string | null } } | null;
-            if (json?.error === 'assistant_draft_confirmed') updateDraft(draft.id, { status: 'confirmed', bookingId: json.details?.booking_id ?? null });
+            const json = (await response.json().catch(() => null)) as
+                { ok?: boolean; status?: string; error?: string; message?: string; details?: { booking_id?: string | null } } | null;
+            if (response.ok && json?.ok && (json.status === 'cancelled' || json.status === 'expired')) {
+                updateDraft(draft.id, { status: json.status, pending: false });
+                inputRef.current?.focus();
+            } else if (json?.error === 'assistant_draft_confirmed') {
+                updateDraft(draft.id, { status: 'confirmed', bookingId: json.details?.booking_id ?? null, pending: false });
+            } else {
+                updateDraft(draft.id, { status: 'error', error: json?.message || t('assistant.draft.cancelFailed'), pending: false });
+            }
         } catch {
-            // The draft expires by itself in 30 minutes; nothing else to do.
+            updateDraft(draft.id, { status: 'error', error: t('assistant.draft.cancelFailed'), pending: false });
         }
-    }, [updateDraft]);
+    }, [t, updateDraft]);
 
     /** «Спросить другое время»: the question goes into the input, the person sends it (a question counts). */
     const askOther = useCallback((draft: DraftCardState) => {

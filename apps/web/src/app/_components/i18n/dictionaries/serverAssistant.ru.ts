@@ -21,6 +21,7 @@ export const serverAssistantRu = {
     'server.assistant.draft.busy': 'Запись по этому черновику уже создаётся. Подождите немного.',
     'server.assistant.draft.phoneRequired': 'Введите телефон нового клиента.',
     'server.assistant.draft.phoneInvalid': 'Неверный номер телефона. Пример: +996555123456.',
+    'server.assistant.draft.nameInvalid': 'Введите имя и фамилию клиента: буквы, пробел, дефис или апостроф, до 60 символов.',
     'server.assistant.draft.slotTaken': 'Это время уже занято. Попросите помощника подобрать другое время.',
     'server.assistant.draft.invalidRequest': 'Не удалось прочитать запрос. Обновите страницу и попробуйте ещё раз.',
     'server.assistant.draft.rateLimited': 'Слишком много действий подряд. Подождите минуту.',

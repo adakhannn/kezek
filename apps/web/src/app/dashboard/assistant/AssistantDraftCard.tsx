@@ -1,7 +1,7 @@
 'use client';
 
 import Link from 'next/link';
-import { useEffect, useState } from 'react';
+import { useEffect, useRef, useState } from 'react';
 
 import { useLanguage } from '@/app/_components/i18n/LanguageProvider';
 import { Button } from '@/components/ui/Button';
@@ -23,6 +23,8 @@ export type DraftCardState = {
     status: DraftStatus;
     bookingId?: string | null;
     error?: string | null;
+    /** A cancel is on its way: the card keeps its state until the server answers. */
+    pending?: boolean;
 };
 
 type Translate = (key: string, fallback?: string) => string;
@@ -47,9 +49,17 @@ export function formatDraftSummary(summary: DraftSummary, locale: string, t: Tra
         summary.client.name ?? t(summary.client.new ? 'assistant.draft.newClient' : 'assistant.draft.clientUnnamed'),
         summary.services.map((service) => service.name).join(' + '),
         summary.staff_name ?? '',
+        summary.multi_branch ? summary.branch_name ?? '' : '',
         when,
         price,
     ].filter(Boolean).join(' · ');
+}
+
+/** The same rule as the server (normalizeClientName): letters, spaces, hyphen, apostrophe; at most 60. */
+const NAME = /^\p{L}[\p{L}\p{M}' \u2019-]*$/u;
+function nameOk(raw: string): boolean {
+    const name = raw.trim().replace(/\s+/g, ' ');
+    return name.length >= 1 && name.length <= 60 && NAME.test(name);
 }
 
 const E164 = /^\+[1-9]\d{7,14}$/;
@@ -63,7 +73,7 @@ function phoneOk(raw: string): boolean {
 
 export function AssistantDraftCard(props: {
     draft: DraftCardState;
-    onConfirm: (draft: DraftCardState, contact: { phone: string; surname: string } | null) => void;
+    onConfirm: (draft: DraftCardState, contact: { phone: string; name: string } | null) => void;
     onCancel: (draft: DraftCardState) => void;
     onAskOther: (draft: DraftCardState) => void;
     now?: () => number;
@@ -71,7 +81,13 @@ export function AssistantDraftCard(props: {
     const { t, locale } = useLanguage();
     const { draft } = props;
     const [phone, setPhone] = useState('');
-    const [surname, setSurname] = useState('');
+    // A new client's full name: the model's text is only the starting value, the booking gets what the person confirms.
+    const [name, setName] = useState(draft.summary.client.full_name ?? draft.summary.client.name ?? '');
+    // One «Записать» per press even before the parent re-renders the card as confirming.
+    const sent = useRef(false);
+    useEffect(() => {
+        if (draft.status !== 'confirming') sent.current = false;
+    }, [draft.status]);
     const [touched, setTouched] = useState(false);
     const [, setTick] = useState(0);
     // Re-render when the draft runs out, so an open card turns «expired» without a click.
@@ -88,11 +104,13 @@ export function AssistantDraftCard(props: {
     const isNew = draft.summary.client.new;
     const open = status === 'proposed' || status === 'error';
     const phoneValid = !isNew || phoneOk(phone);
+    const nameValid = !isNew || nameOk(name);
 
     const confirm = () => {
         setTouched(true);
-        if (!phoneValid) return;
-        props.onConfirm(draft, isNew ? { phone: phone.trim(), surname: surname.trim() } : null);
+        if (!phoneValid || !nameValid || sent.current || draft.pending) return;
+        sent.current = true;
+        props.onConfirm(draft, isNew ? { phone: phone.trim(), name: name.trim().replace(/\s+/g, ' ') } : null);
     };
 
     return (
@@ -104,14 +122,16 @@ export function AssistantDraftCard(props: {
             {open && isNew && (
                 <div className="space-y-2">
                     <label className="block space-y-1">
+                        <span className="type-caption text-[var(--text-secondary)]">{t('assistant.draft.nameLabel')}</span>
+                        <input type="text" autoComplete="off" value={name} maxLength={60} onChange={(event) => setName(event.target.value)}
+                            data-testid="assistant-draft-name"
+                            className="w-full rounded-[var(--radius-card)] border border-[var(--border-subtle)] bg-[var(--surface-card)] px-3 py-2 text-[var(--text-primary)] focus:border-[var(--accent-primary)] focus:outline-none" />
+                    </label>
+                    {touched && !nameValid && <p className="type-caption text-[var(--status-danger,#dc2626)]" role="alert">{t('assistant.draft.nameInvalid')}</p>}
+                    <label className="block space-y-1">
                         <span className="type-caption text-[var(--text-secondary)]">{t('assistant.draft.phoneLabel')}</span>
                         <input type="tel" inputMode="tel" autoComplete="off" value={phone} onChange={(event) => setPhone(event.target.value)}
                             placeholder={t('assistant.draft.phonePlaceholder')} data-testid="assistant-draft-phone"
-                            className="w-full rounded-[var(--radius-card)] border border-[var(--border-subtle)] bg-[var(--surface-card)] px-3 py-2 text-[var(--text-primary)] focus:border-[var(--accent-primary)] focus:outline-none" />
-                    </label>
-                    <label className="block space-y-1">
-                        <span className="type-caption text-[var(--text-secondary)]">{t('assistant.draft.surnameLabel')}</span>
-                        <input type="text" autoComplete="off" value={surname} maxLength={60} onChange={(event) => setSurname(event.target.value)}
                             className="w-full rounded-[var(--radius-card)] border border-[var(--border-subtle)] bg-[var(--surface-card)] px-3 py-2 text-[var(--text-primary)] focus:border-[var(--accent-primary)] focus:outline-none" />
                     </label>
                     <p className="type-caption text-[var(--text-secondary)]">{t('assistant.draft.phoneHint')}</p>
@@ -125,8 +145,8 @@ export function AssistantDraftCard(props: {
                 <>
                     <p className="type-caption text-[var(--text-secondary)]">{t('assistant.draft.notice')}</p>
                     <div className="flex flex-wrap gap-2">
-                        <Button size="sm" onClick={confirm} disabled={isNew && !phone.trim()} data-testid="assistant-draft-confirm">{t('assistant.draft.confirm')}</Button>
-                        <Button size="sm" variant="secondary" onClick={() => props.onCancel(draft)} data-testid="assistant-draft-cancel">{t('assistant.draft.change')}</Button>
+                        <Button size="sm" onClick={confirm} disabled={draft.pending || (isNew && (!phone.trim() || !name.trim()))} data-testid="assistant-draft-confirm">{t('assistant.draft.confirm')}</Button>
+                        <Button size="sm" variant="secondary" onClick={() => props.onCancel(draft)} disabled={draft.pending} data-testid="assistant-draft-cancel">{t('assistant.draft.change')}</Button>
                     </div>
                 </>
             )}

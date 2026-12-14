@@ -68,6 +68,39 @@ AS $function$
 $function$
 ;
 
+-- signature: private.assistant_draft_settle_stale(uuid)
+CREATE OR REPLACE FUNCTION private.assistant_draft_settle_stale(p_id uuid)
+ RETURNS jsonb
+ LANGUAGE plpgsql
+ SECURITY DEFINER
+ SET search_path TO 'pg_catalog', 'public'
+AS $function$
+declare
+    v_row public.assistant_booking_drafts;
+    v_booking uuid;
+begin
+    select * into v_row from public.assistant_booking_drafts where id = p_id and status = 'confirming';
+    if not found then
+        return null;
+    end if;
+    select r.booking_id into v_booking
+      from public.booking_creation_requests r
+      join public.bookings b on b.id = r.booking_id
+     where r.request_id = v_row.id
+       and r.booking_id is not null
+       and r.caller_hash = encode(sha256(convert_to('internal:' || v_row.actor_id::text, 'UTF8')), 'hex');
+    update public.assistant_booking_drafts
+       set status = case when v_booking is null then 'expired' else 'confirmed' end,
+           booking_id = v_booking, finished_at = now(), contact = null, payload = private.assistant_draft_scrub(payload)
+     where id = v_row.id;
+    if v_booking is null then
+        return jsonb_build_object('outcome', 'expired');
+    end if;
+    return jsonb_build_object('outcome', 'confirmed', 'booking_id', v_booking);
+end;
+$function$
+;
+
 -- signature: private.assistant_quota_state(uuid)
 CREATE OR REPLACE FUNCTION private.assistant_quota_state(p_biz uuid)
  RETURNS TABLE(plan_code text, status text, quota integer, used integer, month_start timestamp with time zone, resets_at timestamp with time zone, cost_cap bigint, spent bigint)
@@ -5728,6 +5761,10 @@ begin
         if v_row.claimed_at > now() - interval '60 seconds' then
             return jsonb_build_object('outcome', 'busy');
         end if;
+        -- Too late for a retry: settle it from the booking receipt (the booking made, or expired).
+        if now() > v_row.expires_at + interval '10 minutes' then
+            return private.assistant_draft_settle_stale(v_row.id);
+        end if;
         -- A confirm that died with an unknown outcome: the same request again (the booking command is idempotent).
         update public.assistant_booking_drafts set claimed_at = now() where id = v_row.id;
         return jsonb_build_object('outcome', 'claimed', 'payload', v_row.payload, 'contact', v_row.contact, 'retry', true);
@@ -5992,6 +6029,53 @@ begin
      where u.id = p_usage_id and u.biz_id = p_biz and u.status = 'reserved';
     get diagnostics v_count = row_count;
     return v_count = 1;
+end;
+$function$
+;
+
+-- signature: public.assistant_sweep_booking_drafts(integer)
+CREATE OR REPLACE FUNCTION public.assistant_sweep_booking_drafts(p_limit integer DEFAULT 500)
+ RETURNS integer
+ LANGUAGE plpgsql
+ SECURITY DEFINER
+ SET search_path TO 'pg_catalog', 'public'
+AS $function$
+declare
+    v_total integer := 0;
+    v_count integer;
+    v_id uuid;
+begin
+    if coalesce(nullif(current_setting('role', true), 'none'), session_user) not in ('service_role', 'postgres', 'supabase_admin') then
+        raise exception using errcode = '42501', message = 'ASSISTANT_FORBIDDEN';
+    end if;
+    if p_limit is null or p_limit < 1 or p_limit > 5000 then
+        raise exception using errcode = '22023', message = 'ASSISTANT_ARGUMENT_INVALID';
+    end if;
+
+    update public.assistant_booking_drafts
+       set status = 'expired', finished_at = now(), contact = null, payload = private.assistant_draft_scrub(payload)
+     where id in (select id from public.assistant_booking_drafts
+                   where status = 'proposed' and expires_at <= now()
+                   order by expires_at limit p_limit for update skip locked);
+    get diagnostics v_count = row_count;
+    v_total := v_total + v_count;
+
+    -- A confirm that never finished (lost response, crashed function): the booking receipt decides.
+    for v_id in
+        select id from public.assistant_booking_drafts
+         where status = 'confirming' and claimed_at < now() - interval '10 minutes'
+         order by claimed_at limit p_limit for update skip locked
+    loop
+        perform private.assistant_draft_settle_stale(v_id);
+        v_total := v_total + 1;
+    end loop;
+
+    delete from public.assistant_booking_drafts
+     where id in (select id from public.assistant_booking_drafts
+                   where status in ('confirmed', 'cancelled', 'expired') and created_at < now() - interval '30 days'
+                   order by created_at limit p_limit for update skip locked);
+    get diagnostics v_count = row_count;
+    return v_total + v_count;
 end;
 $function$
 ;

@@ -7,7 +7,7 @@
  */
 import { POST as cancelPOST } from '@/app/api/dashboard/assistant/drafts/[id]/cancel/route';
 import { POST as confirmPOST } from '@/app/api/dashboard/assistant/drafts/[id]/confirm/route';
-import { bookingInputOf, normalizeContactPhone } from '@/lib/assistant/assistantDraftService';
+import { bookingInputOf, guestBookingName, normalizeClientName, normalizeContactPhone } from '@/lib/assistant/assistantDraftService';
 import { BizAccessError } from '@/lib/authDiagnostics';
 
 jest.mock('@/lib/authBiz', () => ({ getBizContextForManagers: jest.fn() }));
@@ -63,6 +63,7 @@ beforeEach(() => {
         assistant_finish_booking_draft: { data: { outcome: 'confirmed' } },
         create_internal_booking_request: { data: { booking_id: BOOKING, confirmed: true } },
         assistant_cancel_booking_draft: { data: { outcome: 'cancelled' } },
+        assistant_quota: { data: { enabled: true, used: 3, quota: 10, plan_code: 'start', resets_at: null, exhausted_reason: null } },
     };
 });
 
@@ -140,11 +141,27 @@ describe('confirm', () => {
         expect(calls('assistant_finish_booking_draft')).toEqual([{ p_id: DRAFT, p_biz: BIZ, p_actor: 'user-1', p_booking_id: null }]);
     });
 
-    test('an unknown outcome (503) keeps the claim, so a later confirm repeats the same idempotent request', async () => {
-        answers.create_internal_booking_request = { error: { message: 'boom', code: 'XX000' } };
+    test('an unknown outcome (503: no result) keeps the claim, so a later confirm repeats the same idempotent request', async () => {
+        answers.create_internal_booking_request = { data: null };
         const response = await confirm();
         expect(response.status).toBe(503);
         expect(calls('assistant_finish_booking_draft')).toEqual([]);
+    });
+
+    test('a final failure (503: PostgreSQL answered an unmapped error with a code) releases the draft for another try', async () => {
+        answers.create_internal_booking_request = { error: { message: 'boom', code: 'XX000' } };
+        const response = await confirm();
+        expect(response.status).toBe(503);
+        expect(calls('assistant_finish_booking_draft')).toEqual([{ p_id: DRAFT, p_biz: BIZ, p_actor: 'user-1', p_booking_id: null }]);
+    });
+
+    test('the plan lost the assistant since the draft was made: 503 assistant_unavailable, nothing claimed', async () => {
+        answers.assistant_quota = { data: { enabled: false, used: 0, quota: 0 } };
+        const response = await confirm();
+        expect(response.status).toBe(503);
+        expect((await response.json()).error).toBe('assistant_unavailable');
+        expect(calls('assistant_claim_booking_draft')).toEqual([]);
+        expect(calls('assistant_quota')).toEqual([{ p_biz: BIZ, p_actor: 'user-1' }]);
     });
 
     test('another refusal of the booking command is passed through and releases the draft', async () => {
@@ -154,11 +171,11 @@ describe('confirm', () => {
         expect(calls('assistant_finish_booking_draft')[0].p_booking_id).toBeNull();
     });
 
-    test('a new client: the typed phone and surname go to the claim and the booking, never anywhere else', async () => {
+    test('a new client: the phone and the full name the human confirmed go to the claim and the booking, not the model text', async () => {
         answers.assistant_claim_booking_draft = (args) => ({ data: { outcome: 'claimed', payload: payload({ kind: 'new', name: 'Жылдыз' }), contact: args.p_contact } });
-        const response = await confirm({ client_phone: '0555 12-34-56', client_surname: 'Осмонова' });
+        const response = await confirm({ client_phone: '0555 12-34-56', client_name: '  Жылдыз   Осмонова ' });
         expect(response.status).toBe(200);
-        expect(calls('assistant_claim_booking_draft')[0].p_contact).toEqual({ phone: '+996555123456', surname: 'Осмонова' });
+        expect(calls('assistant_claim_booking_draft')[0].p_contact).toEqual({ phone: '+996555123456', name: 'Жылдыз Осмонова' });
         expect(calls('create_internal_booking_request')[0].p_payload).toMatchObject({
             client_id: null, client_name: 'Жылдыз Осмонова', client_phone: '+996555123456',
         });
@@ -171,6 +188,25 @@ describe('confirm', () => {
         expect((await response.json()).error).toBe('assistant_phone_required');
         expect(calls('create_internal_booking_request')).toEqual([]);
         expect(calls('assistant_finish_booking_draft')[0].p_booking_id).toBeNull();
+    });
+
+    test('a new client without a confirmed name: 400 assistant_name_invalid, the draft is released', async () => {
+        answers.assistant_claim_booking_draft = { data: { outcome: 'claimed', payload: payload({ kind: 'new', name: 'Жылдыз' }), contact: { phone: '+996555123456' } } };
+        const response = await confirm({ client_phone: '+996555123456' });
+        expect(response.status).toBe(400);
+        expect((await response.json()).error).toBe('assistant_name_invalid');
+        expect(calls('create_internal_booking_request')).toEqual([]);
+        expect(calls('assistant_finish_booking_draft')[0].p_booking_id).toBeNull();
+    });
+
+    test('an invalid name is 400 before the draft is touched', async () => {
+        for (const name of ['Жылдыз 0555', 'a@b', '', 'x'.repeat(61), '-Жылдыз']) {
+            const response = await confirm({ client_phone: '+996555123456', client_name: name });
+            expect(response.status).toBe(400);
+            expect((await response.json()).error).toBe('assistant_name_invalid');
+        }
+        expect(rpc).not.toHaveBeenCalled();
+        expect(normalizeClientName("Д'Артаньян Осмон-кызы")).toBe("Д'Артаньян Осмон-кызы");
     });
 
     test('an invalid phone is 400 before the draft is touched', async () => {
@@ -226,6 +262,14 @@ describe('helpers', () => {
         expect(normalizeContactPhone('996555123456')).toBe('+996555123456');
         expect(normalizeContactPhone('+7 (912) 345-67-89')).toBe('+79123456789');
         expect(normalizeContactPhone('12')).toBeNull();
+    });
+
+    test('a guest whose card name is a phone or empty is booked under the dashboard\'s «Без имени», never the phone', () => {
+        expect(guestBookingName('0555 000 111')).toBe('Без имени');
+        expect(guestBookingName('')).toBe('Без имени');
+        expect(guestBookingName(' Айгуль ')).toBe('Айгуль');
+        const input = bookingInputOf(BIZ, payload({ kind: 'guest', name: '', phone: '+996700000222' }) as never, null);
+        expect(input).toMatchObject({ client_name: 'Без имени', client_phone: '+996700000222' });
     });
 
     test('several services become a complex booking in order', () => {

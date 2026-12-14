@@ -12,6 +12,16 @@ export type BookingRequestSupabasePort = {
 };
 const BOOKING_COMMAND_DEADLINE_MS = 10_000;
 
+/**
+ * 503 answers whose transaction certainly rolled back: the command ran and PostgreSQL answered an error with a SQLSTATE
+ * no rule above maps. Unlike a timeout or a missing result, nothing was booked, so a caller holding a claim (the
+ * assistant's draft confirm) may release it. Not part of the HTTP answer.
+ */
+const FINAL_FAILURES = new WeakSet<Response>();
+export function isFinalBookingFailure(response: Response): boolean {
+    return FINAL_FAILURES.has(response);
+}
+
 type Failure = readonly [error: string, message: string, status: number];
 
 /**
@@ -129,7 +139,9 @@ async function executeBookingCommand(supabase: BookingRequestSupabasePort, name:
         }
         // SQLSTATE only: PostgREST messages and details may echo guest data.
         logError('BookingRequest', 'Booking command failed', { command: name, sqlState: error.code ?? null });
-        return createErrorResponse('service_unavailable', 'Booking could not be confirmed. Retry the same request.', undefined, 503);
+        const failed = createErrorResponse('service_unavailable', 'Booking could not be confirmed. Retry the same request.', undefined, 503);
+        if (error.code) FINAL_FAILURES.add(failed);
+        return failed;
     }
     if (!data || typeof data !== 'object' || !('booking_id' in data) ||
         typeof data.booking_id !== 'string' || !('confirmed' in data) || data.confirmed !== true) {

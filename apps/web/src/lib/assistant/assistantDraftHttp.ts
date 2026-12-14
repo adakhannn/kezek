@@ -6,9 +6,10 @@ import { accessCheckUnavailableResponse } from '@/lib/adminHttpAccess';
 import { createErrorResponse, createSuccessResponse, featureDisabledResponse } from '@/lib/apiErrorHandler';
 import { assistantEnabled } from '@/lib/assistant/assistantConfig';
 import {
-    cancelAssistantDraft, confirmAssistantDraft, normalizeContactPhone, type DraftContact, type DraftRpc,
+    cancelAssistantDraft, confirmAssistantDraft, normalizeClientName, normalizeContactPhone, type DraftContact, type DraftRpc,
 } from '@/lib/assistant/assistantDraftService';
 import { serverAssistantRu as M } from '@/lib/assistant/assistantMessages';
+import { readAssistantQuota } from '@/lib/assistant/assistantQuotaService';
 import { getBizContextForManagers } from '@/lib/authBiz';
 import { BizAccessError } from '@/lib/authDiagnostics';
 import type { BookingRequestSupabasePort } from '@/lib/bookingRequestService';
@@ -54,7 +55,8 @@ async function resolveScope(req: Request, context: unknown): Promise<Scope | Nex
 
 const confirmSchema = z.object({
     client_phone: z.string().max(32).optional(),
-    client_surname: z.string().max(60).optional(),
+    /** A new client's full name as the human confirmed it on the card (the booking gets this, not the model's text). */
+    client_name: z.string().max(200).optional(),
 }).strict();
 
 async function readBody(req: Request): Promise<unknown> {
@@ -69,7 +71,7 @@ async function readBody(req: Request): Promise<unknown> {
 
 const isResponse = (value: unknown): value is NextResponse => value instanceof Response;
 
-/** POST /api/dashboard/assistant/drafts/[id]/confirm {client_phone?, client_surname?} → {ok, booking_id} */
+/** POST /api/dashboard/assistant/drafts/[id]/confirm {client_phone?, client_name?} → {ok, booking_id} */
 export async function runAssistantDraftConfirmHttp(req: Request, context: unknown): Promise<NextResponse> {
     const scope = await resolveScope(req, context);
     if (isResponse(scope)) return scope;
@@ -79,10 +81,21 @@ export async function runAssistantDraftConfirmHttp(req: Request, context: unknow
     if (parsed.data.client_phone !== undefined && parsed.data.client_phone.trim()) {
         const phone = normalizeContactPhone(parsed.data.client_phone);
         if (!phone) return createErrorResponse('assistant_phone_invalid', M['server.assistant.draft.phoneInvalid'], undefined, 400);
-        const surname = parsed.data.client_surname?.trim().replace(/\s+/g, ' ') || null;
-        if (surname && /[0-9@]/.test(surname)) return createErrorResponse('validation', M['server.assistant.draft.invalidRequest'], undefined, 400);
-        contact = { phone, surname };
+        let name: string | null = null;
+        if (parsed.data.client_name !== undefined) {
+            name = normalizeClientName(parsed.data.client_name);
+            if (!name) return createErrorResponse('assistant_name_invalid', M['server.assistant.draft.nameInvalid'], undefined, 400);
+        }
+        contact = { phone, name };
     }
+    // The plan may have lost the assistant since the draft was made (cheap: one read, no quota spent).
+    const quota = await readAssistantQuota(scope.admin, scope.bizId, scope.userId);
+    if (!quota.ok) {
+        return quota.forbidden
+            ? createErrorResponse('forbidden', M['server.assistant.forbidden'], undefined, 403)
+            : createErrorResponse('service_unavailable', M['server.assistant.draft.unavailable'], undefined, 503);
+    }
+    if (!quota.data.enabled) return featureDisabledResponse(M['server.assistant.unavailable'], 'assistant_unavailable');
 
     const result = await confirmAssistantDraft({
         admin: scope.admin as unknown as DraftRpc & BookingRequestSupabasePort,
@@ -101,6 +114,8 @@ export async function runAssistantDraftConfirmHttp(req: Request, context: unknow
             return createErrorResponse('assistant_draft_busy', M['server.assistant.draft.busy'], undefined, 409);
         case 'phone_required':
             return createErrorResponse('assistant_phone_required', M['server.assistant.draft.phoneRequired'], undefined, 400);
+        case 'name_required':
+            return createErrorResponse('assistant_name_invalid', M['server.assistant.draft.nameInvalid'], undefined, 400);
         case 'slot_taken':
             return createErrorResponse('assistant_slot_taken', M['server.assistant.draft.slotTaken'], undefined, 409);
         case 'booking_error':

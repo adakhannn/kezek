@@ -21,6 +21,7 @@ export const serverAssistantEn: Record<keyof typeof serverAssistantRu, string> =
     'server.assistant.draft.busy': 'The booking from this draft is being created. Please wait a moment.',
     'server.assistant.draft.phoneRequired': 'Enter the new client\'s phone.',
     'server.assistant.draft.phoneInvalid': 'Invalid phone number. Example: +996555123456.',
+    'server.assistant.draft.nameInvalid': 'Enter the client\'s full name: letters, spaces, hyphen or apostrophe, up to 60 characters.',
     'server.assistant.draft.slotTaken': 'This time is already taken. Ask the assistant for another time.',
     'server.assistant.draft.invalidRequest': 'Could not read the request. Reload the page and try again.',
     'server.assistant.draft.rateLimited': 'Too many actions in a row. Please wait a minute.',

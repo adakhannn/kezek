@@ -35,10 +35,13 @@ export type EngineAdmin = EngineDb & { from(table: string): { select(columns: st
 export type ClientRefEntry = { key: string; accountId: string | null; name: string | null; phone: string | null; display: string | null };
 
 export type DraftSummary = {
-    client: { name: string | null; new: boolean };
+    /** full_name: a new client only, the name the model took down; the card's editable starting value. */
+    client: { name: string | null; new: boolean; full_name?: string };
     services: Array<{ name: string; duration_min: number }>;
     staff_name: string | null;
     branch_name: string | null;
+    /** The business has more than one active branch: the card shows branch_name. */
+    multi_branch?: boolean;
     start_at: string;
     end_at: string;
     tz: string;
@@ -176,7 +179,9 @@ export async function findClients(ctx: EngineContext, query: string): Promise<En
     const found = await lookupBusinessClients(ctx.db as unknown as ClientCardRpc, ctx.admin as unknown as ClientLookupAdmin, { bizId: ctx.bizId, q });
     if (!found.ok) return fail('clients_failed', 'Clients could not be read right now.');
     const candidates = found.data.filter((item): item is ClientLookupItem & { key: string } =>
-        item.isClient && typeof item.key === 'string' && !isDeletedClientName(item.name));
+        item.isClient && typeof item.key === 'string' && !isDeletedClientName(item.name)
+        // The lookup also matches e-mails and phones: only a card whose name holds the query is a candidate.
+        && (item.name ?? '').toLocaleLowerCase().includes(q.toLocaleLowerCase()));
     const clients = candidates.slice(0, MAX_CLIENT_CANDIDATES).map((item) => {
         const ref = clientRef(ctx.bizId, item.key);
         const display = displayName(item.name);
@@ -393,7 +398,7 @@ async function proposeChecked(ctx: EngineContext, input: ProposeInput): Promise<
         const entry = ctx.clientRefs.get(input.client_ref);
         if (!entry) return fail('unknown_client_ref', 'Refs are valid only within the question that found them: call find_clients again now.');
         if (entry.accountId) client = { kind: 'account', account_id: entry.accountId };
-        else if (entry.phone) client = { kind: 'guest', name: (entry.name?.trim() || entry.phone).slice(0, 100), phone: entry.phone };
+        else if (entry.phone) client = { kind: 'guest', name: (entry.name?.trim() ?? '').slice(0, 100), phone: entry.phone };
         else return fail('client_invalid', 'This client cannot be booked from here; ask the user to book in the dashboard.');
         clientDisplay = entry.display;
     } else {
@@ -408,14 +413,16 @@ async function proposeChecked(ctx: EngineContext, input: ProposeInput): Promise<
     if (!Number.isFinite(startMs)) return fail('start_invalid', 'Use a start_at value returned by find_free_slots.');
     const services = await resolveServices(ctx, input.service_ids, input.branch_id);
     if ('ok' in services) return services;
-    const [staff, branch] = await Promise.all([
+    const [staff, branches] = await Promise.all([
         staffOf(ctx, input.staff_id),
+        // Every active branch: the card names the branch only when the business has more than one.
         rows<{ id: string; name: string | null }>(
-            ctx.admin.from('branches').select('id,name').eq('biz_id', ctx.bizId).eq('is_active', true).eq('id', input.branch_id), 'branches'),
+            ctx.admin.from('branches').select('id,name').eq('biz_id', ctx.bizId).eq('is_active', true), 'branches'),
     ]);
-    if (staff === undefined || !branch) return fail('read_failed', 'The booking could not be checked right now.');
+    if (staff === undefined || !branches) return fail('read_failed', 'The booking could not be checked right now.');
     if (!staff) return fail('staff_invalid', 'Use a master id from list_branches_and_staff.');
-    if (branch.length === 0) return fail('branch_invalid', 'Use a branch id from list_branches_and_staff.');
+    const branch = branches.find((row) => row.id === input.branch_id);
+    if (!branch) return fail('branch_invalid', 'Use a branch id from list_branches_and_staff.');
 
     // Still free, by the same slot computation as find_free_slots (the booking command checks once more on confirm).
     const day = localParts(isoSeconds(startMs), ctx.tz).date;
@@ -439,10 +446,11 @@ async function proposeChecked(ctx: EngineContext, input: ProposeInput): Promise<
         client,
     };
     const summary: DraftSummary = {
-        client: { name: clientDisplay, new: client.kind === 'new' },
+        client: { name: clientDisplay, new: client.kind === 'new', ...(client.kind === 'new' ? { full_name: client.name } : {}) },
         services: services.rows.map((row) => ({ name: serviceName(row, ctx.locale), duration_min: row.duration_min })),
         staff_name: staff.full_name?.trim() || null,
-        branch_name: branch[0].name?.trim() || null,
+        branch_name: branch.name?.trim() || null,
+        multi_branch: branches.length > 1,
         start_at: startAt,
         end_at: endAt,
         tz: ctx.tz,

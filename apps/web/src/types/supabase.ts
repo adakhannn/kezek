@@ -8353,6 +8353,12 @@ export type Database = {
                 };
                 Returns: boolean;
             };
+            "assistant_sweep_booking_drafts": {
+                Args: {
+                    "p_limit"?: number;
+                };
+                Returns: number;
+            };
             "assistant_upcoming_load": {
                 Args: {
                     "p_actor": string;

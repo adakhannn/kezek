@@ -21,6 +21,7 @@ export const serverAssistantKy: Record<keyof typeof serverAssistantRu, string> =
     'server.assistant.draft.busy': 'Бул долбоор боюнча жазылуу түзүлүп жатат. Бир аз күтүңүз.',
     'server.assistant.draft.phoneRequired': 'Жаңы кардардын телефонун жазыңыз.',
     'server.assistant.draft.phoneInvalid': 'Телефон номери туура эмес. Мисалы: +996555123456.',
+    'server.assistant.draft.nameInvalid': 'Кардардын атын жана фамилиясын жазыңыз: тамгалар, боштук, дефис же апостроф, 60 белгиге чейин.',
     'server.assistant.draft.slotTaken': 'Бул убакыт бош эмес. Жардамчыдан башка убакыт тандап берүүсүн сураңыз.',
     'server.assistant.draft.invalidRequest': 'Сурамды окуу мүмкүн болгон жок. Баракты жаңылап, кайра аракет кылыңыз.',
     'server.assistant.draft.rateLimited': 'Аракеттер өтө тез-тез жасалууда. Бир мүнөт күтүңүз.',

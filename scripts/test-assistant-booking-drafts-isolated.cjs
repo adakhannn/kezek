@@ -13,13 +13,16 @@
 //     and a later claim answers confirmed with the same booking; a claim older than 60 s is taken over with its first
 //     contact (retry); an expired draft is marked expired and scrubbed;
 //   * cancel: proposed -> cancelled (scrubbed); a confirmed draft is reported with its booking, a claimed one is busy;
+//   * a takeover after expires_at + 10 min is refused and settled from the booking receipt (confirmed or expired);
+//   * the global sweep (data-retention cron): every business; proposed past expiry -> expired; confirming claimed more
+//     than 10 minutes ago -> confirmed with the receipt's booking (same caller only) or expired; phones removed;
 //   * deleting the booking keeps the draft with booking_id null.
 // Synthetic data only; no Supabase connection.
 const assert = require('node:assert/strict');
 const fs = require('node:fs');
 const path = require('node:path');
 const { spawn } = require('node:child_process');
-const { randomUUID } = require('node:crypto');
+const { createHash, randomUUID } = require('node:crypto');
 const { POSTGRES_IMAGE } = require('./lib/isolated-postgres.cjs');
 const { assertLiveFunctions, liveFunctionSql } = require('./lib/live-schema.cjs');
 
@@ -94,7 +97,9 @@ const row = async (draft) => JSON.parse(await sql(`select row_to_json(d) from pu
             create table public.user_roles(user_id uuid, role_id uuid, biz_id uuid);
             create table public.user_global_roles(user_id uuid, role_id uuid);
             create table public.super_admins_legacy(user_id uuid);
-            create table public.bookings(id uuid primary key);`);
+            create table public.bookings(id uuid primary key);
+            create table public.booking_creation_requests(request_id uuid primary key, caller_hash text not null, payload_hash text not null,
+                booking_id uuid, response jsonb, created_at timestamptz not null default now());`);
         await sql([
             'public.finance_is_platform_admin(uuid)',
             'public.finance_can_manage_business(uuid,uuid)',
@@ -115,19 +120,19 @@ const row = async (draft) => JSON.parse(await sql(`select row_to_json(d) from pu
             from information_schema.role_table_grants where table_name = 'assistant_booking_drafts' and grantee in ('anon', 'authenticated', 'public', 'service_role');`);
         assert.equal(grants, 'service_role:DELETE,service_role:INSERT,service_role:SELECT,service_role:UPDATE', 'service role only');
         assert.equal(await sql(`select relrowsecurity from pg_class where oid = 'public.assistant_booking_drafts'::regclass;`), 't', 'RLS on');
-        const fns = ['public.assistant_create_booking_draft(uuid,uuid,jsonb,jsonb)', 'public.assistant_claim_booking_draft(uuid,uuid,uuid,jsonb)',
+        const fns = ['public.assistant_sweep_booking_drafts(integer)', 'public.assistant_create_booking_draft(uuid,uuid,jsonb,jsonb)', 'public.assistant_claim_booking_draft(uuid,uuid,uuid,jsonb)',
             'public.assistant_finish_booking_draft(uuid,uuid,uuid,uuid)', 'public.assistant_cancel_booking_draft(uuid,uuid,uuid)'];
         for (const fn of fns) {
             const access = await sql(`select has_function_privilege('anon', '${fn}', 'execute') || ',' || has_function_privilege('authenticated', '${fn}', 'execute')
                 || ',' || has_function_privilege('service_role', '${fn}', 'execute');`);
             assert.equal(access, 'false,false,true', `${fn}: service role only`);
         }
-        for (const fn of ['private.assistant_draft_guard(uuid,uuid)', 'private.assistant_draft_scrub(jsonb)']) {
+        for (const fn of ['private.assistant_draft_guard(uuid,uuid)', 'private.assistant_draft_scrub(jsonb)', 'private.assistant_draft_settle_stale(uuid)']) {
             assert.equal(await sql(`select has_function_privilege('anon', '${fn}', 'execute') or has_function_privilege('authenticated', '${fn}', 'execute');`), 'f', `${fn}: no client`);
         }
         const definers = await sql(`select string_agg(p.proname || ':' || p.prosecdef || ':' || coalesce(array_to_string(p.proconfig, ';'), ''), '|' order by p.proname)
             from pg_proc p join pg_namespace n on n.oid = p.pronamespace
-            where n.nspname = 'public' and p.proname like 'assistant\\_%booking\\_draft';`);
+            where n.nspname = 'public' and p.proname like 'assistant\\_%booking\\_draft%';`);
         for (const entry of definers.split('|')) assert.match(entry, /:true:search_path=pg_catalog, public$/, `definer with pinned path: ${entry}`);
         await fails(`set role authenticated; select * from public.assistant_booking_drafts;`, /permission denied/);
         await fails(`set role authenticated; select public.assistant_create_booking_draft('${bizA}', '${ownerA}', '{}'::jsonb, '{}'::jsonb);`, /permission denied/);
@@ -239,6 +244,68 @@ const row = async (draft) => JSON.parse(await sql(`select row_to_json(d) from pu
         assert.equal((await row(staleB)).status, 'proposed', 'another business is not swept');
         assert.equal(await row(ancient), null, 'finished drafts older than 30 days deleted');
         console.log('PASS sweep: this business only');
+
+        // ---------------------------------------------------------------- late takeover settles from the receipt
+        const callerHash = (actor) => createHash('sha256').update(`internal:${actor}`).digest('hex');
+        const lateBooking = id();
+        await sql(`insert into public.bookings values ('${lateBooking}');`);
+        const lateBooked = (await createDraft()).id;
+        const lateLost = (await createDraft()).id;
+        for (const draft of [lateBooked, lateLost]) await claim(draft, bizA, ownerA, { phone: '+996555000002' });
+        await sql(`update public.assistant_booking_drafts set claimed_at = now() - interval '5 minutes', expires_at = now() - interval '11 minutes'
+                where id in ('${lateBooked}', '${lateLost}');
+            insert into public.booking_creation_requests values
+                ('${lateBooked}', '${callerHash(ownerA)}', 'h', '${lateBooking}', '{"confirmed":true}', now()),
+                ('${lateLost}', '${callerHash(ownerA)}', 'h', null, null, now());`);
+        assert.deepEqual(await claim(lateBooked), { outcome: 'confirmed', booking_id: lateBooking }, 'past expires_at + 10 min: the receipt shows the booking');
+        assert.deepEqual(await claim(lateLost), { outcome: 'expired' }, 'past expires_at + 10 min without a booking: expired, no takeover');
+        for (const draft of [lateBooked, lateLost]) {
+            const settled = await row(draft);
+            assert.deepEqual([settled.contact, settled.payload.client.phone], [null, undefined], 'contact and guest phone removed');
+        }
+        console.log('PASS late takeover refused: settled from the booking receipt');
+
+        // ---------------------------------------------------------------- global sweep (data-retention cron)
+        await fails(`set role authenticated; select public.assistant_sweep_booking_drafts(10);`, /permission denied/);
+        await fails(`set role service_role; select public.assistant_sweep_booking_drafts(0);`, /ASSISTANT_ARGUMENT_INVALID/);
+        await sql(`delete from public.assistant_booking_drafts where id <> '${made.id}';`);
+        const sweepBooking = id();
+        await sql(`insert into public.bookings values ('${sweepBooking}');`);
+        const g = {
+            proposedA: (await createDraft()).id,
+            proposedB: (await createDraft(bizB, ownerB)).id,
+            fresh: (await createDraft()).id,
+            stuckBooked: (await createDraft(bizB, ownerB)).id,
+            stuckLost: (await createDraft()).id,
+            stuckForeign: (await createDraft()).id,
+            running: (await createDraft()).id,
+            old: (await createDraft()).id,
+        };
+        for (const [draft, biz, actor] of [[g.stuckBooked, bizB, ownerB], [g.stuckLost, bizA, ownerA], [g.stuckForeign, bizA, ownerA], [g.running, bizA, ownerA]]) {
+            await claim(draft, biz, actor, { phone: '+996555000003' });
+        }
+        await cancel(g.old);
+        await sql(`update public.assistant_booking_drafts set expires_at = now() - interval '1 minute' where id in ('${g.proposedA}', '${g.proposedB}');
+            update public.assistant_booking_drafts set claimed_at = now() - interval '11 minutes'
+                where id in ('${g.stuckBooked}', '${g.stuckLost}', '${g.stuckForeign}');
+            update public.assistant_booking_drafts set claimed_at = now() - interval '9 minutes' where id = '${g.running}';
+            update public.assistant_booking_drafts set created_at = now() - interval '31 days' where id = '${g.old}';
+            insert into public.booking_creation_requests values
+                ('${g.stuckBooked}', '${callerHash(ownerB)}', 'h', '${sweepBooking}', '{"confirmed":true}', now()),
+                ('${g.stuckForeign}', '${callerHash(managerA)}', 'h', '${sweepBooking}', '{"confirmed":true}', now());`);
+        const sweptCount = Number(await svc(`select public.assistant_sweep_booking_drafts(500);`));
+        assert.equal(sweptCount, 6, '2 proposed expired, 3 stale confirming settled, 1 old finished deleted');
+        const state = async (draft) => { const r = await row(draft); return r && [r.status, r.booking_id, r.contact, r.payload.client.phone ?? null]; };
+        assert.deepEqual(await state(g.proposedA), ['expired', null, null, null]);
+        assert.deepEqual(await state(g.proposedB), ['expired', null, null, null], 'every business');
+        assert.deepEqual(await state(g.fresh), ['proposed', null, null, PHONE], 'a live draft untouched');
+        assert.deepEqual(await state(g.stuckBooked), ['confirmed', sweepBooking, null, null], 'the receipt has the booking: confirmed');
+        assert.deepEqual(await state(g.stuckLost), ['expired', null, null, null], 'no receipt: expired');
+        assert.deepEqual(await state(g.stuckForeign), ['expired', null, null, null], 'a receipt of another caller is not this draft\'s booking');
+        assert.equal((await row(g.running)).status, 'confirming', 'a confirm younger than 10 minutes is left alone');
+        assert.equal(await row(g.old), null, 'finished drafts older than 30 days deleted');
+        assert.equal(Number(await svc(`select public.assistant_sweep_booking_drafts(500);`)), 0, 'idempotent');
+        console.log('PASS global sweep: every business, stale confirms settled from the receipt, phones removed');
 
         // ---------------------------------------------------------------- booking deleted
         await sql(`delete from public.bookings where id = '${booking}';`);

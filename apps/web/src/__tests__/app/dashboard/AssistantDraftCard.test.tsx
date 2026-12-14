@@ -19,7 +19,7 @@ const draft = (over: Partial<DraftCardState> = {}, isNew = false): DraftCardStat
     expires_at: '2026-12-14T03:30:00Z',
     status: 'proposed',
     summary: {
-        client: { name: isNew ? 'Жылдыз' : 'Айгуль Б.', new: isNew },
+        client: isNew ? { name: 'Жылдыз', new: true, full_name: 'Жылдыз' } : { name: 'Айгуль Б.', new: false },
         services: [{ name: 'Стрижка', duration_min: 60 }],
         staff_name: 'Азамат',
         branch_name: 'Центр',
@@ -56,18 +56,49 @@ test('proposed: «Записать» and «Изменить/Отмена»; the 
     expect(screen.queryByTestId('assistant-draft-phone')).toBeNull();
 });
 
-test('a new client: the phone is asked on the card, checked, and passed with the surname', () => {
+test('a new client: the full name (editable, from the model text) and the phone are confirmed on the card', () => {
     const handlers = renderCard(draft({}, true));
     const button = screen.getByTestId('assistant-draft-confirm');
     expect(button).toHaveProperty('disabled', true);
+    const name = screen.getByTestId('assistant-draft-name') as HTMLInputElement;
+    expect(name.value).toBe('Жылдыз');
     fireEvent.change(screen.getByTestId('assistant-draft-phone'), { target: { value: '12' } });
     fireEvent.click(button);
     expect(handlers.onConfirm).not.toHaveBeenCalled();
     expect(screen.getByRole('alert').textContent).toMatch(/\+996555123456/);
     fireEvent.change(screen.getByTestId('assistant-draft-phone'), { target: { value: '0555 123 456' } });
-    fireEvent.change(screen.getByLabelText(/Фамилия/), { target: { value: 'Осмонова' } });
+    fireEvent.change(name, { target: { value: 'Жылдыз 1' } });
     fireEvent.click(button);
-    expect(handlers.onConfirm).toHaveBeenCalledWith(expect.objectContaining({ id: 'd1' }), { phone: '0555 123 456', surname: 'Осмонова' });
+    expect(handlers.onConfirm).not.toHaveBeenCalled();
+    expect(screen.getByRole('alert').textContent).toMatch(/буквы/);
+    fireEvent.change(name, { target: { value: 'Жылдыз  Осмонова' } });
+    fireEvent.click(button);
+    expect(handlers.onConfirm).toHaveBeenCalledWith(expect.objectContaining({ id: 'd1' }), { phone: '0555 123 456', name: 'Жылдыз Осмонова' });
+});
+
+test('a double click on «Записать» sends one confirm', () => {
+    const handlers = renderCard(draft());
+    const button = screen.getByTestId('assistant-draft-confirm');
+    fireEvent.click(button);
+    fireEvent.click(button);
+    expect(handlers.onConfirm).toHaveBeenCalledTimes(1);
+});
+
+test('a cancel on its way keeps the card and disables the buttons; a failure shows its error line', () => {
+    const { unmount } = render(<AssistantDraftCard draft={draft({ pending: true })} onConfirm={jest.fn()} onCancel={jest.fn()} onAskOther={jest.fn()} now={() => NOW} />);
+    expect(screen.getByTestId('assistant-draft').getAttribute('data-status')).toBe('proposed');
+    expect(screen.getByTestId('assistant-draft-cancel')).toHaveProperty('disabled', true);
+    expect(screen.getByTestId('assistant-draft-confirm')).toHaveProperty('disabled', true);
+    unmount();
+    renderCard(draft({ status: 'error', error: 'Не удалось отменить черновик. Попробуйте ещё раз.' }));
+    expect(screen.getByRole('alert').textContent).toMatch(/отменить/);
+    expect(screen.getByTestId('assistant-draft-cancel')).toHaveProperty('disabled', false);
+});
+
+test('the branch is named only when the business has several', () => {
+    const t = (key: string) => (key === 'assistant.draft.som' ? 'сом' : key);
+    expect(formatDraftSummary(draft().summary, 'ru', t)).not.toMatch(/Центр/);
+    expect(formatDraftSummary({ ...draft().summary, multi_branch: true }, 'ru', t)).toMatch(/Азамат · Центр · /);
 });
 
 test('confirming, confirmed with a link to the booking', () => {

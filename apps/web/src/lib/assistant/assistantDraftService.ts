@@ -1,7 +1,11 @@
+import { clientsRu } from '@/app/_components/i18n/dictionaries/clients.ru';
 import type { DraftPayload } from '@/lib/assistant/assistantBookingEngine';
-import { createInternalBookingRequest, type BookingRequestSupabasePort } from '@/lib/bookingRequestService';
+import { createInternalBookingRequest, isFinalBookingFailure, type BookingRequestSupabasePort } from '@/lib/bookingRequestService';
 import { internalBookingSchema, type InternalBookingInput } from '@/lib/internalBookingSchema';
 import { logError } from '@/lib/log';
+
+/** The dashboard's own label for a client without a name (clients.noName). */
+const UNNAMED_CLIENT = clientsRu['clients.noName'];
 
 /**
  * Confirm and cancel of an assistant booking draft (docs/assistant/ASSISTANT.md §v2). The booking is created here and
@@ -14,12 +18,12 @@ import { logError } from '@/lib/log';
 type RpcError = { message?: string; code?: string } | null;
 export type DraftRpc = { rpc(name: string, args: Record<string, unknown>): PromiseLike<{ data: unknown; error: RpcError }> };
 
-/** A new client's contact typed by the human on the card (never seen by the model). */
-export type DraftContact = { phone: string; surname?: string | null };
+/** A new client's contact typed by the human on the card (never seen by the model): the phone and the full name to book. */
+export type DraftContact = { phone: string; name?: string | null };
 
 export type ConfirmResult =
     | { kind: 'confirmed'; bookingId: string; already: boolean }
-    | { kind: 'not_found' | 'expired' | 'cancelled' | 'busy' | 'phone_required' | 'slot_taken' | 'unavailable' }
+    | { kind: 'not_found' | 'expired' | 'cancelled' | 'busy' | 'phone_required' | 'name_required' | 'slot_taken' | 'unavailable' }
     /** The booking command answered another error (validation, forbidden, limits): passed through as is. */
     | { kind: 'booking_error'; response: Response };
 
@@ -35,6 +39,20 @@ export function normalizeContactPhone(raw: string): string | null {
     return E164.test(phone) ? phone : null;
 }
 
+const NAME = /^\p{L}[\p{L}\p{M}' \u2019-]*$/u;
+
+/** A client's full name as typed on the card: letters, spaces, hyphen and apostrophe, at most 60; null when invalid. */
+export function normalizeClientName(raw: string): string | null {
+    const name = raw.trim().replace(/\s+/g, ' ');
+    return name.length >= 1 && name.length <= 60 && NAME.test(name) ? name : null;
+}
+
+/** A guest card name that is really a phone or an e-mail (or empty) is never booked as the name. */
+export function guestBookingName(name: string | null | undefined): string {
+    const trimmed = name?.trim() ?? '';
+    return trimmed && !/[0-9@]/.test(trimmed) ? trimmed.slice(0, 100) : UNNAMED_CLIENT;
+}
+
 /** The dashboard booking command's input from a draft: one service is 'simple', several are 'complex'. Exported for tests. */
 export function bookingInputOf(bizId: string, payload: DraftPayload, contact: DraftContact | null): InternalBookingInput | null {
     let clientId: string | null = null;
@@ -42,12 +60,13 @@ export function bookingInputOf(bizId: string, payload: DraftPayload, contact: Dr
     let clientPhone: string | null = null;
     if (payload.client.kind === 'account') clientId = payload.client.account_id;
     else if (payload.client.kind === 'guest') {
-        clientName = payload.client.name;
+        clientName = guestBookingName(payload.client.name);
         clientPhone = payload.client.phone;
     } else {
-        // A new client: the name the assistant took down, the surname and phone the human typed (as the quick desk's «Новый»).
-        if (!contact?.phone) return null;
-        clientName = [payload.client.name, contact.surname?.trim()].filter(Boolean).join(' ').slice(0, 100);
+        // A new client: the full name and the phone the human confirmed on the card (as the quick desk's «Новый»); the
+        // model's text is only the card's starting value.
+        if (!contact?.phone || !contact.name) return null;
+        clientName = contact.name;
         clientPhone = contact.phone;
     }
     const common = {
@@ -108,13 +127,19 @@ export async function confirmAssistantDraft(params: Scope & {
     const input = bookingInputOf(scope.bizId, claimed.payload, contact);
     if (!input) {
         await finish(params.admin, scope, null);
-        return claimed.payload.client.kind === 'new' ? { kind: 'phone_required' } : { kind: 'unavailable' };
+        if (claimed.payload.client.kind !== 'new') return { kind: 'unavailable' };
+        return contact?.phone ? { kind: 'name_required' } : { kind: 'phone_required' };
     }
 
     const result = await createInternalBookingRequest(params.admin, { requestId: scope.draftId }, input, scope.userId);
     if (result instanceof Response) {
-        // 503: the outcome may be unknown (timeout): the draft stays claimed and a later confirm repeats the same request.
-        if (result.status === 503) return { kind: 'unavailable' };
+        // 503 with an unknown outcome (timeout, no result): the draft stays claimed and a later confirm repeats the same
+        // request (the data-retention sweep settles it from the booking receipt otherwise). A final failure (PostgreSQL
+        // answered an error, nothing was booked) releases it so the human can retry or edit.
+        if (result.status === 503) {
+            if (isFinalBookingFailure(result)) await finish(params.admin, scope, null);
+            return { kind: 'unavailable' };
+        }
         await finish(params.admin, scope, null);
         const body = await result.clone().json().catch(() => null) as { error?: string } | null;
         if (result.status === 409 && body?.error === 'booking_slot_unavailable') return { kind: 'slot_taken' };

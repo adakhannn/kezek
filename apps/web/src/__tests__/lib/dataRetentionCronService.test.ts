@@ -40,7 +40,8 @@ describe('dataRetentionCronService', () => {
             .mockResolvedValueOnce({ data: 60, error: null })
             .mockResolvedValueOnce({ data: 2, error: null })
             .mockResolvedValueOnce({ data: 3, error: null })
-            .mockResolvedValueOnce({ data: 4, error: null });
+            .mockResolvedValueOnce({ data: 4, error: null })
+            .mockResolvedValueOnce({ data: 5, error: null });
 
         const result = await runDataRetention({
             supabase: { rpc, from: tables().from } as never,
@@ -59,11 +60,14 @@ describe('dataRetentionCronService', () => {
                 accounts_deleted: 2,
                 booking_notification_payloads_pruned: 3,
                 whatsapp_inbox_payloads_pruned: 4,
+                assistant_booking_drafts_swept: 5,
                 ...NEW_COUNTERS,
             },
         });
         expect(rpc).toHaveBeenCalledWith('prune_booking_notifications', { p_limit: 100 });
         expect(rpc).toHaveBeenCalledWith('prune_whatsapp_inbox', { p_limit: 100 });
+        // The global sweep of assistant booking drafts runs in this existing daily job (no own cron).
+        expect(rpc).toHaveBeenCalledWith('assistant_sweep_booking_drafts', { p_limit: 500 });
     });
 
     test('preserves partial counters and fails when RPC returns error objects', async () => {
@@ -77,7 +81,8 @@ describe('dataRetentionCronService', () => {
             .mockResolvedValueOnce({ data: null, error: { message: 'telegram attempts fail' } })
             .mockResolvedValueOnce({ data: null, error: { message: 'account deletion fail' } })
             .mockResolvedValueOnce({ data: null, error: { message: 'outbox prune fail' } })
-            .mockResolvedValueOnce({ data: null, error: { message: 'inbox prune fail' } });
+            .mockResolvedValueOnce({ data: null, error: { message: 'inbox prune fail' } })
+            .mockResolvedValueOnce({ data: null, error: { message: 'drafts sweep fail' } });
 
         const result = await runDataRetention({
             supabase: { rpc, from: tables().from } as never,
@@ -98,6 +103,7 @@ describe('dataRetentionCronService', () => {
                 account_deletions_error: 'account deletion fail',
                 booking_notification_retention_error: 'outbox prune fail',
                 whatsapp_inbox_retention_error: 'inbox prune fail',
+                assistant_booking_drafts_error: 'drafts sweep fail',
                 ...NEW_COUNTERS,
             },
         });

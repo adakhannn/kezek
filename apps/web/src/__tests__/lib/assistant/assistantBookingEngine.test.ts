@@ -68,6 +68,8 @@ let slots: Array<{ staff_id: string; branch_id: string; start_at: string; end_at
 const clientItems = [
     { key: `a:${ACCOUNT}`, kind: 'account', name: 'Айгуль Бекова', phone: '+996555000111', email: 'a@example.com', visits: 7, lastVisitAt: '2026-11-30T09:00:00Z' },
     { key: 'p:+996700000222', kind: 'guest', name: 'Айгуль Садыкова', phone: '+996700000222', email: null, visits: 1, lastVisitAt: '2026-06-01T09:00:00Z' },
+    // Matched by the lookup through the e-mail only: never a candidate.
+    { key: 'a:99999999-9999-4999-8999-999999999991', kind: 'account', name: 'Бекзат Т.', phone: null, email: 'aigul.fan@example.com', visits: 2, lastVisitAt: null },
 ];
 
 const drafts: unknown[] = [];
@@ -196,6 +198,12 @@ describe('find_clients', () => {
         expect(c.booking!.clientRefs.size).toBe(2);
     });
 
+    test('a card matched only by its e-mail (or phone) is not a candidate: the name must hold the query', async () => {
+        const value = parse((await executeAssistantTool(ctx(), 'find_clients', { query: 'айгуль' })).content);
+        expect(value.clients.map((c: { name: string }) => c.name)).toEqual(['Айгуль Б.', 'Айгуль С.']);
+        expect(value.found).toBe(2);
+    });
+
     test('a phone or an e-mail as the query is refused before any read', async () => {
         for (const query of ['0555 000 111', 'a@example.com']) {
             const result = await executeAssistantTool(ctx(), 'find_clients', { query });
@@ -266,7 +274,8 @@ describe('propose_booking', () => {
             v: 1, branch_id: BRANCH, staff_id: AZAMAT, start_at: THU_14, end_at: '2026-12-17T09:00:00Z',
             services: [{ service_id: SVC_CUT, duration_min: 60 }], client: { kind: 'account', account_id: ACCOUNT },
         });
-        expect(args.p_summary).toMatchObject({ client: { name: 'Айгуль Б.', new: false }, staff_name: 'Азамат Уметов', branch_name: 'Центр', price_from: 800, price_to: 800 });
+        expect(args.p_summary).toMatchObject({ client: { name: 'Айгуль Б.', new: false }, staff_name: 'Азамат Уметов', branch_name: 'Центр', multi_branch: false, price_from: 800, price_to: 800 });
+        expect(args.p_summary.client).not.toHaveProperty('full_name');
         expect(drafts).toEqual([{ draft_id: DRAFT, expires_at: '2026-12-14T03:30:00Z', summary: args.p_summary }]);
         expect(result.content).not.toMatch(/996|a:|Бекова/);
         expect(adminRpc.mock.calls.some(([n]) => /booking_request|create_internal/.test(n))).toBe(false);
@@ -285,11 +294,21 @@ describe('propose_booking', () => {
         const ok = await executeAssistantTool(ctx(), 'propose_booking', { ...base, new_client_name: 'Жылдыз' });
         expect(ok.isError).toBe(false);
         expect(adminRpc.mock.calls[0][1].p_payload.client).toEqual({ kind: 'new', name: 'Жылдыз' });
-        expect(adminRpc.mock.calls[0][1].p_summary.client).toEqual({ name: 'Жылдыз', new: true });
+        expect(adminRpc.mock.calls[0][1].p_summary.client).toEqual({ name: 'Жылдыз', new: true, full_name: 'Жылдыз' });
         const bad = await executeAssistantTool(ctx(), 'propose_booking', { ...base, new_client_name: 'Жылдыз 0555123456' });
         expect(parse(bad.content).error).toBe('client_invalid');
         const both = await executeAssistantTool(ctx(), 'propose_booking', { ...base, new_client_name: 'Жылдыз', client_ref: 'c_0123456789' });
         expect(parse(both.content).error).toBe('client_invalid');
+    });
+
+    test('a business with several branches: the card is told to name the branch', async () => {
+        TABLES.branches.push({ id: '44444444-4444-4444-8444-444444444445', biz_id: BIZ, is_active: true, name: 'Юг' });
+        try {
+            await executeAssistantTool(ctx(), 'propose_booking', { ...base, new_client_name: 'Жылдыз' });
+            expect(adminRpc.mock.calls[0][1].p_summary).toMatchObject({ branch_name: 'Центр', multi_branch: true });
+        } finally {
+            TABLES.branches.pop();
+        }
     });
 
     test('a ref not found in this question (made up, or from another question) is refused', async () => {
