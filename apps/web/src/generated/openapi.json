@@ -11,7 +11,7 @@
       "description": "Same origin. SDK consumers must configure their own approved base URL."
     }
   ],
-  "x-reviewed-source-sha256": "eb0d6b86773382449fbf0c993f06c5b42bcaf4a856de3e6cedda7b0d07893a37",
+  "x-reviewed-source-sha256": "907c9f10d4a8a7b176550ffcac6a9b032005eb3eee55838bcbeb6b0e881e591c",
   "x-reviewed-sources": [
     "apps/web/src/app/api/quick-book-guest/route.ts",
     "apps/web/src/app/api/quick-hold/route.ts",
@@ -560,7 +560,7 @@
       }
     }
   },
-  "x-explicit-operation-count": 376,
+  "x-explicit-operation-count": 382,
   "x-reviewed-operation-count": 4,
   "paths": {
     "/.well-known/assetlinks.json": {
@@ -4702,6 +4702,42 @@
         "x-manual-contract": "docs/api/BUSINESS_WORKFLOWS.md"
       }
     },
+    "/api/dashboard/client-assistant": {
+      "get": {
+        "tags": [
+          "Inventory only"
+        ],
+        "summary": "Inventory only — see the source-reviewed manual contract",
+        "description": "Authentication, inputs, errors and side effects are described in docs/api/BUSINESS_WORKFLOWS.md. No typed contract is declared here; absence of a security declaration does not imply public access.",
+        "x-contract-status": "inventory-only",
+        "parameters": [],
+        "responses": {
+          "default": {
+            "description": "Unmodeled response. Consult the linked manual contract and source."
+          }
+        },
+        "x-next-route": "/api/dashboard/client-assistant",
+        "x-source-file": "apps/web/src/app/api/dashboard/client-assistant/route.ts",
+        "x-manual-contract": "docs/api/BUSINESS_WORKFLOWS.md"
+      },
+      "post": {
+        "tags": [
+          "Inventory only"
+        ],
+        "summary": "Inventory only — see the source-reviewed manual contract",
+        "description": "Authentication, inputs, errors and side effects are described in docs/api/BUSINESS_WORKFLOWS.md. No typed contract is declared here; absence of a security declaration does not imply public access.",
+        "x-contract-status": "inventory-only",
+        "parameters": [],
+        "responses": {
+          "default": {
+            "description": "Unmodeled response. Consult the linked manual contract and source."
+          }
+        },
+        "x-next-route": "/api/dashboard/client-assistant",
+        "x-source-file": "apps/web/src/app/api/dashboard/client-assistant/route.ts",
+        "x-manual-contract": "docs/api/BUSINESS_WORKFLOWS.md"
+      }
+    },
     "/api/dashboard/clients": {
       "post": {
         "tags": [
@@ -7058,6 +7094,140 @@
         "x-next-route": "/api/public/maps-config",
         "x-source-file": "apps/web/src/app/api/public/maps-config/route.ts",
         "x-manual-contract": "docs/api/CLIENT_AND_AUTH_FLOWS.md"
+      }
+    },
+    "/api/public/salons/{slug}/assistant": {
+      "get": {
+        "tags": [
+          "Inventory only"
+        ],
+        "summary": "Inventory only — see the source-reviewed manual contract",
+        "description": "Authentication, inputs, errors and side effects are described in docs/api/BOOKING_AND_CATALOG.md. No typed contract is declared here; absence of a security declaration does not imply public access.",
+        "x-contract-status": "inventory-only",
+        "parameters": [
+          {
+            "name": "slug",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string"
+            },
+            "description": "Route segment only; semantic validation is not modeled."
+          }
+        ],
+        "responses": {
+          "default": {
+            "description": "Unmodeled response. Consult the linked manual contract and source."
+          }
+        },
+        "x-next-route": "/api/public/salons/[slug]/assistant",
+        "x-source-file": "apps/web/src/app/api/public/salons/[slug]/assistant/route.ts",
+        "x-manual-contract": "docs/api/BOOKING_AND_CATALOG.md"
+      }
+    },
+    "/api/public/salons/{slug}/assistant/chat": {
+      "post": {
+        "tags": [
+          "Inventory only"
+        ],
+        "summary": "Inventory only — see the source-reviewed manual contract",
+        "description": "Authentication, inputs, errors and side effects are described in docs/api/BOOKING_AND_CATALOG.md. No typed contract is declared here; absence of a security declaration does not imply public access.",
+        "x-contract-status": "inventory-only",
+        "parameters": [
+          {
+            "name": "slug",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string"
+            },
+            "description": "Route segment only; semantic validation is not modeled."
+          }
+        ],
+        "responses": {
+          "default": {
+            "description": "Unmodeled response. Consult the linked manual contract and source."
+          }
+        },
+        "x-next-route": "/api/public/salons/[slug]/assistant/chat",
+        "x-source-file": "apps/web/src/app/api/public/salons/[slug]/assistant/chat/route.ts",
+        "x-manual-contract": "docs/api/BOOKING_AND_CATALOG.md"
+      }
+    },
+    "/api/public/salons/{slug}/assistant/drafts/{id}/cancel": {
+      "post": {
+        "tags": [
+          "Inventory only"
+        ],
+        "summary": "Inventory only — see the source-reviewed manual contract",
+        "description": "Authentication, inputs, errors and side effects are described in docs/api/BOOKING_AND_CATALOG.md. No typed contract is declared here; absence of a security declaration does not imply public access.",
+        "x-contract-status": "inventory-only",
+        "parameters": [
+          {
+            "name": "slug",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string"
+            },
+            "description": "Route segment only; semantic validation is not modeled."
+          },
+          {
+            "name": "id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string"
+            },
+            "description": "Route segment only; semantic validation is not modeled."
+          }
+        ],
+        "responses": {
+          "default": {
+            "description": "Unmodeled response. Consult the linked manual contract and source."
+          }
+        },
+        "x-next-route": "/api/public/salons/[slug]/assistant/drafts/[id]/cancel",
+        "x-source-file": "apps/web/src/app/api/public/salons/[slug]/assistant/drafts/[id]/cancel/route.ts",
+        "x-manual-contract": "docs/api/BOOKING_AND_CATALOG.md"
+      }
+    },
+    "/api/public/salons/{slug}/assistant/drafts/{id}/confirm": {
+      "post": {
+        "tags": [
+          "Inventory only"
+        ],
+        "summary": "Inventory only — see the source-reviewed manual contract",
+        "description": "Authentication, inputs, errors and side effects are described in docs/api/BOOKING_AND_CATALOG.md. No typed contract is declared here; absence of a security declaration does not imply public access.",
+        "x-contract-status": "inventory-only",
+        "parameters": [
+          {
+            "name": "slug",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string"
+            },
+            "description": "Route segment only; semantic validation is not modeled."
+          },
+          {
+            "name": "id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string"
+            },
+            "description": "Route segment only; semantic validation is not modeled."
+          }
+        ],
+        "responses": {
+          "default": {
+            "description": "Unmodeled response. Consult the linked manual contract and source."
+          }
+        },
+        "x-next-route": "/api/public/salons/[slug]/assistant/drafts/[id]/confirm",
+        "x-source-file": "apps/web/src/app/api/public/salons/[slug]/assistant/drafts/[id]/confirm/route.ts",
+        "x-manual-contract": "docs/api/BOOKING_AND_CATALOG.md"
       }
     },
     "/api/public/specialties": {

@@ -20,6 +20,7 @@ import { bookingsEn } from './bookings.en';
 import { branchesEn } from './branches.en';
 import { businessEn } from './business.en';
 import { cabinetEn } from './cabinet.en';
+import { clientAssistantEn } from './clientAssistant.en';
 import { clientQueueEn } from './clientQueue.en';
 import { clientsEn } from './clients.en';
 import { commonEn } from './common.en';
@@ -63,6 +64,7 @@ export const en: Translations = Object.assign(
     dashboardEn,
     reportsEn,
     assistantEn,
+    clientAssistantEn,
     staffEn,
     schedulingEn,
     scheduleFormEn,

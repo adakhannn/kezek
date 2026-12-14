@@ -124,6 +124,7 @@ Kezek — сервис онлайн-записи в салоны красоты 
 | Google, Яндекс, Apple, Telegram, WhatsApp | Вход в аккаунт | Данные, которые вы разрешили передать |
 | Яндекс Карты | Карта филиалов | IP-адрес, область карты |
 | Anthropic | ИИ-помощник «Помощник» в кабинете бизнеса: отвечает владельцу и менеджерам салона на вопросы о записях, деньгах и загрузке | Вопрос сотрудника салона и сводные данные салона, нужные для ответа (числа, названия услуг, имена мастеров, только имена клиентов без телефонов и e-mail). Kezek не хранит текст вопросов и ответов. [Срок хранения у Anthropic и условия трансграничной передачи — уточнит юрист] |
+| Anthropic | Чат записи «Записаться в чате» на странице салона: отвечает клиенту об услугах, ценах и свободном времени салона и готовит запись, которую клиент подтверждает сам | Сообщения клиента в чате и публичные данные салона (услуги, цены, мастера, свободное время), а также будущие записи этого клиента в этом салоне, когда он о них спрашивает (дата, время, услуги, мастер; без телефона и e-mail). Kezek не хранит текст сообщений. [Срок хранения у Anthropic и условия трансграничной передачи — уточнит юрист] |
 
 **Государственным органам** — только по законному требованию.
 
@@ -310,6 +311,7 @@ Kezek — сулуулук салондоруна жана барбершопт�
 | Google, Яндекс, Apple, Telegram, WhatsApp | Аккаунтка кирүү | Берүүгө уруксат берген маалыматыңыз |
 | Яндекс Карталар | Филиалдардын картасы | IP-дарек, картанын аймагы |
 | Anthropic | Бизнес кабинетиндеги «Жардамчы» ИИ-жардамчысы: салондун ээсине жана менеджерлерине жазылуулар, акча жана жүктөм боюнча суроолорго жооп берет | Салон кызматкеринин суроосу жана жооп үчүн керектүү салондун жалпы маалыматы (сандар, кызматтардын аттары, чеберлердин аттары, кардарлардын телефонсуз жана e-mailсиз аттары гана). Kezek суроолордун жана жооптордун текстин сактабайт. [Anthropicте сактоо мөөнөтүн жана чек арадан тышкары берүү шарттарын юрист тактайт] |
+| Anthropic | Салондун барагындагы «Чатта жазылуу» чаты: кардарга салондун кызматтары, баалары жана бош убактысы жөнүндө жооп берип, кардар өзү ырастай турган жазылууну даярдайт | Кардардын чаттагы билдирүүлөрү жана салондун ачык маалыматы (кызматтар, баалар, чеберлер, бош убакыт), ошондой эле кардар сураганда анын ушул салондогу келечектеги жазылуулары (күн, убакыт, кызматтар, чебер; телефонсуз жана e-mailсиз). Kezek билдирүүлөрдүн текстин сактабайт. [Anthropicте сактоо мөөнөтүн жана чек арадан тышкары берүү шарттарын юрист тактайт] |
 
 **Мамлекеттик органдарга** — мыйзамдуу талап боюнча гана.
 
@@ -494,6 +496,7 @@ Legal grounds: your consent and providing the service you ask for. [GROUNDS — 
 | Google, Yandex, Apple, Telegram, WhatsApp | Sign-in | The data you allowed them to share |
 | Yandex Maps | Branch map | IP address, map area |
 | Anthropic | The «Assistant» AI in the business dashboard: answers salon owners and managers about bookings, money and load | The question of a salon employee and the salon summary data the answer needs (numbers, service names, master names, client first names only, no phones or e-mails). Kezek does not store the text of questions and answers. [Retention at Anthropic and cross-border transfer terms: to be confirmed by the lawyer] |
+| Anthropic | The «Book in chat» booking chat on the salon page: answers the client about the salon's services, prices and free times and prepares a booking the client confirms | The client's chat messages and the salon's public data (services, prices, masters, free times), and the client's own upcoming bookings in that salon when asked (date, time, services, master; no phone or e-mail). Kezek does not store the message text. [Retention at Anthropic and cross-border transfer terms: to be confirmed by the lawyer] |
 
 **Public authorities** — only on a lawful request.
 

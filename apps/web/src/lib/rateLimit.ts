@@ -261,6 +261,21 @@ export async function checkVerifiedPrincipalRateLimit(req: Request, routeId: str
     }
 }
 
+/**
+ * Budgets of one verified user across every business (the client booking chat: a minute and a day, docs/assistant/
+ * ASSISTANT.md §v3), charged atomically: none is charged when one is exhausted. Call only after authentication.
+ */
+export async function checkVerifiedUserRateLimits(req: Request, routeId: string, userId: string,
+    configs: RateLimitConfig[]): Promise<RateLimitResult> {
+    if (!userId || configs.length === 0) return unavailable(configs[0] ?? { maxRequests: 1 });
+    try {
+        return combine(await consumeRateLimitBudgets(configs.map((config, index) => budgetFor(req, routeId, config, userId, `user:${index}`))));
+    } catch (error) {
+        try { logError('RateLimit', 'Limiter check failed', error); } catch { /* stay closed */ }
+        return unavailable(configs[0]);
+    }
+}
+
 export function rateLimitDeniedResponse(result: RateLimitResult): NextResponse {
     // The cause is logged where the check failed; this line ties it to the 503 the client gets.
     // A throwing logger must not turn the fail-closed answer into an exception.

@@ -588,6 +588,66 @@
       "strict": false,
       "volatility": "v"
     },
+    "private.client_assistant_manager_guard(uuid,uuid)": {
+      "arguments": "p_biz uuid, p_actor uuid",
+      "body": "42c1e185f82981adebdd81cf2c821214",
+      "config": [
+        "search_path=pg_catalog, public"
+      ],
+      "definer": true,
+      "execute": {
+        "anon": false,
+        "authenticated": false,
+        "public": false,
+        "service_role": false
+      },
+      "kind": "f",
+      "language": "plpgsql",
+      "owner": "postgres",
+      "result": "void",
+      "strict": false,
+      "volatility": "s"
+    },
+    "private.client_assistant_quota_state(uuid)": {
+      "arguments": "p_biz uuid",
+      "body": "fab43e5e31ad9a80210d3506482e68e0",
+      "config": [
+        "search_path=pg_catalog, public"
+      ],
+      "definer": true,
+      "execute": {
+        "anon": false,
+        "authenticated": false,
+        "public": false,
+        "service_role": false
+      },
+      "kind": "f",
+      "language": "plpgsql",
+      "owner": "postgres",
+      "result": "TABLE(enabled boolean, plan_code text, status text, quota integer, used integer, month_start timestamp with time zone, resets_at timestamp with time zone, cost_cap bigint, spent bigint)",
+      "strict": false,
+      "volatility": "s"
+    },
+    "private.client_assistant_service_guard()": {
+      "arguments": "",
+      "body": "15d5366a99ff370aadaea7238e7b63c9",
+      "config": [
+        "search_path=pg_catalog"
+      ],
+      "definer": false,
+      "execute": {
+        "anon": false,
+        "authenticated": false,
+        "public": false,
+        "service_role": false
+      },
+      "kind": "f",
+      "language": "plpgsql",
+      "owner": "postgres",
+      "result": "void",
+      "strict": false,
+      "volatility": "s"
+    },
     "private.client_card_access(uuid,text,boolean)": {
       "arguments": "p_biz_id uuid, p_key text, p_manager_only boolean, OUT o_role text, OUT o_staff_ids uuid[], OUT o_account uuid, OUT o_phone text, OUT o_canonical text, OUT o_ids uuid[], OUT o_rows uuid[], OUT o_phones text[]",
       "body": "d5d130a97ff1b962813b43ea37f653cc",
@@ -5263,6 +5323,186 @@
       "result": "void",
       "strict": false,
       "volatility": "v"
+    },
+    "public.client_assistant_cancel_booking_draft(uuid,uuid,uuid)": {
+      "arguments": "p_id uuid, p_biz uuid, p_client uuid",
+      "body": "d64c3629082ecf2f429828a88052f2df",
+      "config": [
+        "search_path=pg_catalog, public"
+      ],
+      "definer": true,
+      "execute": {
+        "anon": false,
+        "authenticated": false,
+        "public": false,
+        "service_role": true
+      },
+      "kind": "f",
+      "language": "plpgsql",
+      "owner": "postgres",
+      "result": "jsonb",
+      "strict": false,
+      "volatility": "v"
+    },
+    "public.client_assistant_claim_booking_draft(uuid,uuid,uuid)": {
+      "arguments": "p_id uuid, p_biz uuid, p_client uuid",
+      "body": "b44fc1e45480428afcbf91395f3d4e93",
+      "config": [
+        "search_path=pg_catalog, public"
+      ],
+      "definer": true,
+      "execute": {
+        "anon": false,
+        "authenticated": false,
+        "public": false,
+        "service_role": true
+      },
+      "kind": "f",
+      "language": "plpgsql",
+      "owner": "postgres",
+      "result": "jsonb",
+      "strict": false,
+      "volatility": "v"
+    },
+    "public.client_assistant_create_booking_draft(uuid,uuid,jsonb,jsonb)": {
+      "arguments": "p_biz uuid, p_client uuid, p_payload jsonb, p_summary jsonb",
+      "body": "86c8aaa1f890e4e818dd4cb3596c72a4",
+      "config": [
+        "search_path=pg_catalog, public"
+      ],
+      "definer": true,
+      "execute": {
+        "anon": false,
+        "authenticated": false,
+        "public": false,
+        "service_role": true
+      },
+      "kind": "f",
+      "language": "plpgsql",
+      "owner": "postgres",
+      "result": "jsonb",
+      "strict": false,
+      "volatility": "v"
+    },
+    "public.client_assistant_finish_booking_draft(uuid,uuid,uuid,uuid)": {
+      "arguments": "p_id uuid, p_biz uuid, p_client uuid, p_booking_id uuid",
+      "body": "608a2f41149ddaec2cd48d7e98f3dfb3",
+      "config": [
+        "search_path=pg_catalog, public"
+      ],
+      "definer": true,
+      "execute": {
+        "anon": false,
+        "authenticated": false,
+        "public": false,
+        "service_role": true
+      },
+      "kind": "f",
+      "language": "plpgsql",
+      "owner": "postgres",
+      "result": "jsonb",
+      "strict": false,
+      "volatility": "v"
+    },
+    "public.client_assistant_reserve_message(uuid,uuid)": {
+      "arguments": "p_biz uuid, p_client uuid",
+      "body": "b9ea6e074e5467ebc2c728e257d90c51",
+      "config": [
+        "search_path=pg_catalog, public"
+      ],
+      "definer": true,
+      "execute": {
+        "anon": false,
+        "authenticated": false,
+        "public": false,
+        "service_role": true
+      },
+      "kind": "f",
+      "language": "plpgsql",
+      "owner": "postgres",
+      "result": "jsonb",
+      "strict": false,
+      "volatility": "v"
+    },
+    "public.client_assistant_set_enabled(uuid,uuid,boolean)": {
+      "arguments": "p_biz uuid, p_actor uuid, p_enabled boolean",
+      "body": "472d2b29c61305c1be86c31acc4811ab",
+      "config": [
+        "search_path=pg_catalog, public"
+      ],
+      "definer": true,
+      "execute": {
+        "anon": false,
+        "authenticated": false,
+        "public": false,
+        "service_role": true
+      },
+      "kind": "f",
+      "language": "plpgsql",
+      "owner": "postgres",
+      "result": "jsonb",
+      "strict": false,
+      "volatility": "v"
+    },
+    "public.client_assistant_settings(uuid,uuid)": {
+      "arguments": "p_biz uuid, p_actor uuid",
+      "body": "75ed690fec6b209372ad0fc0938e6618",
+      "config": [
+        "search_path=pg_catalog, public"
+      ],
+      "definer": true,
+      "execute": {
+        "anon": false,
+        "authenticated": false,
+        "public": false,
+        "service_role": true
+      },
+      "kind": "f",
+      "language": "plpgsql",
+      "owner": "postgres",
+      "result": "jsonb",
+      "strict": false,
+      "volatility": "s"
+    },
+    "public.client_assistant_settle_message(uuid,uuid,text,integer,integer,integer,bigint,integer,text,text)": {
+      "arguments": "p_usage_id uuid, p_biz uuid, p_status text, p_input_tokens integer DEFAULT 0, p_output_tokens integer DEFAULT 0, p_cache_read_tokens integer DEFAULT 0, p_cost_micro_usd bigint DEFAULT 0, p_tool_rounds integer DEFAULT 0, p_error_code text DEFAULT NULL::text, p_model text DEFAULT NULL::text",
+      "body": "fda6c3a72f5ea63b55cbedbbb1b20398",
+      "config": [
+        "search_path=pg_catalog, public"
+      ],
+      "definer": true,
+      "execute": {
+        "anon": false,
+        "authenticated": false,
+        "public": false,
+        "service_role": true
+      },
+      "kind": "f",
+      "language": "plpgsql",
+      "owner": "postgres",
+      "result": "boolean",
+      "strict": false,
+      "volatility": "v"
+    },
+    "public.client_assistant_status(uuid)": {
+      "arguments": "p_biz uuid",
+      "body": "209e33d440b0bfb291482990f06536b6",
+      "config": [
+        "search_path=pg_catalog, public"
+      ],
+      "definer": true,
+      "execute": {
+        "anon": false,
+        "authenticated": false,
+        "public": false,
+        "service_role": true
+      },
+      "kind": "f",
+      "language": "plpgsql",
+      "owner": "postgres",
+      "result": "jsonb",
+      "strict": false,
+      "volatility": "s"
     },
     "public.close_staff_shift_command(uuid,uuid,bigint,jsonb,jsonb)": {
       "arguments": "p_shift_id uuid, p_actor_id uuid, p_expected_revision bigint, p_expected_settings jsonb, p_calculation jsonb",

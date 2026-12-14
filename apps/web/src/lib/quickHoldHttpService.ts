@@ -2,7 +2,7 @@ import { validateCreateBookingParams } from '@core-domain/booking';
 import { NextResponse } from 'next/server';
 
 import { createErrorResponse, createSuccessResponse } from '@/lib/apiErrorHandler';
-import { readBookingRequestIdentity } from '@/lib/bookingRequestHttp';
+import { readBookingRequestIdentity, type BookingRequestIdentity } from '@/lib/bookingRequestHttp';
 import { recordServerBookingSuccess } from '@/lib/funnelEventsService';
 import { runQuickHold } from '@/lib/quickHoldService';
 import { resolveRequestAuthContext } from '@/lib/requestAuthContext';
@@ -10,7 +10,7 @@ import { createSupabaseAdminClient } from '@/lib/supabaseHelpers';
 import { validateRequest } from '@/lib/validation/apiValidation';
 import { quickHoldSchema } from '@/lib/validation/bookingSchemas';
 
-type QuickHoldRequestBody = {
+export type QuickHoldRequestBody = {
     biz_id: string;
     branch_id?: string;
     service_id?: string;
@@ -54,15 +54,33 @@ export async function runQuickHoldHttp(req: Request): Promise<NextResponse> {
         return validationResult.response;
     }
 
-    const normalized = normalizeQuickHoldInput(
-        validationResult.data as QuickHoldRequestBody,
-    );
+    const booked = await createSignedInQuickHold(req, { actorId: authContext.user.id, identity }, validationResult.data as QuickHoldRequestBody);
+    if (booked instanceof Response) return booked as NextResponse;
+
+    return createSuccessResponse({
+        booking_id: booked.bookingId,
+        confirmed: true,
+    });
+}
+
+/**
+ * The signed-in client booking command of the salon page (POST /api/quick-hold) after its HTTP checks: domain validation,
+ * create_confirmed_booking with the client's verified id (online booking: horizon, limits, notifications,
+ * created_via = 'online'), then the server-side booking_success under the request's funnel session header. The client
+ * booking chat confirms its drafts through this same function (docs/assistant/ASSISTANT.md §v3), so both paths are one.
+ */
+export async function createSignedInQuickHold(
+    req: Request,
+    deps: { actorId: string; identity: BookingRequestIdentity },
+    raw: QuickHoldRequestBody,
+): Promise<NextResponse | { bookingId: string }> {
+    const normalized = normalizeQuickHoldInput(raw);
     if (normalized instanceof Response) {
         return normalized as NextResponse;
     }
 
     const admin = createSupabaseAdminClient();
-    const result = await runQuickHold({ admin, actorId: authContext.user.id, identity }, normalized);
+    const result = await runQuickHold({ admin, actorId: deps.actorId, identity: deps.identity }, normalized);
     if (result instanceof NextResponse) return result;
 
     await recordServerBookingSuccess(admin, req, {
@@ -73,9 +91,5 @@ export async function runQuickHoldHttp(req: Request): Promise<NextResponse> {
         staffId: normalized.staff_id,
         startAt: normalized.start_at,
     });
-
-    return createSuccessResponse({
-        booking_id: result.bookingId,
-        confirmed: true,
-    });
+    return { bookingId: result.bookingId };
 }

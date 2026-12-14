@@ -137,6 +137,10 @@ export async function runAssistantLoop(params: {
     executeTool: (name: string, input: unknown) => Promise<ToolResult>;
     /** The tools offered (default: all; assistantToolsFor drops propose_booking for a person who may not book). */
     tools?: typeof ASSISTANT_TOOLS;
+    /** The frozen system prompt (default: the owner assistant's); the client booking chat passes its own (v3). */
+    system?: string;
+    /** Sent after the last allowed tool round (default: the owner assistant's). */
+    boundMessage?: string;
     emit: (frame: AssistantSseEvent) => void;
     /** Client abort and the hard deadline, combined by the caller; passed to every SDK call. */
     signal?: AbortSignal;
@@ -165,7 +169,7 @@ export async function runAssistantLoop(params: {
     const bound = () => {
         if (bounded) return;
         bounded = true;
-        conversation.push({ role: 'system', content: ASSISTANT_BOUND_MESSAGE });
+        conversation.push({ role: 'system', content: params.boundMessage ?? ASSISTANT_BOUND_MESSAGE });
     };
 
     try {
@@ -182,7 +186,7 @@ export async function runAssistantLoop(params: {
             const current = params.client.beta.messages.stream({
                 model: params.model,
                 max_tokens: ASSISTANT_LIMITS.maxTokens,
-                system: [{ type: 'text', text: ASSISTANT_SYSTEM_PROMPT, cache_control: { type: 'ephemeral' } }],
+                system: [{ type: 'text', text: params.system ?? ASSISTANT_SYSTEM_PROMPT, cache_control: { type: 'ephemeral' } }],
                 tools: params.tools ?? ASSISTANT_TOOLS,
                 tool_choice: toolsAllowed ? { type: 'auto' } : { type: 'none' },
                 thinking: { type: 'adaptive' },

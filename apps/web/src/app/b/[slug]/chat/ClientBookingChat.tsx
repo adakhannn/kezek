@@ -1,0 +1,396 @@
+'use client';
+
+import Link from 'next/link';
+import { useCallback, useEffect, useRef, useState, type FormEvent } from 'react';
+
+import { useLanguage } from '@/app/_components/i18n/LanguageProvider';
+import { Button } from '@/components/ui/Button';
+import { Dialog } from '@/components/ui/Dialog';
+import { buttonStyles } from '@/components/ui/buttonStyles';
+import type { DraftSummary } from '@/lib/assistant/assistantBookingEngine';
+import { parseSseFrames } from '@/lib/assistant/assistantSse';
+import { CLIENT_ASSISTANT_LIMITS } from '@/lib/assistant/clientAssistantConfig';
+import { financeIntlLocale } from '@/lib/finance/financeFormat';
+import { FUNNEL_SESSION_HEADER, getSessionId } from '@/lib/funnelEvents';
+
+/**
+ * «Записаться в чате» on the salon page (docs/assistant/ASSISTANT.md §v3). Shown only when the salon turned it on and has
+ * messages left (GET /api/public/salons/[slug]/assistant); on any failure it renders nothing, so the page is exactly what
+ * it was without the chat. The chat only prepares a booking: the client's «Записаться» on a card books it, through the
+ * salon page's own booking command on the server.
+ */
+
+type Translate = (key: string, fallback?: string) => string;
+type DraftStatus = 'proposed' | 'confirming' | 'confirmed' | 'slot_taken' | 'expired' | 'cancelled' | 'error';
+export type ClientDraftCard = { id: string; expires_at: string; summary: DraftSummary; status: DraftStatus; bookingId?: string | null; error?: string | null };
+type ChatMessage = { role: 'user' | 'assistant'; content: string; drafts?: ClientDraftCard[] };
+type Failure = { message: string; question: string; unavailable: boolean };
+
+const CHIPS = ['clientChat.chip.evening', 'clientChat.chip.price', 'clientChat.chip.mine', 'clientChat.chip.tomorrow'] as const;
+const TOOL_KEYS: Record<string, string> = {
+    get_salon_info: 'clientChat.tool.info',
+    list_services: 'clientChat.tool.services',
+    list_masters: 'clientChat.tool.masters',
+    find_free_slots: 'clientChat.tool.slots',
+    my_bookings: 'clientChat.tool.mine',
+    propose_booking: 'clientChat.tool.propose',
+};
+
+const fill = (text: string, values: Record<string, string | number>) =>
+    text.replace(/\{(\w+)\}/g, (match, key: string) => (key in values ? String(values[key]) : match));
+
+/** «Стрижка · Азамат · чт, 18 дек., 14:00–15:00 · 800 сом» in the salon's time zone. */
+export function formatClientDraft(summary: DraftSummary, locale: string, t: Translate): string {
+    const tz = summary.tz || 'Asia/Bishkek';
+    let when = '';
+    try {
+        const day = new Intl.DateTimeFormat(financeIntlLocale(locale as 'ru' | 'ky' | 'en'), { timeZone: tz, weekday: 'short', day: 'numeric', month: 'short' })
+            .format(new Date(summary.start_at));
+        const time = (iso: string) => new Intl.DateTimeFormat('en-GB', { timeZone: tz, hour: '2-digit', minute: '2-digit', hourCycle: 'h23' }).format(new Date(iso));
+        when = `${day}, ${time(summary.start_at)}–${time(summary.end_at)}`;
+    } catch {
+        when = summary.start_at.slice(0, 16).replace('T', ' ');
+    }
+    const som = t('clientChat.draft.som');
+    const price = summary.price_to > summary.price_from
+        ? `${summary.price_from}–${summary.price_to} ${som}`
+        : summary.price_from > 0 ? `${summary.price_from} ${som}` : '';
+    return [summary.services.map((service) => service.name).join(' + '), summary.staff_name ?? '', summary.multi_branch ? summary.branch_name ?? '' : '', when, price]
+        .filter(Boolean).join(' · ');
+}
+
+function storageKey(slug: string) {
+    return `kezek.clientChat.${slug}`;
+}
+
+function readHistory(slug: string): ChatMessage[] {
+    try {
+        const raw = window.sessionStorage.getItem(storageKey(slug));
+        const parsed = raw ? (JSON.parse(raw) as unknown) : null;
+        return Array.isArray(parsed) ? (parsed as ChatMessage[]).slice(-40) : [];
+    } catch {
+        return [];
+    }
+}
+
+/** Only text goes back to the server: draft cards stay on the page. */
+const textOnly = (list: ChatMessage[]) => list.filter((message) => message.content.trim()).map(({ role, content }) => ({ role, content }));
+
+function DraftCard({ draft, locale, t, onConfirm, onChange }: {
+    draft: ClientDraftCard; locale: string; t: Translate; onConfirm: () => void; onChange: () => void;
+}) {
+    const [now, setNow] = useState(() => Date.now());
+    useEffect(() => {
+        if (draft.status !== 'proposed') return undefined;
+        const timer = window.setInterval(() => setNow(Date.now()), 15_000);
+        return () => window.clearInterval(timer);
+    }, [draft.status]);
+    const expired = draft.status === 'expired' || (draft.status === 'proposed' && Date.parse(draft.expires_at) <= now);
+    const note = expired ? t('clientChat.draft.expired')
+        : draft.status === 'slot_taken' ? t('clientChat.draft.slotTaken')
+            : draft.status === 'cancelled' ? t('clientChat.draft.cancelled')
+                : draft.status === 'error' ? (draft.error || t('clientChat.draft.error')) : null;
+    return (
+        <div className="mt-2 rounded-[var(--radius-card)] border border-[var(--border-subtle)] bg-[var(--surface-raised)] p-3" data-testid="client-chat-draft">
+            <p className="kz-type-caption text-[var(--text-muted)]">{t('clientChat.draft.title')}</p>
+            <p className="type-label mt-1 text-[var(--text-primary)]" data-testid="client-chat-draft-summary">{formatClientDraft(draft.summary, locale, t)}</p>
+            {draft.status === 'confirmed' ? (
+                <div className="mt-2 flex flex-wrap items-center gap-3">
+                    <span className="type-label text-[var(--status-success-text,var(--text-primary))]" data-testid="client-chat-draft-booked">{t('clientChat.draft.booked')}</span>
+                    {draft.bookingId ? (
+                        <Link href={`/booking/${draft.bookingId}`} className={buttonStyles({ variant: 'outline', size: 'sm' })} data-testid="client-chat-draft-link">
+                            {t('clientChat.draft.open')}
+                        </Link>
+                    ) : null}
+                </div>
+            ) : note ? (
+                <p className="kz-type-caption mt-2 text-[var(--text-secondary)]" role="status">{note}</p>
+            ) : null}
+            {(draft.status === 'proposed' && !expired) || draft.status === 'confirming' || draft.status === 'error' ? (
+                <div className="mt-3 flex flex-wrap gap-2">
+                    <Button size="sm" onClick={onConfirm} isLoading={draft.status === 'confirming'} disabled={draft.status === 'confirming'} data-testid="client-chat-draft-book">
+                        {draft.status === 'confirming' ? t('clientChat.draft.booking') : t('clientChat.draft.book')}
+                    </Button>
+                    <Button size="sm" variant="ghost" onClick={onChange} disabled={draft.status === 'confirming'} data-testid="client-chat-draft-change">
+                        {t('clientChat.draft.change')}
+                    </Button>
+                </div>
+            ) : null}
+        </div>
+    );
+}
+
+export function ClientBookingChat({ slug, signedIn }: { slug: string; signedIn: boolean }) {
+    const { t, locale } = useLanguage();
+    const [enabled, setEnabled] = useState(false);
+    const [open, setOpen] = useState(false);
+    const [messages, setMessages] = useState<ChatMessage[]>([]);
+    const [input, setInput] = useState('');
+    const [busy, setBusy] = useState(false);
+    const [status, setStatus] = useState<string | null>(null);
+    const [failure, setFailure] = useState<Failure | null>(null);
+    const abortRef = useRef<AbortController | null>(null);
+    const endRef = useRef<HTMLDivElement | null>(null);
+    const base = `/api/public/salons/${encodeURIComponent(slug)}/assistant`;
+
+    useEffect(() => {
+        let cancelled = false;
+        void (async () => {
+            try {
+                const response = await fetch(base, { cache: 'no-store' });
+                const json = (await response.json().catch(() => null)) as { enabled?: boolean } | null;
+                if (!cancelled && response.ok && json?.enabled === true) setEnabled(true);
+            } catch {
+                // The chat stays hidden; the page is unchanged.
+            }
+        })();
+        return () => { cancelled = true; };
+    }, [base]);
+
+    useEffect(() => {
+        if (open) setMessages(readHistory(slug));
+    }, [open, slug]);
+
+    useEffect(() => {
+        if (!open) return;
+        try {
+            window.sessionStorage.setItem(storageKey(slug), JSON.stringify(messages.slice(-40)));
+        } catch {
+            // Storage full or blocked: the chat works without it.
+        }
+        endRef.current?.scrollIntoView?.({ block: 'end' });
+    }, [messages, open, slug]);
+
+    useEffect(() => () => abortRef.current?.abort(), []);
+
+    const send = useCallback(async (raw: string) => {
+        const text = raw.trim().slice(0, CLIENT_ASSISTANT_LIMITS.maxMessageChars);
+        if (!text || busy) return;
+        const history = messages;
+        setFailure(null);
+        setBusy(true);
+        setStatus(t('clientChat.thinking'));
+        const sent: ChatMessage[] = [...history, { role: 'user', content: text }];
+        setMessages([...sent, { role: 'assistant', content: '' }]);
+        setInput('');
+        const controller = new AbortController();
+        abortRef.current = controller;
+        let answer = '';
+        let drafts: ClientDraftCard[] = [];
+        const current = (): ChatMessage => ({ role: 'assistant', content: answer, ...(drafts.length ? { drafts } : {}) });
+        let failed: { message: string; unavailable: boolean } | null = null;
+        try {
+            const response = await fetch(`${base}/chat`, {
+                method: 'POST',
+                headers: { 'Content-Type': 'application/json' },
+                body: JSON.stringify({ messages: textOnly(sent).slice(-(CLIENT_ASSISTANT_LIMITS.maxHistoryMessages + 1)), locale }),
+                signal: controller.signal,
+            });
+            if (!response.ok || !response.body) {
+                const json = (await response.json().catch(() => null)) as { error?: string; message?: string } | null;
+                const unavailable = response.status === 503 && json?.error === 'client_assistant_unavailable';
+                failed = { message: unavailable ? t('clientChat.error.unavailable') : json?.message || t('clientChat.error.generic'), unavailable };
+            } else {
+                const reader = response.body.getReader();
+                const decoder = new TextDecoder();
+                let buffer = '';
+                let finished = false;
+                for (;;) {
+                    const { value, done } = await reader.read();
+                    buffer += done ? decoder.decode() + '\n\n' : decoder.decode(value, { stream: true });
+                    const parsed = parseSseFrames(buffer);
+                    buffer = parsed.rest;
+                    for (const frame of parsed.frames) {
+                        if (frame.event === 'delta') {
+                            answer += frame.data.text;
+                            setStatus(null);
+                            setMessages([...sent, current()]);
+                        } else if (frame.event === 'draft') {
+                            drafts = [...drafts, { id: frame.data.draft_id, expires_at: frame.data.expires_at, summary: frame.data.summary, status: 'proposed' }];
+                            setMessages([...sent, current()]);
+                        } else if (frame.event === 'tool') {
+                            setStatus(t(TOOL_KEYS[frame.data.name] ?? 'clientChat.thinking'));
+                        } else if (frame.event === 'done') {
+                            finished = true;
+                        } else if (frame.event === 'error') {
+                            finished = true;
+                            const unavailable = frame.data.code === 'client_assistant_unavailable';
+                            failed = { message: frame.data.message || t('clientChat.error.generic'), unavailable };
+                        }
+                    }
+                    if (done) break;
+                }
+                if (!finished) failed = { message: t('clientChat.error.interrupted'), unavailable: false };
+            }
+        } catch {
+            if (controller.signal.aborted) {
+                setMessages(answer || drafts.length ? [...sent, current()] : history);
+                return;
+            }
+            failed = { message: t('clientChat.error.generic'), unavailable: false };
+        } finally {
+            if (abortRef.current === controller) abortRef.current = null;
+            setBusy(false);
+            setStatus(null);
+        }
+        if (failed) {
+            const kept = answer || drafts.length > 0;
+            setMessages(kept ? [...sent, current()] : history);
+            setFailure({ ...failed, question: kept ? '' : text });
+        }
+    }, [base, busy, locale, messages, t]);
+
+    const updateDraft = useCallback((id: string, change: Partial<ClientDraftCard>) => {
+        setMessages((list) => list.map((message) => (message.drafts?.some((d) => d.id === id)
+            ? { ...message, drafts: message.drafts.map((d) => (d.id === id ? { ...d, ...change } : d)) }
+            : message)));
+    }, []);
+
+    const confirmDraft = useCallback(async (draft: ClientDraftCard) => {
+        updateDraft(draft.id, { status: 'confirming', error: null });
+        try {
+            let session = '';
+            try { session = getSessionId(); } catch { /* no funnel session */ }
+            const response = await fetch(`${base}/drafts/${draft.id}/confirm`, {
+                method: 'POST',
+                headers: session ? { [FUNNEL_SESSION_HEADER]: session } : {},
+            });
+            const json = (await response.json().catch(() => null)) as { booking_id?: string; error?: string; message?: string } | null;
+            if (response.ok && json?.booking_id) {
+                updateDraft(draft.id, { status: 'confirmed', bookingId: json.booking_id });
+                return;
+            }
+            const code = json?.error;
+            if (code === 'client_assistant_slot_taken') updateDraft(draft.id, { status: 'slot_taken' });
+            else if (code === 'client_assistant_draft_expired' || code === 'client_assistant_draft_not_found') updateDraft(draft.id, { status: 'expired' });
+            else if (code === 'client_assistant_draft_cancelled') updateDraft(draft.id, { status: 'cancelled' });
+            else updateDraft(draft.id, { status: 'error', error: json?.message || null });
+        } catch {
+            updateDraft(draft.id, { status: 'error', error: null });
+        }
+    }, [base, updateDraft]);
+
+    const changeDraft = useCallback(async (draft: ClientDraftCard) => {
+        updateDraft(draft.id, { status: 'cancelled' });
+        setInput(fill(t('clientChat.draft.askOther'), { summary: formatClientDraft(draft.summary, locale, t) }).slice(0, CLIENT_ASSISTANT_LIMITS.maxMessageChars));
+        try {
+            const response = await fetch(`${base}/drafts/${draft.id}/cancel`, { method: 'POST' });
+            const json = (await response.json().catch(() => null)) as { error?: string; details?: { booking_id?: string | null } } | null;
+            // Booked in another tab meanwhile: show it as booked.
+            if (json?.error === 'client_assistant_draft_confirmed') updateDraft(draft.id, { status: 'confirmed', bookingId: json.details?.booking_id ?? null });
+        } catch {
+            // The draft expires on its own in a few minutes.
+        }
+    }, [base, locale, t, updateDraft]);
+
+    if (!enabled) return null;
+
+    const signInHref = `/auth/sign-in?redirect=${encodeURIComponent(`/b/${slug}`)}`;
+    const onSubmit = (event: FormEvent) => {
+        event.preventDefault();
+        void send(input);
+    };
+
+    return (
+        <>
+            <div className="rounded-[var(--radius-card)] border border-[var(--border-subtle)] bg-[var(--surface-card)] p-4" data-testid="client-chat-entry">
+                <p className="type-label text-[var(--text-primary)]">{t('clientChat.entry.title')}</p>
+                <p className="kz-type-caption mt-1 text-[var(--text-muted)]">{t('clientChat.entry.text')}</p>
+                <div className="mt-3">
+                    {signedIn ? (
+                        <Button size="sm" variant="outline" onClick={() => setOpen(true)} data-testid="client-chat-open">{t('clientChat.entry.open')}</Button>
+                    ) : (
+                        <Link href={signInHref} className={buttonStyles({ variant: 'outline', size: 'sm' })} data-testid="client-chat-sign-in">
+                            {t('clientChat.entry.signIn')}
+                        </Link>
+                    )}
+                </div>
+            </div>
+            <Dialog
+                open={open}
+                onClose={() => { abortRef.current?.abort(); setOpen(false); }}
+                title={t('clientChat.title')}
+                description={t('clientChat.smallPrint')}
+                variant="sheet"
+                size="lg"
+                footer={(
+                    <form onSubmit={onSubmit} className="flex items-end gap-2">
+                        <textarea
+                            value={input}
+                            onChange={(event) => setInput(event.target.value.slice(0, CLIENT_ASSISTANT_LIMITS.maxMessageChars))}
+                            onKeyDown={(event) => {
+                                if (event.key === 'Enter' && !event.shiftKey) {
+                                    event.preventDefault();
+                                    void send(input);
+                                }
+                            }}
+                            rows={2}
+                            maxLength={CLIENT_ASSISTANT_LIMITS.maxMessageChars}
+                            placeholder={t('clientChat.input.placeholder')}
+                            aria-label={t('clientChat.input.label')}
+                            className="min-h-11 flex-1 resize-none rounded-[var(--radius-control)] border border-[var(--border-default,var(--border-subtle))] bg-[var(--surface-card)] px-3 py-2 text-[var(--text-primary)]"
+                            data-testid="client-chat-input"
+                        />
+                        {busy ? (
+                            <Button type="button" variant="outline" onClick={() => abortRef.current?.abort()} data-testid="client-chat-stop">{t('clientChat.stop')}</Button>
+                        ) : (
+                            <Button type="submit" disabled={!input.trim()} data-testid="client-chat-send">{t('clientChat.send')}</Button>
+                        )}
+                    </form>
+                )}
+            >
+                <div className="space-y-3" aria-live="polite" data-testid="client-chat-log">
+                    <p className="rounded-[var(--radius-card)] bg-[var(--surface-raised)] p-3 text-[var(--text-primary)]">{t('clientChat.greeting')}</p>
+                    {messages.length === 0 ? (
+                        <div className="flex flex-wrap gap-2">
+                            {CHIPS.map((key) => (
+                                <button
+                                    key={key}
+                                    type="button"
+                                    onClick={() => void send(t(key))}
+                                    className="kz-press rounded-full border border-[var(--border-subtle)] px-3 py-2 text-sm text-[var(--text-primary)] hover:bg-[var(--surface-raised)]"
+                                    data-testid="client-chat-chip"
+                                >
+                                    {t(key)}
+                                </button>
+                            ))}
+                        </div>
+                    ) : null}
+                    {messages.map((message, index) => (
+                        <div key={index} className={message.role === 'user' ? 'flex justify-end' : ''}>
+                            <div className={message.role === 'user'
+                                ? 'max-w-[85%] rounded-[var(--radius-card)] bg-[var(--accent-soft,var(--surface-raised))] px-3 py-2 text-[var(--text-primary)]'
+                                : 'max-w-full text-[var(--text-primary)]'}
+                            >
+                                <span className="sr-only">{message.role === 'user' ? t('clientChat.you') : t('clientChat.salon')}: </span>
+                                {message.content ? <p className="whitespace-pre-wrap">{message.content}</p> : null}
+                                {message.drafts?.map((draft) => (
+                                    <DraftCard
+                                        key={draft.id}
+                                        draft={draft}
+                                        locale={locale}
+                                        t={t}
+                                        onConfirm={() => void confirmDraft(draft)}
+                                        onChange={() => void changeDraft(draft)}
+                                    />
+                                ))}
+                            </div>
+                        </div>
+                    ))}
+                    {status ? <p className="kz-type-caption text-[var(--text-muted)]" role="status" data-testid="client-chat-status">{status}</p> : null}
+                    {failure ? (
+                        <div className="space-y-2" role="alert" data-testid="client-chat-error">
+                            <p className="text-[var(--text-secondary)]">{failure.message}</p>
+                            {failure.unavailable ? (
+                                <Button size="sm" variant="outline" onClick={() => setOpen(false)} data-testid="client-chat-book-usual">{t('clientChat.bookUsual')}</Button>
+                            ) : failure.question ? (
+                                <Button size="sm" variant="outline" onClick={() => void send(failure.question)} data-testid="client-chat-retry">{t('clientChat.retry')}</Button>
+                            ) : null}
+                        </div>
+                    ) : null}
+                    <div ref={endRef} />
+                </div>
+            </Dialog>
+        </>
+    );
+}

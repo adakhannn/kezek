@@ -660,6 +660,87 @@ end;
 $function$
 ;
 
+-- signature: private.client_assistant_manager_guard(uuid,uuid)
+CREATE OR REPLACE FUNCTION private.client_assistant_manager_guard(p_biz uuid, p_actor uuid)
+ RETURNS void
+ LANGUAGE plpgsql
+ STABLE SECURITY DEFINER
+ SET search_path TO 'pg_catalog', 'public'
+AS $function$
+begin
+    perform private.client_assistant_service_guard();
+    if p_biz is null or p_actor is null or not (
+           exists (select 1 from public.businesses b where b.id = p_biz and b.owner_id = p_actor)
+        or exists (select 1 from public.user_roles ur join public.roles r on r.id = ur.role_id
+                    where ur.user_id = p_actor and ur.biz_id = p_biz and r.key = 'owner')
+        or coalesce(public.finance_is_platform_admin(p_actor), false)) then
+        raise exception using errcode = '42501', message = 'CLIENT_ASSISTANT_FORBIDDEN';
+    end if;
+end;
+$function$
+;
+
+-- signature: private.client_assistant_quota_state(uuid)
+CREATE OR REPLACE FUNCTION private.client_assistant_quota_state(p_biz uuid)
+ RETURNS TABLE(enabled boolean, plan_code text, status text, quota integer, used integer, month_start timestamp with time zone, resets_at timestamp with time zone, cost_cap bigint, spent bigint)
+ LANGUAGE plpgsql
+ STABLE SECURITY DEFINER
+ SET search_path TO 'pg_catalog', 'public'
+AS $function$
+declare
+    v_tz text := private.billing_tz(p_biz);
+    v_local_month timestamp := date_trunc('month', now() at time zone v_tz);
+    v_eff record;
+    v_quota integer;
+    v_cap bigint;
+begin
+    select coalesce(b.client_assistant_enabled, false) into enabled from public.businesses b where b.id = p_biz;
+    enabled := coalesce(enabled, false);
+    select e.launched, e.plan_code, e.status into v_eff from private.business_effective_plan(p_biz) e;
+    if not coalesce(v_eff.launched, false) then
+        select s.client_assistant_prelaunch_quota, s.client_assistant_prelaunch_cost_cap_micro_usd into v_quota, v_cap
+          from public.billing_settings s where s.id;
+    else
+        select p.client_assistant_monthly_quota, p.client_assistant_monthly_cost_cap_micro_usd into v_quota, v_cap
+          from public.billing_plans p where p.code = v_eff.plan_code;
+        if v_eff.status = 'trialing' then
+            select least(v_quota, s.client_assistant_trial_quota), least(v_cap, s.client_assistant_trial_cost_cap_micro_usd)
+              into v_quota, v_cap
+              from public.billing_settings s where s.id;
+        end if;
+    end if;
+    plan_code := case when coalesce(v_eff.launched, false) then v_eff.plan_code end;
+    status := case when coalesce(v_eff.launched, false) then v_eff.status end;
+    quota := coalesce(v_quota, 0);
+    cost_cap := coalesce(v_cap, 0);
+    month_start := v_local_month at time zone v_tz;
+    resets_at := (v_local_month + interval '1 month') at time zone v_tz;
+    select count(*)::integer into used
+      from public.client_assistant_usage u
+     where u.biz_id = p_biz and u.created_at >= month_start and u.status in ('reserved', 'answered');
+    select coalesce(sum(u.cost_micro_usd), 0)::bigint into spent
+      from public.client_assistant_usage u
+     where u.biz_id = p_biz and u.created_at >= month_start and u.status in ('answered', 'failed');
+    return next;
+end;
+$function$
+;
+
+-- signature: private.client_assistant_service_guard()
+CREATE OR REPLACE FUNCTION private.client_assistant_service_guard()
+ RETURNS void
+ LANGUAGE plpgsql
+ STABLE
+ SET search_path TO 'pg_catalog'
+AS $function$
+begin
+    if coalesce(nullif(current_setting('role', true), 'none'), session_user) not in ('service_role', 'postgres', 'supabase_admin') then
+        raise exception using errcode = '42501', message = 'CLIENT_ASSISTANT_FORBIDDEN';
+    end if;
+end;
+$function$
+;
+
 -- signature: private.client_card_access(uuid,text,boolean)
 CREATE OR REPLACE FUNCTION private.client_card_access(p_biz_id uuid, p_key text, p_manager_only boolean, OUT o_role text, OUT o_staff_ids uuid[], OUT o_account uuid, OUT o_phone text, OUT o_canonical text, OUT o_ids uuid[], OUT o_rows uuid[], OUT o_phones text[])
  RETURNS record
@@ -9738,6 +9819,288 @@ CREATE OR REPLACE FUNCTION public.cleanup_telegram_profile_links()
  SET search_path TO ''
 AS $function$
     delete from public.telegram_profile_link_attempts where expires_at < now() - interval '1 day';
+$function$
+;
+
+-- signature: public.client_assistant_cancel_booking_draft(uuid,uuid,uuid)
+CREATE OR REPLACE FUNCTION public.client_assistant_cancel_booking_draft(p_id uuid, p_biz uuid, p_client uuid)
+ RETURNS jsonb
+ LANGUAGE plpgsql
+ SECURITY DEFINER
+ SET search_path TO 'pg_catalog', 'public'
+AS $function$
+declare
+    v_row public.assistant_booking_drafts;
+begin
+    perform private.client_assistant_service_guard();
+    if p_id is null or p_biz is null or p_client is null then
+        raise exception using errcode = '22023', message = 'CLIENT_ASSISTANT_ARGUMENT_INVALID';
+    end if;
+    select * into v_row from public.assistant_booking_drafts
+     where id = p_id and biz_id = p_biz and actor_id = p_client and kind = 'client'
+       for update;
+    if not found then
+        return jsonb_build_object('outcome', 'not_found');
+    end if;
+    if v_row.status = 'confirmed' then
+        return jsonb_build_object('outcome', 'confirmed', 'booking_id', v_row.booking_id);
+    end if;
+    if v_row.status = 'confirming' then
+        return jsonb_build_object('outcome', 'busy');
+    end if;
+    if v_row.status in ('cancelled', 'expired') then
+        return jsonb_build_object('outcome', v_row.status);
+    end if;
+    update public.assistant_booking_drafts set status = 'cancelled', finished_at = now() where id = v_row.id;
+    return jsonb_build_object('outcome', 'cancelled');
+end;
+$function$
+;
+
+-- signature: public.client_assistant_claim_booking_draft(uuid,uuid,uuid)
+CREATE OR REPLACE FUNCTION public.client_assistant_claim_booking_draft(p_id uuid, p_biz uuid, p_client uuid)
+ RETURNS jsonb
+ LANGUAGE plpgsql
+ SECURITY DEFINER
+ SET search_path TO 'pg_catalog', 'public'
+AS $function$
+declare
+    v_row public.assistant_booking_drafts;
+begin
+    perform private.client_assistant_service_guard();
+    if p_id is null or p_biz is null or p_client is null then
+        raise exception using errcode = '22023', message = 'CLIENT_ASSISTANT_ARGUMENT_INVALID';
+    end if;
+    select * into v_row from public.assistant_booking_drafts
+     where id = p_id and biz_id = p_biz and actor_id = p_client and kind = 'client'
+       for update;
+    if not found then
+        return jsonb_build_object('outcome', 'not_found');
+    end if;
+    if v_row.status = 'confirmed' then
+        return jsonb_build_object('outcome', 'confirmed', 'booking_id', v_row.booking_id);
+    end if;
+    if v_row.status = 'cancelled' then
+        return jsonb_build_object('outcome', 'cancelled');
+    end if;
+    if v_row.status = 'confirming' then
+        if v_row.claimed_at > now() - interval '60 seconds' then
+            return jsonb_build_object('outcome', 'busy');
+        end if;
+        -- Too late for a retry: the booking receipt settles it (the booking made, or expired), as for owner drafts.
+        -- The client's confirm books with p_actor_id = the client, so the receipt's internal caller hash matches.
+        if now() > v_row.expires_at + interval '10 minutes' then
+            return private.assistant_draft_settle_stale(v_row.id);
+        end if;
+        -- A confirm that died with an unknown outcome: the same idempotent request again.
+        update public.assistant_booking_drafts set claimed_at = now() where id = v_row.id;
+        return jsonb_build_object('outcome', 'claimed', 'payload', v_row.payload, 'retry', true);
+    end if;
+    if v_row.status = 'expired' or v_row.expires_at <= now() then
+        update public.assistant_booking_drafts
+           set status = 'expired', finished_at = coalesce(finished_at, now())
+         where id = v_row.id;
+        return jsonb_build_object('outcome', 'expired');
+    end if;
+    update public.assistant_booking_drafts set status = 'confirming', claimed_at = now() where id = v_row.id;
+    return jsonb_build_object('outcome', 'claimed', 'payload', v_row.payload, 'retry', false);
+end;
+$function$
+;
+
+-- signature: public.client_assistant_create_booking_draft(uuid,uuid,jsonb,jsonb)
+CREATE OR REPLACE FUNCTION public.client_assistant_create_booking_draft(p_biz uuid, p_client uuid, p_payload jsonb, p_summary jsonb)
+ RETURNS jsonb
+ LANGUAGE plpgsql
+ SECURITY DEFINER
+ SET search_path TO 'pg_catalog', 'public'
+AS $function$
+declare
+    v_row public.assistant_booking_drafts;
+begin
+    perform private.client_assistant_service_guard();
+    if p_biz is null or p_client is null
+       or p_payload is null or jsonb_typeof(p_payload) <> 'object' or octet_length(p_payload::text) > 8192
+       or p_summary is null or jsonb_typeof(p_summary) <> 'object' or octet_length(p_summary::text) > 8192 then
+        raise exception using errcode = '22023', message = 'CLIENT_ASSISTANT_ARGUMENT_INVALID';
+    end if;
+    if not exists (select 1 from public.businesses b where b.id = p_biz and b.client_assistant_enabled) then
+        raise exception using errcode = '55000', message = 'CLIENT_ASSISTANT_DISABLED';
+    end if;
+    -- Lazy sweep of this client's drafts in this business.
+    update public.assistant_booking_drafts
+       set status = 'expired', finished_at = now(), contact = null
+     where biz_id = p_biz and actor_id = p_client and kind = 'client' and status = 'proposed' and expires_at <= now();
+    delete from public.assistant_booking_drafts
+     where biz_id = p_biz and actor_id = p_client and kind = 'client'
+       and status in ('confirmed', 'cancelled', 'expired') and created_at < now() - interval '30 days';
+
+    insert into public.assistant_booking_drafts (biz_id, actor_id, payload, summary, kind)
+    values (p_biz, p_client, p_payload, p_summary, 'client')
+    returning * into v_row;
+    return jsonb_build_object('id', v_row.id, 'expires_at', v_row.expires_at);
+end;
+$function$
+;
+
+-- signature: public.client_assistant_finish_booking_draft(uuid,uuid,uuid,uuid)
+CREATE OR REPLACE FUNCTION public.client_assistant_finish_booking_draft(p_id uuid, p_biz uuid, p_client uuid, p_booking_id uuid)
+ RETURNS jsonb
+ LANGUAGE plpgsql
+ SECURITY DEFINER
+ SET search_path TO 'pg_catalog', 'public'
+AS $function$
+declare
+    v_count integer;
+begin
+    perform private.client_assistant_service_guard();
+    if p_id is null or p_biz is null or p_client is null then
+        raise exception using errcode = '22023', message = 'CLIENT_ASSISTANT_ARGUMENT_INVALID';
+    end if;
+    if p_booking_id is not null then
+        update public.assistant_booking_drafts
+           set status = 'confirmed', booking_id = p_booking_id, finished_at = now()
+         where id = p_id and biz_id = p_biz and actor_id = p_client and kind = 'client' and status = 'confirming';
+    else
+        update public.assistant_booking_drafts
+           set status = 'proposed', claimed_at = null
+         where id = p_id and biz_id = p_biz and actor_id = p_client and kind = 'client' and status = 'confirming';
+    end if;
+    get diagnostics v_count = row_count;
+    return jsonb_build_object('outcome', case when v_count = 1 then (case when p_booking_id is null then 'released' else 'confirmed' end)
+                                              else 'not_claimed' end);
+end;
+$function$
+;
+
+-- signature: public.client_assistant_reserve_message(uuid,uuid)
+CREATE OR REPLACE FUNCTION public.client_assistant_reserve_message(p_biz uuid, p_client uuid)
+ RETURNS jsonb
+ LANGUAGE plpgsql
+ SECURITY DEFINER
+ SET search_path TO 'pg_catalog', 'public'
+AS $function$
+declare
+    v_state record;
+    v_id uuid;
+    v_reason text;
+begin
+    perform private.client_assistant_service_guard();
+    if p_biz is null or p_client is null or not exists (select 1 from auth.users u where u.id = p_client) then
+        raise exception using errcode = '22023', message = 'CLIENT_ASSISTANT_ARGUMENT_INVALID';
+    end if;
+    perform pg_advisory_xact_lock(hashtextextended('client_assistant_quota:' || p_biz::text, 0));
+
+    update public.client_assistant_usage u
+       set status = 'failed', settled_at = now(), error_code = 'stale_reservation'
+     where u.biz_id = p_biz and u.status = 'reserved' and u.created_at < now() - interval '10 minutes';
+
+    select * into v_state from private.client_assistant_quota_state(p_biz);
+    v_reason := case when not v_state.enabled then 'disabled'
+                     when v_state.used >= v_state.quota then 'quota'
+                     when v_state.spent >= v_state.cost_cap then 'cost_cap' end;
+    if v_reason is not null then
+        return jsonb_build_object('allowed', false, 'reason', v_reason);
+    end if;
+    insert into public.client_assistant_usage (biz_id, client_id) values (p_biz, p_client) returning id into v_id;
+    return jsonb_build_object('allowed', true, 'usage_id', v_id);
+end;
+$function$
+;
+
+-- signature: public.client_assistant_set_enabled(uuid,uuid,boolean)
+CREATE OR REPLACE FUNCTION public.client_assistant_set_enabled(p_biz uuid, p_actor uuid, p_enabled boolean)
+ RETURNS jsonb
+ LANGUAGE plpgsql
+ SECURITY DEFINER
+ SET search_path TO 'pg_catalog', 'public'
+AS $function$
+begin
+    perform private.client_assistant_manager_guard(p_biz, p_actor);
+    if p_enabled is null then
+        raise exception using errcode = '22023', message = 'CLIENT_ASSISTANT_ARGUMENT_INVALID';
+    end if;
+    update public.businesses set client_assistant_enabled = p_enabled where id = p_biz;
+    return public.client_assistant_settings(p_biz, p_actor);
+end;
+$function$
+;
+
+-- signature: public.client_assistant_settings(uuid,uuid)
+CREATE OR REPLACE FUNCTION public.client_assistant_settings(p_biz uuid, p_actor uuid)
+ RETURNS jsonb
+ LANGUAGE plpgsql
+ STABLE SECURITY DEFINER
+ SET search_path TO 'pg_catalog', 'public'
+AS $function$
+declare
+    v_state record;
+begin
+    perform private.client_assistant_manager_guard(p_biz, p_actor);
+    select * into v_state from private.client_assistant_quota_state(p_biz);
+    return jsonb_build_object(
+        'enabled', v_state.enabled,
+        'available', v_state.enabled and v_state.used < v_state.quota and v_state.spent < v_state.cost_cap,
+        'used', least(v_state.used, v_state.quota),
+        'quota', v_state.quota,
+        'plan_code', v_state.plan_code,
+        'resets_at', v_state.resets_at,
+        'exhausted_reason', case when v_state.quota = 0 then 'not_in_plan'
+                                 when v_state.used >= v_state.quota then 'quota'
+                                 when v_state.spent >= v_state.cost_cap then 'cost_cap' end);
+end;
+$function$
+;
+
+-- signature: public.client_assistant_settle_message(uuid,uuid,text,integer,integer,integer,bigint,integer,text,text)
+CREATE OR REPLACE FUNCTION public.client_assistant_settle_message(p_usage_id uuid, p_biz uuid, p_status text, p_input_tokens integer DEFAULT 0, p_output_tokens integer DEFAULT 0, p_cache_read_tokens integer DEFAULT 0, p_cost_micro_usd bigint DEFAULT 0, p_tool_rounds integer DEFAULT 0, p_error_code text DEFAULT NULL::text, p_model text DEFAULT NULL::text)
+ RETURNS boolean
+ LANGUAGE plpgsql
+ SECURITY DEFINER
+ SET search_path TO 'pg_catalog', 'public'
+AS $function$
+declare
+    v_count integer;
+begin
+    perform private.client_assistant_service_guard();
+    if p_usage_id is null or p_biz is null or p_status is null or p_status not in ('answered', 'failed') then
+        raise exception using errcode = '22023', message = 'CLIENT_ASSISTANT_ARGUMENT_INVALID';
+    end if;
+    update public.client_assistant_usage u
+       set status = p_status,
+           settled_at = now(),
+           input_tokens = greatest(coalesce(p_input_tokens, 0), 0),
+           output_tokens = greatest(coalesce(p_output_tokens, 0), 0),
+           cache_read_tokens = greatest(coalesce(p_cache_read_tokens, 0), 0),
+           cost_micro_usd = greatest(coalesce(p_cost_micro_usd, 0), 0),
+           tool_rounds = least(greatest(coalesce(p_tool_rounds, 0), 0), 100),
+           error_code = case when p_error_code ~ '^[a-z0-9_]{1,60}$' then p_error_code end,
+           model = left(p_model, 100)
+     where u.id = p_usage_id and u.biz_id = p_biz and u.status = 'reserved';
+    get diagnostics v_count = row_count;
+    return v_count = 1;
+end;
+$function$
+;
+
+-- signature: public.client_assistant_status(uuid)
+CREATE OR REPLACE FUNCTION public.client_assistant_status(p_biz uuid)
+ RETURNS jsonb
+ LANGUAGE plpgsql
+ STABLE SECURITY DEFINER
+ SET search_path TO 'pg_catalog', 'public'
+AS $function$
+declare
+    v_state record;
+begin
+    perform private.client_assistant_service_guard();
+    if p_biz is null then
+        raise exception using errcode = '22023', message = 'CLIENT_ASSISTANT_ARGUMENT_INVALID';
+    end if;
+    select * into v_state from private.client_assistant_quota_state(p_biz);
+    return jsonb_build_object('enabled', v_state.enabled,
+                              'available', v_state.enabled and v_state.used < v_state.quota and v_state.spent < v_state.cost_cap);
+end;
 $function$
 ;
 

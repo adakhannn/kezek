@@ -5,6 +5,7 @@ import { BusinessContactSettingsForm } from './BusinessContactSettingsForm';
 import { BusinessCoverSettingsForm } from './BusinessCoverSettingsForm';
 import { BusinessProfileSettingsForm } from './BusinessProfileSettingsForm';
 import { BusinessTimeZoneSettingsForm } from './BusinessTimeZoneSettingsForm';
+import { ClientAssistantSettingsForm } from './ClientAssistantSettingsForm';
 import { RankingOptOutSettingsForm } from './RankingOptOutSettingsForm';
 import { ReturnReminderSettingsForm } from './ReturnReminderSettingsForm';
 import { ReviewRequestSettingsForm } from './ReviewRequestSettingsForm';
@@ -77,6 +78,7 @@ export default async function BusinessSettingsPage() {
             {/* Only with RETURN_REMINDERS_ENABLED on; reads its own route and still hides on a 503. */}
             {returnRemindersUiEnabled() ? <ReturnReminderSettingsForm /> : null}
             <WalkInQueueSettingsForm initial={walkInQueue} />
+            <ClientAssistantSettingsForm />
             <BusinessContactSettingsForm
                 initial={{
                     contact_phone: data?.contact_phone ?? '',

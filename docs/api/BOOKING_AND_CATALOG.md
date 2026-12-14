@@ -619,6 +619,57 @@ Browser сохраняет только request ID под хешем actor/actio
 
 Успех: `{"ok":true}`. Ошибки: `401 / auth`; отсутствующий/неверный телефон или ошибка Auth update — `400 / validation`; не удалось освободить прежний номер — `500 / internal`; `429`; невалидный JSON и прочие исключения проходят общий handler. Проверка реального процесса подтверждения номера и синхронизации Auth/profile остаётся отдельной runtime-задачей.
 
+## Запись в чате салона (ИИ-помощник v3)
+
+«Записаться в чате» на странице салона ([ASSISTANT §v3](../assistant/ASSISTANT.md#v3-записаться-в-чате-для-клиентов)): ИИ отвечает клиенту об услугах, ценах, мастерах и свободном времени этого салона и готовит черновик записи; запись создаёт только сам клиент кнопкой «Записаться». Салон всегда берётся из `slug` на сервере, клиент — из сессии (cookie сайта или Bearer-токен приложения); модель не передаёт ни id бизнеса, ни id клиента. Чат работает при включённом развёртывании (`ASSISTANT_ENABLED` + `ANTHROPIC_API_KEY`), включённом переключателе салона (`businesses.client_assistant_enabled`) и оставшихся сообщениях тарифа.
+
+### GET `/api/public/salons/[slug]/assistant`
+
+<!-- api-contract: GET /api/public/salons/[slug]/assistant -->
+
+| Поле | Значение |
+| --- | --- |
+| Доступ | Публичный; limiter `publicRead` |
+| Успех | 200 `{ ok: true, enabled, signed_in }`: `enabled` — показывать ли вход в чат (переключатель включён, сообщения и бюджет месяца не исчерпаны, салон одобрен); `signed_in` — есть ли сессия (гостю страница показывает «Войдите, чтобы записаться в чате») |
+| Ошибки | Нет: неизвестный slug, выключенное развёртывание, ошибка чтения — `enabled: false`, страница выглядит как без чата |
+
+### POST `/api/public/salons/[slug]/assistant/chat`
+
+<!-- api-contract: POST /api/public/salons/[slug]/assistant/chat -->
+
+| Поле | Значение |
+| --- | --- |
+| Доступ | Вошедший клиент (cookie или Bearer) → иначе 401 `auth`; салон по `slug` как на его странице (`readPublicBusinessPage`, анонимный клиент): нет — 404 `client_assistant_not_found`; не принимает записи — 503 `client_assistant_unavailable` |
+| Тело | `{ messages: [{ role: 'user' \| 'assistant', content }], locale?: 'ru' \| 'ky' \| 'en' }`; последнее — сообщение клиента, не длиннее 500 символов (иначе 400 `validation`, `details.max`); из истории берутся последние 12 сообщений по 1500 символов |
+| Лимиты | На клиента во всех салонах: 5 сообщений в минуту и 20 за скользящие сутки (Redis, атомарно) → 429 `client_assistant_rate_limited`, `details.retryAfter`; limiter недоступен → 503 |
+| Квота | `client_assistant_reserve_message` до вызова модели: выключено, нет сообщений тарифа или исчерпан бюджет — одинаковый 503 `client_assistant_unavailable` («Чат временно недоступен, запишитесь обычным способом») без слов о тарифе; после ответа — `client_assistant_settle_message` один раз |
+| Успех | 200 `text/event-stream`: `delta {text}`, `tool {name}`, `draft {draft_id, expires_at, summary}`, `done {}` (без счётчиков), `error {code, message}` (`client_assistant_failed`, `client_assistant_interrupted`, `client_assistant_unavailable`) |
+| Данные | Только публичное (услуги, мастера, филиалы, часы, контакты страницы салона; свободное время — `get_free_slots_page_v1` от имени клиента; мастера, скрытые из онлайн-записи, не предлагаются) и свои будущие записи клиента в этом салоне (`client_id` = клиент, RLS) |
+
+### POST `/api/public/salons/[slug]/assistant/drafts/[id]/confirm`
+
+<!-- api-contract: POST /api/public/salons/[slug]/assistant/drafts/[id]/confirm -->
+
+| Поле | Значение |
+| --- | --- |
+| Доступ | Вошедший клиент; черновик только свой и этого салона (`client_assistant_claim_booking_draft`), иначе 404 `client_assistant_draft_not_found`; салон выключил чат — 503 `client_assistant_unavailable` |
+| Лимиты | 20 нажатий в минуту на клиента (общий с cancel) → 429 `rate_limit`; квоту сообщений не тратит |
+| Запись | Та же серверная команда, что `POST /api/quick-hold` вошедшего клиента (`createSignedInQuickHold` → `create_confirmed_booking`, актор — клиент, ключ идемпотентности = id черновика): горизонт 60 дней, лимиты, уведомления, `created_via = 'online'`, серверный `booking_success` воронки с заголовком `X-Funnel-Session` этого запроса. Второй вставки записи нет |
+| Успех | 200 `{ ok: true, booking_id, already_confirmed }`; повтор — тот же `booking_id` |
+| Ошибки | 401; 404; 409 `client_assistant_draft_busy` / `client_assistant_draft_cancelled` / `client_assistant_slot_taken` (время заняли — черновик снова можно изменить); 410 `client_assistant_draft_expired`; прочие отказы команды записи — её ответ как есть; 503 — исход неизвестен, черновик остаётся захваченным (повтор через 60 с — тот же идемпотентный запрос; после `expires_at` + 10 минут решает квитанция команды записи) |
+
+### POST `/api/public/salons/[slug]/assistant/drafts/[id]/cancel`
+
+<!-- api-contract: POST /api/public/salons/[slug]/assistant/drafts/[id]/cancel -->
+
+| Поле | Значение |
+| --- | --- |
+| Доступ и лимиты | Как у confirm; тела нет |
+| Успех | 200 `{ ok: true, status }`: `cancelled` или `expired` |
+| Ошибки | 401; 404 `client_assistant_draft_not_found`; 409 `client_assistant_draft_confirmed` с `details.booking_id`, 409 `client_assistant_draft_busy`; 429; 503 |
+
+Источники: [routes](../../apps/web/src/app/api/public/salons), [HTTP](../../apps/web/src/lib/assistant/clientAssistantHttpService.ts), [tools](../../apps/web/src/lib/assistant/clientAssistantTools.ts), [drafts](../../apps/web/src/lib/assistant/clientAssistantDraftService.ts), [SQL](../../supabase/migrations/20261231100000_client_assistant.sql), [изолированный тест](../../scripts/test-client-assistant-isolated.cjs).
+
 ## Границы этого справочника
 
 Поля и побочные эффекты выше описывают наблюдаемый исходный код, включая его неоднородность. Документ не исправляет атомарность операций, полноту валидации, обработку ошибок, политику удаления истории или правдивость `confirmed` в guest flow. Изменение этих контрактов требует отдельной продуктовой задачи и проверки; текущий статус и уже зарегистрированные риски находятся в [PROJECT_STATUS](../PROJECT_STATUS.md) и [ENGINEERING_FINDINGS](../ENGINEERING_FINDINGS.md).

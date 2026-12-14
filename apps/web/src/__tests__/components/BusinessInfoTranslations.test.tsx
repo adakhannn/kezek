@@ -69,6 +69,8 @@ beforeEach(() => {
     answer = { mask: '00110000', freeCount: 3, nearest: null };
     (useServiceStaff as jest.Mock).mockReturnValue({ data: links });
     global.fetch = jest.fn((url: string) => {
+        // The booking chat status check (AI v3) is not part of the availability flow under test.
+        if (url.includes('/assistant')) return Promise.resolve({ ok: true, json: async () => ({ ok: true, enabled: false }) });
         requests.push(url);
         return Promise.resolve(availabilityBody(url));
     }) as never;
@@ -178,8 +180,9 @@ describe('salon page (direction C §5.2)', () => {
         expect(await screen.findByTestId('availability-text')).toHaveProperty('textContent', 'Свободно 10:00–11:00');
         expect(screen.getByTestId('availability-panel-scope').textContent).toBe('все мастера');
         expect(screen.getByTestId('panel-pick-hint').textContent).toBe('Выберите услуги — покажем точное время');
-        expect(requests[0]).toBe(`/api/public/availability?slug=fixture-business&day=${homeToday()}&branch=branch-1`);
-        expect((global.fetch as jest.Mock).mock.calls[0][1]).toMatchObject({ credentials: 'omit' });
+        const availabilityUrl = `/api/public/availability?slug=fixture-business&day=${homeToday()}&branch=branch-1`;
+        expect(requests.find((url) => url.startsWith('/api/public/availability'))).toBe(availabilityUrl);
+        expect((global.fetch as jest.Mock).mock.calls.find(([url]) => url === availabilityUrl)?.[1]).toMatchObject({ credentials: 'omit' });
         fireEvent.click(rowOf('Fixture RU'));
         expect(screen.getByTestId('availability-panel-scope').textContent).toBe('для выбранных услуг');
         expect(screen.queryByTestId('panel-pick-hint')).toBeNull();

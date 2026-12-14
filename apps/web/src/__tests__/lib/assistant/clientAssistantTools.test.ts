@@ -1,0 +1,170 @@
+/**
+ * The tools of the client booking chat (docs/assistant/ASSISTANT.md §v3): only the salon page's public data and the
+ * client's own bookings; ids from another salon, hidden masters and non-public services are refused; drafts always
+ * belong to the signed-in client of this salon.
+ */
+import { CLIENT_ASSISTANT_TOOLS, executeClientTool, type ClientToolContext } from '@/lib/assistant/clientAssistantTools';
+
+jest.mock('@/lib/log', () => ({ logError: jest.fn(), logWarn: jest.fn(), logDebug: jest.fn() }));
+
+const BIZ = '00000000-0000-4000-8000-00000000b122';
+const BRANCH = '00000000-0000-4000-8000-0000000000b1';
+const BRANCH2 = '00000000-0000-4000-8000-0000000000b2';
+const SERVICE = '00000000-0000-4000-8000-0000000000c1';
+const SERVICE2 = '00000000-0000-4000-8000-0000000000c2';
+const OTHER_SERVICE = '00000000-0000-4000-8000-0000000000c9';
+const STAFF = '00000000-0000-4000-8000-0000000000d1';
+const HIDDEN_STAFF = '00000000-0000-4000-8000-0000000000d9';
+const CLIENT = '00000000-0000-4000-8000-0000000000e1';
+const DRAFT = '00000000-0000-4000-8000-0000000000f1';
+
+type Log = Array<[string, unknown[]]>;
+function query(rows: unknown[], log: Log) {
+    const q: Record<string, unknown> = {};
+    for (const method of ['select', 'eq', 'in', 'gte', 'order', 'limit']) q[method] = (...args: unknown[]) => { log.push([method, args]); return q; };
+    q.then = (resolve: (value: unknown) => unknown) => resolve({ data: rows, error: null });
+    return q;
+}
+
+const NOW = Date.parse('2026-12-14T06:00:00Z');
+const START = '2026-12-16T06:00:00Z';
+
+function context(overrides: Partial<ClientToolContext> = {}) {
+    const dbLog: Log = [];
+    const anonLog: Log = [];
+    const drafts: unknown[] = [];
+    const tables: Record<string, unknown[]> = {
+        service_staff: [{ service_id: SERVICE, staff_id: STAFF }],
+        services: [{ id: SERVICE, name_ru: 'Стрижка', name_ky: null, name_en: null, duration_min: 60, price_from: 800, price_to: 800, branch_id: BRANCH }],
+        staff: [{ id: STAFF, full_name: 'Азамат' }, { id: HIDDEN_STAFF, full_name: 'Скрытый' }],
+        bookings: [{ id: 'bk-1', start_at: START, end_at: '2026-12-16T07:00:00Z', status: 'hold', service: { name_ru: 'Стрижка', name_ky: null, name_en: null }, booking_services: [], staff: { full_name: 'Азамат' }, branch: { name: 'Центр' } }],
+    };
+    const db = {
+        rpc: jest.fn(async () => ({
+            data: { slots: [{ staff_id: STAFF, branch_id: BRANCH, start_at: START, end_at: '2026-12-16T07:00:00Z' }, { staff_id: HIDDEN_STAFF, branch_id: BRANCH, start_at: START, end_at: '2026-12-16T07:00:00Z' }], next_cursor: null },
+            error: null,
+        })),
+        from: (table: string) => { dbLog.push(['from', [table]]); return query(tables[table] ?? [], dbLog); },
+    };
+    const anon = {
+        rpc: jest.fn(),
+        from: (table: string) => { anonLog.push(['from', [table]]); return query(tables[table] ?? [], anonLog); },
+    };
+    const admin = { rpc: jest.fn(async () => ({ data: { id: DRAFT, expires_at: '2026-12-14T06:15:00Z' }, error: null })) };
+    const ctx: ClientToolContext = {
+        salon: {
+            biz: { id: BIZ, slug: 'test-2', name: 'Тестовый бизнес 2', tz: 'Asia/Bishkek' } as ClientToolContext['salon']['biz'],
+            branches: [{ id: BRANCH, name: 'Центр', address: 'ул. 1' }, { id: BRANCH2, name: 'Юг', address: 'ул. 2' }] as ClientToolContext['salon']['branches'],
+            services: [
+                { id: SERVICE, name_ru: 'Стрижка', name_ky: 'Чач кыркуу', name_en: 'Haircut', duration_min: 60, price_from: 800, price_to: 800, branch_id: BRANCH },
+                { id: SERVICE2, name_ru: 'Укладка', name_ky: null, name_en: null, duration_min: 30, price_from: 500, price_to: 700, branch_id: BRANCH2 },
+            ] as ClientToolContext['salon']['services'],
+            staff: [{ id: STAFF, full_name: 'Азамат', branch_id: BRANCH }] as ClientToolContext['salon']['staff'],
+        },
+        branchHours: {},
+        anon: anon as unknown as ClientToolContext['anon'],
+        db: db as unknown as ClientToolContext['db'],
+        admin: admin as unknown as ClientToolContext['admin'],
+        userId: CLIENT,
+        locale: 'ru',
+        today: '2026-12-14',
+        tz: 'Asia/Bishkek',
+        drafts: { count: 0 },
+        onDraft: (draft) => drafts.push(draft),
+        now: () => NOW,
+        ...overrides,
+    };
+    return { ctx, db, anon, admin, dbLog, anonLog, drafts };
+}
+
+const parse = (result: { content: string }) => JSON.parse(result.content);
+
+describe('client chat tools', () => {
+    test('no tool takes a business, salon or client id', () => {
+        const props = CLIENT_ASSISTANT_TOOLS.flatMap((tool) => Object.keys((tool.input_schema as { properties: object }).properties));
+        expect(props).not.toEqual(expect.arrayContaining(['biz_id']));
+        expect(props.filter((name) => /biz|business|client|user/.test(name))).toEqual([]);
+        for (const tool of CLIENT_ASSISTANT_TOOLS) expect(tool.input_schema).toMatchObject({ additionalProperties: false });
+    });
+
+    test('extra keys (biz_id) are refused before anything is read', async () => {
+        const { ctx, anonLog } = context();
+        const result = await executeClientTool(ctx, 'list_services', { biz_id: 'other' });
+        expect(result.isError).toBe(true);
+        expect(parse(result).error).toBe('invalid_input');
+        expect(anonLog).toEqual([]);
+    });
+
+    test('list_services: the salon page snapshot, localized, with the masters who perform them', async () => {
+        const { ctx, anonLog } = context({ locale: 'ky' });
+        const value = parse(await executeClientTool(ctx, 'list_services', {}));
+        expect(value.services.map((s: { id: string }) => s.id)).toEqual([SERVICE, SERVICE2]);
+        expect(value.services[0]).toMatchObject({ name: 'Чач кыркуу', price_from: 800, masters: ['Азамат'] });
+        // service_staff read with the anonymous client, only for the masters the page shows.
+        expect(anonLog).toEqual(expect.arrayContaining([['from', ['service_staff']], ['in', ['staff_id', [STAFF]]]]));
+    });
+
+    test('list_services of an unknown branch is refused', async () => {
+        const { ctx } = context();
+        expect(parse(await executeClientTool(ctx, 'list_services', { branch_id: OTHER_SERVICE })).error).toBe('branch_invalid');
+    });
+
+    test('find_free_slots: services of another salon are refused; masters hidden from the page are dropped', async () => {
+        const { ctx, db } = context();
+        const refused = await executeClientTool(ctx, 'find_free_slots', { service_ids: [OTHER_SERVICE], date_from: '2026-12-16', date_to: '2026-12-16' });
+        expect(parse(refused).error).toBe('services_invalid');
+        expect(db.rpc).not.toHaveBeenCalled();
+        const found = parse(await executeClientTool(ctx, 'find_free_slots', { service_ids: [SERVICE], date_from: '2026-12-16', date_to: '2026-12-16' }));
+        expect(found.slots).toHaveLength(1);
+        expect(found.slots[0].staff.map((s: { id: string }) => s.id)).toEqual([STAFF]);
+        expect(db.rpc).toHaveBeenCalledWith('get_free_slots_page_v1', expect.objectContaining({ p_biz_id: BIZ, p_branch_id: BRANCH }));
+    });
+
+    test('find_free_slots beyond the 60-day horizon is refused', async () => {
+        const { ctx } = context();
+        expect(parse(await executeClientTool(ctx, 'find_free_slots', { service_ids: [SERVICE], date_from: '2027-03-01', date_to: '2027-03-02' })).error).toBe('range_invalid');
+    });
+
+    test('my_bookings: the client\'s own upcoming bookings in this salon only', async () => {
+        const { ctx, dbLog } = context();
+        const value = parse(await executeClientTool(ctx, 'my_bookings', {}));
+        expect(dbLog).toEqual(expect.arrayContaining([
+            ['from', ['bookings']], ['eq', ['biz_id', BIZ]], ['eq', ['client_id', CLIENT]], ['in', ['status', ['hold', 'confirmed']]],
+        ]));
+        expect(value.bookings[0]).toMatchObject({ status: 'pending', time: '12:00–13:00', link: '/booking/bk-1', master: 'Азамат' });
+        expect(JSON.stringify(value)).not.toMatch(/phone|client_id/);
+    });
+
+    test('propose_booking: a draft for the signed-in client of this salon', async () => {
+        const { ctx, admin, drafts } = context();
+        const value = parse(await executeClientTool(ctx, 'propose_booking', { service_ids: [SERVICE], staff_id: STAFF, branch_id: BRANCH, start_at: START }));
+        expect(value).toMatchObject({ draft_id: DRAFT, status: 'proposed' });
+        expect(admin.rpc).toHaveBeenCalledWith('client_assistant_create_booking_draft', expect.objectContaining({
+            p_biz: BIZ,
+            p_client: CLIENT,
+            p_payload: { v: 1, kind: 'client', branch_id: BRANCH, staff_id: STAFF, start_at: START, end_at: '2026-12-16T07:00:00Z', services: [{ service_id: SERVICE, duration_min: 60 }] },
+        }));
+        expect(drafts).toHaveLength(1);
+        expect(drafts[0]).toMatchObject({ summary: { multi_branch: true, staff_name: 'Азамат', price_from: 800, currency: 'som' } });
+    });
+
+    test('propose_booking refuses a hidden master, another salon\'s service, a taken time and a 4th draft', async () => {
+        const { ctx, admin } = context();
+        expect(parse(await executeClientTool(ctx, 'propose_booking', { service_ids: [SERVICE], staff_id: HIDDEN_STAFF, branch_id: BRANCH, start_at: START })).error).toBe('staff_invalid');
+        expect(parse(await executeClientTool(ctx, 'propose_booking', { service_ids: [OTHER_SERVICE], branch_id: BRANCH, start_at: START })).error).toBe('services_invalid');
+        expect(parse(await executeClientTool(ctx, 'propose_booking', { service_ids: [SERVICE], staff_id: STAFF, branch_id: BRANCH, start_at: '2026-12-16T09:00:00Z' })).error).toBe('slot_unavailable');
+        expect(parse(await executeClientTool(ctx, 'propose_booking', { service_ids: [SERVICE], branch_id: BRANCH, start_at: '2026-12-14T06:10:00Z' })).error).toBe('slot_unavailable');
+        expect(admin.rpc).not.toHaveBeenCalled();
+        ctx.drafts.count = 3;
+        expect(parse(await executeClientTool(ctx, 'propose_booking', { service_ids: [SERVICE], branch_id: BRANCH, start_at: START })).error).toBe('too_many_drafts');
+    });
+
+    test('a draft the salon cannot take (turned off meanwhile) is a tool error, nothing streamed', async () => {
+        const { ctx, admin, drafts } = context();
+        admin.rpc.mockResolvedValueOnce({ data: null, error: { code: '55000', message: 'CLIENT_ASSISTANT_DISABLED' } } as never);
+        const result = await executeClientTool(ctx, 'propose_booking', { service_ids: [SERVICE], branch_id: BRANCH, start_at: START });
+        expect(parse(result).error).toBe('draft_failed');
+        expect(drafts).toHaveLength(0);
+        expect(ctx.drafts.count).toBe(0);
+    });
+});

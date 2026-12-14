@@ -2,11 +2,11 @@
 
 Статус: автоматически построенная карта исходников. Генератор читает TypeScript AST и локальные re-export; приложение и handlers не выполняются.
 
-В текущем дереве: **331 route-файлов, 398 явных METHOD/path**. Автоматические HEAD/OPTIONS framework не добавляются; middleware, rewrites и доступность deployment этой картой не проверяются.
+В текущем дереве: **336 route-файлов, 404 явных METHOD/path**. Автоматические HEAD/OPTIONS framework не добавляются; middleware, rewrites и доступность deployment этой картой не проверяются.
 
 Для каждой пары есть один api-contract marker в тематическом справочнике. Это контроль полноты навигации; факты контракта сверены чтением исходников, runtime NOT_RUN.
 
-Контрольная сумма 857 исходных файлов (routes и явно связанные из справочников TS/JS/SQL/config): `7d97dab4536329950a984625145148311675318aa7b34e588f55d52f8722498f`. Изменение этих файлов требует повторной сверки затронутого описания перед обновлением каталога. Транзитивные зависимости без прямой ссылки этим fingerprint не охвачены.
+Контрольная сумма 867 исходных файлов (routes и явно связанные из справочников TS/JS/SQL/config): `d53bb36626ba29fbd69a8e013ea3f63df618403fdef299697b4e736236c1e64c`. Изменение этих файлов требует повторной сверки затронутого описания перед обновлением каталога. Транзитивные зависимости без прямой ссылки этим fingerprint не охвачены.
 
 [Руководство API](../../API_DOCUMENTATION.md) объясняет границы контрактов. Колонка «Делегирование» содержит вызванные из route функции с префиксом run и re-export; это указатель чтения, не полный граф вызовов или доказательство авторизации.
 
@@ -178,6 +178,7 @@
 | `/api/dashboard/branches` | GET | [route](../../apps/web/src/app/api/dashboard/branches/route.ts) | [runBranchesOverviewHttp](../../apps/web/src/lib/dashboardCatalogReadHttpService.ts) | [справочник](BUSINESS_WORKFLOWS.md) |
 | `/api/dashboard/business-cover` | POST, DELETE | [route](../../apps/web/src/app/api/dashboard/business-cover/route.ts) | Внутри route; читать исходник | [справочник](BUSINESS_WORKFLOWS.md) |
 | `/api/dashboard/business-logo` | POST, DELETE | [route](../../apps/web/src/app/api/dashboard/business-logo/route.ts) | Внутри route; читать исходник | [справочник](BUSINESS_WORKFLOWS.md) |
+| `/api/dashboard/client-assistant` | GET, POST | [route](../../apps/web/src/app/api/dashboard/client-assistant/route.ts) | [runClientAssistantSettingsReadHttp, runClientAssistantSettingsWriteHttp](../../apps/web/src/lib/assistant/clientAssistantHttpService.ts) | [справочник](BUSINESS_WORKFLOWS.md) |
 | `/api/dashboard/clients/[clientId]/visit-packages` | POST | [route](../../apps/web/src/app/api/dashboard/clients/[clientId]/visit-packages/route.ts) | [runSellVisitPackageHttp](../../apps/web/src/lib/visitPackagesHttpService.ts) | [справочник](BUSINESS_WORKFLOWS.md) |
 | `/api/dashboard/clients/audit` | POST | [route](../../apps/web/src/app/api/dashboard/clients/audit/route.ts) | [runClientAuditHttp](../../apps/web/src/lib/clientCard/clientCardHttp.ts) | [справочник](BUSINESS_WORKFLOWS.md) |
 | `/api/dashboard/clients/card` | POST | [route](../../apps/web/src/app/api/dashboard/clients/card/route.ts) | [runBusinessClientCardHttp](../../apps/web/src/lib/clientCard/clientCardHttp.ts) | [справочник](BUSINESS_WORKFLOWS.md) |
@@ -274,6 +275,10 @@
 | `/api/public/availability/days` | GET | [route](../../apps/web/src/app/api/public/availability/days/route.ts) | [runPublicAvailabilityDaysHttp](../../apps/web/src/lib/publicAvailabilityHttp.ts) | [справочник](BOOKING_AND_CATALOG.md) |
 | `/api/public/availability` | GET | [route](../../apps/web/src/app/api/public/availability/route.ts) | [runPublicAvailabilityHttp](../../apps/web/src/lib/publicAvailabilityHttp.ts) | [справочник](BOOKING_AND_CATALOG.md) |
 | `/api/public/maps-config` | GET | [route](../../apps/web/src/app/api/public/maps-config/route.ts) | Внутри route; читать исходник | [справочник](CLIENT_AND_AUTH_FLOWS.md) |
+| `/api/public/salons/[slug]/assistant/chat` | POST | [route](../../apps/web/src/app/api/public/salons/[slug]/assistant/chat/route.ts) | [runClientAssistantChatHttp](../../apps/web/src/lib/assistant/clientAssistantHttpService.ts) | [справочник](BOOKING_AND_CATALOG.md) |
+| `/api/public/salons/[slug]/assistant/drafts/[id]/cancel` | POST | [route](../../apps/web/src/app/api/public/salons/[slug]/assistant/drafts/[id]/cancel/route.ts) | [runClientDraftCancelHttp](../../apps/web/src/lib/assistant/clientAssistantHttpService.ts) | [справочник](BOOKING_AND_CATALOG.md) |
+| `/api/public/salons/[slug]/assistant/drafts/[id]/confirm` | POST | [route](../../apps/web/src/app/api/public/salons/[slug]/assistant/drafts/[id]/confirm/route.ts) | [runClientDraftConfirmHttp](../../apps/web/src/lib/assistant/clientAssistantHttpService.ts) | [справочник](BOOKING_AND_CATALOG.md) |
+| `/api/public/salons/[slug]/assistant` | GET | [route](../../apps/web/src/app/api/public/salons/[slug]/assistant/route.ts) | [runClientAssistantStatusHttp](../../apps/web/src/lib/assistant/clientAssistantHttpService.ts) | [справочник](BOOKING_AND_CATALOG.md) |
 | `/api/public/specialties` | GET | [route](../../apps/web/src/app/api/public/specialties/route.ts) | [runPublicSpecialtiesHttp](../../apps/web/src/lib/publicAvailabilityHttp.ts) | [справочник](BOOKING_AND_CATALOG.md) |
 | `/api/public/work-locations` | GET | [route](../../apps/web/src/app/api/public/work-locations/route.ts) | Внутри route; читать исходник | [справочник](CLIENT_AND_AUTH_FLOWS.md) |
 | `/api/queue/[id]/leave` | POST | [route](../../apps/web/src/app/api/queue/[id]/leave/route.ts) | [runQueueLeaveHttp](../../apps/web/src/lib/walkInQueue/walkInQueueHttp.ts) | [справочник](CLIENT_AND_AUTH_FLOWS.md) |

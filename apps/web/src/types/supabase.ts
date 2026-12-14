@@ -354,6 +354,7 @@ export type Database = {
                     "expires_at": string;
                     "finished_at": string | null;
                     "id": string;
+                    "kind": string;
                     "payload": NonNullable<Json>;
                     "status": string;
                     "summary": NonNullable<Json>;
@@ -369,6 +370,7 @@ export type Database = {
                     "expires_at"?: string;
                     "finished_at"?: string | null;
                     "id"?: string;
+                    "kind"?: string;
                     "payload": NonNullable<Json>;
                     "status"?: string;
                     "summary": NonNullable<Json>;
@@ -383,6 +385,7 @@ export type Database = {
                     "expires_at"?: string;
                     "finished_at"?: string | null;
                     "id"?: string;
+                    "kind"?: string;
                     "payload"?: NonNullable<Json>;
                     "status"?: string;
                     "summary"?: NonNullable<Json>;
@@ -791,6 +794,8 @@ export type Database = {
                 Row: {
                     "assistant_monthly_cost_cap_micro_usd": number;
                     "assistant_monthly_quota": number;
+                    "client_assistant_monthly_cost_cap_micro_usd": number;
+                    "client_assistant_monthly_quota": number;
                     "code": string;
                     "features": (string)[];
                     "is_public": boolean;
@@ -809,6 +814,8 @@ export type Database = {
                 Insert: {
                     "assistant_monthly_cost_cap_micro_usd"?: number;
                     "assistant_monthly_quota"?: number;
+                    "client_assistant_monthly_cost_cap_micro_usd"?: number;
+                    "client_assistant_monthly_quota"?: number;
                     "code": string;
                     "features"?: (string)[];
                     "is_public"?: boolean;
@@ -826,6 +833,8 @@ export type Database = {
                 Update: {
                     "assistant_monthly_cost_cap_micro_usd"?: number;
                     "assistant_monthly_quota"?: number;
+                    "client_assistant_monthly_cost_cap_micro_usd"?: number;
+                    "client_assistant_monthly_quota"?: number;
                     "code"?: string;
                     "features"?: (string)[];
                     "is_public"?: boolean;
@@ -953,6 +962,10 @@ export type Database = {
                     "assistant_prelaunch_quota": number;
                     "assistant_trial_cost_cap_micro_usd": number;
                     "assistant_trial_quota": number;
+                    "client_assistant_prelaunch_cost_cap_micro_usd": number;
+                    "client_assistant_prelaunch_quota": number;
+                    "client_assistant_trial_cost_cap_micro_usd": number;
+                    "client_assistant_trial_quota": number;
                     "grace_days": number;
                     "id": boolean;
                     "launch_trial_days": number;
@@ -973,6 +986,10 @@ export type Database = {
                     "assistant_prelaunch_quota"?: number;
                     "assistant_trial_cost_cap_micro_usd"?: number;
                     "assistant_trial_quota"?: number;
+                    "client_assistant_prelaunch_cost_cap_micro_usd"?: number;
+                    "client_assistant_prelaunch_quota"?: number;
+                    "client_assistant_trial_cost_cap_micro_usd"?: number;
+                    "client_assistant_trial_quota"?: number;
                     "grace_days"?: number;
                     "id"?: boolean;
                     "launch_trial_days"?: number;
@@ -992,6 +1009,10 @@ export type Database = {
                     "assistant_prelaunch_quota"?: number;
                     "assistant_trial_cost_cap_micro_usd"?: number;
                     "assistant_trial_quota"?: number;
+                    "client_assistant_prelaunch_cost_cap_micro_usd"?: number;
+                    "client_assistant_prelaunch_quota"?: number;
+                    "client_assistant_trial_cost_cap_micro_usd"?: number;
+                    "client_assistant_trial_quota"?: number;
                     "grace_days"?: number;
                     "id"?: boolean;
                     "launch_trial_days"?: number;
@@ -2450,6 +2471,7 @@ export type Database = {
                     "branch_limit": number;
                     "categories": (string)[] | null;
                     "city_id": string | null;
+                    "client_assistant_enabled": boolean;
                     "contact_email": string | null;
                     "contact_phone": string | null;
                     "contact_whatsapp": string | null;
@@ -2496,6 +2518,7 @@ export type Database = {
                     "branch_limit"?: number;
                     "categories"?: (string)[] | null;
                     "city_id"?: string | null;
+                    "client_assistant_enabled"?: boolean;
                     "contact_email"?: string | null;
                     "contact_phone"?: string | null;
                     "contact_whatsapp"?: string | null;
@@ -2541,6 +2564,7 @@ export type Database = {
                     "branch_limit"?: number;
                     "categories"?: (string)[] | null;
                     "city_id"?: string | null;
+                    "client_assistant_enabled"?: boolean;
                     "contact_email"?: string | null;
                     "contact_phone"?: string | null;
                     "contact_whatsapp"?: string | null;
@@ -2640,6 +2664,78 @@ export type Database = {
                     "slug"?: string;
                 };
                 Relationships: [
+                ];
+            };
+            "client_assistant_usage": {
+                Row: {
+                    "biz_id": string;
+                    "cache_read_tokens": number;
+                    "client_id": string | null;
+                    "cost_micro_usd": number;
+                    "created_at": string;
+                    "error_code": string | null;
+                    "id": string;
+                    "input_tokens": number;
+                    "model": string | null;
+                    "output_tokens": number;
+                    "settled_at": string | null;
+                    "status": string;
+                    "tool_rounds": number;
+                };
+                ComputedFields: never;
+                Insert: {
+                    "biz_id": string;
+                    "cache_read_tokens"?: number;
+                    "client_id"?: string | null;
+                    "cost_micro_usd"?: number;
+                    "created_at"?: string;
+                    "error_code"?: string | null;
+                    "id"?: string;
+                    "input_tokens"?: number;
+                    "model"?: string | null;
+                    "output_tokens"?: number;
+                    "settled_at"?: string | null;
+                    "status"?: string;
+                    "tool_rounds"?: number;
+                };
+                Update: {
+                    "biz_id"?: string;
+                    "cache_read_tokens"?: number;
+                    "client_id"?: string | null;
+                    "cost_micro_usd"?: number;
+                    "created_at"?: string;
+                    "error_code"?: string | null;
+                    "id"?: string;
+                    "input_tokens"?: number;
+                    "model"?: string | null;
+                    "output_tokens"?: number;
+                    "settled_at"?: string | null;
+                    "status"?: string;
+                    "tool_rounds"?: number;
+                };
+                Relationships: [
+                    {
+                        foreignKeyName: "client_assistant_usage_biz_id_fkey";
+                        columns: [
+                            "biz_id"
+                        ];
+                        isOneToOne: false;
+                        referencedRelation: "businesses";
+                        referencedColumns: [
+                            "id"
+                        ];
+                    },
+                    {
+                        foreignKeyName: "client_assistant_usage_client_id_fkey";
+                        columns: [
+                            "client_id"
+                        ];
+                        isOneToOne: false;
+                        referencedRelation: "auth_users_view";
+                        referencedColumns: [
+                            "id"
+                        ];
+                    }
                 ];
             };
             "client_favorites": {
@@ -8853,6 +8949,83 @@ export type Database = {
             "cleanup_telegram_profile_links": {
                 Args: Record<PropertyKey, never>;
                 Returns: undefined;
+            };
+            "client_assistant_cancel_booking_draft": {
+                Args: {
+                    "p_biz": string;
+                    "p_client": string;
+                    "p_id": string;
+                };
+                Returns: Json;
+            };
+            "client_assistant_claim_booking_draft": {
+                Args: {
+                    "p_biz": string;
+                    "p_client": string;
+                    "p_id": string;
+                };
+                Returns: Json;
+            };
+            "client_assistant_create_booking_draft": {
+                Args: {
+                    "p_biz": string;
+                    "p_client": string;
+                    "p_payload": Json;
+                    "p_summary": Json;
+                };
+                Returns: Json;
+            };
+            "client_assistant_finish_booking_draft": {
+                Args: {
+                    "p_biz": string;
+                    "p_booking_id": string;
+                    "p_client": string;
+                    "p_id": string;
+                };
+                Returns: Json;
+            };
+            "client_assistant_reserve_message": {
+                Args: {
+                    "p_biz": string;
+                    "p_client": string;
+                };
+                Returns: Json;
+            };
+            "client_assistant_set_enabled": {
+                Args: {
+                    "p_actor": string;
+                    "p_biz": string;
+                    "p_enabled": boolean;
+                };
+                Returns: Json;
+            };
+            "client_assistant_settings": {
+                Args: {
+                    "p_actor": string;
+                    "p_biz": string;
+                };
+                Returns: Json;
+            };
+            "client_assistant_settle_message": {
+                Args: {
+                    "p_biz": string;
+                    "p_cache_read_tokens"?: number;
+                    "p_cost_micro_usd"?: number;
+                    "p_error_code"?: string;
+                    "p_input_tokens"?: number;
+                    "p_model"?: string;
+                    "p_output_tokens"?: number;
+                    "p_status": string;
+                    "p_tool_rounds"?: number;
+                    "p_usage_id": string;
+                };
+                Returns: boolean;
+            };
+            "client_assistant_status": {
+                Args: {
+                    "p_biz": string;
+                };
+                Returns: Json;
             };
             "close_staff_shift_command": {
                 Args: {

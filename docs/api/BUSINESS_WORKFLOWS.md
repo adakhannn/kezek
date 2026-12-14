@@ -224,6 +224,31 @@ Limiter normal/critical означает вызванный preset. С 2026-11-1
 
 Источники: [routes](../../apps/web/src/app/api/dashboard/assistant/drafts), [HTTP](../../apps/web/src/lib/assistant/assistantDraftHttp.ts), [service](../../apps/web/src/lib/assistant/assistantDraftService.ts), [SQL](../../supabase/migrations/20261231090000_assistant_booking_drafts.sql), [изолированный тест](../../scripts/test-assistant-booking-drafts-isolated.cjs).
 
+### GET `/api/dashboard/client-assistant`
+
+<!-- api-contract: GET /api/dashboard/client-assistant -->
+
+«Чат-запись для клиентов» в настройках бизнеса ([ASSISTANT §v3](../assistant/ASSISTANT.md#v3-записаться-в-чате-для-клиентов)).
+
+| Поле | Значение |
+| --- | --- |
+| Доступ | `getBizContextForManagers`, затем только владелец бизнеса или платформенный админ (как `/api/dashboard/contact-settings`); SQL `client_assistant_settings` проверяет ещё раз → 403 `forbidden` |
+| Успех | 200 `{ ok: true, deployment_enabled, enabled, available, used, quota, plan_code, resets_at, exhausted_reason }`; `exhausted_reason`: `not_in_plan` (тариф «Старт»), `quota`, `cost_cap` или `null`. Денег в ответе нет |
+| Ошибки | 401; 403; 503 |
+
+### POST `/api/dashboard/client-assistant`
+
+<!-- api-contract: POST /api/dashboard/client-assistant -->
+
+| Поле | Значение |
+| --- | --- |
+| Доступ | Как у GET; limiter `normal` |
+| Тело | `{ enabled: boolean }` (strict), иначе 400 `validation` |
+| Успех | 200 — то же тело, что у GET, после изменения |
+| Ошибки | 400; 401; 403; 429; 503 |
+
+Источники: [route](../../apps/web/src/app/api/dashboard/client-assistant/route.ts), [HTTP](../../apps/web/src/lib/assistant/clientAssistantHttpService.ts), [service](../../apps/web/src/lib/assistant/clientAssistantQuotaService.ts), [SQL](../../supabase/migrations/20261231100000_client_assistant.sql).
+
 ### GET `/api/dashboard/analytics/overview`
 
 <!-- api-contract: GET /api/dashboard/analytics/overview -->

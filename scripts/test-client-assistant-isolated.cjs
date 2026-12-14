@@ -1,0 +1,318 @@
+// Integration fixture for 20261231100000_client_assistant (the client booking chat «Записаться в чате», AI assistant v3,
+// docs/assistant/ASSISTANT.md §v3). A disposable PostgreSQL with the tables the functions read, the live billing and
+// platform-admin predicates, and the v1 / v2 assistant migrations it builds on:
+//   * the ledger has RLS on and no client grants; anon and authenticated reach no function, service_role the public
+//     ones; every function is SECURITY DEFINER with a pinned search_path;
+//   * the opt-in is off by default; status and reserve answer disabled until the owner turns it on;
+//   * the quota and cost cap per tariff: prelaunch 100 / $3, start 0 (not in plan), studio 200, a trial min(plan, 100);
+//     the quota counts reserved and answered messages, failed ones never; the cost cap counts settled spend;
+//   * stale reservations (> 10 min) are swept as failed; settle happens once;
+//   * settings and the toggle: the owner or a platform admin only (a manager, a master, a client, another owner refused);
+//   * client drafts: only while the salon opted in; kind 'client'; another client, another business or an owner draft is
+//     not_found; claim once (busy), double confirm = same booking, slot taken releases, expiry, cancel, late takeover
+//     settled from the booking receipt; the global sweep of 20261231090000 covers client drafts.
+// Synthetic data only; no Supabase connection.
+const assert = require('node:assert/strict');
+const fs = require('node:fs');
+const path = require('node:path');
+const { spawn } = require('node:child_process');
+const { createHash, randomUUID } = require('node:crypto');
+const { POSTGRES_IMAGE } = require('./lib/isolated-postgres.cjs');
+const { assertLiveFunctions, liveFunctionSql } = require('./lib/live-schema.cjs');
+
+const migrations = path.join(__dirname, '..', 'supabase', 'migrations');
+const read = (file) => fs.readFileSync(path.join(migrations, file), 'utf8').replace(/\r/g, '');
+
+const container = `kezek-client-assistant-${randomUUID()}`;
+const docker = (args, input = '') => new Promise((resolve, reject) => {
+    const child = spawn('docker', args, { windowsHide: true });
+    let out = '';
+    let err = '';
+    child.stdout.on('data', (data) => { out += data; });
+    child.stderr.on('data', (data) => { err += data; });
+    child.on('error', reject);
+    child.on('close', (code) => (code === 0 ? resolve(out.trim()) : reject(new Error(err || out || `exit ${code}`))));
+    child.stdin.end(input);
+});
+const sql = (input) => docker(['exec', '-i', container, 'psql', '-X', '-q', '-U', 'postgres', '-d', 'postgres', '-v', 'ON_ERROR_STOP=1', '-At'], input);
+const svc = (input) => sql(`set role service_role; ${input}`);
+const json = async (input) => JSON.parse(await svc(input));
+const fails = (input, pattern, message) => assert.rejects(sql(input), pattern, message);
+
+const id = () => randomUUID();
+const biz = { a: id(), b: id(), studio: id(), start: id(), trial: id() };
+const owners = { a: id(), b: id(), studio: id(), start: id(), trial: id() };
+const [manager, master, client, client2, platformAdmin] = [id(), id(), id(), id(), id()];
+const R = { owner: id(), manager: id(), staff: id(), client: id(), superAdmin: id() };
+const q = (value) => `'${String(value).replace(/'/g, "''")}'`;
+let created = false;
+const hash = (text) => createHash('sha256').update(text, 'utf8').digest('hex');
+
+const payload = () => JSON.stringify({
+    v: 1, kind: 'client', branch_id: id(), staff_id: id(), start_at: '2026-12-17T08:00:00Z', end_at: '2026-12-17T09:00:00Z',
+    services: [{ service_id: id(), duration_min: 60 }],
+});
+const summary = JSON.stringify({ client: { name: null, new: false }, services: [{ name: 'Стрижка', duration_min: 60 }] });
+
+const status = (b) => json(`select public.client_assistant_status('${biz[b]}');`);
+const reserve = (b, who = client) => json(`select public.client_assistant_reserve_message('${biz[b]}', '${who}');`);
+const settle = (usage, b, st = 'answered', cost = 0) =>
+    svc(`select public.client_assistant_settle_message('${usage}', '${biz[b]}', '${st}', 10, 5, 0, ${cost}, 1, null, 'claude-opus-5-5');`);
+const settings = (b, actor = owners[b]) => json(`select public.client_assistant_settings('${biz[b]}', '${actor}');`);
+const toggle = (b, on, actor = owners[b]) => json(`select public.client_assistant_set_enabled('${biz[b]}', '${actor}', ${on});`);
+const createDraft = (b = 'a', who = client) =>
+    json(`select public.client_assistant_create_booking_draft('${biz[b]}', '${who}', ${q(payload())}::jsonb, ${q(summary)}::jsonb);`);
+const claim = (draft, b = 'a', who = client) => json(`select public.client_assistant_claim_booking_draft('${draft}', '${biz[b]}', '${who}');`);
+const finish = (draft, booking, b = 'a', who = client) =>
+    json(`select public.client_assistant_finish_booking_draft('${draft}', '${biz[b]}', '${who}', ${booking ? `'${booking}'` : 'null'});`);
+const cancel = (draft, b = 'a', who = client) => json(`select public.client_assistant_cancel_booking_draft('${draft}', '${biz[b]}', '${who}');`);
+const row = async (draft) => JSON.parse(await sql(`select row_to_json(d) from public.assistant_booking_drafts d where id = '${draft}';`) || 'null');
+
+(async () => {
+    try {
+        await docker(['run', '--detach', '--rm', '--network', 'none', '--tmpfs', '/var/lib/postgresql/data', '--name', container, '-e', 'POSTGRES_HOST_AUTH_METHOD=trust', POSTGRES_IMAGE]);
+        created = true;
+        let ready = false;
+        for (let i = 0; i < 120; i += 1) {
+            try {
+                if (await docker(['exec', container, 'cat', '/proc/1/comm']) === 'postgres') {
+                    await docker(['exec', container, 'pg_isready', '-h', '127.0.0.1', '-U', 'postgres']);
+                    ready = true;
+                    break;
+                }
+            } catch { /* still starting */ }
+            await new Promise((r) => setTimeout(r, 500));
+        }
+        assert.ok(ready, 'PostgreSQL did not start');
+
+        // The tables the three migrations read, with the columns they use (as test-assistant-quota-isolated.cjs).
+        await sql(`create role anon; create role authenticated; create role service_role bypassrls; create schema auth; create schema private;
+            grant usage on schema public to anon, authenticated, service_role;
+            create table auth.users(id uuid primary key, phone text, phone_confirmed_at timestamptz, deleted_at timestamptz);
+            create type public.booking_status as enum ('hold', 'confirmed', 'paid', 'cancelled', 'no_show');
+            create table public.businesses(id uuid primary key, owner_id uuid, tz text, name text);
+            create table public.branches(id uuid primary key, biz_id uuid, name text);
+            create table public.roles(id uuid primary key, key text, scope text);
+            create table public.user_roles(user_id uuid, role_id uuid, biz_id uuid);
+            create table public.user_global_roles(user_id uuid, role_id uuid);
+            create table public.super_admins_legacy(user_id uuid);
+            create table public.profiles(id uuid primary key, full_name text, phone text);
+            create table public.staff(id uuid primary key, biz_id uuid, full_name text, user_id uuid, phone text, is_active boolean default true, branch_id uuid);
+            create table public.bookings(id uuid primary key default gen_random_uuid(), biz_id uuid, branch_id uuid,
+                staff_id uuid, client_id uuid, client_name text, client_phone text,
+                status public.booking_status, start_at timestamptz, end_at timestamptz);
+            create table public.business_clients(id uuid primary key default gen_random_uuid(), biz_id uuid not null, client_id uuid,
+                phone_e164 text, anonymized_at timestamptz, merged_into_id uuid);
+            create table public.visit_package_plans(id uuid primary key, biz_id uuid);
+            create table public.client_visit_packages(id uuid primary key default gen_random_uuid(), client_id uuid, plan_id uuid);
+            create table public.staff_shift_items(id uuid primary key default gen_random_uuid(), shift_id uuid, booking_id uuid,
+                service_amount numeric not null default 0, package_amount numeric not null default 0, payment_method text not null default 'cash');
+            create table public.booking_creation_requests(request_id uuid primary key, caller_hash text not null, payload_hash text not null,
+                booking_id uuid, response jsonb, created_at timestamptz not null default now());
+            create table public.billing_plans(code text primary key, max_active_staff integer, max_branches integer not null,
+                whatsapp_monthly_quota integer not null, features text[] not null default '{}', is_public boolean not null default true,
+                sort integer not null default 0);
+            insert into public.billing_plans(code, max_active_staff, max_branches, whatsapp_monthly_quota, features, sort) values
+                ('start', 2, 1, 0, '{}', 10), ('studio', 5, 1, 150, '{finance}', 20),
+                ('salon', 12, 3, 500, '{finance}', 30), ('network', null, 5, 1500, '{finance}', 40);
+            create table public.billing_settings(id boolean primary key default true check (id), launched_at timestamptz,
+                grace_days integer not null default 7);
+            insert into public.billing_settings(id) values (true);
+            create table public.business_subscriptions(biz_id uuid primary key, plan_code text not null, status text not null,
+                trial_ends_at timestamptz, current_period_end timestamptz, cancel_at_period_end boolean not null default false,
+                pending_plan_code text, grace_ends_at timestamptz);`);
+        await sql([
+            'public.normalize_booking_phone(text)',
+            'public.finance_is_platform_admin(uuid)',
+            'public.finance_can_manage_business(uuid,uuid)',
+            'private.billing_launched()',
+            'private.billing_tz(uuid)',
+            'private.business_effective_plan(uuid)',
+            'private.report_client_keys(uuid)',
+        ].map(liveFunctionSql).join('\n'));
+        await sql(read('20261230090000_assistant_quota.sql'));
+        await sql(read('20261231090000_assistant_booking_drafts.sql'));
+        await sql(read('20261231100000_client_assistant.sql'));
+
+        await sql(`insert into auth.users(id) values ${[...Object.values(owners), manager, master, client, client2, platformAdmin].map((u) => `('${u}')`).join(', ')};
+            ${Object.keys(biz).map((k) => `insert into public.businesses(id, owner_id, tz, name) values ('${biz[k]}', '${owners[k]}', 'Asia/Bishkek', 'Salon ${k}');`).join('\n')}
+            insert into public.roles values ('${R.owner}', 'owner', 'business'), ('${R.manager}', 'manager', 'business'),
+                ('${R.staff}', 'staff', 'business'), ('${R.client}', 'client', 'business'), ('${R.superAdmin}', 'super_admin', 'platform');
+            insert into public.user_roles values ('${manager}', '${R.manager}', '${biz.a}'), ('${master}', '${R.staff}', '${biz.a}'),
+                ('${client}', '${R.client}', '${biz.a}');
+            insert into public.user_global_roles values ('${platformAdmin}', '${R.superAdmin}');`);
+
+        // ---------------------------------------------------------------- grants
+        const grants = await sql(`select coalesce(string_agg(grantee || ':' || privilege_type, ',' order by grantee, privilege_type), '')
+            from information_schema.role_table_grants where table_name = 'client_assistant_usage' and grantee in ('anon', 'authenticated', 'public');`);
+        assert.equal(grants, '', 'no client grants on the ledger');
+        assert.equal(await sql(`select relrowsecurity from pg_class where oid = 'public.client_assistant_usage'::regclass;`), 't', 'RLS on');
+        const fns = await sql(`select string_agg(p.oid::regprocedure::text, '|' order by p.proname) from pg_proc p join pg_namespace n on n.oid = p.pronamespace
+            where n.nspname = 'public' and p.proname like 'client\\_assistant\\_%';`);
+        assert.equal(fns.split('|').length, 9, 'nine public functions');
+        for (const fn of fns.split('|')) {
+            const access = await sql(`select has_function_privilege('anon', '${fn}', 'execute') || ',' || has_function_privilege('authenticated', '${fn}', 'execute')
+                || ',' || has_function_privilege('service_role', '${fn}', 'execute');`);
+            assert.equal(access, 'false,false,true', `${fn}: service role only`);
+        }
+        const definers = await sql(`select string_agg(p.proname || ':' || p.prosecdef || ':' || coalesce(array_to_string(p.proconfig, ';'), ''), '|' order by p.proname)
+            from pg_proc p join pg_namespace n on n.oid = p.pronamespace
+            where n.nspname in ('public', 'private') and p.proname like 'client\\_assistant\\_%' and p.proname <> 'client_assistant_service_guard';`);
+        for (const entry of definers.split('|')) assert.match(entry, /:true:search_path=pg_catalog, public$/, `definer with pinned path: ${entry}`);
+        await fails(`set role authenticated; select * from public.client_assistant_usage;`, /permission denied/);
+        await fails(`set role authenticated; select public.client_assistant_status('${biz.a}');`, /permission denied/);
+        await fails(`set role anon; select public.client_assistant_reserve_message('${biz.a}', '${client}');`, /permission denied/);
+        console.log('PASS grants: ledger closed, service role only, definer functions with a pinned search_path');
+
+        // ---------------------------------------------------------------- opt-in
+        assert.deepEqual(await status('a'), { enabled: false, available: false }, 'off by default');
+        assert.deepEqual(await reserve('a'), { allowed: false, reason: 'disabled' });
+        await fails(`set role service_role; select public.client_assistant_create_booking_draft('${biz.a}', '${client}', ${q(payload())}::jsonb, ${q(summary)}::jsonb);`,
+            /CLIENT_ASSISTANT_DISABLED/, 'no drafts while off');
+        await fails(`set role service_role; select public.client_assistant_reserve_message('${biz.a}', '${id()}');`, /CLIENT_ASSISTANT_ARGUMENT_INVALID/, 'unknown client');
+        for (const actor of [manager, master, client, owners.b, id()]) {
+            await fails(`set role service_role; select public.client_assistant_set_enabled('${biz.a}', '${actor}', true);`, /CLIENT_ASSISTANT_FORBIDDEN/,
+                'only the owner or a platform admin switches it');
+            await fails(`set role service_role; select public.client_assistant_settings('${biz.a}', '${actor}');`, /CLIENT_ASSISTANT_FORBIDDEN/);
+        }
+        assert.equal((await toggle('a', true)).enabled, true);
+        assert.equal((await toggle('a', false, platformAdmin)).enabled, false, 'a platform admin may switch it');
+        await toggle('a', true);
+        assert.deepEqual(await status('a'), { enabled: true, available: true });
+        console.log('PASS opt-in: off by default, owner or platform admin only');
+
+        // ---------------------------------------------------------------- prelaunch quota and ledger
+        let s = await settings('a');
+        assert.deepEqual([s.quota, s.used, s.plan_code, s.exhausted_reason], [100, 0, null, null], 'prelaunch: 100 messages');
+        const first = await reserve('a');
+        assert.equal(first.allowed, true);
+        assert.equal(await settle(first.usage_id, 'a', 'answered', 1200), 't');
+        assert.equal(await settle(first.usage_id, 'a', 'failed'), 'f', 'settled once');
+        assert.equal(await settle(first.usage_id, 'b'), 'f', 'another business cannot settle it');
+        const failed = await reserve('a');
+        await settle(failed.usage_id, 'a', 'failed', 300);
+        assert.equal((await settings('a')).used, 1, 'a failed message is not counted');
+        const stale = await reserve('a');
+        await sql(`update public.client_assistant_usage set created_at = now() - interval '11 minutes' where id = '${stale.usage_id}';`);
+        await reserve('a');
+        assert.equal(await sql(`select status || ':' || error_code from public.client_assistant_usage where id = '${stale.usage_id}';`), 'failed:stale_reservation');
+        await sql(`insert into public.client_assistant_usage(biz_id, client_id, status) select '${biz.a}', '${client}', 'answered' from generate_series(1, 97);`);
+        s = await settings('a');
+        assert.deepEqual([s.used, s.quota, s.exhausted_reason], [99, 100, null]);
+        assert.equal((await reserve('a', client2)).allowed, true, 'the 100th message');
+        assert.deepEqual(await reserve('a'), { allowed: false, reason: 'quota' });
+        assert.deepEqual(await status('a'), { enabled: true, available: false }, 'exhausted: the page hides the chat');
+        assert.equal((await settings('a')).exhausted_reason, 'quota');
+        await sql(`update public.client_assistant_usage set created_at = now() - interval '40 days' where biz_id = '${biz.a}';`);
+        assert.equal((await settings('a')).used, 0, 'last month does not count');
+        console.log('PASS ledger: reserve, settle once, failed not counted, stale swept, monthly quota');
+
+        // ---------------------------------------------------------------- cost cap
+        await toggle('b', true);
+        const spend = await reserve('b');
+        await settle(spend.usage_id, 'b', 'failed', 3_000_000);
+        assert.deepEqual(await reserve('b'), { allowed: false, reason: 'cost_cap' }, 'prelaunch cap $3, failed spend counts');
+        assert.equal((await settings('b')).exhausted_reason, 'cost_cap');
+        assert.equal((await status('b')).available, false);
+        console.log('PASS cost cap: the spend of failed messages counts too');
+
+        // ---------------------------------------------------------------- tariffs after launch
+        await sql(`update public.billing_settings set launched_at = now() - interval '60 days';
+            insert into public.business_subscriptions(biz_id, plan_code, status, current_period_end) values
+                ('${biz.studio}', 'studio', 'active', now() + interval '20 days'),
+                ('${biz.start}', 'start', 'active', now() + interval '20 days'),
+                ('${biz.trial}', 'salon', 'trialing', now() + interval '5 days');
+            update public.business_subscriptions set trial_ends_at = now() + interval '5 days' where biz_id = '${biz.trial}';`);
+        for (const b of ['studio', 'start', 'trial']) await toggle(b, true);
+        s = await settings('studio');
+        assert.deepEqual([s.quota, s.plan_code, s.exhausted_reason], [200, 'studio', null], 'studio: 200');
+        s = await settings('start');
+        assert.deepEqual([s.quota, s.exhausted_reason, s.available], [0, 'not_in_plan', false], 'start: not in the plan');
+        assert.deepEqual(await reserve('start'), { allowed: false, reason: 'quota' });
+        s = await settings('trial');
+        assert.equal(s.quota, 100, 'a trial: min(salon 1000, 100)');
+        console.log('PASS tariffs: studio 200, start not in plan, trial capped at 100');
+
+        // ---------------------------------------------------------------- client drafts: scoping
+        const d1 = (await createDraft('a')).id;
+        const fresh = await row(d1);
+        assert.deepEqual([fresh.kind, fresh.actor_id, fresh.status], ['client', client, 'proposed']);
+        assert.deepEqual(await claim(d1, 'a', client2), { outcome: 'not_found' }, 'another client');
+        assert.deepEqual(await claim(d1, 'b', client), { outcome: 'not_found' }, 'another business');
+        assert.deepEqual(await cancel(d1, 'a', client2), { outcome: 'not_found' });
+        const ownerDraft = (await json(`select public.assistant_create_booking_draft('${biz.a}', '${owners.a}', ${q(payload())}::jsonb, ${q(summary)}::jsonb);`)).id;
+        assert.deepEqual(await claim(ownerDraft, 'a', owners.a), { outcome: 'not_found' }, 'an owner draft is not a client draft');
+        console.log('PASS draft scoping: own client, own salon, kind client only');
+
+        // ---------------------------------------------------------------- claim, release, confirm, double confirm
+        const booking = id();
+        await sql(`insert into public.bookings(id) values ('${booking}');`);
+        const c1 = await claim(d1);
+        assert.deepEqual([c1.outcome, c1.retry, c1.payload.kind], ['claimed', false, 'client']);
+        assert.deepEqual(await claim(d1), { outcome: 'busy' });
+        assert.deepEqual(await cancel(d1), { outcome: 'busy' });
+        assert.deepEqual(await finish(d1, null), { outcome: 'released' }, 'slot taken: back to proposed');
+        assert.equal((await claim(d1)).outcome, 'claimed');
+        assert.deepEqual(await finish(d1, booking), { outcome: 'confirmed' });
+        assert.deepEqual(await claim(d1), { outcome: 'confirmed', booking_id: booking }, 'a double confirm answers the same booking');
+        assert.deepEqual(await cancel(d1), { outcome: 'confirmed', booking_id: booking });
+        console.log('PASS confirm: once, busy, release, confirmed, double confirm = same booking');
+
+        // ---------------------------------------------------------------- concurrent claims
+        const race = (await createDraft('a')).id;
+        const outcomes = await Promise.all([claim(race), claim(race), claim(race)]);
+        assert.equal(outcomes.filter((o) => o.outcome === 'claimed').length, 1, 'exactly one claim wins');
+        console.log('PASS race: one claim of three');
+
+        // ---------------------------------------------------------------- expiry, cancel, takeover
+        const old = (await createDraft('a')).id;
+        await sql(`update public.assistant_booking_drafts set expires_at = now() - interval '1 second' where id = '${old}';`);
+        assert.deepEqual(await claim(old), { outcome: 'expired' });
+        assert.equal((await row(old)).status, 'expired');
+        const dropped = (await createDraft('a')).id;
+        assert.deepEqual(await cancel(dropped), { outcome: 'cancelled' });
+        assert.deepEqual(await claim(dropped), { outcome: 'cancelled' });
+        await sql(`update public.assistant_booking_drafts set claimed_at = now() - interval '61 seconds' where id = '${race}';`);
+        const retry = await claim(race);
+        assert.deepEqual([retry.outcome, retry.retry], ['claimed', true], 'a confirm that died: the same request again');
+        // Past expires_at + 10 minutes: settled from the booking receipt (the client's confirm books as internal:<client>).
+        const lateBooking = id();
+        await sql(`insert into public.bookings(id) values ('${lateBooking}');
+            insert into public.booking_creation_requests(request_id, caller_hash, payload_hash, booking_id)
+                values ('${race}', '${hash(`internal:${client}`)}', 'x', '${lateBooking}');
+            update public.assistant_booking_drafts set claimed_at = now() - interval '5 minutes', expires_at = now() - interval '11 minutes' where id = '${race}';`);
+        assert.deepEqual(await claim(race), { outcome: 'confirmed', booking_id: lateBooking });
+        console.log('PASS expiry, cancel, takeover and late settlement from the receipt');
+
+        // ---------------------------------------------------------------- the global sweep covers client drafts
+        const stuck = (await createDraft('a', client2)).id;
+        await claim(stuck, 'a', client2);
+        const lapsed = (await createDraft('a', client2)).id;
+        await sql(`update public.assistant_booking_drafts set claimed_at = now() - interval '11 minutes' where id = '${stuck}';
+            update public.assistant_booking_drafts set expires_at = now() - interval '1 minute' where id = '${lapsed}';`);
+        await svc(`select public.assistant_sweep_booking_drafts(500);`);
+        assert.equal((await row(stuck)).status, 'expired', 'no receipt: expired');
+        assert.equal((await row(lapsed)).status, 'expired');
+        console.log('PASS global sweep: client drafts too');
+
+        // ---------------------------------------------------------------- switched off: no new drafts
+        await toggle('a', false);
+        await fails(`set role service_role; select public.client_assistant_create_booking_draft('${biz.a}', '${client}', ${q(payload())}::jsonb, ${q(summary)}::jsonb);`,
+            /CLIENT_ASSISTANT_DISABLED/);
+        assert.deepEqual(await reserve('a'), { allowed: false, reason: 'disabled' });
+        console.log('PASS switched off: no messages, no drafts');
+
+        // ---------------------------------------------------------------- account deleted
+        await sql(`delete from auth.users where id = '${client2}';`);
+        assert.ok(Number(await sql(`select count(*) from public.client_assistant_usage where client_id is null;`)) >= 1, 'usage kept without the person');
+        console.log('PASS account delete: the salon\'s ledger keeps the row without the client');
+
+        await assertLiveFunctions(sql, { suite: 'test-client-assistant-isolated.cjs' });
+        console.log('client assistant: ok');
+    } finally {
+        if (created) await docker(['rm', '--force', container]).catch(() => undefined);
+    }
+})().catch((error) => {
+    console.error(error);
+    process.exitCode = 1;
+});

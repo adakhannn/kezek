@@ -5,6 +5,7 @@ import { publicReviewRating, reviewCountForm } from '@shared-client/reviewRating
 import type { VisitLocale } from '@shared-client/visitFormat';
 import { useMemo, useState } from 'react';
 
+import { ClientBookingChat } from './chat/ClientBookingChat';
 import { useServiceStaff } from './hooks/useBookingData';
 import { useBookingWindowLocations } from './hooks/useBookingWindowLocations';
 import { WalkInQueueBlock } from './queue/WalkInQueueBlock';
@@ -240,6 +241,9 @@ export default function BusinessInfo({
                             ) : null}
                         </div>
                     )}
+
+                    {/* «Записаться в чате» (AI v3): renders nothing unless the salon turned it on. */}
+                    {hasActiveBranches ? <ClientBookingChat slug={biz.slug} signedIn={signedIn} /> : null}
 
                     <AnchorTabs tabs={tabs} label={t('business.salon.sections')} />
 

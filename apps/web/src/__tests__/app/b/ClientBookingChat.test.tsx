@@ -1,0 +1,121 @@
+/** @jest-environment jsdom */
+/**
+ * «Записаться в чате» on the salon page (docs/assistant/ASSISTANT.md §v3): hidden unless the status check says on (and on
+ * any failure), a guest gets the sign-in link, a signed-in client chats, and «Записаться» books through the confirm
+ * route with the funnel session header, then shows «Вы записаны» with the booking link.
+ */
+import { act, fireEvent, render, screen, waitFor } from '@testing-library/react';
+
+import { ClientBookingChat, formatClientDraft } from '@/app/b/[slug]/chat/ClientBookingChat';
+import { sseFrame } from '@/lib/assistant/assistantSse';
+
+jest.mock('@/app/_components/i18n/LanguageProvider', () => {
+    const { ru } = jest.requireActual('@/app/_components/i18n/dictionaries/ru');
+    const value = { locale: 'ru', t: (key: string, fallback?: string) => ru[key] ?? fallback ?? key };
+    return { useLanguage: () => value };
+});
+jest.mock('@/lib/funnelEvents', () => ({ FUNNEL_SESSION_HEADER: 'X-Funnel-Session', getSessionId: () => 'sess-1' }));
+
+const SUMMARY = {
+    client: { name: null, new: false },
+    services: [{ name: 'Стрижка', duration_min: 60 }],
+    staff_name: 'Азамат',
+    branch_name: 'Центр',
+    multi_branch: false,
+    start_at: '2026-12-17T08:00:00Z',
+    end_at: '2026-12-17T09:00:00Z',
+    tz: 'Asia/Bishkek',
+    price_from: 800,
+    price_to: 800,
+    currency: 'som',
+};
+
+function sseResponse(frames: string) {
+    const { TextEncoder: Encoder } = require('util');
+    const chunks = [new Encoder().encode(frames)];
+    const body = { getReader: () => ({ read: async () => (chunks.length ? { value: chunks.shift(), done: false } : { value: undefined, done: true }) }) };
+    return { ok: true, status: 200, body, json: async () => null } as unknown as Response;
+}
+const json = (status: number, value: unknown) => ({ ok: status < 400, status, body: null, json: async () => value }) as unknown as Response;
+
+const fetchMock = jest.fn();
+beforeEach(() => {
+    fetchMock.mockReset();
+    (global as unknown as { fetch: typeof fetch }).fetch = fetchMock as unknown as typeof fetch;
+    window.sessionStorage.clear();
+    if (!('TextDecoder' in global)) Object.assign(global, { TextDecoder: require('util').TextDecoder, TextEncoder: require('util').TextEncoder });
+});
+
+test('renders nothing when the salon has the chat off or the check fails', async () => {
+    fetchMock.mockResolvedValueOnce(json(200, { ok: true, enabled: false, signed_in: true }));
+    const { container, unmount } = render(<ClientBookingChat slug="test-2" signedIn />);
+    await waitFor(() => expect(fetchMock).toHaveBeenCalledWith('/api/public/salons/test-2/assistant', { cache: 'no-store' }));
+    expect(container.innerHTML).toBe('');
+    unmount();
+    fetchMock.mockRejectedValueOnce(new Error('offline'));
+    const second = render(<ClientBookingChat slug="test-2" signedIn />);
+    await act(async () => { await Promise.resolve(); });
+    expect(second.container.innerHTML).toBe('');
+});
+
+test('a guest sees «Войдите, чтобы записаться в чате» with the way back to the salon', async () => {
+    fetchMock.mockResolvedValueOnce(json(200, { ok: true, enabled: true, signed_in: false }));
+    render(<ClientBookingChat slug="test-2" signedIn={false} />);
+    const link = await screen.findByTestId('client-chat-sign-in');
+    expect(link.textContent).toContain('Войдите, чтобы записаться в чате');
+    expect(link.getAttribute('href')).toBe(`/auth/sign-in?redirect=${encodeURIComponent('/b/test-2')}`);
+});
+
+test('chat → draft card → «Записаться» books and links the booking', async () => {
+    fetchMock.mockResolvedValueOnce(json(200, { ok: true, enabled: true, signed_in: true }));
+    render(<ClientBookingChat slug="test-2" signedIn />);
+    fireEvent.click(await screen.findByTestId('client-chat-open'));
+    expect(screen.getByText('Отвечает ИИ, запись создаётся только после вашего подтверждения.')).toBeTruthy();
+    expect(screen.getAllByTestId('client-chat-chip')).toHaveLength(4);
+
+    fetchMock.mockResolvedValueOnce(sseResponse(
+        sseFrame({ event: 'delta', data: { text: 'Подготовил запись, проверьте карточку.' } })
+        + sseFrame({ event: 'draft', data: { draft_id: 'd1', expires_at: new Date(Date.now() + 600_000).toISOString(), summary: SUMMARY } })
+        + sseFrame({ event: 'done', data: {} } as never),
+    ));
+    fireEvent.click(screen.getAllByTestId('client-chat-chip')[0]);
+    expect(await screen.findByText('Подготовил запись, проверьте карточку.')).toBeTruthy();
+    const [, chatInit] = fetchMock.mock.calls[1];
+    expect(fetchMock.mock.calls[1][0]).toBe('/api/public/salons/test-2/assistant/chat');
+    expect(JSON.parse(chatInit.body)).toEqual({ messages: [{ role: 'user', content: 'Свободно сегодня вечером?' }], locale: 'ru' });
+
+    fetchMock.mockResolvedValueOnce(json(200, { ok: true, booking_id: 'b-1', already_confirmed: false }));
+    fireEvent.click(await screen.findByTestId('client-chat-draft-book'));
+    expect((await screen.findByTestId('client-chat-draft-booked')).textContent).toContain('Вы записаны');
+    expect(screen.getByTestId('client-chat-draft-link').getAttribute('href')).toBe('/booking/b-1');
+    expect(fetchMock.mock.calls[2]).toEqual(['/api/public/salons/test-2/assistant/drafts/d1/confirm', { method: 'POST', headers: { 'X-Funnel-Session': 'sess-1' } }]);
+});
+
+test('chat unavailable mid-way: the message and the way back to the usual booking', async () => {
+    fetchMock.mockResolvedValueOnce(json(200, { ok: true, enabled: true, signed_in: true }));
+    render(<ClientBookingChat slug="test-2" signedIn />);
+    fireEvent.click(await screen.findByTestId('client-chat-open'));
+    fetchMock.mockResolvedValueOnce(json(503, { ok: false, error: 'client_assistant_unavailable', message: 'x' }));
+    fireEvent.click(screen.getAllByTestId('client-chat-chip')[1]);
+    expect((await screen.findByTestId('client-chat-error')).textContent).toContain('Чат временно недоступен, запишитесь обычным способом.');
+    expect(screen.getByTestId('client-chat-book-usual')).toBeTruthy();
+});
+
+test('slot taken on confirm: the card says so', async () => {
+    fetchMock.mockResolvedValueOnce(json(200, { ok: true, enabled: true, signed_in: true }));
+    window.sessionStorage.setItem('kezek.clientChat.test-2', JSON.stringify([
+        { role: 'user', content: 'Хочу завтра' },
+        { role: 'assistant', content: 'Вот', drafts: [{ id: 'd2', expires_at: new Date(Date.now() + 600_000).toISOString(), summary: SUMMARY, status: 'proposed' }] },
+    ]));
+    render(<ClientBookingChat slug="test-2" signedIn />);
+    fireEvent.click(await screen.findByTestId('client-chat-open'));
+    fetchMock.mockResolvedValueOnce(json(409, { ok: false, error: 'client_assistant_slot_taken' }));
+    fireEvent.click(await screen.findByTestId('client-chat-draft-book'));
+    expect(await screen.findByText('Это время уже заняли. Попросите чат подобрать другое.')).toBeTruthy();
+});
+
+test('the summary line: services, master, time range with an en dash, price in som; branch only for several branches', () => {
+    const t = (key: string) => ({ 'clientChat.draft.som': 'сом' } as Record<string, string>)[key] ?? key;
+    expect(formatClientDraft(SUMMARY, 'ru', t)).toMatch(/^Стрижка · Азамат · .+, 14:00–15:00 · 800 сом$/);
+    expect(formatClientDraft({ ...SUMMARY, multi_branch: true }, 'ru', t)).toContain('Азамат · Центр · ');
+});

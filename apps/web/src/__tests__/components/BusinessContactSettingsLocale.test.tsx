@@ -66,7 +66,8 @@ test.each(cases)('server page uses %s without translating authored business name
     expect(from).toHaveBeenCalledWith('businesses');
     expect(rpc).toHaveBeenCalledWith('is_super_admin');
     expect(isBusinessOwner).toHaveBeenCalledWith(expect.objectContaining({ userId: 'owner', bizId: 'business-2' }));
-    expect(global.fetch).not.toHaveBeenCalled();
+    // Only the chat booking card (AI v3) reads its own settings; nothing is submitted.
+    expect((global.fetch as jest.Mock).mock.calls.map(([url]) => url)).toEqual(['/api/dashboard/client-assistant']);
 });
 
 test('locale rerender preserves unsaved draft locally without submitting', () => {
