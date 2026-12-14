@@ -1,0 +1,402 @@
+import { useNavigation } from '@react-navigation/native';
+import type { NativeStackNavigationProp } from '@react-navigation/native-stack';
+import { useQuery } from '@tanstack/react-query';
+import { useCallback, useEffect, useRef, useState } from 'react';
+import { KeyboardAvoidingView, Platform, ScrollView, StyleSheet, Text, View, type StyleProp, type TextInput, type ViewStyle } from 'react-native';
+import { Ionicons } from '@expo/vector-icons';
+
+import { ChatMessageBubble, ChatStatusLine, SuggestionChips } from '../../../components/assistant/ChatParts';
+import Button from '../../../components/ui/Button';
+import Card from '../../../components/ui/Card';
+import Input from '../../../components/ui/Input';
+import Sheet from '../../../components/ui/Sheet';
+import { colors } from '../../../constants/colors';
+import { radii, space, typeScale } from '../../../constants/theme';
+import { useLanguage, type MobileI18nKey } from '../../../i18n';
+import {
+    clientChatHistoryKey,
+    purgeOtherClientChatHistory,
+    readChatHistory,
+    writeChatHistory,
+} from '../../../lib/assistant/chatHistory';
+import { formatClientDraft } from '../../../lib/assistant/draftFormat';
+import type { DraftSummary } from '../../../lib/assistant/sse';
+import { useNavigationSession } from '../../../navigation/NavigationSessionContext';
+import type { RootStackParamList } from '../../../navigation/types';
+import {
+    CLIENT_CHAT_LIMITS,
+    cancelClientDraft,
+    clientChatKeys,
+    confirmClientDraft,
+    fetchClientChatStatus,
+    streamClientChat,
+} from './clientChatApi';
+
+/**
+ * «Записаться в чате» on the salon page (docs/assistant/ASSISTANT.md §v3), the website's ClientBookingChat on /b/[slug].
+ * Shown only when the salon turned it on and has messages left (the status GET); on any failure it renders nothing, so
+ * the page and its normal booking flow are exactly what they were without the chat. A guest sees the sign-in prompt.
+ * The chat only prepares a booking: the client's «Записаться» on a card books it, through the salon page's own booking
+ * command on the server.
+ */
+type DraftStatus = 'proposed' | 'confirming' | 'confirmed' | 'slot_taken' | 'expired' | 'cancelled' | 'error';
+export type ClientDraftCard = { id: string; expires_at: string; summary: DraftSummary; status: DraftStatus; bookingId?: string | null; error?: string | null };
+type ChatMessage = { role: 'user' | 'assistant'; content: string; drafts?: ClientDraftCard[] };
+type Failure = { message: string; question: string; unavailable: boolean };
+
+const CHIPS = ['clientChat.chip.evening', 'clientChat.chip.price', 'clientChat.chip.mine', 'clientChat.chip.tomorrow'] as const;
+const TOOL_KEYS: Record<string, MobileI18nKey> = {
+    get_salon_info: 'clientChat.tool.info',
+    list_services: 'clientChat.tool.services',
+    list_masters: 'clientChat.tool.masters',
+    find_free_slots: 'clientChat.tool.slots',
+    my_bookings: 'clientChat.tool.mine',
+    propose_booking: 'clientChat.tool.propose',
+};
+
+/** Only text goes back to the server: draft cards stay on the screen. */
+const textOnly = (list: ChatMessage[]) => list.filter((message) => message.content.trim())
+    .map(({ role, content }) => ({ role, content: content.trim().slice(0, CLIENT_CHAT_LIMITS.maxHistoryChars) }));
+
+/** A card left mid-confirm when the sheet closed: pressing again is safe (the draft id is the idempotency key). */
+const restored = (list: ChatMessage[]) => list.map((message) => (message.drafts
+    ? { ...message, drafts: message.drafts.map((d) => (d.status === 'confirming' ? { ...d, status: 'proposed' as const } : d)) }
+    : message));
+
+function ClientDraftCardView({ draft, onConfirm, onChange, onOpen }: {
+    draft: ClientDraftCard; onConfirm: () => void; onChange: () => void; onOpen: (bookingId: string) => void;
+}) {
+    const { t, locale } = useLanguage();
+    const [now, setNow] = useState(() => Date.now());
+    useEffect(() => {
+        if (draft.status !== 'proposed') return undefined;
+        const timer = setInterval(() => setNow(Date.now()), 15_000);
+        return () => clearInterval(timer);
+    }, [draft.status]);
+    const expired = draft.status === 'expired' || (draft.status === 'proposed' && Date.parse(draft.expires_at) <= now);
+    const note = expired ? t('clientChat.draft.expired')
+        : draft.status === 'slot_taken' ? t('clientChat.draft.slotTaken')
+            : draft.status === 'cancelled' ? t('clientChat.draft.cancelled')
+                : draft.status === 'error' ? (draft.error || t('clientChat.draft.error')) : null;
+    const actionable = (draft.status === 'proposed' && !expired) || draft.status === 'confirming' || draft.status === 'error';
+    return (
+        <View style={styles.draft} testID="client-chat-draft">
+            <Text style={styles.caption}>{t('clientChat.draft.title')}</Text>
+            <Text style={styles.summary} testID="client-chat-draft-summary">{formatClientDraft(draft.summary, locale, t)}</Text>
+            {draft.status === 'confirmed' ? (
+                <View style={styles.actions}>
+                    <Text style={styles.booked} accessibilityLiveRegion="polite" testID="client-chat-draft-booked">{t('clientChat.draft.booked')}</Text>
+                    {draft.bookingId ? (
+                        <Button title={t('clientChat.draft.open')} onPress={() => onOpen(draft.bookingId as string)} variant="outline" size="sm" testID="client-chat-draft-link" />
+                    ) : null}
+                </View>
+            ) : note ? (
+                <Text style={draft.status === 'error' || draft.status === 'slot_taken' ? styles.danger : styles.caption} accessibilityLiveRegion="polite" testID="client-chat-draft-note">
+                    {note}
+                </Text>
+            ) : null}
+            {actionable ? (
+                <View style={styles.actions}>
+                    <Button
+                        title={draft.status === 'confirming' ? t('clientChat.draft.booking') : t('clientChat.draft.book')}
+                        onPress={onConfirm}
+                        size="sm"
+                        loading={draft.status === 'confirming'}
+                        disabled={draft.status === 'confirming'}
+                        testID="client-chat-draft-book"
+                    />
+                    <Button title={t('clientChat.draft.change')} onPress={onChange} variant="ghost" size="sm" disabled={draft.status === 'confirming'} testID="client-chat-draft-change" />
+                </View>
+            ) : null}
+        </View>
+    );
+}
+
+/** style: the salon page's block spacing, on the card itself, so a hidden chat leaves no gap. */
+export default function ClientBookingChat({ slug, style }: { slug: string; style?: StyleProp<ViewStyle> }) {
+    const { t, locale } = useLanguage();
+    const navigation = useNavigation<NativeStackNavigationProp<RootStackParamList>>();
+    const { session } = useNavigationSession();
+    const userId = session?.user?.id ?? null;
+    const statusQuery = useQuery({
+        queryKey: clientChatKeys.status(slug, userId),
+        queryFn: () => fetchClientChatStatus(slug),
+        enabled: !!slug,
+        retry: false,
+        staleTime: 60_000,
+    });
+    const enabled = statusQuery.data?.enabled === true;
+    const viewer = userId ? statusQuery.data?.viewer ?? null : null;
+    const [open, setOpen] = useState(false);
+    const [messages, setMessages] = useState<ChatMessage[]>([]);
+    const [input, setInput] = useState('');
+    const [busy, setBusy] = useState(false);
+    const [status, setStatus] = useState<string | null>(null);
+    const [failure, setFailure] = useState<Failure | null>(null);
+    const busyRef = useRef(false);
+    const abortRef = useRef<AbortController | null>(null);
+    const scrollRef = useRef<ScrollView>(null);
+    const inputRef = useRef<TextInput>(null);
+
+    // Another person's (or a signed-out) history on this phone is dropped once the server says who this is.
+    useEffect(() => {
+        if (statusQuery.data) purgeOtherClientChatHistory(viewer);
+    }, [statusQuery.data, viewer]);
+    useEffect(() => {
+        if (open) setMessages(viewer ? restored(readChatHistory<ChatMessage>(clientChatHistoryKey(viewer, slug))) : []);
+    }, [open, slug, viewer]);
+    useEffect(() => {
+        if (open && viewer) writeChatHistory(clientChatHistoryKey(viewer, slug), messages);
+    }, [messages, open, slug, viewer]);
+    useEffect(() => () => abortRef.current?.abort(), []);
+
+    const send = useCallback(async (raw: string) => {
+        const text = raw.trim().slice(0, CLIENT_CHAT_LIMITS.maxMessageChars);
+        if (!text || busyRef.current) return;
+        busyRef.current = true;
+        const history = messages;
+        setFailure(null);
+        setBusy(true);
+        setStatus(t('clientChat.thinking'));
+        const sent: ChatMessage[] = [...history, { role: 'user', content: text }];
+        setMessages([...sent, { role: 'assistant', content: '' }]);
+        setInput('');
+        const controller = new AbortController();
+        abortRef.current = controller;
+        let answer = '';
+        let drafts: ClientDraftCard[] = [];
+        const current = (): ChatMessage => ({ role: 'assistant', content: answer, ...(drafts.length ? { drafts } : {}) });
+        let failed = null as { message: string; unavailable: boolean } | null;
+        const result = await streamClientChat(slug, {
+            messages: textOnly(sent).slice(-(CLIENT_CHAT_LIMITS.maxHistoryMessages + 1)),
+            locale,
+        }, {
+            signal: controller.signal,
+            onFrame: (frame) => {
+                if (frame.event === 'delta') {
+                    answer += frame.data.text;
+                    setStatus(null);
+                    setMessages([...sent, current()]);
+                } else if (frame.event === 'draft') {
+                    drafts = [...drafts, { id: frame.data.draft_id, expires_at: frame.data.expires_at, summary: frame.data.summary, status: 'proposed' }];
+                    setMessages([...sent, current()]);
+                } else if (frame.event === 'tool') {
+                    setStatus(t(TOOL_KEYS[frame.data.name] ?? 'clientChat.thinking'));
+                } else if (frame.event === 'error') {
+                    failed = { message: frame.data.message || t('clientChat.error.generic'), unavailable: frame.data.code === 'client_assistant_unavailable' };
+                }
+            },
+        });
+        if (abortRef.current === controller) abortRef.current = null;
+        busyRef.current = false;
+        setBusy(false);
+        setStatus(null);
+        if (result.kind === 'aborted') {
+            // «Остановить»: what arrived stays; an empty answer is taken back.
+            setMessages(answer || drafts.length ? [...sent, current()] : history);
+            return;
+        }
+        if (result.kind === 'http') {
+            const monthLimit = result.status === 429 && result.body?.error === 'client_assistant_month_limit';
+            const unavailable = monthLimit || (result.status === 503 && result.body?.error === 'client_assistant_unavailable');
+            failed = {
+                message: monthLimit ? t('clientChat.error.monthLimit')
+                    : unavailable ? t('clientChat.error.unavailable') : result.body?.message || t('clientChat.error.generic'),
+                unavailable,
+            };
+        } else if (result.kind === 'network') {
+            failed = { message: t('clientChat.error.generic'), unavailable: false };
+        } else if (!result.finished && !failed) {
+            failed = { message: t('clientChat.error.interrupted'), unavailable: false };
+        }
+        if (failed) {
+            const kept = answer.length > 0 || drafts.length > 0;
+            setMessages(kept ? [...sent, current()] : history);
+            setFailure({ ...failed, question: kept ? '' : text });
+        }
+    }, [locale, messages, slug, t]);
+
+    const updateDraft = useCallback((id: string, change: Partial<ClientDraftCard>) => {
+        setMessages((list) => list.map((message) => (message.drafts?.some((d) => d.id === id)
+            ? { ...message, drafts: message.drafts.map((d) => (d.id === id ? { ...d, ...change } : d)) }
+            : message)));
+    }, []);
+
+    const confirmDraft = useCallback(async (draft: ClientDraftCard) => {
+        updateDraft(draft.id, { status: 'confirming', error: null });
+        try {
+            const json = await confirmClientDraft(slug, draft.id);
+            if (json?.ok !== false && typeof json?.booking_id === 'string') {
+                updateDraft(draft.id, { status: 'confirmed', bookingId: json.booking_id });
+                return;
+            }
+            const code = json?.error;
+            if (code === 'client_assistant_slot_taken') updateDraft(draft.id, { status: 'slot_taken' });
+            else if (code === 'client_assistant_draft_expired' || code === 'client_assistant_draft_not_found') updateDraft(draft.id, { status: 'expired' });
+            else if (code === 'client_assistant_draft_cancelled') updateDraft(draft.id, { status: 'cancelled' });
+            else updateDraft(draft.id, { status: 'error', error: json?.message || null });
+        } catch {
+            updateDraft(draft.id, { status: 'error', error: null });
+        }
+    }, [slug, updateDraft]);
+
+    const changeDraft = useCallback(async (draft: ClientDraftCard) => {
+        updateDraft(draft.id, { status: 'cancelled' });
+        setInput(t('clientChat.draft.askOther', { summary: formatClientDraft(draft.summary, locale, t) }).slice(0, CLIENT_CHAT_LIMITS.maxMessageChars));
+        inputRef.current?.focus();
+        try {
+            const json = await cancelClientDraft(slug, draft.id);
+            // Booked meanwhile (another device): show it as booked.
+            if (json?.error === 'client_assistant_draft_confirmed') updateDraft(draft.id, { status: 'confirmed', bookingId: json.details?.booking_id ?? null });
+        } catch {
+            // The draft expires on its own in a few minutes.
+        }
+    }, [locale, slug, t, updateDraft]);
+
+    const close = () => {
+        abortRef.current?.abort();
+        setOpen(false);
+    };
+
+    const openBooking = (bookingId: string) => {
+        close();
+        navigation.navigate('BookingDetails', { id: bookingId });
+    };
+
+    if (!enabled) return null;
+
+    return (
+        <>
+            <Card variant="outlined" padding="md" style={[styles.entry, style]} testID="client-chat-entry">
+                <View style={styles.entryTop}>
+                    <View style={styles.entryIcon}>
+                        <Ionicons name="chatbubbles-outline" size={20} color={colors.text.primary} accessible={false} importantForAccessibility="no" />
+                    </View>
+                    <View style={styles.entryText}>
+                        <Text style={styles.entryTitle} accessibilityRole="header">{t('clientChat.entry.title')}</Text>
+                        <Text style={styles.caption}>{t('clientChat.entry.text')}</Text>
+                    </View>
+                </View>
+                {userId ? (
+                    <Button title={t('clientChat.entry.open')} onPress={() => setOpen(true)} variant="outline" fullWidth testID="client-chat-open" />
+                ) : (
+                    <Button
+                        title={t('clientChat.entry.signIn')}
+                        onPress={() => navigation.navigate('Auth', { screen: 'SignIn' })}
+                        variant="outline"
+                        fullWidth
+                        testID="client-chat-sign-in"
+                    />
+                )}
+            </Card>
+            <Sheet visible={open} onClose={close} title={t('clientChat.title')} scrollable={false} testID="client-chat-sheet">
+                <KeyboardAvoidingView behavior={Platform.OS === 'ios' ? 'padding' : undefined} style={styles.sheetBody}>
+                    <ScrollView
+                        ref={scrollRef}
+                        style={styles.log}
+                        contentContainerStyle={styles.logContent}
+                        keyboardShouldPersistTaps="handled"
+                        onContentSizeChange={() => scrollRef.current?.scrollToEnd({ animated: false })}
+                        testID="client-chat-log"
+                    >
+                        <Text style={styles.caption} testID="client-chat-small-print">{t('clientChat.smallPrint')}</Text>
+                        <View style={styles.greeting}>
+                            <Text style={styles.body}>{t('clientChat.greeting')}</Text>
+                        </View>
+                        {messages.length === 0 ? (
+                            <SuggestionChips items={CHIPS.map((key) => t(key))} onPick={(text) => void send(text)} disabled={busy} testID="client-chat-chip" />
+                        ) : null}
+                        {messages.map((message, index) => (
+                            message.content || message.drafts ? (
+                                <ChatMessageBubble
+                                    key={index}
+                                    role={message.role}
+                                    author={message.role === 'user' ? t('clientChat.you') : t('clientChat.salon')}
+                                    text={message.content}
+                                    testID={`client-chat-message-${index}`}
+                                >
+                                    {message.drafts?.map((draft) => (
+                                        <ClientDraftCardView
+                                            key={draft.id}
+                                            draft={draft}
+                                            onConfirm={() => void confirmDraft(draft)}
+                                            onChange={() => void changeDraft(draft)}
+                                            onOpen={openBooking}
+                                        />
+                                    ))}
+                                </ChatMessageBubble>
+                            ) : null
+                        ))}
+                        {status ? <ChatStatusLine text={status} testID="client-chat-status" /> : null}
+                        {failure ? (
+                            <View style={styles.failure} testID="client-chat-error">
+                                <Text style={styles.body} accessibilityRole="alert">{failure.message}</Text>
+                                <View style={styles.actions}>
+                                    {failure.unavailable ? (
+                                        <Button title={t('clientChat.bookUsual')} onPress={close} variant="outline" size="sm" testID="client-chat-book-usual" />
+                                    ) : failure.question ? (
+                                        <Button title={t('clientChat.retry')} onPress={() => void send(failure.question)} variant="outline" size="sm" testID="client-chat-retry" />
+                                    ) : null}
+                                </View>
+                            </View>
+                        ) : null}
+                    </ScrollView>
+                    <View style={styles.inputRow}>
+                        <View style={styles.inputCell}>
+                            <Input
+                                ref={inputRef}
+                                value={input}
+                                onChangeText={(value) => setInput(value.slice(0, CLIENT_CHAT_LIMITS.maxMessageChars))}
+                                placeholder={t('clientChat.input.placeholder')}
+                                accessibilityLabel={t('clientChat.input.label')}
+                                maxLength={CLIENT_CHAT_LIMITS.maxMessageChars}
+                                multiline
+                                containerStyle={styles.inputContainer}
+                                testID="client-chat-input"
+                            />
+                        </View>
+                        {busy ? (
+                            <Button title={t('clientChat.stop')} onPress={() => abortRef.current?.abort()} variant="outline" testID="client-chat-stop" />
+                        ) : (
+                            <Button title={t('clientChat.send')} onPress={() => void send(input)} disabled={!input.trim()} testID="client-chat-send" />
+                        )}
+                    </View>
+                </KeyboardAvoidingView>
+            </Sheet>
+        </>
+    );
+}
+
+const styles = StyleSheet.create({
+    entry: { gap: space.md, borderRadius: radii.card, shadowOpacity: 0, elevation: 0 },
+    entryTop: { flexDirection: 'row', gap: space.md, alignItems: 'flex-start' },
+    entryIcon: {
+        width: 36, height: 36, borderRadius: 18, alignItems: 'center', justifyContent: 'center',
+        backgroundColor: colors.surface.elevated,
+    },
+    entryText: { flex: 1, gap: space.xxs },
+    entryTitle: { ...typeScale.headline, color: colors.text.primary },
+    caption: { ...typeScale.caption, color: colors.text.secondary },
+    body: { ...typeScale.body, color: colors.text.primary },
+    summary: { ...typeScale.bodyStrong, color: colors.text.primary },
+    danger: { ...typeScale.caption, color: colors.tone.danger.fg },
+    booked: { ...typeScale.bodyStrong, color: colors.tone.success.fg },
+    sheetBody: { flexShrink: 1 },
+    log: { flexShrink: 1 },
+    logContent: { gap: space.md, paddingBottom: space.md },
+    greeting: { padding: space.md, borderRadius: radii.card, backgroundColor: colors.surface.elevated },
+    draft: {
+        marginTop: space.sm,
+        gap: space.sm,
+        padding: space.md,
+        borderRadius: radii.card,
+        borderWidth: StyleSheet.hairlineWidth,
+        borderColor: colors.border.light,
+        backgroundColor: colors.surface.elevated,
+    },
+    actions: { flexDirection: 'row', flexWrap: 'wrap', alignItems: 'center', gap: space.sm },
+    failure: { gap: space.sm },
+    inputRow: { flexDirection: 'row', alignItems: 'flex-end', gap: space.sm, paddingTop: space.sm },
+    inputCell: { flex: 1, minWidth: 0 },
+    inputContainer: { marginBottom: 0 },
+});

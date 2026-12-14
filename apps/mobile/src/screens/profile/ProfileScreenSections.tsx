@@ -18,6 +18,7 @@ import { notificationEmailSourceLabel } from './profileConnections';
 import { PushNotificationsSwitch } from './PushNotificationsSwitch';
 import { ReturnRemindersSwitch } from './ReturnRemindersSwitch';
 import { styles } from './profileScreenStyles';
+import { SupportContactSection } from './SupportContactSection';
 import { TelegramLinkSheet } from './TelegramLinkSheet';
 import type { ProfileScreenData } from './useProfileScreenData';
 
@@ -226,6 +227,8 @@ export function ProfileScreenSections({ data }: Props) {
                     </ListGroup>
                     <AccountDeletionCard userId={data.user?.id} />
                 </Section>
+
+                <SupportContactSection />
 
                 {/* Staff/owner access and the B2B applications: one group at the end (client design §4.6). */}
                 {data.user ? <CabinetWorkspacesBlock /> : null}

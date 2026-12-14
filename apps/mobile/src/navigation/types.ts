@@ -125,6 +125,8 @@ export type RootStackParamList = {
     /** A visit package type: new without planId, else edited. */
     ManageVisitPackagePlan: ManageRouteParams & { planId?: string };
     ManageRoleApplications: ManageRouteParams;
+    /** «Помощник» (the website's /dashboard/assistant): owner, admin and manager; shown only when the quota says enabled. */
+    ManageAssistant: ManageRouteParams;
     /** «Тариф» (the website's /dashboard/billing): plan, usage, plans; owner and managers. */
     ManageBilling: ManageRouteParams;
     /** The owner's choice of a plan: buyer details, terms and offer, then the invoice. */

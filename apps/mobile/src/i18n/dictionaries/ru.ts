@@ -31,6 +31,9 @@ import { returnRemindersRu } from './returnReminders.ru';
 import { visitPackagesRu } from './visitPackages.ru';
 import { clientCardRu } from './clientCard.ru';
 import { reportsRu } from './reports.ru';
+import { assistantRu } from './assistant.ru';
+import { clientAssistantRu } from './clientAssistant.ru';
+import { supportRu } from './support.ru';
 
 export const ru = {
     ...authRu,
@@ -62,6 +65,9 @@ export const ru = {
     ...visitPackagesRu,
     ...clientCardRu,
     ...reportsRu,
+    ...assistantRu,
+    ...clientAssistantRu,
+    ...supportRu,
 } as const;
 
 /** Every mobile dictionary key; t() accepts only these. */

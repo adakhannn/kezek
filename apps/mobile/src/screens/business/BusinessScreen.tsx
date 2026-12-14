@@ -35,6 +35,7 @@ import { staffForBranch } from '../booking/bookingSelection';
 import { useStaffCatalogue } from '../booking/useBookingStep3Staff';
 import { useBookingWorkLocations } from '../booking/useBookingWorkLocations';
 import { BusinessFavoriteButton } from '../favorites/FavoriteHeart';
+import ClientBookingChat from './chat/ClientBookingChat';
 import { homeToday } from '../home/homeAvailability';
 import WalkInQueueEntry from '../queue/WalkInQueueEntry';
 import {
@@ -443,6 +444,8 @@ export function BusinessPageContent({
                 ),
             });
         }
+        // «Записаться в чате» (AI v3): renders nothing unless the salon turned it on; the normal flow is untouched.
+        blocks.push({ key: 'chat', node: <ClientBookingChat slug={business.slug} style={styles.block} /> });
         blocks.push({
             key: 'tabs',
             sticky: true,

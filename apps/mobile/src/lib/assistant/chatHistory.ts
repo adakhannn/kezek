@@ -1,0 +1,43 @@
+/**
+ * The conversations of the two AI chats, kept only in memory for this app run — the app's equivalent of the website's
+ * `sessionStorage` (docs/assistant/ASSISTANT.md: Kezek does not store conversations). Keys are the website's:
+ *   «Помощник»          `kezek_assistant_chat:<bizId>`;
+ *   «Записаться в чате» `kezek.clientChat.<viewer>.<slug>`, viewer = the status GET's one-way hash of the user id.
+ * Sign-out and a session change clear everything (accountLocalState.ts); the client chat also drops other viewers'
+ * histories when it learns who is signed in, as the website does on a shared browser.
+ */
+const store = new Map<string, unknown[]>();
+
+/** At most this many messages are kept per conversation (the website keeps the client chat's last 40). */
+const MAX_MESSAGES = 40;
+
+export const CLIENT_CHAT_PREFIX = 'kezek.clientChat.';
+
+export function assistantHistoryKey(bizId: string): string {
+    return `kezek_assistant_chat:${bizId}`;
+}
+
+export function clientChatHistoryKey(viewer: string, slug: string): string {
+    return `${CLIENT_CHAT_PREFIX}${viewer}.${slug}`;
+}
+
+export function readChatHistory<T>(key: string): T[] {
+    return (store.get(key) as T[] | undefined)?.slice() ?? [];
+}
+
+export function writeChatHistory<T>(key: string, messages: readonly T[]): void {
+    if (messages.length === 0) store.delete(key);
+    else store.set(key, messages.slice(-MAX_MESSAGES));
+}
+
+/** Removes the client chat history of everyone but this viewer (all of it when nobody is signed in). */
+export function purgeOtherClientChatHistory(viewer: string | null): void {
+    const own = viewer ? `${CLIENT_CHAT_PREFIX}${viewer}.` : null;
+    for (const key of Array.from(store.keys())) {
+        if (key.startsWith(CLIENT_CHAT_PREFIX) && (!own || !key.startsWith(own))) store.delete(key);
+    }
+}
+
+export function clearChatHistories(): void {
+    store.clear();
+}

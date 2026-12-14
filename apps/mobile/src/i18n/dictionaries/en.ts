@@ -27,6 +27,9 @@ import { returnRemindersEn } from './returnReminders.en';
 import { visitPackagesEn } from './visitPackages.en';
 import { clientCardEn } from './clientCard.en';
 import { reportsEn } from './reports.en';
+import { assistantEn } from './assistant.en';
+import { clientAssistantEn } from './clientAssistant.en';
+import { supportEn } from './support.en';
 import type { Dictionary } from './ru';
 
 export const en: Dictionary = {
@@ -59,4 +62,7 @@ export const en: Dictionary = {
     ...visitPackagesEn,
     ...clientCardEn,
     ...reportsEn,
+    ...assistantEn,
+    ...clientAssistantEn,
+    ...supportEn,
 };

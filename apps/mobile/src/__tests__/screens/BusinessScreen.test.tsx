@@ -323,6 +323,25 @@ describe('BusinessPageContent', () => {
 
     afterEach(() => jest.restoreAllMocks());
 
+    test('«Записаться в чате» appears only when the salon has it on; a failed status read leaves the page as it was', async () => {
+        // The default mock throws for the status read: no entry, the rest of the page is there.
+        const first = renderContent();
+        expect(await screen.findByText('Свободно 10:00–11:00', {}, { timeout: 5000 })).toBeTruthy();
+        expect(api).toHaveBeenCalledWith('/api/public/salons/salon/assistant');
+        expect(screen.queryByTestId('client-chat-entry')).toBeNull();
+        first.unmount();
+
+        const base = api.getMockImplementation()!;
+        api.mockImplementation(async (endpoint: string, options?: unknown) => (endpoint === '/api/public/salons/salon/assistant'
+            ? { ok: true, enabled: true, viewer: null } as never
+            : base(endpoint, options as never)));
+        renderContent();
+        expect(await screen.findByText('Записаться в чате', {}, { timeout: 5000 })).toBeTruthy();
+        // Nobody is signed in here: the entry asks to sign in; the services below still pick as before.
+        expect(screen.getByText('Войдите, чтобы записаться в чате')).toBeTruthy();
+        expect(screen.getByTestId('business-services')).toBeTruthy();
+    });
+
     test('identity, the free-time panel, grouped services, masters, branches with route and call', async () => {
         renderContent();
 

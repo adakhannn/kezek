@@ -20,6 +20,7 @@ import { useLanguage, type MobileI18nKey } from '../../../i18n';
 import { getApiErrorStatus } from '../../../lib/errors';
 import type { RootStackParamList } from '../../../navigation/types';
 import WalkInQueueSettingsForm from '../../queue/WalkInQueueSettingsForm';
+import { ClientAssistantSettingsSection } from './ClientAssistantSettingsSection';
 import { catalogApi, catalogKeys, type BusinessSettings, type ContactFields } from './catalogApi';
 import { BusinessProfileForm } from './BusinessProfileForm';
 import { BusinessCoverForm } from './BusinessCoverForm';
@@ -33,7 +34,7 @@ type Message = { variant: 'success' | 'danger'; text: string } | null;
 
 /** The website's /dashboard/settings: the business's public contacts and its time zone (owner only). */
 export default function BusinessSettingsScreen({ route }: Props) {
-    const { bizId, bizName } = route.params;
+    const { bizId, bizName, tz } = route.params;
     const { t } = useLanguage();
     const query = useQuery({ queryKey: catalogKeys.settings(bizId), queryFn: () => catalogApi.settings(bizId) });
 
@@ -79,6 +80,8 @@ export default function BusinessSettingsScreen({ route }: Props) {
                     ) : null}
                     {/* Its own read decides: hidden while the feature is off or the server is older. */}
                     <ReturnReminderSettingsSection bizId={bizId} />
+                    {/* «Чат-запись для клиентов» (AI v3): its own read; hidden while it loads and on an older server. */}
+                    <ClientAssistantSettingsSection bizId={bizId} tz={tz ?? query.data!.tz} />
                     {typeof query.data!.ranking_opt_out === 'boolean' ? (
                         <SwitchSettingForm
                             bizId={bizId}

@@ -1,0 +1,222 @@
+/**
+ * «Записаться в чате» on the salon screen (docs/assistant/ASSISTANT.md §v3), the website's ClientBookingChat: hidden
+ * unless the status GET says enabled (and on any failure), a guest sign-in prompt, the bottom sheet with chips, the
+ * streamed answer, the draft card «Записаться» → «Вы записаны» → the booking, «Изменить», the error, unavailable and
+ * month-limit lines, and the history kept per viewer and slug.
+ */
+import React from 'react';
+import { act, fireEvent, render, screen, waitFor } from '@testing-library/react-native';
+import { QueryClientProvider } from '@tanstack/react-query';
+import type { Session } from '@supabase/supabase-js';
+
+import { apiRequest } from '../../../lib/api';
+import { clearChatHistories, clientChatHistoryKey, readChatHistory, writeChatHistory } from '../../../lib/assistant/chatHistory';
+import type { AssistantSseEvent, DraftSummary } from '../../../lib/assistant/sse';
+import { postSse, type SseRequest, type SseResult } from '../../../lib/assistant/streamSse';
+import { NavigationSessionProvider } from '../../../navigation/NavigationSessionContext';
+import ClientBookingChat from '../../../screens/business/chat/ClientBookingChat';
+import { createTestQueryClient } from '../../testQueryClient';
+
+jest.mock('../../../lib/api', () => ({ apiRequest: jest.fn() }));
+jest.mock('../../../lib/assistant/streamSse', () => ({ postSse: jest.fn() }));
+
+const mockNavigate = jest.fn();
+jest.mock('@react-navigation/native', () => ({
+    useNavigation: () => ({ navigate: mockNavigate, goBack: jest.fn() }),
+    useRoute: () => ({ params: {} }),
+}));
+
+jest.setTimeout(30000);
+
+const api = apiRequest as jest.MockedFunction<typeof apiRequest>;
+const sse = postSse as jest.MockedFunction<typeof postSse>;
+const VIEWER = 'a1b2c3d4e5f6a1b2c3d4e5f6';
+
+const SUMMARY: DraftSummary = {
+    client: { name: null, new: false },
+    services: [{ name: 'Стрижка', duration_min: 60 }],
+    staff_name: 'Азамат',
+    branch_name: 'Центр',
+    multi_branch: false,
+    start_at: '2030-12-19T13:00:00Z',
+    end_at: '2030-12-19T14:00:00Z',
+    tz: 'Asia/Bishkek',
+    price_from: 600,
+    price_to: 600,
+    currency: 'som',
+};
+
+let status: unknown = { ok: true, enabled: true, viewer: VIEWER };
+let drafts: Record<string, unknown> = {};
+
+function mockApi() {
+    api.mockImplementation(async (endpoint: string) => {
+        if (endpoint === '/api/public/salons/salon/assistant') {
+            if (status instanceof Error) throw status;
+            return status;
+        }
+        if (endpoint in drafts) return drafts[endpoint];
+        return { ok: true };
+    });
+}
+
+function stream(frames: AssistantSseEvent[], result: SseResult = { kind: 'stream', finished: true }) {
+    sse.mockImplementationOnce(async (request: SseRequest) => {
+        frames.forEach((frame) => request.onFrame(frame));
+        return result;
+    });
+}
+
+const session = { user: { id: 'client-1' } } as unknown as Session;
+
+const renderChat = (signedIn = true) => render(
+    <QueryClientProvider client={createTestQueryClient()}>
+        <NavigationSessionProvider value={{ session: signedIn ? session : null, hasSession: signedIn }}>
+            <ClientBookingChat slug="salon" />
+        </NavigationSessionProvider>
+    </QueryClientProvider>,
+);
+
+async function openChat() {
+    fireEvent.press(await screen.findByText('Открыть чат', undefined, { timeout: 5000 }));
+    await screen.findByText('Здравствуйте! Подскажу цены и свободное время и подготовлю запись. Что вы хотите?');
+}
+
+beforeEach(() => {
+    jest.clearAllMocks();
+    sse.mockReset();
+    clearChatHistories();
+    status = { ok: true, enabled: true, viewer: VIEWER };
+    drafts = {};
+    mockApi();
+});
+
+describe('«Записаться в чате»', () => {
+    test('nothing is drawn when the salon has it off or the status read fails', async () => {
+        status = { ok: true, enabled: false, viewer: VIEWER };
+        const first = renderChat();
+        await waitFor(() => expect(api).toHaveBeenCalledWith('/api/public/salons/salon/assistant'));
+        expect(screen.queryByTestId('client-chat-entry')).toBeNull();
+        first.unmount();
+
+        status = Object.assign(new Error('boom'), { status: 500 });
+        renderChat();
+        await waitFor(() => expect(api).toHaveBeenCalledTimes(2));
+        expect(screen.queryByTestId('client-chat-entry')).toBeNull();
+    });
+
+    test('a guest is asked to sign in', async () => {
+        status = { ok: true, enabled: true, viewer: null };
+        renderChat(false);
+        fireEvent.press(await screen.findByText('Войдите, чтобы записаться в чате', undefined, { timeout: 5000 }));
+        expect(mockNavigate).toHaveBeenCalledWith('Auth', { screen: 'SignIn' });
+        expect(screen.queryByText('Открыть чат')).toBeNull();
+    });
+
+    test('a chip asks; the answer streams in; «Записаться» books and «Открыть запись» opens it', async () => {
+        stream([
+            { event: 'tool', data: { name: 'find_free_slots' } },
+            { event: 'delta', data: { text: 'Есть время в **19:00**.' } },
+            { event: 'draft', data: { draft_id: 'd-1', expires_at: '2099-01-01T00:00:00Z', summary: SUMMARY } },
+            { event: 'done', data: {} },
+        ]);
+        drafts['/api/public/salons/salon/assistant/drafts/d-1/confirm'] = { ok: true, booking_id: 'bk-1', already_confirmed: false };
+        renderChat();
+        await openChat();
+        expect(screen.getByText('Отвечает ИИ, запись создаётся только после вашего подтверждения.')).toBeTruthy();
+
+        fireEvent.press(screen.getByText('Свободно сегодня вечером?'));
+        expect(await screen.findByText('19:00')).toBeTruthy();
+        expect(sse.mock.calls[0][0]).toEqual(expect.objectContaining({
+            path: '/api/public/salons/salon/assistant/chat',
+            body: { messages: [{ role: 'user', content: 'Свободно сегодня вечером?' }], locale: 'ru' },
+        }));
+        expect(screen.getByText('Стрижка · Азамат · чт, 19 дек., 19:00–20:00 · 600 сом')).toBeTruthy();
+        expect(screen.queryByText('Свободно сегодня вечером?', { exact: true })).toBeTruthy();
+
+        fireEvent.press(screen.getByText('Записаться'));
+        expect(await screen.findByText('Вы записаны')).toBeTruthy();
+        expect(api).toHaveBeenCalledWith('/api/public/salons/salon/assistant/drafts/d-1/confirm', { method: 'POST', body: '{}' });
+        fireEvent.press(screen.getByText('Открыть запись'));
+        expect(mockNavigate).toHaveBeenCalledWith('BookingDetails', { id: 'bk-1' });
+    });
+
+    test('«Изменить» cancels the draft and puts the request for another time into the field; slot taken says so', async () => {
+        stream([
+            { event: 'draft', data: { draft_id: 'd-1', expires_at: '2099-01-01T00:00:00Z', summary: SUMMARY } },
+            { event: 'draft', data: { draft_id: 'd-2', expires_at: '2099-01-01T00:00:00Z', summary: SUMMARY } },
+            { event: 'done', data: {} },
+        ]);
+        drafts['/api/public/salons/salon/assistant/drafts/d-1/cancel'] = { ok: true, status: 'cancelled' };
+        drafts['/api/public/salons/salon/assistant/drafts/d-2/confirm'] = { ok: false, error: 'client_assistant_slot_taken' };
+        renderChat();
+        await openChat();
+        fireEvent.changeText(screen.getByTestId('client-chat-input'), 'Хочу на завтра');
+        fireEvent.press(screen.getByText('Отправить'));
+
+        const change = await screen.findAllByText('Изменить');
+        fireEvent.press(change[0]);
+        expect(await screen.findByText('Вы отказались от этой записи.')).toBeTruthy();
+        expect(screen.getByTestId('client-chat-input').props.value).toBe('Подберите другое время вместо: Стрижка · Азамат · чт, 19 дек., 19:00–20:00 · 600 сом');
+        await waitFor(() => expect(api).toHaveBeenCalledWith('/api/public/salons/salon/assistant/drafts/d-1/cancel', { method: 'POST', body: '{}' }));
+
+        fireEvent.press(screen.getByText('Записаться'));
+        expect(await screen.findByText('Это время уже заняли. Попросите чат подобрать другое.')).toBeTruthy();
+    });
+
+    test('the month limit and «unavailable» offer the usual booking and close the chat; other errors offer a retry', async () => {
+        stream([], { kind: 'http', status: 429, body: { error: 'client_assistant_month_limit', message: 'x' } });
+        renderChat();
+        await openChat();
+        fireEvent.press(screen.getByText('Мои записи'));
+        expect(await screen.findByText('Лимит сообщений в чат этого салона на месяц исчерпан. Запишитесь обычным способом — это работает как всегда.')).toBeTruthy();
+        fireEvent.press(screen.getByText('Записаться обычным способом'));
+        await waitFor(() => expect(screen.queryByTestId('client-chat-input')).toBeNull());
+
+        await openChat();
+        stream([{ event: 'error', data: { code: 'client_assistant_unavailable', message: 'Чат временно недоступен, запишитесь обычным способом.' } }]);
+        fireEvent.press(screen.getByText('Мои записи'));
+        expect(await screen.findByText('Чат временно недоступен, запишитесь обычным способом.')).toBeTruthy();
+        expect(screen.getByText('Записаться обычным способом')).toBeTruthy();
+
+        stream([], { kind: 'http', status: 429, body: { error: 'client_assistant_busy', message: 'Чат ещё отвечает на ваше прошлое сообщение' } });
+        fireEvent.press(screen.getByText('Мои записи'));
+        expect(await screen.findByText('Чат ещё отвечает на ваше прошлое сообщение')).toBeTruthy();
+        stream([{ event: 'delta', data: { text: 'Ваших записей нет.' } }, { event: 'done', data: {} }]);
+        fireEvent.press(screen.getByText('Повторить'));
+        expect(await screen.findByText('Ваших записей нет.')).toBeTruthy();
+    });
+
+    test('the history is kept for this viewer and salon; another viewer\'s is dropped', async () => {
+        writeChatHistory(clientChatHistoryKey('ffffeeee', 'salon'), [{ role: 'user', content: 'чужое' }]);
+        stream([{ event: 'delta', data: { text: 'Стрижка — 600 сом.' } }, { event: 'done', data: {} }]);
+        const first = renderChat();
+        await openChat();
+        expect(readChatHistory(clientChatHistoryKey('ffffeeee', 'salon'))).toEqual([]);
+        fireEvent.press(screen.getByText('Сколько стоит стрижка?'));
+        expect(await screen.findByText('Стрижка — 600 сом.')).toBeTruthy();
+        first.unmount();
+
+        renderChat();
+        await openChat();
+        expect(screen.getByText('Стрижка — 600 сом.')).toBeTruthy();
+        expect(screen.queryByText('Свободно сегодня вечером?')).toBeNull();
+        expect(readChatHistory(clientChatHistoryKey(VIEWER, 'salon'))).toHaveLength(2);
+    });
+
+    test('«Остановить» stops the answer and keeps what arrived', async () => {
+        let finish: (result: SseResult) => void = () => undefined;
+        sse.mockImplementationOnce((request: SseRequest) => new Promise<SseResult>((resolve) => {
+            request.onFrame({ event: 'delta', data: { text: 'Сейчас посмотрю' } });
+            request.signal?.addEventListener('abort', () => resolve({ kind: 'aborted' }));
+            finish = resolve;
+        }));
+        renderChat();
+        await openChat();
+        fireEvent.press(screen.getByText('Мои записи'));
+        fireEvent.press(await screen.findByText('Остановить'));
+        expect(await screen.findByText('Отправить')).toBeTruthy();
+        expect(screen.getByText('Сейчас посмотрю')).toBeTruthy();
+        await act(async () => finish({ kind: 'aborted' }));
+    });
+});

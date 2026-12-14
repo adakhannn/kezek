@@ -128,6 +128,9 @@ describe('ProfileScreen', () => {
         renderWithProviders(<ProfileScreen />);
 
         expect(await screen.findByTestId('profile-screen')).toBeTruthy();
+        // «Поддержка»: the website's support contact, for every role.
+        expect(screen.getByTestId('profile-support-email')).toBeTruthy();
+        expect(screen.getByTestId('profile-support-whatsapp')).toBeTruthy();
     });
 
     test('renders profile data and localized labels', async () => {

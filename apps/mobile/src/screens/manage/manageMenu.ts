@@ -43,6 +43,8 @@ export const MANAGE_MENU: ManageMenuItem[] = [
     { key: 'branches', icon: 'business', label: 'catalog.dashboard.nav.branches', route: 'ManageBranches' },
     { key: 'finance', icon: 'wallet', label: 'ops.menu.finance', route: 'ManageFinance' },
     { key: 'analytics', icon: 'stats-chart', label: 'ops.menu.reports', route: 'ManageAnalytics' },
+    // /dashboard/assistant «Помощник» (AI): every managing role; hidden unless the quota answers enabled (useAssistantEntry).
+    { key: 'assistant', icon: 'chatbubbles', label: 'assistant.nav', route: 'ManageAssistant' },
     { key: 'visitPackages', icon: 'pricetags', label: 'ops.menu.visitPackages', route: 'ManageVisitPackages' },
     { key: 'roleApplications', icon: 'person-add', label: 'ops.menu.roleApplications', route: 'ManageRoleApplications' },
     // /dashboard/billing: owner, admin and manager see the plan; only the owner changes it (the server decides).

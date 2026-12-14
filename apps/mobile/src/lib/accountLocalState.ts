@@ -1,6 +1,7 @@
 import * as SecureStore from 'expo-secure-store';
 
 import { clearShiftCache, clearShiftOfflineData } from '../screens/shiftQuick/offlineStorage';
+import { clearChatHistories } from './assistant/chatHistory';
 import { TRANSIENT_AUTH_STORAGE_KEYS } from './authStorageKeys';
 import { clearOfflineBookings } from './offlineBookingsStorage';
 import { clearPushRegistrationRecord } from './pushNotifications';
@@ -44,6 +45,7 @@ export async function clearLocalStateOnSignOut(userId?: string): Promise<void> {
         clearAccountCaches(userId),
     ]);
     queryClient.clear();
+    clearChatHistories();
 }
 
 /**
@@ -57,6 +59,8 @@ export async function clearLocalStateOnSignOut(userId?: string): Promise<void> {
  */
 export async function clearLocalStateOnSessionEnd(previousUserId?: string): Promise<void> {
     queryClient.clear();
+    // The AI chats' conversations (in memory only) belong to the previous account.
+    clearChatHistories();
     await settleAll('session end', [
         attempt(clearShiftCache),
         clearAccountCaches(previousUserId),

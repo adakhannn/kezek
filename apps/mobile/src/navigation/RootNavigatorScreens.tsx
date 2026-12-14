@@ -46,6 +46,7 @@ import ManageBillingChooseScreen from '../screens/manage/billing/ManageBillingCh
 import ManageBillingInvoiceScreen from '../screens/manage/billing/ManageBillingInvoiceScreen';
 import ManageBillingInvoicesScreen from '../screens/manage/billing/ManageBillingInvoicesScreen';
 import ManageBillingReportScreen from '../screens/manage/billing/ManageBillingReportScreen';
+import ManageAssistantScreen from '../screens/manage/assistant/ManageAssistantScreen';
 import ManageBillingScreen from '../screens/manage/billing/ManageBillingScreen';
 import ManageBookingDetailsScreen from '../screens/manage/bookings/ManageBookingDetailsScreen';
 import ManageBookingsScreen from '../screens/manage/bookings/ManageBookingsScreen';
@@ -208,6 +209,8 @@ const MANAGE_OPS_SCREENS = [
     { name: 'ManageVisitPackages', component: withSessionGate(ManageVisitPackagesScreen, 'workspace'), title: 'ops.menu.visitPackages' },
     { name: 'ManageVisitPackagePlan', component: withSessionGate(ManageVisitPackagePlanScreen, 'workspace'), title: 'ops.menu.visitPackagePlan' },
     { name: 'ManageRoleApplications', component: withSessionGate(ManageRoleApplicationsScreen, 'workspace'), title: 'ops.menu.roleApplications' },
+    // «Помощник» (AI): the server checks the role and the quota again on every call.
+    { name: 'ManageAssistant', component: withSessionGate(ManageAssistantScreen, 'workspace'), title: 'assistant.title' },
     // «Тариф»: the server checks the role (owner commands are refused to managers); never super-admin screens.
     { name: 'ManageBilling', component: withSessionGate(ManageBillingScreen, 'workspace'), title: 'billing.menu' },
     { name: 'ManageBillingChoose', component: withSessionGate(ManageBillingChooseScreen, 'workspace'), title: 'billing.nav.choose' },

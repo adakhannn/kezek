@@ -27,6 +27,9 @@ import { returnRemindersKy } from './returnReminders.ky';
 import { visitPackagesKy } from './visitPackages.ky';
 import { clientCardKy } from './clientCard.ky';
 import { reportsKy } from './reports.ky';
+import { assistantKy } from './assistant.ky';
+import { clientAssistantKy } from './clientAssistant.ky';
+import { supportKy } from './support.ky';
 import type { Dictionary } from './ru';
 
 export const ky: Dictionary = {
@@ -59,4 +62,7 @@ export const ky: Dictionary = {
     ...visitPackagesKy,
     ...clientCardKy,
     ...reportsKy,
+    ...assistantKy,
+    ...clientAssistantKy,
+    ...supportKy,
 };

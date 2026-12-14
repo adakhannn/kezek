@@ -1,0 +1,109 @@
+/**
+ * «Чат-запись для клиентов» in the business settings (docs/assistant/ASSISTANT.md §v3), the website's
+ * ClientAssistantSettingsForm: the toggle saved at once, the month counter, the reason lines; owner-only on the server.
+ * And «Поддержка» in the profile: the website's support contact for every role.
+ */
+import React from 'react';
+import { Linking } from 'react-native';
+import { fireEvent, render, screen, waitFor } from '@testing-library/react-native';
+import { QueryClientProvider } from '@tanstack/react-query';
+import { ApiError } from '@shared-client/api';
+
+import { SUPPORT_EMAIL } from '../../../constants/support';
+import { apiRequest } from '../../../lib/api';
+import { ClientAssistantSettingsSection } from '../../../screens/manage/catalog/ClientAssistantSettingsSection';
+import { resetCurrentBusiness } from '../../../screens/manage/currentBusiness';
+import { SupportContactSection } from '../../../screens/profile/SupportContactSection';
+import { createTestQueryClient } from '../../testQueryClient';
+
+jest.mock('../../../lib/api', () => ({ apiRequest: jest.fn() }));
+jest.setTimeout(30000);
+
+const api = apiRequest as jest.MockedFunction<typeof apiRequest>;
+
+const SETTINGS = {
+    ok: true, deployment_enabled: true, enabled: false, available: false, used: 12, quota: 200,
+    resets_at: '2027-01-01T00:00:00+06:00', exhausted_reason: null,
+};
+
+const renderSection = () => render(
+    <QueryClientProvider client={createTestQueryClient()}>
+        <ClientAssistantSettingsSection bizId="biz-1" tz="Asia/Bishkek" />
+    </QueryClientProvider>,
+);
+
+beforeEach(() => {
+    jest.clearAllMocks();
+    resetCurrentBusiness();
+});
+
+describe('«Чат-запись для клиентов»', () => {
+    test('the counter and the toggle; turning it on is saved at once for the current business', async () => {
+        api.mockImplementation(async (endpoint: string, options?: { method?: string }) => {
+            if (endpoint === '/me/current-business') return { ok: true };
+            if (options?.method === 'POST') return { ...SETTINGS, enabled: true, available: true };
+            return SETTINGS;
+        });
+        renderSection();
+        expect(await screen.findByText('Чат-запись для клиентов', undefined, { timeout: 5000 })).toBeTruthy();
+        expect(screen.getByTestId('settings-client-assistant-counter').props.children.join(''))
+            .toBe('Сообщений в этом месяце: 12 из 200 · Лимит обновится 1 января');
+
+        fireEvent.press(screen.getByTestId('settings-client-assistant-switch'));
+        expect(await screen.findByText('Сохранено')).toBeTruthy();
+        expect(api).toHaveBeenCalledWith('/api/dashboard/client-assistant', { method: 'POST', body: JSON.stringify({ enabled: true }) });
+        expect(api).toHaveBeenCalledWith('/me/current-business', expect.objectContaining({ body: JSON.stringify({ bizId: 'biz-1' }) }));
+    });
+
+    test('a refused save rolls the toggle back with the server\'s text; reason and deployment lines', async () => {
+        api.mockImplementation(async (endpoint: string, options?: { method?: string }) => {
+            if (endpoint === '/me/current-business') return { ok: true };
+            if (options?.method === 'POST') throw new ApiError('Нет доступа', 403, { ok: false, error: 'forbidden', message: 'Настройку меняет только владелец' });
+            return { ...SETTINGS, quota: 0, deployment_enabled: false, exhausted_reason: 'not_in_plan' };
+        });
+        renderSection();
+        expect(await screen.findByText('Чат-запись не входит в ваш тариф. Она есть в тарифах «Студия», «Салон» и «Сеть».', undefined, { timeout: 5000 })).toBeTruthy();
+        expect(screen.getByTestId('settings-client-assistant-deployment-off')).toBeTruthy();
+        expect(screen.queryByTestId('settings-client-assistant-counter')).toBeNull();
+
+        fireEvent.press(screen.getByTestId('settings-client-assistant-switch'));
+        expect(await screen.findByText('Настройку меняет только владелец')).toBeTruthy();
+        expect(screen.getByTestId('settings-client-assistant-switch').props.accessibilityState).toEqual(expect.objectContaining({ checked: false }));
+    });
+
+    test('an older server (404) shows nothing; a failed read shows the error with retry', async () => {
+        api.mockImplementation(async (endpoint: string) => {
+            if (endpoint === '/me/current-business') return { ok: true };
+            throw new ApiError('Not found', 404, null);
+        });
+        const first = renderSection();
+        await waitFor(() => expect(api).toHaveBeenCalledWith('/api/dashboard/client-assistant'));
+        expect(screen.queryByTestId('settings-client-assistant')).toBeNull();
+        first.unmount();
+
+        api.mockImplementation(async (endpoint: string) => {
+            if (endpoint === '/me/current-business') return { ok: true };
+            throw new ApiError('Server', 503, null);
+        });
+        renderSection();
+        expect(await screen.findByText('Не удалось загрузить настройки чат-записи.', undefined, { timeout: 5000 })).toBeTruthy();
+        api.mockImplementation(async (endpoint: string) => (endpoint === '/me/current-business' ? { ok: true } : SETTINGS));
+        fireEvent.press(screen.getByText('Повторить'));
+        expect(await screen.findByTestId('settings-client-assistant-counter')).toBeTruthy();
+    });
+});
+
+describe('«Поддержка» in the profile', () => {
+    test('the website\'s support e-mail and WhatsApp open the mail app and WhatsApp', async () => {
+        const open = jest.spyOn(Linking, 'openURL').mockResolvedValue(true);
+        render(<SupportContactSection />);
+        expect(screen.getByText('Поддержка')).toBeTruthy();
+        expect(screen.getByText(SUPPORT_EMAIL)).toBeTruthy();
+        expect(screen.getByText('+996 500 574 029')).toBeTruthy();
+        fireEvent.press(screen.getByTestId('profile-support-email'));
+        fireEvent.press(screen.getByTestId('profile-support-whatsapp'));
+        expect(open).toHaveBeenCalledWith(`mailto:${SUPPORT_EMAIL}`);
+        expect(open).toHaveBeenCalledWith('https://wa.me/996500574029');
+        open.mockRestore();
+    });
+});

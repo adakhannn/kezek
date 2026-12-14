@@ -195,6 +195,35 @@ describe('DashboardScreen (O1)', () => {
         await waitFor(() => expect(mockNavigate).toHaveBeenCalledWith('ManageBookings', { bizId: 'biz-1', bizName: 'Low Fade', tz: 'Asia/Bishkek' }));
         expect(api).toHaveBeenCalledWith('/me/current-business', expect.objectContaining({ method: 'POST', body: JSON.stringify({ bizId: 'biz-1' }) }));
     });
+
+    test('«Помощник» is a section only when its quota answers enabled; it opens with the business', async () => {
+        resetCurrentBusiness();
+        mockApi({ businesses: [BIZ] });
+        const { unmount } = renderScreen();
+        expect(await screen.findByTestId('manage-overview')).toBeTruthy();
+        await waitFor(() => expect(api).toHaveBeenCalledWith('/api/dashboard/assistant/quota'));
+        // `{ ok: true }` without `enabled`: the deployment or the plan has it off.
+        expect(screen.queryByTestId('manage-assistant')).toBeNull();
+        unmount();
+
+        resetCurrentBusiness();
+        const base = api.getMockImplementation()!;
+        api.mockImplementation(async (endpoint: string, options?: unknown) => (endpoint === '/api/dashboard/assistant/quota'
+            ? { ok: true, enabled: true, used: 2, quota: 50, plan_code: null, resets_at: null, exhausted_reason: null }
+            : base(endpoint, options as never)));
+        renderScreen();
+        fireEvent.press(await screen.findByTestId('manage-assistant'));
+        await waitFor(() => expect(mockNavigate).toHaveBeenCalledWith('ManageAssistant', { bizId: 'biz-1', bizName: 'Low Fade', tz: 'Asia/Bishkek' }));
+    });
+
+    test('a failed quota read keeps «Помощник» hidden', async () => {
+        resetCurrentBusiness();
+        mockApi({ businesses: [BIZ], fail: '/api/dashboard/assistant/quota' });
+        renderScreen();
+        expect(await screen.findByTestId('manage-overview')).toBeTruthy();
+        await waitFor(() => expect(api).toHaveBeenCalledWith('/api/dashboard/assistant/quota'));
+        expect(screen.queryByTestId('manage-assistant')).toBeNull();
+    });
 });
 
 describe('availableManagerActions', () => {

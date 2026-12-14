@@ -1,0 +1,67 @@
+import { ApiError } from '@shared-client/api';
+
+import { apiRequest } from '../../../lib/api';
+import { postSse, type SseRequest, type SseResult } from '../../../lib/assistant/streamSse';
+
+/**
+ * «Записаться в чате» on the salon page (docs/assistant/ASSISTANT.md §v3, contracts in docs/api/BOOKING_AND_CATALOG.md):
+ * the salon comes from the slug, the client from the app's Bearer token, as on the website's /b/[slug].
+ */
+export const CLIENT_CHAT_LIMITS = { maxMessageChars: 500, maxHistoryMessages: 8, maxHistoryChars: 1000 } as const;
+
+const base = (slug: string) => `/api/public/salons/${encodeURIComponent(slug)}/assistant`;
+
+export type ClientChatStatus = { enabled: boolean; viewer: string | null };
+
+export const clientChatKeys = {
+    status: (slug: string, userId: string | null) => ['client-chat', slug, userId ?? 'guest'] as const,
+};
+
+/** GET …/assistant → {enabled, viewer}. Any failure reads as off: the salon page stays exactly as it was. */
+export async function fetchClientChatStatus(slug: string): Promise<ClientChatStatus> {
+    try {
+        const json = await apiRequest<{ enabled?: boolean; viewer?: string | null }>(base(slug));
+        const viewer = typeof json?.viewer === 'string' && /^[0-9a-f]{8,64}$/.test(json.viewer) ? json.viewer : null;
+        return { enabled: json?.enabled === true, viewer };
+    } catch {
+        return { enabled: false, viewer: null };
+    }
+}
+
+export function streamClientChat(
+    slug: string,
+    body: { messages: { role: 'user' | 'assistant'; content: string }[]; locale: string },
+    handlers: Pick<SseRequest, 'onFrame' | 'signal'>,
+): Promise<SseResult> {
+    return postSse({ path: `${base(slug)}/chat`, body, ...handlers });
+}
+
+export type ClientDraftAnswer = {
+    ok?: boolean;
+    booking_id?: string;
+    error?: string;
+    message?: string;
+    details?: { booking_id?: string | null } | null;
+};
+
+async function postDraft(path: string): Promise<ClientDraftAnswer> {
+    try {
+        return await apiRequest<ClientDraftAnswer>(path, { method: 'POST', body: '{}' });
+    } catch (error) {
+        // A 4xx/5xx with a JSON body is an answer: its code decides the card.
+        if (error instanceof ApiError && error.status && error.details && typeof error.details === 'object') {
+            return error.details as ClientDraftAnswer;
+        }
+        throw error;
+    }
+}
+
+/** «Записаться»: the salon page's own booking command on the server; the idempotency key is the draft id. */
+export function confirmClientDraft(slug: string, draftId: string): Promise<ClientDraftAnswer> {
+    return postDraft(`${base(slug)}/drafts/${encodeURIComponent(draftId)}/confirm`);
+}
+
+/** «Изменить»: the draft can no longer be booked. */
+export function cancelClientDraft(slug: string, draftId: string): Promise<ClientDraftAnswer> {
+    return postDraft(`${base(slug)}/drafts/${encodeURIComponent(draftId)}/cancel`);
+}

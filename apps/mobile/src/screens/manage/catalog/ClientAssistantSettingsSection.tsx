@@ -1,0 +1,135 @@
+import { useState } from 'react';
+import { StyleSheet, Text } from 'react-native';
+import { useQuery, useQueryClient } from '@tanstack/react-query';
+import { ApiError } from '@shared-client/api';
+
+import Button from '../../../components/ui/Button';
+import FeedbackBanner from '../../../components/ui/FeedbackBanner';
+import ListRow, { ListGroup } from '../../../components/ui/ListRow';
+import Section from '../../../components/ui/Section';
+import { colors } from '../../../constants/colors';
+import { typeScale } from '../../../constants/theme';
+import { useLanguage } from '../../../i18n';
+import { apiRequest } from '../../../lib/api';
+import { formatDayMonth } from '../../../lib/assistant/draftFormat';
+import { getApiErrorStatus } from '../../../lib/errors';
+import { ensureCurrentBusiness } from '../currentBusiness';
+
+/**
+ * «Чат-запись для клиентов» (businesses.client_assistant_enabled, docs/assistant/ASSISTANT.md §v3), the website's
+ * ClientAssistantSettingsForm: the owner turns the salon page's «Записаться в чате» on or off (saved at once) and sees
+ * this month's messages against the tariff. GET/POST /api/dashboard/client-assistant act on the current business;
+ * owner or platform admin, as the website (the server answers 403 to anyone else).
+ * Nothing is drawn while it loads or when the server does not have it (404): the other settings never wait for it.
+ */
+export type ClientAssistantSettings = {
+    deployment_enabled: boolean;
+    enabled: boolean;
+    available: boolean;
+    used: number;
+    quota: number;
+    resets_at: string | null;
+    exhausted_reason: 'not_in_plan' | 'quota' | 'cost_cap' | null;
+};
+
+type Answer = ClientAssistantSettings & { ok?: boolean; message?: string };
+
+export const clientAssistantSettingsKey = (bizId: string) => ['manage', bizId, 'client-assistant'] as const;
+
+async function readSettings(bizId: string): Promise<ClientAssistantSettings> {
+    await ensureCurrentBusiness(bizId);
+    const json = await apiRequest<Answer>('/api/dashboard/client-assistant');
+    if (!json?.ok) throw new Error('Client chat settings were not read');
+    return json;
+}
+
+async function saveSettings(bizId: string, enabled: boolean): Promise<ClientAssistantSettings> {
+    await ensureCurrentBusiness(bizId);
+    const json = await apiRequest<Answer>('/api/dashboard/client-assistant', { method: 'POST', body: JSON.stringify({ enabled }) });
+    if (!json?.ok) throw new Error('Client chat settings were not saved');
+    return json;
+}
+
+export function ClientAssistantSettingsSection({ bizId, tz }: { bizId: string; tz?: string | null }) {
+    const { t, locale } = useLanguage();
+    const queryClient = useQueryClient();
+    const query = useQuery({
+        queryKey: clientAssistantSettingsKey(bizId),
+        queryFn: () => readSettings(bizId),
+        retry: false,
+    });
+    const [saving, setSaving] = useState(false);
+    const [message, setMessage] = useState<{ variant: 'success' | 'danger'; text: string } | null>(null);
+    const settings = query.data;
+
+    if (query.isLoading || getApiErrorStatus(query.error) === 404) return null;
+
+    const save = async (next: boolean) => {
+        if (!settings) return;
+        const key = clientAssistantSettingsKey(bizId);
+        const previous = settings;
+        queryClient.setQueryData<ClientAssistantSettings>(key, { ...settings, enabled: next });
+        setSaving(true);
+        setMessage(null);
+        try {
+            queryClient.setQueryData(key, await saveSettings(bizId, next));
+            setMessage({ variant: 'success', text: t('clientChat.settings.saved') });
+        } catch (error) {
+            queryClient.setQueryData(key, previous);
+            const serverText = error instanceof ApiError && error.status ? (error.details as { message?: string } | null)?.message : undefined;
+            setMessage({ variant: 'danger', text: serverText || t('clientChat.settings.error') });
+        } finally {
+            setSaving(false);
+        }
+    };
+
+    const reason = settings?.exhausted_reason;
+    const reasonText = reason === 'not_in_plan' ? t('clientChat.settings.notInPlan')
+        : reason === 'quota' ? t('clientChat.settings.quota')
+            : reason === 'cost_cap' ? t('clientChat.settings.costCap') : null;
+    const resets = formatDayMonth(settings?.resets_at ?? null, locale, tz);
+
+    return (
+        <Section title={t('clientChat.settings.title')} caption={t('clientChat.settings.description')} testID="settings-client-assistant">
+            {!settings ? (
+                <FeedbackBanner
+                    variant="danger"
+                    message={t('clientChat.settings.loadError')}
+                    compact
+                    action={<Button title={t('clientChat.retry')} onPress={() => void query.refetch()} variant="ghost" size="sm" testID="settings-client-assistant-retry" />}
+                />
+            ) : null}
+            {message ? <FeedbackBanner variant={message.variant} message={message.text} compact /> : null}
+            {settings ? (
+                <>
+                    <ListGroup>
+                        <ListRow
+                            icon="chatbubbles-outline"
+                            title={t('clientChat.settings.toggle')}
+                            numberOfLines={3}
+                            switchValue={settings.enabled}
+                            onSwitchChange={(value) => void save(value)}
+                            disabled={saving}
+                            testID="settings-client-assistant-switch"
+                        />
+                    </ListGroup>
+                    {settings.quota > 0 ? (
+                        <Text style={styles.caption} testID="settings-client-assistant-counter">
+                            {t('clientChat.settings.counter', { used: settings.used, quota: settings.quota })}
+                            {resets ? ` · ${t('clientChat.settings.resetsAt', { date: resets })}` : ''}
+                        </Text>
+                    ) : null}
+                    {reasonText ? <Text style={styles.caption} testID="settings-client-assistant-reason">{reasonText}</Text> : null}
+                    {!settings.deployment_enabled ? (
+                        <Text style={styles.muted} testID="settings-client-assistant-deployment-off">{t('clientChat.settings.deploymentOff')}</Text>
+                    ) : null}
+                </>
+            ) : null}
+        </Section>
+    );
+}
+
+const styles = StyleSheet.create({
+    caption: { ...typeScale.caption, color: colors.text.secondary },
+    muted: { ...typeScale.caption, color: colors.text.tertiary },
+});
