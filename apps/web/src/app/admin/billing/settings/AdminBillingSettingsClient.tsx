@@ -6,7 +6,7 @@ import { useCallback, useEffect, useState } from 'react';
 import { AdminDangerZone } from '../../_components/AdminDangerZone';
 import { AdminFormSection } from '../../_components/AdminFormSection';
 
-import { AdminPlansEditor } from './AdminPlansEditor';
+import { AdminPlansEditor, microToUsd, usdToMicro } from './AdminPlansEditor';
 import { AdminPromoCodes } from './AdminPromoCodes';
 
 import { useLanguage } from '@/app/_components/i18n/LanguageProvider';
@@ -35,7 +35,23 @@ export type AdminBillingSettings = {
     launch_trial_days: number;
     renewal_notice_days: number;
     updated_at?: string | null;
-};
+} & Partial<Record<AiSettingKey, number>>;
+
+/**
+ * The AI quotas before launch and the trial bound (questions / client messages a month) and their internal cost caps
+ * (micro-USD, edited in dollars). A trial gets the smaller of the plan and the trial value.
+ */
+const AI_SETTINGS = [
+    { key: 'assistant_prelaunch_quota', kind: 'quota', label: 'adminBilling.ai.assistantPrelaunch' },
+    { key: 'assistant_trial_quota', kind: 'quota', label: 'adminBilling.ai.assistantTrial' },
+    { key: 'client_assistant_prelaunch_quota', kind: 'quota', label: 'adminBilling.ai.clientPrelaunch' },
+    { key: 'client_assistant_trial_quota', kind: 'quota', label: 'adminBilling.ai.clientTrial' },
+    { key: 'assistant_prelaunch_cost_cap_micro_usd', kind: 'cap', label: 'adminBilling.ai.assistantPrelaunchCap' },
+    { key: 'assistant_trial_cost_cap_micro_usd', kind: 'cap', label: 'adminBilling.ai.assistantTrialCap' },
+    { key: 'client_assistant_prelaunch_cost_cap_micro_usd', kind: 'cap', label: 'adminBilling.ai.clientPrelaunchCap' },
+    { key: 'client_assistant_trial_cost_cap_micro_usd', kind: 'cap', label: 'adminBilling.ai.clientTrialCap' },
+] as const;
+type AiSettingKey = typeof AI_SETTINGS[number]['key'];
 
 const SETTINGS_URL = '/admin/api/billing/settings';
 
@@ -68,6 +84,7 @@ type FormState = {
     trialDays: string;
     launchTrialDays: string;
     noticeDays: string;
+    ai: Record<AiSettingKey, string>;
 };
 
 function toForm(settings: AdminBillingSettings): FormState {
@@ -85,6 +102,10 @@ function toForm(settings: AdminBillingSettings): FormState {
         trialDays: String(settings.trial_days),
         launchTrialDays: String(settings.launch_trial_days),
         noticeDays: String(settings.renewal_notice_days),
+        ai: Object.fromEntries(AI_SETTINGS.map(({ key, kind }) => {
+            const value = settings[key];
+            return [key, kind === 'cap' ? microToUsd(value) : typeof value === 'number' ? String(value) : ''];
+        })) as Record<AiSettingKey, string>,
     };
 }
 
@@ -111,6 +132,13 @@ export function settingsPatch(form: FormState, current: AdminBillingSettings): R
         renewal_notice_days: Number.parseInt(form.noticeDays, 10),
     };
     if (form.offerVersion.trim() && form.offerVersion.trim() !== (current.offer_version ?? '')) patch.offer_version = form.offerVersion.trim();
+    // AI values only when they changed (and only when the API returned them), so the form also saves against a
+    // database without 20261231110000.
+    for (const { key, kind } of AI_SETTINGS) {
+        if (typeof current[key] !== 'number') continue;
+        const value = kind === 'cap' ? usdToMicro(form.ai[key]) : Number.parseInt(form.ai[key], 10);
+        if (value !== current[key]) patch[key] = value;
+    }
     return patch;
 }
 
@@ -240,6 +268,25 @@ export function AdminBillingSettingsClient() {
                     </div>
                 </AdminFormSection>
 
+                {AI_SETTINGS.some(({ key }) => typeof settings[key] === 'number') ? (
+                    <AdminFormSection title={t('adminBilling.ai.title', 'ИИ-функции до запуска и в пробный период')} description={t('adminBilling.ai.hint', 'Количество вопросов и сообщений видят клиенты на странице тарифов. Потолки расходов в долларах — внутренние: клиентам не показываются, 0 выключает функцию.')}>
+                        <div className="grid gap-3 sm:grid-cols-4" data-testid="admin-billing-ai-settings">
+                            {AI_SETTINGS.map(({ key, kind, label }) => (
+                                <Input
+                                    key={key}
+                                    name={key}
+                                    type="number"
+                                    min={0}
+                                    step={kind === 'cap' ? '0.01' : '1'}
+                                    label={t(label)}
+                                    value={form.ai[key]}
+                                    onChange={event => setForm(current => (current ? { ...current, ai: { ...current.ai, [key]: event.target.value } } : current))}
+                                />
+                            ))}
+                        </div>
+                    </AdminFormSection>
+                ) : null}
+
                 {saveError ? <AlertBanner variant="danger" message={saveError} /> : null}
                 <div className="flex justify-end"><Button type="submit" isLoading={saving}>{t('adminBilling.settings.save', 'Сохранить настройки')}</Button></div>
             </form>
@@ -290,7 +337,7 @@ export function AdminBillingSettingsClient() {
                 <div className="space-y-3">
                     <ul className="type-body list-disc space-y-1.5 pl-5 text-[var(--text-secondary)]">
                         <li>{t('adminBilling.launch.c1', 'Каждый существующий бизнес без подписки получит {days} дней тарифа «Салон» бесплатно.').replace('{days}', String(settings.launch_trial_days))}</li>
-                        <li>{t('adminBilling.launch.c2', 'Начнут действовать лимиты: активные мастера, филиалы, WhatsApp-уведомления и платные разделы.')}</li>
+                        <li>{t('adminBilling.launch.c2', 'Начнут действовать лимиты: активные мастера, филиалы, WhatsApp-уведомления, платные разделы и квоты ИИ-помощника и чат-записи по тарифам.')}</li>
                         <li>{t('adminBilling.launch.c3', 'Новые бизнесы будут получать {days} дней пробного периода при одобрении.').replace('{days}', String(settings.trial_days))}</li>
                         <li>{t('adminBilling.launch.c4', 'Ежедневное задание начнёт выставлять счета на продление и отправлять напоминания владельцам.')}</li>
                         <li>{t('adminBilling.launch.c5', 'Отменить запуск из панели нельзя — только вручную по инструкции эксплуатации.')}</li>

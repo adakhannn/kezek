@@ -224,6 +224,10 @@ const sellerSchema = z.object({
     email: z.string().trim().email().max(254).optional(),
 }).strict();
 
+/** The bounds of the AI quota and cost-cap columns (their check constraints). */
+const aiQuota = z.number().int().min(0).max(1_000_000);
+const aiCostCap = z.number().int().min(0).max(100_000_000_000);
+
 export const settingsPatchSchema = z.object({
     seller: sellerSchema.optional(),
     tax_profile: z.object({
@@ -239,6 +243,16 @@ export const settingsPatchSchema = z.object({
     trial_days: z.number().int().min(0).max(365).optional(),
     launch_trial_days: z.number().int().min(0).max(365).optional(),
     renewal_notice_days: z.number().int().min(1).max(60).optional(),
+    // AI quotas before launch and the trial bound (questions / client messages a month) and their internal cost caps
+    // in micro-USD (20261230090000, 20261231100000; editable since 20261231110000).
+    assistant_prelaunch_quota: aiQuota.optional(),
+    assistant_trial_quota: aiQuota.optional(),
+    assistant_prelaunch_cost_cap_micro_usd: aiCostCap.optional(),
+    assistant_trial_cost_cap_micro_usd: aiCostCap.optional(),
+    client_assistant_prelaunch_quota: aiQuota.optional(),
+    client_assistant_trial_quota: aiQuota.optional(),
+    client_assistant_prelaunch_cost_cap_micro_usd: aiCostCap.optional(),
+    client_assistant_trial_cost_cap_micro_usd: aiCostCap.optional(),
 }).strict();
 
 export async function updateBillingSettings(admin: Admin, patch: z.infer<typeof settingsPatchSchema>, actor: string): Promise<Result<unknown>> {
@@ -266,6 +280,10 @@ export const planPatchSchema = z.object({
         max_active_staff: z.number().int().min(1).nullable().optional(),
         max_branches: z.number().int().min(1).max(1000).optional(),
         whatsapp_monthly_quota: z.number().int().min(0).max(1_000_000).optional(),
+        assistant_monthly_quota: aiQuota.optional(),
+        assistant_monthly_cost_cap_micro_usd: aiCostCap.optional(),
+        client_assistant_monthly_quota: aiQuota.optional(),
+        client_assistant_monthly_cost_cap_micro_usd: aiCostCap.optional(),
         features: z.array(z.enum(FEATURES)).max(FEATURES.length).optional(),
         is_public: z.boolean().optional(),
         sort: z.number().int().min(0).max(10000).optional(),

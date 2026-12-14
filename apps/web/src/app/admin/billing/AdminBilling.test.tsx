@@ -4,14 +4,16 @@ import { act, fireEvent, render, screen, waitFor } from '@testing-library/react'
 import { bishkekDayEnd, PaymentDecisionButtons, somToTyiyn } from './[bizId]/AdminBillingActions';
 import { promoBody } from './settings/AdminPromoCodes';
 import { settingsPatch, type AdminBillingSettings } from './settings/AdminBillingSettingsClient';
-import { planPatch } from './settings/AdminPlansEditor';
+import { AdminPlansEditor, microToUsd, planPatch, usdToMicro } from './settings/AdminPlansEditor';
 
 import { ru } from '@/app/_components/i18n/dictionaries/ru';
-import type { BillingCatalogPlan } from '@/lib/billing/billingTypes';
+import type { AdminBillingPlan, BillingCatalogPlan } from '@/lib/billing/billingTypes';
 
 jest.mock('@/app/_components/i18n/LanguageProvider', () => {
     const { ru: dictionary } = jest.requireActual('@/app/_components/i18n/dictionaries/ru');
-    return { useLanguage: () => ({ locale: 'ru', t: (key: string, fallback?: string) => dictionary[key] ?? fallback ?? key }) };
+    // One stable value, as the real provider memoizes it (the editors read their data again when t changes).
+    const value = { locale: 'ru', t: (key: string, fallback?: string) => dictionary[key] ?? fallback ?? key };
+    return { useLanguage: () => value };
 });
 jest.mock('next/navigation', () => ({ useRouter: () => ({ refresh: jest.fn(), push: jest.fn() }), usePathname: () => '/admin/billing' }));
 
@@ -104,5 +106,82 @@ describe('admin form helpers', () => {
             max_branches: '1', whatsapp_monthly_quota: '150', features: ['promotions', 'finance'], is_public: true, sort: '20',
         };
         expect(planPatch(plan, draft)).toEqual({ price_month_som: 1090, max_active_staff: null });
+    });
+
+    test('plan patch: AI quotas as counts, the internal cost caps entered in dollars and sent in micro-USD', () => {
+        const plan: AdminBillingPlan = {
+            code: 'studio', name_ru: 'Студия', name_ky: 'Студия', name_en: 'Studio', price_month_som: 990, price_year_som: 9900,
+            max_active_staff: 5, max_branches: 1, whatsapp_monthly_quota: 150, assistant_monthly_quota: 100, client_assistant_monthly_quota: 200,
+            assistant_monthly_cost_cap_micro_usd: 15_000_000, client_assistant_monthly_cost_cap_micro_usd: 4_000_000,
+            features: ['finance'], sort: 20, is_public: true,
+        };
+        const draft = {
+            name_ru: 'Студия', name_ky: 'Студия', name_en: 'Studio', price_month_som: '990', price_year_som: '9900', max_active_staff: '5',
+            max_branches: '1', whatsapp_monthly_quota: '150', assistant_monthly_quota: '100', client_assistant_monthly_quota: '200',
+            assistant_cost_cap_usd: '15', client_assistant_cost_cap_usd: '4', features: ['finance'], is_public: true, sort: '20',
+        };
+        expect(planPatch(plan, draft)).toEqual({});
+        expect(planPatch(plan, { ...draft, assistant_monthly_quota: '150', client_assistant_monthly_quota: '0', assistant_cost_cap_usd: '16.5', client_assistant_cost_cap_usd: '4,25' }))
+            .toEqual({ assistant_monthly_quota: 150, client_assistant_monthly_quota: 0, assistant_monthly_cost_cap_micro_usd: 16_500_000, client_assistant_monthly_cost_cap_micro_usd: 4_250_000 });
+        expect(microToUsd(2_500_000)).toBe('2.5');
+        expect(microToUsd(undefined)).toBe('');
+        expect(usdToMicro('')).toBeNaN();
+    });
+
+    test('settings patch: the AI prelaunch and trial values only when changed, caps in micro-USD', () => {
+        const current: AdminBillingSettings = {
+            launched_at: null, seller: {}, tax_profile: { mode: 'none' }, offer_version: 'v1', offer_url: null, tariff_rules_url: null,
+            grace_days: 7, trial_days: 14, launch_trial_days: 90, renewal_notice_days: 7,
+            assistant_prelaunch_quota: 50, assistant_trial_quota: 50, client_assistant_prelaunch_quota: 100, client_assistant_trial_quota: 100,
+            assistant_prelaunch_cost_cap_micro_usd: 7_000_000, assistant_trial_cost_cap_micro_usd: 7_000_000,
+            client_assistant_prelaunch_cost_cap_micro_usd: 3_000_000, client_assistant_trial_cost_cap_micro_usd: 3_000_000,
+        };
+        const ai = {
+            assistant_prelaunch_quota: '50', assistant_trial_quota: '40', client_assistant_prelaunch_quota: '100', client_assistant_trial_quota: '100',
+            assistant_prelaunch_cost_cap_micro_usd: '7', assistant_trial_cost_cap_micro_usd: '7', client_assistant_prelaunch_cost_cap_micro_usd: '3.5',
+            client_assistant_trial_cost_cap_micro_usd: '3',
+        };
+        const form = {
+            seller: { name: '', inn: '', address: '', bank_name: '', bik: '', account: '', qr_payload: '', qr_image_url: '', phone: '', email: '' },
+            taxMode: 'none' as const, vat: '', salesTax: '', effectiveFrom: '2027-01-01', offerVersion: 'v1', offerUrl: '', rulesUrl: '',
+            graceDays: '7', trialDays: '14', launchTrialDays: '90', noticeDays: '7', ai,
+        };
+        const patch = settingsPatch(form, current);
+        expect(patch.assistant_trial_quota).toBe(40);
+        expect(patch.client_assistant_prelaunch_cost_cap_micro_usd).toBe(3_500_000);
+        expect(Object.keys(patch).filter(key => key.includes('assistant'))).toEqual(['assistant_trial_quota', 'client_assistant_prelaunch_cost_cap_micro_usd']);
+    });
+});
+
+describe('plan catalog editor', () => {
+    test('shows the AI quotas and the internal cost caps of a plan and saves the changed fields', async () => {
+        const studio = {
+            code: 'studio', name_ru: 'Студия', name_ky: 'Студия', name_en: 'Studio', price_month_som: 990, price_year_som: 9900,
+            max_active_staff: 5, max_branches: 1, whatsapp_monthly_quota: 150, assistant_monthly_quota: 100, client_assistant_monthly_quota: 200,
+            assistant_monthly_cost_cap_micro_usd: 15_000_000, client_assistant_monthly_cost_cap_micro_usd: 4_000_000,
+            features: ['finance'], sort: 20, is_public: true,
+        };
+        // GET answers the catalog, PUT the saved plan.
+        const puts: unknown[] = [];
+        global.fetch = jest.fn(async (_url: string, init?: RequestInit) => {
+            if (init?.method === 'PUT') {
+                puts.push(JSON.parse(String(init.body)));
+                return { ok: true, status: 200, json: async () => ({ ok: true, data: { plan: { ...studio, assistant_monthly_quota: 150 } } }) } as Response;
+            }
+            return { ok: true, status: 200, json: async () => ({ ok: true, data: { plans: [studio] } }) } as Response;
+        }) as unknown as typeof fetch;
+        render(<AdminPlansEditor onSaved={jest.fn()} />);
+        const quota = await screen.findByLabelText(ru['adminBilling.plans.assistantQuota']);
+        expect((quota as HTMLInputElement).value).toBe('100');
+        expect((screen.getByLabelText(ru['adminBilling.plans.clientChatQuota']) as HTMLInputElement).value).toBe('200');
+        expect((screen.getByLabelText(ru['adminBilling.plans.assistantCap']) as HTMLInputElement).value).toBe('15');
+        expect((screen.getByLabelText(ru['adminBilling.plans.clientChatCap']) as HTMLInputElement).value).toBe('4');
+        expect(screen.getAllByText(ru['adminBilling.plans.capHint'])).toHaveLength(2);
+
+        fireEvent.change(quota, { target: { value: '150' } });
+        fireEvent.change(screen.getByLabelText(ru['adminBilling.plans.clientChatCap']), { target: { value: '5' } });
+        await act(async () => { fireEvent.click(screen.getByRole('button', { name: ru['adminBilling.save'] })); });
+        await waitFor(() => expect(puts).toHaveLength(1));
+        expect(puts[0]).toEqual({ code: 'studio', patch: { assistant_monthly_quota: 150, client_assistant_monthly_cost_cap_micro_usd: 5_000_000 } });
     });
 });

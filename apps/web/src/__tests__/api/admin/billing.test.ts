@@ -113,6 +113,27 @@ describe('/admin/api/billing', () => {
         expect((await putPlans(post({ code: 'studio', patch: { features: ['teleport'] } }, 'PUT'))).status).toBe(400);
     });
 
+    it('the AI plan fields and the AI prelaunch / trial settings reach the commands; bad values are 400 before them', async () => {
+        const aiPlan = { assistant_monthly_quota: 150, client_assistant_monthly_quota: 0, assistant_monthly_cost_cap_micro_usd: 16_000_000, client_assistant_monthly_cost_cap_micro_usd: 0 };
+        expect((await putPlans(post({ code: 'studio', patch: aiPlan }, 'PUT'))).status).toBe(200);
+        expect(admin.rpc).toHaveBeenCalledWith('update_billing_plan', { p_code: 'studio', p_patch: aiPlan, p_actor: 'admin-1' });
+        const aiSettings = {
+            assistant_prelaunch_quota: 30, assistant_trial_quota: 40, client_assistant_prelaunch_quota: 60, client_assistant_trial_quota: 80,
+            assistant_prelaunch_cost_cap_micro_usd: 6_000_000, assistant_trial_cost_cap_micro_usd: 6_500_000,
+            client_assistant_prelaunch_cost_cap_micro_usd: 2_000_000, client_assistant_trial_cost_cap_micro_usd: 2_500_000,
+        };
+        expect((await putSettings(post(aiSettings, 'PUT'))).status).toBe(200);
+        expect(admin.rpc).toHaveBeenCalledWith('update_billing_settings', { p_patch: aiSettings, p_actor: 'admin-1' });
+        admin.rpc.mockClear();
+        for (const patch of [{ assistant_monthly_quota: -1 }, { client_assistant_monthly_quota: 1.5 }, { assistant_monthly_cost_cap_micro_usd: 100_000_000_001 }, { assistant_daily_quota: 5 }]) {
+            expect((await putPlans(post({ code: 'studio', patch }, 'PUT'))).status).toBe(400);
+        }
+        for (const patch of [{ assistant_trial_quota: 1_000_001 }, { client_assistant_prelaunch_cost_cap_micro_usd: -1 }]) {
+            expect((await putSettings(post(patch, 'PUT'))).status).toBe(400);
+        }
+        expect(admin.rpc).not.toHaveBeenCalled();
+    });
+
     it('a promo code has exactly one discount', async () => {
         expect((await createPromo(post({ code: 'EARLY50', percent: 50, fixed_tyiyn: 100 }))).status).toBe(400);
         expect((await createPromo(post({ code: 'early', percent: 50 }))).status).toBe(400);

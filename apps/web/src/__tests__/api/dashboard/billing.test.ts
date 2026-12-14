@@ -124,6 +124,34 @@ describe('GET /api/dashboard/billing', () => {
         expect((await (await overview()).json()).data.online_staff).toBeNull();
     });
 
+    it('passes the plans\' AI quotas and the effective AI limits and usage through; the internal cost caps are never read', async () => {
+        as('owner');
+        const tables: Record<string, ReturnType<typeof table>> = {};
+        const plans = [
+            { code: 'start', assistant_monthly_quota: 10, client_assistant_monthly_quota: 0 },
+            { code: 'studio', assistant_monthly_quota: 100, client_assistant_monthly_quota: 200 },
+        ];
+        admin.from.mockImplementation((name: string) => {
+            tables[name] = table({ data: name === 'billing_plans' ? plans : name === 'billing_settings' ? { launched_at: 'x' } : [], error: null });
+            return tables[name];
+        });
+        const entitlements = {
+            launched: true, status: 'trialing',
+            limits: { active_staff: 12, branches: 3, whatsapp_monthly: 500, assistant_monthly: 50, client_assistant_monthly: 100 },
+            usage: { active_staff: 2, branches: 1, whatsapp_this_month: 0, assistant_this_month: 7, client_assistant_this_month: 3 },
+        };
+        admin.rpc.mockImplementation(async (name: string) => ({ data: name === 'business_entitlements' ? entitlements : [], error: null }));
+
+        const body = await (await overview()).json();
+        const columns = String((tables.billing_plans.select as jest.Mock).mock.calls[0][0]);
+        expect(columns.split(',')).toEqual(expect.arrayContaining(['assistant_monthly_quota', 'client_assistant_monthly_quota']));
+        expect(columns).not.toMatch(/cost_cap/);
+        expect(body.data.plans).toEqual(plans);
+        expect(body.data.entitlements.limits).toMatchObject({ assistant_monthly: 50, client_assistant_monthly: 100 });
+        expect(body.data.entitlements.usage).toMatchObject({ assistant_this_month: 7, client_assistant_this_month: 3 });
+        expect(JSON.stringify(body)).not.toMatch(/cost_cap|micro_usd/);
+    });
+
     it('answers 401 without a session and 403 to a master', async () => {
         getBizContextForManagers.mockRejectedValueOnce(new BizAccessError('NOT_AUTHENTICATED'));
         expect((await overview()).status).toBe(401);

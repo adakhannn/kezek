@@ -4533,7 +4533,7 @@
     },
     "public.business_entitlements(uuid)": {
       "arguments": "p_biz uuid",
-      "body": "8a954b4e9b31ba2c2f443898b24d371d",
+      "body": "6f5927d4f34e40609c6152e9cf08c7b6",
       "config": [
         "search_path=pg_catalog, public"
       ],
@@ -10052,7 +10052,7 @@
     },
     "public.update_billing_plan(text,jsonb,uuid)": {
       "arguments": "p_code text, p_patch jsonb, p_actor uuid",
-      "body": "48e589fe952f0573d91d044aeb7904b6",
+      "body": "03c91b859015aa4e0e267089a7928186",
       "config": [
         "search_path=pg_catalog, public"
       ],
@@ -10072,7 +10072,7 @@
     },
     "public.update_billing_settings(jsonb,uuid)": {
       "arguments": "p_patch jsonb, p_actor uuid",
-      "body": "bd9e0d3fce2247dc9d1bd547ef2bbd55",
+      "body": "e2b6115bb7ec4a6fef19c1bdff272567",
       "config": [
         "search_path=pg_catalog, public"
       ],

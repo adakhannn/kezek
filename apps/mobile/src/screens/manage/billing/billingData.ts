@@ -4,6 +4,7 @@ import { resolveBusinessTimeZone } from '@shared-client/timezone';
 
 import type { Locale, MobileI18nKey, Translate } from '../../../i18n';
 import { withLocaleHeader } from '../../../i18n/locale';
+import { translatePlural } from '../../../i18n/plural';
 import { apiRequest } from '../../../lib/api';
 import { getMobileApiUrl } from '../../../lib/apiUrl';
 import { supabase } from '../../../lib/supabase';
@@ -30,6 +31,10 @@ export type BillingPlan = PlanNames & {
     max_active_staff: number | null;
     max_branches: number;
     whatsapp_monthly_quota: number;
+    /** Questions to the AI assistant «Помощник» a month (0 = not included); absent in an old API answer. */
+    assistant_monthly_quota?: number;
+    /** Client messages of «Чат-запись для клиентов» a month (0 = not included); absent in an old API answer. */
+    client_assistant_monthly_quota?: number;
     features: PlanFeature[];
     sort: number;
 };
@@ -51,7 +56,14 @@ export type Subscription = {
     buyer: Buyer | null;
 };
 
-export type Limits = { active_staff: number | null; branches: number | null; whatsapp_monthly: number | null };
+/** The AI quotas are the effective ones (prelaunch, trial or plan values); absent before 20261231110000. */
+export type Limits = {
+    active_staff: number | null;
+    branches: number | null;
+    whatsapp_monthly: number | null;
+    assistant_monthly?: number;
+    client_assistant_monthly?: number;
+};
 
 export type Entitlements = {
     launched: boolean;
@@ -59,7 +71,13 @@ export type Entitlements = {
     status: BillingStatus | null;
     subscription: Subscription | null;
     limits: Limits;
-    usage: { active_staff: number; branches: number; whatsapp_this_month: number };
+    usage: {
+        active_staff: number;
+        branches: number;
+        whatsapp_this_month: number;
+        assistant_this_month?: number;
+        client_assistant_this_month?: number;
+    };
     over_limit: { active_staff: boolean; branches: boolean };
     features: PlanFeature[];
 };
@@ -442,7 +460,7 @@ export function currentPlanCode(entitlements: Entitlements | null | undefined): 
     return entitlements?.plan?.code ?? entitlements?.subscription?.plan_code ?? null;
 }
 
-export type UsageKey = 'active_staff' | 'branches' | 'whatsapp';
+export type UsageKey = 'active_staff' | 'branches' | 'whatsapp' | 'assistant' | 'client_assistant';
 
 export type UsageRow = {
     key: UsageKey;
@@ -455,18 +473,55 @@ export type UsageRow = {
     full: boolean;
 };
 
-/** Usage against the limits of the plan in force: masters, branches, WhatsApp this month. */
+function usageRow(key: UsageKey, used: number, limit: number | null, over: boolean): UsageRow {
+    const safeUsed = Number.isFinite(used) ? Math.max(0, used) : 0;
+    const share = limit === null ? 0 : limit <= 0 ? (safeUsed > 0 ? 1 : 0) : Math.min(1, safeUsed / limit);
+    return { key, used: safeUsed, limit, share, over: over || (limit !== null && safeUsed > limit), full: limit !== null && safeUsed >= limit };
+}
+
+/**
+ * The AI rows: questions to «Помощник» and client chat messages this month against the effective quotas (the
+ * prelaunch and trial values apply there too). None when the server does not return them yet.
+ */
+export function aiUsageRows(entitlements: Entitlements | null | undefined): UsageRow[] {
+    const rows: UsageRow[] = [];
+    const limits = entitlements?.limits;
+    if (typeof limits?.assistant_monthly === 'number') {
+        rows.push(usageRow('assistant', entitlements?.usage?.assistant_this_month ?? 0, limits.assistant_monthly, false));
+    }
+    if (typeof limits?.client_assistant_monthly === 'number') {
+        rows.push(usageRow('client_assistant', entitlements?.usage?.client_assistant_this_month ?? 0, limits.client_assistant_monthly, false));
+    }
+    return rows;
+}
+
+/** Usage against the limits of the plan in force: masters, branches, WhatsApp and the AI features this month. */
 export function usageRows(entitlements: Entitlements): UsageRow[] {
-    const row = (key: UsageKey, used: number, limit: number | null, over: boolean): UsageRow => {
-        const safeUsed = Number.isFinite(used) ? Math.max(0, used) : 0;
-        const share = limit === null ? 0 : limit <= 0 ? (safeUsed > 0 ? 1 : 0) : Math.min(1, safeUsed / limit);
-        return { key, used: safeUsed, limit, share, over: over || (limit !== null && safeUsed > limit), full: limit !== null && safeUsed >= limit };
-    };
     return [
-        row('active_staff', entitlements.usage?.active_staff ?? 0, entitlements.limits?.active_staff ?? null, Boolean(entitlements.over_limit?.active_staff)),
-        row('branches', entitlements.usage?.branches ?? 0, entitlements.limits?.branches ?? null, Boolean(entitlements.over_limit?.branches)),
-        row('whatsapp', entitlements.usage?.whatsapp_this_month ?? 0, entitlements.limits?.whatsapp_monthly ?? null, false),
+        usageRow('active_staff', entitlements.usage?.active_staff ?? 0, entitlements.limits?.active_staff ?? null, Boolean(entitlements.over_limit?.active_staff)),
+        usageRow('branches', entitlements.usage?.branches ?? 0, entitlements.limits?.branches ?? null, Boolean(entitlements.over_limit?.branches)),
+        usageRow('whatsapp', entitlements.usage?.whatsapp_this_month ?? 0, entitlements.limits?.whatsapp_monthly ?? null, false),
+        ...aiUsageRows(entitlements),
     ];
+}
+
+/**
+ * The two AI lines of a plan, as on the site: «ИИ-помощник: 100 вопросов в месяц», «Чат-запись для клиентов: не
+ * входит» when the quota is 0. No lines for a plan row without the columns.
+ */
+export function aiPlanLines(plan: Pick<BillingPlan, 'assistant_monthly_quota' | 'client_assistant_monthly_quota'>, t: Translate): string[] {
+    const lines: string[] = [];
+    if (typeof plan.assistant_monthly_quota === 'number') {
+        lines.push(plan.assistant_monthly_quota > 0
+            ? t('billing.plans.assistant', { value: translatePlural(t, 'billing.count.questions', plan.assistant_monthly_quota) })
+            : t('billing.plans.noAssistant'));
+    }
+    if (typeof plan.client_assistant_monthly_quota === 'number') {
+        lines.push(plan.client_assistant_monthly_quota > 0
+            ? t('billing.plans.clientChat', { value: translatePlural(t, 'billing.count.messages', plan.client_assistant_monthly_quota) })
+            : t('billing.plans.noClientChat'));
+    }
+    return lines;
 }
 
 /** True when the business has more active masters or branches than the plan allows. */

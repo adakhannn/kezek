@@ -5,6 +5,7 @@ import type { ReactNode } from 'react';
 
 import { useLanguage } from '@/app/_components/i18n/LanguageProvider';
 import { Badge } from '@/components/ui/Badge';
+import { aiPlanLines } from '@/lib/billing/aiQuotaText';
 import { formatSom, planDisplayName } from '@/lib/billing/billingFormat';
 import type { BillingCatalogPlan, BillingCycle } from '@/lib/billing/billingTypes';
 import { featureLabel } from '@/lib/billing/planUpgrade';
@@ -114,6 +115,7 @@ export function PlanCards({
                                     ? t('billing.plans.whatsapp', 'WhatsApp клиентам: {count} в месяц').replace('{count}', String(plan.whatsapp_monthly_quota))
                                     : t('billing.plans.noWhatsapp', 'WhatsApp клиентам: нет')}
                             </li>
+                            {aiPlanLines(plan, t, locale).map(line => <li key={line}>{line}</li>)}
                         </ul>
                         <ul className="mt-3 space-y-1.5 border-t border-[var(--border-subtle)] pt-3 text-sm">
                             {base.map(text => (
@@ -136,6 +138,11 @@ export function PlanCards({
                     </section>
                 );
             })}
+            {plans.some(plan => aiPlanLines(plan, t, locale).length > 0) ? (
+                <p className="type-caption text-[var(--text-muted)] sm:col-span-2 xl:col-span-4" data-testid="plan-cards-ai-note">
+                    {t('billing.plans.aiNote', 'Лимиты ИИ-помощника и чат-записи считаются по календарному месяцу. При очень длинных вопросах лимит может закончиться раньше.')}
+                </p>
+            ) : null}
         </div>
     );
 }

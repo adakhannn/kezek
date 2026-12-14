@@ -1,10 +1,15 @@
 import type { BillingCatalogPlan, BillingOverview } from '@/lib/billing/billingTypes';
 
 /** Test data of the «Тариф и оплата» page (the GET /api/dashboard/billing shape). */
+const AI_QUOTAS: Record<string, [number, number]> = { start: [10, 0], studio: [100, 200], salon: [300, 1000] };
 const plan = (code: string, name: string, month: number, year: number, staff: number | null, features: string[]): BillingCatalogPlan => ({
     code, name_ru: name, name_ky: name, name_en: name, price_month_som: month, price_year_som: year,
     max_active_staff: staff, max_branches: code === 'network' ? 5 : code === 'salon' ? 3 : 1,
-    whatsapp_monthly_quota: month ? 150 : 0, features, sort: month,
+    whatsapp_monthly_quota: month ? 150 : 0,
+    // The AI quotas of 20261230090000 / 20261231100000 (start 10 / 0, studio 100 / 200, salon 300 / 1000).
+    assistant_monthly_quota: AI_QUOTAS[code]?.[0] ?? 0,
+    client_assistant_monthly_quota: AI_QUOTAS[code]?.[1] ?? 0,
+    features, sort: month,
 });
 
 export const FIXTURE_PLANS: BillingCatalogPlan[] = [
@@ -29,8 +34,8 @@ export function billingOverviewFixture(patch: Partial<BillingOverview> = {}): Bi
                 current_period_end: null, grace_ends_at: null, pending_plan_code: null, cancel_at_period_end: false,
                 price_locked_until: null, promo_code: null, buyer: null,
             },
-            limits: { active_staff: 2, branches: 1, whatsapp_monthly: 0 },
-            usage: { active_staff: 3, branches: 1, whatsapp_this_month: 0 },
+            limits: { active_staff: 2, branches: 1, whatsapp_monthly: 0, assistant_monthly: 10, client_assistant_monthly: 0 },
+            usage: { active_staff: 3, branches: 1, whatsapp_this_month: 0, assistant_this_month: 4, client_assistant_this_month: 0 },
             over_limit: { active_staff: true, branches: false },
             features: [],
         },

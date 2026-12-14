@@ -35,9 +35,9 @@ const api = apiRequest as jest.MockedFunction<typeof apiRequest>;
 const BASE = { bizId: 'biz-1', bizName: 'Low Fade', tz: 'Asia/Bishkek' };
 
 const PLANS = [
-    { code: 'start', name_ru: 'Старт', name_ky: 'Старт', name_en: 'Start', price_month_som: 0, price_year_som: 0, max_active_staff: 2, max_branches: 1, whatsapp_monthly_quota: 0, features: [], sort: 10 },
-    { code: 'studio', name_ru: 'Студия', name_ky: 'Студия', name_en: 'Studio', price_month_som: 990, price_year_som: 9900, max_active_staff: 5, max_branches: 1, whatsapp_monthly_quota: 150, features: ['finance', 'promotions', 'analytics_full'], sort: 20 },
-    { code: 'salon', name_ru: 'Салон', name_ky: 'Салон', name_en: 'Salon', price_month_som: 2490, price_year_som: 24900, max_active_staff: 12, max_branches: 3, whatsapp_monthly_quota: 500, features: ['finance', 'promotions', 'analytics_full', 'visit_packages', 'branch_analytics'], sort: 30 },
+    { code: 'start', name_ru: 'Старт', name_ky: 'Старт', name_en: 'Start', price_month_som: 0, price_year_som: 0, max_active_staff: 2, max_branches: 1, whatsapp_monthly_quota: 0, assistant_monthly_quota: 10, client_assistant_monthly_quota: 0, features: [], sort: 10 },
+    { code: 'studio', name_ru: 'Студия', name_ky: 'Студия', name_en: 'Studio', price_month_som: 990, price_year_som: 9900, max_active_staff: 5, max_branches: 1, whatsapp_monthly_quota: 150, assistant_monthly_quota: 100, client_assistant_monthly_quota: 200, features: ['finance', 'promotions', 'analytics_full'], sort: 20 },
+    { code: 'salon', name_ru: 'Салон', name_ky: 'Салон', name_en: 'Salon', price_month_som: 2490, price_year_som: 24900, max_active_staff: 12, max_branches: 3, whatsapp_monthly_quota: 500, assistant_monthly_quota: 300, client_assistant_monthly_quota: 1000, features: ['finance', 'promotions', 'analytics_full', 'visit_packages', 'branch_analytics'], sort: 30 },
 ];
 
 function overview(patch: Record<string, unknown> = {}, entPatch: Record<string, unknown> = {}) {
@@ -57,8 +57,8 @@ function overview(patch: Record<string, unknown> = {}, entPatch: Record<string, 
                 grace_ends_at: null, pending_plan_code: null, cancel_at_period_end: false, price_locked_until: null,
                 promo_code: null, buyer: { legal_name: 'ИП Асанов', inn: '12345678901234', address: 'Ош, Ленина 1' },
             },
-            limits: { active_staff: 5, branches: 1, whatsapp_monthly: 150 },
-            usage: { active_staff: 6, branches: 1, whatsapp_this_month: 12 },
+            limits: { active_staff: 5, branches: 1, whatsapp_monthly: 150, assistant_monthly: 100, client_assistant_monthly: 200 },
+            usage: { active_staff: 6, branches: 1, whatsapp_this_month: 12, assistant_this_month: 7, client_assistant_this_month: 31 },
             over_limit: { active_staff: true, branches: false },
             features: ['finance', 'promotions', 'analytics_full'],
             ...entPatch,
@@ -116,6 +116,22 @@ describe('the plan screen', () => {
         expect(screen.queryByTestId('billing-current')).toBeNull();
     });
 
+    test('before launch: the AI limits in force (the prelaunch values from the server) and the plans\' AI lines', async () => {
+        mockApi(() => ({ ok: true, data: overview({ launched: false }, {
+            launched: false, status: null, subscription: null,
+            limits: { active_staff: null, branches: 1, whatsapp_monthly: null, assistant_monthly: 50, client_assistant_monthly: 100 },
+            usage: { active_staff: 3, branches: 1, whatsapp_this_month: 0, assistant_this_month: 4, client_assistant_this_month: 0 },
+        }) }));
+        renderScreen(ManageBillingScreen);
+        expect(await screen.findByText('ИИ-функции до запуска тарифов', undefined, { timeout: 5000 })).toBeTruthy();
+        expect(screen.getByLabelText('Вопросы ИИ-помощнику в этом месяце: 4 из 50')).toBeTruthy();
+        expect(screen.getByLabelText('Сообщения чат-записи для клиентов в этом месяце: 0 из 100')).toBeTruthy();
+        expect(screen.queryByLabelText(/Активные мастера/)).toBeNull();
+        expect(textOf(screen.getByTestId('billing-plan-start'))).toMatch('ИИ-помощник: 10 вопросов в месяцЧат-запись для клиентов: не входит');
+        expect(textOf(screen.getByTestId('billing-plan-salon'))).toMatch('ИИ-помощник: 300 вопросов в месяцЧат-запись для клиентов: 1000 сообщений в месяц');
+        expect(screen.getByTestId('billing-plans-ai-note')).toBeTruthy();
+    });
+
     test('a paid plan: status, period end, usage over the limit, renewal and choices', async () => {
         mockApi(() => ({ ok: true, data: overview() }));
         renderScreen(ManageBillingScreen);
@@ -124,6 +140,10 @@ describe('the plan screen', () => {
         expect(screen.getByText('Превышен лимит тарифа')).toBeTruthy();
         expect(screen.getByLabelText('Активные мастера: 6 из 5')).toBeTruthy();
         expect(screen.getByLabelText('WhatsApp в этом месяце: 12 из 150')).toBeTruthy();
+        expect(screen.getByLabelText('Вопросы ИИ-помощнику в этом месяце: 7 из 100')).toBeTruthy();
+        expect(screen.getByLabelText('Сообщения чат-записи для клиентов в этом месяце: 31 из 200')).toBeTruthy();
+        expect(screen.queryByTestId('billing-usage-ai-note')).toBeNull();
+        expect(textOf(screen.getByTestId('billing-plan-studio'))).toMatch('ИИ-помощник: 100 вопросов в месяц');
         // Studio is current: «Продлить»; Salon is dearer: «Выбрать»; Start is free: no button.
         expect(textOf(screen.getByTestId('billing-plan-studio-action'))).toMatch('Продлить');
         expect(textOf(screen.getByTestId('billing-plan-salon-action'))).toMatch('Выбрать');
@@ -188,10 +208,14 @@ describe('the plan screen', () => {
                 plan: { code: 'salon', name_ru: 'Салон', name_ky: 'Салон', name_en: 'Salon' },
                 subscription: { ...overview().entitlements.subscription, status: 'trialing', trial_ends_at: new Date(Date.now() + 3 * 86_400_000 - 60_000).toISOString() },
                 over_limit: { active_staff: false, branches: false },
+                limits: { active_staff: 12, branches: 3, whatsapp_monthly: 500, assistant_monthly: 50, client_assistant_monthly: 100 },
             }),
         }));
         renderScreen(ManageBillingScreen);
         expect(await screen.findByText('Пробный период', undefined, { timeout: 5000 })).toBeTruthy();
+        // The trial bound, not Salon's 300 / 1000, with the note why.
+        expect(screen.getByLabelText('Вопросы ИИ-помощнику в этом месяце: 7 из 50')).toBeTruthy();
+        expect(screen.getByTestId('billing-usage-ai-note')).toBeTruthy();
         expect(textOf(screen.getByTestId('billing-current-line'))).toMatch(/^Осталось 3 дня · до /);
         expect(screen.getByText('Тариф выбирает и оплачивает владелец бизнеса.')).toBeTruthy();
         expect(screen.queryByTestId('billing-plan-salon-action')).toBeNull();

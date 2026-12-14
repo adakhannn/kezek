@@ -13,6 +13,10 @@
 //   * the daily tick moves trials, unpaid periods, grace periods and cancelled renewals, applies a pending
 //     downgrade, issues one renewal invoice per period and queues each reminder once;
 //   * the WhatsApp allowance counts this month's deliveries of the business, not failed ones;
+//   * the AI quotas in the entitlements (20261231110000) are the effective ones: prelaunch 50 / 100, a trial the smaller
+//     of the plan and the trial value, a plan its own (Start 10 / 0, Studio 100 / 200); used counts reserved and answered
+//     questions of this month and is capped at the quota; the super-admin edits the four AI plan fields and the eight
+//     prelaunch / trial settings, unknown keys and out-of-range values are refused, and the next read shows the change;
 //   * client roles reach no billing table or function.
 // Synthetic records only, no network, no project data.
 const { spawnSync, spawn } = require('node:child_process');
@@ -131,6 +135,45 @@ const sub = n => json(svc(`select to_jsonb(s) from business_subscriptions s wher
     sql(source('20261203090000_billing_tariffs.sql'));
     sql(source('20261204090000_billing_trial_days_carry_over.sql'));
     sql(source('20261207090000_billing_review_fixes.sql'));
+    // The AI quota columns and ledgers of 20261230090000 / 20261231100000 (the columns those quota-state functions
+    // read, with the same checks and plan values) and the live quota-state functions, then the tariff-screen migration.
+    sql(`
+      alter table businesses add column client_assistant_enabled boolean not null default false;
+      alter table billing_plans
+        add column assistant_monthly_quota integer not null default 0 check (assistant_monthly_quota between 0 and 1000000),
+        add column assistant_monthly_cost_cap_micro_usd bigint not null default 0
+          check (assistant_monthly_cost_cap_micro_usd between 0 and 100000000000),
+        add column client_assistant_monthly_quota integer not null default 0 check (client_assistant_monthly_quota between 0 and 1000000),
+        add column client_assistant_monthly_cost_cap_micro_usd bigint not null default 0
+          check (client_assistant_monthly_cost_cap_micro_usd between 0 and 100000000000);
+      update billing_plans set
+        assistant_monthly_quota = case code when 'start' then 10 when 'studio' then 100 when 'salon' then 300 when 'network' then 1000 else 0 end,
+        assistant_monthly_cost_cap_micro_usd = case code
+          when 'start' then 2000000 when 'studio' then 15000000 when 'salon' then 40000000 when 'network' then 120000000 else 0 end,
+        client_assistant_monthly_quota = case code when 'studio' then 200 when 'salon' then 1000 when 'network' then 3000 else 0 end,
+        client_assistant_monthly_cost_cap_micro_usd = case code
+          when 'studio' then 4000000 when 'salon' then 20000000 when 'network' then 60000000 else 0 end;
+      alter table billing_settings
+        add column assistant_prelaunch_quota integer not null default 50 check (assistant_prelaunch_quota between 0 and 1000000),
+        add column assistant_trial_quota integer not null default 50 check (assistant_trial_quota between 0 and 1000000),
+        add column assistant_prelaunch_cost_cap_micro_usd bigint not null default 7000000
+          check (assistant_prelaunch_cost_cap_micro_usd between 0 and 100000000000),
+        add column assistant_trial_cost_cap_micro_usd bigint not null default 7000000
+          check (assistant_trial_cost_cap_micro_usd between 0 and 100000000000),
+        add column client_assistant_prelaunch_quota integer not null default 100 check (client_assistant_prelaunch_quota between 0 and 1000000),
+        add column client_assistant_trial_quota integer not null default 100 check (client_assistant_trial_quota between 0 and 1000000),
+        add column client_assistant_prelaunch_cost_cap_micro_usd bigint not null default 3000000
+          check (client_assistant_prelaunch_cost_cap_micro_usd between 0 and 100000000000),
+        add column client_assistant_trial_cost_cap_micro_usd bigint not null default 3000000
+          check (client_assistant_trial_cost_cap_micro_usd between 0 and 100000000000);
+      create table assistant_usage(id uuid primary key default gen_random_uuid(), biz_id uuid not null references businesses,
+        created_at timestamptz not null default now(), status text not null default 'reserved', cost_micro_usd bigint not null default 0);
+      create table client_assistant_usage(id uuid primary key default gen_random_uuid(), biz_id uuid not null references businesses,
+        created_at timestamptz not null default now(), status text not null default 'reserved', cost_micro_usd bigint not null default 0);
+    `);
+    installLiveFunction(sql, 'private.assistant_quota_state(uuid)');
+    installLiveFunction(sql, 'private.client_assistant_quota_state(uuid)');
+    sql(source('20261231110000_billing_ai_quotas_in_plans.sql'));
 
     // ---- Client roles reach nothing.
     const tables = ['billing_plans', 'billing_settings', 'business_subscriptions', 'billing_invoice_counters', 'billing_promo_codes',
@@ -156,6 +199,10 @@ const sub = n => json(svc(`select to_jsonb(s) from business_subscriptions s wher
     assert.equal(ent.limits.branches, 1, 'before launch the manual branch limit stays');
     assert.equal(ent.usage.active_staff, 9);
     assert.ok(ent.features.includes('finance'));
+    assert.equal(ent.limits.assistant_monthly, 50, 'before launch: the prelaunch question quota');
+    assert.equal(ent.limits.client_assistant_monthly, 100, 'before launch: the prelaunch client chat quota');
+    assert.equal(ent.usage.assistant_this_month, 0);
+    assert.equal(ent.usage.client_assistant_this_month, 0);
     assert.equal(sql(svc(`select business_whatsapp_allowance('${biz(1)}') is null;`)), 't');
     expectFailure(svc(`select set_billing_buyer('${biz(1)}','ИП','${INN}','Osh street','${owner}');`), /BILLING_NOT_LAUNCHED/);
     expectFailure(svc(`select issue_billing_invoice('${biz(1)}','studio','month',null,'${owner}',null);`), /BILLING_NOT_LAUNCHED/);
@@ -453,10 +500,63 @@ const sub = n => json(svc(`select to_jsonb(s) from business_subscriptions s wher
     sql(svc(`select update_billing_settings('{"offer_version":"v2"}'::jsonb,'${admin}');`));
     expectFailure(svc(`select update_billing_settings('{"offer_version":"v1"}'::jsonb,'${admin}');`), /BILLING_OFFER_VERSION_USED/);
 
+    // ---- AI quotas (20261231110000): the effective values per state, used this month capped at the quota.
+    let ai = entitlements(27);
+    assert.equal(ai.status, 'trialing');
+    assert.deepEqual([ai.limits.assistant_monthly, ai.limits.client_assistant_monthly], [50, 100], 'trial: least(Salon 300 / 1000, 50 / 100)');
+    setSub(28, 'studio', 'active', 'month', '20 days');
+    ai = entitlements(28);
+    assert.deepEqual([ai.limits.assistant_monthly, ai.limits.client_assistant_monthly], [100, 200], 'Studio: its own quotas');
+    setSub(29, null, 'free', null, null);
+    ai = entitlements(29);
+    assert.equal(ai.plan.code, 'start');
+    assert.deepEqual([ai.limits.assistant_monthly, ai.limits.client_assistant_monthly], [10, 0], 'Start: 10 questions, no client chat');
+    assert.equal(Object.keys(ai.limits).some(key => key.includes('cost')), false, 'no cost cap in the entitlements');
+    sql(`insert into assistant_usage(biz_id, status) select '${biz(28)}', s from unnest(array['reserved', 'answered', 'failed', 'answered']) s;
+      insert into assistant_usage(biz_id, status, created_at) values ('${biz(28)}', 'answered', now() - interval '40 days');
+      insert into assistant_usage(biz_id, status) values ('${biz(27)}', 'answered');
+      insert into client_assistant_usage(biz_id, status) select '${biz(28)}', s from unnest(array['answered', 'reserved', 'failed']) s;
+      insert into assistant_usage(biz_id, status) select '${biz(29)}', 'answered' from generate_series(1, 12);`);
+    ai = entitlements(28);
+    assert.equal(ai.usage.assistant_this_month, 3, 'reserved and answered of this month, not failed or older');
+    assert.equal(ai.usage.client_assistant_this_month, 2);
+    assert.equal(entitlements(29).usage.assistant_this_month, 10, 'used is capped at the quota');
+    assert.equal(entitlements(26).usage.assistant_this_month, 0, 'another business counts nothing');
+
+    // The super-admin edits the AI plan fields; the next read shows them. Unknown keys and out-of-range values fail.
+    const editedPlan = json(svc(`select update_billing_plan('studio','{"assistant_monthly_quota":150,"client_assistant_monthly_quota":250,
+      "assistant_monthly_cost_cap_micro_usd":16000000,"client_assistant_monthly_cost_cap_micro_usd":5000000}'::jsonb,'${admin}');`));
+    assert.deepEqual([editedPlan.assistant_monthly_quota, editedPlan.client_assistant_monthly_quota,
+      editedPlan.assistant_monthly_cost_cap_micro_usd, editedPlan.client_assistant_monthly_cost_cap_micro_usd], [150, 250, 16000000, 5000000]);
+    assert.equal(editedPlan.price_locked_subscriptions, 0, 'an AI change locks no price');
+    assert.equal(editedPlan.whatsapp_monthly_quota, 150, 'other fields unchanged');
+    ai = entitlements(28);
+    assert.deepEqual([ai.limits.assistant_monthly, ai.limits.client_assistant_monthly], [150, 250]);
+    assert.equal(sql(`select (payload -> 'after' ->> 'assistant_monthly_quota') from billing_events where kind = 'plan.updated' order by at desc limit 1;`), '150');
+    expectFailure(svc(`select update_billing_plan('studio','{"assistant_monthly_quota":-1}'::jsonb,'${admin}');`), /check constraint/);
+    expectFailure(svc(`select update_billing_plan('studio','{"client_assistant_monthly_cost_cap_micro_usd":100000000001}'::jsonb,'${admin}');`), /check constraint/);
+    expectFailure(svc(`select update_billing_plan('studio','{"assistant_daily_quota":1}'::jsonb,'${admin}');`), /BILLING_INVALID_INPUT:assistant_daily_quota/);
+    // The prelaunch and trial values: the trial bound applies at once, the prelaunch value after a rollback below.
+    const editedSettings = json(svc(`select update_billing_settings('{"assistant_trial_quota":40,"client_assistant_trial_quota":80,
+      "assistant_prelaunch_quota":30,"client_assistant_prelaunch_quota":60,"assistant_prelaunch_cost_cap_micro_usd":6000000,
+      "assistant_trial_cost_cap_micro_usd":6500000,"client_assistant_prelaunch_cost_cap_micro_usd":2000000,
+      "client_assistant_trial_cost_cap_micro_usd":2500000}'::jsonb,'${admin}');`));
+    assert.deepEqual([editedSettings.assistant_trial_quota, editedSettings.client_assistant_trial_quota, editedSettings.assistant_prelaunch_quota,
+      editedSettings.client_assistant_prelaunch_quota, editedSettings.assistant_prelaunch_cost_cap_micro_usd, editedSettings.assistant_trial_cost_cap_micro_usd,
+      editedSettings.client_assistant_prelaunch_cost_cap_micro_usd, editedSettings.client_assistant_trial_cost_cap_micro_usd],
+    [40, 80, 30, 60, 6000000, 6500000, 2000000, 2500000]);
+    assert.equal(editedSettings.offer_version, 'v2', 'an AI settings change leaves the rest');
+    ai = entitlements(27);
+    assert.deepEqual([ai.limits.assistant_monthly, ai.limits.client_assistant_monthly], [40, 80], 'the new trial bound');
+    assert.equal(ai.usage.assistant_this_month, 1);
+    expectFailure(svc(`select update_billing_settings('{"assistant_trial_quota":1000001}'::jsonb,'${admin}');`), /check constraint/);
+    expectFailure(svc(`select update_billing_settings('{"assistant_launch_quota":1}'::jsonb,'${admin}');`), /BILLING_INVALID_INPUT:assistant_launch_quota/);
+
     // ---- Manual change and rollback of the launch.
     expectFailure(svc(`select admin_set_subscription('${biz(26)}','salon','active','month',now() + interval '1 month','','${admin}');`), /BILLING_REASON_REQUIRED/);
     sql(`update billing_settings set launched_at = null;`);
     assert.equal(entitlements(2).launched, false);
+    assert.deepEqual([entitlements(2).limits.assistant_monthly, entitlements(2).limits.client_assistant_monthly], [30, 60], 'the edited prelaunch values');
     addStaff(2); addStaff(2);
     assert.equal(json(svc(`select billing_daily_tick(now());`)).launched, false);
 
@@ -464,7 +564,7 @@ const sub = n => json(svc(`select to_jsonb(s) from business_subscriptions s wher
     expectFailure(source('20261203090000_billing_tariffs.sql'), /already exists/);
 
     await assertLiveFunctions(sql, { suite: 'test-billing-isolated.cjs' });
-    console.log('PASS billing tariffs: client roles closed; before launch no limits and no invoices; launch idempotent with 90-day trials, one 14-day trial after approval; active-master limit on insert, reactivation, move, definer approval and parallel requests; branch limit = max(manual, plan); seller/offer/buyer/acceptance required; gapless numbers under concurrency; immutable invoices, payments, refunds, acceptances and events; new/renewal/upgrade periods, rejection, promo, tax line, price lock, refunds; daily tick (trial end, past_due/grace/free, cancelled renewal, pending downgrade, one renewal invoice, reminders once); WhatsApp allowance per month.');
+    console.log('PASS billing tariffs: client roles closed; before launch no limits and no invoices; launch idempotent with 90-day trials, one 14-day trial after approval; active-master limit on insert, reactivation, move, definer approval and parallel requests; branch limit = max(manual, plan); seller/offer/buyer/acceptance required; gapless numbers under concurrency; immutable invoices, payments, refunds, acceptances and events; new/renewal/upgrade periods, rejection, promo, tax line, price lock, refunds; daily tick (trial end, past_due/grace/free, cancelled renewal, pending downgrade, one renewal invoice, reminders once); WhatsApp allowance per month; AI quotas per state and their admin edits.');
   } finally {
     if (/^kezek-billing-[0-9a-f-]{36}$/.test(name)) run(['rm', '-f', '-v', name], undefined, true);
   }

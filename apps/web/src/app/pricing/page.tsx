@@ -3,12 +3,13 @@ import Link from 'next/link';
 
 import { PricingPlans } from './PricingPlans';
 
-import { getT } from '@/app/_components/i18n/server';
+import { getServerLocale, getT } from '@/app/_components/i18n/server';
 import { buttonStyles } from '@/components/ui/buttonStyles';
+import { aiCountText } from '@/lib/billing/aiQuotaText';
 import { taxWording } from '@/lib/billing/billingFormat';
 import { BUSINESS_OFFER_PATH, PRICING_PATH, TARIFF_RULES_PATH } from '@/lib/billing/billingLinks';
 import { BILLING_PAGE_HREF } from '@/lib/billing/planUpgrade';
-import { readPublicPlanCatalog } from '@/lib/billing/publicCatalog';
+import { readPublicPlanCatalog, type AiQuotas } from '@/lib/billing/publicCatalog';
 import { getPublicSiteOrigin } from '@/lib/siteOrigin';
 
 export const dynamic = 'force-dynamic';
@@ -28,10 +29,18 @@ export async function generateMetadata(): Promise<Metadata> {
 
 /** Public plan catalog (billing_plans, is_public) with the terms and the way to start. */
 export default async function PricingPage() {
-    const t = await getT();
+    const [t, locale] = await Promise.all([getT(), getServerLocale()]);
     const catalog = await readPublicPlanCatalog();
+    const count = (key: string, fallback?: string) => t(key as Parameters<typeof t>[0], fallback);
+    // The AI quotas outside the plan cards: before launch and during a trial (billing_settings), as counts only.
+    const aiFact = (text: string, quotas: AiQuotas) => text
+        .replace('{assistant}', aiCountText('questions', quotas.assistant, count, locale))
+        .replace('{chat}', aiCountText('messages', quotas.clientAssistant, count, locale));
     const facts = catalog ? [
+        t('pricing.facts.ai', '«Помощник» — ИИ-помощник в кабинете бизнеса: отвечает на вопросы о записях, деньгах и загрузке и записывает клиента из чата после вашего подтверждения. «Записаться в чате» — чат на странице салона: клиент узнаёт об услугах, ценах и свободном времени и записывается сам; салон включает его в настройках.'),
+        ...(catalog.launched ? [] : [aiFact(t('pricing.facts.aiPrelaunch', 'Пока тарифы не запущены, ИИ-помощник отвечает на {assistant} в месяц, а чат-запись для клиентов принимает {chat} в месяц.'), catalog.ai.prelaunch)]),
         t('pricing.facts.trial', 'Новый бизнес получает {days} дней тарифа «Салон» бесплатно, без привязки карты.').replace('{days}', String(catalog.trialDays)),
+        aiFact(t('pricing.facts.aiTrial', 'В пробный период ИИ-помощник отвечает на {assistant} в месяц, а чат-запись для клиентов принимает {chat} в месяц.'), catalog.ai.trial),
         t('pricing.facts.payment', 'Оплата вручную по счёту: банковским переводом или по QR. Автоматических списаний нет.'),
         t('pricing.facts.grace', 'Не успели продлить — ещё {days} дней всё работает, затем бизнес переходит на бесплатный «Старт».').replace('{days}', String(catalog.graceDays)),
         t('pricing.facts.data', 'Данные бизнеса не удаляются из-за неоплаты, а клиенты всегда могут записаться.'),

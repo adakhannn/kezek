@@ -10,6 +10,7 @@ import { radii, space, typeScale, type Tone } from '../../../constants/theme';
 import { useLanguage, type MobileI18nKey, type Translate } from '../../../i18n';
 import { dayLabel } from '../opsKit/format';
 import {
+    aiPlanLines,
     businessDay,
     formatSom,
     formatTyiyn,
@@ -45,6 +46,8 @@ const USAGE_LABEL: Record<UsageRow['key'], MobileI18nKey> = {
     active_staff: 'billing.usage.active_staff',
     branches: 'billing.usage.branches',
     whatsapp: 'billing.usage.whatsapp',
+    assistant: 'billing.usage.assistant',
+    client_assistant: 'billing.usage.client_assistant',
 };
 
 /** «27 декабря 2026» for an instant, on the business calendar. */
@@ -112,6 +115,7 @@ export function PlanCard({ plan, cycle, badge, action, note }: {
                 <Text style={styles.line}>
                     {t('billing.plans.whatsapp', { value: plan.whatsapp_monthly_quota > 0 ? String(plan.whatsapp_monthly_quota) : t('billing.plans.notIncluded') })}
                 </Text>
+                {aiPlanLines(plan, t).map((line) => <Text key={line} style={styles.line}>{line}</Text>)}
             </View>
             <View style={styles.features}>
                 {PLAN_FEATURES.map((feature) => {

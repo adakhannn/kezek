@@ -10,7 +10,7 @@ import { AlertBanner } from '@/components/ui/AlertBanner';
 import { Button } from '@/components/ui/Button';
 import { Input } from '@/components/ui/Input';
 import { billingErrorMessage, billingRequest, billingSend, type BillingApiResult } from '@/lib/billing/billingClient';
-import type { BillingCatalogPlan } from '@/lib/billing/billingTypes';
+import type { AdminBillingPlan } from '@/lib/billing/billingTypes';
 import { featureLabel } from '@/lib/billing/planUpgrade';
 
 type Draft = {
@@ -22,12 +22,23 @@ type Draft = {
     max_active_staff: string;
     max_branches: string;
     whatsapp_monthly_quota: string;
+    assistant_monthly_quota: string;
+    client_assistant_monthly_quota: string;
+    /** The internal cost caps in US dollars (stored as micro-USD). */
+    assistant_cost_cap_usd: string;
+    client_assistant_cost_cap_usd: string;
     features: string[];
     is_public: boolean;
     sort: string;
 };
 
-function toDraft(plan: BillingCatalogPlan): Draft {
+const numberText = (value: number | undefined) => (typeof value === 'number' ? String(value) : '');
+/** 15000000 micro-USD -> «15»; 2500000 -> «2.5». */
+export const microToUsd = (value: number | undefined) => (typeof value === 'number' ? String(value / 1_000_000) : '');
+/** «15» / «2.5» dollars -> micro-USD; NaN when empty or not a number. */
+export const usdToMicro = (value: string) => (value.trim() === '' ? NaN : Math.round(Number(value.replace(',', '.')) * 1_000_000));
+
+function toDraft(plan: AdminBillingPlan): Draft {
     return {
         name_ru: plan.name_ru,
         name_ky: plan.name_ky,
@@ -37,6 +48,10 @@ function toDraft(plan: BillingCatalogPlan): Draft {
         max_active_staff: plan.max_active_staff === null ? '' : String(plan.max_active_staff),
         max_branches: String(plan.max_branches),
         whatsapp_monthly_quota: String(plan.whatsapp_monthly_quota),
+        assistant_monthly_quota: numberText(plan.assistant_monthly_quota),
+        client_assistant_monthly_quota: numberText(plan.client_assistant_monthly_quota),
+        assistant_cost_cap_usd: microToUsd(plan.assistant_monthly_cost_cap_micro_usd),
+        client_assistant_cost_cap_usd: microToUsd(plan.client_assistant_monthly_cost_cap_micro_usd),
         features: [...plan.features],
         is_public: plan.is_public !== false,
         sort: String(plan.sort),
@@ -46,11 +61,22 @@ function toDraft(plan: BillingCatalogPlan): Draft {
 const int = (value: string) => (value.trim() === '' ? NaN : Number(value));
 
 /** Only the changed fields of a plan (PUT /admin/api/billing/plans takes a partial patch). */
-export function planPatch(plan: BillingCatalogPlan, draft: Draft): Record<string, unknown> {
+export function planPatch(plan: AdminBillingPlan, draft: Draft): Record<string, unknown> {
     const patch: Record<string, unknown> = {};
     for (const key of ['name_ru', 'name_ky', 'name_en'] as const) if (draft[key].trim() !== plan[key]) patch[key] = draft[key].trim();
     for (const key of ['price_month_som', 'price_year_som', 'max_branches', 'whatsapp_monthly_quota', 'sort'] as const) {
         if (int(draft[key]) !== plan[key]) patch[key] = int(draft[key]);
+    }
+    // The AI fields (20261231110000): only when the plan row has them, so an old API answer never sends NaN.
+    for (const key of ['assistant_monthly_quota', 'client_assistant_monthly_quota'] as const) {
+        if (typeof plan[key] === 'number' && int(draft[key]) !== plan[key]) patch[key] = int(draft[key]);
+    }
+    const caps = [
+        ['assistant_monthly_cost_cap_micro_usd', draft.assistant_cost_cap_usd],
+        ['client_assistant_monthly_cost_cap_micro_usd', draft.client_assistant_cost_cap_usd],
+    ] as const;
+    for (const [key, usd] of caps) {
+        if (typeof plan[key] === 'number' && usdToMicro(usd) !== plan[key]) patch[key] = usdToMicro(usd);
     }
     const staff = draft.max_active_staff.trim() === '' ? null : int(draft.max_active_staff);
     if (staff !== plan.max_active_staff) patch.max_active_staff = staff;
@@ -60,7 +86,7 @@ export function planPatch(plan: BillingCatalogPlan, draft: Draft): Record<string
     return patch;
 }
 
-function PlanEditor({ plan, onSaved }: { plan: BillingCatalogPlan; onSaved: (message: string, plan: BillingCatalogPlan) => void }) {
+function PlanEditor({ plan, onSaved }: { plan: AdminBillingPlan; onSaved: (message: string, plan: AdminBillingPlan) => void }) {
     const { t } = useLanguage();
     const [draft, setDraft] = useState(() => toDraft(plan));
     const [busy, setBusy] = useState(false);
@@ -72,7 +98,7 @@ function PlanEditor({ plan, onSaved }: { plan: BillingCatalogPlan; onSaved: (mes
     async function save() {
         setBusy(true);
         setError(null);
-        const result = await billingSend<{ plan: BillingCatalogPlan & { price_locked_subscriptions?: number } }>('/admin/api/billing/plans', { code: plan.code, patch }, 'PUT');
+        const result = await billingSend<{ plan: AdminBillingPlan & { price_locked_subscriptions?: number } }>('/admin/api/billing/plans', { code: plan.code, patch }, 'PUT');
         setBusy(false);
         if (!result.ok) { setError(billingErrorMessage(result, t)); return; }
         const locked = result.data.plan.price_locked_subscriptions ?? 0;
@@ -102,6 +128,17 @@ function PlanEditor({ plan, onSaved }: { plan: BillingCatalogPlan; onSaved: (mes
                 <Input fieldSize="sm" type="number" min={1} label={t('adminBilling.plans.branches', 'Филиалов')} value={draft.max_branches} onChange={event => set({ max_branches: event.target.value })} />
                 <Input fieldSize="sm" type="number" min={0} label={t('adminBilling.plans.whatsapp', 'WhatsApp в месяц')} value={draft.whatsapp_monthly_quota} onChange={event => set({ whatsapp_monthly_quota: event.target.value })} />
             </div>
+            {typeof plan.assistant_monthly_quota === 'number' ? (
+                <fieldset className="mt-3" data-testid={`admin-plan-ai-${plan.code}`}>
+                    <legend className="type-caption mb-1 text-[var(--text-muted)]">{t('adminBilling.plans.ai', 'ИИ-функции')}</legend>
+                    <div className="grid gap-3 sm:grid-cols-2">
+                        <Input fieldSize="sm" type="number" min={0} label={t('adminBilling.plans.assistantQuota', 'Вопросов ИИ-помощнику в месяц')} value={draft.assistant_monthly_quota} onChange={event => set({ assistant_monthly_quota: event.target.value })} helperText={t('adminBilling.plans.quotaHint', '0 — не входит в тариф. Видят клиенты.')} />
+                        <Input fieldSize="sm" type="number" min={0} label={t('adminBilling.plans.clientChatQuota', 'Сообщений чат-записи в месяц')} value={draft.client_assistant_monthly_quota} onChange={event => set({ client_assistant_monthly_quota: event.target.value })} helperText={t('adminBilling.plans.quotaHint', '0 — не входит в тариф. Видят клиенты.')} />
+                        <Input fieldSize="sm" type="number" min={0} step="0.01" label={t('adminBilling.plans.assistantCap', 'Потолок расходов помощника, $ в месяц')} value={draft.assistant_cost_cap_usd} onChange={event => set({ assistant_cost_cap_usd: event.target.value })} helperText={t('adminBilling.plans.capHint', 'Внутренний: клиентам не показывается. 0 — функция выключена.')} />
+                        <Input fieldSize="sm" type="number" min={0} step="0.01" label={t('adminBilling.plans.clientChatCap', 'Потолок расходов чат-записи, $ в месяц')} value={draft.client_assistant_cost_cap_usd} onChange={event => set({ client_assistant_cost_cap_usd: event.target.value })} helperText={t('adminBilling.plans.capHint', 'Внутренний: клиентам не показывается. 0 — функция выключена.')} />
+                    </div>
+                </fieldset>
+            ) : null}
             <fieldset className="mt-3">
                 <legend className="type-caption mb-1 text-[var(--text-muted)]">{t('adminBilling.plans.features', 'Платные разделы')}</legend>
                 <div className="grid gap-1 sm:grid-cols-2">
@@ -124,13 +161,13 @@ function PlanEditor({ plan, onSaved }: { plan: BillingCatalogPlan; onSaved: (mes
     );
 }
 
-/** The plan catalog editor: prices, limits, features, public flag (billing_plans). */
+/** The plan catalog editor: prices, limits, AI quotas and internal cost caps, features, public flag (billing_plans). */
 export function AdminPlansEditor({ onSaved }: { onSaved: (message: string) => void }) {
     const { t } = useLanguage();
-    const [plans, setPlans] = useState<BillingCatalogPlan[] | null>(null);
+    const [plans, setPlans] = useState<AdminBillingPlan[] | null>(null);
     const [error, setError] = useState<string | null>(null);
 
-    const apply = useCallback((result: BillingApiResult<{ plans: BillingCatalogPlan[] }>) => {
+    const apply = useCallback((result: BillingApiResult<{ plans: AdminBillingPlan[] }>) => {
         if (!result.ok) { setError(billingErrorMessage(result, t)); return; }
         setError(null);
         setPlans(result.data.plans);
@@ -138,7 +175,7 @@ export function AdminPlansEditor({ onSaved }: { onSaved: (message: string) => vo
 
     useEffect(() => {
         let active = true;
-        void billingRequest<{ plans: BillingCatalogPlan[] }>('/admin/api/billing/plans').then(result => { if (active) apply(result); });
+        void billingRequest<{ plans: AdminBillingPlan[] }>('/admin/api/billing/plans').then(result => { if (active) apply(result); });
         return () => { active = false; };
     }, [apply]);
 

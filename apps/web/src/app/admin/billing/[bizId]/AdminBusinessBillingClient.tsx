@@ -130,6 +130,16 @@ export function AdminBusinessBillingClient({ bizId }: { bizId: string }) {
                     <Field label={t('billing.usage.whatsapp', 'WhatsApp-уведомления в этом месяце')}>
                         {ent ? `${ent.usage.whatsapp_this_month} / ${ent.limits.whatsapp_monthly ?? '∞'}` : ''}
                     </Field>
+                    {typeof ent?.limits.assistant_monthly === 'number' ? (
+                        <Field label={t('billing.usage.assistant', 'Вопросы ИИ-помощнику в этом месяце')}>
+                            {`${ent.usage.assistant_this_month ?? 0} / ${ent.limits.assistant_monthly}`}
+                        </Field>
+                    ) : null}
+                    {typeof ent?.limits.client_assistant_monthly === 'number' ? (
+                        <Field label={t('billing.usage.clientAssistant', 'Сообщения чат-записи для клиентов в этом месяце')}>
+                            {`${ent.usage.client_assistant_this_month ?? 0} / ${ent.limits.client_assistant_monthly}`}
+                        </Field>
+                    ) : null}
                     <Field label={t('adminBilling.card.priceLock', 'Цена зафиксирована до')}>{formatBillingDate(sub?.price_locked_until, locale)}</Field>
                     <Field label={t('billing.invoice.buyer', 'Покупатель')}>
                         {sub?.buyer?.legal_name ? [sub.buyer.legal_name, sub.buyer.inn, sub.buyer.address].filter(Boolean).join(', ') : ''}

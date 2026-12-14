@@ -31,6 +31,8 @@ describe('plural forms', () => {
             Object.keys(ru).filter((key) => /\.(one|few|many)$/.test(key)).map((key) => key.replace(/\.(one|few|many)$/, '')),
         )].sort();
         expect(bases).toEqual([
+            'billing.count.messages',
+            'billing.count.questions',
             'billing.current.trialDaysLeft',
             'booking.duration.minutesLong',
             'booking.time.dayFree',

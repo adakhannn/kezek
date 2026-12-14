@@ -16,9 +16,19 @@ export type BillingCatalogPlan = BillingPlanName & {
     max_active_staff: number | null;
     max_branches: number;
     whatsapp_monthly_quota: number;
+    /** Questions to the AI assistant «Помощник» per calendar month (0 = not included). */
+    assistant_monthly_quota: number;
+    /** Client messages of «Чат-запись для клиентов» per calendar month (0 = not included). */
+    client_assistant_monthly_quota: number;
     features: string[];
     sort: number;
     is_public?: boolean;
+};
+
+/** A plan as the super-admin edits it: the catalog plus the platform-internal AI cost caps (micro-USD, never shown to customers). */
+export type AdminBillingPlan = BillingCatalogPlan & {
+    assistant_monthly_cost_cap_micro_usd?: number;
+    client_assistant_monthly_cost_cap_micro_usd?: number;
 };
 
 export type BillingBuyer = { legal_name?: string; inn?: string; address?: string };
@@ -43,8 +53,24 @@ export type BillingEntitlements = {
     plan: BillingPlanName | null;
     status: BillingStatus | null;
     subscription: BillingSubscription | null;
-    limits: { active_staff: number | null; branches: number | null; whatsapp_monthly: number | null };
-    usage: { active_staff: number; branches: number; whatsapp_this_month: number };
+    /**
+     * The AI quotas are the effective ones (prelaunch, trial or plan values, 20261231110000); they are absent
+     * while that migration is not applied, and the screens then leave the AI rows out.
+     */
+    limits: {
+        active_staff: number | null;
+        branches: number | null;
+        whatsapp_monthly: number | null;
+        assistant_monthly?: number;
+        client_assistant_monthly?: number;
+    };
+    usage: {
+        active_staff: number;
+        branches: number;
+        whatsapp_this_month: number;
+        assistant_this_month?: number;
+        client_assistant_this_month?: number;
+    };
     over_limit: { active_staff: boolean; branches: boolean };
     features: string[];
 };

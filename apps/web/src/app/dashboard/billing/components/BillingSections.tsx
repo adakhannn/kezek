@@ -16,7 +16,7 @@ import { ConfirmDialog } from '@/components/ui/ConfirmDialog';
 import { SectionHeader } from '@/components/ui/SectionHeader';
 import { buttonStyles } from '@/components/ui/buttonStyles';
 import { daysUntil, formatBillingDate, formatBillingDay, formatTyiyn, planDisplayName, planNameByCode } from '@/lib/billing/billingFormat';
-import type { BillingInvoiceSummary, BillingOverview, BillingPayment } from '@/lib/billing/billingTypes';
+import type { BillingEntitlements, BillingInvoiceSummary, BillingOverview, BillingPayment } from '@/lib/billing/billingTypes';
 
 /** The status line of the current plan (trial days left, paid until, grace end, free). */
 export function statusLine(overview: BillingOverview, t: (key: string, fallback?: string) => string, locale: string, now = Date.now()): string {
@@ -152,10 +152,12 @@ function UsageRow({ label, used, limit, testId }: { label: string; used: number;
                 <span className={clsx('type-caption', over ? 'font-semibold text-[var(--status-danger)]' : 'text-[var(--text-secondary)]')}>
                     {unlimited
                         ? t('billing.usage.unlimited', '{used} · без лимита').replace('{used}', String(used))
-                        : t('billing.usage.ofLimit', '{used} из {limit}').replace('{used}', String(used)).replace('{limit}', String(limit))}
+                        : limit === 0 && used === 0
+                            ? t('billing.usage.notIncluded', 'не входит')
+                            : t('billing.usage.ofLimit', '{used} из {limit}').replace('{used}', String(used)).replace('{limit}', String(limit))}
                 </span>
             </div>
-            {!unlimited ? (
+            {!unlimited && limit > 0 ? (
                 <div
                     className="mt-1.5 h-2 w-full overflow-hidden rounded-full bg-[var(--surface-emphasis)]"
                     role="progressbar"
@@ -174,7 +176,24 @@ function UsageRow({ label, used, limit, testId }: { label: string; used: number;
     );
 }
 
-/** Usage against the limits: active masters, branches, WhatsApp this month. */
+/** The AI rows of the usage (20261231110000): effective quotas, so the prelaunch and trial values show as they apply. */
+function AiUsageRows({ ent }: { ent: BillingEntitlements }) {
+    const { t } = useLanguage();
+    return (
+        <>
+            {typeof ent.limits.assistant_monthly === 'number' ? (
+                <UsageRow testId="usage-assistant" label={t('billing.usage.assistant', 'Вопросы ИИ-помощнику в этом месяце')} used={ent.usage.assistant_this_month ?? 0} limit={ent.limits.assistant_monthly} />
+            ) : null}
+            {typeof ent.limits.client_assistant_monthly === 'number' ? (
+                <UsageRow testId="usage-client-assistant" label={t('billing.usage.clientAssistant', 'Сообщения чат-записи для клиентов в этом месяце')} used={ent.usage.client_assistant_this_month ?? 0} limit={ent.limits.client_assistant_monthly} />
+            ) : null}
+        </>
+    );
+}
+
+const hasAiUsage = (ent: BillingEntitlements) => typeof ent.limits.assistant_monthly === 'number' || typeof ent.limits.client_assistant_monthly === 'number';
+
+/** Usage against the limits: active masters, branches, WhatsApp, AI questions and client chat messages this month. */
 export function UsageCard({ overview }: { overview: BillingOverview }) {
     const { t } = useLanguage();
     const ent = overview.entitlements;
@@ -186,11 +205,30 @@ export function UsageCard({ overview }: { overview: BillingOverview }) {
                 <UsageRow testId="usage-staff" label={t('billing.usage.staff', 'Активные мастера')} used={ent.usage.active_staff} limit={ent.limits.active_staff} />
                 <UsageRow testId="usage-branches" label={t('billing.usage.branches', 'Филиалы')} used={ent.usage.branches} limit={ent.limits.branches} />
                 <UsageRow testId="usage-whatsapp" label={t('billing.usage.whatsapp', 'WhatsApp-уведомления в этом месяце')} used={ent.usage.whatsapp_this_month} limit={ent.limits.whatsapp_monthly} />
+                <AiUsageRows ent={ent} />
             </div>
             <p className="type-caption mt-4 text-[var(--text-muted)]">
                 {t('billing.usage.note', 'Telegram, e-mail и push-уведомления клиентам не ограничены на любом тарифе.')}
             </p>
+            {hasAiUsage(ent) && ent.status === 'trialing' ? (
+                <p className="type-caption mt-2 text-[var(--text-muted)]" data-testid="usage-ai-note">
+                    {t('billing.usage.aiTrialNote', 'В пробный период лимиты ИИ меньше, чем в тарифе. При очень длинных вопросах лимит может закончиться раньше.')}
+                </p>
+            ) : null}
         </Card>
+    );
+}
+
+/** Before launch only the AI features have limits: their usage this month (the prelaunch quotas). */
+export function PrelaunchAiUsage({ overview }: { overview: BillingOverview }) {
+    const { t } = useLanguage();
+    const ent = overview.entitlements;
+    if (!ent || !hasAiUsage(ent)) return null;
+    return (
+        <section className="mt-5 rounded-[var(--radius-card)] border border-[var(--border-subtle)] p-4" data-testid="billing-prelaunch-ai">
+            <h3 className="type-label text-[var(--text-primary)]">{t('billing.usage.aiPrelaunchTitle', 'ИИ-функции до запуска тарифов')}</h3>
+            <div className="mt-3 space-y-4"><AiUsageRows ent={ent} /></div>
+        </section>
     );
 }
 

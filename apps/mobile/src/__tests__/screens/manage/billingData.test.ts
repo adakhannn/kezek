@@ -3,6 +3,8 @@ import { ApiError } from '@shared-client/api';
 import { createTranslate } from '../../../i18n';
 import { apiRequest } from '../../../lib/api';
 import {
+    aiPlanLines,
+    aiUsageRows,
     billingErrorMessage,
     branchPlanLimitText,
     buyerFormErrors,
@@ -120,6 +122,33 @@ describe('billing state and money', () => {
         ]);
         expect(isOverLimit(ent({ over_limit: { active_staff: false, branches: true } }))).toBe(true);
         expect(isOverLimit(ent())).toBe(false);
+    });
+
+    test('AI usage rows: the effective quotas from the server, none when it does not send them', () => {
+        const withAi = ent({
+            limits: { active_staff: 5, branches: 1, whatsapp_monthly: 150, assistant_monthly: 100, client_assistant_monthly: 0 },
+            usage: { active_staff: 3, branches: 1, whatsapp_this_month: 20, assistant_this_month: 100, client_assistant_this_month: 0 },
+        });
+        expect(aiUsageRows(withAi)).toEqual([
+            expect.objectContaining({ key: 'assistant', used: 100, limit: 100, share: 1, full: true, over: false }),
+            expect.objectContaining({ key: 'client_assistant', used: 0, limit: 0, share: 0 }),
+        ]);
+        expect(usageRows(withAi).map((row) => row.key)).toEqual(['active_staff', 'branches', 'whatsapp', 'assistant', 'client_assistant']);
+        expect(aiUsageRows(ent())).toEqual([]);
+        expect(aiUsageRows(null)).toEqual([]);
+    });
+
+    test('AI plan lines: counts from the plan with plurals, «не входит» for 0, nothing without the columns', () => {
+        const studio = { ...plan('studio', 990, 5), assistant_monthly_quota: 100, client_assistant_monthly_quota: 200 };
+        const start = { ...plan('start', 0, 2), assistant_monthly_quota: 10, client_assistant_monthly_quota: 0 };
+        expect(aiPlanLines(studio, tRu)).toEqual(['ИИ-помощник: 100 вопросов в месяц', 'Чат-запись для клиентов: 200 сообщений в месяц']);
+        expect(aiPlanLines(start, tRu)).toEqual(['ИИ-помощник: 10 вопросов в месяц', 'Чат-запись для клиентов: не входит']);
+        expect(aiPlanLines({ assistant_monthly_quota: 21, client_assistant_monthly_quota: 3 }, tRu))
+            .toEqual(['ИИ-помощник: 21 вопрос в месяц', 'Чат-запись для клиентов: 3 сообщения в месяц']);
+        expect(aiPlanLines({ assistant_monthly_quota: 1, client_assistant_monthly_quota: 0 }, tEn))
+            .toEqual(['AI assistant: 1 question per month', 'Chat booking for clients: not included']);
+        expect(aiPlanLines(studio, tKy)).toEqual(['ИИ-жардамчы: айына 100 суроо', 'Кардарлар үчүн чатта жазылуу: айына 200 билдирүү']);
+        expect(aiPlanLines(plan('salon', 2490, 12), tRu)).toEqual([]);
     });
 
     test('plan names come from the catalog, else the built-in names', () => {

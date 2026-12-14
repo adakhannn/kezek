@@ -2,7 +2,7 @@
 
 import { useCallback, useRef, useState } from 'react';
 
-import { BillingHistory, CurrentPlanCard, OnlineStaffCard, OpenInvoiceCard, OverLimitBanner, UsageCard } from './components/BillingSections';
+import { BillingHistory, CurrentPlanCard, OnlineStaffCard, OpenInvoiceCard, OverLimitBanner, PrelaunchAiUsage, UsageCard } from './components/BillingSections';
 import { PlanChoiceFlow } from './components/PlanChoiceFlow';
 import { planChangeKind } from './components/planChoice';
 
@@ -65,8 +65,9 @@ export function BillingPageClient({ initial }: { initial: BillingOverview }) {
                 <Card variant="elevated" padding="lg" data-testid="billing-prelaunch">
                     <SectionHeader
                         title={t('billing.prelaunch.title', 'Тарифы скоро')}
-                        description={t('billing.prelaunch.text', 'Сейчас всё бесплатно и без ограничений. Когда тарифы заработают, каждый бизнес получит 90 дней тарифа «Салон» бесплатно, а мы заранее предупредим.')}
+                        description={t('billing.prelaunch.text', 'Сейчас всё бесплатно. Ограничены только ИИ-функции — их лимиты ниже. Когда тарифы заработают, каждый бизнес получит 90 дней тарифа «Салон» бесплатно, а мы заранее предупредим.')}
                     />
+                    <PrelaunchAiUsage overview={overview} />
                     <div className="mt-5 flex justify-end"><CycleToggle cycle={cycle} onChange={setCycle} /></div>
                     <div className="mt-4"><PlanCards plans={overview.plans} cycle={cycle} /></div>
                 </Card>

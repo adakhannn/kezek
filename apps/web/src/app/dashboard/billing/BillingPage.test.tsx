@@ -42,6 +42,57 @@ describe('BillingPageClient', () => {
         expect(screen.queryByTestId('choose-plan-studio')).toBeNull();
     });
 
+    test('before launch: the AI limits in force are the prelaunch values the server sends, and the cards show each plan\'s AI quotas', () => {
+        const initial = billingOverviewFixture({ launched: false });
+        initial.entitlements = {
+            ...initial.entitlements!, launched: false, status: null, subscription: null,
+            limits: { active_staff: null, branches: 1, whatsapp_monthly: null, assistant_monthly: 50, client_assistant_monthly: 100 },
+            usage: { active_staff: 3, branches: 1, whatsapp_this_month: 0, assistant_this_month: 12, client_assistant_this_month: 0 },
+        };
+        render(<BillingPageClient initial={initial} />);
+        expect(screen.getByText(ru['billing.prelaunch.text'])).toBeTruthy();
+        expect(screen.getByTestId('billing-prelaunch-ai').textContent).toContain(ru['billing.usage.aiPrelaunchTitle']);
+        expect(screen.getByTestId('usage-assistant').textContent).toContain('12 из 50');
+        expect(screen.getByTestId('usage-client-assistant').textContent).toContain('0 из 100');
+        expect(screen.queryByTestId('usage-staff')).toBeNull();
+        expect(screen.getByTestId('plan-card-start').textContent).toContain('ИИ-помощник: 10 вопросов в месяц');
+        expect(screen.getByTestId('plan-card-start').textContent).toContain('Чат-запись для клиентов: не входит');
+        expect(screen.getByTestId('plan-card-salon').textContent).toContain('ИИ-помощник: 300 вопросов в месяц');
+        expect(screen.getByTestId('plan-card-salon').textContent).toContain('Чат-запись для клиентов: 1000 сообщений в месяц');
+        expect(screen.getByTestId('plan-cards-ai-note').textContent).toBe(ru['billing.plans.aiNote']);
+        expect(document.body.textContent).not.toMatch(/\$|USD|micro/);
+    });
+
+    test('after launch the usage shows this month\'s AI questions and client chat messages; a quota of 0 reads «не входит»', () => {
+        render(<BillingPageClient initial={billingOverviewFixture()} />);
+        expect(screen.getByTestId('usage-assistant').textContent).toContain('4 из 10');
+        expect(screen.getByTestId('usage-client-assistant').textContent).toContain(ru['billing.usage.notIncluded']);
+        expect(screen.getByTestId('usage-whatsapp').textContent).toContain(ru['billing.usage.notIncluded']);
+        expect(screen.queryByTestId('usage-ai-note')).toBeNull();
+        expect(screen.getByTestId('plan-card-studio').textContent).toContain('Чат-запись для клиентов: 200 сообщений в месяц');
+    });
+
+    test('during a trial the usage shows the trial bound and says why it is lower than the plan', () => {
+        const initial = billingOverviewFixture();
+        initial.entitlements = {
+            ...initial.entitlements!, status: 'trialing', plan: { code: 'salon', name_ru: 'Салон', name_ky: 'Салон', name_en: 'Salon' },
+            limits: { active_staff: 12, branches: 3, whatsapp_monthly: 500, assistant_monthly: 50, client_assistant_monthly: 100 },
+            over_limit: { active_staff: false, branches: false },
+        };
+        render(<BillingPageClient initial={initial} />);
+        expect(screen.getByTestId('usage-assistant').textContent).toContain('4 из 50');
+        expect(screen.getByTestId('usage-ai-note').textContent).toBe(ru['billing.usage.aiTrialNote']);
+    });
+
+    test('an API answer without the AI fields shows no AI rows and no note', () => {
+        const initial = billingOverviewFixture({ plans: billingOverviewFixture().plans.map(({ assistant_monthly_quota: _a, client_assistant_monthly_quota: _c, ...plan }) => plan as never) });
+        initial.entitlements = { ...initial.entitlements!, limits: { active_staff: 2, branches: 1, whatsapp_monthly: 0 } };
+        render(<BillingPageClient initial={initial} />);
+        expect(screen.queryByTestId('usage-assistant')).toBeNull();
+        expect(screen.queryByTestId('plan-cards-ai-note')).toBeNull();
+        expect(screen.getByTestId('plan-card-start').textContent).not.toContain('ИИ-помощник');
+    });
+
     test('after launch: status, usage over the limit, and the choose buttons for the owner', () => {
         render(<BillingPageClient initial={billingOverviewFixture()} />);
         expect(screen.getByTestId('billing-status-line').textContent).toBe(ru['billing.current.free']);

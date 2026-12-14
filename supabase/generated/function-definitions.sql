@@ -7840,6 +7840,8 @@ declare
     v_branches integer;
     v_whatsapp integer;
     v_branch_limit integer;
+    v_assistant record;
+    v_client_assistant record;
 begin
     if not exists (select 1 from public.businesses b where b.id = p_biz) then
         return null;
@@ -7851,6 +7853,9 @@ begin
     select count(*)::integer into v_branches from public.branches b where b.biz_id = p_biz;
     v_whatsapp := private.business_whatsapp_used(p_biz, now());
     v_branch_limit := private.business_branch_limit(p_biz);
+    -- The AI quotas as the assistants enforce them: prelaunch, trial and plan values are resolved there.
+    select q.quota, q.used into v_assistant from private.assistant_quota_state(p_biz) q;
+    select q.quota, q.used into v_client_assistant from private.client_assistant_quota_state(p_biz) q;
     return jsonb_build_object(
         'launched', v_eff.launched,
         'plan', case when v_plan.code is null then null else jsonb_build_object(
@@ -7872,11 +7877,15 @@ begin
         'limits', jsonb_build_object(
             'active_staff', v_eff.max_active_staff,
             'branches', v_branch_limit,
-            'whatsapp_monthly', v_eff.whatsapp_monthly_quota),
+            'whatsapp_monthly', v_eff.whatsapp_monthly_quota,
+            'assistant_monthly', coalesce(v_assistant.quota, 0),
+            'client_assistant_monthly', coalesce(v_client_assistant.quota, 0)),
         'usage', jsonb_build_object(
             'active_staff', v_staff,
             'branches', v_branches,
-            'whatsapp_this_month', v_whatsapp),
+            'whatsapp_this_month', v_whatsapp,
+            'assistant_this_month', least(coalesce(v_assistant.used, 0), coalesce(v_assistant.quota, 0)),
+            'client_assistant_this_month', least(coalesce(v_client_assistant.used, 0), coalesce(v_client_assistant.quota, 0))),
         'over_limit', jsonb_build_object(
             'active_staff', v_eff.max_active_staff is not null and v_staff > v_eff.max_active_staff,
             'branches', v_branch_limit is not null and v_branches > v_branch_limit),
@@ -20424,7 +20433,9 @@ begin
     end if;
     for v_key in select jsonb_object_keys(p_patch) loop
         if v_key not in ('name_ru', 'name_ky', 'name_en', 'price_month_som', 'price_year_som', 'max_active_staff',
-            'max_branches', 'whatsapp_monthly_quota', 'features', 'is_public', 'sort') then
+            'max_branches', 'whatsapp_monthly_quota', 'features', 'is_public', 'sort',
+            'assistant_monthly_quota', 'assistant_monthly_cost_cap_micro_usd',
+            'client_assistant_monthly_quota', 'client_assistant_monthly_cost_cap_micro_usd') then
             raise exception using errcode = 'P0001', message = format('BILLING_INVALID_INPUT:%s', v_key);
         end if;
     end loop;
@@ -20445,6 +20456,13 @@ begin
         max_active_staff = case when p_patch ? 'max_active_staff' then (p_patch ->> 'max_active_staff')::integer else p.max_active_staff end,
         max_branches = coalesce((p_patch ->> 'max_branches')::integer, p.max_branches),
         whatsapp_monthly_quota = coalesce((p_patch ->> 'whatsapp_monthly_quota')::integer, p.whatsapp_monthly_quota),
+        assistant_monthly_quota = coalesce((p_patch ->> 'assistant_monthly_quota')::integer, p.assistant_monthly_quota),
+        assistant_monthly_cost_cap_micro_usd = coalesce((p_patch ->> 'assistant_monthly_cost_cap_micro_usd')::bigint,
+            p.assistant_monthly_cost_cap_micro_usd),
+        client_assistant_monthly_quota = coalesce((p_patch ->> 'client_assistant_monthly_quota')::integer,
+            p.client_assistant_monthly_quota),
+        client_assistant_monthly_cost_cap_micro_usd = coalesce((p_patch ->> 'client_assistant_monthly_cost_cap_micro_usd')::bigint,
+            p.client_assistant_monthly_cost_cap_micro_usd),
         features = case when p_patch ? 'features' then array(select jsonb_array_elements_text(p_patch -> 'features')) else p.features end,
         is_public = coalesce((p_patch ->> 'is_public')::boolean, p.is_public),
         sort = coalesce((p_patch ->> 'sort')::integer, p.sort),
@@ -20482,7 +20500,11 @@ begin
     end if;
     for v_key in select jsonb_object_keys(p_patch) loop
         if v_key not in ('seller', 'tax_profile', 'offer_version', 'offer_url', 'tariff_rules_url', 'grace_days',
-            'trial_days', 'launch_trial_days', 'renewal_notice_days') then
+            'trial_days', 'launch_trial_days', 'renewal_notice_days',
+            'assistant_prelaunch_quota', 'assistant_trial_quota',
+            'assistant_prelaunch_cost_cap_micro_usd', 'assistant_trial_cost_cap_micro_usd',
+            'client_assistant_prelaunch_quota', 'client_assistant_trial_quota',
+            'client_assistant_prelaunch_cost_cap_micro_usd', 'client_assistant_trial_cost_cap_micro_usd') then
             raise exception using errcode = 'P0001', message = format('BILLING_INVALID_INPUT:%s', v_key);
         end if;
     end loop;
@@ -20514,6 +20536,19 @@ begin
         trial_days = case when p_patch ? 'trial_days' then (p_patch ->> 'trial_days')::integer else s.trial_days end,
         launch_trial_days = case when p_patch ? 'launch_trial_days' then (p_patch ->> 'launch_trial_days')::integer else s.launch_trial_days end,
         renewal_notice_days = case when p_patch ? 'renewal_notice_days' then (p_patch ->> 'renewal_notice_days')::integer else s.renewal_notice_days end,
+        assistant_prelaunch_quota = coalesce((p_patch ->> 'assistant_prelaunch_quota')::integer, s.assistant_prelaunch_quota),
+        assistant_trial_quota = coalesce((p_patch ->> 'assistant_trial_quota')::integer, s.assistant_trial_quota),
+        assistant_prelaunch_cost_cap_micro_usd = coalesce((p_patch ->> 'assistant_prelaunch_cost_cap_micro_usd')::bigint,
+            s.assistant_prelaunch_cost_cap_micro_usd),
+        assistant_trial_cost_cap_micro_usd = coalesce((p_patch ->> 'assistant_trial_cost_cap_micro_usd')::bigint,
+            s.assistant_trial_cost_cap_micro_usd),
+        client_assistant_prelaunch_quota = coalesce((p_patch ->> 'client_assistant_prelaunch_quota')::integer,
+            s.client_assistant_prelaunch_quota),
+        client_assistant_trial_quota = coalesce((p_patch ->> 'client_assistant_trial_quota')::integer, s.client_assistant_trial_quota),
+        client_assistant_prelaunch_cost_cap_micro_usd = coalesce((p_patch ->> 'client_assistant_prelaunch_cost_cap_micro_usd')::bigint,
+            s.client_assistant_prelaunch_cost_cap_micro_usd),
+        client_assistant_trial_cost_cap_micro_usd = coalesce((p_patch ->> 'client_assistant_trial_cost_cap_micro_usd')::bigint,
+            s.client_assistant_trial_cost_cap_micro_usd),
         updated_at = now(),
         updated_by = p_actor
      where s.id

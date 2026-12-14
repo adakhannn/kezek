@@ -21,6 +21,8 @@ import { translatePlural, useLanguage } from '../../../i18n';
 import type { RootStackParamList } from '../../../navigation/types';
 import { LoadError, ScreenSkeleton } from '../opsKit/ui';
 import {
+    aiPlanLines,
+    aiUsageRows,
     billingErrorMessage,
     billingKeys,
     daysUntil,
@@ -77,6 +79,7 @@ export default function ManageBillingScreen() {
     const sub = ent?.subscription ?? null;
     const plans = data.plans ?? [];
     const tz = params.tz;
+    const aiRows = aiUsageRows(ent);
 
     const refresh = async () => {
         setRefreshing(true);
@@ -238,6 +241,15 @@ export default function ManageBillingScreen() {
                     <Card variant="plain" padding="md" style={styles.usage}>
                         {usageRows(ent).map((row) => <UsageMeter key={row.key} row={row} />)}
                     </Card>
+                    {aiRows.length > 0 && ent?.status === 'trialing' ? (
+                        <Text style={styles.muted} testID="billing-usage-ai-note">{t('billing.usage.aiTrialNote')}</Text>
+                    ) : null}
+                </Section>
+            ) : aiRows.length > 0 ? (
+                <Section title={t('billing.usage.aiPrelaunchTitle')} gap={space.sm}>
+                    <Card variant="plain" padding="md" style={styles.usage} testID="billing-prelaunch-ai">
+                        {aiRows.map((row) => <UsageMeter key={row.key} row={row} />)}
+                    </Card>
                 </Section>
             ) : null}
 
@@ -259,6 +271,9 @@ export default function ManageBillingScreen() {
                         note={planNote(plan)}
                     />
                 ))}
+                {plans.some((plan) => aiPlanLines(plan, t).length > 0) ? (
+                    <Text style={styles.muted} testID="billing-plans-ai-note">{t('billing.plans.aiNote')}</Text>
+                ) : null}
             </Section>
 
             {launched ? (

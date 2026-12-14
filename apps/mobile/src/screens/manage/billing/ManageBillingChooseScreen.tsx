@@ -22,6 +22,7 @@ import type { RootStackParamList } from '../../../navigation/types';
 import { LoadError, ScreenSkeleton } from '../opsKit/ui';
 import {
     acceptOffer,
+    aiPlanLines,
     billingErrorCode,
     billingErrorMessage,
     billingKeys,
@@ -253,6 +254,7 @@ function ChooseFlow({ data, plan, onRefetch }: { data: BillingOverview; plan: Bi
                             whatsapp: String(plan.whatsapp_monthly_quota),
                         })}
                     </Text>
+                    {aiPlanLines(plan, t).map((line) => <Text key={line} style={styles.text}>{line}</Text>)}
                     <Text style={styles.muted}>{t('billing.plans.includes')}</Text>
                 </Card>
             </Section>
