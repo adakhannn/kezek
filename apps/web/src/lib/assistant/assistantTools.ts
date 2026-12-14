@@ -184,8 +184,8 @@ export const ASSISTANT_TOOLS: BetaTool[] = [
         name: 'propose_booking',
         description: 'Prepares a booking DRAFT and shows the user a card. It does NOT book: only the user\'s Book button on the '
             + 'card creates the booking. Give client_ref from find_clients of this question, or new_client_name (name only; '
-            + 'the user types the phone on the card). start_at and staff_id must come from find_free_slots. At most 3 drafts '
-            + 'per question.',
+            + 'the user types the phone on the card). start_at and staff_id must come from find_free_slots. At most 3 saved '
+            + 'drafts per question; a refused call saves nothing and does not count: fix the field the error names and call again.',
         strict: true,
         // Inputs are validated again below (zod), so a truncated streamed input is a tool error, never a call.
         eager_input_streaming: true,
@@ -193,8 +193,8 @@ export const ASSISTANT_TOOLS: BetaTool[] = [
             type: 'object',
             additionalProperties: false,
             properties: {
-                client_ref: { type: 'string', description: 'An existing client: the ref from find_clients.' },
-                new_client_name: { type: 'string', description: 'A client not found: the name only, no phone.' },
+                client_ref: { type: 'string', description: 'An existing client: the ref from find_clients. Leave out for a new client.' },
+                new_client_name: { type: 'string', description: 'A client not found: the name the user said (e.g. "Aigul Bekova"), no phone. Leave out when client_ref is given.' },
                 service_ids: { type: 'array', items: { type: 'string' }, description: '1 to 5 service ids, one branch.' },
                 staff_id: { type: 'string', description: 'The master, from find_free_slots.' },
                 branch_id: { type: 'string', description: 'The branch of the services.' },
@@ -475,13 +475,58 @@ async function runBookingTool(ctx: ToolContext, name: 'find_clients' | 'list_ser
 }
 
 /**
+ * With strict tools the model often sends an optional field it means to leave out as "" or null (client_ref: "").
+ * Such a field of an optional key is dropped before validation, for every tool; a required key is left for zod to report.
+ */
+export function withoutEmptyOptionals(schema: z.ZodObject, input: unknown): unknown {
+    if (!input || typeof input !== 'object' || Array.isArray(input)) return input;
+    const shape = schema.shape as Record<string, z.ZodType>;
+    const out: Record<string, unknown> = {};
+    for (const [key, value] of Object.entries(input as Record<string, unknown>)) {
+        const empty = value === null || (typeof value === 'string' && value.trim() === '');
+        if (empty && shape[key] && shape[key].safeParse(undefined).success) continue;
+        out[key] = value;
+    }
+    return out;
+}
+
+/** One zod issue as short English for the model: the field and why, never the value it sent. */
+function describeIssue(issue: z.core.$ZodIssue): string {
+    const field = issue.path.length > 0 ? issue.path.join('.') : 'input';
+    switch (issue.code) {
+        case 'invalid_type':
+            return `${field}: expected ${issue.expected}`;
+        case 'too_small':
+            return `${field}: too short or too small (minimum ${String(issue.minimum)})`;
+        case 'too_big':
+            return `${field}: too long or too big (maximum ${String(issue.maximum)})`;
+        case 'invalid_format':
+            return `${field}: invalid format (${issue.format === 'regex' ? 'not the expected pattern' : issue.format})`;
+        case 'unrecognized_keys':
+            return `unknown field(s): ${issue.keys.slice(0, 5).join(', ').slice(0, 120)}`;
+        case 'invalid_value':
+            return `${field}: must be one of ${issue.values.slice(0, 6).map(String).join(', ')}`;
+        default:
+            return `${field}: invalid value`;
+    }
+}
+
+/** invalid_input that names the failing fields (at most 3) so the model can correct the call. */
+function invalidInput(error: z.ZodError): ToolResult {
+    const issues = error.issues.slice(0, 3).map(describeIssue);
+    const more = error.issues.length > 3 ? ` (+${error.issues.length - 3} more)` : '';
+    return fail('invalid_input', `Fix and call again: ${issues.join('; ')}${more}.`);
+}
+
+/**
  * Runs one tool call of the model. Unknown names and inputs that fail the schema are tool errors the model can read;
  * nothing here throws (a thrown error is logged and becomes a tool error).
  */
 export async function executeAssistantTool(ctx: ToolContext, name: string, input: unknown): Promise<ToolResult> {
     if (!isAssistantToolName(name)) return fail('unknown_tool', 'Use one of the listed tools.');
-    const parsed = INPUTS[name].safeParse(input ?? {});
-    if (!parsed.success) return fail('invalid_input', 'Check the tool input against its schema.');
+    const schema = INPUTS[name];
+    const parsed = schema.safeParse(withoutEmptyOptionals(schema, input ?? {}));
+    if (!parsed.success) return invalidInput(parsed.error);
     try {
         switch (name) {
             case 'get_report': return await getReport(ctx, parsed.data as z.infer<typeof INPUTS.get_report>);

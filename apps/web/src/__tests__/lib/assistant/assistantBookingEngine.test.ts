@@ -184,6 +184,61 @@ describe('scoping', () => {
     });
 });
 
+describe('inputs the model sends with strict tools', () => {
+    const base = { service_ids: [SVC_CUT], staff_id: AZAMAT, branch_id: BRANCH, start_at: THU_14 };
+
+    test('a new client given only new_client_name, with client_ref "" or null: the draft is stored', async () => {
+        for (const empty of ['', null, '  ']) {
+            adminRpc.mockClear();
+            const result = await executeAssistantTool(ctx(), 'propose_booking', { ...base, client_ref: empty, new_client_name: 'Тест Проверка' });
+            expect(result.isError).toBe(false);
+            expect(adminRpc.mock.calls[0][1].p_payload.client).toEqual({ kind: 'new', name: 'Тест Проверка' });
+        }
+    });
+
+    test('optional fields of every tool sent as "" or null are treated as absent', async () => {
+        const services = await executeAssistantTool(ctx(), 'list_services', { branch_id: '' });
+        expect(services.isError).toBe(false);
+        const slots = await executeAssistantTool(ctx(), 'find_free_slots', {
+            service_ids: [SVC_CUT], staff_id: null, branch_id: '', time_of_day: null, date_from: '2026-12-17', date_to: '2026-12-17',
+        });
+        expect(slots.isError).toBe(false);
+        expect(dbRpc).toHaveBeenCalledWith('get_free_slots_page_v1', expect.objectContaining({ p_staff_id: null }));
+    });
+
+    test('a required field sent empty is still an error, and both client fields empty asks for one of them', async () => {
+        const noStaff = await executeAssistantTool(ctx(), 'propose_booking', { ...base, staff_id: '', new_client_name: 'Тест' });
+        expect(parse(noStaff.content)).toEqual({ error: 'invalid_input', hint: expect.stringContaining('staff_id: invalid format (uuid)') });
+        const neither = await executeAssistantTool(ctx(), 'propose_booking', { ...base, client_ref: '', new_client_name: '' });
+        expect(parse(neither.content).error).toBe('client_invalid');
+        expect(parse(neither.content).hint).toMatch(/new_client_name with the client's name/);
+    });
+
+    test('invalid_input names the failing fields and why (at most 3), never the values sent', async () => {
+        const result = await executeAssistantTool(ctx(), 'propose_booking', {
+            client_ref: 'ref-SECRET-1', service_ids: [], staff_id: 'SECRET-2', branch_id: BRANCH, start_at: THU_14, extra: 'SECRET-3',
+        });
+        const value = parse(result.content);
+        expect(value.error).toBe('invalid_input');
+        expect(value.hint).toMatch(/^Fix and call again: /);
+        expect(value.hint).toMatch(/client_ref: invalid format \(not the expected pattern\)/);
+        expect(value.hint).toMatch(/\(\+\d+ more\)/);
+        expect(value.hint).not.toMatch(/SECRET/);
+        const enumIssue = parse((await executeAssistantTool(ctx(), 'find_free_slots', {
+            service_ids: [SVC_CUT], date_from: '2026-12-17', date_to: '2026-12-17', time_of_day: 'night-SECRET',
+        })).content);
+        expect(enumIssue.hint).toBe('Fix and call again: time_of_day: must be one of morning, afternoon, evening.');
+    });
+
+    test('refused proposals never use up the 3 saved drafts', async () => {
+        const c = ctx();
+        for (let i = 0; i < 5; i += 1) await executeAssistantTool(c, 'propose_booking', { ...base, client_ref: '', new_client_name: '' });
+        const result = await executeAssistantTool(c, 'propose_booking', { ...base, new_client_name: 'Тест Проверка' });
+        expect(result.isError).toBe(false);
+        expect(c.booking!.drafts.count).toBe(1);
+    });
+});
+
 describe('find_clients', () => {
     test('candidates with an opaque ref, name with initial, visits and date; never a phone, e-mail or key', async () => {
         const c = ctx();

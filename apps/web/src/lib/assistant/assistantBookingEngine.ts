@@ -379,7 +379,7 @@ export type ProposeInput = {
  */
 export async function proposeBooking(ctx: EngineContext, input: ProposeInput): Promise<EngineResult> {
     if (ctx.drafts.count >= MAX_DRAFTS_PER_QUESTION) {
-        return fail('too_many_drafts', `At most ${MAX_DRAFTS_PER_QUESTION} drafts per question: let the user confirm or cancel these first.`);
+        return fail('too_many_drafts', `At most ${MAX_DRAFTS_PER_QUESTION} saved drafts per question (refused calls do not count): let the user confirm or cancel these first.`);
     }
     // Taken before any await, so parallel calls of one round cannot pass the bound together; given back on failure.
     ctx.drafts.count += 1;
@@ -390,7 +390,7 @@ export async function proposeBooking(ctx: EngineContext, input: ProposeInput): P
 
 async function proposeChecked(ctx: EngineContext, input: ProposeInput): Promise<EngineResult> {
     if (Boolean(input.client_ref) === Boolean(input.new_client_name)) {
-        return fail('client_invalid', 'Give exactly one of client_ref (from find_clients) or new_client_name.');
+        return fail('client_invalid', "Give exactly one: client_ref from find_clients, or new_client_name with the client's name (e.g. 'Aigul Bekova').");
     }
     let client: DraftClient;
     let clientDisplay: string | null;
