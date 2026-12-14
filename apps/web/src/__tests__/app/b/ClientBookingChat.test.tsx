@@ -76,7 +76,9 @@ test('chat → draft card → «Записаться» books and links the booki
     expect(screen.getAllByTestId('client-chat-chip')).toHaveLength(4);
 
     fetchMock.mockResolvedValueOnce(sseResponse(
-        sseFrame({ event: 'delta', data: { text: 'Подготовил запись, проверьте карточку.' } })
+        sseFrame({ event: 'tool', data: { name: 'find_free_slots' } })
+        + sseFrame({ event: 'tool_result', data: { name: 'find_free_slots', ok: true } })
+        + sseFrame({ event: 'delta', data: { text: 'Подготовил запись, проверьте карточку.' } })
         + sseFrame({ event: 'draft', data: { draft_id: 'd1', expires_at: new Date(Date.now() + 600_000).toISOString(), summary: SUMMARY } })
         + sseFrame({ event: 'done', data: {} } as never),
     ));

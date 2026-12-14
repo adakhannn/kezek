@@ -215,6 +215,23 @@ describe('POST /api/public/salons/[slug]/assistant/chat', () => {
         expect(sent[0]).toMatchObject({ max_tokens: 4096, output_config: { effort: 'low' }, model: 'claude-opus-5-5' });
     });
 
+    test('text of a turn that calls tools is never shown; tool_result frames carry the code only', async () => {
+        const { logWarn } = jest.requireMock('@/lib/log');
+        replies([
+            { text: ['Смотрю, в каком филиале услуга…'], tool: 'list_services', input: { branch_id: 'not-a-uuid' } },
+            { text: ['Думаю дальше…'], tool: 'list_services' },
+            { text: ['Стрижка стоит 800 сом.'] },
+        ]);
+        const frames = await events(await chat());
+        expect(frames.map((f) => f.event)).toEqual(['tool', 'tool_result', 'tool', 'tool_result', 'delta', 'done']);
+        expect(frames[1]).toEqual({ event: 'tool_result', data: { name: 'list_services', ok: false, error: 'invalid_input' } });
+        expect(frames[3]).toEqual({ event: 'tool_result', data: { name: 'list_services', ok: true } });
+        expect(frames[4]).toEqual({ event: 'delta', data: { text: 'Стрижка стоит 800 сом.' } });
+        expect(JSON.stringify(frames)).not.toContain('Смотрю');
+        expect(JSON.stringify(frames)).not.toContain('not-a-uuid');
+        expect(logWarn).toHaveBeenCalledWith('ClientAssistantTools', 'refused list_services invalid_input fields=branch_id');
+    });
+
     test('CLIENT_ASSISTANT_MODEL picks the model; an invalid value falls back to the default', async () => {
         process.env.CLIENT_ASSISTANT_MODEL = 'claude-sonnet-5';
         await events(await chat());

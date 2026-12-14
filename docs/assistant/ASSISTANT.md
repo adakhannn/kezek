@@ -320,7 +320,10 @@ RLS включён, доступ только service role, функции `SECU
   [clientAssistantDraftService](../../apps/web/src/lib/assistant/clientAssistantDraftService.ts),
   [clientAssistantQuotaService](../../apps/web/src/lib/assistant/clientAssistantQuotaService.ts),
   [clientAssistantPrompt](../../apps/web/src/lib/assistant/clientAssistantPrompt.ts); цикл модели — общий
-  `runAssistantLoop` с системным промптом клиента.
+  `runAssistantLoop` с системным промптом клиента: «размышления вслух» хода с инструментами клиент не видит, поток
+  несёт `tool_result {name, ok, error?}`, отказ инструмента пишет строку `ClientAssistantTools refused <tool> <code>
+  fields=<имена полей>` (без значений). Схемы клиентских инструментов проверяет тот же
+  [assistantToolSchemas.test.ts](../../apps/web/src/__tests__/lib/assistant/assistantToolSchemas.test.ts).
 - Интерфейс: [ClientBookingChat](../../apps/web/src/app/b/[slug]/chat/ClientBookingChat.tsx) на странице салона,
   [ClientAssistantSettingsForm](../../apps/web/src/app/dashboard/settings/ClientAssistantSettingsForm.tsx) в настройках.
 - Контракты: [BOOKING_AND_CATALOG](../api/BOOKING_AND_CATALOG.md#запись-в-чате-салона-ии-помощник-v3),

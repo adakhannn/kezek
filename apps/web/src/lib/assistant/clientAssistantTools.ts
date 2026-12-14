@@ -8,9 +8,9 @@ import {
     type DraftEvent, type DraftSummary, type EngineAdmin, type EngineContext, type EngineDb, type EngineResult,
 } from '@/lib/assistant/assistantBookingEngine';
 import { ASSISTANT_LIMITS } from '@/lib/assistant/assistantConfig';
-import { withoutEmptyOptionals } from '@/lib/assistant/assistantTools';
+import { toolErrorCode, withoutEmptyOptionals } from '@/lib/assistant/assistantTools';
 import { CLIENT_ASSISTANT_LIMITS } from '@/lib/assistant/clientAssistantConfig';
-import { logError } from '@/lib/log';
+import { logError, logWarn } from '@/lib/log';
 import type { BranchWeekHours } from '@/lib/publicBranchHours';
 import type { PublicBusinessPageData, PublicService } from '@/lib/publicBusinessPageData';
 import type { ReportsLocale } from '@/lib/reports/reportsTypes';
@@ -494,8 +494,28 @@ async function proposeChecked(ctx: ClientToolContext, input: z.infer<typeof INPU
     });
 }
 
-/** Runs one tool call of the model. Unknown names and invalid inputs are tool errors; nothing here throws. */
+/** Names of the keys the model filled (not null, not blank): the diagnostics never carry values. */
+function filledKeys(input: unknown): string {
+    if (!input || typeof input !== 'object' || Array.isArray(input)) return '-';
+    const keys = Object.entries(input as Record<string, unknown>)
+        .filter(([, value]) => value !== null && value !== undefined && !(typeof value === 'string' && value.trim() === ''))
+        .map(([key]) => (/^[a-z_]{1,40}$/.test(key) ? key : '?'));
+    return keys.length > 0 ? keys.slice(0, 10).join(',') : '-';
+}
+
+/**
+ * Runs one tool call of the model. Unknown names and invalid inputs are tool errors; nothing here throws. Every refusal
+ * leaves one server log line with the tool, the error code and the names of the filled keys (never values), as the
+ * owner assistant's tools do.
+ */
 export async function executeClientTool(ctx: ClientToolContext, name: string, input: unknown): Promise<ToolResult> {
+    const result = await runClientTool(ctx, name, input);
+    const code = toolErrorCode(result);
+    if (code) logWarn('ClientAssistantTools', `refused ${isClientToolName(name) ? name : 'unknown'} ${code} fields=${filledKeys(input)}`);
+    return result;
+}
+
+async function runClientTool(ctx: ClientToolContext, name: string, input: unknown): Promise<ToolResult> {
     if (!isClientToolName(name)) return fail('unknown_tool', 'Use one of the listed tools.');
     // An optional field sent as "" / null means left out (strict tools); a refusal names the fields, never their values.
     const parsed = INPUTS[name].safeParse(withoutEmptyOptionals(INPUTS[name], input ?? {}));
