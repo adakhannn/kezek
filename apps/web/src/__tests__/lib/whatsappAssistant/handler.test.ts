@@ -46,7 +46,7 @@ function lease(overrides: Partial<InboundLease> = {}): InboundLease {
     };
 }
 
-const bound: Contact = { phone_hash: HASH, biz_id: BIZ, locale: 'ru', offered: null, opted_out_at: null, last_inbound_at: '2026-12-15T05:00:00.000Z' };
+const bound: Contact = { phone_hash: HASH, biz_id: BIZ, locale: 'ru', opted_out_at: null, last_inbound_at: '2026-12-15T05:00:00.000Z' };
 
 function fakeStore(contact: Contact | null = bound) {
     return {
@@ -57,7 +57,6 @@ function fakeStore(contact: Contact | null = bound) {
         dropHistory: jest.fn(async () => undefined),
         salonByCode: jest.fn(async (code: string) => (code === SALON.code ? SALON : null)),
         salon: jest.fn(async (bizId: string) => (bizId === BIZ ? SALON : null)),
-        searchSalons: jest.fn(async () => [] as Array<{ code: string; name: string }>),
         reserve: jest.fn(async () => ({ kind: 'allowed', usageId: USAGE })),
         createDraft: jest.fn(async () => ({ id: DRAFT, expires_at: '2026-12-15T06:30:00Z' })),
         claimDraft: jest.fn(),
@@ -138,36 +137,25 @@ describe('salon code and binding', () => {
         expect(store.saveContact).toHaveBeenCalledWith(expect.objectContaining({ biz_id: BIZ }));
     });
 
-    test('no salon: the first message asks which salon, a search with one hit binds, several give buttons, a number picks', async () => {
-        const first = fakeStore(null);
-        expect((await handleInbound(deps(first).deps, lease({ message_text: 'Здравствуйте' }))).outcome).toBe('ask_salon');
-
-        const one = fakeStore({ ...bound, biz_id: null });
-        one.searchSalons.mockResolvedValue([{ code: 'abc234', name: 'Тестовый бизнес 1' }]);
-        expect((await handleInbound(deps(one).deps, lease({ message_text: 'Тестовый' }))).outcome).toBe('salon_bound');
-
-        const many = fakeStore({ ...bound, biz_id: null });
-        many.searchSalons.mockResolvedValue([{ code: 'abc234', name: 'Тестовый бизнес 1' }, { code: 'xyz789', name: 'Тестовый бизнес 2' }]);
-        const listed = await handleInbound(deps(many).deps, lease({ message_text: 'Тестовый' }));
-        expect(listed.outcome).toBe('pick_salon');
-        const buttons = (listed.replies[0].interactive as { action: { buttons: Array<{ reply: { id: string; title: string } }> } }).action.buttons;
-        expect(buttons.map((button) => button.reply.id)).toEqual(['wa1:s:abc234', 'wa1:s:xyz789']);
-        expect(many.saveContact).toHaveBeenCalledWith(expect.objectContaining({ offered: [{ code: 'abc234', name: 'Тестовый бизнес 1' }, { code: 'xyz789', name: 'Тестовый бизнес 2' }] }));
-
-        const picked = fakeStore({ ...bound, biz_id: null, offered: [{ code: 'xyz789', name: 'B' }, { code: 'abc234', name: 'A' }] });
-        expect((await handleInbound(deps(picked).deps, lease({ message_text: '2' }))).outcome).toBe('salon_bound');
-        expect(picked.salonByCode).toHaveBeenCalledWith('abc234');
-
-        const none = fakeStore({ ...bound, biz_id: null });
-        expect((await handleInbound(deps(none).deps, lease({ message_text: 'Несуществующий' }))).outcome).toBe('salon_not_found');
+    test('no salon and no code: no «which salon?», no search by name, nothing answered (the inbox owns such numbers)', async () => {
+        for (const contact of [null, { ...bound, biz_id: null }]) {
+            const store = fakeStore(contact);
+            const { deps: d } = deps(store);
+            const result = await handleInbound(d, lease({ message_text: 'Тестовый бизнес 1' }));
+            expect(result).toEqual({ replies: [], status: 'ignored', outcome: 'not_bound' });
+            expect(store.salonByCode).not.toHaveBeenCalled();
+            expect(d.runLoop).not.toHaveBeenCalled();
+        }
     });
 
-    test('a salon button binds; «другой салон» unbinds and asks again', async () => {
-        const store = fakeStore({ ...bound, biz_id: null });
-        expect((await handleInbound(deps(store).deps, lease({ kind: 'button', message_text: null, button_id: 'wa1:s:abc234' }))).outcome).toBe('salon_bound');
+    test('a salon button id (old v1 drafts of a search) is stale; «другой салон» unbinds and points to the salon page', async () => {
+        const store = fakeStore();
+        expect((await handleInbound(deps(store).deps, lease({ kind: 'button', message_text: null, button_id: 'wa1:s:abc234' }))).outcome).toBe('stale_button');
+        expect(store.salonByCode).not.toHaveBeenCalled();
         const switching = fakeStore();
         const result = await handleInbound(deps(switching).deps, lease({ message_text: 'Другой салон' }));
         expect(result.outcome).toBe('switch_salon');
+        expect(bodies(result)[0]).toContain('Записаться через WhatsApp');
         expect(switching.cancelOpenDrafts).toHaveBeenCalledWith(HASH, BIZ);
         expect(switching.saveContact).toHaveBeenCalledWith(expect.objectContaining({ biz_id: null }));
     });
@@ -204,28 +192,27 @@ describe('STOP, START, non-text and language', () => {
         expect(linked.saveContact).toHaveBeenLastCalledWith(expect.objectContaining({ opted_out_at: null }));
     });
 
-    test('a photo, voice or location: a polite text-only answer, no model call', async () => {
+    test('media never reaches the assistant (the inbox keeps it); a stray one is ignored without a reply', async () => {
         const { deps: d } = deps();
-        const result = await handleInbound(d, lease({ kind: 'other', message_text: null }));
-        expect(result.outcome).toBe('non_text');
-        expect(bodies(result)[0].length).toBeGreaterThan(0);
+        expect(await handleInbound(d, lease({ kind: 'other', message_text: null }))).toEqual({ replies: [], status: 'ignored', outcome: 'not_text' });
         expect(d.runLoop).not.toHaveBeenCalled();
     });
 
     test('the reply language follows the message: Kyrgyz and English texts', async () => {
-        const ky = await handleInbound(deps(fakeStore(null)).deps, lease({ message_text: 'Саламатсызбы, жазылгым келет' }));
-        const en = await handleInbound(deps(fakeStore(null)).deps, lease({ message_text: 'Hello, I want a haircut' }));
-        const ru = await handleInbound(deps(fakeStore(null)).deps, lease({ message_text: 'Здравствуйте' }));
+        const ky = await handleInbound(deps(fakeStore(null)).deps, lease({ message_text: 'Саламатсызбы, жазылгым келет #k-abc234' }));
+        const en = await handleInbound(deps(fakeStore(null)).deps, lease({ message_text: 'Hello, I want a haircut #k-abc234' }));
+        const ru = await handleInbound(deps(fakeStore(null)).deps, lease({ message_text: 'Здравствуйте #k-abc234' }));
         expect(new Set([bodies(ky)[0], bodies(en)[0], bodies(ru)[0]]).size).toBe(3);
-        expect(bodies(en)[0]).toMatch(/[a-z]/i);
-        expect(bodies(en)[0]).not.toMatch(/[а-я]/i);
+        // The salon name stays as the salon wrote it; the rest is English.
+        expect(bodies(en)[0].replace('Тестовый бизнес 1', '')).not.toMatch(/[а-я]/i);
+        expect(bodies(en)[0]).toMatch(/^Hello/);
     });
 
-    test('a bare «отмена» while a booking is proposed drops it without the model', async () => {
+    test('a bare «нет» while a booking is proposed drops it without the model («отмена» is an inbox command)', async () => {
         const store = fakeStore();
         store.hasOpenDraft.mockResolvedValue(true);
         const { deps: d } = deps(store);
-        const result = await handleInbound(d, lease({ message_text: 'отмена' }));
+        const result = await handleInbound(d, lease({ message_text: 'нет' }));
         expect(result.outcome).toBe('drafts_cancelled');
         expect(store.cancelOpenDrafts).toHaveBeenCalledWith(HASH, BIZ);
         expect(d.runLoop).not.toHaveBeenCalled();
@@ -386,6 +373,9 @@ describe('the buttons', () => {
             store.claimDraft.mockResolvedValue({ outcome: state });
             expect((await handleInbound(d, press(`wa1:c:${DRAFT}`))).outcome).toBe(state === 'busy' ? 'draft_busy' : state === 'expired' ? 'draft_expired' : `draft_${state}`);
         }
+        // The platform switch went off after the proposal: no booking, the salon page instead.
+        store.claimDraft.mockResolvedValue({ outcome: 'disabled' });
+        expect((await handleInbound(d, press(`wa1:c:${DRAFT}`))).outcome).toBe('disabled');
         expect(d.bookGuest).not.toHaveBeenCalled();
     });
 

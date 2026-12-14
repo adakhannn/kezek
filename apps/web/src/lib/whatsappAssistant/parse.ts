@@ -1,4 +1,5 @@
 import { whatsAppPhoneHash } from './config';
+import { isStartText, salonCodeOf } from './text';
 
 import { parseInboxCommand } from '@/lib/whatsappInbox/parse';
 
@@ -8,22 +9,26 @@ import { parseInboxCommand } from '@/lib/whatsappInbox/parse';
  * envelope (object, receiver, ids, senders, timestamps), so it reads the same fields without throwing; anything odd is
  * skipped and stays with the existing inbox.
  *
- * route (whatsapp_assistant_receive decides with it):
- *   assistant: free text (not an exact inbox command), a salon code, STOP/START, a reply button of ours (wa1:…);
- *   command:   an exact command of the existing inbox («да», «отмена 2», «помощь»): the assistant takes it only while
- *              the number is in an assistant conversation;
- *   other:     media, location, someone else's buttons: likewise.
+ * route (whatsapp_assistant_receive decides with it; the assistant never starts a conversation on its own):
+ *   code:         a text with a salon code «#k-xxxxxx» (the wa.me link of a salon page): may start a conversation;
+ *   conversation: other free text: taken only from a live assistant conversation;
+ *   start:        START: taken only from a number that sent STOP (or a live conversation);
+ *   button:       a reply button of ours (wa1:…);
+ *   command:      an exact command of the existing inbox («подтвердить 1», «отмена 2», «помощь»): never taken, sent
+ *                 only so the database states it explicitly.
+ * Media, locations and other people's buttons are not sent at all: they stay with the inbox.
  */
 export type AssistantInbound = {
     message_id: string;
     phone_hash: string;
     sender: string;
-    kind: 'text' | 'button' | 'other';
+    kind: 'text' | 'button';
     text: string | null;
     button_id: string | null;
+    code: string | null;
     profile_name: string | null;
     provider_timestamp: string;
-    route: 'assistant' | 'command' | 'other';
+    route: 'code' | 'conversation' | 'start' | 'button' | 'command';
 };
 
 const BUTTON_ID = /^wa1:[a-z]:[0-9a-z-]{1,40}$/;
@@ -71,19 +76,19 @@ export function parseAssistantInbound(body: unknown, receiver: string): Assistan
                 if (type === 'text') {
                     const text = str(obj(message.text)?.body);
                     if (text === null || text.length > 4096) continue;
-                    const command = parseInboxCommand(text).command;
-                    out.push({ ...base, kind: 'text', text, button_id: null, route: command === 'booking_info' ? 'assistant' : 'command' });
+                    const code = salonCodeOf(text);
+                    const route = parseInboxCommand(text).command !== 'booking_info' ? 'command'
+                        : code ? 'code' : isStartText(text) ? 'start' : 'conversation';
+                    out.push({ ...base, kind: 'text', text, button_id: null, code: route === 'code' ? code : null, route });
                     continue;
                 }
                 if (type === 'interactive') {
                     const reply = obj(obj(message.interactive)?.button_reply);
                     const buttonId = str(reply?.id);
                     if (buttonId && BUTTON_ID.test(buttonId)) {
-                        out.push({ ...base, kind: 'button', text: null, button_id: buttonId, route: 'assistant' });
-                        continue;
+                        out.push({ ...base, kind: 'button', text: null, button_id: buttonId, code: null, route: 'button' });
                     }
                 }
-                out.push({ ...base, kind: 'other', text: null, button_id: null, route: 'other' });
             }
         }
     }

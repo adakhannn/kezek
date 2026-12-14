@@ -11,6 +11,7 @@ import { GET as settingsGET, POST as settingsPOST } from '@/app/api/dashboard/cl
 import { parseSseFrames, type AssistantSseEvent } from '@/lib/assistant/assistantSse';
 import { clientChatViewerKey } from '@/lib/assistant/clientAssistantHttpService';
 import { BizAccessError } from '@/lib/authDiagnostics';
+import { resetWhatsAppSwitchCache } from '@/lib/whatsappAssistant/settings';
 
 jest.mock('@/lib/authBiz', () => ({ getBizContextForManagers: jest.fn() }));
 jest.mock('@/lib/supabaseService', () => ({ getServiceClient: jest.fn() }));
@@ -53,7 +54,7 @@ const ENV = { ...process.env };
 /** A configured «Запись через WhatsApp» deployment (test values only). */
 const WHATSAPP_ENV = {
     WHATSAPP_ASSISTANT_ENABLED: 'true', WHATSAPP_ACCESS_TOKEN: 'test-token-not-real', WHATSAPP_PHONE_NUMBER_ID: '1234567890',
-    WHATSAPP_ASSISTANT_NUMBER: '+996 555 000 111', WHATSAPP_APP_SECRET: 'test-secret-not-real', WHATSAPP_VERIFY_TOKEN: 'test-verify-not-real',
+    WHATSAPP_ASSISTANT_NUMBER: '+996 555 000 111', WHATSAPP_APP_SECRET: 'test-secret-not-real', WHATSAPP_ASSISTANT_HASH_SECRET: 'test-hash-secret-not-real-0123456789', WHATSAPP_VERIFY_TOKEN: 'test-verify-not-real',
 };
 
 const rpc = jest.fn();
@@ -132,6 +133,7 @@ const events = async (response: Response): Promise<AssistantSseEvent[]> => parse
 const settleCall = () => rpc.mock.calls.find(([name]) => name === 'client_assistant_settle_message')?.[1];
 
 beforeEach(() => {
+    resetWhatsAppSwitchCache();
     jest.clearAllMocks();
     sent.length = 0;
     anonLog = [];

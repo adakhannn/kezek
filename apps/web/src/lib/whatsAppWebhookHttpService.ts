@@ -6,7 +6,6 @@ import { logError } from '@/lib/log';
 import { processWhatsAppWebhookBody } from '@/lib/whatsAppWebhookService';
 import { verifyWhatsAppWebhookSignature } from '@/lib/whatsAppWebhookSignature';
 import { runWhatsAppAssistantInBackground } from '@/lib/whatsappAssistant/service';
-import { WhatsAppAssistantStoreError } from '@/lib/whatsappAssistant/store';
 import { InvalidWhatsAppPayload } from '@/lib/whatsappInbox/parse';
 import { WhatsAppInboxStoreError } from '@/lib/whatsappInbox/store';
 
@@ -81,8 +80,7 @@ export async function runWhatsAppWebhookPostHttp(req: NextRequest): Promise<Next
         if (assistantTaken > 0) startAssistantWorker();
     }
     catch (error) {
-        if (error instanceof InvalidWhatsAppPayload || (error instanceof WhatsAppInboxStoreError && error.code === 'INBOX_INVALID_INPUT')
-            || (error instanceof WhatsAppAssistantStoreError && error.code === 'WHATSAPP_ASSISTANT_ARGUMENT_INVALID')) {
+        if (error instanceof InvalidWhatsAppPayload || (error instanceof WhatsAppInboxStoreError && error.code === 'INBOX_INVALID_INPUT')) {
             return createErrorResponse('validation', 'Некорректный webhook', undefined, 400);
         }
         if (error instanceof WhatsAppInboxStoreError && error.code === 'INBOX_PAYLOAD_CONFLICT') {

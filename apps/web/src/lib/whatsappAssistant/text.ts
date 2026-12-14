@@ -40,12 +40,6 @@ export function isCancelText(text: string): boolean {
     return /^(?:отмена|отменить|не надо|нет|cancel|no|жок|керек эмес|жокко чыгаруу)$/.test(normalize(text));
 }
 
-/** A salon picked by its number in the list just offered («1», «2», «3»). */
-export function pickedIndex(text: string): number | null {
-    const match = /^([1-3])$/.exec(normalize(text));
-    return match ? Number(match[1]) - 1 : null;
-}
-
 /**
  * The reply language from the message itself: Kyrgyz letters ң ө ү, a few common Kyrgyz words, Latin text without
  * Cyrillic = English, otherwise Russian. Null when the message has no letters (a code, digits, an emoji): the caller keeps

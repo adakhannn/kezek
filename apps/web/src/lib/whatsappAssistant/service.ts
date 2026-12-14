@@ -17,7 +17,7 @@ import { createSignedInQuickHold } from '@/lib/quickHoldHttpService';
 import { getPublicSiteOrigin } from '@/lib/siteOrigin';
 import { createSupabaseAdminClient, createSupabaseAnonClient } from '@/lib/supabaseHelpers';
 import { getServiceClient } from '@/lib/supabaseService';
-import { findWhatsAppOwnerByPhone } from '@/lib/whatsAppIdentityOwnershipService';
+import { findUniqueWhatsAppOwnerByPhone } from '@/lib/whatsAppIdentityOwnershipService';
 
 
 /** The production wiring of the handler (tests build their own HandlerDeps). */
@@ -31,7 +31,7 @@ export function createHandlerDeps(): HandlerDeps {
         origin: getPublicSiteOrigin(),
         readSalonPage: (slug) => readPublicBusinessPage(anon, slug),
         readHours: (bizId, branchIds) => readBranchWeekHours(bizId, branchIds, admin),
-        findOwner: (phone) => findWhatsAppOwnerByPhone(admin, phone),
+        findOwner: (phone) => findUniqueWhatsAppOwnerByPhone(admin, phone),
         modelEnabled: clientAssistantEnabled,
         model: clientAssistantModel(),
         createClient: createAssistantClient,

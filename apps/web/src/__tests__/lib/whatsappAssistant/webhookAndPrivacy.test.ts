@@ -6,6 +6,7 @@ jest.mock('@/lib/whatsappAssistant/service', () => ({ runWhatsAppAssistantOnce: 
 
 import { GET as cronGET } from '@/app/api/cron/whatsapp-assistant/route';
 import { trackCronExecution } from '@/lib/cronExecutionTracking';
+import { logError } from '@/lib/log';
 import { createOutboxAdminClient } from '@/lib/notifications/outboxStore';
 import { processWhatsAppWebhookBody } from '@/lib/whatsAppWebhookService';
 import { whatsAppPhoneHash } from '@/lib/whatsappAssistant/config';
@@ -23,6 +24,7 @@ const READY = {
     WHATSAPP_ASSISTANT_ENABLED: 'true', WHATSAPP_ACCESS_TOKEN: 'test-token-not-real', WHATSAPP_PHONE_NUMBER_ID: '1234567890',
     WHATSAPP_ASSISTANT_NUMBER: '996555000111', WHATSAPP_APP_SECRET: 'test-secret-not-real', WHATSAPP_VERIFY_TOKEN: 'test-verify-not-real',
     ASSISTANT_ENABLED: 'true', ANTHROPIC_API_KEY: 'test-key-not-real', CRON_SECRET: 'unit-test-cron',
+    WHATSAPP_ASSISTANT_HASH_SECRET: 'test-hash-secret-not-real-0123456789',
 };
 const inboxReceive = jest.fn(async () => undefined);
 const rpc = jest.fn();
@@ -41,23 +43,47 @@ const body = (messages: Array<Record<string, unknown>>) => ({
     entry: [{ changes: [{ value: { metadata: { phone_number_id: '1234567890' }, messages } }] }],
 });
 const text = (id: string, value: string) => ({ id, from: '996555000111', timestamp: '1765778400', type: 'text', text: { body: value } });
+const sentToAssistant = () => (rpc.mock.calls.find(([name]) => name === 'whatsapp_assistant_receive')?.[1] as { p_messages: Array<Record<string, unknown>> }).p_messages;
 
 describe('processWhatsAppWebhookBody', () => {
     test('the assistant takes what the database gives it; the old inbox gets only the rest', async () => {
         rpc.mockImplementation((name: string) => ({
             abortSignal: async () => (name === 'whatsapp_assistant_receive' ? { data: ['wamid.1'], error: null } : { data: null, error: null }),
         }));
-        const result = await processWhatsAppWebhookBody(body([text('wamid.1', 'Хочу на стрижку'), text('wamid.2', 'да')]));
+        const result = await processWhatsAppWebhookBody(body([text('wamid.1', 'Хочу на стрижку'), text('wamid.2', 'подтвердить 1')]));
         expect(result).toEqual({ assistantTaken: 1 });
-        const sent = rpc.mock.calls.find(([name]) => name === 'whatsapp_assistant_receive')?.[1] as { p_messages: Array<Record<string, unknown>> };
-        expect(sent.p_messages.map((m) => [m.message_id, m.route])).toEqual([['wamid.1', 'assistant'], ['wamid.2', 'command']]);
+        const sent = sentToAssistant();
+        expect(sent.map((m) => [m.message_id, m.route])).toEqual([['wamid.1', 'conversation'], ['wamid.2', 'command']]);
         // The number never travels in clear as the key: only the HMAC (the sender is kept for the reply until the end).
-        expect(sent.p_messages[0].phone_hash).toBe(whatsAppPhoneHash('+996555000111'));
+        expect(sent[0].phone_hash).toBe(whatsAppPhoneHash('+996555000111'));
         expect(inboxReceive).toHaveBeenCalledWith('1234567890', [expect.objectContaining({ message_id: 'wamid.2' })]);
     });
 
+    test('routes: a salon code may start a conversation; free text and START only continue one; commands and media never', async () => {
+        await processWhatsAppWebhookBody(body([
+            text('wamid.c', 'Запись в «Тестовый бизнес 1» #k-abc234'), text('wamid.f', 'Спасибо!'), text('wamid.s', 'старт'),
+            text('wamid.x', 'отмена 2'), { id: 'wamid.m', from: '996555000111', timestamp: '1765778400', type: 'image', image: { id: 'm1' } },
+            { id: 'wamid.b', from: '996555000111', timestamp: '1765778400', type: 'interactive', interactive: { type: 'button_reply', button_reply: { id: 'wa1:c:00000000-0000-4000-8000-000000000001', title: 'Записаться' } } },
+        ]));
+        expect(sentToAssistant().map((m) => [m.message_id, m.route, m.code])).toEqual([
+            ['wamid.c', 'code', 'abc234'], ['wamid.f', 'conversation', null], ['wamid.s', 'start', null], ['wamid.x', 'command', null], ['wamid.b', 'button', null],
+        ]);
+        // The database took none of them (no live conversation): every message, the image too, goes to the inbox as before.
+        expect((inboxReceive.mock.calls[0] as unknown[])[1]).toHaveLength(6);
+    });
+
+    test('a database without the migration: nothing is taken, logged once, the inbox gets everything', async () => {
+        rpc.mockImplementation(() => ({ abortSignal: async () => ({ data: null, error: { code: 'PGRST202', message: 'function not found' } }) }));
+        expect(await processWhatsAppWebhookBody(body([text('wamid.1', 'Привет #k-abc234')]))).toEqual({ assistantTaken: 0 });
+        expect(await processWhatsAppWebhookBody(body([text('wamid.2', 'Привет')]))).toEqual({ assistantTaken: 0 });
+        expect(inboxReceive).toHaveBeenCalledTimes(2);
+        expect(jest.mocked(logError).mock.calls.filter(([scope]) => scope === 'WhatsAppAssistant')).toHaveLength(1);
+        rpc.mockImplementation(() => ({ abortSignal: async () => ({ data: null, error: { code: '42P01', message: 'relation missing' } }) }));
+        expect(await processWhatsAppWebhookBody(body([text('wamid.3', 'Привет')]))).toEqual({ assistantTaken: 0 });
+    });
+
     test('kill switch / not deployed: the assistant is not asked (or takes none) and everything goes to the inbox as before', async () => {
-        const taken = await processWhatsAppWebhookBody(body([text('wamid.1', 'Хочу на стрижку')]));
+        const taken = await processWhatsAppWebhookBody(body([text('wamid.1', 'Хочу на стрижку #k-abc234')]));
         expect(taken).toEqual({ assistantTaken: 0 });
         expect(inboxReceive).toHaveBeenCalledWith('1234567890', [expect.objectContaining({ message_id: 'wamid.1' })]);
 
@@ -79,7 +105,7 @@ describe('processWhatsAppWebhookBody', () => {
 describe('cron /api/cron/whatsapp-assistant', () => {
     const request = (secret = 'unit-test-cron') => new Request('https://example.invalid/api/cron/whatsapp-assistant', { headers: { authorization: `Bearer ${secret}` } });
 
-    test('needs the cron secret; off until deployed; a run with failures is 503 and tracked', async () => {
+    test('needs the cron secret; off until deployed; a provider failure is a normal run, an error is 503; tracked', async () => {
         expect((await cronGET(request('wrong'))).status).toBe(401);
         delete process.env.WHATSAPP_ASSISTANT_ENABLED;
         expect(await (await cronGET(request())).json()).toEqual({ ok: true, enabled: false });
@@ -87,8 +113,9 @@ describe('cron /api/cron/whatsapp-assistant', () => {
 
         process.env.WHATSAPP_ASSISTANT_ENABLED = 'true';
         jest.mocked(runWhatsAppAssistantOnce).mockResolvedValue({ claimed: 2, replied: 1, ignored: 0, deferred: 0, failed: 1, errors: 0 });
-        const failed = await cronGET(request());
-        expect(failed.status).toBe(503);
+        expect((await cronGET(request())).status).toBe(200);
+        jest.mocked(runWhatsAppAssistantOnce).mockResolvedValue({ claimed: 2, replied: 1, ignored: 0, deferred: 0, failed: 0, errors: 1 });
+        expect((await cronGET(request())).status).toBe(503);
         expect(trackCronExecution).toHaveBeenCalledWith('whatsapp-assistant', expect.any(Function));
         jest.mocked(runWhatsAppAssistantOnce).mockResolvedValue({ claimed: 1, replied: 1, ignored: 0, deferred: 0, failed: 0, errors: 0 });
         expect(await (await cronGET(request())).json()).toMatchObject({ ok: true, enabled: true, replied: 1 });
@@ -99,6 +126,8 @@ describe('privacy', () => {
     const USER = '00000000-0000-4000-8000-0000000000e1';
     function admin(profile: Record<string, unknown> | null, authPhone: string | null, rpcAnswer: { data?: unknown; error?: unknown } = { data: 3, error: null }) {
         const pending = [{ user_id: USER }];
+        const authConfirmed = authPhone !== null && !authPhone.startsWith('unconfirmed:');
+        if (authPhone?.startsWith('unconfirmed:')) authPhone = authPhone.slice('unconfirmed:'.length);
         const from = jest.fn((table: string) => {
             const q: Record<string, unknown> = {};
             for (const method of ['select', 'eq', 'limit']) q[method] = () => q;
@@ -109,31 +138,36 @@ describe('privacy', () => {
         return {
             from,
             rpc: jest.fn(async () => ({ data: null, error: null, ...rpcAnswer })),
-            auth: { admin: { getUserById: jest.fn(async () => ({ data: { user: { phone: authPhone } } })) } },
+            auth: { admin: { getUserById: jest.fn(async () => ({ data: { user: { phone: authPhone, phone_confirmed_at: authConfirmed ? '2026-12-01T00:00:00Z' : null } } })) } },
         };
     }
 
-    test('an account deletion forgets every number of the account, as hashes', async () => {
-        const db = admin({ phone: '+996 555 000 111', whatsapp_phone: '+996700111222' }, '996777333444');
+    test('an account deletion forgets only the numbers the account proved (verified WhatsApp, confirmed auth phone), as hashes', async () => {
+        const db = admin({ phone: '+996 555 000 111', whatsapp_phone: '+996700111222', whatsapp_verified: true }, '996777333444');
         expect(await forgetWhatsAppAssistantForUser(db as never, USER)).toBe(3);
         const hashes = (db.rpc.mock.calls[0] as unknown[])[1] as { p_phone_hashes: string[] };
         expect(db.rpc).toHaveBeenCalledWith('whatsapp_assistant_forget', expect.anything());
-        expect(new Set(hashes.p_phone_hashes)).toEqual(new Set(['+996555000111', '+996700111222', '+996777333444'].map((p) => whatsAppPhoneHash(p))));
+        // The plain profile phone is a claim anyone can type: it never deletes someone else's conversations.
+        expect(new Set(hashes.p_phone_hashes)).toEqual(new Set(['+996700111222', '+996777333444'].map((p) => whatsAppPhoneHash(p))));
         expect(JSON.stringify(hashes)).not.toMatch(/996555000111|996700111222|996777333444/);
+
+        const unverified = admin({ phone: '+996555000111', whatsapp_phone: '+996700111222', whatsapp_verified: false }, 'unconfirmed:996777333444');
+        expect(await forgetWhatsAppAssistantForUser(unverified as never, USER)).toBe(0);
+        expect(unverified.rpc).not.toHaveBeenCalled();
     });
 
     test('no numbers or no secret: nothing to forget; a database without the assistant is fine', async () => {
         expect(await forgetWhatsAppAssistantForUser(admin(null, null) as never, USER)).toBe(0);
-        const missing = admin({ phone: '+996555000111' }, null, { data: null, error: { code: 'PGRST202', message: 'not found' } });
+        const missing = admin({ whatsapp_phone: '+996555000111', whatsapp_verified: true }, null, { data: null, error: { code: 'PGRST202', message: 'not found' } });
         expect(await forgetWhatsAppAssistantForUser(missing as never, USER)).toBe(0);
-        delete process.env.WHATSAPP_APP_SECRET;
-        const noSecret = admin({ phone: '+996555000111' }, null);
+        delete process.env.WHATSAPP_ASSISTANT_HASH_SECRET;
+        const noSecret = admin({ whatsapp_phone: '+996555000111', whatsapp_verified: true }, null);
         expect(await forgetWhatsAppAssistantForUser(noSecret as never, USER)).toBe(0);
         expect(noSecret.rpc).not.toHaveBeenCalled();
     });
 
     test('the retention step sweeps by age and repeats the forget for pending deletions', async () => {
-        const db = admin({ phone: '+996555000111' }, null, { data: 5, error: null });
+        const db = admin({ whatsapp_phone: '+996555000111', whatsapp_verified: true }, null, { data: 5, error: null });
         expect(await whatsAppAssistantRetention(db as never)).toEqual({ data: 10, error: null });
         expect(db.rpc).toHaveBeenCalledWith('whatsapp_assistant_sweep', { p_limit: 500 });
         const missing = admin(null, null, { data: null, error: { code: '42883', message: 'missing' } });

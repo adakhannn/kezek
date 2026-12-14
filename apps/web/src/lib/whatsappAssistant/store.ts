@@ -1,5 +1,6 @@
 import type { AssistantInbound } from './parse';
 
+import { logError } from '@/lib/log';
 import type { ReportsLocale } from '@/lib/reports/reportsTypes';
 import { nullableArg, type DbQueryClient } from '@/lib/supabaseTypes';
 import type { Json } from '@/types/supabase';
@@ -36,7 +37,6 @@ export type Contact = {
     phone_hash: string;
     biz_id: string | null;
     locale: ReportsLocale;
-    offered: Array<{ code: string; name: string }> | null;
     opted_out_at: string | null;
     last_inbound_at: string;
 };
@@ -53,7 +53,7 @@ export type ReserveResult =
 export type DraftClaim =
     | { outcome: 'claimed'; retry: boolean; bizId: string; clientId: string | null; payload: unknown; summary: unknown; contact: { phone: string; name: string; secret: string } | null }
     | { outcome: 'confirmed'; bookingId: string; bizId: string; clientId: string | null; summary: unknown }
-    | { outcome: 'not_found' | 'expired' | 'cancelled' | 'busy' };
+    | { outcome: 'not_found' | 'expired' | 'cancelled' | 'busy' | 'disabled' };
 
 const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
 const LOCALES: readonly ReportsLocale[] = ['ru', 'ky', 'en'];
@@ -61,6 +61,9 @@ const KNOWN_ERRORS = ['WHATSAPP_ASSISTANT_LEASE_LOST', 'WHATSAPP_ASSISTANT_REPLY
 const row = (value: unknown): Record<string, unknown> | null =>
     value && typeof value === 'object' && !Array.isArray(value) ? value as Record<string, unknown> : null;
 const text = (value: unknown): string | null => (typeof value === 'string' && value ? value : null);
+/** A database without 20261231130000 (function or table missing): the assistant takes nothing, the inbox works as before. */
+const MISSING_SCHEMA = ['PGRST202', '42883', '42P01'];
+let missingSchemaLogged = false;
 
 function salonOf(value: unknown): SalonRef | null {
     const r = row(value);
@@ -71,9 +74,10 @@ function salonOf(value: unknown): SalonRef | null {
 export function createWhatsAppAssistantStore(db: DbQueryClient) {
     const rpc = async (name: string, args: Record<string, unknown>): Promise<unknown> => {
         const call = db.rpc as unknown as (n: string, a: Record<string, unknown>) => {
-            abortSignal(signal: AbortSignal): PromiseLike<{ data: unknown; error: { message?: string } | null }>;
+            abortSignal(signal: AbortSignal): PromiseLike<{ data: unknown; error: { message?: string; code?: string } | null }>;
         };
         const { data, error } = await call.call(db, name, args).abortSignal(AbortSignal.timeout(8000));
+        if (error && MISSING_SCHEMA.includes(String((error as { code?: string }).code ?? ''))) throw new WhatsAppAssistantStoreError('WHATSAPP_ASSISTANT_SCHEMA_MISSING');
         if (error) {
             const known = KNOWN_ERRORS.find((code) => (error.message ?? '').includes(code));
             throw new WhatsAppAssistantStoreError(known ?? 'WHATSAPP_ASSISTANT_DATABASE_FAILED');
@@ -85,10 +89,23 @@ export function createWhatsAppAssistantStore(db: DbQueryClient) {
     };
 
     return {
-        /** The ids of the messages the assistant took (the webhook gives the rest to the existing inbox). */
+        /**
+         * The ids of the messages the assistant took (the webhook gives the rest to the existing inbox). Without the
+         * migration nothing is taken (logged once per instance), so the inbox keeps working.
+         */
         receive: async (messages: AssistantInbound[]): Promise<Set<string>> => {
             if (messages.length === 0) return new Set();
-            const data = await rpc('whatsapp_assistant_receive', { p_messages: messages });
+            let data: unknown;
+            try {
+                data = await rpc('whatsapp_assistant_receive', { p_messages: messages });
+            } catch (error) {
+                if (!(error instanceof WhatsAppAssistantStoreError) || error.code !== 'WHATSAPP_ASSISTANT_SCHEMA_MISSING') throw error;
+                if (!missingSchemaLogged) {
+                    missingSchemaLogged = true;
+                    logError('WhatsAppAssistant', 'Assistant tables are missing (migration 20261231130000 not applied); messages go to the inbox');
+                }
+                return new Set();
+            }
             if (!Array.isArray(data) || !data.every((id) => typeof id === 'string')) throw new WhatsAppAssistantStoreError('WHATSAPP_ASSISTANT_INVALID_RESULT');
             return new Set(data as string[]);
         },
@@ -116,18 +133,13 @@ export function createWhatsAppAssistantStore(db: DbQueryClient) {
 
         contact: async (phoneHash: string): Promise<Contact | null> => {
             const { data, error } = await db.from('whatsapp_assistant_contacts')
-                .select('phone_hash,biz_id,locale,offered,opted_out_at,last_inbound_at').eq('phone_hash', phoneHash).maybeSingle();
+                .select('phone_hash,biz_id,locale,opted_out_at,last_inbound_at').eq('phone_hash', phoneHash).maybeSingle();
             check(error);
             if (!data) return null;
-            const offered = Array.isArray(data.offered)
-                ? (data.offered as unknown[]).map(row).filter((item): item is Record<string, unknown> => !!item && !!text(item.code) && !!text(item.name))
-                    .map((item) => ({ code: item.code as string, name: item.name as string }))
-                : null;
             return {
                 phone_hash: data.phone_hash,
                 biz_id: data.biz_id,
                 locale: LOCALES.find((locale) => locale === data.locale) ?? 'ru',
-                offered,
                 opted_out_at: data.opted_out_at,
                 last_inbound_at: data.last_inbound_at,
             };
@@ -137,7 +149,6 @@ export function createWhatsAppAssistantStore(db: DbQueryClient) {
                 phone_hash: contact.phone_hash,
                 biz_id: contact.biz_id,
                 locale: contact.locale,
-                offered: (contact.offered ?? null) as Json,
                 opted_out_at: contact.opted_out_at,
                 ...(contact.last_inbound_at ? { last_inbound_at: contact.last_inbound_at } : {}),
                 updated_at: new Date().toISOString(),
@@ -167,12 +178,6 @@ export function createWhatsAppAssistantStore(db: DbQueryClient) {
 
         salonByCode: async (code: string) => salonOf(await rpc('whatsapp_assistant_salon_by_code', { p_code: code })),
         salon: async (bizId: string) => salonOf(await rpc('whatsapp_assistant_salon', { p_biz: bizId })),
-        searchSalons: async (query: string): Promise<Array<{ code: string; name: string }>> => {
-            const data = await rpc('whatsapp_assistant_search_salons', { p_query: query });
-            return (Array.isArray(data) ? data : []).map(row)
-                .filter((item): item is Record<string, unknown> => !!item && !!text(item.code) && !!text(item.name))
-                .map((item) => ({ code: item.code as string, name: item.name as string }));
-        },
 
         reserve: async (bizId: string, phoneHash: string): Promise<ReserveResult> => {
             let data: unknown;
@@ -214,7 +219,7 @@ export function createWhatsAppAssistantStore(db: DbQueryClient) {
                 case 'confirmed':
                     if (!bizId || typeof r.booking_id !== 'string') return { outcome: 'not_found' };
                     return { outcome: 'confirmed', bookingId: r.booking_id, bizId, clientId, summary: r.summary };
-                case 'not_found': case 'expired': case 'cancelled': case 'busy':
+                case 'not_found': case 'expired': case 'cancelled': case 'busy': case 'disabled':
                     return { outcome: r.outcome };
             }
             throw new WhatsAppAssistantStoreError('WHATSAPP_ASSISTANT_INVALID_RESULT');

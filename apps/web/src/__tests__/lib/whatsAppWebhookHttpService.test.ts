@@ -94,9 +94,9 @@ describe('whatsAppWebhookHttpService', () => {
         expect(runWhatsAppAssistantInBackground).toHaveBeenCalledTimes(1);
     });
 
-    test('an assistant argument the database rejects is 400, a storage failure 503 (Meta retries)', async () => {
+    test('an assistant storage failure is 503 (Meta retries, idempotent by message id), never a 400 of the batch', async () => {
         jest.mocked(processWhatsAppWebhookBody).mockRejectedValueOnce(new WhatsAppAssistantStoreError('WHATSAPP_ASSISTANT_ARGUMENT_INVALID'));
-        expect((await runWhatsAppWebhookPostHttp(signedRequest('{}'))).status).toBe(400);
+        expect((await runWhatsAppWebhookPostHttp(signedRequest('{}'))).status).toBe(503);
         jest.mocked(processWhatsAppWebhookBody).mockRejectedValueOnce(new WhatsAppAssistantStoreError('WHATSAPP_ASSISTANT_UNAVAILABLE'));
         expect((await runWhatsAppWebhookPostHttp(signedRequest('{}'))).status).toBe(503);
         expect(afterCallbacks).toHaveLength(0);

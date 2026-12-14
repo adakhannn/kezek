@@ -3331,7 +3331,7 @@
     },
     "private.whatsapp_assistant_draft_settle_stale(uuid)": {
       "arguments": "p_id uuid",
-      "body": "15834b7a9373191dec3261978109b0ba",
+      "body": "460dd04d45ef3fdfd07a645cc5217a87",
       "config": [
         "search_path=pg_catalog, public"
       ],
@@ -3348,6 +3348,26 @@
       "result": "jsonb",
       "strict": false,
       "volatility": "v"
+    },
+    "private.whatsapp_assistant_global()": {
+      "arguments": "",
+      "body": "0f38c8ac6fd2dcedeea59bef27ee0d74",
+      "config": [
+        "search_path=pg_catalog, public"
+      ],
+      "definer": true,
+      "execute": {
+        "anon": false,
+        "authenticated": false,
+        "public": false,
+        "service_role": false
+      },
+      "kind": "f",
+      "language": "sql",
+      "owner": "postgres",
+      "result": "boolean",
+      "strict": false,
+      "volatility": "s"
     },
     "private.whatsapp_assistant_service_guard()": {
       "arguments": "",
@@ -10880,7 +10900,7 @@
     },
     "public.whatsapp_assistant_cancel_draft(uuid,text)": {
       "arguments": "p_id uuid, p_phone_hash text",
-      "body": "a392d14f31519a095c13e68543485760",
+      "body": "0261a3cfabca3adff10d249c8f7a0e07",
       "config": [
         "search_path=pg_catalog, public"
       ],
@@ -10900,7 +10920,7 @@
     },
     "public.whatsapp_assistant_cancel_open_drafts(text,uuid)": {
       "arguments": "p_phone_hash text, p_biz uuid DEFAULT NULL::uuid",
-      "body": "9a92b63a3319bf6d6b865be3b9e89dd8",
+      "body": "b5395aabe55142a06fa019cbf646c1b4",
       "config": [
         "search_path=pg_catalog, public"
       ],
@@ -10920,7 +10940,7 @@
     },
     "public.whatsapp_assistant_claim(integer)": {
       "arguments": "p_limit integer DEFAULT 4",
-      "body": "d477c59e5ad3c61bcf1407fe53994210",
+      "body": "f3174f31e3e4e81667fafd42ad06bf89",
       "config": [
         "search_path=pg_catalog, public",
         "statement_timeout=4s"
@@ -10941,7 +10961,7 @@
     },
     "public.whatsapp_assistant_claim_draft(uuid,text)": {
       "arguments": "p_id uuid, p_phone_hash text",
-      "body": "02a12f3f772596611ccd67dc60e004ab",
+      "body": "2550f9d1a90fee4a3a286e5ecf96fd52",
       "config": [
         "search_path=pg_catalog, public"
       ],
@@ -10961,7 +10981,7 @@
     },
     "public.whatsapp_assistant_create_draft(uuid,text,uuid,jsonb,jsonb,jsonb)": {
       "arguments": "p_biz uuid, p_phone_hash text, p_client uuid, p_payload jsonb, p_summary jsonb, p_contact jsonb",
-      "body": "b4a1ab398737a3dafa36fc1adbf277b1",
+      "body": "72e086430b59ad0237bc64ab0fae0941",
       "config": [
         "search_path=pg_catalog, public"
       ],
@@ -11002,7 +11022,7 @@
     },
     "public.whatsapp_assistant_finish_draft(uuid,text,uuid)": {
       "arguments": "p_id uuid, p_phone_hash text, p_booking_id uuid",
-      "body": "9fd69d785489807e19e898167e7ee3a0",
+      "body": "35ced1b6d2767625a73dd7202693b26c",
       "config": [
         "search_path=pg_catalog, public"
       ],
@@ -11042,7 +11062,7 @@
     },
     "public.whatsapp_assistant_receive(jsonb)": {
       "arguments": "p_messages jsonb",
-      "body": "ac2cd09d4000f398b43b6b0033b9215a",
+      "body": "1d799e585fd093cbc0d16cf24529f465",
       "config": [
         "search_path=pg_catalog, public",
         "statement_timeout=4s"
@@ -11083,7 +11103,7 @@
     },
     "public.whatsapp_assistant_salon(uuid)": {
       "arguments": "p_biz uuid",
-      "body": "160cdf8e5e198cfcdec474bb96aa26ba",
+      "body": "a2d63486a426c97f9af8380c3a5369ea",
       "config": [
         "search_path=pg_catalog, public"
       ],
@@ -11103,27 +11123,7 @@
     },
     "public.whatsapp_assistant_salon_by_code(text)": {
       "arguments": "p_code text",
-      "body": "6f284fb50ffa0e2bdbf1e9dfc2ebaa9c",
-      "config": [
-        "search_path=pg_catalog, public"
-      ],
-      "definer": true,
-      "execute": {
-        "anon": false,
-        "authenticated": false,
-        "public": false,
-        "service_role": true
-      },
-      "kind": "f",
-      "language": "plpgsql",
-      "owner": "postgres",
-      "result": "jsonb",
-      "strict": false,
-      "volatility": "s"
-    },
-    "public.whatsapp_assistant_search_salons(text)": {
-      "arguments": "p_query text",
-      "body": "be8766b93dd9117f9235d3e4a5ad4d53",
+      "body": "a73a403257a55e6517c343d5b3ed28b3",
       "config": [
         "search_path=pg_catalog, public"
       ],
@@ -11203,7 +11203,7 @@
     },
     "public.whatsapp_assistant_sweep(integer)": {
       "arguments": "p_limit integer DEFAULT 500",
-      "body": "0252346ebb4859f9689a2785676736b9",
+      "body": "a2d896abf824255cc172922691d9b1d0",
       "config": [
         "search_path=pg_catalog, public"
       ],

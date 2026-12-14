@@ -23,8 +23,10 @@ export async function GET(req: Request) {
     return trackCronExecution('whatsapp-assistant', async () => {
         try {
             const result = await runWhatsAppAssistantOnce();
-            const ok = !result || (result.errors === 0 && result.failed === 0);
-            if (!ok) logError('WhatsAppAssistantCron', 'Assistant worker finished with failures', result);
+            // failed = a provider answer for one message (logged by the worker, the message is closed): the run itself
+            // is fine. Only errors (the worker or the database broke) make the run fail.
+            const ok = !result || result.errors === 0;
+            if (!ok) logError('WhatsAppAssistantCron', 'Assistant worker finished with errors', result);
             return NextResponse.json({ ok, enabled: true, ...result }, { status: ok ? 200 : 503 });
         } catch (error) {
             logError('WhatsAppAssistantCron', 'Assistant worker failed', { name: error instanceof Error ? error.name : typeof error });

@@ -152,7 +152,7 @@ Kezek — сервис онлайн-записи в салоны красоты 
 | Ваше имя и первая буква фамилии в еженедельной сводке «Итоги недели» владельцу салона (если вы давно не приходили) | 30 дней, затем остаётся только число таких клиентов. При запросе на удаление аккаунта убираются сразу |
 | Входящие сообщения WhatsApp | 30 дней, затем остаётся только служебная отметка без текста |
 | «Запись через WhatsApp»: разговор с чатом записи салона | 7 дней после последнего сообщения |
-| «Запись через WhatsApp»: выбранный салон, язык и отказ «STOP» (по необратимому ключу номера, без самого номера) | 180 дней после последнего сообщения. Номер в этих таблицах хранится только как необратимый ключ; при удалении аккаунта разговоры и эти данные его номеров удаляются |
+| «Запись через WhatsApp»: выбранный салон, язык и отказ «STOP» (по необратимому ключу номера, без самого номера) | 180 дней после последнего сообщения. Номер в этих таблицах хранится только как необратимый ключ; при удалении аккаунта разговоры и эти данные подтверждённых номеров аккаунта удаляются |
 | Шаги записи на сайте (статистика воронки) | 400 дней |
 | События статистики просмотров | 1 год |
 | Журналы запросов мастеров со сменой и кассой (с IP) | 90 дней |
@@ -344,7 +344,7 @@ Supabase маалымат базасы Европа Биримдигинде (Ш
 | Салондун ээсине «Жуманын жыйынтыгы» жумалык сводкасындагы атыңыз жана фамилияңыздын биринчи тамгасы (көптөн бери келбесеңиз) | 30 күн, андан соң мындай кардарлардын саны гана калат. Аккаунтту өчүрүүгө суроо берилгенде дароо алынып салынат |
 | Кирген WhatsApp билдирүүлөрү | 30 күн, андан соң тексти жок кызматтык белги гана калат |
 | «WhatsApp аркылуу жазылуу»: салондун жазылуу чаты менен сүйлөшүү | Акыркы билдирүүдөн кийин 7 күн |
-| «WhatsApp аркылуу жазылуу»: тандалган салон, тил жана «STOP» баш тартуусу (номердин кайра калыбына келбеген ачкычы боюнча, номердин өзү жок) | Акыркы билдирүүдөн кийин 180 күн. Бул таблицаларда номер кайра калыбына келбеген ачкыч катары гана сакталат; аккаунт өчүрүлгөндө анын номерлеринин сүйлөшүүлөрү жана бул маалымат өчүрүлөт |
+| «WhatsApp аркылуу жазылуу»: тандалган салон, тил жана «STOP» баш тартуусу (номердин кайра калыбына келбеген ачкычы боюнча, номердин өзү жок) | Акыркы билдирүүдөн кийин 180 күн. Бул таблицаларда номер кайра калыбына келбеген ачкыч катары гана сакталат; аккаунт өчүрүлгөндө анын тастыкталган номерлеринин сүйлөшүүлөрү жана бул маалымат өчүрүлөт |
 | Сайттагы жазылуу кадамдары (воронка статистикасы) | 400 күн |
 | Көрүү статистикасынын окуялары | 1 жыл |
 | Чеберлердин смена жана касса суроолорунун журналдары (IP менен) | 90 күн |
@@ -534,7 +534,7 @@ The Supabase database is in the European Union (Sweden). The services in section
 | Your first name and surname initial in the weekly «Weekly summary» to the salon owner (if you have not visited for a while) | 30 days, then only the count of such clients remains. Removed at once when you request account deletion |
 | Incoming WhatsApp messages | 30 days, then only a service marker without text remains |
 | «Book via WhatsApp»: the conversation with a salon's booking chat | 7 days after the last message |
-| «Book via WhatsApp»: the chosen salon, language and a «STOP» opt-out (by a keyed hash of the number, not the number) | 180 days after the last message. In these tables the number is kept only as a one-way key; deleting the account deletes its numbers' conversations and these data |
+| «Book via WhatsApp»: the chosen salon, language and a «STOP» opt-out (by a keyed hash of the number, not the number) | 180 days after the last message. In these tables the number is kept only as a one-way key; deleting the account deletes the conversations and these data of the numbers the account has verified |
 | Website booking steps (funnel statistics) | 400 days |
 | Page view statistics events | 1 year |
 | Logs of staff shift and cash requests (with IP) | 90 days |

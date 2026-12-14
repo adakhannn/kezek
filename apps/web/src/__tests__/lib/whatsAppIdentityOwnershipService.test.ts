@@ -1,4 +1,4 @@
-import { findWhatsAppOwnerByPhone } from '@/lib/whatsAppIdentityOwnershipService';
+import { findUniqueWhatsAppOwnerByPhone, findWhatsAppOwnerByPhone } from '@/lib/whatsAppIdentityOwnershipService';
 
 function profileQuery(linked: Array<{ id: string }>) {
     return {
@@ -52,5 +52,20 @@ describe('findWhatsAppOwnerByPhone (API-03)', () => {
 
         await expect(findWhatsAppOwnerByPhone(admin as never, 'not a phone')).resolves.toBeNull();
         expect(admin.from).not.toHaveBeenCalled();
+    });
+});
+
+describe('findUniqueWhatsAppOwnerByPhone («Запись через WhatsApp»)', () => {
+    test('exactly one account by verified data owns the number', async () => {
+        await expect(findUniqueWhatsAppOwnerByPhone(adminWith({ linked: [{ id: 'a' }], confirmed: [{ id: 'a' }] }) as never, '+996555123456')).resolves.toBe('a');
+        await expect(findUniqueWhatsAppOwnerByPhone(adminWith({ confirmed: [{ id: 'b' }] }) as never, '+996555123456')).resolves.toBe('b');
+    });
+
+    test('more than one account (two verified profiles, or the profile and the auth phone differ) or none: null, a guest booking', async () => {
+        await expect(findUniqueWhatsAppOwnerByPhone(adminWith({ linked: [{ id: 'a' }, { id: 'b' }] }) as never, '+996555123456')).resolves.toBeNull();
+        await expect(findUniqueWhatsAppOwnerByPhone(adminWith({ linked: [{ id: 'a' }], confirmed: [{ id: 'b' }] }) as never, '+996555123456')).resolves.toBeNull();
+        await expect(findUniqueWhatsAppOwnerByPhone(adminWith({ confirmed: [{ id: 'a' }, { id: 'b' }] }) as never, '+996555123456')).resolves.toBeNull();
+        await expect(findUniqueWhatsAppOwnerByPhone(adminWith({}) as never, '+996555123456')).resolves.toBeNull();
+        await expect(findUniqueWhatsAppOwnerByPhone(adminWith({ linked: [{ id: 'a' }] }) as never, 'not a phone')).resolves.toBeNull();
     });
 });

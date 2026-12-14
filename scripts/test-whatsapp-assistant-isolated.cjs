@@ -3,16 +3,19 @@
 // platform-admin predicates, the client chat migrations it builds on, then this migration:
 //   * four tables with RLS on and no client grants; every public function is service role only, SECURITY DEFINER with a
 //     pinned search_path; anon and authenticated reach nothing;
-//   * the platform kill switch: off = the webhook's messages are not taken (the old inbox keeps them);
+//   * the platform kill switch: off = no new message is taken (the old inbox keeps them), queued messages are closed at
+//     claim, a proposal cannot be confirmed, the salon lookups find nothing; a redelivery of a taken message stays taken;
 //   * the salon toggle: owner or platform admin; turning on needs the client chat in the tariff; the link code is made
-//     once and kept; status / salon lookups only while on and approved; the name search escapes LIKE wildcards;
-//   * receive: routes (free text always, inbox commands and media only inside an assistant conversation), redelivery
-//     answered as taken and stored once, a flood taken but not handled, a message past 24 hours closed unhandled;
+//     once and kept; status / salon lookups only while on and approved;
+//   * receive: the assistant never takes inbox traffic. A valid salon code starts a conversation; free text, START and
+//     our buttons only continue a live one (bound, not STOP-ed, last message under 24 hours ago); inbox commands and
+//     media never, not even during a live conversation; invalid items are skipped, never an error; redelivery answered
+//     as taken and stored once, a flood taken but not handled, a message past 24 hours closed unhandled;
 //   * claim / begin_reply / finish: one message per number at a time, replies stored once, the 24-hour window, a retry
 //     after a reply may have gone out only for "certainly nothing sent", the number and text scrubbed at the end;
 //   * reserve: the shared client chat quota (site + WhatsApp in one counter), one in flight per number, 20 a day per number;
 //   * drafts: exactly one of account / guest contact, claim once, double confirm, other numbers see nothing, cancel,
-//     a late confirm settled from the booking receipt of the guest secret;
+//     a late confirm settled from the booking receipt of the guest secret; the client name leaves the summary at the end;
 //   * forget (account deletion) and the retention sweep; the channel split of the super-admin card.
 // Synthetic data only; no Supabase connection.
 const assert = require('node:assert/strict');
@@ -53,7 +56,7 @@ let created = false;
 
 const message = (n, overrides = {}) => ({
     message_id: `wamid.${n}.${randomUUID()}`, phone_hash: phone(1), sender: '+996555000111', kind: 'text', text: 'Хочу на стрижку',
-    button_id: null, profile_name: 'Айгерим', provider_timestamp: new Date().toISOString(), route: 'assistant', ...overrides,
+    button_id: null, profile_name: 'Айгерим', provider_timestamp: new Date().toISOString(), route: 'conversation', code: null, ...overrides,
 });
 const receive = (messages) => json(`select public.whatsapp_assistant_receive(${q(JSON.stringify(messages))}::jsonb);`);
 const claim = async (limit = 4) => JSON.parse(await svc(`select coalesce(json_agg(c), '[]') from public.whatsapp_assistant_claim(${limit}) c;`));
@@ -68,9 +71,10 @@ const settle = (usage, b, st = 'answered') =>
 const toggle = (b, on, actor = owners[b]) => json(`select public.whatsapp_assistant_set_enabled('${biz[b]}', '${actor}', ${on});`);
 const payload = JSON.stringify({ v: 1, kind: 'client', branch_id: id(), staff_id: id(), start_at: '2026-12-17T08:00:00Z',
     services: [{ service_id: id(), duration_min: 60 }] });
+const summary = JSON.stringify({ client: 'Айгерим', service: 'Стрижка' });
 const contact = (secret = 'a'.repeat(64)) => JSON.stringify({ phone: '+996555000111', name: 'Айгерим', secret });
 const createDraft = (hash = phone(1), who = null, b = 'a', secret) => json(`select public.whatsapp_assistant_create_draft('${biz[b]}', '${hash}',
-    ${who ? `'${who}'` : 'null'}, ${q(payload)}::jsonb, '{}'::jsonb, ${who ? 'null' : `${q(contact(secret))}::jsonb`});`);
+    ${who ? `'${who}'` : 'null'}, ${q(payload)}::jsonb, ${q(summary)}::jsonb, ${who ? 'null' : `${q(contact(secret))}::jsonb`});`);
 const draftRow = async (draft) => JSON.parse(await sql(`select row_to_json(d) from public.whatsapp_assistant_drafts d where id = '${draft}';`) || 'null');
 
 (async () => {
@@ -168,7 +172,7 @@ const draftRow = async (draft) => JSON.parse(await sql(`select row_to_json(d) fr
         }
         const fns = (await sql(`select string_agg(p.oid::regprocedure::text, '|' order by p.proname) from pg_proc p join pg_namespace n on n.oid = p.pronamespace
             where n.nspname = 'public' and (p.proname like 'whatsapp\\_assistant\\_%' or p.proname = 'client_assistant_channel_usage');`)).split('|');
-        assert.equal(fns.length, 19, 'nineteen public functions');
+        assert.equal(fns.length, 18, 'eighteen public functions');
         for (const fn of fns) {
             const access = await sql(`select has_function_privilege('anon', '${fn}', 'execute') || ',' || has_function_privilege('authenticated', '${fn}', 'execute')
                 || ',' || has_function_privilege('service_role', '${fn}', 'execute');`);
@@ -192,7 +196,7 @@ const draftRow = async (draft) => JSON.parse(await sql(`select row_to_json(d) fr
         // ---------------------------------------------------------------- kill switch and the salon toggle
         assert.equal(await sql(`select whatsapp_assistant_enabled from public.billing_settings;`), 'f', 'platform switch off by default');
         assert.equal(await sql(`select count(*) from public.businesses where whatsapp_assistant_enabled;`), '0', 'salons off by default');
-        assert.deepEqual(await receive([message(1)]), [], 'switch off: nothing is taken, the old inbox keeps it');
+        assert.deepEqual(await receive([message(1, { route: 'code', code: 'abc234' })]), [], 'switch off: nothing is taken, the old inbox keeps it');
         assert.equal(await sql(`select count(*) from public.whatsapp_assistant_inbox;`), '0');
 
         await fails(`set role service_role; select public.whatsapp_assistant_set_enabled('${biz.a}', '${manager}', true);`, /CLIENT_ASSISTANT_FORBIDDEN/, 'a manager cannot');
@@ -215,47 +219,82 @@ const draftRow = async (draft) => JSON.parse(await sql(`select row_to_json(d) fr
         assert.equal((await json(`select public.whatsapp_assistant_status('${biz.hidden}');`)).available, false, 'an unapproved salon is never offered');
         console.log('PASS switches: platform off by default, owner or platform admin, tariff needed, code kept');
 
-        // ---------------------------------------------------------------- salons by code and by name
+        // ---------------------------------------------------------------- salons by code
         assert.deepEqual(await json(`select public.whatsapp_assistant_salon_by_code('${code}');`), { biz_id: biz.a, slug: 'test-1', name: 'Тестовый бизнес 1', code });
         assert.equal(await svc(`select public.whatsapp_assistant_salon_by_code('hidd3n') is null;`), 't', 'unapproved: no salon');
         assert.equal(await svc(`select public.whatsapp_assistant_salon_by_code('BAD!') is null;`), 't');
-        assert.deepEqual((await json(`select public.whatsapp_assistant_search_salons('тестовый');`)).map((x) => x.code), [code], 'by name, approved and on only');
-        assert.deepEqual(await json(`select public.whatsapp_assistant_search_salons('%');`), [], 'one character: nothing');
-        assert.deepEqual((await json(`select public.whatsapp_assistant_search_salons('100%');`)).length, 1, 'a % in the name is literal');
-        assert.deepEqual(await json(`select public.whatsapp_assistant_search_salons('_%');`), [], 'wildcards are escaped');
+        assert.equal(await sql(`select count(*) from pg_proc where proname = 'whatsapp_assistant_search_salons';`), '0', 'no search by name in v1');
         await toggle('b', false);
         assert.equal(await svc(`select public.whatsapp_assistant_salon('${biz.b}') is null;`), 't', 'off: no salon');
         await toggle('b', true);
-        console.log('PASS lookups: by code and by escaped name, only salons that are on and approved');
+        await sql(`update public.billing_settings set whatsapp_assistant_enabled = false;`);
+        assert.equal(await svc(`select public.whatsapp_assistant_salon_by_code('${code}') is null;`), 't', 'platform switch off: no salon by code');
+        assert.equal(await svc(`select public.whatsapp_assistant_salon('${biz.a}') is null;`), 't', 'platform switch off: no salon');
+        await sql(`update public.billing_settings set whatsapp_assistant_enabled = true;`);
+        console.log('PASS lookups: by code, only salons that are on and approved, and only while the platform switch is on');
 
-        // ---------------------------------------------------------------- receive: routes, redelivery, flood, old messages
-        const m1 = message(1);
-        assert.deepEqual(await receive([m1, message(2, { route: 'command', text: 'да', phone_hash: phone(2), sender: '+996555000222' })]), [m1.message_id],
-            'free text taken; an inbox command of a number outside an assistant conversation stays with the inbox');
-        assert.deepEqual(await receive([m1]), [m1.message_id], 'a redelivery is answered as taken');
-        assert.equal(await sql(`select count(*) from public.whatsapp_assistant_inbox where message_id = ${q(m1.message_id)};`), '1', 'and stored once');
-        await sql(`insert into public.whatsapp_assistant_contacts(phone_hash, biz_id, last_inbound_at) values ('${phone(2)}', '${biz.a}', now() - interval '1 hour');`);
-        const command = message(3, { route: 'command', text: 'да', phone_hash: phone(2), sender: '+996555000222' });
-        assert.deepEqual(await receive([command]), [command.message_id], 'inside an assistant conversation the assistant takes commands too');
-        await sql(`update public.whatsapp_assistant_contacts set opted_out_at = now() where phone_hash = '${phone(2)}';`);
-        const afterStop = message(4, { route: 'other', kind: 'other', text: null, phone_hash: phone(2), sender: '+996555000222' });
-        assert.deepEqual(await receive([afterStop]), [], 'after STOP media goes back to the inbox');
-        const old = message(5, { phone_hash: phone(3), sender: '+996555000333', provider_timestamp: new Date(Date.now() - 25 * 3600e3).toISOString() });
+        // ---------------------------------------------------------------- receive: never the inbox's traffic
+        const other = { phone_hash: phone(2), sender: '+996555000222' };
+        const free = message(2, { ...other, text: 'Здравствуйте' });
+        const confirmCmd = message(3, { ...other, route: 'command', text: 'подтвердить 1' });
+        assert.deepEqual(await receive([free, confirmCmd]), [], '(a) free text, then «подтвердить 1» from an unknown number: both stay with the inbox');
+        assert.deepEqual(await receive([message(4, { ...other, text: 'Спасибо!' })]), [], '(b) a reply to a reminder stays with the inbox');
+        const media = message(41, { ...other, route: 'other', kind: 'other', text: null });
+        assert.deepEqual(await receive([media]), [], 'media never');
+        assert.deepEqual(await receive([message(42, { ...other, route: 'start', text: 'старт' })]), [], 'START from a number that never sent STOP: the inbox');
+        assert.deepEqual(await receive([message(43, { ...other, route: 'button', kind: 'button', text: null, button_id: `wa1:c:${id()}` })]), [],
+            'a button from a number the assistant never talked to');
+        assert.deepEqual(await receive([message(44, { ...other, route: 'code', code: 'zzzzzz', text: '#k-zzzzzz' })]), [], 'an unknown code');
+        assert.deepEqual(await receive([message(45, { ...other, route: 'code', code: 'hidd3n', text: '#k-hidd3n' })]), [], 'the code of an unapproved salon');
+        const withCode = message(5, { ...other, route: 'code', code, text: `Запись в «Тестовый бизнес 1» #k-${code}` });
+        assert.deepEqual(await receive([withCode]), [withCode.message_id], '(c) the wa.me message with a salon code starts the assistant');
+        assert.deepEqual(await receive([withCode]), [withCode.message_id], 'a redelivery is answered as taken');
+        assert.equal(await sql(`select count(*) from public.whatsapp_assistant_inbox where message_id = ${q(withCode.message_id)};`), '1', 'and stored once');
+        // The handler binds the number to the salon: a live conversation.
+        await sql(`insert into public.whatsapp_assistant_contacts(phone_hash, biz_id, last_inbound_at) values ('${phone(2)}', '${biz.a}', now());`);
+        const going = message(6, { ...other, text: 'Завтра после обеда' });
+        assert.deepEqual(await receive([going]), [going.message_id], 'free text continues a live conversation');
+        const duringCmd = message(61, { ...other, route: 'command', text: 'подтвердить 1' });
+        const duringMedia = message(62, { ...other, route: 'other', kind: 'other', text: null });
+        assert.deepEqual(await receive([duringCmd, duringMedia]), [], '(d) a command (and media) during a live conversation stays with the inbox');
+        const ours = message(63, { ...other, route: 'button', kind: 'button', text: null, button_id: `wa1:c:${id()}` });
+        assert.deepEqual(await receive([ours]), [ours.message_id], 'our button during a conversation');
+        await sql(`update public.whatsapp_assistant_contacts set last_inbound_at = now() - interval '25 hours' where phone_hash = '${phone(2)}';`);
+        assert.deepEqual(await receive([message(64, { ...other, text: 'Спасибо!' })]), [], 'a day later the conversation is over: back to the inbox');
+        await sql(`update public.whatsapp_assistant_contacts set last_inbound_at = now(), opted_out_at = now() where phone_hash = '${phone(2)}';`);
+        assert.deepEqual(await receive([message(65, { ...other, text: 'Привет' })]), [], 'after STOP free text goes to the inbox');
+        assert.deepEqual(await receive([message(66, { ...other, route: 'button', kind: 'button', text: null, button_id: `wa1:c:${id()}` })]), [], 'and buttons');
+        const restart = message(67, { ...other, route: 'start', text: 'старт' });
+        assert.deepEqual(await receive([restart]), [restart.message_id], 'START after STOP');
+        // Invalid items are skipped (they stay with the inbox), the rest of the batch is taken; never an error.
+        const valid = message(68, { route: 'code', code, phone_hash: phone(9), sender: '+996555000999' });
+        assert.deepEqual(await receive([{ message_id: 'x' }, 'text', message(69, { sender: '996555000111', route: 'code', code }),
+            message(70, { route: 'code', code: 'BAD' }), message(71, { route: 'code', code, provider_timestamp: 'yesterday' }),
+            message(72, { route: 'code', code, kind: 'button' }), valid]), [valid.message_id], 'only the valid item');
+        assert.deepEqual(await json(`select public.whatsapp_assistant_receive('{"a":1}'::jsonb);`), [], 'not a batch: nothing taken');
+        assert.deepEqual(await json(`select public.whatsapp_assistant_receive(null);`), [], 'null: nothing taken');
+        // The kill switch: no new message, but a redelivery of a taken one stays taken (the inbox never handles it twice).
+        await sql(`update public.billing_settings set whatsapp_assistant_enabled = false;`);
+        assert.deepEqual(await receive([withCode, message(73, { route: 'code', code })]), [withCode.message_id], 'switch off: redelivery taken, nothing new');
+        await sql(`update public.billing_settings set whatsapp_assistant_enabled = true;`);
+        const old = message(7, { route: 'code', code, phone_hash: phone(3), sender: '+996555000333', provider_timestamp: new Date(Date.now() - 25 * 3600e3).toISOString() });
         await receive([old]);
         const oldRow = await inbox(old.message_id);
         assert.deepEqual([oldRow.status, oldRow.outcome, oldRow.sender, oldRow.message_text], ['expired', 'window_closed', null, null], 'past 24 hours: closed, nothing kept');
-        const flood = Array.from({ length: 11 }, (_, i) => message(100 + i, { phone_hash: phone(4), sender: '+996555000444' }));
+        const flood = Array.from({ length: 11 }, (_, i) => message(100 + i, { route: 'code', code, phone_hash: phone(4), sender: '+996555000444' }));
         for (const m of flood) await receive([m]);
         const last = await inbox(flood[10].message_id);
         assert.deepEqual([last.status, last.outcome, last.sender], ['ignored', 'flood', null], 'the 11th message a minute is taken but not handled');
-        await fails(`set role service_role; select public.whatsapp_assistant_receive('[{"message_id":"x"}]'::jsonb);`, /WHATSAPP_ASSISTANT_ARGUMENT_INVALID/);
-        await fails(`set role service_role; select public.whatsapp_assistant_receive(${q(JSON.stringify([message(6, { sender: '996555000111' })]))}::jsonb);`,
-            /WHATSAPP_ASSISTANT_ARGUMENT_INVALID/, 'a sender must be E.164');
-        console.log('PASS receive: routes, redelivery once, STOP, 24 hours, flood');
+        console.log('PASS receive: code starts, live conversations continue, commands and media never, invalid skipped, redelivery, STOP, 24 hours, flood');
+
+        // A live conversation for the number of the worker tests.
+        await sql(`insert into public.whatsapp_assistant_contacts(phone_hash, biz_id, last_inbound_at) values ('${phone(1)}', '${biz.a}', now());`);
+        const m1 = message(1);
+        assert.deepEqual(await receive([m1]), [m1.message_id]);
 
         // ---------------------------------------------------------------- claim, begin_reply, finish
         await sql(`delete from public.whatsapp_assistant_inbox where phone_hash <> '${phone(1)}';`);
-        const m1b = message(7);
+        const m1b = message(8);
         await receive([m1b]);
         let leases = await claim();
         assert.deepEqual(leases.map((l) => l.id).length, 1, 'one message per number at a time');
@@ -292,11 +331,11 @@ const draftRow = async (draft) => JSON.parse(await sql(`select row_to_json(d) fr
         await finish(lease, 'ignored', 'window_closed');
         row = await inbox(m1b.message_id);
         assert.deepEqual([row.status, row.sender], ['ignored', null]);
-        const late = message(8, { provider_timestamp: new Date(Date.now() - 23.9 * 3600e3).toISOString() });
+        const late = message(9, { provider_timestamp: new Date(Date.now() - 23.9 * 3600e3).toISOString() });
         await receive([late]);
         assert.deepEqual(await claim(), [], 'a message near the end of the window is closed at claim');
         assert.equal((await inbox(late.message_id)).status, 'expired');
-        const tired = message(9);
+        const tired = message(10);
         await receive([tired]);
         for (let i = 0; i < 5; i += 1) {
             await sql(`update public.whatsapp_assistant_inbox set available_at = now() where message_id = ${q(tired.message_id)};`);
@@ -305,7 +344,15 @@ const draftRow = async (draft) => JSON.parse(await sql(`select row_to_json(d) fr
         }
         row = await inbox(tired.message_id);
         assert.deepEqual([row.status, row.outcome, row.attempts], ['failed', 'attempts_exhausted', 5], 'five attempts at most');
-        console.log('PASS worker leases: one per number, replies once, 24-hour window, safe retries, scrubbed at the end');
+        // The kill switch closes what is queued: no reply after the platform was switched off.
+        const queued = message(11);
+        await receive([queued]);
+        await sql(`update public.billing_settings set whatsapp_assistant_enabled = false;`);
+        assert.deepEqual(await claim(), [], 'switch off: nothing is leased');
+        row = await inbox(queued.message_id);
+        assert.deepEqual([row.status, row.outcome, row.sender, row.message_text], ['ignored', 'disabled', null, null], 'closed as disabled and scrubbed');
+        await sql(`update public.billing_settings set whatsapp_assistant_enabled = true;`);
+        console.log('PASS worker leases: one per number, replies once, 24-hour window, safe retries, kill switch, scrubbed at the end');
 
         // ---------------------------------------------------------------- reserve: one quota for the site and WhatsApp
         const r1 = await reserve('a');
@@ -347,22 +394,31 @@ const draftRow = async (draft) => JSON.parse(await sql(`select row_to_json(d) fr
         const booking = id();
         await sql(`insert into public.bookings(id, biz_id) values ('${booking}', '${biz.a}');`);
         assert.equal((await json(`select public.whatsapp_assistant_finish_draft('${guest.id}', '${phone(1)}', '${booking}');`)).outcome, 'confirmed');
-        assert.equal((await draftRow(guest.id)).contact, null, 'the guest contact goes once booked');
+        assert.deepEqual([(await draftRow(guest.id)).contact, (await draftRow(guest.id)).summary], [null, { service: 'Стрижка' }],
+            'the guest contact and the client name go once booked');
         assert.deepEqual(await json(`select public.whatsapp_assistant_claim_draft('${guest.id}', '${phone(1)}');`),
-            { outcome: 'confirmed', booking_id: booking, biz_id: biz.a, client_id: null, summary: {} }, 'a double press: the same booking');
+            { outcome: 'confirmed', booking_id: booking, biz_id: biz.a, client_id: null, summary: { service: 'Стрижка' } }, 'a double press: the same booking');
+        const offDraft = await createDraft();
+        await sql(`update public.billing_settings set whatsapp_assistant_enabled = false;`);
+        assert.equal((await json(`select public.whatsapp_assistant_claim_draft('${offDraft.id}', '${phone(1)}');`)).outcome, 'disabled', 'switch off: a proposal cannot be confirmed');
+        assert.equal((await draftRow(offDraft.id)).status, 'proposed', 'nothing claimed');
+        await sql(`update public.billing_settings set whatsapp_assistant_enabled = true;`);
+        await json(`select public.whatsapp_assistant_cancel_draft('${offDraft.id}', '${phone(1)}');`);
+        assert.equal((await draftRow(offDraft.id)).summary.client, undefined, 'cancelled: no client name');
         const mine = await createDraft(phone(1), account);
         await json(`select public.whatsapp_assistant_claim_draft('${mine.id}', '${phone(1)}');`);
         assert.equal((await json(`select public.whatsapp_assistant_finish_draft('${mine.id}', '${phone(1)}', null);`)).outcome, 'released', 'slot taken: released');
         assert.equal((await json(`select public.whatsapp_assistant_cancel_draft('${mine.id}', '${phone(1)}');`)).outcome, 'cancelled');
         const open1 = await createDraft();
         const open2 = await createDraft(phone(1), null, 'b');
-        assert.equal(await svc(`select public.whatsapp_assistant_cancel_open_drafts('${phone(1)}', '${biz.a}');`), '1', 'a bare «отмена»: this salon only');
+        assert.equal(await svc(`select public.whatsapp_assistant_cancel_open_drafts('${phone(1)}', '${biz.a}');`), '1', 'a bare «нет»: this salon only');
         assert.equal((await draftRow(open2.id)).status, 'proposed');
         assert.equal(await svc(`select public.whatsapp_assistant_cancel_open_drafts('${phone(1)}', null);`), '1', 'STOP: all salons');
-        assert.equal((await draftRow(open1.id)).status, 'cancelled');
+        assert.deepEqual([(await draftRow(open1.id)).status, (await draftRow(open1.id)).summary.client], ['cancelled', undefined]);
         const lapsed = await createDraft();
         await sql(`update public.whatsapp_assistant_drafts set expires_at = now() - interval '1 minute' where id = '${lapsed.id}';`);
         assert.equal((await json(`select public.whatsapp_assistant_claim_draft('${lapsed.id}', '${phone(1)}');`)).outcome, 'expired');
+        assert.deepEqual([(await draftRow(lapsed.id)).contact, (await draftRow(lapsed.id)).summary.client], [null, undefined], 'expired: contact and name gone');
         // A confirm that never finished: the booking command's receipt of the guest secret settles it.
         const stuckSecret = 'c'.repeat(64);
         const stuck = await createDraft(phone(1), null, 'a', stuckSecret);
@@ -374,10 +430,10 @@ const draftRow = async (draft) => JSON.parse(await sql(`select row_to_json(d) fr
             update public.whatsapp_assistant_drafts set claimed_at = now() - interval '11 minutes' where id = '${stuck.id}';`);
         await svc(`select public.whatsapp_assistant_sweep(500);`);
         const settled = await draftRow(stuck.id);
-        assert.deepEqual([settled.status, settled.booking_id, settled.contact], ['confirmed', stuckBooking, null], 'settled from the receipt');
+        assert.deepEqual([settled.status, settled.booking_id, settled.contact, settled.summary.client], ['confirmed', stuckBooking, null, undefined], 'settled from the receipt');
         console.log('PASS drafts: one identity, claim once, double press, release, cancel, STOP, settled from the receipt');
 
-        // ---------------------------------------------------------------- forget and sweep
+        // ---------------------------------------------------------------- forget (account deletion only) and sweep
         await sql(`insert into public.whatsapp_assistant_contacts(phone_hash, biz_id) values ('${phone(1)}', '${biz.a}') on conflict do nothing;
             insert into public.whatsapp_assistant_conversations(phone_hash, biz_id, messages) values ('${phone(1)}', '${biz.a}', '[{"role":"user","content":"x"}]');`);
         const open3 = await createDraft();

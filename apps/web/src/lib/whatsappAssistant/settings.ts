@@ -34,9 +34,23 @@ export function salonWhatsAppUrl(code: string | null, salonName: string, locale:
     return whatsAppSalonLink(number, whatsAppAssistantText(locale, 'server.whatsAppAssistant.prefill', { salon: name, code }));
 }
 
+/**
+ * The platform switch as the last status answer saw it, per server instance. While it is known to be off (for 30 s),
+ * salon pages skip the status RPC: with the deployment configured but the switch off, a page view costs no extra call.
+ * A switch turned on shows the buttons within 30 s; turned off, hides them at once on the next status answer.
+ */
+const SWITCH_CACHE_MS = 30_000;
+let platformSwitch: { on: boolean; at: number } | null = null;
+
+/** Tests only. */
+export function resetWhatsAppSwitchCache(): void {
+    platformSwitch = null;
+}
+
 /** The salon page's button: the link, or null (deployment off, switch off, salon off, nothing left). Never throws. */
-export async function readWhatsAppSalonUrl(admin: DbRpcClient, bizId: string, salonName: string, locale: ReportsLocale): Promise<string | null> {
+export async function readWhatsAppSalonUrl(admin: DbRpcClient, bizId: string, salonName: string, locale: ReportsLocale, now: () => number = Date.now): Promise<string | null> {
     if (!whatsAppAssistantDeployment().ready) return null;
+    if (platformSwitch && !platformSwitch.on && now() - platformSwitch.at < SWITCH_CACHE_MS) return null;
     try {
         const { data, error } = await admin.rpc('whatsapp_assistant_status', { p_biz: bizId });
         if (error) {
@@ -44,6 +58,7 @@ export async function readWhatsAppSalonUrl(admin: DbRpcClient, bizId: string, sa
             return null;
         }
         const status = row(data);
+        platformSwitch = { on: status.global === true, at: now() };
         return status.available === true ? salonWhatsAppUrl(typeof status.code === 'string' ? status.code : null, salonName, locale) : null;
     } catch {
         return null;

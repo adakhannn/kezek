@@ -2,7 +2,7 @@ import { maskWhatsAppPhone, whatsAppAssistantDeployment, whatsAppPhoneHash } fro
 import { parseAssistantInbound } from '@/lib/whatsappAssistant/parse';
 import { salonWhatsAppUrl } from '@/lib/whatsappAssistant/settings';
 import {
-    detectLocale, guestNameOf, isCancelText, isStartText, isStopText, isSwitchSalonText, pickedIndex, salonCodeOf, textWithoutCode,
+    detectLocale, guestNameOf, isCancelText, isStartText, isStopText, isSwitchSalonText, salonCodeOf, textWithoutCode,
     toWhatsAppText,
 } from '@/lib/whatsappAssistant/text';
 
@@ -11,7 +11,7 @@ import {
 const ENV = { ...process.env };
 const READY = {
     WHATSAPP_ASSISTANT_ENABLED: 'true', WHATSAPP_ACCESS_TOKEN: 'test-token-not-real', WHATSAPP_PHONE_NUMBER_ID: '1234567890',
-    WHATSAPP_ASSISTANT_NUMBER: '+996 555 000 111', WHATSAPP_APP_SECRET: 'test-secret-not-real', WHATSAPP_VERIFY_TOKEN: 'test-verify-not-real',
+    WHATSAPP_ASSISTANT_NUMBER: '+996 555 000 111', WHATSAPP_APP_SECRET: 'test-secret-not-real', WHATSAPP_ASSISTANT_HASH_SECRET: 'test-hash-secret-not-real-0123456789', WHATSAPP_VERIFY_TOKEN: 'test-verify-not-real',
     ASSISTANT_ENABLED: 'true', ANTHROPIC_API_KEY: 'test-key-not-real',
 };
 beforeEach(() => { process.env = { ...ENV, ...READY }; });
@@ -41,14 +41,12 @@ describe('salon code', () => {
 });
 
 describe('commands and language', () => {
-    test('STOP / START / another salon / cancel / a picked number in three languages', () => {
+    test('STOP / START / another salon / cancel in three languages', () => {
         for (const stop of ['STOP', 'стоп', 'Стоп!', 'токто', 'unsubscribe']) expect(isStopText(stop)).toBe(true);
         expect(isStopText('стоп-кран')).toBe(false);
         for (const start of ['START', 'старт', 'баштоо']) expect(isStartText(start)).toBe(true);
         for (const another of ['Другой салон', 'another salon', 'башка салон']) expect(isSwitchSalonText(another)).toBe(true);
         for (const cancel of ['отмена', 'Нет', 'cancel', 'жок']) expect(isCancelText(cancel)).toBe(true);
-        expect(pickedIndex('2')).toBe(1);
-        expect(pickedIndex('4')).toBeNull();
     });
 
     test('reply language from the message: Kyrgyz letters or words, Latin = English, Cyrillic = Russian, nothing = keep', () => {
@@ -76,14 +74,18 @@ describe('commands and language', () => {
 });
 
 describe('numbers in our tables and logs', () => {
-    test('the phone key is an HMAC keyed by the app secret: stable, not the number, none without the secret', () => {
+    test('the phone key is an HMAC keyed by its own secret (32+ characters, not the Meta app secret): stable, not the number', () => {
         const hash = whatsAppPhoneHash('+996555000111');
         expect(hash).toMatch(/^[0-9a-f]{64}$/);
         expect(whatsAppPhoneHash('+996555000111')).toBe(hash);
         expect(hash).not.toContain('996555000111');
-        process.env.WHATSAPP_APP_SECRET = 'another-secret';
+        process.env.WHATSAPP_APP_SECRET = 'another-meta-secret';
+        expect(whatsAppPhoneHash('+996555000111')).toBe(hash);
+        process.env.WHATSAPP_ASSISTANT_HASH_SECRET = 'another-hash-secret-not-real-0123456789';
         expect(whatsAppPhoneHash('+996555000111')).not.toBe(hash);
-        delete process.env.WHATSAPP_APP_SECRET;
+        process.env.WHATSAPP_ASSISTANT_HASH_SECRET = 'too-short';
+        expect(whatsAppPhoneHash('+996555000111')).toBeNull();
+        delete process.env.WHATSAPP_ASSISTANT_HASH_SECRET;
         expect(whatsAppPhoneHash('+996555000111')).toBeNull();
         expect(maskWhatsAppPhone('+996555000111')).toBe('+996***11');
     });
@@ -92,7 +94,8 @@ describe('numbers in our tables and logs', () => {
         expect(whatsAppAssistantDeployment()).toEqual({ ready: true, missing: [] });
         delete process.env.WHATSAPP_ASSISTANT_ENABLED;
         delete process.env.WHATSAPP_ASSISTANT_NUMBER;
-        expect(whatsAppAssistantDeployment()).toEqual({ ready: false, missing: ['WHATSAPP_ASSISTANT_ENABLED', 'WHATSAPP_ASSISTANT_NUMBER'] });
+        delete process.env.WHATSAPP_ASSISTANT_HASH_SECRET;
+        expect(whatsAppAssistantDeployment()).toEqual({ ready: false, missing: ['WHATSAPP_ASSISTANT_ENABLED', 'WHATSAPP_ASSISTANT_NUMBER', 'WHATSAPP_ASSISTANT_HASH_SECRET'] });
     });
 });
 
@@ -104,34 +107,38 @@ describe('parseAssistantInbound', () => {
     });
     const message = (overrides: Record<string, unknown>) => ({ id: 'wamid.1', from: '996555000111', timestamp: '1765778400', type: 'text', text: { body: 'Привет' }, ...overrides });
 
-    test('free text goes to the assistant, an exact inbox command is marked command, media is other', () => {
+    test('a code starts, free text and START only continue, an exact inbox command is marked command, media is not sent', () => {
         const parsed = parseAssistantInbound(body([
             message({}),
             message({ id: 'wamid.2', text: { body: 'отмена 2' } }),
             message({ id: 'wamid.3', type: 'image', text: undefined, image: { id: 'm' } }),
+            message({ id: 'wamid.4', text: { body: 'Запись в «Салон» #k-ABC234' } }),
+            message({ id: 'wamid.5', text: { body: 'Старт' } }),
+            message({ id: 'wamid.6', text: { body: 'подтвердить 1' } }),
         ], [{ wa_id: '996555000111', profile: { name: 'Айгерим' } }]), receiver);
-        expect(parsed.map((m) => [m.message_id, m.kind, m.route])).toEqual([
-            ['wamid.1', 'text', 'assistant'], ['wamid.2', 'text', 'command'], ['wamid.3', 'other', 'other'],
+        expect(parsed.map((m) => [m.message_id, m.kind, m.route, m.code])).toEqual([
+            ['wamid.1', 'text', 'conversation', null], ['wamid.2', 'text', 'command', null], ['wamid.4', 'text', 'code', 'abc234'],
+            ['wamid.5', 'text', 'start', null], ['wamid.6', 'text', 'command', null],
         ]);
         expect(parsed[0]).toMatchObject({ sender: '+996555000111', profile_name: 'Айгерим', provider_timestamp: '2025-12-15T06:00:00.000Z' });
         expect(parsed[0].phone_hash).toBe(whatsAppPhoneHash('+996555000111'));
         expect(JSON.stringify(parsed.map((m) => m.phone_hash))).not.toContain('996555000111');
     });
 
-    test('our reply buttons are the assistant\'s; someone else\'s button id is other', () => {
+    test('our reply buttons are the assistant\'s; someone else\'s button stays with the inbox', () => {
         const parsed = parseAssistantInbound(body([
             message({ type: 'interactive', text: undefined, interactive: { type: 'button_reply', button_reply: { id: 'wa1:c:00000000-0000-4000-8000-0000000000f1', title: 'Записаться' } } }),
             message({ id: 'wamid.2', type: 'interactive', text: undefined, interactive: { type: 'button_reply', button_reply: { id: 'other-app', title: 'x' } } }),
         ]), receiver);
         expect(parsed.map((m) => [m.kind, m.route, m.button_id])).toEqual([
-            ['button', 'assistant', 'wa1:c:00000000-0000-4000-8000-0000000000f1'], ['other', 'other', null],
+            ['button', 'button', 'wa1:c:00000000-0000-4000-8000-0000000000f1'],
         ]);
     });
 
     test('another receiver, malformed senders and no secret are skipped', () => {
         expect(parseAssistantInbound(body([message({})]), '999')).toEqual([]);
         expect(parseAssistantInbound(body([message({ from: 'abc' })]), receiver)).toEqual([]);
-        delete process.env.WHATSAPP_APP_SECRET;
+        delete process.env.WHATSAPP_ASSISTANT_HASH_SECRET;
         expect(parseAssistantInbound(body([message({})]), receiver)).toEqual([]);
     });
 });

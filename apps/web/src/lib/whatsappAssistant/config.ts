@@ -10,8 +10,8 @@ import { getWhatsAppAccessToken, getWhatsAppPhoneNumberId } from '@/lib/env';
  *
  * Three gates, all needed:
  *   1. the deployment: WHATSAPP_ASSISTANT_ENABLED=true and the WhatsApp Cloud API configured (token, number id, the
- *      number itself for wa.me links, the app secret that signs the webhook, the verify token) and the client chat
- *      deployment (ASSISTANT_ENABLED + ANTHROPIC_API_KEY);
+ *      number itself for wa.me links, the app secret that signs the webhook, the verify token), the key of the phone
+ *      hashes (WHATSAPP_ASSISTANT_HASH_SECRET) and the client chat deployment (ASSISTANT_ENABLED + ANTHROPIC_API_KEY);
  *   2. the platform kill switch billing_settings.whatsapp_assistant_enabled (super-admin, instant, no deploy);
  *   3. the salon's own toggle businesses.whatsapp_assistant_enabled (owner, needs the client chat in the tariff).
  */
@@ -33,6 +33,7 @@ export function whatsAppAssistantDeployment(): WhatsAppAssistantDeployment {
     if (!whatsAppAssistantNumber()) missing.push('WHATSAPP_ASSISTANT_NUMBER');
     if (!process.env.WHATSAPP_APP_SECRET?.trim()) missing.push('WHATSAPP_APP_SECRET');
     if (!process.env.WHATSAPP_VERIFY_TOKEN?.trim()) missing.push('WHATSAPP_VERIFY_TOKEN');
+    if ((process.env.WHATSAPP_ASSISTANT_HASH_SECRET?.trim().length ?? 0) < 32) missing.push('WHATSAPP_ASSISTANT_HASH_SECRET');
     if (!clientAssistantEnabled()) missing.push('ASSISTANT_ENABLED');
     return { ready: missing.length === 0, missing };
 }
@@ -42,13 +43,14 @@ export function whatsAppAssistantReady(): boolean {
 }
 
 /**
- * The key of a WhatsApp number in our tables: HMAC-SHA256 of the E.164 number keyed by WHATSAPP_APP_SECRET, so a table
+ * The key of a WhatsApp number in our tables: HMAC-SHA256 of the E.164 number keyed by WHATSAPP_ASSISTANT_HASH_SECRET (its
+ * own secret, at least 32 characters, not the Meta app secret: rotating that one must not orphan the hashes), so a table
  * dump alone does not give the numbers back (a plain hash of a 12-digit number is reversible). Null without the secret.
- * Rotating the secret orphans the old hashes; the retention sweep deletes them (7 days conversations, 180 days contacts).
+ * Rotating it orphans the old hashes; the retention sweep deletes them (7 days conversations, 180 days contacts).
  */
 export function whatsAppPhoneHash(e164: string): string | null {
-    const secret = process.env.WHATSAPP_APP_SECRET?.trim();
-    if (!secret || !/^\+[1-9]\d{6,14}$/.test(e164)) return null;
+    const secret = process.env.WHATSAPP_ASSISTANT_HASH_SECRET?.trim();
+    if (!secret || secret.length < 32 || !/^\+[1-9]\d{6,14}$/.test(e164)) return null;
     return createHmac('sha256', secret).update(`kezek.whatsappAssistant:${e164}`, 'utf8').digest('hex');
 }
 
