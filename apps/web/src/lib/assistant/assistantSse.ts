@@ -2,13 +2,14 @@ import type { DraftEvent } from '@/lib/assistant/assistantBookingEngine';
 
 /**
  * Server-sent events of POST /api/dashboard/assistant/chat (docs/api/BUSINESS_WORKFLOWS.md): `delta` {text},
- * `tool` {name}, `draft` {draft_id, expires_at, summary} (v2: a booking draft card), `done` {used, quota},
- * `error` {code, message}. One frame = `event: <name>\ndata: <json>\n\n`; JSON never contains a raw newline, so one data
+ * `tool` {name}, `tool_result` {name, ok, error?} (diagnostics: the error code only, the page ignores it),
+ * `draft` {draft_id, expires_at, summary} (v2: a booking draft card), `done` {used, quota}, `error` {code, message}. One frame = `event: <name>\ndata: <json>\n\n`; JSON never contains a raw newline, so one data
  * line is enough.
  */
 export type AssistantSseEvent =
     | { event: 'delta'; data: { text: string } }
     | { event: 'tool'; data: { name: string } }
+    | { event: 'tool_result'; data: { name: string; ok: boolean; error?: string } }
     | { event: 'draft'; data: DraftEvent }
     | { event: 'done'; data: { used: number; quota: number } }
     | { event: 'error'; data: { code: string; message: string } };

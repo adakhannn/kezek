@@ -9,6 +9,8 @@ import { ASSISTANT_TOOLS, assistantToolsFor, executeAssistantTool, type ToolCont
 
 jest.mock('@/lib/log', () => ({ logError: jest.fn(), logWarn: jest.fn(), logDebug: jest.fn() }));
 
+const { logWarn } = jest.requireMock('@/lib/log');
+
 const BIZ = '11111111-1111-4111-8111-111111111111';
 const OTHER = '22222222-2222-4222-8222-222222222222';
 const BRANCH = '33333333-3333-4333-8333-333333333333';
@@ -149,7 +151,7 @@ describe('scoping', () => {
         ['find_clients', { query: 'Айгуль', biz_id: OTHER }],
         ['list_services', { biz_id: OTHER }],
         ['find_free_slots', { service_ids: [SVC_CUT], date_from: '2026-12-17', date_to: '2026-12-17', biz_id: OTHER }],
-        ['propose_booking', { client_ref: 'c_0123456789', service_ids: [SVC_CUT], staff_id: AZAMAT, branch_id: BRANCH, start_at: THU_14, biz_id: OTHER }],
+        ['propose_booking', { client_kind: 'existing', client: 'c_0123456789', service_ids: [SVC_CUT], staff_id: AZAMAT, branch_id: BRANCH, start_at: THU_14, biz_id: OTHER }],
     ])('%s with a made-up biz_id is an input error, nothing is read', async (name, input) => {
         const result = await executeAssistantTool(ctx(), name, input);
         expect(parse(result.content).error).toBe('invalid_input');
@@ -186,14 +188,12 @@ describe('scoping', () => {
 
 describe('inputs the model sends with strict tools', () => {
     const base = { service_ids: [SVC_CUT], staff_id: AZAMAT, branch_id: BRANCH, start_at: THU_14 };
+    const asNew = (client: string) => ({ ...base, client_kind: 'new', client });
 
-    test('a new client given only new_client_name, with client_ref "" or null: the draft is stored', async () => {
-        for (const empty of ['', null, '  ']) {
-            adminRpc.mockClear();
-            const result = await executeAssistantTool(ctx(), 'propose_booking', { ...base, client_ref: empty, new_client_name: 'Тест Проверка' });
-            expect(result.isError).toBe(false);
-            expect(adminRpc.mock.calls[0][1].p_payload.client).toEqual({ kind: 'new', name: 'Тест Проверка' });
-        }
+    test('a new client: client_kind "new" and the name in client store the draft', async () => {
+        const result = await executeAssistantTool(ctx(), 'propose_booking', asNew('Тест Проверка'));
+        expect(result.isError).toBe(false);
+        expect(adminRpc.mock.calls[0][1].p_payload.client).toEqual({ kind: 'new', name: 'Тест Проверка' });
     });
 
     test('optional fields of every tool sent as "" or null are treated as absent', async () => {
@@ -206,22 +206,72 @@ describe('inputs the model sends with strict tools', () => {
         expect(dbRpc).toHaveBeenCalledWith('get_free_slots_page_v1', expect.objectContaining({ p_staff_id: null }));
     });
 
-    test('a required field sent empty is still an error, and both client fields empty asks for one of them', async () => {
-        const noStaff = await executeAssistantTool(ctx(), 'propose_booking', { ...base, staff_id: '', new_client_name: 'Тест' });
+    test('a required field sent empty is still an error; an empty client asks for the ref or the name', async () => {
+        const noStaff = await executeAssistantTool(ctx(), 'propose_booking', { ...asNew('Тест'), staff_id: '' });
         expect(parse(noStaff.content)).toEqual({ error: 'invalid_input', hint: expect.stringContaining('staff_id: invalid format (uuid)') });
-        const neither = await executeAssistantTool(ctx(), 'propose_booking', { ...base, client_ref: '', new_client_name: '' });
-        expect(parse(neither.content).error).toBe('client_invalid');
-        expect(parse(neither.content).hint).toMatch(/new_client_name with the client's name/);
+        const empty = await executeAssistantTool(ctx(), 'propose_booking', asNew('  '));
+        expect(parse(empty.content).error).toBe('client_invalid');
+        expect(parse(empty.content).hint).toMatch(/Fill client/);
+        const noKind = await executeAssistantTool(ctx(), 'propose_booking', { ...base, client: 'Тест' });
+        expect(parse(noKind.content)).toEqual({ error: 'invalid_input', hint: expect.stringContaining('client_kind') });
+    });
+
+    test('propose_booking: client_kind and client are required plain strings (no null, no union)', () => {
+        const schema = ASSISTANT_TOOLS.find((tool) => tool.name === 'propose_booking')!.input_schema as {
+            required: string[]; properties: Record<string, { type: unknown; enum?: unknown[] }>;
+        };
+        expect(schema.required).toEqual(expect.arrayContaining(['client_kind', 'client']));
+        expect(schema.properties.client_kind).toMatchObject({ type: 'string', enum: ['existing', 'new'] });
+        expect(schema.properties.client.type).toBe('string');
+        expect(Object.keys(schema.properties)).not.toEqual(expect.arrayContaining(['client_ref']));
+    });
+
+    test('client_kind "existing" with a name instead of a ref: taken as a new client\'s name', async () => {
+        for (const name of ['Тест Проверка', 'Aigul Bekova', 'Анна-Мария']) {
+            adminRpc.mockClear();
+            const result = await executeAssistantTool(ctx(), 'propose_booking', { ...base, client_kind: 'existing', client: name });
+            expect(result.isError).toBe(false);
+            expect(adminRpc.mock.calls[0][1].p_payload.client).toEqual({ kind: 'new', name });
+        }
+        // Not a name and not a ref under "existing": refused, saying how to give a new client.
+        const junk = parse((await executeAssistantTool(ctx(), 'propose_booking', { ...base, client_kind: 'existing', client: 'client #12' })).content);
+        expect(junk).toEqual({ error: 'client_invalid', hint: expect.stringMatching(/client_kind new/) });
+        // A ref-shaped value that this question did not find is unknown_client_ref, whatever the kind.
+        for (const kind of ['existing', 'new']) {
+            const stale = parse((await executeAssistantTool(ctx(), 'propose_booking', { ...base, client_kind: kind, client: 'c_0123456789' })).content);
+            expect(stale.error).toBe('unknown_client_ref');
+        }
+    });
+
+    test('a ref found in this question wins whatever client_kind says', async () => {
+        const c = ctx();
+        await executeAssistantTool(c, 'find_clients', { query: 'Айгуль' });
+        const ref = clientRef(BIZ, `a:${ACCOUNT}`);
+        const result = await executeAssistantTool(c, 'propose_booking', { ...base, client_kind: 'new', client: ref });
+        expect(result.isError).toBe(false);
+        expect(adminRpc.mock.calls[0][1].p_payload.client).toEqual({ kind: 'account', account_id: ACCOUNT });
+    });
+
+    test('every refusal leaves one log line with the tool, the code and the filled key names, never values', async () => {
+        logWarn.mockClear();
+        await executeAssistantTool(ctx(), 'propose_booking', asNew('  '));
+        expect(logWarn).toHaveBeenCalledWith('AssistantTools', 'refused propose_booking client_invalid fields=service_ids,staff_id,branch_id,start_at,client_kind');
+        logWarn.mockClear();
+        await executeAssistantTool(ctx(), 'propose_booking', asNew('Жылдыз'));
+        expect(logWarn).not.toHaveBeenCalled();
+        await executeAssistantTool(ctx(), 'no_such_tool', { secret: 'SECRET' });
+        expect(logWarn).toHaveBeenCalledWith('AssistantTools', 'refused unknown unknown_tool fields=secret');
+        expect(JSON.stringify(logWarn.mock.calls)).not.toMatch(/SECRET|Жылдыз/);
     });
 
     test('invalid_input names the failing fields and why (at most 3), never the values sent', async () => {
         const result = await executeAssistantTool(ctx(), 'propose_booking', {
-            client_ref: 'ref-SECRET-1', service_ids: [], staff_id: 'SECRET-2', branch_id: BRANCH, start_at: THU_14, extra: 'SECRET-3',
+            client_kind: 'SECRET-0', client: 'Тест', service_ids: [], staff_id: 'SECRET-2', branch_id: BRANCH, start_at: THU_14, extra: 'SECRET-3',
         });
         const value = parse(result.content);
         expect(value.error).toBe('invalid_input');
         expect(value.hint).toMatch(/^Fix and call again: /);
-        expect(value.hint).toMatch(/client_ref: invalid format \(not the expected pattern\)/);
+        expect(value.hint).toMatch(/client_kind: must be one of existing, new/);
         expect(value.hint).toMatch(/\(\+\d+ more\)/);
         expect(value.hint).not.toMatch(/SECRET/);
         const enumIssue = parse((await executeAssistantTool(ctx(), 'find_free_slots', {
@@ -232,8 +282,8 @@ describe('inputs the model sends with strict tools', () => {
 
     test('refused proposals never use up the 3 saved drafts', async () => {
         const c = ctx();
-        for (let i = 0; i < 5; i += 1) await executeAssistantTool(c, 'propose_booking', { ...base, client_ref: '', new_client_name: '' });
-        const result = await executeAssistantTool(c, 'propose_booking', { ...base, new_client_name: 'Тест Проверка' });
+        for (let i = 0; i < 5; i += 1) await executeAssistantTool(c, 'propose_booking', asNew(''));
+        const result = await executeAssistantTool(c, 'propose_booking', asNew('Тест Проверка'));
         expect(result.isError).toBe(false);
         expect(c.booking!.drafts.count).toBe(1);
     });
@@ -314,7 +364,7 @@ describe('propose_booking', () => {
     test('a valid proposal stores a draft for this business and person and emits the card; it books nothing', async () => {
         const c = ctx();
         const ref = await found(c);
-        const result = await executeAssistantTool(c, 'propose_booking', { ...base, client_ref: ref });
+        const result = await executeAssistantTool(c, 'propose_booking', { ...base, client_kind: 'existing', client: ref });
         expect(result.isError).toBe(false);
         const value = parse(result.content);
         expect(value.draft_id).toBe(DRAFT);
@@ -339,27 +389,27 @@ describe('propose_booking', () => {
     test('a guest client: the card name and phone stay in the server payload, not in the summary', async () => {
         const c = ctx();
         await found(c);
-        await executeAssistantTool(c, 'propose_booking', { ...base, client_ref: clientRef(BIZ, 'p:+996700000222') });
+        await executeAssistantTool(c, 'propose_booking', { ...base, client_kind: 'existing', client: clientRef(BIZ, 'p:+996700000222') });
         const args = adminRpc.mock.calls[0][1];
         expect(args.p_payload.client).toEqual({ kind: 'guest', name: 'Айгуль Садыкова', phone: '+996700000222' });
         expect(JSON.stringify(args.p_summary)).not.toMatch(/996|Садыкова/);
     });
 
     test('a new client: the name only; a phone in the name is refused', async () => {
-        const ok = await executeAssistantTool(ctx(), 'propose_booking', { ...base, new_client_name: 'Жылдыз' });
+        const ok = await executeAssistantTool(ctx(), 'propose_booking', { ...base, client_kind: 'new', client: 'Жылдыз' });
         expect(ok.isError).toBe(false);
         expect(adminRpc.mock.calls[0][1].p_payload.client).toEqual({ kind: 'new', name: 'Жылдыз' });
         expect(adminRpc.mock.calls[0][1].p_summary.client).toEqual({ name: 'Жылдыз', new: true, full_name: 'Жылдыз' });
-        const bad = await executeAssistantTool(ctx(), 'propose_booking', { ...base, new_client_name: 'Жылдыз 0555123456' });
+        const bad = await executeAssistantTool(ctx(), 'propose_booking', { ...base, client_kind: 'new', client: 'Жылдыз 0555123456' });
         expect(parse(bad.content).error).toBe('client_invalid');
-        const both = await executeAssistantTool(ctx(), 'propose_booking', { ...base, new_client_name: 'Жылдыз', client_ref: 'c_0123456789' });
-        expect(parse(both.content).error).toBe('client_invalid');
+        const phoneInRef = await executeAssistantTool(ctx(), 'propose_booking', { ...base, client_kind: 'existing', client: '0555123456' });
+        expect(parse(phoneInRef.content).error).toBe('client_invalid');
     });
 
     test('a business with several branches: the card is told to name the branch', async () => {
         TABLES.branches.push({ id: '44444444-4444-4444-8444-444444444445', biz_id: BIZ, is_active: true, name: 'Юг' });
         try {
-            await executeAssistantTool(ctx(), 'propose_booking', { ...base, new_client_name: 'Жылдыз' });
+            await executeAssistantTool(ctx(), 'propose_booking', { ...base, client_kind: 'new', client: 'Жылдыз' });
             expect(adminRpc.mock.calls[0][1].p_summary).toMatchObject({ branch_name: 'Центр', multi_branch: true });
         } finally {
             TABLES.branches.pop();
@@ -367,7 +417,7 @@ describe('propose_booking', () => {
     });
 
     test('a ref not found in this question (made up, or from another question) is refused', async () => {
-        const result = await executeAssistantTool(ctx(), 'propose_booking', { ...base, client_ref: clientRef(BIZ, `a:${ACCOUNT}`) });
+        const result = await executeAssistantTool(ctx(), 'propose_booking', { ...base, client_kind: 'existing', client: clientRef(BIZ, `a:${ACCOUNT}`) });
         expect(parse(result.content).error).toBe('unknown_client_ref');
         expect(adminRpc).not.toHaveBeenCalled();
     });
@@ -376,7 +426,7 @@ describe('propose_booking', () => {
         const c = ctx();
         const ref = await found(c);
         slots = slots.filter((s) => !(s.staff_id === AZAMAT && s.start_at === THU_14));
-        const result = await executeAssistantTool(c, 'propose_booking', { ...base, client_ref: ref });
+        const result = await executeAssistantTool(c, 'propose_booking', { ...base, client_kind: 'existing', client: ref });
         expect(parse(result.content).error).toBe('slot_unavailable');
         expect(adminRpc).not.toHaveBeenCalled();
         expect(drafts).toEqual([]);
@@ -385,18 +435,18 @@ describe('propose_booking', () => {
     test('a master, a service or a branch of another business is refused', async () => {
         const c = ctx();
         const ref = await found(c);
-        const staff = await executeAssistantTool(c, 'propose_booking', { ...base, client_ref: ref, staff_id: FOREIGN_STAFF });
+        const staff = await executeAssistantTool(c, 'propose_booking', { ...base, client_kind: 'existing', client: ref, staff_id: FOREIGN_STAFF });
         expect(parse(staff.content).error).toBe('staff_invalid');
-        const service = await executeAssistantTool(c, 'propose_booking', { ...base, client_ref: ref, service_ids: [SVC_FOREIGN] });
+        const service = await executeAssistantTool(c, 'propose_booking', { ...base, client_kind: 'existing', client: ref, service_ids: [SVC_FOREIGN] });
         expect(parse(service.content).error).toBe('services_invalid');
-        const branch = await executeAssistantTool(c, 'propose_booking', { ...base, client_ref: ref, branch_id: BRANCH_OTHER });
+        const branch = await executeAssistantTool(c, 'propose_booking', { ...base, client_kind: 'existing', client: ref, branch_id: BRANCH_OTHER });
         expect(parse(branch.content).error).toBe('branch_mismatch');
         expect(adminRpc).not.toHaveBeenCalled();
     });
 
     test(`at most ${MAX_DRAFTS_PER_QUESTION} drafts per question, also for parallel calls of one round`, async () => {
         const c = ctx();
-        const results = await Promise.all(Array.from({ length: 5 }, () => executeAssistantTool(c, 'propose_booking', { ...base, new_client_name: 'Жылдыз' })));
+        const results = await Promise.all(Array.from({ length: 5 }, () => executeAssistantTool(c, 'propose_booking', { ...base, client_kind: 'new', client: 'Жылдыз' })));
         expect(results.filter((r) => !r.isError)).toHaveLength(MAX_DRAFTS_PER_QUESTION);
         expect(results.filter((r) => r.isError).map((r) => parse(r.content).error)).toEqual(['too_many_drafts', 'too_many_drafts']);
         expect(adminRpc).toHaveBeenCalledTimes(MAX_DRAFTS_PER_QUESTION);
@@ -404,7 +454,7 @@ describe('propose_booking', () => {
 
     test('a failed proposal does not use up a draft', async () => {
         const c = ctx();
-        for (let i = 0; i < 4; i += 1) await executeAssistantTool(c, 'propose_booking', { ...base, new_client_name: 'Жылдыз 1' });
+        for (let i = 0; i < 4; i += 1) await executeAssistantTool(c, 'propose_booking', { ...base, client_kind: 'new', client: 'Жылдыз 1' });
         expect(c.booking!.drafts.count).toBe(0);
     });
 });

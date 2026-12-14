@@ -10,7 +10,7 @@ import { ASSISTANT_LIMITS } from '@/lib/assistant/assistantConfig';
 import { FEATURE_MIN_PLAN, type PlanAccess } from '@/lib/billing/planAccess';
 import { listDashboardBranches } from '@/lib/dashboardBranchesListService';
 import { loadDashboardStaffList } from '@/lib/dashboardStaffReadService';
-import { logError } from '@/lib/log';
+import { logError, logWarn } from '@/lib/log';
 import { lockedReportSections, readBusinessReports } from '@/lib/reports/reportsService';
 import type { ReportSection, ReportsLocale, ReportsResponse } from '@/lib/reports/reportsTypes';
 import { nullableArg, type DbRpcClient } from '@/lib/supabaseTypes';
@@ -183,8 +183,8 @@ export const ASSISTANT_TOOLS: BetaTool[] = [
     {
         name: 'propose_booking',
         description: 'Prepares a booking DRAFT and shows the user a card. It does NOT book: only the user\'s Book button on the '
-            + 'card creates the booking. Give client_ref from find_clients of this question, or new_client_name (name only; '
-            + 'the user types the phone on the card). start_at and staff_id must come from find_free_slots. At most 3 saved '
+            + 'card creates the booking. client_kind "existing" with client = the ref from find_clients of this question, or '
+            + 'client_kind "new" with client = the name of a client not found (name only; the user types the phone on the card). start_at and staff_id must come from find_free_slots. At most 3 saved '
             + 'drafts per question; a refused call saves nothing and does not count: fix the field the error names and call again.',
         strict: true,
         // Inputs are validated again below (zod), so a truncated streamed input is a tool error, never a call.
@@ -193,14 +193,14 @@ export const ASSISTANT_TOOLS: BetaTool[] = [
             type: 'object',
             additionalProperties: false,
             properties: {
-                client_ref: { type: 'string', description: 'An existing client: the ref from find_clients. Leave out for a new client.' },
-                new_client_name: { type: 'string', description: 'A client not found: the name the user said (e.g. "Aigul Bekova"), no phone. Leave out when client_ref is given.' },
+                client_kind: { type: 'string', enum: ['existing', 'new'], description: 'existing: a client found by find_clients; new: a client not found.' },
+                client: { type: 'string', description: 'existing: the ref (c_...) from find_clients. new: the name the user said (e.g. "Aigul Bekova"), no phone.' },
                 service_ids: { type: 'array', items: { type: 'string' }, description: '1 to 5 service ids, one branch.' },
                 staff_id: { type: 'string', description: 'The master, from find_free_slots.' },
                 branch_id: { type: 'string', description: 'The branch of the services.' },
                 start_at: { type: 'string', description: 'A start_at value from find_free_slots.' },
             },
-            required: ['service_ids', 'staff_id', 'branch_id', 'start_at'],
+            required: ['client_kind', 'client', 'service_ids', 'staff_id', 'branch_id', 'start_at'],
         },
     },
 ];
@@ -241,8 +241,9 @@ const INPUTS = {
         time_of_day: z.enum(['morning', 'afternoon', 'evening']).optional(),
     }).strict(),
     propose_booking: z.object({
-        client_ref: z.string().regex(/^c_[0-9a-f]{10}$/).optional(),
-        new_client_name: z.string().max(200).optional(),
+        client_kind: z.enum(['existing', 'new']),
+        // Not a ref pattern here: the engine resolves the value (proposeBooking -> chooseClient), a name in it is not refused.
+        client: z.string().max(200),
         service_ids: z.array(uuid).min(1).max(MAX_SERVICES_PER_BOOKING),
         staff_id: uuid,
         branch_id: uuid,
@@ -475,7 +476,7 @@ async function runBookingTool(ctx: ToolContext, name: 'find_clients' | 'list_ser
 }
 
 /**
- * With strict tools the model often sends an optional field it means to leave out as "" or null (client_ref: "").
+ * With strict tools the model often sends an optional field it means to leave out as "" or null (branch_id: "").
  * Such a field of an optional key is dropped before validation, for every tool; a required key is left for zod to report.
  */
 export function withoutEmptyOptionals(schema: z.ZodObject, input: unknown): unknown {
@@ -518,11 +519,42 @@ function invalidInput(error: z.ZodError): ToolResult {
     return fail('invalid_input', `Fix and call again: ${issues.join('; ')}${more}.`);
 }
 
+/** The error code of a refused tool result ("tool_failed" when it cannot be read); null for a successful one. */
+export function toolErrorCode(result: ToolResult): string | null {
+    if (!result.isError) return null;
+    try {
+        const code = (JSON.parse(result.content) as { error?: unknown }).error;
+        return typeof code === 'string' && /^[a-z_]{1,40}$/.test(code) ? code : 'tool_failed';
+    } catch {
+        return 'tool_failed';
+    }
+}
+
+/** Names of the keys the model filled (not null, not blank): the diagnostics never carry values. */
+function presentKeys(input: unknown): string {
+    if (!input || typeof input !== 'object' || Array.isArray(input)) return '-';
+    const keys = Object.entries(input as Record<string, unknown>)
+        .filter(([, value]) => value !== null && value !== undefined && !(typeof value === 'string' && value.trim() === ''))
+        .map(([key]) => (/^[a-z_]{1,40}$/.test(key) ? key : '?'));
+    return keys.length > 0 ? keys.slice(0, 10).join(',') : '-';
+}
+
 /**
  * Runs one tool call of the model. Unknown names and inputs that fail the schema are tool errors the model can read;
- * nothing here throws (a thrown error is logged and becomes a tool error).
+ * nothing here throws (a thrown error is logged and becomes a tool error). Every refusal leaves one server log line
+ * with the tool, the error code and the names of the filled keys (never values): docs/api/BUSINESS_WORKFLOWS.md.
  */
 export async function executeAssistantTool(ctx: ToolContext, name: string, input: unknown): Promise<ToolResult> {
+    const result = await runAssistantTool(ctx, name, input);
+    const code = toolErrorCode(result);
+    if (code) {
+        const tool = isAssistantToolName(name) ? name : 'unknown';
+        logWarn('AssistantTools', `refused ${tool} ${code} fields=${presentKeys(input)}`);
+    }
+    return result;
+}
+
+async function runAssistantTool(ctx: ToolContext, name: string, input: unknown): Promise<ToolResult> {
     if (!isAssistantToolName(name)) return fail('unknown_tool', 'Use one of the listed tools.');
     const schema = INPUTS[name];
     const parsed = schema.safeParse(withoutEmptyOptionals(schema, input ?? {}));

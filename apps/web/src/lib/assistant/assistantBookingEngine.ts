@@ -369,8 +369,36 @@ async function staffOf(ctx: EngineContext, staffId: string): Promise<{ id: strin
 // ------------------------------------------------------------------------------------------------ propose_booking
 
 export type ProposeInput = {
-    client_ref?: string; new_client_name?: string; service_ids: string[]; staff_id: string; branch_id: string; start_at: string;
+    client_kind: 'existing' | 'new'; client: string; service_ids: string[]; staff_id: string; branch_id: string; start_at: string;
 };
+
+const CLIENT_REF = /^c_[0-9a-f]{10}$/;
+/** Letters (any script), spaces, hyphens and apostrophes: a client value that is a name. */
+const LOOKS_LIKE_NAME = /^[\p{L}\p{M}][\p{L}\p{M}\s'’.-]*$/u;
+
+type ClientChoice = { ref: string } | { name: string } | EngineResult;
+
+/**
+ * Which client the model meant. A ref found in this question wins whatever client_kind says; a ref-shaped value that
+ * this question did not find is unknown_client_ref; any other value that looks like a name (letters and spaces) is the
+ * new client's name, also under client_kind "existing" (the model's usual slip). Exported for tests.
+ */
+export function chooseClient(ctx: Pick<EngineContext, 'clientRefs'>, input: Pick<ProposeInput, 'client_kind' | 'client'>): ClientChoice {
+    const value = (input.client ?? '').trim();
+    if (!value) {
+        return fail('client_invalid', "Fill client: the ref from find_clients (client_kind existing) or the client's name, e.g. 'Aigul Bekova' (client_kind new).");
+    }
+    if (CLIENT_REF.test(value)) {
+        if (ctx.clientRefs.has(value)) return { ref: value };
+        return fail('unknown_client_ref', 'Refs are valid only within the question that found them: call find_clients again now.');
+    }
+    if (LOOKS_LIKE_NAME.test(value)) return { name: value };
+    if (input.client_kind === 'existing') {
+        return fail('client_invalid', 'For client_kind existing, client is a ref from find_clients; for a client not found use client_kind new with the name.');
+    }
+    // A new client's name with digits or @ is refused below with its own hint.
+    return { name: value };
+}
 
 /**
  * Checks everything again (the client ref of this question, services / master / branch of this business, the slot still
@@ -389,21 +417,20 @@ export async function proposeBooking(ctx: EngineContext, input: ProposeInput): P
 }
 
 async function proposeChecked(ctx: EngineContext, input: ProposeInput): Promise<EngineResult> {
-    if (Boolean(input.client_ref) === Boolean(input.new_client_name)) {
-        return fail('client_invalid', "Give exactly one: client_ref from find_clients, or new_client_name with the client's name (e.g. 'Aigul Bekova').");
-    }
+    const choice = chooseClient(ctx, input);
+    if ('ok' in choice) return choice;
     let client: DraftClient;
     let clientDisplay: string | null;
-    if (input.client_ref) {
-        const entry = ctx.clientRefs.get(input.client_ref);
+    if ('ref' in choice) {
+        const entry = ctx.clientRefs.get(choice.ref);
         if (!entry) return fail('unknown_client_ref', 'Refs are valid only within the question that found them: call find_clients again now.');
         if (entry.accountId) client = { kind: 'account', account_id: entry.accountId };
         else if (entry.phone) client = { kind: 'guest', name: (entry.name?.trim() ?? '').slice(0, 100), phone: entry.phone };
         else return fail('client_invalid', 'This client cannot be booked from here; ask the user to book in the dashboard.');
         clientDisplay = entry.display;
     } else {
-        const name = (input.new_client_name ?? '').trim().replace(/\s+/g, ' ');
-        if (name.length < 2 || name.length > 60) return fail('client_invalid', 'new_client_name: 2 to 60 letters.');
+        const name = choice.name.replace(/\s+/g, ' ');
+        if (name.length < 2 || name.length > 60) return fail('client_invalid', 'client (the name): 2 to 60 letters.');
         if (/[0-9@]/.test(name)) return fail('client_invalid', 'Only the name: the phone is typed by the user on the card, never by you.');
         client = { kind: 'new', name };
         clientDisplay = displayName(name);
