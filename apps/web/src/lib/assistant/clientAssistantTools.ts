@@ -8,6 +8,7 @@ import {
     type DraftEvent, type DraftSummary, type EngineAdmin, type EngineContext, type EngineDb, type EngineResult,
 } from '@/lib/assistant/assistantBookingEngine';
 import { ASSISTANT_LIMITS } from '@/lib/assistant/assistantConfig';
+import { withoutEmptyOptionals } from '@/lib/assistant/assistantTools';
 import { CLIENT_ASSISTANT_LIMITS } from '@/lib/assistant/clientAssistantConfig';
 import { logError } from '@/lib/log';
 import type { BranchWeekHours } from '@/lib/publicBranchHours';
@@ -496,8 +497,12 @@ async function proposeChecked(ctx: ClientToolContext, input: z.infer<typeof INPU
 /** Runs one tool call of the model. Unknown names and invalid inputs are tool errors; nothing here throws. */
 export async function executeClientTool(ctx: ClientToolContext, name: string, input: unknown): Promise<ToolResult> {
     if (!isClientToolName(name)) return fail('unknown_tool', 'Use one of the listed tools.');
-    const parsed = INPUTS[name].safeParse(input ?? {});
-    if (!parsed.success) return fail('invalid_input', 'Check the tool input against its schema.');
+    // An optional field sent as "" / null means left out (strict tools); a refusal names the fields, never their values.
+    const parsed = INPUTS[name].safeParse(withoutEmptyOptionals(INPUTS[name], input ?? {}));
+    if (!parsed.success) {
+        const fields = [...new Set(parsed.error.issues.map((issue) => (issue.path.length > 0 ? issue.path.join('.') : issue.code === 'unrecognized_keys' ? 'unknown fields' : 'input')))];
+        return fail('invalid_input', `Fix and call again: ${fields.slice(0, 3).join(', ').slice(0, 160)}.`);
+    }
     try {
         switch (name) {
             case 'get_salon_info': return getSalonInfo(ctx);

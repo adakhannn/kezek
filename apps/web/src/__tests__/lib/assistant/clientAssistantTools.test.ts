@@ -168,3 +168,15 @@ describe('client chat tools', () => {
         expect(ctx.drafts.count).toBe(0);
     });
 });
+
+describe('strict-tool habits of the model', () => {
+    test('an optional field sent as "" or null is left out; a refusal names the field', async () => {
+        const { ctx } = context();
+        const found = await executeClientTool(ctx, 'find_free_slots', { service_ids: [SERVICE], staff_id: '', branch_id: null, date_from: '2026-12-16', date_to: '2026-12-16' });
+        expect(found.isError).toBe(false);
+        const refused = await executeClientTool(ctx, 'propose_booking', { service_ids: [SERVICE], branch_id: 'not-an-id', start_at: START });
+        expect(parse(refused)).toMatchObject({ error: 'invalid_input' });
+        expect(parse(refused).hint).toContain('branch_id');
+        expect(parse(refused).hint).not.toContain('not-an-id');
+    });
+});
