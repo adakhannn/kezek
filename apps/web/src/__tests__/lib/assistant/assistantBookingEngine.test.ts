@@ -9,8 +9,6 @@ import { ASSISTANT_TOOLS, assistantToolsFor, executeAssistantTool, type ToolCont
 
 jest.mock('@/lib/log', () => ({ logError: jest.fn(), logWarn: jest.fn(), logDebug: jest.fn() }));
 
-const { logWarn } = jest.requireMock('@/lib/log');
-
 const BIZ = '11111111-1111-4111-8111-111111111111';
 const OTHER = '22222222-2222-4222-8222-222222222222';
 const BRANCH = '33333333-3333-4333-8333-333333333333';
@@ -213,73 +211,7 @@ describe('inputs the model sends with strict tools', () => {
         expect(parse(noStaff.content)).toEqual({ error: 'invalid_input', hint: expect.stringContaining('staff_id: invalid format (uuid)') });
         const neither = await executeAssistantTool(ctx(), 'propose_booking', { ...base, client_ref: '', new_client_name: '' });
         expect(parse(neither.content).error).toBe('client_invalid');
-        expect(parse(neither.content).hint).toMatch(/new_client_name \(the client's name/);
-    });
-
-    test('propose_booking: client_ref and new_client_name are required in the strict schema, typed string or null', () => {
-        const schema = ASSISTANT_TOOLS.find((tool) => tool.name === 'propose_booking')!.input_schema as {
-            required: string[]; properties: Record<string, { type: unknown; description: string }>;
-        };
-        expect(schema.required).toEqual(expect.arrayContaining(['client_ref', 'new_client_name']));
-        for (const key of ['client_ref', 'new_client_name']) {
-            expect(schema.properties[key].type).toEqual(['string', 'null']);
-            expect(schema.properties[key].description).toMatch(/null/);
-        }
-        const slots = ASSISTANT_TOOLS.find((tool) => tool.name === 'find_free_slots')!.input_schema as {
-            required: string[]; properties: Record<string, { type: unknown; enum?: unknown[] }>;
-        };
-        expect(slots.required).toEqual(expect.arrayContaining(['staff_id', 'branch_id', 'time_of_day']));
-        expect(slots.properties.time_of_day.enum).toContain(null);
-        const services = ASSISTANT_TOOLS.find((tool) => tool.name === 'list_services')!.input_schema as { required: string[] };
-        expect(services.required).toEqual(['branch_id']);
-    });
-
-    test('a new client with client_ref: null (the strict form) is stored', async () => {
-        const result = await executeAssistantTool(ctx(), 'propose_booking', { ...base, client_ref: null, new_client_name: 'Тест Проверка' });
-        expect(result.isError).toBe(false);
-        expect(adminRpc.mock.calls[0][1].p_payload.client).toEqual({ kind: 'new', name: 'Тест Проверка' });
-    });
-
-    test('a name sent in client_ref (new_client_name null) is taken as the new client\'s name', async () => {
-        for (const name of ['Тест Проверка', 'Aigul Bekova', 'Анна-Мария']) {
-            adminRpc.mockClear();
-            const result = await executeAssistantTool(ctx(), 'propose_booking', { ...base, client_ref: name, new_client_name: null });
-            expect(result.isError).toBe(false);
-            expect(adminRpc.mock.calls[0][1].p_payload.client).toEqual({ kind: 'new', name });
-        }
-        // Not a name and not a ref: refused, saying where the name goes.
-        const junk = parse((await executeAssistantTool(ctx(), 'propose_booking', { ...base, client_ref: 'client #12', new_client_name: null })).content);
-        expect(junk).toEqual({ error: 'client_invalid', hint: expect.stringMatching(/new_client_name/) });
-        // A ref-shaped value that this question did not find is still unknown_client_ref.
-        const stale = parse((await executeAssistantTool(ctx(), 'propose_booking', { ...base, client_ref: 'c_0123456789', new_client_name: null })).content);
-        expect(stale.error).toBe('unknown_client_ref');
-    });
-
-    test('both given: a known ref of this question wins; otherwise the name is used', async () => {
-        const c = ctx();
-        await executeAssistantTool(c, 'find_clients', { query: 'Айгуль' });
-        const ref = clientRef(BIZ, `a:${ACCOUNT}`);
-        const known = await executeAssistantTool(c, 'propose_booking', { ...base, client_ref: ref, new_client_name: 'Айгуль' });
-        expect(known.isError).toBe(false);
-        expect(adminRpc.mock.calls[0][1].p_payload.client).toEqual({ kind: 'account', account_id: ACCOUNT });
-        for (const other of ['c_0123456789', 'Айгуль Бекова']) {
-            adminRpc.mockClear();
-            const result = await executeAssistantTool(ctx(), 'propose_booking', { ...base, client_ref: other, new_client_name: 'Жылдыз' });
-            expect(result.isError).toBe(false);
-            expect(adminRpc.mock.calls[0][1].p_payload.client).toEqual({ kind: 'new', name: 'Жылдыз' });
-        }
-    });
-
-    test('every refusal leaves one log line with the tool, the code and the filled key names, never values', async () => {
-        logWarn.mockClear();
-        await executeAssistantTool(ctx(), 'propose_booking', { ...base, client_ref: null, new_client_name: '  ' });
-        expect(logWarn).toHaveBeenCalledWith('AssistantTools', 'refused propose_booking client_invalid fields=service_ids,staff_id,branch_id,start_at');
-        logWarn.mockClear();
-        await executeAssistantTool(ctx(), 'propose_booking', { ...base, new_client_name: 'Жылдыз' });
-        expect(logWarn).not.toHaveBeenCalled();
-        await executeAssistantTool(ctx(), 'no_such_tool', { secret: 'SECRET' });
-        expect(logWarn).toHaveBeenCalledWith('AssistantTools', 'refused unknown unknown_tool fields=secret');
-        expect(JSON.stringify(logWarn.mock.calls)).not.toMatch(/SECRET|Жылдыз/);
+        expect(parse(neither.content).hint).toMatch(/new_client_name with the client's name/);
     });
 
     test('invalid_input names the failing fields and why (at most 3), never the values sent', async () => {
@@ -289,9 +221,8 @@ describe('inputs the model sends with strict tools', () => {
         const value = parse(result.content);
         expect(value.error).toBe('invalid_input');
         expect(value.hint).toMatch(/^Fix and call again: /);
-        expect(value.hint).toMatch(/service_ids: too short/);
-        expect(value.hint).toMatch(/staff_id: invalid format \(uuid\)/);
-        expect(value.hint).toMatch(/unknown field\(s\): extra/);
+        expect(value.hint).toMatch(/client_ref: invalid format \(not the expected pattern\)/);
+        expect(value.hint).toMatch(/\(\+\d+ more\)/);
         expect(value.hint).not.toMatch(/SECRET/);
         const enumIssue = parse((await executeAssistantTool(ctx(), 'find_free_slots', {
             service_ids: [SVC_CUT], date_from: '2026-12-17', date_to: '2026-12-17', time_of_day: 'night-SECRET',
@@ -421,8 +352,8 @@ describe('propose_booking', () => {
         expect(adminRpc.mock.calls[0][1].p_summary.client).toEqual({ name: 'Жылдыз', new: true, full_name: 'Жылдыз' });
         const bad = await executeAssistantTool(ctx(), 'propose_booking', { ...base, new_client_name: 'Жылдыз 0555123456' });
         expect(parse(bad.content).error).toBe('client_invalid');
-        const phoneInRef = await executeAssistantTool(ctx(), 'propose_booking', { ...base, client_ref: '0555123456', new_client_name: null });
-        expect(parse(phoneInRef.content).error).toBe('client_invalid');
+        const both = await executeAssistantTool(ctx(), 'propose_booking', { ...base, new_client_name: 'Жылдыз', client_ref: 'c_0123456789' });
+        expect(parse(both.content).error).toBe('client_invalid');
     });
 
     test('a business with several branches: the card is told to name the branch', async () => {

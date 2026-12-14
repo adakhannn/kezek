@@ -4,7 +4,7 @@ import { ASSISTANT_LIMITS } from '@/lib/assistant/assistantConfig';
 import { costMicroUsd, emptyUsage, type AssistantUsage } from '@/lib/assistant/assistantCost';
 import { ASSISTANT_BOUND_MESSAGE, ASSISTANT_SYSTEM_PROMPT } from '@/lib/assistant/assistantPrompt';
 import type { AssistantSseEvent } from '@/lib/assistant/assistantSse';
-import { ASSISTANT_TOOLS, toolErrorCode, type ToolResult } from '@/lib/assistant/assistantTools';
+import { ASSISTANT_TOOLS, type ToolResult } from '@/lib/assistant/assistantTools';
 
 /**
  * The tool loop of one question (docs/assistant/ASSISTANT.md §Model): Messages API (beta namespace for the server-side
@@ -89,9 +89,9 @@ async function runRound(
     calls: BetaToolUseBlock[],
     budget: ToolBudget,
     executeTool: (name: string, input: unknown) => Promise<ToolResult>,
-): Promise<Array<BetaToolResultBlockParam & { content: string }>> {
-    return Promise.all(calls.map(async (call, index): Promise<BetaToolResultBlockParam & { content: string }> => {
-        const refuse = (error: string, hint: string): BetaToolResultBlockParam & { content: string } => ({
+): Promise<BetaToolResultBlockParam[]> {
+    return Promise.all(calls.map(async (call, index): Promise<BetaToolResultBlockParam> => {
+        const refuse = (error: string, hint: string): BetaToolResultBlockParam => ({
             type: 'tool_result', tool_use_id: call.id, is_error: true, content: JSON.stringify({ error, hint }),
         });
         if (index >= ASSISTANT_LIMITS.maxToolCallsPerRound) {
@@ -152,15 +152,6 @@ export async function runAssistantLoop(params: {
     const budget: ToolBudget = { calls: 0, chars: 0 };
     let bounded = false;
     let stream: StreamLike | null = null;
-    // The text of the current turn, held until the turn ends: a turn that ends in tool_use is the model thinking aloud
-    // between tool calls ("X is in branch 1, so service ...") and never reaches the page.
-    const turnText: string[] = [];
-    const flushText = () => {
-        for (const delta of turnText.splice(0)) {
-            outcome.textSent = true;
-            params.emit({ event: 'delta', data: { text: delta } });
-        }
-    };
 
     const bound = () => {
         if (bounded) return;
@@ -194,9 +185,10 @@ export async function runAssistantLoop(params: {
                 messages: conversation,
             }, { signal: params.signal }) as unknown as StreamLike;
             stream = current;
-            turnText.length = 0;
             current.on('text', (delta: string) => {
-                if (delta) turnText.push(delta);
+                if (!delta) return;
+                outcome.textSent = true;
+                params.emit({ event: 'delta', data: { text: delta } });
             });
             const message = await current.finalMessage();
             stream = null;
@@ -207,23 +199,13 @@ export async function runAssistantLoop(params: {
             if (message.stop_reason === 'tool_use') {
                 const calls = toolCallsOf(message.content);
                 if (!toolsAllowed || calls.length === 0) {
-                    // No tool runs and no turn follows: this text is all the answer there is.
-                    flushText();
                     outcome.stop = toolsAllowed ? 'other' : 'bounded';
                     outcome.cutOff = !toolsAllowed;
                     break;
                 }
-                turnText.length = 0;
                 outcome.toolRounds += 1;
-                const shown = calls.slice(0, ASSISTANT_LIMITS.maxToolCallsPerRound);
-                for (const call of shown) params.emit({ event: 'tool', data: { name: call.name } });
+                for (const call of calls.slice(0, ASSISTANT_LIMITS.maxToolCallsPerRound)) params.emit({ event: 'tool', data: { name: call.name } });
                 const results = await runRound(calls, budget, params.executeTool);
-                // Diagnostics for the stream: which call was refused and with which code, never values or hints.
-                shown.forEach((call, index) => {
-                    const result = results[index];
-                    const error = result?.is_error ? toolErrorCode({ content: result.content, isError: true }) : null;
-                    params.emit({ event: 'tool_result', data: error ? { name: call.name, ok: false, error } : { name: call.name, ok: true } });
-                });
                 conversation.push({ role: 'assistant', content: echoContent(message.content) });
                 conversation.push({ role: 'user', content: results });
                 if (outcome.toolRounds >= ASSISTANT_LIMITS.maxToolRounds
@@ -233,7 +215,6 @@ export async function runAssistantLoop(params: {
                 }
                 continue;
             }
-            flushText();
             outcome.maxTokens = message.stop_reason === 'max_tokens';
             if (message.stop_reason === 'refusal') outcome.stop = 'refusal';
             else if (outcome.maxTokens) { outcome.stop = 'bounded'; outcome.cutOff = true; }
@@ -244,8 +225,6 @@ export async function runAssistantLoop(params: {
     } catch (error) {
         // A call cut short (abort, network) still cost what it streamed: take the usage it reported so far.
         const partial = stream?.currentMessage;
-        // Cut mid-turn (abort, deadline, network): the text so far is a partial answer unless a tool call had begun.
-        if (!partial?.content?.some((block) => block.type === 'tool_use')) flushText();
         if (partial?.usage) {
             outcome.model = partial.model || outcome.model;
             addUsage(outcome, outcome.model, partial.usage as unknown as Record<string, number | null>);

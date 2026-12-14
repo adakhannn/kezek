@@ -174,7 +174,6 @@ export default function AssistantPageClient() {
                             finished = true;
                             failed = frame.data.message || t('assistant.error.generic');
                         }
-                        // tool_result is diagnostics for the stream (an error code per call): nothing to show.
                     }
                     if (done) break;
                 }
