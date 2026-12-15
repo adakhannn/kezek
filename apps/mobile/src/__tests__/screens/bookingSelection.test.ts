@@ -86,9 +86,9 @@ describe('promotion note (R9: always with the condition)', () => {
         expect(describePromotion({ promotion_type: 'free_after_n_visits', title_ru: null, params: { visit_count: 5 } }, ru))
             .toBe('Каждый 5-й визит в этом филиале — бесплатно');
         expect(describePromotion({ promotion_type: 'first_visit_discount', title_ru: 'Новым', params: { discount_percent: 15 } }, ru))
-            .toBe('Новым — Скидка 15% на первый визит в салон');
+            .toBe('Новым — Скидка 15% на первый визит');
         expect(describePromotion({ promotion_type: 'first_visit_discount', title_ru: null, params: { discount_percent: 15 } }, en))
-            .toBe('15% off your first visit to the salon');
+            .toBe('15% off your first visit');
         expect(describePromotion({ promotion_type: 'custom', title_ru: 'Осенняя акция', params: null }, ru)).toBe('Осенняя акция');
         expect(describePromotion({ promotion_type: 'custom', title_ru: null, params: null }, ru))
             .toBe('Доступно специальное предложение');

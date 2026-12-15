@@ -65,7 +65,7 @@ export const clientCardRu = {
     'clientCard.open.hint': 'История визитов, пакеты и будущие записи',
     'clientCard.open.noPhone': 'Нет телефона — карточку не собрать',
     // Step 2: notes, «Важно», the master's access
-    'clientCard.open.staffHint': 'История визитов клиента и заметки салона',
+    'clientCard.open.staffHint': 'История визитов клиента и заметки о нём',
     'clientCard.open.a11y': 'Карточка клиента: {client}',
     'clientCard.notes.title': 'Заметки',
     'clientCard.notes.empty': 'Заметок нет',

@@ -173,7 +173,7 @@ export function PlanChoiceFlow({
                         <Input
                             name="legal_name"
                             label={t('billing.field.legalName', 'Наименование покупателя')}
-                            placeholder={t('billing.buyer.legalNamePlaceholder', 'ИП Асанова А. или ОсОО «Салон»')}
+                            placeholder={t('billing.buyer.legalNamePlaceholder', 'ИП Асанова А. или ОсОО «Береке»')}
                             value={buyerValues.legal_name}
                             maxLength={300}
                             onChange={event => setBuyerValues(current => ({ ...current, legal_name: event.target.value }))}

@@ -604,7 +604,7 @@ export default function BookingForm({ data }: { data: Data }) {
                     </Button>
                 ) : salonPhone ? (
                     <a href={`tel:${salonPhone.replace(/[^\d+]/g, '')}`} className={buttonStyles({ variant: 'outline' })} data-testid="booking-call-salon">
-                        {t('booking.time.callSalon', 'Позвонить в салон')}
+                        {t('booking.time.callSalon', 'Позвонить')}
                     </a>
                 ) : null}
             </div>

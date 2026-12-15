@@ -240,7 +240,7 @@ describe('POST /api/public/salons/[slug]/assistant/chat', () => {
         // The client tools and the client prompt; the business id is nowhere a model input.
         expect(sent[0].tools?.map((tool) => tool.name)).toEqual(['get_salon_info', 'list_services', 'list_masters', 'find_free_slots', 'my_bookings', 'propose_booking']);
         expect(JSON.stringify(sent[0].tools)).not.toContain('biz_id');
-        expect(JSON.stringify(sent[0].system)).toContain('чат записи салона');
+        expect(JSON.stringify(sent[0].system)).toContain('чат записи одного заведения');
         // The client chat's own bounds: max_tokens 4096, effort low, the default model.
         expect(sent[0]).toMatchObject({ max_tokens: 4096, output_config: { effort: 'low' }, model: 'claude-opus-5-5' });
     });

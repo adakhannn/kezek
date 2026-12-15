@@ -46,7 +46,7 @@ export const reportsKy: Record<keyof typeof reportsRu, string> = {
     'reports.bookings.notClosedHint': 'Визит өттү, бирок жыйынтыгы белгиленген жок — «Жазылууларда» текшериңиз.',
     'reports.bookings.noShowRate': 'Келбегендердин үлүшү',
     'reports.bookings.online': 'Онлайн',
-    'reports.bookings.staffMade': 'Салон аркылуу',
+    'reports.bookings.staffMade': 'Кызматкерлер аркылуу',
     'reports.bookings.sourceUnknown': 'Эски жазылуулардын булагы белгисиз: {count}',
     'reports.bookings.chart': 'Күндөр боюнча жазылуулар',
     'reports.bookings.empty': 'Мезгилде жазылуулар жок.',

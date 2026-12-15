@@ -94,7 +94,7 @@ export default function BranchPromotionsPanel({ branchId, bizSlug }: { branchId:
 
     const conditionTemplates = {
         freeAfterN: t('promotion.condition.freeAfterN', 'Каждый {n}-й визит в этом филиале — бесплатно'),
-        firstVisit: t('promotion.condition.firstVisit', 'Скидка {percent}% на первый визит в салон'),
+        firstVisit: t('promotion.condition.firstVisit', 'Скидка {percent}% на первый визит'),
     };
 
     const loadPromotions = useCallback(async () => {

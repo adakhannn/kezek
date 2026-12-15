@@ -148,7 +148,7 @@ describe('the master\'s consent', () => {
         renderWithQuery(<StaffRankingBlock staffId="st-9" />);
 
         expect(await screen.findByText('3 место · Парикмахер · Ош · 2025 год')).toBeTruthy();
-        expect(screen.getByText('Владелец отключил участие салона в рейтинге, поэтому вас в нём не будет.')).toBeTruthy();
+        expect(screen.getByText('Владелец отключил участие бизнеса в рейтинге, поэтому вас в нём не будет.')).toBeTruthy();
         expect(api).toHaveBeenCalledWith('/staff/ranking-consent', expect.objectContaining({ headers: { 'x-kezek-staff-id': 'st-9' } }));
 
         fireEvent.press(screen.getByTestId('staff-ranking-consent'));
@@ -202,7 +202,7 @@ describe('the owner', () => {
         const props = { route: { params: { bizId: 'biz-1', bizName: 'Low Fade' } } } as unknown as React.ComponentProps<typeof BusinessSettingsScreen>;
         renderWithQuery(<BusinessSettingsScreen {...props} />);
 
-        const hint = await screen.findByText('Мастера салона не попадут в рейтинг, даже если сами согласились.');
+        const hint = await screen.findByText('Ваши мастера не попадут в рейтинг, даже если сами согласились.');
         expect(hint.props.numberOfLines).toBeGreaterThan(2);
     });
 

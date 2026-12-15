@@ -87,7 +87,7 @@ export function WalkInQueueSettingsForm({ initial }: { initial: WalkInQueueSetti
         <Card variant="elevated" padding="lg" data-testid="walk-in-queue-settings">
             <h2 className="type-section-title text-[var(--text-primary)]">{t('queue.settings.title', 'Живая очередь')}</h2>
             <p className="type-caption mt-1 text-[var(--text-secondary)]">
-                {t('queue.settings.hint', 'Клиент в салоне встаёт в очередь к мастеру без выбора времени: место — это запись в ближайшее свободное окно сегодня, онлайн-записи не сдвигаются.')}
+                {t('queue.settings.hint', 'Клиент на месте встаёт в очередь к мастеру без выбора времени: место — это запись в ближайшее свободное окно сегодня, онлайн-записи не сдвигаются.')}
             </p>
             {message ? <AlertBanner variant={message.variant} message={message.text} compact className="mt-3" /> : null}
             <div className="mt-4 grid gap-4 md:grid-cols-2">

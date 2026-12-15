@@ -167,7 +167,7 @@ test('the monthly limit of this salon: a friendly line and the way to the usual 
     fireEvent.click(await screen.findByTestId('client-chat-open'));
     fetchMock.mockResolvedValueOnce(json(429, { ok: false, error: 'client_assistant_month_limit', message: 'x' }));
     fireEvent.click(screen.getAllByTestId('client-chat-chip')[1]);
-    expect((await screen.findByTestId('client-chat-error')).textContent).toContain('Лимит сообщений в чат этого салона на месяц исчерпан');
+    expect((await screen.findByTestId('client-chat-error')).textContent).toContain('Лимит сообщений в этом чате на месяц исчерпан');
     expect(screen.getByTestId('client-chat-book-usual')).toBeTruthy();
 });
 

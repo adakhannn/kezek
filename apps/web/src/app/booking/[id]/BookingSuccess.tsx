@@ -50,7 +50,7 @@ export function BookingSuccess({ startAt, endAt, status, salonName, masterName, 
             {who ? <p className="kz-type-caption text-[var(--text-secondary)]" data-testid="booking-success-who">{who}</p> : null}
             <StatusChip status={status} label={t(`booking.status.${statusKey}`, status)} />
             {status === 'hold' ? (
-                <p className="kz-type-caption max-w-sm text-[var(--text-secondary)]">{t('booking.success.pending', 'Салон подтвердит запись — мы сообщим.')}</p>
+                <p className="kz-type-caption max-w-sm text-[var(--text-secondary)]">{t('booking.success.pending', 'Ждём подтверждения записи — мы сообщим.')}</p>
             ) : null}
             <div className="mt-2 flex w-full max-w-sm flex-col gap-2">
                 <button

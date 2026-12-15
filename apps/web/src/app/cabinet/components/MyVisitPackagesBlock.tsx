@@ -171,7 +171,7 @@ export default function MyVisitPackagesBlock() {
                 </p>
                 {pkg.biz_name ? (
                   <p className="mt-1 text-sm text-[var(--text-secondary)]">
-                    {t('cabinet.packages.business', 'Салон: {name}').replace('{name}', pkg.biz_name)}
+                    {t('cabinet.packages.business', 'Где действует: {name}').replace('{name}', pkg.biz_name)}
                   </p>
                 ) : null}
                 {pkg.kind ? (

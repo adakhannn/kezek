@@ -12,7 +12,7 @@ import {
 
 const templates = {
     freeAfterN: 'Каждый {n}-й визит в этом филиале — бесплатно',
-    firstVisit: 'Скидка {percent}% на первый визит в салон',
+    firstVisit: 'Скидка {percent}% на первый визит',
 };
 
 describe('promotions', () => {
@@ -50,7 +50,7 @@ describe('promotions', () => {
         expect(formatPromotionCondition({ promotion_type: 'free_after_n_visits', params: { visit_count: 5 } }, templates))
             .toBe('Каждый 5-й визит в этом филиале — бесплатно');
         expect(formatPromotionCondition({ promotion_type: 'first_visit_discount', params: { discount_percent: 20 } }, templates))
-            .toBe('Скидка 20% на первый визит в салон');
+            .toBe('Скидка 20% на первый визит');
         expect(formatPromotionCondition({ promotion_type: 'birthday_discount', params: { discount_percent: 20 } }, templates)).toBeNull();
         expect(formatPromotionCondition({ promotion_type: 'free_after_n_visits', params: { visit_count: 2.5 } }, templates)).toBeNull();
         expect(isClientVisiblePromotion({ promotion_type: 'referral_free', params: {} })).toBe(false);

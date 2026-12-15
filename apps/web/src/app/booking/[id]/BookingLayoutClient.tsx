@@ -312,7 +312,7 @@ export default function BookingLayoutClient({
                 )}
 
                 {directions || callHref || whatsappHref ? (
-                    <nav className="flex gap-3" aria-label={t('booking.visit.quick.label', 'Связаться с салоном')} data-testid="booking-quick-actions">
+                    <nav className="flex gap-3" aria-label={t('booking.visit.quick.label', 'Связаться с заведением')} data-testid="booking-quick-actions">
                         {directions ? (
                             <a href={directions} target="_blank" rel="noopener noreferrer" className={tileClass} aria-label={`${directionsLabel} (${newTab})`}>
                                 <Icon><path d="M12 21s-6-5.4-6-10a6 6 0 1112 0c0 4.6-6 10-6 10z" /><circle cx="12" cy="11" r="2.2" /></Icon>
@@ -371,7 +371,7 @@ export default function BookingLayoutClient({
                         </DetailRow>
                     ) : null}
                     {salonName ? (
-                        <DetailRow label={t('booking.visit.salon', 'Салон')}>
+                        <DetailRow label={t('booking.visit.salon', 'Где')}>
                             {salonSlug ? (
                                 <Link href={`/b/${salonSlug}`} className="font-medium text-[var(--accent-text)] hover:underline focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[var(--focus-ring)]">
                                     {salonName}
@@ -492,7 +492,7 @@ export default function BookingLayoutClient({
                 onClose={() => setConfirmCancel(false)}
                 onConfirm={cancelBooking}
                 title={t('booking.visit.cancelTitle', 'Отменить запись?')}
-                message={t('booking.visit.cancelMessage', 'Салон получит уведомление.')}
+                message={t('booking.visit.cancelMessage', 'Заведение получит уведомление.')}
                 confirmLabel={t('booking.visit.cancel', 'Отменить запись')}
                 cancelLabel={t('booking.visit.cancelKeep', 'Не отменять')}
                 confirmVariant="danger"

@@ -66,6 +66,7 @@
   "src/lib/webHandoffHttpService.ts": 1,
   "src/lib/whatsAppAccountLookupHttpService.ts": 2,
   "src/lib/whatsAppAccountLookupService.ts": 15,
+  "src/lib/whatsappAssistant/handler.ts": 1,
   "src/lib/whatsAppDiagnoseRouteService.ts": 1,
   "src/lib/whatsAppDiagnoseService.ts": 16,
   "src/lib/whatsAppMobileProviderErrorMapping.ts": 5,

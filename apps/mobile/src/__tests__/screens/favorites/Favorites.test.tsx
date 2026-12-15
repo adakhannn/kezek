@@ -112,7 +112,7 @@ describe('the heart', () => {
     });
 
     test('a refused add rolls back with the server text; no connection says «Нет сети»', async () => {
-        const limit = 'В избранном уже 100 салонов — уберите один, чтобы добавить новый.';
+        const limit = 'В избранном уже 100 заведений — уберите одно, чтобы добавить новое.';
         let failure: Error = httpError(409, 'favorite_limit', limit);
         mockRoutes((endpoint, init) => {
             if (endpoint === '/api/me/favorites/ids') return { ok: true, data: { branchIds: [] } };
@@ -154,7 +154,7 @@ describe('the heart', () => {
 
         fireEvent.press(await screen.findByLabelText('Добавить Low Fade в избранное'));
         await waitFor(() => expect(mockNavigate).toHaveBeenCalledWith('Auth', { screen: 'SignIn' }));
-        expect(mockShowToast).toHaveBeenCalledWith('Войдите, чтобы сохранять салоны', 'info');
+        expect(mockShowToast).toHaveBeenCalledWith('Войдите, чтобы сохранять в избранное', 'info');
         expect(JSON.parse(store.get(PENDING_FAVORITE_KEY) ?? '{}')).toEqual(expect.objectContaining({ branchId: B1 }));
         expect(calls('PUT')).toEqual([]);
     });
@@ -257,7 +257,7 @@ describe('the list', () => {
     test('empty: how to add one and the way to the catalogue; a failed read offers a retry', async () => {
         mockRoutes(listRoutes([]));
         const view = renderWith(<FavoritesScreen />);
-        expect(await screen.findByText('Нажмите ♡ на странице салона, чтобы он появился здесь')).toBeTruthy();
+        expect(await screen.findByText('Нажмите ♡ на странице заведения, чтобы оно появилось здесь')).toBeTruthy();
         fireEvent.press(screen.getByTestId('favorites-find'));
         expect(mockNavigate).toHaveBeenCalledWith('Main', { screen: 'Home' });
         view.unmount();
@@ -277,7 +277,7 @@ describe('the list', () => {
         mockRoutes(listRoutes());
         const view = renderWith(<><FavoritesHomeBlock /><FavoritesCabinetEntry /></>);
         expect(await screen.findByTestId('favorites-home-block')).toBeTruthy();
-        expect(await screen.findByText('2 салона')).toBeTruthy();
+        expect(await screen.findByText('2 заведения')).toBeTruthy();
         fireEvent.press(screen.getByLabelText('Все'));
         expect(mockNavigate).toHaveBeenCalledWith('Favorites');
         view.unmount();

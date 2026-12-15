@@ -40,7 +40,7 @@ export const suppliesKy: Record<keyof typeof suppliesRu, string> = {
     'supplies.undo': 'Жокко чыгаруу',
     'supplies.loadError': 'Сатып алуулар тизмесин жүктөө мүмкүн болгон жок',
     'supplies.unavailableTitle': 'Сатып алуулар азырынча жеткиликсиз',
-    'supplies.unavailableMessage': 'Жакында бул жерде салон үчүн эмне сатып алуу керектигинин жалпы тизмеси пайда болот.',
+    'supplies.unavailableMessage': 'Жакында бул жерде иш үчүн эмне сатып алуу керектигинин жалпы тизмеси пайда болот.',
     'supplies.forbiddenTitle': 'Сатып алуулар тизмеси жеткиликсиз',
     'supplies.forbiddenMessage': 'Тизмени филиалдын чеберлери жана бизнестин жетекчилери көрөт.',
     'supplies.actions.more': 'Аракеттер: {name}',

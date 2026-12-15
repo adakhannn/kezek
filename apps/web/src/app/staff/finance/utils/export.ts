@@ -101,7 +101,7 @@ export function exportShiftSummaryToCSV(
         owner
             ? [t('staff.finance.export.staffShare', 'Мастеру (сом)'), formatMoneyPlain(calculations.masterShare)]
             : [t('staff.finance.export.yourEarnings', 'Ваш заработок (сом)'), formatMoneyPlain(calculations.masterShare)],
-        ...(owner ? [[t('staff.finance.export.businessShare', 'Салону (сом)'), formatMoneyPlain(calculations.salonShare)]] : []),
+        ...(owner ? [[t('staff.finance.export.businessShare', 'Бизнесу (сом)'), formatMoneyPlain(calculations.salonShare)]] : []),
         ['', ''],
         [t('staff.finance.export.detailsSection', 'ДЕТАЛИ'), ''],
         [t('staff.finance.export.clientCount', 'Количество клиентов'), items.length.toString()],

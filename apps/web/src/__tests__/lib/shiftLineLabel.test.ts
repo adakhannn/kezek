@@ -11,7 +11,7 @@ const ru = tFor('ru');
 describe('the benefit note under a shift line (visit packages fix pack)', () => {
     test('a club card names its plan as sold', () => {
         expect(shiftLineBenefitLabel({ discountAmount: 100, benefitKind: 'discount_card', benefitName: 'Золотая' }, 'ru', ru))
-            .toBe('Скидка по клубной карте «Золотая»: 100 сом — оплачивает салон');
+            .toBe('Скидка по клубной карте «Золотая»: 100 сом — оплачивает бизнес');
     });
 
     test('a prepaid visit: the plan, and the visit value when the line also has other services', () => {
@@ -27,10 +27,10 @@ describe('the benefit note under a shift line (visit packages fix pack)', () => 
     });
 
     test('older servers: discount_source alone still says card or promotion; no benefit is no note', () => {
-        expect(shiftLineBenefitLabel({ discountAmount: 100, discountSource: 'package' }, 'ru', ru)).toBe('Скидка по карте: 100 сом — оплачивает салон');
-        expect(shiftLineBenefitLabel({ discountAmount: 100, discountSource: 'promotion' }, 'ru', ru)).toBe('Скидка по акции: 100 сом — оплачивает салон');
+        expect(shiftLineBenefitLabel({ discountAmount: 100, discountSource: 'package' }, 'ru', ru)).toBe('Скидка по карте: 100 сом — оплачивает бизнес');
+        expect(shiftLineBenefitLabel({ discountAmount: 100, discountSource: 'promotion' }, 'ru', ru)).toBe('Скидка по акции: 100 сом — оплачивает бизнес');
         expect(shiftLineBenefitLabel({ discountAmount: 100, benefitKind: 'promotion', benefitName: 'Happy hour' }, 'ru', ru))
-            .toBe('Скидка по акции: 100 сом — оплачивает салон');
+            .toBe('Скидка по акции: 100 сом — оплачивает бизнес');
         expect(shiftLineBenefitLabel({ discountAmount: 0 }, 'ru', ru)).toBeNull();
     });
 });

@@ -33,8 +33,8 @@ export function shiftLineBenefitLabel(line: ShiftLineBenefit, locale: string, t:
     const amount = formatMoney(discount, locale, t);
     const card = line.benefitKind ? line.benefitKind === 'discount_card' : line.discountSource === 'package';
     if (card && name) {
-        return t('finance.discountLineClubCard', 'Скидка по клубной карте «{plan}»: {amount} — оплачивает салон').replace('{plan}', name).replace('{amount}', amount);
+        return t('finance.discountLineClubCard', 'Скидка по клубной карте «{plan}»: {amount} — оплачивает бизнес').replace('{plan}', name).replace('{amount}', amount);
     }
-    if (card) return t('finance.discountLineCard', 'Скидка по карте: {amount} — оплачивает салон').replace('{amount}', amount);
-    return t('finance.discountLine', 'Скидка по акции: {amount} — оплачивает салон').replace('{amount}', amount);
+    if (card) return t('finance.discountLineCard', 'Скидка по карте: {amount} — оплачивает бизнес').replace('{amount}', amount);
+    return t('finance.discountLine', 'Скидка по акции: {amount} — оплачивает бизнес').replace('{amount}', amount);
 }

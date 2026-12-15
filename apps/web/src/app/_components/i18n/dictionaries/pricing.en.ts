@@ -1,9 +1,9 @@
 // Public plan catalog /pricing and the link from the business application page (docs/billing/TARIFFS.md §9).
 export const pricingEn = {
-    'pricing.meta.title': 'Kezek plans for salons and masters',
+    'pricing.meta.title': 'Kezek plans for businesses and masters',
     'pricing.meta.description': 'Online booking is free on every plan. Studio, Salon and Network add finance, promotions, visit packages, WhatsApp notifications, more AI assistant questions and chat booking for clients. Prices in som, payment by invoice.',
     'pricing.facts.trial': 'A new business gets {days} days of the Salon plan for free, no card needed.',
-    'pricing.facts.ai': '"Assistant" is the AI assistant in the business dashboard: it answers questions about bookings, money and load and books a client from the chat after you confirm. "Book in chat" is a chat on the salon page: the client asks about services, prices and free times and books on their own; the salon turns it on in its settings. The same chat works in WhatsApp: the client writes to the Kezek number and books right there, and the messages count against the same limit.',
+    'pricing.facts.ai': '"Assistant" is the AI assistant in the business dashboard: it answers questions about bookings, money and load and books a client from the chat after you confirm. "Book in chat" is a chat on your page: the client asks about services, prices and free times and books on their own; you turn it on in the settings. The same chat works in WhatsApp: the client writes to the Kezek number and books right there, and the messages count against the same limit.',
     'pricing.facts.aiPrelaunch': 'Until plans start, the AI assistant answers {assistant} a month and chat booking for clients takes {chat} a month.',
     'pricing.facts.aiPrelaunchAssistant': 'Until plans start, the AI assistant answers {assistant} a month; chat booking for clients is not included.',
     'pricing.facts.aiPrelaunchChat': 'Until plans start, chat booking for clients takes {chat} a month; the AI assistant is not included.',
@@ -13,7 +13,7 @@ export const pricingEn = {
     'pricing.facts.payment': 'Manual payment by invoice: bank transfer or QR. Nothing is charged automatically.',
     'pricing.facts.grace': 'Missed the renewal? Everything keeps working for {days} more days, then the business moves to the free Start plan.',
     'pricing.facts.data': 'Business data is never deleted for non-payment, and clients can always book.',
-    'pricing.title': 'Plans for salons and masters',
+    'pricing.title': 'Plans for businesses and masters',
     'pricing.subtitle': 'Online booking, calendar and client notifications are free on every plan. Paid plans add masters, branches, finance, promotions, WhatsApp, more AI assistant questions and chat booking for clients.',
     'pricing.prelaunch': 'Kezek is free right now; only the AI features have limits, listed below. When plans start, every business already connected gets {days} days of the Salon plan for free, and we will let you know in advance.',
     'pricing.unavailable': 'The plans could not be loaded. Refresh the page a little later.',

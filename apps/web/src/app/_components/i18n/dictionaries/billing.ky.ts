@@ -86,7 +86,7 @@ export const billingKy = {
     'billing.flow.offerTitle': 'Тарифти ырастоо',
     'billing.buyer.hint': 'Оферта ЖИ жана уюмдарга арналган. Сатып алуучуну бир жолу көрсөтүңүз — маалыматтар эсепке кирет.',
     'billing.field.legalName': 'Сатып алуучунун аталышы',
-    'billing.buyer.legalNamePlaceholder': 'ЖИ Асанова А. же «Салон» ЖЧК',
+    'billing.buyer.legalNamePlaceholder': 'ЖИ Асанова А. же «Береке» ЖЧК',
     'billing.field.inn': 'ИНН',
     'billing.buyer.innHint': '14 сан.',
     'billing.field.address': 'Дарек',

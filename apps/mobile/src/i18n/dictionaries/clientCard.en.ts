@@ -60,7 +60,7 @@ export const clientCardEn: Record<keyof typeof clientCardRu, string> = {
     'clientCard.open.hint': 'Visit history, packages and upcoming bookings',
     'clientCard.open.noPhone': 'No phone, so there is no card',
     // Step 2: notes, «Важно», the master's access
-    'clientCard.open.staffHint': 'The client\'s visit history and the salon\'s notes',
+    'clientCard.open.staffHint': 'The client\'s visit history and notes',
     'clientCard.open.a11y': 'Client card: {client}',
     'clientCard.notes.title': 'Notes',
     'clientCard.notes.empty': 'No notes',

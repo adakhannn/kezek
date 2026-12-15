@@ -67,7 +67,7 @@ export const walkInQueueEn = {
     'queue.add.failed': 'Could not add to the queue. Please try again.',
 
     'queue.settings.title': 'Live queue',
-    'queue.settings.hint': 'A client in the salon joins a master\'s queue without choosing a time: the place is a booking in the nearest free window today; online bookings are never moved.',
+    'queue.settings.hint': 'A walk-in client joins a master\'s queue without choosing a time: the place is a booking in the nearest free window today; online bookings are never moved.',
     'queue.settings.mode': 'Who can queue clients',
     'queue.settings.mode.off': 'Off',
     'queue.settings.mode.staff': 'Reception and masters only',

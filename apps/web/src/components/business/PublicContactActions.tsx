@@ -14,7 +14,7 @@ export function PublicContactActions({ contacts, compact = false, className = ''
         call: t('booking.contacts.call', 'Позвонить'),
         email: 'Email',
         website: t('booking.contacts.website', 'Сайт'),
-        aria: t('booking.contacts.ariaLabel', 'Контакты бизнеса'),
+        aria: t('booking.contacts.ariaLabel', 'Контакты заведения'),
     };
     const items = [
         contacts.phone ? { label: compact ? labels.call : contacts.phone, href: phoneHref(contacts.phone), external: false } : null,

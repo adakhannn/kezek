@@ -70,7 +70,7 @@ test.describe('Проверка совпадения сумм между UI и �
             uiToStaff = await shiftSummaryAmount(page, 'Ваш заработок');
             expect(uiToStaff).toBeGreaterThan(0);
             // The salon's share is the owner's figure (docs/FINANCE_RULES.md glossary), not on the master's page.
-            await expect(page.getByText('Салону', { exact: true })).toHaveCount(0);
+            await expect(page.getByText('Бизнесу', { exact: true })).toHaveCount(0);
         });
 
         await test.step('Владелец видит ту же смену: мастеру и салону', async () => {
@@ -82,7 +82,7 @@ test.describe('Проверка совпадения сумм между UI и �
             await expect(page.getByText('Закрыта', { exact: true })).toBeVisible({ timeout: 20_000 });
 
             expect(await shiftSummaryAmount(page, 'Мастеру')).toBeCloseTo(uiToStaff, 2);
-            uiToBusiness = await shiftSummaryAmount(page, 'Салону');
+            uiToBusiness = await shiftSummaryAmount(page, 'Бизнесу');
             expect(uiToBusiness).toBeGreaterThan(0);
         });
 

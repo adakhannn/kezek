@@ -95,11 +95,11 @@ export function StaffRankingCard() {
                     data-testid="ranking-consent"
                 />
                 <span className="text-sm text-gray-800 dark:text-gray-200">
-                    {t('ratings.staff.consent', 'Участвовать в рейтинге лучших мастеров Kezek: имя, фото и салон будут видны всем')}
+                    {t('ratings.staff.consent', 'Участвовать в рейтинге лучших мастеров Kezek: имя, фото и место работы будут видны всем')}
                 </span>
             </label>
             {state?.businessOptOut ? (
-                <p className="mt-2 text-sm text-amber-700 dark:text-amber-300">{t('ratings.staff.businessOptOut', 'Владелец отключил участие салона в рейтинге, поэтому вас в нём не будет.')}</p>
+                <p className="mt-2 text-sm text-amber-700 dark:text-amber-300">{t('ratings.staff.businessOptOut', 'Владелец отключил участие бизнеса в рейтинге, поэтому вас в нём не будет.')}</p>
             ) : null}
             {state ? (
                 <div className="mt-4">
@@ -148,7 +148,7 @@ export function OwnerRankingsCard() {
         <section className="rounded-2xl border border-indigo-200 bg-indigo-50/70 p-4 shadow-sm dark:border-indigo-900 dark:bg-indigo-950/30" data-testid="owner-rankings-card">
             <p className="type-label text-indigo-900 dark:text-indigo-100">{t('ratings.owner.title', 'Ваши мастера в рейтинге Kezek')}</p>
             {state.optedOut ? (
-                <p className="type-caption mt-1 text-indigo-800/80 dark:text-indigo-200/90">{t('ratings.owner.optedOut', 'Участие салона в рейтинге отключено в настройках.')}</p>
+                <p className="type-caption mt-1 text-indigo-800/80 dark:text-indigo-200/90">{t('ratings.owner.optedOut', 'Участие бизнеса в рейтинге отключено в настройках.')}</p>
             ) : (
                 <>
                     <p className="type-caption mt-1 text-indigo-800/80 dark:text-indigo-200/90">

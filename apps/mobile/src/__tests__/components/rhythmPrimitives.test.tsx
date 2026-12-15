@@ -171,9 +171,9 @@ describe('SalonThumb', () => {
 
     test('72 is radius 12; with onPress it is a labelled image button', () => {
         const onPress = jest.fn();
-        render(<SalonThumb size={72} name="Айгерим" coverUrl="https://cdn.example/c.jpg" onPress={onPress} accessibilityLabel="Фото салона" testID="thumb" />);
+        render(<SalonThumb size={72} name="Айгерим" coverUrl="https://cdn.example/c.jpg" onPress={onPress} accessibilityLabel="Фото заведения" testID="thumb" />);
         expect(flat(screen.getByTestId('thumb', { includeHiddenElements: true }))).toMatchObject({ width: 72, borderRadius: 12 });
-        fireEvent.press(screen.getByLabelText('Фото салона'));
+        fireEvent.press(screen.getByLabelText('Фото заведения'));
         expect(onPress).toHaveBeenCalled();
     });
 });

@@ -85,8 +85,8 @@ describe('booking flow in Kyrgyz', () => {
         );
 
         expect(await screen.findByText('Жанымда', {}, { timeout: 15000 })).toBeTruthy();
-        expect(screen.getByLabelText('Салондор картада')).toBeTruthy();
-        expect(screen.getByText('Салон, кызмат же дарек')).toBeTruthy();
+        expect(screen.getByLabelText('Тейлөө жайлары картада')).toBeTruthy();
+        expect(screen.getByText('Аталышы, кызмат, дарек')).toBeTruthy();
         expect(screen.getByText('Эч нерсе табылган жок')).toBeTruthy();
         expect(screen.getByText('Тазалоо')).toBeTruthy();
     });

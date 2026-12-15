@@ -66,7 +66,7 @@ describe('branchesMapService', () => {
         expect(result.ok && result.data.map((item) => item.businessCoverUrl)).toEqual([cover, null]);
     });
 
-    test('each branch carries the salon logo and its public rating (W6: map cards show «★ 4.8» / «Новый салон»)', async () => {
+    test('each branch carries the salon logo and its public rating (W6: map cards show «★ 4.8» / «Новое»)', async () => {
         const fake = fakeBranchClient([{ data: [
             branch('1', 40, 72, { logo_url: 'https://db.test/logo.png', review_avg: '4.80', review_count: 37 }),
             branch('2', 40, 72, { logo_url: null, review_avg: null, review_count: 2 }),

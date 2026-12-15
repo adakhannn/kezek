@@ -266,10 +266,10 @@ export default function MapPageClient({ yandexMapsApiKey, initialAudience = null
             <div className="mb-5 flex flex-col gap-4 lg:mb-6 lg:flex-row lg:items-end lg:justify-between">
                 <div className="max-w-[42rem]">
                     <h1 className="kz-type-title text-[var(--text-primary)]">
-                        {t('common.map.title', 'Салоны на карте')}
+                        {t('common.map.title', 'Заведения на карте')}
                     </h1>
                     <p className="kz-type-body mt-2 text-[var(--text-secondary)]">
-                        {t('common.map.description', 'Найдите удобный филиал рядом, сравните адреса и сразу перейдите к записи.')}
+                        {t('common.map.description', 'Выберите заведение рядом и запишитесь онлайн.')}
                     </p>
                     <AudienceSwitch
                         value={audience}

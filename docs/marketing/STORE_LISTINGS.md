@@ -41,6 +41,8 @@ line breaks count as one character each). Format: `count / limit`.
 
 ---
 
+> **Слово «салон» (15 декабря 2026).** Kezek — не только для салонов ([GLOSSARY](../GLOSSARY.md#как-называть-место-куда-записываются)), поэтому описания называют услуги. «Салон» оставлен только в названии приложения: это главное поисковое слово магазинов. Если владелец решит убрать его и там: «Kezek: онлайн-запись, Ош» (24 / 30), «Kezek: онлайн жазылуу, Ош» (25 / 30), “Kezek: book services in Osh” (27 / 30); тогда «салон» / «salon» можно добавить в ключевые слова App Store.
+
 ## Russian (ru)
 
 ### Google Play (ru-RU)
@@ -62,15 +64,15 @@ Count: 65 / 80
 Full description (the same text is used as the App Store description):
 
 ```text
-Kezek — онлайн-запись в салоны красоты, барбершопы и студии Оша. Выберите услугу, мастера и свободное время — без звонков и переписок.
+Kezek — онлайн-запись на услуги в Оше: стрижка, маникюр, массаж, косметология и другие. Выберите услугу, мастера и свободное время — без звонков и переписок.
 
 ДЛЯ КЛИЕНТОВ
 • Каталог бизнесов Оша: поиск по названию или адресу, популярные категории, ближайшие филиалы и карта.
 • Страница бизнеса: филиалы, услуги с ценами в сомах и длительностью, команда, действующие акции, ссылки на Instagram, 2ГИС и карты.
 • Запись в несколько шагов: филиал, одна или несколько услуг, мастер или «Любой мастер», дата и свободное время.
 • Каталог, услуги и свободное время видны без регистрации. Запись — после входа: все записи и история визитов будут в личном кабинете.
-• До начала визита запись можно отменить прямо в приложении, а подтверждённую — перенести (запись с акцией или пакетом переносит салон).
-• Повторная запись в одно касание, звонок в салон, сообщение в WhatsApp, маршрут на карте.
+• До начала визита запись можно отменить прямо в приложении, а подтверждённую — перенести (запись с акцией или пакетом переносит заведение).
+• Повторная запись в одно касание, звонок, сообщение в WhatsApp, маршрут на карте.
 • Подтверждения и напоминания о визите — в Telegram, если подключить его в профиле.
 • Оценка и отзыв после визита. Ваши пакеты визитов: сколько осталось и до какого числа действуют.
 • Вход без пароля. Приложение на русском, кыргызском и английском языках.
@@ -95,7 +97,7 @@ Kezek — онлайн-запись в салоны красоты, барбер
 
 Kezek работает и на сайте: kezek.vercel.app
 ```
-Count: 2438 / 4000
+Count: 2443 / 4000
 
 The notifications bullet above is the no-push version. Push alternative (do not publish until push
 is verified on a device):
@@ -109,13 +111,13 @@ What's new:
 
 ```text
 Первая версия Kezek в Google Play.
-• Каталог салонов и студий Оша, карта и поиск рядом.
+• Каталог бизнесов Оша, карта и поиск рядом.
 • Онлайн-запись к мастеру, перенос и отмена записи.
 • Кабинет сотрудника: записи, график, смена и статистика.
 • Кабинет бизнеса: календарь, сотрудники, услуги, акции и аналитика.
 • Русский, кыргызский и английский языки.
 ```
-Count: 308 / 500
+Count: 300 / 500
 
 ### App Store (ru)
 
@@ -136,11 +138,11 @@ Count: 21 / 30
 Promotional text:
 
 ```text
-Салоны, барбершопы и студии Оша в одном приложении: услуги с ценами, свободное время мастеров и запись в несколько касаний. Перенести или отменить — тоже здесь.
+Стрижка, маникюр, массаж и не только — в одном приложении: услуги с ценами, свободное время мастеров и запись в несколько касаний. Перенести или отменить — тоже здесь.
 ```
-Count: 160 / 170
+Count: 167 / 170
 
-Description: the [full description above](#google-play-ru-ru) (2438 / 4000).
+Description: the [full description above](#google-play-ru-ru) (2443 / 4000).
 
 Keywords (comma-separated, no spaces, no words from the name «Kezek», «запись», «салоны», «Оша» — so no «Ош» either):
 
@@ -152,9 +154,9 @@ Count: 93 / 100, 11 keywords, 176 UTF-8 bytes
 What's New (Apple shows it only from the second version; keep it for 1.0.1+):
 
 ```text
-Первая версия Kezek в App Store: каталог салонов Оша, онлайн-запись, перенос и отмена записи, кабинет сотрудника и кабинет бизнеса. Русский, кыргызский и английский языки.
+Первая версия Kezek в App Store: каталог бизнесов Оша, онлайн-запись, перенос и отмена записи, кабинет сотрудника и кабинет бизнеса. Русский, кыргызский и английский языки.
 ```
-Count: 171 / 4000
+Count: 172 / 4000
 
 ---
 
@@ -187,15 +189,15 @@ Count: 69 / 80
 Full description:
 
 ```text
-Kezek — Ош шаарындагы сулуулук салондоруна, барбершопторго жана студияларга онлайн жазылуу. Кызматты, чеберди жана бош убакытты тандаңыз — чалуусуз жана кат алышуусуз.
+Kezek — Ош шаарында кызматтарга онлайн жазылуу: чач кыркуу, маникюр, массаж, косметология жана башкалар. Кызматты, чеберди жана бош убакытты тандаңыз — чалуусуз жана кат алышуусуз.
 
 КАРДАРЛАР ҮЧҮН
 • Оштогу бизнестердин каталогу: аталышы же дареги боюнча издөө, популярдуу категориялар, жакынкы филиалдар жана карта.
 • Бизнестин баракчасы: филиалдар, баасы (сом менен) жана узактыгы жазылган кызматтар, команда, учурдагы акциялар, Instagram, 2ГИС жана карталарга шилтемелер.
 • Бир нече кадам менен жазылуу: филиал, бир же бир нече кызмат, чебер же «Ар кандай кызматкер», күн жана бош убакыт.
 • Катталбай деле жазылса болот — атыңыз жана телефонуңуз жетиштүү. Аккаунтка кирип жазылсаңыз, бардык жазылуулар жана визиттердин тарыхы жеке кабинетте болот.
-• Визит башталганга чейин жазылууну колдонмонун ичинде эле жокко чыгарсаңыз, ал эми ырасталганын жылдырсаңыз болот (акция же пакет менен жазылууну салон жылдырат).
-• Бир басуу менен кайра жазылуу, салонго чалуу, WhatsApp аркылуу жазуу, картадан жол табуу.
+• Визит башталганга чейин жазылууну колдонмонун ичинде эле жокко чыгарсаңыз, ал эми ырасталганын жылдырсаңыз болот (акция же пакет менен жазылууну тейлөө жайы жылдырат).
+• Бир басуу менен кайра жазылуу, чалуу, WhatsApp аркылуу жазуу, картадан жол табуу.
 • Визит тууралуу ырастоо жана эскертүү — Telegram аркылуу, аны профилде туташтырсаңыз.
 • Визиттен кийин баа жана пикир калтыруу. Визит пакеттериңиз: канча визит калганы жана качанга чейин жарактуу экени.
 • Сыр сөзсүз кирүү. Колдонмо орус, кыргыз жана англис тилдеринде.
@@ -220,7 +222,7 @@ Kezek — Ош шаарындагы сулуулук салондоруна, б�
 
 Kezek сайтта да иштейт: kezek.vercel.app
 ```
-Count: 2701 / 4000
+Count: 2712 / 4000
 
 The notifications bullet above is the no-push version. Push alternative (do not publish until push
 is verified on a device):
@@ -234,13 +236,13 @@ What's new:
 
 ```text
 Kezek'тин Google Play'деги биринчи версиясы.
-• Оштогу салондор жана студиялар каталогу, карта жана жакындан издөө.
+• Оштогу бизнестердин каталогу, карта жана жакындан издөө.
 • Чеберге онлайн жазылуу, жазылууну жылдыруу жана жокко чыгаруу.
 • Кызматкердин кабинети: жазылуулар, график, смена жана статистика.
 • Бизнес кабинети: календарь, кызматкерлер, кызматтар, акциялар жана аналитика.
 • Орус, кыргыз жана англис тилдери.
 ```
-Count: 363 / 500
+Count: 352 / 500
 
 ### App Store (ky, if a Kyrgyz localization becomes available)
 
@@ -261,11 +263,11 @@ Count: 24 / 30
 Promotional text:
 
 ```text
-Оштогу салондор, барбершоптор жана студиялар бир колдонмодо: баасы менен кызматтар, чеберлердин бош убактысы жана бир нече басуу менен жазылуу.
+Чач кыркуу, маникюр, массаж жана башка кызматтар бир колдонмодо: баасы менен кызматтар, чеберлердин бош убактысы жана бир нече басуу менен жазылуу.
 ```
-Count: 143 / 170
+Count: 147 / 170
 
-Description: the [full description above](#google-play-ky-kg) (2701 / 4000).
+Description: the [full description above](#google-play-ky-kg) (2712 / 4000).
 
 Keywords (no words from the name «Kezek», «Оштогу», «салондорго», «кезек»):
 
@@ -277,9 +279,9 @@ Count: 93 / 100, 12 keywords, 175 UTF-8 bytes
 What's New (from the second version):
 
 ```text
-Kezek'тин App Store'догу биринчи версиясы: Оштогу салондор каталогу, онлайн жазылуу, жазылууну жылдыруу жана жокко чыгаруу, кызматкердин кабинети жана бизнес кабинети. Орус, кыргыз жана англис тилдери.
+Kezek'тин App Store'догу биринчи версиясы: Оштогу бизнестердин каталогу, онлайн жазылуу, жазылууну жылдыруу жана жокко чыгаруу, кызматкердин кабинети жана бизнес кабинети. Орус, кыргыз жана англис тилдери.
 ```
-Count: 201 / 4000
+Count: 205 / 4000
 
 ---
 
@@ -297,22 +299,22 @@ Count: 24 / 30
 Short description:
 
 ```text
-Book salons and masters in Osh without calls: services, prices and free times
+Book services and masters in Osh without calls: services, prices and free times
 ```
-Count: 77 / 80
+Count: 79 / 80
 
 Full description (also the App Store description):
 
 ```text
-Kezek is online booking for beauty salons, barbershops and studios in Osh. Pick a service, a master and a free time — no calls, no back-and-forth messages.
+Kezek is online booking for services in Osh: haircuts, nails, massage, skin care and more. Pick a service, a master and a free time — no calls, no back-and-forth messages.
 
 FOR CLIENTS
 • A catalogue of businesses in Osh: search by name or address, popular categories, nearby branches and a map.
 • Business pages: branches, services with prices in som and durations, the team, current promotions, links to Instagram, 2GIS and maps.
 • Book in a few steps: branch, one or several services, a master or «Any master», date and a free time.
 • Book without registering — a name and a phone number are enough. Book while signed in and every booking and past visit stays in My account.
-• Cancel a booking in the app before the visit starts, or reschedule a confirmed one (a booking with a promotion or package is rescheduled by the salon).
-• Book again in one tap, call the salon, message it on WhatsApp, get directions on the map.
+• Cancel a booking in the app before the visit starts, or reschedule a confirmed one (a booking with a promotion or package is rescheduled by the business).
+• Book again in one tap, call, message on WhatsApp, get directions on the map.
 • Booking confirmations and reminders in Telegram once you connect it in your profile.
 • Rate your visit and leave a review. See your visit packages: visits left and the expiry date.
 • Passwordless sign-in. The app speaks Russian, Kyrgyz and English.
@@ -337,7 +339,7 @@ FOR OWNERS AND MANAGERS
 
 Kezek also works on the web: kezek.vercel.app
 ```
-Count: 2460 / 4000
+Count: 2466 / 4000
 
 The notifications bullet above is the no-push version. Push alternative (do not publish until push
 is verified on a device):
@@ -351,13 +353,13 @@ What's new:
 
 ```text
 The first version of Kezek on Google Play.
-• A catalogue of salons and studios in Osh, a map and nearby search.
+• A catalogue of businesses in Osh, a map and nearby search.
 • Online booking with a master, rescheduling and cancelling.
 • Staff workspace: bookings, schedule, shift and statistics.
 • Business dashboard: calendar, staff, services, promotions and analytics.
 • Russian, Kyrgyz and English.
 ```
-Count: 339 / 500
+Count: 331 / 500
 
 ### App Store (en-US)
 
@@ -378,11 +380,11 @@ Count: 27 / 30
 Promotional text:
 
 ```text
-Salons, barbershops and studios in Osh in one app: services with prices, masters' free times and booking in a few taps. Reschedule or cancel right here too.
+Haircuts, nails, massage and more in Osh in one app: services with prices, masters' free times and booking in a few taps. Reschedule or cancel right here too.
 ```
-Count: 156 / 170
+Count: 158 / 170
 
-Description: the [full description above](#google-play-en-us) (2460 / 4000).
+Description: the [full description above](#google-play-en-us) (2466 / 4000).
 
 Keywords (no words from the name «Kezek», «Osh», «salon», «booking»):
 
@@ -394,9 +396,9 @@ Count: 96 / 100, 12 keywords, 96 UTF-8 bytes
 What's New (from the second version):
 
 ```text
-The first version of Kezek on the App Store: a catalogue of salons in Osh, online booking, rescheduling and cancelling, Staff workspace and Business dashboard. Russian, Kyrgyz and English.
+The first version of Kezek on the App Store: a catalogue of businesses in Osh, online booking, rescheduling and cancelling, Staff workspace and Business dashboard. Russian, Kyrgyz and English.
 ```
-Count: 188 / 4000
+Count: 192 / 4000
 
 ---
 
@@ -435,7 +437,7 @@ General rules for all shots:
 
 | # | Screen (file) | State and data to show | Caption ru | Caption ky | Caption en |
 | --- | --- | --- | --- | --- | --- |
-| C1 | Home (`screens/HomeScreen.tsx`) | Hero «Найдите свой сервис», category chips, list with «Тестовый бизнес 1» and «2», signed in so «Ближайшие записи» shows one confirmed booking | Салоны Оша в одном приложении | Оштогу салондор бир колдонмодо | Osh salons in one app |
+| C1 | Home (`screens/HomeScreen.tsx`) | Hero «Найдите свой сервис», category chips, list with «Тестовый бизнес 1» and «2», signed in so «Ближайшие записи» shows one confirmed booking | Услуги Оша в одном приложении | Оштогу кызматтар бир колдонмодо | Osh services in one app |
 | C2 | Business page (`screens/business/BusinessScreen.tsx`) | «Тестовый бизнес 1»: services with prices in сом and minutes, team, one active promotion | Услуги, цены и мастера — заранее | Кызматтар, баалар жана чеберлер — алдын ала | Services, prices and masters up front |
 | C3 | Booking, time step (`screens/booking/BookingStep5Time.tsx`) | A Monday with several free slots (Тестовый бизнес 2 branch is open on Mondays), one slot selected | Свободное время сразу видно | Бош убакыт дароо көрүнөт | See free times at a glance |
 | C4 | Booking, confirmation (`screens/booking/BookingStep6Confirm.tsx`) | Branch, service, master, «27 нояб. • 19:00», price in сом, button «Подтвердить» | Проверьте и запишитесь | Текшерип, жазылыңыз | Check and book |
@@ -457,7 +459,7 @@ General rules for all shots:
 | # | Screen (file) | State and data to show | Caption ru | Caption ky | Caption en |
 | --- | --- | --- | --- | --- | --- |
 | O1 | Overview (`screens/manage/overview/ManageOverviewScreen.tsx`) | «Тестовый бизнес 1», quick actions, «Рейтинг бизнеса в Kezek» card | Кабинет бизнеса в телефоне | Бизнес кабинети телефонуңузда | Your Business dashboard in your pocket |
-| O2 | Bookings, day calendar (`screens/manage/bookings/BookingsCalendarTab.tsx`) | One day, 2–3 masters, bookings in different statuses | День салона по мастерам | Салондун күнү чеберлер боюнча | The salon's day by master |
+| O2 | Bookings, day calendar (`screens/manage/bookings/BookingsCalendarTab.tsx`) | One day, 2–3 masters, bookings in different statuses | День по мастерам | Күн чеберлер боюнча | The day by master |
 | O3 | Quick desk (`screens/manage/bookings/QuickDeskTab.tsx`) | Walk-in form filled with a made-up client, service and time | Быстрая запись на стойке | Стойкада тез жазуу | Quick booking at the front desk |
 | O4 | Staff schedule (`screens/manageStaff/ManageStaffScheduleScreen.tsx`) | A week with hours, one absence | Графики и отсутствия сотрудников | Кызматкерлердин графиги жана жок болгон күндөрү | Staff schedules and absences |
 | O5 | Analytics (`screens/manage/analytics/ManageAnalyticsScreen.tsx`) | «30 дней», KPI cards and «Загрузка по часам» filled from test bookings (needs calculated statistics) | Записи, выручка и часы пик | Жазылуулар, киреше жана эң жүктүү сааттар | Bookings, revenue and peak hours |
@@ -498,7 +500,7 @@ before publishing; the rest were confirmed in code and need only a look in the r
 | 24 | Visit packages: create and issue to clients | `src/screens/manage/visitPackages/*`, `SellPackageModal.tsx`, `ops.packages.*` | The UI says «Продать пакет»; the copy says «оформляйте» to avoid implying payment in the app |
 | 25 | Ratings of business, branches and staff; client reviews visible to the owner | `ops.home.rating.title`, `src/screens/manage/catalog/BranchRatingCard.tsx`, `manageStaff.staff.rating.title`, `manageStaff.staff.detail.sections.reviews.title`, `docs/RATINGS_HOW_IT_WORKS.md` | — |
 | 26 | Connect a business by application, linked to the account after review | `src/screens/apply/BusinessApplyScreen.tsx`, `parity.apply.page.*` | Review is done by Kezek staff on the web |
-| 27 | **gate** «Салоны, барбершопы и студии Оша» in the catalogue | Prod is test-scale; test businesses are public (memory, launch blockers) | The listing describes the service; at launch the catalogue should contain real Osh businesses and hide «Тестовый бизнес» |
+| 27 | **gate** «Каталог бизнесов Оша» | Prod is test-scale; test businesses are public (memory, launch blockers) | The listing describes the service; at launch the catalogue should contain real Osh businesses and hide «Тестовый бизнес» |
 | 28 | Website kezek.vercel.app | `app.json` (intent filters), `docs/DOMAIN_LOSS_RUNBOOK.md` | Replace in all texts when a new domain is bought |
 | 29 | No payment in the app | Owner decision in `.claude/skills/kezek-engineering/SKILL.md` | The copy never mentions payment. Note: the client booking details still show «Оплачено пакетом» (`cabinet.details.paidWithPackage`) — avoid that screen state in screenshots |
 | 30 | English screen names «Business dashboard», «Staff workspace», «My account» | `parity.en.ts` (`parity.workspaces.*`), `staff.en.ts`, `nav.en.ts` | The English tab labels in the app are «Business» and «Work», and the staff header `nav.staff` is «Workspace»; the copy follows the owner's terms |
@@ -529,10 +531,10 @@ before publishing; the rest were confirmed in code and need only a look in the r
 
 **Исправлено в этом файле:**
 - Пункт об уведомлениях в ru/ky/en заменён на вариант без push («в Telegram, если подключить его в профиле»); вариант с push оставлен закомментированной альтернативой рядом с каждым описанием.
-- Пункт «перенести или отменить» был шире правил: теперь «отменить до начала визита, а подтверждённую — перенести; запись с акцией или пакетом переносит салон» (ru/ky/en).
+- Пункт «перенести или отменить» был шире правил: теперь «отменить до начала визита, а подтверждённую — перенести; запись с акцией или пакетом переносит заведение» (ru/ky/en).
 - Пункт о записи без регистрации обещал, что после входа «все записи сохранятся»: гостевая запись к аккаунту не привязывается, теперь «записывайтесь после входа».
 - Кадр C5: запись без акции и пакета, иначе нет кнопки «Перенести запись» и видна строка «Оплачено пакетом» (`cabinet.details.paidWithPackage`, она остаётся в приложении — избегать в кадрах).
-- Пересчитаны длины полных описаний: ru 2438, ky 2701, en 2460 из 4000; строки push-варианта 74/75/74. Остальные поля не менялись и в лимитах.
+- Пересчитаны длины полных описаний: ru 2438, ky 2701, en 2460 из 4000 (15.12.2026, после замены слова «салон»: 2443, 2712, 2466); строки push-варианта 74/75/74. Остальные поля не менялись и в лимитах.
 
 **Остаётся гейтом (зависит от владельца):**
 - `BOOKING_NOTIFICATION_WORKER_ENABLED=true` в Vercel (OWNER_ACTIONS №17): без него не уходят ни Telegram, ни push — тогда и строку о напоминаниях публиковать нельзя.

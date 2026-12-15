@@ -391,7 +391,7 @@ describe('«Время»', () => {
         expect(await screen.findByText('Покажем всё свободное время')).toBeTruthy();
     });
 
-    test('nothing in two weeks with «Любой мастер»: «Позвонить в салон» calls the branch phone (W4 parity)', async () => {
+    test('nothing in two weeks with «Любой мастер»: «Позвонить» calls the branch phone (W4 parity)', async () => {
         const openURL = jest.spyOn(Linking, 'openURL').mockResolvedValue(undefined as never);
         mockPageData.mockImplementation((slug) => ({
             data: slug === 'low-fade' ? {
@@ -405,7 +405,7 @@ describe('«Время»', () => {
         renderTime({ date: DAYS[0] });
         expect(await screen.findByText('На 2 недели вперёд мест нет')).toBeTruthy();
         expect(screen.queryByTestId('booking-other-master')).toBeNull();
-        fireEvent.press(await screen.findByText('Позвонить в салон'));
+        fireEvent.press(await screen.findByText('Позвонить'));
         expect(openURL).toHaveBeenCalledWith('tel:+996777123456');
         openURL.mockRestore();
         mockPageData.mockImplementation(() => ({ data: undefined }));
@@ -428,8 +428,8 @@ describe('«Время»', () => {
         expect(salonCallHref({ contact_phone: null, phones: ['0700 12'] }, undefined)).toBe('tel:070012');
         expect(salonCallHref({ contact_phone: '', phones: [] }, null)).toBeNull();
         expect(salonCallHref(null, null)).toBeNull();
-        expect(createTranslate('ky')('booking.time.callSalon')).toBe('Салонго чалуу');
-        expect(createTranslate('en')('booking.time.callSalon')).toBe('Call the salon');
+        expect(createTranslate('ky')('booking.time.callSalon')).toBe('Чалуу');
+        expect(createTranslate('en')('booking.time.callSalon')).toBe('Call');
     });
 });
 

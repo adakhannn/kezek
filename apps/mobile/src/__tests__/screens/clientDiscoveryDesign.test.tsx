@@ -54,10 +54,10 @@ const row = (patch: Partial<SalonRowModel> = {}): SalonRowModel => ({
 beforeEach(() => mockNavigate.mockClear());
 
 describe('salon row', () => {
-    test('monogram thumb, name, «Новый салон», the short address, no phone, no categories and no button', () => {
+    test('monogram thumb, name, «Новое», the short address, no phone, no categories and no button', () => {
         render(<SalonRow row={row()} onOpen={jest.fn()} />);
         expect(screen.getByText('Тестовый бизнес 2')).toBeTruthy();
-        expect(screen.getByText(/Новый салон · улица Алымбека датки, 212/)).toBeTruthy();
+        expect(screen.getByText(/Новое · улица Алымбека датки, 212/)).toBeTruthy();
         expect(screen.queryByText(/500 574 029/)).toBeNull();
         expect(screen.queryByText('Записаться')).toBeNull();
         expect(screen.getByText('Т', { includeHiddenElements: true })).toBeTruthy();
@@ -66,7 +66,7 @@ describe('salon row', () => {
     test('a rated salon shows «★ 4.8» in the meta line', () => {
         render(<SalonRow row={row({ business: { ...salon, review_avg: 4.8, review_count: 23 } })} onOpen={jest.fn()} />);
         expect(screen.getByText('★ 4.8')).toBeTruthy();
-        expect(screen.queryByText(/Новый салон/)).toBeNull();
+        expect(screen.queryByText(/Новое/)).toBeNull();
     });
 
     test('the whole row is one link to the salon', () => {
@@ -135,10 +135,10 @@ describe('salon list states', () => {
         expect(onClear).toHaveBeenCalled();
     });
 
-    test('nothing for a tile: «Пока нет салонов с этой услугой» with «Показать все салоны»', () => {
+    test('nothing for a tile: «Пока никто не предлагает эту услугу» with «Показать все»', () => {
         const onClear = jest.fn();
         render(<SalonListState {...base} specialty="nails" onClearSpecialty={onClear} />);
-        fireEvent.press(screen.getByText('Показать все салоны'));
+        fireEvent.press(screen.getByText('Показать все'));
         expect(onClear).toHaveBeenCalled();
     });
 });

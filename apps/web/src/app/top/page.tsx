@@ -155,7 +155,7 @@ export default async function TopMastersPage({ searchParams }: { searchParams: P
                 </section>
             )}
 
-            <p className="kz-type-caption text-[var(--text-muted)]">{t('ratings.top.howItWorks', 'Как считается рейтинг.')}</p>
+            <p className="kz-type-caption text-[var(--text-muted)]">{t('ratings.top.howItWorks', 'Как считается: средняя оценка отзывов за период с поправкой на их число. От одного клиента засчитывается один отзыв мастеру за месяц, отзывы коллег мастера не учитываются. Итоги подводятся 1-го числа и больше не меняются.')}</p>
             <FavoritesRoot />
         </div>
     );

@@ -155,7 +155,7 @@ export function AllStaffFinanceStatsTotals({
                 </div>
                 {(totalStats.totalTopup ?? 0) > 0 && (
                     <div className="text-xs text-emerald-100 mt-1">
-                        {t('finance.topup.owner', 'Доплата до минимума (из кассы салона)')}: {formatMoney(totalStats.totalTopup, locale, t)}
+                        {t('finance.topup.owner', 'Доплата до минимума (из кассы бизнеса)')}: {formatMoney(totalStats.totalTopup, locale, t)}
                     </div>
                 )}
                 {(totalStats.totalTips ?? 0) > 0 && (
@@ -172,7 +172,7 @@ export function AllStaffFinanceStatsTotals({
                 <div className="text-xl sm:text-2xl font-bold">{formatMoney(totalStats.totalSalon, locale, t)}</div>
                 <div className="text-xs text-blue-100 mt-1">
                     {totalStats.totalSalon < 0
-                        ? t('finance.salonNegativeHint', 'Минус: доплату до минимума или скидку по акции салон оплатил из своей кассы.')
+                        ? t('finance.salonNegativeHint', 'Минус: доплату до минимума или скидку по акции бизнес оплатил из своей кассы.')
                         : shareOfTurnover(totalStats.totalSalon) + ' ' + t('finance.share.split', 'от оборота')}
                 </div>
             </div>

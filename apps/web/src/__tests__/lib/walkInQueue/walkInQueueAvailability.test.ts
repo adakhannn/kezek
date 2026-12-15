@@ -76,7 +76,7 @@ test('GET /api/queue/availability: validation, 404, success without an account',
     jest.mocked(getServiceClient).mockReturnValue(admin({ businesses: { data: null, error: null } }).client);
     const missing = await runQueueAvailabilityHttp(new Request(`http://x/api/queue/availability?biz_id=${BIZ}`));
     expect(missing.status).toBe(404);
-    expect((await missing.json()).message).toBe('Салон не найден');
+    expect((await missing.json()).message).toBe('Заведение не найдено');
     jest.mocked(getServiceClient).mockReturnValue(admin({ businesses: business({ walk_in_queue_mode: 'off' }) }).client);
     const off = await runQueueAvailabilityHttp(new Request(`http://x/api/queue/availability?biz_id=${BIZ}`));
     expect(off.status).toBe(200);

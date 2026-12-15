@@ -99,7 +99,7 @@ describe('booking details (§4.5)', () => {
         expect(within(quick).getByText('Позвонить')).toBeTruthy();
         expect(within(quick).getByText('WhatsApp')).toBeTruthy();
 
-        fireEvent.press(screen.getByLabelText('Позвонить в салон'));
+        fireEvent.press(screen.getByLabelText('Позвонить'));
         await waitFor(() => expect(openURL).toHaveBeenCalledWith('tel:+996555000111'));
         fireEvent.press(screen.getByLabelText('Написать в WhatsApp'));
         await waitFor(() => expect(openURL).toHaveBeenCalledWith('https://wa.me/996555000111'));
@@ -119,7 +119,7 @@ describe('booking details (§4.5)', () => {
         expect(within(track).getByText('Выполнено')).toBeTruthy();
         expect(screen.queryByText('Создано')).toBeNull();
 
-        expect(screen.getByLabelText('Салон: Салон Ала-Тоо')).toBeTruthy();
+        expect(screen.getByLabelText('Где: Салон Ала-Тоо')).toBeTruthy();
         expect(screen.getByLabelText('Мастер: Айбек Асанов')).toBeTruthy();
         expect(screen.getByText('АА', { includeHiddenElements: true })).toBeTruthy();
         const branch = screen.getByTestId('booking-details-branch');
@@ -156,7 +156,7 @@ describe('booking details (§4.5)', () => {
         fireEvent.press(screen.getByTestId('booking-details-cancel'));
         await waitFor(() => expect(mockConfirm).toHaveBeenCalledWith({
             title: 'Отменить запись?',
-            message: 'Салон получит уведомление.',
+            message: 'Заведение получит уведомление.',
             confirmLabel: 'Отменить запись',
             cancelLabel: 'Не отменять',
             variant: 'danger',
@@ -255,12 +255,12 @@ describe('«Мои записи» (§4.6)', () => {
         expect(mockNavigate).toHaveBeenCalledWith('Booking', expect.objectContaining({ slug: 'low-fade', rebook: '1' }));
     });
 
-    test('empty: «Записей пока нет» with «Выбрать салон» to Home', async () => {
+    test('empty: «Записей пока нет» with «Открыть каталог» to Home', async () => {
         bookings([]);
         withClient(<CabinetScreen />);
 
         expect(await screen.findByText('Записей пока нет', {}, { timeout: 5000 })).toBeTruthy();
-        fireEvent.press(screen.getByText('Выбрать салон'));
+        fireEvent.press(screen.getByText('Открыть каталог'));
         expect(mockNavigate).toHaveBeenCalledWith('Main', { screen: 'Home' });
         // The business entry points moved to Profile.
         expect(screen.queryByText('Подключить бизнес')).toBeNull();

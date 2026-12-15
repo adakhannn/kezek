@@ -52,7 +52,7 @@ describe('the link', () => {
     test('a salon without online booking: no button', async () => {
         routedFetch({ [VIEW]: ok(openView({ rebook: null })) });
         render(<ReturnReminderClient token={RR_TOKEN} />);
-        expect(await screen.findByText('Салон сейчас не принимает онлайн-записи')).toBeTruthy();
+        expect(await screen.findByText('Сейчас сюда нельзя записаться онлайн')).toBeTruthy();
         expect(screen.queryByTestId('return-reminder-book')).toBeNull();
     });
 
@@ -101,7 +101,7 @@ describe('«Больше не напоминать»', () => {
     test('already opted out of everything: says so, no buttons', async () => {
         routedFetch({ [VIEW]: ok(openView({ optedOut: 'all' })) });
         render(<ReturnReminderClient token={RR_TOKEN} />);
-        expect(await screen.findByText('Напоминания выключены для всех салонов')).toBeTruthy();
+        expect(await screen.findByText('Напоминания выключены для всех заведений')).toBeTruthy();
         expect(screen.queryByTestId('return-reminder-stop-all')).toBeNull();
     });
 

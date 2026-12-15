@@ -287,7 +287,7 @@ describe('branch promotions (fix pack R1, R2, R10, P10, P11)', () => {
         expect(promotionParamsText({ ...base, promotion_type: 'free_after_n_visits', params: { visit_count: 7 } }, ru))
             .toBe('Каждый 7-й визит в этом филиале — бесплатно');
         expect(promotionParamsText({ ...base, promotion_type: 'first_visit_discount', params: { discount_percent: 20 } }, en))
-            .toBe('20% off your first visit to the salon');
+            .toBe('20% off your first visit');
         expect(promotionParamsText({ ...base, promotion_type: 'birthday_discount', params: { discount_percent: 20 } }, ru))
             .toBe('Этот тип акции пока недоступен');
     });

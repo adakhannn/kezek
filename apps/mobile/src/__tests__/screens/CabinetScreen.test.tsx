@@ -147,7 +147,7 @@ describe('CabinetScreen', () => {
         renderWithProviders(<CabinetScreen />);
 
         expect(await screen.findByText('Записей пока нет')).toBeTruthy();
-        expect(await screen.findByText('Выберите салон — ближайший визит появится здесь.')).toBeTruthy();
+        expect(await screen.findByText('Выберите услугу и время — ближайший визит появится здесь.')).toBeTruthy();
     });
 
     test('renders bookings from API envelope', async () => {

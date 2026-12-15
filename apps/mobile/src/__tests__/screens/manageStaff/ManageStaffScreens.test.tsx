@@ -206,7 +206,7 @@ describe('ManageStaffFinanceScreen (/dashboard/staff/[id]/finance)', () => {
             message: 'Закрыть смену? Клиентов: 2 · Оборот 800 сом · Мастеру 480 сом. После закрытия добавить клиентов нельзя.',
         })));
         expect(screen.getByText('Мастеру за смену')).toBeTruthy();
-        expect(screen.getByText('Салону за смену')).toBeTruthy();
+        expect(screen.getByText('Бизнесу за смену')).toBeTruthy();
     });
 
     test('a saved booking row is edited (payment, tip) but neither removed nor relinked; its discount is shown', async () => {
@@ -240,7 +240,7 @@ describe('ManageStaffFinanceScreen (/dashboard/staff/[id]/finance)', () => {
         renderWithClient(<ManageStaffFinanceScreen />);
         fireEvent.press(await screen.findByText('Клиенты (2)', {}, { timeout: 5000 }));
 
-        expect(screen.getByText(/Скидка по акции: 100 сом — оплачивает салон/)).toBeTruthy();
+        expect(screen.getByText(/Скидка по акции: 100 сом — оплачивает бизнес/)).toBeTruthy();
         // Only the walk-in row can be removed.
         expect(screen.getAllByText('Удалить')).toHaveLength(1);
 

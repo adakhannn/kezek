@@ -99,7 +99,7 @@ describe('the cabinet block', () => {
         expect(screen.getAllByText('Стрижка + Борода')).toHaveLength(3);
         expect(screen.getByText('Айгуль • Юг')).toBeTruthy();
         expect(screen.getByText('Мастер больше не принимает онлайн — выберите другого')).toBeTruthy();
-        expect(screen.getByText('Этой услуги больше нет — посмотрите другие на странице салона')).toBeTruthy();
+        expect(screen.getByText('Этой услуги больше нет — посмотрите другие на странице заведения')).toBeTruthy();
 
         fireEvent.press(screen.getByTestId('rebook-open-b-1'));
         expect(mockNavigate).toHaveBeenLastCalledWith('Booking', {

@@ -133,7 +133,7 @@ export default function LaunchClient() {
                         <Kpi
                             label={t('admin.launch.kpi.bookings', 'Создано записей')}
                             value={data.bookings.created}
-                            hint={fill(t('admin.launch.kpi.bookingsHint', 'онлайн {online} · в салоне {staff}'), {
+                            hint={fill(t('admin.launch.kpi.bookingsHint', 'онлайн {online} · на месте {staff}'), {
                                 online: data.bookings.online,
                                 staff: data.bookings.staffMade,
                             })}
@@ -225,7 +225,7 @@ export default function LaunchClient() {
                                         <th scope="col" className="py-2 pr-3 text-right font-medium">{t('admin.launch.byDay.clients', 'Клиенты')}</th>
                                         <th scope="col" className="py-2 pr-3 text-right font-medium">{t('admin.launch.byDay.bookings', 'Записи')}</th>
                                         <th scope="col" className="py-2 pr-3 text-right font-medium">{t('admin.launch.byDay.online', 'Онлайн')}</th>
-                                        <th scope="col" className="py-2 pr-3 text-right font-medium">{t('admin.launch.byDay.staff', 'В салоне')}</th>
+                                        <th scope="col" className="py-2 pr-3 text-right font-medium">{t('admin.launch.byDay.staff', 'На месте')}</th>
                                         <th scope="col" className="py-2 pr-3 text-right font-medium">{t('admin.launch.byDay.done', 'Визиты')}</th>
                                         <th scope="col" className="py-2 text-right font-medium">{t('admin.launch.byDay.noShow', 'Не пришли')}</th>
                                     </tr>

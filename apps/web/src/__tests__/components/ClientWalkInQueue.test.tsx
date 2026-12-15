@@ -154,7 +154,7 @@ describe('join form', () => {
         await openForm();
         expect(screen.getByText(clientQueueRu['queue.client.location.explain'])).toBeTruthy();
         fireEvent.click(screen.getByTestId('walk-in-queue-join'));
-        expect(await screen.findByText(/до филиала 1200 м, нужно не дальше 500 м\. Попросите администратора/)).toBeTruthy();
+        expect(await screen.findByText(/только рядом с филиалом: до него 1200 м, нужно не дальше 500 м\. Попросите администратора/)).toBeTruthy();
         const body = JSON.parse(fetchMock.mock.calls.find(([url]) => url === '/api/queue/join')[1].body);
         expect(body).toEqual({ branch_id: BRANCH, staff_id: null, service_ids: [CUT], lat: 40.51, lon: 72.8, accuracy_m: 25 });
     });

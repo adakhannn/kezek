@@ -2,7 +2,7 @@ import type { promotionRu } from './promotion.ru';
 
 export const promotionEn: Record<keyof typeof promotionRu, string> = {
     'promotion.condition.freeAfterN': 'Every visit number {n} at this branch is free',
-    'promotion.condition.firstVisit': '{percent}% off your first visit to the salon',
+    'promotion.condition.firstVisit': '{percent}% off your first visit',
     'promotion.confirm.title': 'Branch promotions',
     'promotion.confirm.note': 'The discount is applied when the visit is paid, if the conditions are met. One promotion per visit, for clients with an account only. A prepaid visit package, or a card discount that is larger, is used instead of the promotion.',
     'promotion.confirm.guest': 'Sign in to get the promotion discount',

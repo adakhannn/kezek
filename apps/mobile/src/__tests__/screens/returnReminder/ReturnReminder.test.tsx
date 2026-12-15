@@ -139,7 +139,7 @@ describe('the reminder page', () => {
         mockRoutes(() => ({ ok: true, data: answers[2] }));
         renderWith(<ReturnReminderScreen />);
         expect(await screen.findByText('Прошло 4 недели после визита к мастеру Азамат в Barber X. Записаться снова?')).toBeTruthy();
-        expect(screen.getByText('Салон сейчас не принимает онлайн-записи')).toBeTruthy();
+        expect(screen.getByText('Сейчас сюда нельзя записаться онлайн')).toBeTruthy();
         expect(screen.queryByTestId('return-reminder-book')).toBeNull();
     });
 
@@ -162,7 +162,7 @@ describe('the reminder page', () => {
     test('already opted out of everything: says so, nothing to press; ?stop=1 opens the choice at once', async () => {
         mockRoutes(() => ({ ok: true, data: { ...OPEN, optedOut: 'all' } }));
         const view = renderWith(<ReturnReminderScreen />);
-        expect(await screen.findByText('Напоминания выключены для всех салонов')).toBeTruthy();
+        expect(await screen.findByText('Напоминания выключены для всех заведений')).toBeTruthy();
         expect(screen.queryByTestId('return-reminder-stop')).toBeNull();
         view.unmount();
 

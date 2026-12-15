@@ -46,7 +46,7 @@ export const reportsEn: Record<keyof typeof reportsRu, string> = {
     'reports.bookings.notClosedHint': 'The visit is over but its outcome was not marked — check it in «Bookings».',
     'reports.bookings.noShowRate': 'No-show rate',
     'reports.bookings.online': 'Online',
-    'reports.bookings.staffMade': 'By the salon',
+    'reports.bookings.staffMade': 'By staff',
     'reports.bookings.sourceUnknown': 'Source unknown for older bookings: {count}',
     'reports.bookings.chart': 'Bookings by day',
     'reports.bookings.empty': 'No bookings in this period.',

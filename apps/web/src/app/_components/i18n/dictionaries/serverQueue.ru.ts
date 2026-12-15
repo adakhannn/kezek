@@ -2,7 +2,7 @@
 // service returns in an API response, or a pattern of it with {placeholders}; ky and en translate it. Not part of
 // the client bundle: only src/lib/serverMessages.ts and the queue services import these.
 export const serverQueueRu = {
-    'server.queue.disabled': 'Очередь в этом салоне сейчас не работает',
+    'server.queue.disabled': 'Очередь здесь сейчас не работает',
     'server.queue.full': 'К этому мастеру уже много ожидающих. Запишитесь на время.',
     'server.queue.noTimeToday': 'Сегодня у мастера нет свободного времени. Запишитесь на другой день.',
     'server.queue.waitTooLong': 'Ждать придётся слишком долго. Запишитесь на найденное время.',
@@ -16,7 +16,7 @@ export const serverQueueRu = {
     'server.queue.dailyLimit': 'Сегодня вы уже трижды вставали в очередь',
     'server.queue.locationRequired': 'Разрешите доступ к геопозиции, чтобы встать в очередь',
     'server.queue.locationImprecise': 'Геопозиция определена слишком неточно. Попробуйте ещё раз у окна или на улице.',
-    'server.queue.tooFar': 'Встать в очередь можно только рядом с салоном: до филиала {distance} м, нужно не дальше {radius} м',
+    'server.queue.tooFar': 'Встать в очередь можно только рядом с филиалом: до него {distance} м, нужно не дальше {radius} м',
     'server.queue.requestConflict': 'Этот запрос уже использован для другого места в очереди. Обновите экран и повторите.',
     'server.queue.invalidTransition': 'Место в очереди уже изменилось. Обновите экран.',
     'server.queue.queueEmpty': 'В очереди к мастеру никого нет',
@@ -25,7 +25,7 @@ export const serverQueueRu = {
     'server.queue.invalidRequest': 'Проверьте данные для очереди',
     'server.queue.notFound': 'Место в очереди не найдено',
     'server.queue.branchNotFound': 'Филиал не найден или не работает',
-    'server.queue.businessNotFound': 'Салон не найден',
+    'server.queue.businessNotFound': 'Заведение не найдено',
     'server.queue.forbidden': 'Нет доступа к очереди этого мастера',
     'server.queue.busy': 'Очередь сейчас занята. Повторите через несколько секунд.',
     'server.queue.failed': 'Не удалось выполнить действие с очередью',

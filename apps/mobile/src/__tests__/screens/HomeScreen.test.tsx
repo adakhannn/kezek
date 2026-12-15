@@ -165,7 +165,7 @@ describe('HomeScreen', () => {
         expect(screen.getByTestId('home-salon-biz-1-thumb-monogram', { includeHiddenElements: true })).toBeTruthy();
     });
 
-    test('a salon cover from the list payload (cover_url, «Обложка салона») fills the row thumb', async () => {
+    test('a salon cover from the list payload (cover_url, «Обложка страницы») fills the row thumb', async () => {
         mockedApiRequest.mockImplementation(async (endpoint: string) => (endpoint.startsWith('/mobile/businesses')
             ? [{ id: 'biz-1', name: 'Test Salon', slug: 'test-salon', address: null, phones: null, categories: null, rating_score: null, cover_url: 'https://cdn.test/cover.jpg' }]
             : []));
@@ -179,12 +179,12 @@ describe('HomeScreen', () => {
 
         expect(await screen.findByText('Рядом со мной')).toBeTruthy();
         expect(screen.getByTestId('home-top-masters')).toBeTruthy();
-        expect(screen.getByText('Вы владелец салона?')).toBeTruthy();
+        expect(screen.getByText('У вас свой бизнес?')).toBeTruthy();
         expect(screen.getByTestId('home-search-dock')).toBeTruthy();
-        expect(screen.getByLabelText('Салоны на карте')).toBeTruthy();
+        expect(screen.getByLabelText('Заведения на карте')).toBeTruthy();
         // The question replaces the old hero line; no B2B card and no «CRM» tagline.
         expect(screen.getByText('Что сделаем?')).toBeTruthy();
-        expect(screen.queryByText('Запишитесь в салон')).toBeNull();
+        expect(screen.queryByText('Запишитесь онлайн')).toBeNull();
         expect(screen.queryByText('Найдите свой сервис')).toBeNull();
     });
 
@@ -294,7 +294,7 @@ describe('HomeScreen', () => {
         fireEvent.press(await screen.findByText('Рядом со мной'));
 
         expect(await screen.findByText(
-            'Доступ к геолокации не разрешён. Можно попробовать ещё раз или выбрать бизнес из списка ниже.',
+            'Доступ к геолокации не разрешён. Можно попробовать ещё раз или выбрать заведение из списка ниже.',
         )).toBeTruthy();
     });
 

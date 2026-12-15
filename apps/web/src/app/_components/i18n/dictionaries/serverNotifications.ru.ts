@@ -129,7 +129,7 @@ export const serverNotificationsRu = {
     'server.notifications.queueCalledBody': 'Мастер {master} готов, подходите. {business}',
     'server.notifications.queueClosedTitle': 'Место в очереди закрыто',
     'server.notifications.queueClosedNoShow': 'Вас позвали, но вы не подошли. Место в очереди к мастеру {master} закрыто.',
-    'server.notifications.queueClosedRemoved': 'Салон {business} убрал вас из очереди к мастеру {master}.',
+    'server.notifications.queueClosedRemoved': '{business}: вас убрали из очереди к мастеру {master}.',
     'server.notifications.queueClosedExpired': 'Очередь к мастеру {master} на сегодня закрыта. {business}',
     'server.notifications.dayOff.freedTitle': 'Освободился выходной',
     'server.notifications.dayOff.freedBody': '{date}. Взять можно до конца воскресенья.',

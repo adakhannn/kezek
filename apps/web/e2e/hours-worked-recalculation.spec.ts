@@ -59,7 +59,7 @@ test.describe('Корректировка hours_worked и перерасчёт �
         const guarantee = refreshed.getByText('Минимум за часы', { exact: true }).locator('xpath=following-sibling::p[1]');
         await expect(guarantee).toContainText(String(next * HOURLY_RATE));
         await expect(refreshed).toContainText(/Мастеру: 2[\s\u00a0\u202f]?100 сом/);
-        await expect(refreshed).toContainText(/Салону: 1[\s\u00a0\u202f]?400 сом/);
+        await expect(refreshed).toContainText(/Бизнесу: 1[\s\u00a0\u202f]?400 сом/);
     });
 
     for (const [title, value] of [

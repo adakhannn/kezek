@@ -67,7 +67,7 @@ describe('signed out', () => {
         render(<FavoriteHeart branchId={BRANCH_A} />);
         fireEvent.click(await screen.findByTestId('favorite-heart'));
         expect(assign).toHaveBeenCalledWith(`/auth/sign-in?redirect=${encodeURIComponent(`/b/barber-x?branch=x&fav=${BRANCH_A}#top`)}`);
-        expect(screen.getByTestId('favorite-heart').getAttribute('aria-label')).toBe('Войдите, чтобы сохранять салоны');
+        expect(screen.getByTestId('favorite-heart').getAttribute('aria-label')).toBe('Войдите, чтобы сохранять в избранное');
         const intent = JSON.parse(window.sessionStorage.getItem(FAVORITE_INTENT_STORAGE_KEY) ?? 'null');
         expect(intent).toEqual({ branchId: BRANCH_A, at: expect.any(Number) });
     });
@@ -104,11 +104,11 @@ describe('signed in', () => {
     test('limit: rolled back with the server text', async () => {
         routedFetch({
             [`GET ${IDS}`]: ok({ branchIds: [] }),
-            [`PUT /api/me/favorites/${BRANCH_A}`]: fail(409, 'favorite_limit', 'В избранном уже 100 салонов — уберите один, чтобы добавить новый.', { limit: 100 }),
+            [`PUT /api/me/favorites/${BRANCH_A}`]: fail(409, 'favorite_limit', 'В избранном уже 100 заведений — уберите одно, чтобы добавить новое.', { limit: 100 }),
         });
         render(<><FavoriteHeart branchId={BRANCH_A} /><FavoritesRoot /></>);
         fireEvent.click(await screen.findByTestId('favorite-heart'));
-        expect(await screen.findByText('В избранном уже 100 салонов — уберите один, чтобы добавить новый.')).toBeTruthy();
+        expect(await screen.findByText('В избранном уже 100 заведений — уберите одно, чтобы добавить новое.')).toBeTruthy();
         expect(screen.getByTestId('favorite-heart').getAttribute('aria-pressed')).toBe('false');
     });
 

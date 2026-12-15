@@ -30,7 +30,7 @@ it('shows the 7-day launch numbers, the quiet businesses with an admin link and 
     await waitFor(() => expect(fetchMock).toHaveBeenCalledWith('/admin/api/analytics/launch?days=7', { cache: 'no-store' }));
     expect(await screen.findByText('Заявки бизнесов')).toBeTruthy();
     expect(screen.getByText('ждут 2 · одобрено 1 · отклонено 0')).toBeTruthy();
-    expect(screen.getByText('онлайн 4 · в салоне 3')).toBeTruthy();
+    expect(screen.getByText('онлайн 4 · на месте 3')).toBeTruthy();
     expect(screen.getByText('источник неизвестен для старых записей: 2')).toBeTruthy();
     expect(screen.getByText('не пришли: 1')).toBeTruthy();
     expect(screen.getByText('из 4 одобренных, за последние 7 дней')).toBeTruthy();

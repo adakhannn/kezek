@@ -169,7 +169,7 @@ describe('«Встать в очередь»', () => {
         fireEvent.press(screen.getByTestId('queue-join-master-staff-1'));
         await waitFor(() => expect(api).toHaveBeenCalledWith(`/api/queue/preview?branch_id=${BRANCH}&staff_id=staff-1&service_id=svc-1`));
         expect(await screen.findByText(/^Вы встанете в очередь к мастеру Азамат\. Ожидаемое время — \d\d:\d\d\. Перед вами 1 человек\.$/, undefined, WAIT)).toBeTruthy();
-        expect(screen.getByText(/Чтобы встать в очередь, нужно быть рядом с салоном/)).toBeTruthy();
+        expect(screen.getByText(/Чтобы встать в очередь, нужно быть рядом с филиалом/)).toBeTruthy();
 
         jest.mocked(Location.getCurrentPositionAsync).mockResolvedValueOnce({ coords: { latitude: 40.51, longitude: 72.8, accuracy: 25 } } as never);
         fireEvent.press(screen.getByTestId('queue-join-submit'));

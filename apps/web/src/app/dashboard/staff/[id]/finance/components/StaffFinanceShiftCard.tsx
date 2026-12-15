@@ -141,7 +141,7 @@ export function StaffFinanceShiftCard({
                         {t('finance.staffStats.toEmployee', 'Employee')}: {formatMoney(guaranteeDominates ? shift.guaranteed_amount : shift.master_share, locale, t)}
                     </p>
                     <p className="type-caption text-indigo-600 dark:text-indigo-400">
-                        {t('finance.staffStats.toBusiness', 'Business')}: {formatMoney(shift.salon_share, locale, t)}
+                        {t('finance.staffStats.toBusiness', 'Бизнесу')}: {formatMoney(shift.salon_share, locale, t)}
                     </p>
                 </div>
 
@@ -163,7 +163,7 @@ export function StaffFinanceShiftCard({
                             <p className="type-label mt-1 text-[var(--text-primary)]">{formatMoney(shift.base_master_share ?? shift.master_share, locale, t)}</p>
                         </div>
                         <div className="rounded-[var(--radius-md)] border border-[var(--border-subtle)] bg-[var(--surface-card)] p-3">
-                            <p className="type-caption text-[var(--text-secondary)]" title={t('finance.hourlyMinimumHint', 'если доля меньше — доплачиваем до минимума')}>{t('finance.staffStats.guaranteedAmount', 'Минимум за часы')}</p>
+                            <p className="type-caption text-[var(--text-secondary)]" title={t('finance.hourlyMinimumHint', 'если доля меньше, бизнес доплатит до минимума')}>{t('finance.staffStats.guaranteedAmount', 'Минимум за часы')}</p>
                             <p className="type-label mt-1 text-[var(--text-primary)]">{formatMoney(shift.guaranteed_amount, locale, t)}</p>
                         </div>
                         <div className="rounded-[var(--radius-md)] border border-[var(--border-subtle)] bg-[var(--surface-card)] p-3">

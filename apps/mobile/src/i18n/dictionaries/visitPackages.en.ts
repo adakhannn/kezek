@@ -50,7 +50,7 @@ export const visitPackagesEn: Record<keyof typeof visitPackagesRu, string> = {
     'cabinet.details.paidByPackage': 'Paid with the “{name}” package',
     'cabinet.details.paidByPackageRemaining': 'Paid with the “{name}” package, visits left: {remaining}',
     'cabinet.details.payableOtherServices': 'To pay for other services: {amount}',
-    'finance.discountLineClubCard': 'Club card discount “{plan}”: {amount}, paid by the salon',
+    'finance.discountLineClubCard': 'Club card discount “{plan}”: {amount}, paid by the business',
     'finance.packageVisitLine': 'Visit on the “{plan}” package',
     'finance.packageVisitLineAmount': 'Visit on the “{plan}” package: {amount}',
     'ops.packages.sold.statusUsedUp': 'Used up',

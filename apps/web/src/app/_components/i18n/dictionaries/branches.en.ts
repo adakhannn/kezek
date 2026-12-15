@@ -92,7 +92,7 @@ export const branchesEn = {
     'branches.promotions.titleRu.label': 'Promotion title (Russian) *',
     'branches.promotions.titleRu.placeholder': 'For example: Every 7th visit free',
     'branches.promotions.type.firstVisitDiscount': 'First visit discount',
-    'branches.promotions.type.firstVisitDiscountDesc': 'For a client with an account who has no paid visits at the salon yet',
+    'branches.promotions.type.firstVisitDiscountDesc': 'For a client with an account who has no paid visits to you yet',
     'branches.promotions.type.freeAfterNVisits': 'Every N-th visit free',
     'branches.promotions.type.freeAfterNVisitsDesc': 'Counts the client\'s paid visits at this branch',
     'branches.promotions.type.label': 'Promotion Type *',

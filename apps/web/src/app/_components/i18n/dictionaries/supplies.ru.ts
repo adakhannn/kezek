@@ -41,7 +41,7 @@ export const suppliesRu = {
     'supplies.undo': 'Отменить',
     'supplies.loadError': 'Не удалось загрузить список закупок',
     'supplies.unavailableTitle': 'Закупки пока недоступны',
-    'supplies.unavailableMessage': 'Скоро здесь появится общий список того, что нужно купить для салона.',
+    'supplies.unavailableMessage': 'Скоро здесь появится общий список того, что нужно купить для работы.',
     'supplies.forbiddenTitle': 'Список закупок недоступен',
     'supplies.forbiddenMessage': 'Список видят мастера филиала и руководители бизнеса.',
     'supplies.actions.more': 'Действия: {name}',

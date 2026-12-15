@@ -126,10 +126,10 @@ export function BusinessProfileSettingsForm({ initial }: Props) {
             <Card variant="elevated" padding="lg">
                 <div className="mb-5">
                     <h2 className="type-section-title text-[var(--text-primary)]">
-                        {t('business.profileSettings.heading', 'Описание и фото салона')}
+                        {t('business.profileSettings.heading', 'Описание и фото бизнеса')}
                     </h2>
                     <p className="type-body mt-1 text-[var(--text-secondary)]">
-                        {t('business.profileSettings.intro', 'Клиенты увидят их на странице салона и в каталоге.')}
+                        {t('business.profileSettings.intro', 'Клиенты увидят их на вашей странице и в каталоге.')}
                     </p>
                 </div>
 
@@ -137,7 +137,7 @@ export function BusinessProfileSettingsForm({ initial }: Props) {
                     <div className="flex h-24 w-24 shrink-0 items-center justify-center overflow-hidden rounded-[20px] border border-[var(--border-subtle)] bg-[var(--surface-emphasis)]">
                         {logoUrl ? (
                             // eslint-disable-next-line @next/next/no-img-element -- a public storage URL of any size
-                            <img src={logoUrl} alt={t('business.profileSettings.photoAlt', 'Фото салона')} className="h-full w-full object-cover" />
+                            <img src={logoUrl} alt={t('business.profileSettings.photoAlt', 'Фото бизнеса')} className="h-full w-full object-cover" />
                         ) : (
                             <span aria-hidden="true" className="text-3xl text-[var(--text-muted)]">+</span>
                         )}

@@ -5,7 +5,7 @@ import { handleInbound, salonListPayload, type HandlerDeps } from '@/lib/whatsap
 import { parseAssistantInbound } from '@/lib/whatsappAssistant/parse';
 import type { Contact, InboundLease, SalonChoice, WhatsAppAssistantStore } from '@/lib/whatsappAssistant/store';
 import { createWhatsAppAssistantStore } from '@/lib/whatsappAssistant/store';
-import { isCancelText } from '@/lib/whatsappAssistant/text';
+import { isCancelText, isSwitchSalonText } from '@/lib/whatsappAssistant/text';
 import { parseInboxCommand } from '@/lib/whatsappInbox/parse';
 
 /*
@@ -64,7 +64,7 @@ const list = (result: Result) => result.replies[0].interactive as List;
 const said = (result: Result) => (result.replies[0].text as { body: string }).body;
 
 describe('the list of other salons', () => {
-    test.each([['Другой салон', 'Выбрать салон', 'ru'], ['башка салон', 'Салон тандоо', 'ky'], ['Another salon', 'Choose a salon', 'en']] as const)(
+    test.each([['Другой салон', 'Выбрать заведение', 'ru'], ['башка салон', 'Тизмени ачуу', 'ky'], ['Another salon', 'Choose a business', 'en']] as const)(
         '%s: a list in the language of the message; the present salon and its proposals stay', async (word, button, locale) => {
             const chat = setup();
             const result = await chat.text(word);
@@ -82,7 +82,7 @@ describe('the list of other salons', () => {
         chat.findOwner.mockResolvedValueOnce(ACCOUNT);
         const result = await chat.text('другой салон');
         expect(chat.store.chooseSalons).toHaveBeenLastCalledWith(expect.objectContaining({ clientId: ACCOUNT }));
-        expect(list(result).action.sections.map((s) => [s.title, s.rows.length])).toEqual([['Вы здесь записывались', 1], ['Другие салоны', 1]]);
+        expect(list(result).action.sections.map((s) => [s.title, s.rows.length])).toEqual([['Вы здесь записывались', 1], ['Другие заведения', 1]]);
         chat.findOwner.mockRejectedValueOnce(new Error('db'));
         await chat.text('другой салон');
         expect(chat.store.chooseSalons).toHaveBeenLastCalledWith(expect.objectContaining({ clientId: null }));
@@ -153,6 +153,24 @@ describe('no text tells the client to type a word the inbox takes as a command',
     });
 });
 
+describe('the words the texts offer for another business open the list', () => {
+    test.each([
+        ['ru', serverWhatsAppAssistantRu, 'другое заведение'], ['ky', serverWhatsAppAssistantKy, 'башка жер'], ['en', serverWhatsAppAssistantEn, 'another business'],
+    ] as const)('%s', (_locale, d, phrase) => {
+        expect(isSwitchSalonText(phrase)).toBe(true);
+        for (const key of ['welcome', 'choose.notFound', 'choose.unavailable'] as const) {
+            expect(d[`server.whatsAppAssistant.${key}`]).toContain(`«${phrase}»`);
+        }
+    });
+
+    test('it is a command in the conversation, as «другой салон» is', async () => {
+        const chat = setup();
+        const result = await chat.text('Другое заведение');
+        expect(result.outcome).toBe('choice_list');
+        expect(list(result).action.button).toBe('Выбрать заведение');
+    });
+});
+
 describe('the tap', () => {
     test('binds, greets, cancels the proposals of the old salon only now, ends the choice', async () => {
         const chat = setup({ choosing_until: OPEN });
@@ -207,7 +225,7 @@ describe('a name typed while choosing', () => {
         const result = await chat.text('Beauty');
         expect(result.outcome).toBe('choice_found');
         expect(list(result).action.sections[0].rows).toHaveLength(1);
-        expect(list(result).action.button).toBe('Выбрать салон');
+        expect(list(result).action.button).toBe('Выбрать заведение');
         expect(list(result).body.text).toContain('Чтобы остаться в «Айгүл», напишите «нет».');
         expect(chat.store.chooseSalons).toHaveBeenCalledWith({ phoneHash: HASH, clientId: null, excludeBizId: null, query: 'Beauty' });
         expect(chat.state()).toMatchObject({ biz_id: A, locale: 'ru', choosing_until: OPEN });

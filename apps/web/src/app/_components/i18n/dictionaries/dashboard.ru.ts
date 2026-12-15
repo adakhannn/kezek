@@ -271,7 +271,7 @@ export const dashboardRu = {
     'dashboard.quickActions.addBranchHint': 'адрес и часы работы',
     'dashboard.quickActions.addBranchEmphasis': 'Первый шаг',
     'dashboard.bookingLink.title': 'Ваша ссылка для клиентов',
-    'dashboard.bookingLink.description': 'Отправьте её в Instagram или WhatsApp или повесьте QR-код в салоне — клиенты запишутся сами.',
+    'dashboard.bookingLink.description': 'Отправьте её в Instagram или WhatsApp или повесьте QR-код на видном месте — клиенты запишутся сами.',
     'dashboard.bookingLink.notReady': 'Ссылка заработает для клиентов, когда вы закончите шаги запуска.',
     'dashboard.bookingLink.copy': 'Скопировать',
     'dashboard.bookingLink.copied': 'Ссылка скопирована',

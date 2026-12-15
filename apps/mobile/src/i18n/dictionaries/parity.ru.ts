@@ -116,7 +116,7 @@ export const parityRu = {
     'parity.apply.category.helper': 'Выберите готовую категорию — так заявка пройдёт проверку быстрее.',
     'parity.apply.category.propose': 'Моей категории нет — предложить новую',
     'parity.apply.proposedCategory.label': 'Предложите новую категорию',
-    'parity.apply.proposedCategory.placeholder': 'Например, груминг-салон',
+    'parity.apply.proposedCategory.placeholder': 'Например, автосервис',
     'parity.apply.proposedCategory.helper': 'Новая категория появится в системе только после проверки администратором.',
     'parity.apply.links.title': 'Ссылки филиала',
     'parity.apply.links.description': 'Укажите страницы именно этой локации. После одобрения они будут привязаны к первому созданному филиалу и показаны клиентам.',
@@ -162,7 +162,7 @@ export const parityRu = {
     'parity.apply.status.rejected.retry': 'Подать новую заявку',
     'parity.apply.field.emailOptional': 'Email (необязательно)',
     'parity.apply.field.emailHint': 'Пришлём сюда решение по заявке.',
-    'parity.apply.links.instagramPlaceholder': '@salon_osh или ссылка',
+    'parity.apply.links.instagramPlaceholder': '@business_osh или ссылка',
     'parity.apply.links.twoGisPlaceholder': 'Ссылка или адрес в 2ГИС',
 
     // Role applications (web /business/role-apply, owner-apply, staff-apply)

@@ -158,7 +158,7 @@ describe('join', () => {
         const far = err(403, 'walk_in_too_far', 'server text', { distance_m: 850, radius_m: 500 });
         expect(tooFarDetails(far)).toEqual({ distance: 850, radius: 500 });
         expect(joinProblem(far, tRu)).toEqual({
-            message: 'Встать в очередь можно только рядом с салоном: до филиала 850 м, нужно не дальше 500 м.',
+            message: 'Встать в очередь можно только рядом с филиалом: до него 850 м, нужно не дальше 500 м.',
             admin: true, booking: false, alreadyQueued: false,
         });
         expect(joinProblem(err(400, 'location_imprecise', 'Геопозиция определена слишком неточно.'), tRu))
@@ -204,7 +204,7 @@ describe('the ticket', () => {
         const reasons: Record<string, string> = {
             client_left: 'Вы вышли из очереди',
             no_show: 'Мастер позвал вас, но вы не подошли — место в очереди закрыто',
-            removed: 'Салон убрал вас из очереди',
+            removed: 'Вас убрали из очереди',
             shift_closed: 'Мастер закрыл смену — очередь на сегодня закрыта',
             day_ended: 'Рабочий день закончился — место в очереди закрыто',
             booking_cancelled: 'Запись отменена — место в очереди закрыто',

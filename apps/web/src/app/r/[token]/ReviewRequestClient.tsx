@@ -155,7 +155,7 @@ export function ReviewRequestClient({ token, initial }: { token: string; initial
                                 placeholder={t('ratings.reviewRequest.commentPlaceholder', 'Что понравилось, что можно улучшить?')}
                                 data-testid="review-comment"
                             />
-                            <p className="type-caption text-[var(--text-secondary)]">{t('ratings.reviewRequest.commentHint', 'Комментарий увидит только салон.')}</p>
+                            <p className="type-caption text-[var(--text-secondary)]">{t('ratings.reviewRequest.commentHint', 'Комментарий увидит только заведение.')}</p>
                         </div>
                         <Button onClick={() => void submit()} isLoading={busy} fullWidth data-testid="review-submit">
                             {t('ratings.reviewRequest.submit', 'Отправить')}

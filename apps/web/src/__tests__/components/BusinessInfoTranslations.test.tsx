@@ -244,7 +244,7 @@ describe('salon page (direction C §5.2)', () => {
             ],
         }} />);
         const promotion = screen.getByTestId('promotions-section');
-        expect(promotion.textContent).toContain('Скидка 10% на первый визит в салон');
+        expect(promotion.textContent).toContain('Скидка 10% на первый визит');
         expect(promotion.textContent).toContain('Все акции');
         expect(promotion.getAttribute('href')).toBe('/b/fixture-business/promotions');
         const rating = screen.getByTestId('review-rating').textContent ?? '';
@@ -252,7 +252,7 @@ describe('salon page (direction C §5.2)', () => {
         expect(rating).toContain('12 отзывов');
     });
 
-    it.each(['ru', 'ky', 'en'] as const)('shows client copy only and «Новый салон» without reviews in %s', (locale) => {
+    it.each(['ru', 'ky', 'en'] as const)('shows client copy only and «Новое» without reviews in %s', (locale) => {
         setLanguage(locale);
         const dictionary = dictionaries[locale] as Record<string, string>;
         render(<BusinessInfo data={fixture} />);

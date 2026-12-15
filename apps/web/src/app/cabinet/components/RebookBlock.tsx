@@ -47,7 +47,7 @@ export default function RebookBlock({ candidates }: { candidates: RebookCandidat
                         ? t('cabinet.rebook.action.slots', 'Выбрать время')
                         : candidate.action === 'choose_staff'
                             ? t('cabinet.rebook.action.chooseStaff', 'Выбрать мастера')
-                            : t('cabinet.rebook.action.businessPage', 'Открыть страницу салона');
+                            : t('cabinet.rebook.action.businessPage', 'Открыть страницу');
                     return (
                         <li
                             key={candidate.booking_id}
@@ -70,7 +70,7 @@ export default function RebookBlock({ candidates }: { candidates: RebookCandidat
                                 ) : null}
                                 {candidate.action === 'business_page' ? (
                                     <p className="type-caption text-[var(--status-warning)]">
-                                        {t('cabinet.rebook.servicesUnavailable', 'Этой услуги больше нет — посмотрите другие на странице салона')}
+                                        {t('cabinet.rebook.servicesUnavailable', 'Этой услуги больше нет — посмотрите другие на странице заведения')}
                                     </p>
                                 ) : null}
                                 <p className="type-caption text-[var(--text-muted)]">

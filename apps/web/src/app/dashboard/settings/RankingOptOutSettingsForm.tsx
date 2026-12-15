@@ -58,7 +58,7 @@ export function RankingOptOutSettingsForm({ initial }: { initial: boolean }) {
                 <span>
                     <span className="type-label block text-[var(--text-primary)]">{t('ratings.settings.optOut', 'Не участвовать в рейтинге лучших мастеров')}</span>
                     <span className="type-caption block text-[var(--text-secondary)]">
-                        {t('ratings.settings.optOutHint', 'Мастера салона не попадут в рейтинг, даже если сами согласились.')}
+                        {t('ratings.settings.optOutHint', 'Ваши мастера не попадут в рейтинг, даже если сами согласились.')}
                     </span>
                 </span>
             </label>

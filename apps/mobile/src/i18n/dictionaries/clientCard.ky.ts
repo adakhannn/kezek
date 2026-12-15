@@ -60,7 +60,7 @@ export const clientCardKy: Record<keyof typeof clientCardRu, string> = {
     'clientCard.open.hint': 'Келүүлөрдүн тарыхы, пакеттер жана келечектеги жазылуулар',
     'clientCard.open.noPhone': 'Телефон жок — карта түзүлбөйт',
     // Step 2: notes, «Важно», the master's access
-    'clientCard.open.staffHint': 'Кардардын келүүлөрүнүн тарыхы жана салондун белгилери',
+    'clientCard.open.staffHint': 'Кардардын келүүлөрүнүн тарыхы жана ал жөнүндө белгилер',
     'clientCard.open.a11y': 'Кардардын картасы: {client}',
     'clientCard.notes.title': 'Белгилер',
     'clientCard.notes.empty': 'Белгилер жок',

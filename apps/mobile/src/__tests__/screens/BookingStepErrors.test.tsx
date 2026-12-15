@@ -56,8 +56,8 @@ describe('the flow entry: the salon', () => {
         jest.mocked(supabase.from).mockImplementation(() => chain(networkFailure) as never);
         renderEntry();
 
-        expect(await screen.findByText('Не удалось загрузить бизнес')).toBeTruthy();
-        expect(screen.queryByText('Бизнес не найден')).toBeNull();
+        expect(await screen.findByText('Не удалось загрузить страницу')).toBeTruthy();
+        expect(screen.queryByText('Заведение не найдено')).toBeNull();
         const reads = jest.mocked(supabase.from).mock.calls.length;
         fireEvent.press(screen.getByText('Повторить'));
         await waitFor(() => expect(jest.mocked(supabase.from).mock.calls.length).toBeGreaterThan(reads));
@@ -67,7 +67,7 @@ describe('the flow entry: the salon', () => {
         jest.mocked(supabase.from).mockImplementation(() => chain({ data: null, error: { code: 'PGRST116', message: 'no rows' } }) as never);
         renderEntry();
 
-        expect(await screen.findByText('Бизнес не найден')).toBeTruthy();
+        expect(await screen.findByText('Заведение не найдено')).toBeTruthy();
         expect(screen.queryByText('Повторить')).toBeNull();
     });
 });

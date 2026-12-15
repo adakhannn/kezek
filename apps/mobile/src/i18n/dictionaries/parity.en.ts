@@ -113,7 +113,7 @@ export const parityEn: Record<keyof typeof parityRu, string> = {
     'parity.apply.category.helper': 'Choose an existing category to help us review the application faster.',
     'parity.apply.category.propose': 'My category is missing — suggest a new one',
     'parity.apply.proposedCategory.label': 'Suggest a new category',
-    'parity.apply.proposedCategory.placeholder': 'For example, a grooming salon',
+    'parity.apply.proposedCategory.placeholder': 'For example, a car service',
     'parity.apply.proposedCategory.helper': 'A new category will appear in the system only after an administrator reviews it.',
     'parity.apply.links.title': 'Branch links',
     'parity.apply.links.description': 'Provide pages for this specific location. After approval, they will be linked to the first created branch and shown to customers.',
@@ -157,7 +157,7 @@ export const parityEn: Record<keyof typeof parityRu, string> = {
     'parity.apply.status.rejected.retry': 'Submit a new application',
     'parity.apply.field.emailOptional': 'Email (optional)',
     'parity.apply.field.emailHint': 'We will send the decision on your application here.',
-    'parity.apply.links.instagramPlaceholder': '@salon_osh or a link',
+    'parity.apply.links.instagramPlaceholder': '@business_osh or a link',
     'parity.apply.links.twoGisPlaceholder': 'A 2GIS link or address',
 
     // Role applications (web /business/role-apply, owner-apply, staff-apply)

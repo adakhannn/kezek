@@ -92,7 +92,7 @@ export const branchesKy = {
     'branches.promotions.titleRu.label': 'Акциянын аталышы (орусча) *',
     'branches.promotions.titleRu.placeholder': 'Мисалы: Ар бир 7-келүү акысыз',
     'branches.promotions.type.firstVisitDiscount': 'Биринчи келүү үчүн арзандатуу',
-    'branches.promotions.type.firstVisitDiscountDesc': 'Салонго али төлөнгөн келүүсү жок, аккаунту бар кардар үчүн',
+    'branches.promotions.type.firstVisitDiscountDesc': 'Сизге али төлөнгөн келүүсү жок, аккаунту бар кардар үчүн',
     'branches.promotions.type.freeAfterNVisits': 'Ар бир N-келүү акысыз',
     'branches.promotions.type.freeAfterNVisitsDesc': 'Кардардын бул филиалдагы төлөнгөн келүүлөрү эсептелет',
     'branches.promotions.type.label': 'Акциянын түрү *',

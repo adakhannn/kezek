@@ -100,7 +100,7 @@ export function ShiftSummary({
                 </p>
                 {calculations.totalDiscount > 0 && (
                     <p className="mt-1 text-xs text-gray-500 dark:text-gray-400">
-                        {t('finance.discount', 'Скидки по акциям (оплачивает салон)')}: {money(calculations.totalDiscount)}
+                        {t('finance.discount', 'Скидки по акциям (оплачивает бизнес)')}: {money(calculations.totalDiscount)}
                     </p>
                 )}
             </div>
@@ -115,7 +115,7 @@ export function ShiftSummary({
                 </div>
                 {calculations.topupAmount > 0 && (
                     <div className="mt-1 text-xs text-emerald-700 dark:text-emerald-300">
-                        {isOwnerView ? t('finance.topup.owner', 'Доплата до минимума (из кассы салона)') : t('finance.topup.master', 'Доплата до минимума')}: <span className="font-semibold">{money(calculations.topupAmount)}</span>
+                        {isOwnerView ? t('finance.topup.owner', 'Доплата до минимума (из кассы бизнеса)') : t('finance.topup.master', 'Доплата до минимума')}: <span className="font-semibold">{money(calculations.topupAmount)}</span>
                     </div>
                 )}
                 {calculations.totalTips > 0 && (
@@ -133,7 +133,7 @@ export function ShiftSummary({
                             </span>
                         </div>
                         <div className="text-xs text-emerald-600/80 dark:text-emerald-400/80">
-                            {t('finance.hourlyMinimumHint', 'если доля меньше — доплачиваем до минимума')}
+                            {t('finance.hourlyMinimumHint', 'если доля меньше, бизнес доплатит до минимума')}
                         </div>
                         <div className="text-xs text-emerald-600 dark:text-emerald-400">
                             {t('finance.worked', 'Отработано')}: <span className="font-semibold">{formatHours(isOpen ? currentHoursWorked : shift?.hours_worked, locale, tr)}</span>
@@ -146,13 +146,13 @@ export function ShiftSummary({
             {isOwnerView && (
             <div className="bg-gradient-to-br from-indigo-50 to-indigo-100 dark:from-indigo-900/20 dark:to-indigo-800/20 rounded-lg border border-indigo-200 dark:border-indigo-800/50 p-4">
                 <div className="text-xs uppercase tracking-wide text-indigo-600 dark:text-indigo-400 mb-2">
-                    {t('finance.toSalon', 'Салону')}
+                    {t('finance.toSalon', 'Бизнесу')}
                 </div>
                 <div className="text-2xl font-bold text-indigo-600 dark:text-indigo-400">
                     {formatMoneyAmount(calculations.salonShare, locale)} <span className="text-base text-indigo-500">{currency}</span>
                 </div>
                 {calculations.salonShare < 0 && (
-                    <p className="mt-2 text-xs text-indigo-700 dark:text-indigo-300">{t('finance.salonNegativeHint', 'Минус: доплату до минимума или скидку по акции салон оплатил из своей кассы.')}</p>
+                    <p className="mt-2 text-xs text-indigo-700 dark:text-indigo-300">{t('finance.salonNegativeHint', 'Минус: доплату до минимума или скидку по акции бизнес оплатил из своей кассы.')}</p>
                 )}
             </div>
             )}

@@ -193,7 +193,7 @@ describe('«Записаться в чате»', () => {
         renderChat();
         await openChat();
         fireEvent.press(screen.getByText('Мои записи'));
-        expect(await screen.findByText('Лимит сообщений в чат этого салона на месяц исчерпан. Запишитесь обычным способом — это работает как всегда.')).toBeTruthy();
+        expect(await screen.findByText('Лимит сообщений в этом чате на месяц исчерпан. Запишитесь обычным способом — это работает как всегда.')).toBeTruthy();
         fireEvent.press(screen.getByText('Записаться обычным способом'));
         await waitFor(() => expect(screen.queryByTestId('client-chat-input')).toBeNull());
 

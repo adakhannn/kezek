@@ -176,7 +176,7 @@ test.describe('Страницы финансов сотрудника', () => {
             await expect(page.getByText('Сводка по смене')).toBeVisible();
             await expect(page.getByText('Ваш заработок', { exact: true })).toBeVisible();
             // The salon's share is the owner's figure (docs/FINANCE_RULES.md glossary).
-            await expect(page.getByText('Салону', { exact: true })).toHaveCount(0);
+            await expect(page.getByText('Бизнесу', { exact: true })).toHaveCount(0);
         });
 
         test('должен корректно отображать часы и доход по смене', async ({ page }) => {

@@ -58,7 +58,7 @@ export function ReviewRequestSettingsForm({ initial }: { initial: boolean }) {
                 <span>
                     <span className="type-label block text-[var(--text-primary)]">{t('ratings.reviewRequests.setting', 'Просить клиентов оставить отзыв')}</span>
                     <span className="type-caption block text-[var(--text-secondary)]">
-                        {t('ratings.reviewRequests.settingHint', 'Через 2 часа после визита клиент получит ссылку, чтобы оценить его. Отзывы влияют на рейтинг салона и мастеров.')}
+                        {t('ratings.reviewRequests.settingHint', 'Через 2 часа после визита клиент получит ссылку, чтобы оценить его. Отзывы влияют на рейтинг бизнеса и мастеров.')}
                     </span>
                 </span>
             </label>

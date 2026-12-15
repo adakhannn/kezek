@@ -20,7 +20,7 @@ export function Footer() {
                 {/* Client links first, then the business entries, then the legal pages. */}
                 <nav className="flex flex-wrap items-center gap-x-5 gap-y-0 lg:justify-end">
                     <Link href="/map" className={LINK_CLASS}>
-                        {t('footer.map', 'Салоны на карте')}
+                        {t('footer.map', 'Заведения на карте')}
                     </Link>
                     <Link href="/top" className={LINK_CLASS}>
                         {t('ratings.nav.top', 'Лучшие мастера')}

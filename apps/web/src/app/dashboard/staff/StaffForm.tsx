@@ -95,7 +95,7 @@ export default function StaffForm({
 
             const salonPercentValidation = validatePercent(salonPercent);
             if (!salonPercentValidation.valid) {
-                setErr(salonPercentValidation.error || t('staff.form.errors.percentSalonInvalid', 'Доля салона должна быть от 0 до 100%'));
+                setErr(salonPercentValidation.error || t('staff.form.errors.percentSalonInvalid', 'Доля бизнеса должна быть от 0 до 100%'));
                 setSaving(false);
                 return;
             }
@@ -225,7 +225,7 @@ export default function StaffForm({
                     </svg>
                     {t('staff.form.income.title', 'Распределение доходов')}
                 </h3>
-                <p className="text-xs text-gray-500 dark:text-gray-400 mb-4">{t('staff.form.income.desc', 'Проценты распределяются от чистой суммы (после вычета расходников). Расходники 100% идут салону.')}</p>
+                <p className="text-xs text-gray-500 dark:text-gray-400 mb-4">{t('staff.form.income.desc', 'Проценты распределяются от чистой суммы (после вычета расходных материалов). Расходные материалы на 100% идут бизнесу.')}</p>
                 <div className="grid sm:grid-cols-2 gap-4">
                     <div>
                         <label className="block text-sm font-medium text-gray-700 dark:text-gray-300 mb-2">
@@ -251,7 +251,7 @@ export default function StaffForm({
                     </div>
                     <div>
                         <label className="block text-sm font-medium text-gray-700 dark:text-gray-300 mb-2">
-                            {t('staff.form.income.salon.label', 'Доля салона (%)')}
+                            {t('staff.form.income.salon.label', 'Доля бизнеса (%)')}
                         </label>
                         <div className="relative">
                             <input

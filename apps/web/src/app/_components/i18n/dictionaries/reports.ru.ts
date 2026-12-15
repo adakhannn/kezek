@@ -45,7 +45,7 @@ export const reportsRu = {
     'reports.bookings.notClosedHint': 'Визит прошёл, а итог не отмечен — проверьте в «Записях».',
     'reports.bookings.noShowRate': 'Доля неявок',
     'reports.bookings.online': 'Онлайн',
-    'reports.bookings.staffMade': 'Через салон',
+    'reports.bookings.staffMade': 'Через сотрудников',
     'reports.bookings.sourceUnknown': 'Источник неизвестен для старых записей: {count}',
     'reports.bookings.chart': 'Записи по дням',
     'reports.bookings.empty': 'За период нет записей.',

@@ -111,7 +111,7 @@ beforeEach(() => {
 it('a list row is one button with the composed label and opens the card with «Записаться» to the salon page', async () => {
     mockFetch();
     render(<MapPageClient />);
-    const row = await screen.findByRole('button', { name: /^Other, Branch Two, Новый салон, Street Two/ });
+    const row = await screen.findByRole('button', { name: /^Other, Branch Two, Новое, Street Two/ });
     expect(screen.queryByRole('link', { name: 'Записаться' })).toBeNull();
 
     fireEvent.click(row);

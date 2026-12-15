@@ -2,7 +2,7 @@ import type { ReportsLocale } from '@/lib/reports/reportsTypes';
 
 /**
  * Text rules of «Запись через WhatsApp» (docs/assistant/WHATSAPP_ASSISTANT.md): the salon code of a wa.me link, STOP and
- * START, «другой салон», a bare «отмена» while a booking is proposed, the reply language and WhatsApp formatting.
+ * START, «другое заведение», a bare «отмена» while a booking is proposed, the reply language and WhatsApp formatting.
  * Pure functions, no I/O.
  */
 
@@ -30,9 +30,22 @@ export function isStartText(text: string): boolean {
     return /^(?:start|subscribe|старт|начать|баштоо|башта)$/.test(normalize(text));
 }
 
-/** «Другой салон»: the list of other salons; the present one stays until a row is tapped. */
+/**
+ * «Другое заведение» is what our texts suggest (docs/GLOSSARY.md); «другой салон» stays: older messages in the chats name it,
+ * and people say it.
+ */
+const SWITCH_SALON = [
+    /^(?:другой|сменить|выбрать|поменять) салон$/,
+    /^(?:другое|сменить|выбрать|поменять) (?:заведение|место)$/,
+    /^(?:change|another|other|switch|choose)(?: the| a)? (?:salon|business|place)$/,
+    /^башка (?:салон|жер|жай|тейлөө жайы)$/,
+    /^(?:салонду|жерди|тейлөө жайын) алмаштыруу$/,
+];
+
+/** «Другое заведение»: the list of other salons; the present one stays until a row is tapped. */
 export function isSwitchSalonText(text: string): boolean {
-    return /^(?:другой салон|сменить салон|выбрать салон|поменять салон|change salon|another salon|other salon|switch salon|башка салон|салонду алмаштыруу)$/.test(normalize(text));
+    const command = normalize(text);
+    return SWITCH_SALON.some((phrase) => phrase.test(command));
 }
 
 /**
@@ -52,7 +65,7 @@ export function isConfirmText(text: string): boolean {
 /** Kyrgyz words typed on a Russian keyboard (no ң ө ү) that are not Russian words. */
 const KYRGYZ_WORD = /^(?:салам|саламатсызбы|саламатсыздарбы|кыргызча\S*|жаз(?:ыл|са|ып|ган|гыл|уу|дыр)\S*|канча\S*|качан|рахмат|ооба|кечээ|бугун|эртен|мен|мага|сиз|сизде|сиздер\S*|силер\S*|бизге|болобу|болот|болсо|болбойбу|керек|барбы|жокпу|кайсы|кандай|кайда|саат\S*|жатам|жатат|жооп|тушун\S*|келе[мт]|келсем|башка|дагы|эмне|ушул|жума\S*|дуйшомбу|шейшемби|шаршемби|бейшемби|ишемби|жекшемби|чач|тырмак)$/;
 /** Words that only a Russian message has; enough to leave Kyrgyz for Russian. */
-const RUSSIAN_WORD = /^(?:я|мне|меня|вы|вас|у|на|в|во|к|ко|с|со|и|или|а|не|по|это|хочу|хотел|хотела|можно|нужно|надо|есть|запишите|записаться|запишусь|здравствуйте|привет|добрый|спасибо|когда|сколько|какой|какая|какие|где|другой|другая|завтра|сегодня|понедельник|вторник|среда|среду|четверг|пятница|пятницу|суббота|субботу|воскресенье|утром|вечером|пожалуйста|русский)$/;
+const RUSSIAN_WORD = /^(?:я|мне|меня|вы|вас|у|на|в|во|к|ко|с|со|и|или|а|не|по|это|хочу|хотел|хотела|можно|нужно|надо|есть|запишите|записаться|запишусь|здравствуйте|привет|добрый|спасибо|когда|сколько|какой|какая|какие|где|другой|другая|другое|завтра|сегодня|понедельник|вторник|среда|среду|четверг|пятница|пятницу|суббота|субботу|воскресенье|утром|вечером|пожалуйста|русский)$/;
 
 /**
  * The language of our own texts (greeting, booking card, buttons), from the message itself. The model picks the language

@@ -113,7 +113,7 @@ export const parityKy: Record<keyof typeof parityRu, string> = {
     'parity.apply.category.helper': 'Даяр категорияны тандасаңыз, арыз тезирээк текшерилет.',
     'parity.apply.category.propose': 'Менин категориям жок — жаңысын сунуштоо',
     'parity.apply.proposedCategory.label': 'Жаңы категорияны сунуштаңыз',
-    'parity.apply.proposedCategory.placeholder': 'Мисалы, груминг-салон',
+    'parity.apply.proposedCategory.placeholder': 'Мисалы, автосервис',
     'parity.apply.proposedCategory.helper': 'Жаңы категория системада администратор текшергенден кийин гана пайда болот.',
     'parity.apply.links.title': 'Филиалдын шилтемелери',
     'parity.apply.links.description': 'Дал ушул жайгашкан жердин баракчаларын көрсөтүңүз. Жактырылгандан кийин алар биринчи түзүлгөн филиалга байланыштырылып, кардарларга көрсөтүлөт.',
@@ -159,7 +159,7 @@ export const parityKy: Record<keyof typeof parityRu, string> = {
     'parity.apply.status.rejected.retry': 'Жаңы арыз берүү',
     'parity.apply.field.emailOptional': 'Email (милдеттүү эмес)',
     'parity.apply.field.emailHint': 'Арыз боюнча чечимди ушул дарекке жөнөтөбүз.',
-    'parity.apply.links.instagramPlaceholder': '@salon_osh же шилтеме',
+    'parity.apply.links.instagramPlaceholder': '@business_osh же шилтеме',
     'parity.apply.links.twoGisPlaceholder': '2ГИСтеги шилтеме же дарек',
 
     // Role applications (web /business/role-apply, owner-apply, staff-apply)

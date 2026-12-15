@@ -204,7 +204,7 @@ describe('«Проверка»', () => {
         expect(screen.getByText('Low Fade · Центр')).toBeTruthy();
         expect(screen.getByText('Стоимость')).toBeTruthy();
         expect(screen.getByText('от 400 сом')).toBeTruthy();
-        expect(screen.getByText('Оплата в салоне после визита')).toBeTruthy();
+        expect(screen.getByText('Оплата на месте после визита')).toBeTruthy();
 
         fireEvent.press(screen.getByLabelText('Изменить: Когда'));
         expect(mockNav.popTo).toHaveBeenCalledWith('BookingStep5Time');
@@ -228,7 +228,7 @@ describe('«Проверка»', () => {
         const view = renderStep(<BookingStep6Confirm />, { ...seed, promotions });
         expect(await screen.findByText('Акции филиала')).toBeTruthy();
         expect(screen.getByText([
-            '• Каждый 7-й визит в этом филиале — бесплатно\n• Новым — Скидка 20% на первый визит в салон',
+            '• Каждый 7-й визит в этом филиале — бесплатно\n• Новым — Скидка 20% на первый визит',
             'Скидка учитывается при оплате визита, если выполнены условия. Действует одна акция на визит, только для клиентов с аккаунтом. Оплаченный пакет визитов или более выгодная скидка по карте применяется вместо акции.',
         ].join('\n\n'))).toBeTruthy();
         expect(screen.queryByText(/Юг —/)).toBeNull();
@@ -270,7 +270,7 @@ describe('«Вы записаны»', () => {
         expect(screen.getByLabelText('Запись создана')).toBeTruthy();
         expect(Haptics.notificationAsync).toHaveBeenCalledWith('success');
         expect(await screen.findByText('В ожидании')).toBeTruthy();
-        expect(screen.getByText('Салон подтвердит запись — мы сообщим.')).toBeTruthy();
+        expect(screen.getByText('Ждём подтверждения записи — мы сообщим.')).toBeTruthy();
 
         fireEvent.press(screen.getByText('Открыть запись'));
         expect(mockNav.replace).toHaveBeenCalledWith('BookingDetails', { id: 'bk-1' });

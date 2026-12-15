@@ -86,7 +86,7 @@ export const billingEn = {
     'billing.flow.offerTitle': 'Confirm the plan',
     'billing.buyer.hint': 'The offer is for sole proprietors and companies. Enter the buyer once — the details go into the invoice.',
     'billing.field.legalName': 'Buyer name',
-    'billing.buyer.legalNamePlaceholder': 'Sole proprietor A. Asanova or Salon LLC',
+    'billing.buyer.legalNamePlaceholder': 'Sole proprietor A. Asanova or Bereke LLC',
     'billing.field.inn': 'INN',
     'billing.buyer.innHint': '14 digits.',
     'billing.field.address': 'Address',

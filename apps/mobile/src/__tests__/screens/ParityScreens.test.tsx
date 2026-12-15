@@ -55,7 +55,7 @@ describe('promotions page model', () => {
     });
 
     test('detail and validity texts', () => {
-        expect(promotionDetail(promo({}), ru)).toBe('Скидка 10% на первый визит в салон');
+        expect(promotionDetail(promo({}), ru)).toBe('Скидка 10% на первый визит');
         expect(promotionDetail(promo({ promotion_type: 'free_after_n_visits', params: { visit_count: 5 } }), ru)).toBe('Каждый 5-й визит в этом филиале — бесплатно');
         expect(promotionDetail(promo({ promotion_type: 'referral_free', params: {} }), ru)).toBeNull();
         expect(promotionPeriod(promo({ valid_from: '2026-11-01', valid_to: null }), ru)).toBe('Действует: 01.11.2026 — без ограничений');
@@ -80,7 +80,7 @@ describe('PromotionsScreen', () => {
         // The header says "Акции"; the page opens with the business.
         expect(await screen.findByText('Salon Aru')).toBeTruthy();
         expect(screen.getByText('Первый визит')).toBeTruthy();
-        expect(screen.getByText('Скидка 10% на первый визит в салон')).toBeTruthy();
+        expect(screen.getByText('Скидка 10% на первый визит')).toBeTruthy();
         expect(screen.getByText('Действует: с начала — 31.12.2099')).toBeTruthy();
         expect(screen.getByTestId('promotions-branch-br-1')).toBeTruthy();
 
@@ -101,7 +101,7 @@ describe('PromotionsScreen', () => {
         render(<QueryClientProvider client={createTestQueryClient()}><PromotionsScreen /></QueryClientProvider>);
         const card = await screen.findByTestId('promotion-p1');
         expect(card.props.style).toMatchObject({ borderRadius: 12, backgroundColor: colors.surface.card });
-        expect(screen.getByText('Скидка 10% на первый визит в салон').props.style).toMatchObject({ color: colors.tone.promo.fg });
+        expect(screen.getByText('Скидка 10% на первый визит').props.style).toMatchObject({ color: colors.tone.promo.fg });
         expect(screen.getByText('Действует: с начала — 31.12.2099').props.style).toMatchObject({ color: colors.text.tertiary });
     });
 

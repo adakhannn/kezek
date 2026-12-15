@@ -189,10 +189,10 @@ export default function ClientCabinet({
                                 </svg>
                             }
                             title={t('cabinet.list.emptyTitle', 'Записей пока нет')}
-                            description={t('cabinet.list.emptyMessage', 'Выберите салон — ближайший визит появится здесь.')}
+                            description={t('cabinet.list.emptyMessage', 'Выберите услугу и время — ближайший визит появится здесь.')}
                             action={
                                 <Link href="/" className={buttonStyles({ variant: 'primary', size: 'lg' })}>
-                                    {t('cabinet.list.emptyAction', 'Выбрать салон')}
+                                    {t('cabinet.list.emptyAction', 'Открыть каталог')}
                                 </Link>
                             }
                         />

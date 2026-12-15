@@ -166,7 +166,7 @@ describe('MapScreen', () => {
     test('a salon without a public page shows no booking buttons', async () => {
         const webView = await readyMap();
         act(() => { webView.props.onMessage(post({ type: 'select', id: 'br-3' })); });
-        expect(screen.getByText('Онлайн-запись в этот салон пока недоступна')).toBeTruthy();
+        expect(screen.getByText('Онлайн-запись здесь пока недоступна')).toBeTruthy();
         // Without a cover there is no empty frame.
         expect(screen.queryByTestId('map-card-cover', { includeHiddenElements: true })).toBeNull();
         expect(screen.queryByTestId('map-card-book')).toBeNull();
@@ -222,7 +222,7 @@ describe('MapScreen', () => {
     test('no salons with coordinates: an empty state that leads to the list', async () => {
         api.mockImplementation(async () => ({ ok: true, data: [BRANCHES[3]] }));
         renderScreen();
-        expect(await screen.findByText('На карте пока нет салонов', {}, { timeout: 5000 })).toBeTruthy();
+        expect(await screen.findByText('На карте пока пусто', {}, { timeout: 5000 })).toBeTruthy();
         expect(screen.queryByTestId('mobile-map-webview')).toBeNull();
         fireEvent.press(screen.getByTestId('map-to-home'));
         expect(mockNavigate).toHaveBeenCalledWith('Main', { screen: 'Home' });
@@ -232,7 +232,7 @@ describe('MapScreen', () => {
         api.mockRejectedValueOnce(new Error('500'));
         renderScreen();
         expect(await screen.findByTestId('map-list-error-retry', {}, { timeout: 5000 })).toBeTruthy();
-        expect(screen.getByText('Не удалось загрузить салоны')).toBeTruthy();
+        expect(screen.getByText('Не удалось загрузить каталог')).toBeTruthy();
         fireEvent.press(screen.getByText('Повторить'));
         expect(await screen.findByTestId('mobile-map-webview', {}, { timeout: 5000 })).toBeTruthy();
         expect(api.mock.calls.filter(([endpoint]) => endpoint === '/branches/map')).toHaveLength(2);
@@ -302,7 +302,7 @@ describe('MapScreen', () => {
         expect(rowOrder()).toEqual(['br-1', 'br-2', 'br-3']);
         expect(screen.getByText('★ 4.8 · Центр · Ош, Ленина 1')).toBeTruthy();
         // Under three reviews: «Новый салон», as home rows; the logo fills the thumb without a cover.
-        expect(screen.getByText('Новый салон · Юг')).toBeTruthy();
+        expect(screen.getByText('Новое · Юг')).toBeTruthy();
         expect(screen.getByTestId('map-list-row-br-2-thumb-logo', { includeHiddenElements: true }).props.source).toEqual({ uri: 'https://cdn.example/nails-logo.png' });
         fireEvent.press(screen.getByTestId('map-category-cat-nails'));
         expect(rowOrder()).toEqual(['br-2']);
@@ -333,7 +333,7 @@ describe('MapScreen', () => {
 
         await waitFor(() => expect(rowOrder()).toEqual(['br-2', 'br-1', 'br-3']));
         expect(api).toHaveBeenCalledWith('/branches/nearby?lat=42.8746&lon=74.5698&limit=50');
-        expect(screen.getByText('Новый салон · Юг · 350 м')).toBeTruthy();
+        expect(screen.getByText('Новое · Юг · 350 м')).toBeTruthy();
         expect(screen.getByText('★ 4.8 · Центр · Ош, Ленина 1 · 1,2 км')).toBeTruthy();
         expect(screen.getByText('Сначала ближайшие к вам')).toBeTruthy();
         expect(sentCommands()).toContainEqual({ type: 'showUser', lat: 42.8746, lon: 74.5698 });
@@ -357,12 +357,12 @@ describe('MapScreen', () => {
         api.mockImplementation(async (endpoint: string) => (endpoint.startsWith('/branches/nearby') ? answer() : { ok: true, data: BRANCHES }));
         await openList();
         fireEvent.press(screen.getByTestId('map-nearby'));
-        expect(await screen.findByText('Не удалось найти ближайшие салоны. Попробуйте позже.')).toBeTruthy();
+        expect(await screen.findByText('Не удалось найти ближайшие заведения. Попробуйте позже.')).toBeTruthy();
         expect(rowOrder()).toEqual(['br-1', 'br-2', 'br-3']);
 
         answer = async () => ({ ok: true, data: [] });
         fireEvent.press(screen.getByTestId('map-nearby'));
-        expect(await screen.findByText('В радиусе 20 км салонов не найдено.')).toBeTruthy();
+        expect(await screen.findByText('В радиусе 20 км ничего не найдено.')).toBeTruthy();
         expect(rowOrder()).toEqual(['br-1', 'br-2', 'br-3']);
     });
 

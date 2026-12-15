@@ -120,7 +120,7 @@ describe('legal pages state the facts of the code', () => {
         const ru = await textOf(TermsPage, 'ru');
         expect(ru).toContain('Войти в Сервис можно через Google, Яндекс, Telegram или WhatsApp, в приложении на iPhone — также через Apple.');
         expect(ru).toContain('Свою запись вы можете отменить до начала визита.');
-        expect(ru).toContain('После начала визита изменить запись может только салон.');
+        expect(ru).toContain('После начала визита изменить запись может только бизнес.');
         expect(ru).toContain('Оплаты через Kezek нет');
         expect(ru).not.toContain('других регионов');
         expect(ru).not.toContain('только в соответствии с правилами выбранного бизнеса');

@@ -221,7 +221,7 @@ describe('business page model', () => {
     test('prices and promotion texts', () => {
         expect(formatServicePrice(data.services[0], ru)).toBe(`${(1000).toLocaleString('ru-RU')}–${(1500).toLocaleString('ru-RU')} сом`);
         expect(formatServicePrice(data.services[2], ru)).toBe('Цена по запросу');
-        expect(promotionTitle(data.promotions[0], ru)).toBe('Скидка 20% на первый визит в салон');
+        expect(promotionTitle(data.promotions[0], ru)).toBe('Скидка 20% на первый визит');
         expect(promotionTitle({ ...data.promotions[0], title_ru: 'Осень', title_en: 'Autumn' }, createTranslate('en'))).toBe('Autumn');
     });
 });
@@ -361,7 +361,7 @@ describe('BusinessPageContent', () => {
         expect(screen.getByText('Другое')).toBeTruthy();
         expect(screen.getByText('45 мин')).toBeTruthy();
         // The first promotion of the branch is one magenta line; no «Акции» section.
-        expect(screen.getByText('Скидка 20% на первый визит в салон')).toBeTruthy();
+        expect(screen.getByText('Скидка 20% на первый визит')).toBeTruthy();
         expect(screen.queryByText('Для новых клиентов на любую услугу')).toBeNull();
         // Anchor tabs and the sections they lead to.
         expect(screen.getByTestId('business-tab-services')).toBeTruthy();
@@ -516,12 +516,12 @@ describe('BusinessPageContent', () => {
         expect(screen.getByText(ru('discovery.business.notReady.contactsHint'))).toBeTruthy();
     });
 
-    test('the description is «О салоне» with its tab; the cover opens full-screen', () => {
+    test('the description is «О нас» with its tab; the cover opens full-screen', () => {
         const cover = 'https://db.test/storage/v1/object/public/covers/biz-1.jpg';
         renderContent({ data: { ...data, business: { ...data.business, description: 'Уютный салон в центре', cover_url: cover } } });
         expect(screen.getByTestId('business-description').props.children).toBe('Уютный салон в центре');
         expect(screen.getByTestId('business-tab-about')).toBeTruthy();
-        fireEvent.press(screen.getByLabelText('Фото салона'));
+        fireEvent.press(screen.getByLabelText('Фото заведения'));
         expect(screen.getByTestId('business-photo')).toBeTruthy();
         expect(JSON.stringify(screen.toJSON())).toContain(cover);
     });
@@ -589,7 +589,7 @@ describe('BusinessScreen', () => {
                 <BusinessScreen />
             </QueryClientProvider>,
         );
-        expect(await screen.findByText('Салон ещё готовится к онлайн-записи', {}, { timeout: 5000 })).toBeTruthy();
+        expect(await screen.findByText('Онлайн-запись здесь ещё не открыта', {}, { timeout: 5000 })).toBeTruthy();
         expect(screen.queryByText('Выбрать время')).toBeNull();
     });
 
@@ -600,7 +600,7 @@ describe('BusinessScreen', () => {
                 <BusinessScreen />
             </QueryClientProvider>,
         );
-        expect(await screen.findByText('Бизнес не найден')).toBeTruthy();
+        expect(await screen.findByText('Заведение не найдено')).toBeTruthy();
         fireEvent.press(screen.getByText('Вернуться в каталог'));
         expect(mockNavigate).toHaveBeenCalledWith('Main', { screen: 'Home' });
     });

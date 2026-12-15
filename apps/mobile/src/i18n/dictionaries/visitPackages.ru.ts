@@ -61,7 +61,7 @@ export const visitPackagesRu = {
     'cabinet.details.paidByPackageRemaining': 'Оплачено пакетом «{name}», осталось визитов: {remaining}',
     'cabinet.details.payableOtherServices': 'К оплате за другие услуги: {amount}',
     // Shift line labels
-    'finance.discountLineClubCard': 'Скидка по клубной карте «{plan}»: {amount} — оплачивает салон',
+    'finance.discountLineClubCard': 'Скидка по клубной карте «{plan}»: {amount} — оплачивает бизнес',
     'finance.packageVisitLine': 'Визит по пакету «{plan}»',
     'finance.packageVisitLineAmount': 'Визит по пакету «{plan}»: {amount}',
     'ops.packages.sold.statusUsedUp': 'Использованные',

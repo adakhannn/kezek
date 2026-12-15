@@ -64,7 +64,7 @@ describe('texts', () => {
         expect(returnReminderTexts(input, 'ru')).toMatchObject({
             body: 'Прошло 4 недели после «Стрижка» у мастера Азамат в Barber X. Записаться снова?', action: 'Записаться', stop: 'Больше не напоминать',
         });
-        expect(returnReminderTexts(input, 'ky').body).toBe('Barber X салонундагы Азамат чебердеги «Чач кырктыруу» кызматынан бери 4 жума өттү. Кайра жазыласызбы?');
+        expect(returnReminderTexts(input, 'ky').body).toBe('Barber X: Азамат чебердеги «Чач кырктыруу» кызматынан бери 4 жума өттү. Кайра жазыласызбы?');
         expect(returnReminderTexts(input, 'en')).toMatchObject({
             body: 'It\'s been 4 weeks since your Haircut with Азамат at Barber X. Book again?', action: 'Book', stop: 'Stop reminders',
         });

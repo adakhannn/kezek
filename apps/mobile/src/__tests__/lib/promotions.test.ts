@@ -18,9 +18,9 @@ describe('promotion conditions (fix pack R9)', () => {
         expect(promotionCondition(nth, ky)).toBe('Бул филиалдагы ар бир 7-келүү — акысыз');
         expect(promotionCondition(nth, en)).toBe('Every visit number 7 at this branch is free');
         const first = { promotion_type: 'first_visit_discount', params: { discount_percent: 20 } };
-        expect(promotionCondition(first, ru)).toBe('Скидка 20% на первый визит в салон');
-        expect(promotionCondition(first, ky)).toBe('Салонго биринчи келүүгө 20% арзандатуу');
-        expect(promotionCondition(first, en)).toBe('20% off your first visit to the salon');
+        expect(promotionCondition(first, ru)).toBe('Скидка 20% на первый визит');
+        expect(promotionCondition(first, ky)).toBe('Биринчи келүүгө 20% арзандатуу');
+        expect(promotionCondition(first, en)).toBe('20% off your first visit');
     });
 
     test('hidden types and broken params have no condition (R1, R2)', () => {
@@ -33,11 +33,11 @@ describe('promotion conditions (fix pack R9)', () => {
 
     test('the summary line: the localized title with the condition, without repeating it', () => {
         const promo = { promotion_type: 'first_visit_discount', params: { discount_percent: 10 }, title_ru: 'Новым', title_en: 'Newcomers' };
-        expect(promotionSummary(promo, ru)).toBe('Новым — Скидка 10% на первый визит в салон');
-        expect(promotionSummary(promo, en)).toBe('Newcomers — 10% off your first visit to the salon');
-        expect(promotionSummary({ ...promo, title_ru: 'Скидка 10% на первый визит в салон', title_en: null }, ru))
-            .toBe('Скидка 10% на первый визит в салон');
-        expect(promotionSummary({ ...promo, title_ru: null, title_en: null }, ru)).toBe('Скидка 10% на первый визит в салон');
+        expect(promotionSummary(promo, ru)).toBe('Новым — Скидка 10% на первый визит');
+        expect(promotionSummary(promo, en)).toBe('Newcomers — 10% off your first visit');
+        expect(promotionSummary({ ...promo, title_ru: 'Скидка 10% на первый визит', title_en: null }, ru))
+            .toBe('Скидка 10% на первый визит');
+        expect(promotionSummary({ ...promo, title_ru: null, title_en: null }, ru)).toBe('Скидка 10% на первый визит');
     });
 });
 

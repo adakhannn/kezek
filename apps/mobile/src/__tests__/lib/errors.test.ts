@@ -117,9 +117,9 @@ describe('a readable message is in the script of the screen language', () => {
 describe('booking limit refusals (20261201090000)', () => {
     const apiError = (status: number, error: string) => Object.assign(new Error('raw server text'), { status, details: { ok: false, error, message: 'raw server text' } });
     test.each([
-        ['guest_phone_business_limit', 429, 'С этого номера уже есть 2 записи в этом салоне. Дождитесь визита или отмените одну из записей.'],
+        ['guest_phone_business_limit', 429, 'С этого номера здесь уже есть 2 записи. Дождитесь визита или отмените одну из них.'],
         ['guest_phone_daily_limit', 429, 'С этого номера сегодня уже сделано 3 записи. Попробуйте завтра или войдите в аккаунт.'],
-        ['guest_business_daily_limit', 429, 'Салон сегодня больше не принимает записи без входа. Войдите в аккаунт или попробуйте завтра.'],
+        ['guest_business_daily_limit', 429, 'Сегодня сюда больше нельзя записаться без входа. Войдите в аккаунт или попробуйте завтра.'],
         ['booking_too_far_ahead', 400, 'Записаться можно не более чем на 60 дней вперёд. Выберите более близкую дату.'],
         ['invalid_guest_phone', 400, 'Проверьте номер телефона: укажите его в международном формате, например +996 555 123 456.'],
     ] as const)('%s gets its own text, not the generic rate-limit one', (code, status, text) => {

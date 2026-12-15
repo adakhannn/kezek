@@ -33,7 +33,7 @@ export function BusinessNotReady({ biz, isManager = false }: Props) {
                         <h1 className="break-words text-[1.375rem] font-bold leading-7 tracking-[-0.01em] text-[var(--text-primary)]">{biz.name}</h1>
                         <div className="space-y-2">
                             <h2 className="text-[1.0625rem] font-semibold leading-[1.375rem] text-[var(--text-primary)]">
-                                {t('business.notReady.title', 'Салон ещё готовится к онлайн-записи')}
+                                {t('business.notReady.title', 'Онлайн-запись здесь ещё не открыта')}
                             </h2>
                             <p className="type-body text-[var(--text-secondary)]">
                                 {t('business.notReady.description', 'Скоро здесь можно будет выбрать услугу, мастера и время. Загляните позже.')}
@@ -42,7 +42,7 @@ export function BusinessNotReady({ biz, isManager = false }: Props) {
                         {contacts.source !== 'none' ? (
                             <div className="space-y-2">
                                 <p className="type-caption text-[var(--text-secondary)]">
-                                    {t('business.notReady.contactsHint', 'А пока вы можете связаться с салоном напрямую.')}
+                                    {t('business.notReady.contactsHint', 'А пока вы можете связаться напрямую.')}
                                 </p>
                                 <PublicContactActions contacts={contacts} compact />
                             </div>
@@ -60,7 +60,7 @@ export function BusinessNotReady({ biz, isManager = false }: Props) {
                                 {t('business.notReady.ownerTitle', 'Так клиенты видят вашу страницу')}
                             </h2>
                             <p className="type-body text-[var(--text-secondary)]">
-                                {t('business.notReady.ownerDescription', 'Салон появится в каталоге и примет первую запись, когда вы закончите шаги запуска.')}
+                                {t('business.notReady.ownerDescription', 'Ваш бизнес появится в каталоге и примет первую запись, когда вы закончите шаги запуска.')}
                             </p>
                             <Link href="/dashboard" className={buttonStyles({ variant: 'primary', size: 'md' })}>
                                 {t('business.notReady.ownerAction', 'Открыть шаги запуска')}

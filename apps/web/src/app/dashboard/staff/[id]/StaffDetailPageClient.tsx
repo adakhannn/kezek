@@ -212,7 +212,7 @@ export default function StaffDetailPageClient({
                     <p className="type-label text-[var(--text-secondary)]">{t('staff.detail.overview.finance', 'Финансовые условия')}</p>
                     <p className="type-metric mt-2 text-[var(--text-primary)]">{masterPercent}%</p>
                     <p className="type-caption mt-1 text-[var(--text-muted)]">
-                        {t('staff.detail.overview.masterShare', 'Доля мастера')} • {salonPercent}% {t('staff.detail.overview.salonShare', 'доля салона')}
+                        {t('staff.detail.overview.masterShare', 'Доля мастера')} • {salonPercent}% {t('staff.detail.overview.salonShare', 'доля бизнеса')}
                     </p>
                 </Card>
                 <Card variant="default" padding="md">

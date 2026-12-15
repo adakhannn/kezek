@@ -46,7 +46,7 @@ export function branchDirectionsHref(branch: Pick<MapBranch, 'lat' | 'lon'>): st
 /** «★ 4.8» or «Новый салон» (home rows' rule: `publicReviewRating`, one decimal with a dot). */
 export function branchRatingText(branch: MapBranch, t: Translate): string {
     const rating = publicReviewRating({ review_avg: branch.reviewAvg ?? null, review_count: branch.reviewCount ?? 0 });
-    return rating.kind === 'rated' ? `★ ${rating.label}` : t('home.card.newSalon', 'Новый салон');
+    return rating.kind === 'rated' ? `★ ${rating.label}` : t('home.card.newSalon', 'Новое');
 }
 
 function useBranchTexts(branch: MapBranch, availability: MapBranchAvailability | undefined) {
@@ -91,7 +91,7 @@ function RatingPart({ rating, t }: { rating: ReturnType<typeof publicReviewRatin
     return rating.kind === 'rated' ? (
         <span className="kz-tabular shrink-0 font-medium text-[var(--text-primary)]">★ {rating.label}</span>
     ) : (
-        <span className="shrink-0">{t('home.card.newSalon', 'Новый салон')}</span>
+        <span className="shrink-0">{t('home.card.newSalon', 'Новое')}</span>
     );
 }
 

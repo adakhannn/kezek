@@ -282,7 +282,7 @@ describe('home of direction C', () => {
         renderHome();
 
         expect(await screen.findByText('Alpha Beauty')).toBeTruthy();
-        await waitFor(() => expect(screen.getByText('Салоны')).toBeTruthy());
+        await waitFor(() => expect(screen.getByText('Где записаться')).toBeTruthy());
         expect(screen.queryByText('Свободно сегодня')).toBeNull();
         expect(screen.queryByText('Не удалось загрузить список')).toBeNull();
         expect(screen.queryByTestId('home-salon-biz-a-nearest', { includeHiddenElements: true })).toBeNull();
@@ -298,7 +298,7 @@ describe('home of direction C', () => {
         expect(screen.getByTestId('home-search-dock')).toBeTruthy();
     });
 
-    test('a tile with no salons for the side: «Пока нет салонов с этой услугой» and «Показать все салоны»', async () => {
+    test('a tile with no salons for the side: «Пока никто не предлагает эту услугу» and «Показать все»', async () => {
         setApi((endpoint) => {
             if (endpoint.startsWith('/public/specialties')) return { ok: true, data: [{ slug: 'brows_lashes', salonCount: 1 }] };
             if (endpoint.startsWith('/mobile/businesses?specialty=')) return [];
@@ -307,8 +307,8 @@ describe('home of direction C', () => {
         renderHome();
 
         fireEvent.press(await screen.findByTestId('home-tiles-brows_lashes'));
-        expect(await screen.findByText('Пока нет салонов с этой услугой')).toBeTruthy();
-        fireEvent.press(screen.getByText('Показать все салоны'));
+        expect(await screen.findByText('Пока никто не предлагает эту услугу')).toBeTruthy();
+        fireEvent.press(screen.getByText('Показать все'));
         expect(await screen.findByText('Alpha Beauty')).toBeTruthy();
     });
 

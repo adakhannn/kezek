@@ -115,9 +115,9 @@ describe('«Мои записи» (client design §4.6)', () => {
     });
 
     test.each([
-        ['ru', 'Записей пока нет', 'Выбрать салон'],
-        ['ky', 'Азырынча жазылуулар жок', 'Салон тандоо'],
-        ['en', 'No bookings yet', 'Find a salon'],
+        ['ru', 'Записей пока нет', 'Открыть каталог'],
+        ['ky', 'Азырынча жазылуулар жок', 'Каталогду ачуу'],
+        ['en', 'No bookings yet', 'Open the catalog'],
     ] as const)('%s: an empty list invites to pick a salon', (locale, title, action) => {
         setLanguage(locale);
         render(<ClientCabinet userId="u" upcoming={[]} past={[]} />);

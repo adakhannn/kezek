@@ -101,7 +101,7 @@ export function SalonRow({
     const strip = showStrip && time.kind === 'nearest' ? time.strip : null;
     const stripText = strip ? formatFreeRanges(freeRanges(strip.mask, strip.window), (key) => translate(key)) : null;
 
-    const ratingText = rating.kind === 'rated' ? `★ ${rating.label}` : translate('home.card.newSalon', 'Новый салон');
+    const ratingText = rating.kind === 'rated' ? `★ ${rating.label}` : translate('home.card.newSalon', 'Новое');
     const label = [
         salon.name,
         ratingText,
@@ -133,7 +133,7 @@ export function SalonRow({
                         {rating.kind === 'rated' ? (
                             <span className="kz-tabular shrink-0 font-medium text-[var(--text-primary)]">★ {rating.label}</span>
                         ) : (
-                            <span className="shrink-0">{translate('home.card.newSalon', 'Новый салон')}</span>
+                            <span className="shrink-0">{translate('home.card.newSalon', 'Новое')}</span>
                         )}
                         {address ? (
                             <>

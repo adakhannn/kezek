@@ -68,7 +68,7 @@ describe('cabinet list', () => {
     test('empty, failed and off states', async () => {
         routedFetch({ 'GET /api/me/favorites/ids': ok({ branchIds: [] }), 'GET /api/me/favorites': ok({ items: [], limit: 100 }) });
         const { unmount } = render(<FavoritesList />);
-        expect(await screen.findByText('Нажмите ♡ на странице салона, чтобы он появился здесь')).toBeTruthy();
+        expect(await screen.findByText('Нажмите ♡ на странице заведения, чтобы оно появилось здесь')).toBeTruthy();
         unmount();
 
         resetFavoritesStore();

@@ -20,7 +20,7 @@ test('summary CSV uses one full-receipt basis and explicit components', async ()
         expect(csv).toContain('"Оборот (сом)","251"');
         expect(csv).toContain('"Расходники (сом)","49"');
         expect(csv).toContain('"Мастеру (сом)","150.51"');
-        expect(csv).toContain('"Салону (сом)","149.50"');
+        expect(csv).toContain('"Бизнесу (сом)","149.50"');
     } finally {
         URL.createObjectURL = previousCreate;
         URL.revokeObjectURL = previousRevoke;
@@ -44,7 +44,7 @@ test('the master\'s own summary CSV leaves out the salon share (FINANCE_RULES gl
             reader.readAsText(captured!);
         });
         expect(csv).toContain('"Ваш заработок (сом)","150.51"');
-        expect(csv).not.toContain('Салону');
+        expect(csv).not.toContain('Бизнесу');
         expect(csv).not.toContain('149.50');
     } finally {
         URL.createObjectURL = previousCreate;

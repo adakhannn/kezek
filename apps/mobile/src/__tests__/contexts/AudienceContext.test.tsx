@@ -148,7 +148,7 @@ describe('audience storage and profile sync', () => {
         renderProvider(<AudienceCatalogBar />);
         await settle();
         expect(screen.getByTestId('audience').props.children).toBe('none');
-        expect(screen.getByText('Кому подбираем салоны?')).toBeTruthy();
+        expect(screen.getByText('Кому подбираем услуги?')).toBeTruthy();
 
         fireEvent.press(screen.getByTestId('audience-prompt-women'));
         await settle();
@@ -254,9 +254,9 @@ describe('audience storage and profile sync', () => {
             </>,
         );
         await settle();
-        expect(screen.getByText('Для женщин здесь пока нет салонов')).toBeTruthy();
-        expect(screen.getByText('Этот салон — для женщин')).toBeTruthy();
-        fireEvent.press(screen.getByText('Показать салоны для мужчин'));
+        expect(screen.getByText('Для женщин здесь пока ничего нет')).toBeTruthy();
+        expect(screen.getByText('Здесь услуги только для женщин')).toBeTruthy();
+        fireEvent.press(screen.getByText('Показать услуги для мужчин'));
         await settle();
         expect(screen.getByTestId('audience').props.children).toBe('men');
         fireEvent.press(screen.getByText('Показать услуги для женщин'));

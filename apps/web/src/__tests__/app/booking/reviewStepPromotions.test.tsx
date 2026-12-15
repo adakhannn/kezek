@@ -33,7 +33,7 @@ test('an info block with each condition and the honest note; hidden and invalid 
     const block = screen.getByTestId('booking-promotions');
     expect(within(block).getByText('Акции филиала')).toBeTruthy();
     expect(within(block).getByText('Лояльность — Каждый 5-й визит в этом филиале — бесплатно')).toBeTruthy();
-    expect(within(block).getByText('Скидка 20% на первый визит в салон')).toBeTruthy();
+    expect(within(block).getByText('Скидка 20% на первый визит')).toBeTruthy();
     expect(within(block).getAllByRole('listitem')).toHaveLength(2);
     expect(within(block).getByText(promotionRu['promotion.confirm.note'])).toBeTruthy();
     expect(screen.queryByTestId('booking-promotions-guest')).toBeNull();

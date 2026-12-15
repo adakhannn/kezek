@@ -50,7 +50,7 @@ describe('BusinessPageState', () => {
             </LanguageProvider>,
         );
 
-        expect(await screen.findByRole('heading', { name: 'Could not load the business' })).toBeTruthy();
+        expect(await screen.findByRole('heading', { name: 'Could not load the page' })).toBeTruthy();
         expect(refresh).not.toHaveBeenCalled();
 
         setOnline(true);

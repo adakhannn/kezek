@@ -46,8 +46,25 @@ describe('commands and language', () => {
         for (const stop of ['STOP', 'стоп', 'Стоп!', 'токто', 'unsubscribe']) expect(isStopText(stop)).toBe(true);
         expect(isStopText('стоп-кран')).toBe(false);
         for (const start of ['START', 'старт', 'баштоо']) expect(isStartText(start)).toBe(true);
-        for (const another of ['Другой салон', 'another salon', 'башка салон']) expect(isSwitchSalonText(another)).toBe(true);
+        for (const another of ['Другой салон', 'сменить салон', 'another salon', 'башка салон', 'салонду алмаштыруу']) expect(isSwitchSalonText(another)).toBe(true);
         for (const cancel of ['отмена', 'Нет', 'cancel', 'жок']) expect(isCancelText(cancel)).toBe(true);
+    });
+
+    test('another business: the neutral words are aliases, they stay whole-message commands and never read as an inbox command', () => {
+        const aliases = [
+            'другое заведение', 'Другое заведение!', 'сменить заведение', 'выбрать заведение', 'другое место',
+            'another business', 'change the business', 'other place', 'башка жер', 'Башка тейлөө жайы', 'жерди алмаштыруу',
+        ];
+        for (const another of aliases) {
+            expect([another, isSwitchSalonText(another)]).toEqual([another, true]);
+            expect([another, isCancelText(another) || isStopText(another) || isStartText(another)]).toEqual([another, false]);
+        }
+        for (const other of ['другое время', 'башка күн', 'another day', 'у вас есть другое заведение в центре?', 'заведение']) {
+            expect([other, isSwitchSalonText(other)]).toEqual([other, false]);
+        }
+        expect(detectLocale('другое заведение')).toBe('ru');
+        expect(detectLocale('башка жер')).toBe('ky');
+        expect(detectLocale('another business')).toBe('en');
     });
 
     test('reply language from the message: Kyrgyz letters or words, Latin = English, Cyrillic = Russian, nothing = keep', () => {

@@ -99,7 +99,7 @@ describe('client side', () => {
 
         mockAudience = 'women';
         view.rerender(withQuery(<BusinessPageContent data={page('men', [service('s3', 'Борода', 'men')])} onChooseTime={jest.fn()} onOpenMap={jest.fn()} />));
-        expect(screen.getByText('Этот салон — для мужчин')).toBeTruthy();
+        expect(screen.getByText('Здесь услуги только для мужчин')).toBeTruthy();
         expect(screen.queryByText('Борода')).toBeNull();
         fireEvent.press(screen.getByText('Показать услуги для мужчин'));
         expect(mockChoose).toHaveBeenCalledWith('men');
@@ -162,9 +162,9 @@ describe('client side', () => {
         jest.mocked(supabase.from).mockImplementation(() => chain({ data: [], error: null }) as never);
         api.mockImplementation(async (endpoint: string) => (endpoint.startsWith('/mobile/businesses') ? [] : { ok: true, data: [] }));
         render(withQuery(<HomeScreen />));
-        expect(await screen.findByText('Для мужчин здесь пока нет салонов', {}, { timeout: 5000 })).toBeTruthy();
+        expect(await screen.findByText('Для мужчин здесь пока ничего нет', {}, { timeout: 5000 })).toBeTruthy();
         expect(api).toHaveBeenCalledWith('/mobile/businesses?audience=men&page=1&limit=20');
-        fireEvent.press(screen.getByText('Показать салоны для женщин'));
+        fireEvent.press(screen.getByText('Показать услуги для женщин'));
         expect(mockChoose).toHaveBeenCalledWith('women');
     });
 
@@ -207,7 +207,7 @@ describe('owner side', () => {
     test('a salon for men shows the inherited caption and sends no audience', async () => {
         api.mockImplementation(async (endpoint: string) => (endpoint === '/services/create' ? { ok: true, data: { id: 'new' } } : { ok: true, data: overview('men') }));
         render(withQuery(<ServiceEditScreen {...props(params)} />));
-        expect(await screen.findByText('Для мужчин, как весь салон')).toBeTruthy();
+        expect(await screen.findByText('Для мужчин, как указано для бизнеса')).toBeTruthy();
         expect(screen.queryByTestId('service-audience-men')).toBeNull();
         fireEvent.changeText(screen.getByTestId('service-name-ru'), 'Борода');
         fireEvent.press(screen.getByTestId('service-branch-b1'));
@@ -217,13 +217,13 @@ describe('owner side', () => {
         expect(body).not.toHaveProperty('audience');
     });
 
-    test('settings: «Для кого салон» is saved through contact-settings', async () => {
+    test('settings: «Для кого ваши услуги» is saved through contact-settings', async () => {
         const settings = { contact_phone: null, contact_whatsapp: null, contact_email: null, website_url: null, tz: 'Asia/Bishkek', audience: 'all' };
         api.mockImplementation(async (_endpoint: string, init?: RequestInit) => (init?.method === 'POST'
             ? { ok: true, data: { ...settings, audience: 'men' } }
             : { ok: true, data: settings }));
         render(withQuery(<BusinessSettingsScreen {...props(params)} />));
-        expect(await screen.findByText('Для кого салон')).toBeTruthy();
+        expect(await screen.findByText('Для кого ваши услуги')).toBeTruthy();
         fireEvent.press(screen.getByTestId('settings-audience-men'));
         fireEvent.press(screen.getByTestId('settings-audience-save'));
         await waitFor(() => expect(api).toHaveBeenCalledWith('/dashboard/contact-settings', expect.objectContaining({ method: 'POST' })));

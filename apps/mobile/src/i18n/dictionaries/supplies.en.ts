@@ -40,7 +40,7 @@ export const suppliesEn: Record<keyof typeof suppliesRu, string> = {
     'supplies.undo': 'Undo',
     'supplies.loadError': 'Could not load the supplies list',
     'supplies.unavailableTitle': 'Supplies are not available yet',
-    'supplies.unavailableMessage': 'Soon you will find a shared list of what the salon needs to buy here.',
+    'supplies.unavailableMessage': 'Soon you will find a shared list of what needs to be bought for work here.',
     'supplies.forbiddenTitle': 'The supplies list is not available',
     'supplies.forbiddenMessage': 'The list is for the branch staff and the business managers.',
     'supplies.actions.more': 'Actions: {name}',

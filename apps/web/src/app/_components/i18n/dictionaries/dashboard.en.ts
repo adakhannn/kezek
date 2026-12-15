@@ -271,7 +271,7 @@ export const dashboardEn = {
     'dashboard.quickActions.addBranchHint': 'address and opening hours',
     'dashboard.quickActions.addBranchEmphasis': 'First step',
     'dashboard.bookingLink.title': 'Your booking link for clients',
-    'dashboard.bookingLink.description': 'Share it on Instagram or WhatsApp, or put the QR code up in the salon, and clients book on their own.',
+    'dashboard.bookingLink.description': 'Share it on Instagram or WhatsApp, or put the QR code up where clients see it, and they book on their own.',
     'dashboard.bookingLink.notReady': 'The link starts working for clients once you finish the launch steps.',
     'dashboard.bookingLink.copy': 'Copy',
     'dashboard.bookingLink.copied': 'Link copied',

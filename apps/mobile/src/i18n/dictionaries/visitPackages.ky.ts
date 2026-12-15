@@ -50,7 +50,7 @@ export const visitPackagesKy: Record<keyof typeof visitPackagesRu, string> = {
     'cabinet.details.paidByPackage': '«{name}» пакети менен төлөндү',
     'cabinet.details.paidByPackageRemaining': '«{name}» пакети менен төлөндү, калган визиттер: {remaining}',
     'cabinet.details.payableOtherServices': 'Башка кызматтар үчүн төлөө: {amount}',
-    'finance.discountLineClubCard': '«{plan}» клубдук картасы боюнча арзандатуу: {amount} — салон төлөйт',
+    'finance.discountLineClubCard': '«{plan}» клубдук картасы боюнча арзандатуу: {amount} — бизнес төлөйт',
     'finance.packageVisitLine': '«{plan}» пакети боюнча визит',
     'finance.packageVisitLineAmount': '«{plan}» пакети боюнча визит: {amount}',
     'ops.packages.sold.statusUsedUp': 'Колдонулгандар',

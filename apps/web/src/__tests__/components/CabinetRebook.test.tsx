@@ -35,6 +35,6 @@ describe('RebookBlock', () => {
         expect(screen.getByRole('link', { name: 'Выбрать время' }).getAttribute('href')).toBe('/b/salon/booking?step=5&rebook=1');
         expect(screen.getByRole('link', { name: 'Выбрать мастера' }).getAttribute('href')).toBe('/b/salon/booking?step=3&rebook=1');
         expect(screen.getByText('Мастер больше не принимает онлайн — выберите другого')).toBeTruthy();
-        expect(screen.getByRole('link', { name: 'Открыть страницу салона' }).getAttribute('href')).toBe('/b/salon');
+        expect(screen.getByRole('link', { name: 'Открыть страницу' }).getAttribute('href')).toBe('/b/salon');
     });
 });

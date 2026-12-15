@@ -80,7 +80,7 @@ describe('Promotions (§5.10)', () => {
         biz: { id: 'biz', slug: 'salon-one', name: 'Салон Один', address: '', phones: [], review_avg: 4.8, review_count: 12 },
         branches: [{ id: 'b1', name: 'Центр', review_avg: null, review_count: 0 }],
         promotions: [{
-            id: 'p1', branch_id: 'b1', promotion_type: 'first_visit_discount', title_ru: 'Скидка 20% на первый визит',
+            id: 'p1', branch_id: 'b1', promotion_type: 'first_visit_discount', title_ru: 'Новым клиентам',
             params: { discount_percent: 20 }, valid_to: '2026-12-31', description_ru: 'Для новых клиентов',
         }],
     };
@@ -94,8 +94,8 @@ describe('Promotions (§5.10)', () => {
         expect(card.className).not.toMatch(/border|shadow/);
         expect(within(card).getByTestId('promotion-tag-icon').className).toContain('bg-[var(--promo-bg)]');
         // R9: the benefit line is the same condition text as the booking step and the app.
-        expect(within(card).getByText('Скидка 20% на первый визит в салон').className).toContain('text-[var(--promo-fg)]');
-        expect(within(card).getByRole('heading', { name: 'Скидка 20% на первый визит' }).className).toContain('kz-type-headline');
+        expect(within(card).getByText('Скидка 20% на первый визит').className).toContain('text-[var(--promo-fg)]');
+        expect(within(card).getByRole('heading', { name: 'Новым клиентам' }).className).toContain('kz-type-headline');
         const actions = screen.getAllByRole('link', { name: 'Выбрать услуги' });
         expect(actions.length).toBeGreaterThan(0);
         for (const action of actions) expect(action.getAttribute('href')).toBe('/b/salon-one#services');

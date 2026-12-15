@@ -65,7 +65,7 @@ export function SalonIdentity({
                             {reviews}
                         </span>
                     ) : (
-                        <span>{t('business.page.newSalon', 'Новый салон')}</span>
+                        <span>{t('business.page.newSalon', 'Новое')}</span>
                     )}
                     {opening ? (
                         <>

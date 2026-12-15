@@ -130,7 +130,7 @@ describe('owner period stats: percents of turnover (docs/FINANCE_RULES.md)', () 
         expect(await screen.findByText('Оборот')).toBeTruthy();
         expect(screen.getAllByText(/^10\s000 сом$/).length).toBeGreaterThan(0);
         expect(screen.getByText('Мастеру')).toBeTruthy();
-        expect(screen.getByText('Салону')).toBeTruthy();
+        expect(screen.getByText('Бизнесу')).toBeTruthy();
         // «Мастеру» keeps its caption; «Салону» leaves the consumables out of its percent: (6 000 − 2 000) / 10 000.
         expect(screen.getByText('60% · от оборота')).toBeTruthy();
         expect(screen.getByText('40% оборота + расходники 2 000 сом')).toBeTruthy();
@@ -156,9 +156,9 @@ describe('a shift card of the owner\'s stats (wave 2a)', () => {
         renderWithClient(<ManageStaffFinanceStatsScreen />);
 
         expect(await screen.findByText('Закрыта автоматически — проверьте часы', {}, { timeout: 5000 })).toBeTruthy();
-        expect(screen.getByText(/Доплата до минимума \(из кассы салона\): 600/)).toBeTruthy();
+        expect(screen.getByText(/Доплата до минимума \(из кассы бизнеса\): 600/)).toBeTruthy();
         expect(screen.getAllByText(/Чаевые: 250/).length).toBeGreaterThan(0);
-        expect(screen.getByText(/Салону: −400/)).toBeTruthy();
+        expect(screen.getByText(/Бизнесу: −400/)).toBeTruthy();
         // The card opens on a tap to its lines.
         fireEvent.press(screen.getByText('Закрыта автоматически — проверьте часы'));
         expect(await screen.findByText('Перевод')).toBeTruthy();
@@ -181,6 +181,6 @@ describe('owner period stats of one master (wave 2a)', () => {
         expect(screen.getByText(/^800\s/)).toBeTruthy();
         expect(screen.getByText('Чаевые')).toBeTruthy();
         expect(screen.getByText(/^450\s/)).toBeTruthy();
-        expect(screen.getByText('Доплата до минимума (из кассы салона)')).toBeTruthy();
+        expect(screen.getByText('Доплата до минимума (из кассы бизнеса)')).toBeTruthy();
     });
 });

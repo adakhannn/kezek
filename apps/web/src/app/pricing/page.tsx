@@ -16,7 +16,7 @@ export const dynamic = 'force-dynamic';
 
 export async function generateMetadata(): Promise<Metadata> {
     const t = await getT();
-    const title = t('pricing.meta.title', 'Тарифы Kezek для салонов и мастеров');
+    const title = t('pricing.meta.title', 'Тарифы Kezek для бизнеса и мастеров');
     const description = t('pricing.meta.description', 'Онлайн-запись бесплатно на любом тарифе. Студия, Салон и Сеть — финансы, акции, пакеты визитов и WhatsApp-уведомления. Цены в сомах, оплата по счёту.');
     const url = `${getPublicSiteOrigin()}${PRICING_PATH}`;
     return {
@@ -44,7 +44,7 @@ export default async function PricingPage() {
             .replace('{chat}', aiCountText('messages', quotas.clientAssistant, count, locale))];
     };
     const facts = catalog ? [
-        t('pricing.facts.ai', '«Помощник» — ИИ-помощник в кабинете бизнеса: отвечает на вопросы о записях, деньгах и загрузке и записывает клиента из чата после вашего подтверждения. «Записаться в чате» — чат на странице салона: клиент узнаёт об услугах, ценах и свободном времени и записывается сам; салон включает его в настройках. Тот же чат работает в WhatsApp: клиент пишет на номер Kezek и записывается там же, сообщения идут в тот же лимит.'),
+        t('pricing.facts.ai', '«Помощник» — ИИ-помощник в кабинете бизнеса: отвечает на вопросы о записях, деньгах и загрузке и записывает клиента из чата после вашего подтверждения. «Записаться в чате» — чат на вашей странице: клиент узнаёт об услугах, ценах и свободном времени и записывается сам; чат включается в настройках. Он же работает в WhatsApp: клиент пишет на номер Kezek и записывается там же, сообщения идут в тот же лимит.'),
         t('pricing.facts.weeklyDigest'),
         ...(catalog.launched ? [] : aiFact({
             both: t('pricing.facts.aiPrelaunch', 'Пока тарифы не запущены, ИИ-помощник отвечает на {assistant} в месяц, а чат-запись для клиентов принимает {chat} в месяц.'),
@@ -67,7 +67,7 @@ export default async function PricingPage() {
         <div className="px-4 py-8 sm:px-6 sm:py-10 lg:px-8">
             <div className="mx-auto max-w-6xl space-y-10">
                 <header className="mx-auto max-w-3xl text-center">
-                    <h1 className="type-page-title text-[var(--text-primary)]">{t('pricing.title', 'Тарифы для салонов и мастеров')}</h1>
+                    <h1 className="type-page-title text-[var(--text-primary)]">{t('pricing.title', 'Тарифы для бизнеса и мастеров')}</h1>
                     <p className="type-body mt-3 text-[var(--text-secondary)]">
                         {t('pricing.subtitle', 'Онлайн-запись, календарь и уведомления клиентам — бесплатно на любом тарифе. Платные тарифы добавляют мастеров, филиалы, финансы, акции и WhatsApp.')}
                     </p>

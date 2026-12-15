@@ -81,15 +81,15 @@ type BetaTool = Anthropic.Beta.Messages.BetaTool;
 export const CLIENT_ASSISTANT_TOOLS: BetaTool[] = [
     {
         name: 'get_salon_info',
-        description: 'The salon as its public page shows it: name, description, contacts, branches with addresses, phones and '
-            + 'weekly opening hours (weekday 0 = Sunday, salon local time).',
+        description: 'The business as its public page shows it: name, description, contacts, branches with addresses, phones and '
+            + 'weekly opening hours (weekday 0 = Sunday, local time).',
         strict: true,
         eager_input_streaming: true,
         input_schema: { type: 'object', additionalProperties: false, properties: {}, required: [] },
     },
     {
         name: 'list_services',
-        description: 'Services of the salon: id, name, duration in minutes, price from / to in som, branch_id (a service belongs '
+        description: 'Services of the business: id, name, duration in minutes, price from / to in som, branch_id (a service belongs '
             + 'to one branch) and the names of the masters who perform it.',
         strict: true,
         eager_input_streaming: true,
@@ -102,7 +102,7 @@ export const CLIENT_ASSISTANT_TOOLS: BetaTool[] = [
     },
     {
         name: 'list_masters',
-        description: 'Masters of the salon: id, name, branch_id, public rating, and the services they perform.',
+        description: 'Masters of the business: id, name, branch_id, public rating, and the services they perform.',
         strict: true,
         eager_input_streaming: true,
         input_schema: {
@@ -115,7 +115,7 @@ export const CLIENT_ASSISTANT_TOOLS: BetaTool[] = [
     {
         name: 'find_free_slots',
         description: 'Free start times for one visit (the same computation as the booking page): up to 10, each with the masters '
-            + 'free then. Several services are done one after another by one master. Days are salon dates, at most 14 days per '
+            + 'free then. Several services are done one after another by one master. Days are local dates, at most 14 days per '
             + 'call and at most 60 days ahead; time_of_day: morning (before 12:00), afternoon (12:00-17:00), evening (from 17:00).',
         strict: true,
         eager_input_streaming: true,
@@ -135,7 +135,7 @@ export const CLIENT_ASSISTANT_TOOLS: BetaTool[] = [
     },
     {
         name: 'my_bookings',
-        description: 'The upcoming bookings of the client who is writing, in this salon only: date, time, services, master, '
+        description: 'The upcoming bookings of the client who is writing, at this business only: date, time, services, master, '
             + 'status (pending = awaiting confirmation, confirmed) and the link of the booking page (cancel or move it there).',
         strict: true,
         eager_input_streaming: true,
@@ -390,9 +390,9 @@ async function myBookings(ctx: ClientToolContext): Promise<ToolResult> {
         };
     });
     if (ctx.whatsapp && bookings.some((booking) => booking.link === null)) {
-        return ok({ tz: ctx.tz, bookings, note: 'Only this client\'s bookings in this salon. A booking without a link is changed or cancelled by calling the salon (phone in get_salon_info).' });
+        return ok({ tz: ctx.tz, bookings, note: 'Only this client\'s bookings at this business. A booking without a link is changed or cancelled by calling the business (phone in get_salon_info).' });
     }
-    return ok({ tz: ctx.tz, bookings, note: 'Only this client\'s bookings in this salon. Cancel or move a booking on its page (link).' });
+    return ok({ tz: ctx.tz, bookings, note: 'Only this client\'s bookings at this business. Cancel or move a booking on its page (link).' });
 }
 
 type Slot = { staff_id: string; branch_id: string; start_at: string; end_at: string };

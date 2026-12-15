@@ -47,11 +47,11 @@ import type { ReportsLocale } from '@/lib/reports/reportsTypes';
 
 /** Per-message note after the cache breakpoint (English, like the tool hints; the answer language is set above it). */
 export const WHATSAPP_CHANNEL_NOTE = [
-    'Channel: WhatsApp. The client writes to the Kezek WhatsApp number, not on the salon page, and does not need to sign in:',
+    'Channel: WhatsApp. The client writes to the Kezek WhatsApp number, not on the page of the business, and does not need to sign in:',
     'the booking goes to their WhatsApp number. After propose_booking the client gets a separate message with the booking',
     'and two buttons, «Book» and «Cancel» (in the answer language); tell them to check it and press «Book».',
     'Keep answers short (under 600 characters), plain text, no tables; **bold** only for times.',
-    'If the client wants another salon, tell them to write «another salon» in their language (Russian or Kyrgyz words work too).',
+    'If the client wants to book somewhere else, tell them to write «другое заведение» (in Russian), «башка жер» (in Kyrgyz) or «another business» (in English).',
 ].join(' ');
 
 export type HandleResult = {

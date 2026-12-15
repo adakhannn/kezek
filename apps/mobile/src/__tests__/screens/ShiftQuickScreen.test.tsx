@@ -539,7 +539,7 @@ describe('ShiftQuickScreen', () => {
             mockShift([bookingRow]);
             renderWithProviders(<ShiftQuickScreen />);
 
-            expect(await screen.findByText('Скидка по акции: 100 сом — оплачивает салон')).toBeTruthy();
+            expect(await screen.findByText('Скидка по акции: 100 сом — оплачивает бизнес')).toBeTruthy();
             // A booking row is never removed: the server keeps it once saved.
             expect(screen.queryByLabelText(/Удалить/)).toBeNull();
 

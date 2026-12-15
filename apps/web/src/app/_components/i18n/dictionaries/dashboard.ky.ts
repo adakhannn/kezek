@@ -271,7 +271,7 @@ export const dashboardKy = {
     'dashboard.quickActions.addBranchHint': 'дареги жана иш убактысы',
     'dashboard.quickActions.addBranchEmphasis': 'Биринчи кадам',
     'dashboard.bookingLink.title': 'Кардарлар үчүн шилтемеңиз',
-    'dashboard.bookingLink.description': 'Аны Instagram же WhatsApp аркылуу жөнөтүңүз, же QR-кодду салонго илип коюңуз — кардарлар өздөрү жазылышат.',
+    'dashboard.bookingLink.description': 'Аны Instagram же WhatsApp аркылуу жөнөтүңүз, же QR-кодду көрүнүктүү жерге илип коюңуз — кардарлар өздөрү жазылышат.',
     'dashboard.bookingLink.notReady': 'Ишке киргизүү кадамдарын бүтүргөндө шилтеме кардарлар үчүн иштей баштайт.',
     'dashboard.bookingLink.copy': 'Көчүрүү',
     'dashboard.bookingLink.copied': 'Шилтеме көчүрүлдү',

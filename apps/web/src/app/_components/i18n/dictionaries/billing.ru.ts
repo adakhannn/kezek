@@ -86,7 +86,7 @@ export const billingRu = {
     'billing.flow.offerTitle': 'Подтверждение тарифа',
     'billing.buyer.hint': 'Оферта адресована ИП и организациям. Укажите покупателя один раз — данные попадут в счёт.',
     'billing.field.legalName': 'Наименование покупателя',
-    'billing.buyer.legalNamePlaceholder': 'ИП Асанова А. или ОсОО «Салон»',
+    'billing.buyer.legalNamePlaceholder': 'ИП Асанова А. или ОсОО «Береке»',
     'billing.field.inn': 'ИНН',
     'billing.buyer.innHint': '14 цифр.',
     'billing.field.address': 'Адрес',

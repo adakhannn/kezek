@@ -92,7 +92,7 @@ export const branchesRu = {
     'branches.promotions.titleRu.label': 'Название акции (русский) *',
     'branches.promotions.titleRu.placeholder': 'Например: Каждый 7-й визит бесплатно',
     'branches.promotions.type.firstVisitDiscount': 'Скидка на первый визит',
-    'branches.promotions.type.firstVisitDiscountDesc': 'Для клиента с аккаунтом, у которого ещё не было оплаченных визитов в салоне',
+    'branches.promotions.type.firstVisitDiscountDesc': 'Для клиента с аккаунтом, у которого ещё не было оплаченных визитов к вам',
     'branches.promotions.type.freeAfterNVisits': 'Каждый N-й визит бесплатно',
     'branches.promotions.type.freeAfterNVisitsDesc': 'Считаются оплаченные визиты клиента в этом филиале',
     'branches.promotions.type.label': 'Тип акции *',

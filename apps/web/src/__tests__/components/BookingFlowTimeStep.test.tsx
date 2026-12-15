@@ -99,7 +99,7 @@ test.each(['ru', 'ky', 'en'] as const)('an empty page with more to load does not
 
 describe.each([
     ['ru', 'У вас уже есть запись на этот день', 'Активных записей в этом заведении на выбранный день: 2.'],
-    ['ky', 'Бул күнгө жазылууңуз бар', 'Бул бизнесте тандалган күнгө активдүү жазылууларыңыз: 2.'],
+    ['ky', 'Бул күнгө жазылууңуз бар', 'Бул жерде тандалган күнгө активдүү жазылууларыңыз: 2.'],
     ['en', 'You already have a booking for this day', 'Active bookings in this business on the selected day: 2.'],
 ] as const)('existing visits notice %s', (locale, title, many) => {
     const t = tFor(locale);

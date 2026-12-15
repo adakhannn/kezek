@@ -228,7 +228,7 @@ export function FinanceShiftTabSection({
                                 </div>
                                 <div className="flex justify-between">
                                     <span className="text-gray-600 dark:text-gray-400">
-                                        {t('finance.toSalon', 'Салону')}{' '}
+                                        {t('finance.toSalon', 'Бизнесу')}{' '}
                                         {percentConfigured && <span className="text-xs">{t('staff.finance.details.businessSharePercent', '({percent}% + расходники)').replace('{percent}', String(financeData.data?.staffPercentSalon))}</span>}
                                     </span>
                                     <span className="font-semibold text-indigo-600 dark:text-indigo-400">{money(calculations.salonShare)}</span>
