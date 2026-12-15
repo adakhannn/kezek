@@ -272,7 +272,7 @@ export const parityEn: Record<keyof typeof parityRu, string> = {
     'parity.workspaces.staff': 'Staff workspace',
     'parity.workspaces.adminOnWeb': 'The Kezek admin panel opens on the website.',
     'parity.workspaces.connectBusiness': 'Add your business',
-    'parity.workspaces.joinBusiness': 'Join a team',
+    'parity.workspaces.joinBusiness': 'Join as staff',
     'parity.selectBusiness.current': 'Current',
     'parity.selectBusiness.error': 'Unable to select the business. Please try again.',
 
@@ -283,4 +283,6 @@ export const parityEn: Record<keyof typeof parityRu, string> = {
     'parity.nav.roleApplicationOwner': 'Owner application',
     'parity.nav.roleApplicationStaff': 'Employee application',
     'parity.nav.eyebrowBusiness': 'For business',
+    'parity.workspaces.connectHint': 'Online booking for your clients',
+    'parity.workspaces.joinHint': 'If you work at a business that is already on Kezek',
 };

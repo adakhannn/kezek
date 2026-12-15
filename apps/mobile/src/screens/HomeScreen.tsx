@@ -23,7 +23,7 @@ import {
     ServiceTilesSection,
 } from './home/HomeScreenSections';
 import { FavoritesHomeBlock } from './favorites/FavoritesScreen';
-import { HomeForBusinessRow } from './home/HomeForBusinessCard';
+import { BusinessEntryRows } from '../components/BusinessEntryRows';
 import ActiveQueueCard from './queue/ActiveQueueCard';
 import { styles } from './home/homeScreenStyles';
 import { formatShortDay, type SalonRowModel } from './home/homeAvailability';
@@ -189,7 +189,7 @@ export default function HomeScreen() {
                         onOpenBusiness={openBusiness}
                     />
                     {user ? <RecentPlacesSection places={data.recentPlaces} onOpenPlace={openBusiness} /> : null}
-                    <HomeForBusinessRow />
+                    <BusinessEntryRows testID="home-for-business" />
                 </View>
             )}
         </>

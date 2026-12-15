@@ -47,7 +47,7 @@ export const cabinetRu = {
     'cabinet.forBusiness.staff': 'Кабинет сотрудника',
     'cabinet.forBusiness.admin': 'Админ-панель',
     'cabinet.forBusiness.connect': 'Подключить бизнес',
-    'cabinet.forBusiness.join': 'Присоединиться к команде',
+    'cabinet.forBusiness.join': 'Стать сотрудником',
     'cabinet.profile.error.codeLength': 'Введите 6-значный код',
     'cabinet.profile.error.save': 'Ошибка при сохранении',
     'cabinet.profile.error.load': 'Не удалось загрузить профиль. Повторите попытку.',
@@ -223,4 +223,6 @@ export const cabinetRu = {
     'cabinet.rebook.action.businessPage': 'Открыть страницу',
     'cabinet.rebook.servicesUnavailable': 'Этой услуги больше нет — посмотрите другие на странице заведения',
     'cabinet.rebook.lastVisit': 'Последний визит: {date}',
+    'cabinet.forBusiness.connectHint': 'Онлайн-запись для ваших клиентов',
+    'cabinet.forBusiness.joinHint': 'Если вы работаете в бизнесе, который уже есть в Kezek',
 } as const;

@@ -7,6 +7,7 @@
 
 import Link from 'next/link';
 
+import { BUSINESS_APPLY_HREF, STAFF_APPLY_HREF } from '@/app/_components/BusinessEntryLinks';
 import { useLanguage } from '@/app/_components/i18n/LanguageProvider';
 import { buttonStyles } from '@/components/ui/buttonStyles';
 
@@ -68,8 +69,8 @@ export function ErrorDisplay({
                         </svg>
                     ),
                     actions: [
+                        { href: STAFF_APPLY_HREF, label: t('cabinet.forBusiness.join', 'Стать сотрудником') },
                         { href: '/cabinet', label: t('header.myBookings', 'Мои записи') },
-                        { href: '/dashboard', label: t('header.businessCabinet', 'Кабинет бизнеса') },
                         { href: '/', label: t('error.noStaffRecord.action.home', 'На главную') },
                         { href: '/auth/sign-in', label: t('error.noStaffRecord.action.signIn', 'Войти под другой учётной записью') },
                     ],
@@ -85,9 +86,9 @@ export function ErrorDisplay({
                         </svg>
                     ),
                     actions: [
+                        { href: BUSINESS_APPLY_HREF, label: t('cabinet.forBusiness.connect', 'Подключить бизнес') },
                         { href: '/cabinet', label: t('header.myBookings', 'Мои записи') },
                         { href: '/staff', label: t('header.staffCabinet', 'Кабинет сотрудника') },
-                        { href: '/', label: t('error.noBizAccess.action.public', 'Перейти в каталог') },
                         { href: '/auth/sign-in', label: t('error.noBizAccess.action.signIn', 'Войти под другой учётной записью') },
                     ],
                 };

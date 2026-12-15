@@ -78,6 +78,25 @@ describe('MobileHeaderMenu', () => {
         expect(screen.getByRole('button', { name: 'Меню' }).getAttribute('aria-expanded')).toBe('false');
     });
 
+    test('a visitor and a client without a workspace find both applications; staff and owners are not offered them', () => {
+        const { unmount } = render(<MobileHeaderMenu account={null} />);
+        fireEvent.click(screen.getByRole('button', { name: 'Меню' }));
+        expect(screen.getByRole('link', { name: 'Подключить бизнес' }).getAttribute('href')).toBe('/business/apply');
+        fireEvent.click(screen.getByRole('link', { name: 'Стать сотрудником' }));
+        expect(screen.queryByRole('link', { name: 'Стать сотрудником' })).toBeNull();
+        unmount();
+
+        const client = { ...staffAccount, roles: { ...staffAccount.roles, hasStaff: false } };
+        const { unmount: unmountClient } = render(<MobileHeaderMenu account={client} />);
+        fireEvent.click(screen.getByRole('button', { name: 'Меню' }));
+        expect(screen.getByRole('link', { name: 'Стать сотрудником' }).getAttribute('href')).toBe('/business/staff-apply');
+        unmountClient();
+
+        render(<MobileHeaderMenu account={staffAccount} />);
+        fireEvent.click(screen.getByRole('button', { name: 'Меню' }));
+        expect(screen.queryByRole('link', { name: 'Стать сотрудником' })).toBeNull();
+    });
+
     test('lists the server account with its cabinets as plain links, and a generic label without a name', () => {
         mockPathname = '/cabinet/bookings';
         const { rerender } = render(<MobileHeaderMenu account={staffAccount} />);

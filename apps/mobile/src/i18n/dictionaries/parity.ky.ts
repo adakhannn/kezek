@@ -272,7 +272,7 @@ export const parityKy: Record<keyof typeof parityRu, string> = {
     'parity.workspaces.staff': 'Кызматкер кабинети',
     'parity.workspaces.adminOnWeb': 'Kezek админ-панели сайтта ачылат.',
     'parity.workspaces.connectBusiness': 'Бизнести кошуу',
-    'parity.workspaces.joinBusiness': 'Командага кошулуу',
+    'parity.workspaces.joinBusiness': 'Кызматкер болуп кошулуу',
     'parity.selectBusiness.current': 'Учурдагы',
     'parity.selectBusiness.error': 'Бизнести тандоо мүмкүн болгон жок. Кайра аракет кылыңыз.',
 
@@ -283,4 +283,6 @@ export const parityKy: Record<keyof typeof parityRu, string> = {
     'parity.nav.roleApplicationOwner': 'Ээсинин арызы',
     'parity.nav.roleApplicationStaff': 'Кызматкердин арызы',
     'parity.nav.eyebrowBusiness': 'Бизнес үчүн',
+    'parity.workspaces.connectHint': 'Кардарларыңыз үчүн онлайн жазылуу',
+    'parity.workspaces.joinHint': 'Kezek\'те бар бизнесте иштесеңиз',
 };

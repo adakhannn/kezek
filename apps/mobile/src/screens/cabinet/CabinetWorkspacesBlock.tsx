@@ -3,6 +3,7 @@ import type { NativeStackNavigationProp } from '@react-navigation/native-stack';
 
 import ListRow, { ListGroup } from '../../components/ui/ListRow';
 import Section from '../../components/ui/Section';
+import { BusinessEntryRows } from '../../components/BusinessEntryRows';
 import { useUserRole } from '../../hooks/useUserRole';
 import { useLanguage } from '../../i18n';
 import type { RootStackParamList } from '../../navigation/types';
@@ -10,7 +11,7 @@ import type { RootStackParamList } from '../../navigation/types';
 /**
  * «Для бизнеса» at the end of Profile (client design §4.6): one group with the account's other
  * cabinets (the website's «У вас также есть доступ к…» banner) and the «Подключить бизнес» /
- * «Присоединиться к команде» applications. The client's «Мои записи» no longer carries them.
+ * «Стать сотрудником» applications (BusinessEntryRows).
  */
 export function CabinetWorkspacesBlock() {
     const { t } = useLanguage();
@@ -23,7 +24,7 @@ export function CabinetWorkspacesBlock() {
             caption={isSuperAdmin ? t('parity.workspaces.adminOnWeb') : undefined}
             testID="profile-for-business"
         >
-            <ListGroup inset>
+            {isBusinessManager || isStaff ? <ListGroup inset>
                 {isBusinessManager ? (
                     <ListRow
                         icon="briefcase-outline"
@@ -40,21 +41,8 @@ export function CabinetWorkspacesBlock() {
                         testID="profile-for-business-staff"
                     />
                 ) : null}
-                <ListRow
-                    icon="add-circle-outline"
-                    iconTone="neutral"
-                    title={t('parity.workspaces.connectBusiness')}
-                    onPress={() => navigation.navigate('BusinessApply')}
-                    testID="profile-for-business-connect"
-                />
-                <ListRow
-                    icon="people-outline"
-                    iconTone="neutral"
-                    title={t('parity.workspaces.joinBusiness')}
-                    onPress={() => navigation.navigate('RoleApply')}
-                    testID="profile-for-business-join"
-                />
-            </ListGroup>
+            </ListGroup> : null}
+            <BusinessEntryRows testID="profile-for-business-entries" />
         </Section>
     );
 }

@@ -31,7 +31,7 @@ export function Footer() {
                     <Link href="/pricing" className={LINK_CLASS}>
                         {t('footer.pricing', 'Тарифы для бизнеса')}
                     </Link>
-                    <Link href="/business/role-apply" className={LINK_CLASS}>
+                    <Link href="/business/staff-apply" className={LINK_CLASS}>
                         {t('footer.joinBusiness')}
                     </Link>
                     <Link href="/privacy" className={LINK_CLASS}>

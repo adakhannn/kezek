@@ -275,7 +275,7 @@ export const parityRu = {
     'parity.workspaces.staff': 'Кабинет сотрудника',
     'parity.workspaces.adminOnWeb': 'Админ-панель Kezek открывается на сайте.',
     'parity.workspaces.connectBusiness': 'Подключить бизнес',
-    'parity.workspaces.joinBusiness': 'Присоединиться к команде',
+    'parity.workspaces.joinBusiness': 'Стать сотрудником',
     'parity.selectBusiness.current': 'Текущий',
     'parity.selectBusiness.error': 'Не удалось выбрать бизнес, попробуйте ещё раз',
 
@@ -286,4 +286,6 @@ export const parityRu = {
     'parity.nav.roleApplicationOwner': 'Заявка владельца',
     'parity.nav.roleApplicationStaff': 'Заявка сотрудника',
     'parity.nav.eyebrowBusiness': 'Для бизнеса',
+    'parity.workspaces.connectHint': 'Онлайн-запись для ваших клиентов',
+    'parity.workspaces.joinHint': 'Если вы работаете в бизнесе, который уже есть в Kezek',
 } as const;

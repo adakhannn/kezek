@@ -15,8 +15,6 @@ export const homeRu = {
     'home.card.newSalon': 'Новое',
     'home.empty.reset': 'Сбросить фильтры',
     'home.more.map': 'Заведения на карте',
-    'home.business.row': 'У вас свой бизнес?',
-    'home.business.rowAction': 'Подключить Kezek',
     'home.question': 'Что сделаем?',
     'home.specialty.hair': 'Волосы',
     'home.specialty.barber': 'Барбершоп',

@@ -2,8 +2,10 @@ import { useCallback } from 'react';
 import { Linking, ScrollView, Text, View } from 'react-native';
 import { Ionicons } from '@expo/vector-icons';
 
+import { BusinessEntryRows } from '../../components/BusinessEntryRows';
 import { LanguageSwitcher } from '../../components/LanguageSwitcher';
 import Button from '../../components/ui/Button';
+import Section from '../../components/ui/Section';
 import { colors } from '../../constants/colors';
 import { useToast } from '../../contexts/ToastContext';
 import { useLanguage, type MobileI18nKey } from '../../i18n';
@@ -274,6 +276,10 @@ export default function SignInScreen() {
             <Button title={t('auth.signIn.privacy')} onPress={() => openLegal('/privacy')} variant="ghost" size="sm" testID="sign-in-privacy" />
           </View>
         </View>
+
+        <Section title={t('cabinet.forBusiness.title')}>
+          <BusinessEntryRows testID="sign-in-for-business" />
+        </Section>
       </ScrollView>
     </View>
   );

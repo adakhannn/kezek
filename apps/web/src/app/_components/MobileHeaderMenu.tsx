@@ -3,7 +3,8 @@
 import { usePathname } from 'next/navigation';
 import { useEffect, useRef, useState } from 'react';
 
-import { CabinetLinkList } from './RoleAndBusinessSwitcher';
+import { BusinessEntryLinks } from './BusinessEntryLinks';
+import { CabinetLinkList, hasWorkspace } from './RoleAndBusinessSwitcher';
 import { SignInButton } from './SignInButton';
 import { SignOutButton } from './SignOutButton';
 import { useLanguage } from './i18n/LanguageProvider';
@@ -16,7 +17,7 @@ type MobileHeaderMenuProps = {
     account: ShellAccount | null;
 };
 
-/** The burger below 1024 px: the account's cabinets, «Войти» or «Выйти» (client design §4.7). */
+/** The burger below 1024 px: the account's cabinets, «Для бизнеса» for who has no workspace yet, «Войти» or «Выйти» (client design §4.7). */
 export function MobileHeaderMenu({ account }: MobileHeaderMenuProps) {
     const pathname = usePathname();
     return <MobileHeaderMenuContent key={pathname} account={account} />;
@@ -91,6 +92,8 @@ function MobileHeaderMenuContent({ account }: MobileHeaderMenuProps) {
                                 </section>
                             ) : null}
 
+                            {account && !hasWorkspace(account.roles) ? <ForBusiness onNavigate={close} /> : null}
+
                             <div className={account ? 'border-t border-[var(--border-subtle)] pt-4' : undefined}>
                                 {account ? (
                                     <SignOutButton
@@ -104,10 +107,22 @@ function MobileHeaderMenuContent({ account }: MobileHeaderMenuProps) {
                                     />
                                 )}
                             </div>
+
+                            {account ? null : <ForBusiness onNavigate={close} />}
                         </div>
                     </div>
                 </>
             ) : null}
         </div>
+    );
+}
+
+function ForBusiness({ onNavigate }: { onNavigate: () => void }) {
+    const { t } = useLanguage();
+    return (
+        <section className="border-t border-[var(--border-subtle)] pt-4">
+            <p className="px-3 pb-1 text-[13px] font-semibold text-[var(--text-secondary)]">{t('cabinet.forBusiness.title', 'Для бизнеса')}</p>
+            <BusinessEntryLinks onNavigate={onNavigate} />
+        </section>
     );
 }

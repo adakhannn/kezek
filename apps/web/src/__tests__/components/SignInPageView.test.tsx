@@ -37,6 +37,15 @@ function renderView(overrides: Partial<Parameters<typeof SignInPageView>[0]> = {
 }
 
 describe('SignInPageView (client design §4.8)', () => {
+    test('the two applications are under the methods, except for who came from one of them', () => {
+        const { unmount } = renderView();
+        const links = within(screen.getByTestId('sign-in-for-business')).getAllByRole('link');
+        expect(links.map((link) => link.getAttribute('href'))).toEqual(['/business/apply', '/business/staff-apply']);
+        unmount();
+        renderView({ redirectParam: '/business/apply' });
+        expect(screen.queryByTestId('sign-in-for-business')).toBeNull();
+    });
+
     test('one title and lead, methods in order, no benefits panel', () => {
         renderView();
         expect(screen.getByRole('heading', { level: 1 }).textContent).toBe('Вход в Kezek');

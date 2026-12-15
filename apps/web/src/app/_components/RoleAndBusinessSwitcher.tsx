@@ -5,6 +5,7 @@ import Link from 'next/link';
 import { usePathname } from 'next/navigation';
 import { useEffect, useRef, useState } from 'react';
 
+import { BusinessEntryLinks } from './BusinessEntryLinks';
 import { SignOutButton } from './SignOutButton';
 import { useLanguage } from './i18n/LanguageProvider';
 
@@ -27,6 +28,11 @@ type Translate = ReturnType<typeof useLanguage>['t'];
 
 export function matchesCabinet(pathname: string, href: CabinetLink['href']) {
     return pathname === href || pathname.startsWith(`${href}/`);
+}
+
+/** Owners, staff and admins: the entries to start one are not offered in their menus (the profile keeps them). */
+export function hasWorkspace(roles: ShellRoles): boolean {
+    return Boolean(roles.hasDashboard || roles.hasStaff || roles.hasAdmin);
 }
 
 /** The cabinets an account can open, in the header's order. */
@@ -182,6 +188,12 @@ export function RoleAndBusinessSwitcher({ account, onNavigate }: RoleAndBusiness
                             );
                         })}
                     </div>
+
+                    {hasWorkspace(roles) ? null : (
+                        <div className="border-t border-[var(--border-subtle)] p-1.5">
+                            <BusinessEntryLinks role="menuitem" onNavigate={handleNavigate} />
+                        </div>
+                    )}
 
                     <div className="border-t border-[var(--border-subtle)] p-1.5">
                         <SignOutButton

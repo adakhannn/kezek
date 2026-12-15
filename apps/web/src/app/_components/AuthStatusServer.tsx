@@ -1,6 +1,7 @@
 import { unstable_noStore as noStore } from 'next/cache';
 import Link from 'next/link';
 
+import { BUSINESS_APPLY_HREF } from './BusinessEntryLinks';
 import { RoleAndBusinessSwitcher } from './RoleAndBusinessSwitcher';
 import { SignInButton } from './SignInButton';
 import { getT } from './i18n/server';
@@ -10,6 +11,9 @@ import type { ShellAccount } from '@/lib/shellAccount';
 import { getShellViewer } from '@/lib/shellViewer';
 
 export const dynamic = 'force-dynamic';
+
+const HEADER_LINK =
+    'kz-select inline-flex min-h-11 items-center whitespace-nowrap rounded-[var(--radius-control)] px-3 text-sm font-medium text-[var(--text-secondary)] hover:bg-[var(--surface-raised)] hover:text-[var(--text-primary)] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[var(--focus-ring)]';
 
 /**
  * The right side of the header on ≥ 1024 px (client design §4.7): «Войти» when signed out,
@@ -33,7 +37,10 @@ export async function AuthStatusServer() {
     if (viewer.status === 'anonymous') {
         // Outline: the page's own primary («Записаться») stays the one filled button on the screen.
         return (
-            <div className="hidden items-center lg:flex">
+            <div className="hidden items-center gap-1 lg:flex">
+                <Link href={BUSINESS_APPLY_HREF} className={HEADER_LINK}>
+                    {t('cabinet.forBusiness.connect', 'Подключить бизнес')}
+                </Link>
                 <SignInButton className={buttonStyles({ variant: 'outline', size: 'md' })} />
             </div>
         );
@@ -46,7 +53,7 @@ export async function AuthStatusServer() {
             {viewer.roles.hasCabinet ? (
                 <Link
                     href="/cabinet"
-                    className="kz-select inline-flex min-h-11 items-center whitespace-nowrap rounded-[var(--radius-control)] px-3 text-sm font-medium text-[var(--text-secondary)] hover:bg-[var(--surface-raised)] hover:text-[var(--text-primary)] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[var(--focus-ring)]"
+                    className={HEADER_LINK}
                 >
                     {t('header.myBookings', 'Мои записи')}
                 </Link>

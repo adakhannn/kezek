@@ -262,8 +262,23 @@ describe('«Мои записи» (§4.6)', () => {
         expect(await screen.findByText('Записей пока нет', {}, { timeout: 5000 })).toBeTruthy();
         fireEvent.press(screen.getByText('Открыть каталог'));
         expect(mockNavigate).toHaveBeenCalledWith('Main', { screen: 'Home' });
-        // The business entry points moved to Profile.
+    });
+
+    test('somebody with no workspace finds both applications here too; a master does not see them', async () => {
+        mockRole = { isBusinessManager: false, isStaff: false, isSuperAdmin: false };
+        bookings([]);
+        const view = withClient(<CabinetScreen />);
+        fireEvent.press(await screen.findByText('Стать сотрудником', {}, { timeout: 5000 }));
+        expect(mockNavigate).toHaveBeenCalledWith('RoleApplication', { mode: 'staff' });
+        fireEvent.press(screen.getByText('Подключить бизнес'));
+        expect(mockNavigate).toHaveBeenCalledWith('BusinessApply');
+        view.unmount();
+
+        mockRole = { isBusinessManager: false, isStaff: true, isSuperAdmin: false };
+        withClient(<CabinetScreen />);
+        expect(await screen.findByText('Записей пока нет', {}, { timeout: 5000 })).toBeTruthy();
         expect(screen.queryByText('Подключить бизнес')).toBeNull();
+        mockRole = { isBusinessManager: false, isStaff: false, isSuperAdmin: false };
     });
 
     test('rowStatusVisible: the pill only for a non-default status of the tab', () => {
@@ -286,8 +301,8 @@ describe('Profile «Для бизнеса» (§4.6)', () => {
         expect(screen.queryByText('Кабинет сотрудника')).toBeNull();
         fireEvent.press(screen.getByText('Подключить бизнес'));
         expect(mockNavigate).toHaveBeenCalledWith('BusinessApply');
-        fireEvent.press(screen.getByText('Присоединиться к команде'));
-        expect(mockNavigate).toHaveBeenCalledWith('RoleApply');
+        fireEvent.press(screen.getByText('Стать сотрудником'));
+        expect(mockNavigate).toHaveBeenCalledWith('RoleApplication', { mode: 'staff' });
     });
 
     test('a master also gets «Кабинет сотрудника», an owner «Кабинет бизнеса»', () => {
