@@ -79,5 +79,6 @@
   "test-assistant-booking-drafts-isolated.cjs",
   "test-client-assistant-isolated.cjs",
   "test-weekly-digest-isolated.cjs",
-  "test-whatsapp-assistant-isolated.cjs"
+  "test-whatsapp-assistant-isolated.cjs",
+  "test-telegram-assistant-isolated.cjs"
 ]

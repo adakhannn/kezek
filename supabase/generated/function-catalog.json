@@ -388,6 +388,46 @@
       "strict": false,
       "volatility": "s"
     },
+    "private.booking_chat_global(text)": {
+      "arguments": "p_channel text",
+      "body": "81df865bc7986a04c6103463cb9b784f",
+      "config": [
+        "search_path=pg_catalog, public"
+      ],
+      "definer": true,
+      "execute": {
+        "anon": false,
+        "authenticated": false,
+        "public": false,
+        "service_role": false
+      },
+      "kind": "f",
+      "language": "sql",
+      "owner": "postgres",
+      "result": "boolean",
+      "strict": false,
+      "volatility": "s"
+    },
+    "private.booking_chat_state(uuid,text)": {
+      "arguments": "p_biz uuid, p_channel text",
+      "body": "bfceb5610f59df0f8cc9d077b924f3fc",
+      "config": [
+        "search_path=pg_catalog, public"
+      ],
+      "definer": true,
+      "execute": {
+        "anon": false,
+        "authenticated": false,
+        "public": false,
+        "service_role": false
+      },
+      "kind": "f",
+      "language": "plpgsql",
+      "owner": "postgres",
+      "result": "TABLE(global boolean, enabled boolean, approved boolean, code text, in_plan boolean, available boolean)",
+      "strict": false,
+      "volatility": "s"
+    },
     "private.booking_line_benefit(uuid)": {
       "arguments": "p_booking_id uuid",
       "body": "55a456f8751b250b6bbef8d015b624e8",
@@ -2190,7 +2230,7 @@
     },
     "private.salon_name_words(text)": {
       "arguments": "p_text text",
-      "body": "3f013aa3f6d140dabb31c7d706bd4b7e",
+      "body": "08dfb660d309a75fa37338224e21e36e",
       "config": [
         "search_path=pg_catalog"
       ],
@@ -3371,7 +3411,7 @@
     },
     "private.whatsapp_assistant_global()": {
       "arguments": "",
-      "body": "0f38c8ac6fd2dcedeea59bef27ee0d74",
+      "body": "ae0c637f4a3f2d4937f78c117ed8e3da",
       "config": [
         "search_path=pg_catalog, public"
       ],
@@ -3411,7 +3451,7 @@
     },
     "private.whatsapp_assistant_state(uuid)": {
       "arguments": "p_biz uuid",
-      "body": "065ecb7f27ed7dc2eacce0e554e2500e",
+      "body": "b3852d2ed8b766908eb57e9c8b38a33e",
       "config": [
         "search_path=pg_catalog, public"
       ],
@@ -5486,7 +5526,7 @@
     },
     "public.client_assistant_channel_usage(uuid)": {
       "arguments": "p_biz uuid",
-      "body": "33db5a6c878c87d8bf97c3d922aaefe4",
+      "body": "78968a723865d6c2c90b4d6fa5ff7e17",
       "config": [
         "search_path=pg_catalog, public"
       ],
@@ -10112,6 +10152,47 @@
       "strict": false,
       "volatility": "v"
     },
+    "public.telegram_assistant_receive(jsonb)": {
+      "arguments": "p_message jsonb",
+      "body": "6d14525e52921938625358e9a2a8f6f5",
+      "config": [
+        "search_path=pg_catalog, public",
+        "statement_timeout=4s"
+      ],
+      "definer": true,
+      "execute": {
+        "anon": false,
+        "authenticated": false,
+        "public": false,
+        "service_role": true
+      },
+      "kind": "f",
+      "language": "plpgsql",
+      "owner": "postgres",
+      "result": "jsonb",
+      "strict": false,
+      "volatility": "v"
+    },
+    "public.telegram_assistant_share_contact(text,jsonb,uuid)": {
+      "arguments": "p_phone_hash text, p_contact jsonb, p_message uuid",
+      "body": "b09b3229385cdcb99ee9234d2a14c948",
+      "config": [
+        "search_path=pg_catalog, public"
+      ],
+      "definer": true,
+      "execute": {
+        "anon": false,
+        "authenticated": false,
+        "public": false,
+        "service_role": true
+      },
+      "kind": "f",
+      "language": "plpgsql",
+      "owner": "postgres",
+      "result": "jsonb",
+      "strict": false,
+      "volatility": "v"
+    },
     "public.transfer_staff_home(uuid,uuid,uuid,uuid,uuid)": {
       "arguments": "p_staff uuid, p_biz uuid, p_actor uuid, p_expected_branch uuid, p_target uuid",
       "body": "62f079ec6a7e6a7cf6aabe23f470b1d9",
@@ -10232,7 +10313,7 @@
     },
     "public.update_billing_settings(jsonb,uuid)": {
       "arguments": "p_patch jsonb, p_actor uuid",
-      "body": "72265df73e94c53b4a0486231264fc96",
+      "body": "c43a038193c51a0edfaf0d13a66ac9f1",
       "config": [
         "search_path=pg_catalog, public"
       ],
@@ -10958,9 +11039,9 @@
       "strict": false,
       "volatility": "v"
     },
-    "public.whatsapp_assistant_choose_salons(text,uuid,uuid,text)": {
-      "arguments": "p_phone_hash text, p_client uuid, p_exclude uuid, p_query text",
-      "body": "d46b71cb2e0784d3ff53cda86e7330d8",
+    "public.whatsapp_assistant_choose_salons(text,uuid,uuid,text,text)": {
+      "arguments": "p_phone_hash text, p_client uuid, p_exclude uuid, p_query text, p_channel text DEFAULT 'whatsapp'::text",
+      "body": "1d8bd24e809c974a1bcfb2ebf9d59bc4",
       "config": [
         "search_path=pg_catalog, public",
         "statement_timeout=4s"
@@ -10979,9 +11060,9 @@
       "strict": false,
       "volatility": "v"
     },
-    "public.whatsapp_assistant_claim(integer)": {
-      "arguments": "p_limit integer DEFAULT 4",
-      "body": "f3174f31e3e4e81667fafd42ad06bf89",
+    "public.whatsapp_assistant_claim(integer,text)": {
+      "arguments": "p_limit integer DEFAULT 4, p_channel text DEFAULT 'whatsapp'::text",
+      "body": "84fe610592570bdbe49f8b5847984c7f",
       "config": [
         "search_path=pg_catalog, public",
         "statement_timeout=4s"
@@ -11002,7 +11083,7 @@
     },
     "public.whatsapp_assistant_claim_draft(uuid,text)": {
       "arguments": "p_id uuid, p_phone_hash text",
-      "body": "2550f9d1a90fee4a3a286e5ecf96fd52",
+      "body": "ff7bb14046a76b744e39f7f4495bb97a",
       "config": [
         "search_path=pg_catalog, public"
       ],
@@ -11020,9 +11101,9 @@
       "strict": false,
       "volatility": "v"
     },
-    "public.whatsapp_assistant_create_draft(uuid,text,uuid,jsonb,jsonb,jsonb)": {
-      "arguments": "p_biz uuid, p_phone_hash text, p_client uuid, p_payload jsonb, p_summary jsonb, p_contact jsonb",
-      "body": "72e086430b59ad0237bc64ab0fae0941",
+    "public.whatsapp_assistant_create_draft(uuid,text,uuid,jsonb,jsonb,jsonb,text)": {
+      "arguments": "p_biz uuid, p_phone_hash text, p_client uuid, p_payload jsonb, p_summary jsonb, p_contact jsonb, p_channel text DEFAULT 'whatsapp'::text",
+      "body": "1fa2f46b8ff8c596a29088bdd65432b4",
       "config": [
         "search_path=pg_catalog, public"
       ],
@@ -11122,9 +11203,9 @@
       "strict": false,
       "volatility": "v"
     },
-    "public.whatsapp_assistant_reserve_message(uuid,text)": {
-      "arguments": "p_biz uuid, p_phone_hash text",
-      "body": "c539a60f6cb87f9a4ffa3987baf5e4bb",
+    "public.whatsapp_assistant_reserve_message(uuid,text,text)": {
+      "arguments": "p_biz uuid, p_phone_hash text, p_channel text DEFAULT 'whatsapp'::text",
+      "body": "792287ee783ce4c65463bc54cd89c902",
       "config": [
         "search_path=pg_catalog, public"
       ],
@@ -11142,9 +11223,9 @@
       "strict": false,
       "volatility": "v"
     },
-    "public.whatsapp_assistant_salon(uuid)": {
-      "arguments": "p_biz uuid",
-      "body": "a2d63486a426c97f9af8380c3a5369ea",
+    "public.whatsapp_assistant_salon(uuid,text)": {
+      "arguments": "p_biz uuid, p_channel text DEFAULT 'whatsapp'::text",
+      "body": "6a4319f5f7587bb19f2b44dc4b709ae8",
       "config": [
         "search_path=pg_catalog, public"
       ],
@@ -11162,9 +11243,9 @@
       "strict": false,
       "volatility": "s"
     },
-    "public.whatsapp_assistant_salon_by_code(text)": {
-      "arguments": "p_code text",
-      "body": "a73a403257a55e6517c343d5b3ed28b3",
+    "public.whatsapp_assistant_salon_by_code(text,text)": {
+      "arguments": "p_code text, p_channel text DEFAULT 'whatsapp'::text",
+      "body": "980caa81151d390cbc7313243d2bd3ed",
       "config": [
         "search_path=pg_catalog, public"
       ],
@@ -11182,9 +11263,9 @@
       "strict": false,
       "volatility": "s"
     },
-    "public.whatsapp_assistant_set_enabled(uuid,uuid,boolean)": {
-      "arguments": "p_biz uuid, p_actor uuid, p_enabled boolean",
-      "body": "528ae622018240cad2c6845c3686c5d2",
+    "public.whatsapp_assistant_set_enabled(uuid,uuid,boolean,text)": {
+      "arguments": "p_biz uuid, p_actor uuid, p_enabled boolean, p_channel text DEFAULT 'whatsapp'::text",
+      "body": "e7f5676b23d81784ab15293d0a323499",
       "config": [
         "search_path=pg_catalog, public"
       ],
@@ -11202,9 +11283,9 @@
       "strict": false,
       "volatility": "v"
     },
-    "public.whatsapp_assistant_settings(uuid,uuid)": {
-      "arguments": "p_biz uuid, p_actor uuid",
-      "body": "00f77f0acdb9c1262934b7ea5cab046f",
+    "public.whatsapp_assistant_settings(uuid,uuid,text)": {
+      "arguments": "p_biz uuid, p_actor uuid, p_channel text DEFAULT 'whatsapp'::text",
+      "body": "c2b09b9106457e51b654cc9f45b6ee16",
       "config": [
         "search_path=pg_catalog, public"
       ],
@@ -11222,9 +11303,9 @@
       "strict": false,
       "volatility": "s"
     },
-    "public.whatsapp_assistant_status(uuid)": {
-      "arguments": "p_biz uuid",
-      "body": "8fe8c89782809f80912c3c3b99673200",
+    "public.whatsapp_assistant_status(uuid,text)": {
+      "arguments": "p_biz uuid, p_channel text DEFAULT 'whatsapp'::text",
+      "body": "0c01c7a5e1f992d2f8ff79b4c8bb9978",
       "config": [
         "search_path=pg_catalog, public"
       ],

@@ -976,6 +976,7 @@ export type Database = {
                     "seller": NonNullable<Json>;
                     "tariff_rules_url": string | null;
                     "tax_profile": NonNullable<Json>;
+                    "telegram_assistant_enabled": boolean;
                     "trial_days": number;
                     "updated_at": string;
                     "updated_by": string | null;
@@ -1002,6 +1003,7 @@ export type Database = {
                     "seller"?: NonNullable<Json>;
                     "tariff_rules_url"?: string | null;
                     "tax_profile"?: NonNullable<Json>;
+                    "telegram_assistant_enabled"?: boolean;
                     "trial_days"?: number;
                     "updated_at"?: string;
                     "updated_by"?: string | null;
@@ -1027,6 +1029,7 @@ export type Database = {
                     "seller"?: NonNullable<Json>;
                     "tariff_rules_url"?: string | null;
                     "tax_profile"?: NonNullable<Json>;
+                    "telegram_assistant_enabled"?: boolean;
                     "trial_days"?: number;
                     "updated_at"?: string;
                     "updated_by"?: string | null;
@@ -2508,6 +2511,7 @@ export type Database = {
                     "shift_open_radius_m": number | null;
                     "slug": string;
                     "source_application_id": string | null;
+                    "telegram_assistant_enabled": boolean;
                     "tz": string | null;
                     "walk_in_call_timeout_min": number;
                     "walk_in_join_radius_m": number | null;
@@ -2559,6 +2563,7 @@ export type Database = {
                     "shift_open_radius_m"?: number | null;
                     "slug": string;
                     "source_application_id"?: string | null;
+                    "telegram_assistant_enabled"?: boolean;
                     "tz"?: string | null;
                     "walk_in_call_timeout_min"?: number;
                     "walk_in_join_radius_m"?: number | null;
@@ -2609,6 +2614,7 @@ export type Database = {
                     "shift_open_radius_m"?: number | null;
                     "slug"?: string;
                     "source_application_id"?: string | null;
+                    "telegram_assistant_enabled"?: boolean;
                     "tz"?: string | null;
                     "walk_in_call_timeout_min"?: number;
                     "walk_in_join_radius_m"?: number | null;
@@ -7566,9 +7572,12 @@ export type Database = {
                 Row: {
                     "biz_id": string;
                     "booking_id": string | null;
+                    "channel": string;
                     "claimed_at": string | null;
                     "client_id": string | null;
                     "contact": Json | null;
+                    "contact_message_id": string | null;
+                    "contact_requested_at": string | null;
                     "created_at": string;
                     "expires_at": string;
                     "finished_at": string | null;
@@ -7582,9 +7591,12 @@ export type Database = {
                 Insert: {
                     "biz_id": string;
                     "booking_id"?: string | null;
+                    "channel"?: string;
                     "claimed_at"?: string | null;
                     "client_id"?: string | null;
                     "contact"?: Json | null;
+                    "contact_message_id"?: string | null;
+                    "contact_requested_at"?: string | null;
                     "created_at"?: string;
                     "expires_at"?: string;
                     "finished_at"?: string | null;
@@ -7597,9 +7609,12 @@ export type Database = {
                 Update: {
                     "biz_id"?: string;
                     "booking_id"?: string | null;
+                    "channel"?: string;
                     "claimed_at"?: string | null;
                     "client_id"?: string | null;
                     "contact"?: Json | null;
+                    "contact_message_id"?: string | null;
+                    "contact_requested_at"?: string | null;
                     "created_at"?: string;
                     "expires_at"?: string;
                     "finished_at"?: string | null;
@@ -7650,6 +7665,7 @@ export type Database = {
                     "attempts": number;
                     "available_at": string;
                     "button_id": string | null;
+                    "channel": string;
                     "completed_at": string | null;
                     "created_at": string;
                     "id": string;
@@ -7661,6 +7677,7 @@ export type Database = {
                     "outcome": string | null;
                     "phone_hash": string;
                     "profile_name": string | null;
+                    "provider_seq": number | null;
                     "provider_timestamp": string;
                     "replies": Json | null;
                     "reply_started_at": string | null;
@@ -7673,6 +7690,7 @@ export type Database = {
                     "attempts"?: number;
                     "available_at"?: string;
                     "button_id"?: string | null;
+                    "channel"?: string;
                     "completed_at"?: string | null;
                     "created_at"?: string;
                     "id"?: string;
@@ -7684,6 +7702,7 @@ export type Database = {
                     "outcome"?: string | null;
                     "phone_hash": string;
                     "profile_name"?: string | null;
+                    "provider_seq"?: number | null;
                     "provider_timestamp": string;
                     "replies"?: Json | null;
                     "reply_started_at"?: string | null;
@@ -7695,6 +7714,7 @@ export type Database = {
                     "attempts"?: number;
                     "available_at"?: string;
                     "button_id"?: string | null;
+                    "channel"?: string;
                     "completed_at"?: string | null;
                     "created_at"?: string;
                     "id"?: string;
@@ -7706,6 +7726,7 @@ export type Database = {
                     "outcome"?: string | null;
                     "phone_hash"?: string;
                     "profile_name"?: string | null;
+                    "provider_seq"?: number | null;
                     "provider_timestamp"?: string;
                     "replies"?: Json | null;
                     "reply_started_at"?: string | null;
@@ -12705,6 +12726,20 @@ export type Database = {
                 };
                 Returns: undefined;
             };
+            "telegram_assistant_receive": {
+                Args: {
+                    "p_message": Json;
+                };
+                Returns: Json;
+            };
+            "telegram_assistant_share_contact": {
+                Args: {
+                    "p_contact": Json;
+                    "p_message": string;
+                    "p_phone_hash": string;
+                };
+                Returns: Json;
+            };
             "transfer_staff_home": {
                 Args: {
                     "p_actor": string;
@@ -13086,6 +13121,7 @@ export type Database = {
             };
             "whatsapp_assistant_choose_salons": {
                 Args: {
+                    "p_channel"?: string;
                     "p_client": string;
                     "p_exclude": string;
                     "p_phone_hash": string;
@@ -13095,6 +13131,7 @@ export type Database = {
             };
             "whatsapp_assistant_claim": {
                 Args: {
+                    "p_channel"?: string;
                     "p_limit"?: number;
                 };
                 Returns: {
@@ -13121,6 +13158,7 @@ export type Database = {
             "whatsapp_assistant_create_draft": {
                 Args: {
                     "p_biz": string;
+                    "p_channel"?: string;
                     "p_client": string;
                     "p_contact": Json;
                     "p_payload": Json;
@@ -13162,6 +13200,7 @@ export type Database = {
             "whatsapp_assistant_reserve_message": {
                 Args: {
                     "p_biz": string;
+                    "p_channel"?: string;
                     "p_phone_hash": string;
                 };
                 Returns: Json;
@@ -13169,11 +13208,13 @@ export type Database = {
             "whatsapp_assistant_salon": {
                 Args: {
                     "p_biz": string;
+                    "p_channel"?: string;
                 };
                 Returns: Json;
             };
             "whatsapp_assistant_salon_by_code": {
                 Args: {
+                    "p_channel"?: string;
                     "p_code": string;
                 };
                 Returns: Json;
@@ -13182,6 +13223,7 @@ export type Database = {
                 Args: {
                     "p_actor": string;
                     "p_biz": string;
+                    "p_channel"?: string;
                     "p_enabled": boolean;
                 };
                 Returns: Json;
@@ -13190,12 +13232,14 @@ export type Database = {
                 Args: {
                     "p_actor": string;
                     "p_biz": string;
+                    "p_channel"?: string;
                 };
                 Returns: Json;
             };
             "whatsapp_assistant_status": {
                 Args: {
                     "p_biz": string;
+                    "p_channel"?: string;
                 };
                 Returns: Json;
             };

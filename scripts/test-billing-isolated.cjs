@@ -186,6 +186,8 @@ const sub = n => json(svc(`select to_jsonb(s) from business_subscriptions s wher
     // 20261231130000 («Запись через WhatsApp») adds the platform kill switch and recreates update_billing_settings with it
     // (test-whatsapp-assistant-isolated.cjs covers the rest of that migration).
     sql(`alter table billing_settings add column whatsapp_assistant_enabled boolean not null default false;`);
+    // 20261231150000 («Запись через Telegram») does the same for Telegram (test-telegram-assistant-isolated.cjs).
+    sql(`alter table billing_settings add column telegram_assistant_enabled boolean not null default false;`);
     installLiveFunction(sql, 'public.update_billing_settings(jsonb,uuid)');
 
     // ---- Client roles reach nothing.
@@ -591,6 +593,10 @@ const sub = n => json(svc(`select to_jsonb(s) from business_subscriptions s wher
     assert.deepEqual([waSwitch.whatsapp_assistant_enabled, waSwitch.weekly_digest_monthly_cost_cap_micro_usd], [true, 5000000]);
     expectFailure(svc(`select update_billing_settings('{"whatsapp_assistant_enabled":"yes"}'::jsonb,'${admin}');`), /BILLING_INVALID_INPUT:whatsapp_assistant_enabled/);
     assert.equal(json(svc(`select update_billing_settings('{"whatsapp_assistant_enabled":false}'::jsonb,'${admin}');`)).whatsapp_assistant_enabled, false);
+    const tgSwitch = json(svc(`select update_billing_settings('{"telegram_assistant_enabled":true}'::jsonb,'${admin}');`));
+    assert.deepEqual([tgSwitch.telegram_assistant_enabled, tgSwitch.whatsapp_assistant_enabled], [true, false], 'each switch alone');
+    expectFailure(svc(`select update_billing_settings('{"telegram_assistant_enabled":1}'::jsonb,'${admin}');`), /BILLING_INVALID_INPUT:telegram_assistant_enabled/);
+    assert.equal(json(svc(`select update_billing_settings('{"telegram_assistant_enabled":false}'::jsonb,'${admin}');`)).telegram_assistant_enabled, false);
 
     // ---- Manual change and rollback of the launch.
     expectFailure(svc(`select admin_set_subscription('${biz(26)}','salon','active','month',now() + interval '1 month','','${admin}');`), /BILLING_REASON_REQUIRED/);
