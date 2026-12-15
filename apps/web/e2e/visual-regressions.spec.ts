@@ -92,6 +92,8 @@ test.describe('Visual regressions: public pages', () => {
             day: businessDate(1),
         });
         await expect(slot).toBeVisible();
+        // Today's slots stay until tomorrow's arrive: wait for the whole free day.
+        await expect(page.getByTestId('time-slot').filter({ hasText: '08:00' })).toBeVisible({ timeout: 30_000 });
         await takeStablePageScreenshot(page, 'public-booking-step-time.png');
     });
 });
@@ -158,6 +160,8 @@ test.describe('Visual regressions: workspace pages', () => {
         await page.getByLabel('Выбрать дату').fill(businessDate(-1));
         await loaded;
         await expect(page.getByText('Закрыта').first()).toBeVisible();
+        // The payouts block loads on its own and is drawn without totals until then.
+        await expect(page.getByText('К выплате', { exact: true })).toBeVisible({ timeout: 30_000 });
         await takeStablePageScreenshot(page, 'workspace-staff-finance-stats.png');
     });
 
