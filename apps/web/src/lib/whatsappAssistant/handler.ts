@@ -163,7 +163,7 @@ export async function handleInbound(deps: HandlerDeps, lease: InboundLease): Pro
     const stored = await deps.store.contact(hash);
     const contact: Contact = stored ?? { phone_hash: hash, biz_id: null, locale: 'ru', opted_out_at: null, last_inbound_at: lease.provider_timestamp };
     const text = lease.kind === 'text' ? (lease.message_text ?? '').trim() : '';
-    const locale: ReportsLocale = (text && detectLocale(text)) || contact.locale;
+    const locale: ReportsLocale = (text && detectLocale(text, contact.locale)) || contact.locale;
     contact.locale = locale;
     const lastInbound = !stored || Date.parse(lease.provider_timestamp) > Date.parse(stored.last_inbound_at)
         ? lease.provider_timestamp : stored.last_inbound_at;

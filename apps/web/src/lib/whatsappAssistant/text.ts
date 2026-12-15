@@ -44,20 +44,27 @@ export function isCancelText(text: string): boolean {
     return /^(?:отмена|отменить(?: бронь| запись)?|не надо|нет|cancel|no|жок|керек эмес|жокко чыгаруу)$/.test(normalize(text));
 }
 
+/** Kyrgyz words typed on a Russian keyboard (no ң ө ү) that are not Russian words. */
+const KYRGYZ_WORD = /^(?:салам|саламатсызбы|саламатсыздарбы|кыргызча\S*|жаз(?:ыл|са|ып|ган|гыл|уу|дыр)\S*|канча\S*|качан|рахмат|ооба|кечээ|бугун|эртен|мен|мага|сиз|сизде|сиздер\S*|силер\S*|бизге|болобу|болот|болсо|болбойбу|керек|барбы|жокпу|кайсы|кандай|кайда|саат\S*|жатам|жатат|жооп|тушун\S*|келе[мт]|келсем|башка|дагы|эмне|ушул|жума\S*|дуйшомбу|шейшемби|шаршемби|бейшемби|ишемби|жекшемби|чач|тырмак)$/;
+/** Words that only a Russian message has; enough to leave Kyrgyz for Russian. */
+const RUSSIAN_WORD = /^(?:я|мне|меня|вы|вас|у|на|в|во|к|ко|с|со|и|или|а|не|по|это|хочу|хотел|хотела|можно|нужно|надо|есть|запишите|записаться|запишусь|здравствуйте|привет|добрый|спасибо|когда|сколько|какой|какая|какие|где|другой|другая|завтра|сегодня|понедельник|вторник|среда|среду|четверг|пятница|пятницу|суббота|субботу|воскресенье|утром|вечером|пожалуйста|русский)$/;
+
 /**
- * The reply language from the message itself: Kyrgyz letters ң ө ү, a few common Kyrgyz words, Latin text without
- * Cyrillic = English, otherwise Russian. Null when the message has no letters (a code, digits, an emoji): the caller keeps
- * the last language.
+ * The language of our own texts (greeting, booking card, buttons), from the message itself. The model picks the language
+ * of its answer on its own (answerLanguageLine), so a miss here costs a card label, not the conversation.
+ * Kyrgyz letters or words = Kyrgyz; «орусча» / «по-русски» = Russian; Latin without Cyrillic = English; other Cyrillic =
+ * Russian, except that a Kyrgyz conversation stays Kyrgyz until a clearly Russian word («Адахан» changes nothing). Null
+ * when the message has no letters (a code, digits, an emoji): the caller keeps the last language.
  */
-export function detectLocale(text: string): ReportsLocale | null {
+export function detectLocale(text: string, previous: ReportsLocale | null = null): ReportsLocale | null {
     const body = textWithoutCode(text).toLowerCase();
-    if (/[ңөү]/.test(body)) return 'ky';
-    if (/(?:^|\s)(?:салам|саламатсызбы|жазылгым|жазылайын|канча|качан|рахмат|ооба|кечээ|бүгүн|эртең)(?:\s|$|[.,!?])/.test(body)) return 'ky';
+    const words = body.split(/[^a-zа-яёңөү]+/).filter(Boolean);
+    if (words.some((word) => /^(?:орусча|русски)$/.test(word))) return 'ru';
+    if (/[ңөү]/.test(body) || words.some((word) => KYRGYZ_WORD.test(word))) return 'ky';
     const cyrillic = /[а-яё]/.test(body);
-    const latin = /[a-z]/.test(body);
-    if (latin && !cyrillic) return 'en';
-    if (cyrillic) return 'ru';
-    return null;
+    if (/[a-z]/.test(body) && !cyrillic) return 'en';
+    if (!cyrillic) return null;
+    return previous === 'ky' && !words.some((word) => RUSSIAN_WORD.test(word)) ? 'ky' : 'ru';
 }
 
 /**

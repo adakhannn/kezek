@@ -58,6 +58,23 @@ describe('commands and language', () => {
         expect(detectLocale('15:00')).toBeNull();
     });
 
+    test('Kyrgyz typed on a Russian keyboard is Kyrgyz (the first real WhatsApp conversation, 15 Dec 2026)', () => {
+        for (const text of ['Кыргызча жазсам болобу?', 'Кыргызча жооп берчи тушунбой жатам', 'Чач кыркууга жазылайын дегем', 'Саат канчада бош?']) {
+            expect(detectLocale(text, 'ru')).toBe('ky');
+        }
+        for (const text of ['Я хочу на стрижку в понедельник', 'Есть ещё другой мастер?', 'Запишите меня на завтра']) {
+            expect(detectLocale(text)).toBe('ru');
+        }
+    });
+
+    test('a Kyrgyz conversation stays Kyrgyz on a name and leaves it on Russian words', () => {
+        expect(detectLocale('Адахан', 'ky')).toBe('ky');
+        expect(detectLocale('Адахан', 'ru')).toBe('ru');
+        expect(detectLocale('Можно завтра?', 'ky')).toBe('ru');
+        expect(detectLocale('Орусча жаз', 'ky')).toBe('ru');
+        expect(detectLocale('9:00', 'ky')).toBeNull();
+    });
+
     test('WhatsApp formatting: single-asterisk bold, no headings, clipped on a word', () => {
         expect(toWhatsAppText('## Цены\n**Стрижка** — 800 сом', 4096)).toBe('Цены\n*Стрижка* — 800 сом');
         const long = toWhatsAppText('слово '.repeat(1000), 100);
