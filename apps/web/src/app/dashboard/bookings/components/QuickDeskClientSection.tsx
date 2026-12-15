@@ -7,6 +7,7 @@ import type { QuickDeskClientMode } from './useQuickDeskClient';
 import type { FoundUser } from './useQuickDeskClient';
 
 import { ClientCardLauncher } from '@/app/dashboard/clients/ClientCardLauncher';
+import { PhoneField } from '@/components/ui/PhoneField';
 
 type TranslateFn = (key: string, fallback: string) => string;
 
@@ -163,12 +164,11 @@ export function QuickDeskClientSection({
                             placeholder={t('bookings.desk.clientName', '')}
                             className="rounded-lg border border-gray-300 bg-white px-3 py-2 text-sm dark:border-gray-600 dark:bg-gray-800 dark:text-gray-100"
                         />
-                        <input
-                            type="tel"
+                        <PhoneField
+                            aria-label={t('bookings.desk.clientPhone', '')}
+                            autoComplete="off"
                             value={newClientPhone}
-                            onChange={(e) => setNewClientPhone(e.target.value)}
-                            placeholder={t('bookings.desk.clientPhone', '')}
-                            className="rounded-lg border border-gray-300 bg-white px-3 py-2 text-sm dark:border-gray-600 dark:bg-gray-800 dark:text-gray-100"
+                            onChange={setNewClientPhone}
                         />
                     </div>
                 </div>

@@ -71,7 +71,9 @@ describe('staff form (StaffForm of /dashboard/staff/[id])', () => {
         expect(validateStaffForm({ ...form, full_name: ' ' })).toEqual({ ok: false, error: 'manageStaff.staff.form.errors.nameRequired' });
         expect(validateStaffForm({ ...form, full_name: 'А' })).toEqual({ ok: false, error: 'manageStaff.form.nameLength' });
         expect(validateStaffForm({ ...form, email: 'not-mail' })).toEqual({ ok: false, error: 'manageStaff.staff.form.errors.emailInvalid' });
-        expect(validateStaffForm({ ...form, phone: '0555' })).toEqual({ ok: false, error: 'manageStaff.staff.form.errors.phoneInvalid' });
+        expect(validateStaffForm({ ...form, phone: '0555' })).toEqual({ ok: false, error: 'ui.phone.invalid' });
+        // a phone saved before the rule does not block the rest of the card
+        expect(validateStaffForm({ ...form, phone: '0555' }, '0555')).toEqual(expect.objectContaining({ ok: true, body: expect.objectContaining({ phone: '0555' }) }));
         expect(validateStaffForm({ ...form, percent_master: '120', percent_salon: '-20' })).toEqual({ ok: false, error: 'manageStaff.staff.form.errors.percentMasterInvalid' });
         expect(validateStaffForm({ ...form, percent_master: '50', percent_salon: '40' })).toEqual({ ok: false, error: 'manageStaff.staff.form.errors.percentSumInvalid' });
         expect(validateStaffForm({ ...form, hourly_rate: '-5' })).toEqual({ ok: false, error: 'manageStaff.staff.form.errors.hourlyRateInvalid' });
@@ -302,7 +304,7 @@ describe('booking from free slots (FE-12)', () => {
         expect(slotClientPayload({ ...base, mode: 'existing', foundUsers: found, selectedClientId: 'u1' }))
             .toEqual({ ok: true, payload: { clientId: 'u1', clientName: null, clientPhone: null } });
         expect(slotClientPayload({ ...base, mode: 'new', newClientName: 'Айбек', newClientPhone: '0555' }))
-            .toEqual({ ok: false, error: 'manageStaff.bookings.desk.errors.phoneRequired' });
+            .toEqual({ ok: false, error: 'ui.phone.invalid' });
         expect(slotClientPayload({ ...base, mode: 'new', newClientName: ' Айбек ', newClientPhone: '+996555123456' }))
             .toEqual({ ok: true, payload: { clientId: null, clientName: 'Айбек', clientPhone: '+996555123456' } });
         expect(canSubmitSlotClient({ ...base, mode: 'new', newClientName: 'A' })).toBe(false);

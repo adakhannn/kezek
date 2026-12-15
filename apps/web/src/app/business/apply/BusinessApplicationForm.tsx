@@ -7,6 +7,7 @@ import { AlertBanner } from '@/components/ui/AlertBanner';
 import { Button } from '@/components/ui/Button';
 import { Card } from '@/components/ui/Card';
 import { Input } from '@/components/ui/Input';
+import { PhoneField } from '@/components/ui/PhoneField';
 import { Select } from '@/components/ui/Select';
 
 export type BusinessCategoryOption = {
@@ -157,13 +158,12 @@ export function BusinessApplicationForm({
                     ) : null}
                     <div className="grid gap-4 sm:grid-cols-2">
                         <Input label={t('business.apply.field.contactName')} required {...field('contact_name')} />
-                        <Input
+                        <PhoneField
                             label={t('business.apply.field.phone')}
-                            type="tel"
                             required
-                            placeholder={t('business.apply.field.phonePlaceholder')}
                             helperText={t('business.apply.field.phoneHint')}
-                            {...field('phone')}
+                            value={form.phone}
+                            onChange={(phone) => setForm((current) => ({ ...current, phone }))}
                         />
                         <Input
                             label={t('business.apply.field.emailOptional')}

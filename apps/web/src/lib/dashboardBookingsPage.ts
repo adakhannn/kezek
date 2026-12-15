@@ -1,3 +1,5 @@
+import { bookingSearchTerm } from '@shared-client/phoneInput';
+
 import { supabase } from '@/lib/supabaseClient';
 
 /** One page of the dashboard bookings list (FE-03): filters, search over the whole history and the total of matches. */
@@ -58,7 +60,7 @@ export function dashboardBookingsRpcArgs(selection: DashboardBookingsSelection):
         p_limit: DASHBOARD_BOOKINGS_PAGE_SIZE,
         p_offset: (page - 1) * DASHBOARD_BOOKINGS_PAGE_SIZE,
     };
-    const search = selection.search.trim().slice(0, 100);
+    const search = bookingSearchTerm(selection.search.trim().slice(0, 100));
     if (search) args.p_search = search;
     if (selection.branchFilter !== 'all') args.p_branch_id = selection.branchFilter;
 

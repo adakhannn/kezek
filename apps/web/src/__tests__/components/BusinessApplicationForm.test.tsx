@@ -38,7 +38,7 @@ describe('BusinessApplicationForm categories', () => {
         });
 
         expect((screen.getByLabelText('Ваше имя') as HTMLInputElement).value).toBe('Аккаунт владельца');
-        expect((screen.getByLabelText('Телефон') as HTMLInputElement).value).toBe('+996770574029');
+        expect((screen.getByLabelText('Телефон') as HTMLInputElement).value).toBe('770 574 029');
         expect((screen.getByLabelText('Email (необязательно)') as HTMLInputElement).value).toBe('owner@example.com');
         expect((screen.getByLabelText('Email (необязательно)') as HTMLInputElement).required).toBe(false);
         expect(screen.queryByLabelText('Город')).toBeNull();

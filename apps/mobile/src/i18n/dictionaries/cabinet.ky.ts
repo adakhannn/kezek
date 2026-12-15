@@ -43,7 +43,6 @@ export const cabinetKy: Record<keyof typeof cabinetRu, string> = {
     'cabinet.validation.emailRequired': 'Email милдеттүү',
     'cabinet.validation.emailInvalid': 'Email форматы туура эмес',
     'cabinet.validation.phoneRequired': 'Телефон милдеттүү',
-    'cabinet.validation.phoneInvalid': 'Телефондун форматы туура эмес',
     'cabinet.validation.nameRequired': 'Аты милдеттүү',
     'cabinet.validation.nameLength': 'Аты 2ден 100гө чейин белгиден турушу керек',
     'cabinet.validation.codeRequired': 'Код милдеттүү',

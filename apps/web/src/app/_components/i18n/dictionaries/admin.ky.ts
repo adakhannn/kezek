@@ -261,8 +261,6 @@ export const adminKy = {
     'admin.userBasic.nameLabel': 'Аты-жөнү',
     'admin.userBasic.namePlaceholder': 'Аты-жөнүнүздү жазыңыз',
     'admin.userBasic.noChanges': 'Өзгөртүүлөр жок',
-    'admin.userBasic.phoneHelper': 'E.164 форматы: +996XXXXXXXXX',
-    'admin.userBasic.phoneInvalid': 'Телефон E.164 форматында болушу керек, мисалы: +996XXXYYYYYY',
     'admin.userBasic.phoneLabel': 'Телефон',
     'admin.userBasic.save': 'Сактоо',
     'admin.userBasic.saved': 'Сакталды',

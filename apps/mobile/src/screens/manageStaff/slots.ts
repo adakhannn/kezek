@@ -1,3 +1,4 @@
+import { phoneToSend } from '@shared-client/phoneInput';
 import { validateName, validatePhone } from '@shared-client/validation';
 
 import type { MobileI18nKey } from '../../i18n';
@@ -32,9 +33,9 @@ export function slotClientPayload(state: SlotClientState): SlotClientResult {
         return { ok: true, payload: { clientId: state.selectedClientId, clientName: null, clientPhone: null } };
     }
     const name = state.newClientName.trim();
-    const phone = state.newClientPhone.trim();
+    const phone = phoneToSend(state.newClientPhone);
     if (!validateName(name, true).valid) return { ok: false, error: 'manageStaff.bookings.desk.errors.nameRequired' };
-    if (!validatePhone(phone, true).valid) return { ok: false, error: 'manageStaff.bookings.desk.errors.phoneRequired' };
+    if (!validatePhone(phone, true).valid) return { ok: false, error: phone ? 'ui.phone.invalid' : 'manageStaff.bookings.desk.errors.phoneRequired' };
     return { ok: true, payload: { clientId: null, clientName: name, clientPhone: phone } };
 }
 

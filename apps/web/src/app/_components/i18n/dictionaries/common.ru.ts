@@ -107,4 +107,9 @@ export const commonRu = {
     'availability.free': 'Свободно {ranges}',
     'availability.more': 'и ещё {count}',
     'availability.none': 'Свободного времени нет',
+    'phoneField.invalid': 'Введите 9 цифр после +996. Номер другой страны начните с «+».',
+    'phoneField.invalidLocal': 'Введите 9 цифр после +996.',
+    'phoneField.invalidForeign': 'Проверьте номер: нужен код страны и весь номер, например +7 701 123 45 67.',
+    'phoneField.foreignHint': 'Номер другой страны начните с «+».',
+    'phoneField.codeShown': 'Код страны +996 уже указан.',
 } as const;

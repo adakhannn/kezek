@@ -3,11 +3,13 @@ import { Modal, Pressable, ScrollView, StyleSheet, Text, View } from 'react-nati
 import { Ionicons } from '@expo/vector-icons';
 import { useQuery, useQueryClient } from '@tanstack/react-query';
 import type { NativeStackScreenProps } from '@react-navigation/native-stack';
+import { isPhoneIncomplete } from '@shared-client/phoneInput';
 import { BUSINESS_AUDIENCES, type BusinessAudience } from '@shared-client/audience';
 
 import Button from '../../../components/ui/Button';
 import FeedbackBanner from '../../../components/ui/FeedbackBanner';
 import FormField, { FieldGroup } from '../../../components/ui/FormField';
+import PhoneField from '../../../components/ui/PhoneField';
 import ListRow, { ListGroup } from '../../../components/ui/ListRow';
 import Screen from '../../../components/ui/Screen';
 import ScreenIntro from '../../../components/ui/ScreenIntro';
@@ -109,9 +111,9 @@ export default function BusinessSettingsScreen({ navigation, route }: Props) {
     );
 }
 
-const FIELDS: { field: keyof ContactFields; label: 'catalog.business.contactSettings.phone' | 'catalog.business.contactSettings.whatsapp' | 'catalog.business.contactSettings.email' | 'catalog.business.contactSettings.website'; hint?: 'catalog.business.contactSettings.phoneHint' | 'catalog.business.contactSettings.whatsappHint' | 'catalog.business.contactSettings.websiteHint'; placeholder: string; keyboard: 'phone-pad' | 'email-address' | 'url' }[] = [
-    { field: 'contact_phone', label: 'catalog.business.contactSettings.phone', hint: 'catalog.business.contactSettings.phoneHint', placeholder: '+996555123456', keyboard: 'phone-pad' },
-    { field: 'contact_whatsapp', label: 'catalog.business.contactSettings.whatsapp', hint: 'catalog.business.contactSettings.whatsappHint', placeholder: '+996555123456', keyboard: 'phone-pad' },
+const FIELDS: { field: keyof ContactFields; label: 'catalog.business.contactSettings.phone' | 'catalog.business.contactSettings.whatsapp' | 'catalog.business.contactSettings.email' | 'catalog.business.contactSettings.website'; hint?: 'catalog.business.contactSettings.phoneHint' | 'catalog.business.contactSettings.whatsappHint' | 'catalog.business.contactSettings.websiteHint'; placeholder?: string; keyboard: 'phone-pad' | 'email-address' | 'url' }[] = [
+    { field: 'contact_phone', label: 'catalog.business.contactSettings.phone', hint: 'catalog.business.contactSettings.phoneHint', keyboard: 'phone-pad' },
+    { field: 'contact_whatsapp', label: 'catalog.business.contactSettings.whatsapp', hint: 'catalog.business.contactSettings.whatsappHint', keyboard: 'phone-pad' },
     { field: 'contact_email', label: 'catalog.business.contactSettings.email', placeholder: 'hello@example.com', keyboard: 'email-address' },
     { field: 'website_url', label: 'catalog.business.contactSettings.website', hint: 'catalog.business.contactSettings.websiteHint', placeholder: 'https://example.com', keyboard: 'url' },
 ];
@@ -133,6 +135,13 @@ function ContactsForm({ bizId, initial }: { bizId: string; initial: BusinessSett
     const [message, setMessage] = useState<Message>(null);
 
     const save = async () => {
+        const savedForm = contactsFrom(initial);
+        const unfinished = (['contact_phone', 'contact_whatsapp'] as const)
+            .some((field) => form[field] !== savedForm[field] && isPhoneIncomplete(form[field]));
+        if (unfinished) {
+            setMessage({ variant: 'danger', text: t('ui.phone.invalid') });
+            return;
+        }
         setSaving(true);
         setMessage(null);
         try {
@@ -157,7 +166,18 @@ function ContactsForm({ bizId, initial }: { bizId: string; initial: BusinessSett
             {/* A page section like «Часовой пояс» below, not a small form eyebrow. */}
             <Section title={t('catalog.business.contactSettings.heading')} caption={t('catalog.business.contactSettings.description')}>
                 <FieldGroup>
-                    {FIELDS.map(({ field, label, hint, placeholder, keyboard }) => (
+                    {FIELDS.map(({ field, label, hint, placeholder, keyboard }) => (keyboard === 'phone-pad' ? (
+                        <PhoneField
+                            key={field}
+                            label={t(label)}
+                            value={form[field]}
+                            onChangeText={(value) => setForm((current) => ({ ...current, [field]: value }))}
+                            hint={hint ? t(hint) : undefined}
+                            foreignHint={field === 'contact_phone'}
+                            autoComplete="off"
+                            testID={`settings-${field}`}
+                        />
+                    ) : (
                         <FormField
                             key={field}
                             label={t(label)}
@@ -170,7 +190,7 @@ function ContactsForm({ bizId, initial }: { bizId: string; initial: BusinessSett
                             autoCorrect={false}
                             testID={`settings-${field}`}
                         />
-                    ))}
+                    )))}
                 </FieldGroup>
             </Section>
             {message ? <FeedbackBanner variant={message.variant} message={message.text} compact /> : null}

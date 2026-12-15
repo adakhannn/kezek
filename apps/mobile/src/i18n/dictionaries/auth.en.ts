@@ -80,8 +80,6 @@ export const authEn: Record<keyof typeof authRu, string> = {
     'auth.whatsapp.phoneStepSubtitle': 'Enter your phone number to receive a code in WhatsApp.',
     'auth.whatsapp.otpStepSubtitle': 'Enter the code you received in WhatsApp.',
     'auth.whatsapp.phoneLabel': 'Phone number',
-    'auth.whatsapp.phoneHelper': 'Format: +996XXXXXXXXX',
-    'auth.whatsapp.phoneHint': 'Enter your phone number in international format.',
     'auth.whatsapp.sendCode': 'Send code',
     'auth.whatsapp.sending': 'Sending...',
     'auth.whatsapp.sendCodeHint': 'Sends a one-time code to WhatsApp.',

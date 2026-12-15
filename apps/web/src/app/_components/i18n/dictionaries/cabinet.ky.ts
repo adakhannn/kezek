@@ -65,7 +65,6 @@ export const cabinetKy = {
     'cabinet.profile.notifications.telegram.connected': 'Туташкан аккаунт',
     'cabinet.profile.phone.description': 'Мастерлер керек болгондо сиз менен байланыша алыш үчүн телефон номериңизди көрсөтүңүз',
     'cabinet.profile.phone.label': 'Телефон',
-    'cabinet.profile.phone.placeholder': '+996555123456',
     'cabinet.profile.phone.warning.desc': 'Бул сиз менен байланышуу үчүн керек',
     'cabinet.profile.phone.warning.title': 'Телефон номерин толтуруңуз',
     'cabinet.profile.save': 'Сактоо',

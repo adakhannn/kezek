@@ -18,7 +18,6 @@ export const businessKy = {
     'business.apply.existing.link': 'Ээсинин мүмкүнчүлүгүн сураңыз',
     'business.apply.field.contactName': 'Атыңыз',
     'business.apply.field.phone': 'Телефон',
-    'business.apply.field.phonePlaceholder': 'Телефон номерин киргизиңиз',
     'business.apply.field.phoneHint': 'Профилдеги же ырасталган WhatsApp аккаунтундагы номерди колдонобуз.',
     'business.apply.field.businessName': 'Бизнестин аталышы',
     'business.apply.field.category': 'Бизнестин категориясы',

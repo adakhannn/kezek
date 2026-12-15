@@ -79,8 +79,6 @@ export const authRu = {
     'auth.whatsapp.phoneStepSubtitle': 'Введите номер телефона, на него придёт код в WhatsApp.',
     'auth.whatsapp.otpStepSubtitle': 'Введите код из сообщения WhatsApp.',
     'auth.whatsapp.phoneLabel': 'Номер телефона',
-    'auth.whatsapp.phoneHelper': 'Формат: +996XXXXXXXXX',
-    'auth.whatsapp.phoneHint': 'Введите номер телефона в международном формате.',
     'auth.whatsapp.sendCode': 'Отправить код',
     'auth.whatsapp.sending': 'Отправка...',
     'auth.whatsapp.sendCodeHint': 'Отправляет одноразовый код в WhatsApp.',

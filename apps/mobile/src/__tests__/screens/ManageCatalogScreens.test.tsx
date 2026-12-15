@@ -140,7 +140,7 @@ describe('BusinessSettingsScreen (/dashboard/settings)', () => {
             ? { ok: true, data: { ...settings, contact_email: 'hi@example.com' } }
             : { ok: true, data: settings }));
         renderWith(<BusinessSettingsScreen {...props(params)} />);
-        expect(await screen.findByDisplayValue('+996555000111')).toBeTruthy();
+        expect(await screen.findByDisplayValue('555 000 111')).toBeTruthy();
         fireEvent.changeText(screen.getByTestId('settings-contact_email'), 'hi@example.com');
         fireEvent.press(screen.getByText('Сохранить контакты'));
         await waitFor(() => expect(api).toHaveBeenCalledWith('/dashboard/contact-settings', expect.objectContaining({ method: 'POST' })));

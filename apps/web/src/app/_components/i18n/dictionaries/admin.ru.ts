@@ -272,8 +272,6 @@ export const adminRu = {
     'admin.userBasic.nameLabel': 'Имя',
     'admin.userBasic.namePlaceholder': 'Введите имя',
     'admin.userBasic.noChanges': 'Нет изменений',
-    'admin.userBasic.phoneHelper': 'Формат E.164: +996XXXXXXXXX',
-    'admin.userBasic.phoneInvalid': 'Телефон должен быть в формате E.164, например: +996XXXYYYYYY',
     'admin.userBasic.phoneLabel': 'Телефон',
     'admin.userBasic.save': 'Сохранить',
     'admin.userBasic.saved': 'Сохранено',

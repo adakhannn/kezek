@@ -1,4 +1,5 @@
 // apps/web/src/app/admin/api/users/list/route.ts
+import { phoneSearchDigits } from '@shared-client/phoneInput';
 import { NextResponse } from 'next/server';
 import { z } from 'zod';
 
@@ -65,7 +66,8 @@ export async function GET(req: Request) {
         // каталогу (ARCH-03): прежде фильтровалась одна страница listUsers.
         const { data: pageData, error: pageError } = await admin.rpc('admin_list_users', {
             p_actor_id: user.id,
-            p_q: q || undefined,
+            // Accounts keep the phone as 996555123456: «0555 123 456» and «+996 555…» are searched by their digits.
+            p_q: phoneSearchDigits(q) ?? (q || undefined),
             p_status: status,
             p_limit: perPage,
             p_offset: (page - 1) * perPage,

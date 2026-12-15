@@ -1,6 +1,7 @@
 import { useEffect, useState } from 'react';
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { Linking } from 'react-native';
+import { isPhoneIncomplete } from '@shared-client/phoneInput';
 
 import { useConfirm } from '../../contexts/ConfirmContext';
 import { useToast } from '../../contexts/ToastContext';
@@ -23,7 +24,6 @@ import {
 } from './profileConnections';
 import type { Profile } from './types';
 
-const PHONE_PATTERN = /^\+?[0-9\s()-]{7,20}$/;
 const PROFILE_QUERY_TIMEOUT_MS = 10000;
 
 function withProfileTimeout<T>(operation: PromiseLike<T>, message: string): Promise<T> {
@@ -186,7 +186,8 @@ export function useProfileScreenData() {
         }
 
         const trimmedPhone = phone.trim();
-        if (trimmedPhone && !PHONE_PATTERN.test(trimmedPhone)) {
+        // A number saved before this rule does not stop the rest of the profile from being saved.
+        if (trimmedPhone !== (profileQuery.data?.phone ?? '').trim() && isPhoneIncomplete(trimmedPhone)) {
             showToast(t('cabinet.profile.phoneInvalid'), 'error');
             return;
         }

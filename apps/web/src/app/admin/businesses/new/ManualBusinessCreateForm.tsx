@@ -10,6 +10,7 @@ import { Button } from '@/components/ui/Button';
 import { Card } from '@/components/ui/Card';
 import { Input } from '@/components/ui/Input';
 import { PageHeader } from '@/components/ui/PageHeader';
+import { PhoneField } from '@/components/ui/PhoneField';
 import { slugifyBusinessName } from '@/lib/businessSlug';
 
 export type ManualBusinessCategory = {
@@ -214,19 +215,17 @@ export function ManualBusinessCreateForm({
                                 maxLength={160}
                                 required
                             />
-                            <Input
+                            <PhoneField
                                 label={t('admin.manualBusiness.phone', 'Контактный телефон')}
                                 value={phone}
-                                onChange={(event) => {
-                                    setPhone(event.target.value);
+                                onChange={(value) => {
+                                    setPhone(value);
                                     setDuplicates([]);
                                 }}
-                                placeholder="+996..."
                                 helperText={t(
                                     'admin.manualBusiness.phone.helper',
                                     'Необязательно. Используется для проверки дублей.',
                                 )}
-                                inputMode="tel"
                             />
                             <Input
                                 label={t('admin.manualBusiness.slug', 'URL-адрес')}

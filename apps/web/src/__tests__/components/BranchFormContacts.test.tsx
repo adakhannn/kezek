@@ -56,13 +56,13 @@ describe('BranchForm inherited contacts', () => {
             </LanguageProvider>,
         );
 
-        expect(screen.getByDisplayValue('+996555123456')).toBeTruthy();
+        expect(screen.getByDisplayValue('555 123 456')).toBeTruthy();
         expect(screen.getByDisplayValue('hello@business.kg')).toBeTruthy();
         expect(screen.getAllByText(/Наследуется от бизнеса/)).toHaveLength(4);
 
         const inheritance = screen.getByRole('checkbox', { name: /Использовать контакты бизнеса/ });
         fireEvent.click(inheritance);
-        expect(screen.queryByDisplayValue('+996555123456')).toBeNull();
+        expect(screen.queryByDisplayValue('555 123 456')).toBeNull();
         fireEvent.click(inheritance);
 
         fireEvent.change(screen.getByLabelText(/Название/), { target: { value: 'Central branch' } });

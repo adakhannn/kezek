@@ -2,6 +2,8 @@
  * The website's business and role applications (apps/web/src/app/business/*): defaults, checks
  * before sending and the error texts of the API codes, shared by the app's application screens.
  */
+import { isPhoneIncomplete } from '@shared-client/phoneInput';
+
 import type { MobileI18nKey } from '../../i18n';
 
 /** Choice of the category list meaning "my category is missing, I propose one". */
@@ -106,6 +108,7 @@ export function businessApplicationError(
     if (!form.contact_name.trim() || !form.phone.trim() || !form.business_name.trim()) {
         return 'parity.apply.error.requiredFields';
     }
+    if (isPhoneIncomplete(form.phone)) return 'ui.phone.invalid';
     const email = form.email.trim();
     if (email && !/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email)) return 'parity.apply.error.invalidEmail';
     if (!resolveCategory(choice, proposed)) {

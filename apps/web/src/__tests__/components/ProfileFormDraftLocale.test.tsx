@@ -59,7 +59,8 @@ it('loads a clean profile once without submitting', async () => {
 
 it('blocks invalid phone and explicitly resets the local draft', async () => {
     await mount();
-    fireEvent.change(screen.getByRole('textbox', { name: text('cabinet.profile.phone.label'), exact: true }), { target: { value: 'INVALID' } });
+    fireEvent.change(screen.getByRole('textbox', { name: text('cabinet.profile.phone.label'), exact: true }), { target: { value: '55512' } });
+    fireEvent.blur(screen.getByRole('textbox', { name: text('cabinet.profile.phone.label'), exact: true }));
     expect((screen.getByRole('button', { name: text('cabinet.profile.save'), exact: true }) as HTMLButtonElement).disabled).toBe(true);
     expect(screen.getByRole('textbox', { name: text('cabinet.profile.phone.label'), exact: true }).getAttribute('aria-invalid')).toBe('true');
     fireEvent.click(screen.getByRole('button', { name: text('common.reset'), exact: true }));
@@ -86,14 +87,15 @@ it.each([['ru', 'en'], ['en', 'ky'], ['ky', 'ru']] as const)('preserves drafts a
     selectLocale(from);
     const view = await mount();
     fireEvent.change(screen.getByRole('textbox', { name: text('cabinet.profile.name.label'), exact: true }), { target: { value: 'LIVE TEST DRAFT' } });
-    fireEvent.change(screen.getByRole('textbox', { name: text('cabinet.profile.phone.label'), exact: true }), { target: { value: 'INVALID' } });
-    fireEvent.change(screen.getByRole('textbox', { name: text('cabinet.profile.whatsapp.phone.label'), exact: true }), { target: { value: 'WHATSAPP DRAFT' } });
+    fireEvent.change(screen.getByRole('textbox', { name: text('cabinet.profile.phone.label'), exact: true }), { target: { value: '55512' } });
+    fireEvent.blur(screen.getByRole('textbox', { name: text('cabinet.profile.phone.label'), exact: true }));
+    fireEvent.change(screen.getByRole('textbox', { name: text('cabinet.profile.whatsapp.phone.label'), exact: true }), { target: { value: '70034' } });
     selectLocale(to);
     await act(async () => view.rerender(<ProfileForm />));
     expect((screen.getByRole('textbox', { name: text('cabinet.profile.name.label'), exact: true }) as HTMLInputElement).value).toBe('LIVE TEST DRAFT');
-    expect((screen.getByRole('textbox', { name: text('cabinet.profile.phone.label'), exact: true }) as HTMLInputElement).value).toBe('INVALID');
-    expect((screen.getByRole('textbox', { name: text('cabinet.profile.whatsapp.phone.label'), exact: true }) as HTMLInputElement).value).toBe('WHATSAPP DRAFT');
-    expect(screen.getAllByRole('alert').map(element => element.textContent)).toContain(text('cabinet.profile.phone.invalid'));
+    expect((screen.getByRole('textbox', { name: text('cabinet.profile.phone.label'), exact: true }) as HTMLInputElement).value).toBe('555 12');
+    expect((screen.getByRole('textbox', { name: text('cabinet.profile.whatsapp.phone.label'), exact: true }) as HTMLInputElement).value).toBe('700 34');
+    expect(screen.getAllByRole('alert').map(element => element.textContent)).toContain(text('phoneField.invalid'));
     expect((screen.getByRole('button', { name: text('cabinet.profile.save'), exact: true }) as HTMLButtonElement).disabled).toBe(true);
     expect((screen.getByRole('button', { name: text('common.reset'), exact: true }) as HTMLButtonElement).disabled).toBe(false);
     expect(mockProfileRead).toHaveBeenCalledTimes(1);

@@ -79,10 +79,11 @@ describe('application rules (web business apply / role apply)', () => {
     });
 
     test('form checks and API error codes', () => {
-        const form = { ...EMPTY_BUSINESS_APPLICATION, contact_name: 'Aida', phone: '+996555', email: 'a@x.kg', business_name: 'Salon' };
+        const form = { ...EMPTY_BUSINESS_APPLICATION, contact_name: 'Aida', phone: '+996555000111', email: 'a@x.kg', business_name: 'Salon' };
         // The contact rule of the website: the phone is required, the e-mail is optional.
         expect(businessApplicationError({ ...form, email: '' }, 'beauty', '')).toBeNull();
         expect(businessApplicationError({ ...form, phone: ' ' }, 'beauty', '')).toBe('parity.apply.error.requiredFields');
+        expect(businessApplicationError({ ...form, phone: '+996555' }, 'beauty', '')).toBe('ui.phone.invalid');
         expect(businessApplicationError({ ...form, email: 'nope' }, 'beauty', '')).toBe('parity.apply.error.invalidEmail');
         expect(businessApplicationError(form, '', '')).toBe('parity.apply.error.categoryRequired');
         expect(businessApplicationError(form, PROPOSE_CATEGORY_VALUE, ' ')).toBe('parity.apply.error.proposedCategoryRequired');

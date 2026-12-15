@@ -1,3 +1,4 @@
+import { phoneToSend } from '@shared-client/phoneInput';
 import { formatInTimeZone } from 'date-fns-tz';
 import { useRef, useState } from 'react';
 
@@ -134,7 +135,7 @@ export function useGuestBooking(params: UseGuestBookingParams) {
         }
 
         const name = form.client_name.trim();
-        const phone = form.client_phone.trim();
+        const phone = phoneToSend(form.client_phone);
         const email = form.client_email.trim();
 
         const nameValidation = validateName(name, true);
@@ -151,7 +152,7 @@ export function useGuestBooking(params: UseGuestBookingParams) {
         if (!phoneValidation.valid) {
             feedback.showError(
                 phone
-                    ? t('booking.guest.phoneInvalid', 'Введите телефон в международном формате, например +996555123456.')
+                    ? t('booking.guest.phoneInvalid', 'Введите 9 цифр после +996. Номер другой страны начните с «+».')
                     : t('booking.guest.phoneRequired', 'Введите номер телефона.'),
             );
             return;

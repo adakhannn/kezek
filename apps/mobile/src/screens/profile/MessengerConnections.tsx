@@ -2,11 +2,13 @@ import { useState } from 'react';
 import { Ionicons } from '@expo/vector-icons';
 import { StyleSheet, Text, View } from 'react-native';
 import { useMutation } from '@tanstack/react-query';
+import { isPhoneIncomplete } from '@shared-client/phoneInput';
 
 import { StatusPill } from '../../components/ui/Badge';
 import Button from '../../components/ui/Button';
 import Card from '../../components/ui/Card';
 import FormField from '../../components/ui/FormField';
+import PhoneField from '../../components/ui/PhoneField';
 import Section from '../../components/ui/Section';
 import { colors } from '../../constants/colors';
 import { radii, space, typeScale } from '../../constants/theme';
@@ -16,7 +18,6 @@ import { apiRequest } from '../../lib/api';
 import { getErrorMessage, getWhatsAppOtpLimitMessage } from '../../lib/errors';
 import type { LoginConnections, SocialProvider } from './profileConnections';
 
-const WHATSAPP_PHONE_PATTERN = /^\+?[0-9\s()-]{7,20}$/;
 const OTP_PATTERN = /^\d{6}$/;
 
 type WhatsAppProps = {
@@ -47,7 +48,7 @@ export function WhatsAppConnection({ verified, whatsappPhone, fallbackPhone, onV
     const sendCode = useMutation({
         mutationFn: async () => {
             const trimmed = phone.trim();
-            if (!WHATSAPP_PHONE_PATTERN.test(trimmed)) throw new Error(t('cabinet.profile.whatsapp.phoneInvalid'));
+            if (!trimmed || isPhoneIncomplete(trimmed)) throw new Error(t('cabinet.profile.whatsapp.phoneInvalid'));
             await apiRequest('/whatsapp/send-otp', { method: 'POST', body: JSON.stringify({ phone: trimmed }) });
         },
         onMutate: () => setError(null),
@@ -122,12 +123,11 @@ export function WhatsAppConnection({ verified, whatsappPhone, fallbackPhone, onV
             ) : (
                 <View style={styles.form}>
                     {verified ? <Text style={styles.warning}>{t('parity.whatsapp.changeHint')}</Text> : null}
-                    <FormField
+                    <PhoneField
                         label={t('cabinet.profile.whatsapp.phoneLabel')}
+                        forCode
                         value={phone}
                         onChangeText={setPhone}
-                        keyboardType="phone-pad"
-                        placeholder="+996 XXX XX XX XX"
                         editable={!busy}
                         testID="whatsapp-phone-input"
                     />

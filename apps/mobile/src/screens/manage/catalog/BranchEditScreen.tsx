@@ -4,6 +4,7 @@ import * as Location from 'expo-location';
 import { Ionicons } from '@expo/vector-icons';
 import { useQuery, useQueryClient } from '@tanstack/react-query';
 import type { NativeStackScreenProps } from '@react-navigation/native-stack';
+import { isPhoneIncomplete } from '@shared-client/phoneInput';
 import { RANKING_CITIES } from '@shared-client/rankings';
 
 import ActionBar from '../../../components/ui/ActionBar';
@@ -13,6 +14,7 @@ import ChipGroup from '../../../components/ui/ChipGroup';
 import FeedbackBanner from '../../../components/ui/FeedbackBanner';
 import FormField, { FieldGroup, FieldRow } from '../../../components/ui/FormField';
 import ListRow, { ListGroup } from '../../../components/ui/ListRow';
+import PhoneField from '../../../components/ui/PhoneField';
 import Screen from '../../../components/ui/Screen';
 import ScreenIntro from '../../../components/ui/ScreenIntro';
 import Section from '../../../components/ui/Section';
@@ -128,8 +130,8 @@ export default function BranchEditScreen({ navigation, route }: Props) {
 }
 
 const CONTACT_INPUTS: { field: ContactField; label: 'catalog.branches.form.contacts.phone' | 'catalog.branches.form.contacts.whatsapp' | 'catalog.branches.form.contacts.email' | 'catalog.branches.form.contacts.website'; placeholder?: string; keyboard: 'phone-pad' | 'email-address' | 'url' }[] = [
-    { field: 'contact_phone', label: 'catalog.branches.form.contacts.phone', placeholder: '+996555123456', keyboard: 'phone-pad' },
-    { field: 'contact_whatsapp', label: 'catalog.branches.form.contacts.whatsapp', placeholder: '+996555123456', keyboard: 'phone-pad' },
+    { field: 'contact_phone', label: 'catalog.branches.form.contacts.phone', keyboard: 'phone-pad' },
+    { field: 'contact_whatsapp', label: 'catalog.branches.form.contacts.whatsapp', keyboard: 'phone-pad' },
     { field: 'contact_email', label: 'catalog.branches.form.contacts.email', keyboard: 'email-address' },
     { field: 'website_url', label: 'catalog.branches.form.contacts.website', placeholder: 'https://example.com', keyboard: 'url' },
 ];
@@ -206,6 +208,12 @@ function BranchEditor({ bizId, detail, initial, businessContacts, onDone, onOpen
 
     const save = async () => {
         setFormError(null);
+        const unfinished = (['contact_phone', 'contact_whatsapp'] as const)
+            .some((field) => form[field] !== initial[field] && isPhoneIncomplete(form[field]));
+        if (unfinished) {
+            setFormError(t('ui.phone.invalid'));
+            return;
+        }
         const payload = buildBranchPayload(form, initial);
         const missingName = !form.name.trim();
         setNameError(missingName ? t('catalog.app.nameRequired') : null);
@@ -365,6 +373,20 @@ function BranchEditor({ bizId, detail, initial, businessContacts, onDone, onOpen
                 </Card>
                 {CONTACT_INPUTS.map(({ field, label, placeholder, keyboard }) => {
                     const helper = contactHelperKey(form, field, businessContacts);
+                    if (keyboard === 'phone-pad') {
+                        return (
+                            <PhoneField
+                                key={field}
+                                label={t(label)}
+                                value={contactDisplayValue(form, field, businessContacts)}
+                                onChangeText={(value) => update({ [field]: value } as Partial<BranchFormState>)}
+                                hint={helper ? t(helper) : undefined}
+                                foreignHint={field === 'contact_phone'}
+                                autoComplete="off"
+                                testID={`branch-${field}`}
+                            />
+                        );
+                    }
                     return (
                         <FormField
                             key={field}

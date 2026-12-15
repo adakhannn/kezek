@@ -1,3 +1,5 @@
+import { bookingSearchTerm } from '@shared-client/phoneInput';
+
 import type { Translate } from '../../../i18n';
 import { localizedClientName } from '../../../utils/clientName';
 import { getServiceName } from '../../../utils/i18n';
@@ -71,7 +73,7 @@ export function dashboardBookingsRpcArgs(selection: BookingsSelection): Bookings
         p_offset: (page - 1) * DASHBOARD_BOOKINGS_PAGE_SIZE,
     };
     const search = selection.search.trim().slice(0, 100);
-    if (search) args.p_search = search;
+    if (search) args.p_search = bookingSearchTerm(search);
     if (selection.branchFilter !== 'all') args.p_branch_id = selection.branchFilter;
 
     if (selection.preset) {

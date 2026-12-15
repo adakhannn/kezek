@@ -58,16 +58,16 @@ export type StaffFormResult = { ok: true; body: StaffUpdateBody } | { ok: false;
 /**
  * The website's StaffForm checks, in its order (shared-client validation rules), and the body it
  * posts to /api/staff/[id]/update. An empty email or phone is sent as null; an empty hourly rate
- * means "percent of revenue only".
+ * means "percent of revenue only". A saved phone (`savedPhone`) that was not touched is not checked.
  */
-export function validateStaffForm(form: StaffFormState): StaffFormResult {
+export function validateStaffForm(form: StaffFormState, savedPhone = ''): StaffFormResult {
     const name = validateName(form.full_name);
     if (!name.valid) {
         return { ok: false, error: form.full_name.trim() ? 'manageStaff.form.nameLength' : 'manageStaff.staff.form.errors.nameRequired' };
     }
     if (!form.branch_id) return { ok: false, error: 'manageStaff.staff.form.errors.branchRequired' };
     if (form.email.trim() && !validateEmail(form.email).valid) return { ok: false, error: 'manageStaff.staff.form.errors.emailInvalid' };
-    if (form.phone.trim() && !validatePhone(form.phone, false).valid) return { ok: false, error: 'manageStaff.staff.form.errors.phoneInvalid' };
+    if (form.phone !== savedPhone && !validatePhone(form.phone, false).valid) return { ok: false, error: 'ui.phone.invalid' };
 
     const master = form.percent_master.trim() === '' ? 60 : Number(decimal(form.percent_master));
     const salon = form.percent_salon.trim() === '' ? 40 : Number(decimal(form.percent_salon));

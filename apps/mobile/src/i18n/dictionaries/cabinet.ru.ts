@@ -46,7 +46,6 @@ export const cabinetRu = {
     'cabinet.validation.emailRequired': 'Email обязателен',
     'cabinet.validation.emailInvalid': 'Неверный формат email',
     'cabinet.validation.phoneRequired': 'Телефон обязателен',
-    'cabinet.validation.phoneInvalid': 'Неверный формат телефона',
     'cabinet.validation.nameRequired': 'Имя обязательно',
     'cabinet.validation.nameLength': 'Имя должно содержать от 2 до 100 символов',
     'cabinet.validation.codeRequired': 'Код обязателен',

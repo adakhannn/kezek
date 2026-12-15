@@ -65,7 +65,6 @@ export const cabinetEn = {
     'cabinet.profile.notifications.telegram.connected': 'Connected account',
     'cabinet.profile.phone.description': 'Specify phone number so masters can contact you if needed',
     'cabinet.profile.phone.label': 'Phone',
-    'cabinet.profile.phone.placeholder': '+996555123456',
     'cabinet.profile.phone.warning.desc': 'This is needed so we can contact you',
     'cabinet.profile.phone.warning.title': 'Fill in phone number',
     'cabinet.profile.save': 'Save',

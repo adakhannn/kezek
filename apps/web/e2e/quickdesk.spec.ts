@@ -65,7 +65,7 @@ test.describe('QuickDesk - управление бронированиями', (
         await page.getByRole('button', { name: /Новый клиент/ }).click();
         const clientName = `Тестовый Клиент QuickDesk ${Date.now()}`;
         await page.getByPlaceholder('Имя').fill(clientName);
-        await page.getByPlaceholder('Телефон').fill('+996555123456');
+        await page.getByLabel('Телефон').fill('+996555123456');
 
         const create = page.getByRole('button', { name: 'Создать запись' });
         await expect(create).toBeEnabled();
@@ -102,7 +102,7 @@ test.describe('QuickDesk - управление бронированиями', (
             await time.selectOption({ index: 1 });
             await page.getByRole('button', { name: /Новый клиент/ }).click();
             await page.getByPlaceholder('Имя').fill(name);
-            await page.getByPlaceholder('Телефон').fill('+996555111111');
+            await page.getByLabel('Телефон').fill('+996555111111');
             await page.getByRole('button', { name: 'Создать запись' }).click();
             await expect(page.getByText(/Создана запись #[0-9a-f]{8}/).last()).toBeVisible();
             expect(first).toMatch(/\d{2}:\d{2}–\d{2}:\d{2}/);

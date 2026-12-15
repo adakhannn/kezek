@@ -65,7 +65,7 @@ test('a new client: the full name (editable, from the model text) and the phone 
     fireEvent.change(screen.getByTestId('assistant-draft-phone'), { target: { value: '12' } });
     fireEvent.click(button);
     expect(handlers.onConfirm).not.toHaveBeenCalled();
-    expect(screen.getByRole('alert').textContent).toMatch(/\+996555123456/);
+    expect(screen.getByRole('alert').textContent).toBe('Введите 9 цифр после +996. Номер другой страны начните с «+».');
     fireEvent.change(screen.getByTestId('assistant-draft-phone'), { target: { value: '0555 123 456' } });
     fireEvent.change(name, { target: { value: 'Жылдыз 1' } });
     fireEvent.click(button);
@@ -73,7 +73,7 @@ test('a new client: the full name (editable, from the model text) and the phone 
     expect(screen.getByRole('alert').textContent).toMatch(/буквы/);
     fireEvent.change(name, { target: { value: 'Жылдыз  Осмонова' } });
     fireEvent.click(button);
-    expect(handlers.onConfirm).toHaveBeenCalledWith(expect.objectContaining({ id: 'd1' }), { phone: '0555 123 456', name: 'Жылдыз Осмонова' });
+    expect(handlers.onConfirm).toHaveBeenCalledWith(expect.objectContaining({ id: 'd1' }), { phone: '+996555123456', name: 'Жылдыз Осмонова' });
 });
 
 test('a double click on «Записать» sends one confirm', () => {

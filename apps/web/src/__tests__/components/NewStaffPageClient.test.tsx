@@ -2,14 +2,14 @@
 import { cleanup, fireEvent, render, screen, waitFor, within } from '@testing-library/react';
 
 import NewStaffPageClient from '@/app/dashboard/staff/new/NewStaffPageClient';
-import { staffPhoneLooksValid } from '@/app/dashboard/staff/NewByName';
+import { commonRu } from '@/app/_components/i18n/dictionaries/common.ru';
 import { dashboardRu } from '@/app/_components/i18n/dictionaries/dashboard.ru';
 import { staffRu } from '@/app/_components/i18n/dictionaries/staff.ru';
 
 jest.mock('next/navigation', () => ({ useRouter: () => ({ push: jest.fn(), refresh: jest.fn() }) }));
 jest.mock('@/app/_components/i18n/LanguageProvider', () => ({
     useLanguage: () => ({
-        t: (key: string, fallback: string) => ({ ...dashboardRu, ...staffRu } as Record<string, string>)[key] ?? fallback,
+        t: (key: string, fallback: string) => ({ ...commonRu, ...dashboardRu, ...staffRu } as Record<string, string>)[key] ?? fallback,
     }),
 }));
 jest.mock('@/hooks/useToast', () => ({ useToast: () => ({ showError: jest.fn(), toasts: [], removeToast: jest.fn() }) }));
@@ -68,9 +68,9 @@ describe('/dashboard/staff/new', () => {
         expect(within(form).getByText('Укажите имя мастера.')).toBeTruthy();
 
         fireEvent.change(within(form).getByPlaceholderText('Например: Айгуль'), { target: { value: 'Айгуль' } });
-        fireEvent.change(within(form).getByPlaceholderText('+996 555 123 456'), { target: { value: 'позвонить' } });
+        fireEvent.change(within(form).getByPlaceholderText('555 123 456'), { target: { value: '0555 12' } });
         fireEvent.submit(form);
-        expect(within(form).getByText('Проверьте телефон, например: +996 555 123 456.')).toBeTruthy();
+        expect(within(form).getByText('Введите 9 цифр после +996. Номер другой страны начните с «+».')).toBeTruthy();
         expect(fetchMock).not.toHaveBeenCalled();
     });
 
@@ -80,13 +80,13 @@ describe('/dashboard/staff/new', () => {
         const form = screen.getByTestId('staff-new-by-name');
 
         fireEvent.change(within(form).getByPlaceholderText('Например: Айгуль'), { target: { value: ' Айгуль ' } });
-        fireEvent.change(within(form).getByPlaceholderText('+996 555 123 456'), { target: { value: '0555 123 456' } });
+        fireEvent.change(within(form).getByPlaceholderText('555 123 456'), { target: { value: '0555 123 456' } });
         fireEvent.submit(form);
 
         await within(form).findByText('Мастер «Айгуль» добавлен.');
         expect(fetchMock).toHaveBeenCalledWith('/api/staff/create', expect.objectContaining({ method: 'POST' }));
         const body = JSON.parse(fetchMock.mock.calls[0][1].body);
-        expect(body).toEqual({ full_name: 'Айгуль', phone: '0555 123 456', branch_id: 'b1', is_active: true });
+        expect(body).toEqual({ full_name: 'Айгуль', phone: '+996555123456', branch_id: 'b1', is_active: true });
         const notice = await screen.findByTestId('launch-next-step');
         expect(notice.textContent).toContain('Готово. Следующий шаг: Кто какие услуги делает');
         expect(within(notice).getByRole('link').getAttribute('href')).toBe('/dashboard/services/s1');
@@ -120,13 +120,5 @@ describe('/dashboard/staff/new', () => {
 
         await waitFor(() => expect(fetchMock).toHaveBeenLastCalledWith('/api/staff/create-from-user', expect.anything()));
         expect(JSON.parse(fetchMock.mock.calls.at(-1)[1].body)).toEqual({ user_id: 'acc', staff_id: 'st-1' });
-    });
-
-    test('staffPhoneLooksValid matches the server rule', () => {
-        expect(staffPhoneLooksValid('')).toBe(true);
-        expect(staffPhoneLooksValid('+996 555 12-34-56')).toBe(true);
-        expect(staffPhoneLooksValid('0555 123 456')).toBe(true);
-        expect(staffPhoneLooksValid('12')).toBe(false);
-        expect(staffPhoneLooksValid('abc')).toBe(false);
     });
 });

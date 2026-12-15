@@ -8,6 +8,7 @@
     ".": "./src/index.ts",
     "./log": "./src/log.ts",
     "./validation": "./src/validation.ts",
+    "./phoneInput": "./src/phoneInput.ts",
     "./types": "./src/types.ts",
     "./i18n": "./src/i18n.ts",
     "./formatters": "./src/formatters.ts",

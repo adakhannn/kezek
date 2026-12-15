@@ -43,7 +43,6 @@ export const cabinetEn: Record<keyof typeof cabinetRu, string> = {
     'cabinet.validation.emailRequired': 'Email is required',
     'cabinet.validation.emailInvalid': 'Invalid email format',
     'cabinet.validation.phoneRequired': 'Phone is required',
-    'cabinet.validation.phoneInvalid': 'Invalid phone format',
     'cabinet.validation.nameRequired': 'Name is required',
     'cabinet.validation.nameLength': 'The name must be 2 to 100 characters long',
     'cabinet.validation.codeRequired': 'Code is required',

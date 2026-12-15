@@ -1,6 +1,7 @@
 'use client';
 
 import { BUSINESS_AUDIENCES, type BusinessAudience } from '@shared-client/audience';
+import { isPhoneIncomplete, phoneToSend } from '@shared-client/phoneInput';
 import { useRouter } from 'next/navigation';
 import { useState } from 'react';
 
@@ -10,6 +11,7 @@ import { Badge } from '@/components/ui/Badge';
 import { Button } from '@/components/ui/Button';
 import { Card } from '@/components/ui/Card';
 import { Input } from '@/components/ui/Input';
+import { PhoneField } from '@/components/ui/PhoneField';
 import { SectionHeader } from '@/components/ui/SectionHeader';
 import { Select } from '@/components/ui/Select';
 import { AUDIENCE_OPTION_KEYS } from '@/lib/audienceLabels';
@@ -90,9 +92,17 @@ export function BusinessCardEdit({ bizId, initial, categoryOptions }: Props) {
 
     async function save() {
         setError(null);
+        const unfinished = (['contact_phone', 'contact_whatsapp'] as const)
+            .some((field) => contacts[field] !== (initial[field] ?? '') && isPhoneIncomplete(contacts[field]));
+        if (unfinished) {
+            setError(t('phoneField.invalid'));
+            return;
+        }
         setSaving(true);
         try {
-            const phones = phonesText.split('\n').map((value) => value.trim()).filter(Boolean);
+            const phones = phonesText.split('\n').map((value) => value.trim()).filter(Boolean)
+                // A new line may be typed as 0555 123 456; the saved ones stay as they are.
+                .map((value) => (initial.phones?.includes(value) ? value : phoneToSend(value)));
             const response = await fetch(`/admin/api/businesses/${bizId}/update`, {
                 method: 'PATCH',
                 headers: { 'Content-Type': 'application/json' },
@@ -215,8 +225,8 @@ export function BusinessCardEdit({ bizId, initial, categoryOptions }: Props) {
                                 className="w-full rounded-[var(--radius-md)] border border-[var(--border-default)] bg-[var(--surface-card)] px-4 py-3 text-sm text-[var(--text-primary)] outline-none focus:border-[var(--focus-ring)]"
                             />
                         </div>
-                        <Input label={t('admin.businessContacts.phone', 'Публичный телефон')} type="tel" placeholder="+996..." value={contacts.contact_phone} onChange={(event) => setContacts((value) => ({ ...value, contact_phone: event.target.value }))} />
-                        <Input label={t('admin.businessContacts.whatsapp', 'WhatsApp бизнеса')} type="tel" placeholder="+996..." value={contacts.contact_whatsapp} onChange={(event) => setContacts((value) => ({ ...value, contact_whatsapp: event.target.value }))} />
+                        <PhoneField label={t('admin.businessContacts.phone', 'Публичный телефон')} autoComplete="off" value={contacts.contact_phone} onChange={(phone) => setContacts((value) => ({ ...value, contact_phone: phone }))} />
+                        <PhoneField label={t('admin.businessContacts.whatsapp', 'WhatsApp бизнеса')} foreignHint={false} autoComplete="off" value={contacts.contact_whatsapp} onChange={(phone) => setContacts((value) => ({ ...value, contact_whatsapp: phone }))} />
                         <Input label={t('admin.businessContacts.email', 'Публичный email')} type="email" placeholder="hello@business.kg" value={contacts.contact_email} onChange={(event) => setContacts((value) => ({ ...value, contact_email: event.target.value }))} />
                         <Input label={t('admin.businessContacts.website', 'Сайт')} type="url" placeholder="https://..." value={contacts.website_url} onChange={(event) => setContacts((value) => ({ ...value, website_url: event.target.value }))} />
                     </div>

@@ -34,4 +34,8 @@ export const uiEn: Record<keyof typeof uiRu, string> = {
     'ui.availability.more': 'and {count} more',
     'ui.availability.none': 'No free time',
     'ui.serviceRow.notCombinable': "Can't be combined with your choice",
+    'ui.phone.invalid': 'Enter the 9 digits after +996. Start a number from another country with “+”.',
+    'ui.phone.invalidLocal': 'Enter the 9 digits after +996.',
+    'ui.phone.invalidForeign': 'Check the number: it needs the country code and the whole number, for example +7 701 123 45 67.',
+    'ui.phone.foreignHint': 'Start a number from another country with “+”.',
 };

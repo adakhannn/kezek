@@ -80,8 +80,6 @@ export const authKy: Record<keyof typeof authRu, string> = {
     'auth.whatsapp.phoneStepSubtitle': 'Телефон номериңизди жазыңыз, ага WhatsApp аркылуу код келет.',
     'auth.whatsapp.otpStepSubtitle': 'WhatsApp аркылуу келген кодду жазыңыз.',
     'auth.whatsapp.phoneLabel': 'Телефон номери',
-    'auth.whatsapp.phoneHelper': 'Формат: +996XXXXXXXXX',
-    'auth.whatsapp.phoneHint': 'Телефон номериңизди эл аралык форматта жазыңыз.',
     'auth.whatsapp.sendCode': 'Кодду жөнөтүү',
     'auth.whatsapp.sending': 'Жөнөтүлүүдө...',
     'auth.whatsapp.sendCodeHint': 'WhatsApp\'ка бир жолку код жөнөтөт.',

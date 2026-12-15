@@ -46,7 +46,7 @@ describe('WhatsAppScreen', () => {
     test('должен отображать поле ввода телефона на первом шаге', () => {
         render(<WhatsAppScreen />);
 
-        const phoneInput = screen.queryByPlaceholderText('+996 XXX XX XX XX');
+        const phoneInput = screen.queryByPlaceholderText('555 123 456');
         expect(phoneInput).toBeTruthy();
     });
 
@@ -79,7 +79,7 @@ describe('WhatsAppScreen', () => {
 
         render(<WhatsAppScreen />);
 
-        fireEvent.changeText(screen.getByPlaceholderText('+996 XXX XX XX XX'), '+996555000111');
+        fireEvent.changeText(screen.getByPlaceholderText('555 123 456'), '+996555000111');
         fireEvent.press(screen.getByText('Отправить код'));
 
         expect(await screen.findByLabelText('Код из WhatsApp')).toBeTruthy();
@@ -102,7 +102,7 @@ describe('WhatsAppScreen', () => {
 
         render(<WhatsAppScreen />);
 
-        fireEvent.changeText(screen.getByPlaceholderText('+996 XXX XX XX XX'), '+996555000111');
+        fireEvent.changeText(screen.getByPlaceholderText('555 123 456'), '+996555000111');
         fireEvent.press(screen.getByText('Отправить код'));
 
         await waitFor(() => expect(fetchSpy).toHaveBeenCalledTimes(1));

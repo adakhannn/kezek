@@ -1,3 +1,5 @@
+import { normalizePhoneE164 } from '@shared-client/validation';
+
 import type { ClientCardRpc } from './clientCardService';
 import {
     CLIENT_LOOKUP_LIMIT,
@@ -137,12 +139,11 @@ const TEAM_ROLE_KEYS = new Set(['owner', 'admin', 'manager', 'staff']);
 const EMAIL_RE = /^[^\s@]+@[^\s@]+\.[^\s@]+$/;
 const PHONE_RE = /^\+?[\d\s().-]+$/;
 
-/** Digits of a complete phone as auth.users stores them (996555123456); a local 0555 123 456 is Kyrgyz. */
+/** Digits of a complete phone as auth.users stores them (996555123456); 0555 123 456 and 555 123 456 are Kyrgyz. */
 export function lookupPhoneDigits(query: string): string | null {
     if (!PHONE_RE.test(query)) return null;
-    let digits = query.replace(/\D/g, '');
-    if (digits.length === 10 && digits.startsWith('0')) digits = `996${digits.slice(1)}`;
-    return digits.length >= 9 && digits.length <= 15 ? digits : null;
+    const digits = normalizePhoneE164(query)?.slice(1) ?? '';
+    return digits.length >= 9 ? digits : null;
 }
 
 type AccountRow = { id?: unknown; full_name?: unknown };

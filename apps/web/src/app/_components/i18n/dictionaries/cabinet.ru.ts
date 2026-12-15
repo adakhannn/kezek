@@ -65,7 +65,6 @@ export const cabinetRu = {
     'cabinet.profile.notifications.telegram.connected': 'Подключённый аккаунт',
     'cabinet.profile.phone.description': 'Укажите номер телефона, чтобы мастера могли связаться с вами при необходимости',
     'cabinet.profile.phone.label': 'Телефон',
-    'cabinet.profile.phone.placeholder': '+996555123456',
     'cabinet.profile.phone.warning.desc': 'Это нужно для связи с вами',
     'cabinet.profile.phone.warning.title': 'Заполните номер телефона',
     'cabinet.profile.save': 'Сохранить',

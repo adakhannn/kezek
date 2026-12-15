@@ -14,6 +14,7 @@ import ChipGroup from '../../../components/ui/ChipGroup';
 import { DateNavigator } from '../../../components/ui/DateTimeFields';
 import FeedbackBanner from '../../../components/ui/FeedbackBanner';
 import FormField from '../../../components/ui/FormField';
+import PhoneField from '../../../components/ui/PhoneField';
 import Input from '../../../components/ui/Input';
 import ListRow, { ListGroup } from '../../../components/ui/ListRow';
 import Screen from '../../../components/ui/Screen';
@@ -400,15 +401,14 @@ export default function QuickDeskTab({
                             onSubmitEditing={() => phoneRef.current?.focus()}
                             testID="desk-client-name"
                         />
-                        <FormField
+                        <PhoneField
                             ref={phoneRef}
                             label={t('ops.desk.clientPhone')}
                             required
                             value={newClientPhone}
                             onChangeText={(value) => { setNewClientPhone(value); if (fieldError?.field === 'phone') setFieldError(null); }}
                             error={fieldError?.field === 'phone' ? fieldError.message : undefined}
-                            placeholder="+996"
-                            keyboardType="phone-pad"
+                            autoComplete="off"
                             testID="desk-client-phone"
                         />
                     </View>

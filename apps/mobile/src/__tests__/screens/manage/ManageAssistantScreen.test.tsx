@@ -175,17 +175,17 @@ describe('«Помощник»', () => {
         expect(screen.getByTestId('assistant-draft-confirm').props.accessibilityState).toEqual(expect.objectContaining({ disabled: true }));
         fireEvent.changeText(screen.getByTestId('assistant-draft-phone'), '12345');
         fireEvent.press(screen.getByTestId('assistant-draft-confirm'));
-        expect(screen.getByText('Введите телефон в формате +996555123456.')).toBeTruthy();
+        expect(screen.getByText('Введите 9 цифр после +996. Номер другой страны начните с «+».')).toBeTruthy();
         expect(api).not.toHaveBeenCalledWith(expect.stringContaining('/confirm'), expect.anything());
 
         fireEvent.changeText(screen.getByTestId('assistant-draft-phone'), '0555 123 456');
         fireEvent.press(screen.getByTestId('assistant-draft-confirm'));
         expect(await screen.findByText('Записано')).toBeTruthy();
         expect(api).toHaveBeenCalledWith('/api/dashboard/assistant/drafts/d-new/confirm', {
-            method: 'POST', body: JSON.stringify({ client_phone: '0555 123 456', client_name: 'Нурлан' }), headers: BIZ_HEADER,
+            method: 'POST', body: JSON.stringify({ client_phone: '+996555123456', client_name: 'Нурлан' }), headers: BIZ_HEADER,
         });
         // The phone went to the confirm route only, never into the chat.
-        expect(JSON.stringify(sse.mock.calls)).not.toContain('0555');
+        expect(JSON.stringify(sse.mock.calls)).not.toContain('555123456');
         fireEvent.press(screen.getByText('Открыть запись'));
         expect(mockNavigate).toHaveBeenCalledWith('ManageBookingDetails', { bizId: 'biz-1', bizName: 'Low Fade', tz: 'Asia/Bishkek', bookingId: 'bk-9' });
     });

@@ -9,6 +9,7 @@ import Button from '../../components/ui/Button';
 import ChipGroup from '../../components/ui/ChipGroup';
 import FeedbackBanner from '../../components/ui/FeedbackBanner';
 import FormField from '../../components/ui/FormField';
+import PhoneField from '../../components/ui/PhoneField';
 import Input from '../../components/ui/Input';
 import { ListGroup } from '../../components/ui/ListRow';
 import { colors } from '../../constants/colors';
@@ -278,15 +279,14 @@ export default function AddToQueueSheet({
                                         onSubmitEditing={() => phoneRef.current?.focus()}
                                         testID="queue-add-name"
                                     />
-                                    <FormField
+                                    <PhoneField
                                         ref={phoneRef}
                                         label={t('ops.desk.clientPhone')}
                                         required
                                         value={phone}
                                         onChangeText={(value) => { setPhone(value); if (fieldError?.field === 'phone') setFieldError(null); }}
                                         error={fieldError?.field === 'phone' ? fieldError.message : undefined}
-                                        placeholder="+996"
-                                        keyboardType="phone-pad"
+                                        autoComplete="off"
                                         testID="queue-add-phone"
                                     />
                                 </View>

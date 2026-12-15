@@ -272,8 +272,6 @@ export const adminEn = {
     'admin.userBasic.nameLabel': 'Name',
     'admin.userBasic.namePlaceholder': 'Enter name',
     'admin.userBasic.noChanges': 'No changes',
-    'admin.userBasic.phoneHelper': 'E.164 format: +996XXXXXXXXX',
-    'admin.userBasic.phoneInvalid': 'Phone must be in E.164 format, e.g.: +996XXXYYYYYY',
     'admin.userBasic.phoneLabel': 'Phone',
     'admin.userBasic.save': 'Save',
     'admin.userBasic.saved': 'Saved',

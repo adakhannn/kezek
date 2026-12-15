@@ -10,6 +10,7 @@ import { useLanguage } from '@/app/_components/i18n/LanguageProvider';
 import { AlertBanner } from '@/components/ui/AlertBanner';
 import { Button } from '@/components/ui/Button';
 import { Input } from '@/components/ui/Input';
+import { PhoneField } from '@/components/ui/PhoneField';
 import { sanitizeAuthReturnPath } from '@/lib/authReturnUrl';
 import { toSafeAuthMessage } from '@/lib/authUserMessages';
 import {logWarn} from '@/lib/log';
@@ -92,7 +93,8 @@ export default function VerifyPage() {
             if (mode === 'phone') {
                 const phoneToUse = editingContact ? normalizePhoneToE164(newContact.trim()) : phone;
                 if (!phoneToUse) {
-                    throw new Error('Некорректный номер телефона');
+                    setError(t('phoneField.invalid'));
+                    return;
                 }
                 const { error } = await supabase.auth.signInWithOtp({
                     phone: phoneToUse,
@@ -209,13 +211,25 @@ export default function VerifyPage() {
         >
             {editingContact && (
                 <div className="space-y-3">
-                    <Input
-                        type={mode === 'phone' ? 'tel' : 'email'}
-                        placeholder={mode === 'phone' ? '+996555123456' : 'you@example.com'}
-                        value={newContact}
-                        onChange={(e) => setNewContact(e.target.value)}
-                        required
-                    />
+                    {mode === 'phone' ? (
+                        <PhoneField
+                            label={t('auth.phone.label', 'Номер телефона')}
+                            value={newContact}
+                            onChange={setNewContact}
+                            required
+                        />
+                    ) : (
+                        <Input
+                            type="email"
+                            autoComplete="email"
+                            placeholder="you@example.com"
+                            aria-label={t('auth.verify.newEmail', 'Введите новый e-mail')}
+                            value={newContact}
+                            onChange={(e) => setNewContact(e.target.value)}
+                            required
+                        />
+                    )}
+                    {error ? <AlertBanner variant="danger" message={error} compact /> : null}
                     <div className="flex gap-2">
                         <Button type="button" variant="outline" onClick={handleCancelEdit} className="flex-1">
                             {t('common.cancel', 'Отмена')}

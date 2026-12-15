@@ -47,6 +47,7 @@ describe('dashboardBookingsRpcArgs (the website list read)', () => {
         expect(dashboardBookingsRpcArgs({ ...base, statusFilter: 'paid', branchFilter: 'br-1', search: '  Айбек  ', page: 3 })).toEqual({
             p_biz_id: 'biz-1', p_status: 'paid', p_branch_id: 'br-1', p_search: 'Айбек', p_limit: 30, p_offset: 2 * DASHBOARD_BOOKINGS_PAGE_SIZE,
         });
+        expect(dashboardBookingsRpcArgs({ ...base, search: ' 0555 123 456 ' }).p_search).toBe('555123456');
         expect(dashboardBookingsRpcArgs({ ...base, search: 'x'.repeat(150) }).p_search).toHaveLength(100);
         expect(dashboardBookingsRpcArgs({ ...base, page: 0 }).p_offset).toBe(0);
     });

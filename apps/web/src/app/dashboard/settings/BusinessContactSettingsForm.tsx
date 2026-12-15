@@ -7,6 +7,7 @@ import { AlertBanner } from '@/components/ui/AlertBanner';
 import { Button } from '@/components/ui/Button';
 import { Card } from '@/components/ui/Card';
 import { Input } from '@/components/ui/Input';
+import { PhoneField } from '@/components/ui/PhoneField';
 import { type PublicContactFields } from '@/lib/businessContacts';
 
 type Props = {
@@ -65,20 +66,19 @@ export function BusinessContactSettingsForm({ initial }: Props) {
                     </p>
                 </div>
                 <div className="grid gap-4 md:grid-cols-2">
-                    <Input
+                    <PhoneField
                         label={t('business.contactSettings.phone')}
+                        autoComplete="off"
                         value={form.contact_phone ?? ''}
-                        onChange={(event) => setForm((current) => ({ ...current, contact_phone: event.target.value }))}
-                        placeholder="+996555123456"
-                        inputMode="tel"
+                        onChange={(phone) => setForm((current) => ({ ...current, contact_phone: phone }))}
                         helperText={t('business.contactSettings.phoneHint')}
                     />
-                    <Input
+                    <PhoneField
                         label={t('business.contactSettings.whatsapp')}
+                        foreignHint={false}
+                        autoComplete="off"
                         value={form.contact_whatsapp ?? ''}
-                        onChange={(event) => setForm((current) => ({ ...current, contact_whatsapp: event.target.value }))}
-                        placeholder="+996555123456"
-                        inputMode="tel"
+                        onChange={(phone) => setForm((current) => ({ ...current, contact_whatsapp: phone }))}
                         helperText={t('business.contactSettings.whatsappHint')}
                     />
                     <Input

@@ -9,6 +9,7 @@ import BranchMapPickerYandex from '@/components/admin/branches/BranchMapPickerYa
 import { AlertBanner } from '@/components/ui/AlertBanner';
 import { Button } from '@/components/ui/Button';
 import { Input } from '@/components/ui/Input';
+import { PhoneField } from '@/components/ui/PhoneField';
 import { Select } from '@/components/ui/Select';
 import type { PublicContactFields } from '@/lib/businessContacts';
 
@@ -195,21 +196,20 @@ export default function BranchForm({
                     </span>
                 </label>
                 <div className="grid gap-4 md:grid-cols-2">
-                    <Input
+                    <PhoneField
                         label={t('branches.form.contacts.phone', 'Телефон филиала')}
+                        autoComplete="off"
                         value={contactValue('contact_phone')}
-                        onChange={(event) => setForm((current) => ({ ...current, contact_phone: event.target.value }))}
+                        onChange={(phone) => setForm((current) => ({ ...current, contact_phone: phone }))}
                         helperText={contactHelper('contact_phone')}
-                        placeholder="+996555123456"
-                        inputMode="tel"
                     />
-                    <Input
+                    <PhoneField
                         label={t('branches.form.contacts.whatsapp', 'WhatsApp филиала')}
+                        foreignHint={false}
+                        autoComplete="off"
                         value={contactValue('contact_whatsapp')}
-                        onChange={(event) => setForm((current) => ({ ...current, contact_whatsapp: event.target.value }))}
+                        onChange={(phone) => setForm((current) => ({ ...current, contact_whatsapp: phone }))}
                         helperText={contactHelper('contact_whatsapp')}
-                        placeholder="+996555123456"
-                        inputMode="tel"
                     />
                     <Input
                         label={t('branches.form.contacts.email', 'Email филиала')}

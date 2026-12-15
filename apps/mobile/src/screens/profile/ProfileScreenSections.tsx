@@ -6,6 +6,7 @@ import Avatar from '../../components/ui/Avatar';
 import Button from '../../components/ui/Button';
 import Card from '../../components/ui/Card';
 import FormField from '../../components/ui/FormField';
+import PhoneField from '../../components/ui/PhoneField';
 import ListRow, { ListGroup } from '../../components/ui/ListRow';
 import Screen from '../../components/ui/Screen';
 import Section from '../../components/ui/Section';
@@ -76,13 +77,11 @@ export function ProfileScreenSections({ data }: Props) {
                             blurOnSubmit={false}
                             onSubmitEditing={() => phoneInputRef.current?.focus()}
                         />
-                        <FormField
+                        <PhoneField
                             ref={phoneInputRef}
                             label={t('cabinet.profile.phone.label')}
-                            placeholder="+996 XXX XX XX XX"
                             value={data.phone}
                             onChangeText={data.setPhone}
-                            keyboardType="phone-pad"
                             returnKeyType="done"
                             onSubmitEditing={data.saveProfile}
                             hint={data.phone.trim() ? t('parity.profile.phoneHint') : t('parity.profile.phoneMissing')}

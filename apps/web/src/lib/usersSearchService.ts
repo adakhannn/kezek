@@ -1,3 +1,4 @@
+import { normalizePhoneE164 } from '@shared-client/validation';
 import type { SupabaseClient } from '@supabase/supabase-js';
 
 import { getServiceClient } from '@/lib/supabaseService';
@@ -34,7 +35,6 @@ export type UsersSearchItem = {
 const EMAIL_RE = /^[^\s@]+@[^\s@]+\.[^\s@]+$/;
 const PHONE_RE = /^\+?[\d\s()-]+$/;
 const MIN_PHONE_DIGITS = 9;
-const MAX_PHONE_DIGITS = 15;
 const MIN_PARTIAL_LENGTH = 2;
 // Most recent bookings scanned for the business's clients; enough for a QuickDesk lookup.
 const CLIENT_SCAN_LIMIT = 2000;
@@ -42,11 +42,9 @@ const ID_CHUNK = 200;
 
 function phoneDigits(query: string): string | null {
     if (!PHONE_RE.test(query)) return null;
-    let digits = query.replace(/\D/g, '');
-    // Local Kyrgyz format 0XXX XXX XXX.
-    if (digits.length === 10 && digits.startsWith('0')) digits = `996${digits.slice(1)}`;
-    if (digits.length < MIN_PHONE_DIGITS || digits.length > MAX_PHONE_DIGITS) return null;
-    return digits;
+    // 0555 123 456 and 555 123 456 are +996555123456.
+    const digits = normalizePhoneE164(query)?.slice(1) ?? '';
+    return digits.length >= MIN_PHONE_DIGITS ? digits : null;
 }
 
 function chunks<T>(values: T[], size: number): T[][] {
@@ -91,7 +89,7 @@ async function findBusinessClients(admin: ServiceClient, bizId: string, query: s
     }
 
     const needle = query.toLowerCase();
-    const needleDigits = query.replace(/\D/g, '');
+    const needleDigits = query.replace(/\D/g, '').replace(/^0+/, '');
     return accounts.filter((account) =>
         (account.email ?? '').toLowerCase().includes(needle)
         || (account.full_name ?? '').toLowerCase().includes(needle)

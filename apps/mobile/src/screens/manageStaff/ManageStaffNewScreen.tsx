@@ -1,5 +1,6 @@
 import { useEffect, useState } from 'react';
 import { StyleSheet, Text, View } from 'react-native';
+import { isPhoneIncomplete } from '@shared-client/phoneInput';
 import { Ionicons } from '@expo/vector-icons';
 import { useNavigation, useRoute, type RouteProp } from '@react-navigation/native';
 import type { NativeStackNavigationProp } from '@react-navigation/native-stack';
@@ -12,6 +13,7 @@ import Card from '../../components/ui/Card';
 import ErrorState from '../../components/ui/ErrorState';
 import FeedbackBanner from '../../components/ui/FeedbackBanner';
 import Input from '../../components/ui/Input';
+import PhoneField from '../../components/ui/PhoneField';
 import Screen from '../../components/ui/Screen';
 import ScreenIntro from '../../components/ui/ScreenIntro';
 import Section from '../../components/ui/Section';
@@ -34,16 +36,6 @@ import { OptionList, ToggleRow, ui } from './ui';
 
 type Navigation = NativeStackNavigationProp<RootStackParamList, 'ManageStaffNew'>;
 type Mode = 'byName' | 'byAccount';
-
-/** Spaces, brackets and dashes are fine; a local 0555 123 456 is +996; the server stores E.164. */
-export function staffPhoneLooksValid(value: string): boolean {
-    const text = value.trim();
-    if (!text) return true;
-    if (!/^\+?[\d\s()-]+$/.test(text)) return false;
-    let digits = text.replace(/\D/g, '');
-    if (digits.length === 10 && digits.startsWith('0')) digits = `996${digits.slice(1)}`;
-    return /^\+[1-9]\d{7,14}$/.test(`+${digits}`);
-}
 
 /**
  * /dashboard/staff/new: «Я сам работаю мастером», a master by name (no Kezek account) or an
@@ -152,7 +144,7 @@ export default function ManageStaffNewScreen() {
     const addByName = async () => {
         const fullName = name.trim();
         if (!fullName) { setNameError(t('manageStaff.staff.new.byName.nameRequired')); return; }
-        if (!staffPhoneLooksValid(phone)) { setNameError(t('manageStaff.staff.new.byName.phoneInvalid')); return; }
+        if (isPhoneIncomplete(phone)) { setNameError(t('ui.phone.invalid')); return; }
         if (!branchId) { setNameError(t('manageStaff.staff.new.byName.noBranch')); return; }
         setNameError(null);
         setCreating(true);
@@ -294,13 +286,11 @@ export default function ManageStaffNewScreen() {
                             required
                             testID="manage-staff-new-name"
                         />
-                        <Input
+                        <PhoneField
                             label={t('manageStaff.staff.new.byName.phone')}
                             value={phone}
                             onChangeText={setPhone}
-                            placeholder="+996 555 123 456"
-                            keyboardType="phone-pad"
-                            autoCorrect={false}
+                            autoComplete="off"
                             testID="manage-staff-new-phone"
                         />
                     </Section>

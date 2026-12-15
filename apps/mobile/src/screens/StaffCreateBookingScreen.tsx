@@ -12,6 +12,7 @@ import EmptyState from '../components/ui/EmptyState';
 import ErrorState from '../components/ui/ErrorState';
 import FeedbackBanner from '../components/ui/FeedbackBanner';
 import FormField, { FieldGroup } from '../components/ui/FormField';
+import PhoneField from '../components/ui/PhoneField';
 import Screen from '../components/ui/Screen';
 import { CheckboxRow } from '../components/ui/SelectionRow';
 import { SkeletonBlock, SkeletonCard } from '../components/ui/Skeleton';
@@ -268,16 +269,14 @@ export default function StaffCreateBookingScreen() {
                     onSubmitEditing={() => phoneRef.current?.focus()}
                     testID="staff-booking-client-name"
                 />
-                <FormField
+                <PhoneField
                     ref={phoneRef}
                     label={t('parity.staffBooking.clientPhone')}
                     required
-                    placeholder="+996555123456"
-                    hint={t('parity.staffBooking.phoneFormat')}
                     value={clientPhone}
                     onChangeText={(value) => { setClientPhone(value); setFieldErrors((current) => ({ ...current, phone: undefined })); }}
                     error={fieldErrors.phone}
-                    keyboardType="phone-pad"
+                    autoComplete="off"
                     returnKeyType="done"
                     testID="staff-booking-client-phone"
                 />
