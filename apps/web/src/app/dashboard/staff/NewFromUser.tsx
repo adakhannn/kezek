@@ -164,7 +164,7 @@ export default function NewFromUser({ branches, linkStaff }: { branches: Branch[
             <div className="space-y-3 rounded-2xl border border-gray-200 bg-white p-4 dark:border-gray-800 dark:bg-gray-900">
                 <label className="block text-sm font-medium text-gray-700 dark:text-gray-300">
                     {t('staff.new.search.label', 'Поиск пользователя')}{' '}
-                    <span className="text-xs text-gray-500">
+                    <span className="text-xs text-gray-500 dark:text-gray-400">
                         {t('staff.new.search.hint', 'Точный телефон или e-mail')}
                     </span>
                 </label>

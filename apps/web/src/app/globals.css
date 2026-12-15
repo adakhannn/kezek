@@ -330,6 +330,122 @@ select {
   }
 }
 
+/*
+ * The owner's and the master's workspace ([data-cabinet], app/dashboard and app/staff layouts) on a phone.
+ * Scoped through body so that dialogs rendered outside the layout follow the same rules.
+ */
+@layer base {
+  /* A grid without its own columns takes the width of its longest name or select and pushes the page sideways. */
+  body:has([data-cabinet]) .grid {
+    grid-template-columns: minmax(0, 1fr);
+  }
+}
+
+@media (max-width: 767.98px) {
+  /* A select is as wide as its longest option, for example a branch name with its address. */
+  body:has([data-cabinet]) select {
+    max-width: 100%;
+  }
+
+  /* Touch targets of 44 px. Switches, radios and tabs have their own track. */
+  body:has([data-cabinet])
+    :is(button:not([role='switch'], [role='radio']), a.inline-flex, input:not([type='checkbox'], [type='radio'], [type='hidden'])) {
+    min-height: 44px;
+  }
+
+  body:has([data-cabinet]) button:not([role='switch'], [role='radio']) {
+    min-width: 44px;
+  }
+
+  /* The last links of the footer stay above the fixed bottom bar. */
+  body:has([data-workspace-bar]) footer {
+    padding-bottom: calc(5rem + env(safe-area-inset-bottom));
+  }
+}
+
+/*
+ * A table whose columns do not fit a phone: every row becomes a block, the first cell is its title and
+ * the others stand in two columns under the labels from data-label. data-full: the cell takes the whole width.
+ */
+@media (max-width: 639.98px) {
+  .stack-table,
+  .stack-table tbody {
+    display: block;
+    width: 100%;
+    min-width: 0;
+  }
+
+  .stack-table thead {
+    display: none;
+  }
+
+  .stack-table tr {
+    display: grid;
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    gap: 0.5rem 0.75rem;
+    padding: 0.75rem 0;
+  }
+
+  .stack-table td {
+    display: block;
+    min-width: 0;
+    padding: 0;
+    text-align: left;
+    overflow-wrap: anywhere;
+  }
+
+  .stack-table td:first-child,
+  .stack-table td[data-full] {
+    grid-column: 1 / -1;
+  }
+
+  .stack-table td:empty {
+    display: none;
+  }
+
+  .stack-table td[data-label]::before {
+    content: attr(data-label);
+    display: block;
+    font-size: 0.75rem;
+    line-height: 1rem;
+    font-weight: 400;
+    color: var(--text-secondary);
+  }
+}
+
+/* Status colours are used as small text on their own soft background there: 4.5:1 needs darker ones. */
+@media (prefers-color-scheme: light) {
+  body:has([data-cabinet]) {
+    --status-success: #047857;
+    --status-warning: #b45309;
+  }
+
+  /* the dark header cards keep the bright one */
+  body:has([data-cabinet]) [class*='bg-[#15171c]'] {
+    --status-warning: #f59e0b;
+  }
+
+  body:has([data-cabinet]) :is(.text-emerald-500, .text-emerald-600) {
+    color: var(--color-emerald-700);
+  }
+
+  body:has([data-cabinet]) .text-green-600 {
+    color: var(--color-green-700);
+  }
+
+  body:has([data-cabinet]) :is(.text-amber-500, .text-amber-600) {
+    color: var(--color-amber-700);
+  }
+
+  body:has([data-cabinet]) .text-red-500 {
+    color: var(--color-red-600);
+  }
+
+  body:has([data-cabinet]) .text-sky-600 {
+    color: var(--color-sky-700);
+  }
+}
+
 /* Улучшение доступности: видимый фокус для навигации с клавиатуры */
 *:focus-visible {
   outline: 2px solid var(--focus-ring);

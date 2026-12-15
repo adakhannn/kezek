@@ -397,7 +397,7 @@ export default function VisitPackagePlanForm({ initial, branches, services }: Pr
                 </Button>
                 <Link
                     href="/dashboard/visit-packages"
-                    className="text-sm font-medium text-indigo-600 dark:text-indigo-400 hover:underline"
+                    className="inline-flex items-center text-sm font-medium text-indigo-600 dark:text-indigo-400 hover:underline"
                 >
                     {t('dashboard.visitPackages.form.back', 'Назад к списку')}
                 </Link>

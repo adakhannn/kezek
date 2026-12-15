@@ -114,7 +114,7 @@ export default function StaffDetailPageClient({
                         <div className="space-y-3">
                             <Link
                                 href="/dashboard/staff"
-                                className="inline-flex h-9 w-9 items-center justify-center rounded-lg border border-white/20 bg-white/10 transition hover:bg-white/20"
+                                className="inline-flex h-11 w-11 shrink-0 items-center md:h-9 md:w-9 justify-center rounded-lg border border-white/20 bg-white/10 transition hover:bg-white/20"
                                 title={t('staff.detail.back.title', 'Назад к списку сотрудников')}
                                 aria-label={t('staff.detail.back.title', 'Назад к списку сотрудников')}
                             >

@@ -260,6 +260,7 @@ export const staffKy = {
     'staff.layout.noAccess.goHome': 'Башкы баракка өтүү',
     'staff.layout.noAccess.title': 'Кызматкердин кабинетине кирүүгө мүмкүнчүлүк жок',
     'staff.nav.bookings': 'Менин жазылыштарым',
+    'staff.nav.bookingsShort': 'Жазылыш',
     'staff.nav.finance': 'Каржы',
     'staff.nav.home': 'Башкы',
     'staff.nav.schedule': 'График',

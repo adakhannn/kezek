@@ -84,7 +84,7 @@ export function DashboardLaunchChecklist({
                                 <span className="type-label block [color:var(--text-primary)]">
                                     {item.title}
                                     {!item.required ? (
-                                        <span className="ml-2 rounded-full border border-current/15 px-2 py-0.5 text-[11px] font-normal [color:var(--text-muted)]">
+                                        <span className="ml-2 rounded-full border max-md:inline-block border-current/15 px-2 py-0.5 text-[11px] font-normal [color:var(--text-muted)]">
                                             {recommendedLabel}
                                         </span>
                                     ) : null}

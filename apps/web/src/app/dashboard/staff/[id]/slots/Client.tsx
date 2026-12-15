@@ -271,7 +271,7 @@ export default function Client({
                             <p className="mb-1 text-sm font-medium text-gray-600 dark:text-gray-400">
                                 {t('booking.noSlots', 'На этот день нет свободного времени. Выберите другой день или мастера.')}
                             </p>
-                            <p className="text-xs text-gray-500 dark:text-gray-500">
+                            <p className="text-xs text-gray-500 dark:text-gray-400">
                                 {t('staff.slots.noSlotsHint', 'Нет свободных слотов на выбранные параметры. Попробуйте выбрать другой день или услугу.')}
                             </p>
                         </div>

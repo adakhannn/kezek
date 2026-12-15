@@ -86,7 +86,7 @@ export default function StaffPageClient({
                                     : t('dashboard.applications.empty', 'Новых заявок нет. История рассмотрения доступна здесь.')}
                         </p>
                     </div>
-                    <span className="shrink-0 font-semibold text-indigo-500">{t('dashboard.applications.open', 'Открыть заявки')} →</span>
+                    <span className="shrink-0 font-semibold text-[var(--accent-text)]">{t('dashboard.applications.open', 'Открыть заявки')} →</span>
                 </Link>
             )}
             {daysOffEnabled && (

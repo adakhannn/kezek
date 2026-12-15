@@ -241,6 +241,7 @@ export function SupplyItemDialog({ board, actor }: { board: SuppliesBoardState; 
                         ariaLabel={t('supplies.form.urgency')}
                         value={draft.urgency}
                         fullWidth
+                        wrap
                         onChange={(urgency) => setDraft({ ...draft, urgency })}
                         options={SUPPLY_URGENCIES.map((value) => ({ value, label: urgencyLabel(value, t) }))}
                     />

@@ -95,7 +95,7 @@ export function StaffFinanceShiftCard({
         <div className="rounded-[var(--radius-lg)] border border-[var(--border-subtle)] bg-[var(--surface-elevated)]">
             <button
                 type="button"
-                className="flex w-full items-start justify-between gap-4 px-4 py-4 text-left transition hover:bg-[var(--surface-card)]"
+                className="relative flex w-full flex-col items-stretch justify-between gap-3 py-4 pl-4 pr-12 text-left transition sm:flex-row sm:items-start sm:gap-4 sm:pr-4 hover:bg-[var(--surface-card)]"
                 onClick={() => setIsExpanded((value) => !value)}
             >
                 <div className="min-w-0 flex-1">
@@ -131,7 +131,7 @@ export function StaffFinanceShiftCard({
                     </p>
                 </div>
 
-                <div className="min-w-[220px] space-y-1 text-right">
+                <div className="space-y-1 sm:min-w-[220px] sm:text-right">
                     {/* The headline is the turnover (services only, docs/FINANCE_RULES.md), as in the app. */}
                     <p className="type-label text-[var(--text-primary)]">{t('finance.staffStats.turnover', 'Оборот')}: {formatMoney(shift.total_amount, locale, t)}</p>
                     <p className="type-caption text-[var(--text-muted)]">
@@ -146,7 +146,7 @@ export function StaffFinanceShiftCard({
                 </div>
 
                 <svg
-                    className={`mt-1 h-5 w-5 flex-shrink-0 text-[var(--text-muted)] transition-transform ${isExpanded ? 'rotate-180' : ''}`}
+                    className={`absolute right-4 top-4 h-5 w-5 flex-shrink-0 sm:static sm:mt-1 text-[var(--text-muted)] transition-transform ${isExpanded ? 'rotate-180' : ''}`}
                     fill="none"
                     stroke="currentColor"
                     viewBox="0 0 24 24"
@@ -235,7 +235,7 @@ export function StaffFinanceShiftCard({
                     ) : null}
 
                     <div className="mt-4 overflow-x-auto rounded-[var(--radius-md)] border border-[var(--border-subtle)]">
-                        <table className="min-w-full text-sm">
+                        <table className="stack-table min-w-full text-sm">
                             <thead className="bg-[var(--surface-card)]">
                                 <tr className="text-left text-xs uppercase tracking-[0.08em] text-[var(--text-secondary)]">
                                     <th className="px-3 py-2">{t('finance.staffStats.client', 'Client')}</th>
@@ -245,7 +245,7 @@ export function StaffFinanceShiftCard({
                                     <th className="px-3 py-2 text-right">{t('finance.staffStats.createdAt', 'Created')}</th>
                                 </tr>
                             </thead>
-                            <tbody className="divide-y divide-[var(--border-subtle)] bg-[var(--surface-elevated)]">
+                            <tbody className="divide-y px-3 sm:px-0 divide-[var(--border-subtle)] bg-[var(--surface-elevated)]">
                                 {shift.items.length === 0 ? (
                                     <tr>
                                         <td className="px-3 py-4 text-center text-xs text-[var(--text-muted)]" colSpan={5}>
@@ -259,10 +259,10 @@ export function StaffFinanceShiftCard({
                                             : '—';
                                         return (
                                             <tr key={item.id}>
-                                                <td className="px-3 py-2 text-[var(--text-primary)]">
+                                                <td className="px-3 py-2 font-medium text-[var(--text-primary)] sm:font-normal">
                                                     {item.client_name || t('finance.staffStats.clientNotSpecified', 'Unknown')}
                                                 </td>
-                                                <td className="px-3 py-2 text-[var(--text-secondary)]">
+                                                <td data-full className="px-3 py-2 text-[var(--text-secondary)]">
                                                     {item.service_name || '—'}
                                                     {shiftLineBenefitLabel({ discountAmount: item.discount_amount, discountSource: item.discount_source, benefitKind: item.benefit_kind, benefitName: item.benefit_name, benefitNameKy: item.benefit_name_ky, benefitNameEn: item.benefit_name_en, packageAmount: item.package_amount, serviceAmount: item.service_amount }, locale, t) ? (
                                                         // R11: whose discount it is; R7: a promotion applied by mistake can be undone on an open shift.
@@ -274,13 +274,13 @@ export function StaffFinanceShiftCard({
                                                         <PromotionRevertControl bookingId={item.booking_id} t={t} onReverted={onHoursUpdated} />
                                                     ) : null}
                                                 </td>
-                                                <td className="px-3 py-2 text-right text-[var(--text-primary)]">
+                                                <td data-label={t('finance.staffStats.amount', 'Amount')} className="px-3 py-2 text-right text-[var(--text-primary)]">
                                                     {formatMoney(item.service_amount, locale, t)}
                                                 </td>
-                                                <td className="px-3 py-2 text-right text-amber-500">
+                                                <td data-label={t('finance.staffStats.consumables', 'Consumables')} className="px-3 py-2 text-right text-amber-700 dark:text-amber-400">
                                                     {formatMoney(item.consumables_amount, locale, t)}
                                                 </td>
-                                                <td className="px-3 py-2 text-right text-[var(--text-muted)]">{createdAt}</td>
+                                                <td data-label={t('finance.staffStats.createdAt', 'Created')} className="px-3 py-2 text-right text-[var(--text-muted)]">{createdAt}</td>
                                             </tr>
                                         );
                                     })

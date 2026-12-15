@@ -52,12 +52,12 @@ export function BranchScheduleEditor({ bizId, branchId, initialSchedule = [], ap
     return <form className="space-y-5" onSubmit={e => { e.preventDefault(); void save(); }}>
         <div>
             <h3 className="text-lg font-semibold">{t('branches.schedule.title')}</h3>
-            <p className="mt-2 text-sm text-slate-400">{t('scheduling.branchHint')}</p>
+            <p className="mt-2 text-sm text-[var(--text-secondary)]">{t('scheduling.branchHint')}</p>
         </div>
         <fieldset disabled={saving} className="grid min-w-0 gap-4 lg:grid-cols-2 disabled:opacity-60">
             {days.map((day, index) => {
                 const label = formatBookingWeekday(new Date(Date.UTC(2026, 0, 4 + day.day_of_week)), 'UTC', locale);
-                return <section key={day.day_of_week} aria-label={label} className="min-w-0 space-y-4 rounded-xl border border-slate-500/30 p-4">
+                return <section key={day.day_of_week} aria-label={label} className="min-w-0 space-y-4 rounded-xl border border-slate-500/30 p-3 sm:p-4">
                     <h4 className="font-semibold capitalize">{label}{!day.intervals.length && ` — ${t('scheduling.closed')}`}</h4>
                     <TimeRangesEditor label={t('scheduling.work')} ranges={day.intervals}
                         change={intervals => change(index, { ...day, intervals, breaks: intervals.length ? day.breaks : [] })} />

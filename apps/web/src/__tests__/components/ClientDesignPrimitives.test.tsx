@@ -184,6 +184,13 @@ describe('SegmentedControl', () => {
         fireEvent.keyDown(screen.getByRole('radio', { name: 'Женщинам' }), { key: 'ArrowRight' });
         expect(onChange).toHaveBeenCalledWith('male');
     });
+
+    test('a wrapping track grows with its rows instead of covering what follows', () => {
+        render(<SegmentedControl options={options} value="female" onChange={jest.fn()} ariaLabel="Период" wrap />);
+        const track = screen.getByRole('radiogroup', { name: 'Период' }).className.split(' ');
+        expect(track).toEqual(expect.arrayContaining(['min-h-11', 'flex-wrap']));
+        expect(track).not.toContain('h-11');
+    });
 });
 
 describe('DayStrip', () => {

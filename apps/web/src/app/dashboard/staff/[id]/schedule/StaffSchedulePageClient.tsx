@@ -29,7 +29,7 @@ export default function StaffSchedulePageClient({
                         <div className="flex items-center gap-2 sm:gap-3">
                             <Link
                                 href={`/dashboard/staff/${staffId}`}
-                                className="inline-flex items-center justify-center w-7 h-7 sm:w-8 sm:h-8 rounded-lg bg-white/10 hover:bg-white/20 transition-colors flex-shrink-0"
+                                className="inline-flex items-center justify-center w-11 h-11 md:w-8 md:h-8 rounded-lg bg-white/10 hover:bg-white/20 transition-colors flex-shrink-0"
                                 title={t('staff.schedule.back', 'Назад к карточке сотрудника')}
                             >
                                 <svg className="w-4 h-4 sm:w-5 sm:h-5" fill="none" stroke="currentColor" viewBox="0 0 24 24">
@@ -40,10 +40,10 @@ export default function StaffSchedulePageClient({
                                 <h1 className="text-xl sm:text-2xl lg:text-3xl font-semibold tracking-tight">
                                     {t('staff.schedule.title', 'Расписание')}
                                 </h1>
-                                <p className="text-xs sm:text-sm lg:text-base text-indigo-100/90 mt-0.5 sm:mt-1 truncate">
+                                <p className="text-xs sm:text-sm lg:text-base text-indigo-100/90 mt-0.5 sm:mt-1 break-words sm:truncate">
                                     {staffName}
                                 </p>
-                                <p className="text-[11px] sm:text-xs text-indigo-100/80 mt-0.5 truncate">
+                                <p className="text-[11px] sm:text-xs text-indigo-100/80 mt-0.5 break-words sm:truncate">
                                     {t('staff.schedule.biz.context', 'Бизнес')}: {displayBizName}
                                     {bizCity ? ` · ${bizCity}` : ''}
                                 </p>

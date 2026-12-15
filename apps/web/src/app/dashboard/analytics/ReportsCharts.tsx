@@ -29,9 +29,9 @@ export function DayBars({ bars, ariaLabel }: { bars: DayBar[]; ariaLabel: string
                     );
                 })}
             </ul>
-            <figcaption className="type-caption flex justify-between text-[var(--text-muted)]">
+            <figcaption className="type-caption flex justify-between gap-4 text-[var(--text-muted)]">
                 <span>{firstLabel}</span>
-                <span>{lastLabel}</span>
+                <span className="text-right">{lastLabel}</span>
             </figcaption>
         </figure>
     );

@@ -254,6 +254,7 @@ export const staffRu = {
     'staff.layout.noAccess.goHome': 'Перейти на главную',
     'staff.layout.noAccess.title': 'Нет доступа к кабинету сотрудника',
     'staff.nav.bookings': 'Мои записи',
+    'staff.nav.bookingsShort': 'Записи',
     'staff.nav.finance': 'Финансы',
     'staff.nav.home': 'Главная',
     'staff.nav.schedule': 'Расписание',

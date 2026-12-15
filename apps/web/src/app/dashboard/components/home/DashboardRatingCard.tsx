@@ -78,7 +78,7 @@ export function DashboardRatingCard({
                                 href="/docs/RATINGS_HOW_IT_WORKS"
                                 target="_blank"
                                 rel="noreferrer"
-                                className="type-caption text-amber-800 underline hover:no-underline dark:text-amber-200"
+                                className="type-caption items-center text-amber-800 max-md:inline-flex max-md:min-h-11 underline hover:no-underline dark:text-amber-200"
                             >
                                 {moreInfoLabel}
                             </a>

@@ -68,7 +68,7 @@ export function QuickDeskClientSection({
             <h3 className="text-sm font-semibold text-gray-700 dark:text-gray-300">
                 {t('bookings.desk.client', 'Клиент')}
             </h3>
-            <div className="grid grid-cols-3 gap-2">
+            <div className="grid grid-cols-1 gap-2 min-[420px]:grid-cols-3">
                 {modeBtn('none', 'bookings.desk.clientNone', 'bookings.desk.clientNone.hint')}
                 {modeBtn('existing', 'bookings.desk.clientExisting', 'bookings.desk.clientExisting.hint')}
                 {modeBtn('new', 'bookings.desk.clientNew', 'bookings.desk.clientNew.hint')}

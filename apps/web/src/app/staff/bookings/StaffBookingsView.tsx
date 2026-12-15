@@ -127,16 +127,16 @@ export default function StaffBookingsView({
                 <Card variant="elevated" className="p-6">
                     <div className="flex flex-col sm:flex-row sm:items-center sm:justify-between gap-4">
                         <div>
-                            <h1 className="text-3xl font-bold text-gray-900 dark:text-gray-100 mb-2">
+                            <h1 className="text-2xl font-bold sm:text-3xl text-gray-900 dark:text-gray-100 mb-2">
                                 {t('staff.cabinet.bookings.title', 'Мои записи')}
                             </h1>
                             <p className="text-gray-600 dark:text-gray-400">
                                 {t('staff.cabinet.bookings.subtitle', 'Управляйте своими записями')}
                             </p>
                         </div>
-                        <div className="flex flex-col sm:flex-row gap-2 bg-gray-100 dark:bg-gray-800 p-1 rounded-lg">
+                        <div className="grid grid-cols-2 sm:flex sm:flex-row gap-1 sm:gap-2 bg-gray-100 dark:bg-gray-800 p-1 rounded-lg">
                             <button
-                                className={`px-3 sm:px-4 py-2 rounded-lg font-medium transition-all duration-200 text-sm sm:text-base ${
+                                className={`min-w-0 px-2 sm:px-4 py-2 rounded-lg font-medium transition-all duration-200 text-sm sm:text-base ${
                                     tab === 'upcoming'
                                         ? 'bg-white dark:bg-gray-900 text-indigo-600 dark:text-indigo-400 shadow-sm'
                                         : 'text-gray-600 dark:text-gray-400 hover:text-gray-900 dark:hover:text-gray-200'
@@ -145,10 +145,10 @@ export default function StaffBookingsView({
                             >
                                 <span className="sm:hidden">{t('staff.cabinet.bookings.tabs.upcomingShort', 'Предстоящие')}</span>
                                 <span className="hidden sm:inline">{t('staff.cabinet.bookings.tabs.upcoming', 'Предстоящие')}</span>
-                                <span className="ml-1">({upcoming.length})</span>
+                                {' '}<span>({upcoming.length})</span>
                             </button>
                             <button
-                                className={`px-3 sm:px-4 py-2 rounded-lg font-medium transition-all duration-200 text-sm sm:text-base ${
+                                className={`min-w-0 px-2 sm:px-4 py-2 rounded-lg font-medium transition-all duration-200 text-sm sm:text-base ${
                                     tab === 'past'
                                         ? 'bg-white dark:bg-gray-900 text-indigo-600 dark:text-indigo-400 shadow-sm'
                                         : 'text-gray-600 dark:text-gray-400 hover:text-gray-900 dark:hover:text-gray-200'
@@ -157,14 +157,14 @@ export default function StaffBookingsView({
                             >
                                 <span className="sm:hidden">{t('staff.cabinet.bookings.tabs.pastShort', 'Прошедшие')}</span>
                                 <span className="hidden sm:inline">{t('staff.cabinet.bookings.tabs.past', 'Прошедшие')}</span>
-                                <span className="ml-1">({past.length})</span>
+                                {' '}<span>({past.length})</span>
                             </button>
                             <button
-                                className={`px-3 sm:px-4 py-2 rounded-lg font-medium transition-all duration-200 text-sm sm:text-base ${
+                                className={`min-w-0 px-2 sm:px-4 py-2 rounded-lg font-medium transition-all duration-200 text-sm sm:text-base ${
                                     tab === 'create'
                                         ? 'bg-white dark:bg-gray-900 text-indigo-600 dark:text-indigo-400 shadow-sm'
                                         : 'text-gray-600 dark:text-gray-400 hover:text-gray-900 dark:hover:text-gray-200'
-                                }`}
+                                } col-span-2`}
                                 onClick={() => setTab('create')}
                             >
                                 <span className="sm:hidden">{t('staff.cabinet.bookings.tabs.createShort', 'Создать')}</span>
@@ -211,7 +211,7 @@ export default function StaffBookingsView({
                                     <div className="flex flex-col sm:flex-row sm:items-start sm:justify-between gap-4">
                                         <div className="flex-1 space-y-3 min-w-0">
                                             <div className="flex items-center gap-2 sm:gap-3 flex-wrap">
-                                                <h3 className="text-base sm:text-lg font-semibold text-gray-900 dark:text-gray-100 truncate flex-1 min-w-0">
+                                                <h3 className="text-base sm:text-lg font-semibold text-gray-900 dark:text-gray-100 break-words flex-1 min-w-0 sm:truncate">
                                                     {serviceName}
                                                 </h3>
                                                 <div className="flex-shrink-0">{getStatusBadge(booking.status)}</div>

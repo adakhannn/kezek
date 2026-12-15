@@ -230,8 +230,8 @@ export default function StaffListClient({ initialRows, pendingInvitationStaffIds
                                     : 'border-gray-200 opacity-75 dark:border-gray-800'
                             }`}
                         >
-                            <div className="flex items-start justify-between gap-3">
-                                <div className="flex-1 min-w-0">
+                            <div className="flex items-start justify-between gap-3 max-[359.98px]:flex-col">
+                                <div className="w-full flex-1 min-w-0">
                                     <div className="flex items-center gap-2">
                                         <div className="flex h-10 w-10 shrink-0 items-center justify-center rounded-full bg-gradient-to-br from-indigo-500 to-violet-500 text-sm font-semibold text-white">
                                             {staff.full_name
@@ -242,10 +242,10 @@ export default function StaffListClient({ initialRows, pendingInvitationStaffIds
                                                 .slice(0, 2) || '??'}
                                         </div>
                                         <div className="min-w-0 flex-1">
-                                            <h3 className="truncate text-sm font-semibold text-gray-900 dark:text-gray-100">
+                                            <h3 className="break-words text-sm font-semibold sm:truncate text-gray-900 dark:text-gray-100">
                                                 {staff.full_name}
                                             </h3>
-                                            <p className="mt-0.5 truncate text-xs text-gray-500 dark:text-gray-400">
+                                            <p className="mt-0.5 break-words text-xs text-gray-500 dark:text-gray-400 sm:truncate">
                                                 {staff.branches?.name ?? t('staff.card.branchNotSet', 'Филиал не указан')}
                                             </p>
                                             {pendingInvitations.has(staff.id) && (
@@ -275,7 +275,7 @@ export default function StaffListClient({ initialRows, pendingInvitationStaffIds
                             <div className="mt-4 flex items-center gap-2 border-t border-gray-100 pt-4 dark:border-gray-800">
                                 <Link
                                     href={`/dashboard/staff/${staff.id}`}
-                                    className="flex-1 rounded-lg border border-gray-300 bg-white px-3 py-1.5 text-center text-xs font-medium text-gray-700 transition hover:bg-gray-50 dark:border-gray-700 dark:bg-gray-800 dark:text-gray-300 dark:hover:bg-gray-700"
+                                    className="flex min-h-11 flex-1 items-center justify-center rounded-lg border border-gray-300 bg-white px-3 py-1.5 text-center md:min-h-0 text-xs font-medium text-gray-700 transition hover:bg-gray-50 dark:border-gray-700 dark:bg-gray-800 dark:text-gray-300 dark:hover:bg-gray-700"
                                 >
                                     {t('staff.card.open', 'Открыть')}
                                 </Link>
@@ -290,7 +290,7 @@ export default function StaffListClient({ initialRows, pendingInvitationStaffIds
                                 <Link
                                     href={`/dashboard/staff/new?staff=${encodeURIComponent(String(staff.id))}`}
                                     data-testid={`staff-link-account-${staff.id}`}
-                                    className="mt-2 block text-center text-xs font-medium text-indigo-600 hover:text-indigo-700 dark:text-indigo-400"
+                                    className="mt-2 flex min-h-11 items-center justify-center text-center text-xs font-medium md:min-h-0 text-indigo-600 hover:text-indigo-700 dark:text-indigo-400"
                                 >
                                     {t('staff.detail.linkAccount', 'Связать с аккаунтом')}
                                 </Link>

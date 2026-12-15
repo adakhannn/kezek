@@ -60,7 +60,7 @@ export default function EditBranchPageClient({
     return (
         <main className="mx-auto max-w-3xl p-6 space-y-6">
             <div className="bg-white dark:bg-gray-900 rounded-2xl p-6 shadow-lg border border-gray-200 dark:border-gray-800">
-                <h1 className="text-3xl font-bold text-gray-900 dark:text-gray-100 mb-2">
+                <h1 className="text-2xl font-bold min-[360px]:text-3xl text-gray-900 dark:text-gray-100 mb-2">
                     {t('branches.edit.title', 'Редактирование филиала')}
                 </h1>
                 <p className="text-gray-600 dark:text-gray-400">

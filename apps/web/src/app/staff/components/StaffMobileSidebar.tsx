@@ -37,6 +37,7 @@ export function StaffMobileSidebar({ staffId, staffOptions = [], suppliesEnabled
             {
                 href: '/staff/bookings',
                 label: t('staff.nav.bookings', 'Записи'),
+                mobileLabel: t('staff.nav.bookingsShort'),
                 mobilePrimary: true,
                 icon: (
                     <svg className="h-5 w-5" fill="none" stroke="currentColor" viewBox="0 0 24 24">

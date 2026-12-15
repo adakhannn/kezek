@@ -251,7 +251,7 @@ export default function SoldPackagesListClient() {
                     </p>
                 )}
                 {!loading && !error && packages.length > 0 && (
-                    <table data-testid="sold-packages-table" className="w-full text-left text-sm">
+                    <table data-testid="sold-packages-table" className="stack-table w-full text-left text-sm">
                         <thead>
                             <tr className="border-b border-gray-200 dark:border-gray-700">
                                 <th className="py-3 px-2 font-medium text-gray-700 dark:text-gray-300">
@@ -292,7 +292,7 @@ export default function SoldPackagesListClient() {
                                             <ClientCardLauncher className="mt-1 block" clientId={pkg.client_id} clientName={pkg.client_name} />
                                         ) : null}
                                     </td>
-                                    <td className="py-3 px-2 text-gray-700 dark:text-gray-300">
+                                    <td data-full className="py-3 px-2 text-gray-700 dark:text-gray-300">
                                         <div>{planName(pkg)}</div>
                                         <div className="text-xs text-gray-500 dark:text-gray-400">{kindLabel(pkg)}</div>
                                         <div className="text-xs text-gray-500 dark:text-gray-400">
@@ -317,14 +317,14 @@ export default function SoldPackagesListClient() {
                                             </div>
                                         )}
                                     </td>
-                                    <td className="py-3 px-2 text-gray-700 dark:text-gray-300">
+                                    <td data-label={t('dashboard.visitPackages.sold.colRemaining', 'Осталось визитов')} className="py-3 px-2 text-gray-700 dark:text-gray-300">
                                         {pkg.remaining_visits}
                                         {(pkg.visits_total ?? pkg.plan_visit_count) != null && ` / ${pkg.visits_total ?? pkg.plan_visit_count}`}
                                     </td>
-                                    <td className="py-3 px-2 text-gray-700 dark:text-gray-300">
+                                    <td data-label={t('dashboard.visitPackages.sold.colValidUntil', 'Действует до')} className="py-3 px-2 text-gray-700 dark:text-gray-300">
                                         {formatDate(pkg.valid_until)}
                                     </td>
-                                    <td className="py-3 px-2 text-gray-600 dark:text-gray-400">
+                                    <td data-label={t('dashboard.visitPackages.sold.colPurchased', 'Куплен')} className="py-3 px-2 text-gray-600 dark:text-gray-400">
                                         {formatDate(pkg.purchased_at)}
                                     </td>
                                     <td className="py-3 px-2">
@@ -332,7 +332,7 @@ export default function SoldPackagesListClient() {
                                             {t(STATUS_KEYS[pkg.status], pkg.status)}
                                         </span>
                                     </td>
-                                    <td className="py-3 px-2 text-right">
+                                    <td data-full className="py-3 px-2 text-right">
                                         {pkg.status !== 'cancelled' && (
                                             <Button
                                                 type="button"

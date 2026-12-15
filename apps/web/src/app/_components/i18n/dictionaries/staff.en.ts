@@ -260,6 +260,7 @@ export const staffEn = {
     'staff.layout.noAccess.goHome': 'Go to home',
     'staff.layout.noAccess.title': 'No access to the staff workspace',
     'staff.nav.bookings': 'My bookings',
+    'staff.nav.bookingsShort': 'Bookings',
     'staff.nav.finance': 'Finance',
     'staff.nav.home': 'Home',
     'staff.nav.schedule': 'Schedule',

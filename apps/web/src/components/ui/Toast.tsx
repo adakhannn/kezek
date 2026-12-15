@@ -2,6 +2,7 @@
 
 import { clsx } from 'clsx';
 import { useCallback, useEffect, useLayoutEffect, useRef, useState } from 'react';
+import { createPortal } from 'react-dom';
 
 import { useLanguage } from '@/app/_components/i18n/LanguageProvider';
 
@@ -101,7 +102,7 @@ function ToastInstance({ message, type = 'info', duration = 5000, onClose }: Toa
             aria-live={ariaLive}
             aria-atomic="true"
             className={clsx(
-                'motion-toast fixed right-4 top-4 z-50 flex max-w-md items-center gap-3 rounded-[var(--radius-md)] border px-4 py-3 shadow-[var(--shadow-lg)]',
+                'motion-toast fixed left-4 right-4 top-4 z-[140] flex sm:left-auto sm:max-w-md items-center gap-3 rounded-[var(--radius-md)] border px-4 py-3 shadow-[var(--shadow-lg)]',
                 phase === 'visible'
                     ? 'translate-y-0 opacity-100'
                     : 'translate-y-[var(--motion-toast-distance)] opacity-0',
@@ -129,8 +130,12 @@ interface ToastContainerProps {
 }
 
 export function ToastContainer({ toasts, onRemove }: ToastContainerProps) {
-    return (
-        <div className="fixed right-4 top-4 z-50 space-y-2">
+    if (toasts.length === 0) return null;
+
+    // In the body, above the sticky header (100) and the dialogs (130): a card that moves on hover would
+    // otherwise keep the message inside itself, partly under the header.
+    return createPortal(
+        <div className="fixed right-4 top-4 z-[140] space-y-2">
             {toasts.map((toast) => (
                 <Toast
                     key={toast.id}
@@ -140,6 +145,7 @@ export function ToastContainer({ toasts, onRemove }: ToastContainerProps) {
                     onClose={() => onRemove(toast.id)}
                 />
             ))}
-        </div>
+        </div>,
+        document.body,
     );
 }

@@ -115,7 +115,7 @@ export function StaffRankingCard() {
                             ))}
                         </ul>
                     )}
-                    <Link href="/top" className="mt-3 inline-block text-sm font-medium text-indigo-600 hover:underline dark:text-indigo-400">
+                    <Link href="/top" className="mt-3 inline-block items-center text-sm font-medium text-indigo-600 max-md:inline-flex max-md:min-h-11 hover:underline dark:text-indigo-400">
                         {t('ratings.staff.openTop', 'Открыть рейтинг')}
                     </Link>
                 </div>
@@ -167,7 +167,7 @@ export function OwnerRankingsCard() {
                     )}
                 </>
             )}
-            <Link href="/top" className="type-caption mt-2 inline-block text-indigo-700 underline hover:no-underline dark:text-indigo-300">
+            <Link href="/top" className="type-caption mt-2 inline-block items-center text-indigo-700 max-md:inline-flex max-md:min-h-11 underline hover:no-underline dark:text-indigo-300">
                 {t('ratings.staff.openTop', 'Открыть рейтинг')}
             </Link>
         </section>

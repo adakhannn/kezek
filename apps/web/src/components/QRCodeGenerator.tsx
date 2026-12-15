@@ -128,14 +128,14 @@ export default function QRCodeGenerator({
 
     return (
         <div
-            className="fixed inset-0 z-50 flex items-center justify-center bg-black/50 p-4 overflow-y-auto"
+            className="fixed inset-0 z-[130] flex items-start justify-center bg-black/50 p-4 overflow-y-auto"
             onClick={onClose}
             role="dialog"
             aria-modal="true"
             aria-labelledby="qr-generator-title"
         >
             <div
-                className="bg-white dark:bg-gray-900 rounded-2xl shadow-2xl p-6 max-w-2xl w-full my-8"
+                className="bg-white dark:bg-gray-900 rounded-2xl shadow-2xl p-6 max-w-2xl w-full my-auto"
                 onClick={(e) => e.stopPropagation()}
             >
                 <div className="flex items-center justify-between mb-6">

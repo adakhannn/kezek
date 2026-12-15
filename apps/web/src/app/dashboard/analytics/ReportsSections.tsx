@@ -49,10 +49,10 @@ export function ReportCard({ title, description, children, testId }: { title: st
 
 export function Stat({ label, value, hint, tone }: { label: string; value: string; hint?: string; tone?: 'warning' }) {
     return (
-        <div className="rounded-[var(--radius-control)] bg-[var(--surface-raised)] px-3 py-2.5">
-            <dt className="type-caption text-[var(--text-secondary)]">{label}</dt>
+        <div className="min-w-0 break-words rounded-[var(--radius-control)] bg-[var(--surface-raised)] px-2.5 py-2.5 min-[360px]:px-3">
+            <dt className="text-xs text-[var(--text-secondary)] min-[360px]:text-sm">{label}</dt>
             <dd className={tone === 'warning' ? 'text-xl font-semibold text-[var(--status-warning-text,var(--text-primary))]' : 'text-xl font-semibold text-[var(--text-primary)]'}>{value}</dd>
-            {hint ? <dd className="type-caption mt-0.5 text-[var(--text-muted)]">{hint}</dd> : null}
+            {hint ? <dd className="mt-0.5 text-xs text-[var(--text-muted)] min-[360px]:text-sm">{hint}</dd> : null}
         </div>
     );
 }
@@ -171,7 +171,7 @@ export function ClientsSection({ clients, onOpenClient }: { clients: NonNullable
                                         data-testid="reports-lapsed-row"
                                         onClick={() => onOpenClient(client.key)}
                                         aria-label={f.fill(f.t('reports.clients.openCard'), { name })}
-                                        className="flex w-full flex-wrap items-center justify-between gap-2 px-3 py-2.5 text-left transition hover:bg-[var(--surface-elevated)]"
+                                        className="flex min-h-11 w-full flex-wrap items-center justify-between gap-x-2 gap-y-0.5 px-3 py-2.5 text-left transition hover:bg-[var(--surface-elevated)]"
                                     >
                                         <span className="type-label text-[var(--text-primary)]">{name}</span>
                                         <span className="type-caption text-[var(--text-secondary)]">
@@ -202,12 +202,12 @@ export function ServicesSection({ services }: { services: NonNullable<ReportsRes
     return (
         <ReportCard title={f.t('reports.section.services')} testId="reports-services">
             {services.length === 0 ? <Empty text={f.t('reports.services.empty')} /> : (
-                <table className="w-full text-sm">
+                <table className="stack-table w-full text-sm">
                     <thead className="type-caption text-left text-[var(--text-secondary)]">
                         <tr>
                             <th scope="col" className="pb-2 font-normal">{f.t('reports.services.name')}</th>
-                            <th scope="col" className="pb-2 text-right font-normal">{f.t('reports.money.visits')}</th>
-                            <th scope="col" className="pb-2 text-right font-normal">{f.t('reports.money.turnover')}</th>
+                            <th scope="col" className="pb-2 pl-3 text-right font-normal">{f.t('reports.money.visits')}</th>
+                            <th scope="col" className="pb-2 pl-3 text-right font-normal">{f.t('reports.money.turnover')}</th>
                         </tr>
                     </thead>
                     <tbody>
@@ -217,8 +217,8 @@ export function ServicesSection({ services }: { services: NonNullable<ReportsRes
                                     <span className="block text-[var(--text-primary)]">{service.name}</span>
                                     <Bar value={service.turnover} max={max} />
                                 </td>
-                                <td className="py-2 text-right tabular-nums">{f.count(service.visits)}</td>
-                                <td className="py-2 text-right tabular-nums">{f.money(service.turnover)}</td>
+                                <td data-label={f.t('reports.money.visits')} className="py-2 text-right tabular-nums">{f.count(service.visits)}</td>
+                                <td data-label={f.t('reports.money.turnover')} className="whitespace-nowrap py-2 pl-3 text-right tabular-nums">{f.money(service.turnover)}</td>
                             </tr>
                         ))}
                     </tbody>
@@ -234,7 +234,7 @@ export function StaffSection({ staff }: { staff: NonNullable<ReportsResponse['st
         <ReportCard title={f.t('reports.section.staff')} testId="reports-staff">
             {staff.length === 0 ? <Empty text={f.t('reports.staff.empty')} /> : (
                 <div className="overflow-x-auto">
-                    <table className="w-full min-w-[36rem] text-sm">
+                    <table className="stack-table w-full min-w-[36rem] text-sm">
                         <thead className="type-caption text-left text-[var(--text-secondary)]">
                             <tr>
                                 <th scope="col" className="pb-2 font-normal">{f.t('reports.staff.name')}</th>
@@ -248,12 +248,12 @@ export function StaffSection({ staff }: { staff: NonNullable<ReportsResponse['st
                         <tbody>
                             {staff.map((row) => (
                                 <tr key={row.staffId} className="border-t border-[var(--border-subtle)]">
-                                    <td className="py-2 pr-3 text-[var(--text-primary)]">{row.name || '—'}</td>
-                                    <td className="py-2 text-right tabular-nums">{f.count(row.visits)}</td>
-                                    <td className="py-2 text-right tabular-nums">{f.money(row.turnover)}</td>
-                                    <td className="py-2 text-right tabular-nums">{f.money(row.avgCheck)}</td>
-                                    <td className="py-2 text-right tabular-nums">{f.count(row.noShow)} · {f.percent(row.noShowRate)}</td>
-                                    <td className="py-2 text-right tabular-nums">{f.percent(row.returningRate)}</td>
+                                    <td className="py-2 pr-3 font-medium text-[var(--text-primary)] sm:font-normal">{row.name || '—'}</td>
+                                    <td data-label={f.t('reports.money.visits')} className="py-2 text-right tabular-nums">{f.count(row.visits)}</td>
+                                    <td data-label={f.t('reports.money.turnover')} className="py-2 text-right tabular-nums">{f.money(row.turnover)}</td>
+                                    <td data-label={f.t('reports.money.avgCheck')} className="py-2 text-right tabular-nums">{f.money(row.avgCheck)}</td>
+                                    <td data-label={f.t('reports.staff.noShow')} className="py-2 text-right tabular-nums">{f.count(row.noShow)} · {f.percent(row.noShowRate)}</td>
+                                    <td data-label={f.t('reports.staff.returning')} className="py-2 text-right tabular-nums">{f.percent(row.returningRate)}</td>
                                 </tr>
                             ))}
                         </tbody>

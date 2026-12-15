@@ -145,7 +145,7 @@ export default function VisitPackagesListClient() {
                     </div>
                     <Link
                         href="/dashboard/visit-packages/new"
-                        className="flex w-full items-center justify-center gap-2 rounded-lg bg-gradient-to-r from-indigo-600 to-pink-600 px-3 py-2 text-xs font-medium text-white shadow-md transition-all duration-200 hover:from-indigo-700 hover:to-pink-700 hover:shadow-lg sm:w-auto sm:px-4 sm:py-2.5 sm:text-sm"
+                        className="flex min-h-11 w-full items-center justify-center gap-2 md:min-h-0 rounded-lg bg-gradient-to-r from-indigo-600 to-pink-600 px-3 py-2 text-xs font-medium text-white shadow-md transition-all duration-200 hover:from-indigo-700 hover:to-pink-700 hover:shadow-lg sm:w-auto sm:px-4 sm:py-2.5 sm:text-sm"
                     >
                         <svg className="h-4 w-4" fill="none" stroke="currentColor" viewBox="0 0 24 24">
                             <path
@@ -180,7 +180,7 @@ export default function VisitPackagesListClient() {
                     </p>
                 )}
                 {!loading && !error && plans.length > 0 && (
-                    <table className="w-full text-left text-sm">
+                    <table className="stack-table w-full text-left text-sm">
                         <thead>
                             <tr className="border-b border-gray-200 dark:border-gray-700">
                                 <th className="px-2 py-3 font-medium text-gray-700 dark:text-gray-300">
@@ -218,16 +218,16 @@ export default function VisitPackagesListClient() {
                                     <td className="px-2 py-3 font-medium text-gray-900 dark:text-gray-100">
                                         {plan.name_ru}
                                     </td>
-                                    <td className="px-2 py-3 text-gray-700 dark:text-gray-300">
+                                    <td data-label={t('dashboard.visitPackages.visits', 'Визиты')} className="px-2 py-3 text-gray-700 dark:text-gray-300">
                                         {plan.visit_count}
                                     </td>
-                                    <td className="px-2 py-3 text-gray-700 dark:text-gray-300">
+                                    <td data-label={t('dashboard.visitPackages.validityDays', 'Срок (дней)')} className="px-2 py-3 text-gray-700 dark:text-gray-300">
                                         {plan.validity_days}
                                     </td>
-                                    <td className="px-2 py-3 text-gray-700 dark:text-gray-300">
+                                    <td data-label={t('dashboard.visitPackages.discount', 'Скидка')} className="px-2 py-3 text-gray-700 dark:text-gray-300">
                                         {formatDiscount(plan)}
                                     </td>
-                                    <td className="px-2 py-3 text-xs text-gray-600 dark:text-gray-400">
+                                    <td data-label={t('dashboard.visitPackages.binding', 'Привязка')} className="px-2 py-3 text-xs text-gray-600 dark:text-gray-400">
                                         {formatBinding(plan)}
                                     </td>
                                     <td className="px-2 py-3">
@@ -243,11 +243,11 @@ export default function VisitPackagesListClient() {
                                                 : t('dashboard.visitPackages.inactive', 'Неактивен')}
                                         </span>
                                     </td>
-                                    <td className="px-2 py-3">
-                                        <div className="flex items-center gap-2">
+                                    <td data-full className="px-2 py-3">
+                                        <div className="flex flex-wrap items-center gap-x-4 gap-y-1">
                                             <Link
                                                 href={`/dashboard/visit-packages/${plan.id}`}
-                                                className="text-sm font-medium text-indigo-600 hover:underline dark:text-indigo-400"
+                                                className="inline-flex items-center text-sm font-medium text-indigo-600 hover:underline dark:text-indigo-400"
                                             >
                                                 {t('dashboard.visitPackages.edit', 'Изменить')}
                                             </Link>

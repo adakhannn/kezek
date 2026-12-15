@@ -213,10 +213,10 @@ export function ClientCardDialog({ bizId, clientKey: openedKey, onClose, linkBoo
                         {shown.client.phone || shown.client.email ? (
                             <div className="flex flex-wrap items-center gap-3 text-sm">
                                 {shown.client.phone ? <span className="text-[var(--text-primary)]">{shown.client.phone}</span> : null}
-                                {phoneHref ? <a className="text-[var(--accent-primary)] hover:underline" href={phoneHref}>{t('clients.card.call', 'Позвонить')}</a> : null}
-                                {waHref ? <a className="text-[var(--accent-primary)] hover:underline" href={waHref} target="_blank" rel="noopener noreferrer">{t('clients.card.whatsapp', 'WhatsApp')}</a> : null}
+                                {phoneHref ? <a className="inline-flex items-center text-[var(--accent-primary)] hover:underline" href={phoneHref}>{t('clients.card.call', 'Позвонить')}</a> : null}
+                                {waHref ? <a className="inline-flex items-center text-[var(--accent-primary)] hover:underline" href={waHref} target="_blank" rel="noopener noreferrer">{t('clients.card.whatsapp', 'WhatsApp')}</a> : null}
                                 {shown.client.email ? (
-                                    <a className="text-[var(--accent-primary)] hover:underline" href={`mailto:${shown.client.email}`}>{shown.client.email}</a>
+                                    <a className="inline-flex items-center text-[var(--accent-primary)] hover:underline" href={`mailto:${shown.client.email}`}>{shown.client.email}</a>
                                 ) : null}
                             </div>
                         ) : null}

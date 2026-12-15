@@ -61,6 +61,7 @@ export function MobileSidebar({ bizId, suppliesEnabled = false, assistantEnabled
             {
                 href: '/dashboard/staff',
                 label: t('dashboard.nav.staff', 'Сотрудники'),
+                mobileLabel: t('dashboard.nav.staffShort'),
                 mobilePrimary: true,
                 icon: (
                     <svg className="h-5 w-5" fill="none" stroke="currentColor" viewBox="0 0 24 24">

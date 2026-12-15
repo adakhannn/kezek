@@ -284,7 +284,7 @@ export function AllStaffFinanceStatsTable({
                             <div className="pt-2">
                                 <Link
                                     href={`/dashboard/staff/${stat.staffId}/finance`}
-                                    className="block w-full text-center px-4 py-2 rounded-lg bg-indigo-600 text-white text-sm font-medium hover:bg-indigo-700 transition-colors"
+                                    className="flex min-h-11 w-full items-center justify-center px-4 py-2 rounded-lg bg-indigo-600 text-white text-sm font-medium hover:bg-indigo-700 transition-colors"
                                 >
                                     {t('finance.staffStats.details', 'Детали →')}
                                 </Link>
