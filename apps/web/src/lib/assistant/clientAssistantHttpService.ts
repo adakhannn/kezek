@@ -23,6 +23,7 @@ import { CLIENT_ASSISTANT_TOOLS, executeClientTool, type ClientToolContext } fro
 import { businessMismatchResponse } from '@/lib/assistant/requestedBusiness';
 import { getBizContextForManagers } from '@/lib/authBiz';
 import { BizAccessError } from '@/lib/authDiagnostics';
+import type { ChatSettings } from '@/lib/bookingChat/settings';
 import { logError } from '@/lib/log';
 import { readBranchWeekHours } from '@/lib/publicBranchHours';
 import { readPublicBusinessPage, type PublicBusinessPageData } from '@/lib/publicBusinessPageData';
@@ -34,7 +35,8 @@ import { requestLocale } from '@/lib/serverMessages';
 import { isBusinessOwner } from '@/lib/staffApplicationApprovalService';
 import { createSupabaseAnonClient } from '@/lib/supabaseHelpers';
 import { getServiceClient } from '@/lib/supabaseService';
-import { readWhatsAppSalonUrl, readWhatsAppSettings, setWhatsAppEnabled, type WhatsAppSettings } from '@/lib/whatsappAssistant/settings';
+import { readTelegramBusinessUrl, readTelegramSettings, setTelegramEnabled } from '@/lib/telegramAssistant/settings';
+import { readWhatsAppSalonUrl, readWhatsAppSettings, setWhatsAppEnabled } from '@/lib/whatsappAssistant/settings';
 
 /**
  * HTTP layer of the client booking chat «Записаться в чате» (docs/assistant/ASSISTANT.md §v3,
@@ -89,13 +91,13 @@ export function clientChatViewerKey(userId: string): string {
 }
 
 /**
- * GET /api/public/salons/[slug]/assistant → {enabled, viewer, whatsapp_url}. Never an error the page has to handle:
- * anything that goes wrong reads as enabled:false and whatsapp_url:null, and the page shows exactly what it showed
- * before. The deployment gate comes first: off, no session is read at all. whatsapp_url is the salon's «Записаться через
- * WhatsApp» link (docs/assistant/WHATSAPP_ASSISTANT.md), null unless WhatsApp is connected and the salon turned it on.
+ * GET /api/public/salons/[slug]/assistant → {enabled, viewer, whatsapp_url, telegram_url}. Never an error the page has to
+ * handle: anything that goes wrong reads as enabled:false and no links, and the page shows exactly what it showed before. The deployment gate comes first: off, no session is read at all. whatsapp_url is the salon's «Записаться через
+ * WhatsApp» link (docs/assistant/WHATSAPP_ASSISTANT.md), null unless WhatsApp is connected and the salon turned it on;
+ * telegram_url is the same for the Kezek bot (docs/assistant/TELEGRAM_ASSISTANT.md).
  */
 export async function runClientAssistantStatusHttp(req: Request, context: unknown): Promise<NextResponse> {
-    const off = (viewer: string | null = null) => createSuccessResponse(undefined, { enabled: false, viewer, whatsapp_url: null });
+    const off = (viewer: string | null = null) => createSuccessResponse(undefined, { enabled: false, viewer, whatsapp_url: null, telegram_url: null });
     if (!clientAssistantEnabled()) return off();
     const slug = await slugOf(context);
     if (!slug) return off();
@@ -105,11 +107,13 @@ export async function runClientAssistantStatusHttp(req: Request, context: unknow
         const business = await businessOf(slug);
         if (!business) return off(viewer);
         const admin = getServiceClient();
-        const [status, whatsappUrl] = await Promise.all([
+        const locale = await requestLocale();
+        const [status, whatsappUrl, telegramUrl] = await Promise.all([
             readClientAssistantStatus(admin, business.id),
-            readWhatsAppSalonUrl(admin, business.id, business.name, await requestLocale()),
+            readWhatsAppSalonUrl(admin, business.id, business.name, locale),
+            readTelegramBusinessUrl(admin, business.id, business.name, locale),
         ]);
-        return createSuccessResponse(undefined, { enabled: status?.available === true, viewer, whatsapp_url: whatsappUrl });
+        return createSuccessResponse(undefined, { enabled: status?.available === true, viewer, whatsapp_url: whatsappUrl, telegram_url: telegramUrl });
     } catch (error) {
         logError('ClientAssistant', 'Status check failed', { name: error instanceof Error ? error.name : typeof error });
         return off();
@@ -507,13 +511,16 @@ async function resolveOwner(req?: Request): Promise<OwnerScope | NextResponse> {
     return { bizId: manager.bizId, userId: manager.userId, admin };
 }
 
-function settingsResponse(result: Awaited<ReturnType<typeof readClientAssistantSettings>>, whatsapp: WhatsAppSettings | null): NextResponse {
+/** «Запись через WhatsApp» and «Запись через Telegram» of the settings card; null when one could not be read (no row). */
+type MessengerSections = Record<'whatsapp' | 'telegram', ChatSettings | null>;
+
+function settingsResponse(result: Awaited<ReturnType<typeof readClientAssistantSettings>>, messengers: MessengerSections): NextResponse {
     if (!result.ok) {
         return result.forbidden
             ? createErrorResponse('forbidden', M['server.clientAssistant.settings.forbidden'], undefined, 403)
             : createErrorResponse('service_unavailable', M['server.clientAssistant.settings.unavailable'], undefined, 503);
     }
-    return createSuccessResponse(undefined, { deployment_enabled: clientAssistantEnabled(), ...result.data, whatsapp });
+    return createSuccessResponse(undefined, { deployment_enabled: clientAssistantEnabled(), ...result.data, ...messengers });
 }
 
 /** The salon's name for the WhatsApp link's prefilled text ('' when it cannot be read: the link still carries the code). */
@@ -526,49 +533,64 @@ async function salonNameOf(admin: OwnerScope['admin'], bizId: string): Promise<s
     }
 }
 
-/** «Запись через WhatsApp» of the settings card; null when it could not be read (the card hides the row). */
-async function whatsAppSection(scope: OwnerScope): Promise<WhatsAppSettings | null> {
-    const result = await readWhatsAppSettings(scope.admin, scope.bizId, scope.userId, await salonNameOf(scope.admin, scope.bizId), await requestLocale());
-    return result.ok ? result.data : null;
+/** The messenger rows of the settings card. A database without the Telegram migration reads as «telegram: null». */
+async function messengerSections(scope: OwnerScope): Promise<MessengerSections> {
+    const [name, locale] = await Promise.all([salonNameOf(scope.admin, scope.bizId), requestLocale()]);
+    const [whatsapp, telegram] = await Promise.all([readWhatsAppSettings, readTelegramSettings].map(
+        (read) => read(scope.admin, scope.bizId, scope.userId, name, locale),
+    ));
+    return { whatsapp: whatsapp.ok ? whatsapp.data : null, telegram: telegram.ok ? telegram.data : null };
 }
 
 /**
  * GET /api/dashboard/client-assistant → {deployment_enabled, enabled, available, used, quota, plan_code, resets_at,
- * exhausted_reason, required_plan, whatsapp: {connected, enabled, in_plan, available, url} | null}
+ * exhausted_reason, required_plan, whatsapp: {connected, enabled, in_plan, available, url} | null, telegram: the same}
  */
 export async function runClientAssistantSettingsReadHttp(req?: Request): Promise<NextResponse> {
     const scope = await resolveOwner(req);
     if (isResponse(scope)) return scope;
-    const [settings, whatsapp] = await Promise.all([readClientAssistantSettings(scope.admin, scope.bizId, scope.userId), whatsAppSection(scope)]);
-    return settingsResponse(settings, whatsapp);
+    const [settings, messengers] = await Promise.all([readClientAssistantSettings(scope.admin, scope.bizId, scope.userId), messengerSections(scope)]);
+    return settingsResponse(settings, messengers);
 }
 
 const toggleSchema = z.union([
     z.object({ enabled: z.boolean() }).strict(),
     z.object({ whatsapp_enabled: z.boolean() }).strict(),
+    z.object({ telegram_enabled: z.boolean() }).strict(),
 ]);
+const MESSENGER_REFUSALS = {
+    whatsapp: {
+        not_connected: ['whatsapp_not_connected', M['server.clientAssistant.settings.whatsappNotConnected']],
+        not_in_plan: ['whatsapp_not_in_plan', M['server.clientAssistant.settings.whatsappNotInPlan']],
+    },
+    telegram: {
+        not_connected: ['telegram_not_connected', M['server.clientAssistant.settings.telegramNotConnected']],
+        not_in_plan: ['telegram_not_in_plan', M['server.clientAssistant.settings.telegramNotInPlan']],
+    },
+} as const;
 
-/** POST /api/dashboard/client-assistant {enabled} | {whatsapp_enabled} → the same body as GET. */
+/** POST /api/dashboard/client-assistant {enabled} | {whatsapp_enabled} | {telegram_enabled} → the same body as GET. */
 export async function runClientAssistantSettingsWriteHttp(req: Request): Promise<NextResponse> {
     const scope = await resolveOwner(req);
     if (isResponse(scope)) return scope;
     const parsed = toggleSchema.safeParse(await req.json().catch(() => undefined));
     if (!parsed.success) return createErrorResponse('validation', M['server.clientAssistant.settings.invalid'], undefined, 400);
-    if ('whatsapp_enabled' in parsed.data) {
-        const changed = await setWhatsAppEnabled(scope.admin, scope.bizId, scope.userId, parsed.data.whatsapp_enabled,
-            await salonNameOf(scope.admin, scope.bizId), await requestLocale());
+    if (!('enabled' in parsed.data)) {
+        const [channel, set, enabled] = 'whatsapp_enabled' in parsed.data
+            ? ['whatsapp', setWhatsAppEnabled, parsed.data.whatsapp_enabled] as const
+            : ['telegram', setTelegramEnabled, parsed.data.telegram_enabled] as const;
+        const changed = await set(scope.admin, scope.bizId, scope.userId, enabled, await salonNameOf(scope.admin, scope.bizId), await requestLocale());
         if (!changed.ok) {
-            switch (changed.reason) {
-                case 'forbidden': return createErrorResponse('forbidden', M['server.clientAssistant.settings.forbidden'], undefined, 403);
-                case 'not_connected': return createErrorResponse('whatsapp_not_connected', M['server.clientAssistant.settings.whatsappNotConnected'], undefined, 409);
-                case 'not_in_plan': return createErrorResponse('whatsapp_not_in_plan', M['server.clientAssistant.settings.whatsappNotInPlan'], undefined, 409);
-                default: return createErrorResponse('service_unavailable', M['server.clientAssistant.settings.unavailable'], undefined, 503);
-            }
+            if (changed.reason === 'forbidden') return createErrorResponse('forbidden', M['server.clientAssistant.settings.forbidden'], undefined, 403);
+            if (changed.reason === 'unavailable') return createErrorResponse('service_unavailable', M['server.clientAssistant.settings.unavailable'], undefined, 503);
+            const [code, message] = MESSENGER_REFUSALS[channel][changed.reason];
+            return createErrorResponse(code, message, undefined, 409);
         }
-        return settingsResponse(await readClientAssistantSettings(scope.admin, scope.bizId, scope.userId), changed.data);
+        const [settings, messengers] = await Promise.all([readClientAssistantSettings(scope.admin, scope.bizId, scope.userId), messengerSections(scope)]);
+        return settingsResponse(settings, { ...messengers, [channel]: changed.data });
     }
-    const [settings, whatsapp] = await Promise.all([
-        setClientAssistantEnabled(scope.admin, scope.bizId, scope.userId, parsed.data.enabled), whatsAppSection(scope),
+    const [settings, messengers] = await Promise.all([
+        setClientAssistantEnabled(scope.admin, scope.bizId, scope.userId, parsed.data.enabled), messengerSections(scope),
     ]);
-    return settingsResponse(settings, whatsapp);
+    return settingsResponse(settings, messengers);
 }

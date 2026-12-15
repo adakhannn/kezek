@@ -87,11 +87,36 @@ describe('ClientAssistantSettingsForm', () => {
             }));
         });
 
+        test('the Telegram row is its own switch: POST {telegram_enabled}, WhatsApp stays as it was', async () => {
+            const tg = { ...wa };
+            answer({ ...base, whatsapp: { ...wa, connected: false }, telegram: tg });
+            render(<ClientAssistantSettingsForm />);
+            const toggle = await screen.findByTestId('client-assistant-telegram-toggle') as HTMLInputElement;
+            expect(toggle.disabled).toBe(false);
+            expect(screen.getByTestId('client-assistant-telegram').textContent).toContain('Запись через Telegram');
+            const url = 'https://t.me/kezek_auth_bot?start=kb1_abc234_ru';
+            jest.mocked(global.fetch).mockResolvedValueOnce({ ok: true, status: 200, json: async () => ({ ...base, whatsapp: { ...wa, connected: false }, telegram: { ...tg, enabled: true, available: true, url } }) } as Response);
+            fireEvent.click(toggle);
+            await waitFor(() => expect(screen.getByTestId('client-assistant-telegram-link').getAttribute('href')).toBe(url));
+            expect(jest.mocked(global.fetch)).toHaveBeenLastCalledWith('/api/dashboard/client-assistant', expect.objectContaining({
+                method: 'POST', body: JSON.stringify({ telegram_enabled: true }),
+            }));
+            expect((screen.getByTestId('client-assistant-whatsapp-toggle') as HTMLInputElement).checked).toBe(false);
+        });
+
+        test('Telegram not connected: says so and cannot be turned on', async () => {
+            answer({ ...base, whatsapp: wa, telegram: { ...wa, connected: false } });
+            render(<ClientAssistantSettingsForm />);
+            expect((await screen.findByTestId('client-assistant-telegram-not-connected')).textContent).toBe('Telegram ещё не подключён');
+            expect((screen.getByTestId('client-assistant-telegram-toggle') as HTMLInputElement).disabled).toBe(true);
+        });
+
         test('an older server without the section: no WhatsApp row at all', async () => {
             answer({ ...base });
             render(<ClientAssistantSettingsForm />);
             await screen.findByTestId('client-assistant-toggle');
             expect(screen.queryByTestId('client-assistant-whatsapp')).toBeNull();
+            expect(screen.queryByTestId('client-assistant-telegram')).toBeNull();
         });
     });
 });

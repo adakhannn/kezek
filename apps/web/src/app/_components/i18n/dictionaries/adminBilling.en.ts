@@ -200,5 +200,7 @@ export const adminBillingEn = {
     'adminBilling.ai.weeklyDigestStats': 'Weekly summaries for {month} (UTC): sent {sent}, failed {failed}, skipped with no activity {skipped}, in progress {inProgress}; AI tips {advice}, spend ${cost} of ${cap}.',
     'adminBilling.ai.whatsapp': 'WhatsApp booking on the whole platform',
     'adminBilling.ai.whatsappHint': 'Turn on once the Meta webhook is subscribed to messages and a test booking went through. Turning off stops the answers for every business at once; the old inbox handles the messages again.',
-    'adminBilling.card.clientAssistantChannels': 'site {web} · WhatsApp {whatsapp}',
+    'adminBilling.ai.telegram': 'Telegram booking on the whole platform',
+    'adminBilling.ai.telegramHint': 'Turn on once the bot name and description are updated in BotFather and the Privacy page is published. Turning off stops the answers for every business at once; sign-in and notifications in the same bot keep working.',
+    'adminBilling.card.clientAssistantChannels': 'site {web} · WhatsApp {whatsapp} · Telegram {telegram}',
 } as const;

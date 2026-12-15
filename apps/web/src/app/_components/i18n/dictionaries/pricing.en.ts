@@ -4,6 +4,7 @@ export const pricingEn = {
     'pricing.meta.description': 'Online booking is free on every plan. Studio, Team and Network add finance, promotions, visit packages, WhatsApp notifications, more AI assistant questions and chat booking for clients. Prices in som, payment by invoice.',
     'pricing.facts.trial': 'A new business gets {days} days of the Team plan for free, no card needed.',
     'pricing.facts.ai': '"Assistant" is the AI assistant in the business dashboard: it answers questions about bookings, money and load and books a client from the chat after you confirm. "Book in chat" is a chat on your page: the client asks about services, prices and free times and books on their own; you turn it on in the settings. The same chat works in WhatsApp: the client writes to the Kezek number and books right there, and the messages count against the same limit.',
+    'pricing.facts.telegram': 'Chat booking works in Telegram too: the client writes to the Kezek bot and books right there, and the messages count against the same limit.',
     'pricing.facts.aiPrelaunch': 'Until plans start, the AI assistant answers {assistant} a month and chat booking for clients takes {chat} a month.',
     'pricing.facts.aiPrelaunchAssistant': 'Until plans start, the AI assistant answers {assistant} a month; chat booking for clients is not included.',
     'pricing.facts.aiPrelaunchChat': 'Until plans start, chat booking for clients takes {chat} a month; the AI assistant is not included.',

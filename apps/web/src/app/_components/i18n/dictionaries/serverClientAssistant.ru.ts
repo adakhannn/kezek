@@ -29,4 +29,6 @@ export const serverClientAssistantRu = {
     'server.clientAssistant.settings.invalid': 'Не удалось сохранить настройку чат-записи. Обновите страницу.',
     'server.clientAssistant.settings.whatsappNotConnected': 'WhatsApp ещё не подключён к Kezek. Включить запись через WhatsApp можно после подключения.',
     'server.clientAssistant.settings.whatsappNotInPlan': 'Запись через WhatsApp входит в тарифы с чат-записью для клиентов.',
+    'server.clientAssistant.settings.telegramNotConnected': 'Telegram ещё не подключён к Kezek. Включить запись через Telegram можно после подключения.',
+    'server.clientAssistant.settings.telegramNotInPlan': 'Запись через Telegram входит в тарифы с чат-записью для клиентов.',
 } as const;

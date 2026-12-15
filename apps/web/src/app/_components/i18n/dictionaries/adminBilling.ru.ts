@@ -200,5 +200,7 @@ export const adminBillingRu = {
     'adminBilling.ai.weeklyDigestStats': '«Итоги недели» за {month} (UTC): отправлено {sent}, не доставлено {failed}, пропущено без активности {skipped}, в работе {inProgress}; советов ИИ {advice}, расход ${cost} из ${cap}.',
     'adminBilling.ai.whatsapp': 'Запись через WhatsApp на всей платформе',
     'adminBilling.ai.whatsappHint': 'Включайте, когда в Meta подписан webhook на messages и тестовая запись прошла. Выключение сразу останавливает ответы у всех бизнесов; сообщения снова обрабатывает прежний входящий ящик.',
-    'adminBilling.card.clientAssistantChannels': 'сайт {web} · WhatsApp {whatsapp}',
+    'adminBilling.ai.telegram': 'Запись через Telegram на всей платформе',
+    'adminBilling.ai.telegramHint': 'Включайте, когда в BotFather обновлены имя и описание бота, а страница «Конфиденциальность» опубликована. Выключение сразу останавливает ответы у всех бизнесов; вход и уведомления в том же боте продолжают работать.',
+    'adminBilling.card.clientAssistantChannels': 'сайт {web} · WhatsApp {whatsapp} · Telegram {telegram}',
 } as const;

@@ -68,6 +68,11 @@ export function isWhatsAppUrl(value: unknown): value is string {
     return typeof value === 'string' && /^https:\/\/wa\.me\/[1-9]\d{7,14}\?text=[^\s"'<>]{1,600}$/.test(value);
 }
 
+/** Only the bot link with a business code and a language (docs/assistant/TELEGRAM_ASSISTANT.md). */
+export function isTelegramUrl(value: unknown): value is string {
+    return typeof value === 'string' && /^https:\/\/t\.me\/[A-Za-z][A-Za-z0-9_]{4,31}\?start=kb1_[a-z2-9]{6}_(?:ru|ky|en)$/.test(value);
+}
+
 const STORAGE_PREFIX = 'kezek.clientChat.';
 
 /** One person's history of one salon: the viewer key (a hash of the user id from the status GET) and the slug. */
@@ -154,6 +159,8 @@ export function ClientBookingChat({ slug, signedIn }: { slug: string; signedIn: 
     const [viewer, setViewer] = useState<string | null>(null);
     /** «Записаться через WhatsApp» (docs/assistant/WHATSAPP_ASSISTANT.md): the salon's wa.me link, or null. */
     const [whatsappUrl, setWhatsappUrl] = useState<string | null>(null);
+    /** «Записаться через Telegram» (docs/assistant/TELEGRAM_ASSISTANT.md): the bot link of this business, or null. */
+    const [telegramUrl, setTelegramUrl] = useState<string | null>(null);
     const [open, setOpen] = useState(false);
     const [messages, setMessages] = useState<ChatMessage[]>([]);
     const [input, setInput] = useState('');
@@ -170,19 +177,20 @@ export function ClientBookingChat({ slug, signedIn }: { slug: string; signedIn: 
             try {
                 // The page language goes in a header: the cookie is written after this effect on the first visit.
                 const response = await fetch(base, { cache: 'no-store', headers: { 'x-kezek-locale': locale } });
-                const json = (await response.json().catch(() => null)) as { enabled?: boolean; viewer?: string | null; whatsapp_url?: string | null } | null;
+                const json = (await response.json().catch(() => null)) as { enabled?: boolean; viewer?: string | null; whatsapp_url?: string | null; telegram_url?: string | null } | null;
                 if (cancelled || !response.ok) return;
                 const current = typeof json?.viewer === 'string' && /^[0-9a-f]{8,64}$/.test(json.viewer) ? json.viewer : null;
                 purgeOtherChatHistory(current);
                 setViewer(current);
                 if (json?.enabled === true) setEnabled(true);
                 if (isWhatsAppUrl(json?.whatsapp_url)) setWhatsappUrl(json.whatsapp_url);
+                if (isTelegramUrl(json?.telegram_url)) setTelegramUrl(json.telegram_url);
             } catch {
                 // The chat stays hidden; the page is unchanged.
             }
         })();
         return () => { cancelled = true; };
-        // locale: the WhatsApp link carries its first message in the page language, so a switch needs a new link.
+        // locale: the messenger links carry the page language, so a switch needs new links.
     }, [base, locale]);
 
     useEffect(() => {
@@ -359,7 +367,29 @@ export function ClientBookingChat({ slug, signedIn }: { slug: string; signedIn: 
         }
     }, [base, locale, t, updateDraft]);
 
-    if (!enabled && !whatsappUrl) return null;
+    const messengers = [
+        ...(whatsappUrl ? [{ id: 'whatsapp', name: 'WhatsApp', url: whatsappUrl, label: t('clientChat.entry.whatsapp'), text: t('clientChat.entry.whatsappText') }] : []),
+        ...(telegramUrl ? [{ id: 'telegram', name: 'Telegram', url: telegramUrl, label: t('clientChat.entry.telegram'), text: t('clientChat.entry.telegramText') }] : []),
+    ];
+    if (!enabled && !messengers.length) return null;
+    // One messenger: its own full button. Two: short buttons on one line, so the chat stays the main action.
+    const compact = messengers.length > 1;
+    const heading = enabled ? { title: t('clientChat.entry.title'), text: t('clientChat.entry.text') }
+        : compact ? { title: t('clientChat.entry.messengersTitle'), text: t('clientChat.entry.messengersText') }
+            : { title: messengers[0].label, text: messengers[0].text };
+    const messengerLinks = messengers.map((messenger) => (
+        <a
+            key={messenger.id}
+            href={messenger.url}
+            target="_blank"
+            rel="noopener noreferrer"
+            aria-label={compact ? messenger.label : undefined}
+            className={buttonStyles({ variant: 'outline', size: 'sm' })}
+            data-testid={`client-chat-${messenger.id}`}
+        >
+            {compact ? messenger.name : messenger.label}
+        </a>
+    ));
 
     const signInHref = `/auth/sign-in?redirect=${encodeURIComponent(`/b/${slug}`)}`;
     const onSubmit = (event: FormEvent) => {
@@ -370,8 +400,8 @@ export function ClientBookingChat({ slug, signedIn }: { slug: string; signedIn: 
     return (
         <>
             <div className="rounded-[var(--radius-card)] border border-[var(--border-subtle)] bg-[var(--surface-card)] p-4" data-testid="client-chat-entry">
-                <p className="type-label text-[var(--text-primary)]">{t(enabled ? 'clientChat.entry.title' : 'clientChat.entry.whatsapp')}</p>
-                <p className="kz-type-caption mt-1 text-[var(--text-muted)]">{t(enabled ? 'clientChat.entry.text' : 'clientChat.entry.whatsappText')}</p>
+                <p className="type-label text-[var(--text-primary)]">{heading.title}</p>
+                <p className="kz-type-caption mt-1 text-[var(--text-muted)]">{heading.text}</p>
                 <div className="mt-3 flex flex-wrap gap-2">
                     {!enabled ? null : signedIn ? (
                         <Button size="sm" variant="outline" onClick={() => setOpen(true)} data-testid="client-chat-open">{t('clientChat.entry.open')}</Button>
@@ -380,12 +410,14 @@ export function ClientBookingChat({ slug, signedIn }: { slug: string; signedIn: 
                             {t('clientChat.entry.signIn')}
                         </Link>
                     )}
-                    {whatsappUrl ? (
-                        <a href={whatsappUrl} target="_blank" rel="noopener noreferrer" className={buttonStyles({ variant: 'outline', size: 'sm' })} data-testid="client-chat-whatsapp">
-                            {t('clientChat.entry.whatsapp')}
-                        </a>
-                    ) : null}
+                    {compact && enabled ? null : messengerLinks}
                 </div>
+                {compact && enabled ? (
+                    <div className="mt-3 flex flex-wrap items-center gap-2" data-testid="client-chat-messengers">
+                        <span className="kz-type-caption w-full text-[var(--text-muted)] sm:w-auto">{t('clientChat.entry.messengers')}</span>
+                        {messengerLinks}
+                    </div>
+                ) : null}
             </div>
             <Dialog
                 open={open}

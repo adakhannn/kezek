@@ -200,5 +200,7 @@ export const adminBillingKy = {
     'adminBilling.ai.weeklyDigestStats': '«Жуманын жыйынтыгы» {month} (UTC): жөнөтүлдү {sent}, жеткирилген жок {failed}, аракетсиз өткөрүлдү {skipped}, иште {inProgress}; ЖИ кеңештери {advice}, чыгым ${cost} / ${cap}.',
     'adminBilling.ai.whatsapp': 'Бүт платформада WhatsApp аркылуу жазылуу',
     'adminBilling.ai.whatsappHint': 'Meta\'да webhook messages\'ке жазылып, сыноо жазылуусу өткөндө күйгүзүңүз. Өчүрүү бардык бизнестерде жоопторду дароо токтотот; билдирүүлөрдү кайра мурунку кирүүчү куту иштетет.',
-    'adminBilling.card.clientAssistantChannels': 'сайт {web} · WhatsApp {whatsapp}',
+    'adminBilling.ai.telegram': 'Бүт платформада Telegram аркылуу жазылуу',
+    'adminBilling.ai.telegramHint': 'BotFather\'де боттун аты менен сүрөттөмөсү жаңыртылып, «Купуялык» барагы жарыялангандан кийин күйгүзүңүз. Өчүрүү бардык бизнестерде жоопторду дароо токтотот; ошол эле боттогу кирүү жана билдирмелер иштей берет.',
+    'adminBilling.card.clientAssistantChannels': 'сайт {web} · WhatsApp {whatsapp} · Telegram {telegram}',
 } as const;

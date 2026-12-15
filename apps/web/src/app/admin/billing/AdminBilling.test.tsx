@@ -153,6 +153,9 @@ describe('admin form helpers', () => {
         expect(settingsPatch({ ...form, whatsapp: true }, current).whatsapp_assistant_enabled).toBe(true);
         expect('whatsapp_assistant_enabled' in settingsPatch({ ...form, whatsapp: false }, current)).toBe(false);
         // A database without 20261231130000 returns no switch: nothing is sent.
+        // Telegram: its own key, and none at all on a database without the column (the save would be refused there).
+        expect(settingsPatch({ ...form, telegram: true }, { ...current, telegram_assistant_enabled: false })).toMatchObject({ telegram_assistant_enabled: true });
+        expect('telegram_assistant_enabled' in settingsPatch({ ...form, telegram: true }, current)).toBe(false);
         const { whatsapp_assistant_enabled: _omit, ...older } = current;
         expect('whatsapp_assistant_enabled' in settingsPatch({ ...form, whatsapp: true }, older)).toBe(false);
     });

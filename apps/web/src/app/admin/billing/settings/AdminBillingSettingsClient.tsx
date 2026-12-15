@@ -36,6 +36,8 @@ export type AdminBillingSettings = {
     renewal_notice_days: number;
     /** «Запись через WhatsApp» on the whole platform (20261231130000); absent on an older database. */
     whatsapp_assistant_enabled?: boolean;
+    /** «Запись через Telegram», the same (20261231150000). */
+    telegram_assistant_enabled?: boolean;
     updated_at?: string | null;
 } & Partial<Record<AiSettingKey, number>>;
 
@@ -110,7 +112,12 @@ type FormState = {
     ai: Record<AiSettingKey, string>;
     /** The platform switch of «Запись через WhatsApp»; absent = the API did not return it. */
     whatsapp?: boolean;
+    /** The same for «Запись через Telegram». */
+    telegram?: boolean;
 };
+
+/** The platform switches of the booking assistant: the form field and the setting it saves. */
+const MESSENGER_SWITCHES = [['whatsapp', 'whatsapp_assistant_enabled'], ['telegram', 'telegram_assistant_enabled']] as const;
 
 function toForm(settings: AdminBillingSettings): FormState {
     const seller = Object.fromEntries(SELLER_FIELDS.map(field => [field, String(settings.seller?.[field] ?? '')])) as Record<SellerField, string>;
@@ -132,6 +139,7 @@ function toForm(settings: AdminBillingSettings): FormState {
             return [key, kind === 'cap' ? microToUsd(value) : typeof value === 'number' ? String(value) : ''];
         })) as Record<AiSettingKey, string>,
         whatsapp: settings.whatsapp_assistant_enabled === true,
+        telegram: settings.telegram_assistant_enabled === true,
     };
 }
 
@@ -165,8 +173,8 @@ export function settingsPatch(form: FormState, current: AdminBillingSettings): R
         const value = kind === 'cap' ? usdToMicro(form.ai[key]) : Number.parseInt(form.ai[key], 10);
         if (value !== current[key]) patch[key] = value;
     }
-    if (typeof current.whatsapp_assistant_enabled === 'boolean' && typeof form.whatsapp === 'boolean' && form.whatsapp !== current.whatsapp_assistant_enabled) {
-        patch.whatsapp_assistant_enabled = form.whatsapp;
+    for (const [field, setting] of MESSENGER_SWITCHES) {
+        if (typeof current[setting] === 'boolean' && typeof form[field] === 'boolean' && form[field] !== current[setting]) patch[setting] = form[field];
     }
     return patch;
 }
@@ -320,21 +328,21 @@ export function AdminBillingSettingsClient() {
                                 {weeklyDigestStatsLine(digestStats, t('adminBilling.ai.weeklyDigestStats'))}
                             </p>
                         ) : null}
-                        {typeof settings.whatsapp_assistant_enabled === 'boolean' ? (
-                            <label className="flex items-start gap-2 type-body" data-testid="admin-whatsapp-assistant-switch">
+                        {MESSENGER_SWITCHES.map(([field, setting]) => (typeof settings[setting] === 'boolean' ? (
+                            <label key={field} className="flex items-start gap-2 type-body" data-testid={`admin-${field}-assistant-switch`}>
                                 <input
                                     type="checkbox"
-                                    name="whatsapp_assistant_enabled"
+                                    name={setting}
                                     className="mt-1"
-                                    checked={form.whatsapp === true}
-                                    onChange={event => setForm(current => (current ? { ...current, whatsapp: event.target.checked } : current))}
+                                    checked={form[field] === true}
+                                    onChange={event => setForm(current => (current ? { ...current, [field]: event.target.checked } : current))}
                                 />
                                 <span>
-                                    {t('adminBilling.ai.whatsapp')}
-                                    <span className="block type-caption text-[var(--text-muted)]">{t('adminBilling.ai.whatsappHint')}</span>
+                                    {t(`adminBilling.ai.${field}`)}
+                                    <span className="block type-caption text-[var(--text-muted)]">{t(`adminBilling.ai.${field}Hint`)}</span>
                                 </span>
                             </label>
-                        ) : null}
+                        ) : null))}
                     </AdminFormSection>
                 ) : null}
 

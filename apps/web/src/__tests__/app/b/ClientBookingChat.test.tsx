@@ -6,7 +6,7 @@
  */
 import { act, fireEvent, render, screen, waitFor } from '@testing-library/react';
 
-import { ClientBookingChat, formatClientDraft, isWhatsAppUrl } from '@/app/b/[slug]/chat/ClientBookingChat';
+import { ClientBookingChat, formatClientDraft, isTelegramUrl, isWhatsAppUrl } from '@/app/b/[slug]/chat/ClientBookingChat';
 import { sseFrame } from '@/lib/assistant/assistantSse';
 
 jest.mock('@/app/_components/i18n/LanguageProvider', () => {
@@ -227,6 +227,61 @@ describe('«Записаться через WhatsApp»', () => {
         expect((await screen.findByTestId('client-chat-entry')).textContent).toContain('Записаться через WhatsApp');
         expect(screen.queryByTestId('client-chat-sign-in')).toBeNull();
         expect(screen.queryByTestId('client-chat-open')).toBeNull();
+    });
+
+    const TG = 'https://t.me/kezek_auth_bot?start=kb1_abc234_ru';
+
+    test('both messengers: the chat stays the main button, short buttons in one line below', async () => {
+        fetchMock.mockResolvedValueOnce(json(200, { ok: true, enabled: true, viewer: VIEWER, whatsapp_url: URL_OK, telegram_url: TG }));
+        render(<ClientBookingChat slug="test-2" signedIn />);
+        const line = await screen.findByTestId('client-chat-messengers');
+        expect(line.textContent).toBe('Или в мессенджере:WhatsAppTelegram');
+        const telegram = screen.getByTestId('client-chat-telegram');
+        expect(telegram.getAttribute('href')).toBe(TG);
+        expect(telegram.getAttribute('aria-label')).toBe('Записаться через Telegram');
+        expect(line.contains(screen.getByTestId('client-chat-open'))).toBe(false);
+    });
+
+    test('Telegram only: its full label, next to the chat or alone', async () => {
+        fetchMock.mockResolvedValueOnce(json(200, { ok: true, enabled: true, viewer: VIEWER, whatsapp_url: null, telegram_url: TG }));
+        const view = render(<ClientBookingChat slug="test-2" signedIn />);
+        expect((await screen.findByTestId('client-chat-telegram')).textContent).toBe('Записаться через Telegram');
+        expect(screen.queryByTestId('client-chat-messengers')).toBeNull();
+        view.unmount();
+        fetchMock.mockResolvedValueOnce(json(200, { ok: true, enabled: false, viewer: null, whatsapp_url: null, telegram_url: TG }));
+        render(<ClientBookingChat slug="test-2" signedIn={false} />);
+        expect((await screen.findByTestId('client-chat-entry')).textContent).toContain('Напишите нашему боту в Telegram');
+    });
+
+    test('both messengers without the chat: one heading, two buttons', async () => {
+        fetchMock.mockResolvedValueOnce(json(200, { ok: true, enabled: false, viewer: null, whatsapp_url: URL_OK, telegram_url: TG }));
+        render(<ClientBookingChat slug="test-2" signedIn={false} />);
+        expect((await screen.findByTestId('client-chat-entry')).textContent).toContain('Записаться в мессенджере');
+        expect(screen.getByTestId('client-chat-whatsapp').textContent).toBe('WhatsApp');
+        expect(screen.queryByTestId('client-chat-sign-in')).toBeNull();
+    });
+
+    test('a language switch on the open page asks for the Telegram link in the new language too', async () => {
+        const { setTestLocale } = jest.requireMock('@/app/_components/i18n/LanguageProvider') as { setTestLocale: (locale: string) => void };
+        fetchMock.mockImplementation(async (_url: string, init: { headers: Record<string, string> }) =>
+            json(200, { ok: true, enabled: false, viewer: null, whatsapp_url: null, telegram_url: TG.replace(/_ru$/, `_${init.headers['x-kezek-locale']}`) }));
+        const view = render(<ClientBookingChat slug="test-2" signedIn={false} />);
+        expect((await screen.findByTestId('client-chat-telegram')).getAttribute('href')).toBe(TG);
+        try {
+            for (const locale of ['ky', 'en']) {
+                setTestLocale(locale);
+                view.rerender(<ClientBookingChat slug="test-2" signedIn={false} />);
+                await waitFor(() => expect(screen.getByTestId('client-chat-telegram').getAttribute('href')).toBe(TG.replace(/_ru$/, `_${locale}`)));
+            }
+        } finally {
+            setTestLocale('ru');
+        }
+    });
+
+    test('only a bot link with a business code counts as a Telegram link', () => {
+        expect(isTelegramUrl(TG)).toBe(true);
+        for (const bad of ['https://t.me/kezek_auth_bot', 'https://t.me/kezek_auth_bot?start=km1_abc', 'https://t.me.evil.example/b?start=kb1_abc234_ru',
+            'https://t.me/kezek_auth_bot?start=kb1_abc234_ru&x=1', 'tg://resolve?domain=x', 'javascript:alert(1)', null]) expect(isTelegramUrl(bad)).toBe(false);
     });
 
     test('anything but a wa.me link is ignored: no button', async () => {

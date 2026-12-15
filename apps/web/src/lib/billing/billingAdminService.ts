@@ -71,10 +71,14 @@ export async function listBillingSubscriptions(admin: Admin, query: z.infer<type
 }
 
 /** GET /admin/api/billing/businesses/[bizId]: everything about one business, receipts as 10-minute signed URLs. */
-/** client_assistant_channel_usage → {web, whatsapp} message counts of this month, or null when the answer is not that. */
-export function clientAssistantChannelsOf(data: unknown): { web: number; whatsapp: number } | null {
-    const row = data && typeof data === 'object' && !Array.isArray(data) ? data as { web?: unknown; whatsapp?: unknown } : null;
-    return row && Number.isInteger(row.web) && Number.isInteger(row.whatsapp) ? { web: row.web as number, whatsapp: row.whatsapp as number } : null;
+/**
+ * client_assistant_channel_usage → {web, whatsapp, telegram} message counts of this month, or null when the answer is not
+ * that. A database without 20261231150000 sends no telegram: 0.
+ */
+export function clientAssistantChannelsOf(data: unknown): { web: number; whatsapp: number; telegram: number } | null {
+    const row = data && typeof data === 'object' && !Array.isArray(data) ? data as { web?: unknown; whatsapp?: unknown; telegram?: unknown } : null;
+    const counts = { web: row?.web, whatsapp: row?.whatsapp, telegram: row?.telegram ?? 0 };
+    return Object.values(counts).every(Number.isInteger) ? counts as { web: number; whatsapp: number; telegram: number } : null;
 }
 
 export async function loadBusinessBilling(admin: Admin, bizId: string): Promise<Result<unknown>> {
@@ -91,7 +95,7 @@ export async function loadBusinessBilling(admin: Admin, bizId: string): Promise<
     if (failed?.error) return loadFailed('AdminBillingBusiness', failed.error);
     if (!business.data) return { ok: false, status: 404, error: 'not_found', message: M['server.billing.businessNotFound'] };
 
-    // «Запись через WhatsApp»: the month's client chat messages by channel; null on a database without 20261231130000.
+    // The month's client chat messages by channel (site, WhatsApp, Telegram); null on a database without 20261231130000.
     const channels = await admin.rpc('client_assistant_channel_usage', { p_biz: bizId });
     const clientAssistantChannels = channels.error ? null : clientAssistantChannelsOf(channels.data);
 
@@ -281,6 +285,8 @@ export const settingsPatchSchema = z.object({
     weekly_digest_monthly_cost_cap_micro_usd: aiCostCap.optional(),
     // «Запись через WhatsApp» on the whole platform: the kill switch (20261231130000, docs/assistant/WHATSAPP_ASSISTANT.md).
     whatsapp_assistant_enabled: z.boolean().optional(),
+    // The same for «Запись через Telegram» (20261231150000, docs/assistant/TELEGRAM_ASSISTANT.md).
+    telegram_assistant_enabled: z.boolean().optional(),
 }).strict();
 
 export async function updateBillingSettings(admin: Admin, patch: z.infer<typeof settingsPatchSchema>, actor: string): Promise<Result<unknown>> {

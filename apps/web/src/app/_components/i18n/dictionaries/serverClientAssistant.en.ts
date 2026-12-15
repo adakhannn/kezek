@@ -29,4 +29,6 @@ export const serverClientAssistantEn: Record<keyof typeof serverClientAssistantR
     'server.clientAssistant.settings.invalid': 'The chat booking setting could not be saved. Refresh the page.',
     'server.clientAssistant.settings.whatsappNotConnected': 'WhatsApp is not connected to Kezek yet. WhatsApp booking can be turned on once it is connected.',
     'server.clientAssistant.settings.whatsappNotInPlan': 'WhatsApp booking is included in plans with client chat booking.',
+    'server.clientAssistant.settings.telegramNotConnected': 'Telegram is not connected to Kezek yet. Telegram booking can be turned on once it is connected.',
+    'server.clientAssistant.settings.telegramNotInPlan': 'Telegram booking is included in plans with client chat booking.',
 };
