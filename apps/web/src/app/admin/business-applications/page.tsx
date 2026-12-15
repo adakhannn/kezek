@@ -7,6 +7,7 @@ import { ApplicationReviewHistory } from '@/components/admin/ApplicationReviewHi
 import { Card } from '@/components/ui/Card';
 import { readAdminBusinessApplications } from '@/lib/adminPanelReadService';
 import { canModerateBusinessRegistrationApplication } from '@/lib/businessApplicationStatus';
+import { formatLocalizedDate } from '@/lib/kyDateFormat';
 import { createSupabaseAdminClient } from '@/lib/supabaseHelpers';
 
 export const dynamic = 'force-dynamic';
@@ -136,9 +137,7 @@ export default async function BusinessApplicationsPage() {
                         ) : null}
 
                         <p className="text-xs text-gray-500">
-                            {new Date(application.created_at).toLocaleString(
-                                locale === 'ky' ? 'ky-KG' : locale === 'en' ? 'en-US' : 'ru-RU'
-                            )}
+                            {formatLocalizedDate(new Date(application.created_at), locale, { day: '2-digit', month: '2-digit', year: 'numeric', hour: '2-digit', minute: '2-digit' })}
                         </p>
 
                         <ApplicationReviewHistory count={application.prior_submission_count} flags={application.risk_flags ?? []} t={t} />

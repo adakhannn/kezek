@@ -9,6 +9,7 @@ import { Button } from '@/components/ui/Button';
 import { SectionHeader } from '@/components/ui/SectionHeader';
 import { SegmentedControl } from '@/components/ui/SegmentedControl';
 import type { AdminLaunchReport } from '@/lib/adminLaunchReportService';
+import { formatLocalizedDate } from '@/lib/kyDateFormat';
 
 type Period = '7' | '30';
 
@@ -22,18 +23,18 @@ const fill = (text: string, values: Record<string, string | number>) =>
 function dayLabel(date: string, locale: string) {
     const parsed = new Date(`${date}T12:00:00Z`);
     if (Number.isNaN(parsed.getTime())) return date;
-    return new Intl.DateTimeFormat(locale === 'en' ? 'en-GB' : locale === 'ky' ? 'ky-KG' : 'ru-RU', {
+    return formatLocalizedDate(parsed, locale, {
         day: 'numeric', month: 'short', timeZone: 'UTC',
-    }).format(parsed);
+    }, 'en-GB');
 }
 
 function dateLabel(iso: string | null, locale: string) {
     if (!iso) return '—';
     const parsed = new Date(iso);
     if (Number.isNaN(parsed.getTime())) return '—';
-    return new Intl.DateTimeFormat(locale === 'en' ? 'en-GB' : locale === 'ky' ? 'ky-KG' : 'ru-RU', {
+    return formatLocalizedDate(parsed, locale, {
         day: 'numeric', month: 'long', year: 'numeric', timeZone: 'Asia/Bishkek',
-    }).format(parsed);
+    }, 'en-GB');
 }
 
 export default function LaunchClient() {

@@ -14,7 +14,7 @@ import { EmptyState } from '@/components/ui/EmptyState';
 import { ASSISTANT_LIMITS } from '@/lib/assistant/assistantConfig';
 import { parseSseFrames } from '@/lib/assistant/assistantSse';
 import { BILLING_TIME_ZONE } from '@/lib/billing/billingFormat';
-import { financeIntlLocale } from '@/lib/finance/financeFormat';
+import { formatLocalizedDate } from '@/lib/kyDateFormat';
 
 /** drafts: the booking draft cards of an answer (v2); they stay on the page only, never in the history sent back. */
 type ChatMessage = { role: 'user' | 'assistant'; content: string; drafts?: DraftCardState[] };
@@ -108,7 +108,7 @@ export default function AssistantPageClient() {
     const formatDate = (iso: string | null) => {
         if (!iso) return '';
         try {
-            return new Intl.DateTimeFormat(financeIntlLocale(locale), { day: 'numeric', month: 'long', timeZone: BILLING_TIME_ZONE }).format(new Date(iso));
+            return formatLocalizedDate(new Date(iso), locale, { day: 'numeric', month: 'long', timeZone: BILLING_TIME_ZONE });
         } catch {
             return iso.slice(0, 10);
         }

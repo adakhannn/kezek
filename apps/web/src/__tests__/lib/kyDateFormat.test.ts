@@ -1,3 +1,6 @@
+import { readdirSync, readFileSync } from 'node:fs';
+import path from 'node:path';
+
 import { formatKyDate, formatLocalizedDate, KY_MONTHS, KY_WEEKDAYS } from '@/lib/kyDateFormat';
 
 // 2026-11-20 is a Friday; 14:05 in Bishkek (UTC+6).
@@ -69,4 +72,14 @@ describe('formatLocalizedDate', () => {
         expect(formatLocalizedDate(new Date('nope'), 'ru')).toBe('Invalid Date');
         expect(formatLocalizedDate(new Date('nope'), 'ky')).toBe('Invalid Date');
     });
+});
+
+/** Chrome has no Kyrgyz Intl data: a 'ky-KG' formatter shows Russian or «M01 1» there. */
+test('no page or service formats with the Intl locale ky-KG', () => {
+    const root = path.join(process.cwd(), 'src');
+    const offenders = (readdirSync(root, { recursive: true }) as string[])
+        .filter((file) => /\.tsx?$/.test(file) && !/__tests__|\.test\.tsx?$/.test(file))
+        .filter((file) => readFileSync(path.join(root, file), 'utf8').split('\n')
+            .some((line) => /['"]ky-KG['"]/.test(line) && !/^\s*(\/\/|\*|\/\*)/.test(line)));
+    expect(offenders).toEqual([]);
 });

@@ -11,8 +11,8 @@ import { buttonStyles } from '@/components/ui/buttonStyles';
 import type { DraftSummary } from '@/lib/assistant/assistantBookingEngine';
 import { parseSseFrames } from '@/lib/assistant/assistantSse';
 import { CLIENT_ASSISTANT_LIMITS } from '@/lib/assistant/clientAssistantConfig';
-import { financeIntlLocale } from '@/lib/finance/financeFormat';
 import { FUNNEL_SESSION_HEADER, getSessionId } from '@/lib/funnelEvents';
+import { formatLocalizedDate } from '@/lib/kyDateFormat';
 
 /**
  * «Записаться в чате» on the salon page (docs/assistant/ASSISTANT.md §v3). Shown only when the salon turned it on and has
@@ -49,8 +49,7 @@ export function formatClientDraft(summary: DraftSummary, locale: string, t: Tran
     const tz = summary.tz || 'Asia/Bishkek';
     let when = '';
     try {
-        const day = new Intl.DateTimeFormat(financeIntlLocale(locale as 'ru' | 'ky' | 'en'), { timeZone: tz, weekday: 'short', day: 'numeric', month: 'short' })
-            .format(new Date(summary.start_at));
+        const day = formatLocalizedDate(new Date(summary.start_at), locale, { timeZone: tz, weekday: 'short', day: 'numeric', month: 'short' });
         const time = (iso: string) => new Intl.DateTimeFormat('en-GB', { timeZone: tz, hour: '2-digit', minute: '2-digit', hourCycle: 'h23' }).format(new Date(iso));
         when = `${day}, ${time(summary.start_at)}–${time(summary.end_at)}`;
     } catch {

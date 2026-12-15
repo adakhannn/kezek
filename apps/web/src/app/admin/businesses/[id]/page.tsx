@@ -14,6 +14,7 @@ import { Card } from '@/components/ui/Card';
 import { StatusChip } from '@/components/ui/StatusChip';
 import { buttonStyles } from '@/components/ui/buttonStyles';
 import { readAdminBusinessDetail } from '@/lib/adminPanelReadService';
+import { formatLocalizedDate } from '@/lib/kyDateFormat';
 import { createSupabaseAdminClient, createSupabaseServerClient } from '@/lib/supabaseHelpers';
 
 export const dynamic = 'force-dynamic';
@@ -105,7 +106,6 @@ export default async function BusinessDetailPage({ params }: { params: Promise<R
         },
     ];
     const completedSetupItems = setupItems.filter((item) => item.complete).length;
-    const dateLocale = locale === 'ky' ? 'ky-KG' : locale === 'en' ? 'en-US' : 'ru-RU';
 
     return (
         <div className="space-y-6">
@@ -151,7 +151,7 @@ export default async function BusinessDetailPage({ params }: { params: Promise<R
                             <p className="type-caption text-[var(--text-muted)]">
                                 {t('admin.businessDetail.created', 'Создан')}{' '}
                                 {business.created_at
-                                    ? new Intl.DateTimeFormat(dateLocale, { dateStyle: 'long' }).format(new Date(business.created_at))
+                                    ? formatLocalizedDate(new Date(business.created_at), locale, { dateStyle: 'long' })
                                     : '—'}
                             </p>
                         </div>

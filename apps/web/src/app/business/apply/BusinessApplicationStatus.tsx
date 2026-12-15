@@ -15,6 +15,7 @@ import { Button } from '@/components/ui/Button';
 import { Card } from '@/components/ui/Card';
 import { SkeletonText } from '@/components/ui/Skeleton';
 import { buttonStyles } from '@/components/ui/buttonStyles';
+import { formatLocalizedDate } from '@/lib/kyDateFormat';
 
 /** GET /api/business-applications: the applicant's latest application (docs/api/BUSINESS_WORKFLOWS.md). */
 export type MyBusinessApplication = {
@@ -33,7 +34,6 @@ type LoadState =
     | { kind: 'error' }
     | { kind: 'loaded'; application: MyBusinessApplication | null };
 
-const DATE_LOCALES = { ru: 'ru-RU', ky: 'ky-KG', en: 'en-US' } as const;
 
 export async function fetchMyBusinessApplication(): Promise<MyBusinessApplication | null> {
     const response = await fetch('/api/business-applications', { cache: 'no-store' });
@@ -160,7 +160,7 @@ function ApplicationStatusCard({
     const categoryName = application.category
         ? categories.find((category) => category.slug === application.category)?.name ?? application.category
         : null;
-    const sentAt = new Date(application.created_at).toLocaleDateString(DATE_LOCALES[locale] ?? 'ru-RU', {
+    const sentAt = formatLocalizedDate(new Date(application.created_at), locale, {
         day: 'numeric',
         month: 'long',
         year: 'numeric',

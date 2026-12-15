@@ -8,6 +8,7 @@ import { DayBars, LoadHeatmap } from './ReportsCharts';
 import { useLanguage } from '@/app/_components/i18n/LanguageProvider';
 import { EmptyState } from '@/components/ui/EmptyState';
 import { financeIntlLocale, formatMoney } from '@/lib/finance/financeFormat';
+import { formatLocalizedDate } from '@/lib/kyDateFormat';
 import type { ReportSection, ReportsResponse } from '@/lib/reports/reportsTypes';
 
 type T = (key: string, fallback?: string) => string;
@@ -28,7 +29,7 @@ export function useReportFormat() {
         percent: (value: number | null | undefined) =>
             value == null ? '—' : new Intl.NumberFormat(intl, { style: 'percent', maximumFractionDigits: 1 }).format(value),
         day: (date: string) =>
-            new Intl.DateTimeFormat(intl, { day: 'numeric', month: 'short', timeZone: 'UTC' }).format(new Date(`${date}T00:00:00Z`)),
+            formatLocalizedDate(new Date(`${date}T00:00:00Z`), locale, { day: 'numeric', month: 'short', timeZone: 'UTC' }),
         fill: (template: string, values: Record<string, string | number>) =>
             Object.entries(values).reduce((text, [name, value]) => text.split(`{${name}}`).join(String(value)), template),
     };

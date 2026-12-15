@@ -11,6 +11,7 @@ import { StatusChip } from '@/components/ui/StatusChip';
 import { buttonStyles } from '@/components/ui/buttonStyles';
 import { checkCurrentUserIsSuperAdmin } from '@/lib/adminAccess';
 import { readAdminBusinessList } from '@/lib/adminPanelReadService';
+import { formatLocalizedDate } from '@/lib/kyDateFormat';
 import { logError } from '@/lib/log';
 import { createSupabaseAdminClient, createSupabaseServerClient } from '@/lib/supabaseHelpers';
 
@@ -155,14 +156,11 @@ export default async function Page() {
                                 </div>
 
                                 <div className="mb-4 text-xs text-gray-500 dark:text-gray-400">
-                                    {t('admin.businesses.created', 'Создан')}: {b.created_at === null ? '—' : new Date(b.created_at).toLocaleDateString(
-                                        locale === 'ky' ? 'ky-KG' : locale === 'en' ? 'en-US' : 'ru-RU',
-                                        {
+                                    {t('admin.businesses.created', 'Создан')}: {b.created_at === null ? '—' : formatLocalizedDate(new Date(b.created_at), locale, {
                                         year: 'numeric',
                                         month: 'long',
                                         day: 'numeric',
-                                        },
-                                    )}
+                                        })}
                                 </div>
 
                                 <div className="border-t border-gray-200 pt-4 dark:border-gray-700">

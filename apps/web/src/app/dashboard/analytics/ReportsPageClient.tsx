@@ -15,7 +15,7 @@ import { useDashboardBizId } from '@/app/dashboard/components/DashboardBizContex
 import { AlertBanner } from '@/components/ui/AlertBanner';
 import { Button } from '@/components/ui/Button';
 import { SegmentedControl } from '@/components/ui/SegmentedControl';
-import { financeIntlLocale } from '@/lib/finance/financeFormat';
+import { formatLocalizedDate } from '@/lib/kyDateFormat';
 
 const CONTROL = 'rounded-[var(--radius-control)] border border-[var(--border-subtle)] bg-[var(--surface-card)] px-3 py-2 text-sm text-[var(--text-primary)]';
 
@@ -106,9 +106,9 @@ export default function ReportsPageClient() {
                     {state.loadedAt ? (
                         <p className="type-caption text-[var(--text-muted)]" data-testid="reports-as-of">
                             {f.fill(f.t('reports.asOf'), {
-                                time: new Intl.DateTimeFormat(financeIntlLocale(f.locale), {
+                                time: formatLocalizedDate(new Date(state.loadedAt), f.locale, {
                                     day: 'numeric', month: 'short', hour: '2-digit', minute: '2-digit', timeZone: data.period.tz,
-                                }).format(state.loadedAt),
+                                }),
                             })}
                         </p>
                     ) : null}

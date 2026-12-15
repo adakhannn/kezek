@@ -9,6 +9,7 @@ import { Button } from '@/components/ui/Button';
 import { Dialog } from '@/components/ui/Dialog';
 import { formatMoney } from '@/lib/finance/financeFormat';
 import type { VisitPackageFinance, VisitPackageUse } from '@/lib/finance/visitPackageFinanceService';
+import { formatLocalizedDate } from '@/lib/kyDateFormat';
 
 type Translate = (key: string, fallback?: string) => string;
 type ApiAnswer<T> = { ok?: boolean; data?: T; message?: string };
@@ -98,7 +99,7 @@ export function FinancePackagesSection({ period, date, branchId, locale, t }: {
     };
 
     const payment = (method: string) => t(`finance.payment.${method}`, method);
-    const when = (iso: string) => new Date(iso).toLocaleDateString(locale === 'en' ? 'en-GB' : locale === 'ky' ? 'ky-KG' : 'ru-RU', { day: 'numeric', month: 'short' });
+    const when = (iso: string) => formatLocalizedDate(new Date(iso), locale, { day: 'numeric', month: 'short' }, 'en-GB');
     const empty = report && report.sales.count === 0 && (report.refunds?.count ?? 0) === 0 && report.uses.length === 0 && report.advanceRemaining === 0 && report.expiredUnused === 0;
 
     return (

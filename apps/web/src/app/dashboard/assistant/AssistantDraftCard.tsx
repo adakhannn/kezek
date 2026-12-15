@@ -6,7 +6,7 @@ import { useEffect, useRef, useState } from 'react';
 import { useLanguage } from '@/app/_components/i18n/LanguageProvider';
 import { Button } from '@/components/ui/Button';
 import type { DraftSummary } from '@/lib/assistant/assistantBookingEngine';
-import { financeIntlLocale } from '@/lib/finance/financeFormat';
+import { formatLocalizedDate } from '@/lib/kyDateFormat';
 
 /**
  * A booking draft of «Помощник» (docs/assistant/ASSISTANT.md §v2). The assistant only prepared it: the booking is
@@ -32,10 +32,9 @@ type Translate = (key: string, fallback?: string) => string;
 /** «Айгуль Б. · Стрижка · Азамат · чт, 18 дек., 14:00–15:00 · 800 сом» in the business time zone. */
 export function formatDraftSummary(summary: DraftSummary, locale: string, t: Translate): string {
     const tz = summary.tz || 'Asia/Bishkek';
-    const intl = financeIntlLocale(locale as 'ru' | 'ky' | 'en');
     let when = '';
     try {
-        const day = new Intl.DateTimeFormat(intl, { timeZone: tz, weekday: 'short', day: 'numeric', month: 'short' }).format(new Date(summary.start_at));
+        const day = formatLocalizedDate(new Date(summary.start_at), locale, { timeZone: tz, weekday: 'short', day: 'numeric', month: 'short' });
         const time = (iso: string) => new Intl.DateTimeFormat('en-GB', { timeZone: tz, hour: '2-digit', minute: '2-digit', hourCycle: 'h23' }).format(new Date(iso));
         when = `${day}, ${time(summary.start_at)}–${time(summary.end_at)}`;
     } catch {

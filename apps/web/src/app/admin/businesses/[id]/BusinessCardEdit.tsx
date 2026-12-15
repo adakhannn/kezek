@@ -14,6 +14,7 @@ import { SectionHeader } from '@/components/ui/SectionHeader';
 import { Select } from '@/components/ui/Select';
 import { AUDIENCE_OPTION_KEYS } from '@/lib/audienceLabels';
 import { slugifyBusinessName } from '@/lib/businessSlug';
+import { formatLocalizedDate } from '@/lib/kyDateFormat';
 
 type CategoryOption = {
     slug: string;
@@ -300,10 +301,7 @@ export function BusinessCardEdit({ bizId, initial, categoryOptions }: Props) {
                             label={t('admin.businessDetail.created', 'Создан')}
                             value={
                                 initial.created_at
-                                    ? new Intl.DateTimeFormat(
-                                          locale === 'ky' ? 'ky-KG' : locale === 'en' ? 'en-US' : 'ru-RU',
-                                          { dateStyle: 'long' },
-                                      ).format(new Date(initial.created_at))
+                                    ? formatLocalizedDate(new Date(initial.created_at), locale, { dateStyle: 'long' })
                                     : '—'
                             }
                         />

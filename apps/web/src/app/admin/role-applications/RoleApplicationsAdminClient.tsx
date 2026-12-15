@@ -9,6 +9,7 @@ import { Button } from '@/components/ui/Button';
 import { Card } from '@/components/ui/Card';
 import { EmptyState } from '@/components/ui/EmptyState';
 import { type BusinessRoleKey } from '@/lib/businessRoleApplicationService';
+import { formatLocalizedDate } from '@/lib/kyDateFormat';
 
 type BusinessRelation = { name: string | null; slug: string | null } | null;
 
@@ -183,9 +184,7 @@ export function RoleApplicationsAdminClient() {
                             <div><b>{t('admin.roleApplications.applicant')}:</b> {application.applicant_user_id}</div>
                             <div>
                                 <b>{t('admin.roleApplications.created')}:</b>{' '}
-                                {new Date(application.created_at).toLocaleString(
-                                    locale === 'ky' ? 'ky-KG' : locale === 'en' ? 'en-US' : 'ru-RU'
-                                )}
+                                {formatLocalizedDate(new Date(application.created_at), locale, { day: '2-digit', month: '2-digit', year: 'numeric', hour: '2-digit', minute: '2-digit' })}
                             </div>
                         </div>
 

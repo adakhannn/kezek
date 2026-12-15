@@ -5,10 +5,13 @@
 
 type Translate = (key: string, fallback: string) => string;
 
-/** The Intl locale of a UI language: en groups with a comma, ru/ky with a space and a decimal comma. */
+/**
+ * The Intl locale for NUMBERS in a UI language: en groups with a comma, ru/ky with a space and a decimal comma.
+ * Kyrgyz uses ru-RU on purpose: Chrome has no Kyrgyz data and would format in the browser's own language.
+ * Dates go through formatLocalizedDate (lib/kyDateFormat.ts).
+ */
 export function financeIntlLocale(locale: string | null | undefined): string {
     if (locale === 'en') return 'en-US';
-    if (locale === 'ky') return 'ky-KG';
     return 'ru-RU';
 }
 

@@ -8,7 +8,7 @@ import { AlertBanner } from '@/components/ui/AlertBanner';
 import { Card } from '@/components/ui/Card';
 import { BILLING_TIME_ZONE, planDisplayName } from '@/lib/billing/billingFormat';
 import { BILLING_PAGE_HREF } from '@/lib/billing/planUpgrade';
-import { financeIntlLocale } from '@/lib/finance/financeFormat';
+import { formatLocalizedDate } from '@/lib/kyDateFormat';
 
 /**
  * «Чат-запись для клиентов» (businesses.client_assistant_enabled, docs/assistant/ASSISTANT.md §v3): the owner turns the
@@ -91,7 +91,7 @@ export function ClientAssistantSettingsForm() {
     let resets = '';
     if (settings?.resets_at) {
         try {
-            resets = new Intl.DateTimeFormat(financeIntlLocale(locale as 'ru' | 'ky' | 'en'), { day: 'numeric', month: 'long', timeZone: BILLING_TIME_ZONE }).format(new Date(settings.resets_at));
+            resets = formatLocalizedDate(new Date(settings.resets_at), locale, { day: 'numeric', month: 'long', timeZone: BILLING_TIME_ZONE });
         } catch {
             resets = '';
         }
