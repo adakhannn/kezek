@@ -43,7 +43,7 @@ export const assistantKy: Record<keyof typeof assistantRu, string> = {
     'assistant.loading': 'Жүктөлүүдө…',
     'assistant.plan.start': 'Старт',
     'assistant.plan.studio': 'Студия',
-    'assistant.plan.salon': 'Салон',
+    'assistant.plan.salon': 'Команда',
     'assistant.plan.network': 'Тармак',
     'assistant.tool.find_clients': 'Кардарды издеп жатам…',
     'assistant.tool.list_services': 'Кызматтарды карап жатам…',

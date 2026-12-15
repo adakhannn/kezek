@@ -30,7 +30,7 @@ export const reportsEn: Record<keyof typeof reportsRu, string> = {
     'reports.locked.action': 'Plans',
     'reports.locked.filters': 'Branch and master filters are available on the «{plan}» plan.',
     'reports.plan.studio': 'Studio',
-    'reports.plan.salon': 'Salon',
+    'reports.plan.salon': 'Team',
     'reports.section.bookings': 'Bookings',
     'reports.section.money': 'Money',
     'reports.section.clients': 'Clients',

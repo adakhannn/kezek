@@ -10,7 +10,7 @@ export const billingKy: Record<keyof typeof billingRu, string> = {
 
     'billing.plan.start': 'Старт',
     'billing.plan.studio': 'Студия',
-    'billing.plan.salon': 'Салон',
+    'billing.plan.salon': 'Команда',
     'billing.plan.network': 'Тармак',
 
     'billing.feature.finance': 'Каржы жана айлык эсептөө',

@@ -68,7 +68,7 @@ export default function ManageVisitPackagesScreen() {
     const navigation = useNavigation<NativeStackNavigationProp<RootStackParamList>>();
     const { params } = useRoute<RouteProp<RootStackParamList, 'ManageVisitPackages'>>();
     const { t, locale } = useLanguage();
-    // Visit packages need the «Салон» plan: say so before the form, not after it.
+    // Visit packages need the «Команда» plan: say so before the form, not after it.
     const planGate = usePlanFeatureGate({ bizId: params.bizId, bizName: params.bizName, tz: params.tz ?? null });
     const { confirm } = useConfirm();
     const { showToast } = useToast();

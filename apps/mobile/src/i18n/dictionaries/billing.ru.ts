@@ -12,7 +12,7 @@ export const billingRu = {
 
     'billing.plan.start': 'Старт',
     'billing.plan.studio': 'Студия',
-    'billing.plan.salon': 'Салон',
+    'billing.plan.salon': 'Команда',
     'billing.plan.network': 'Сеть',
 
     'billing.feature.finance': 'Финансы и расчёт зарплаты',
@@ -62,7 +62,7 @@ export const billingRu = {
     'billing.renewal.cancelled': 'Продление отменено',
     'billing.renewal.resumed': 'Продление возобновлено',
 
-    'billing.downgrade.title': 'Перейти на «{plan}»?',
+    'billing.downgrade.title': 'Перейти на тариф «{plan}»?',
     'billing.downgrade.confirm': 'Новый тариф начнёт действовать со следующего периода ({date}). Текущий оплаченный период доработает без изменений.',
     'billing.downgrade.apply': 'Перейти',
     'billing.downgrade.done': 'Тариф сменится со следующего периода',
@@ -274,7 +274,7 @@ export const billingRu = {
     'billing.limit.staffTitle': 'Лимит мастеров',
     'billing.limit.featureTitle': 'Недоступно на тарифе',
     'billing.limit.staff': 'Лимит активных мастеров на тарифе «{plan}»: {limit}. Смените тариф или отключите мастера.',
-    'billing.limit.staffUpgrade': 'Лимит активных мастеров на тарифе «{plan}»: {limit}. Перейдите на «{next}» или отключите мастера.',
+    'billing.limit.staffUpgrade': 'Лимит активных мастеров на тарифе «{plan}»: {limit}. Перейдите на тариф «{next}» или отключите мастера.',
     'billing.limit.staffGeneric': 'Достигнут лимит активных мастеров тарифа. Смените тариф или отключите мастера.',
     'billing.limit.feature': 'Раздел «{feature}» доступен на тарифе «{plan}» и выше.',
     'billing.limit.featureGeneric': 'Раздел «{feature}» недоступен на вашем тарифе.',

@@ -16,7 +16,7 @@ const STAFF_LIMIT = planUpgradeFromPayload({ ok: false, error: 'plan_limit', det
 test('the inline notice explains the limit and links to the billing page', () => {
     const onClose = jest.fn();
     render(<PlanUpgradeNotice info={STAFF_LIMIT} onClose={onClose} />);
-    expect(screen.getByText('На тарифе «Старт» можно до 2 активных мастеров. Перейдите на «Студия» или отключите мастера.')).toBeTruthy();
+    expect(screen.getByText('На тарифе «Старт» можно до 2 активных мастеров. Перейдите на тариф «Студия» или отключите мастера.')).toBeTruthy();
     expect(screen.getByTestId('plan-upgrade-link').getAttribute('href')).toBe('/dashboard/billing');
     fireEvent.click(screen.getByLabelText(ru['common.close']));
     expect(onClose).toHaveBeenCalled();

@@ -12,13 +12,13 @@ describe('planUpgradeFromPayload', () => {
             details: { code: 'STAFF_LIMIT_REACHED', active: 5, limit: 5, plan: 'studio', upgrade_to: 'salon' },
         });
         expect(info).toEqual({ kind: 'staff_limit', active: 5, limit: 5, plan: 'studio', upgradeTo: 'salon' });
-        expect(planUpgradeMessage(info!, t)).toBe('На тарифе «Студия» можно до 5 активных мастеров. Перейдите на «Салон» или отключите мастера.');
+        expect(planUpgradeMessage(info!, t)).toBe('На тарифе «Студия» можно до 5 активных мастеров. Перейдите на тариф «Команда» или отключите мастера.');
     });
 
     test('reads the feature answer (403 plan_feature_required)', () => {
         const info = planUpgradeFromPayload({ ok: false, error: 'plan_feature_required', details: { feature: 'visit_packages', required_plan: 'salon', plan: 'studio' } });
         expect(info).toEqual({ kind: 'feature', feature: 'visit_packages', requiredPlan: 'salon', plan: 'studio' });
-        expect(planUpgradeMessage(info!, t)).toBe('«Пакеты визитов (продажа клиентам)» доступно на тарифе «Салон» и выше.');
+        expect(planUpgradeMessage(info!, t)).toBe('«Пакеты визитов (продажа клиентам)» доступно на тарифе «Команда» и выше.');
     });
 
     test('is null for any other answer', () => {

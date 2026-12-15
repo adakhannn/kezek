@@ -51,7 +51,7 @@ export default async function PricingPage() {
             assistant: t('pricing.facts.aiPrelaunchAssistant', 'Пока тарифы не запущены, ИИ-помощник отвечает на {assistant} в месяц; чат-запись для клиентов не входит.'),
             chat: t('pricing.facts.aiPrelaunchChat', 'Пока тарифы не запущены, чат-запись для клиентов принимает {chat} в месяц; ИИ-помощник не входит.'),
         }, catalog.ai.prelaunch)),
-        t('pricing.facts.trial', 'Новый бизнес получает {days} дней тарифа «Салон» бесплатно, без привязки карты.').replace('{days}', String(catalog.trialDays)),
+        t('pricing.facts.trial', 'Новый бизнес получает {days} дней тарифа «Команда» бесплатно, без привязки карты.').replace('{days}', String(catalog.trialDays)),
         ...aiFact({
             both: t('pricing.facts.aiTrial', 'В пробный период ИИ-помощник отвечает на {assistant} в месяц, а чат-запись для клиентов принимает {chat} в месяц.'),
             assistant: t('pricing.facts.aiTrialAssistant', 'В пробный период ИИ-помощник отвечает на {assistant} в месяц; чат-запись для клиентов не входит.'),
@@ -75,7 +75,7 @@ export default async function PricingPage() {
 
                 {catalog && !catalog.launched ? (
                     <p role="status" className="mx-auto max-w-3xl rounded-[var(--radius-card)] border border-[color:color-mix(in_srgb,var(--status-info)_30%,transparent)] bg-[var(--status-info-soft)] p-4 text-center text-sm text-[var(--status-info)]">
-                        {t('pricing.prelaunch', 'Сейчас Kezek бесплатен — ограничены только ИИ-функции, их лимиты ниже. Когда тарифы заработают, каждый уже подключённый бизнес получит {days} дней тарифа «Салон» бесплатно, и мы заранее предупредим.').replace('{days}', String(catalog.launchTrialDays))}
+                        {t('pricing.prelaunch', 'Сейчас Kezek бесплатен — ограничены только ИИ-функции, их лимиты ниже. Когда тарифы заработают, каждый уже подключённый бизнес получит {days} дней тарифа «Команда» бесплатно, и мы заранее предупредим.').replace('{days}', String(catalog.launchTrialDays))}
                     </p>
                 ) : null}
 

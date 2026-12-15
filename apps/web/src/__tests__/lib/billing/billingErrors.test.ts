@@ -10,7 +10,7 @@ describe('staffLimitFailure', () => {
             ok: false,
             status: 409,
             error: 'plan_limit',
-            message: 'На тарифе «Старт» можно до 2 активных мастеров. Перейдите на «Студию» или отключите мастера.',
+            message: 'На тарифе «Старт» можно до 2 активных мастеров. Перейдите на тариф «Студия» или отключите мастера.',
             details: { code: 'STAFF_LIMIT_REACHED', active: 2, limit: 2, plan: 'start', upgrade_to: 'studio' },
         });
     });
@@ -36,7 +36,7 @@ describe('staffLimitFailure', () => {
 
     test('the message is translated for ky and en', () => {
         const failure = staffLimitFailure('STAFF_LIMIT_REACHED:5:5:studio');
-        expect(translateServerMessage(failure!.message, 'en')).toBe('The Studio plan allows up to 5 active masters. Move to Salon or deactivate a master.');
+        expect(translateServerMessage(failure!.message, 'en')).toBe('The Studio plan allows up to 5 active masters. Move to Team or deactivate a master.');
         expect(translateServerMessage(failure!.message, 'ky')).toContain('«Студия»');
     });
 });

@@ -46,7 +46,7 @@ export const assistantEn: Record<keyof typeof assistantRu, string> = {
     'assistant.loading': 'Loading…',
     'assistant.plan.start': 'Start',
     'assistant.plan.studio': 'Studio',
-    'assistant.plan.salon': 'Salon',
+    'assistant.plan.salon': 'Team',
     'assistant.plan.network': 'Network',
     'assistant.tool.find_clients': 'Looking for the client…',
     'assistant.tool.list_services': 'Looking at the services…',

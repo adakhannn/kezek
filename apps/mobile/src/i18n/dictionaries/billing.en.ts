@@ -10,7 +10,7 @@ export const billingEn: Record<keyof typeof billingRu, string> = {
 
     'billing.plan.start': 'Start',
     'billing.plan.studio': 'Studio',
-    'billing.plan.salon': 'Salon',
+    'billing.plan.salon': 'Team',
     'billing.plan.network': 'Network',
 
     'billing.feature.finance': 'Finance and payroll',

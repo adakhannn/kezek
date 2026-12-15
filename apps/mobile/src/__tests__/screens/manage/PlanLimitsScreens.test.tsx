@@ -91,7 +91,7 @@ describe('staff list and the plan', () => {
         fireEvent.press(await screen.findByText('Восстановить', undefined, { timeout: 5000 }));
         await waitFor(() => expect(mockConfirm).toHaveBeenCalledWith(expect.objectContaining({
             title: 'Лимит мастеров',
-            message: 'Лимит активных мастеров на тарифе «Студия»: 5. Перейдите на «Салон» или отключите мастера.',
+            message: 'Лимит активных мастеров на тарифе «Студия»: 5. Перейдите на тариф «Команда» или отключите мастера.',
             confirmLabel: 'Открыть тариф',
         })));
         await waitFor(() => expect(mockNavigate).toHaveBeenCalledWith('ManageBilling', PARAMS));

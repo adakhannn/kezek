@@ -29,7 +29,7 @@ export const reportsRu = {
     'reports.locked.action': 'Тарифы',
     'reports.locked.filters': 'Фильтры по филиалу и мастеру доступны на тарифе «{plan}».',
     'reports.plan.studio': 'Студия',
-    'reports.plan.salon': 'Салон',
+    'reports.plan.salon': 'Команда',
     'reports.section.bookings': 'Записи',
     'reports.section.money': 'Деньги',
     'reports.section.clients': 'Клиенты',

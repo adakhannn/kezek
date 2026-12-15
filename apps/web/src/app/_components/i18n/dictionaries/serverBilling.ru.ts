@@ -3,12 +3,12 @@
 // Not part of the client bundle: only src/lib/serverMessages.ts and the billing services import it.
 export const serverBillingRu = {
     // Limits (staff trigger, plan features)
-    'server.billing.staffLimitStart': 'На тарифе «Старт» можно до {limit} активных мастеров. Перейдите на «Студию» или отключите мастера.',
-    'server.billing.staffLimitStudio': 'На тарифе «Студия» можно до {limit} активных мастеров. Перейдите на «Салон» или отключите мастера.',
-    'server.billing.staffLimitSalon': 'На тарифе «Салон» можно до {limit} активных мастеров. Перейдите на «Сеть» или отключите мастера.',
+    'server.billing.staffLimitStart': 'На тарифе «Старт» можно до {limit} активных мастеров. Перейдите на тариф «Студия» или отключите мастера.',
+    'server.billing.staffLimitStudio': 'На тарифе «Студия» можно до {limit} активных мастеров. Перейдите на тариф «Команда» или отключите мастера.',
+    'server.billing.staffLimitSalon': 'На тарифе «Команда» можно до {limit} активных мастеров. Перейдите на тариф «Сеть» или отключите мастера.',
     'server.billing.staffLimitOther': 'Достигнут лимит активных мастеров тарифа: {limit}. Смените тариф или отключите мастера.',
     'server.billing.featurePromotions': 'Создание акций доступно на тарифе «Студия» и выше.',
-    'server.billing.featureVisitPackages': 'Пакеты визитов доступны на тарифе «Салон» и выше.',
+    'server.billing.featureVisitPackages': 'Пакеты визитов доступны на тарифе «Команда» и выше.',
     'server.billing.featureFinance': 'Изменение финансов и расчёт зарплаты доступны на тарифе «Студия» и выше.',
 
     // Owner and manager commands

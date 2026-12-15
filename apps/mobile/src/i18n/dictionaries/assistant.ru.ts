@@ -44,7 +44,7 @@ export const assistantRu = {
     'assistant.loading': 'Загрузка…',
     'assistant.plan.start': 'Старт',
     'assistant.plan.studio': 'Студия',
-    'assistant.plan.salon': 'Салон',
+    'assistant.plan.salon': 'Команда',
     'assistant.plan.network': 'Сеть',
     'assistant.tool.find_clients': 'Ищу клиента…',
     'assistant.tool.list_services': 'Смотрю услуги…',

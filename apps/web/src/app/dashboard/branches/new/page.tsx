@@ -51,7 +51,7 @@ export default async function NewBranchPage() {
                     variant="warning"
                     title={t('branches.new.limit.title', 'Лимит филиалов достигнут')}
                     message={access?.launched
-                        ? t('billing.upgrade.branchLimit', 'На вашем тарифе можно до {limit} филиалов. Больше филиалов — на тарифах «Салон» и «Сеть».').replace('{limit}', String(branchLimit))
+                        ? t('billing.upgrade.branchLimit', 'На вашем тарифе можно до {limit} филиалов. Больше филиалов — на тарифах «Команда» и «Сеть».').replace('{limit}', String(branchLimit))
                         : t('branches.new.limit.description', 'Для бизнеса разрешено до {limit} филиалов. Обратитесь к суперадминистратору для увеличения лимита.').replace('{limit}', String(branchLimit))}
                     action={access?.launched ? (
                         <Link href={BILLING_PAGE_HREF} className={buttonStyles({ variant: 'primary', size: 'sm' })}>

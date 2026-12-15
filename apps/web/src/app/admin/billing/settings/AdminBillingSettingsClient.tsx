@@ -362,7 +362,7 @@ export function AdminBillingSettingsClient() {
             {settings.launched_at ? (
                 <AlertBanner variant="success" title={t('adminBilling.launch.launchedTitle', 'Тарифы запущены')} message={t('adminBilling.launch.launchedAt', 'Запущены {date}.').replace('{date}', formatBillingDate(settings.launched_at, locale, true))} />
             ) : (
-                <AdminDangerZone title={t('adminBilling.launch.title', 'Запустить тарифы')} description={t('adminBilling.launch.description', 'Необратимо. После запуска действуют лимиты и счета; каждый существующий бизнес получает пробный период «Салона».')}>
+                <AdminDangerZone title={t('adminBilling.launch.title', 'Запустить тарифы')} description={t('adminBilling.launch.description', 'Необратимо. После запуска действуют лимиты и счета; каждый существующий бизнес получает пробный период «Команды».')}>
                     {!sellerReady || !settings.offer_version ? (
                         <AlertBanner className="mb-3" variant="warning" compact message={t('adminBilling.launch.notReady', 'Перед запуском заполните реквизиты продавца и версию оферты, иначе владельцы не смогут получить счёт.')} />
                     ) : null}
@@ -387,7 +387,7 @@ export function AdminBillingSettingsClient() {
             >
                 <div className="space-y-3">
                     <ul className="type-body list-disc space-y-1.5 pl-5 text-[var(--text-secondary)]">
-                        <li>{t('adminBilling.launch.c1', 'Каждый существующий бизнес без подписки получит {days} дней тарифа «Салон» бесплатно.').replace('{days}', String(settings.launch_trial_days))}</li>
+                        <li>{t('adminBilling.launch.c1', 'Каждый существующий бизнес без подписки получит {days} дней тарифа «Команда» бесплатно.').replace('{days}', String(settings.launch_trial_days))}</li>
                         <li>{t('adminBilling.launch.c2', 'Начнут действовать лимиты: активные мастера, филиалы, WhatsApp-уведомления, платные разделы и квоты ИИ-помощника и чат-записи по тарифам.')}</li>
                         <li>{t('adminBilling.launch.c3', 'Новые бизнесы будут получать {days} дней пробного периода при одобрении.').replace('{days}', String(settings.trial_days))}</li>
                         <li>{t('adminBilling.launch.c4', 'Ежедневное задание начнёт выставлять счета на продление и отправлять напоминания владельцам.')}</li>

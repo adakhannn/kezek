@@ -123,7 +123,7 @@ test('locked sections show a card with the plan and a link to the tariffs; filte
     render(<ReportsPageClient />);
     const money = await screen.findByTestId('reports-locked-money');
     expect(money.textContent).toContain('Доступно на тарифе «Студия»');
-    expect(screen.getByTestId('reports-locked-load').textContent).toContain('«Салон»');
+    expect(screen.getByTestId('reports-locked-load').textContent).toContain('«Команда»');
     expect(within(money).getByRole('link', { name: reportsRu['reports.locked.action'] }).getAttribute('href')).toBe('/dashboard/billing');
     expect(screen.getByTestId('reports-locked-filters')).toBeTruthy();
     expect(screen.queryByLabelText(reportsRu['reports.branch'])).toBeNull();

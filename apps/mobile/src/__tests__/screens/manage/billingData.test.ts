@@ -166,7 +166,7 @@ describe('billing state and money', () => {
         const trial = (assistant: number, chat: number, status: Entitlements['status'] = 'trialing') => ({
             plans: [salon],
             entitlements: ent({
-                status, plan: { code: 'salon', name_ru: 'Салон', name_ky: 'Салон', name_en: 'Salon' },
+                status, plan: { code: 'salon', name_ru: 'Команда', name_ky: 'Команда', name_en: 'Team' },
                 limits: { active_staff: 12, branches: 3, whatsapp_monthly: 500, assistant_monthly: assistant, client_assistant_monthly: chat },
             }),
         });
@@ -205,12 +205,12 @@ describe('the owner\'s choice', () => {
         expect(planChoice(PLANS[1], active, PLANS)).toBe('current');
         expect(planChoice(PLANS[2], active, PLANS)).toBe('buy');
         expect(planChoice(PLANS[0], active, PLANS)).toBe('free');
-        const salon = ent({ plan: { code: 'salon', name_ru: 'Салон', name_ky: null, name_en: null } });
+        const salon = ent({ plan: { code: 'salon', name_ru: 'Команда', name_ky: null, name_en: null } });
         expect(planChoice(PLANS[1], salon, PLANS)).toBe('downgrade');
     });
 
     test('trial and free: every paid plan is bought; «Текущий» is Старт on free, none on trial', () => {
-        const trial = ent({ status: 'trialing', plan: { code: 'salon', name_ru: 'Салон', name_ky: null, name_en: null } });
+        const trial = ent({ status: 'trialing', plan: { code: 'salon', name_ru: 'Команда', name_ky: null, name_en: null } });
         expect(planChoice(PLANS[1], trial, PLANS)).toBe('buy');
         expect(PLANS.some((item) => isCurrentPlan(item, trial))).toBe(false);
         const free = ent({ status: 'free', plan: { code: 'start', name_ru: 'Старт', name_ky: null, name_en: null } });
@@ -279,7 +279,7 @@ describe('limits shown by the staff list and branches', () => {
     });
 
     test('the branch notice names the plan after launch', () => {
-        expect(branchPlanLimitText(limits, 3, tKy)).toBe('«Салон» тарифинде филиалдардын чеги: 3. Филиал кошуу үчүн тарифти алмаштырыңыз.');
+        expect(branchPlanLimitText(limits, 3, tKy)).toBe('«Команда» тарифинде филиалдардын чеги: 3. Филиал кошуу үчүн тарифти алмаштырыңыз.');
         expect(branchPlanLimitText({ ...limits, launched: false }, 3, tRu)).toBeNull();
     });
 });
@@ -291,15 +291,15 @@ describe('plan refusals of other screens', () => {
             details: { code: 'STAFF_LIMIT_REACHED', active: 5, limit: 5, plan: 'studio', upgrade_to: 'salon' },
         });
         expect(planRefusal(error)).toEqual({ kind: 'staff_limit', limit: 5, plan: 'studio', upgradeTo: 'salon' });
-        expect(planErrorMessage(error, tRu)).toBe('Лимит активных мастеров на тарифе «Студия»: 5. Перейдите на «Салон» или отключите мастера.');
+        expect(planErrorMessage(error, tRu)).toBe('Лимит активных мастеров на тарифе «Студия»: 5. Перейдите на тариф «Команда» или отключите мастера.');
         expect(planErrorMessage(apiError(409, { error: 'plan_limit', details: { code: 'STAFF_LIMIT_REACHED', limit: 0, plan: 'network', upgrade_to: null } }), tEn))
             .toBe('Active master limit on Network: 0. Change the plan or deactivate a master.');
     });
 
     test('403 plan_feature_required names the section and the cheapest plan with it', () => {
         const error = apiError(403, { error: 'plan_feature_required', details: { feature: 'visit_packages', required_plan: 'salon', plan: 'studio' } });
-        expect(planErrorMessage(error, tRu)).toBe('Раздел «Пакеты визитов» доступен на тарифе «Салон» и выше.');
-        expect(planErrorMessage(error, tKy)).toBe('«Визит пакеттери» бөлүмү «Салон» жана андан жогорку тарифтерде жеткиликтүү.');
+        expect(planErrorMessage(error, tRu)).toBe('Раздел «Пакеты визитов» доступен на тарифе «Команда» и выше.');
+        expect(planErrorMessage(error, tKy)).toBe('«Визит пакеттери» бөлүмү «Команда» жана андан жогорку тарифтерде жеткиликтүү.');
         expect(planErrorMessage(apiError(403, { error: 'plan_feature_required', details: {} }), tRu)).toBe('Это действие недоступно на вашем тарифе.');
     });
 

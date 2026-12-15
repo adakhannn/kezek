@@ -37,7 +37,7 @@ export function paymentMethodLabel(method: string, t: T): string {
     return method;
 }
 
-/** «Оплата по счёту № KZ-2026-000001 за тариф «Салон»» — the payment purpose the owner copies. */
+/** «Оплата по счёту № KZ-2026-000001 за тариф «Команда»» — the payment purpose the owner copies. */
 export function paymentPurpose(number: string, planName: string, t: T): string {
     return t('billing.invoice.purposeText', 'Оплата по счёту № {number}, тариф «{plan}»')
         .replace('{number}', number)

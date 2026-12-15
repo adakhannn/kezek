@@ -65,7 +65,7 @@ export function BillingPageClient({ initial }: { initial: BillingOverview }) {
                 <Card variant="elevated" padding="lg" data-testid="billing-prelaunch">
                     <SectionHeader
                         title={t('billing.prelaunch.title', 'Тарифы скоро')}
-                        description={t('billing.prelaunch.text', 'Сейчас всё бесплатно. Ограничены только ИИ-функции — их лимиты ниже. Когда тарифы заработают, каждый бизнес получит 90 дней тарифа «Салон» бесплатно, а мы заранее предупредим.')}
+                        description={t('billing.prelaunch.text', 'Сейчас всё бесплатно. Ограничены только ИИ-функции — их лимиты ниже. Когда тарифы заработают, каждый бизнес получит 90 дней тарифа «Команда» бесплатно, а мы заранее предупредим.')}
                     />
                     <PrelaunchAiUsage overview={overview} />
                     <div className="mt-5 flex justify-end"><CycleToggle cycle={cycle} onChange={setCycle} /></div>

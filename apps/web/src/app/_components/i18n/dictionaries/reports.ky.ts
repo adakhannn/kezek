@@ -30,7 +30,7 @@ export const reportsKy: Record<keyof typeof reportsRu, string> = {
     'reports.locked.action': 'Тарифтер',
     'reports.locked.filters': 'Филиал жана чебер боюнча чыпкалар «{plan}» тарифинде жеткиликтүү.',
     'reports.plan.studio': 'Студия',
-    'reports.plan.salon': 'Салон',
+    'reports.plan.salon': 'Команда',
     'reports.section.bookings': 'Жазылуулар',
     'reports.section.money': 'Акча',
     'reports.section.clients': 'Кардарлар',

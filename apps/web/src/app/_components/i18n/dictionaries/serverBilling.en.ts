@@ -1,11 +1,11 @@
 // Server messages of tariffs in English (see serverBilling.ru.ts).
 export const serverBillingEn = {
     'server.billing.staffLimitStart': 'The Start plan allows up to {limit} active masters. Move to Studio or deactivate a master.',
-    'server.billing.staffLimitStudio': 'The Studio plan allows up to {limit} active masters. Move to Salon or deactivate a master.',
-    'server.billing.staffLimitSalon': 'The Salon plan allows up to {limit} active masters. Move to Network or deactivate a master.',
+    'server.billing.staffLimitStudio': 'The Studio plan allows up to {limit} active masters. Move to Team or deactivate a master.',
+    'server.billing.staffLimitSalon': 'The Team plan allows up to {limit} active masters. Move to Network or deactivate a master.',
     'server.billing.staffLimitOther': 'The plan limit of active masters is reached: {limit}. Change the plan or deactivate a master.',
     'server.billing.featurePromotions': 'Creating promotions is available on the Studio plan and higher.',
-    'server.billing.featureVisitPackages': 'Visit packages are available on the Salon plan and higher.',
+    'server.billing.featureVisitPackages': 'Visit packages are available on the Team plan and higher.',
     'server.billing.featureFinance': 'Editing finances and payroll is available on the Studio plan and higher.',
 
     'server.billing.onlyOwner': 'Only the business owner manages the plan and payments.',
