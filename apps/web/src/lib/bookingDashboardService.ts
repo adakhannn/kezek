@@ -1,7 +1,7 @@
 import {
-    cancelBookingUseCase,
     confirmBookingUseCase,
     type BookingCommandsPort,
+    type CancelReason,
 } from '@core-domain/booking';
 
 import { postInternalBooking } from '@/lib/internalBookingClient';
@@ -34,17 +34,8 @@ function createDashboardBookingCommands(): BookingCommandsPort {
             }
         },
 
-        async cancelBooking(bookingId: string) {
-            const { error } = await supabase.rpc('cancel_booking', {
-                p_booking_id: bookingId,
-            });
-            if (error) {
-                logError('BookingDashboardService', 'cancel_booking error', {
-                    bookingId,
-                    error,
-                });
-                throw error;
-            }
+        async cancelBooking() {
+            throw new Error('cancelBooking goes through POST /api/bookings/[id]/cancel');
         },
     };
 }
@@ -58,13 +49,19 @@ export async function confirmBooking(bookingId: string): Promise<void> {
     );
 }
 
-export async function cancelBooking(bookingId: string): Promise<void> {
-    await cancelBookingUseCase(
-        {
-            commands: createDashboardBookingCommands(),
-        },
-        bookingId,
-    );
+/**
+ * Cancels a client's booking with the reason the client will see (docs/BOOKING_CANCELLATION.md). The server records who
+ * did it and queues the messages. A refusal comes with its text in the language of the page.
+ */
+export async function cancelBooking(bookingId: string, reason: CancelReason): Promise<{ ok: true } | { ok: false; message: string | null }> {
+    const response = await fetch(`/api/bookings/${encodeURIComponent(bookingId)}/cancel`, {
+        method: 'POST',
+        headers: { 'content-type': 'application/json' },
+        body: JSON.stringify(reason),
+    });
+    const payload = await response.json().catch(() => null) as { ok?: boolean; message?: unknown } | null;
+    if (response.ok && payload?.ok) return { ok: true };
+    return { ok: false, message: typeof payload?.message === 'string' ? payload.message : null };
 }
 
 export type CreateInternalBookingParams = {

@@ -8,6 +8,8 @@ export const serverBookingRu = {
     'server.booking.cancelNotCancellable': 'Запись в этом статусе нельзя отменить',
     'server.booking.cancelBookingChanged': 'Запись изменилась. Обновите её перед повторной отменой.',
     'server.booking.cancelAlreadyStarted': 'Запись уже началась. Отменить её теперь может только организация.',
+    'server.booking.cancelReasonRequired': 'Укажите причину отмены: её увидит клиент. Обновите страницу, если не видите список причин.',
+    'server.booking.cancelReasonInvalid': 'Выберите причину отмены. Для причины «Другое» напишите от 5 до 200 символов.',
     'server.booking.rescheduleForbidden': 'Перенести запись может только её клиент',
     'server.booking.rescheduleAlreadyStarted': 'Запись уже началась. Перенести её может только организация.',
     'server.booking.rescheduleNotConfirmed': 'Перенести можно только подтверждённую запись',

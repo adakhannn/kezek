@@ -171,6 +171,7 @@ export default function ReceptionQueueView({
                 ) : null}
             </Section>
             {body}
+            {actions.sheet}
             <AddToQueueSheet
                 visible={adding}
                 onClose={() => setAdding(false)}

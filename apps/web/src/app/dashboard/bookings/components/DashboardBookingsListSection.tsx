@@ -18,7 +18,7 @@ export function DashboardBookingsListSection({
     bizId: string;
     branches: BranchRow[];
     timezone: string;
-    notify: (kind: 'confirm' | 'cancel', id: string) => Promise<void>;
+    notify: (kind: 'confirm', id: string) => Promise<void>;
 }) {
     const { t, locale } = useLanguage();
     const toast = useToast();

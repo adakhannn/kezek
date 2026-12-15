@@ -67,6 +67,8 @@ try {
  assert.equal(await sql(`select count(*) from booking_notification_outbox where booking_id='${ids.booking}' and event_type='cancel'`),'1','only the first successful cancellation enqueued');
  // The walk-in queue (20261213090100) changed only which sources the trigger skips; this chain has no queue.
  await installLiveFunction(sql, 'public.booking_notification_enqueue_trigger()');
+ // 20261231160000: the booking history names who marked the visit; 20261226090600 above put the earlier body back.
+ await installLiveFunction(sql, 'public.mark_booking_attendance_command(uuid,uuid,uuid,boolean)');
  await assertLiveFunctions(sql, { suite: 'test-booking-finance-boundary-isolated.mjs' });
  console.log('PASS actual cancellation vs Save/Close: real concurrent row-lock waits; cancel-first save rollback; save/close-first cancellation conflict; ledger/package/status/outbox invariants preserved on the live finance chain. Synthetic records only.');
 } finally {

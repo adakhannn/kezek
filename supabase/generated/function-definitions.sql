@@ -348,6 +348,43 @@ AS $function$
 $function$
 ;
 
+-- signature: private.booking_actor_name(uuid,uuid)
+CREATE OR REPLACE FUNCTION private.booking_actor_name(p_actor uuid, p_biz uuid)
+ RETURNS text
+ LANGUAGE sql
+ STABLE SECURITY DEFINER
+ SET search_path TO 'pg_catalog', 'public'
+AS $function$
+    select coalesce(
+        (select nullif(btrim(s.full_name), '') from public.staff s where s.biz_id = p_biz and s.user_id = p_actor
+          order by s.is_active desc, s.id limit 1),
+        (select nullif(btrim(p.full_name), '') from public.profiles p where p.id = p_actor));
+$function$
+;
+
+-- signature: private.booking_actor_role(uuid,uuid,uuid,uuid)
+CREATE OR REPLACE FUNCTION private.booking_actor_role(p_actor uuid, p_biz uuid, p_branch uuid, p_client uuid)
+ RETURNS text
+ LANGUAGE sql
+ STABLE SECURITY DEFINER
+ SET search_path TO 'pg_catalog', 'public'
+AS $function$
+    select case
+        when p_actor is null then 'system'
+        when p_actor = p_client then 'client'
+        when exists (select 1 from public.businesses b where b.id = p_biz and b.owner_id = p_actor) then 'owner'
+        else coalesce(
+            (select r.key from public.user_roles u join public.roles r on r.id = u.role_id
+              where u.user_id = p_actor and u.biz_id = p_biz and r.key in ('owner', 'admin', 'manager')
+              order by case r.key when 'owner' then 1 when 'admin' then 2 else 3 end limit 1),
+            case when exists (select 1 from public.branch_admins a where a.branch_id = p_branch and a.user_id = p_actor) then 'branch_admin'
+                 when exists (select 1 from public.staff s where s.biz_id = p_biz and s.user_id = p_actor) then 'master'
+                 when public.finance_is_platform_admin(p_actor) then 'platform' end,
+            'system')
+        end;
+$function$
+;
+
 -- signature: private.booking_benefit_discount(uuid)
 CREATE OR REPLACE FUNCTION private.booking_benefit_discount(p_booking_id uuid)
  RETURNS numeric
@@ -435,6 +472,91 @@ end;
 $function$
 ;
 
+-- signature: private.booking_events_forget()
+CREATE OR REPLACE FUNCTION private.booking_events_forget()
+ RETURNS trigger
+ LANGUAGE plpgsql
+ SECURITY DEFINER
+ SET search_path TO 'pg_catalog', 'public'
+AS $function$
+begin
+    update public.booking_events set reason_text = null where booking_id = new.id and reason_text is not null;
+    return new;
+end;
+$function$
+;
+
+-- signature: private.booking_events_record()
+CREATE OR REPLACE FUNCTION private.booking_events_record()
+ RETURNS trigger
+ LANGUAGE plpgsql
+ SECURITY DEFINER
+ SET search_path TO 'pg_catalog', 'public'
+AS $function$
+declare
+    v_stack text;
+    v_kind text;
+    v_via text;
+    v_actor uuid;
+    v_role text := 'system';
+    v_reason jsonb;
+begin
+    get diagnostics v_stack = pg_context;
+    if new.status is distinct from old.status then
+        v_kind := case new.status::text
+            when 'cancelled' then 'cancelled' when 'no_show' then 'no_show' when 'paid' then 'attended'
+            when 'confirmed' then case when old.status::text in ('cancelled', 'no_show', 'paid') then 'restored' else 'confirmed' end end;
+        -- A client's new booking is a hold confirmed in the same command: it was made, nothing happened to it yet.
+        if v_kind = 'confirmed' and v_stack ~ '\mcreate_confirmed_booking\(' then return new; end if;
+    elsif new.start_at is distinct from old.start_at and new.source is distinct from 'walk_in' then
+        v_kind := 'moved';
+    elsif new.staff_id is distinct from old.staff_id then
+        v_kind := 'staff_changed';
+    end if;
+    if v_kind is null then return new; end if;
+
+    if v_stack ~ '\m(release_expired_overlapping_holds|purge_expired_holds)\(' then
+        v_via := 'job';
+    elsif v_stack ~ '\m(walk_in_expire_due|walk_in_close_staff_day)\(' then
+        v_via := 'queue';
+    elsif v_stack ~ '\mprocess_whatsapp_inbox\(' then
+        -- The person who writes from the booking's own number; a guest has no account.
+        v_via := 'whatsapp';
+        v_actor := new.client_id;
+        v_role := 'client';
+    elsif v_stack ~ '\mreschedule_booking_request\(' then
+        v_via := 'client';
+        v_actor := new.client_id;
+        v_role := 'client';
+    else
+        v_actor := coalesce(nullif(current_setting('kezek.booking_actor', true), '')::uuid, auth.uid());
+        if v_stack ~ '\mwalk_in_command\(' then v_via := 'queue';
+        elsif v_stack ~ '\m(save|close)_staff_shift_command' then v_via := 'shift'; end if;
+        -- A client acts as one only for themselves: a manager working in the cabinet or the queue keeps their role.
+        v_role := private.booking_actor_role(v_actor, new.biz_id, new.branch_id,
+            case when v_stack ~ '\m(cancel_booking_by_business|mark_booking_attendance_command|(save|close)_staff_shift_command)' then null else new.client_id end);
+        v_via := coalesce(v_via, case v_role when 'client' then 'client' when 'system' then 'job' else 'cabinet' end);
+    end if;
+
+    if v_kind = 'cancelled' then
+        v_reason := nullif(current_setting('kezek.booking_reason', true), '')::jsonb;
+        if v_reason ->> 'booking_id' is distinct from new.id::text then v_reason := null; end if;
+    end if;
+
+    insert into public.booking_events (biz_id, booking_id, kind, actor_id, actor_role, via, reason_code, reason_text,
+        old_status, new_status, old_start_at, new_start_at, old_staff_id, new_staff_id, notification_revision)
+    values (new.biz_id, new.id, v_kind, (select u.id from auth.users u where u.id = v_actor), v_role, v_via,
+        v_reason ->> 'code', v_reason ->> 'text', old.status::text, new.status::text,
+        case when new.start_at is distinct from old.start_at then old.start_at end,
+        case when new.start_at is distinct from old.start_at then new.start_at end,
+        case when new.staff_id is distinct from old.staff_id then old.staff_id end,
+        case when new.staff_id is distinct from old.staff_id then new.staff_id end,
+        new.notification_revision);
+    return new;
+end;
+$function$
+;
+
 -- signature: private.booking_line_benefit(uuid)
 CREATE OR REPLACE FUNCTION private.booking_line_benefit(p_booking_id uuid)
  RETURNS jsonb
@@ -457,6 +579,26 @@ AS $function$
                    coalesce((b.subscription_applied ->> 'final_amount')::numeric, 0))
         else 0 end as package_amount) x
     where b.id = p_booking_id;
+$function$
+;
+
+-- signature: private.booking_reason_setting(uuid,text,text)
+CREATE OR REPLACE FUNCTION private.booking_reason_setting(p_booking uuid, p_code text, p_text text)
+ RETURNS text
+ LANGUAGE plpgsql
+ IMMUTABLE
+ SET search_path TO 'pg_catalog'
+AS $function$
+declare
+    v_text text := btrim(regexp_replace(coalesce(p_text, ''), '\s+', ' ', 'g'));
+begin
+    if p_code is null then return ''; end if;
+    if p_code not in ('master_unavailable', 'client_asked', 'business_closed', 'mistake', 'other')
+        or (p_code = 'other' and length(v_text) not between 5 and 200) then
+        raise exception using errcode = '22023', message = 'BOOKING_REASON_INVALID';
+    end if;
+    return jsonb_build_object('booking_id', p_booking, 'code', p_code, 'text', case when p_code = 'other' then v_text end)::text;
+end;
 $function$
 ;
 
@@ -5585,6 +5727,11 @@ begin
     where start_at < timezone('utc'::text, now()) - (p_older_than_days || ' days')::interval
       and (client_name is not null or client_phone is not null or client_email is not null);
     get diagnostics v_updated_count = row_count;
+    -- Typed cancellation reasons of the same age, bookings of accounts without a typed name included (20261231160000).
+    update public.booking_events e set reason_text = null
+      from public.bookings b
+     where b.id = e.booking_id and e.reason_text is not null
+       and b.start_at < timezone('utc'::text, now()) - (p_older_than_days || ' days')::interval;
     -- Client card notes (20261228100000): a guest card whose phone is on no guest booking of its business any more.
     perform private.client_card_forget_lapsed_guests();
     return v_updated_count;
@@ -6657,6 +6804,55 @@ begin
         'renewal_invoices', v_invoices,
         'renewal_failures', v_failures,
         'notifications', private.billing_claim_notifications());
+end;
+$function$
+;
+
+-- signature: public.booking_cancellation(uuid)
+CREATE OR REPLACE FUNCTION public.booking_cancellation(p_booking_id uuid)
+ RETURNS jsonb
+ LANGUAGE sql
+ STABLE SECURITY DEFINER
+ SET search_path TO 'pg_catalog', 'public'
+AS $function$
+    select jsonb_build_object('actor_role', e.actor_role, 'actor_id', e.actor_id,
+               'actor_name', private.booking_actor_name(e.actor_id, e.biz_id), 'via', e.via,
+               'reason_code', e.reason_code, 'reason_text', e.reason_text, 'at', e.created_at, 'biz_slug', z.slug)
+      from public.bookings b
+      join public.booking_events e on e.booking_id = b.id and e.kind = 'cancelled'
+      join public.businesses z on z.id = b.biz_id
+     where b.id = p_booking_id and b.status = 'cancelled'
+     order by e.created_at desc limit 1;
+$function$
+;
+
+-- signature: public.booking_history(uuid,uuid)
+CREATE OR REPLACE FUNCTION public.booking_history(p_booking_id uuid, p_actor_id uuid)
+ RETURNS jsonb
+ LANGUAGE plpgsql
+ STABLE SECURITY DEFINER
+ SET search_path TO 'pg_catalog', 'public'
+AS $function$
+declare
+    v_booking public.bookings;
+begin
+    select * into v_booking from public.bookings where id = p_booking_id;
+    if not found then raise exception using errcode = 'P0002', message = 'BOOKING_NOT_FOUND'; end if;
+    if p_actor_id is null or not (public.finance_can_manage_business(p_actor_id, v_booking.biz_id)
+        or exists (select 1 from public.branch_admins a where a.branch_id = v_booking.branch_id and a.user_id = p_actor_id)
+        or exists (select 1 from public.staff s where s.id = v_booking.staff_id and s.biz_id = v_booking.biz_id
+                     and s.user_id = p_actor_id and s.is_active)) then
+        raise exception using errcode = '42501', message = 'BOOKING_FORBIDDEN';
+    end if;
+    return jsonb_build_object('created_at', v_booking.created_at, 'created_via', v_booking.created_via,
+        'events', coalesce((
+            select jsonb_agg(jsonb_build_object('id', e.id, 'kind', e.kind, 'at', e.created_at,
+                       'actor_role', e.actor_role, 'actor_name', case when e.actor_role <> 'client' then private.booking_actor_name(e.actor_id, e.biz_id) end,
+                       'via', e.via, 'reason_code', e.reason_code, 'reason_text', e.reason_text,
+                       'old_start_at', e.old_start_at, 'new_start_at', e.new_start_at,
+                       'old_staff_name', (select s.full_name from public.staff s where s.id = e.old_staff_id),
+                       'new_staff_name', (select s.full_name from public.staff s where s.id = e.new_staff_id)) order by e.created_at, e.id)
+              from (select * from public.booking_events x where x.booking_id = p_booking_id order by x.created_at desc, x.id limit 100) e), '[]'::jsonb));
 end;
 $function$
 ;
@@ -9112,6 +9308,42 @@ begin
          where u.client_id = p_client_id and u.biz_id = v_promotion.biz_id
            and u.promotion_type = 'first_visit_discount'
            and u.booking_id is distinct from p_booking_id);
+end;
+$function$
+;
+
+-- signature: public.cancel_booking_by_business(uuid,uuid,uuid,text,text)
+CREATE OR REPLACE FUNCTION public.cancel_booking_by_business(p_booking_id uuid, p_biz_id uuid, p_actor_id uuid, p_reason_code text DEFAULT NULL::text, p_reason_text text DEFAULT NULL::text)
+ RETURNS jsonb
+ LANGUAGE plpgsql
+ SECURITY DEFINER
+ SET search_path TO 'pg_catalog', 'public'
+ SET lock_timeout TO '5s'
+AS $function$
+declare
+    v_booking public.bookings;
+    v_reason text;
+begin
+    if coalesce(nullif(current_setting('role', true), 'none'), session_user) not in ('service_role', 'postgres', 'supabase_admin') then
+        raise exception using errcode = '42501', message = 'BOOKING_FORBIDDEN';
+    end if;
+    select * into v_booking from public.bookings where id = p_booking_id and biz_id = p_biz_id;
+    if not found then raise exception using errcode = 'P0002', message = 'BOOKING_NOT_FOUND'; end if;
+    if p_actor_id is null or not (public.finance_can_manage_business(p_actor_id, p_biz_id)
+        or exists (select 1 from public.branch_admins a where a.branch_id = v_booking.branch_id and a.user_id = p_actor_id)) then
+        raise exception using errcode = '42501', message = 'BOOKING_FORBIDDEN';
+    end if;
+    v_reason := private.booking_reason_setting(p_booking_id, p_reason_code, p_reason_text);
+
+    -- Locks staff, then the booking: the answer about a repeat is read under them.
+    v_booking := public._assert_booking_transition_access(p_booking_id);
+    if v_booking.status = 'cancelled' then return jsonb_build_object('ok', true, 'already_cancelled', true); end if;
+    perform set_config('kezek.booking_actor', p_actor_id::text, true);
+    perform set_config('kezek.booking_reason', v_reason, true);
+    perform public.cancel_booking(p_booking_id);
+    perform set_config('kezek.booking_reason', '', true);
+    perform set_config('kezek.booking_actor', '', true);
+    return jsonb_build_object('ok', true, 'already_cancelled', false);
 end;
 $function$
 ;
@@ -15412,6 +15644,8 @@ begin
         if v_booking.start_at is null or v_booking.start_at>=statement_timestamp() then
             raise exception using errcode='22023',message='BOOKING_NOT_IN_PAST';
         end if;
+        -- The booking history names who marked the visit (20261231160000).
+        perform set_config('kezek.booking_actor',p_actor_id::text,true);
         if v_target='paid' then
             perform public.update_booking_status_with_promotion(p_booking_id,v_target);
         else
@@ -17870,7 +18104,7 @@ begin
   if not found then raise exception using errcode = 'P0002', message = 'BOOKING_NOT_FOUND'; end if;
   if row(v_locked.client_id, v_locked.biz_id, v_locked.branch_id, v_locked.staff_id)
     is distinct from row(v_booking.client_id, v_booking.biz_id, v_booking.branch_id, v_booking.staff_id) then
-    raise exception using errcode = 'PT409', message = 'BOOKING_CHANGED';
+    raise exception using errcode = '40001', message = 'BOOKING_CHANGED';
   end if;
   -- A place in the walk-in queue is left, not moved: leave the queue and book a time instead.
   if v_locked.source = 'walk_in' then
@@ -21407,6 +21641,28 @@ begin
         v_count := v_count + 1;
     end loop;
     return v_count;
+end;
+$function$
+;
+
+-- signature: public.walk_in_command_recorded(uuid,text,uuid,text,text,text)
+CREATE OR REPLACE FUNCTION public.walk_in_command_recorded(p_entry_id uuid, p_action text, p_actor uuid, p_as text, p_reason_code text DEFAULT NULL::text, p_reason_text text DEFAULT NULL::text)
+ RETURNS jsonb
+ LANGUAGE plpgsql
+ SECURITY DEFINER
+ SET search_path TO 'pg_catalog', 'public'
+ SET lock_timeout TO '5s'
+AS $function$
+declare
+    v_result jsonb;
+begin
+    perform set_config('kezek.booking_actor', coalesce(p_actor::text, ''), true);
+    perform set_config('kezek.booking_reason', case when p_action = 'remove' and p_as = 'reception' then private.booking_reason_setting(
+        (select e.booking_id from public.walk_in_queue_entries e where e.id = p_entry_id), p_reason_code, p_reason_text) else '' end, true);
+    v_result := public.walk_in_command(p_entry_id, p_action, p_actor, p_as);
+    perform set_config('kezek.booking_reason', '', true);
+    perform set_config('kezek.booking_actor', '', true);
+    return v_result;
 end;
 $function$
 ;

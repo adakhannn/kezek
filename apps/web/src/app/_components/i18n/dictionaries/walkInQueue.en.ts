@@ -36,7 +36,7 @@ export const walkInQueueEn = {
     'queue.action.done': 'Done',
     'queue.action.skip': 'Did not come',
     'queue.action.remove': 'Remove',
-    'queue.action.removeConfirm': 'Remove the client from the queue? Their booking will be cancelled.',
+    'queue.action.removeConfirm': 'Why are you removing the client from the queue? Their booking will be cancelled.',
     'queue.action.failed': 'The action failed. Please try again.',
     'queue.conflict': 'There is a booking of {client} at this time ({time}). Mark it «No-show» to free the time, or take the queue client without moving the booking.',
     'queue.conflictUnnamed': 'a client',

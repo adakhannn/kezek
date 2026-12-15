@@ -13,7 +13,7 @@
 | `cleanup_old_api_metrics` / API metrics | 90 дней | Удаляет старые строки со status_code < 400; ошибки этим job не удаляются |
 | `cleanup_old_finance_logs` / финансовые логи | 365 дней | Удаляет старые строки с log_level != error; error этим job не удаляется |
 | `cleanup_old_funnel_events` / события воронки | 400 дней | Удаляет старые строки |
-| `anonymize_old_bookings_pii` / bookings | 2555 дней от start_at | Заменяет непустое client_name на Anonymized, обнуляет client_phone/client_email; остальные данные остаются |
+| `anonymize_old_bookings_pii` / bookings | 2555 дней от start_at | Заменяет непустое client_name на Anonymized, обнуляет client_phone/client_email; стирает набранный текст причины отмены в `booking_events` ([20261231160000](supabase/migrations/20261231160000_booking_events.sql)); остальные данные остаются |
 | `anonymize_inactive_profiles_pii` / profiles | 1095 дней | Проверяет возраст аккаунта, последний sign-in и брони; исключает staff, владельцев бизнеса, пользователей с business/global ролями |
 | `cleanup_expired_telegram_mobile_auth_attempts` | 1440 минут после expires_at | Удаляет давно истёкшие попытки |
 | `finalize_due_account_deletions` | batch_limit = 50 | Завершает due pending заявки с повторной проверкой блокеров; может удалять Auth/profile/reviews и обезличивать связанные bookings |
@@ -28,6 +28,7 @@
 
 ## Границы текущей политики
 
+- История записи (`booking_events`) живёт столько же, сколько запись. Набранный текст причины стирается раньше, как только с записи снимают клиента: удаление аккаунта, удаление данных гостя, обезличивание выше. Автор события (`actor_id`) обнуляется при удалении его аккаунта; роль, код причины и время остаются.
 - Для `staff_shifts`/`staff_shift_items` этот cron не задаёт срок удаления и не анонимизирует клиентские поля. Прежняя строка «хранение семь лет» не означала реализованную очистку.
 - Error metrics/logs не имеют конечного срока в перечисленных cleanup функциях. Это открытый вопрос политики и объёма хранения.
 - Очистка перечисленных таблиц не доказывает очистку всех копий PII: audit before/after, metadata, Auth, Storage, сторонние уведомления и backups требуют самостоятельного охвата.

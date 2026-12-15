@@ -226,6 +226,13 @@ export default async function BusinessDetailPage({ params }: { params: Promise<R
                 />
             </section>
 
+            {detail.cancellations ? (
+                <p className="text-sm text-[var(--text-secondary)]" data-testid="admin-salon-cancellations">
+                    {t('admin.businessDetail.cancellations', 'Салон отменил записей за 30 дней: {total}. Без причины: {notStated}.')
+                        .replace('{total}', String(detail.cancellations.total)).replace('{notStated}', String(detail.cancellations.notStated))}
+                </p>
+            ) : null}
+
             <Card variant="outlined" padding="lg">
                 <div className="grid gap-5 lg:grid-cols-[minmax(0,0.65fr)_minmax(0,1.35fr)] lg:items-center">
                     <div>

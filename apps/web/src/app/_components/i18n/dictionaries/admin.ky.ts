@@ -8,6 +8,7 @@ export const adminKy = {
     'admin.businessDetail.stats.staff': 'Кызматкерлер',
     'admin.businessDetail.stats.services': 'Кызматтар',
     'admin.businessDetail.stats.bookings': 'Жазылуулар',
+    'admin.businessDetail.cancellations': 'Салон 30 күндө жокко чыгарган жазылуулар: {total}. Себеби жок: {notStated}.',
     'admin.businessDetail.setup.title': 'Бизнестин даярдыгы',
     'admin.businessDetail.setup.description': 'Толук иштөө жана кардарларды жазуу үчүн дагы эмне керек.',
     'admin.businessDetail.setup.approved': 'Бизнес кардарларга жеткиликтүү',

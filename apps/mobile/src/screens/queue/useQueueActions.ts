@@ -1,5 +1,7 @@
 import { useRef, useState } from 'react';
+import type { CancelReason } from '@core-domain/booking';
 
+import { useCancelReason } from '../../components/CancelReasonSheet';
 import { useConfirm } from '../../contexts/ConfirmContext';
 import { useToast } from '../../contexts/ToastContext';
 import { useLanguage } from '../../i18n';
@@ -32,13 +34,14 @@ export function useEntryName() {
 
 /**
  * The commands of the board: one at a time per ticket (the key is the ticket or «next:<staff>»), «Не подошёл»
- * and «Убрать» confirmed first, the result as a toast, the booking in the way (§4.3) kept under the master
+ * confirmed and «Убрать» asked why first (the board renders `sheet`), the result as a toast, the booking in the way (§4.3) kept under the master
  * until the next command, then `onChanged` reads the board again right away.
  */
 export function useQueueActions({ actor, timezone, onChanged }: { actor: QueueActor; timezone?: string | null; onChanged: () => void }) {
     const { t } = useLanguage();
     const { showToast } = useToast();
     const { confirm } = useConfirm();
+    const { askReason, sheet } = useCancelReason();
     const nameOf = useEntryName();
     const [pending, setPending] = useState<string | null>(null);
     const busy = useRef(false);
@@ -78,17 +81,27 @@ export function useQueueActions({ actor, timezone, onChanged }: { actor: QueueAc
     };
 
     const act = async (entry: QueueEntry, action: QueueAction) => {
-        if (action === 'skip' || action === 'remove') {
+        let reason: CancelReason | undefined;
+        if (action === 'remove') {
+            const given = await askReason({
+                title: t('queue.confirmRemove.title'),
+                message: t('queue.confirmRemove.message', { name: nameOf(entry) }),
+                submitLabel: t('queue.action.remove'),
+            });
+            if (!given) return false;
+            reason = given;
+        }
+        if (action === 'skip') {
             const accepted = await confirm({
-                title: t(action === 'skip' ? 'queue.confirmSkip.title' : 'queue.confirmRemove.title'),
-                message: t(action === 'skip' ? 'queue.confirmSkip.message' : 'queue.confirmRemove.message', { name: nameOf(entry) }),
-                confirmLabel: t(action === 'skip' ? 'queue.action.skip' : 'queue.action.remove'),
+                title: t('queue.confirmSkip.title'),
+                message: t('queue.confirmSkip.message', { name: nameOf(entry) }),
+                confirmLabel: t('queue.action.skip'),
                 cancelLabel: t('queue.cancel'),
                 variant: 'danger',
             });
             if (!accepted) return false;
         }
-        return run(entry.id, entry.staff_id, action, () => runQueueAction(actor, entry.id, action));
+        return run(entry.id, entry.staff_id, action, () => runQueueAction(actor, entry.id, action, reason));
     };
 
     const callNext = (staffId: string) => run(`next:${staffId}`, staffId, 'call', () => callNextInQueue(actor, staffId));
@@ -99,5 +112,5 @@ export function useQueueActions({ actor, timezone, onChanged }: { actor: QueueAc
         if (skipped && hasNext) await callNext(entry.staff_id);
     };
 
-    return { pending, conflicts, act, callNext, skipAndCallNext };
+    return { pending, conflicts, act, callNext, skipAndCallNext, sheet };
 }

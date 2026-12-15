@@ -8,6 +8,7 @@ export const adminEn = {
     'admin.businessDetail.stats.staff': 'Staff',
     'admin.businessDetail.stats.services': 'Services',
     'admin.businessDetail.stats.bookings': 'Bookings',
+    'admin.businessDetail.cancellations': 'Bookings cancelled by the salon in 30 days: {total}. Without a reason: {notStated}.',
     'admin.businessDetail.setup.title': 'Business readiness',
     'admin.businessDetail.setup.description': 'What remains before the business can fully serve and book customers.',
     'admin.businessDetail.setup.approved': 'Business is visible to customers',

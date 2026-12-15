@@ -38,10 +38,45 @@ describe('bookingCancelHttpService', () => {
         expect(runBookingCancelRoute).toHaveBeenCalledWith({
             supabase: expect.any(Object),
             bookingId: 'booking-id',
+            reason: null,
+            // The site always asks: without a reason the business path is refused.
+            reasonRequired: true,
         });
         expect(response.status).toBe(200);
         expect(body.ok).toBe(true);
     });
+
+    const post = (body: unknown, headers: Record<string, string> = {}) => runBookingCancelHttp(new Request('http://localhost/api/bookings/booking-id/cancel', {
+        method: 'POST', headers, body: typeof body === 'string' ? body : JSON.stringify(body),
+    }), {});
+
+    test('the reason of the body is checked and passed on, the typed text tidied', async () => {
+        (runBookingCancelRoute as jest.Mock).mockResolvedValue({ ok: true });
+        expect((await post({ reason_code: 'mistake' })).status).toBe(200);
+        expect(jest.mocked(runBookingCancelRoute).mock.calls[0][0].reason).toEqual({ reason_code: 'mistake' });
+        await post({ reason_code: 'other', reason_text: '  Отключили \n воду ' });
+        expect(jest.mocked(runBookingCancelRoute).mock.calls[1][0].reason).toEqual({ reason_code: 'other', reason_text: 'Отключили воду' });
+    });
+
+    test.each([
+        ['an unknown code', { reason_code: 'ill' }], ['«other» without words', { reason_code: 'other' }], ['too short a text', { reason_code: 'other', reason_text: ' так ' }],
+        ['too long a text', { reason_code: 'other', reason_text: 'я'.repeat(201) }], ['an extra field', { reason_code: 'mistake', biz_id: 'x' }], ['not JSON', 'reason=mistake'],
+    ])('%s is refused and nothing is cancelled', async (_name, body) => {
+        const response = await post(body, { Authorization: 'Bearer app-token' });
+        expect(response.status).toBe(400);
+        expect(await response.json()).toMatchObject({ ok: false, error: 'cancel_reason_invalid' });
+        expect(runBookingCancelRoute).not.toHaveBeenCalled();
+    });
+
+    test('an installed app of before the reasons sends none and still cancels', async () => {
+        (runBookingCancelRoute as jest.Mock).mockResolvedValue({ ok: true });
+        const response = await runBookingCancelHttp(new Request('http://localhost/api/bookings/booking-id/cancel', {
+            method: 'POST', headers: { Authorization: 'Bearer app-token' },
+        }), {});
+        expect(response.status).toBe(200);
+        expect(jest.mocked(runBookingCancelRoute).mock.calls[0][0]).toMatchObject({ reason: null, reasonRequired: false });
+    });
+
     test('the cookie session keeps the website\'s business-context check', async () => {
         (runBookingCancelRoute as jest.Mock).mockResolvedValue({ ok: true });
         await runBookingCancelHttp(new Request('http://localhost/api/bookings/booking-id/cancel', { method: 'POST' }), {});

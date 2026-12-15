@@ -47,8 +47,6 @@ export const manageOpsEn: Record<keyof typeof manageOpsRu, string> = {
     'ops.bookings.actions.attendedTitle': 'Mark attendance',
     'ops.bookings.actions.back': 'Back',
     'ops.bookings.actions.cancel': 'Cancel',
-    'ops.bookings.actions.cancelMessage': 'Cancel this booking?',
-    'ops.bookings.actions.cancelTitle': 'Cancel booking',
     'ops.bookings.actions.cancelled': 'Booking cancelled',
     'ops.bookings.actions.confirm': 'Confirm',
     'ops.bookings.actions.confirmMessage': 'Confirm this booking?',

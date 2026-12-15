@@ -6,18 +6,19 @@
 
 'use client';
 
-import { canMarkAttendance as canMarkAttendanceRule, canCancel, canConfirm } from '@core-domain/booking';
+import { canMarkAttendance as canMarkAttendanceRule, canCancel, canConfirm, type CancelReason } from '@core-domain/booking';
 import { useState } from 'react';
 
 import { useLanguage } from '@/app/_components/i18n/LanguageProvider';
-import { ConfirmDialog } from '@/components/dashboard';
+import { CancelReasonDialog, ConfirmDialog } from '@/components/dashboard';
 
 interface QuickActionsProps {
     bookingId: string;
     status: 'hold' | 'confirmed' | 'paid' | 'cancelled' | 'no_show';
     startAt: string;
     onConfirm: (id: string) => void;
-    onCancel: (id: string) => void;
+    /** Resolves to true when the booking was cancelled: the reason dialog closes only then. */
+    onCancel: (id: string, reason: CancelReason) => Promise<boolean>;
     onMarkAttendance: (id: string, attended: boolean) => void;
     compact?: boolean;
 }
@@ -61,9 +62,6 @@ export function QuickActions({
             case 'confirm':
                 onConfirm(bookingId);
                 break;
-            case 'cancel':
-                onCancel(bookingId);
-                break;
             case 'attended':
                 onMarkAttendance(bookingId, true);
                 break;
@@ -73,6 +71,39 @@ export function QuickActions({
         }
         setConfirmDialog(null);
     };
+
+    const asked = confirmDialog === 'cancel' ? null : confirmDialog;
+    const dialogs = (
+        <>
+            <ConfirmDialog
+                isOpen={asked !== null}
+                title={
+                    asked === 'confirm'
+                        ? t('bookings.actions.confirmTitle', 'Подтвердить запись')
+                        : asked === 'attended'
+                        ? t('bookings.actions.attendedTitle', 'Отметить приход')
+                        : t('bookings.actions.noShowTitle', 'Отметить неявку')
+                }
+                message={
+                    asked === 'confirm'
+                        ? t('bookings.actions.confirmMessage', 'Подтвердить эту запись?')
+                        : asked === 'attended'
+                        ? t('bookings.actions.attendedMessage', 'Отметить клиента как пришедшего?')
+                        : t('bookings.actions.noShowMessage', 'Отметить клиента как не пришедшего?')
+                }
+                confirmLabel={t('bookings.actions.confirm', 'Подтвердить')}
+                cancelLabel={t('bookings.actions.cancel', 'Отмена')}
+                variant={asked === 'noShow' ? 'danger' : 'info'}
+                onConfirm={executeAction}
+                onCancel={() => setConfirmDialog(null)}
+            />
+            <CancelReasonDialog
+                open={confirmDialog === 'cancel'}
+                onClose={() => setConfirmDialog(null)}
+                onSubmit={(reason) => onCancel(bookingId, reason)}
+            />
+        </>
+    );
 
     if (compact) {
         return (
@@ -123,32 +154,7 @@ export function QuickActions({
                         </>
                     )}
                 </div>
-                <ConfirmDialog
-                    isOpen={confirmDialog !== null}
-                    title={
-                        confirmDialog === 'confirm'
-                            ? t('bookings.actions.confirmTitle', 'Подтвердить запись')
-                            : confirmDialog === 'cancel'
-                            ? t('bookings.actions.cancelTitle', 'Отменить запись')
-                            : confirmDialog === 'attended'
-                            ? t('bookings.actions.attendedTitle', 'Отметить приход')
-                            : t('bookings.actions.noShowTitle', 'Отметить неявку')
-                    }
-                    message={
-                        confirmDialog === 'confirm'
-                            ? t('bookings.actions.confirmMessage', 'Подтвердить эту запись?')
-                            : confirmDialog === 'cancel'
-                            ? t('bookings.actions.cancelMessage', 'Отменить эту запись?')
-                            : confirmDialog === 'attended'
-                            ? t('bookings.actions.attendedMessage', 'Отметить клиента как пришедшего?')
-                            : t('bookings.actions.noShowMessage', 'Отметить клиента как не пришедшего?')
-                    }
-                    confirmLabel={t('bookings.actions.confirm', 'Подтвердить')}
-                    cancelLabel={t('bookings.actions.cancel', 'Отмена')}
-                    variant={confirmDialog === 'cancel' || confirmDialog === 'noShow' ? 'danger' : 'info'}
-                    onConfirm={executeAction}
-                    onCancel={() => setConfirmDialog(null)}
-                />
+                {dialogs}
             </>
         );
     }
@@ -189,32 +195,7 @@ export function QuickActions({
                     </>
                 )}
             </div>
-            <ConfirmDialog
-                isOpen={confirmDialog !== null}
-                title={
-                    confirmDialog === 'confirm'
-                        ? t('bookings.actions.confirmTitle', 'Подтвердить запись')
-                        : confirmDialog === 'cancel'
-                        ? t('bookings.actions.cancelTitle', 'Отменить запись')
-                        : confirmDialog === 'attended'
-                        ? t('bookings.actions.attendedTitle', 'Отметить приход')
-                        : t('bookings.actions.noShowTitle', 'Отметить неявку')
-                }
-                message={
-                    confirmDialog === 'confirm'
-                        ? t('bookings.actions.confirmMessage', 'Подтвердить эту запись?')
-                        : confirmDialog === 'cancel'
-                        ? t('bookings.actions.cancelMessage', 'Отменить эту запись?')
-                        : confirmDialog === 'attended'
-                        ? t('bookings.actions.attendedMessage', 'Отметить клиента как пришедшего?')
-                        : t('bookings.actions.noShowMessage', 'Отметить клиента как не пришедшего?')
-                }
-                confirmLabel={t('bookings.actions.confirm', 'Подтвердить')}
-                cancelLabel={t('bookings.actions.cancel', 'Отмена')}
-                variant={confirmDialog === 'cancel' || confirmDialog === 'noShow' ? 'danger' : 'info'}
-                onConfirm={executeAction}
-                onCancel={() => setConfirmDialog(null)}
-            />
+            {dialogs}
         </>
     );
 }

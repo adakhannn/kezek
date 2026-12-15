@@ -379,7 +379,10 @@ describe('business management screens', () => {
     });
 
     test('business booking card: the visit, the client as in the list, and the manager actions', async () => {
-        mockApi(() => ({ ok: true }));
+        mockApi((endpoint: string) => endpoint.endsWith('/history') ? { ok: true, data: { created_at: '2029-12-30T05:00:00Z', events: [
+            { id: 'e-1', at: '2029-12-31T05:00:00Z', kind: 'cancelled', actor_role: 'manager', actor_name: 'Айгуль', via: 'cabinet', reason_code: 'mistake', reason_text: null },
+            { id: 'e-2', at: '2029-12-31T06:00:00Z', kind: 'restored', actor_role: 'owner', actor_name: null, via: 'cabinet', reason_code: null, reason_text: null },
+        ] } } : { ok: true });
         rpc.mockResolvedValue({
             data: { total: 1, rows: [{
                 id: 'b-12345678', status: 'hold', start_at: '2030-01-01T05:00:00Z', end_at: '2030-01-01T05:30:00Z', branch_id: null,
@@ -400,9 +403,22 @@ describe('business management screens', () => {
         expect(screen.queryByTestId('manage-booking-action-attended')).toBeNull();
 
         fireEvent.press(screen.getByTestId('manage-booking-action-cancel'));
-        await waitFor(() => expect(api).toHaveBeenCalledWith('/api/bookings/b-12345678/cancel', { method: 'POST' }));
-        expect(mockConfirm).toHaveBeenCalledWith(expect.objectContaining({ title: 'Отменить бронь', variant: 'danger' }));
+        // «Другое» needs words the client can read.
+        fireEvent.press(await screen.findByTestId('cancel-reason-other'));
+        fireEvent.changeText(screen.getByTestId('cancel-reason-text'), 'нет');
+        fireEvent.press(screen.getByTestId('cancel-reason-submit'));
+        expect(api).not.toHaveBeenCalledWith('/api/bookings/b-12345678/cancel', expect.anything());
+        fireEvent.changeText(screen.getByTestId('cancel-reason-text'), 'Отключили воду');
+        fireEvent.press(screen.getByTestId('cancel-reason-submit'));
+        await waitFor(() => expect(api).toHaveBeenCalledWith('/api/bookings/b-12345678/cancel', expect.objectContaining({
+            method: 'POST', body: JSON.stringify({ reason_code: 'other', reason_text: 'Отключили воду' }),
+        })));
         await waitFor(() => expect(mockShowToast).toHaveBeenCalledWith('Бронь отменена', 'success'));
+
+        // The history tells who and why, the oldest first.
+        expect(screen.getByText('История записи')).toBeTruthy();
+        expect(screen.getByText('Айгуль, менеджер · Записали по ошибке')).toBeTruthy();
+        expect(screen.getByText('владелец')).toBeTruthy();
     });
 
     test('business booking card: a final booking has no actions; an account client without a name reads as in the list', async () => {

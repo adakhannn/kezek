@@ -1,5 +1,6 @@
 'use client';
 
+import type { CancelReason } from '@core-domain/booking';
 import { useCallback, useEffect, useRef, useState } from 'react';
 
 import { parseQueueBoard, type QueueAction, type QueueBoard, type QueueCommandAnswer } from './walkInQueueModel';
@@ -86,10 +87,10 @@ export function useWalkInQueue(branchId: string | null) {
     }, [branchId, load]);
 
     /** One command; the board is reloaded after it whatever the answer. */
-    const command = useCallback(async (key: string, url: string): Promise<ApiAnswer<QueueCommandAnswer>> => {
+    const command = useCallback(async (key: string, url: string, body: object = {}): Promise<ApiAnswer<QueueCommandAnswer>> => {
         setBusy(key);
         try {
-            const response = await fetch(url, { method: 'POST', headers: { 'content-type': 'application/json' }, body: '{}' });
+            const response = await fetch(url, { method: 'POST', headers: { 'content-type': 'application/json' }, body: JSON.stringify(body) });
             return await readAnswer<QueueCommandAnswer>(response);
         } catch {
             return { ok: false, message: null };
@@ -99,8 +100,9 @@ export function useWalkInQueue(branchId: string | null) {
         }
     }, [load]);
 
-    const act = useCallback((entryId: string, action: QueueAction) =>
-        command(`${entryId}:${action}`, `/api/dashboard/queue/${encodeURIComponent(entryId)}/${action}`), [command]);
+    /** `reason`: «Убрать» cancels the client's booking, and the server asks why. */
+    const act = useCallback((entryId: string, action: QueueAction, reason?: CancelReason) =>
+        command(`${entryId}:${action}`, `/api/dashboard/queue/${encodeURIComponent(entryId)}/${action}`, reason), [command]);
 
     const callNext = useCallback((staffId: string) =>
         command(`${staffId}:next`, `/api/dashboard/queue/staff/${encodeURIComponent(staffId)}/call-next`), [command]);

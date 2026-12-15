@@ -5,8 +5,10 @@ import NotFoundMessage from './NotFoundMessage';
 
 import { getT } from '@/app/_components/i18n/server';
 import { LoadFailedNotice } from '@/components/LoadFailedNotice';
+import { publicCancellation, readBookingCancellation, readBookingHistory } from '@/lib/bookingHistoryService';
 import { logError } from '@/lib/log';
 import { createSupabaseServerClient } from '@/lib/supabaseHelpers';
+import { getServiceClient } from '@/lib/supabaseService';
 
 export async function generateMetadata(): Promise<Metadata> {
     const t = await getT();
@@ -37,6 +39,16 @@ function single<T>(value: T | T[] | null | undefined): T | null {
 
 function finiteOrNull(value: unknown): number | null {
     return typeof value === 'number' && Number.isFinite(value) ? value : null;
+}
+
+/** The reason and the history are extras of the page: a failed read is logged and the booking is still shown. */
+async function optional<T>(step: string, bookingId: string, read: () => Promise<T>): Promise<T | null> {
+    try {
+        return await read();
+    } catch (error) {
+        logError('BookingPage', step, { bookingId, error });
+        return null;
+    }
 }
 
 export default async function BookingPage({
@@ -121,6 +133,14 @@ export default async function BookingPage({
     // RLS also lets the business's staff read the booking; only its client gets the client's actions.
     const { data: auth } = await supabase.auth.getUser();
     const viewer = auth?.user?.id && auth.user.id === data.client_id ? 'client' : 'staff';
+    const [cancellation, history] = await Promise.all([
+        viewer === 'client' && data.status === 'cancelled'
+            ? optional('Failed to load the cancellation', id, async () => publicCancellation(await readBookingCancellation(getServiceClient(), id)))
+            : null,
+        viewer === 'staff' && auth?.user?.id
+            ? optional('Failed to load the history', id, () => readBookingHistory(getServiceClient(), id, auth.user!.id))
+            : null,
+    ]);
 
     return (
             <BookingLayoutClient
@@ -145,6 +165,8 @@ export default async function BookingPage({
                 clientCard={viewer === 'staff' && data.biz_id
                     ? { bizId: data.biz_id, clientId: data.client_id ?? null, clientPhone: data.client_phone ?? null, clientName: data.client_name ?? null }
                     : null}
+                cancellation={cancellation}
+                history={history}
             />
     );
 }
@@ -173,6 +195,10 @@ async function FallbackBooking({ id, created }: { id: string; created: boolean }
         .eq('id', id)
         .maybeSingle();
 
+    const cancelled = row.status === 'cancelled'
+        ? await optional('Failed to load the cancellation', id, () => readBookingCancellation(getServiceClient(), id))
+        : null;
+
     return (
             <BookingLayoutClient
                 bookingId={id}
@@ -185,6 +211,8 @@ async function FallbackBooking({ id, created }: { id: string; created: boolean }
                 timeZone={row.tz ?? null}
                 viewer="guest"
                 created={created}
+                cancellation={publicCancellation(cancelled)}
+                salonSlug={cancelled?.bizSlug ?? null}
             />
     );
 }

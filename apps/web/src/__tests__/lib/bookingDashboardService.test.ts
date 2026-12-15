@@ -1,7 +1,6 @@
 jest.mock('@/lib/internalBookingClient', () => ({ postInternalBooking: jest.fn() }));
 import { postInternalBooking } from '@/lib/internalBookingClient';
 jest.mock('@core-domain/booking', () => ({
-    cancelBookingUseCase: jest.fn(),
     confirmBookingUseCase: jest.fn(),
 }));
 
@@ -16,10 +15,7 @@ jest.mock('@/lib/log', () => ({
     logError: jest.fn(),
 }));
 
-import {
-    cancelBookingUseCase,
-    confirmBookingUseCase,
-} from '@core-domain/booking';
+import { confirmBookingUseCase } from '@core-domain/booking';
 
 import {
     cancelBooking,
@@ -54,21 +50,31 @@ describe('bookingDashboardService', () => {
         );
     });
 
-    it('delegates cancel action to core-domain use case', async () => {
-        (cancelBookingUseCase as jest.Mock).mockResolvedValue(undefined);
+    describe('cancelBooking', () => {
+        const fetchMock = jest.fn();
+        const original = global.fetch;
+        beforeEach(() => { fetchMock.mockReset(); global.fetch = fetchMock as never; });
+        afterEach(() => { global.fetch = original; });
 
-        await cancelBooking('booking-cancel-1');
+        it('sends the reason to the server route, never to SQL', async () => {
+            fetchMock.mockResolvedValue({ ok: true, json: async () => ({ ok: true }) });
+            await expect(cancelBooking('booking-1', { reason_code: 'mistake' })).resolves.toEqual({ ok: true });
+            expect(fetchMock).toHaveBeenCalledWith('/api/bookings/booking-1/cancel', expect.objectContaining({ method: 'POST', body: JSON.stringify({ reason_code: 'mistake' }) }));
+            expect(supabase.rpc).not.toHaveBeenCalled();
+            expect(supabase.from).not.toHaveBeenCalled();
+        });
 
-        expect(cancelBookingUseCase).toHaveBeenCalledWith(
-            {
-                commands: expect.objectContaining({
-                    holdSlot: expect.any(Function),
-                    confirmBooking: expect.any(Function),
-                    cancelBooking: expect.any(Function),
-                }),
-            },
-            'booking-cancel-1',
-        );
+        it("gives the server's own words of a refusal", async () => {
+            fetchMock.mockResolvedValue({ ok: false, json: async () => ({ ok: false, error: 'booking_changed', message: 'Запись изменилась.' }) });
+            await expect(cancelBooking('booking-1', { reason_code: 'mistake' })).resolves.toEqual({ ok: false, message: 'Запись изменилась.' });
+        });
+
+        it('an unreadable answer is a failure without words; a lost connection is thrown for the screen to tell', async () => {
+            fetchMock.mockRejectedValueOnce(new TypeError('Failed to fetch'));
+            await expect(cancelBooking('booking-1', { reason_code: 'mistake' })).rejects.toThrow('Failed to fetch');
+            fetchMock.mockResolvedValueOnce({ ok: false, json: async () => { throw new SyntaxError('html'); } });
+            await expect(cancelBooking('booking-1', { reason_code: 'mistake' })).resolves.toMatchObject({ ok: false });
+        });
     });
 
     it('throws for unsupported holdSlot dashboard action', async () => {
@@ -115,14 +121,6 @@ describe('bookingDashboardService', () => {
                 error: rpcError,
             }),
         );
-    });
-
-    it.each(['Staff no longer assigned', 'BOOKING_FINANCIAL_REVERSAL_REQUIRED', 'permission denied'])('keeps cancellation failure without direct table writes: %s', async message => {
-        const error = { message };
-        (cancelBookingUseCase as jest.Mock).mockImplementation(async ({ commands }) => commands.cancelBooking('cancel-1'));
-        (supabase.rpc as jest.Mock).mockResolvedValue({ error });
-        await expect(cancelBooking('cancel-1')).rejects.toEqual(error);
-        expect(supabase.from).not.toHaveBeenCalled();
     });
 
     it('creates internal booking through durable HTTP client', async () => {

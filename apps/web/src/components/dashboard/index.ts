@@ -10,4 +10,5 @@ export * from './ShiftCard';
 export * from './StatusPanel';
 export * from './FilterPanel';
 export * from './ConfirmDialog';
+export * from './CancelReasonDialog';
 

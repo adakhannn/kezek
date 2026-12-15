@@ -287,6 +287,37 @@ export type ClientBookingListItemDto = ClientBookingExtrasDto & {
  */
 export type BookingDetailsViewerRole = 'client' | 'staff' | 'manager';
 
+/** Why the business cancelled (docs/BOOKING_CANCELLATION.md); the codes of core-domain CANCEL_REASON_CODES. */
+export type BookingCancelReasonCode = 'master_unavailable' | 'client_asked' | 'business_closed' | 'mistake' | 'other';
+
+/** A cancelled booking as anyone who may open it sees it: the side that cancelled and the reason, no names. */
+export type BookingCancellationDto = {
+    by: 'client' | 'business' | 'system';
+    /** null: not stated (an app of before the change, the live queue, a client). */
+    reason_code: BookingCancelReasonCode | null;
+    /** The typed reason of `other`; null once the client's data was deleted. */
+    reason_text: string | null;
+};
+
+/** One change of a booking's status, start or master; the team only (GET /api/bookings/{id}/history). */
+export type BookingHistoryEventDto = {
+    id: string;
+    kind: 'confirmed' | 'restored' | 'attended' | 'no_show' | 'cancelled' | 'moved' | 'staff_changed';
+    at: string;
+    actor_role: 'client' | 'owner' | 'admin' | 'manager' | 'branch_admin' | 'master' | 'platform' | 'system';
+    /** The team member's name; null for a client, the system and a deleted account. */
+    actor_name: string | null;
+    via: 'client' | 'cabinet' | 'whatsapp' | 'queue' | 'shift' | 'job';
+    reason_code: BookingCancelReasonCode | null;
+    reason_text: string | null;
+    old_start_at: string | null;
+    new_start_at: string | null;
+    old_staff_name: string | null;
+    new_staff_name: string | null;
+};
+
+export type BookingHistoryDto = { created_at: string; events: BookingHistoryEventDto[] };
+
 /** DTO деталей бронирования для мобильного приложения */
 export type ClientBookingDetailsDto = ClientBookingExtrasDto & {
     id: string;
@@ -331,5 +362,7 @@ export type ClientBookingDetailsDto = ClientBookingExtrasDto & {
     viewer_role?: BookingDetailsViewerRole;
     /** The client's name, as the staff screens show it; only for staff viewers. */
     client_name?: string | null;
+    /** Only for a cancelled booking; null when cancelled before the history existed. Absent from older servers. */
+    cancellation?: BookingCancellationDto | null;
 };
 

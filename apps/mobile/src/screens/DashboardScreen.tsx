@@ -1,7 +1,9 @@
 import { Alert } from 'react-native';
 import { useNavigation } from '@react-navigation/native';
 import type { NativeStackNavigationProp } from '@react-navigation/native-stack';
+import type { CancelReason } from '@core-domain/booking';
 
+import { useCancelReason } from '../components/CancelReasonSheet';
 import EmptyState from '../components/ui/EmptyState';
 import ErrorState from '../components/ui/ErrorState';
 import Screen from '../components/ui/Screen';
@@ -32,6 +34,7 @@ export default function DashboardScreen() {
     const navigation = useNavigation<NativeStackNavigationProp<RootStackParamList>>();
     const { t } = useLanguage();
     const { confirm } = useConfirm();
+    const { askReason, sheet } = useCancelReason();
     const { showToast } = useToast();
     const { now } = useNow();
     const data = useDashboardScreenData();
@@ -102,17 +105,13 @@ export default function DashboardScreen() {
         }
     };
 
-    // Cancelling and marking attendance cannot be undone in the app: both ask first.
+    // Cancelling and marking attendance cannot be undone in the app: both ask first, a cancellation also why.
     const handleAction = async (booking: ManagerBooking, action: ManagerBookingAction) => {
+        let reason: CancelReason | undefined;
         if (action === 'cancel') {
-            const accepted = await confirm({
-                title: t('manager.cancelConfirm.title'),
-                message: t('manager.cancelConfirm.message'),
-                confirmLabel: t('manager.cancelConfirm.confirm'),
-                cancelLabel: t('manager.cancelConfirm.keep'),
-                variant: 'danger',
-            });
-            if (!accepted) return;
+            const given = await askReason();
+            if (!given) return;
+            reason = given;
         } else if (action === 'attended' || action === 'no_show') {
             const accepted = await confirm({
                 title: t('manager.attendanceConfirm.title'),
@@ -124,7 +123,7 @@ export default function DashboardScreen() {
             if (!accepted) return;
         }
         try {
-            await data.runAction(booking.id, action);
+            await data.runAction(booking.id, action, reason);
             showToast(t(ACTION_DONE[action]), 'success');
         } catch (error) {
             showToast(getErrorMessage(error, t('manager.action.error'), t), 'error');
@@ -132,39 +131,42 @@ export default function DashboardScreen() {
     };
 
     return (
-        <DashboardScreenSections
-            businesses={data.businesses}
-            business={data.business}
-            onSelectBusiness={(bizId) => {
-                data.selectBusiness(bizId).catch((error: unknown) =>
-                    showToast(getErrorMessage(error, t('parity.selectBusiness.error'), t), 'error'));
-            }}
-            scope={data.scope}
-            onScopeChange={data.setScope}
-            bookings={data.bookings}
-            timezone={data.timezone}
-            now={now}
-            bookingsLoading={data.bookingsLoading}
-            bookingsError={data.bookingsError}
-            hasMore={data.hasMore}
-            isLoadingMore={data.isLoadingMore}
-            onLoadMore={data.loadMore}
-            onRetryBookings={data.retryBookings}
-            pendingBookingId={data.pendingBookingId}
-            onAction={(booking, action) => void handleAction(booking, action)}
-            // The business card of the booking, with the owner's / manager's actions.
-            onOpenBooking={(id) => {
-                const business = data.business;
-                if (!business) return;
-                navigation.navigate('ManageBookingDetails', {
-                    bizId: business.id, bizName: business.name, tz: data.timezone ?? business.tz ?? null, bookingId: id,
-                });
-            }}
-            refreshing={data.refreshing}
-            onRefresh={data.onRefresh}
-            onOpenWeb={() => void openWebDashboard()}
-            onOpenManage={(item) => void openManage(item)}
-            hiddenMenuKeys={hiddenMenuKeys}
-        />
+        <>
+            <DashboardScreenSections
+                businesses={data.businesses}
+                business={data.business}
+                onSelectBusiness={(bizId) => {
+                    data.selectBusiness(bizId).catch((error: unknown) =>
+                        showToast(getErrorMessage(error, t('parity.selectBusiness.error'), t), 'error'));
+                }}
+                scope={data.scope}
+                onScopeChange={data.setScope}
+                bookings={data.bookings}
+                timezone={data.timezone}
+                now={now}
+                bookingsLoading={data.bookingsLoading}
+                bookingsError={data.bookingsError}
+                hasMore={data.hasMore}
+                isLoadingMore={data.isLoadingMore}
+                onLoadMore={data.loadMore}
+                onRetryBookings={data.retryBookings}
+                pendingBookingId={data.pendingBookingId}
+                onAction={(booking, action) => void handleAction(booking, action)}
+                // The business card of the booking, with the owner's / manager's actions.
+                onOpenBooking={(id) => {
+                    const business = data.business;
+                    if (!business) return;
+                    navigation.navigate('ManageBookingDetails', {
+                        bizId: business.id, bizName: business.name, tz: data.timezone ?? business.tz ?? null, bookingId: id,
+                    });
+                }}
+                refreshing={data.refreshing}
+                onRefresh={data.onRefresh}
+                onOpenWeb={() => void openWebDashboard()}
+                onOpenManage={(item) => void openManage(item)}
+                hiddenMenuKeys={hiddenMenuKeys}
+            />
+            {sheet}
+        </>
     );
 }

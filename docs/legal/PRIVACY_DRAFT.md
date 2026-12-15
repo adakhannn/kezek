@@ -1,6 +1,6 @@
 # Политика конфиденциальности Kezek — черновик
 
-Статус: проект решения — черновик для юриста, 28 ноября 2026; обновлён 12 декабря 2026 (заметки салона в карточке клиента, пакеты визитов после удаления аккаунта). **15 декабря 2026:** перечень обработчиков (кто, какие данные, зачем, где, сроки) и абзац о трансграничной передаче опубликованы на живой странице — раздел 6 [/privacy#processors](https://kezek.vercel.app/privacy#processors), ключи `legal.privacy.processors.*` в [legal.ru.ts](../../apps/web/src/app/_components/i18n/dictionaries/legal.ru.ts), дата политики — `PRIVACY_UPDATED_AT` в [legal.ts](../../apps/web/src/app/_components/i18n/legal.ts). Остальные разделы этого черновика (оператор, сроки, дети) пока не опубликованы. Задачи R25-23 и R25-24 из [ревью 2026-11-25](../PROJECT_REVIEW_2026-11-25.md) и [списка действий владельца](../OWNER_ACTIONS.md).
+Статус: проект решения — черновик для юриста, 28 ноября 2026; обновлён 12 декабря 2026 (заметки салона в карточке клиента, пакеты визитов после удаления аккаунта). **15 декабря 2026:** перечень обработчиков (кто, какие данные, зачем, где, сроки) и абзац о трансграничной передаче опубликованы на живой странице — раздел 6 [/privacy#processors](https://kezek.vercel.app/privacy#processors), ключи `legal.privacy.processors.*` в [legal.ru.ts](../../apps/web/src/app/_components/i18n/dictionaries/legal.ru.ts), дата политики — `PRIVACY_UPDATED_AT` в [legal.ts](../../apps/web/src/app/_components/i18n/legal.ts). Остальные разделы этого черновика (оператор, сроки, дети) пока не опубликованы. Задачи R25-23 и R25-24 из [ревью 2026-11-25](../PROJECT_REVIEW_2026-11-25.md) и [списка действий владельца](../OWNER_ACTIONS.md). **16 декабря 2026:** добавлены причина отмены и история записи (разделы 3, 6, 8 и 9 во всех трёх языках, пометки «проверит юрист») — [правила](../BOOKING_CANCELLATION.md).
 
 > **Перед публикацией текст должен проверить юрист.** Это не юридическая консультация. Черновик описывает, что делает код Kezek на 28 ноября 2026 года. Квадратные скобки — данные, которые даёт владелец или юрист. Живые страницы `/privacy` и `/data-deletion` этим файлом не меняются.
 
@@ -49,7 +49,7 @@ Kezek — сервис онлайн-записи в салоны красоты 
 
 **Профиль.** Имя, телефон, e-mail, язык интерфейса, какие уведомления вы хотите получать, привязанные Telegram и WhatsApp.
 
-**Записи.** Салон, филиал, мастер, услуги, дата и время, статус записи. В записи сохраняются ваше имя, телефон и e-mail, чтобы салон мог с вами связаться.
+**Записи.** Салон, филиал, мастер, услуги, дата и время, статус записи. В записи сохраняются ваше имя, телефон и e-mail, чтобы салон мог с вами связаться. Мы храним историю записи: кто и когда её подтвердил, отменил, перенёс или отметил визит. Если запись отменяет салон, он указывает причину, и вы её видите. Указывать в причине сведения о здоровье салону запрещено. [История и причина отмены — проверит юрист.]
 
 **Запись без аккаунта (гостевая).** Имя, телефон и, если укажете, e-mail. Эти данные получает салон.
 
@@ -105,7 +105,7 @@ Kezek — сервис онлайн-записи в салоны красоты 
 
 ### 6. Кому мы передаём данные
 
-**Салону, в который вы записались.** Владелец, управляющие, администраторы филиала и ваш мастер видят запись: ваше имя, телефон, e-mail, услуги, время, статус, отзыв к визиту. Салон сам отвечает за то, как использует эти данные.
+**Салону, в который вы записались.** Владелец, управляющие, администраторы филиала и ваш мастер видят запись: ваше имя, телефон, e-mail, услуги, время, статус, отзыв к визиту. Салон сам отвечает за то, как использует эти данные. Историю записи видят те же сотрудники; вы видите, что запись отменил салон, и причину.
 
 **Заметки салона о вас** видят только сотрудники этого салона: владелец, управляющие, администраторы и мастера — мастер только о клиентах, которые записывались к нему. Другие салоны заметок не видят, вы — тоже. Каждое создание, изменение и удаление заметки записывается в журнал: кто, когда, текст до и после. Журнал видит владелец салона. Заметки Kezek хранит по поручению салона: салон решает, что в них писать и когда удалять.
 
@@ -144,6 +144,7 @@ Kezek — сервис онлайн-записи в салоны красоты 
 | Аккаунт и профиль | Пока аккаунт есть. После запроса на удаление — 7 дней, затем удаляются |
 | Профиль без входов и записей 3 года | Имя и телефон заменяются на «Anonymized». E-mail для входа остаётся. Не касается владельцев, мастеров и сотрудников бизнеса |
 | Ваши имя, телефон и e-mail в записях | 7 лет с даты визита, затем удаляются. Сама запись остаётся у салона без личных данных |
+| История записи: кто и когда её изменил, причина отмены | Пока запись есть у салона. Текст причины, который салон написал сам, стирается вместе с вашими контактами: через 7 лет или при удалении аккаунта. [Срок проверит юрист.] |
 | Отзывы | Пока есть аккаунт |
 | Заметки салона о вас | Пока их не удалит салон, но не дольше, чем есть ваш аккаунт и салон работает в Kezek. При удалении аккаунта удаляются все заметки о вас во всех салонах. Если вы записывались без аккаунта — удаляются, когда стираются ваши контакты в записях (через 7 лет, строка выше) |
 | Журнал изменений заметок (с текстом до и после) | [СРОК ХРАНЕНИЯ ЖУРНАЛА ЗАМЕТОК]. При удалении аккаунта текст стирается, остаётся только отметка, что заметка была создана, изменена или удалена |
@@ -174,7 +175,7 @@ Kezek — сервис онлайн-записи в салоны красоты 
 - На эти 7 дней уведомления по e-mail, в Telegram и WhatsApp выключаются. При отмене удаления они возвращаются.
 - Удалить аккаунт сразу нельзя, если вы владелец бизнеса, у вас есть карточка мастера или роль в бизнесе, или у вас есть будущие записи. Сначала передайте бизнес, попросите убрать вашу роль или карточку, отмените или завершите записи. Если такое условие появится в течение 7 дней, удаление не выполнится. Тогда устраните причину и запросите удаление снова.
 
-Что удаляется: профиль, способы входа, отзывы, push-токены, роли, история использования акций, все заметки салонов о вас. В журнале изменений заметок стирается их текст.
+Что удаляется: профиль, способы входа, отзывы, push-токены, роли, история использования акций, все заметки салонов о вас. В журнале изменений заметок стирается их текст. В истории записей стирается текст причины отмены, который написал салон.
 
 Что остаётся: записи остаются у салона для его учёта, но вместо имени стоит «Удалённый пользователь», а телефон и e-mail стираются. Ваша карточка клиента в салоне обезличивается. Пакеты визитов остаются у салона с вашим именем на момент покупки, но больше не связаны с аккаунтом. Остаются записи статистики с прежним идентификатором аккаунта (без имени и контактов), журналы и резервные копии на сроки из раздела 8.
 
@@ -244,7 +245,7 @@ Kezek — сулуулук салондоруна жана барбершопт�
 
 **Профиль.** Аты, телефон, e-mail, интерфейс тили, кайсы билдирүүлөрдү алгыңыз келет, байланган Telegram жана WhatsApp.
 
-**Жазылуулар.** Салон, филиал, чебер, кызматтар, күнү жана убактысы, жазылуунун абалы. Салон сиз менен байланыша алышы үчүн жазылууда атыңыз, телефонуңуз жана e-mail сакталат.
+**Жазылуулар.** Салон, филиал, чебер, кызматтар, күнү жана убактысы, жазылуунун абалы. Салон сиз менен байланыша алышы үчүн жазылууда атыңыз, телефонуңуз жана e-mail сакталат. Биз жазылуунун тарыхын сактайбыз: аны ким жана качан ырастады, жокко чыгарды, жылдырды же барууну белгиледи. Жазылууну салон жокко чыгарса, ал себебин көрсөтөт жана сиз аны көрөсүз. Себепке ден соолук жөнүндө маалымат жазууга салонго тыюу салынат. [Тарыхты жана жокко чыгаруу себебин юрист текшерет.]
 
 **Аккаунтсуз (конок) жазылуу.** Аты, телефон жана көрсөтсөңүз — e-mail. Бул маалыматты салон алат.
 
@@ -300,7 +301,7 @@ Kezek — сулуулук салондоруна жана барбершопт�
 
 ### 6. Маалыматты кимге беребиз
 
-**Сиз жазылган салонго.** Ээси, башкаруучулар, филиал администраторлору жана чеберициз жазылууну көрөт: атыңыз, телефонуңуз, e-mail, кызматтар, убакыт, абалы, барууга пикир. Бул маалыматты кантип колдонорун салон өзү жооп берет.
+**Сиз жазылган салонго.** Ээси, башкаруучулар, филиал администраторлору жана чеберициз жазылууну көрөт: атыңыз, телефонуңуз, e-mail, кызматтар, убакыт, абалы, барууга пикир. Бул маалыматты кантип колдонорун салон өзү жооп берет. Жазылуунун тарыхын ошол эле кызматкерлер көрөт; сиз жазылууну салон жокко чыгарганын жана себебин көрөсүз.
 
 **Салондун сиз жөнүндө эскертүүлөрүн** ошол салондун кызматкерлери гана көрөт: ээси, башкаруучулар, администраторлор жана чеберлер — чебер өзүнө жазылган кардарлар жөнүндө гана. Башка салондор эскертүүлөрдү көрбөйт, сиз да көрбөйсүз. Эскертүүнү түзүү, өзгөртүү жана өчүрүү журналга жазылат: ким, качан, өзгөртүүгө чейинки жана кийинки текст. Журналды салондун ээси көрөт. Эскертүүлөрдү Kezek салондун тапшырмасы боюнча сактайт: аларга эмне жазууну жана качан өчүрүүнү салон чечет.
 
@@ -338,6 +339,7 @@ Supabase маалымат базасы Европа Биримдигинде (Ш
 | Аккаунт жана профиль | Аккаунт бар болгончо. Өчүрүүгө суроодон кийин — 7 күн, андан соң өчүрүлөт |
 | 3 жыл кирүүсүз жана жазылуусуз профиль | Аты жана телефону «Anonymized» менен алмаштырылат. Кирүү үчүн e-mail калат. Бизнес ээлерине, чеберлерге жана кызматкерлерге тиешелүү эмес |
 | Жазылуулардагы атыңыз, телефонуңуз жана e-mail | Баруу күнүнөн 7 жыл, андан соң өчүрүлөт. Жазылуунун өзү салондо жеке маалыматсыз калат |
+| Жазылуунун тарыхы: аны ким жана качан өзгөрттү, жокко чыгаруу себеби | Жазылуу салондо турганда. Салон өзү жазган себептин тексти байланыш маалыматыңыз менен бирге өчүрүлөт: 7 жылдан кийин же аккаунт өчүрүлгөндө. [Мөөнөттү юрист текшерет.] |
 | Пикирлер | Аккаунт бар болгончо |
 | Салондун сиз жөнүндө эскертүүлөрү | Салон өчүргөнгө чейин, бирок аккаунтуңуз бар болгондон жана салон Kezekте иштегенден ашык эмес. Аккаунт өчүрүлгөндө бардык салондордогу сиз жөнүндө бардык эскертүүлөр өчүрүлөт. Аккаунтсуз жазылган болсоңуз — жазылуулардагы байланыштарыңыз өчүрүлгөндө (7 жылдан кийин, жогорку сап) өчүрүлөт |
 | Эскертүүлөрдүн өзгөрүү журналы (мурунку жана кийинки текст менен) | [СРОК ХРАНЕНИЯ ЖУРНАЛА ЗАМЕТОК]. Аккаунт өчүрүлгөндө текст өчүрүлөт, эскертүү түзүлгөнү, өзгөртүлгөнү же өчүрүлгөнү тууралуу белги гана калат |
@@ -368,7 +370,7 @@ Supabase маалымат базасы Европа Биримдигинде (Ш
 - Ошол 7 күндө e-mail, Telegram жана WhatsApp билдирүүлөрү өчүрүлөт. Өчүрүүнү жокко чыгарсаңыз, кайра күйөт.
 - Эгер сиз бизнестин ээси болсоңуз, чебер карточкаңыз же бизнесте ролуңуз болсо, же келечектеги жазылууларыңыз болсо, аккаунтту азыр өчүрүүгө болбойт. Адегенде бизнести өткөрүп бериңиз, ролуңузду же карточкаңызды алып салууну сураныңыз, жазылууларды жокко чыгарыңыз же аяктаңыз. Мындай шарт 7 күндүн ичинде пайда болсо, өчүрүү аткарылбайт. Анда себебин жоюп, өчүрүүнү кайра сураныңыз.
 
-Эмне өчүрүлөт: профиль, кирүү жолдору, пикирлер, push-токендер, ролдор, акцияларды колдонуу тарыхы, салондордун сиз жөнүндө бардык эскертүүлөрү. Эскертүүлөрдүн өзгөрүү журналында алардын тексти өчүрүлөт.
+Эмне өчүрүлөт: профиль, кирүү жолдору, пикирлер, push-токендер, ролдор, акцияларды колдонуу тарыхы, салондордун сиз жөнүндө бардык эскертүүлөрү. Эскертүүлөрдүн өзгөрүү журналында алардын тексти өчүрүлөт. Жазылуулардын тарыхында салон жазган жокко чыгаруу себебинин тексти өчүрүлөт.
 
 Эмне калат: жазылуулар салондун эсеби үчүн калат, бирок аттын ордуна «Удалённый пользователь» турат, телефон жана e-mail өчүрүлөт. Салондогу кардар карточкаңыз жеке маалыматсыз калат. Баруу пакеттери салондо сатып алган учурдагы атыңыз менен калат, бирок аккаунтка мындан ары байланышпайт. Мурунку аккаунт идентификатору менен статистика жазуулары (атсыз жана байланышсыз), журналдар жана резервдик көчүрмөлөр 8-бөлүмдөгү мөөнөттөргө калат.
 
@@ -436,7 +438,7 @@ We process data under the laws of the Kyrgyz Republic, including the Law "On Per
 
 **Profile.** Name, phone, e-mail, app language, which notifications you want, linked Telegram and WhatsApp.
 
-**Bookings.** Salon, branch, staff member, services, date and time, booking status. Your name, phone and e-mail are saved with the booking so the salon can reach you.
+**Bookings.** Salon, branch, staff member, services, date and time, booking status. Your name, phone and e-mail are saved with the booking so the salon can reach you. We keep the history of a booking: who confirmed, cancelled or moved it or marked the visit, and when. If the salon cancels a booking, it gives a reason and you see it. The salon must not put health information in the reason. [History and cancellation reason: to be checked by the lawyer.]
 
 **Booking without an account (guest).** Name, phone and, if you give it, e-mail. The salon receives this data.
 
@@ -492,7 +494,7 @@ Legal grounds: your consent and providing the service you ask for. [GROUNDS — 
 
 ### 6. Who we share data with
 
-**The salon you book with.** The owner, managers, branch admins and your staff member see the booking: your name, phone, e-mail, services, time, status and your review of the visit. The salon is responsible for how it uses this data.
+**The salon you book with.** The owner, managers, branch admins and your staff member see the booking: your name, phone, e-mail, services, time, status and your review of the visit. The salon is responsible for how it uses this data. The same staff see the history of the booking; you see that the salon cancelled it and the reason.
 
 **Salon notes about you** are seen only by that salon's team: the owner, managers, admins and staff members — a staff member only about clients who booked with them. Other salons cannot see the notes, and neither can you. Every time a note is created, edited or deleted, it is logged: who, when, and the text before and after. The salon owner can see the log. Kezek keeps the notes on the salon's behalf: the salon decides what to write and when to delete.
 
@@ -530,6 +532,7 @@ The Supabase database is in the European Union (Sweden). The services in section
 | Account and profile | While the account exists. After a deletion request — 7 days, then deleted |
 | Profile with no sign-in and no bookings for 3 years | Name and phone are replaced with "Anonymized". The sign-in e-mail stays. Does not apply to business owners, staff or business team members |
 | Your name, phone and e-mail in bookings | 7 years from the visit date, then removed. The booking stays with the salon without personal data |
+| Booking history: who changed it and when, the cancellation reason | While the salon has the booking. A reason typed by the salon is erased together with your contacts: after 7 years or when you delete your account. [Period to be checked by the lawyer.] |
 | Reviews | While the account exists |
 | Salon notes about you | Until the salon deletes them, but no longer than your account exists and the salon uses Kezek. When you delete your account, all notes about you in every salon are deleted. If you booked without an account, they are deleted when your contacts in bookings are removed (after 7 years, row above) |
 | Note change log (with the text before and after) | [СРОК ХРАНЕНИЯ ЖУРНАЛА ЗАМЕТОК]. When you delete your account, the text is erased; only the record that a note was created, edited or deleted remains |
@@ -560,7 +563,7 @@ On the website: "My account" → "Profile" → "Delete account". In the app: "Pr
 - For those 7 days e-mail, Telegram and WhatsApp notifications are off. They come back if you cancel.
 - You cannot delete your account yet if you own a business, have a staff profile or a role in a business, or have upcoming bookings. First hand over the business, ask for your role or staff profile to be removed, and cancel or finish your bookings. If such a condition appears within the 7 days, deletion will not run. Remove the reason and request deletion again.
 
-What is deleted: your profile, sign-in methods, reviews, push tokens, roles, promotion usage history, and all salon notes about you. Their text is erased from the note change log.
+What is deleted: your profile, sign-in methods, reviews, push tokens, roles, promotion usage history, and all salon notes about you. Their text is erased from the note change log. A cancellation reason typed by the salon is erased from the booking history.
 
 What stays: bookings stay with the salon for its records, but the name becomes "Удалённый пользователь" (deleted user) and the phone and e-mail are erased. Your client card at the salon is anonymised. Visit packages stay with the salon under your name at the time of purchase but are no longer linked to your account. Statistics records with the former account ID (no name or contacts), logs and backups stay for the periods in section 8.
 

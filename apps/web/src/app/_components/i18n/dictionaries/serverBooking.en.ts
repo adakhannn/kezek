@@ -8,6 +8,8 @@ export const serverBookingEn = {
     'server.booking.cancelNotCancellable': 'A booking with this status cannot be cancelled',
     'server.booking.cancelBookingChanged': 'The booking has changed. Refresh it before cancelling again.',
     'server.booking.cancelAlreadyStarted': 'The booking has already started. Only the business can cancel it now.',
+    'server.booking.cancelReasonRequired': 'Give the reason for the cancellation: the client will see it. Refresh the page if you do not see the list of reasons.',
+    'server.booking.cancelReasonInvalid': 'Choose the reason for the cancellation. For “Other”, write 5 to 200 characters.',
     'server.booking.rescheduleForbidden': 'Only the client of this booking can reschedule it',
     'server.booking.rescheduleAlreadyStarted': 'The booking has already started. Only the business can change it now.',
     'server.booking.rescheduleNotConfirmed': 'Only a confirmed booking can be rescheduled',
