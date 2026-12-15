@@ -8,7 +8,7 @@
 
 ## Руководства и справочники
 
-Документов: 131.
+Документов: 132.
 
 | Документ | Путь |
 | --- | --- |
@@ -128,6 +128,7 @@
 | [Kezek: подписки (тарифы) — налоги, документы, учёт, спецификация данных](billing/research/03_accounting.md) | `docs/billing/research/03_accounting.md` |
 | [Client design direction (app and website)](design/CLIENT_DESIGN_DIRECTION.md) | `docs/design/CLIENT_DESIGN_DIRECTION.md` |
 | [Client redesign plan — work packages](design/CLIENT_REDESIGN_PLAN.md) | `docs/design/CLIENT_REDESIGN_PLAN.md` |
+| [График работы в Kezek: разбор и предложение](design/SCHEDULE_SIMPLIFICATION.md) | `docs/design/SCHEDULE_SIMPLIFICATION.md` |
 | [«Итоги недели» — еженедельная сводка владельцу (31 декабря 2026)](digest/WEEKLY_DIGEST.md) | `docs/digest/WEEKLY_DIGEST.md` |
 | [Публичная оферта для бизнесов (тарифы Kezek) — черновик](legal/BUSINESS_OFFER_DRAFT.md) | `docs/legal/BUSINESS_OFFER_DRAFT.md` |
 | [Правила тарифов и оплаты Kezek — черновик](legal/TARIFF_RULES_DRAFT.md) | `docs/legal/TARIFF_RULES_DRAFT.md` |
@@ -146,7 +147,7 @@
 
 ## Архитектурные решения и сценарии
 
-Документов: 15.
+Документов: 16.
 
 | Документ | Путь |
 | --- | --- |
@@ -163,6 +164,7 @@
 | [Абонементы и пакеты визитов — описание фичи и план реализации](SUBSCRIPTIONS_AND_PACKAGES_FEATURE.md) | `docs/SUBSCRIPTIONS_AND_PACKAGES_FEATURE.md` |
 | [TELEGRAM_LINKING_ADR](TELEGRAM_LINKING_ADR.md) | `docs/TELEGRAM_LINKING_ADR.md` |
 | [UI Acceptance Checklist](UI_ACCEPTANCE_CHECKLIST.md) | `docs/UI_ACCEPTANCE_CHECKLIST.md` |
+| [Design: (A) cancelling a client's booking, (B) switching sections off](design/CANCELLATION_AND_SECTIONS_DESIGN.md) | `docs/design/CANCELLATION_AND_SECTIONS_DESIGN.md` |
 | [Политика конфиденциальности Kezek — черновик](legal/PRIVACY_DRAFT.md) | `docs/legal/PRIVACY_DRAFT.md` |
 | [Условия использования Kezek — черновик](legal/TERMS_DRAFT.md) | `docs/legal/TERMS_DRAFT.md` |
 
