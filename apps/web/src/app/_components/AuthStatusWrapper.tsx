@@ -19,6 +19,9 @@ async function readProfileLocale(userId: string): Promise<Locale | null | undefi
     return isLocale(data.preferred_locale) ? data.preferred_locale : null;
 }
 
+/** A sign-in refreshes the page after the account's language is known, but waits no longer than this. */
+const LOCALE_WAIT_MS = 2_000;
+
 /**
  * Keeps Server Components in sync with meaningful authentication changes.
  * Supabase emits INITIAL_SESSION immediately after subscription; that event is
@@ -34,24 +37,24 @@ export function AuthStatusUpdater() {
         let lastUserId: string | null = null;
         let refreshTimer: ReturnType<typeof setTimeout> | null = null;
 
-        const queueRefresh = () => {
+        const queueRefresh = (delayMs = 150) => {
             if (refreshTimer) clearTimeout(refreshTimer);
             refreshTimer = setTimeout(() => {
+                refreshTimer = null;
                 if (mounted) router.refresh();
-            }, 150);
+            }, delayMs);
         };
 
         // Notifications and the site speak one language to a signed-in user (FE-10).
-        const syncLocale = (userId: string | null) => {
-            void syncPreferredLocaleForUser(userId, getLocaleFromCookie(), {
+        const syncLocale = (userId: string | null) =>
+            syncPreferredLocaleForUser(userId, getLocaleFromCookie(), {
                 readSaved: readProfileLocale,
                 adopt: (locale) => {
                     if (!mounted) return;
                     adoptLocale(locale);
-                    router.refresh();
+                    queueRefresh();
                 },
             });
-        };
 
         const {
             data: { subscription },
@@ -63,15 +66,18 @@ export function AuthStatusUpdater() {
             if (event === 'INITIAL_SESSION' || !initialized) {
                 initialized = true;
                 lastUserId = currentUserId;
-                syncLocale(currentUserId);
+                void syncLocale(currentUserId);
                 return;
             }
 
             if (event === 'SIGNED_IN' || event === 'SIGNED_OUT') {
                 if (lastUserId !== currentUserId) {
                     lastUserId = currentUserId;
-                    syncLocale(currentUserId);
-                    queueRefresh();
+                    // One refresh for both: it waits for the account's language, and an adopted one restarts the timer.
+                    queueRefresh(LOCALE_WAIT_MS);
+                    void syncLocale(currentUserId).finally(() => {
+                        if (mounted && refreshTimer) queueRefresh();
+                    });
                 }
                 return;
             }

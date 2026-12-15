@@ -1,5 +1,7 @@
 import { expect, test } from '@playwright/test';
 
+import { expectHeaderFitsNarrowPhone } from './headerLayout';
+
 test.describe('Public smoke pages', () => {
     test('business application entry renders without privileged server configuration', async ({ page }) => {
         const consoleErrors: string[] = [];
@@ -15,6 +17,10 @@ test.describe('Public smoke pages', () => {
         await expect(page.locator('a[href^="/auth/sign-in"]').first()).toBeVisible();
         await expect(page.getByText('SUPABASE_SERVICE_ROLE_KEY')).toHaveCount(0);
         expect(consoleErrors).toEqual([]);
+    });
+
+    test('the header fits a 320 px phone in Kyrgyz, signed out', async ({ page }) => {
+        await expectHeaderFitsNarrowPhone(page, '/terms');
     });
 
     test('sign-in page renders the social sign-in options', async ({ page }) => {

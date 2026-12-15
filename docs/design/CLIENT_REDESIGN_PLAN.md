@@ -666,6 +666,9 @@ Dead dictionary keys (old flow steps, old home sections, `BookingStep1Branch/2Se
 
 One build at the end (owner rule); tick each line in ru and ky; «RM» = Android «Remove animations».
 
+- [ ] Language — **needs the new native build** (`expo-localization`): a fresh install opens in the phone's language — Кыргызча, English, Русский; with Deutsch first and English second it opens in English; with none of the three, in Russian. Installing over the old build keeps the stored language. Changing the phone's language while the app runs does not restart or break it.
+- [ ] Language — the globe with «Кыргызча» fits the Home header on a 320 dp phone, signed in and out (next to «Войти»), also at 130 % text; the sheet lists Кыргызча / Русский / English with a check; TalkBack reads «Язык: Русский».
+- [ ] Language — two test accounts on one phone: the first picks English and signs out (the screen stays English), the second signs in and sees their own language; the first one's choice does not appear in the second one's notifications.
 - [ ] M1 — Graphite surfaces (no blue tint) and near-white primary buttons with dark text on client screens; staff/owner screens per DC1. Pressed primary darkens slightly.
 - [ ] M1 — Geist weights: the salon name (600, 24) and «Что сделаем?» (600, 28) look like the web prototypes; digits in times and prices do not jump between rows.
 - [ ] M1 — Violet appears only on free time (strip cells, slot text, day bars); orange only on the «now» tick and the word «сегодня»; magenta only on promotions.

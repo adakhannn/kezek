@@ -12,6 +12,7 @@
 import { test, expect, type Page } from './fixtures';
 
 import { signInWithEmailSeed } from './authHelpers';
+import { expectHeaderFitsNarrowPhone } from './headerLayout';
 import { readRequiredEnv, skipIfMissingE2EEnv } from './testEnv';
 
 skipIfMissingE2EEnv('role-switching.spec.ts', ['E2E_TEST_MULTI_ROLE_EMAIL']);
@@ -47,6 +48,11 @@ test.describe('Переключение ролей и бизнеса', () => {
             const cookies = await page.context().cookies();
             expect(cookies.some((cookie) => /cabinet/i.test(cookie.name) && cookie.value.includes('cabinet'))).toBe(true);
         });
+    });
+
+    test('шапка помещается в 320 px на кыргызском после входа', async ({ page }) => {
+        await signInMultiRoleUser(page);
+        await expectHeaderFitsNarrowPhone(page, '/dashboard');
     });
 
     test('переключатель в шапке позволяет переходить между кабинетами', async ({ page }) => {

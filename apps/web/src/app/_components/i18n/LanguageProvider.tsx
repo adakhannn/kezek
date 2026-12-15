@@ -94,7 +94,7 @@ function createLocaleStore(fallback: Locale) {
         };
     };
     const setLocale = (next: Locale) => {
-        rememberLocaleChoice();
+        rememberLocaleChoice(next);
         persistLocale(next);
         // The signed-in user's notifications follow the site language (FE-10).
         savePreferredLocale(next);

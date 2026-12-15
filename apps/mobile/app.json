@@ -126,6 +126,7 @@
         }
       ],
       "expo-apple-authentication",
+      "expo-localization",
       [
         "expo-notifications",
         {

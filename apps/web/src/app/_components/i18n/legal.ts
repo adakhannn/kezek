@@ -14,7 +14,7 @@ type Locale = Awaited<ReturnType<typeof getServerLocale>>;
 
 const DICTIONARIES: Record<Locale, Readonly<Record<string, string>>> = { ru: legalRu, ky: legalKy, en: legalEn };
 
-/** The legal texts in the language of the request (the kezek_lang cookie), Russian by default. */
+/** The legal texts in the language of the request: the kezek_lang cookie, the browser's language, then Russian. */
 export async function getLegalT(): Promise<{ locale: Locale; t: (key: LegalKey) => string }> {
     const locale = await getServerLocale();
     const dictionary = DICTIONARIES[locale];

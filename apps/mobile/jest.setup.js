@@ -113,6 +113,11 @@ jest.mock('expo-notifications', () => ({
     addNotificationReceivedListener: jest.fn(() => ({ remove: jest.fn() })),
 }));
 
+// The phone's languages, in order of preference (i18n/phoneLocale.ts); tests override them.
+jest.mock('expo-localization', () => ({
+    getLocales: jest.fn(() => [{ languageTag: 'ru-RU', languageCode: 'ru' }]),
+}));
+
 jest.mock('expo-device', () => ({ isDevice: true, deviceName: 'Unit test phone' }));
 
 jest.mock('expo-web-browser', () => ({

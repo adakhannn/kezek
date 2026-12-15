@@ -81,6 +81,11 @@ export function LanguageSwitcher() {
                 ref={triggerRef}
                 type="button"
                 onClick={() => setIsOpen((previous) => !previous)}
+                onKeyDown={(event) => {
+                    if (event.key !== 'ArrowDown' || isOpen) return;
+                    event.preventDefault();
+                    setIsOpen(true);
+                }}
                 aria-label={`${t('header.language')}: ${current.name}`}
                 aria-haspopup="menu"
                 aria-expanded={isOpen}

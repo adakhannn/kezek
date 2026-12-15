@@ -3,7 +3,10 @@ import * as SecureStore from 'expo-secure-store';
 import { logWarn } from '../lib/log';
 import { DEFAULT_LOCALE, isLocale, type Locale } from './locale';
 
-/** The chosen app language on this device; it outlives sign-out, like the website cookie. */
+/**
+ * The app language somebody chose on this device. It belongs to that person: signing out moves it to
+ * ACCOUNT_LOCALE_STORAGE_KEY, so the screen keeps the language and the next account does not get it.
+ */
 export const LOCALE_STORAGE_KEY = 'kezek_locale';
 
 /**
@@ -11,6 +14,12 @@ export const LOCALE_STORAGE_KEY = 'kezek_locale';
  * next start opens in it at once. Not a choice, so it is never sent to a profile.
  */
 export const ACCOUNT_LOCALE_STORAGE_KEY = 'kezek_locale_account';
+
+/**
+ * `${userId}:${locale}` of the choice a profile already has. It is not sent again, or it would undo a
+ * language picked later on the website or another phone. A new choice removes it.
+ */
+export const SENT_LOCALE_STORAGE_KEY = 'kezek_locale_sent';
 
 /**
  * The language chosen on this device, or null when none is: nothing valid is stored or the store
@@ -23,6 +32,31 @@ export async function readStoredLocale(key: string = LOCALE_STORAGE_KEY): Promis
     } catch (error) {
         logWarn('i18n', 'Failed to read the stored language', error);
         return null;
+    }
+}
+
+export async function readSentLocale(): Promise<string | null> {
+    try {
+        return await SecureStore.getItemAsync(SENT_LOCALE_STORAGE_KEY);
+    } catch (error) {
+        logWarn('i18n', 'Failed to read the sent language', error);
+        return null;
+    }
+}
+
+export async function saveSentLocale(pair: string): Promise<void> {
+    try {
+        await SecureStore.setItemAsync(SENT_LOCALE_STORAGE_KEY, pair);
+    } catch (error) {
+        logWarn('i18n', 'Failed to store the sent language', error);
+    }
+}
+
+export async function removeStoredLocale(key: string): Promise<void> {
+    try {
+        await SecureStore.deleteItemAsync(key);
+    } catch (error) {
+        logWarn('i18n', 'Failed to remove the stored language', error);
     }
 }
 

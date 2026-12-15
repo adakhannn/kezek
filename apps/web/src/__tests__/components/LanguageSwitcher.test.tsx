@@ -73,6 +73,12 @@ describe('LanguageSwitcher', () => {
         expect(mockRefresh).not.toHaveBeenCalled();
     });
 
+    it('opens from the closed button with the down arrow', () => {
+        render(<LanguageSwitcher />);
+        fireEvent.keyDown(trigger(), { key: 'ArrowDown' });
+        expect(document.activeElement).toBe(screen.getByRole('menuitemradio', { name: 'Русский' }));
+    });
+
     it('moves with the arrow keys and closes on Escape or a press outside', () => {
         open();
         const items = screen.getAllByRole('menuitemradio');

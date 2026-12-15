@@ -1,6 +1,6 @@
 /** @jest-environment jsdom */
 import type { AuthChangeEvent, Session } from '@supabase/supabase-js';
-import { act, fireEvent, render, screen } from '@testing-library/react';
+import { act, cleanup, fireEvent, render, screen } from '@testing-library/react';
 
 import { AuthStatusUpdater } from '@/app/_components/AuthStatusWrapper';
 import { LanguageProvider, useLanguage } from '@/app/_components/i18n/LanguageProvider';
@@ -25,7 +25,7 @@ function Switcher() {
 
 const fetchMock = jest.fn();
 const originalFetch = global.fetch;
-const flush = () => act(async () => { await new Promise((resolve) => setTimeout(resolve, 10)); });
+const flush = (ms = 10) => act(async () => { await new Promise((resolve) => setTimeout(resolve, ms)); });
 const profileHas = (preferred_locale: string | null) => mockProfileRead.mockResolvedValue({ data: { preferred_locale }, error: null });
 const sentLocales = () => fetchMock.mock.calls.map(([url, init]: [string, RequestInit]) => {
     expect(url).toBe('/api/profile/locale');
@@ -91,10 +91,145 @@ it('a browser where nobody chose a language shows the one the account has and do
 
     expect(screen.getByTestId('locale').textContent).toBe('en');
     expect(document.cookie).toContain('kezek_lang=en');
+    await flush(200);
     expect(mockRefresh).toHaveBeenCalledTimes(1);
     expect(fetchMock).not.toHaveBeenCalled();
     expect(window.localStorage.getItem('kezek_locale_saved')).toBe('user-1:en');
     expect(window.localStorage.getItem('kezek_locale_chosen')).toBeNull();
+});
+
+it('a sign-in that also brings the account\'s language refreshes the page once', async () => {
+    mockProfileRead.mockImplementation(async () => {
+        await new Promise((resolve) => setTimeout(resolve, 250));
+        return { data: { preferred_locale: 'en' }, error: null };
+    });
+    renderApp();
+    signIn('INITIAL_SESSION', null);
+    signIn('SIGNED_IN', 'user-1');
+    await flush(700);
+
+    expect(screen.getByTestId('locale').textContent).toBe('en');
+    expect(mockRefresh).toHaveBeenCalledTimes(1);
+});
+
+/** The next page load of the same browser, optionally opened by a ?lang= link (middleware sets the cookie). */
+function reload(lang?: string) {
+    cleanup();
+    resetPreferredLocaleSyncForTests();
+    if (lang) document.cookie = `kezek_lang=${lang}; path=/`;
+    fetchMock.mockClear();
+    renderApp();
+}
+
+it.each([
+    ['has a language', 'en', 'en'],
+    ['has none', null, 'ru'],
+])('shared browser: the choice of the first person is not sent to the second, who %s', async (_name, saved, shown) => {
+    renderApp();
+    signIn('INITIAL_SESSION', 'user-a');
+    fireEvent.click(screen.getByText('ru'));
+    await flush();
+    expect(sentLocales()).toEqual(['ru']);
+    signIn('SIGNED_OUT', null);
+    fetchMock.mockClear();
+
+    profileHas(saved);
+    signIn('SIGNED_IN', 'user-b');
+    await flush();
+    expect(screen.getByTestId('locale').textContent).toBe(shown);
+    reload();
+    signIn('INITIAL_SESSION', 'user-b');
+    await flush();
+    expect(fetchMock).not.toHaveBeenCalled();
+});
+
+it('a language picked signed out goes to the one who signs in next, and to nobody after', async () => {
+    renderApp();
+    signIn('INITIAL_SESSION', null);
+    fireEvent.click(screen.getByText('ru'));
+    signIn('SIGNED_IN', 'user-a');
+    await flush();
+    signIn('SIGNED_OUT', null);
+    signIn('SIGNED_IN', 'user-b');
+    await flush();
+    expect(sentLocales()).toEqual(['ru']);
+});
+
+it('a language adopted from one account is not saved to the next one without a language', async () => {
+    profileHas('en');
+    renderApp();
+    signIn('INITIAL_SESSION', 'user-a');
+    await flush();
+    signIn('SIGNED_OUT', null);
+    profileHas(null);
+    signIn('SIGNED_IN', 'user-b');
+    await flush();
+    expect(screen.getByTestId('locale').textContent).toBe('en');
+    expect(fetchMock).not.toHaveBeenCalled();
+
+    fireEvent.click(screen.getByRole('button', { name: 'en' }));
+    await flush();
+    expect(sentLocales()).toEqual(['en']);
+});
+
+it('a ?lang= link does not rewrite the profile, even in the language of an older choice', async () => {
+    renderApp();
+    signIn('INITIAL_SESSION', 'user-1');
+    fireEvent.click(screen.getByText('en'));
+    await flush();
+    expect(sentLocales()).toEqual(['en']);
+
+    // Later the person switched to Kyrgyz in the app.
+    profileHas('ky');
+    reload('ru');
+    signIn('INITIAL_SESSION', 'user-1');
+    await flush();
+    expect(fetchMock).not.toHaveBeenCalled();
+    expect(screen.getByTestId('locale').textContent).toBe('ky');
+
+    reload('en');
+    signIn('INITIAL_SESSION', 'user-1');
+    await flush();
+    expect(fetchMock).not.toHaveBeenCalled();
+    expect(screen.getByTestId('locale').textContent).toBe('ky');
+});
+
+it('a page opened by a ?lang= link stays in that language and saves nothing, also for an account without one', async () => {
+    window.history.replaceState(null, '', '/terms?lang=ky&from=app#top');
+    renderApp();
+    signIn('INITIAL_SESSION', 'user-1');
+    await flush();
+    expect(mockProfileRead).not.toHaveBeenCalled();
+    expect(fetchMock).not.toHaveBeenCalled();
+    expect(screen.getByTestId('locale').textContent).toBe('ky');
+
+    // A pick on that page wins over the address, which would otherwise bring Kyrgyz back on the refresh.
+    fireEvent.click(screen.getByText('ru'));
+    await flush();
+    expect(window.location.search + window.location.hash).toBe('?from=app#top');
+    expect(sentLocales()).toEqual(['ru']);
+    window.history.replaceState(null, '', '/');
+});
+
+it('a choice the profile already has is not sent again after another person used the browser', async () => {
+    window.localStorage.setItem('kezek_locale_chosen', JSON.stringify({ locale: 'ky', owner: 'user-a', sent: true }));
+    window.localStorage.setItem('kezek_locale_saved', 'user-b:ky');
+    profileHas('en');
+    renderApp();
+    signIn('INITIAL_SESSION', 'user-a');
+    await flush();
+    expect(fetchMock).not.toHaveBeenCalled();
+    expect(screen.getByTestId('locale').textContent).toBe('en');
+});
+
+it('the old bare flag proves no choice: the account\'s language is shown', async () => {
+    window.localStorage.setItem('kezek_locale_chosen', '1');
+    profileHas('en');
+    renderApp();
+    signIn('INITIAL_SESSION', 'user-1');
+    await flush();
+    expect(fetchMock).not.toHaveBeenCalled();
+    expect(screen.getByTestId('locale').textContent).toBe('en');
 });
 
 it('a language chosen here before the sign-in wins over the account\'s', async () => {
