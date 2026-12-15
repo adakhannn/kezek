@@ -22,6 +22,15 @@ describe('locale from the ?lang= query parameter', () => {
         expect(localeFromQuery(request('https://kezek.test/_next/static/chunks/app.js?lang=ky'))).toBeNull();
     });
 
+    test('only opening a page counts, not a fetch of an open one; an old browser without the header still counts', () => {
+        const from = (destination: string) => localeFromQuery(new NextRequest('https://kezek.test/terms?lang=ky', {
+            headers: { 'sec-fetch-dest': destination },
+        }));
+        expect(from('document')).toBe('ky');
+        expect(from('iframe')).toBe('ky');
+        expect(from('empty')).toBeNull();
+    });
+
     test('this render sees the language, replacing an older cookie, and the browser keeps it', () => {
         const req = request('https://kezek.test/map?lang=ky', `${LOCALE_COOKIE_NAME}=ru; other=1`);
         applyLocaleToRequest(req, 'ky');

@@ -109,7 +109,8 @@ function currentChoice(locale: Locale): LocaleChoice | null {
     return choice;
 }
 
-async function send(locale: Locale, userId: string | null | undefined): Promise<void> {
+/** guess: the browser's language, which nobody picked; the server saves it only to an account without one. */
+async function send(locale: Locale, userId: string | null | undefined, guess = false): Promise<void> {
     const key = `${userId ?? '?'}:${locale}`;
     if (inFlight === key) return;
     inFlight = key;
@@ -119,9 +120,14 @@ async function send(locale: Locale, userId: string | null | undefined): Promise<
             headers: { 'content-type': 'application/json' },
             credentials: 'same-origin',
             keepalive: true,
-            body: JSON.stringify({ locale }),
+            body: JSON.stringify(guess ? { locale, ifEmpty: true } : { locale }),
         });
         if (!response.ok || !userId) return;
+        if (guess) {
+            const answer = (await response.json().catch(() => null)) as { data?: { locale?: unknown } } | null;
+            // The account got another language meanwhile: the next load reads and shows it.
+            if (isLocale(answer?.data?.locale) && answer.data.locale !== locale) return;
+        }
         write(MARKER_KEY, `${userId}:${locale}`);
         const choice = readChoice();
         if (choice?.owner === userId && choice.locale === locale) writeChoice({ ...choice, sent: true });
@@ -167,7 +173,7 @@ export async function syncPreferredLocaleForUser(userId: string | null, locale: 
     if (saved === null) {
         // Another person's language, picked or adopted here: this account stays without one.
         if ((choice && choice.owner !== userId) || read(ADOPTED_KEY) === locale) return;
-        void send(locale, userId);
+        void send(locale, userId, true);
         return;
     }
     write(MARKER_KEY, `${userId}:${saved}`);

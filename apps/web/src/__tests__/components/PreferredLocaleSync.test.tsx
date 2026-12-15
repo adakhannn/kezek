@@ -222,6 +222,24 @@ it('a choice the profile already has is not sent again after another person used
     expect(screen.getByTestId('locale').textContent).toBe('en');
 });
 
+it('the browser\'s own language is sent as a guess, a picked one is not', async () => {
+    const bodies = () => fetchMock.mock.calls.map(([, init]: [string, RequestInit]) => JSON.parse(String(init.body)));
+    renderApp();
+    signIn('INITIAL_SESSION', 'user-1');
+    await flush();
+    fireEvent.click(screen.getByText('en'));
+    await flush();
+    expect(bodies()).toEqual([{ locale: 'ky', ifEmpty: true }, { locale: 'en' }]);
+});
+
+it('a guess the server did not take is not remembered as saved', async () => {
+    fetchMock.mockResolvedValue({ ok: true, status: 200, json: async () => ({ ok: true, data: { locale: 'en' } }) });
+    renderApp();
+    signIn('INITIAL_SESSION', 'user-1');
+    await flush();
+    expect(window.localStorage.getItem('kezek_locale_saved')).toBeNull();
+});
+
 it('the old bare flag proves no choice: the account\'s language is shown', async () => {
     window.localStorage.setItem('kezek_locale_chosen', '1');
     profileHas('en');

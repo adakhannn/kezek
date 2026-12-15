@@ -113,6 +113,13 @@ jest.mock('expo-notifications', () => ({
     addNotificationReceivedListener: jest.fn(() => ({ remove: jest.fn() })),
 }));
 
+// A build with every native module; i18n/phoneLocale.ts looks its own up before loading the package.
+jest.mock('expo', () => ({
+    registerRootComponent: jest.fn(),
+    requireNativeModule: jest.fn(() => ({})),
+    requireOptionalNativeModule: jest.fn(() => ({})),
+}));
+
 // The phone's languages, in order of preference (i18n/phoneLocale.ts); tests override them.
 jest.mock('expo-localization', () => ({
     getLocales: jest.fn(() => [{ languageTag: 'ru-RU', languageCode: 'ru' }]),

@@ -4,6 +4,7 @@
 import React from 'react';
 import { act, fireEvent, render, screen, waitFor } from '@testing-library/react-native';
 import { AppState, Text } from 'react-native';
+import { requireOptionalNativeModule } from 'expo';
 import { getLocales } from 'expo-localization';
 import * as SecureStore from 'expo-secure-store';
 
@@ -13,7 +14,7 @@ import { en } from '../../i18n/dictionaries/en';
 import { ky } from '../../i18n/dictionaries/ky';
 import { ru } from '../../i18n/dictionaries/ru';
 import { getRequestLocale, setRequestLocale } from '../../i18n/locale';
-import { ACCOUNT_LOCALE_STORAGE_KEY, loadStoredLocale, LOCALE_STORAGE_KEY, readStoredLocale, SENT_LOCALE_STORAGE_KEY } from '../../i18n/localeStorage';
+import { ACCOUNT_LOCALE_STORAGE_KEY, LOCALE_STORAGE_KEY, readStoredChoice } from '../../i18n/localeStorage';
 import { apiRequest } from '../../lib/api';
 import { supabase } from '../../lib/supabase';
 
@@ -61,6 +62,8 @@ function deviceStore(initial: Record<string, string> = {}) {
     return store;
 }
 
+const choice = (locale: string, owner: string | null, sent: boolean) => JSON.stringify({ locale, owner, sent });
+
 function phoneSpeaks(...codes: string[]) {
     (getLocales as jest.Mock).mockReturnValue(codes.map((languageCode) => ({ languageCode, languageTag: languageCode })));
 }
@@ -82,11 +85,28 @@ function captureAuth() {
         onAuth = callback;
         return { data: { subscription: { unsubscribe: jest.fn() } } };
     });
-    return async (event: 'SIGNED_IN' | 'SIGNED_OUT', userId = 'user-1') => {
-        const signingIn = event === 'SIGNED_IN';
+    return async (event: 'SIGNED_IN' | 'SIGNED_OUT' | 'INITIAL_SESSION', userId = 'user-1') => {
+        const signingIn = event !== 'SIGNED_OUT';
         signedIn(signingIn, userId);
         await act(async () => {
             onAuth(event, signingIn ? { access_token: 'token', user: { id: userId } } : null);
+            await jest.runAllTimersAsync();
+        });
+    };
+}
+
+let foreground: jest.SpyInstance | undefined;
+
+/** Returns the app to the foreground, as AppState reports it. */
+function captureForeground() {
+    const onChange: ((state: string) => void)[] = [];
+    foreground = jest.spyOn(AppState, 'addEventListener').mockImplementation((_type, callback) => {
+        onChange.push(callback as (state: string) => void);
+        return { remove: jest.fn() } as never;
+    });
+    return async () => {
+        await act(async () => {
+            onChange.forEach((callback) => { callback('background'); callback('active'); });
             await jest.runAllTimersAsync();
         });
     };
@@ -127,7 +147,8 @@ describe('mobile i18n', () => {
         (SecureStore.getItemAsync as jest.Mock).mockResolvedValue(null);
         (SecureStore.setItemAsync as jest.Mock).mockResolvedValue(undefined);
         (SecureStore.deleteItemAsync as jest.Mock).mockResolvedValue(undefined);
-        phoneSpeaks('ru');
+        // No phone language the app speaks: the Russian on the screen is the fallback.
+        phoneSpeaks('de');
         mockedApiRequest.mockResolvedValue({ ok: true });
         mockedAuth.onAuthStateChange.mockImplementation(() => ({ data: { subscription: { unsubscribe: jest.fn() } } }));
         signedIn(false);
@@ -172,21 +193,19 @@ describe('mobile i18n', () => {
         await waitFor(() => expect(textOf('t-locale')).toBe('ky'));
     });
 
-    test('readStoredLocale tells "nothing chosen" from a stored Russian; loadStoredLocale still gives ru', async () => {
+    test('a stored choice is read in both forms; no choice, garbage and a locked store are none', async () => {
         const getItem = SecureStore.getItemAsync as jest.Mock;
-        getItem.mockResolvedValueOnce(null);
-        await expect(readStoredLocale()).resolves.toBeNull();
-        getItem.mockResolvedValueOnce('ru');
-        await expect(readStoredLocale()).resolves.toBe('ru');
-        getItem.mockResolvedValueOnce('de');
-        await expect(readStoredLocale()).resolves.toBeNull();
+        const read = async (value: string | null) => {
+            getItem.mockResolvedValueOnce(value);
+            return readStoredChoice();
+        };
+        // Before owners were kept: the bare language.
+        await expect(read('ru')).resolves.toEqual({ locale: 'ru', owner: null, sent: false });
+        await expect(read(choice('ky', 'user-a', true))).resolves.toEqual({ locale: 'ky', owner: 'user-a', sent: true });
+        await expect(read(choice('ky', null, false))).resolves.toEqual({ locale: 'ky', owner: null, sent: false });
+        for (const none of [null, 'de', '{"locale":"de"}', '{broken']) await expect(read(none)).resolves.toBeNull();
         getItem.mockRejectedValueOnce(new Error('locked'));
-        await expect(readStoredLocale()).resolves.toBeNull();
-
-        getItem.mockResolvedValueOnce(null);
-        await expect(loadStoredLocale()).resolves.toBe('ru');
-        getItem.mockResolvedValueOnce('ky');
-        await expect(loadStoredLocale()).resolves.toBe('ky');
+        await expect(readStoredChoice()).resolves.toBeNull();
     });
 
     test('outside the provider the app is Russian', () => {
@@ -239,6 +258,18 @@ describe('mobile i18n', () => {
         expect(textOf('locale')).toBe('ru');
     });
 
+    test('a build without the native part of expo-localization starts in Russian and does not load the package', async () => {
+        deviceStore();
+        phoneSpeaks('ky');
+        (getLocales as jest.Mock).mockClear();
+        (requireOptionalNativeModule as jest.Mock).mockReturnValueOnce(null);
+        render(<LanguageProvider><Probe /><Ready /></LanguageProvider>);
+        await waitFor(() => expect(textOf('ready')).toBe('true'));
+        expect(requireOptionalNativeModule).toHaveBeenCalledWith('ExpoLocalization');
+        expect(getLocales).not.toHaveBeenCalled();
+        expect(textOf('locale')).toBe('ru');
+    });
+
     test.each([
         ['the choice', { [LOCALE_STORAGE_KEY]: 'ru', [ACCOUNT_LOCALE_STORAGE_KEY]: 'ky' }, 'ru'],
         ['the account language', { [ACCOUNT_LOCALE_STORAGE_KEY]: 'ky' }, 'ky'],
@@ -266,7 +297,7 @@ describe('mobile i18n', () => {
         expect(textOf('locale')).toBe('en');
         expect(textOf('title')).toBe('Sign in with WhatsApp');
         expect(screen.getByTestId('language-switcher').props.accessibilityLabel).toBe('Language: English');
-        expect(SecureStore.setItemAsync).toHaveBeenCalledWith(LOCALE_STORAGE_KEY, 'en');
+        expect(SecureStore.setItemAsync).toHaveBeenCalledWith(LOCALE_STORAGE_KEY, choice('en', null, false));
         expect(getRequestLocale()).toBe('en');
     });
 
@@ -361,6 +392,8 @@ describe('mobile i18n', () => {
         });
 
         afterEach(() => {
+            foreground?.mockRestore();
+            foreground = undefined;
             jest.useRealTimers();
         });
 
@@ -422,17 +455,7 @@ describe('mobile i18n', () => {
         });
 
         test('a profile that could not be read is asked again once per return to the app, then no more', async () => {
-            const onChange: ((state: string) => void)[] = [];
-            const listener = jest.spyOn(AppState, 'addEventListener').mockImplementation((_type, callback) => {
-                onChange.push(callback as (state: string) => void);
-                return { remove: jest.fn() } as never;
-            });
-            const toForeground = async () => {
-                await act(async () => {
-                    onChange.forEach((callback) => { callback('background'); callback('active'); });
-                    await jest.runAllTimersAsync();
-                });
-            };
+            const toForeground = captureForeground();
             const auth = captureAuth();
             const failing = profileHas(null, { message: 'offline' });
             renderProvider();
@@ -448,7 +471,6 @@ describe('mobile i18n', () => {
             await toForeground();
             expect(read).toHaveBeenCalledTimes(1);
             expect(textOf('locale')).toBe('ky');
-            listener.mockRestore();
         });
 
         test('one phone, two people: the choice of the first is not sent to the second, the screen keeps it', async () => {
@@ -475,7 +497,7 @@ describe('mobile i18n', () => {
         });
 
         test('a choice left by a session that ended without a sign-out is not sent to the next person', async () => {
-            const store = deviceStore({ [LOCALE_STORAGE_KEY]: 'ky', [SENT_LOCALE_STORAGE_KEY]: 'user-a:ky' });
+            const store = deviceStore({ [LOCALE_STORAGE_KEY]: choice('ky', 'user-a', true) });
             const auth = captureAuth();
             profileHas('en');
             renderProvider();
@@ -487,6 +509,126 @@ describe('mobile i18n', () => {
             expect(textOf('locale')).toBe('en');
             expect(profileLocales()).toEqual([]);
             expect(store.has(LOCALE_STORAGE_KEY)).toBe(false);
+        });
+
+        test('a choice made offline stays its owner\'s when the session ends without a sign-out', async () => {
+            const store = deviceStore();
+            let auth = captureAuth();
+            const first = renderProvider();
+            await settle();
+            await auth('INITIAL_SESSION', 'user-a');
+            mockedApiRequest.mockRejectedValue(new Error('offline'));
+            await press('ky');
+            expect(store.get(LOCALE_STORAGE_KEY)).toBe(choice('ky', 'user-a', false));
+            first.unmount();
+
+            mockedApiRequest.mockReset().mockResolvedValue({ ok: true });
+            auth = captureAuth();
+            renderProvider();
+            await settle();
+            await auth('SIGNED_IN', 'user-b');
+            expect(textOf('locale')).toBe('ky');
+            expect(mockedApiRequest).not.toHaveBeenCalled();
+            expect(Object.fromEntries(store)).toEqual({ [ACCOUNT_LOCALE_STORAGE_KEY]: 'ky' });
+        });
+
+        test('a choice that did not arrive is sent again when the app returns to the foreground', async () => {
+            const toForeground = captureForeground();
+            deviceStore();
+            const auth = captureAuth();
+            renderProvider();
+            await settle();
+            await auth('SIGNED_IN');
+            mockedApiRequest.mockRejectedValueOnce(new Error('offline'));
+            await press('ky');
+            await toForeground();
+            await toForeground();
+            expect(profileLocales()).toEqual(['ky', 'ky']);
+        });
+
+        describe('a profile without a language', () => {
+            const bodies = () => mockedApiRequest.mock.calls.map(([, init]) => JSON.parse(init.body));
+            const serverKeeps = (locale: string) => mockedApiRequest.mockResolvedValue({ ok: true, data: { locale } });
+
+            test('gets the phone language, kept as the account\'s and not as a choice', async () => {
+                const store = deviceStore();
+                phoneSpeaks('ky');
+                serverKeeps('ky');
+                const auth = captureAuth();
+                renderProvider();
+                await settle();
+                await auth('SIGNED_IN', 'user-a');
+                await auth('SIGNED_IN', 'user-a');
+                expect(bodies()).toEqual([{ locale: 'ky', ifEmpty: true }]);
+                expect(Object.fromEntries(store)).toEqual({ [ACCOUNT_LOCALE_STORAGE_KEY]: 'ky' });
+
+                // It is the first person's now: the second, also without a language, does not get it.
+                await auth('SIGNED_OUT');
+                await auth('SIGNED_IN', 'user-b');
+                expect(bodies()).toHaveLength(1);
+            });
+
+            test('that got another one meanwhile is shown in that one', async () => {
+                deviceStore();
+                phoneSpeaks('ky');
+                serverKeeps('en');
+                const auth = captureAuth();
+                renderProvider();
+                await settle();
+                await auth('SIGNED_IN');
+                expect(textOf('locale')).toBe('en');
+            });
+
+            test.each([
+                ['the phone speaks none of the app\'s languages', {}, 'de'],
+                ['the screen has the language of another account', { [ACCOUNT_LOCALE_STORAGE_KEY]: 'ky' }, 'ky'],
+            ])('gets nothing when %s', async (_name, stored, phone) => {
+                deviceStore(stored as Record<string, string>);
+                phoneSpeaks(phone);
+                const auth = captureAuth();
+                renderProvider();
+                await settle();
+                await auth('SIGNED_IN');
+                expect(bodies()).toEqual([]);
+            });
+
+            test('is not assumed when the read fails; a failed save is tried again on return to the app', async () => {
+                const toForeground = captureForeground();
+                const store = deviceStore();
+                phoneSpeaks('ky');
+                profileHas(null, { message: 'offline' });
+                const auth = captureAuth();
+                renderProvider();
+                await settle();
+                await auth('SIGNED_IN');
+                expect(bodies()).toEqual([]);
+
+                profileHas(null);
+                mockedApiRequest.mockRejectedValueOnce(new Error('offline'));
+                await toForeground();
+                expect(bodies()).toHaveLength(1);
+                expect(store.size).toBe(0);
+                serverKeeps('ky');
+                await toForeground();
+                await toForeground();
+                expect(bodies()).toHaveLength(2);
+            });
+
+            test('gets the language picked while it was read, not the phone\'s', async () => {
+                deviceStore();
+                phoneSpeaks('ky');
+                let answer: (value: unknown) => void = () => {};
+                profileHas(null).mockReturnValue(new Promise((resolve) => { answer = resolve; }));
+                const auth = captureAuth();
+                renderProvider();
+                await settle();
+                await auth('SIGNED_IN');
+                await press('en');
+                answer({ data: { preferred_locale: null }, error: null });
+                await settle();
+                expect(bodies()).toEqual([{ locale: 'en' }]);
+                expect(textOf('locale')).toBe('en');
+            });
         });
 
         test('a choice the profile has is not sent at the next start; one that did not arrive is', async () => {
@@ -568,7 +710,7 @@ describe('mobile i18n', () => {
             await settle();
 
             await press('ru');
-            expect(SecureStore.setItemAsync).toHaveBeenCalledWith(LOCALE_STORAGE_KEY, 'ru');
+            expect(SecureStore.setItemAsync).toHaveBeenCalledWith(LOCALE_STORAGE_KEY, choice('ru', null, false));
             await auth('SIGNED_IN');
 
             expect(profileLocales()).toEqual(['ru']);

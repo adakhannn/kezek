@@ -5,17 +5,15 @@ import { AppState } from 'react-native';
 import { supabase } from '../lib/supabase';
 import { DEFAULT_LOCALE, setRequestLocale, type Locale } from './locale';
 import {
-    ACCOUNT_LOCALE_STORAGE_KEY,
-    LOCALE_STORAGE_KEY,
-    readSentLocale,
-    readStoredLocale,
-    removeStoredLocale,
-    saveSentLocale,
-    saveStoredLocale,
-    SENT_LOCALE_STORAGE_KEY,
+    readAccountLocale,
+    readStoredChoice,
+    removeStoredChoice,
+    saveAccountLocale,
+    saveStoredChoice,
+    type LocaleChoice,
 } from './localeStorage';
 import { readPhoneLocale } from './phoneLocale';
-import { readProfileLocale, saveProfileLocale } from './profileLocaleSync';
+import { fillProfileLocale, readProfileLocale, saveProfileLocale } from './profileLocaleSync';
 import { createTranslate, type Translate } from './translate';
 
 export type LanguageContextValue = {
@@ -41,10 +39,12 @@ const LanguageContext = createContext<LanguageContextValue>(russianContext);
  * the crash screen speaks it too. The first that exists: the choice made on this device, the language
  * of the account last signed in here, the phone's language, Russian.
  *
- * Only a choice is saved in the profile (at once, or at the next sign-in), so the notifications follow
- * the app. Without one the app shows the profile's language, as the website does. A choice is sent
- * until it arrives and then never again, so it does not undo a later one made elsewhere. It belongs to
- * the person who made it: signing out keeps the language on the screen but ends the choice.
+ * A choice is saved in the profile (at once, or at the next sign-in), so the notifications follow the
+ * app. It is sent until it arrives and then never again, so it does not undo a later one made
+ * elsewhere. It belongs to the person who made it: signing out keeps the language on the screen but
+ * ends the choice. Without a choice the app shows the profile's language, as the website does; a
+ * profile without one gets the phone's language, never a language left by another account or Russian
+ * shown for want of a better one.
  */
 export function LanguageProvider({ children }: { children: ReactNode }) {
     const [locale, setLocaleState] = useState<Locale>(DEFAULT_LOCALE);
@@ -52,18 +52,23 @@ export function LanguageProvider({ children }: { children: ReactNode }) {
     const localeRef = useRef<Locale>(DEFAULT_LOCALE);
     // A setLocale call: made before the stored value arrives, it wins over that value.
     const chosenRef = useRef(false);
-    // The device has an explicit choice: a stored language or a setLocale call.
-    const explicitRef = useRef(false);
-    // `${userId}:${locale}` of the choice a profile has (or is getting now); null when not sent yet.
-    const sentRef = useRef<string | null>(null);
+    // The choice this device has, or null. Each pick, claim and delivery is a new object.
+    const choiceRef = useRef<LocaleChoice | null>(null);
+    // Where the language on the screen came from.
+    const originRef = useRef<'choice' | 'account' | 'phone' | 'default'>('default');
+    // The choice being sent now: a repeated SIGNED_IN does not send it twice.
+    const sendingRef = useRef<LocaleChoice | null>(null);
+    // The signed-in user, from the auth events.
+    const userRef = useRef<string | null>(null);
     // The user whose profile language was asked for last.
     const askedRef = useRef<string | null>(null);
     // The user whose profile could not be read: asked again when the app returns to the foreground.
     const retryRef = useRef<string | null>(null);
     const loadedRef = useRef<Promise<void> | null>(null);
 
-    const apply = useCallback((next: Locale) => {
+    const apply = useCallback((next: Locale, origin: 'choice' | 'account' | 'phone') => {
         localeRef.current = next;
+        originRef.current = origin;
         setRequestLocale(next);
         setLocaleState(next);
     }, []);
@@ -71,18 +76,22 @@ export function LanguageProvider({ children }: { children: ReactNode }) {
     // Declared before the auth effect below, so loadedRef is set when that effect runs.
     useEffect(() => {
         let mounted = true;
-        loadedRef.current = readStoredLocale().then(async (stored) => {
-            if (stored === null) {
-                const next = (await readStoredLocale(ACCOUNT_LOCALE_STORAGE_KEY)) ?? readPhoneLocale();
-                if (next !== null && mounted && !chosenRef.current) apply(next);
+        loadedRef.current = (async () => {
+            const stored = await readStoredChoice();
+            const account = stored ? null : await readAccountLocale();
+            if (!mounted || chosenRef.current) return;
+            if (stored) {
+                choiceRef.current = stored;
+                apply(stored.locale, 'choice');
                 return;
             }
-            const sent = await readSentLocale();
-            // A record of another language is left from an earlier choice: this one was not sent.
-            if (!chosenRef.current && sent?.endsWith(`:${stored}`)) sentRef.current = sent;
-            explicitRef.current = true;
-            if (mounted && !chosenRef.current) apply(stored);
-        });
+            if (account) {
+                apply(account, 'account');
+                return;
+            }
+            const phone = readPhoneLocale();
+            if (phone) apply(phone, 'phone');
+        })();
         void loadedRef.current.finally(() => {
             if (mounted) setReady(true);
         });
@@ -91,25 +100,29 @@ export function LanguageProvider({ children }: { children: ReactNode }) {
         };
     }, [apply]);
 
-    /** Sends the choice and remembers it once a profile has it, unless another one was made meanwhile. */
-    const sendChoice = useCallback(async (next: Locale) => {
-        const userId = await saveProfileLocale(next);
-        if (!explicitRef.current || localeRef.current !== next) return;
-        const pair = userId ? `${userId}:${next}` : null;
-        sentRef.current = pair;
-        if (pair) await saveSentLocale(pair);
+    const setChoice = useCallback((choice: LocaleChoice) => {
+        choiceRef.current = choice;
+        return saveStoredChoice(choice);
     }, []);
+
+    /** Sends the choice and marks it once the profile has it, unless another one was made meanwhile. */
+    const sendChoice = useCallback(async () => {
+        const choice = choiceRef.current;
+        if (!choice || choice.sent || sendingRef.current === choice) return;
+        sendingRef.current = choice;
+        const userId = await saveProfileLocale(choice.locale, choice.owner);
+        if (sendingRef.current === choice) sendingRef.current = null;
+        if (userId && choiceRef.current === choice) await setChoice({ ...choice, owner: userId, sent: true });
+    }, [setChoice]);
 
     /** The language stays on the screen and for the next start, but is nobody's choice any more. */
     const endChoice = useCallback(async () => {
-        if (!explicitRef.current) return;
-        explicitRef.current = false;
-        sentRef.current = null;
-        await saveStoredLocale(localeRef.current, ACCOUNT_LOCALE_STORAGE_KEY);
-        // Picked again meanwhile: the new choice keeps its key.
-        if (explicitRef.current) return;
-        await removeStoredLocale(LOCALE_STORAGE_KEY);
-        await removeStoredLocale(SENT_LOCALE_STORAGE_KEY);
+        if (!choiceRef.current) return;
+        choiceRef.current = null;
+        originRef.current = 'account';
+        await saveAccountLocale(localeRef.current);
+        // Picked again meanwhile: the new choice is stored under the same key.
+        if (!choiceRef.current) await removeStoredChoice();
     }, []);
 
     const showProfileLocale = useCallback(async (userId: string) => {
@@ -117,38 +130,43 @@ export function LanguageProvider({ children }: { children: ReactNode }) {
         if (askedRef.current === userId) return;
         askedRef.current = userId;
         retryRef.current = null;
-        const saved = await readProfileLocale(userId);
-        // A choice or another account meanwhile wins over it.
-        if (explicitRef.current || askedRef.current !== userId) return;
-        if (saved === undefined) {
+        // A choice or another account meanwhile wins over what comes back.
+        const stale = () => choiceRef.current !== null || askedRef.current !== userId;
+        const retryLater = () => {
             askedRef.current = null;
             retryRef.current = userId;
-            return;
+        };
+
+        let saved = await readProfileLocale(userId);
+        if (stale()) return;
+        if (saved === undefined) return retryLater();
+        if (saved === null) {
+            if (originRef.current !== 'phone') return;
+            saved = await fillProfileLocale(localeRef.current, userId);
+            if (stale()) return;
+            if (saved === null) return retryLater();
         }
-        if (saved === null) return;
-        apply(saved);
-        void saveStoredLocale(saved, ACCOUNT_LOCALE_STORAGE_KEY);
+        apply(saved, 'account');
+        void saveAccountLocale(saved);
     }, [apply]);
 
     const syncSignedIn = useCallback(async (userId: string) => {
-        if (explicitRef.current) {
-            const sent = sentRef.current;
-            if (sent === null) {
-                // Marked before the answer: a repeated SIGNED_IN does not send it twice.
-                sentRef.current = `${userId}:${localeRef.current}`;
-                await sendChoice(localeRef.current);
-                return;
-            }
-            if (sent.startsWith(`${userId}:`)) return;
-            // Another person's choice: their session ended without a SIGNED_OUT event.
-            void endChoice();
+        const choice = choiceRef.current;
+        if (choice && (choice.owner === null || choice.owner === userId)) {
+            // Claimed before it is sent: whoever signs in next does not get it.
+            if (choice.owner === null) void setChoice({ ...choice, owner: userId });
+            await sendChoice();
+            return;
         }
+        // Another person's choice: their session ended without a SIGNED_OUT event.
+        if (choice) void endChoice();
         await showProfileLocale(userId);
-    }, [endChoice, sendChoice, showProfileLocale]);
+    }, [endChoice, sendChoice, setChoice, showProfileLocale]);
 
     useEffect(() => {
         const { data } = supabase.auth.onAuthStateChange((event, session) => {
             const userId = session?.user?.id;
+            userRef.current = userId ?? null;
             if (event !== 'SIGNED_OUT' && (event !== 'SIGNED_IN' || !userId)) return;
             // Outside the auth callback: supabase-js must not be re-entered from inside it.
             setTimeout(() => {
@@ -165,23 +183,23 @@ export function LanguageProvider({ children }: { children: ReactNode }) {
 
     useEffect(() => {
         const subscription = AppState.addEventListener('change', (state) => {
-            if (state === 'active' && retryRef.current && !explicitRef.current) void showProfileLocale(retryRef.current);
+            if (state !== 'active') return;
+            // What did not get through: the choice of the signed-in user, or the read of their profile.
+            if (choiceRef.current?.owner && choiceRef.current.owner === userRef.current) void sendChoice();
+            else if (!choiceRef.current && retryRef.current) void showProfileLocale(retryRef.current);
         });
         return () => subscription?.remove();
-    }, [showProfileLocale]);
+    }, [sendChoice, showProfileLocale]);
 
     const setLocale = useCallback((next: Locale) => {
         chosenRef.current = true;
         // Already the device's explicit choice: nothing to store or send.
-        if (next === localeRef.current && explicitRef.current) return;
-        explicitRef.current = true;
-        // Signed in, the profile gets `next` now; signed out, at the next sign-in.
-        sentRef.current = null;
-        apply(next);
-        void saveStoredLocale(next);
-        void removeStoredLocale(SENT_LOCALE_STORAGE_KEY);
-        void sendChoice(next);
-    }, [apply, sendChoice]);
+        if (next === choiceRef.current?.locale) return;
+        apply(next, 'choice');
+        void setChoice({ locale: next, owner: userRef.current, sent: false });
+        // Signed in, the profile gets it now; signed out, at the next sign-in.
+        void sendChoice();
+    }, [apply, sendChoice, setChoice]);
 
     const value = useMemo<LanguageContextValue>(
         () => ({ locale, setLocale, t: createTranslate(locale), ready }),

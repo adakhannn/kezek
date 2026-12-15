@@ -62,6 +62,6 @@ describe('auth screens in Kyrgyz', () => {
         fireEvent.press(screen.getByTestId('language-option-ru'));
         expect(screen.getByText('Вход в Kezek')).toBeTruthy();
         expect(screen.getByText('Продолжить с Google')).toBeTruthy();
-        expect(SecureStore.setItemAsync).toHaveBeenCalledWith(LOCALE_STORAGE_KEY, 'ru');
+        expect(SecureStore.setItemAsync).toHaveBeenCalledWith(LOCALE_STORAGE_KEY, expect.stringContaining('"locale":"ru"'));
     });
 });

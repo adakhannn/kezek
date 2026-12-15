@@ -60,6 +60,35 @@ describe('/api/profile/locale', () => {
         expect(admin.eq).toHaveBeenCalledWith('id', 'user-a');
     });
 
+    describe('ifEmpty', () => {
+        function emptyOnlyAdmin(saved: string | null, readError: unknown = null) {
+            const is = jest.fn().mockResolvedValue({ error: null });
+            const update = jest.fn(() => ({ eq: jest.fn(() => ({ is })) }));
+            const maybeSingle = jest.fn().mockResolvedValue({ data: { preferred_locale: saved }, error: readError });
+            const select = jest.fn(() => ({ eq: jest.fn(() => ({ maybeSingle })) }));
+            (createSupabaseAdminClient as jest.Mock).mockReturnValue({ from: jest.fn(() => ({ update, select })) });
+            return { is, update };
+        }
+
+        test('writes only while the column is null and answers with the language the profile has', async () => {
+            const { is, update } = emptyOnlyAdmin('en');
+            const data = await expectSuccessResponse(await POST(request({ locale: 'ky', ifEmpty: true })));
+            expect(update).toHaveBeenCalledWith({ preferred_locale: 'ky' });
+            expect(is).toHaveBeenCalledWith('preferred_locale', null);
+            expect(data.locale).toBe('en');
+        });
+
+        test('only true is the flag: anything else is an ordinary save', async () => {
+            await expectSuccessResponse(await POST(request({ locale: 'ky', ifEmpty: 'true' })));
+            expect(admin.eq).toHaveBeenCalledWith('id', 'user-a');
+        });
+
+        test('a failed read back is a 500', async () => {
+            emptyOnlyAdmin(null, { message: 'synthetic failure' });
+            await expectErrorResponse(await POST(request({ locale: 'ky', ifEmpty: true })), 500, 'internal');
+        });
+    });
+
     test('a failed update is a 500, not a silent success', async () => {
         admin = adminMock({ error: { message: 'synthetic failure' } });
         (createSupabaseAdminClient as jest.Mock).mockReturnValue(admin.client);
