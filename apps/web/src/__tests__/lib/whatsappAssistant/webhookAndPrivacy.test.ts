@@ -62,14 +62,15 @@ describe('processWhatsAppWebhookBody', () => {
     test('routes: a salon code may start a conversation; free text and START only continue one; commands and media never', async () => {
         await processWhatsAppWebhookBody(body([
             text('wamid.c', 'Запись в «Тестовый бизнес 1» #k-abc234'), text('wamid.f', 'Спасибо!'), text('wamid.s', 'старт'),
-            text('wamid.x', 'отмена 2'), { id: 'wamid.m', from: '996555000111', timestamp: '1765778400', type: 'image', image: { id: 'm1' } },
+            text('wamid.x', 'отмена 2'), text('wamid.y', 'да'), { id: 'wamid.m', from: '996555000111', timestamp: '1765778400', type: 'image', image: { id: 'm1' } },
             { id: 'wamid.b', from: '996555000111', timestamp: '1765778400', type: 'interactive', interactive: { type: 'button_reply', button_reply: { id: 'wa1:c:00000000-0000-4000-8000-000000000001', title: 'Записаться' } } },
         ]));
         expect(sentToAssistant().map((m) => [m.message_id, m.route, m.code])).toEqual([
-            ['wamid.c', 'code', 'abc234'], ['wamid.f', 'conversation', null], ['wamid.s', 'start', null], ['wamid.x', 'command', null], ['wamid.b', 'button', null],
+            ['wamid.c', 'code', 'abc234'], ['wamid.f', 'conversation', null], ['wamid.s', 'start', null], ['wamid.x', 'command', null], ['wamid.y', 'reply', null],
+            ['wamid.b', 'button', null],
         ]);
         // The database took none of them (no live conversation): every message, the image too, goes to the inbox as before.
-        expect((inboxReceive.mock.calls[0] as unknown[])[1]).toHaveLength(6);
+        expect((inboxReceive.mock.calls[0] as unknown[])[1]).toHaveLength(7);
     });
 
     test('a database without the migration: nothing is taken, logged once, the inbox gets everything', async () => {
@@ -119,6 +120,11 @@ describe('cron /api/cron/whatsapp-assistant', () => {
         expect(trackCronExecution).toHaveBeenCalledWith('whatsapp-assistant', expect.any(Function));
         jest.mocked(runWhatsAppAssistantOnce).mockResolvedValue({ claimed: 1, replied: 1, ignored: 0, deferred: 0, failed: 0, errors: 0 });
         expect(await (await cronGET(request())).json()).toMatchObject({ ok: true, enabled: true, replied: 1 });
+        // The database has no assistant migration yet: nothing to run, not a 503 every 2 minutes.
+        jest.mocked(runWhatsAppAssistantOnce).mockResolvedValue(null);
+        const missing = await cronGET(request());
+        expect(missing.status).toBe(200);
+        expect(await missing.json()).toEqual({ ok: true, enabled: false });
     });
 });
 

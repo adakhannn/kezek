@@ -65,6 +65,13 @@ const text = (value: unknown): string | null => (typeof value === 'string' && va
 const MISSING_SCHEMA = ['PGRST202', '42883', '42P01'];
 let missingSchemaLogged = false;
 
+/** Logs the missing migration once per server instance (the webhook and the cron both hit it). */
+export function reportWhatsAppAssistantSchemaMissing(): void {
+    if (missingSchemaLogged) return;
+    missingSchemaLogged = true;
+    logError('WhatsAppAssistant', 'Assistant tables are missing (migration 20261231130000 not applied); messages go to the inbox');
+}
+
 function salonOf(value: unknown): SalonRef | null {
     const r = row(value);
     if (!r || typeof r.biz_id !== 'string' || !UUID.test(r.biz_id) || !text(r.slug) || !text(r.name) || !text(r.code)) return null;
@@ -100,10 +107,7 @@ export function createWhatsAppAssistantStore(db: DbQueryClient) {
                 data = await rpc('whatsapp_assistant_receive', { p_messages: messages });
             } catch (error) {
                 if (!(error instanceof WhatsAppAssistantStoreError) || error.code !== 'WHATSAPP_ASSISTANT_SCHEMA_MISSING') throw error;
-                if (!missingSchemaLogged) {
-                    missingSchemaLogged = true;
-                    logError('WhatsAppAssistant', 'Assistant tables are missing (migration 20261231130000 not applied); messages go to the inbox');
-                }
+                reportWhatsAppAssistantSchemaMissing();
                 return new Set();
             }
             if (!Array.isArray(data) || !data.every((id) => typeof id === 'string')) throw new WhatsAppAssistantStoreError('WHATSAPP_ASSISTANT_INVALID_RESULT');

@@ -7655,6 +7655,7 @@ export type Database = {
                     "provider_timestamp": string;
                     "replies": Json | null;
                     "reply_started_at": string | null;
+                    "route": string;
                     "sender": string | null;
                     "status": string;
                 };
@@ -7677,6 +7678,7 @@ export type Database = {
                     "provider_timestamp": string;
                     "replies"?: Json | null;
                     "reply_started_at"?: string | null;
+                    "route"?: string;
                     "sender"?: string | null;
                     "status"?: string;
                 };
@@ -7698,6 +7700,7 @@ export type Database = {
                     "provider_timestamp"?: string;
                     "replies"?: Json | null;
                     "reply_started_at"?: string | null;
+                    "route"?: string;
                     "sender"?: string | null;
                     "status"?: string;
                 };

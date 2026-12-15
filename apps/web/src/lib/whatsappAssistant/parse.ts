@@ -14,8 +14,11 @@ import { parseInboxCommand } from '@/lib/whatsappInbox/parse';
  *   conversation: other free text: taken only from a live assistant conversation;
  *   start:        START: taken only from a number that sent STOP (or a live conversation);
  *   button:       a reply button of ours (wa1:…);
- *   command:      an exact command of the existing inbox («подтвердить 1», «отмена 2», «помощь»): never taken, sent
- *                 only so the database states it explicitly.
+ *   reply:        a bare confirm/cancel word of the inbox grammar with no booking number («да», «ок», «отмена»,
+ *                 «cancel»): taken only from a live assistant conversation, where it answers the assistant (the inbox
+ *                 would confirm or cancel a real booking with it); from any other number it stays with the inbox;
+ *   command:      every other inbox command («подтвердить 1», «отмена 2», «напомни», «мои записи», «помощь»): never
+ *                 taken, sent only so the database states it explicitly.
  * Media, locations and other people's buttons are not sent at all: they stay with the inbox.
  */
 export type AssistantInbound = {
@@ -28,7 +31,7 @@ export type AssistantInbound = {
     code: string | null;
     profile_name: string | null;
     provider_timestamp: string;
-    route: 'code' | 'conversation' | 'start' | 'button' | 'command';
+    route: 'code' | 'conversation' | 'start' | 'button' | 'reply' | 'command';
 };
 
 const BUTTON_ID = /^wa1:[a-z]:[0-9a-z-]{1,40}$/;
@@ -77,8 +80,10 @@ export function parseAssistantInbound(body: unknown, receiver: string): Assistan
                     const text = str(obj(message.text)?.body);
                     if (text === null || text.length > 4096) continue;
                     const code = salonCodeOf(text);
-                    const route = parseInboxCommand(text).command !== 'booking_info' ? 'command'
-                        : code ? 'code' : isStartText(text) ? 'start' : 'conversation';
+                    const inbox = parseInboxCommand(text);
+                    const route = (inbox.command === 'confirm' || inbox.command === 'cancel') && inbox.booking_number === null ? 'reply'
+                        : inbox.command !== 'booking_info' ? 'command'
+                            : code ? 'code' : isStartText(text) ? 'start' : 'conversation';
                     out.push({ ...base, kind: 'text', text, button_id: null, code: route === 'code' ? code : null, route });
                     continue;
                 }

@@ -216,6 +216,23 @@ describe('STOP, START, non-text and language', () => {
         expect(result.outcome).toBe('drafts_cancelled');
         expect(store.cancelOpenDrafts).toHaveBeenCalledWith(HASH, BIZ);
         expect(d.runLoop).not.toHaveBeenCalled();
+        for (const word of ['отмена', 'Отменить запись', 'cancel']) {
+            expect((await handleInbound(d, lease({ message_text: word }))).outcome).toBe('drafts_cancelled');
+        }
+    });
+
+    test('a bare «отмена» / «да» in a live conversation without a proposal goes to the model as text; no booking is touched', async () => {
+        const store = fakeStore();
+        const { deps: d } = deps(store);
+        for (const word of ['отмена', 'да']) {
+            const result = await handleInbound(d, lease({ message_text: word }));
+            expect(result.status).toBe('done');
+            expect(result.outcome).not.toBe('drafts_cancelled');
+        }
+        expect(store.cancelOpenDrafts).not.toHaveBeenCalled();
+        expect(d.runLoop).toHaveBeenCalledTimes(2);
+        expect(d.bookGuest).not.toHaveBeenCalled();
+        expect(d.bookSignedIn).not.toHaveBeenCalled();
     });
 });
 

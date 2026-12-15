@@ -1,6 +1,6 @@
 import { whatsAppAssistantReady } from './config';
 import { handleInbound, type HandlerDeps } from './handler';
-import { createWhatsAppAssistantStore } from './store';
+import { createWhatsAppAssistantStore, reportWhatsAppAssistantSchemaMissing, WhatsAppAssistantStoreError } from './store';
 import { runWhatsAppAssistantWorker, type AssistantWorkerResult } from './worker';
 
 import { runAssistantLoop } from '@/lib/assistant/assistantChatService';
@@ -42,15 +42,21 @@ export function createHandlerDeps(): HandlerDeps {
     };
 }
 
-/** One worker run; null when the deployment is off (nothing is claimed then). */
+/** One worker run. Null = nothing to run: the deployment is not configured, or the database has no assistant migration yet. */
 export async function runWhatsAppAssistantOnce(): Promise<AssistantWorkerResult | null> {
     if (!whatsAppAssistantReady()) return null;
     const deps = createHandlerDeps();
-    return runWhatsAppAssistantWorker({
-        store: deps.store,
-        handle: (lease) => handleInbound(deps, lease),
-        send: (id, delivery) => sendOutboxDelivery(id, delivery),
-    });
+    try {
+        return await runWhatsAppAssistantWorker({
+            store: deps.store,
+            handle: (lease) => handleInbound(deps, lease),
+            send: (id, delivery) => sendOutboxDelivery(id, delivery),
+        });
+    } catch (error) {
+        if (!(error instanceof WhatsAppAssistantStoreError) || error.code !== 'WHATSAPP_ASSISTANT_SCHEMA_MISSING') throw error;
+        reportWhatsAppAssistantSchemaMissing();
+        return null;
+    }
 }
 
 /** The webhook's background run after it answered Meta; failures are logged, the cron picks the messages up. */

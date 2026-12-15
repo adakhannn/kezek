@@ -27,7 +27,8 @@
 -- 4. Service-role functions (SECURITY DEFINER, search_path pinned, the web API decides everything else):
 --      whatsapp_assistant_receive(p_messages)          stores the messages the assistant takes and answers their ids:
 --                                                      only a valid salon code (the wa.me link) or a live assistant
---                                                      conversation; inbox commands never; the rest stays with the
+--                                                      conversation (a bare «да»/«отмена» too, there only); numbered
+--                                                      inbox commands, «помощь» and media never; the rest stays with the
 --                                                      existing inbox (20261110124000) exactly as before;
 --      whatsapp_assistant_claim(p_limit)               leases due messages, one per phone at a time, oldest first;
 --      whatsapp_assistant_begin_reply(p_id, p_token, p_replies)
@@ -126,6 +127,8 @@ create table public.whatsapp_assistant_inbox (
     message_text text check (message_text is null or char_length(message_text) <= 4096),
     button_id text check (button_id is null or button_id ~ '^wa1:[a-z]:[0-9a-z-]{1,40}$'),
     profile_name text check (profile_name is null or char_length(profile_name) <= 120),
+    -- Why the assistant took it (whatsapp_assistant_receive); a code row in the queue makes the number live at once.
+    route text not null default 'conversation' check (route in ('code', 'conversation', 'start', 'button', 'reply')),
     provider_timestamp timestamptz not null,
     status text not null default 'pending'
         check (status in ('pending', 'processing', 'done', 'failed', 'ambiguous', 'ignored', 'expired')),
@@ -264,15 +267,19 @@ revoke all on function private.whatsapp_assistant_state(uuid) from public, anon,
 
 -- The webhook: store the messages the assistant takes. Each message is
 --   {message_id, phone_hash, sender, kind: text|button, text, button_id, code, profile_name, provider_timestamp,
---    route: code|conversation|start|button|command|other}
+--    route: code|conversation|start|button|reply|command|other}
 -- The assistant never starts on its own: it takes
 --   code          a text with the #k-<code> of a salon taking WhatsApp bookings (or from a live conversation);
---   conversation  free text (not an inbox command) only from a live conversation: a number bound to a salon, not
---                 STOP-ed, whose last message the assistant handled less than 24 hours ago;
+--   conversation  free text (not an inbox command) only from a live conversation;
+--   reply         a bare «да» / «ок» / «отмена» / «cancel» (inbox grammar, no booking number) only from a live
+--                 conversation: there it answers the assistant; the inbox would confirm or cancel a real booking;
 --   start         START from a number that sent STOP (or from a live conversation);
 --   button        a reply button of ours (wa1:…) from a number that has not sent STOP;
---   command/other never: inbox commands («подтвердить 1», «отмена 2», «помощь»…) and media stay with the inbox even
---                 during a live conversation.
+--   command/other never: numbered commands («подтвердить 1», «отмена 2»), «напомни» / «мои записи», «помощь» and
+--                 media stay with the inbox even during a live conversation.
+-- Live: a number bound to a salon, not STOP-ed, whose last message the assistant handled less than 24 hours ago; or a
+-- number whose code message is still queued (pending/processing, under 5 minutes old: the worker has not bound it
+-- yet, so the message right after the link is not lost to the inbox).
 -- Free text from any other number (a reply to a reminder, a question to support) goes to the inbox exactly as before.
 -- An item that does not validate is skipped (it stays with the inbox); a bad batch takes nothing; never an error.
 -- A redelivery of a message already taken is answered as taken, also with the switch off, so the inbox never handles
@@ -312,7 +319,7 @@ begin
             continue;
         end if;
         v_route := coalesce(v_message ->> 'route', '');
-        if v_route not in ('code', 'conversation', 'start', 'button')
+        if v_route not in ('code', 'conversation', 'start', 'button', 'reply')
            or coalesce(v_message ->> 'phone_hash', '') !~ '^[0-9a-f]{64}$'
            or coalesce(v_message ->> 'sender', '') !~ '^\+[0-9]{7,15}$'
            or coalesce(v_message ->> 'kind', '') <> (case when v_route = 'button' then 'button' else 'text' end)
@@ -334,9 +341,13 @@ begin
         select exists (select 1 from public.whatsapp_assistant_contacts c
                         where c.phone_hash = v_message ->> 'phone_hash' and c.biz_id is not null and c.opted_out_at is null
                           and c.last_inbound_at > now() - interval '24 hours')
+            or exists (select 1 from public.whatsapp_assistant_inbox i
+                        where i.phone_hash = v_message ->> 'phone_hash' and i.route = 'code'
+                          and i.status in ('pending', 'processing') and i.created_at > now() - interval '5 minutes')
           into v_live;
         v_take := case v_route
             when 'conversation' then v_live
+            when 'reply' then v_live
             when 'code' then v_live or exists (select 1 from public.businesses b
                                                 where b.whatsapp_code = v_message ->> 'code' and b.whatsapp_assistant_enabled
                                                   and coalesce(b.is_approved, false))
@@ -352,13 +363,14 @@ begin
         select count(*)::integer into v_recent from public.whatsapp_assistant_inbox i
          where i.phone_hash = v_message ->> 'phone_hash' and i.created_at > now() - interval '1 minute';
         insert into public.whatsapp_assistant_inbox (message_id, phone_hash, sender, kind, message_text, button_id, profile_name,
-                                                     provider_timestamp, status, completed_at, outcome)
+                                                     route, provider_timestamp, status, completed_at, outcome)
         values (v_message ->> 'message_id', v_message ->> 'phone_hash',
                 case when v_recent < 10 and v_stamp >= now() - interval '24 hours' then v_message ->> 'sender' end,
                 v_message ->> 'kind',
                 case when v_recent < 10 and v_stamp >= now() - interval '24 hours' then nullif(v_message ->> 'text', '') end,
                 v_message ->> 'button_id',
                 case when v_recent < 10 and v_stamp >= now() - interval '24 hours' then nullif(v_message ->> 'profile_name', '') end,
+                v_route,
                 v_stamp,
                 case when v_recent >= 10 then 'ignored' when v_stamp < now() - interval '24 hours' then 'expired' else 'pending' end,
                 case when v_recent >= 10 or v_stamp < now() - interval '24 hours' then now() end,

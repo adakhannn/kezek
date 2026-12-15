@@ -11062,7 +11062,7 @@
     },
     "public.whatsapp_assistant_receive(jsonb)": {
       "arguments": "p_messages jsonb",
-      "body": "1d799e585fd093cbc0d16cf24529f465",
+      "body": "1da605a2a48bdb9598c86c1919755d5f",
       "config": [
         "search_path=pg_catalog, public",
         "statement_timeout=4s"

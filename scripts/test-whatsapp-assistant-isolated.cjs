@@ -8,7 +8,8 @@
 //   * the salon toggle: owner or platform admin; turning on needs the client chat in the tariff; the link code is made
 //     once and kept; status / salon lookups only while on and approved;
 //   * receive: the assistant never takes inbox traffic. A valid salon code starts a conversation; free text, START and
-//     our buttons only continue a live one (bound, not STOP-ed, last message under 24 hours ago); inbox commands and
+//     our buttons only continue a live one (bound, not STOP-ed, last message under 24 hours ago, or a code message
+//     still queued); a bare «да» / «отмена» only inside a live one; numbered commands, «напомни», «помощь» and
 //     media never, not even during a live conversation; invalid items are skipped, never an error; redelivery answered
 //     as taken and stored once, a flood taken but not handled, a message past 24 hours closed unhandled;
 //   * claim / begin_reply / finish: one message per number at a time, replies stored once, the 24-hour window, a retry
@@ -239,6 +240,8 @@ const draftRow = async (draft) => JSON.parse(await sql(`select row_to_json(d) fr
         const confirmCmd = message(3, { ...other, route: 'command', text: 'подтвердить 1' });
         assert.deepEqual(await receive([free, confirmCmd]), [], '(a) free text, then «подтвердить 1» from an unknown number: both stay with the inbox');
         assert.deepEqual(await receive([message(4, { ...other, text: 'Спасибо!' })]), [], '(b) a reply to a reminder stays with the inbox');
+        assert.deepEqual(await receive([message(40, { ...other, route: 'reply', text: 'да' }), message(401, { ...other, route: 'reply', text: 'отмена' })]), [],
+            'outside a live conversation a bare «да» / «отмена» stays with the inbox (it confirms / cancels the booking there)');
         const media = message(41, { ...other, route: 'other', kind: 'other', text: null });
         assert.deepEqual(await receive([media]), [], 'media never');
         assert.deepEqual(await receive([message(42, { ...other, route: 'start', text: 'старт' })]), [], 'START from a number that never sent STOP: the inbox');
@@ -250,6 +253,18 @@ const draftRow = async (draft) => JSON.parse(await sql(`select row_to_json(d) fr
         assert.deepEqual(await receive([withCode]), [withCode.message_id], '(c) the wa.me message with a salon code starts the assistant');
         assert.deepEqual(await receive([withCode]), [withCode.message_id], 'a redelivery is answered as taken');
         assert.equal(await sql(`select count(*) from public.whatsapp_assistant_inbox where message_id = ${q(withCode.message_id)};`), '1', 'and stored once');
+        assert.equal((await inbox(withCode.message_id)).route, 'code', 'the route is kept');
+        // The first-message race: the worker has not bound the number yet, the next message must not go to the inbox.
+        const racer = { phone_hash: phone(10), sender: '+996555000100' };
+        const first = message(50, { ...racer, route: 'code', code, text: `#k-${code}` });
+        const next = message(51, { ...racer, text: 'Хочу завтра' });
+        const yes = message(52, { ...racer, route: 'reply', text: 'да' });
+        assert.deepEqual(await receive([first, next, yes]), [first.message_id, next.message_id, yes.message_id], 'a queued code message makes the number live');
+        await sql(`update public.whatsapp_assistant_inbox set created_at = now() - interval '6 minutes' where message_id = ${q(first.message_id)};`);
+        assert.deepEqual(await receive([message(53, { ...racer, text: 'Ещё вопрос' })]), [], 'a queued code message older than 5 minutes does not');
+        await sql(`update public.whatsapp_assistant_inbox set created_at = now(), status = 'done' where message_id = ${q(first.message_id)};`);
+        assert.deepEqual(await receive([message(54, { ...racer, text: 'Ещё вопрос' })]), [], 'a handled one does not either (the contact decides then)');
+        await sql(`update public.whatsapp_assistant_inbox set status = 'done' where message_id = ${q(withCode.message_id)};`);
         // The handler binds the number to the salon: a live conversation.
         await sql(`insert into public.whatsapp_assistant_contacts(phone_hash, biz_id, last_inbound_at) values ('${phone(2)}', '${biz.a}', now());`);
         const going = message(6, { ...other, text: 'Завтра после обеда' });
@@ -257,10 +272,17 @@ const draftRow = async (draft) => JSON.parse(await sql(`select row_to_json(d) fr
         const duringCmd = message(61, { ...other, route: 'command', text: 'подтвердить 1' });
         const duringMedia = message(62, { ...other, route: 'other', kind: 'other', text: null });
         assert.deepEqual(await receive([duringCmd, duringMedia]), [], '(d) a command (and media) during a live conversation stays with the inbox');
+        const bareYes = message(611, { ...other, route: 'reply', text: 'да' });
+        const bareCancel = message(612, { ...other, route: 'reply', text: 'отмена' });
+        const numbered = message(613, { ...other, route: 'command', text: 'отмена 1' });
+        const remind = message(614, { ...other, route: 'command', text: 'мои записи' });
+        assert.deepEqual(await receive([bareYes, bareCancel, numbered, remind]), [bareYes.message_id, bareCancel.message_id],
+            'in a live conversation a bare «да» / «отмена» answers the assistant; «отмена 1» and «мои записи» stay with the inbox');
         const ours = message(63, { ...other, route: 'button', kind: 'button', text: null, button_id: `wa1:c:${id()}` });
         assert.deepEqual(await receive([ours]), [ours.message_id], 'our button during a conversation');
         await sql(`update public.whatsapp_assistant_contacts set last_inbound_at = now() - interval '25 hours' where phone_hash = '${phone(2)}';`);
-        assert.deepEqual(await receive([message(64, { ...other, text: 'Спасибо!' })]), [], 'a day later the conversation is over: back to the inbox');
+        assert.deepEqual(await receive([message(64, { ...other, text: 'Спасибо!' }), message(641, { ...other, route: 'reply', text: 'да' })]), [],
+            'a day later the conversation is over: back to the inbox («да» confirms the booking there again)');
         await sql(`update public.whatsapp_assistant_contacts set last_inbound_at = now(), opted_out_at = now() where phone_hash = '${phone(2)}';`);
         assert.deepEqual(await receive([message(65, { ...other, text: 'Привет' })]), [], 'after STOP free text goes to the inbox');
         assert.deepEqual(await receive([message(66, { ...other, route: 'button', kind: 'button', text: null, button_id: `wa1:c:${id()}` })]), [], 'and buttons');

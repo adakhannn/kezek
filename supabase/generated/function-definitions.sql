@@ -22593,7 +22593,7 @@ begin
             continue;
         end if;
         v_route := coalesce(v_message ->> 'route', '');
-        if v_route not in ('code', 'conversation', 'start', 'button')
+        if v_route not in ('code', 'conversation', 'start', 'button', 'reply')
            or coalesce(v_message ->> 'phone_hash', '') !~ '^[0-9a-f]{64}$'
            or coalesce(v_message ->> 'sender', '') !~ '^\+[0-9]{7,15}$'
            or coalesce(v_message ->> 'kind', '') <> (case when v_route = 'button' then 'button' else 'text' end)
@@ -22615,9 +22615,13 @@ begin
         select exists (select 1 from public.whatsapp_assistant_contacts c
                         where c.phone_hash = v_message ->> 'phone_hash' and c.biz_id is not null and c.opted_out_at is null
                           and c.last_inbound_at > now() - interval '24 hours')
+            or exists (select 1 from public.whatsapp_assistant_inbox i
+                        where i.phone_hash = v_message ->> 'phone_hash' and i.route = 'code'
+                          and i.status in ('pending', 'processing') and i.created_at > now() - interval '5 minutes')
           into v_live;
         v_take := case v_route
             when 'conversation' then v_live
+            when 'reply' then v_live
             when 'code' then v_live or exists (select 1 from public.businesses b
                                                 where b.whatsapp_code = v_message ->> 'code' and b.whatsapp_assistant_enabled
                                                   and coalesce(b.is_approved, false))
@@ -22633,13 +22637,14 @@ begin
         select count(*)::integer into v_recent from public.whatsapp_assistant_inbox i
          where i.phone_hash = v_message ->> 'phone_hash' and i.created_at > now() - interval '1 minute';
         insert into public.whatsapp_assistant_inbox (message_id, phone_hash, sender, kind, message_text, button_id, profile_name,
-                                                     provider_timestamp, status, completed_at, outcome)
+                                                     route, provider_timestamp, status, completed_at, outcome)
         values (v_message ->> 'message_id', v_message ->> 'phone_hash',
                 case when v_recent < 10 and v_stamp >= now() - interval '24 hours' then v_message ->> 'sender' end,
                 v_message ->> 'kind',
                 case when v_recent < 10 and v_stamp >= now() - interval '24 hours' then nullif(v_message ->> 'text', '') end,
                 v_message ->> 'button_id',
                 case when v_recent < 10 and v_stamp >= now() - interval '24 hours' then nullif(v_message ->> 'profile_name', '') end,
+                v_route,
                 v_stamp,
                 case when v_recent >= 10 then 'ignored' when v_stamp < now() - interval '24 hours' then 'expired' else 'pending' end,
                 case when v_recent >= 10 or v_stamp < now() - interval '24 hours' then now() end,

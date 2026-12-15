@@ -35,9 +35,13 @@ export function isSwitchSalonText(text: string): boolean {
     return /^(?:другой салон|сменить салон|выбрать салон|поменять салон|change salon|another salon|other salon|switch salon|башка салон|салонду алмаштыруу)$/.test(normalize(text));
 }
 
-/** A bare «отмена» / «нет» while a booking is proposed: the proposal is dropped, nothing reaches the model. */
+/**
+ * A bare «отмена» / «нет» while a booking is proposed: the proposal is dropped, nothing reaches the model. Without an
+ * open proposal the word reaches the model as plain text: the assistant has no tool that cancels a booking, so a bare
+ * cancel word in a live conversation never cancels a real booking (outside one it stays with the inbox).
+ */
 export function isCancelText(text: string): boolean {
-    return /^(?:отмена|отменить|не надо|нет|cancel|no|жок|керек эмес|жокко чыгаруу)$/.test(normalize(text));
+    return /^(?:отмена|отменить(?: бронь| запись)?|не надо|нет|cancel|no|жок|керек эмес|жокко чыгаруу)$/.test(normalize(text));
 }
 
 /**

@@ -115,10 +115,18 @@ describe('parseAssistantInbound', () => {
             message({ id: 'wamid.4', text: { body: 'Запись в «Салон» #k-ABC234' } }),
             message({ id: 'wamid.5', text: { body: 'Старт' } }),
             message({ id: 'wamid.6', text: { body: 'подтвердить 1' } }),
+            message({ id: 'wamid.7', text: { body: 'Да' } }),
+            message({ id: 'wamid.8', text: { body: 'отмена' } }),
+            message({ id: 'wamid.9', text: { body: 'ok' } }),
+            message({ id: 'wamid.10', text: { body: 'мои записи' } }),
+            message({ id: 'wamid.11', text: { body: 'помощь' } }),
         ], [{ wa_id: '996555000111', profile: { name: 'Айгерим' } }]), receiver);
         expect(parsed.map((m) => [m.message_id, m.kind, m.route, m.code])).toEqual([
             ['wamid.1', 'text', 'conversation', null], ['wamid.2', 'text', 'command', null], ['wamid.4', 'text', 'code', 'abc234'],
             ['wamid.5', 'text', 'start', null], ['wamid.6', 'text', 'command', null],
+            // A bare confirm/cancel word: «reply» (the database takes it only inside a live conversation).
+            ['wamid.7', 'text', 'reply', null], ['wamid.8', 'text', 'reply', null], ['wamid.9', 'text', 'reply', null],
+            ['wamid.10', 'text', 'command', null], ['wamid.11', 'text', 'command', null],
         ]);
         expect(parsed[0]).toMatchObject({ sender: '+996555000111', profile_name: 'Айгерим', provider_timestamp: '2025-12-15T06:00:00.000Z' });
         expect(parsed[0].phone_hash).toBe(whatsAppPhoneHash('+996555000111'));
