@@ -124,7 +124,7 @@ export default function ClientBookingChat({ slug, style }: { slug: string; style
     const { session } = useNavigationSession();
     const userId = session?.user?.id ?? null;
     const statusQuery = useQuery({
-        queryKey: clientChatKeys.status(slug, userId),
+        queryKey: clientChatKeys.status(slug, userId, locale),
         queryFn: () => fetchClientChatStatus(slug),
         enabled: !!slug,
         retry: false,

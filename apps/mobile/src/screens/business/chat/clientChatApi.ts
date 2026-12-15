@@ -20,7 +20,8 @@ export function isWhatsAppUrl(value: unknown): value is string {
 }
 
 export const clientChatKeys = {
-    status: (slug: string, userId: string | null) => ['client-chat', slug, userId ?? 'guest'] as const,
+    /** locale: the WhatsApp link carries its first message in the app language, so a switch needs a new link. */
+    status: (slug: string, userId: string | null, locale: string) => ['client-chat', slug, userId ?? 'guest', locale] as const,
 };
 
 /** GET …/assistant → {enabled, viewer, whatsapp_url}. Any failure reads as off: the salon page stays exactly as it was. */

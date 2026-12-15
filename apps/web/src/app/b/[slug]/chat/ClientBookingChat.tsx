@@ -169,7 +169,8 @@ export function ClientBookingChat({ slug, signedIn }: { slug: string; signedIn: 
         let cancelled = false;
         void (async () => {
             try {
-                const response = await fetch(base, { cache: 'no-store' });
+                // The page language goes in a header: the cookie is written after this effect on the first visit.
+                const response = await fetch(base, { cache: 'no-store', headers: { 'x-kezek-locale': locale } });
                 const json = (await response.json().catch(() => null)) as { enabled?: boolean; viewer?: string | null; whatsapp_url?: string | null } | null;
                 if (cancelled || !response.ok) return;
                 const current = typeof json?.viewer === 'string' && /^[0-9a-f]{8,64}$/.test(json.viewer) ? json.viewer : null;
@@ -182,7 +183,8 @@ export function ClientBookingChat({ slug, signedIn }: { slug: string; signedIn: 
             }
         })();
         return () => { cancelled = true; };
-    }, [base]);
+        // locale: the WhatsApp link carries its first message in the page language, so a switch needs a new link.
+    }, [base, locale]);
 
     useEffect(() => {
         if (open) setMessages(viewer ? readHistory(viewer, slug) : []);

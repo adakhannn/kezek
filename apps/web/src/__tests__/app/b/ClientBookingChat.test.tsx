@@ -11,8 +11,9 @@ import { sseFrame } from '@/lib/assistant/assistantSse';
 
 jest.mock('@/app/_components/i18n/LanguageProvider', () => {
     const { ru } = jest.requireActual('@/app/_components/i18n/dictionaries/ru');
-    const value = { locale: 'ru', t: (key: string, fallback?: string) => ru[key] ?? fallback ?? key };
-    return { useLanguage: () => value };
+    const value = { locale: 'ru', setTestLocale(next: string) { current = { ...value, locale: next }; }, t: (key: string, fallback?: string) => ru[key] ?? fallback ?? key };
+    let current: typeof value = value;
+    return { useLanguage: () => current, setTestLocale: value.setTestLocale };
 });
 jest.mock('@/lib/funnelEvents', () => ({ FUNNEL_SESSION_HEADER: 'X-Funnel-Session', getSessionId: () => 'sess-1' }));
 
@@ -51,7 +52,7 @@ beforeEach(() => {
 test('renders nothing when the salon has the chat off or the check fails', async () => {
     fetchMock.mockResolvedValueOnce(json(200, { ok: true, enabled: false, viewer: VIEWER }));
     const { container, unmount } = render(<ClientBookingChat slug="test-2" signedIn />);
-    await waitFor(() => expect(fetchMock).toHaveBeenCalledWith('/api/public/salons/test-2/assistant', { cache: 'no-store' }));
+    await waitFor(() => expect(fetchMock).toHaveBeenCalledWith('/api/public/salons/test-2/assistant', { cache: 'no-store', headers: { 'x-kezek-locale': 'ru' } }));
     expect(container.innerHTML).toBe('');
     unmount();
     fetchMock.mockRejectedValueOnce(new Error('offline'));
@@ -202,6 +203,22 @@ describe('«Записаться через WhatsApp»', () => {
         expect(link.getAttribute('href')).toBe(URL_OK);
         expect(link.getAttribute('target')).toBe('_blank');
         expect(screen.getByTestId('client-chat-open')).toBeTruthy();
+    });
+
+    test('a language switch on the open page asks for the link in the new language', async () => {
+        const { setTestLocale } = jest.requireMock('@/app/_components/i18n/LanguageProvider') as { setTestLocale: (locale: string) => void };
+        const KY = `https://wa.me/996770574029?text=${encodeURIComponent('«Test» салонуна жазылуу #k-abcdef')}`;
+        fetchMock.mockImplementation(async (_url: string, init: { headers: Record<string, string> }) =>
+            json(200, { ok: true, enabled: false, viewer: null, whatsapp_url: init.headers['x-kezek-locale'] === 'ky' ? KY : URL_OK }));
+        const view = render(<ClientBookingChat slug="test-2" signedIn={false} />);
+        expect((await screen.findByTestId('client-chat-whatsapp')).getAttribute('href')).toBe(URL_OK);
+        try {
+            setTestLocale('ky');
+            view.rerender(<ClientBookingChat slug="test-2" signedIn={false} />);
+            await waitFor(() => expect(screen.getByTestId('client-chat-whatsapp').getAttribute('href')).toBe(KY));
+        } finally {
+            setTestLocale('ru');
+        }
     });
 
     test('WhatsApp only (the site chat off): the card offers just WhatsApp, also to a guest', async () => {
