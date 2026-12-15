@@ -6,7 +6,7 @@
 
 Для каждой пары есть один api-contract marker в тематическом справочнике. Это контроль полноты навигации; факты контракта сверены чтением исходников, runtime NOT_RUN.
 
-Контрольная сумма 881 исходных файлов (routes и явно связанные из справочников TS/JS/SQL/config): `bec846d37097cc2c2fed7358815720d014a9e69b90487466cba2be94c021792f`. Изменение этих файлов требует повторной сверки затронутого описания перед обновлением каталога. Транзитивные зависимости без прямой ссылки этим fingerprint не охвачены.
+Контрольная сумма 881 исходных файлов (routes и явно связанные из справочников TS/JS/SQL/config): `7281f89812e8de2ef416e5f23c14e72ca200362e5583c7ad3ecf51ffe2c9d60b`. Изменение этих файлов требует повторной сверки затронутого описания перед обновлением каталога. Транзитивные зависимости без прямой ссылки этим fingerprint не охвачены.
 
 [Руководство API](../../API_DOCUMENTATION.md) объясняет границы контрактов. Колонка «Делегирование» содержит вызванные из route функции с префиксом run и re-export; это указатель чтения, не полный граф вызовов или доказательство авторизации.
 
@@ -154,7 +154,7 @@
 | `/api/cron/recalculate-ratings` | GET | [route](../../apps/web/src/app/api/cron/recalculate-ratings/route.ts) | [runRecalculateRatingsCronHttp](../../apps/web/src/lib/recalculateRatingsCronHttpService.ts) | [справочник](AUTH_AND_INTEGRATIONS.md) |
 | `/api/cron/staff-rankings` | GET | [route](../../apps/web/src/app/api/cron/staff-rankings/route.ts) | [runStaffRankingsCronHttp](../../apps/web/src/lib/rankings/rankingsHttpService.ts) | [справочник](AUTH_AND_INTEGRATIONS.md) |
 | `/api/cron/weekly-digest` | GET | [route](../../apps/web/src/app/api/cron/weekly-digest/route.ts) | [runWeeklyDigestCronHttp](../../apps/web/src/lib/weeklyDigest/weeklyDigestHttpService.ts) | [справочник](AUTH_AND_INTEGRATIONS.md) |
-| `/api/cron/whatsapp-assistant` | GET | [route](../../apps/web/src/app/api/cron/whatsapp-assistant/route.ts) | [runWhatsAppAssistantOnce](../../apps/web/src/lib/whatsappAssistant/service.ts) | [справочник](AUTH_AND_INTEGRATIONS.md) |
+| `/api/cron/whatsapp-assistant` | GET | [route](../../apps/web/src/app/api/cron/whatsapp-assistant/route.ts) | Внутри route; читать исходник | [справочник](AUTH_AND_INTEGRATIONS.md) |
 | `/api/cron/whatsapp-inbox` | GET | [route](../../apps/web/src/app/api/cron/whatsapp-inbox/route.ts) | [runWhatsAppInboxWorker](../../apps/web/src/lib/whatsappInbox/worker.ts) | [справочник](AUTH_AND_INTEGRATIONS.md) |
 | `/api/dashboard/analytics/load` | GET | [route](../../apps/web/src/app/api/dashboard/analytics/load/route.ts) | [runDashboardAnalyticsLoadHttp](../../apps/web/src/lib/dashboardAnalyticsHttpService.ts) | [справочник](BUSINESS_WORKFLOWS.md) |
 | `/api/dashboard/analytics/overview` | GET | [route](../../apps/web/src/app/api/dashboard/analytics/overview/route.ts) | [runDashboardAnalyticsOverviewHttp](../../apps/web/src/lib/dashboardAnalyticsHttpService.ts) | [справочник](BUSINESS_WORKFLOWS.md) |

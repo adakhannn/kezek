@@ -130,10 +130,15 @@ export async function handleChatMessage(deps: ChatDeps, channel: ChatChannel, le
     const text = lease.kind === 'text' ? (lease.message_text ?? '').trim() : '';
     // Choosing another salon: this text was sent while the choice was open. A salon name says nothing about the language.
     const choosing = !!contact.choosing_until && Date.parse(lease.provider_timestamp) < Date.parse(contact.choosing_until);
+    const { direct } = channel;
+    const command = (text && direct?.command(text)) || null;
     // A question to the present salon («сколько стоит стрижка?») ends the choice and goes to its chat.
     const question = choosing && !!contact.biz_id && text.includes('?') && !bareWord(text);
     const nameTyped = choosing && !question && !!text && !isSwitchSalonText(text) && !salonCodeOf(text);
-    const locale: ReportsLocale = (text && !nameTyped && detectLocale(text, contact.locale)) || contact.locale;
+    const locale: ReportsLocale = command
+        // A link carries the page's language; a bare command only the app's, which counts until the client has written.
+        ? (command.kind === 'code' || !stored ? command.locale : null) ?? contact.locale
+        : (text && !nameTyped && detectLocale(text, contact.locale)) || contact.locale;
     contact.locale = locale;
     const lastInbound = !stored || Date.parse(lease.provider_timestamp) > Date.parse(stored.last_inbound_at)
         ? lease.provider_timestamp : stored.last_inbound_at;
@@ -143,7 +148,7 @@ export async function handleChatMessage(deps: ChatDeps, channel: ChatChannel, le
     const stopChoosing = () => { if (contact.choosing_until) contact.choosing_until = null; };
 
     // STOP: no answers until START (or a salon link); drafts and history of the number go now.
-    if (text && isStopText(text)) {
+    if (command?.kind === 'stop' || (text && isStopText(text))) {
         await deps.store.cancelOpenDrafts(hash, null);
         await deps.store.dropHistory(hash);
         Object.assign(contact, { opted_out_at: new Date(now()).toISOString(), biz_id: null });
@@ -151,8 +156,10 @@ export async function handleChatMessage(deps: ChatDeps, channel: ChatChannel, le
         await persist();
         return DONE([say(tr('stopped'))], 'stop');
     }
+    // The help says how to come back: it answers a client who wrote STOP and changes nothing.
+    if (direct && command?.kind === 'help') return DONE([say(direct.text(locale, 'help'))], 'help');
     if (contact.opted_out_at) {
-        if (!text || !(isStartText(text) || salonCodeOf(text))) {
+        if (!text || !(command || isStartText(text) || salonCodeOf(text))) {
             await persist();
             return { replies: [], status: 'ignored', outcome: 'opted_out' };
         }
@@ -176,6 +183,18 @@ export async function handleChatMessage(deps: ChatDeps, channel: ChatChannel, le
         return bind(salon);
     };
 
+    const choice: Choice = {
+        deps, channel, contact, hash, sender, locale, persist, stopChoosing,
+        until: new Date(now() + BOOKING_CHAT_LIMITS.choosingMs).toISOString(),
+    };
+    if (direct && lease.kind === 'contact') {
+        await persist();
+        return sharedContact(deps, channel, direct, { phone: lease.message_text, messageId: lease.id, profileName: lease.profile_name, hash, sender, locale });
+    }
+    if (direct && lease.kind === 'other') {
+        await persist();
+        return DONE([say(direct.text(locale, 'textOnly'))], 'text_only');
+    }
     // The webhook hands the assistant only texts and its own buttons (media stays with the inbox).
     if (lease.kind !== 'text' && lease.kind !== 'button') return { replies: [], status: 'ignored', outcome: 'not_text' };
 
@@ -184,7 +203,8 @@ export async function handleChatMessage(deps: ChatDeps, channel: ChatChannel, le
         if (match?.[1] === 's' && UUID.test(match[2])) {
             // Delivered late, after a newer message was answered: the conversation has moved on. Messages of a number are
             // leased strictly in order and a retry carries the same time, so it is never taken for a late one.
-            if (stored && Date.parse(lease.provider_timestamp) < Date.parse(stored.last_inbound_at)) {
+            // (Telegram gives a tap no time of its own and delivers in order: the rule is not for it.)
+            if (!direct && stored && Date.parse(lease.provider_timestamp) < Date.parse(stored.last_inbound_at)) {
                 return { replies: [], status: 'ignored', outcome: 'stale_tap' };
             }
             // A list may be tapped days later: the salon must still take WhatsApp bookings. If not, nothing changes.
@@ -193,6 +213,7 @@ export async function handleChatMessage(deps: ChatDeps, channel: ChatChannel, le
             await persist();
             return DONE([say(tr('choose.unavailable'))], 'choice_unavailable');
         }
+        if (match?.[1] === 'l') return (await openChoice(choice)) ?? DONE([say(tr('staleButton'))], 'stale_button');
         stopChoosing();
         await persist();
         if (match && UUID.test(match[2])) {
@@ -205,21 +226,19 @@ export async function handleChatMessage(deps: ChatDeps, channel: ChatChannel, le
         await persist();
         return { replies: [], status: 'ignored', outcome: 'empty' };
     }
-    const code = salonCodeOf(text);
+    const code = command?.kind === 'code' ? command.code : salonCodeOf(text);
     if (code) return bindCode(code);
-    if (isStartText(text)) {
+    if (command?.kind === 'start' || isStartText(text)) {
         const salon = contact.biz_id ? await deps.store.salon(contact.biz_id) : null;
         if (salon) return bind(salon);
         contact.biz_id = null;
+        const listed = direct ? await openChoice(choice, direct.text(locale, 'intro')) : null;
+        if (listed) return listed;
         stopChoosing();
         await persist();
         return DONE([say(tr('started'))], 'start');
     }
-    const choice: Choice = {
-        deps, channel, contact, hash, sender, locale, persist, stopChoosing,
-        until: new Date(now() + BOOKING_CHAT_LIMITS.choosingMs).toISOString(),
-    };
-    if (isSwitchSalonText(text)) {
+    if (command?.kind === 'list' || isSwitchSalonText(text)) {
         const listed = await openChoice(choice);
         if (listed) return listed;
         // A database without 20261231140000: the answer before the list.
@@ -231,6 +250,19 @@ export async function handleChatMessage(deps: ChatDeps, channel: ChatChannel, le
 
     if (question) stopChoosing();
     else if (choosing) return chooseByText(choice, text);
+
+    if (direct) {
+        const salon = contact.biz_id ? await deps.store.salon(contact.biz_id) : null;
+        if (!salon) {
+            const listed = await openChoice(choice, stored ? undefined : direct.text(locale, 'intro'));
+            if (listed) return listed;
+        } else if (!stored || Date.parse(lease.provider_timestamp) - Date.parse(stored.last_inbound_at) > BOOKING_CHAT_LIMITS.conversationMs) {
+            // «Спасибо» to a reminder a week later must not spend the business's messages: one question, no model, and the
+            // conversation stays closed (the last message time is not moved) until the client presses a button.
+            await deps.store.saveContact({ ...contact, last_inbound_at: stored?.last_inbound_at ?? contact.last_inbound_at });
+            return DONE([{ type: 'resume', body: direct.text(locale, 'resume', { salon: salon.name }), salon, locale }], 'resume');
+        }
+    }
 
     // No salon: the assistant never asks «which salon?» nor searches by name outside the choice above. The database only
     // hands it free text from a live conversation, so this is a race with STOP: nothing is answered.
@@ -296,9 +328,9 @@ async function choiceLimited(choice: Choice, present: SalonRef | null): Promise<
     return DONE([say(tr('choose.limited') + stay)], 'choice_limited');
 }
 
-/** The list of other salons; null when the database cannot give one yet. */
-async function openChoice(choice: Choice): Promise<ChatResult | null> {
-    const { contact, locale } = choice;
+/** The list of other salons; null when the database cannot give one yet. intro = said before it (a channel with `direct`). */
+async function openChoice(choice: Choice, intro?: string): Promise<ChatResult | null> {
+    const { contact, locale, channel } = choice;
     const tr = choiceText(choice);
     const found = await findChoices(choice, null);
     if (!found) return null;
@@ -307,12 +339,14 @@ async function openChoice(choice: Choice): Promise<ChatResult | null> {
     if (found.salons.length === 0) {
         choice.stopChoosing();
         await choice.persist();
+        if (!present && channel.direct) return DONE([say(channel.direct.text(locale, 'noBusinesses'))], 'choice_none');
         const stay = present ? `\n\n${tr('choose.stay', { salon: present.name })}` : '';
         return DONE([say(tr('choose.none') + stay)], 'choice_none');
     }
     contact.choosing_until = choice.until;
     await choice.persist();
-    return DONE([{ type: 'choices', body: tr('choose.body') + stayHint(choice, present), salons: found.salons, locale }], 'choice_list');
+    const body = (intro ? `${intro}\n\n` : '') + tr('choose.body') + stayHint(choice, present);
+    return DONE([{ type: 'choices', body, salons: found.salons, locale }], 'choice_list');
 }
 
 /** A bare yes or no, with whatever punctuation follows it («да!», «отмена)»): never a salon name. */
@@ -411,9 +445,14 @@ async function modelTurn(deps: ChatDeps, channel: ChatChannel, turn: Turn): Prom
             onDraft: () => undefined,
             now: deps.now,
             messenger: {
-                readBookings: () => {
+                readBookings: async () => {
                     const query = admin.from('bookings').select(MY_BOOKINGS_COLUMNS).eq('biz_id', salon.biz_id);
-                    const scoped = account ? query.eq('client_id', account) : channel.guestBookings(query, sender);
+                    let scoped = account ? query.eq('client_id', account) : channel.guestBookings(query, sender);
+                    if (!scoped) {
+                        const ids = await deps.store.bookedIds(hash, salon.biz_id);
+                        if (ids.length === 0) return { data: [], error: null };
+                        scoped = query.in('id', ids).is('client_id', null);
+                    }
                     return scoped.in('status', ['hold', 'confirmed']).gte('start_at', new Date(now).toISOString())
                         .order('start_at', { ascending: true }).limit(CLIENT_ASSISTANT_LIMITS.maxMyBookings);
                 },
@@ -423,7 +462,7 @@ async function modelTurn(deps: ChatDeps, channel: ChatChannel, turn: Turn): Prom
                         const created = await deps.store.createDraft({
                             bizId: salon.biz_id, phoneHash: hash, clientId: account, payload,
                             summary: { ...summary, client: { name: account ? null : guest.name, new: !account } },
-                            contact: account ? null : { phone: guest.phone, name: guest.name, secret: randomBytes(32).toString('hex') },
+                            contact: account || !guest.phone ? null : { phone: guest.phone, name: guest.name, secret: randomBytes(32).toString('hex') },
                         });
                         drafts.push({ id: created.id, summary });
                         return created;
@@ -512,6 +551,24 @@ async function modelTurn(deps: ChatDeps, channel: ChatChannel, turn: Turn): Prom
 
 type DraftScope = { draftId: string; hash: string; sender: string; locale: ReportsLocale };
 
+/**
+ * The number a guest shared with the messenger's own button: it completes the booking whose «Записаться» asked for it. The
+ * webhook passes only the sender's own number; it goes to the business with the booking and never looks for an account.
+ */
+async function sharedContact(deps: ChatDeps, channel: ChatChannel, direct: NonNullable<ChatChannel['direct']>,
+    scope: { phone: string | null; messageId: string; profileName: string | null; hash: string; sender: string; locale: ReportsLocale }): Promise<ChatResult> {
+    const { locale, hash, sender } = scope;
+    if (!scope.phone) return DONE([{ type: 'ask_contact', body: direct.text(locale, 'contact.foreign'), locale }], 'contact_foreign');
+    const shared = await deps.store.shareContact(hash, {
+        phone: scope.phone, name: channel.guest(sender, scope.profileName).name, secret: randomBytes(32).toString('hex'),
+    }, scope.messageId);
+    switch (shared.outcome) {
+        case 'attached': return confirmDraft(deps, channel, { draftId: shared.draftId, hash, sender, locale });
+        case 'expired': return DONE([say(channel.text(locale, 'draftExpired'))], 'draft_expired');
+        case 'none': return DONE([say(direct.text(locale, 'contact.notNeeded'))], 'contact_not_needed');
+    }
+}
+
 async function confirmDraft(deps: ChatDeps, channel: ChatChannel, scope: DraftScope): Promise<ChatResult> {
     const { sender, locale } = scope;
     const tr = (key: ChatTextKey, values?: Record<string, string | number>) => channel.text(locale, key, values);
@@ -522,6 +579,7 @@ async function confirmDraft(deps: ChatDeps, channel: ChatChannel, scope: DraftSc
         case 'busy': return DONE([say(clientAssistantText(locale, 'server.clientAssistant.draft.busy'))], 'draft_busy');
         case 'confirmed': return DONE([say(tr('alreadyBooked'))], 'draft_already_confirmed');
         case 'disabled': return DONE([say(tr('codeUnknown'))], 'disabled');
+        case 'contact_required': return askContact(deps, channel, scope, claim.bizId);
         case 'claimed': break;
     }
     const release = () => deps.store.finishDraft(scope.draftId, scope.hash, null);
@@ -553,6 +611,22 @@ async function confirmDraft(deps: ChatDeps, channel: ChatChannel, scope: DraftSc
             await release();
             return DONE([say(tr('bookingFailed', { link }))], 'contact_missing');
         }
+        // Linked to an account since the proposal, whichever way the guest got here (the shared number, or the button again after
+        // a failed try): propose again for the account. Not on a repeat of an attempt that may have booked already.
+        if (channel.direct && !claim.retry) {
+            let linked: boolean;
+            try {
+                linked = !!await deps.findOwner(sender);
+            } catch (error) {
+                await release();
+                throw error;
+            }
+            if (linked) {
+                await release();
+                await deps.store.cancelDraft(scope.draftId, scope.hash);
+                return DONE([say(channel.direct.text(locale, 'contact.linked'))], 'account_linked');
+            }
+        }
         const serviceId = input.service_id ?? input.services?.[0]?.service_id;
         if (!serviceId) {
             await release();
@@ -580,6 +654,19 @@ async function confirmDraft(deps: ChatDeps, channel: ChatChannel, scope: DraftSc
 
     await deps.store.finishDraft(scope.draftId, scope.hash, result.bookingId);
     return DONE([say(await bookedText(deps, channel, { salon, payload: claim.payload as ClientPayload & { end_at?: string }, bookingId: result.bookingId, signedIn: !!claim.clientId, locale }))], 'booked');
+}
+
+/** «Записаться» by a guest without a number. An account linked since the proposal books as itself: propose again. */
+async function askContact(deps: ChatDeps, channel: ChatChannel, scope: DraftScope, bizId: string): Promise<ChatResult> {
+    const { direct } = channel;
+    const { locale } = scope;
+    if (!direct) return DONE([say(channel.text(locale, 'staleButton'))], 'contact_required');
+    if (!await deps.store.salon(bizId)) return DONE([say(channel.text(locale, 'codeUnknown'))], 'salon_off');
+    if (await deps.findOwner(scope.sender)) {
+        await deps.store.cancelDraft(scope.draftId, scope.hash);
+        return DONE([say(direct.text(locale, 'contact.linked'))], 'account_linked');
+    }
+    return DONE([{ type: 'ask_contact', body: direct.text(locale, 'contact.ask'), locale }], 'contact_required');
 }
 
 async function bookedText(deps: ChatDeps, channel: ChatChannel, params: { salon: SalonRef; payload: ClientPayload & { end_at?: string }; bookingId: string; signedIn: boolean; locale: ReportsLocale }): Promise<string> {

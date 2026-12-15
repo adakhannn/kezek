@@ -27,6 +27,12 @@ export type AssistantWorkerDeps = {
     store: Pick<BookingChatStore, 'claim' | 'beginReply' | 'finish'>;
     handle: (lease: InboundLease) => Promise<HandleResult>;
     send: (id: string, delivery: StoredDelivery) => Promise<string>;
+    /**
+     * A later part of an answer that the provider certainly refused for a moment (rate limit) is sent again after the wait it
+     * asks for, up to this long: the booking buttons are the last part. Off (0) in WhatsApp, as it has always been.
+     */
+    resendWaitMs?: number;
+    sleep?: (ms: number) => Promise<void>;
     now?: () => number;
     budgetMs?: number;
     maxMessages?: number;
@@ -39,6 +45,22 @@ export async function runBookingChatWorker(deps: AssistantWorkerDeps): Promise<A
     const started = now();
     const budget = deps.budgetMs ?? BOOKING_CHAT_LIMITS.workerBudgetMs;
     const maxMessages = deps.maxMessages ?? 12;
+    const sleep = deps.sleep ?? ((ms: number) => new Promise<void>((resolve) => { setTimeout(resolve, ms); }));
+    /** One more try for a later part when the provider names a short wait. */
+    const sendPart = async (lease: InboundLease, index: number, payload: ChatPayload) => {
+        const send = () => deps.send(lease.id, {
+            delivery_key: `assistant_reply_${index}`, channel: deps.channel, payload,
+            status: 'sending', sent_at: null, first_attempt_at: null, last_error_code: null,
+        });
+        try {
+            await send();
+        } catch (error) {
+            const wait = error instanceof ProviderDeliveryError && error.outcome === 'retry' ? Math.max(1, error.retryAfterSeconds || 1) * 1000 : null;
+            if (index === 0 || wait === null || wait > (deps.resendWaitMs ?? 0)) throw error;
+            await sleep(wait);
+            await send();
+        }
+    };
     const result: AssistantWorkerResult = { claimed: 0, replied: 0, ignored: 0, deferred: 0, failed: 0, errors: 0 };
 
     const processOne = async (lease: InboundLease) => {
@@ -85,10 +107,7 @@ export async function runBookingChatWorker(deps: AssistantWorkerDeps): Promise<A
 
             for (const [index, payload] of replies.entries()) {
                 try {
-                    await deps.send(lease.id, {
-                        delivery_key: `assistant_reply_${index}`, channel: deps.channel, payload,
-                        status: 'sending', sent_at: null, first_attempt_at: null, last_error_code: null,
-                    });
+                    await sendPart(lease, index, payload);
                 } catch (error) {
                     const failure = error instanceof ProviderDeliveryError ? error : new ProviderDeliveryError('provider_outcome_unknown', 'ambiguous');
                     if (!(error instanceof ProviderDeliveryError)) {

@@ -1,4 +1,4 @@
-import type { SalonChoice } from './store';
+import type { SalonChoice, SalonRef } from './store';
 
 import type { ReportsLocale } from '@/lib/reports/reportsTypes';
 import type { WhatsAppAssistantKey } from '@/lib/whatsappAssistant/messages';
@@ -17,7 +17,19 @@ export type ChatReply =
     /** A booking proposal with «Записаться» and «Отмена». */
     | { type: 'draft'; draftId: string; body: string; locale: ReportsLocale }
     /** Businesses to choose from, the client's past ones first. */
-    | { type: 'choices'; body: string; salons: SalonChoice[]; locale: ReportsLocale };
+    | { type: 'choices'; body: string; salons: SalonChoice[]; locale: ReportsLocale }
+    /** «Записаться» pressed by a guest whose number the messenger did not give: a button that shares it. */
+    | { type: 'ask_contact'; body: string; locale: ReportsLocale }
+    /** Silent for a day: go on with the same business or choose another one. */
+    | { type: 'resume'; body: string; salon: SalonRef; locale: ReportsLocale };
+
+/** A command of the messenger's own syntax (Telegram's /start …), already read by the channel. */
+export type ChatCommand =
+    | { kind: 'stop' | 'start' | 'list' | 'help'; locale: ReportsLocale | null }
+    | { kind: 'code'; code: string; locale: ReportsLocale | null };
+
+/** The texts only a channel with `direct` needs. */
+export type DirectTextKey = 'intro' | 'help' | 'noBusinesses' | 'resume' | 'textOnly' | 'contact.ask' | 'contact.foreign' | 'contact.notNeeded' | 'contact.linked';
 
 export type BookingQuery = PromiseLike<{ data: unknown; error: { code?: string } | null }> & {
     eq(column: string, value: unknown): BookingQuery;
@@ -29,7 +41,7 @@ export type BookingQuery = PromiseLike<{ data: unknown; error: { code?: string }
 };
 
 export type ChatChannel = {
-    id: 'whatsapp';
+    id: 'whatsapp' | 'telegram';
     logScope: string;
     /** What a log line may say about the sender (never the number or the id itself). */
     logSender: (sender: string) => Record<string, string>;
@@ -40,10 +52,22 @@ export type ChatChannel = {
     buttonPattern: RegExp;
     /** The model's answer in the messenger's own formatting and length. */
     answerText: (markdown: string) => string;
-    /** The booking name and number of a sender without an account. */
-    guest: (sender: string, profileName: string | null) => { phone: string; name: string };
-    /** «My bookings» of a sender without an account; the query is already scoped by the business. */
-    guestBookings: (query: BookingQuery, sender: string) => BookingQuery;
+    /** The booking name and number of a sender without an account; null = the messenger gives no number. */
+    guest: (sender: string, profileName: string | null) => { phone: string | null; name: string };
+    /**
+     * «My bookings» of a sender without an account; the query is already scoped by the business. Null = the sender proves no
+     * number: only the bookings made from this very chat.
+     */
+    guestBookings: (query: BookingQuery, sender: string) => BookingQuery | null;
+    /**
+     * A messenger where nobody else reads the chat (Telegram: the bot is ours alone): every message gets an answer, a client
+     * without a business gets the list, a day of silence asks before the model is used again, and a guest shares the number.
+     * Absent in WhatsApp, where the rest of the messages belong to the platform's inbox.
+     */
+    direct?: {
+        text: (locale: ReportsLocale, key: DirectTextKey, values?: Record<string, string | number>) => string;
+        command: (text: string) => ChatCommand | null;
+    };
 };
 
 export const BOOKING_CHAT_LIMITS = {
@@ -53,6 +77,8 @@ export const BOOKING_CHAT_LIMITS = {
     maxHistoryChars: 1000,
     /** Characters of an inbound message the model reads (longer is cut, the client is told). */
     maxMessageChars: 500,
+    /** A channel with `direct`: after this much silence free text does not reach the model until the client goes on. */
+    conversationMs: 24 * 3_600_000,
     /** «другое заведение»: how long a typed text is a salon name (from the last list, not renewed by a search). */
     choosingMs: 15 * 60_000,
     /** Inbound messages one worker run handles (each may call the model). */

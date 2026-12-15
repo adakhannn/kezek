@@ -86,6 +86,8 @@ function renderReply(to: string, reply: ChatReply): WhatsAppPayload {
             { id: `wa1:x:${reply.draftId}`, title: whatsAppAssistantText(reply.locale, 'server.whatsAppAssistant.button.cancel') },
         ]);
         case 'choices': return salonListPayload(to, reply.body, reply.salons, reply.locale);
+        // Only a channel with `direct` asks these (src/lib/bookingChat/channel.ts).
+        case 'ask_contact': case 'resume': return textPayload(to, reply.body);
     }
 }
 

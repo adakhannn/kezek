@@ -1,0 +1,413 @@
+import { NextResponse } from 'next/server';
+
+import type { LoopOutcome } from '@/lib/assistant/assistantChatService';
+import type { ChatDeps } from '@/lib/bookingChat/handler';
+import type { BookingChatStore, ChatPayload, Contact, InboundLease } from '@/lib/bookingChat/store';
+import { handleTelegramInbound, toTelegramText } from '@/lib/telegramAssistant/handler';
+import { telegramAssistantText, type TelegramTextKey } from '@/lib/telegramAssistant/messages';
+import { commandOf } from '@/lib/telegramAssistant/parse';
+
+/*
+ * «Запись через Telegram» (docs/assistant/TELEGRAM_ASSISTANT.md): one inbound message → the sendMessage bodies. The shared
+ * conversation is covered by whatsappAssistant/*.test.ts; here is what only Telegram has: commands, the number a guest shares
+ * after «Записаться», the question after a day of silence, media, the list with addresses, plain text.
+ */
+
+jest.mock('@/lib/log', () => ({ logError: jest.fn(), logWarn: jest.fn(), logDebug: jest.fn() }));
+
+const BIZ = '00000000-0000-4000-8000-00000000b122';
+const OTHER = '00000000-0000-4000-8000-00000000b999';
+const BRANCH = '00000000-0000-4000-8000-0000000000b1';
+const SERVICE = '00000000-0000-4000-8000-0000000000c1';
+const STAFF = '00000000-0000-4000-8000-0000000000d1';
+const DRAFT = '00000000-0000-4000-8000-0000000000f1';
+const BOOKING = '00000000-0000-4000-8000-000000000b01';
+const ACCOUNT = '00000000-0000-4000-8000-0000000000e1';
+const HASH = 'a'.repeat(64);
+const NOW = Date.parse('2026-12-15T06:00:00Z');
+const SALON = { biz_id: BIZ, slug: 'test-1', name: 'Тестовый бизнес 1', code: 'abc234' };
+const LIST = [
+    { biz_id: OTHER, name: 'Айгүл', address: 'ул. Ленина 1' as string | null, past: false },
+    { biz_id: BIZ, name: 'Айгүл', address: null, past: true },
+];
+
+const page = {
+    biz: { id: BIZ, slug: 'test-1', name: 'Тестовый бизнес 1', tz: 'Asia/Bishkek', description: null, address: 'ул. Ленина 1', phones: ['+996 555 123 456'], contact_phone: null, contact_whatsapp: null, website_url: null },
+    branches: [{ id: BRANCH, name: 'Центр', address: 'ул. Ленина 1', inherit_business_contacts: true }],
+    services: [{ id: SERVICE, name_ru: 'Стрижка', name_ky: null, name_en: null, duration_min: 60, price_from: 800, price_to: 800, branch_id: BRANCH }],
+    staff: [{ id: STAFF, full_name: 'Азамат', branch_id: BRANCH }],
+    bookable: true,
+};
+const payload = { v: 1, kind: 'client', branch_id: BRANCH, staff_id: STAFF, start_at: '2026-12-16T04:00:00Z', end_at: '2026-12-16T05:00:00Z', services: [{ service_id: SERVICE, duration_min: 60 }] };
+
+const lease = (overrides: Partial<InboundLease> = {}): InboundLease => ({
+    id: '00000000-0000-4000-8000-000000000101', lease_token: 'token', attempts: 1, phone_hash: HASH, sender: 'tg:9001',
+    kind: 'text', message_text: 'Хочу на стрижку завтра', button_id: null, profile_name: 'Айгерим', provider_timestamp: '2026-12-15T05:59:00.000Z', replies: null, ...overrides,
+});
+const press = (id: string) => lease({ kind: 'button', message_text: null, button_id: id });
+const bound: Contact = { phone_hash: HASH, biz_id: BIZ, locale: 'ru', opted_out_at: null, last_inbound_at: '2026-12-15T05:00:00.000Z', choosing_until: null };
+const answered: LoopOutcome = {
+    stop: 'end_turn', cutOff: false, maxTokens: false, textSent: true, toolRounds: 0, completedCalls: 1,
+    usage: { inputTokens: 1, outputTokens: 1, cacheReadTokens: 0, cacheWriteTokens: 0 }, costMicroUsd: 1, model: 'claude-opus-5-5',
+};
+type LoopParams = Parameters<ChatDeps['runLoop']>[0];
+
+function setup(contact: Contact | null = bound, overrides: Partial<ChatDeps> = {}) {
+    const store = {
+        contact: jest.fn(async () => (contact ? { ...contact } : null)),
+        saveContact: jest.fn(async (_contact: Partial<Contact>) => undefined),
+        history: jest.fn(async () => []),
+        saveHistory: jest.fn(async () => undefined),
+        dropHistory: jest.fn(async () => undefined),
+        salonByCode: jest.fn(async (code: string) => (code === SALON.code ? SALON : null)),
+        salon: jest.fn(async (bizId: string): Promise<typeof SALON | null> => (bizId === BIZ ? SALON : null)),
+        salonAvailable: jest.fn(async () => true),
+        chooseSalons: jest.fn(async (_query: Record<string, unknown>) => ({ limited: false, salons: LIST })),
+        reserve: jest.fn(async () => ({ kind: 'allowed' as const, usageId: 'u' })),
+        createDraft: jest.fn(async (_draft: Record<string, unknown>) => ({ id: DRAFT, expires_at: '2026-12-15T06:30:00Z' })),
+        claimDraft: jest.fn(async (): Promise<unknown> => ({ outcome: 'contact_required', bizId: BIZ })),
+        shareContact: jest.fn(async (..._args: unknown[]): Promise<unknown> => ({ outcome: 'attached', draftId: DRAFT })),
+        bookedIds: jest.fn(async () => [] as string[]),
+        finishDraft: jest.fn(async () => undefined),
+        cancelDraft: jest.fn(async () => 'cancelled'),
+        cancelOpenDrafts: jest.fn(async () => 1),
+        hasOpenDraft: jest.fn(async () => false),
+    };
+    const filters: Array<[string, ...unknown[]]> = [];
+    const from = () => {
+        const q: Record<string, unknown> = {};
+        for (const method of ['select', 'eq', 'in', 'gte', 'order', 'limit', 'is']) q[method] = (...args: unknown[]) => { filters.push([method, ...args]); return q; };
+        q.then = (resolve: (value: unknown) => unknown) => resolve({ data: [], error: null });
+        return q;
+    };
+    const runLoop = jest.fn(async (params: LoopParams) => {
+        params.emit({ event: 'delta', data: { text: '## Цены\nСтрижка стоит **800 сом**.' } } as never);
+        return answered;
+    });
+    const deps: ChatDeps = {
+        store: store as unknown as BookingChatStore,
+        admin: { from: jest.fn(from) },
+        anon: {
+            from: jest.fn(from),
+            rpc: jest.fn(async () => ({ data: { slots: [{ staff_id: STAFF, branch_id: BRANCH, start_at: '2026-12-16T04:00:00Z', end_at: '2026-12-16T05:00:00Z' }], next_cursor: null }, error: null })),
+        } as unknown as ChatDeps['anon'],
+        origin: 'https://kezek.vercel.app',
+        readSalonPage: jest.fn(async () => page as never),
+        readHours: jest.fn(async () => ({})),
+        findOwner: jest.fn(async () => null),
+        modelEnabled: () => true,
+        model: 'claude-opus-5-5',
+        createClient: () => ({}) as never,
+        runLoop: runLoop as unknown as ChatDeps['runLoop'],
+        settle: jest.fn(async () => true),
+        bookSignedIn: jest.fn(async () => ({ bookingId: BOOKING })),
+        bookGuest: jest.fn(async () => ({ bookingId: BOOKING })),
+        now: () => NOW,
+        ...overrides,
+    };
+    return { deps, store, filters, runLoop, run: (item: InboundLease) => handleTelegramInbound(deps, item) };
+}
+const t = (key: TelegramTextKey, values?: Record<string, string | number>) => telegramAssistantText('ru', key, values);
+const markup = (reply: ChatPayload) => reply.reply_markup as { inline_keyboard?: Array<Array<{ text: string; callback_data: string }>>; keyboard?: unknown; remove_keyboard?: boolean };
+const buttons = (reply: ChatPayload) => (markup(reply).inline_keyboard ?? []).map(([item]) => [item.text, item.callback_data]);
+
+describe('messages', () => {
+    test('plain text to the chat itself: no parse_mode, no link preview, no markdown marks', async () => {
+        const { replies } = await setup().run(lease());
+        expect(replies[0]).toEqual({ chat_id: 9001, text: 'Цены\nСтрижка стоит 800 сом.', link_preview_options: { is_disabled: true }, reply_markup: { remove_keyboard: true } });
+    });
+
+    test('longer than 4096 is cut on a word, never inside an emoji', () => {
+        const long = toTelegramText('слово '.repeat(900));
+        expect(long.length).toBeLessThanOrEqual(4096);
+        expect(long.endsWith('…')).toBe(true);
+        expect(toTelegramText('😀'.repeat(3000))).not.toMatch(/[\uD800-\uDBFF](?![\uDC00-\uDFFF])/);
+    });
+
+    test('the list names every business with its address, the past ones first; a button per row within 64 bytes', async () => {
+        const { replies: [reply], outcome } = await setup().run(lease({ message_text: '/book ru' }));
+        expect(outcome).toBe('choice_list');
+        expect(String(reply.text)).toContain('Вы здесь записывались\n1. Айгүл\n\nДругие заведения\n2. Айгүл • ул. Ленина 1');
+        expect(buttons(reply)).toEqual([['1. Айгүл', `kb1:s:${BIZ}`], ['2. Айгүл', `kb1:s:${OTHER}`]]);
+        for (const [, data] of buttons(reply)) expect(Buffer.byteLength(data)).toBeLessThanOrEqual(64);
+    });
+
+    test('a hostile business name stays text in one row', async () => {
+        const { run, store } = setup();
+        store.chooseSalons.mockResolvedValue({ limited: false, salons: [{ biz_id: BIZ, name: 'A\n<b>x</b> [y](http://z)', address: null, past: false }] });
+        const { replies: [reply] } = await run(lease({ message_text: '/book ru' }));
+        expect(reply.parse_mode).toBeUndefined();
+        expect(String(reply.text)).toContain('1. A <b>x</b> [y](http://z)');
+        expect(buttons(reply)).toHaveLength(1);
+    });
+});
+
+describe('commands', () => {
+    test('the business link greets in the page language, whatever was spoken before', async () => {
+        for (const contact of [null, bound]) {
+            const { run, store } = setup(contact);
+            const { replies: [reply], outcome } = await run(lease({ message_text: '/start kb1_abc234_ky' }));
+            expect(outcome).toBe('salon_bound');
+            expect(reply.text).toBe(telegramAssistantText('ky', 'welcome', { salon: SALON.name }));
+            expect(store.saveContact).toHaveBeenLastCalledWith(expect.objectContaining({ biz_id: BIZ, locale: 'ky' }));
+            expect(store.reserve).not.toHaveBeenCalled();
+        }
+    });
+
+    test('a link of a business that is off: says so, nothing is bound', async () => {
+        const { run, store } = setup(null);
+        expect((await run(lease({ message_text: '/start kb1_zzzzzz_ru' }))).outcome).toBe('code_unknown');
+        expect(store.saveContact).toHaveBeenLastCalledWith(expect.objectContaining({ biz_id: null }));
+    });
+
+    test('/start without a business: greeting and the list in the language of the app; with one: its greeting', async () => {
+        const { replies: [reply] } = await setup(null).run(lease({ message_text: '/start en' }));
+        expect(String(reply.text).startsWith(telegramAssistantText('en', 'intro'))).toBe(true);
+        expect(buttons(reply)).toHaveLength(2);
+        // A known client keeps the language of the conversation, not the one of the phone.
+        expect((await setup().run(lease({ message_text: '/start en' }))).replies[0].text).toBe(t('welcome', { salon: SALON.name }));
+    });
+
+    test('nobody takes bookings in Telegram yet', async () => {
+        const { run, store } = setup(null);
+        store.chooseSalons.mockResolvedValue({ limited: false, salons: [] });
+        expect((await run(lease({ message_text: '/start ru' }))).replies[0].text).toBe(t('noBusinesses'));
+    });
+
+    test.each(['/stop ru', 'стоп', 'токто', 'stop'])('«%s»: no more answers, drafts and history go', async (message) => {
+        const { run, store } = setup();
+        const { outcome, replies } = await run(lease({ message_text: message }));
+        expect(outcome).toBe('stop');
+        expect(replies).toHaveLength(1);
+        expect(store.cancelOpenDrafts).toHaveBeenCalledWith(HASH, null);
+        expect(store.dropHistory).toHaveBeenCalledWith(HASH);
+        expect(store.saveContact).toHaveBeenLastCalledWith(expect.objectContaining({ biz_id: null, opted_out_at: new Date(NOW).toISOString() }));
+    });
+
+    test('after STOP: free text and buttons are silent, /start, /book and a link come back, /help answers and changes nothing', async () => {
+        const stopped = { ...bound, biz_id: null, opted_out_at: '2026-12-15T04:00:00Z' };
+        for (const item of [lease(), press(`kb1:c:${DRAFT}`)]) expect((await setup(stopped).run(item)).replies).toEqual([]);
+        for (const command of ['/start ru', '/book ru', '/start kb1_abc234_ru']) {
+            const { run, store } = setup(stopped);
+            expect((await run(lease({ message_text: command }))).replies).toHaveLength(1);
+            expect(store.saveContact).toHaveBeenLastCalledWith(expect.objectContaining({ opted_out_at: null }));
+        }
+        const help = setup(stopped);
+        expect((await help.run(lease({ message_text: '/help ru' }))).replies[0].text).toBe(t('help'));
+        expect(help.store.saveContact).not.toHaveBeenCalled();
+    });
+
+    test('the stored form is read back; typed text never becomes a command', () => {
+        expect(commandOf('/start kb1_abc234_ky')).toEqual({ kind: 'code', code: 'abc234', locale: 'ky' });
+        expect(commandOf('/book en')).toEqual({ kind: 'list', locale: 'en' });
+        for (const text of ['book', 'старт', '/book сейчас', '/start km1_x', '']) expect(commandOf(text)).toBeNull();
+    });
+});
+
+describe('a conversation that went quiet', () => {
+    const old = { ...bound, last_inbound_at: '2026-12-13T05:00:00.000Z' };
+
+    test('free text a day later: one question with two buttons, no model, no quota, the conversation stays closed', async () => {
+        const { run, store, runLoop } = setup(old);
+        const { replies: [reply], outcome } = await run(lease({ message_text: 'спасибо' }));
+        expect(outcome).toBe('resume');
+        expect(buttons(reply)).toEqual([[`Продолжить: ${SALON.name}`, `kb1:s:${BIZ}`], ['Другое место', 'kb1:l:list']]);
+        expect(store.reserve).not.toHaveBeenCalled();
+        expect(runLoop).not.toHaveBeenCalled();
+        expect(store.saveContact).toHaveBeenLastCalledWith(expect.objectContaining({ last_inbound_at: old.last_inbound_at, biz_id: BIZ }));
+    });
+
+    test('the buttons: go on with the business, or the list', async () => {
+        const on = setup(old);
+        expect((await on.run(press(`kb1:s:${BIZ}`))).outcome).toBe('salon_bound');
+        expect(on.store.saveContact).toHaveBeenLastCalledWith(expect.objectContaining({ last_inbound_at: '2026-12-15T05:59:00.000Z' }));
+        expect((await setup(old).run(press('kb1:l:list'))).outcome).toBe('choice_list');
+    });
+
+    test('a first message without a business: the list, never a search or the model', async () => {
+        const { run, store } = setup(null);
+        const { replies: [reply], outcome } = await run(lease({ message_text: 'Здравствуйте' }));
+        expect(outcome).toBe('choice_list');
+        expect(String(reply.text).startsWith(t('intro'))).toBe(true);
+        expect(store.chooseSalons).toHaveBeenCalledWith(expect.objectContaining({ query: null }));
+        expect(store.reserve).not.toHaveBeenCalled();
+    });
+
+    test('media in a live conversation: a fixed answer', async () => {
+        const { run, runLoop } = setup();
+        expect((await run(lease({ kind: 'other', message_text: null }))).replies[0].text).toBe(t('textOnly'));
+        expect(runLoop).not.toHaveBeenCalled();
+    });
+});
+
+describe('booking', () => {
+    const claimed = (overrides: Record<string, unknown> = {}) => ({
+        outcome: 'claimed', retry: false, bizId: BIZ, clientId: null, payload, summary: {}, contact: { phone: '+996555000111', name: 'Айгерим', secret: 's'.repeat(64) }, ...overrides,
+    });
+
+    test('a guest proposal has no number yet; the book and cancel buttons carry the draft', async () => {
+        const propose = jest.fn(async (params: LoopParams) => {
+            await params.executeTool('propose_booking', { service_ids: [SERVICE], staff_id: STAFF, branch_id: BRANCH, start_at: '2026-12-16T04:00:00Z' });
+            params.emit({ event: 'delta', data: { text: 'Проверьте запись.' } } as never);
+            return answered;
+        });
+        const { run, store } = setup(bound, { runLoop: propose as unknown as ChatDeps['runLoop'] });
+        const { replies } = await run(lease());
+        expect(store.createDraft).toHaveBeenCalledWith(expect.objectContaining({ clientId: null, contact: null, summary: expect.objectContaining({ client: { name: 'Айгерим', new: true } }) }));
+        expect(buttons(replies[1])).toEqual([['Записаться', `kb1:c:${DRAFT}`], ['Отмена', `kb1:x:${DRAFT}`]]);
+    });
+
+    test('«Записаться» by a guest asks for the number with the share button and books nothing', async () => {
+        const { run, deps } = setup();
+        const { replies: [reply], outcome } = await run(press(`kb1:c:${DRAFT}`));
+        expect(outcome).toBe('contact_required');
+        expect(markup(reply)).toEqual({ keyboard: [[{ text: 'Поделиться номером', request_contact: true }]], resize_keyboard: true, one_time_keyboard: true });
+        expect(deps.bookGuest).not.toHaveBeenCalled();
+    });
+
+    test('the shared own number completes that booking; no account is looked up by it', async () => {
+        const { run, deps, store } = setup();
+        store.claimDraft.mockResolvedValue(claimed());
+        const { replies: [reply], outcome } = await run(lease({ kind: 'contact', message_text: '+996555000111' }));
+        expect(outcome).toBe('booked');
+        expect(store.shareContact).toHaveBeenCalledWith(HASH, { phone: '+996555000111', name: 'Айгерим', secret: expect.stringMatching(/^[0-9a-f]{64}$/) }, lease().id);
+        expect(deps.bookGuest).toHaveBeenCalledWith({ requestId: DRAFT, guestSecret: 's'.repeat(64) }, expect.objectContaining({ client_phone: '+996555000111', client_name: 'Айгерим' }));
+        expect(deps.findOwner).toHaveBeenCalledWith('tg:9001');
+        expect(JSON.stringify((deps.findOwner as jest.Mock).mock.calls)).not.toContain('996555000111');
+        expect(store.finishDraft).toHaveBeenCalledWith(DRAFT, HASH, BOOKING);
+        expect(markup(reply)).toEqual({ remove_keyboard: true });
+    });
+
+    test('a foreign, forwarded or empty contact is refused and asked again', async () => {
+        const { run, store } = setup();
+        const { replies: [reply], outcome } = await run(lease({ kind: 'contact', message_text: null }));
+        expect(outcome).toBe('contact_foreign');
+        expect(markup(reply).keyboard).toBeDefined();
+        expect(store.shareContact).not.toHaveBeenCalled();
+    });
+
+    test('a number nobody asked for, or after the draft expired, books nothing', async () => {
+        for (const [answer, key] of [['none', 'contact.notNeeded'], ['expired', 'draftExpired']] as const) {
+            const { run, deps, store } = setup();
+            store.shareContact.mockResolvedValue({ outcome: answer });
+            expect((await run(lease({ kind: 'contact', message_text: '+996555000111' }))).replies[0].text).toBe(t(key));
+            expect(store.claimDraft).not.toHaveBeenCalled();
+            expect(deps.bookGuest).not.toHaveBeenCalled();
+        }
+    });
+
+    test('the same contact message handled again carries the same id to the database', async () => {
+        const { run, store } = setup();
+        store.claimDraft.mockResolvedValue({ outcome: 'confirmed', bookingId: BOOKING, bizId: BIZ, clientId: null, summary: {} });
+        expect((await run(lease({ kind: 'contact', message_text: '+996555000111', attempts: 2 }))).outcome).toBe('draft_already_confirmed');
+        expect(store.shareContact).toHaveBeenCalledWith(HASH, expect.anything(), lease().id);
+    });
+
+    test('an account linked before the number is shared, or before the button is pressed again: proposed again, never a guest booking', async () => {
+        for (const item of [lease({ kind: 'contact', message_text: '+996555000111' }), press(`kb1:c:${DRAFT}`)]) {
+            const { run, deps, store } = setup(bound, { findOwner: jest.fn(async () => ACCOUNT) });
+            store.claimDraft.mockResolvedValue(claimed());
+            const { replies: [reply], outcome } = await run(item);
+            expect([outcome, reply.text]).toEqual(['account_linked', t('contact.linked')]);
+            expect(store.finishDraft).toHaveBeenCalledWith(DRAFT, HASH, null);
+            expect(store.cancelDraft).toHaveBeenCalledWith(DRAFT, HASH);
+            expect(deps.bookGuest).not.toHaveBeenCalled();
+        }
+    });
+
+    test('a repeat of an attempt that may have booked finishes as it began; a failed account lookup frees the draft', async () => {
+        const item = lease({ kind: 'contact', message_text: '+996555000111' });
+        const repeat = setup(bound, { findOwner: jest.fn(async () => ACCOUNT) });
+        repeat.store.claimDraft.mockResolvedValue(claimed({ retry: true }));
+        expect((await repeat.run(item)).outcome).toBe('booked');
+        const down = setup(bound, { findOwner: jest.fn(async () => { throw new Error('down'); }) });
+        down.store.claimDraft.mockResolvedValue(claimed());
+        await expect(down.run(item)).rejects.toThrow('down');
+        expect(down.store.finishDraft).toHaveBeenCalledWith(DRAFT, HASH, null);
+        expect(down.deps.bookGuest).not.toHaveBeenCalled();
+    });
+
+    test('a linked account books as itself; unlinked or another account since the proposal: nothing is booked', async () => {
+        const own = setup(bound, { findOwner: jest.fn(async () => ACCOUNT) });
+        own.store.claimDraft.mockResolvedValue(claimed({ clientId: ACCOUNT, contact: null }));
+        const { replies: [reply], outcome } = await own.run(press(`kb1:c:${DRAFT}`));
+        expect(outcome).toBe('booked');
+        expect(String(reply.text)).toContain(`https://kezek.vercel.app/booking/${BOOKING}`);
+        expect(own.deps.bookSignedIn).toHaveBeenCalledWith(expect.anything(), { actorId: ACCOUNT, identity: { requestId: DRAFT } }, expect.anything());
+        for (const owner of [null, OTHER]) {
+            const changed = setup(bound, { findOwner: jest.fn(async () => owner) });
+            changed.store.claimDraft.mockResolvedValue(claimed({ clientId: ACCOUNT, contact: null }));
+            expect((await changed.run(press(`kb1:c:${DRAFT}`))).outcome).toBe('owner_changed');
+            expect(changed.deps.bookSignedIn).not.toHaveBeenCalled();
+            expect(changed.store.finishDraft).toHaveBeenCalledWith(DRAFT, HASH, null);
+        }
+    });
+
+    test('an account linked after a guest proposal: the guest draft goes, the booking is proposed again', async () => {
+        const { run, deps, store } = setup(bound, { findOwner: jest.fn(async () => ACCOUNT) });
+        expect((await run(press(`kb1:c:${DRAFT}`))).replies[0].text).toBe(t('contact.linked'));
+        expect(store.cancelDraft).toHaveBeenCalledWith(DRAFT, HASH);
+        expect(deps.bookSignedIn).not.toHaveBeenCalled();
+    });
+
+    test('a busy, expired, cancelled or foreign draft and an unknown button book nothing', async () => {
+        for (const outcome of ['busy', 'expired', 'cancelled', 'not_found', 'disabled']) {
+            const { run, deps, store } = setup();
+            store.claimDraft.mockResolvedValue({ outcome });
+            expect((await run(press(`kb1:c:${DRAFT}`))).replies).toHaveLength(1);
+            expect(deps.bookGuest).not.toHaveBeenCalled();
+        }
+        expect((await setup().run(press('kb1:z:unknown'))).outcome).toBe('stale_button');
+    });
+
+    test('an unclear booking answer keeps the draft claimed; a taken time releases it', async () => {
+        const item = lease({ kind: 'contact', message_text: '+996555000111' });
+        const unclear = setup(bound, { bookGuest: jest.fn(async () => NextResponse.json({ error: 'service_unavailable' }, { status: 503 })) });
+        unclear.store.claimDraft.mockResolvedValue(claimed());
+        expect((await unclear.run(item)).outcome).toBe('booking_unavailable');
+        expect(unclear.store.finishDraft).not.toHaveBeenCalled();
+        const taken = setup(bound, { bookGuest: jest.fn(async () => NextResponse.json({ error: 'booking_slot_unavailable' }, { status: 409 })) });
+        taken.store.claimDraft.mockResolvedValue(claimed());
+        expect((await taken.run(item)).outcome).toBe('slot_taken');
+        expect(taken.store.finishDraft).toHaveBeenCalledWith(DRAFT, HASH, null);
+    });
+
+    test.each(['да', 'ок', 'отмена', 'cancel', 'ооба', 'подтвердить'])('«%s» confirms nothing and cancels no booking', async (word) => {
+        const { run, deps, store } = setup();
+        await run(lease({ message_text: word }));
+        expect(store.claimDraft).not.toHaveBeenCalled();
+        expect(deps.bookGuest).not.toHaveBeenCalled();
+        expect(deps.bookSignedIn).not.toHaveBeenCalled();
+        expect(store.cancelDraft).not.toHaveBeenCalled();
+    });
+
+    test('«my bookings» of a guest: only those booked from this chat', async () => {
+        const read = (name: string) => jest.fn(async (params: LoopParams) => {
+            await params.executeTool(name, {});
+            params.emit({ event: 'delta', data: { text: 'Записей нет.' } } as never);
+            return answered;
+        }) as unknown as ChatDeps['runLoop'];
+        const none = setup(bound, { runLoop: read('my_bookings') });
+        await none.run(lease({ message_text: 'Мои записи?' }));
+        expect(none.store.bookedIds).toHaveBeenCalledWith(HASH, BIZ);
+        expect(none.filters.some(([method]) => method === 'gte')).toBe(false);
+        const some = setup(bound, { runLoop: read('my_bookings') });
+        some.store.bookedIds.mockResolvedValue([BOOKING]);
+        await some.run(lease({ message_text: 'Мои записи?' }));
+        expect(some.filters).toEqual(expect.arrayContaining([['eq', 'biz_id', BIZ], ['in', 'id', [BOOKING]], ['is', 'client_id', null]]));
+    });
+});
+
+describe('texts', () => {
+    const keys: TelegramTextKey[] = ['welcome', 'intro', 'help', 'noBusinesses', 'resume', 'textOnly', 'contact.ask', 'contact.foreign', 'contact.notNeeded', 'contact.linked',
+        'otherSalon', 'choose.body', 'choose.stayHint', 'choose.found', 'choose.notFound', 'choose.none', 'choose.stay', 'choose.left', 'choose.limited', 'choose.unavailable', 'codeUnknown',
+        'stopped', 'started', 'unavailable', 'busy', 'salonBusy', 'monthLimit', 'dayLimit', 'draft.title', 'draft.hint', 'booked', 'manageLink', 'manageCall', 'manageSalon', 'alreadyBooked',
+        'draftCancelled', 'draftExpired', 'slotTaken', 'bookingFailed', 'bookingRetry', 'staleButton', 'off', 'tryAgain'];
+    test.each(['ru', 'ky', 'en'] as const)('%s: no text names WhatsApp, has markup or asks to type a word that could touch a booking', (locale) => {
+        for (const key of keys) {
+            const text = telegramAssistantText(locale, key, { salon: 'X', link: 'L', when: 'W', phone: 'P' });
+            expect(text).not.toMatch(/WhatsApp|\*\*|<[a-z]|\{[a-zA-Z]+\}/);
+            expect(text).not.toMatch(/(?:напишите|отправьте|жазыңыз|type|write|send)[^.\n]{0,20}«(?:да|отмена|cancel|yes|ооба)»/i);
+        }
+    });
+});

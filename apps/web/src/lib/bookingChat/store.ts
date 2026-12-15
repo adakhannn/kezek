@@ -18,7 +18,8 @@ export type InboundLease = {
     attempts: number;
     phone_hash: string;
     sender: string | null;
-    kind: 'text' | 'button' | 'other';
+    /** contact: a shared number (Telegram), message_text = the number when it is the sender's own. */
+    kind: 'text' | 'button' | 'other' | 'contact';
     message_text: string | null;
     button_id: string | null;
     profile_name: string | null;
@@ -49,13 +50,17 @@ export type StoredTurn = { role: 'user' | 'assistant'; content: string };
 
 export type ReserveResult =
     | { kind: 'allowed'; usageId: string }
-    | { kind: 'refused'; reason: 'disabled' | 'quota' | 'cost_cap' | 'client_busy' | 'salon_busy' | 'client_month' | 'client_day' }
+    | { kind: 'refused'; reason: 'disabled' | 'quota' | 'cost_cap' | 'client_busy' | 'salon_busy' | 'client_month' | 'client_day' | 'new_chats' }
     | { kind: 'unavailable' };
 
 export type DraftClaim =
     | { outcome: 'claimed'; retry: boolean; bizId: string; clientId: string | null; payload: unknown; summary: unknown; contact: { phone: string; name: string; secret: string } | null }
     | { outcome: 'confirmed'; bookingId: string; bizId: string; clientId: string | null; summary: unknown }
+    /** A guest of a messenger that gives no number: it must be shared first, the draft waits. */
+    | { outcome: 'contact_required'; bizId: string }
     | { outcome: 'not_found' | 'expired' | 'cancelled' | 'busy' | 'disabled' };
+
+export type SharedContact = { outcome: 'attached'; draftId: string } | { outcome: 'expired' | 'none' };
 
 const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
 const LOCALES: readonly ReportsLocale[] = ['ru', 'ky', 'en'];
@@ -72,7 +77,12 @@ function salonOf(value: unknown): SalonRef | null {
     return { biz_id: r.biz_id, slug: r.slug as string, name: r.name as string, code: r.code as string };
 }
 
-export function createBookingChatStore(db: DbQueryClient) {
+/**
+ * The WhatsApp calls carry no channel (the database default), so they are the same on a database without 20261231150000; any
+ * other channel names itself and finds no function there.
+ */
+export function createBookingChatStore(db: DbQueryClient, channel: 'whatsapp' | 'telegram' = 'whatsapp') {
+    const scope = channel === 'whatsapp' ? {} : { p_channel: channel };
     const rpc = async (name: string, args: Record<string, unknown>): Promise<unknown> => {
         const call = db.rpc as unknown as (n: string, a: Record<string, unknown>) => {
             abortSignal(signal: AbortSignal): PromiseLike<{ data: unknown; error: { message?: string; code?: string } | null }>;
@@ -92,12 +102,12 @@ export function createBookingChatStore(db: DbQueryClient) {
     return {
         rpc,
         claim: async (limit: number): Promise<InboundLease[]> => {
-            const data = await rpc('whatsapp_assistant_claim', { p_limit: limit });
+            const data = await rpc('whatsapp_assistant_claim', { p_limit: limit, ...scope });
             if (!Array.isArray(data)) throw new BookingChatStoreError('WHATSAPP_ASSISTANT_INVALID_RESULT');
             return data.filter((item): item is InboundLease => {
                 const r = row(item);
                 return !!r && typeof r.id === 'string' && UUID.test(r.id) && typeof r.lease_token === 'string' && typeof r.phone_hash === 'string'
-                    && (r.kind === 'text' || r.kind === 'button' || r.kind === 'other');
+                    && (r.kind === 'text' || r.kind === 'button' || r.kind === 'other' || r.kind === 'contact');
             });
         },
         /** Stores the replies once and answers the ones to send; null = the 24-hour window has closed. */
@@ -161,11 +171,11 @@ export function createBookingChatStore(db: DbQueryClient) {
             check(error);
         },
 
-        salonByCode: async (code: string) => salonOf(await rpc('whatsapp_assistant_salon_by_code', { p_code: code })),
-        salon: async (bizId: string) => salonOf(await rpc('whatsapp_assistant_salon', { p_biz: bizId })),
+        salonByCode: async (code: string) => salonOf(await rpc('whatsapp_assistant_salon_by_code', { p_code: code, ...scope })),
+        salon: async (bizId: string) => salonOf(await rpc('whatsapp_assistant_salon', { p_biz: bizId, ...scope })),
 
-        /** The salon can answer in WhatsApp right now: the salon page button's own rule (whatsapp_assistant_status). */
-        salonAvailable: async (bizId: string): Promise<boolean> => row(await rpc('whatsapp_assistant_status', { p_biz: bizId }))?.available === true,
+        /** The salon can answer in this messenger right now: the salon page button's own rule (whatsapp_assistant_status). */
+        salonAvailable: async (bizId: string): Promise<boolean> => row(await rpc('whatsapp_assistant_status', { p_biz: bizId, ...scope }))?.available === true,
         /**
          * Up to 10 salons to choose from: a list (query null) or a search by name. Null = the database has no
          * 20261231140000 yet: the caller keeps the old answer.
@@ -175,7 +185,7 @@ export function createBookingChatStore(db: DbQueryClient) {
             let data: unknown;
             try {
                 data = await rpc('whatsapp_assistant_choose_salons', {
-                    p_phone_hash: params.phoneHash, p_client: nullableArg(params.clientId), p_exclude: nullableArg(params.excludeBizId), p_query: nullableArg(params.query),
+                    p_phone_hash: params.phoneHash, p_client: nullableArg(params.clientId), p_exclude: nullableArg(params.excludeBizId), p_query: nullableArg(params.query), ...scope,
                 });
             } catch (error) {
                 if (error instanceof BookingChatStoreError && error.code === 'WHATSAPP_ASSISTANT_SCHEMA_MISSING') return null;
@@ -193,13 +203,13 @@ export function createBookingChatStore(db: DbQueryClient) {
         reserve: async (bizId: string, phoneHash: string): Promise<ReserveResult> => {
             let data: unknown;
             try {
-                data = await rpc('whatsapp_assistant_reserve_message', { p_biz: bizId, p_phone_hash: phoneHash });
+                data = await rpc('whatsapp_assistant_reserve_message', { p_biz: bizId, p_phone_hash: phoneHash, ...scope });
             } catch {
                 return { kind: 'unavailable' };
             }
             const r = row(data);
             if (r?.allowed === true && typeof r.usage_id === 'string') return { kind: 'allowed', usageId: r.usage_id };
-            const reasons = ['disabled', 'quota', 'cost_cap', 'client_busy', 'salon_busy', 'client_month', 'client_day'] as const;
+            const reasons = ['disabled', 'quota', 'cost_cap', 'client_busy', 'salon_busy', 'client_month', 'client_day', 'new_chats'] as const;
             if (r?.allowed === false) return { kind: 'refused', reason: reasons.find((reason) => reason === r.reason) ?? 'quota' };
             return { kind: 'unavailable' };
         },
@@ -208,7 +218,7 @@ export function createBookingChatStore(db: DbQueryClient) {
             contact: { phone: string; name: string; secret: string } | null }): Promise<{ id: string; expires_at: string }> => {
             const data = row(await rpc('whatsapp_assistant_create_draft', {
                 p_biz: params.bizId, p_phone_hash: params.phoneHash, p_client: nullableArg(params.clientId),
-                p_payload: params.payload, p_summary: params.summary, p_contact: nullableArg(params.contact),
+                p_payload: params.payload, p_summary: params.summary, p_contact: nullableArg(params.contact), ...scope,
             }));
             if (!data || typeof data.id !== 'string' || typeof data.expires_at !== 'string') throw new BookingChatStoreError('WHATSAPP_ASSISTANT_INVALID_RESULT');
             return { id: data.id, expires_at: data.expires_at };
@@ -230,10 +240,27 @@ export function createBookingChatStore(db: DbQueryClient) {
                 case 'confirmed':
                     if (!bizId || typeof r.booking_id !== 'string') return { outcome: 'not_found' };
                     return { outcome: 'confirmed', bookingId: r.booking_id, bizId, clientId, summary: r.summary };
+                case 'contact_required':
+                    if (!bizId) break;
+                    return { outcome: 'contact_required', bizId };
                 case 'not_found': case 'expired': case 'cancelled': case 'busy': case 'disabled':
                     return { outcome: r.outcome };
             }
             throw new BookingChatStoreError('WHATSAPP_ASSISTANT_INVALID_RESULT');
+        },
+        /** The sender's own number for the draft that asked for it; messageId = the inbox row, so a retry finds the same draft. */
+        shareContact: async (phoneHash: string, contact: { phone: string; name: string; secret: string }, messageId: string): Promise<SharedContact> => {
+            const r = row(await rpc('telegram_assistant_share_contact', { p_phone_hash: phoneHash, p_contact: contact, p_message: messageId }));
+            if (r?.outcome === 'attached' && typeof r.id === 'string' && UUID.test(r.id)) return { outcome: 'attached', draftId: r.id };
+            if (r?.outcome === 'expired' || r?.outcome === 'none') return { outcome: r.outcome };
+            throw new BookingChatStoreError('WHATSAPP_ASSISTANT_INVALID_RESULT');
+        },
+        /** The bookings a sender confirmed from this chat at the business (finished drafts are kept for 30 days). */
+        bookedIds: async (phoneHash: string, bizId: string): Promise<string[]> => {
+            const { data, error } = await db.from('whatsapp_assistant_drafts').select('booking_id')
+                .eq('phone_hash', phoneHash).eq('biz_id', bizId).eq('status', 'confirmed').limit(50);
+            check(error);
+            return (data ?? []).flatMap((item) => (item.booking_id ? [item.booking_id] : []));
         },
         finishDraft: async (draftId: string, phoneHash: string, bookingId: string | null) => {
             await rpc('whatsapp_assistant_finish_draft', { p_id: draftId, p_phone_hash: phoneHash, p_booking_id: nullableArg(bookingId) });
